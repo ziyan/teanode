@@ -34,7 +34,7 @@ func TestTheVoiceSocketTranscribesForThePersonsAgent(t *testing.T) {
 		if err != nil {
 			t.Fatalf("CreateUser: %s", err)
 		}
-		grantMCPPermissions(t, tx, person, models.PermissionAgentUse)
+		grantMcpPermissions(t, tx, person, models.PermissionAgentUse)
 		created, err := tx.CreateAgent(&models.Agent{UserID: person.ID, Enabled: true, Name: "Bertie"})
 		if err != nil {
 			t.Fatalf("CreateAgent: %s", err)
@@ -60,15 +60,15 @@ func TestTheVoiceSocketTranscribesForThePersonsAgent(t *testing.T) {
 			}
 			return
 		}
-		conn, err := (&websocket.Upgrader{}).Upgrade(writer, request, nil)
+		connection, err := (&websocket.Upgrader{}).Upgrade(writer, request, nil)
 		if err != nil {
 			return
 		}
-		defer func() { _ = conn.Close() }()
-		_ = conn.ReadJSON(&configured)
-		_ = conn.WriteJSON(map[string]any{"type": "session.updated"})
+		defer func() { _ = connection.Close() }()
+		_ = connection.ReadJSON(&configured)
+		_ = connection.WriteJSON(map[string]any{"type": "session.updated"})
 		var appended map[string]any
-		if err := conn.ReadJSON(&appended); err != nil || appended["type"] != "input_audio_buffer.append" {
+		if err := connection.ReadJSON(&appended); err != nil || appended["type"] != "input_audio_buffer.append" {
 			return
 		}
 		for _, event := range []map[string]any{
@@ -76,10 +76,10 @@ func TestTheVoiceSocketTranscribesForThePersonsAgent(t *testing.T) {
 			{"type": "input_audio_buffer.committed", "item_id": "u1"},
 			{"type": "conversation.item.input_audio_transcription.completed", "item_id": "u1", "transcript": "What is on tomorrow?", "usage": map[string]any{"input_tokens": 40, "output_tokens": 9}},
 		} {
-			_ = conn.WriteJSON(event)
+			_ = connection.WriteJSON(event)
 		}
 		var ignored map[string]any
-		_ = conn.ReadJSON(&ignored)
+		_ = connection.ReadJSON(&ignored)
 	}))
 	defer provider.Close()
 
@@ -124,14 +124,14 @@ func TestTheVoiceSocketTranscribesForThePersonsAgent(t *testing.T) {
 
 	refusal := func(origin string, isSignedIn bool) string {
 		t.Helper()
-		conn, _, err := dial(origin, isSignedIn)
+		connection, _, err := dial(origin, isSignedIn)
 		if err != nil {
 			return "no socket: " + err.Error()
 		}
-		defer func() { _ = conn.Close() }()
-		_ = conn.WriteJSON(map[string]any{"voiceEvent": "hello"})
+		defer func() { _ = connection.Close() }()
+		_ = connection.WriteJSON(map[string]any{"voiceEvent": "hello"})
 		var said voice.Event
-		if err := conn.ReadJSON(&said); err != nil {
+		if err := connection.ReadJSON(&said); err != nil {
 			return "closed: " + err.Error()
 		}
 		return said.VoiceEvent + ": " + said.ErrorMessage
@@ -143,14 +143,14 @@ func TestTheVoiceSocketTranscribesForThePersonsAgent(t *testing.T) {
 		t.Fatalf("a page of another site: %s", said)
 	}
 
-	conn, _, err := dial(server.URL, true)
+	connection, _, err := dial(server.URL, true)
 	if err != nil {
 		t.Fatalf("Dial: %s", err)
 	}
-	defer func() { _ = conn.Close() }()
-	_ = conn.WriteJSON(map[string]any{"voiceEvent": "hello"})
+	defer func() { _ = connection.Close() }()
+	_ = connection.WriteJSON(map[string]any{"voiceEvent": "hello"})
 	var ready voice.Event
-	if err := conn.ReadJSON(&ready); err != nil || ready.VoiceEvent != voice.EventReady || ready.SampleRate != voice.SampleRate {
+	if err := connection.ReadJSON(&ready); err != nil || ready.VoiceEvent != voice.EventReady || ready.SampleRate != voice.SampleRate {
 		t.Fatalf("ready: %+v %v", ready, err)
 	}
 	// A call is given the sounds the app makes by itself, in the agent's
@@ -158,14 +158,14 @@ func TestTheVoiceSocketTranscribesForThePersonsAgent(t *testing.T) {
 	if ready.VoiceCues == nil || ready.VoiceCues.GreetingText != "Hi, Example." || len(ready.VoiceCues.AcknowledgementTexts) == 0 {
 		t.Fatalf("ready's cues: %+v", ready.VoiceCues)
 	}
-	if err := conn.WriteMessage(websocket.BinaryMessage, make([]byte, 4800)); err != nil {
+	if err := connection.WriteMessage(websocket.BinaryMessage, make([]byte, 4800)); err != nil {
 		t.Fatalf("audio: %s", err)
 	}
 	var heard []string
 	for len(heard) < 2 {
-		_ = conn.SetReadDeadline(time.Now().Add(5 * time.Second))
+		_ = connection.SetReadDeadline(time.Now().Add(5 * time.Second))
 		var said voice.Event
-		if err := conn.ReadJSON(&said); err != nil {
+		if err := connection.ReadJSON(&said); err != nil {
 			t.Fatalf("heard %v, then %s", heard, err)
 		}
 		heard = append(heard, said.VoiceEvent+":"+said.TranscriptText)
@@ -175,12 +175,12 @@ func TestTheVoiceSocketTranscribesForThePersonsAgent(t *testing.T) {
 	}
 
 	// An answer read aloud: its audio comes back in pieces, then done.
-	_ = conn.WriteJSON(map[string]any{"voiceEvent": "speakAnswer", "answerSegmentId": "answer-1", "answerText": "You have a dentist at nine."})
+	_ = connection.WriteJSON(map[string]any{"voiceEvent": "speakAnswer", "answerSegmentId": "answer-1", "answerText": "You have a dentist at nine."})
 	var audio []byte
 	for {
-		_ = conn.SetReadDeadline(time.Now().Add(5 * time.Second))
+		_ = connection.SetReadDeadline(time.Now().Add(5 * time.Second))
 		var said voice.Event
-		if err := conn.ReadJSON(&said); err != nil {
+		if err := connection.ReadJSON(&said); err != nil {
 			t.Fatalf("spoken %v, then %s", audio, err)
 		}
 		if said.AnswerSegmentID != "answer-1" {
@@ -202,8 +202,8 @@ func TestTheVoiceSocketTranscribesForThePersonsAgent(t *testing.T) {
 	}
 	// Where the time went in that turn, as the app measured it, is kept;
 	// a surface that is not a spoken one is not.
-	_ = conn.WriteJSON(map[string]any{"voiceEvent": "turnTiming", "turnTiming": map[string]any{"surface": "drawer", "agentRunId": "run-typed", "answerWaitMS": 900}})
-	_ = conn.WriteJSON(map[string]any{"voiceEvent": "turnTiming", "turnTiming": map[string]any{"surface": "voice", "agentRunId": "run-1", "transcriptWaitMS": 300, "answerWaitMS": 1400, "cueWaitMS": 700}})
+	_ = connection.WriteJSON(map[string]any{"voiceEvent": "turnTiming", "turnTiming": map[string]any{"surface": "drawer", "agentRunId": "run-typed", "answerWaitMS": 900}})
+	_ = connection.WriteJSON(map[string]any{"voiceEvent": "turnTiming", "turnTiming": map[string]any{"surface": "voice", "agentRunId": "run-1", "transcriptWaitMS": 300, "answerWaitMS": 1400, "cueWaitMS": 700}})
 	timingDeadline := time.Now().Add(5 * time.Second)
 	for {
 		var timings []*models.AgentVoiceTurnTiming
@@ -221,7 +221,7 @@ func TestTheVoiceSocketTranscribesForThePersonsAgent(t *testing.T) {
 		}
 		time.Sleep(50 * time.Millisecond)
 	}
-	_ = conn.WriteJSON(map[string]any{"voiceEvent": "stop"})
+	_ = connection.WriteJSON(map[string]any{"voiceEvent": "stop"})
 
 	transcription := configured["session"].(map[string]any)["audio"].(map[string]any)["input"].(map[string]any)["transcription"].(map[string]any)
 	if transcription["model"] != config.VoiceTranscriptionModelDefault || !strings.Contains(transcription["prompt"].(string), "Bertie") {
@@ -289,22 +289,22 @@ func TestTheVoiceSocketDictates(t *testing.T) {
 		if err != nil {
 			t.Fatalf("CreateUser: %s", err)
 		}
-		grantMCPPermissions(t, tx, person, models.PermissionAgentUse)
+		grantMcpPermissions(t, tx, person, models.PermissionAgentUse)
 		if _, err := tx.CreateAgent(&models.Agent{UserID: person.ID, Enabled: true, Name: "Bertie"}); err != nil {
 			t.Fatalf("CreateAgent: %s", err)
 		}
 	})
 	var configured map[string]any
 	provider := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-		conn, err := (&websocket.Upgrader{}).Upgrade(writer, request, nil)
+		connection, err := (&websocket.Upgrader{}).Upgrade(writer, request, nil)
 		if err != nil {
 			return
 		}
-		defer func() { _ = conn.Close() }()
-		_ = conn.ReadJSON(&configured)
-		_ = conn.WriteJSON(map[string]any{"type": "session.updated"})
+		defer func() { _ = connection.Close() }()
+		_ = connection.ReadJSON(&configured)
+		_ = connection.WriteJSON(map[string]any{"type": "session.updated"})
 		var ignored map[string]any
-		_ = conn.ReadJSON(&ignored)
+		_ = connection.ReadJSON(&ignored)
 	}))
 	defer provider.Close()
 	configuration := config.Default()
@@ -323,22 +323,22 @@ func TestTheVoiceSocketDictates(t *testing.T) {
 	defer server.Close()
 	hello := func(fields map[string]any) (*websocket.Conn, voice.Event) {
 		t.Helper()
-		conn, _, err := websocket.DefaultDialer.Dial("ws"+strings.TrimPrefix(server.URL, "http"), http.Header{"Origin": []string{server.URL}})
+		connection, _, err := websocket.DefaultDialer.Dial("ws"+strings.TrimPrefix(server.URL, "http"), http.Header{"Origin": []string{server.URL}})
 		if err != nil {
 			t.Fatalf("Dial: %s", err)
 		}
 		fields["voiceEvent"] = "hello"
-		_ = conn.WriteJSON(fields)
+		_ = connection.WriteJSON(fields)
 		var said voice.Event
-		_ = conn.SetReadDeadline(time.Now().Add(5 * time.Second))
-		if err := conn.ReadJSON(&said); err != nil {
+		_ = connection.SetReadDeadline(time.Now().Add(5 * time.Second))
+		if err := connection.ReadJSON(&said); err != nil {
 			t.Fatalf("the hello was answered with %s", err)
 		}
-		return conn, said
+		return connection, said
 	}
 
-	conn, ready := hello(map[string]any{"purpose": "dictation", "dictationPlace": "chat"})
-	defer func() { _ = conn.Close() }()
+	connection, ready := hello(map[string]any{"purpose": "dictation", "dictationPlace": "chat"})
+	defer func() { _ = connection.Close() }()
 	if ready.VoiceEvent != voice.EventReady || ready.VoiceCues != nil {
 		t.Fatalf("dictation answered %+v", ready)
 	}
@@ -347,10 +347,10 @@ func TestTheVoiceSocketDictates(t *testing.T) {
 		t.Errorf("the transcription was given %q", prompt)
 	}
 	// Nothing is answered, so nothing is read aloud.
-	_ = conn.WriteJSON(map[string]any{"voiceEvent": "speakAnswer", "answerSegmentId": "answer-1", "answerText": "Hello."})
+	_ = connection.WriteJSON(map[string]any{"voiceEvent": "speakAnswer", "answerSegmentId": "answer-1", "answerText": "Hello."})
 	var failed voice.Event
-	_ = conn.SetReadDeadline(time.Now().Add(5 * time.Second))
-	if err := conn.ReadJSON(&failed); err != nil || failed.VoiceEvent != voice.EventAnswerAudioFailed || failed.AnswerSegmentID != "answer-1" {
+	_ = connection.SetReadDeadline(time.Now().Add(5 * time.Second))
+	if err := connection.ReadJSON(&failed); err != nil || failed.VoiceEvent != voice.EventAnswerAudioFailed || failed.AnswerSegmentID != "answer-1" {
 		t.Errorf("reading aloud in dictation got %+v, %v", failed, err)
 	}
 
@@ -358,8 +358,8 @@ func TestTheVoiceSocketDictates(t *testing.T) {
 		"an unknown purpose": {"purpose": "karaoke"},
 		"an unknown place":   {"purpose": "dictation", "dictationPlace": "the moon"},
 	} {
-		refusedConn, refused := hello(fields)
-		_ = refusedConn.Close()
+		refusedConnection, refused := hello(fields)
+		_ = refusedConnection.Close()
 		if refused.VoiceEvent != voice.EventRefused {
 			t.Errorf("%s was answered with %+v", name, refused)
 		}

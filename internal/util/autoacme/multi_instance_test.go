@@ -69,17 +69,24 @@ func (self *sharedState) instance(t *testing.T, challenge string, orderCertifica
 			return nil
 		},
 		WhileOrdering: func(ctx context.Context, work func(context.Context) error) (bool, error) {
-			self.mutex.Lock()
-			if self.isOrderLockHeld {
-				self.mutex.Unlock()
+			isOrderLockHeld := func() bool {
+				self.mutex.Lock()
+				defer self.mutex.Unlock()
+				if self.isOrderLockHeld {
+					return true
+				}
+				self.isOrderLockHeld = true
+				return false
+			}()
+			if isOrderLockHeld {
 				return false, nil
 			}
-			self.isOrderLockHeld = true
-			self.mutex.Unlock()
 			defer func() {
-				self.mutex.Lock()
-				self.isOrderLockHeld = false
-				self.mutex.Unlock()
+				func() {
+					self.mutex.Lock()
+					defer self.mutex.Unlock()
+					self.isOrderLockHeld = false
+				}()
 			}()
 			return true, work(ctx)
 		},
@@ -101,7 +108,7 @@ func TestHTTP01ChallengePresentedByOneIsAnsweredByTheOther(t *testing.T) {
 	answering := shared.instance(t, "http-01", nil)
 
 	challenges := challengesFor("mail.example.com")
-	if err := ordering.httpSolver.Present(t.Context(), &fakeACMEClient{}, challenges); err != nil {
+	if err := ordering.httpSolver.Present(t.Context(), &fakeAcmeClient{}, challenges); err != nil {
 		t.Fatalf("failed to present: %s", err)
 	}
 
@@ -127,7 +134,7 @@ func TestTLSALPN01ChallengePresentedByOneIsAnsweredByTheOther(t *testing.T) {
 	answering := shared.instance(t, "tls-alpn-01", nil)
 
 	challenges := challengesFor("mail.example.com")
-	if err := ordering.alpnSolver.Present(t.Context(), &fakeACMEClient{}, challenges); err != nil {
+	if err := ordering.alpnSolver.Present(t.Context(), &fakeAcmeClient{}, challenges); err != nil {
 		t.Fatalf("failed to present: %s", err)
 	}
 

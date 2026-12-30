@@ -171,7 +171,7 @@ func TestARestartCarriesOnTheTurnItCut(t *testing.T) {
 		t.Fatalf("the carried-on turn answered: %+v", messages[4])
 	}
 	if !models.IsOwnTurn(messages[3].Content) {
-		t.Fatal("the marker is one the transcript and the relays know as the agent's own turn")
+		t.Fatal("the marker is one the clients know as the agent's own turn")
 	}
 	if got := world.messages(t, answered.ID); len(got) != 2 {
 		t.Fatalf("the answered conversation was left alone: %+v", got)

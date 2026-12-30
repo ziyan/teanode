@@ -280,6 +280,8 @@ func TestAViewerSeesAReducedPlace(t *testing.T) {
 func TestTheMapNeedsLocationAndIsLimited(t *testing.T) {
 	t.Parallel()
 	world := newLocationWorld(t)
+	// Keep a request from refilling while the last HTTP call is in flight.
+	world.graph.mapLimitsOnce.Do(func() { world.graph.mapLimitsValue = newMapLimits(1.0 / (24 * 60 * 60)) })
 	upstream, _ := styleHost(t)
 	if err := world.graph.config.Update(func(configuration *config.Configuration) error {
 		configuration.Places.MapStyleURL = upstream.URL + "/styles/liberty"
@@ -307,7 +309,9 @@ func TestTheMapNeedsLocationAndIsLimited(t *testing.T) {
 		t.Errorf("an account that cannot use Location: %d", response.Code)
 	}
 	for count := 0; count < mapRequestsPerMinute; count++ {
-		world.graph.mapLimits().Allow(world.ben.ID)
+		if !world.graph.mapLimits().Allow(world.ben.ID) {
+			t.Fatalf("map request %d refused before the limit", count+1)
+		}
 	}
 	if response := get(world.ben.Username); response.Code != http.StatusTooManyRequests || response.Header().Get("Retry-After") == "" {
 		t.Errorf("past the limit: %d", response.Code)

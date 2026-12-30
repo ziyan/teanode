@@ -78,7 +78,7 @@ func runMailRead(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 		return nil, err
 	}
 	if arguments.ItemID == "" && arguments.ThreadID == "" {
-		return nil, fmt.Errorf("which message? give item_id or thread_id")
+		return nil, fmt.Errorf("mailread: which message? give item_id or thread_id")
 	}
 	operations := run.Operations()
 	// Only a mailbox the person granted: the item id names any of theirs,
@@ -180,7 +180,7 @@ func runMailRead(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 		messages = append(messages, record)
 	}
 	if len(messages) == 0 {
-		return nil, fmt.Errorf("there is no message %q", itemId)
+		return nil, fmt.Errorf("mailread: there is no message %q", itemId)
 	}
 	payload := map[string]any{"thread_id": thread.ThreadID, "subject": thread.Subject, "messages": messages}
 	if thread.Summary != nil && thread.Summary.Summary != "" {

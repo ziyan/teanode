@@ -6,6 +6,55 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.263.0] - 2026-12-30
+
+### Added
+
+- The Coding page shows each project's progress, steps, open question and pull requests at a glance, with the accounts and computers above them. (#963)
+- A coding session can be stopped, and sent keys such as Esc, Tab and Ctrl+C, from the dashboard, the phone apps and `teanode computer herdr`. (#963)
+- The lead of a project can report its headline, steps, next step and a picture with `teanode team report`. (#963)
+
+### Fixed
+
+- Opening a project no longer waits for its pull requests to be read again. (#963)
+- iPhone: a tap in a row with several buttons or links no longer sets off more than one of them, in message links, knowledge reflections and dismissed feed cards. (#963)
+
+## [0.262.4] - 2026-12-29
+
+### Fixed
+
+- Coding watches wait for a second fresh read before reporting passed pull request checks. (#982)
+
+## [0.262.3] - 2026-12-29
+
+### Fixed
+
+- Coding: a pull request whose checks were cancelled no longer counts as passed. (#979)
+
+## [0.262.2] - 2026-12-29
+
+### Fixed
+
+- Concurrent recording updates no longer fail with a database deadlock. (#977)
+
+## [0.262.1] - 2026-12-29
+
+### Fixed
+
+- The feed no longer invites you to link a chat app after the integration has been removed. (#975)
+
+## [0.262.0] - 2026-12-29
+
+### Removed
+
+- Telegram and Discord integrations. Use the iPhone and Android apps to chat with your agent and receive notifications. (#953)
+
+## [0.261.1] - 2026-12-29
+
+### Fixed
+
+- The dashboard keeps typed search text and filters when a list moves back to an earlier page. (#974)
+
 ## [0.261.0] - 2026-12-29
 
 ### Added

@@ -23,16 +23,20 @@ func TestPagesAreRewrittenAsManyAtOnceAsTheNightAllows(t *testing.T) {
 	var mutex sync.Mutex
 	inFlight, mostInFlight := 0, 0
 	provider := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-		mutex.Lock()
-		inFlight++
-		if inFlight > mostInFlight {
-			mostInFlight = inFlight
-		}
-		mutex.Unlock()
+		func() {
+			mutex.Lock()
+			defer mutex.Unlock()
+			inFlight++
+			if inFlight > mostInFlight {
+				mostInFlight = inFlight
+			}
+		}()
 		time.Sleep(150 * time.Millisecond)
-		mutex.Lock()
-		inFlight--
-		mutex.Unlock()
+		func() {
+			mutex.Lock()
+			defer mutex.Unlock()
+			inFlight--
+		}()
 		// Streamed or not, whichever the call asked for.
 		var body struct {
 			Stream bool `json:"stream"`

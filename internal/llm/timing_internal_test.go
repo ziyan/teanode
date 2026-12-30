@@ -309,7 +309,7 @@ func TestProviderTimeoutsAreRecognized(t *testing.T) {
 		is  bool
 	}{
 		"idle":      {idleTimeoutOf(time.Minute), true},
-		"plain":     {fmt.Errorf("wrapped: %w", plainTimeoutOf(time.Minute)), true},
+		"plain":     {fmt.Errorf("llm: wrapped: %w", plainTimeoutOf(time.Minute)), true},
 		"deadline":  {context.DeadlineExceeded, false},
 		"cancelled": {context.Canceled, false},
 	} {

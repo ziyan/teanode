@@ -112,10 +112,10 @@ func runConnected(ctx context.Context, call *tools.Call) (*tools.Result, error) 
 		name := strings.TrimSpace(arguments.Name)
 		address := strings.TrimSpace(arguments.URL)
 		if name == "" || address == "" {
-			return nil, fmt.Errorf("declaring a server needs a name and a url")
+			return nil, fmt.Errorf("connected: declaring a server needs a name and a url")
 		}
 		if !strings.HasPrefix(address, "https://") && !strings.HasPrefix(address, "http://") {
-			return nil, fmt.Errorf("a server's url is http or https; a server reached over a command is declared in the configuration by the operator")
+			return nil, fmt.Errorf("connected: a server's url is http or https; a server reached over a command is declared in the configuration by the operator")
 		}
 		declared, err := declare(ctx, &arguments, name, address)
 		if err != nil {
@@ -131,7 +131,7 @@ func runConnected(ctx context.Context, call *tools.Call) (*tools.Result, error) 
 	case "connect":
 		name := strings.TrimSpace(arguments.Name)
 		if name == "" {
-			return nil, fmt.Errorf("connecting needs the server's name; list gives them")
+			return nil, fmt.Errorf("connected: connecting needs the server's name; list gives them")
 		}
 		found, err := serverNamed(ctx, name)
 		if err != nil {
@@ -167,7 +167,7 @@ func runConnected(ctx context.Context, call *tools.Call) (*tools.Result, error) 
 	case "disconnect":
 		name := strings.TrimSpace(arguments.Name)
 		if name == "" {
-			return nil, fmt.Errorf("disconnecting needs the server's name")
+			return nil, fmt.Errorf("connected: disconnecting needs the server's name")
 		}
 		var answer struct {
 			DisconnectAgentServer *serverView `json:"DisconnectAgentServer"`
@@ -179,7 +179,7 @@ func runConnected(ctx context.Context, call *tools.Call) (*tools.Result, error) 
 		result.Note = "disconnected " + name
 		return result, nil
 	}
-	return nil, fmt.Errorf("%q is not an action of connected_server", arguments.Action)
+	return nil, fmt.Errorf("connected: %q is not an action of connected_server", arguments.Action)
 }
 
 func listServers(ctx context.Context) ([]*serverView, error) {
@@ -207,9 +207,9 @@ func serverNamed(ctx context.Context, name string) (*serverView, error) {
 		names = append(names, server.Name)
 	}
 	if len(names) == 0 {
-		return nil, fmt.Errorf("no connected server is declared; declare one first")
+		return nil, fmt.Errorf("connected: no connected server is declared; declare one first")
 	}
-	return nil, fmt.Errorf("there is no connected server called %q; there are %s", name, strings.Join(names, ", "))
+	return nil, fmt.Errorf("connected: there is no connected server called %q; there are %s", name, strings.Join(names, ", "))
 }
 
 // carriedOver is every declared server but the one named, each with all
@@ -230,7 +230,7 @@ func carriedOver(configuration *config.Configuration, except string) []map[strin
 		}
 		servers = append(servers, map[string]any{
 			"name": existing.Name, "transport": existing.Transport, "url": existing.URL,
-			"command": existing.Command, "args": existing.Args, "workingDir": existing.WorkingDir,
+			"command": existing.Command, "args": existing.Arguments, "workingDir": existing.WorkingDirectory,
 			"env": environment, "auth": existing.Auth, "oauthClientId": existing.OAuth.ClientID,
 			"oauthScopes": existing.OAuth.Scopes, "oauthAuthorizationUrl": existing.OAuth.AuthorizationURL,
 			"oauthTokenUrl": existing.OAuth.TokenURL, "oauthRedirect": existing.OAuth.Redirect,
@@ -286,7 +286,7 @@ func beginOAuth(ctx context.Context, name string) (string, error) {
 	run := tools.MustRun(ctx)
 	base := run.Configuration().DashboardBase()
 	if base == "" {
-		return "", fmt.Errorf("this server has no name to bring the authorization back to; the person can connect it on the Agent page instead")
+		return "", fmt.Errorf("connected: this server has no name to bring the authorization back to; the person can connect it on the Agent page instead")
 	}
 	redirect := base + "/settings/agent?connect=" + name
 	var answer struct {

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/ziyan/teanode/internal/agent/tools"
+	computertools "github.com/ziyan/teanode/internal/agent/tools/computer"
 	"github.com/ziyan/teanode/internal/computer"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
@@ -451,6 +452,38 @@ func (self *Agent) FocusHerdrSession(ctx context.Context, agentId, computerName,
 	return &HerdrSession{ComputerName: attached.name, HerdrSession: session}, nil
 }
 
+// InterruptHerdrSession stops the turn a session works on, as Escape at its
+// keyboard does; refused when it does not work.
+func (self *Agent) InterruptHerdrSession(ctx context.Context, agentId, computerName, paneId, expectedTurnId string) (*HerdrSession, error) {
+	attached, err := self.herdrComputer(agentId, computerName)
+	if err != nil {
+		return nil, err
+	}
+	asked := &computer.HerdrArguments{PaneID: paneId}
+	if err := computertools.PrepareHerdrInterrupt(ctx, attached, asked, expectedTurnId); err != nil {
+		return nil, err
+	}
+	session, err := askHerdr[computer.HerdrSession](ctx, attached, "herdr_interrupt", asked, herdrActionWait)
+	if err != nil {
+		return nil, err
+	}
+	return &HerdrSession{ComputerName: attached.name, HerdrSession: session}, nil
+}
+
+// PressHerdrKeys presses keys in a session's pane, whatever it is doing, and
+// answers with the screen after them.
+func (self *Agent) PressHerdrKeys(ctx context.Context, agentId, computerName, paneId string, keyNames []string, shouldKeepColor bool) (*HerdrScreen, error) {
+	attached, err := self.herdrComputer(agentId, computerName)
+	if err != nil {
+		return nil, err
+	}
+	result, err := askHerdr[computer.HerdrScreenResult](ctx, attached, "herdr_press", &computer.HerdrArguments{PaneID: paneId, KeyNames: keyNames, ShouldKeepColor: shouldKeepColor}, herdrActionWait)
+	if err != nil {
+		return nil, err
+	}
+	return &HerdrScreen{ComputerName: attached.name, HerdrScreenResult: result}, nil
+}
+
 // HerdrClose says a session's pane was closed.
 type HerdrClose struct {
 	ComputerName string
@@ -556,8 +589,7 @@ func herdrToldKey(computerName string, event *computer.HerdrEvent) string {
 // tellHerdrQuestion tells the person's phones that a session asks, and
 // nothing more: the question is shown where the session is, on the Coding
 // page and the iPhone's Coding screen, and the notification opens it there.
-// Nothing is written into a conversation, so neither the main conversation
-// nor the chat apps that follow it hear of it. A question said again after a
+// Nothing is written into a conversation. A question repeated after a
 // reconnect is told once.
 func (self *Agent) tellHerdrQuestion(agentId string, attached *attachedComputer, event *computer.HerdrEvent) {
 	session := event.HerdrSession

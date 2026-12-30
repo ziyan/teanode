@@ -25,9 +25,11 @@ func (self *recordingOperations) Execute(_ context.Context, document string, var
 	case strings.Contains(document, "ListMailboxes"):
 		answer = `{"ListMailboxes":[{"mailbox":{"id":"mb1","name":"Personal","userId":"u1","addresses":[{"address":"alice@example.com"}],"rules":[],"agent":{"granted":true}},"folders":[{"id":"f-inbox","mailboxId":"mb1","name":"Inbox","kind":"inbox","unread":0,"total":1}]}]}`
 	case strings.Contains(document, "ListMailboxThreads"):
-		self.mutex.Lock()
-		self.searches = append(self.searches, variables)
-		self.mutex.Unlock()
+		func() {
+			self.mutex.Lock()
+			defer self.mutex.Unlock()
+			self.searches = append(self.searches, variables)
+		}()
 		answer = `{"ListMailboxThreads":{"total":0,"threads":[]}}`
 	}
 	return json.Unmarshal([]byte(answer), result)

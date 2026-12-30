@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 
+import { useAddressParameters } from '../../hooks/useAddressParameters'
 import { useBreadcrumbDetail } from '../../components/breadcrumb'
 import { ErrorMessage, Loading } from '../../components/common'
 import { ConfirmDialog, FormDialog } from '../../components/dialog'
@@ -89,7 +90,7 @@ export function ShoppingListPage() {
   const navigate = useNavigate()
   const session = useSession()
   const { reloadShoppingLists, ownTrip: layoutTrip, resumableTrip } = useShoppingLayout()
-  const [parameters, setParameters] = useSearchParams()
+  const [parameters, setParameters] = useAddressParameters()
   const content = useQuery(() => getShoppingList(shoppingListId), [shoppingListId], { refresh: false })
   const [opened, setOpened] = useState<Opened | null>(null)
   const [isBusy, setIsBusy] = useState(false)

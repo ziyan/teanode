@@ -67,7 +67,7 @@ func TestAudioDecodePreservesPCMAndAbsoluteTimeline(test *testing.T) {
 	if durationMS != 2500 || len(chunks) != 3 {
 		test.Fatal("decoded duration changed", durationMS, len(chunks))
 	}
-	var joinedPCM bytes.Buffer
+	var joinedPcm bytes.Buffer
 	for chunkIndex, chunk := range chunks {
 		if chunk.ChunkIndex != chunkIndex || chunk.TimelineStartMS != 7000+int64(chunkIndex)*1000 {
 			test.Fatal("chunk alignment changed")
@@ -75,9 +75,9 @@ func TestAudioDecodePreservesPCMAndAbsoluteTimeline(test *testing.T) {
 		if chunk.AudioDurationMS != min(int64(1000), 2500-int64(chunkIndex)*1000) {
 			test.Fatal("chunk duration changed")
 		}
-		joinedPCM.Write(chunk.WaveBytes[44:])
+		joinedPcm.Write(chunk.WaveBytes[44:])
 	}
-	if !bytes.Equal(joinedPCM.Bytes(), originalBytes[44:]) {
+	if !bytes.Equal(joinedPcm.Bytes(), originalBytes[44:]) {
 		test.Fatal("PCM normalization changed already normalized audio")
 	}
 	storedBytes := make([]byte, len(originalBytes))
@@ -96,15 +96,15 @@ func TestAudioDecodeCAFPreservesPCMAndAbsoluteTimeline(test *testing.T) {
 		test.Fatal("synthetic CAF conversion failed", err)
 	}
 	original := privateFixture(test, cafBytes)
-	var decodedPCM bytes.Buffer
+	var decodedPcm bytes.Buffer
 	durationMS, err := decoder.Decode(test.Context(), original, 7000, 5000, 1000, func(chunk *DecodedAudioChunk) error {
-		if chunk.TimelineStartMS != 7000+int64(decodedPCM.Len())*1000/(AudioSampleRateHz*audioSampleBytes) {
+		if chunk.TimelineStartMS != 7000+int64(decodedPcm.Len())*1000/(AudioSampleRateHz*audioSampleBytes) {
 			test.Fatal("CAF chunk timeline changed")
 		}
-		_, err := decodedPCM.Write(chunk.WaveBytes[44:])
+		_, err := decodedPcm.Write(chunk.WaveBytes[44:])
 		return err
 	})
-	if err != nil || durationMS != 2500 || !bytes.Equal(decodedPCM.Bytes(), waveBytes[44:]) {
+	if err != nil || durationMS != 2500 || !bytes.Equal(decodedPcm.Bytes(), waveBytes[44:]) {
 		test.Fatal("CAF normalization changed PCM or duration", durationMS, err)
 	}
 	preserved := make([]byte, len(cafBytes))
@@ -141,17 +141,17 @@ func TestAudioDecodeAlignsDelayedVideoAudioWithoutUnderstandingFrames(test *test
 		test.Fatal(err)
 	}
 	file := privateFixture(test, originalBytes)
-	var decodedPCM []byte
+	var decodedPcm []byte
 	durationMS, err := decoder.Decode(test.Context(), file, 0, 5000, 1000, func(chunk *DecodedAudioChunk) error {
-		decodedPCM = append(decodedPCM, chunk.WaveBytes[44:]...)
+		decodedPcm = append(decodedPcm, chunk.WaveBytes[44:]...)
 		return nil
 	})
 	if err != nil {
 		test.Fatal(err)
 	}
 	firstSpeechSample := -1
-	for sampleIndex := 0; sampleIndex < len(decodedPCM)/2; sampleIndex++ {
-		sampleValue := int16(binary.LittleEndian.Uint16(decodedPCM[sampleIndex*2:]))
+	for sampleIndex := 0; sampleIndex < len(decodedPcm)/2; sampleIndex++ {
+		sampleValue := int16(binary.LittleEndian.Uint16(decodedPcm[sampleIndex*2:]))
 		if sampleValue > 500 || sampleValue < -500 {
 			firstSpeechSample = sampleIndex
 			break
@@ -167,7 +167,7 @@ func TestAudioChunkWriterBoundsUnknownDurationAndStopsOnStorageFailure(test *tes
 	if _, err := writer.Write(make([]byte, 202)); err == nil {
 		test.Fatal("unknown-duration audio exceeded its bound")
 	}
-	storageError := errors.New("fixture storage unavailable")
+	storageError := errors.New("recording: fixture storage unavailable")
 	writer = &audioChunkWriter{ctx: test.Context(), maximumSampleCount: 100, chunkSampleCount: 50, acceptChunk: func(*DecodedAudioChunk) error { return storageError }}
 	if _, err := writer.Write(make([]byte, 100)); !errors.Is(err, storageError) {
 		test.Fatal("storage failure was ignored", err)

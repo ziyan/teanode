@@ -25,8 +25,8 @@ const metersPerFoot = 0.3048
 // distanceWords is a distance in meters as a person reads it, as the
 // dashboard writes it: meters under a tenth of a kilometer, else kilometers
 // with one decimal; in US units, feet under a tenth of a mile, else miles.
-func distanceWords(distanceMeters float64, isUSUnits bool) string {
-	if isUSUnits {
+func distanceWords(distanceMeters float64, isUsUnits bool) string {
+	if isUsUnits {
 		miles := models.MilesFromMeters(distanceMeters)
 		if miles < 0.1 {
 			return fmt.Sprintf("%.0f ft", distanceMeters/metersPerFoot)

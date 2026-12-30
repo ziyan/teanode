@@ -14,6 +14,7 @@ import (
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/llm"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // The one step from a new server to a working assistant: a model service and
@@ -77,8 +78,8 @@ func (self *graph) SetUpAssistant(ctx context.Context, arguments SetUpAssistantA
 		return nil, fmt.Errorf("%w: choose openai, anthropic or gemini; a model server of your own is openai with its address", api.ErrInvalidArguments)
 	}
 	apiKey := strings.TrimSpace(valueOf(arguments.APIKey))
-	baseURL := strings.TrimSpace(valueOf(arguments.BaseURL))
-	isOwnServer := baseURL != ""
+	baseUrl := strings.TrimSpace(valueOf(arguments.BaseURL))
+	isOwnServer := baseUrl != ""
 	if !isOwnServer && apiKey == "" {
 		return nil, fmt.Errorf("%w: the service needs its API key", api.ErrInvalidArguments)
 	}
@@ -86,7 +87,7 @@ func (self *graph) SetUpAssistant(ctx context.Context, arguments SetUpAssistantA
 	if isOwnServer {
 		name = "local"
 	}
-	provider := config.AgentProvider{Name: name, Kind: kind, BaseURL: baseURL, APIKey: apiKey}
+	provider := config.AgentProvider{Name: name, Kind: kind, BaseURL: baseUrl, APIKey: apiKey}
 
 	// The key is checked by listing what it reaches, which is also what the
 	// model is chosen from. A refusal changes nothing.
@@ -98,7 +99,7 @@ func (self *graph) SetUpAssistant(ctx context.Context, arguments SetUpAssistantA
 		if errors.As(err, &refusal) && (refusal.Status == http.StatusUnauthorized || refusal.Status == http.StatusForbidden) {
 			return nil, fmt.Errorf("%w: %s", api.ErrInvalidArguments, AssistantKeyRefused)
 		}
-		return nil, fmt.Errorf("%w: cannot reach %s: %s", api.ErrInvalidArguments, name, err)
+		return nil, fmt.Errorf("%w: cannot reach %s: %s", api.ErrInvalidArguments, name, errorprefix.ForPerson(err))
 	}
 	names := make([]string, 0, len(listed))
 	for _, model := range listed {

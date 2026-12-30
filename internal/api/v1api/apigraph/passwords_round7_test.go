@@ -288,10 +288,10 @@ func TestTheWaitingListIsCutAndSaysSo(test *testing.T) {
 	for _, user := range members {
 		world.setUp(test, newPasswordsDevice(test, user))
 	}
-	var lastID string
+	var lastId string
 	for index := 0; index < itemCount; index++ {
-		lastID = world.save(test, ada, "login")["id"].(string)
-		world.run(test, world.ada, setPasswordItemSharesQuery, sharesInput(lastID, []any{map[string]any{"granteeCircleId": world.home}}, nil))
+		lastId = world.save(test, ada, "login")["id"].(string)
+		world.run(test, world.ada, setPasswordItemSharesQuery, sharesInput(lastId, []any{map[string]any{"granteeCircleId": world.home}}, nil))
 	}
 	const waitingQuery = `query { ListWaitingPasswordShares { itemId hasMoreWaiting recipient { userId publicKey hasKey hasTooMuchShared } } }`
 	waiting := world.run(test, world.ada, waitingQuery, nil)["ListWaitingPasswordShares"].([]any)
@@ -305,8 +305,8 @@ func TestTheWaitingListIsCutAndSaysSo(test *testing.T) {
 			test.Fatalf("an entry of the cut list: %v", entry)
 		}
 	}
-	if waiting[0].(map[string]any)["itemId"] != lastID {
-		test.Fatalf("the first entry is for %v, the newest item is %s", waiting[0].(map[string]any)["itemId"], lastID)
+	if waiting[0].(map[string]any)["itemId"] != lastId {
+		test.Fatalf("the first entry is for %v, the newest item is %s", waiting[0].(map[string]any)["itemId"], lastId)
 	}
 	// Somebody with nothing waiting gets an empty list.
 	short := world.run(test, world.ben, waitingQuery, nil)["ListWaitingPasswordShares"].([]any)

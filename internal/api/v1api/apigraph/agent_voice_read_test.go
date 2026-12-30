@@ -26,7 +26,7 @@ func TestAPieceOfAMessageIsSaidInThePersonsVoice(t *testing.T) {
 		if err != nil {
 			t.Fatalf("CreateUser: %s", err)
 		}
-		grantMCPPermissions(t, tx, person, models.PermissionAgentUse)
+		grantMcpPermissions(t, tx, person, models.PermissionAgentUse)
 		if _, err := tx.CreateAgent(&models.Agent{UserID: person.ID, Enabled: true, Name: "Bertie", SpeechVoice: "cedar"}); err != nil {
 			t.Fatalf("CreateAgent: %s", err)
 		}

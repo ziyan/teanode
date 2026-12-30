@@ -15,7 +15,7 @@ import (
 // said in words they can act on. It is only ever returned to somebody who can
 // already see the calendar: a calendar they cannot reach at all is not found,
 // and nothing here tells them it exists.
-var ErrRefused = errors.New("calendar: refused")
+var ErrRefused = errors.New("commands: calendar: refused")
 
 func refused(format string, arguments ...any) error {
 	return fmt.Errorf("%w: %s", ErrRefused, fmt.Sprintf(format, arguments...))

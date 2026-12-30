@@ -12,20 +12,22 @@ import (
 
 // A coding session's question is told to the person's phones, naming the
 // session, and is written into no conversation: the main conversation stays
-// as it was, and so do the chat apps that follow it. The computer is told it
+// as it was. The computer is told it
 // was heard each time it says it, and a question said again is told once.
 func TestACodingQuestionIsToldToThePhoneAndNotWrittenIntoTheMainConversation(t *testing.T) {
 	t.Parallel()
 	fixture := newPhoneFixture(t)
 	var mutex sync.Mutex
 	var acknowledged []string
-	laptop := &fakeComputer{agent: fixture.worker, agentId: fixture.agent.ID, answers: func(action string, args json.RawMessage) (bool, string) {
+	laptop := &fakeComputer{agent: fixture.worker, agentId: fixture.agent.ID, answers: func(action string, arguments json.RawMessage) (bool, string) {
 		if action == "herdr_acknowledge" {
 			var asked computer.HerdrArguments
-			_ = json.Unmarshal(args, &asked)
-			mutex.Lock()
-			acknowledged = append(acknowledged, asked.HerdrEventIDs...)
-			mutex.Unlock()
+			_ = json.Unmarshal(arguments, &asked)
+			func() {
+				mutex.Lock()
+				defer mutex.Unlock()
+				acknowledged = append(acknowledged, asked.HerdrEventIDs...)
+			}()
 		}
 		return true, `{}`
 	}}

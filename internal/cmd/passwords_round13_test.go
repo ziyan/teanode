@@ -11,17 +11,17 @@ import (
 // terminal to ask on it refuses unless --yes was given. list and show name
 // the same people under the item.
 func TestRekeyNamesWhoGetsTheKeyAndAsksFirst(test *testing.T) {
-	fake, _, zID := staleMarkedItems(test)
-	rewriteRememberedItem(test, zID, func(known *passwordsKnownItem) { *known = passwordsKnownItem{} })
+	fake, _, zId := staleMarkedItems(test)
+	rewriteRememberedItem(test, zId, func(known *passwordsKnownItem) { *known = passwordsKnownItem{} })
 
 	for _, command := range [][]string{{"list"}, {"show", "zzz.example.com"}} {
 		output := fake.mustRun(testToken, "", command...)
-		if !strings.Contains(output, "run teanode passwords rekey "+zID+" (the new key goes to ben; the agent gets a copy)") {
+		if !strings.Contains(output, "run teanode passwords rekey "+zId+" (the new key goes to ben; the agent gets a copy)") {
 			test.Errorf("%v did not name who rekey gives the key to:\n%s", command, output)
 		}
 	}
 
-	item := fake.items[zID]
+	item := fake.items[zId]
 	countBefore := fake.rekeyCount
 	output, err := fake.run(testToken, "", "rekey", "zzz.example.com")
 	if err == nil || !strings.Contains(err.Error(), "the new key goes to ben; the agent gets a copy") || !strings.Contains(err.Error(), "--yes") {
@@ -42,8 +42,8 @@ func TestRekeyNamesWhoGetsTheKeyAndAsksFirst(test *testing.T) {
 
 // With --json the sentence goes to standard error, so standard output is JSON.
 func TestRekeyWithJSONKeepsTheWordsOffStandardOutput(test *testing.T) {
-	fake, _, zID := staleMarkedItems(test)
-	rewriteRememberedItem(test, zID, func(known *passwordsKnownItem) { *known = passwordsKnownItem{} })
+	fake, _, zId := staleMarkedItems(test)
+	rewriteRememberedItem(test, zId, func(known *passwordsKnownItem) { *known = passwordsKnownItem{} })
 	output := fake.mustRun(testToken, "", "rekey", "zzz.example.com", "--yes", "--json")
 	if strings.Contains(output, "the new key goes to") || !strings.HasPrefix(strings.TrimSpace(output), "{") {
 		test.Errorf("rekey --yes --json wrote: %s", output)

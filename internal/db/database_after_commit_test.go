@@ -15,14 +15,14 @@ func TestAfterCommitDiscardsFailedCommandsAndWaitsForParent(test *testing.T) {
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	var calls []string
-	injectedErr := errors.New("command failed")
+	injectedErr := errors.New("db_test: command failed")
 	if err := database.Transaction(func(transaction db.Transaction) error {
 		transaction.AfterCommit(func() { calls = append(calls, "parent") })
 		if err := transaction.TransactionContext(context.Background(), func(command db.Transaction) error {
 			command.AfterCommit(func() { calls = append(calls, "failed") })
 			return injectedErr
 		}); !errors.Is(err, injectedErr) {
-			return errors.New("command failure was lost")
+			return errors.New("db_test: command failure was lost")
 		}
 		if err := transaction.TransactionContext(context.Background(), func(command db.Transaction) error {
 			command.AfterCommit(func() { calls = append(calls, "child") })
@@ -39,11 +39,11 @@ func TestAfterCommitDiscardsFailedCommandsAndWaitsForParent(test *testing.T) {
 			}
 			return injectedErr
 		}); !errors.Is(err, injectedErr) {
-			return errors.New("outer command failure was lost")
+			return errors.New("db_test: outer command failure was lost")
 		}
 		transaction.AfterCommit(func() { calls = append(calls, "last") })
 		if len(calls) != 0 {
-			return errors.New("callbacks ran before the parent committed")
+			return errors.New("db_test: callbacks ran before the parent committed")
 		}
 		return nil
 	}); err != nil {
@@ -72,7 +72,7 @@ func TestAfterCommitDoesNotRunOnRollbackOrCancelledCommit(test *testing.T) {
 				cancel()
 				return nil
 			}
-			return errors.New("parent rolled back")
+			return errors.New("db_test: parent rolled back")
 		})
 		cancel()
 		if err == nil || callbackCount != 0 {
@@ -86,14 +86,14 @@ func TestAfterCommitRunsOnceAcrossManualCommitAndReopen(test *testing.T) {
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	callbackCount := 0
-	injectedErr := errors.New("later transaction failed")
+	injectedErr := errors.New("db_test: later transaction failed")
 	err := database.Transaction(func(transaction db.Transaction) error {
 		transaction.AfterCommit(func() { callbackCount++ })
 		if err := transaction.Commit(); err != nil {
 			return err
 		}
 		if callbackCount != 1 {
-			return errors.New("manual commit did not flush callbacks")
+			return errors.New("db_test: manual commit did not flush callbacks")
 		}
 		transaction.AfterCommit(func() { callbackCount++ })
 		return injectedErr

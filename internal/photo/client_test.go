@@ -41,30 +41,34 @@ const (
 )
 
 func (self *flakyTransport) RoundTrip(request *http.Request) (*http.Response, error) {
-	self.mutex.Lock()
-	if self.seen == nil {
-		self.seen = map[string]int{}
-	}
-	index := self.seen[request.Method]
-	self.seen[request.Method]++
-	self.requests = append(self.requests, request.Method)
-	what := deliver
-	if self.fail != nil {
-		what = self.fail(request.Method, index)
-	}
-	self.mutex.Unlock()
+	var index int
+	var what failure
+	func() {
+		self.mutex.Lock()
+		defer self.mutex.Unlock()
+		if self.seen == nil {
+			self.seen = map[string]int{}
+		}
+		index = self.seen[request.Method]
+		self.seen[request.Method]++
+		self.requests = append(self.requests, request.Method)
+		what = deliver
+		if self.fail != nil {
+			what = self.fail(request.Method, index)
+		}
+	}()
 	switch what {
 	case loseRequest:
 		if request.Body != nil {
 			_ = request.Body.Close()
 		}
-		return nil, errors.New("the connection was reset")
+		return nil, errors.New("photo_test: the connection was reset")
 	case loseAnswer:
 		response, err := self.base.RoundTrip(request)
 		if err == nil {
 			_ = response.Body.Close()
 		}
-		return nil, errors.New("the connection was reset as the answer came")
+		return nil, errors.New("photo_test: the connection was reset as the answer came")
 	}
 	return self.base.RoundTrip(request)
 }

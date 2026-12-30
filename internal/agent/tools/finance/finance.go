@@ -20,6 +20,7 @@ import (
 	"github.com/ziyan/teanode/internal/agent/tools/mailbox"
 	"github.com/ziyan/teanode/internal/client"
 	financecore "github.com/ziyan/teanode/internal/finance"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // financeOperation is one operation of the tool: the finance area's
@@ -670,14 +671,14 @@ func checkArguments(name string, operation *financeOperation, asked map[string]a
 	if len(instead) > 0 {
 		refusal += " (" + strings.Join(instead, "; ") + ")"
 	}
-	return fmt.Errorf("%s", refusal)
+	return errorprefix.Errorf("finance: %s", refusal)
 }
 
 // monthRange is the first and last day of a month written 2006-01.
 func monthRange(month string) (string, string, error) {
 	first, err := time.Parse("2006-01", month)
 	if err != nil {
-		return "", "", fmt.Errorf("month %q is not a month written 2026-09", month)
+		return "", "", errorprefix.Errorf("finance: month %q is not a month written 2026-09", month)
 	}
 	return first.Format(time.DateOnly), first.AddDate(0, 1, -1).Format(time.DateOnly), nil
 }
@@ -695,7 +696,7 @@ func spreadMonth(name string, asked map[string]any) error {
 		fromKey, toKey = "from_month", "to_month"
 	}
 	if text(asked, fromKey) != "" || text(asked, toKey) != "" {
-		return fmt.Errorf("give month or %s and %s, not both", fromKey, toKey)
+		return errorprefix.Errorf("finance: give month or %s and %s, not both", fromKey, toKey)
 	}
 	from, to, err := monthRange(month)
 	if err != nil {
@@ -1111,7 +1112,7 @@ func isNoSpendingCategory(call map[string]any) bool {
 func categorizeTransactions(ctx context.Context, executor tools.Operations, name string, asked map[string]any) (*tools.Result, error) {
 	financeTransactionIds := transactionIds(asked)
 	if len(financeTransactionIds) == 0 {
-		return nil, fmt.Errorf("%s needs finance_transaction_id, or finance_transaction_ids for several", name)
+		return nil, errorprefix.Errorf("finance: %s needs finance_transaction_id, or finance_transaction_ids for several", name)
 	}
 	variables := map[string]any{"spendingCategoryId": text(asked, "spending_category_id")}
 	graphqlOperation := "CategorizeTransaction"
@@ -1246,7 +1247,7 @@ func camelCase(snake string) string {
 func run(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 	asked := map[string]any{}
 	if err := json.Unmarshal(tools.SettledArguments(call.Arguments), &asked); err != nil {
-		return nil, fmt.Errorf("the arguments are not a JSON object: %w", err)
+		return nil, errorprefix.Errorf("finance: the arguments are not a JSON object: %w", err)
 	}
 	current, err := tools.RunFrom(ctx)
 	if err != nil {
@@ -1263,7 +1264,7 @@ func run(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 	}
 	operation, isKnown := operations[name]
 	if !isKnown {
-		return nil, fmt.Errorf("%q is not an operation; the operations are %s", name, strings.Join(operationNames(), ", "))
+		return nil, errorprefix.Errorf("finance: %q is not an operation; the operations are %s", name, strings.Join(operationNames(), ", "))
 	}
 	if name == "link_simplefin" {
 		// Whatever came with it, a setup token included, is neither used
@@ -1301,13 +1302,13 @@ func run(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 	}
 	for _, key := range operation.required {
 		if value, isGiven := asked[key]; !isGiven || value == nil || value == "" {
-			return nil, fmt.Errorf("%s needs %s", name, key)
+			return nil, errorprefix.Errorf("finance: %s needs %s", name, key)
 		}
 	}
 	// Before the names are read, so the word none is refused as RiskOf
 	// judged it, whatever the person has named a spending category.
 	if name == "categorize_transaction" && isNoSpendingCategory(asked) {
-		return nil, fmt.Errorf("%s needs a spending category: no spending category means not decided yet and is not a choice; for one that fits none of them, give spending_category_id other", name)
+		return nil, errorprefix.Errorf("finance: %s needs a spending category: no spending category means not decided yet and is not a choice; for one that fits none of them, give spending_category_id other", name)
 	}
 	// A spending category may be named rather than given by id, as on the
 	// command line. A name that is none of the person's is passed on as
@@ -1346,7 +1347,7 @@ func run(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 		attachmentId := text(asked, "agent_attachment_id")
 		itemId := text(asked, "mailbox_item_id")
 		if (attachmentId == "") == (itemId == "") {
-			return nil, fmt.Errorf("%s needs the file sent in the chat (agent_attachment_id) or the message it came on (mailbox_item_id), one of the two", name)
+			return nil, errorprefix.Errorf("finance: %s needs the file sent in the chat (agent_attachment_id) or the message it came on (mailbox_item_id), one of the two", name)
 		}
 		variables := map[string]any{"agentAttachmentId": attachmentId}
 		if itemId != "" {
@@ -1406,7 +1407,7 @@ func run(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 			variables["accountMask"] = accountMask
 		}
 		if text(asked, "account_name") == "" && !isMaskGiven {
-			return nil, fmt.Errorf("%s needs account_name, account_mask, or both; account_mask %s takes back the digits the person gave", name, accountMaskNone)
+			return nil, errorprefix.Errorf("finance: %s needs account_name, account_mask, or both; account_mask %s takes back the digits the person gave", name, accountMaskNone)
 		}
 	case "record_valuation":
 		// What the agent records is a reading or an estimate, never the
@@ -1486,7 +1487,7 @@ func agentValuationSource(name, valuationSource string, variables map[string]any
 		variables["valuationSource"] = "agent_reading"
 	case "agent_reading", "agent_estimate":
 	default:
-		return fmt.Errorf("%s with a value from here is agent_reading or agent_estimate; a value the person gives is theirs to record on the dashboard's Finance page or with teanode finance record-valuation", name)
+		return errorprefix.Errorf("finance: %s with a value from here is agent_reading or agent_estimate; a value the person gives is theirs to record on the dashboard's Finance page or with teanode finance record-valuation", name)
 	}
 	return nil
 }
@@ -1657,17 +1658,17 @@ func sourceOperation(ctx context.Context, executor tools.Operations, name, sourc
 		}
 	}
 	if source == nil {
-		return nil, fmt.Errorf("there is no finance source %q; sources lists them", sourceId)
+		return nil, errorprefix.Errorf("finance: there is no finance source %q; sources lists them", sourceId)
 	}
 	switch name {
 	case "sync":
 		if source.ProviderKind == "statement" {
-			return nil, fmt.Errorf("the finance source %q holds imported statements and has nothing to sync; import_statement imports a statement mailed to the person", sourceId)
+			return nil, errorprefix.Errorf("finance: the finance source %q holds imported statements and has nothing to sync; import_statement imports a statement mailed to the person", sourceId)
 		}
 		// Syncing a switched-off source would switch it on again, which
 		// is its own decision.
 		if !source.IsEnabled {
-			return nil, fmt.Errorf("the finance source %q is switched off; switch it on with enable_source first, which syncs it", sourceId)
+			return nil, errorprefix.Errorf("finance: the finance source %q is switched off; switch it on with enable_source first, which syncs it", sourceId)
 		}
 		if err := executor.Execute(ctx, client.DocumentSyncAgentKnowledgeSource, map[string]any{"sourceId": sourceId}, nil); err != nil {
 			return nil, err

@@ -155,7 +155,7 @@ func (self *transaction) syncRecordingKnowledgeStep(userId, recordingId string, 
 // per recording, so several requests in a row queue one sync, and the sync
 // reads what is stored when it runs, so repeating it is harmless.
 func (self *transaction) QueueRecordingKnowledgeSync(userId, recordingId string) error {
-	recordingSource, err := self.GetRecording(userId, recordingId)
+	recordingSource, err := self.LockRecording(userId, recordingId)
 	if err != nil {
 		return err
 	}
@@ -761,11 +761,11 @@ func (self *transaction) reconcileRetainedRecordingKnowledge(recordingId string)
 		if err := self.tx.Where("recording_id = ? AND agent_document_id > ?", recordingId, documentCursorId).Order("agent_document_id").Limit(250).Find(&references).Error; err != nil {
 			return err
 		}
-		documentIdsByAgentID := map[string][]string{}
+		documentIdsByAgentId := map[string][]string{}
 		for _, reference := range references {
-			documentIdsByAgentID[reference.AgentID] = append(documentIdsByAgentID[reference.AgentID], reference.AgentDocumentID)
+			documentIdsByAgentId[reference.AgentID] = append(documentIdsByAgentId[reference.AgentID], reference.AgentDocumentID)
 		}
-		for agentId, documentIds := range documentIdsByAgentID {
+		for agentId, documentIds := range documentIdsByAgentId {
 			if err := self.reconcileRecordingDocuments(agentId, documentIds); err != nil {
 				return err
 			}

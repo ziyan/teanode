@@ -141,7 +141,7 @@ const configureWait = 15 * time.Second
 
 // Session is one provider transcription session.
 type Session struct {
-	conn       *websocket.Conn
+	connection *websocket.Conn
 	writeMutex sync.Mutex
 	order      utteranceOrder
 
@@ -152,13 +152,13 @@ type Session struct {
 
 // realtimeURL is the provider's realtime address for a transcription
 // session, from its API address.
-func realtimeURL(baseURL string) (string, error) {
-	if strings.TrimSpace(baseURL) == "" {
-		baseURL = "https://api.openai.com/v1"
+func realtimeURL(baseUrl string) (string, error) {
+	if strings.TrimSpace(baseUrl) == "" {
+		baseUrl = "https://api.openai.com/v1"
 	}
-	parsed, err := url.Parse(strings.TrimRight(baseURL, "/"))
+	parsed, err := url.Parse(strings.TrimRight(baseUrl, "/"))
 	if err != nil {
-		return "", fmt.Errorf("voice: the provider's address %q does not read: %w", baseURL, err)
+		return "", fmt.Errorf("voice: the provider's address %q does not read: %w", baseUrl, err)
 	}
 	switch parsed.Scheme {
 	case "https":
@@ -166,7 +166,7 @@ func realtimeURL(baseURL string) (string, error) {
 	case "http":
 		parsed.Scheme = "ws"
 	default:
-		return "", fmt.Errorf("voice: the provider's address %q is not http or https", baseURL)
+		return "", fmt.Errorf("voice: the provider's address %q is not http or https", baseUrl)
 	}
 	parsed.Path += "/realtime"
 	parsed.RawQuery = url.Values{"intent": {"transcription"}}.Encode()
@@ -185,27 +185,27 @@ func Open(ctx context.Context, settings *Settings) (*Session, error) {
 		dialer = &websocket.Dialer{HandshakeTimeout: configureWait, Proxy: http.ProxyFromEnvironment}
 	}
 	header := http.Header{"Authorization": {"Bearer " + settings.APIKey}}
-	conn, response, err := dialer.DialContext(ctx, address, header)
+	connection, response, err := dialer.DialContext(ctx, address, header)
 	if err != nil {
 		if response != nil {
 			return nil, fmt.Errorf("voice: the provider refused the session (%s)", response.Status)
 		}
 		return nil, fmt.Errorf("voice: the provider could not be reached: %w", err)
 	}
-	session := &Session{conn: conn}
+	session := &Session{connection: connection}
 	isJudgingFromWords := settings.SilenceMS <= 0
 	// Why the provider refused the first settings, said if the fallback
 	// fails too: the first refusal is the one that explains.
 	firstRefusal := ""
 	if err := session.send(configuration(settings, turnDetection(settings.SilenceMS, settings.Eagerness))); err != nil {
-		_ = conn.Close()
+		_ = connection.Close()
 		return nil, err
 	}
-	_ = conn.SetReadDeadline(time.Now().Add(configureWait))
+	_ = connection.SetReadDeadline(time.Now().Add(configureWait))
 	for {
 		var event providerEvent
-		if err := conn.ReadJSON(&event); err != nil {
-			_ = conn.Close()
+		if err := connection.ReadJSON(&event); err != nil {
+			_ = connection.Close()
 			if firstRefusal != "" {
 				return nil, fmt.Errorf("voice: the provider refused the session: %s", firstRefusal)
 			}
@@ -213,7 +213,7 @@ func Open(ctx context.Context, settings *Settings) (*Session, error) {
 		}
 		switch event.Type {
 		case "session.updated":
-			_ = conn.SetReadDeadline(time.Time{})
+			_ = connection.SetReadDeadline(time.Time{})
 			return session, nil
 		case "error":
 			// A provider that cannot judge from the words still ends a
@@ -225,12 +225,12 @@ func Open(ctx context.Context, settings *Settings) (*Session, error) {
 				// a turn on a pause rather than on the words, and why.
 				log.Noticef("the provider cannot judge from the words when somebody has finished, so this call ends a turn after a %d ms pause: %s", fallbackSilenceMS, firstRefusal)
 				if err := session.send(configuration(settings, turnDetection(fallbackSilenceMS, settings.Eagerness))); err != nil {
-					_ = conn.Close()
+					_ = connection.Close()
 					return nil, err
 				}
 				continue
 			}
-			_ = conn.Close()
+			_ = connection.Close()
 			return nil, fmt.Errorf("voice: the provider refused the session: %s", event.errorMessage())
 		}
 	}
@@ -312,14 +312,14 @@ func (self *Session) AppendedMS() int64 {
 // Close ends the session.
 func (self *Session) Close() error {
 	self.writeClose()
-	return self.conn.Close()
+	return self.connection.Close()
 }
 
 // writeClose tells the provider the session ends, between frames.
 func (self *Session) writeClose() {
 	self.writeMutex.Lock()
 	defer self.writeMutex.Unlock()
-	_ = self.conn.WriteControl(websocket.CloseMessage, websocket.FormatCloseMessage(websocket.CloseNormalClosure, ""), time.Now().Add(time.Second))
+	_ = self.connection.WriteControl(websocket.CloseMessage, websocket.FormatCloseMessage(websocket.CloseNormalClosure, ""), time.Now().Add(time.Second))
 }
 
 func (self *Session) send(message any) error {
@@ -329,7 +329,7 @@ func (self *Session) send(message any) error {
 	}
 	self.writeMutex.Lock()
 	defer self.writeMutex.Unlock()
-	if err := self.conn.WriteMessage(websocket.TextMessage, encoded); err != nil {
+	if err := self.connection.WriteMessage(websocket.TextMessage, encoded); err != nil {
 		return fmt.Errorf("voice: the provider could not be written to: %w", err)
 	}
 	return nil
@@ -340,7 +340,7 @@ func (self *Session) send(message any) error {
 // answers nil when the session was closed, and the error otherwise.
 func (self *Session) Read(emit func(*Event), used func(*Usage)) error {
 	for {
-		_, data, err := self.conn.ReadMessage()
+		_, data, err := self.connection.ReadMessage()
 		if err != nil {
 			if websocket.IsCloseError(err, websocket.CloseNormalClosure, websocket.CloseGoingAway) || errors.Is(err, websocket.ErrCloseSent) || errors.Is(err, net.ErrClosed) {
 				return nil

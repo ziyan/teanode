@@ -35,7 +35,7 @@ func contactCommandFixture(test *testing.T) (db.Database, *access.Principal, *mo
 func TestContactCommandsRespectCallerRollbackAndPermissions(test *testing.T) {
 	database, principal, book := contactCommandFixture(test)
 	request := SaveRequest{AddressBookID: book.ID, Fields: contacts.Fields{Name: new("Fixture contact")}}
-	interrupted := errors.New("caller rolled back")
+	interrupted := errors.New("addressbook: caller rolled back")
 	if err := database.TransactionContext(test.Context(), func(transaction db.Transaction) error {
 		if _, err := New(transaction).Save(test.Context(), principal, request); err != nil {
 			return err

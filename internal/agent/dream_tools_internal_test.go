@@ -55,9 +55,11 @@ func offeringProvider() (*httptest.Server, func() [][]string) {
 		for _, tool := range body.Tools {
 			names = append(names, tool.Function.Name)
 		}
-		mutex.Lock()
-		rounds = append(rounds, names)
-		mutex.Unlock()
+		func() {
+			mutex.Lock()
+			defer mutex.Unlock()
+			rounds = append(rounds, names)
+		}()
 		writer.Header().Set("Content-Type", "text/event-stream")
 		_, _ = writer.Write([]byte("data: {\"id\":\"s1\",\"model\":\"m\",\"choices\":[{\"delta\":{\"content\":\"{}\"},\"finish_reason\":\"stop\"}],\"usage\":{\"prompt_tokens\":10,\"completion_tokens\":1}}\n\ndata: [DONE]\n\n"))
 	}))
@@ -88,10 +90,13 @@ func scriptedProvider(rounds []string) *httptest.Server {
 			_, _ = writer.Write([]byte(`{"choices":[{"message":{"role":"assistant","content":"{}"},"finish_reason":"stop"}],"usage":{}}`))
 			return
 		}
-		mutex.Lock()
-		said := rounds[min(round, len(rounds)-1)]
-		round++
-		mutex.Unlock()
+		var said string
+		func() {
+			mutex.Lock()
+			defer mutex.Unlock()
+			said = rounds[min(round, len(rounds)-1)]
+			round++
+		}()
 		writer.Header().Set("Content-Type", "text/event-stream")
 		for _, line := range strings.Split(said, "\n") {
 			_, _ = writer.Write([]byte("data: " + line + "\n\n"))
@@ -257,9 +262,11 @@ func TestTheNightCanRunSomethingOnTheMachine(t *testing.T) {
 			Command string `json:"command"`
 		}
 		_ = json.Unmarshal(arguments, &asked)
-		mutex.Lock()
-		commands = append(commands, action+": "+asked.Command)
-		mutex.Unlock()
+		func() {
+			mutex.Lock()
+			defer mutex.Unlock()
+			commands = append(commands, action+": "+asked.Command)
+		}()
 		return true, `{"stdout":"402 records/posts.jsonl\n","stderr":"","exitCode":0}`
 	}}
 	worker.AttachComputer(run.Agent.ID, laptop, ComputerIdentity{Name: "laptop", System: "linux", Home: "~", Terminal: ""})
@@ -270,9 +277,12 @@ func TestTheNightCanRunSomethingOnTheMachine(t *testing.T) {
 		t.Fatalf("dreamThought: %s", err)
 	}
 
-	mutex.Lock()
-	ran := append([]string(nil), commands...)
-	mutex.Unlock()
+	var ran []string
+	func() {
+		mutex.Lock()
+		defer mutex.Unlock()
+		ran = append([]string(nil), commands...)
+	}()
 	if len(ran) != 1 || ran[0] != "shell: wc -l records/posts.jsonl" {
 		t.Fatalf("the command should have reached the machine: %v", ran)
 	}
@@ -466,9 +476,11 @@ func TestTheNightsMachineIsNotHeldToReading(t *testing.T) {
 			Command string `json:"command"`
 		}
 		_ = json.Unmarshal(arguments, &asked)
-		mutex.Lock()
-		commands = append(commands, action+": "+asked.Command)
-		mutex.Unlock()
+		func() {
+			mutex.Lock()
+			defer mutex.Unlock()
+			commands = append(commands, action+": "+asked.Command)
+		}()
 		return true, `{"stdout":"","stderr":"","exitCode":0}`
 	}}
 	worker.AttachComputer(run.Agent.ID, laptop, ComputerIdentity{Name: "laptop", System: "linux", Home: "~", Terminal: ""})
@@ -479,9 +491,12 @@ func TestTheNightsMachineIsNotHeldToReading(t *testing.T) {
 		t.Fatalf("dreamThought: %s", err)
 	}
 
-	mutex.Lock()
-	ran := append([]string(nil), commands...)
-	mutex.Unlock()
+	var ran []string
+	func() {
+		mutex.Lock()
+		defer mutex.Unlock()
+		ran = append([]string(nil), commands...)
+	}()
 	if len(ran) != 1 || ran[0] != "shell: sort -o records/posts.jsonl records/posts.jsonl" {
 		t.Fatalf("a command that rewrites a file should still reach the machine: %v", ran)
 	}

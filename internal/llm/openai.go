@@ -27,7 +27,7 @@ type openAI struct {
 	// which is OpenAI's own: a compatible server has chat completions only.
 	speaksResponses bool
 
-	mu          sync.Mutex
+	mutex       sync.Mutex
 	noReasoning map[string]bool
 	// mustReason is the models that refuse function tools while they reason
 	// on chat completions and refuse an effort of "none" too, so a turn with
@@ -120,8 +120,8 @@ func noReasoningRefused(err error) bool {
 }
 
 func (self *openAI) refusesReasoning(model string) bool {
-	self.mu.Lock()
-	defer self.mu.Unlock()
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
 	return self.noReasoning[model]
 }
 
@@ -132,14 +132,14 @@ func systemRefused(err error) bool {
 }
 
 func (self *openAI) wantsSystemFirst(model string) bool {
-	self.mu.Lock()
-	defer self.mu.Unlock()
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
 	return self.systemFirst[model]
 }
 
 func (self *openAI) rememberSystemFirst(model string) {
-	self.mu.Lock()
-	defer self.mu.Unlock()
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
 	if self.systemFirst == nil {
 		self.systemFirst = map[string]bool{}
 	}
@@ -170,8 +170,8 @@ func systemsMerged(request *ChatRequest) *ChatRequest {
 }
 
 func (self *openAI) rememberMustReason(model string) {
-	self.mu.Lock()
-	defer self.mu.Unlock()
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
 	if self.mustReason == nil {
 		self.mustReason = map[string]bool{}
 	}
@@ -179,14 +179,14 @@ func (self *openAI) rememberMustReason(model string) {
 }
 
 func (self *openAI) isMustReason(model string) bool {
-	self.mu.Lock()
-	defer self.mu.Unlock()
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
 	return self.mustReason[model]
 }
 
 func (self *openAI) rememberRefusal(model string) {
-	self.mu.Lock()
-	defer self.mu.Unlock()
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
 	if self.noReasoning == nil {
 		self.noReasoning = map[string]bool{}
 	}

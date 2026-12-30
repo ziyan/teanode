@@ -174,10 +174,10 @@ func runMailAct(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 		}
 	}
 	if len(itemIds) == 0 {
-		return nil, fmt.Errorf("nothing to act on: give item_ids or thread_item_id")
+		return nil, fmt.Errorf("mailact: nothing to act on: give item_ids or thread_item_id")
 	}
 	if arguments.Action == "delete_forever" && !call.Confirmed {
-		return nil, fmt.Errorf("delete_forever needs the person's confirmation")
+		return nil, fmt.Errorf("mailact: delete_forever needs the person's confirmation")
 	}
 	// The mailbox the items are in, for the folders an action names.
 	views, err := mailbox.GrantedMailboxes(ctx, operations)
@@ -197,7 +197,7 @@ func runMailAct(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 		}
 	}
 	if view == nil {
-		return nil, fmt.Errorf("the message is not in a mailbox the agent may reach")
+		return nil, fmt.Errorf("mailact: the message is not in a mailbox the agent may reach")
 	}
 	yes, no := true, false
 	execute := func(document string, variables map[string]any) error {
@@ -210,7 +210,7 @@ func runMailAct(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 	var movedIds []string
 	move := func(folder *models.MailboxFolder) error {
 		if folder == nil {
-			return fmt.Errorf("the mailbox has no such folder")
+			return fmt.Errorf("mailact: the mailbox has no such folder")
 		}
 		var moved struct {
 			MoveMailboxItems []struct {
@@ -287,7 +287,7 @@ func runMailAct(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 		err = execute(`mutation ($itemIds: [String!]!) { DeleteMailboxItems(itemIds: $itemIds) }`, map[string]any{"itemIds": itemIds})
 		where = "gone"
 	default:
-		return nil, fmt.Errorf("%q is not an action of mail_act", arguments.Action)
+		return nil, fmt.Errorf("mailact: %q is not an action of mail_act", arguments.Action)
 	}
 	if err != nil {
 		return nil, err
@@ -312,17 +312,17 @@ func runMailAct(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 // without the right to send.
 func runAnswerInvitation(ctx context.Context, call *tools.Call, operations tools.Operations, arguments mailActArguments) (*tools.Result, error) {
 	if len(arguments.ItemIDs) != 1 || arguments.ThreadItemID != "" {
-		return nil, fmt.Errorf("answer_invitation takes exactly one message in item_ids")
+		return nil, fmt.Errorf("mailact: answer_invitation takes exactly one message in item_ids")
 	}
 	answer := strings.ToUpper(strings.TrimSpace(arguments.Answer))
 	if !slices.Contains([]string{"ACCEPTED", "TENTATIVE", "DECLINED"}, answer) {
-		return nil, fmt.Errorf("answer must be accepted, tentative or declined")
+		return nil, fmt.Errorf("mailact: answer must be accepted, tentative or declined")
 	}
 	if operations.Permissions() != nil && !tools.HoldsAll(operations.Permissions(), answerInvitationPermissions) {
-		return nil, fmt.Errorf("answering an invitation needs the right to send mail and to use the calendar")
+		return nil, fmt.Errorf("mailact: answering an invitation needs the right to send mail and to use the calendar")
 	}
 	if !call.Confirmed {
-		return nil, fmt.Errorf("answering an invitation writes to its organizer and needs the person's confirmation")
+		return nil, fmt.Errorf("mailact: answering an invitation writes to its organizer and needs the person's confirmation")
 	}
 	// Only a mailbox the person granted: the item id names any of theirs.
 	views, err := mailbox.GrantedMailboxes(ctx, operations)

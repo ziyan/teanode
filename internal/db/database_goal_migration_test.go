@@ -56,10 +56,10 @@ func TestSchedulesBecomeGoals(t *testing.T) {
 	})
 
 	migration := goalMigration(t)
-	execMigrationSQL(t, database, migration.ReverseSQL)
+	execMigrationSql(t, database, migration.ReverseSQL)
 	soon := time.Now().Add(time.Hour).UTC().Format(time.RFC3339)
 	later := time.Now().Add(48 * time.Hour).UTC().Format(time.RFC3339)
-	execMigrationSQL(t, database, `
+	execMigrationSql(t, database, `
 		INSERT INTO "agent_conversation" ("id", "created_at", "modified_at", "agent_id", "kind", "title", "last_at", "goal", "goal_title", "goal_state")
 		VALUES ('goal-tax', now(), now(), '`+agentId+`', 'goal', 'Property tax', now(), 'Track the property tax bill.', 'Property tax', 'working');
 		INSERT INTO "agent_schedule" ("id", "created_at", "modified_at", "agent_id", "name", "cron", "prompt", "deliver", "enabled", "next_run_at", "written_by", "conversation_id", "mail_conditions")
@@ -81,7 +81,7 @@ func TestSchedulesBecomeGoals(t *testing.T) {
 		INSERT INTO "agent_job" ("id", "created_at", "agent_id", "kind", "subject_id", "status")
 		VALUES ('queued-run', now(), '`+agentId+`', 'schedule', 'morning', 'queued');
 	`)
-	execMigrationSQL(t, database, migration.SQL)
+	execMigrationSql(t, database, migration.SQL)
 
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
 		read := func(goalId string) *models.AgentConversation {
@@ -144,12 +144,12 @@ func TestSchedulesBecomeGoals(t *testing.T) {
 		t.Errorf("the schedule table is still there")
 	}
 
-	execMigrationSQL(t, database, migration.ReverseSQL)
+	execMigrationSql(t, database, migration.ReverseSQL)
 	if count := rawQueryString(t, database, `SELECT count(*)::text FROM "agent_schedule" WHERE "conversation_id" = 'goal-tax'`); count != "3" {
 		t.Errorf("back again, the goal's two times and its mail are three schedules: %s", count)
 	}
 	if state := rawQueryString(t, database, `SELECT "goal_state" FROM "agent_conversation" WHERE "id" = 'off'`); state != "waiting" {
 		t.Errorf("back again, a paused goal waits: %s", state)
 	}
-	execMigrationSQL(t, database, migration.SQL)
+	execMigrationSql(t, database, migration.SQL)
 }

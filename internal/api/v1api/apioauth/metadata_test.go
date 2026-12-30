@@ -128,7 +128,7 @@ func TestOnlyTheHashingChallengeMethodIsOffered(test *testing.T) {
 // against each other rather than against a guess about what the documents
 // should say, which is the only check here that could catch a shape both
 // sides would otherwise agree to get wrong.
-func TestOurOwnClientDiscoversUs(test *testing.T) {
+func TestClientDiscoversItsOwnIdentity(test *testing.T) {
 	server := serve(test)
 
 	metadata, err := mcp.Discover(context.Background(), &mcp.OAuthSettings{

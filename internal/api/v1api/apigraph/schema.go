@@ -65,7 +65,6 @@ type Query interface {
 	AgentSkillShareQuery
 	AgentSourceTypeQuery
 	AgentSourceSecretQuery
-	AgentChannelQuery
 	AgentPhoneQuery
 	AgentTabQuery
 	AgentBillingQuery
@@ -178,7 +177,6 @@ type Mutation interface {
 	AgentBillingMutation
 	AgentSourceTypeMutation
 	AgentSourceSecretMutation
-	AgentChannelMutation
 	AgentPhoneMutation
 	AgentBackgroundMutation
 	AgentHerdrMutation

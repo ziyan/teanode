@@ -466,7 +466,6 @@ type AgentFeatures struct {
 	Browser          *bool `yaml:"browser,omitempty"`
 	ConnectedServers *bool `yaml:"connectedServers,omitempty"`
 	Computer         *bool `yaml:"computer,omitempty"`
-	ChatApps         *bool `yaml:"chatApps,omitempty"`
 	Skills           *bool `yaml:"skills,omitempty"`
 
 	// Remember is the run after a conversation that files what it taught.
@@ -1009,9 +1008,9 @@ type AgentMCPServer struct {
 	// stdio when a command is set and no URL, otherwise http.
 	Transport string `yaml:"transport,omitempty"`
 
-	URL     string   `yaml:"url,omitempty"`
-	Command string   `yaml:"command,omitempty"`
-	Args    []string `yaml:"args,omitempty"`
+	URL       string   `yaml:"url,omitempty"`
+	Command   string   `yaml:"command,omitempty"`
+	Arguments []string `yaml:"args,omitempty"`
 
 	// Location is where a command-spoken server runs: "server", the default,
 	// is this server's own host, as this process; "computer" is the
@@ -1027,7 +1026,7 @@ type AgentMCPServer struct {
 	// it is how a stdio server is given its secrets.
 	Env []AgentMCPEnvironment `yaml:"env,omitempty"`
 
-	WorkingDir string `yaml:"workingDir,omitempty"`
+	WorkingDirectory string `yaml:"workingDir,omitempty"`
 
 	// Auth is none, static, user or oauth. Empty is inferred: static when an
 	// authorization is set, otherwise none.
@@ -1217,8 +1216,6 @@ func (self *Agent) FeatureOn(feature string) bool {
 		return featureOn(self.Features.ConnectedServers)
 	case "computer":
 		return featureOn(self.Features.Computer)
-	case "chatApps":
-		return featureOn(self.Features.ChatApps)
 	case "skills":
 		return featureOn(self.Features.Skills)
 	case "subagents":

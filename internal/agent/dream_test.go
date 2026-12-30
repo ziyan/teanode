@@ -56,9 +56,11 @@ func TestDreamingRunsEveryPhase(t *testing.T) {
 				prompt = message.Content
 			}
 		}
-		asked.Lock()
-		prompts = append(prompts, prompt)
-		asked.Unlock()
+		func() {
+			asked.Lock()
+			defer asked.Unlock()
+			prompts = append(prompts, prompt)
+		}()
 
 		answer := "{}"
 		switch {

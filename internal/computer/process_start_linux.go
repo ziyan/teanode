@@ -27,12 +27,12 @@ func startTimeOfProcess(processId int) (time.Time, error) {
 	// are counted from after its closing one, the third field first.
 	nameEnd := bytes.LastIndexByte(stat, ')')
 	if nameEnd < 0 {
-		return time.Time{}, errors.New("cannot read the process's start")
+		return time.Time{}, errors.New("computer: cannot read the process's start")
 	}
 	fields := strings.Fields(string(stat[nameEnd+1:]))
 	const startTimeIndex = 22 - 3
 	if len(fields) <= startTimeIndex {
-		return time.Time{}, errors.New("cannot read the process's start")
+		return time.Time{}, errors.New("computer: cannot read the process's start")
 	}
 	startTicks, err := strconv.ParseInt(fields[startTimeIndex], 10, 64)
 	if err != nil {
@@ -60,7 +60,7 @@ func bootTime() (time.Time, error) {
 			return time.Unix(seconds, 0), nil
 		}
 	}
-	return time.Time{}, errors.New("cannot read when the machine started")
+	return time.Time{}, errors.New("computer: cannot read when the machine started")
 }
 
 // launchDirectoryOfProcess is the directory a process was started in, as its

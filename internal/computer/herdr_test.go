@@ -17,6 +17,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // fakeHerdr answers herdr's socket from what a test sets, and records what
@@ -80,93 +82,98 @@ func (self *fakeHerdr) serve(connection net.Conn) {
 		return
 	}
 	var request struct {
-		ID     string         `json:"id"`
-		Method string         `json:"method"`
-		Params map[string]any `json:"params"`
+		ID         string         `json:"id"`
+		Method     string         `json:"method"`
+		Parameters map[string]any `json:"params"`
 	}
 	_ = json.Unmarshal(line, &request)
-	self.mutex.Lock()
 	var result any = map[string]any{"type": "ok"}
 	var failure map[string]any
-	target, _ := request.Params["target"].(string)
-	switch request.Method {
-	case "agent.list":
-		result = map[string]any{"type": "agent_list", "agents": self.agents}
-	case "workspace.list":
-		result = map[string]any{"type": "workspace_list", "workspaces": self.workspaces}
-	case "tab.list":
-		result = map[string]any{"type": "tab_list", "tabs": self.tabs}
-	case "agent.read":
-		self.readCounts[target]++
-		text := self.screens[target]
-		if request.Params["format"] == "ansi" && request.Params["strip_ansi"] == false {
-			text = self.coloredScreens[target]
-		}
-		result = map[string]any{"type": "pane_read", "read": map[string]any{"pane_id": target, "text": text}}
-	case "agent.send_keys":
-		var keys []string
-		for _, key := range request.Params["keys"].([]any) {
-			keys = append(keys, key.(string))
-		}
-		self.pressed = append(self.pressed, strings.Join(keys, " "))
-		if self.afterKeys != nil {
-			self.afterKeys(target, keys)
-		}
-	case "workspace.create", "tab.create":
-		entry := request.Method + " " + fmt.Sprint(request.Params["cwd"]) + " " + fmt.Sprint(request.Params["label"])
-		if workspaceId, ok := request.Params["workspace_id"].(string); ok {
-			entry += " in " + workspaceId
-		}
-		self.created = append(self.created, entry)
-		result = map[string]any{"root_pane": map[string]any{"pane_id": "w9:p1"}}
-	case "agent.start":
-		if len(self.startRefusals) > 0 {
-			self.created = append(self.created, "refused "+self.startRefusals[0])
-			refusal := map[string]any{"id": request.ID, "error": map[string]any{"code": self.startRefusals[0], "message": "refused"}}
-			self.startRefusals = self.startRefusals[1:]
-			self.mutex.Unlock()
-			data, _ := json.Marshal(refusal)
-			_, _ = connection.Write(append(data, '\n'))
-			return
-		}
-		self.created = append(self.created, "start "+fmt.Sprint(request.Params["kind"])+" "+fmt.Sprint(request.Params["name"]))
-		self.agents = append(self.agents, map[string]any{"pane_id": "w9:p1", "agent": request.Params["kind"], "agent_status": "idle", "name": request.Params["name"]})
-		self.screens["w9:p1"] = ""
-	case "agent.focus":
-		self.created = append(self.created, "focus "+target)
-		// Herdr shows the agent's tab, in its workspace.
-		for _, agent := range self.agents {
-			if agent["pane_id"] != target {
-				continue
+	var refusal map[string]any
+	target, _ := request.Parameters["target"].(string)
+	func() {
+		self.mutex.Lock()
+		defer self.mutex.Unlock()
+		switch request.Method {
+		case "agent.list":
+			result = map[string]any{"type": "agent_list", "agents": self.agents}
+		case "workspace.list":
+			result = map[string]any{"type": "workspace_list", "workspaces": self.workspaces}
+		case "tab.list":
+			result = map[string]any{"type": "tab_list", "tabs": self.tabs}
+		case "agent.read":
+			self.readCounts[target]++
+			text := self.screens[target]
+			if request.Parameters["format"] == "ansi" && request.Parameters["strip_ansi"] == false {
+				text = self.coloredScreens[target]
 			}
-			for _, workspace := range self.workspaces {
-				workspace["focused"] = workspace["workspace_id"] == agent["workspace_id"]
-				if workspace["focused"] == true {
-					workspace["active_tab_id"] = agent["tab_id"]
+			result = map[string]any{"type": "pane_read", "read": map[string]any{"pane_id": target, "text": text}}
+		case "agent.send_keys":
+			var keys []string
+			for _, key := range request.Parameters["keys"].([]any) {
+				keys = append(keys, key.(string))
+			}
+			self.pressed = append(self.pressed, strings.Join(keys, " "))
+			if self.afterKeys != nil {
+				self.afterKeys(target, keys)
+			}
+		case "workspace.create", "tab.create":
+			entry := request.Method + " " + fmt.Sprint(request.Parameters["cwd"]) + " " + fmt.Sprint(request.Parameters["label"])
+			if workspaceId, ok := request.Parameters["workspace_id"].(string); ok {
+				entry += " in " + workspaceId
+			}
+			self.created = append(self.created, entry)
+			result = map[string]any{"root_pane": map[string]any{"pane_id": "w9:p1"}}
+		case "agent.start":
+			if len(self.startRefusals) > 0 {
+				self.created = append(self.created, "refused "+self.startRefusals[0])
+				refusal = map[string]any{"id": request.ID, "error": map[string]any{"code": self.startRefusals[0], "message": "refused"}}
+				self.startRefusals = self.startRefusals[1:]
+				return
+			}
+			self.created = append(self.created, "start "+fmt.Sprint(request.Parameters["kind"])+" "+fmt.Sprint(request.Parameters["name"]))
+			self.agents = append(self.agents, map[string]any{"pane_id": "w9:p1", "agent": request.Parameters["kind"], "agent_status": "idle", "name": request.Parameters["name"]})
+			self.screens["w9:p1"] = ""
+		case "agent.focus":
+			self.created = append(self.created, "focus "+target)
+			// Herdr shows the agent's tab, in its workspace.
+			for _, agent := range self.agents {
+				if agent["pane_id"] != target {
+					continue
+				}
+				for _, workspace := range self.workspaces {
+					workspace["focused"] = workspace["workspace_id"] == agent["workspace_id"]
+					if workspace["focused"] == true {
+						workspace["active_tab_id"] = agent["tab_id"]
+					}
+				}
+				for _, tab := range self.tabs {
+					tab["focused"] = tab["tab_id"] == agent["tab_id"]
 				}
 			}
-			for _, tab := range self.tabs {
-				tab["focused"] = tab["tab_id"] == agent["tab_id"]
+		case "pane.close":
+			self.created = append(self.created, "close "+fmt.Sprint(request.Parameters["pane_id"]))
+			self.agents = slices.DeleteFunc(self.agents, func(each map[string]any) bool { return each["pane_id"] == request.Parameters["pane_id"] })
+		case "pane.process_info":
+			paneId, _ := request.Parameters["pane_id"].(string)
+			result = map[string]any{"type": "pane_process_info", "process_info": map[string]any{"pane_id": paneId, "foreground_processes": self.processes[paneId]}}
+		case "pane.send_text":
+			pastedText := request.Parameters["text"].(string)
+			self.typed = append(self.typed, pastedText)
+			if self.afterText != nil {
+				self.afterText(request.Parameters["pane_id"].(string), pastedText)
 			}
+		case "agent.prompt":
+			self.prompted = append(self.prompted, request.Parameters["text"].(string))
+		default:
+			failure = map[string]any{"code": "invalid_request", "message": "unknown variant " + request.Method}
 		}
-	case "pane.close":
-		self.created = append(self.created, "close "+fmt.Sprint(request.Params["pane_id"]))
-		self.agents = slices.DeleteFunc(self.agents, func(each map[string]any) bool { return each["pane_id"] == request.Params["pane_id"] })
-	case "pane.process_info":
-		paneId, _ := request.Params["pane_id"].(string)
-		result = map[string]any{"type": "pane_process_info", "process_info": map[string]any{"pane_id": paneId, "foreground_processes": self.processes[paneId]}}
-	case "pane.send_text":
-		pastedText := request.Params["text"].(string)
-		self.typed = append(self.typed, pastedText)
-		if self.afterText != nil {
-			self.afterText(request.Params["pane_id"].(string), pastedText)
-		}
-	case "agent.prompt":
-		self.prompted = append(self.prompted, request.Params["text"].(string))
-	default:
-		failure = map[string]any{"code": "invalid_request", "message": "unknown variant " + request.Method}
+	}()
+	if refusal != nil {
+		data, _ := json.Marshal(refusal)
+		_, _ = connection.Write(append(data, '\n'))
+		return
 	}
-	self.mutex.Unlock()
 	answer := map[string]any{"id": request.ID, "result": result}
 	if failure != nil {
 		// As herdr refuses a request it cannot read: without its id.
@@ -584,9 +591,11 @@ func TestAQuestionIsToldWhenItComesAndGoesAndAgainUntilAcknowledged(t *testing.T
 	var mutex sync.Mutex
 	var told []*HerdrEvent
 	stop := herdr.listen(func(event *HerdrEvent) {
-		mutex.Lock()
-		told = append(told, event)
-		mutex.Unlock()
+		func() {
+			mutex.Lock()
+			defer mutex.Unlock()
+			told = append(told, event)
+		}()
 	})
 	listForTest(t, herdr)
 	fake.setAgent("w1:p1", CodingAgentKindClaude, "idle", "", readHerdrFixture(t, "claude-single"))
@@ -595,21 +604,26 @@ func TestAQuestionIsToldWhenItComesAndGoesAndAgainUntilAcknowledged(t *testing.T
 	// Gone for one look is not yet answered: the form may be redrawing.
 	fake.setAgent("w1:p1", CodingAgentKindClaude, "idle", "", readHerdrFixture(t, "claude-idle"))
 	listForTest(t, herdr)
-	mutex.Lock()
-	if len(told) != 1 {
-		t.Errorf("one look without the form told %d events", len(told))
-	}
-	mutex.Unlock()
+	func() {
+		mutex.Lock()
+		defer mutex.Unlock()
+		if len(told) != 1 {
+			t.Errorf("one look without the form told %d events", len(told))
+		}
+	}()
 	listForTest(t, herdr)
 	stop()
-	mutex.Lock()
-	if len(told) != 2 || told[0].HerdrEventKind != HerdrEventKindAsking || told[1].HerdrEventKind != HerdrEventKindAnswered ||
-		told[1].HerdrSession.Question.QuestionFingerprint != told[0].HerdrSession.Question.QuestionFingerprint {
-		t.Fatalf("told %+v", told)
-	}
-	answeredId := told[1].HerdrEventID
-	told = nil
-	mutex.Unlock()
+	var answeredId string
+	func() {
+		mutex.Lock()
+		defer mutex.Unlock()
+		if len(told) != 2 || told[0].HerdrEventKind != HerdrEventKindAsking || told[1].HerdrEventKind != HerdrEventKindAnswered ||
+			told[1].HerdrSession.Question.QuestionFingerprint != told[0].HerdrSession.Question.QuestionFingerprint {
+			t.Fatalf("told %+v", told)
+		}
+		answeredId = told[1].HerdrEventID
+		told = nil
+	}()
 
 	// A reconnect hears again what was not acknowledged, but not a question
 	// that was answered while nobody listened; once acknowledged, nothing.
@@ -670,11 +684,14 @@ func TestAScreenThatCouldNotBeReadKeepsItsQuestion(t *testing.T) {
 	defer herdr.listen(func(event *HerdrEvent) { told = append(told, event.HerdrEventKind) })()
 	first := listForTest(t, herdr)[0].Question.QuestionFingerprint
 	// A screen that fails to read, then one read mid-redraw with no form.
-	herdr.mutex.Lock()
-	unread := &HerdrSession{PaneID: "w1:p1", CodingAgentKind: CodingAgentKindClaude, isScreenUnread: true}
-	var events []*HerdrEvent
-	herdr.recordLocked(unread, &events)
-	herdr.mutex.Unlock()
+	var unread *HerdrSession
+	func() {
+		herdr.mutex.Lock()
+		defer herdr.mutex.Unlock()
+		unread = &HerdrSession{PaneID: "w1:p1", CodingAgentKind: CodingAgentKindClaude, isScreenUnread: true}
+		var events []*HerdrEvent
+		herdr.recordLocked(unread, &events)
+	}()
 	if unread.Question == nil || unread.Question.QuestionFingerprint != first {
 		t.Errorf("an unread screen lost its question: %+v", unread.Question)
 	}
@@ -918,13 +935,16 @@ func TestAPaneIsNamedAsThePersonFindsItInHerdr(t *testing.T) {
 	fake := startFakeHerdr(t, home)
 	place := func(paneId, workspaceId, tabId, codingAgentKind, name string) {
 		fake.setAgent(paneId, codingAgentKind, "idle", "", readHerdrFixture(t, "claude-idle"))
-		fake.mutex.Lock()
-		agent := fake.agents[len(fake.agents)-1]
-		agent["workspace_id"], agent["tab_id"] = workspaceId, tabId
-		if name != "" {
-			agent["name"] = name
-		}
-		fake.mutex.Unlock()
+		var agent map[string]any
+		func() {
+			fake.mutex.Lock()
+			defer fake.mutex.Unlock()
+			agent = fake.agents[len(fake.agents)-1]
+			agent["workspace_id"], agent["tab_id"] = workspaceId, tabId
+			if name != "" {
+				agent["name"] = name
+			}
+		}()
 	}
 	fake.workspaces = []map[string]any{
 		{"workspace_id": "w1", "label": "website", "tab_count": 1},
@@ -975,17 +995,19 @@ func TestAPaneSaysWhereItIsInHerdr(t *testing.T) {
 	fake := startFakeHerdr(t, home)
 	fake.setAgent("w2:p1", CodingAgentKindClaude, "idle", "", readHerdrFixture(t, "claude-idle"))
 	fake.setAgent("w2:p2", CodingAgentKindCodex, "idle", "", readHerdrFixture(t, "claude-idle"))
-	fake.mutex.Lock()
-	fake.agents[0]["workspace_id"], fake.agents[0]["tab_id"] = "w2", "w2:t1"
-	fake.agents[1]["workspace_id"], fake.agents[1]["tab_id"] = "w2", "w2:t2"
-	fake.workspaces = []map[string]any{
-		{"workspace_id": "w2", "label": "website", "number": 2, "tab_count": 2, "focused": true, "active_tab_id": "w2:t1"},
-	}
-	fake.tabs = []map[string]any{
-		{"tab_id": "w2:t1", "workspace_id": "w2", "label": "docs", "number": 1, "focused": true},
-		{"tab_id": "w2:t2", "workspace_id": "w2", "label": "api", "number": 2, "focused": false},
-	}
-	fake.mutex.Unlock()
+	func() {
+		fake.mutex.Lock()
+		defer fake.mutex.Unlock()
+		fake.agents[0]["workspace_id"], fake.agents[0]["tab_id"] = "w2", "w2:t1"
+		fake.agents[1]["workspace_id"], fake.agents[1]["tab_id"] = "w2", "w2:t2"
+		fake.workspaces = []map[string]any{
+			{"workspace_id": "w2", "label": "website", "number": 2, "tab_count": 2, "focused": true, "active_tab_id": "w2:t1"},
+		}
+		fake.tabs = []map[string]any{
+			{"tab_id": "w2:t1", "workspace_id": "w2", "label": "docs", "number": 1, "focused": true},
+			{"tab_id": "w2:t2", "workspace_id": "w2", "label": "api", "number": 2, "focused": false},
+		}
+	}()
 	placed := map[string]*HerdrSession{}
 	for _, session := range listForTest(t, NewHerdr(home)) {
 		placed[session.PaneID] = session
@@ -999,9 +1021,11 @@ func TestAPaneSaysWhereItIsInHerdr(t *testing.T) {
 		t.Errorf("the tab behind it: %+v", second)
 	}
 	// An older herdr marks the active tab through its workspace only.
-	fake.mutex.Lock()
-	delete(fake.tabs[0], "focused")
-	fake.mutex.Unlock()
+	func() {
+		fake.mutex.Lock()
+		defer fake.mutex.Unlock()
+		delete(fake.tabs[0], "focused")
+	}()
 	for _, session := range listForTest(t, NewHerdr(home)) {
 		if session.PaneID == "w2:p1" && !session.IsTabFocused {
 			t.Errorf("the workspace's active tab is not marked: %+v", session)
@@ -1014,15 +1038,17 @@ func TestFocusBringsASessionsTabForward(t *testing.T) {
 	fake := startFakeHerdr(t, home)
 	fake.setAgent("w2:p1", CodingAgentKindClaude, "idle", "", readHerdrFixture(t, "claude-idle"))
 	fake.setAgent("w2:p2", CodingAgentKindClaude, "idle", "", readHerdrFixture(t, "claude-idle"))
-	fake.mutex.Lock()
-	fake.agents[0]["workspace_id"], fake.agents[0]["tab_id"] = "w2", "w2:t1"
-	fake.agents[1]["workspace_id"], fake.agents[1]["tab_id"] = "w2", "w2:t2"
-	fake.workspaces = []map[string]any{{"workspace_id": "w2", "label": "website", "tab_count": 2, "focused": true, "active_tab_id": "w2:t1"}}
-	fake.tabs = []map[string]any{
-		{"tab_id": "w2:t1", "workspace_id": "w2", "label": "docs", "number": 1, "focused": true},
-		{"tab_id": "w2:t2", "workspace_id": "w2", "label": "api", "number": 2, "focused": false},
-	}
-	fake.mutex.Unlock()
+	func() {
+		fake.mutex.Lock()
+		defer fake.mutex.Unlock()
+		fake.agents[0]["workspace_id"], fake.agents[0]["tab_id"] = "w2", "w2:t1"
+		fake.agents[1]["workspace_id"], fake.agents[1]["tab_id"] = "w2", "w2:t2"
+		fake.workspaces = []map[string]any{{"workspace_id": "w2", "label": "website", "tab_count": 2, "focused": true, "active_tab_id": "w2:t1"}}
+		fake.tabs = []map[string]any{
+			{"tab_id": "w2:t1", "workspace_id": "w2", "label": "docs", "number": 1, "focused": true},
+			{"tab_id": "w2:t2", "workspace_id": "w2", "label": "api", "number": 2, "focused": false},
+		}
+	}()
 	herdr := NewHerdr(home)
 	if _, err := RunHerdr(context.Background(), herdr, "herdr_focus", &HerdrArguments{}); err == nil {
 		t.Error("focus without a pane")
@@ -1034,9 +1060,12 @@ func TestFocusBringsASessionsTabForward(t *testing.T) {
 	if session := focused.(*HerdrSession); session.PaneID != "w2:p2" || !session.IsTabFocused {
 		t.Errorf("%+v", session)
 	}
-	fake.mutex.Lock()
-	created := slices.Clone(fake.created)
-	fake.mutex.Unlock()
+	var created []string
+	func() {
+		fake.mutex.Lock()
+		defer fake.mutex.Unlock()
+		created = slices.Clone(fake.created)
+	}()
 	if !slices.Equal(created, []string{"focus w2:p2"}) {
 		t.Errorf("did %q", created)
 	}
@@ -1050,14 +1079,16 @@ func TestOpenBesideAPaneUsesItsWorkspaceDirectoryAndAgent(t *testing.T) {
 		t.Fatal(err)
 	}
 	fake.setAgent("w2:p1", CodingAgentKindCodex, "idle", "", readHerdrFixture(t, "claude-idle"))
-	fake.mutex.Lock()
-	fake.agents[0]["workspace_id"], fake.agents[0]["tab_id"], fake.agents[0]["cwd"] = "w2", "w2:t1", directory
-	fake.workspaces = []map[string]any{{"workspace_id": "w2", "label": "unrelated", "tab_count": 1}}
-	fake.tabs = []map[string]any{{"tab_id": "w2:t1", "workspace_id": "w2", "label": "1"}}
-	fake.mutex.Unlock()
+	func() {
+		fake.mutex.Lock()
+		defer fake.mutex.Unlock()
+		fake.agents[0]["workspace_id"], fake.agents[0]["tab_id"], fake.agents[0]["cwd"] = "w2", "w2:t1", directory
+		fake.workspaces = []map[string]any{{"workspace_id": "w2", "label": "unrelated", "tab_count": 1}}
+		fake.tabs = []map[string]any{{"tab_id": "w2:t1", "workspace_id": "w2", "label": "1"}}
+	}()
 	herdr := NewHerdr(home)
 	ctx := context.Background()
-	if _, err := RunHerdr(ctx, herdr, "herdr_open", &HerdrArguments{PaneID: "w7:p9"}); err == nil || !strings.Contains(err.Error(), "open beside which pane? no coding agent") {
+	if _, err := RunHerdr(ctx, herdr, "herdr_open", &HerdrArguments{PaneID: "w7:p9"}); err == nil || !strings.Contains(errorprefix.ForPerson(err), "open beside which pane? no coding agent") {
 		t.Errorf("an unknown pane: %v", err)
 	}
 	opened, err := RunHerdr(ctx, herdr, "herdr_open", &HerdrArguments{PaneID: "w2:p1"})
@@ -1070,9 +1101,12 @@ func TestOpenBesideAPaneUsesItsWorkspaceDirectoryAndAgent(t *testing.T) {
 	if _, err := herdr.open(ctx, &HerdrArguments{PaneID: "w2:p1", Directory: home, CodingAgentKind: "claude"}); err != nil {
 		t.Fatal(err)
 	}
-	fake.mutex.Lock()
-	created := slices.Clone(fake.created)
-	fake.mutex.Unlock()
+	var created []string
+	func() {
+		fake.mutex.Lock()
+		defer fake.mutex.Unlock()
+		created = slices.Clone(fake.created)
+	}()
 	want := []string{"tab.create " + directory + " codex in w2", "start codex codex", "tab.create " + home + " claude-code in w2", "start claude claude-code"}
 	if !slices.Equal(created, want) {
 		t.Errorf("did %q, want %q", created, want)
@@ -1104,12 +1138,76 @@ func TestASessionIsOpenedInItsDirectoryAndClosedWhenIdle(t *testing.T) {
 	if _, err := RunHerdr(ctx, herdr, "herdr_close", &HerdrArguments{PaneID: "w9:p1"}); err != nil {
 		t.Fatal(err)
 	}
-	fake.mutex.Lock()
-	created := slices.Clone(fake.created)
-	fake.mutex.Unlock()
+	var created []string
+	func() {
+		fake.mutex.Lock()
+		defer fake.mutex.Unlock()
+		created = slices.Clone(fake.created)
+	}()
 	want := []string{"workspace.create " + directory + " Example Repo", "start codex example-repo", "close w9:p1"}
 	if !slices.Equal(created, want) {
 		t.Errorf("did %q, want %q", created, want)
+	}
+}
+
+func TestASessionAtWorkIsInterruptedOnce(t *testing.T) {
+	home := t.TempDir()
+	fake := startFakeHerdr(t, home)
+	fake.agents = []map[string]any{{"pane_id": "w1:p1", "agent": "claude", "agent_status": "idle", "terminal_title_stripped": "Oven", "state_change_seq": 1, "agent_session": map[string]any{"value": "session-1"}}}
+	fake.screens["w1:p1"] = "Baking (12s, esc to interrupt)\n> "
+	events := filepath.Join(home, hookEventsPath)
+	if err := os.MkdirAll(filepath.Dir(events), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(events, fmt.Appendf(nil, `{"hookEventName":"PreToolUse","sessionId":"session-1","reportedAt":%d}`+"\n", time.Now().Unix()), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	herdr := NewHerdr(home)
+	fake.afterKeys = func(paneId string, _ []string) { fake.screens[paneId] = "Interrupted. What next?\n> " }
+	seen, err := herdr.session(t.Context(), "w1:p1")
+	if err != nil || seen.CurrentTurnID == "" {
+		t.Fatalf("missing turn: %+v, %v", seen, err)
+	}
+	stopped, err := RunHerdr(t.Context(), herdr, "herdr_interrupt", &HerdrArguments{PaneID: "w1:p1", ExpectedTurnID: seen.CurrentTurnID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if session := stopped.(*HerdrSession); session.HerdrSessionState != HerdrSessionStateIdle {
+		t.Errorf("it stopped, whatever the hook said before: %+v", session)
+	}
+	if _, err := RunHerdr(t.Context(), herdr, "herdr_interrupt", &HerdrArguments{PaneID: "w1:p1"}); err == nil {
+		t.Error("an idle session was interrupted")
+	}
+	fake.mutex.Lock()
+	defer fake.mutex.Unlock()
+	if !slices.Equal(fake.pressed, []string{"esc"}) {
+		t.Errorf("pressed %q", fake.pressed)
+	}
+}
+
+func TestKeysArePressedWhateverTheSessionDoes(t *testing.T) {
+	home := t.TempDir()
+	fake := startFakeHerdr(t, home)
+	fake.agents = []map[string]any{{"pane_id": "w1:p1", "agent": "claude", "agent_status": "idle", "terminal_title_stripped": "Oven"}}
+	fake.screens["w1:p1"] = "Pick a tray"
+	fake.afterKeys = func(paneId string, _ []string) { fake.screens[paneId] = "Tray two" }
+	herdr := NewHerdr(home)
+	pressed, err := RunHerdr(t.Context(), herdr, "herdr_press", &HerdrArguments{PaneID: "w1:p1", KeyNames: []string{"Down", " Shift-Tab", "Ctrl+C", "A", "-"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if screen := pressed.(*HerdrScreenResult); screen.ScreenText != "Tray two" {
+		t.Errorf("the screen after them: %q", screen.ScreenText)
+	}
+	for _, refused := range [][]string{nil, slices.Repeat([]string{"up"}, herdrMostKeys+1)} {
+		if _, err := RunHerdr(t.Context(), herdr, "herdr_press", &HerdrArguments{PaneID: "w1:p1", KeyNames: refused}); err == nil {
+			t.Errorf("%d keys were pressed", len(refused))
+		}
+	}
+	fake.mutex.Lock()
+	defer fake.mutex.Unlock()
+	if !slices.Equal(fake.pressed, []string{"down shift+tab ctrl+c A -"}) {
+		t.Errorf("pressed %q", fake.pressed)
 	}
 }
 
@@ -1125,39 +1223,50 @@ func TestAPaneIsStartedOnceItsShellIsUpAndClosedWhenItNeverIs(t *testing.T) {
 	t.Cleanup(func() { herdrStartEvery = before })
 	herdr := NewHerdr(home)
 	ctx := context.Background()
-	fake.mutex.Lock()
-	fake.startRefusals = []string{"agent_pane_busy", "agent_pane_busy"}
-	fake.mutex.Unlock()
+	func() {
+		fake.mutex.Lock()
+		defer fake.mutex.Unlock()
+		fake.startRefusals = []string{"agent_pane_busy", "agent_pane_busy"}
+	}()
 	if _, err := RunHerdr(ctx, herdr, "herdr_open", &HerdrArguments{Directory: directory, CodingAgentKind: "claude"}); err != nil {
 		t.Fatal(err)
 	}
-	fake.mutex.Lock()
-	fake.agents = nil
-	fake.created = nil
-	fake.startRefusals = []string{"agent_missing"}
-	fake.mutex.Unlock()
+	func() {
+		fake.mutex.Lock()
+		defer fake.mutex.Unlock()
+		fake.agents = nil
+		fake.created = nil
+		fake.startRefusals = []string{"agent_missing"}
+	}()
 	if _, err := RunHerdr(ctx, herdr, "herdr_open", &HerdrArguments{Directory: directory, CodingAgentKind: "claude"}); err == nil {
 		t.Error("an agent that was refused was said to be open")
 	}
-	fake.mutex.Lock()
-	created := slices.Clone(fake.created)
-	fake.mutex.Unlock()
+	var created []string
+	func() {
+		fake.mutex.Lock()
+		defer fake.mutex.Unlock()
+		created = slices.Clone(fake.created)
+	}()
 	want := []string{"workspace.create " + directory + " example", "refused agent_missing", "close w9:p1"}
 	if !slices.Equal(created, want) {
 		t.Errorf("did %q, want %q", created, want)
 	}
 	// In the directory's workspace, a tab named as its agent is.
-	fake.mutex.Lock()
-	fake.created = nil
-	fake.workspaces = []map[string]any{{"workspace_id": "w9", "label": "example", "tab_count": 1}}
-	fake.agents = []map[string]any{{"pane_id": "w9:p0", "agent": "claude", "agent_status": "idle", "name": "claude-code"}}
-	fake.mutex.Unlock()
+	func() {
+		fake.mutex.Lock()
+		defer fake.mutex.Unlock()
+		fake.created = nil
+		fake.workspaces = []map[string]any{{"workspace_id": "w9", "label": "example", "tab_count": 1}}
+		fake.agents = []map[string]any{{"pane_id": "w9:p0", "agent": "claude", "agent_status": "idle", "name": "claude-code"}}
+	}()
 	if _, err := RunHerdr(ctx, herdr, "herdr_open", &HerdrArguments{Directory: directory, CodingAgentKind: "claude"}); err != nil {
 		t.Fatal(err)
 	}
-	fake.mutex.Lock()
-	created = slices.Clone(fake.created)
-	fake.mutex.Unlock()
+	func() {
+		fake.mutex.Lock()
+		defer fake.mutex.Unlock()
+		created = slices.Clone(fake.created)
+	}()
 	want = []string{"tab.create " + directory + " claude-code-2 in w9", "start claude claude-code-2"}
 	if !slices.Equal(created, want) {
 		t.Errorf("did %q, want %q", created, want)
@@ -1182,11 +1291,13 @@ func TestEveryHerdrActionReachesHerdr(t *testing.T) {
 func TestAScreenKeepsItsColorsAndNothingElse(t *testing.T) {
 	home := t.TempDir()
 	fake := startFakeHerdr(t, home)
-	fake.mutex.Lock()
-	fake.agents = []map[string]any{{"pane_id": "w9:p1", "agent": "claude", "agent_status": "idle", "name": "claude-code"}}
-	fake.screens["w9:p1"] = "red\nplain"
-	fake.coloredScreens["w9:p1"] = "\x1b[38;2;220;40;40mred\x1b[0m\r\n\x1b]0;a title\x07\x1b[2J\x1b[1;1Hplain\x1b[1m!\x1b[22m"
-	fake.mutex.Unlock()
+	func() {
+		fake.mutex.Lock()
+		defer fake.mutex.Unlock()
+		fake.agents = []map[string]any{{"pane_id": "w9:p1", "agent": "claude", "agent_status": "idle", "name": "claude-code"}}
+		fake.screens["w9:p1"] = "red\nplain"
+		fake.coloredScreens["w9:p1"] = "\x1b[38;2;220;40;40mred\x1b[0m\r\n\x1b]0;a title\x07\x1b[2J\x1b[1;1Hplain\x1b[1m!\x1b[22m"
+	}()
 	herdr := NewHerdr(home)
 	colored, err := RunHerdr(context.Background(), herdr, "herdr_screen", &HerdrArguments{PaneID: "w9:p1", ShouldKeepColor: true})
 	if err != nil {
@@ -1745,9 +1856,11 @@ func TestCodexKeepsItsTurnsWhenAnotherPaneOpensInItsDirectory(t *testing.T) {
 	}
 
 	fake.setAgent("w2:p1", CodingAgentKindCodex, "idle", "", "")
-	fake.mutex.Lock()
-	fake.processes["w2:p1"] = codexProcess(300, "/work/example")
-	fake.mutex.Unlock()
+	func() {
+		fake.mutex.Lock()
+		defer fake.mutex.Unlock()
+		fake.processes["w2:p1"] = codexProcess(300, "/work/example")
+	}()
 	writeCodexSession(t, home, "session-second", startedAt.Add(time.Second), nil)
 	if read, err := readTurnsForTest(t, herdr, "w1:p1"); err != nil || read.HerdrSession.CodingSessionID != "session-first" {
 		t.Fatalf("original pane lost its session: %+v, error %v", read, err)
@@ -1756,9 +1869,11 @@ func TestCodexKeepsItsTurnsWhenAnotherPaneOpensInItsDirectory(t *testing.T) {
 		t.Fatal("unidentified pane was given a transcript")
 	}
 
-	fake.mutex.Lock()
-	fake.processes["w1:p1"] = codexProcess(400, "/work/example")
-	fake.mutex.Unlock()
+	func() {
+		fake.mutex.Lock()
+		defer fake.mutex.Unlock()
+		fake.processes["w1:p1"] = codexProcess(400, "/work/example")
+	}()
 	if _, err := readTurnsForTest(t, herdr, "w1:p1"); err == nil {
 		t.Fatal("replacement process inherited the original history")
 	}
@@ -1818,9 +1933,58 @@ func TestOpenPrefersFolderThenWorkspaceNameThenAnotherClone(t *testing.T) {
 	}
 	check(agents, "folder")
 	check(agents[:1], "named")
-	fake.mutex.Lock()
-	fake.workspaces = nil
-	fake.mutex.Unlock()
+	func() {
+		fake.mutex.Lock()
+		defer fake.mutex.Unlock()
+		fake.workspaces = nil
+	}()
 	check(agents[:1], "clone")
 	check(nil, "")
+}
+
+func TestInterruptRefusesTheNextTurn(t *testing.T) {
+	home := t.TempDir()
+	fake := startFakeHerdr(t, home)
+	fake.setAgent("w1:p1", "claude", "working", "session-1", "Baking (esc to interrupt)")
+	herdr := NewHerdr(home)
+	before, err := herdr.session(t.Context(), "w1:p1")
+	if err != nil || before.CurrentTurnID == "" {
+		t.Fatalf("missing turn: %+v, %v", before, err)
+	}
+	fake.setAgent("w1:p1", "claude", "idle", "session-1", "> ")
+	fake.setAgent("w1:p1", "claude", "working", "session-1", "Mixing (esc to interrupt)")
+	arguments := HerdrArguments{PaneID: before.PaneID, ExpectedTurnID: before.CurrentTurnID}
+	if _, err := RunHerdr(t.Context(), herdr, "herdr_interrupt", &arguments); err == nil {
+		t.Error("interrupted a later turn")
+	}
+	fake.mutex.Lock()
+	defer fake.mutex.Unlock()
+	if len(fake.pressed) != 0 {
+		t.Fatalf("pressed %q", fake.pressed)
+	}
+}
+
+func TestInterruptChecksTheCodexTurnInTheSamePane(t *testing.T) {
+	home := t.TempDir()
+	fake := startFakeHerdr(t, home)
+	fake.setAgent("w1:p1", CodingAgentKindCodex, "working", "0000-aaaa", "Working (esc to interrupt)")
+	first := `{"type":"event_msg","payload":{"type":"task_started","turn_id":"first"}}` + "\n"
+	writeCodexHistory(t, home, "0000-aaaa", first)
+	herdr := NewHerdr(home)
+	seen := listForTest(t, herdr)[0]
+	if seen.CurrentTurnID == "" {
+		t.Fatal("no turn to interrupt")
+	}
+	writeCodexHistory(t, home, "0000-aaaa", first+`{"type":"event_msg","payload":{"type":"task_complete","turn_id":"first"}}
+{"type":"event_msg","payload":{"type":"task_started","turn_id":"second"}}
+`)
+	if err := herdr.checkInterrupt(t.Context(), seen, seen.CurrentTurnID); err == nil {
+		t.Fatal("accepted another turn during the final check")
+	}
+	if _, err := RunHerdr(t.Context(), herdr, "herdr_interrupt", &HerdrArguments{PaneID: seen.PaneID, ExpectedTurnID: seen.CurrentTurnID}); err == nil {
+		t.Fatal("interrupted the next turn")
+	}
+	if pressed, _, _ := fake.recorded(); len(pressed) > 0 {
+		t.Fatalf("pressed %q", pressed)
+	}
 }

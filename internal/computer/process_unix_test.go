@@ -29,7 +29,7 @@ func TestARequestEndsWithItsConnection(t *testing.T) {
 
 	started := filepath.Join(root, "started")
 	encoded, _ := json.Marshal(ShellArguments{Command: "echo $$ > starting && mv starting started && exec sleep 10", Timeout: 60})
-	connection.incoming <- message{Type: "act", ID: 1, Action: "shell", Args: encoded}
+	connection.incoming <- message{Type: "act", ID: 1, Action: "shell", Arguments: encoded}
 	waitForFile(t, started)
 	processIdBytes, err := os.ReadFile(started)
 	if err != nil {

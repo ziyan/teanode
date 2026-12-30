@@ -53,11 +53,14 @@ func TestSummarizeThroughTheWorker(t *testing.T) {
 				prompt = message.Content
 			}
 		}
-		mutex.Lock()
-		prompts = append(prompts, prompt)
-		calls++
-		numbered := calls
-		mutex.Unlock()
+		var numbered int
+		func() {
+			mutex.Lock()
+			defer mutex.Unlock()
+			prompts = append(prompts, prompt)
+			calls++
+			numbered = calls
+		}()
 		_, _ = fmt.Fprintf(writer,
 			"data: {\"id\":\"s1\",\"model\":\"m\",\"choices\":[{\"delta\":{\"content\":\"Summary number %d.\"},\"finish_reason\":\"stop\"}],\"usage\":{\"prompt_tokens\":50,\"completion_tokens\":10}}\n\ndata: [DONE]\n\n",
 			numbered)

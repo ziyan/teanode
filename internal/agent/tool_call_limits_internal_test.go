@@ -17,9 +17,11 @@ func TestCallAllowanceHoldsUnderConcurrentCalls(t *testing.T) {
 		go func() {
 			defer group.Done()
 			if run.takeCallAllowance("web_search") {
-				mutex.Lock()
-				allowed++
-				mutex.Unlock()
+				func() {
+					mutex.Lock()
+					defer mutex.Unlock()
+					allowed++
+				}()
 			}
 		}()
 	}

@@ -68,17 +68,20 @@ func stuckWorld(t *testing.T, database db.Database, answer func(request *stuckRe
 			_, _ = writer.Write([]byte(`{"choices":[{"message":{"role":"assistant","content":"{}"},"finish_reason":"stop"}],"usage":{}}`))
 			return
 		}
-		mutex.Lock()
-		var wire struct {
-			Messages []json.RawMessage `json:"messages"`
-		}
-		if err := json.Unmarshal(raw, &wire); err != nil {
-			t.Error(err)
-		}
-		body.rawMessages = wire.Messages
-		asked = append(asked, body)
-		said := answer(body)
-		mutex.Unlock()
+		var said string
+		func() {
+			mutex.Lock()
+			defer mutex.Unlock()
+			var wire struct {
+				Messages []json.RawMessage `json:"messages"`
+			}
+			if err := json.Unmarshal(raw, &wire); err != nil {
+				t.Error(err)
+			}
+			body.rawMessages = wire.Messages
+			asked = append(asked, body)
+			said = answer(body)
+		}()
 		writer.Header().Set("Content-Type", "text/event-stream")
 		_, _ = writer.Write([]byte("data: " + said + "\n\ndata: [DONE]\n\n"))
 	}))

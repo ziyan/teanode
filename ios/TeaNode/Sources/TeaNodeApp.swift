@@ -769,6 +769,7 @@ struct SettingsForm: View {
             #if DEBUG
                 .navigationDestination(isPresented: $isShowingDemoScreen) { demoScreen }
                 .onAppear {
+                    guard DemoServer.tab == "settings" else { return }
                     // `-TeaNodeScreen settings-sign-out`: the sign-out confirmation open, to show where it points.
                     // `settings-photo-backup-other-account`: the Photo backup row as it reads when backup is on for another account.
                     // `app-update`: the About section, with the row that installs the update.

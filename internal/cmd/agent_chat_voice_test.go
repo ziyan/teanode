@@ -107,21 +107,25 @@ func TestSendingAVoiceMessageFromTheCommandLine(test *testing.T) {
 	if err := run("--conversation", "c1", "--voice-message", recordingPath); err != nil {
 		test.Fatal(err)
 	}
-	lock.Lock()
-	if uploadedQuery != api.AgentAttachmentVoiceMessageParameter+"=true" {
-		test.Errorf("the recording was uploaded with %q", uploadedQuery)
-	}
-	if !strings.Contains(asked, `"voiceMessageAttachmentId":"voice-file"`) || !strings.Contains(asked, `"message":""`) || !strings.Contains(asked, `"conversationId":"c1"`) {
-		test.Errorf("the server was asked %s", asked)
-	}
-	lock.Unlock()
+	func() {
+		lock.Lock()
+		defer lock.Unlock()
+		if uploadedQuery != api.AgentAttachmentVoiceMessageParameter+"=true" {
+			test.Errorf("the recording was uploaded with %q", uploadedQuery)
+		}
+		if !strings.Contains(asked, `"voiceMessageAttachmentId":"voice-file"`) || !strings.Contains(asked, `"message":""`) || !strings.Contains(asked, `"conversationId":"c1"`) {
+			test.Errorf("the server was asked %s", asked)
+		}
+	}()
 	if written.String() != "sent in c1\n" {
 		test.Errorf("the command printed %q", written.String())
 	}
 
-	lock.Lock()
-	uploads = 0
-	lock.Unlock()
+	func() {
+		lock.Lock()
+		defer lock.Unlock()
+		uploads = 0
+	}()
 	for name, arguments := range map[string][]string{
 		"a message":      {"--conversation", "c1", "--voice-message", recordingPath, "hello"},
 		"a file":         {"--conversation", "c1", "--voice-message", recordingPath, "--attach", recordingPath},

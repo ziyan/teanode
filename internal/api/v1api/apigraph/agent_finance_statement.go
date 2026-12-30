@@ -12,6 +12,7 @@ import (
 	"github.com/ziyan/teanode/internal/finance"
 	"github.com/ziyan/teanode/internal/finance/ofx"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // Imported statements: the finance source that holds the accounts of OFX
@@ -84,11 +85,11 @@ func (self *graph) ReadStatement(ctx context.Context, arguments ReadStatementArg
 	if attachment == nil || attachment.AgentID != found.ID {
 		return nil, api.ErrNotFound
 	}
-	isPDF := agent.IsPDFAttachment(attachment)
-	if !isPDF && !agent.IsImageAttachment(attachment.ContentType) {
+	isPdf := agent.IsPDFAttachment(attachment)
+	if !isPdf && !agent.IsImageAttachment(attachment.ContentType) {
 		return nil, fmt.Errorf("%w: %s is not a picture or a PDF; an OFX file is imported with importStatement", api.ErrInvalidArguments, attachment.Name)
 	}
-	if isPDF && !agent.CanReadPDFs() {
+	if isPdf && !agent.CanReadPDFs() {
 		return nil, fmt.Errorf("%w: this server cannot read PDFs, so upload a screenshot or a photo of %s", api.ErrInvalidArguments, attachment.Name)
 	}
 	job, err := worker.QueueStatementReading(self.transaction(ctx), found.ID, attachment.ID)
@@ -434,7 +435,7 @@ func transactionRowsPreviewView(check *finance.TransactionRowsCheck, plan *finan
 // it.
 func transactionRowsError(err error) error {
 	if errors.Is(err, finance.ErrTransactionRowsRefused) {
-		return fmt.Errorf("%w: %s", api.ErrInvalidArguments, err)
+		return fmt.Errorf("%w: %s", api.ErrInvalidArguments, errorprefix.ForPerson(err))
 	}
 	return err
 }
@@ -497,7 +498,7 @@ func (self *graph) ImportTransactions(ctx context.Context, arguments ImportTrans
 // says it.
 func statementAccountError(err error) error {
 	if errors.Is(err, agent.ErrNotStatementAccount) {
-		return fmt.Errorf("%w: %s", api.ErrInvalidArguments, err)
+		return fmt.Errorf("%w: %s", api.ErrInvalidArguments, errorprefix.ForPerson(err))
 	}
 	return financeError(err)
 }

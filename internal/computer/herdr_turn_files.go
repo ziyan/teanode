@@ -136,11 +136,11 @@ func (self *herdrFileReference) encoded() string {
 func decodeHerdrFileReference(text string) (*herdrFileReference, error) {
 	data, err := base64.RawURLEncoding.DecodeString(strings.TrimSpace(text))
 	if err != nil {
-		return nil, errors.New("the file reference is not one a read gave")
+		return nil, errors.New("computer: the file reference is not one a read gave")
 	}
 	var reference herdrFileReference
 	if err := json.Unmarshal(data, &reference); err != nil {
-		return nil, errors.New("the file reference is not one a read gave")
+		return nil, errors.New("computer: the file reference is not one a read gave")
 	}
 	return &reference, nil
 }
@@ -315,24 +315,24 @@ func isPrivatePath(path string) bool {
 // path is followed through links, and where it leads is held to the same.
 func diskFileAt(path string) (os.FileInfo, error) {
 	if path == "" || isPrivatePath(path) {
-		return nil, errors.New("not a file that is shown")
+		return nil, errors.New("computer: not a file that is shown")
 	}
 	real, err := filepath.EvalSymlinks(path)
 	if err != nil {
 		return nil, err
 	}
 	if isPrivatePath(real) {
-		return nil, errors.New("not a file that is shown")
+		return nil, errors.New("computer: not a file that is shown")
 	}
 	info, err := os.Stat(real)
 	if err != nil {
 		return nil, err
 	}
 	if !info.Mode().IsRegular() || info.Size() == 0 {
-		return nil, errors.New("not a file")
+		return nil, errors.New("computer: not a file")
 	}
 	if info.Size() > herdrTurnFileMostBytes {
-		return nil, fmt.Errorf("the file is %d MB, more than the %d MB shown", info.Size()>>20, herdrTurnFileMostBytes>>20)
+		return nil, fmt.Errorf("computer: the file is %d MB, more than the %d MB shown", info.Size()>>20, herdrTurnFileMostBytes>>20)
 	}
 	return info, nil
 }
@@ -412,7 +412,7 @@ func (self *Herdr) file(ctx context.Context, arguments *HerdrArguments) (*HerdrF
 	case herdrReferenceKindSent:
 		result, err = self.sentFile(reference)
 	default:
-		err = errors.New("the file reference is not one a read gave")
+		err = errors.New("computer: the file reference is not one a read gave")
 	}
 	if err != nil {
 		return nil, err
@@ -425,7 +425,7 @@ func (self *Herdr) file(ctx context.Context, arguments *HerdrArguments) (*HerdrF
 
 // errHistoryMoved is a reference to a line the history no longer has where
 // it was.
-var errHistoryMoved = errors.New("the session's history has changed since it was read; read it again")
+var errHistoryMoved = errors.New("computer: the session's history has changed since it was read; read it again")
 
 // historyLine is the line of a session's history a reference names, after
 // its hash is checked.
@@ -473,7 +473,7 @@ func (self *Herdr) historyPicture(session *HerdrSession, reference *herdrFileRef
 			}
 			content, err := base64.StdEncoding.DecodeString(held.base64Text)
 			if err != nil {
-				return nil, errors.New("the picture in the session's history could not be read")
+				return nil, errors.New("computer: the picture in the session's history could not be read")
 			}
 			return &HerdrFileResult{
 				FileName: fmt.Sprintf("picture-%d", held.pictureNumber), FileContentType: held.mediaType,
@@ -500,7 +500,7 @@ func (self *Herdr) namedFile(session *HerdrSession, reference *herdrFileReferenc
 		}
 	}
 	if contentType == "" {
-		return nil, errors.New("the session does not name that file")
+		return nil, errors.New("computer: the session does not name that file")
 	}
 	return readDiskFile(reference.FilePath, contentType)
 }
@@ -511,10 +511,10 @@ func (self *Herdr) sentFile(reference *herdrFileReference) (*HerdrFileResult, er
 	root := filepath.Join(self.home, herdrSentFilesPath)
 	relative, err := filepath.Rel(root, filepath.Clean(reference.FilePath))
 	if err != nil || relative == "." || strings.HasPrefix(relative, "..") {
-		return nil, errors.New("not a file sent to the session")
+		return nil, errors.New("computer: not a file sent to the session")
 	}
 	if info, err := os.Lstat(reference.FilePath); err != nil || !info.Mode().IsRegular() {
-		return nil, errors.New("the file sent to the session is gone")
+		return nil, errors.New("computer: the file sent to the session is gone")
 	}
 	contentType := contentTypeOfPath(reference.FilePath, true)
 	if contentType == "" {
@@ -525,11 +525,11 @@ func (self *Herdr) sentFile(reference *herdrFileReference) (*HerdrFileResult, er
 
 func readDiskFile(path, contentType string) (*HerdrFileResult, error) {
 	if _, err := diskFileAt(path); err != nil {
-		return nil, fmt.Errorf("%s cannot be read: %w", filepath.Base(path), err)
+		return nil, fmt.Errorf("computer: %s cannot be read: %w", filepath.Base(path), err)
 	}
 	content, err := os.ReadFile(path)
 	if err != nil {
-		return nil, fmt.Errorf("%s cannot be read: %w", filepath.Base(path), err)
+		return nil, fmt.Errorf("computer: %s cannot be read: %w", filepath.Base(path), err)
 	}
 	if contentType == "" {
 		contentType = "application/octet-stream"
@@ -541,7 +541,7 @@ func readDiskFile(path, contentType string) (*HerdrFileResult, error) {
 // herdrThumbnailPixels on its longer side.
 func thumbnailOf(result *HerdrFileResult) (*HerdrFileResult, error) {
 	if !picture.IsDecodable(result.FileContentType) {
-		return nil, errors.New("there is no preview of a file that is not a picture")
+		return nil, errors.New("computer: there is no preview of a file that is not a picture")
 	}
 	decoded, err := picture.Decode(result.FileContent)
 	if err != nil {

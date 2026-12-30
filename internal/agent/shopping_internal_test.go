@@ -216,15 +216,15 @@ func (self *inventedShoppingPictureSources) SearchImages(ctx context.Context, qu
 	return self.images, nil
 }
 
-func (self *inventedShoppingPictureSources) PagePictureURL(ctx context.Context, pageURL string) (string, error) {
-	if pictureURL, isThere := self.pagePictures[pageURL]; isThere {
-		return pictureURL, nil
+func (self *inventedShoppingPictureSources) PagePictureURL(ctx context.Context, pageUrl string) (string, error) {
+	if pictureUrl, isThere := self.pagePictures[pageUrl]; isThere {
+		return pictureUrl, nil
 	}
 	return "", errors.New("the page refused the request")
 }
 
-func (self *inventedShoppingPictureSources) FetchPicture(ctx context.Context, pictureURL string) (*linkpreview.Image, error) {
-	if !self.pictures[pictureURL] {
+func (self *inventedShoppingPictureSources) FetchPicture(ctx context.Context, pictureUrl string) (*linkpreview.Image, error) {
+	if !self.pictures[pictureUrl] {
 		return nil, errors.New("no such picture")
 	}
 	var encoded bytes.Buffer

@@ -19,8 +19,8 @@ import (
 // may use the agent, and cora may not.
 type financeShareWorld struct {
 	*healthWorld
-	checkingID string
-	cardID     string
+	checkingId string
+	cardId     string
 }
 
 func newFinanceShareWorld(t *testing.T) *financeShareWorld {
@@ -37,13 +37,13 @@ func newFinanceShareWorld(t *testing.T) *financeShareWorld {
 			}
 		}
 	})
-	world.checkingID, world.cardID = seedFinance(t, world.database, world.ada)
+	world.checkingId, world.cardId = seedFinance(t, world.database, world.ada)
 	return world
 }
 
 // seedFinance gives a person an agent that is on, a checking account with two
 // transactions and a credit card, and says the two accounts' identifiers.
-func seedFinance(t *testing.T, database db.Database, owner *models.User) (checkingID, cardID string) {
+func seedFinance(t *testing.T, database db.Database, owner *models.User) (checkingId, cardId string) {
 	t.Helper()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
 		agent, err := tx.EnsureAgent(owner.ID)
@@ -90,13 +90,13 @@ func seedFinance(t *testing.T, database db.Database, owner *models.User) (checki
 		}
 		for _, account := range accounts {
 			if account.AccountName == "Everyday Checking" {
-				checkingID = account.ID
+				checkingId = account.ID
 			} else {
-				cardID = account.ID
+				cardId = account.ID
 			}
 		}
 	})
-	return checkingID, cardID
+	return checkingId, cardId
 }
 
 const (
@@ -147,16 +147,16 @@ func TestFinanceShareLevelsOverTheAPI(t *testing.T) {
 		t.Fatalf("before any share: %v", listed)
 	}
 	for name, query := range map[string]string{"spending": sharedSpendingQuery, "transactions": sharedTransactionsQuery} {
-		if message := world.refusal(t, world.ben, query, map[string]any{"financeAccountId": world.checkingID}); !strings.Contains(strings.ToLower(message), "not found") {
+		if message := world.refusal(t, world.ben, query, map[string]any{"financeAccountId": world.checkingId}); !strings.Contains(strings.ToLower(message), "not found") {
 			t.Errorf("%s before any share: %q", name, message)
 		}
 	}
 
-	shared := world.shareAsTap(t, world.checkingID, world.ben.ID, nil, "balance")
+	shared := world.shareAsTap(t, world.checkingId, world.ben.ID, nil, "balance")
 	if shared["accountName"] != "Everyday Checking" || shared["accountMask"] != "0001" || shared["granteeUsername"] != world.ben.Username || shared["financeShareLevel"] != "balance" {
 		t.Fatalf("the share says which account and who: %v", shared)
 	}
-	world.shareAsTap(t, world.cardID, nil, world.home, "balance")
+	world.shareAsTap(t, world.cardId, nil, world.home, "balance")
 
 	listed := world.run(t, world.ben, sharedAccountsQuery, nil)["ListSharedFinanceAccounts"].([]any)
 	if len(listed) != 2 {
@@ -185,13 +185,13 @@ func TestFinanceShareLevelsOverTheAPI(t *testing.T) {
 
 	// Spending and transactions are not at the balance level.
 	for name, query := range map[string]string{"spending": sharedSpendingQuery, "transactions": sharedTransactionsQuery} {
-		if message := world.refusal(t, world.ben, query, map[string]any{"financeAccountId": world.checkingID}); !strings.Contains(strings.ToLower(message), "not found") {
+		if message := world.refusal(t, world.ben, query, map[string]any{"financeAccountId": world.checkingId}); !strings.Contains(strings.ToLower(message), "not found") {
 			t.Errorf("%s at the balance level: %q", name, message)
 		}
 	}
 
-	world.shareAsTap(t, world.checkingID, world.ben.ID, nil, "spending")
-	spending := world.run(t, world.ben, sharedSpendingQuery, map[string]any{"financeAccountId": world.checkingID})["ListSharedFinanceSpending"].([]any)
+	world.shareAsTap(t, world.checkingId, world.ben.ID, nil, "spending")
+	spending := world.run(t, world.ben, sharedSpendingQuery, map[string]any{"financeAccountId": world.checkingId})["ListSharedFinanceSpending"].([]any)
 	if len(spending) != 1 {
 		t.Fatalf("the months: %v", spending)
 	}
@@ -199,21 +199,21 @@ func TestFinanceShareLevelsOverTheAPI(t *testing.T) {
 		row["moneyIn"] != "2500.0000" || row["spendingCategoryName"] != "" || row["financeTransactionCount"] != float64(2) {
 		t.Errorf("a month of uncategorized transactions: %v", row)
 	}
-	if message := world.refusal(t, world.ben, sharedTransactionsQuery, map[string]any{"financeAccountId": world.checkingID}); !strings.Contains(strings.ToLower(message), "not found") {
+	if message := world.refusal(t, world.ben, sharedTransactionsQuery, map[string]any{"financeAccountId": world.checkingId}); !strings.Contains(strings.ToLower(message), "not found") {
 		t.Errorf("transactions at the spending level: %q", message)
 	}
 	// A card, shared at balance, is not read for spending.
-	if message := world.refusal(t, world.ben, sharedSpendingQuery, map[string]any{"financeAccountId": world.cardID}); !strings.Contains(strings.ToLower(message), "not found") {
+	if message := world.refusal(t, world.ben, sharedSpendingQuery, map[string]any{"financeAccountId": world.cardId}); !strings.Contains(strings.ToLower(message), "not found") {
 		t.Errorf("spending of the card at the balance level: %q", message)
 	}
 
-	world.shareAsTap(t, world.checkingID, world.ben.ID, nil, "transactions")
-	page := world.run(t, world.ben, sharedTransactionsQuery, map[string]any{"financeAccountId": world.checkingID})["ListSharedFinanceTransactions"].(map[string]any)
+	world.shareAsTap(t, world.checkingId, world.ben.ID, nil, "transactions")
+	page := world.run(t, world.ben, sharedTransactionsQuery, map[string]any{"financeAccountId": world.checkingId})["ListSharedFinanceTransactions"].(map[string]any)
 	transactions := page["financeTransactions"].([]any)
 	if len(transactions) != 2 || page["totalCount"] != float64(2) {
 		t.Fatalf("the transactions: %v", page)
 	}
-	if second := world.run(t, world.ben, sharedTransactionsQuery, map[string]any{"financeAccountId": world.checkingID, "limit": 1, "offset": 1})["ListSharedFinanceTransactions"].(map[string]any); len(second["financeTransactions"].([]any)) != 1 || second["nextCursor"] != "" {
+	if second := world.run(t, world.ben, sharedTransactionsQuery, map[string]any{"financeAccountId": world.checkingId, "limit": 1, "offset": 1})["ListSharedFinanceTransactions"].(map[string]any); len(second["financeTransactions"].([]any)) != 1 || second["nextCursor"] != "" {
 		t.Errorf("the second page by its offset: %v", second)
 	}
 	newest := transactions[0].(map[string]any)
@@ -222,7 +222,7 @@ func TestFinanceShareLevelsOverTheAPI(t *testing.T) {
 	}
 	for _, field := range []string{"description", "annotation", "providerMetadata", "receiptCount", "providerCategoryPrimary", "isPending"} {
 		query := fmt.Sprintf(`query ($financeAccountId: String!) { ListSharedFinanceTransactions(financeAccountId: $financeAccountId) { financeTransactions { %s } } }`, field)
-		if message := world.refusal(t, world.ben, query, map[string]any{"financeAccountId": world.checkingID}); !strings.Contains(message, "Cannot query field") {
+		if message := world.refusal(t, world.ben, query, map[string]any{"financeAccountId": world.checkingId}); !strings.Contains(message, "Cannot query field") {
 			t.Errorf("asking a transaction for %s: %q", field, message)
 		}
 	}
@@ -237,7 +237,7 @@ func TestFinanceShareLevelsOverTheAPI(t *testing.T) {
 	// Cora is in no circle with ada and reads nothing, however the account is
 	// named.
 	for name, query := range map[string]string{"spending": sharedSpendingQuery, "transactions": sharedTransactionsQuery} {
-		world.refusal(t, world.cora, query, map[string]any{"financeAccountId": world.checkingID})
+		world.refusal(t, world.cora, query, map[string]any{"financeAccountId": world.checkingId})
 		_ = name
 	}
 	if listed := world.run(t, world.dave, sharedAccountsQuery, nil)["ListSharedFinanceAccounts"].([]any); len(listed) != 0 {
@@ -250,16 +250,16 @@ func TestFinanceShareLevelsOverTheAPI(t *testing.T) {
 func TestFinanceShareNeedsThePermissionAndTheOwner(t *testing.T) {
 	t.Parallel()
 	world := newFinanceShareWorld(t)
-	share := world.shareAsTap(t, world.checkingID, world.ben.ID, nil, "transactions")
+	share := world.shareAsTap(t, world.checkingId, world.ben.ID, nil, "transactions")
 	for name, call := range map[string]struct {
 		query     string
 		variables map[string]any
 	}{
 		"shares":       {financeSharesQuery, nil},
 		"accounts":     {sharedAccountsQuery, nil},
-		"spending":     {sharedSpendingQuery, map[string]any{"financeAccountId": world.checkingID}},
-		"transactions": {sharedTransactionsQuery, map[string]any{"financeAccountId": world.checkingID}},
-		"share":        {shareFinanceQuery, map[string]any{"financeAccountId": world.checkingID, "granteeUserId": world.ada.ID, "financeShareLevel": "balance"}},
+		"spending":     {sharedSpendingQuery, map[string]any{"financeAccountId": world.checkingId}},
+		"transactions": {sharedTransactionsQuery, map[string]any{"financeAccountId": world.checkingId}},
+		"share":        {shareFinanceQuery, map[string]any{"financeAccountId": world.checkingId, "granteeUserId": world.ada.ID, "financeShareLevel": "balance"}},
 		"unshare":      {unshareFinanceQuery, map[string]any{"shareId": share["id"]}},
 	} {
 		if message := world.refusal(t, world.cora, call.query, call.variables); !strings.Contains(strings.ToLower(message), "not found") {
@@ -270,7 +270,7 @@ func TestFinanceShareNeedsThePermissionAndTheOwner(t *testing.T) {
 	// Ben has the permission and the share, and no account of his own to
 	// share. He cannot share ada's, nor take her share back.
 	_, failures := world.callWith(t, world.ben, shareFinanceQuery, map[string]any{
-		"financeAccountId": world.checkingID, "granteeUserId": world.dave.ID, "financeShareLevel": "balance"})
+		"financeAccountId": world.checkingId, "granteeUserId": world.dave.ID, "financeShareLevel": "balance"})
 	if len(failures) == 0 {
 		t.Error("ben shared an account of ada's")
 	}
@@ -281,7 +281,7 @@ func TestFinanceShareNeedsThePermissionAndTheOwner(t *testing.T) {
 	if shares := world.run(t, world.ada, financeSharesQuery, nil)["ListFinanceAccountShares"].([]any); len(shares) != 1 {
 		t.Fatalf("ada's share is still there: %v", shares)
 	}
-	if one := world.run(t, world.ada, financeSharesQuery, map[string]any{"financeAccountId": world.cardID})["ListFinanceAccountShares"].([]any); len(one) != 0 {
+	if one := world.run(t, world.ada, financeSharesQuery, map[string]any{"financeAccountId": world.cardId})["ListFinanceAccountShares"].([]any); len(one) != 0 {
 		t.Errorf("of one account: %v", one)
 	}
 
@@ -294,10 +294,10 @@ func TestFinanceShareNeedsThePermissionAndTheOwner(t *testing.T) {
 	}
 	// An argument that is wrong is refused.
 	for name, variables := range map[string]map[string]any{
-		"level":    {"financeAccountId": world.checkingID, "granteeUserId": world.ben.ID, "financeShareLevel": "everything"},
-		"nobody":   {"financeAccountId": world.checkingID, "financeShareLevel": "balance"},
-		"everyone": {"financeAccountId": world.checkingID, "granteeUserId": world.ben.ID, "granteeCircleId": world.home, "financeShareLevel": "balance"},
-		"stranger": {"financeAccountId": world.checkingID, "granteeUserId": world.cora.ID, "financeShareLevel": "balance"},
+		"level":    {"financeAccountId": world.checkingId, "granteeUserId": world.ben.ID, "financeShareLevel": "everything"},
+		"nobody":   {"financeAccountId": world.checkingId, "financeShareLevel": "balance"},
+		"everyone": {"financeAccountId": world.checkingId, "granteeUserId": world.ben.ID, "granteeCircleId": world.home, "financeShareLevel": "balance"},
+		"stranger": {"financeAccountId": world.checkingId, "granteeUserId": world.cora.ID, "financeShareLevel": "balance"},
 	} {
 		if _, failures := world.callWith(t, world.ada, shareFinanceQuery, variables); len(failures) == 0 {
 			t.Errorf("a share with %s was not refused", name)
@@ -323,7 +323,7 @@ func TestFinanceSharesNeedATapToStartOrWiden(t *testing.T) {
 	}
 
 	for _, credentialKind := range []models.CredentialKind{models.CredentialToken, ""} {
-		if data, failures := world.share(t, credentialKind, world.checkingID, world.ben.ID, nil, "balance"); !isTapRequired(failures) {
+		if data, failures := world.share(t, credentialKind, world.checkingId, world.ben.ID, nil, "balance"); !isTapRequired(failures) {
 			t.Errorf("a new share with credential %q: %v %v", credentialKind, data, failures)
 		}
 	}
@@ -332,8 +332,8 @@ func TestFinanceSharesNeedATapToStartOrWiden(t *testing.T) {
 	}
 
 	for _, credentialKind := range []models.CredentialKind{models.CredentialSession, models.CredentialApp} {
-		world.run(t, world.ada, unshareFinanceQuery, map[string]any{"shareId": world.shareAsTap(t, world.checkingID, world.ben.ID, nil, "spending")["id"]})
-		if data, failures := world.share(t, credentialKind, world.checkingID, world.ben.ID, nil, "spending"); len(failures) > 0 {
+		world.run(t, world.ada, unshareFinanceQuery, map[string]any{"shareId": world.shareAsTap(t, world.checkingId, world.ben.ID, nil, "spending")["id"]})
+		if data, failures := world.share(t, credentialKind, world.checkingId, world.ben.ID, nil, "spending"); len(failures) > 0 {
 			t.Fatalf("a share by credential %q: %v %v", credentialKind, data, failures)
 		}
 	}
@@ -342,22 +342,22 @@ func TestFinanceSharesNeedATapToStartOrWiden(t *testing.T) {
 	}
 	// Wider, never; the same or narrower, yes; and a share to someone new is
 	// a start.
-	if data, failures := world.share(t, models.CredentialToken, world.checkingID, world.ben.ID, nil, "transactions"); !isTapRequired(failures) {
+	if data, failures := world.share(t, models.CredentialToken, world.checkingId, world.ben.ID, nil, "transactions"); !isTapRequired(failures) {
 		t.Errorf("widening with a token: %v %v", data, failures)
 	}
-	if data, failures := world.share(t, models.CredentialToken, world.checkingID, world.dave.ID, nil, "balance"); !isTapRequired(failures) {
+	if data, failures := world.share(t, models.CredentialToken, world.checkingId, world.dave.ID, nil, "balance"); !isTapRequired(failures) {
 		t.Errorf("a new person with a token: %v %v", data, failures)
 	}
-	if data, failures := world.share(t, models.CredentialToken, world.cardID, world.ben.ID, nil, "balance"); !isTapRequired(failures) {
+	if data, failures := world.share(t, models.CredentialToken, world.cardId, world.ben.ID, nil, "balance"); !isTapRequired(failures) {
 		t.Errorf("another account with a token: %v %v", data, failures)
 	}
 	if levelOf() != "spending" {
 		t.Fatalf("refused requests changed the share: %q", levelOf())
 	}
-	if data, failures := world.share(t, models.CredentialToken, world.checkingID, world.ben.ID, nil, "spending"); len(failures) > 0 {
+	if data, failures := world.share(t, models.CredentialToken, world.checkingId, world.ben.ID, nil, "spending"); len(failures) > 0 {
 		t.Errorf("the same again with a token: %v %v", data, failures)
 	}
-	if data, failures := world.share(t, models.CredentialToken, world.checkingID, world.ben.ID, nil, "balance"); len(failures) > 0 {
+	if data, failures := world.share(t, models.CredentialToken, world.checkingId, world.ben.ID, nil, "balance"); len(failures) > 0 {
 		t.Fatalf("narrowing with a token: %v %v", data, failures)
 	}
 	if levelOf() != "balance" {
@@ -379,7 +379,7 @@ func TestFinanceSharesNeedATapToStartOrWiden(t *testing.T) {
 func TestTheAgentCannotShareOrReadSharedFinance(t *testing.T) {
 	t.Parallel()
 	world := newFinanceShareWorld(t)
-	world.shareAsTap(t, world.checkingID, world.ben.ID, nil, "transactions")
+	world.shareAsTap(t, world.checkingId, world.ben.ID, nil, "transactions")
 
 	for owner, user := range map[string]*models.User{"the owner": world.ada, "the reader": world.ben} {
 		operations := &agentOperations{graph: world.graph, user: user, permissions: &models.EffectivePermissions{Everywhere: []models.Permission{models.PermissionAgentUse}}}
@@ -387,12 +387,12 @@ func TestTheAgentCannotShareOrReadSharedFinance(t *testing.T) {
 			query     string
 			variables map[string]any
 		}{
-			"share":        {shareFinanceQuery, map[string]any{"financeAccountId": world.checkingID, "granteeUserId": world.dave.ID, "financeShareLevel": "balance"}},
+			"share":        {shareFinanceQuery, map[string]any{"financeAccountId": world.checkingId, "granteeUserId": world.dave.ID, "financeShareLevel": "balance"}},
 			"unshare":      {unshareFinanceQuery, map[string]any{"shareId": "anything"}},
 			"shares":       {financeSharesQuery, nil},
 			"accounts":     {sharedAccountsQuery, nil},
-			"spending":     {sharedSpendingQuery, map[string]any{"financeAccountId": world.checkingID}},
-			"transactions": {sharedTransactionsQuery, map[string]any{"financeAccountId": world.checkingID}},
+			"spending":     {sharedSpendingQuery, map[string]any{"financeAccountId": world.checkingId}},
+			"transactions": {sharedTransactionsQuery, map[string]any{"financeAccountId": world.checkingId}},
 		} {
 			var result map[string]any
 			err := operations.Execute(t.Context(), call.query, call.variables, &result)
@@ -441,7 +441,7 @@ func TestJoiningACircleAFinanceAccountIsSharedWithNeedsATap(t *testing.T) {
 	if failures := invite(models.CredentialToken); len(failures) > 0 {
 		t.Fatalf("an invitation by a token to a circle with nothing shared: %v", failures)
 	}
-	world.shareAsTap(t, world.checkingID, nil, world.home, "balance")
+	world.shareAsTap(t, world.checkingId, nil, world.home, "balance")
 	for _, credentialKind := range []models.CredentialKind{models.CredentialToken, ""} {
 		if failures := invite(credentialKind); !isTapRequired(failures) {
 			t.Errorf("an invitation with credential %q: %v", credentialKind, failures)
@@ -450,7 +450,7 @@ func TestJoiningACircleAFinanceAccountIsSharedWithNeedsATap(t *testing.T) {
 			t.Errorf("putting an account in with credential %q: %v", credentialKind, failures)
 		}
 	}
-	world.refusal(t, world.cora, sharedSpendingQuery, map[string]any{"financeAccountId": world.checkingID})
+	world.refusal(t, world.cora, sharedSpendingQuery, map[string]any{"financeAccountId": world.checkingId})
 
 	if failures := add(models.CredentialSession); len(failures) > 0 {
 		t.Fatalf("putting an account in by a tap: %v", failures)
@@ -466,7 +466,7 @@ func TestJoiningACircleAFinanceAccountIsSharedWithNeedsATap(t *testing.T) {
 func TestAnOwnerWithTheAgentOffCanListAndEndFinanceShares(t *testing.T) {
 	t.Parallel()
 	world := newFinanceShareWorld(t)
-	share := world.shareAsTap(t, world.checkingID, world.ben.ID, nil, "spending")
+	share := world.shareAsTap(t, world.checkingId, world.ben.ID, nil, "spending")
 	dbtest.RunTransactionOn(t, world.database, func(tx db.Transaction) {
 		agent, err := tx.GetAgentByUser(world.ada.ID)
 		if err != nil || agent == nil {
@@ -483,7 +483,7 @@ func TestAnOwnerWithTheAgentOffCanListAndEndFinanceShares(t *testing.T) {
 	if shares := world.run(t, world.ada, financeSharesQuery, nil)["ListFinanceAccountShares"].([]any); len(shares) != 1 {
 		t.Fatalf("the owner lists what they share: %v", shares)
 	}
-	if _, failures := world.share(t, models.CredentialSession, world.checkingID, world.dave.ID, nil, "balance"); len(failures) == 0 {
+	if _, failures := world.share(t, models.CredentialSession, world.checkingId, world.dave.ID, nil, "balance"); len(failures) == 0 {
 		t.Error("a new share was started with the agent off")
 	}
 	if data := world.run(t, world.ada, unshareFinanceQuery, map[string]any{"shareId": share["id"]}); data["UnshareFinanceAccount"] != true {
@@ -501,7 +501,7 @@ func TestAnOwnerWithTheAgentOffCanListAndEndFinanceShares(t *testing.T) {
 func TestAMarkedCommandLineRequestIsTheAgents(t *testing.T) {
 	t.Parallel()
 	world := newFinanceShareWorld(t)
-	world.shareAsTap(t, world.checkingID, world.ben.ID, nil, "transactions")
+	world.shareAsTap(t, world.checkingId, world.ben.ID, nil, "transactions")
 	marked := map[string]string{api.AgentCommandHeader: "1"}
 
 	for name, call := range map[string]struct {
@@ -510,8 +510,8 @@ func TestAMarkedCommandLineRequestIsTheAgents(t *testing.T) {
 		variables map[string]any
 	}{
 		"accounts":     {world.ben, sharedAccountsQuery, nil},
-		"spending":     {world.ben, sharedSpendingQuery, map[string]any{"financeAccountId": world.checkingID}},
-		"transactions": {world.ben, sharedTransactionsQuery, map[string]any{"financeAccountId": world.checkingID}},
+		"spending":     {world.ben, sharedSpendingQuery, map[string]any{"financeAccountId": world.checkingId}},
+		"transactions": {world.ben, sharedTransactionsQuery, map[string]any{"financeAccountId": world.checkingId}},
 		"shares":       {world.ada, financeSharesQuery, nil},
 	} {
 		_, failures := world.callWithHeaders(t, call.user, models.CredentialToken, marked, call.query, call.variables)
@@ -540,7 +540,7 @@ func TestAMarkedCommandLineRequestIsTheAgents(t *testing.T) {
 func TestTheOwnersAgentCanEndAnAccountShare(t *testing.T) {
 	t.Parallel()
 	world := newFinanceShareWorld(t)
-	share := world.shareAsTap(t, world.checkingID, world.ben.ID, nil, "transactions")
+	share := world.shareAsTap(t, world.checkingId, world.ben.ID, nil, "transactions")
 	ownerAgent := &agentOperations{graph: world.graph, user: world.ada, permissions: &models.EffectivePermissions{Everywhere: []models.Permission{models.PermissionAgentUse}}}
 	var ended map[string]any
 	if err := ownerAgent.Execute(t.Context(), unshareFinanceQuery, map[string]any{"shareId": share["id"]}, &ended); err != nil {

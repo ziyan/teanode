@@ -25,7 +25,40 @@ import (
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/push"
 	"github.com/ziyan/teanode/internal/storage"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
+
+func TestSharedToolFailureKeepsTheStoredAndReturnedText(t *testing.T) {
+	t.Parallel()
+	fixture := newSkillShareFixture(t)
+	share := fixture.share(t, &models.SkillShare{ToolNames: []string{"pay"}})
+	var call *models.SkillShareCall
+	dbtest.RunTransactionOn(t, fixture.database, func(transaction db.Transaction) {
+		var err error
+		call, err = transaction.CreateSkillShareCall(&models.SkillShareCall{
+			SkillShareID: share.ID, ToolName: "pay", CallState: models.SkillShareCallRan,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	})
+	outcome, err := fixture.worker.finishShared(t.Context(), nil, call, nil, errorprefix.New("coding: cannot run"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if outcome.OutcomeText != "it did not complete: cannot run" || outcome.Call.ToolOutput["error"] != "cannot run" {
+		t.Fatalf("shared failure: %+v", outcome)
+	}
+	dbtest.RunTransactionOn(t, fixture.database, func(transaction db.Transaction) {
+		stored, err := transaction.GetSkillShareCall(call.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if stored.ToolOutput["error"] != "cannot run" {
+			t.Fatalf("stored failure: %+v", stored.ToolOutput)
+		}
+	})
+}
 
 // skillShareFixture is two people who share a circle: ada, who owns the
 // payments skill's account and has a computer attached, and ben, whose agent
@@ -1093,10 +1126,14 @@ func TestTheOutcomeOfACallMadeInAChatIsToldInTheMainConversation(t *testing.T) {
 	answer := &skillShareAnswer{call: call, ownerName: "Ada", skillName: "payments"}
 	fixture.worker.wakeForSkillShareCall(answer)
 
-	fixture.worker.backgroundMutex.Lock()
-	_, isWokenInChat := fixture.worker.backgroundWakes[chatConversation.ID]
-	_, isWokenInMain := fixture.worker.backgroundWakes[fixture.benConversation.ID]
-	fixture.worker.backgroundMutex.Unlock()
+	var isWokenInChat bool
+	var isWokenInMain bool
+	func() {
+		fixture.worker.backgroundMutex.Lock()
+		defer fixture.worker.backgroundMutex.Unlock()
+		_, isWokenInChat = fixture.worker.backgroundWakes[chatConversation.ID]
+		_, isWokenInMain = fixture.worker.backgroundWakes[fixture.benConversation.ID]
+	}()
 	if isWokenInChat || !isWokenInMain {
 		t.Fatalf("the chat is woken: %v; the main conversation is woken: %v", isWokenInChat, isWokenInMain)
 	}

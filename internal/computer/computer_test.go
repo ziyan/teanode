@@ -77,9 +77,9 @@ func TestServeAnswersTheAgentInsideWhatWasAllowed(t *testing.T) {
 	}
 	connection.incoming <- message{Type: "welcome", Protocol: Protocol}
 
-	ask := func(id int64, action string, args any) message {
-		encoded, _ := json.Marshal(args)
-		connection.incoming <- message{Type: "act", ID: id, Action: action, Args: encoded}
+	ask := func(id int64, action string, arguments any) message {
+		encoded, _ := json.Marshal(arguments)
+		connection.incoming <- message{Type: "act", ID: id, Action: action, Arguments: encoded}
 		for {
 			answer := connection.next(t, "result")
 			if answer.ID == id {
@@ -93,8 +93,11 @@ func TestServeAnswersTheAgentInsideWhatWasAllowed(t *testing.T) {
 	if !answer.OK || ran.Stdout != "hi\n" || ran.Stderr != "oops\n" || ran.ExitCode != 3 {
 		t.Fatalf("shell %+v %+v", answer, ran)
 	}
-	if answer := ask(2, "shell", ShellArguments{Command: "   "}); answer.OK || !strings.Contains(answer.Error, "no command") {
+	if answer := ask(2, "shell", ShellArguments{Command: "   "}); answer.OK || answer.Error != "there is no command" {
 		t.Fatalf("an empty command is said: %+v", answer)
+	}
+	if answer := ask(19, "scan", ScanArguments{Root: root, Format: FormatRecords, KnownID: "missing-pass"}); answer.OK || answer.Error != KnownMissingWireText {
+		t.Fatalf("the known-hashes reply changed on the wire: %+v", answer)
 	}
 	if answer := ask(3, "shell", ShellArguments{Command: "sleep 5", Timeout: 1}); !answer.OK || !strings.Contains(string(answer.Data), `"timedOut":true`) {
 		t.Fatalf("a long command is stopped: %+v", answer)

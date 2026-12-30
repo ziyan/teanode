@@ -71,17 +71,19 @@ func newDevice(t *testing.T, server *Server, callId, userId string) *device {
 			if err != nil {
 				return
 			}
-			joined.mutex.Lock()
-			if isVideo {
-				if len(packet.Payload) > 0 {
-					layer := packet.Payload[len(packet.Payload)-1]
-					joined.seenLayer[from] = layer
-					joined.seenPackets[from] = append(joined.seenPackets[from], seenPacket{sequence: packet.SequenceNumber, layer: layer})
+			func() {
+				joined.mutex.Lock()
+				defer joined.mutex.Unlock()
+				if isVideo {
+					if len(packet.Payload) > 0 {
+						layer := packet.Payload[len(packet.Payload)-1]
+						joined.seenLayer[from] = layer
+						joined.seenPackets[from] = append(joined.seenPackets[from], seenPacket{sequence: packet.SequenceNumber, layer: layer})
+					}
+				} else {
+					joined.heard[from]++
 				}
-			} else {
-				joined.heard[from]++
-			}
-			joined.mutex.Unlock()
+			}()
 		}
 	})
 	return joined
@@ -101,11 +103,13 @@ func (self *device) join() {
 		self.t.Fatal(err)
 	}
 	<-gathered
-	answerSDP, err := self.server.Join(self.callId, self.userId, self.connection.LocalDescription().SDP, self.shouldTellSpeaker, func(signal Signal) {
+	answerSdp, err := self.server.Join(self.callId, self.userId, self.connection.LocalDescription().SDP, self.shouldTellSpeaker, func(signal Signal) {
 		if signal.SpeakingUserID != "" {
-			self.mutex.Lock()
-			self.speakers = append(self.speakers, signal.SpeakingUserID)
-			self.mutex.Unlock()
+			func() {
+				self.mutex.Lock()
+				defer self.mutex.Unlock()
+				self.speakers = append(self.speakers, signal.SpeakingUserID)
+			}()
 			return
 		}
 		go self.answerOffer(signal.OfferSDP)
@@ -113,18 +117,18 @@ func (self *device) join() {
 	if err != nil {
 		self.t.Fatalf("Join: %s", err)
 	}
-	if err := self.connection.SetRemoteDescription(webrtc.SessionDescription{Type: webrtc.SDPTypeAnswer, SDP: answerSDP}); err != nil {
+	if err := self.connection.SetRemoteDescription(webrtc.SessionDescription{Type: webrtc.SDPTypeAnswer, SDP: answerSdp}); err != nil {
 		self.t.Fatalf("the server's answer: %s", err)
 	}
 }
 
-func (self *device) answerOffer(offerSDP string) {
+func (self *device) answerOffer(offerSdp string) {
 	self.signaling.Lock()
 	defer self.signaling.Unlock()
 	if self.connection.ConnectionState() == webrtc.PeerConnectionStateClosed {
 		return
 	}
-	if err := self.connection.SetRemoteDescription(webrtc.SessionDescription{Type: webrtc.SDPTypeOffer, SDP: offerSDP}); err != nil {
+	if err := self.connection.SetRemoteDescription(webrtc.SessionDescription{Type: webrtc.SDPTypeOffer, SDP: offerSdp}); err != nil {
 		self.problem("the server's offer: " + err.Error())
 		return
 	}
@@ -176,15 +180,17 @@ func (self *device) speakAt(stop <-chan struct{}, level uint8) {
 		case <-stop:
 			return
 		case <-ticker.C:
-			self.mutex.Lock()
-			self.audioSequence++
-			sequence := self.audioSequence
-			self.mutex.Unlock()
+			sequence := func() uint16 {
+				self.mutex.Lock()
+				defer self.mutex.Unlock()
+				self.audioSequence++
+				return self.audioSequence
+			}()
 			packet := &rtp.Packet{
 				Header:  rtp.Header{Version: 2, PayloadType: 111, SequenceNumber: sequence, Timestamp: uint32(sequence) * 960, SSRC: 1234},
 				Payload: []byte{0xf8, 0xff, 0xfe},
 			}
-			if levelId := self.audioLevelID(); levelId != 0 {
+			if levelId := self.audioLevelId(); levelId != 0 {
 				_ = packet.SetExtension(levelId, []byte{level})
 			}
 			_ = self.microphone.WriteRTP(packet)
@@ -193,7 +199,7 @@ func (self *device) speakAt(stop <-chan struct{}, level uint8) {
 }
 
 // audioLevelID is the number the connection gave the loudness extension.
-func (self *device) audioLevelID() uint8 {
+func (self *device) audioLevelId() uint8 {
 	for _, sender := range self.connection.GetSenders() {
 		if sender.Track() != self.microphone {
 			continue
@@ -238,9 +244,11 @@ func TestTheMediaServerForwardsEachVoiceToTheOthers(t *testing.T) {
 		if codec.MimeType != webrtc.MimeTypeOpus {
 			t.Errorf("recorded %s", codec.MimeType)
 		}
-		recordedMutex.Lock()
-		recorded[userId]++
-		recordedMutex.Unlock()
+		func() {
+			recordedMutex.Lock()
+			defer recordedMutex.Unlock()
+			recorded[userId]++
+		}()
 	})
 
 	mira := newDevice(t, server, "call-1", "mira")
@@ -267,11 +275,13 @@ func TestTheMediaServerForwardsEachVoiceToTheOthers(t *testing.T) {
 	for _, each := range []*device{mira, tobias, priya} {
 		each.reportProblems()
 	}
-	recordedMutex.Lock()
-	if recorded["mira"] == 0 || recorded["tobias"] == 0 {
-		t.Errorf("the recorder was told %v", recorded)
-	}
-	recordedMutex.Unlock()
+	func() {
+		recordedMutex.Lock()
+		defer recordedMutex.Unlock()
+		if recorded["mira"] == 0 || recorded["tobias"] == 0 {
+			t.Errorf("the recorder was told %v", recorded)
+		}
+	}()
 
 	server.Leave("call-1", "tobias")
 	if server.IsOn("call-1", "tobias") {

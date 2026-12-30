@@ -112,7 +112,7 @@ type DirectoryHits struct {
 
 // ErrNoSourceHoldsDirectory is a directory no source of the person's
 // reads.
-var ErrNoSourceHoldsDirectory = errors.New("no source reads that directory")
+var ErrNoSourceHoldsDirectory = errors.New("indexed: no source reads that directory")
 
 // Passage is one passage a search found, with everything needed to cite
 // the document it came from without reading that document.

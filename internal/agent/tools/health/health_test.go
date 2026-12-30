@@ -10,6 +10,8 @@ import (
 
 	"github.com/ziyan/teanode/internal/agent/tools"
 	"github.com/ziyan/teanode/internal/config"
+	"github.com/ziyan/teanode/internal/mcp"
+	"github.com/ziyan/teanode/internal/mcpserve"
 	"github.com/ziyan/teanode/internal/models"
 )
 
@@ -95,6 +97,39 @@ type chattingRun struct{ *fakeRun }
 func (self chattingRun) IsAnsweringInChat() bool { return true }
 
 func runOf(operations tools.Operations) *fakeRun { return &fakeRun{operations: operations} }
+
+type healthMCPTools struct{ run tools.Run }
+
+func (self *healthMCPTools) List(context.Context) ([]mcp.Tool, error) { return nil, nil }
+
+func (self *healthMCPTools) Call(ctx context.Context, name string, arguments json.RawMessage) (mcpserve.Answer, error) {
+	result, err := tools.Build().Get(name).Run(tools.WithRun(ctx, self.run), &tools.Call{ID: "call", Arguments: arguments})
+	if err != nil {
+		return mcpserve.Answer{}, err
+	}
+	return mcpserve.Answer{Text: result.Content}, nil
+}
+
+func TestWrongHealthDayKeepsItsMCPToolText(t *testing.T) {
+	operations := &routing{answers: map[string]string{"ReadHealthSettings": switchOn}}
+	server := mcpserve.New("test", "1", &healthMCPTools{run: runOf(operations)})
+	requestID := int64(1)
+	response := server.Handle(t.Context(), &mcp.Request{
+		JSONRPC: "2.0", ID: &requestID, Method: "tools/call",
+		Parameters: json.RawMessage(`{"name":"health","arguments":{"action":"summary","health_type":"stepCount","from":"bad"}}`),
+	})
+	if response == nil || response.Error != nil {
+		t.Fatalf("MCP call failed: %+v", response)
+	}
+	var result mcp.CallResult
+	if err := json.Unmarshal(response.Result, &result); err != nil {
+		t.Fatal(err)
+	}
+	want := `from "bad" is not a day: write YYYY-MM-DD`
+	if !result.IsError || len(result.Content) != 1 || result.Content[0].Text != want {
+		t.Fatalf("MCP tool text: %+v, want %q", result, want)
+	}
+}
 
 // act runs one action of the health tool as the model does: through the
 // merged tool, naming the action. The answer is the tool's content.
@@ -414,10 +449,8 @@ func TestTheToolReadsOnlyThePersonsOwnHealth(t *testing.T) {
 	}
 }
 
-// Health is read only in the person's own conversations in the app and on the
-// dashboard: over Telegram or Discord, and in a chat room with other members,
-// every action but set_up answers in one sentence and reads nothing, however
-// the switch is set.
+// In a chat room with other members every action but set_up answers
+// in one sentence and reads nothing, however the switch is set.
 func TestHealthIsNotReadWhereOthersCouldReadTheAnswer(t *testing.T) {
 	operations := &routing{answers: map[string]string{
 		"ReadHealthSettings": switchOn,
@@ -425,16 +458,14 @@ func TestHealthIsNotReadWhereOthersCouldReadTheAnswer(t *testing.T) {
 		"ListHealthTypes":    `[]`,
 		"ListHealthSamples":  heartRateSamples("null"),
 	}}
-	runs := map[string]tools.Run{"Telegram": &fakeRun{operations: operations, surface: "telegram"}, "Discord": &fakeRun{operations: operations, surface: "discord"}, "a chat room": chattingRun{&fakeRun{operations: operations, surface: "chat"}}}
-	for name, run := range runs {
-		for action, arguments := range map[string]string{"types": `{}`, "summary": `{"health_type":"stepCount"}`, "samples": `{"health_type":"heartRate"}`} {
-			content, _, err := act(t, run, action, arguments)
-			if err != nil {
-				t.Fatalf("%s %s: %s", name, action, err)
-			}
-			if content != elsewhereWords {
-				t.Errorf("%s %s answered %q", name, action, content)
-			}
+	run := chattingRun{&fakeRun{operations: operations, surface: "chat"}}
+	for action, arguments := range map[string]string{"types": `{}`, "summary": `{"health_type":"stepCount"}`, "samples": `{"health_type":"heartRate"}`} {
+		content, _, err := act(t, run, action, arguments)
+		if err != nil {
+			t.Fatalf("%s: %s", action, err)
+		}
+		if content != elsewhereWords {
+			t.Errorf("%s answered %q", action, content)
 		}
 	}
 	for _, operation := range []string{"ReadHealthSummary", "ListHealthTypes", "ListHealthSamples"} {
@@ -443,11 +474,9 @@ func TestHealthIsNotReadWhereOthersCouldReadTheAnswer(t *testing.T) {
 		}
 	}
 	// Setting up is not reading, so it still answers where to go.
-	for name, run := range runs {
-		content, _, err := act(t, run, "set_up", `{}`)
-		if err != nil || content == elsewhereWords {
-			t.Errorf("%s set_up: %q, %v", name, content, err)
-		}
+	content, _, err := act(t, run, "set_up", `{}`)
+	if err != nil || content == elsewhereWords {
+		t.Errorf("set_up: %q, %v", content, err)
 	}
 	// The app and the dashboard still read.
 	for _, surface := range []string{"", "drawer", "ios"} {

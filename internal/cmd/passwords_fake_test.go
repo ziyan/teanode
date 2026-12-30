@@ -57,7 +57,7 @@ type fakePasswordsServer struct {
 	// tooMuchSharedUserIDs are people the server says have too much shared
 	// with them already; hasMoreWaiting is the flag its waiting list sets when
 	// more are waiting than it lists.
-	tooMuchSharedUserIDs map[string]bool
+	tooMuchSharedUserIds map[string]bool
 	hasMoreWaiting       bool
 }
 
@@ -68,7 +68,7 @@ type fakePasswordsUser struct {
 }
 
 type fakePasswordsItem struct {
-	id, ownerUserID, itemKind, encryptedFields, itemKey string
+	id, ownerUserId, itemKind, encryptedFields, itemKey string
 	revision                                            int64
 	deletedAt                                           *time.Time
 	isUsableByAgent                                     bool
@@ -155,14 +155,14 @@ func (self *fakePasswordsServer) setupView(user *fakePasswordsUser) map[string]a
 		view["publicKey"] = user.setup.PublicKey
 	}
 	for _, item := range self.items {
-		if item.ownerUserID == user.id && item.deletedAt == nil {
+		if item.ownerUserId == user.id && item.deletedAt == nil {
 			view["itemCount"] = view["itemCount"].(int) + 1
 		}
 	}
 	return view
 }
 
-func (self *fakePasswordsServer) userByID(id string) *fakePasswordsUser {
+func (self *fakePasswordsServer) userById(id string) *fakePasswordsUser {
 	for _, user := range self.users {
 		if user.id == id {
 			return user
@@ -175,7 +175,7 @@ func (self *fakePasswordsServer) recipientView(item *fakePasswordsItem, user *fa
 	view := map[string]any{"userId": user.id, "name": user.name, "username": user.username, "publicKey": nil, "hasKey": false, "hasTooMuchShared": false}
 	if user.setup != nil {
 		view["publicKey"] = user.setup.PublicKey
-		view["hasTooMuchShared"] = self.tooMuchSharedUserIDs[user.id]
+		view["hasTooMuchShared"] = self.tooMuchSharedUserIds[user.id]
 		if item != nil {
 			if key := item.keys[user.id]; key != nil && key.RecipientPublicKey == user.setup.PublicKey {
 				view["hasKey"] = true
@@ -196,23 +196,23 @@ func (self *fakePasswordsServer) reaches(item *fakePasswordsItem, user *fakePass
 
 func (self *fakePasswordsServer) itemView(item *fakePasswordsItem, reader *fakePasswordsUser) map[string]any {
 	ownerPublicKey := ""
-	if owner := self.userByID(item.ownerUserID); owner.setup != nil {
+	if owner := self.userById(item.ownerUserId); owner.setup != nil {
 		ownerPublicKey = owner.setup.PublicKey
 	}
 	view := map[string]any{
-		"id": item.id, "ownerUserId": item.ownerUserID, "ownerName": self.userByID(item.ownerUserID).name, "ownerPublicKey": ownerPublicKey, "itemKind": item.itemKind,
+		"id": item.id, "ownerUserId": item.ownerUserId, "ownerName": self.userById(item.ownerUserId).name, "ownerPublicKey": ownerPublicKey, "itemKind": item.itemKind,
 		"encryptedFields": item.encryptedFields, "itemKey": item.itemKey, "isSharedWithMe": false, "revision": item.revision,
 		"isUsableByAgent": item.isUsableByAgent, "lastUsedByAgentAt": nil, "needsNewKey": false, "deletedAt": item.deletedAt,
 		"createdAt": time.Now().UTC(), "updatedAt": time.Now().UTC(), "shares": []any{},
 	}
-	if item.ownerUserID != reader.id {
+	if item.ownerUserId != reader.id {
 		view["isSharedWithMe"] = true
 		view["itemKey"] = item.keys[reader.id].ItemKeyByRecipientKey
 		return view
 	}
 	shares := []any{}
 	for _, grantee := range item.grantees {
-		recipient := self.userByID(*grantee.GranteeUserID)
+		recipient := self.userById(*grantee.GranteeUserID)
 		shares = append(shares, map[string]any{
 			"id": "share-" + recipient.id, "granteeUserId": recipient.id, "granteeCircleId": nil, "granteeName": recipient.name,
 			"recipients": []any{self.recipientView(item, recipient)},
@@ -325,7 +325,7 @@ func (self *fakePasswordsServer) answer(user *fakePasswordsUser, operation strin
 	case "ErasePasswords":
 		user.setup = nil
 		for id, item := range self.items {
-			if item.ownerUserID == user.id {
+			if item.ownerUserId == user.id {
 				delete(self.items, id)
 			}
 		}
@@ -334,7 +334,7 @@ func (self *fakePasswordsServer) answer(user *fakePasswordsUser, operation strin
 		ids := []string{}
 		views := []any{}
 		for _, item := range self.items {
-			isOwner := item.ownerUserID == user.id
+			isOwner := item.ownerUserId == user.id
 			if !isOwner && (item.deletedAt != nil || !self.reaches(item, user) || item.keys[user.id] == nil) {
 				continue
 			}
@@ -347,7 +347,7 @@ func (self *fakePasswordsServer) answer(user *fakePasswordsUser, operation strin
 			GranteeUserID string `json:"granteeUserId"`
 		}
 		decode(&variables)
-		other := self.userByID(variables.GranteeUserID)
+		other := self.userById(variables.GranteeUserID)
 		if other == nil || other.id == user.id {
 			return nil, "not found"
 		}
@@ -355,19 +355,19 @@ func (self *fakePasswordsServer) answer(user *fakePasswordsUser, operation strin
 	case "ListWaitingPasswordShares":
 		waiting := []any{}
 		for _, item := range self.items {
-			if item.ownerUserID != user.id {
+			if item.ownerUserId != user.id {
 				continue
 			}
 			for _, grantee := range item.grantees {
-				recipient := self.userByID(*grantee.GranteeUserID)
+				recipient := self.userById(*grantee.GranteeUserID)
 				view := self.recipientView(item, recipient)
 				if view["publicKey"] != nil && view["hasKey"] == false {
 					waiting = append(waiting, map[string]any{"itemId": item.id, "recipient": view, "hasMoreWaiting": self.hasMoreWaiting})
 				}
 			}
 		}
-		for itemID, userID := range self.forgedWaiting {
-			waiting = append(waiting, map[string]any{"itemId": itemID, "recipient": self.recipientView(self.items[itemID], self.userByID(userID))})
+		for itemId, userId := range self.forgedWaiting {
+			waiting = append(waiting, map[string]any{"itemId": itemId, "recipient": self.recipientView(self.items[itemId], self.userById(userId))})
 		}
 		return waiting, ""
 	case "ReadPasswordsAgentKey":
@@ -384,11 +384,11 @@ func (self *fakePasswordsServer) answer(user *fakePasswordsUser, operation strin
 			return nil, "not found"
 		case item != nil && (input.BaseRevision == nil || *input.BaseRevision != item.revision):
 			return nil, "This item changed on another device. Open it again."
-		case item != nil && item.ownerUserID != user.id:
+		case item != nil && item.ownerUserId != user.id:
 			return nil, "not found"
 		}
 		if item == nil {
-			item = &fakePasswordsItem{id: input.ID, ownerUserID: user.id, itemKind: input.ItemKind, keys: map[string]*client.PasswordShareKeyInput{}}
+			item = &fakePasswordsItem{id: input.ID, ownerUserId: user.id, itemKind: input.ItemKind, keys: map[string]*client.PasswordShareKeyInput{}}
 			self.items[item.id] = item
 		}
 		self.revision++
@@ -401,7 +401,7 @@ func (self *fakePasswordsServer) answer(user *fakePasswordsUser, operation strin
 		}
 		decode(&variables)
 		item := self.items[variables.ID]
-		if item == nil || item.ownerUserID != user.id {
+		if item == nil || item.ownerUserId != user.id {
 			return nil, "not found"
 		}
 		self.revision++
@@ -422,7 +422,7 @@ func (self *fakePasswordsServer) answer(user *fakePasswordsUser, operation strin
 		decode(&variables)
 		item := self.items[variables.ID]
 		switch {
-		case item == nil || item.ownerUserID != user.id:
+		case item == nil || item.ownerUserId != user.id:
 			return nil, "not found"
 		case item.deletedAt == nil:
 			return nil, "Only a deleted item is removed for good."
@@ -435,12 +435,12 @@ func (self *fakePasswordsServer) answer(user *fakePasswordsUser, operation strin
 		}
 		decode(&variables)
 		item := self.items[variables.Input.ItemID]
-		if item == nil || item.ownerUserID != user.id {
+		if item == nil || item.ownerUserId != user.id {
 			return nil, "not found"
 		}
 		keys := map[string]*client.PasswordShareKeyInput{}
 		for _, key := range variables.Input.Keys {
-			recipient := self.userByID(key.RecipientUserID)
+			recipient := self.userById(key.RecipientUserID)
 			if recipient == nil || recipient.setup == nil || recipient.setup.PublicKey != key.RecipientPublicKey {
 				return nil, "That person's key changed since it was read. Read their key again and seal the item for it."
 			}
@@ -452,13 +452,13 @@ func (self *fakePasswordsServer) answer(user *fakePasswordsUser, operation strin
 		self.lastSetKeyCount = len(variables.Input.Keys)
 		// A key stored before for somebody who is still reached stays, as on
 		// the real server.
-		for userID, key := range item.keys {
+		for userId, key := range item.keys {
 			still := false
 			for _, grantee := range variables.Input.Grantees {
-				still = still || (grantee.GranteeUserID != nil && *grantee.GranteeUserID == userID)
+				still = still || (grantee.GranteeUserID != nil && *grantee.GranteeUserID == userId)
 			}
-			if _, isGiven := keys[userID]; still && !isGiven {
-				keys[userID] = key
+			if _, isGiven := keys[userId]; still && !isGiven {
+				keys[userId] = key
 			}
 		}
 		for _, before := range item.grantees {
@@ -481,7 +481,7 @@ func (self *fakePasswordsServer) answer(user *fakePasswordsUser, operation strin
 		decode(&variables)
 		for _, key := range variables.Keys {
 			item := self.items[key.ItemID]
-			if item == nil || item.ownerUserID != user.id {
+			if item == nil || item.ownerUserId != user.id {
 				return nil, "not found"
 			}
 			if key.ItemKey != item.itemKey {
@@ -496,7 +496,7 @@ func (self *fakePasswordsServer) answer(user *fakePasswordsUser, operation strin
 		}
 		decode(&variables)
 		item := self.items[variables.Input.ItemID]
-		if item == nil || item.ownerUserID != user.id {
+		if item == nil || item.ownerUserId != user.id {
 			return nil, "not found"
 		}
 		if item.itemKind == "card" {
@@ -520,7 +520,7 @@ func (self *fakePasswordsServer) answer(user *fakePasswordsUser, operation strin
 		input := variables.Input
 		item := self.items[input.ID]
 		switch {
-		case item == nil || item.ownerUserID != user.id:
+		case item == nil || item.ownerUserId != user.id:
 			return nil, "not found"
 		case self.rekeyFailure != "":
 			return nil, self.rekeyFailure
@@ -536,7 +536,7 @@ func (self *fakePasswordsServer) answer(user *fakePasswordsUser, operation strin
 		}
 		keys := map[string]*client.PasswordShareKeyInput{}
 		for _, key := range input.ShareKeys {
-			recipient := self.userByID(key.RecipientUserID)
+			recipient := self.userById(key.RecipientUserID)
 			if key.ItemID != item.id || recipient == nil || !self.reaches(item, recipient) {
 				return nil, "A key was given for somebody the item is not shared with."
 			}

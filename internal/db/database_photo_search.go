@@ -146,11 +146,11 @@ func (self *transaction) rankPhotos(userId string, filter *PhotoFilter, neededCo
 	if err != nil {
 		return nil, err
 	}
-	documentSQL, documentArguments := scope.searchDocument()
+	documentSql, documentArguments := scope.searchDocument()
 	var keywordIds []string
-	if err := query.Where(documentSQL+" @@ websearch_to_tsquery('simple', ?)", append(slices.Clone(documentArguments), searchText)...).
+	if err := query.Where(documentSql+" @@ websearch_to_tsquery('simple', ?)", append(slices.Clone(documentArguments), searchText)...).
 		Clauses(clause.OrderBy{Expression: clause.Expr{
-			SQL:  "ts_rank_cd(" + documentSQL + ", websearch_to_tsquery('simple', ?)) DESC, " + photoTimelineExpression + " DESC, photo.id DESC",
+			SQL:  "ts_rank_cd(" + documentSql + ", websearch_to_tsquery('simple', ?)) DESC, " + photoTimelineExpression + " DESC, photo.id DESC",
 			Vars: append(slices.Clone(documentArguments), searchText),
 		}}).
 		Limit(MaximumRankedPhotos).Pluck("photo.id", &keywordIds).Error; err != nil {

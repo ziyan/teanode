@@ -21,6 +21,7 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/storage"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 	"github.com/ziyan/teanode/internal/voicemessage"
 )
 
@@ -127,9 +128,9 @@ func (self *graph) agentAttachmentsView(response http.ResponseWriter, request *h
 		var tooLarge *http.MaxBytesError
 		if errors.Is(err, errTooLarge) || errors.As(err, &tooLarge) {
 			status = http.StatusRequestEntityTooLarge
-			err = fmt.Errorf("the files come to more than %s", config.ByteSize(config.MaxAttachmentBytes))
+			err = errorprefix.Errorf("apigraph: the files come to more than %s", config.ByteSize(config.MaxAttachmentBytes))
 		}
-		writeJSON(response, status, map[string]string{"error": err.Error()})
+		writeJSON(response, status, map[string]string{"error": errorprefix.ForPerson(err)})
 		return
 	}
 	impersonator, err := self.impersonatorOf(request, user)
@@ -175,7 +176,7 @@ func (self *graph) agentAttachmentsView(response http.ResponseWriter, request *h
 				return
 			}
 			if errors.Is(err, voicemessage.ErrRefused) {
-				writeJSON(response, http.StatusUnprocessableEntity, map[string]string{"error": err.Error()})
+				writeJSON(response, http.StatusUnprocessableEntity, map[string]string{"error": errorprefix.ForPerson(err)})
 				return
 			}
 			if err != nil {
@@ -244,9 +245,8 @@ func contentTypeOf(name, declared string, content []byte) string {
 func (self *graph) agentAttachmentView(response http.ResponseWriter, request *http.Request) {
 	attachmentId := mux.Vars(request)["attachmentId"]
 	// A shared file opens without a sign-in: the address itself is signed,
-	// names this one file, and expires. A chat app hands it to a browser
-	// that has no session here, and so does the drawer framed into another
-	// site, which cannot put a header on a picture or a framed page.
+	// names this one file, and expires. An embedded drawer cannot put
+	// a header on a picture or a framed page.
 	if share := request.URL.Query().Get("share"); share != "" && (request.Method == http.MethodGet || request.Method == http.MethodHead) {
 		worker := self.agentWorker()
 		if worker == nil || !worker.SharedAttachment(attachmentId, share) {

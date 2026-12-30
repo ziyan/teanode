@@ -144,11 +144,11 @@ func TestJournalParity(test *testing.T) {
 
 	// Every command takes --json.
 	for name, subcommand := range commands {
-		hasJSON := false
+		hasJson := false
 		for _, flag := range subcommand.Flags {
-			hasJSON = hasJSON || flag.Names()[0] == "json"
+			hasJson = hasJson || flag.Names()[0] == "json"
 		}
-		if !hasJSON {
+		if !hasJson {
 			test.Errorf("teanode journal %s has no --json", name)
 		}
 	}

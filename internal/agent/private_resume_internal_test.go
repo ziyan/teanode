@@ -11,7 +11,7 @@ import (
 	"github.com/ziyan/teanode/internal/models"
 )
 
-// A turn a chat app, an MCP program or a command left running started is not
+// A turn an MCP program or a command left running started is not
 // the person's. If it leaves a question open and the person answers later, the
 // turn that carries the answer on is not the person's either; one that began
 // in the dashboard stays theirs, but only when the late answer was also the
@@ -29,7 +29,6 @@ func TestAResumedTurnIsThePersonsOnlyIfTheOneItCarriesOnWas(t *testing.T) {
 		isPersonsRun           bool
 		isAnswerFromPersonsTap bool
 	}{
-		"telegram, answered by a tap":                  {surface: "telegram", isAnswerFromPersonsTap: true},
 		"mcp, answered by a tap":                       {surface: "mcp", isAnswerFromPersonsTap: true},
 		"drawer, answered by a tap":                    {surface: "drawer", isPersonsRun: true, isAnswerFromPersonsTap: true},
 		"drawer, answered with a token":                {surface: "drawer", isPersonsRun: true},

@@ -49,13 +49,66 @@ func (self *financeFixture) taxDocumentJobRun(subjectId string) *Run {
 	return run
 }
 
+func TestTaxDocumentRefusalsKeepTheirOldTitlesAndFeedText(t *testing.T) {
+	for _, testCase := range []struct {
+		name, answer, title, body string
+	}{
+		{
+			name:   "paystub",
+			answer: strings.Replace(inventedPaystubAnswer, `"grossAmount": 4000.00`, `"grossAmount": ""`, 1),
+			title:  "Read paystub.txt, and recorded nothing: the tax document was not recorded: give the gross pay the paystub prints for this period",
+			body:   "The tax document was not recorded: give the gross pay the paystub prints for this period.",
+		},
+		{
+			name:   "w2",
+			answer: strings.Replace(inventedW2Answer, `"taxYear": 2025`, `"taxYear": 1066`, 1),
+			title:  "Read w2.txt, and recorded nothing: the tax document was not recorded: the tax year 1066 is not a year",
+			body:   "The tax document was not recorded: the tax year 1066 is not a year.",
+		},
+		{
+			name:   "1099",
+			answer: `{"documentKind":"1099","taxForms":[{"taxFormKind":"1099-INT","taxYear":1066}]}`,
+			title:  "not a 1099-INT: the tax document was not recorded: the tax year 1066 is not a year",
+			body:   "Not a 1099-INT: the tax document was not recorded: the tax year 1066 is not a year.",
+		},
+	} {
+		t.Run(testCase.name, func(t *testing.T) {
+			fixture, _ := receiptJobFixture(t, testCase.answer)
+			content := []byte("an invented tax document")
+			name := testCase.name + ".txt"
+			upload := fixture.taxDocumentUpload(t, name, "text/plain", content)
+			if err := fixture.worker.runReadTaxDocument(t.Context(), fixture.taxDocumentJobRun(upload.ID)); err != nil {
+				t.Fatal(err)
+			}
+			if titles := fixture.taxDocumentRunTitles(t); len(titles) != 1 || titles[0] != testCase.title {
+				t.Fatalf("tax document title = %q, want %q", titles, testCase.title)
+			}
+			dbtest.RunTransactionOn(t, fixture.database, func(tx db.Transaction) {
+				items, _, err := tx.ListAgentFeedItems(fixture.owner.ID, nil, 20, false, time.Now().Add(time.Minute))
+				if err != nil {
+					t.Fatal(err)
+				}
+				for _, item := range items {
+					if item.CoalesceKey == "tax_document:"+upload.ID {
+						if item.Title != "Nothing was recorded from "+name || item.Body != testCase.body {
+							t.Fatalf("feed card = %q, %q", item.Title, item.Body)
+						}
+						return
+					}
+				}
+				t.Fatal("missing tax document feed card")
+			})
+		})
+	}
+}
+
 // A paystub PDF is read as text with every number shaped like a taxpayer
 // number masked, recorded as a paystub that adds up, and read again it
 // replaces what it read before. The run says what it read.
 func TestTaxDocumentJobReadsAPaystub(t *testing.T) {
 	requirePoppler(t)
 	fixture, model := receiptJobFixture(t, inventedPaystubAnswer)
-	upload := fixture.taxDocumentUpload(t, "stub.pdf", "application/pdf", inventedPDF("EXAMPLE EMPLOYER LLC PAY STATEMENT", "SSN 987654321", "NET PAY 2720.00"))
+	upload := fixture.taxDocumentUpload(t, "stub.pdf", "application/pdf", inventedPdf("EXAMPLE EMPLOYER LLC PAY STATEMENT", "SSN 987654321", "NET PAY 2720.00"))
 	for range 2 {
 		if err := fixture.worker.runReadTaxDocument(t.Context(), fixture.taxDocumentJobRun(upload.ID)); err != nil {
 			t.Fatalf("runReadTaxDocument: %s", err)
@@ -90,7 +143,7 @@ func TestTaxDocumentJobReadsAPaystub(t *testing.T) {
 }
 
 // A W-2 answer records a tax form, and an answer of none records nothing.
-func TestTaxDocumentJobReadsAW2AndLeavesTheRest(t *testing.T) {
+func TestTaxDocumentJobReadsW2AndLeavesTheRest(t *testing.T) {
 	fixture, _ := receiptJobFixture(t, inventedW2Answer, `{"documentKind": "none", "why": "a holiday card"}`)
 	form := fixture.taxDocumentUpload(t, "w2.png", "image/png", []byte("\x89PNG\r\n\x1a\nan invented picture"))
 	if err := fixture.worker.runReadTaxDocument(t.Context(), fixture.taxDocumentJobRun(form.ID)); err != nil {
@@ -149,7 +202,7 @@ func (self *financeFixture) taxDocumentRunTitles(t *testing.T) []string {
 }
 
 // A W-2c is recorded as a corrected W-2, whatever the model called it.
-func TestTaxFormAnswerFoldsAW2cIntoACorrection(t *testing.T) {
+func TestTaxFormAnswerFoldsCorrectedW2IntoACorrection(t *testing.T) {
 	t.Parallel()
 	for _, kind := range []string{"W-2c", "w2c"} {
 		taxForm := (&taxFormAnswer{TaxFormKind: kind, TaxYear: 2025}).taxForm()

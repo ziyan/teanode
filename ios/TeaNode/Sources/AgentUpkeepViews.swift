@@ -2212,7 +2212,7 @@ struct MutedAlertsView: View {
                 "Tell me what my mail says I should know now",
                 isOn: Binding(get: { isAlertsEnabled }, set: { isOn in Task { await setAlertsEnabled(isOn) } }))
         } footer: {
-            Text("Your agent reads what arrives and tells you, unasked, when your mail shows something you should know now: a notice about your family, someone trying your account, a deadline today. It writes in the main conversation and in the chat app you linked.")
+            Text("Your agent reads what arrives and tells you, unasked, when your mail shows something you should know now: a notice about your family, someone trying your account, a deadline today. It writes in the main conversation.")
         }
         .disabled(preferences == nil)
     }
@@ -2504,9 +2504,8 @@ struct MutedAlertsView: View {
 /// ConnectionsView is the dashboard's Connections tab as a phone has it:
 /// the connected servers, connected with the person's credential or
 /// disconnected; the keys installed skills ask them for; which computer
-/// each skill and server reaches through; the commands left running on
-/// their computers; and their own bots in chat apps, set up, turned on or
-/// off, unlinked from their chat or removed.
+/// each skill and server reaches through; and the commands left running on
+/// their computers.
 struct ConnectionsView: View {
     let connection: Connection
     @State private var servers: [AgentConnectedServer] = []
@@ -2514,7 +2513,6 @@ struct ConnectionsView: View {
     @State private var reaches: [AgentReach] = []
     @State private var computers: [AgentStatus.Computer] = []
     @State private var commands: [AgentBackgroundCommand] = []
-    @State private var chatChannels: [AgentChatChannel] = []
     @State private var isLoaded = false
     @State private var connecting: AgentConnectedServer?
     @State private var credential = ""
@@ -2522,18 +2520,9 @@ struct ConnectionsView: View {
     @State private var fillingSecret: AgentSkillSecret?
     @State private var secretValue = ""
     @State private var forgettingSecret: AgentSkillSecret?
-    @State private var tokenKind: TokenEditing?
-    @State private var unlinking: AgentChatChannel?
-    @State private var removingChannel: AgentChatChannel?
     @State private var isBusy = false
     @State private var doneText: String?
     @State private var problemText: String?
-
-    /// TokenEditing is the token sheet open on one chat app.
-    struct TokenEditing: Identifiable {
-        let kind: String
-        var id: String { kind }
-    }
 
     var body: some View {
         List {
@@ -2542,7 +2531,6 @@ struct ConnectionsView: View {
             skillSharingSection
             if !reaches.isEmpty { reachesSection }
             if !commands.isEmpty { commandsSection }
-            chatChannelsSection
         }
         .navigationTitle("Connections")
         .overlay { if !isLoaded { ProgressView() } }
@@ -2575,12 +2563,6 @@ struct ConnectionsView: View {
                         try await connection.setSkillSecret(skill: secret.skill, key: secret.key, value: given)
                     }
                 }
-            }
-        }
-        .sheet(item: $tokenKind) { editing in
-            ChatBotTokenEditor(connection: connection, kind: editing.kind) { said in
-                doneText = said
-                Task { await load() }
             }
         }
         .toast(done: $doneText, problem: $problemText)
@@ -2849,128 +2831,6 @@ struct ConnectionsView: View {
         }
     }
 
-    // MARK: Chat apps
-
-    static func chatAppName(_ kind: String) -> String {
-        kind == "discord" ? String(localized: "Discord") : String(localized: "Telegram")
-    }
-
-    static func chatAppHow(_ kind: String) -> String {
-        kind == "discord"
-            ? String(
-                localized:
-                    "In the Discord developer portal, make an application with a bot, turn on the message content intent, invite the bot to your server or message it directly, and paste its token."
-            )
-            : String(localized: "In Telegram, open @BotFather, send /newbot, and paste the token it gives you.")
-    }
-
-    private var chatChannelsSection: some View {
-        Section {
-            ForEach(AgentChatChannel.kinds, id: \.self) { kind in
-                let channel = chatChannels.first { $0.kind == kind }
-                Button {
-                    tokenKind = TokenEditing(kind: kind)
-                } label: {
-                    VStack(alignment: .leading, spacing: 3) {
-                        HStack(spacing: 8) {
-                            Text(verbatim: Self.chatAppName(kind)).foregroundStyle(Color(.label))
-                            chatState(channel)
-                        }
-                        Text(verbatim: chatDetails(channel, kind: kind))
-                            .font(.footnote)
-                            .foregroundStyle(Color(.secondaryLabel))
-                            .textSelection(.enabled)
-                    }
-                }
-                .confirmationDialog(
-                    "Unlink", isPresented: Binding(get: { unlinking?.kind == kind }, set: { if !$0 { unlinking = nil } }), titleVisibility: .hidden,
-                    presenting: unlinking
-                ) { channel in
-                    Button("Unlink", role: .destructive) {
-                        Task { await act(saying: nil) { try await connection.unlinkChatChannel(kind: channel.kind) } }
-                    }
-                } message: { channel in
-                    Text("Linked to \(channel.linkedName ?? "")")
-                }
-                .confirmationDialog(
-                    "Remove", isPresented: Binding(get: { removingChannel?.kind == kind }, set: { if !$0 { removingChannel = nil } }), titleVisibility: .hidden,
-                    presenting: removingChannel
-                ) { channel in
-                    Button("Remove", role: .destructive) {
-                        Task { await act(saying: nil) { try await connection.removeChatChannel(kind: channel.kind) } }
-                    }
-                } message: { channel in
-                    Text(verbatim: Self.chatAppName(channel.kind))
-                }
-                .swipeActions {
-                    if let channel {
-                        Button("Remove", systemImage: "trash", role: .destructive) { removingChannel = channel }
-                            .tint(.red)
-                        switchButton(channel).tint(.orange)
-                    }
-                }
-                .contextMenu {
-                    Button(channel == nil ? LocalizedStringKey("Set token") : "Replace token", systemImage: "key") { tokenKind = TokenEditing(kind: kind) }
-                    if let channel {
-                        switchButton(channel)
-                        if let linkCode = channel.linkCode, !linkCode.isEmpty, !channel.linked {
-                            Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = "/link \(linkCode)" }
-                        }
-                        if channel.linked {
-                            Button("Unlink", systemImage: "link") { unlinking = channel }
-                        }
-                        Button("Remove", systemImage: "trash", role: .destructive) { removingChannel = channel }
-                            .tint(.red)
-                    }
-                }
-            }
-        } header: {
-            Text("Chat apps")
-        } footer: {
-            Text("Talk to your agent's main chat from Telegram or Discord, through a bot of your own. Make the bot in the app, paste its token here, then send the bot the code shown to link that chat. Only the linked chat reaches your agent; it types while it works, sends what it makes, takes files and photos, and asks on the same cards the drawer shows.")
-        }
-    }
-
-    private func switchButton(_ channel: AgentChatChannel) -> some View {
-        Button(channel.enabled ? LocalizedStringKey("Turn off") : "Turn on", systemImage: channel.enabled ? "pause" : "play") {
-            Task {
-                await act(saying: String(localized: "Saved the \(Self.chatAppName(channel.kind)) bot.")) {
-                    try await connection.setChatChannel(kind: channel.kind, isEnabled: !channel.enabled)
-                }
-            }
-        }
-    }
-
-    @ViewBuilder
-    private func chatState(_ channel: AgentChatChannel?) -> some View {
-        if let channel {
-            if !channel.enabled {
-                UpkeepTag(text: String(localized: "off"))
-            } else if let lastError = channel.lastError, !lastError.isEmpty {
-                UpkeepTag(text: String(localized: "Not answering:"), tone: .bad)
-            } else if channel.running {
-                UpkeepTag(text: String(localized: "Running."), tone: .good)
-            } else {
-                UpkeepTag(text: String(localized: "Starting."), tone: .warning)
-            }
-        } else {
-            UpkeepTag(text: String(localized: "Not set up."))
-        }
-    }
-
-    private func chatDetails(_ channel: AgentChatChannel?, kind: String) -> String {
-        guard let channel else { return Self.chatAppHow(kind) }
-        var details: [String] = []
-        if let botName = channel.botName, !botName.isEmpty { details.append(botName) }
-        if channel.linked {
-            details.append(String(localized: "Linked to \(channel.linkedName ?? "")"))
-        } else if let linkCode = channel.linkCode, !linkCode.isEmpty {
-            details.append(String(localized: "Send the bot: /link \(linkCode)"))
-        }
-        if let lastError = channel.lastError, !lastError.isEmpty { details.append(lastError) }
-        return details.isEmpty ? Self.chatAppHow(kind) : details.joined(separator: " · ")
-    }
-
     // MARK: Loading
 
     private func load() async {
@@ -2979,7 +2839,6 @@ struct ConnectionsView: View {
         async let secretsRead = try? connection.skillSecrets()
         async let reachesRead = try? connection.agentReaches()
         async let commandsRead = try? connection.backgroundCommands(in: nil)
-        async let channelsRead = try? connection.chatChannels()
         servers = await serversRead ?? servers
         skillSecrets = await secretsRead ?? skillSecrets
         if let read = await reachesRead {
@@ -2987,11 +2846,6 @@ struct ConnectionsView: View {
             computers = read.computers
         }
         commands = await commandsRead ?? commands
-        if let read = await channelsRead {
-            chatChannels = read
-        } else if !isLoaded {
-            problemText = String(localized: "That did not work.")
-        }
         isLoaded = true
     }
 
@@ -3005,58 +2859,6 @@ struct ConnectionsView: View {
             problemText = error.localizedDescription
         }
         await load()
-    }
-}
-
-/// ChatBotTokenEditor hands over a chat app bot's token, once: how to make
-/// the bot, and the token, never shown again.
-struct ChatBotTokenEditor: View {
-    let connection: Connection
-    let kind: String
-    let onSaved: (String) -> Void
-    @Environment(\.dismiss) private var dismiss
-    @State private var token = ""
-    @State private var isSaving = false
-    @State private var doneText: String?
-    @State private var problemText: String?
-
-    var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    SecureField("The bot's token", text: $token)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                } footer: {
-                    Text(verbatim: ConnectionsView.chatAppHow(kind))
-                }
-            }
-            .navigationTitle(Text("Your \(ConnectionsView.chatAppName(kind)) bot"))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") { Task { await save() } }
-                        .disabled(token.trimmed.isEmpty || isSaving)
-                }
-            }
-            .toast(done: $doneText, problem: $problemText)
-        }
-    }
-
-    private func save() async {
-        isSaving = true
-        defer { isSaving = false }
-        do {
-            try await connection.setChatChannel(kind: kind, token: token.trimmed)
-            onSaved(String(localized: "Saved the \(ConnectionsView.chatAppName(kind)) bot."))
-            dismiss()
-        } catch {
-            // The sheet stays open with the token in it.
-            problemText = error.localizedDescription
-        }
     }
 }
 

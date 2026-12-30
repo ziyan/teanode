@@ -46,20 +46,25 @@ func newGateFaceReader() *gateFaceReader {
 }
 
 func (self *gateFaceReader) ReadFaces(ctx context.Context, picture image.Image) ([]*faces.FoundFace, error) {
-	self.mutex.Lock()
-	self.callCount++
-	callNumber := self.callCount
-	self.concurrent++
-	self.peak = max(self.peak, self.concurrent)
-	self.mutex.Unlock()
-	defer func() {
+	var callNumber int
+	func() {
 		self.mutex.Lock()
-		self.concurrent--
-		self.mutex.Unlock()
+		defer self.mutex.Unlock()
+		self.callCount++
+		callNumber = self.callCount
+		self.concurrent++
+		self.peak = max(self.peak, self.concurrent)
+	}()
+	defer func() {
+		func() {
+			self.mutex.Lock()
+			defer self.mutex.Unlock()
+			self.concurrent--
+		}()
 	}()
 	self.entered <- callNumber
 	if self.panicWhen != nil && self.panicWhen(picture) {
-		panic("the face reader fell over")
+		panic("photo_test: the face reader fell over")
 	}
 	if self.hold != nil {
 		if wait := self.hold(callNumber); wait != nil {
@@ -235,7 +240,7 @@ func TestAPanicWhileProcessingFailsThePhotoAndTheServerGoesOn(test *testing.T) {
 type panicEveryTime struct{}
 
 func (self *panicEveryTime) ReadFaces(context.Context, image.Image) ([]*faces.FoundFace, error) {
-	panic("the face reader fell over again")
+	panic("photo_test: the face reader fell over again")
 }
 
 // The attempt is counted when the photo is claimed, so a file that kills the

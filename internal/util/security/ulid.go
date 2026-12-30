@@ -37,11 +37,11 @@ func NewULID() string {
 	return strings.ToLower(ulid.MustNew(ulid.Now(), entropy.(io.Reader)).String())
 }
 
-func NewULIDFromTime(t time.Time) string {
+func NewULIDFromTime(timestamp time.Time) string {
 	entropy := ulidEntropyPool.Get()
 	defer ulidEntropyPool.Put(entropy)
 
-	return strings.ToLower(ulid.MustNew(ulid.Timestamp(t), entropy.(io.Reader)).String())
+	return strings.ToLower(ulid.MustNew(ulid.Timestamp(timestamp), entropy.(io.Reader)).String())
 }
 
 func ValidateULID(id string) error {

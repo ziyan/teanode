@@ -32,11 +32,13 @@ func newPlaidTestServer(t *testing.T, answer func(path string, body map[string]a
 		if err := json.Unmarshal(encoded, &body); err != nil {
 			t.Errorf("request to %s was not JSON: %v", request.URL.Path, err)
 		}
-		testServer.mutex.Lock()
-		testServer.requestPaths = append(testServer.requestPaths, request.URL.Path)
-		testServer.requestBodies = append(testServer.requestBodies, body)
-		testServer.userAgents = append(testServer.userAgents, request.Header.Get("User-Agent"))
-		testServer.mutex.Unlock()
+		func() {
+			testServer.mutex.Lock()
+			defer testServer.mutex.Unlock()
+			testServer.requestPaths = append(testServer.requestPaths, request.URL.Path)
+			testServer.requestBodies = append(testServer.requestBodies, body)
+			testServer.userAgents = append(testServer.userAgents, request.Header.Get("User-Agent"))
+		}()
 		statusCode, answerText := answer(request.URL.Path, body)
 		if statusCode == http.StatusNotFound && request.URL.Path == "/item/get" {
 			statusCode, answerText = http.StatusOK, `{"item":{"item_id":"item-example","products":["transactions"]}}`
@@ -104,15 +106,15 @@ func TestPlaidSyncPagesSignsAndKeepsMetadata(t *testing.T) {
 	if len(result.Added) != 3 {
 		t.Fatalf("added %d transactions, want 3 (the modified one replaces its first copy)", len(result.Added))
 	}
-	amountByID := map[string]string{}
+	amountById := map[string]string{}
 	for _, transaction := range result.Added {
-		amountByID[transaction.ProviderTransactionID] = transaction.Amount
+		amountById[transaction.ProviderTransactionID] = transaction.Amount
 	}
 	// Plaid's positive is money out; ours is negative. The modified copy
 	// of transaction-1 wins over the added one.
 	for transactionId, want := range map[string]string{"transaction-1": "-13.0000", "transaction-2": "2000.1000", "transaction-3": "-0.1000"} {
-		if amountByID[transactionId] != want {
-			t.Errorf("%s amount %q, want %q", transactionId, amountByID[transactionId], want)
+		if amountById[transactionId] != want {
+			t.Errorf("%s amount %q, want %q", transactionId, amountById[transactionId], want)
 		}
 	}
 	pending := result.Added[2]

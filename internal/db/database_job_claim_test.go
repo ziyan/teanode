@@ -259,8 +259,8 @@ func TestRetryAgentJobsReopensOneDeadJobForEachKeyAndSkipsOpenWork(test *testing
 		}
 		now := time.Now()
 		// dieOnce queues the job and lets it die, as a run that failed for good.
-		dieOnce := func(kind models.AgentJobKind, subjectID string) {
-			if _, err := transaction.EnqueueAgentJob(&models.AgentJob{AgentID: owner.ID, Kind: kind, SubjectID: subjectID}); err != nil {
+		dieOnce := func(kind models.AgentJobKind, subjectId string) {
+			if _, err := transaction.EnqueueAgentJob(&models.AgentJob{AgentID: owner.ID, Kind: kind, SubjectID: subjectId}); err != nil {
 				test.Fatal(err)
 			}
 			claimed, err := transaction.ClaimAgentJobs("retry-duplicates", 10, now)

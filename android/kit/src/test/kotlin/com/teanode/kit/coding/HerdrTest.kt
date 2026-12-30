@@ -5,6 +5,7 @@ import com.teanode.kit.Connection
 import com.teanode.kit.FakeServer
 import com.teanode.kit.ServerAddress
 import com.teanode.kit.TeaNodeJson
+import com.teanode.kit.TeaNodeError
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -43,6 +44,40 @@ class HerdrTest {
     private fun decodedSession(paneTitle: String, tabLabel: String): HerdrSession {
         val json = sessionJson.replace("\"paneTitle\":\"\"", "\"paneTitle\":\"$paneTitle\"").replace("\"tabLabel\":\"asking\"", "\"tabLabel\":\"$tabLabel\"")
         return TeaNodeJson.decodeFromString(HerdrSession.serializer(), json)
+    }
+
+    @Test fun `stop sends the observed turn and decodes the next one`() = runBlocking {
+        val newSession = sessionJson.replace("\"codingSessionId\":\"s1\"", "\"codingSessionId\":\"s1\",\"currentTurnId\":\"turn-two\"")
+        val (connection, fake) = connection("""{"data":{"InterruptAgentHerdrSession":$newSession}}""")
+        val stopped = connection.interruptHerdrSession("laptop", "w1-2", "turn-one")
+        assertEquals("turn-two", stopped.currentTurnId)
+        assertEquals(JsonPrimitive("turn-one"), sentVariables(fake)["expectedTurnId"])
+        assertTrue(String(fake.sent.last().body!!).contains("currentTurnId"))
+    }
+
+    @Test fun `old server retries without the turn field and stop argument`() = runBlocking {
+        val requests = mutableListOf<String>()
+        val fake = FakeServer { request ->
+            val body = String(request.body!!)
+            requests.add(body)
+            if (body.contains("currentTurnId") || body.contains("expectedTurnId")) {
+                200 to """{"errors":[{"message":"Cannot query field currentTurnId"}]}"""
+            } else {
+                200 to """{"data":{"InterruptAgentHerdrSession":$sessionJson}}"""
+            }
+        }
+        val account = Account(ServerAddress.parse("assistant.example.com"), "test-client", "tnt_test", "", Long.MAX_VALUE / 4, "robin")
+        val stopped = Connection(account, fake).interruptHerdrSession("laptop", "w1-2", "turn-one")
+        assertNull(stopped.currentTurnId)
+        assertEquals(2, requests.size)
+        assertFalse(requests.last().contains("currentTurnId"))
+        assertFalse(requests.last().contains("expectedTurnId"))
+    }
+
+    @Test fun `turn mismatch never retries without its guard`() {
+        val (connection, fake) = connection("""{"errors":[{"message":"expectedTurnId no longer matches the active turn"}]}""")
+        assertThrows<TeaNodeError.Refused> { runBlocking { connection.interruptHerdrSession("laptop", "w1-2", "turn-one") } }
+        assertEquals(1, fake.sent.size)
     }
 
     @Test fun `the list decodes sessions with their placement`() = runBlocking {

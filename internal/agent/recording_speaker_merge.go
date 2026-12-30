@@ -34,7 +34,7 @@ func (self *Agent) checkRecordingTemporarySpeakerMerges(ctx context.Context, use
 	}
 	var temporarySpeakers []*models.RecordingTemporarySpeaker
 	var identities []*models.RecordingSpeakerIdentity
-	attemptsByID := map[string]*models.RecordingTranscriptionAttempt{}
+	attemptsById := map[string]*models.RecordingTranscriptionAttempt{}
 	var segments []*models.RecordingTranscriptSegment
 	if err := self.settings.Database.TransactionContext(ctx, func(transaction db.Transaction) (err error) {
 		if temporarySpeakers, err = transaction.ListRecordingTemporarySpeakers(userId, recordingId); err != nil {
@@ -49,7 +49,7 @@ func (self *Agent) checkRecordingTemporarySpeakerMerges(ctx context.Context, use
 				return err
 			}
 			for _, attempt := range attempts {
-				attemptsByID[attempt.ID] = attempt
+				attemptsById[attempt.ID] = attempt
 			}
 			runSegments, err := transaction.ListRecordingTranscriptSegments(userId, transcriptRun.ID)
 			if err != nil {
@@ -66,7 +66,7 @@ func (self *Agent) checkRecordingTemporarySpeakerMerges(ctx context.Context, use
 			loadedRunIds[transcriptRun.ID] = true
 		}
 		for _, temporarySpeaker := range temporarySpeakers {
-			if !isRecordingMergeCheckDue(temporarySpeaker) || attemptsByID[temporarySpeaker.SourceAttemptID] != nil {
+			if !isRecordingMergeCheckDue(temporarySpeaker) || attemptsById[temporarySpeaker.SourceAttemptID] != nil {
 				continue
 			}
 			attempt, err := transaction.GetRecordingTranscriptionAttempt(userId, temporarySpeaker.SourceAttemptID)
@@ -76,7 +76,7 @@ func (self *Agent) checkRecordingTemporarySpeakerMerges(ctx context.Context, use
 			if err != nil {
 				return err
 			}
-			attemptsByID[attempt.ID] = attempt
+			attemptsById[attempt.ID] = attempt
 			if loadedRunIds[attempt.RecordingTranscriptRunID] {
 				continue
 			}
@@ -110,7 +110,7 @@ func (self *Agent) checkRecordingTemporarySpeakerMerges(ctx context.Context, use
 	}
 	// Who speaks in a piece, by the name the provider is sent for them: the
 	// confirmed name, or the label for a speaker nobody has named.
-	namesSpeakingByAttemptID := map[string]map[string]bool{}
+	namesSpeakingByAttemptId := map[string]map[string]bool{}
 	for _, segment := range segments {
 		name := segment.TemporarySpeakerLabel
 		if segment.EffectiveSpeakerIdentityID != "" {
@@ -119,20 +119,20 @@ func (self *Agent) checkRecordingTemporarySpeakerMerges(ctx context.Context, use
 		if name == "" {
 			continue
 		}
-		if namesSpeakingByAttemptID[segment.RecordingTranscriptionAttemptID] == nil {
-			namesSpeakingByAttemptID[segment.RecordingTranscriptionAttemptID] = map[string]bool{}
+		if namesSpeakingByAttemptId[segment.RecordingTranscriptionAttemptID] == nil {
+			namesSpeakingByAttemptId[segment.RecordingTranscriptionAttemptID] = map[string]bool{}
 		}
-		namesSpeakingByAttemptID[segment.RecordingTranscriptionAttemptID][name] = true
+		namesSpeakingByAttemptId[segment.RecordingTranscriptionAttemptID][name] = true
 	}
 	for _, temporarySpeaker := range speakersToCheck {
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
-		attempt := attemptsByID[temporarySpeaker.SourceAttemptID]
+		attempt := attemptsById[temporarySpeaker.SourceAttemptID]
 		if attempt == nil {
 			continue
 		}
-		isDone, err := self.checkRecordingTemporarySpeakerMerge(ctx, userId, selection, temporarySpeaker, temporarySpeakers, attempt, namesSpeakingByAttemptID[attempt.ID], confirmedNames, files)
+		isDone, err := self.checkRecordingTemporarySpeakerMerge(ctx, userId, selection, temporarySpeaker, temporarySpeakers, attempt, namesSpeakingByAttemptId[attempt.ID], confirmedNames, files)
 		if err != nil || !isDone {
 			return err
 		}

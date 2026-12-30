@@ -21,7 +21,7 @@ import (
 
 // speechLikePCM is a tone at RecordingCaptureSampleRate for durationMS, silent
 // over each given span, so a level pause falls where a sentence would end.
-func speechLikePCM(durationMS int64, silentSpansMS [][2]int64) []byte {
+func speechLikePcm(durationMS int64, silentSpansMS [][2]int64) []byte {
 	sampleCount := durationMS * RecordingCaptureSampleRate / 1000
 	pcm := make([]byte, sampleCount*2)
 	for sampleIndex := int64(0); sampleIndex < sampleCount; sampleIndex++ {
@@ -150,7 +150,7 @@ func TestCaptureRecordingUploadsPiecesCutAtPausesThenStops(test *testing.T) {
 	if err != nil {
 		test.Fatal(err)
 	}
-	pcm := speechLikePCM(120_000, [][2]int64{{30_000, 30_600}, {80_000, 80_600}})
+	pcm := speechLikePcm(120_000, [][2]int64{{30_000, 30_600}, {80_000, 80_600}})
 	var uploaded []int
 	stopped, err := connection.CaptureRecording(test.Context(), bytes.NewReader(pcm), RecordingCaptureOptions{
 		OnPieceUploaded: func(pieceIndex int, _, _ int64) { uploaded = append(uploaded, pieceIndex) },
@@ -188,7 +188,7 @@ func pieceUploadClient(test *testing.T, failedRequestCount int, requestCount *in
 		defer mutex.Unlock()
 		*requestCount++
 		if *requestCount <= failedRequestCount {
-			return nil, fmt.Errorf("connection reset")
+			return nil, fmt.Errorf("client: connection reset")
 		}
 		var answered any
 		switch {
@@ -251,7 +251,7 @@ func TestAPieceThatFailsToUploadOnceIsUploadedAgain(test *testing.T) {
 	connection := pieceUploadClient(test, 1, &requestCount)
 	var uploaded []int
 	uploads := newRecordingPieceUploads(connection, "fixture-recording", RecordingCaptureOptions{OnPieceUploaded: func(pieceIndex int, _, _ int64) { uploaded = append(uploaded, pieceIndex) }})
-	uploads.add(0, 0, speechLikePCM(1000, nil))
+	uploads.add(0, 0, speechLikePcm(1000, nil))
 	if err := uploads.wait(); err != nil || len(uploaded) != 1 || uploaded[0] != 0 {
 		test.Fatal("the piece was not uploaded after the failure", uploaded, err)
 	}
@@ -265,8 +265,8 @@ func TestAPieceThatKeepsFailingIsGivenUpOnAndTheNextIsTried(test *testing.T) {
 	connection := pieceUploadClient(test, 1<<30, &requestCount)
 	var problems []string
 	uploads := newRecordingPieceUploads(connection, "fixture-recording", RecordingCaptureOptions{OnProblem: func(problemText string) { problems = append(problems, problemText) }})
-	uploads.add(0, 0, speechLikePCM(1000, nil))
-	uploads.add(1, 1000, speechLikePCM(1000, nil))
+	uploads.add(0, 0, speechLikePcm(1000, nil))
+	uploads.add(1, 1000, speechLikePcm(1000, nil))
 	err := uploads.wait()
 	if err == nil || !strings.Contains(err.Error(), "connection reset") {
 		test.Fatal("a piece that never uploaded was not reported", err)
@@ -330,9 +330,12 @@ func liveServer(test *testing.T, endingEvent string) (*httptest.Server, chan int
 func waitForBrokenLiveStream(test *testing.T, live *recordingLiveStream) {
 	test.Helper()
 	for deadline := time.Now().Add(2 * time.Second); time.Now().Before(deadline); time.Sleep(5 * time.Millisecond) {
-		live.stateMutex.Lock()
-		isBroken := live.isBroken
-		live.stateMutex.Unlock()
+		var isBroken bool
+		func() {
+			live.stateMutex.Lock()
+			defer live.stateMutex.Unlock()
+			isBroken = live.isBroken
+		}()
 		if isBroken {
 			return
 		}

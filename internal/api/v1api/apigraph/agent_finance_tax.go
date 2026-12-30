@@ -11,6 +11,7 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/finance"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // Paystubs and tax forms: a person's pay statements and W-2s, each read
@@ -171,7 +172,7 @@ type TaxDocumentReadingView struct {
 // says it.
 func taxDocumentError(err error) error {
 	if errors.Is(err, finance.ErrTaxDocumentRefused) {
-		return fmt.Errorf("%w: %s", api.ErrInvalidArguments, err)
+		return fmt.Errorf("%w: %s", api.ErrInvalidArguments, errorprefix.ForPerson(err))
 	}
 	return financeError(err)
 }

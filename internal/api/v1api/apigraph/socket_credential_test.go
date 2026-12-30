@@ -24,14 +24,14 @@ type socketWorld struct {
 	*impersonationWorld
 	resolver *graph
 	token    string
-	tokenID  string
+	tokenId  string
 }
 
 func newSocketWorld(t *testing.T) *socketWorld {
 	t.Helper()
 	world := &socketWorld{impersonationWorld: newImpersonationWorld(t)}
 	dbtest.RunTransactionOn(t, world.database, func(tx db.Transaction) {
-		grantMCPPermissions(t, tx, world.person, models.PermissionAgentUse)
+		grantMcpPermissions(t, tx, world.person, models.PermissionAgentUse)
 		if _, err := tx.CreateAgent(&models.Agent{UserID: world.person.ID, Enabled: true, Name: "Bertie"}); err != nil {
 			t.Fatalf("CreateAgent: %s", err)
 		}
@@ -49,7 +49,7 @@ func newSocketWorld(t *testing.T) *socketWorld {
 	if err != nil {
 		t.Fatalf("IssueToken: %s", err)
 	}
-	world.token, world.tokenID = value, stored.ID
+	world.token, world.tokenId = value, stored.ID
 
 	// Not parallel, so nothing else is reading this while it is short.
 	previous := socketRecheckInterval
@@ -74,19 +74,19 @@ func (self *socketWorld) serve(t *testing.T, handler func(http.ResponseWriter, *
 
 func dialSocket(t *testing.T, server *httptest.Server, header http.Header) *websocket.Conn {
 	t.Helper()
-	conn, _, err := websocket.DefaultDialer.Dial("ws"+strings.TrimPrefix(server.URL, "http"), header)
+	connection, _, err := websocket.DefaultDialer.Dial("ws"+strings.TrimPrefix(server.URL, "http"), header)
 	if err != nil {
 		t.Fatalf("Dial: %s", err)
 	}
-	t.Cleanup(func() { _ = conn.Close() })
-	return conn
+	t.Cleanup(func() { _ = connection.Close() })
+	return connection
 }
 
-func readSocket(t *testing.T, conn *websocket.Conn) map[string]any {
+func readSocket(t *testing.T, connection *websocket.Conn) map[string]any {
 	t.Helper()
-	_ = conn.SetReadDeadline(time.Now().Add(5 * time.Second))
+	_ = connection.SetReadDeadline(time.Now().Add(5 * time.Second))
 	var said map[string]any
-	if err := conn.ReadJSON(&said); err != nil {
+	if err := connection.ReadJSON(&said); err != nil {
 		t.Fatalf("read: %s", err)
 	}
 	return said
@@ -94,15 +94,15 @@ func readSocket(t *testing.T, conn *websocket.Conn) map[string]any {
 
 // untilRefused pings a socket until it is told it is refused and is closed,
 // and fails when that takes longer than the deadline.
-func untilRefused(t *testing.T, conn *websocket.Conn, ping map[string]any) {
+func untilRefused(t *testing.T, connection *websocket.Conn, ping map[string]any) {
 	t.Helper()
 	deadline := time.Now().Add(5 * time.Second)
 	isRefused := false
 	for time.Now().Before(deadline) {
-		_ = conn.WriteJSON(ping)
-		_ = conn.SetReadDeadline(time.Now().Add(time.Second))
+		_ = connection.WriteJSON(ping)
+		_ = connection.SetReadDeadline(time.Now().Add(time.Second))
 		var said map[string]any
-		if err := conn.ReadJSON(&said); err != nil {
+		if err := connection.ReadJSON(&said); err != nil {
 			if isRefused {
 				return
 			}
@@ -121,7 +121,7 @@ func untilRefused(t *testing.T, conn *websocket.Conn, ping map[string]any) {
 
 func (self *socketWorld) revokeToken(t *testing.T) {
 	t.Helper()
-	if err := self.database.RevokeToken(self.tokenID, time.Now()); err != nil {
+	if err := self.database.RevokeToken(self.tokenId, time.Now()); err != nil {
 		t.Fatalf("RevokeToken: %s", err)
 	}
 }
@@ -133,37 +133,37 @@ func TestARevokedTokenClosesTheDeviceSockets(t *testing.T) {
 
 	t.Run("the extension's tab socket", func(t *testing.T) {
 		server := world.serve(t, world.resolver.tabView)
-		conn := dialSocket(t, server, nil)
-		_ = conn.WriteJSON(map[string]any{"type": "hello", "protocol": tabProtocol, "token": world.token, "hasTab": false})
-		if said := readSocket(t, conn); said["type"] != "welcome" {
+		connection := dialSocket(t, server, nil)
+		_ = connection.WriteJSON(map[string]any{"type": "hello", "protocol": tabProtocol, "token": world.token, "hasTab": false})
+		if said := readSocket(t, connection); said["type"] != "welcome" {
 			t.Fatalf("the token was told %v", said)
 		}
 		world.revokeToken(t)
-		untilRefused(t, conn, map[string]any{"type": "ping"})
+		untilRefused(t, connection, map[string]any{"type": "ping"})
 	})
 
 	world = newSocketWorld(t)
 	t.Run("the attached computer's socket", func(t *testing.T) {
 		server := world.serve(t, world.resolver.computerView)
-		conn := dialSocket(t, server, nil)
-		_ = conn.WriteJSON(map[string]any{"type": "hello", "protocol": computer.Protocol, "token": world.token, "name": "fixture"})
-		if said := readSocket(t, conn); said["type"] != "welcome" {
+		connection := dialSocket(t, server, nil)
+		_ = connection.WriteJSON(map[string]any{"type": "hello", "protocol": computer.Protocol, "token": world.token, "name": "fixture"})
+		if said := readSocket(t, connection); said["type"] != "welcome" {
 			t.Fatalf("the token was told %v", said)
 		}
 		world.revokeToken(t)
-		untilRefused(t, conn, map[string]any{"type": "ping"})
+		untilRefused(t, connection, map[string]any{"type": "ping"})
 	})
 
 	world = newSocketWorld(t)
 	t.Run("the dashboard's browser page with a token", func(t *testing.T) {
 		server := world.serve(t, world.resolver.tabViewerView)
-		conn := dialSocket(t, server, nil)
-		_ = conn.WriteJSON(map[string]any{"type": "hello", "token": world.token})
-		if said := readSocket(t, conn); said["type"] != "state" {
+		connection := dialSocket(t, server, nil)
+		_ = connection.WriteJSON(map[string]any{"type": "hello", "token": world.token})
+		if said := readSocket(t, connection); said["type"] != "state" {
 			t.Fatalf("the token was told %v", said)
 		}
 		world.revokeToken(t)
-		untilRefused(t, conn, map[string]any{"type": "ping"})
+		untilRefused(t, connection, map[string]any{"type": "ping"})
 	})
 
 	world = newSocketWorld(t)
@@ -172,15 +172,15 @@ func TestARevokedTokenClosesTheDeviceSockets(t *testing.T) {
 		header := http.Header{}
 		header.Set("Origin", server.URL)
 		header.Set("Cookie", world.login(t, world.person).String())
-		conn := dialSocket(t, server, header)
-		_ = conn.WriteJSON(map[string]any{"type": "hello"})
-		if said := readSocket(t, conn); said["type"] != "state" {
+		connection := dialSocket(t, server, header)
+		_ = connection.WriteJSON(map[string]any{"type": "hello"})
+		if said := readSocket(t, connection); said["type"] != "state" {
 			t.Fatalf("the session was told %v", said)
 		}
 		if _, err := world.authenticator.RevokeSessions(world.person.Username, ""); err != nil {
 			t.Fatalf("RevokeSessions: %s", err)
 		}
-		untilRefused(t, conn, map[string]any{"type": "ping"})
+		untilRefused(t, connection, map[string]any{"type": "ping"})
 	})
 }
 
@@ -190,25 +190,25 @@ func TestARevokedTokenClosesAGraphSocket(t *testing.T) {
 	world := newSocketWorld(t)
 	server := world.serve(t, world.resolver.webSocketView)
 	dialer := websocket.Dialer{Subprotocols: []string{"graphql-ws"}}
-	conn, _, err := dialer.Dial("ws"+strings.TrimPrefix(server.URL, "http"), nil)
+	connection, _, err := dialer.Dial("ws"+strings.TrimPrefix(server.URL, "http"), nil)
 	if err != nil {
 		t.Fatalf("Dial: %s", err)
 	}
-	defer func() { _ = conn.Close() }()
-	if err := conn.WriteJSON(map[string]any{"type": "connection_init", "payload": map[string]string{"Authorization": "Bearer " + world.token}}); err != nil {
+	defer func() { _ = connection.Close() }()
+	if err := connection.WriteJSON(map[string]any{"type": "connection_init", "payload": map[string]string{"Authorization": "Bearer " + world.token}}); err != nil {
 		t.Fatalf("connection_init: %s", err)
 	}
-	if said := readSocket(t, conn); said["type"] != "connection_ack" {
+	if said := readSocket(t, connection); said["type"] != "connection_ack" {
 		t.Fatalf("the token was told %v", said)
 	}
 	world.revokeToken(t)
 
 	// The keep alive goes every second, and the check rides on it.
 	deadline := time.Now().Add(10 * time.Second)
-	_ = conn.SetReadDeadline(deadline)
+	_ = connection.SetReadDeadline(deadline)
 	for {
 		var said map[string]any
-		if err := conn.ReadJSON(&said); err != nil {
+		if err := connection.ReadJSON(&said); err != nil {
 			if strings.Contains(err.Error(), "timeout") {
 				t.Fatal("the socket was still open after its token was revoked")
 			}
@@ -225,9 +225,9 @@ func TestTheTabSocketTakesNoCookie(t *testing.T) {
 	header := http.Header{}
 	header.Set("Origin", "https://elsewhere.example")
 	header.Set("Cookie", world.login(t, world.person).String()+"; csrftoken=matching")
-	conn := dialSocket(t, server, header)
-	_ = conn.WriteJSON(map[string]any{"type": "hello", "protocol": tabProtocol, "csrf": "matching", "hasTab": false})
-	if said := readSocket(t, conn); said["type"] != "refused" {
+	connection := dialSocket(t, server, header)
+	_ = connection.WriteJSON(map[string]any{"type": "hello", "protocol": tabProtocol, "csrf": "matching", "hasTab": false})
+	if said := readSocket(t, connection); said["type"] != "refused" {
 		t.Fatalf("a hello carried by a cookie was told %v", said)
 	}
 }
@@ -238,10 +238,10 @@ func TestTheComputerSocketIsSmallUntilItIsSignedIn(t *testing.T) {
 	world := newSocketWorld(t)
 	server := world.serve(t, world.resolver.computerView)
 
-	conn := dialSocket(t, server, nil)
-	_ = conn.WriteMessage(websocket.TextMessage, []byte(strings.Repeat("x", maximumRequestSize+1)))
-	_ = conn.SetReadDeadline(time.Now().Add(5 * time.Second))
-	if _, _, err := conn.ReadMessage(); err == nil {
+	connection := dialSocket(t, server, nil)
+	_ = connection.WriteMessage(websocket.TextMessage, []byte(strings.Repeat("x", maximumRequestSize+1)))
+	_ = connection.SetReadDeadline(time.Now().Add(5 * time.Second))
+	if _, _, err := connection.ReadMessage(); err == nil {
 		t.Fatal("a stranger's oversized message was answered")
 	}
 

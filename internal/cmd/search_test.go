@@ -95,9 +95,11 @@ func searchServer(test *testing.T) (*httptest.Server, func() map[string]any) {
 			response.WriteHeader(http.StatusBadRequest)
 			return
 		}
-		lock.Lock()
-		variables = document.Variables
-		lock.Unlock()
+		func() {
+			lock.Lock()
+			defer lock.Unlock()
+			variables = document.Variables
+		}()
 		response.Header().Set("Content-Type", "application/json")
 		_, _ = response.Write([]byte(`{"data":{"SearchEverything":{"words":"harbor","failedAreas":["photos"],"areas":[
 			{"searchArea":"mail","hasMore":true,"results":[

@@ -146,7 +146,7 @@ func TestAMessageRefusedForWantOfAllowanceIsAnsweredAfterTheLimit(t *testing.T) 
 	}
 	opening, answer := messages[len(messages)-2], messages[len(messages)-1]
 	if opening.Role != "user" || !strings.HasPrefix(opening.Content, models.RestartResumeMarker) || !models.IsOwnTurn(opening.Content) {
-		t.Fatalf("the turn opens with the marker the clients and relays know: %+v", opening)
+		t.Fatalf("the turn opens with the marker the clients know: %+v", opening)
 	}
 	if answer.Role != "assistant" || answer.Content == "" {
 		t.Fatalf("the turn answered in the same conversation: %+v", answer)
@@ -225,15 +225,20 @@ func newStagedModel(t *testing.T, serveBeforeLimit int, script ...string) *stage
 		}
 		var body map[string]any
 		_ = json.Unmarshal(raw, &body)
-		model.mutex.Lock()
-		isLimited := !model.isReleased && model.served >= model.serveBeforeLimit
-		isHoldingOpen := model.isHoldingOpen
-		model.requests = append(model.requests, body)
-		round := min(model.served, len(model.script)-1)
-		if !isLimited && !isHoldingOpen {
-			model.served++
-		}
-		model.mutex.Unlock()
+		var isLimited bool
+		var isHoldingOpen bool
+		var round int
+		func() {
+			model.mutex.Lock()
+			defer model.mutex.Unlock()
+			isLimited = !model.isReleased && model.served >= model.serveBeforeLimit
+			isHoldingOpen = model.isHoldingOpen
+			model.requests = append(model.requests, body)
+			round = min(model.served, len(model.script)-1)
+			if !isLimited && !isHoldingOpen {
+				model.served++
+			}
+		}()
 		if isHoldingOpen {
 			select {
 			case model.holding <- struct{}{}:
@@ -262,16 +267,20 @@ func newStagedModel(t *testing.T, serveBeforeLimit int, script ...string) *stage
 // release lets the model answer again, once the second it asked for has passed.
 func (self *stagedModel) release(t *testing.T, world *resumeWorld) {
 	t.Helper()
-	self.mutex.Lock()
-	self.isReleased = true
-	self.mutex.Unlock()
+	func() {
+		self.mutex.Lock()
+		defer self.mutex.Unlock()
+		self.isReleased = true
+	}()
 	world.waitForAllowance(t)
 }
 
 func (self *stagedModel) setHoldingOpen(isHoldingOpen bool) {
-	self.mutex.Lock()
-	self.isHoldingOpen = isHoldingOpen
-	self.mutex.Unlock()
+	func() {
+		self.mutex.Lock()
+		defer self.mutex.Unlock()
+		self.isHoldingOpen = isHoldingOpen
+	}()
 }
 
 func (self *stagedModel) requestCount() int {

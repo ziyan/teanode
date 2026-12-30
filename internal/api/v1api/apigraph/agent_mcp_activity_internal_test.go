@@ -2,10 +2,11 @@ package apigraph
 
 import (
 	"encoding/json"
-	"errors"
 	"strings"
 	"testing"
 	"unicode/utf8"
+
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // A tool called over MCP reads back as who called what, and what came back.
@@ -33,11 +34,11 @@ func TestADirectCallIsFiledAsWhoCalledWhat(test *testing.T) {
 // A failed call says so in its title, where a list is scanned.
 func TestAFailedCallSaysSoInItsTitle(test *testing.T) {
 	test.Parallel()
-	title, messages := mcpTranscript("An assistant", "todo", json.RawMessage(`{"action":"list"}`), "", errors.New("no list here"))
+	title, messages := mcpTranscript("An assistant", "todo", json.RawMessage(`{"action":"list"}`), "", errorprefix.New("apigraph: no list here"))
 	if !strings.HasSuffix(title, "(failed)") {
 		test.Errorf("the title %q does not say it failed", title)
 	}
-	if !strings.Contains(messages[2].Content, "no list here") {
+	if messages[2].Content != "It failed: no list here" {
 		test.Errorf("the answer does not carry the failure: %q", messages[2].Content)
 	}
 }

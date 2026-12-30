@@ -3,13 +3,16 @@ package apigraph
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
+	"time"
 
 	"github.com/ziyan/teanode/internal/api"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
 	"github.com/ziyan/teanode/internal/mailer"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 	"github.com/ziyan/teanode/internal/util/mailparse"
 )
 
@@ -22,7 +25,7 @@ type eventAcceptanceMailer struct {
 
 func (self *eventAcceptanceMailer) AcceptSubmission(_ context.Context, transaction db.Transaction, envelope *mailparse.Envelope, message *mailer.Message) (*models.Mail, error) {
 	if envelope.MailboxID == "" {
-		return nil, errors.New("invitation has no sending mailbox")
+		return nil, errorprefix.New("apigraph: invitation has no sending mailbox")
 	}
 	self.acceptCount++
 	stored, err := transaction.CreateMail(&models.Mail{Subject: message.Subject}, nil)
@@ -38,7 +41,7 @@ func (self *eventAcceptanceMailer) AcceptSubmission(_ context.Context, transacti
 
 func calendarEventFixture(test *testing.T) (db.Database, *graph, *api.Principal, SaveCalendarEventArguments, *eventAcceptanceMailer) {
 	test.Helper()
-	database, resolver, principal, _, _ := submissionAPIFixture(test)
+	database, resolver, principal, _, _ := submissionApiFixture(test)
 	principal.Permissions = models.NewEffectivePermissions([]models.Grant{{Permission: models.PermissionCalendarUse}, {Permission: models.PermissionMailSend}})
 	arguments := SaveCalendarEventArguments{Summary: new("Fixture meeting"), StartsAt: new("2030-01-02T10:00:00Z"), EndsAt: new("2030-01-02T11:00:00Z"), Attendees: new([]string{"guest@example.net"})}
 	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
@@ -53,12 +56,31 @@ func calendarEventFixture(test *testing.T) (db.Database, *graph, *api.Principal,
 	return database, resolver, principal, arguments, sender
 }
 
+func TestWrongCalendarMomentKeepsItsGraphQLText(test *testing.T) {
+	test.Parallel()
+	database, resolver, principal, arguments, _ := calendarEventFixture(test)
+	arguments.StartsAt = new("bad")
+	var answer error
+	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
+		ctx := api.ContextWithTransaction(api.ContextWithPrincipal(test.Context(), principal), transaction)
+		_, answer = resolver.SaveCalendarEvent(ctx, arguments)
+	})
+	_, parseError := time.Parse(time.RFC3339, "bad")
+	want := fmt.Sprintf("api: invalid arguments: db: invalid arguments: the start is not a moment: %s", parseError)
+	if answer == nil {
+		test.Fatal("wrong moment was accepted")
+	}
+	if errorprefix.ForPerson(answer) != want {
+		test.Fatalf("wrong moment: got %q, want %q", errorprefix.ForPerson(answer), want)
+	}
+}
+
 func TestCalendarEventAndInvitationAcceptanceRollBackTogether(test *testing.T) {
 	test.Parallel()
 	for _, failurePoint := range []string{"acceptance", "parent", "none"} {
 		test.Run(failurePoint, func(test *testing.T) {
 			database, resolver, principal, arguments, sender := calendarEventFixture(test)
-			interrupted := errors.New("fixture interrupted")
+			interrupted := errorprefix.New("apigraph: fixture interrupted")
 			if failurePoint == "acceptance" {
 				sender.acceptError = interrupted
 			}

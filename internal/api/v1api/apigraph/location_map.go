@@ -3,7 +3,6 @@ package apigraph
 import (
 	"bytes"
 	"compress/gzip"
-	"errors"
 	"io"
 	"mime"
 	"net/http"
@@ -17,6 +16,7 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/place"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 	"github.com/ziyan/teanode/internal/util/ratelimit"
 )
 
@@ -48,11 +48,16 @@ const (
 // around for a while a few hundred.
 const mapRequestsPerMinute = 600
 
+// newMapLimits sets how fast the allowance returns after a burst.
+func newMapLimits(requestsPerSecond float64) *ratelimit.Registry {
+	return ratelimit.NewRegistry(requestsPerSecond, mapRequestsPerMinute, 10000, 5*time.Minute)
+}
+
 // mapLimits are the limits on the map files one account fetches, made the
 // first time they are wanted.
 func (self *graph) mapLimits() *ratelimit.Registry {
 	self.mapLimitsOnce.Do(func() {
-		self.mapLimitsValue = ratelimit.NewRegistry(float64(mapRequestsPerMinute)/60, mapRequestsPerMinute, 10000, 5*time.Minute)
+		self.mapLimitsValue = newMapLimits(float64(mapRequestsPerMinute) / 60)
 	})
 	return self.mapLimitsValue
 }
@@ -82,7 +87,7 @@ var mapClient = &http.Client{
 	Timeout: mapTimeout,
 	CheckRedirect: func(next *http.Request, via []*http.Request) error {
 		if len(via) > mapRedirectsMost {
-			return errors.New("too many redirects")
+			return errorprefix.New("apigraph: too many redirects")
 		}
 		if next.URL.Scheme != via[0].URL.Scheme || next.URL.Host != via[0].URL.Host {
 			return http.ErrUseLastResponse

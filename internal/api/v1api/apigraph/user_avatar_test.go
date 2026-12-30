@@ -39,7 +39,7 @@ type avatarWorld struct {
 	// linkAsker is a person with an agent that is on and a conversation, made
 	// by useLinkPreviewSite for the tests of link previews.
 	linkAsker          *models.User
-	linkConversationID string
+	linkConversationId string
 }
 
 func newAvatarWorld(t *testing.T) *avatarWorld {

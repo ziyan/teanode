@@ -142,8 +142,8 @@ func PeopleOf(measured []models.StoragePersonFileSize, totals []FileKindSize) []
 		byUser[""] = unowned
 	}
 	people := make([]PersonFiles, 0, len(byUser))
-	for userID, sizes := range byUser {
-		person := PersonFiles{UserID: userID, FileKinds: FileKindsOf(kindSizesOf(sizes))}
+	for userId, sizes := range byUser {
+		person := PersonFiles{UserID: userId, FileKinds: FileKindsOf(kindSizesOf(sizes))}
 		for _, size := range person.FileKinds {
 			person.SizeBytes += size.SizeBytes
 		}

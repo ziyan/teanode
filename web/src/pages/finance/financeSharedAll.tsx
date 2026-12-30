@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 
+import { useAddressParameters } from '../../hooks/useAddressParameters'
 import { graphql } from '../../api'
 import { ErrorMessage, Loading, formatMoney } from '../../components/common'
 import { ChevronLeftIcon, ChevronRightIcon } from '../../components/icons'
@@ -50,7 +51,7 @@ export function FinanceSharedAll({
   section: string | undefined
 }) {
   const navigate = useNavigate()
-  const [parameters] = useSearchParams()
+  const [parameters] = useAddressParameters()
   const tabs = FINANCE_TABS.filter(
     (tab) =>
       tab.id === 'spending' ||
@@ -87,7 +88,7 @@ type MonthTotal = { moneyOut: number; moneyIn: number }
 // month is not another read. The month is in the address.
 function SharedAllSpending({ ownerUserId, ownerName }: { ownerUserId: string; ownerName: string }) {
   const { t } = useTranslation()
-  const [search, setSearch] = useSearchParams()
+  const [search, setSearch] = useAddressParameters()
   const currentMonth = personMonth()
   const spending = useQuery(
     async () =>

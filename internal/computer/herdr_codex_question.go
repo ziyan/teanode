@@ -316,12 +316,12 @@ func (self *Herdr) answerCodexQueuedQuestion(ctx context.Context, paneId string,
 		optionNumbers = []int{len(question.Options)}
 	}
 	if len(optionNumbers) != 1 || optionNumbers[0] < 1 || optionNumbers[0] > len(question.Options) {
-		return "", errors.New("choose one option from the queued question")
+		return "", errors.New("computer: choose one option from the queued question")
 	}
 	option := question.Options[optionNumbers[0]-1]
 	isFreeText := option.HerdrOptionKind == HerdrOptionKindFreeText
 	if isFreeText && freeText == "" {
-		return "", errors.New("the selected option takes text")
+		return "", errors.New("computer: the selected option takes text")
 	}
 	readEditor := func() (codexQuestionEditor, error) {
 		screen, err := self.client.readAgent(ctx, paneId, "visible", 0)
@@ -354,7 +354,7 @@ func (self *Herdr) answerCodexQueuedQuestion(ctx context.Context, paneId string,
 				return editor, nil
 			}
 			if time.Now().After(deadline) {
-				return editor, errors.New("the queued question editor could not be verified on screen")
+				return editor, errors.New("computer: the queued question editor could not be verified on screen")
 			}
 			select {
 			case <-ctx.Done():
@@ -370,7 +370,7 @@ func (self *Herdr) answerCodexQueuedQuestion(ctx context.Context, paneId string,
 	if len(question.Options) > 1 {
 		selected, _ := editor.selectedOption()
 		if selected == 0 || selected > len(question.Options) {
-			return "", errors.New("the queued question has no visible selected option")
+			return "", errors.New("computer: the queued question has no visible selected option")
 		}
 		if selected != option.OptionNumber {
 			key, distance := "down", option.OptionNumber-selected
@@ -392,14 +392,14 @@ func (self *Herdr) answerCodexQueuedQuestion(ctx context.Context, paneId string,
 		_, selectedLabel := editor.selectedOption()
 		if (!isFreeText && codexScreenText(selectedLabel) != codexMarkdownText(option.OptionLabel)) ||
 			(isFreeText && selectedLabel != "Other" && selectedLabel != "Other (write an answer)") {
-			return "", errors.New("the selected option changed or has a draft on screen")
+			return "", errors.New("computer: the selected option changed or has a draft on screen")
 		}
 	}
 	answeredWith := fmt.Sprintf("%d. %s", option.OptionNumber, option.OptionLabel)
 	if isFreeText {
 		if len(question.Options) == 1 {
 			if _, draft := editor.freeTextField(); draft != "Type your answer" {
-				return "", errors.New("the queued question already has a draft on screen")
+				return "", errors.New("computer: the queued question already has a draft on screen")
 			}
 		}
 		if err := self.client.sendText(ctx, paneId, freeText); err != nil {

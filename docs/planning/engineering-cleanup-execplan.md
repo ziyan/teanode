@@ -158,6 +158,19 @@ server is deployed and looked at, since a move breaks what no test covers.
     generated GraphQL schema is unchanged, `make lint-ci` reports 0 issues,
     and all 6,282 declared Go tests remain in place. The merged tree's test
     runs report 0 failures.
+  - [x] (2026-12-29) The 241 `abbreviation` findings are gone after Go-aware
+    renames. The generated GraphQL schema is identical, and all 6,283 declared
+    Go tests remain. `make lint-ci` reports 0 issues. The full Go test runs
+    report 7,198 and 260 named results with 0 failures; 50 tests requiring
+    optional services or tools were skipped.
+  - [x] (2026-12-29) The 110 `singleletter` findings are gone after Go-aware
+    renames. JSON names and tags and the generated GraphQL schema are unchanged.
+    All 6,283 declared Go tests remain, and `make lint-ci` reports 0 issues.
+    The full Go test runs report 7,198 and 260 named results with 0 failures;
+    33 tests requiring optional services or tools were skipped.
+  - [x] The `errorprefix` trial prefixes errors made by `internal/computer`.
+    Its relay, scan and command output keeps the same text, including
+    the missing-hashes reply understood by older servers.
 - [ ] Milestone 3.
 - [ ] Milestone 4.
 - [ ] Milestone 5.
@@ -196,6 +209,12 @@ server is deployed and looked at, since a move breaks what no test covers.
 - GraphQL introspection lists types in a variable order. Sort the lists before
   comparing schema fingerprints; the receiver rename then yields the same
   fingerprint on both sides.
+- The schema's comment reader omits descriptions when the baseline runs from
+  a second clone. Comparing both versions at the same path retains the full
+  schema and yields identical fingerprints after the abbreviation renames.
+- The server recognizes a computer's missing-hashes reply by its wire text.
+  The computer must keep that reply unchanged when its internal error gains a
+  package prefix.
 
 ## Decision Log
 
@@ -216,6 +235,11 @@ server is deployed and looked at, since a move breaks what no test covers.
   to split is a second job.
 - Rename the lone receiver through Go symbol resolution. It changes only the
   method's local identifier and leaves every external name unchanged.
+- Keep `NetConn` as the name of the external connection wrapper method. The
+  interface must use that exact name to unwrap a TLS connection, so the
+  abbreviation rule allows that one name.
+- At an output edge, replace each wrapped cause's last occurrence with its
+  display text, then remove one leading package prefix. Keep prefixes in logs.
 
 ## Outcomes & Retrospective
 

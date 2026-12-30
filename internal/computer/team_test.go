@@ -145,6 +145,28 @@ func TestTheDiskOfTheHomeDirectoryComesFirst(t *testing.T) {
 	}
 }
 
+func TestACancelledCheckHasNotPassed(t *testing.T) {
+	passed := gitHubCheck{WorkflowName: "App", Name: "build", Status: "COMPLETED", Conclusion: "SUCCESS"}
+	cancelled := gitHubCheck{WorkflowName: "App", Name: "pictures", Status: "COMPLETED", Conclusion: "CANCELLED"}
+	ranAgain, runsAgain := cancelled, cancelled
+	ranAgain.Conclusion = "SUCCESS"
+	runsAgain.Status, runsAgain.Conclusion = "QUEUED", ""
+	for _, each := range []struct {
+		checks []gitHubCheck
+		want   string
+	}{
+		{[]gitHubCheck{cancelled}, ChangeChecksFailed},
+		{[]gitHubCheck{passed, cancelled}, ChangeChecksFailed},
+		{[]gitHubCheck{cancelled, passed}, ChangeChecksFailed},
+		{[]gitHubCheck{passed, cancelled, ranAgain}, ChangeChecksPassed},
+		{[]gitHubCheck{passed, cancelled, runsAgain}, ChangeChecksRunning},
+	} {
+		if state := gitHubChecksState(each.checks); state != each.want {
+			t.Errorf("%+v is %q, not %q", each.checks, state, each.want)
+		}
+	}
+}
+
 func TestChecksThatRunOrFailedAreNotPassed(t *testing.T) {
 	passed, failed, running := gitHubCheck{Status: "COMPLETED", Conclusion: "SUCCESS"}, gitHubCheck{Status: "COMPLETED", Conclusion: "FAILURE"}, gitHubCheck{Status: "IN_PROGRESS"}
 	for _, each := range []struct {

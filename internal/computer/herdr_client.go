@@ -31,7 +31,7 @@ import (
 const herdrSocketWait = 10 * time.Second
 
 // errHerdrNotRunning is a computer with no herdr running for this person.
-var errHerdrNotRunning = errors.New("herdr is not running for this person on this computer")
+var errHerdrNotRunning = errors.New("computer: herdr is not running for this person on this computer")
 
 // herdrClient talks to one herdr server.
 type herdrClient struct {
@@ -134,7 +134,7 @@ func (self *herdrError) Error() string {
 }
 
 // call sends one request and decodes the answer's result into result.
-func (self *herdrClient) call(ctx context.Context, method string, params any, result any) error {
+func (self *herdrClient) call(ctx context.Context, method string, parameters any, result any) error {
 	ctx, cancel := context.WithTimeout(ctx, herdrSocketWait)
 	defer cancel()
 	var dialer net.Dialer
@@ -143,25 +143,25 @@ func (self *herdrClient) call(ctx context.Context, method string, params any, re
 		if errors.Is(err, os.ErrNotExist) || errors.Is(err, syscall.ECONNREFUSED) || errors.Is(err, syscall.ENOENT) {
 			return errHerdrNotRunning
 		}
-		return fmt.Errorf("cannot reach herdr: %w", err)
+		return fmt.Errorf("computer: cannot reach herdr: %w", err)
 	}
 	defer func() { _ = connection.Close() }()
 	if deadline, ok := ctx.Deadline(); ok {
 		_ = connection.SetDeadline(deadline)
 	}
 	id := "teanode:" + strconv.FormatInt(self.requestCount.Add(1), 10)
-	request, err := json.Marshal(map[string]any{"id": id, "method": method, "params": params})
+	request, err := json.Marshal(map[string]any{"id": id, "method": method, "params": parameters})
 	if err != nil {
 		return err
 	}
 	if _, err := connection.Write(append(request, '\n')); err != nil {
-		return fmt.Errorf("cannot write to herdr: %w", err)
+		return fmt.Errorf("computer: cannot write to herdr: %w", err)
 	}
 	reader := bufio.NewReader(connection)
 	for {
 		line, err := reader.ReadBytes('\n')
 		if err != nil {
-			return fmt.Errorf("herdr did not answer %s: %w", method, err)
+			return fmt.Errorf("computer: herdr did not answer %s: %w", method, err)
 		}
 		var answer struct {
 			ID     string          `json:"id"`
@@ -181,7 +181,7 @@ func (self *herdrClient) call(ctx context.Context, method string, params any, re
 			return nil
 		}
 		if err := json.Unmarshal(answer.Result, result); err != nil {
-			return fmt.Errorf("herdr answered %s unreadably: %w", method, err)
+			return fmt.Errorf("computer: herdr answered %s unreadably: %w", method, err)
 		}
 		return nil
 	}
@@ -215,16 +215,16 @@ func (self *herdrClient) paneProcesses(ctx context.Context, paneId string) ([]*h
 // screen as it stands, "recent_unwrapped" the last lines with wrapped ones
 // joined.
 func (self *herdrClient) readAgent(ctx context.Context, paneId, source string, lineCount int) (string, error) {
-	params := map[string]any{"target": paneId, "source": source}
+	parameters := map[string]any{"target": paneId, "source": source}
 	if lineCount > 0 {
-		params["lines"] = lineCount
+		parameters["lines"] = lineCount
 	}
 	var result struct {
 		Read struct {
 			Text string `json:"text"`
 		} `json:"read"`
 	}
-	if err := self.call(ctx, "agent.read", params, &result); err != nil {
+	if err := self.call(ctx, "agent.read", parameters, &result); err != nil {
 		return "", err
 	}
 	return result.Read.Text, nil
@@ -243,8 +243,8 @@ func (self *herdrClient) readAgentColored(ctx context.Context, paneId, source st
 			Text string `json:"text"`
 		} `json:"read"`
 	}
-	params := map[string]any{"target": paneId, "source": source, "format": "ansi", "strip_ansi": false}
-	if err := self.call(ctx, "agent.read", params, &result); err != nil {
+	parameters := map[string]any{"target": paneId, "source": source, "format": "ansi", "strip_ansi": false}
+	if err := self.call(ctx, "agent.read", parameters, &result); err != nil {
 		return "", err
 	}
 	return result.Read.Text, nil

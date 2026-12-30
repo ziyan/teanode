@@ -16,6 +16,7 @@ import (
 	"github.com/ziyan/teanode/internal/browser"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // The tab relay: the browser extension attaches the person's own tab here,
@@ -40,8 +41,8 @@ const tabProtocolOldest = 2
 
 // tabSocket is the websocket as the relay sends to it.
 type tabSocket struct {
-	conn  *websocket.Conn
-	mutex sync.Mutex
+	connection *websocket.Conn
+	mutex      sync.Mutex
 }
 
 // Send writes a message. A write that fails closes the connection: a
@@ -51,9 +52,9 @@ type tabSocket struct {
 func (self *tabSocket) Send(message []byte) error {
 	self.mutex.Lock()
 	defer self.mutex.Unlock()
-	_ = self.conn.SetWriteDeadline(time.Now().Add(10 * time.Second))
-	if err := self.conn.WriteMessage(websocket.TextMessage, message); err != nil {
-		_ = self.conn.Close()
+	_ = self.connection.SetWriteDeadline(time.Now().Add(10 * time.Second))
+	if err := self.connection.WriteMessage(websocket.TextMessage, message); err != nil {
+		_ = self.connection.Close()
 		return err
 	}
 	return nil
@@ -170,16 +171,16 @@ func (self *graph) tabView(response http.ResponseWriter, request *http.Request) 
 	// Who this is comes with the hello, so the socket is opened first and
 	// refused in words the extension can show.
 	upgrader := websocket.Upgrader{CheckOrigin: func(request *http.Request) bool { return true }}
-	conn, err := upgrader.Upgrade(response, request, nil)
+	connection, err := upgrader.Upgrade(response, request, nil)
 	if err != nil {
 		return
 	}
 	// A size limit as well as the deadline below: the library's default is
 	// no limit at all, and this socket is reached before the sender has
 	// said who they are.
-	conn.SetReadLimit(maximumRequestSize)
-	defer func() { _ = conn.Close() }()
-	socket := &tabSocket{conn: conn}
+	connection.SetReadLimit(maximumRequestSize)
+	defer func() { _ = connection.Close() }()
+	socket := &tabSocket{connection: connection}
 	refuse := func(reason string) {
 		refused, _ := json.Marshal(map[string]any{"type": "refused", "reason": reason})
 		_ = socket.Send(refused)
@@ -198,11 +199,11 @@ func (self *graph) tabView(response http.ResponseWriter, request *http.Request) 
 		// Whoever has not said who they are gets a few seconds, not the
 		// five minutes an attached tab may stay silent for.
 		if attached {
-			_ = conn.SetReadDeadline(time.Now().Add(5 * time.Minute))
+			_ = connection.SetReadDeadline(time.Now().Add(5 * time.Minute))
 		} else {
-			_ = conn.SetReadDeadline(time.Now().Add(helloWait))
+			_ = connection.SetReadDeadline(time.Now().Add(helloWait))
 		}
-		_, data, err := conn.ReadMessage()
+		_, data, err := connection.ReadMessage()
 		if err != nil {
 			return
 		}
@@ -262,7 +263,7 @@ func (self *graph) tabView(response http.ResponseWriter, request *http.Request) 
 			var err error
 			found, err = self.agentOfPerson(username)
 			if err != nil {
-				refuse(err.Error())
+				refuse(errorprefix.ForPerson(err))
 				return
 			}
 			// Protocol 2 connects only with a tab attached.
@@ -276,7 +277,7 @@ func (self *graph) tabView(response http.ResponseWriter, request *http.Request) 
 			worker.SetBrowserServerHost(found.ID, socket, request.Host)
 			// Signed in, it may send pictures of a tab, which are larger
 			// than anything said before the hello.
-			conn.SetReadLimit(tabFrameReadLimit)
+			connection.SetReadLimit(tabFrameReadLimit)
 			if message.Tabs != nil {
 				worker.UpdateTabList(found.ID, tabListingsOf(*message.Tabs))
 			}
@@ -400,11 +401,11 @@ func (self *graph) usernameOfToken(request *http.Request, token string) string {
 // be allowed to use an agent, and have one that is on.
 func (self *graph) agentOfPerson(username string) (*models.Agent, error) {
 	if username == "" || username == localUsername {
-		return nil, fmt.Errorf("sign in first")
+		return nil, errorprefix.Errorf("apigraph: sign in first")
 	}
 	user, err := self.database.GetUserByUsername(username)
 	if err != nil || user == nil || user.Disabled() {
-		return nil, fmt.Errorf("sign in first")
+		return nil, errorprefix.Errorf("apigraph: sign in first")
 	}
 	var found *models.Agent
 	if err := self.database.Transaction(func(tx db.Transaction) error {
@@ -413,12 +414,12 @@ func (self *graph) agentOfPerson(username string) (*models.Agent, error) {
 			return err
 		}
 		if !permissions.Has(models.PermissionAgentUse) {
-			return fmt.Errorf("no agent")
+			return errorprefix.Errorf("apigraph: no agent")
 		}
 		found, err = tx.GetAgentByUser(user.ID)
 		return err
 	}); err != nil || found == nil || !found.Active() {
-		return nil, fmt.Errorf("you have no agent to attach to")
+		return nil, errorprefix.Errorf("apigraph: you have no agent to attach to")
 	}
 	return found, nil
 }

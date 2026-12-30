@@ -21,11 +21,11 @@ type relayComputer struct {
 	older bool
 }
 
-func (self *relayComputer) Ask(ctx context.Context, action string, args any, _ time.Duration) (json.RawMessage, error) {
+func (self *relayComputer) Ask(ctx context.Context, action string, actionArguments any, _ time.Duration) (json.RawMessage, error) {
 	if action != "http" || self.older {
 		return nil, errors.New(`"http" is not something this program does`)
 	}
-	encoded, _ := json.Marshal(args)
+	encoded, _ := json.Marshal(actionArguments)
 	var arguments computer.HTTPArguments
 	if err := json.Unmarshal(encoded, &arguments); err != nil {
 		return nil, err

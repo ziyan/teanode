@@ -182,7 +182,7 @@ func TestOtherMigrationMarksMovesAndKeepsTheTotals(t *testing.T) {
 
 	// Back to 0145, and the rows as that schema kept them.
 	migration := otherMigration(t)
-	execMigrationSQL(t, database, migration.ReverseSQL)
+	execMigrationSql(t, database, migration.ReverseSQL)
 	categorize := func(fixture financeFixture, providerTransactionId, spendingCategoryId, categorizedBy string) {
 		dbtest.Exec(t, database, fmt.Sprintf(`UPDATE "agent_finance_transaction" SET "spending_category_id" = NULLIF('%s', ''), "categorized_by" = '%s'
 			WHERE "agent_id" = '%s' AND "provider_transaction_id" = '%s'`, spendingCategoryId, categorizedBy, fixture.agentId, providerTransactionId))
@@ -211,7 +211,7 @@ func TestOtherMigrationMarksMovesAndKeepsTheTotals(t *testing.T) {
 		t.Fatalf("the data set does not say what it was meant to: %v", keptBefore)
 	}
 
-	execMigrationSQL(t, database, migration.SQL)
+	execMigrationSql(t, database, migration.SQL)
 
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
 		otherOf := func(fixture financeFixture) *models.SpendingCategory {
@@ -283,7 +283,7 @@ func TestOtherMigrationMarksMovesAndKeepsTheTotals(t *testing.T) {
 
 	// The reverse keeps the categories, as ordinary ones, and leaves the
 	// moved transactions where they are.
-	execMigrationSQL(t, database, migration.ReverseSQL)
+	execMigrationSql(t, database, migration.ReverseSQL)
 	if column := rawQueryString(t, database, `SELECT COUNT(*)::text FROM information_schema.columns
 		WHERE table_name = 'agent_spending_category' AND column_name = 'is_other'`); column != "0" {
 		t.Errorf("the reverse drops the flag: %s", column)
@@ -299,7 +299,7 @@ func TestOtherMigrationMarksMovesAndKeepsTheTotals(t *testing.T) {
 
 	// And it runs again on what the reverse left, the built-in one being
 	// the one it made the first time.
-	execMigrationSQL(t, database, migration.SQL)
+	execMigrationSql(t, database, migration.SQL)
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
 		for _, fixture := range []financeFixture{kept, renamed, parent} {
 			if _, err := tx.EnsureOtherSpendingCategory(fixture.agentId); err != nil {

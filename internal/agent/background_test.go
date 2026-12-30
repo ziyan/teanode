@@ -30,20 +30,22 @@ type backgroundComputer struct {
 
 func (self *backgroundComputer) Send(message []byte) error {
 	var decoded struct {
-		ID     int64           `json:"id"`
-		Action string          `json:"action"`
-		Args   json.RawMessage `json:"args"`
+		ID        int64           `json:"id"`
+		Action    string          `json:"action"`
+		Arguments json.RawMessage `json:"args"`
 	}
 	_ = json.Unmarshal(message, &decoded)
-	self.mutex.Lock()
-	self.asked = append(self.asked, decoded.Action+" "+string(decoded.Args))
-	if decoded.Action == "background_acknowledge" {
-		self.acknowledgmentCount++
-		if self.acknowledgmentCount == 2 {
-			close(self.acknowledgedBoth)
+	func() {
+		self.mutex.Lock()
+		defer self.mutex.Unlock()
+		self.asked = append(self.asked, decoded.Action+" "+string(decoded.Arguments))
+		if decoded.Action == "background_acknowledge" {
+			self.acknowledgmentCount++
+			if self.acknowledgmentCount == 2 {
+				close(self.acknowledgedBoth)
+			}
 		}
-	}
-	self.mutex.Unlock()
+	}()
 	go self.worker.ComputerAnswered(self.agentId, self, decoded.ID, true, json.RawMessage(`{"ok":true}`), "")
 	return nil
 }
@@ -197,16 +199,16 @@ func (self *bridge) WriteJSON(value any) error {
 		return err
 	}
 	var message struct {
-		Type     string          `json:"type"`
-		Name     string          `json:"name"`
-		System   string          `json:"system"`
-		Home     string          `json:"home"`
-		ID       int64           `json:"id"`
-		OK       bool            `json:"ok"`
-		Data     json.RawMessage `json:"data"`
-		Error    string          `json:"error"`
-		Event    string          `json:"event"`
-		Features []string        `json:"features"`
+		Type         string          `json:"type"`
+		Name         string          `json:"name"`
+		System       string          `json:"system"`
+		Home         string          `json:"home"`
+		ID           int64           `json:"id"`
+		IsSuccessful bool            `json:"ok"`
+		Data         json.RawMessage `json:"data"`
+		Error        string          `json:"error"`
+		Event        string          `json:"event"`
+		Features     []string        `json:"features"`
 	}
 	_ = json.Unmarshal(encoded, &message)
 	switch message.Type {
@@ -216,7 +218,7 @@ func (self *bridge) WriteJSON(value any) error {
 		self.incoming <- welcome
 		close(self.attached)
 	case "result":
-		self.worker.ComputerAnswered(self.agentId, self, message.ID, message.OK, message.Data, message.Error)
+		self.worker.ComputerAnswered(self.agentId, self, message.ID, message.IsSuccessful, message.Data, message.Error)
 	case "background":
 		if message.Event == "ended" {
 			self.worker.ComputerBackgroundEnded(self.agentId, self, message.Data)

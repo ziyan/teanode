@@ -214,3 +214,20 @@ func (self *transaction) AdvanceAgentPhonePush(phoneId, fromMessageId, throughMe
 		Update("pushed_through", throughMessageId)
 	return result.RowsAffected > 0, result.Error
 }
+
+// newestMainAgentMessageID is the newest message of the agent's main
+// conversations, or empty. Message ids are ULIDs, so the greatest is the
+// newest.
+func (self *transaction) newestMainAgentMessageID(agentId string) (string, error) {
+	var ids []string
+	if err := self.tx.Raw(`SELECT "agent_message"."id" FROM "agent_message"
+		JOIN "agent_conversation" ON "agent_conversation"."id" = "agent_message"."conversation_id"
+		WHERE "agent_conversation"."agent_id" = ? AND "agent_conversation"."kind" = ?
+		ORDER BY "agent_message"."id" DESC LIMIT 1`, agentId, string(models.AgentConversationMain)).Scan(&ids).Error; err != nil {
+		return "", err
+	}
+	if len(ids) == 0 {
+		return "", nil
+	}
+	return ids[0], nil
+}

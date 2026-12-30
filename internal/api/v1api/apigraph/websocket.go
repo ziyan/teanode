@@ -16,6 +16,7 @@ import (
 	"github.com/graphql-go/graphql"
 
 	"github.com/ziyan/teanode/internal/util/deferutil"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 func (self *graph) webSocketView(response http.ResponseWriter, request *http.Request) {
@@ -30,12 +31,12 @@ func (self *graph) webSocketView(response http.ResponseWriter, request *http.Req
 		// reader's cookie on it.
 		CheckOrigin: api.FromThisServer,
 	}
-	conn, err := upgrader.Upgrade(response, request, nil)
+	connection, err := upgrader.Upgrade(response, request, nil)
 	if err != nil {
 		log.Errorf("failed to upgrade websocket connection from %q: %s", request.RemoteAddr, err)
 		return
 	}
-	defer func() { _ = conn.Close() }()
+	defer func() { _ = connection.Close() }()
 	// What a stranger may cost before saying who they are.
 	//
 	// The library reads a whole message into one slice and applies a size
@@ -46,11 +47,11 @@ func (self *graph) webSocketView(response http.ResponseWriter, request *http.Req
 	// the upgrade also clears the server's read deadline. The POST half of
 	// this same endpoint has capped the body at a megabyte all along for
 	// exactly this reason.
-	conn.SetReadLimit(maximumRequestSize)
-	_ = conn.SetReadDeadline(time.Now().Add(helloWait))
+	connection.SetReadLimit(maximumRequestSize)
+	_ = connection.SetReadDeadline(time.Now().Add(helloWait))
 
 	// handle the connection
-	if err := newWebSocketConnection(self, request, conn).handle(request.Context()); err != nil {
+	if err := newWebSocketConnection(self, request, connection).handle(request.Context()); err != nil {
 		log.Errorf("failed to handle websocket connection from %q: %s", request.RemoteAddr, err)
 		return
 	}
@@ -63,28 +64,28 @@ type webSocketMessage struct {
 }
 
 type webSocketConnection struct {
-	graph   *graph
-	request *http.Request
-	conn    *websocket.Conn
+	graph      *graph
+	request    *http.Request
+	connection *websocket.Conn
 
 	isAuthenticated bool
 
 	mutex sync.Mutex
 }
 
-func newWebSocketConnection(graph *graph, request *http.Request, conn *websocket.Conn) *webSocketConnection {
+func newWebSocketConnection(graph *graph, request *http.Request, connection *websocket.Conn) *webSocketConnection {
 	return &webSocketConnection{
-		graph:   graph,
-		request: request,
-		conn:    conn,
+		graph:      graph,
+		request:    request,
+		connection: connection,
 	}
 }
 
 func (self *webSocketConnection) receiveMessage() (*webSocketMessage, error) {
-	_, rawMessage, err := self.conn.ReadMessage()
+	_, rawMessage, err := self.connection.ReadMessage()
 	if err != nil {
 		if websocket.IsUnexpectedCloseError(err, websocket.CloseGoingAway) {
-			log.Errorf("failed to read message from websocket at %q: %s", self.conn.RemoteAddr(), err)
+			log.Errorf("failed to read message from websocket at %q: %s", self.connection.RemoteAddr(), err)
 			return nil, err
 		}
 		return nil, nil // connection close normally
@@ -119,8 +120,8 @@ func (self *webSocketConnection) sendMessage(id, messageType string, payload int
 	self.mutex.Lock()
 	defer self.mutex.Unlock()
 
-	if err := self.conn.WriteMessage(websocket.TextMessage, rawMessage); err != nil {
-		log.Errorf("failed to write message to websocket at %q: %s", self.conn.RemoteAddr(), err)
+	if err := self.connection.WriteMessage(websocket.TextMessage, rawMessage); err != nil {
+		log.Errorf("failed to write message to websocket at %q: %s", self.connection.RemoteAddr(), err)
 		return err
 	}
 	return nil
@@ -128,8 +129,8 @@ func (self *webSocketConnection) sendMessage(id, messageType string, payload int
 
 func (self *webSocketConnection) handle(ctx context.Context) error {
 	// log the connection
-	log.Debugf("established websocket connection from %q", self.conn.RemoteAddr())
-	defer log.Debugf("closing websocket connection from %q", self.conn.RemoteAddr())
+	log.Debugf("established websocket connection from %q", self.connection.RemoteAddr())
+	defer log.Debugf("closing websocket connection from %q", self.connection.RemoteAddr())
 
 	// wait for everything to be done before closing
 	var waitGroup sync.WaitGroup
@@ -158,7 +159,7 @@ func (self *webSocketConnection) handle(ctx context.Context) error {
 		switch message.Type {
 		case "connection_init":
 			if self.isAuthenticated {
-				log.Errorf("already previously received \"connection_init\" from websocket at %q", self.conn.RemoteAddr())
+				log.Errorf("already previously received \"connection_init\" from websocket at %q", self.connection.RemoteAddr())
 				return fmt.Errorf("apigraph: protocol error")
 			}
 			var headers map[string]string
@@ -182,7 +183,7 @@ func (self *webSocketConnection) handle(ctx context.Context) error {
 				credentialToken = strings.TrimPrefix(token, "Bearer ")
 				username := self.graph.usernameOfToken(self.request, credentialToken)
 				if username == "" {
-					log.Warningf("the token a websocket at %q opened with is not one this server takes", self.conn.RemoteAddr())
+					log.Warningf("the token a websocket at %q opened with is not one this server takes", self.connection.RemoteAddr())
 					return fmt.Errorf("apigraph: the token is not one this server takes")
 				}
 				self.request.Header.Set(api.AuthenticatedUsernameHeader, username)
@@ -200,7 +201,7 @@ func (self *webSocketConnection) handle(ctx context.Context) error {
 				// set that cookie, so both were empty and every connection
 				// passed -- and the line that reported a mismatch printed
 				// both values into the log.
-				log.Warningf("a websocket at %q opened from %q, which is not this server", self.conn.RemoteAddr(), self.request.Header.Get("Origin"))
+				log.Warningf("a websocket at %q opened from %q, which is not this server", self.connection.RemoteAddr(), self.request.Header.Get("Origin"))
 				return fmt.Errorf("apigraph: the page that opened this socket is not from this server")
 			}
 			// Nobody signed in: every subscription needs a signed-in person,
@@ -209,7 +210,7 @@ func (self *webSocketConnection) handle(ctx context.Context) error {
 			// A server with no accounts yet is open to everyone, by design,
 			// until it is claimed.
 			if api.UsernameFromRequest(self.request) == "" && self.graph.authenticator.Required() {
-				log.Warningf("a websocket at %q said connection_init without being signed in", self.conn.RemoteAddr())
+				log.Warningf("a websocket at %q said connection_init without being signed in", self.connection.RemoteAddr())
 				return fmt.Errorf("apigraph: not signed in")
 			}
 			if err := self.sendMessage("", "connection_ack", nil); err != nil {
@@ -218,7 +219,7 @@ func (self *webSocketConnection) handle(ctx context.Context) error {
 			self.isAuthenticated = true
 			// Said who they are, so the pre-authentication deadline is
 			// lifted: a subscription is meant to sit open and quiet.
-			_ = self.conn.SetReadDeadline(time.Time{})
+			_ = self.connection.SetReadDeadline(time.Time{})
 			// A subscription resolved its principal once, so a token revoked
 			// or an account disabled afterwards would be streamed to for as
 			// long as the socket stayed open. Nobody signed in has nothing to
@@ -232,14 +233,14 @@ func (self *webSocketConnection) handle(ctx context.Context) error {
 				defer deferutil.Recover()
 				defer waitGroup.Done()
 				// However this ends, nothing checks the credential after it.
-				defer func() { _ = self.conn.Close() }()
+				defer func() { _ = self.connection.Close() }()
 				for {
 					select {
 					case <-done:
 						return
 					case <-time.After(time.Second):
 						if credential != nil && !credential.StillHolds() {
-							log.Noticef("closing the websocket at %q: what signed it in no longer holds", self.conn.RemoteAddr())
+							log.Noticef("closing the websocket at %q: what signed it in no longer holds", self.connection.RemoteAddr())
 							// Closing ends the read in handle, which cancels
 							// every subscription.
 							return
@@ -252,7 +253,7 @@ func (self *webSocketConnection) handle(ctx context.Context) error {
 			}()
 		case "stop":
 			if !self.isAuthenticated {
-				log.Errorf("expecting \"connection_init\" first, but got \"stop\" from websocket at %q", self.conn.RemoteAddr())
+				log.Errorf("expecting \"connection_init\" first, but got \"stop\" from websocket at %q", self.connection.RemoteAddr())
 				return fmt.Errorf("apigraph: protocol error")
 			}
 			if cancel, ok := mapCancels[message.ID]; ok {
@@ -261,7 +262,7 @@ func (self *webSocketConnection) handle(ctx context.Context) error {
 			}
 		case "start":
 			if !self.isAuthenticated {
-				log.Errorf("expecting \"connection_init\" first, but got \"start\" from websocket at %q", self.conn.RemoteAddr())
+				log.Errorf("expecting \"connection_init\" first, but got \"start\" from websocket at %q", self.connection.RemoteAddr())
 				return fmt.Errorf("apigraph: protocol error")
 			}
 
@@ -284,10 +285,11 @@ func (self *webSocketConnection) handle(ctx context.Context) error {
 				// inside a short transaction that ends once it has.
 				channel, err := self.subscribe(ctxWithCancel, &data)
 				if err != nil {
-					_ = self.sendMessage(message.ID, "error", map[string]any{"message": err.Error()})
+					_ = self.sendMessage(message.ID, "error", map[string]any{"message": errorprefix.ForPerson(err)})
 					return
 				}
 				for result := range channel {
+					personGraphErrors(result)
 					if err := self.sendMessage(message.ID, "data", result); err != nil {
 						return
 					}
@@ -297,7 +299,7 @@ func (self *webSocketConnection) handle(ctx context.Context) error {
 				_ = self.sendMessage(message.ID, "complete", nil)
 			}()
 		default:
-			log.Warningf("received unhandled message type %q from websocket at %q", message.Type, self.conn.RemoteAddr())
+			log.Warningf("received unhandled message type %q from websocket at %q", message.Type, self.connection.RemoteAddr())
 		}
 	}
 }

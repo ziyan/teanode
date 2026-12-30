@@ -11,6 +11,13 @@ acronym goes in the lint configuration with a comment saying what it stands for 
 cannot be expanded in a short comment, it is probably an abbreviation, not an
 acronym, and should be spelled out instead.
 
+Register only an established acronym or unit in its usual spelling. An
+uppercase run can also be two neighboring names or test prose, so do not add
+those runs as acronyms. Unit suffixes `MS`, `MM` and `US` stay uppercase even
+when the identifier starts lowercase; the current checker applies its general
+acronym casing rule to them, so its lowercase-name suggestion is not a reason
+to change a unit's spelling.
+
 Do not abbreviate: `command`, `response`, `request`, `configuration`. The
 exception is Go package names, which should be short because they are repeated
 at every call site. `err` is the one blessed short variable name.

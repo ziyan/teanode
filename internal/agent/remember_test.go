@@ -98,9 +98,11 @@ func rememberWorldFor(t *testing.T, embedding bool, answer func(prompt string) s
 				prompt = message.Content
 			}
 		}
-		world.asked.Lock()
-		world.prompts = append(world.prompts, prompt)
-		world.asked.Unlock()
+		func() {
+			world.asked.Lock()
+			defer world.asked.Unlock()
+			world.prompts = append(world.prompts, prompt)
+		}()
 		said := answer(prompt)
 		if said == providerRefuses {
 			writer.WriteHeader(http.StatusBadRequest)

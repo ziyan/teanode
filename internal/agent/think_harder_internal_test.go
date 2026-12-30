@@ -52,10 +52,12 @@ func TestASpokenTurnHandsAHardQuestionToTheLargerModel(t *testing.T) {
 		for _, tool := range body.Tools {
 			names = append(names, tool.Function.Name)
 		}
-		mutex.Lock()
-		asked = append(asked, body.Model)
-		toolNames = append(toolNames, names)
-		mutex.Unlock()
+		func() {
+			mutex.Lock()
+			defer mutex.Unlock()
+			asked = append(asked, body.Model)
+			toolNames = append(toolNames, names)
+		}()
 		writer.Header().Set("Content-Type", "text/event-stream")
 		if body.Model == "quick" {
 			_, _ = writer.Write([]byte("data: " + `{"id":"s1","model":"quick","choices":[{"delta":{"content":"Let me think about that properly.","tool_calls":[{"index":0,"id":"call_1","function":{"name":"think_harder","arguments":"{\"reason\":\"a plan with several steps\"}"}}]},"finish_reason":"tool_calls"}]}` + "\n\ndata: [DONE]\n\n"))
@@ -143,10 +145,12 @@ func TestATypedTurnStartsOnTheQuickModelAndHandsAHardQuestionToTheLargerOne(t *t
 		for _, tool := range body.Tools {
 			names = append(names, tool.Function.Name)
 		}
-		mutex.Lock()
-		asked = append(asked, body.Model)
-		toolNames = append(toolNames, names)
-		mutex.Unlock()
+		func() {
+			mutex.Lock()
+			defer mutex.Unlock()
+			asked = append(asked, body.Model)
+			toolNames = append(toolNames, names)
+		}()
 		writer.Header().Set("Content-Type", "text/event-stream")
 		if body.Model == "quick" || body.Model == "spoken" {
 			_, _ = writer.Write([]byte("data: " + `{"id":"s1","model":"` + body.Model + `","choices":[{"delta":{"content":"Let me think about that properly.","tool_calls":[{"index":0,"id":"call_1","function":{"name":"think_harder","arguments":"{\"reason\":\"a plan with several steps\"}"}}]},"finish_reason":"tool_calls"}]}` + "\n\ndata: [DONE]\n\n"))
@@ -194,9 +198,11 @@ func TestATypedTurnStartsOnTheQuickModelAndHandsAHardQuestionToTheLargerOne(t *t
 		{"a turn the agent started for itself", AskSettings{Surface: "drawer", Message: models.GoalCheckInMarker + " check in"}, "thinker", false},
 	}
 	for _, testCase := range cases {
-		mutex.Lock()
-		asked, toolNames = nil, nil
-		mutex.Unlock()
+		func() {
+			mutex.Lock()
+			defer mutex.Unlock()
+			asked, toolNames = nil, nil
+		}()
 		settings := testCase.settings
 		settings.Agent, settings.Owner = firstAgent(settings.Agent, run.Agent), run.Owner
 		settings.Operations, settings.Conversation = &digestSplitOperations{}, conversation
@@ -208,17 +214,19 @@ func TestATypedTurnStartsOnTheQuickModelAndHandsAHardQuestionToTheLargerOne(t *t
 			t.Fatalf("%s: Ask: %s", testCase.name, err)
 		}
 		<-turn.done
-		mutex.Lock()
-		if strings.Join(asked, ",") != testCase.wantModels {
-			t.Errorf("%s: asked %v, want %s", testCase.name, asked, testCase.wantModels)
-		}
-		if len(toolNames) > 0 && offered(toolNames[0]) != testCase.isHandoffGiven {
-			t.Errorf("%s: the first round's offer of think_harder is %v, want %v", testCase.name, offered(toolNames[0]), testCase.isHandoffGiven)
-		}
-		if len(toolNames) > 1 && offered(toolNames[1]) {
-			t.Errorf("%s: the larger model was offered the hand-off", testCase.name)
-		}
-		mutex.Unlock()
+		func() {
+			mutex.Lock()
+			defer mutex.Unlock()
+			if strings.Join(asked, ",") != testCase.wantModels {
+				t.Errorf("%s: asked %v, want %s", testCase.name, asked, testCase.wantModels)
+			}
+			if len(toolNames) > 0 && offered(toolNames[0]) != testCase.isHandoffGiven {
+				t.Errorf("%s: the first round's offer of think_harder is %v, want %v", testCase.name, offered(toolNames[0]), testCase.isHandoffGiven)
+			}
+			if len(toolNames) > 1 && offered(toolNames[1]) {
+				t.Errorf("%s: the larger model was offered the hand-off", testCase.name)
+			}
+		}()
 	}
 }
 
@@ -249,8 +257,6 @@ func TestStartingModel(t *testing.T) {
 		{"page", AskSettings{Surface: "page", Agent: agent, Message: "hi"}, "p:small"},
 		{"phone", AskSettings{Surface: "phone", Agent: agent, Message: "hi"}, "p:small"},
 		{"ios", AskSettings{Surface: "ios", Agent: agent, Message: "hi"}, "p:small"},
-		{"telegram", AskSettings{Surface: "telegram", Agent: agent, Message: "hi"}, "p:small"},
-		{"discord", AskSettings{Surface: "discord", Agent: agent, Message: "hi"}, "p:small"},
 		{"voice", AskSettings{Surface: "voice", Agent: agent, Message: "hi"}, "p:spoken"},
 		{"a call in the app", AskSettings{Surface: "ios_voice", Agent: agent, Message: "hi"}, "p:spoken"},
 		{"a call in the android app", AskSettings{Surface: "android_voice", Agent: agent, Message: "hi"}, "p:spoken"},

@@ -165,9 +165,12 @@ func (self *chatRelay) Send(_ context.Context, _ string, delivery *push.Delivery
 func (self *chatRelay) settled(minimum int) []*push.Delivery {
 	deadline := time.Now().Add(2 * time.Second)
 	for time.Now().Before(deadline) {
-		self.mutex.Lock()
-		count := len(self.sent)
-		self.mutex.Unlock()
+		var count int
+		func() {
+			self.mutex.Lock()
+			defer self.mutex.Unlock()
+			count = len(self.sent)
+		}()
 		if count >= minimum {
 			break
 		}

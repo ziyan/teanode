@@ -57,9 +57,11 @@ func authoringProvider(projectPath, projectName string) (*httptest.Server, func(
 			_, _ = fmt.Fprintf(&shown, "%v\n", message["content"])
 		}
 		prompt := shown.String()
-		mutex.Lock()
-		prompts = append(prompts, prompt)
-		mutex.Unlock()
+		func() {
+			mutex.Lock()
+			defer mutex.Unlock()
+			prompts = append(prompts, prompt)
+		}()
 
 		answer, _ := json.Marshal(authoringAnswer(prompt, projectPath, projectName))
 		if body.Stream {

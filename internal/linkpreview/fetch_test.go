@@ -76,7 +76,7 @@ func TestFetchPageRefusesWhatIsNotAWebPage(t *testing.T) {
 	}
 }
 
-func TestFetchPageRefusesAnAnswerOtherThanOK(t *testing.T) {
+func TestFetchPageRefusesMissingPageResponse(t *testing.T) {
 	server := httptest.NewServer(http.NotFoundHandler())
 	defer server.Close()
 	if _, err := linkpreview.NewFetcherWith(server.Client()).FetchPage(context.Background(), server.URL); !errors.Is(err, linkpreview.ErrNotFetched) {
@@ -160,9 +160,9 @@ func TestFetchImageRefusesWhatItWillNotKeep(t *testing.T) {
 	}
 }
 
-// aPNGClaiming is a few dozen bytes that say they are a picture of the size:
+// pngHeaderClaimingSize is a few dozen bytes that say they are a picture of the size:
 // a header and no pixels, which is all a decoder reads to learn the size.
-func aPNGClaiming(widthPixels, heightPixels uint32) []byte {
+func pngHeaderClaimingSize(widthPixels, heightPixels uint32) []byte {
 	header := make([]byte, 13)
 	binary.BigEndian.PutUint32(header[0:], widthPixels)
 	binary.BigEndian.PutUint32(header[4:], heightPixels)
@@ -184,7 +184,7 @@ func TestFetchImageRefusesAPictureThatClaimsToBeTooLarge(t *testing.T) {
 	}
 	for name, size := range cases {
 		t.Run(name, func(t *testing.T) {
-			claimed := aPNGClaiming(size[0], size[1])
+			claimed := pngHeaderClaimingSize(size[0], size[1])
 			if len(claimed) > 100 {
 				t.Fatalf("the test picture is %d bytes, so the size limit is not what refuses it", len(claimed))
 			}

@@ -68,7 +68,7 @@ func (self *fakePasswordsServer) unlockAs(token string) {
 
 // itemKeyOf is the item key of an item the person owns, opened the way a
 // command opens it.
-func (self *fakePasswordsServer) itemKeyOf(token, itemID string) []byte {
+func (self *fakePasswordsServer) itemKeyOf(token, itemId string) []byte {
 	self.test.Helper()
 	passphrases := map[string]string{testToken: testPassphrase, benToken: benPassphrase, coraToken: coraPassphrase}
 	items, err := self.sessionAs(token, passphrases[token]).loadItems(false)
@@ -76,11 +76,11 @@ func (self *fakePasswordsServer) itemKeyOf(token, itemID string) []byte {
 		self.test.Fatal(err)
 	}
 	for _, item := range items {
-		if item.View.ID == itemID {
+		if item.View.ID == itemId {
 			return item.ItemKey
 		}
 	}
-	self.test.Fatalf("no item %s", itemID)
+	self.test.Fatalf("no item %s", itemId)
 	return nil
 }
 
@@ -133,7 +133,7 @@ func TestPasswordsAKeySeenOnAnItemIsUsedWithoutAsking(test *testing.T) {
 	}
 	sealedCount := 0
 	for _, item := range fake.items {
-		if item.ownerUserID == "user-ada" && item.keys["user-ben"] != nil {
+		if item.ownerUserId == "user-ada" && item.keys["user-ben"] != nil {
 			sealedCount++
 		}
 	}
@@ -153,8 +153,8 @@ func TestPasswordsAKeySeenOnAnItemIsUsedWithoutAsking(test *testing.T) {
 }
 
 // listRecipientsOf is the server's view of one person as a recipient.
-func listRecipientsOf(session *passwordsSession, userID string) (*client.PasswordRecipientView, error) {
-	recipients, err := client.ListPasswordRecipients(session.ctx, session.connection, userID, "")
+func listRecipientsOf(session *passwordsSession, userId string) (*client.PasswordRecipientView, error) {
+	recipients, err := client.ListPasswordRecipients(session.ctx, session.connection, userId, "")
 	if err != nil {
 		return nil, err
 	}
@@ -165,15 +165,15 @@ func listRecipientsOf(session *passwordsSession, userID string) (*client.Passwor
 }
 
 // knownRecord is what the known keys file says of a person, nil if nothing.
-func knownRecord(test *testing.T, userID string) *passwordsKnownKey {
+func knownRecord(test *testing.T, userId string) *passwordsKnownKey {
 	test.Helper()
 	file, err := readPasswordsKnownKeysFile(knownKeysFile(test))
 	if err != nil {
 		test.Fatal(err)
 	}
 	for _, people := range file.Servers {
-		if people[userID] != nil {
-			return people[userID]
+		if people[userId] != nil {
+			return people[userId]
 		}
 	}
 	return nil
@@ -215,7 +215,7 @@ func TestPasswordsKeysFromAnEarlierVersionAreUsed(test *testing.T) {
 
 	notices := recordKeyNotices(test)
 	fake.mustRun(testToken, "", "share", "example.com", "ben")
-	if fake.items[firstItemID(fake)].keys["user-ben"] == nil {
+	if fake.items[firstItemId(fake)].keys["user-ben"] == nil {
 		test.Fatal("nothing was sealed for the key from the earlier version")
 	}
 	if notices.text.Len() != 0 {
@@ -239,7 +239,7 @@ func TestPasswordsSharingNeedsNoTerminalAndNoForce(test *testing.T) {
 	if lines := notices.lines(); len(lines) != 1 || lines[0] != "first key for ben recorded" {
 		test.Fatalf("notices: %q", lines)
 	}
-	if fake.items[firstItemID(fake)].keys["user-ben"] == nil {
+	if fake.items[firstItemId(fake)].keys["user-ben"] == nil {
 		test.Fatal("nothing was sealed for a first-seen person")
 	}
 	if _, err := fake.run(testToken, "", "share", "example.com", "ben", "--force"); err == nil {
@@ -261,9 +261,9 @@ func TestPasswordsAgentOffGivesTheItemANewKey(test *testing.T) {
 	fake.mustRun(testToken, "", "add", "example.com", "--password", "agent-secret-example")
 	fake.mustRun(testToken, "", "share", "example.com", "ben")
 	fake.mustRun(testToken, "", "agent", "on", "example.com", "--force")
-	itemID := firstItemID(fake)
-	item := fake.items[itemID]
-	oldItemKey := fake.itemKeyOf(testToken, itemID)
+	itemId := firstItemId(fake)
+	item := fake.items[itemId]
+	oldItemKey := fake.itemKeyOf(testToken, itemId)
 	oldFields := item.encryptedFields
 	oldRevision := item.revision
 
@@ -278,15 +278,15 @@ func TestPasswordsAgentOffGivesTheItemANewKey(test *testing.T) {
 	if item.isUsableByAgent || item.itemKeyByAgentKey != "" || item.revision <= oldRevision || item.encryptedFields == oldFields {
 		test.Fatalf("the item after agent off: usable %v, agent copy %q, revision %d", item.isUsableByAgent, item.itemKeyByAgentKey, item.revision)
 	}
-	newItemKey := fake.itemKeyOf(testToken, itemID)
+	newItemKey := fake.itemKeyOf(testToken, itemId)
 	if string(newItemKey) == string(oldItemKey) {
 		test.Fatal("the item key is the one the agent could open")
 	}
 	sealedFields, _ := passwords.ParseSealed(item.encryptedFields)
-	if _, err := passwords.Open(oldItemKey, sealedFields, passwords.ItemFieldsData(itemID, passwords.ItemKindLogin)); err == nil {
+	if _, err := passwords.Open(oldItemKey, sealedFields, passwords.ItemFieldsData(itemId, passwords.ItemKindLogin)); err == nil {
 		test.Fatal("the old key opens the fields saved after agent off")
 	}
-	if plain, err := passwords.Open(newItemKey, sealedFields, passwords.ItemFieldsData(itemID, passwords.ItemKindLogin)); err != nil || !strings.Contains(string(plain), "agent-secret-example") {
+	if plain, err := passwords.Open(newItemKey, sealedFields, passwords.ItemFieldsData(itemId, passwords.ItemKindLogin)); err != nil || !strings.Contains(string(plain), "agent-secret-example") {
 		test.Fatalf("the new key does not open the item: %v", err)
 	}
 
@@ -323,9 +323,9 @@ func TestPasswordsUnshareGivesTheItemANewKey(test *testing.T) {
 	fake.mustRun(testToken, "", "share", "example.com", "ben")
 	fake.mustRun(testToken, "", "share", "example.com", "cora")
 	fake.mustRun(testToken, "", "agent", "on", "example.com", "--force")
-	itemID := firstItemID(fake)
-	item := fake.items[itemID]
-	oldItemKey := fake.itemKeyOf(testToken, itemID)
+	itemId := firstItemId(fake)
+	item := fake.items[itemId]
+	oldItemKey := fake.itemKeyOf(testToken, itemId)
 	oldAgentCopy := item.itemKeyByAgentKey
 
 	fake.unlockAs(testToken)
@@ -339,9 +339,9 @@ func TestPasswordsUnshareGivesTheItemANewKey(test *testing.T) {
 	if item.keys["user-cora"] != nil || item.keys["user-ben"] == nil {
 		test.Fatalf("the keys after unshare: %+v", item.keys)
 	}
-	newItemKey := fake.itemKeyOf(testToken, itemID)
+	newItemKey := fake.itemKeyOf(testToken, itemId)
 	sealedFields, _ := passwords.ParseSealed(item.encryptedFields)
-	if _, err := passwords.Open(oldItemKey, sealedFields, passwords.ItemFieldsData(itemID, passwords.ItemKindLogin)); err == nil {
+	if _, err := passwords.Open(oldItemKey, sealedFields, passwords.ItemFieldsData(itemId, passwords.ItemKindLogin)); err == nil {
 		test.Fatal("the old key opens the fields saved after unshare")
 	}
 
@@ -354,7 +354,7 @@ func TestPasswordsUnshareGivesTheItemANewKey(test *testing.T) {
 		test.Fatal(err)
 	}
 	ownerPublicKey, _ := base64.StdEncoding.DecodeString(fake.users[testToken].setup.PublicKey)
-	agentItemKey, err := agentKeyPair.Open(sealedForAgent, ownerPublicKey, passwords.ShareData(itemID, "user-ada", passwords.AgentRecipientID))
+	agentItemKey, err := agentKeyPair.Open(sealedForAgent, ownerPublicKey, passwords.ShareData(itemId, "user-ada", passwords.AgentRecipientID))
 	if err != nil || string(agentItemKey) != string(newItemKey) {
 		test.Fatalf("the agent copy is not the new key: %v", err)
 	}
@@ -394,7 +394,7 @@ func TestPasswordsRekeyLeavesAPersonThisComputerNeverSealedForToThePerson(test *
 	fake.mustRun(testToken, "", "add", "example.com", "--password", "shared-secret-example")
 	fake.mustRun(testToken, "", "share", "example.com", "ben")
 	fake.mustRun(testToken, "", "share", "example.com", "cora")
-	itemID := firstItemID(fake)
+	itemId := firstItemId(fake)
 
 	// Forget that this computer ever sealed anything.
 	if err := os.Remove(knownKeysFile(test)); err != nil {
@@ -413,12 +413,12 @@ func TestPasswordsRekeyLeavesAPersonThisComputerNeverSealedForToThePerson(test *
 
 	// The server marks the item again, and this computer has sealed for nobody.
 	fake.unlockAs(testToken)
-	rewriteRememberedItem(test, itemID, func(known *passwordsKnownItem) { known.SealedForUserIDs = nil })
-	fake.items[itemID].needsNewKey = true
+	rewriteRememberedItem(test, itemId, func(known *passwordsKnownItem) { known.SealedForUserIDs = nil })
+	fake.items[itemId].needsNewKey = true
 	notices.forget()
 	rekeysBefore := fake.rekeyCount
 	fake.mustRun(testToken, "", "edit", "example.com", "--user-name", "ada")
-	if !strings.Contains(notices.text.String(), "needs you: teanode passwords rekey "+itemID) || !strings.Contains(notices.text.String(), "Ben") {
+	if !strings.Contains(notices.text.String(), "needs you: teanode passwords rekey "+itemId) || !strings.Contains(notices.text.String(), "Ben") {
 		test.Errorf("the edit did not say Ben is left to the person:\n%s", notices.text.String())
 	}
 	if fake.rekeyCount != rekeysBefore+1 || fake.lastRekeyKeyCount != 0 {
@@ -434,7 +434,7 @@ func TestPasswordsRekeyLeavesAPersonThisComputerNeverSealedForToThePerson(test *
 	fake.unlockAs(testToken)
 	notices.forget()
 	fake.mustRun(testToken, "", "share", "--waiting")
-	if fake.items[itemID].keys["user-ben"] != nil || !strings.Contains(notices.text.String(), "needs you: teanode passwords rekey "+itemID) {
+	if fake.items[itemId].keys["user-ben"] != nil || !strings.Contains(notices.text.String(), "needs you: teanode passwords rekey "+itemId) {
 		test.Fatalf("share --waiting sealed for somebody this computer never sealed for:\n%s", notices.text.String())
 	}
 
@@ -460,7 +460,7 @@ func TestPasswordsRekeyFailureAndRetry(test *testing.T) {
 	fake.mustRun(testToken, "", "add", "example.com", "--password", "shared-secret-example")
 	fake.mustRun(testToken, "", "share", "example.com", "ben")
 	fake.mustRun(testToken, "", "agent", "on", "example.com", "--force")
-	item := fake.items[firstItemID(fake)]
+	item := fake.items[firstItemId(fake)]
 
 	// Agent off fails: nothing changed, and the agent still uses the item.
 	fake.rekeyFailure = "the server is having a bad day"
@@ -514,7 +514,7 @@ func TestPasswordsTerminalEscapesFromAShare(test *testing.T) {
 	fake.unlockAs(testToken)
 	fake.mustRun(testToken, "", "add", hostileName, "--password", "shared-secret-example", "--user-name", "ada\x1b[31m")
 	fake.mustRun(testToken, "", "share", "Router", "ben")
-	id := firstItemID(fake)
+	id := firstItemId(fake)
 	fake.unlockAs(benToken)
 
 	for _, arguments := range [][]string{{"list"}, {"show", id}, {"copy", id, "--clear-after", "0"}, {"copy", id, "--clear-after", "1"}} {
@@ -797,7 +797,7 @@ func TestPasswordsTrustComparesTheSafetyCode(test *testing.T) {
 	}
 	// Sharing works after it, as it did before it.
 	fake.mustRun(testToken, "", "share", "example.com", "ben")
-	if fake.items[firstItemID(fake)].keys["user-ben"] == nil {
+	if fake.items[firstItemId(fake)].keys["user-ben"] == nil {
 		test.Fatal("nothing was sealed after trust")
 	}
 
@@ -819,17 +819,17 @@ func TestPasswordsTrustComparesTheSafetyCode(test *testing.T) {
 
 // openedItemAccess is the access record sealed inside an item the person owns,
 // opened the way a command opens it.
-func (self *fakePasswordsServer) openedItemAccess(token, passphrase, itemID string) *passwords.PasswordAccess {
+func (self *fakePasswordsServer) openedItemAccess(token, passphrase, itemId string) *passwords.PasswordAccess {
 	self.test.Helper()
 	items, err := self.sessionAs(token, passphrase).loadItems(true)
 	if err != nil {
 		self.test.Fatal(err)
 	}
 	for _, item := range items {
-		if item.View.ID == itemID {
+		if item.View.ID == itemId {
 			return item.Access()
 		}
 	}
-	self.test.Fatalf("no item %s", itemID)
+	self.test.Fatalf("no item %s", itemId)
 	return nil
 }

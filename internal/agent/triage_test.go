@@ -47,11 +47,13 @@ func TestTriageThroughTheWorker(t *testing.T) {
 			} `json:"messages"`
 		}
 		_ = json.NewDecoder(request.Body).Decode(&body)
-		mutex.Lock()
-		for _, message := range body.Messages {
-			prompts = append(prompts, message.Content)
-		}
-		mutex.Unlock()
+		func() {
+			mutex.Lock()
+			defer mutex.Unlock()
+			for _, message := range body.Messages {
+				prompts = append(prompts, message.Content)
+			}
+		}()
 		if !body.Stream {
 			// Every round of the loop streams; nothing else should be
 			// asked of the model in a sorting run.

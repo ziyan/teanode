@@ -1,6 +1,692 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "left: week outside, 5 hours inside": {
+      "localizations": {
+        "ja": { "stringUnit": { "state": "translated", "value": "残り：外側は週間、内側は5時間" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "剩余：外圈为一周，内圈为5小时" } }
+      }
+    },
+    "processor, last hour; memory below": {
+      "localizations": {
+        "ja": { "stringUnit": { "state": "translated", "value": "プロセッサー：過去1時間、下はメモリ" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "处理器：过去1小时；下方为内存" } }
+      }
+    },
+    "No readings yet": {
+      "localizations": {
+        "ja": { "stringUnit": { "state": "translated", "value": "まだ測定値がありません" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "暂无读数" } }
+      }
+    },
+    "Sessions at work": {
+      "localizations": {
+        "ja": { "stringUnit": { "state": "translated", "value": "作業中のセッション" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "工作中的会话" } }
+      }
+    },
+    "Project status": {
+      "localizations": {
+        "ja": { "stringUnit": { "state": "translated", "value": "プロジェクトの状況" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "项目状态" } }
+      }
+    },
+    "offline": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "オフライン"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "离线"
+          }
+        }
+      }
+    },
+    "Project progress": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プロジェクトの進捗"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "项目进度"
+          }
+        }
+      }
+    },
+    "In progress": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "進行中"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "进行中"
+          }
+        }
+      }
+    },
+    "Sessions at work, and what was merged": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "作業中のセッションとマージされた変更"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "工作中的会话及已合并的更改"
+          }
+        }
+      }
+    },
+    "Open project": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プロジェクトを開く"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开项目"
+          }
+        }
+      }
+    },
+    "Send question": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "質問を送信"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "发送问题"
+          }
+        }
+      }
+    },
+    "Sent to the lead": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "リーダーに送信しました"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已发送给负责人"
+          }
+        }
+      }
+    },
+    "Stop session": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "セッションを停止"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "停止会话"
+          }
+        }
+      }
+    },
+    "Stopping session…": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "セッションを停止中…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在停止会话…"
+          }
+        }
+      }
+    },
+    "Another Ctrl+C ends this coding agent.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "もう一度 Ctrl+C を押すと、このコーディングエージェントが終了します。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "再次按 Ctrl+C 将结束此编程代理。"
+          }
+        }
+      }
+    },
+    "Esc": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esc"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esc"
+          }
+        }
+      }
+    },
+    "Tab": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tab"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tab"
+          }
+        }
+      }
+    },
+    "Shift+Tab": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shift+Tab"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shift+Tab"
+          }
+        }
+      }
+    },
+    "Enter": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter"
+          }
+        }
+      }
+    },
+    "Backspace": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Backspace"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Backspace"
+          }
+        }
+      }
+    },
+    "Ctrl+C": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ctrl+C"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ctrl+C"
+          }
+        }
+      }
+    },
+    "More keys": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "その他のキー"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更多按键"
+          }
+        }
+      }
+    },
+    "Ctrl": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ctrl"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ctrl"
+          }
+        }
+      }
+    },
+    "Alt": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alt"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alt"
+          }
+        }
+      }
+    },
+    "Shift": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shift"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shift"
+          }
+        }
+      }
+    },
+    "Character": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文字"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "字符"
+          }
+        }
+      }
+    },
+    "Space": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スペース"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "空格"
+          }
+        }
+      }
+    },
+    "One character": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1文字"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一个字符"
+          }
+        }
+      }
+    },
+    "Press key": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "キーを押す"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按下按键"
+          }
+        }
+      }
+    },
+    "Retiring once done": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "完了後に終了します"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "完成后将关闭"
+          }
+        }
+      }
+    },
+    "Keep it open": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "開いたままにする"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保持打开"
+          }
+        }
+      }
+    },
+    "Session actions": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "セッションの操作"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "会话操作"
+          }
+        }
+      }
+    },
+    "Give it work": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "作業を割り当てる"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "分配工作"
+          }
+        }
+      }
+    },
+    "Permission prompts": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "許可の確認"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "权限提示"
+          }
+        }
+      }
+    },
+    "%lld questions for you": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "あなたへの質問が %lld 件"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "有 %lld 个问题等你回答"
+          }
+        }
+      }
+    },
+    "%lld paused": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 件が一時停止中"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 个已暂停"
+          }
+        }
+      }
+    },
+    "%lld more sessions, %lld working": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ほかに %lld セッション、%lld 件が作業中"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "另有 %lld 个会话，其中 %lld 个在工作"
+          }
+        }
+      }
+    },
+    "%lld merged today": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "今日 %lld 件マージ済み"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "今天已合并 %lld 个"
+          }
+        }
+      }
+    },
+    "%lld open": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 件が未完了"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 个未完成"
+          }
+        }
+      }
+    },
+    "%lld failing": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 件が失敗中"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 个失败"
+          }
+        }
+      }
+    },
+    "Finished since %@": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@以降に完了"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自 %@ 以来已完成"
+          }
+        }
+      }
+    },
+    "back %@": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ に再開"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 恢复"
+          }
+        }
+      }
+    },
+    "+%lld since %@": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "+%lld、%@ 以降"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "+%lld，自 %@ 以来"
+          }
+        }
+      }
+    },
+    "-%lld since %@": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "-%lld、%@ 以降"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "-%lld，自 %@ 以来"
+          }
+        }
+      }
+    },
+    "%lld more": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ほかに %lld 件"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "还有 %lld 个"
+          }
+        }
+      }
+    },
+    "%lld percent": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld パーセント"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 百分比"
+          }
+        }
+      }
+    },
     "Opens the picture": {
       "localizations": {
         "ja": {
@@ -9449,6 +10135,22 @@
         }
       }
     },
+    "All computers": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "すべてのコンピュータ"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "所有电脑"
+          }
+        }
+      }
+    },
     "All categories": {
       "localizations": {
         "ja": {
@@ -13139,38 +13841,6 @@
         }
       }
     },
-    "Chat apps": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "チャットアプリ"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "聊天应用"
-          }
-        }
-      }
-    },
-    "Chat apps: a person's own Telegram or Discord bot": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "チャットアプリ：本人の Telegram または Discord ボット"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "聊天应用：用户自己的 Telegram 或 Discord 机器人"
-          }
-        }
-      }
-    },
     "Chats": {
       "localizations": {
         "ja": {
@@ -16297,22 +16967,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "已断开"
-          }
-        }
-      }
-    },
-    "Discord": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Discord ボット"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Discord 机器人"
           }
         }
       }
@@ -22401,22 +23055,6 @@
         }
       }
     },
-    "In Telegram, open @BotFather, send /newbot, and paste the token it gives you.": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Telegram で @BotFather を開き、/newbot を送って、渡されたトークンを貼り付けます。"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "在 Telegram 中打开 @BotFather，发送 /newbot，然后粘贴它给出的令牌。"
-          }
-        }
-      }
-    },
     "In a directory (optional)": {
       "localizations": {
         "ja": {
@@ -24461,22 +25099,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "已链接"
-          }
-        }
-      }
-    },
-    "Linked to %@": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ と結び付け済み"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已关联 %@"
           }
         }
       }
@@ -28855,22 +29477,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "未设置"
-          }
-        }
-      }
-    },
-    "Not set up.": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "未設定。"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "未设置。"
           }
         }
       }
@@ -35337,22 +35943,6 @@
         }
       }
     },
-    "Replace token": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "トークンを差し替え"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "更换令牌"
-          }
-        }
-      }
-    },
     "Replies": {
       "localizations": {
         "ja": {
@@ -36201,22 +36791,6 @@
         }
       }
     },
-    "Running.": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "稼働中。"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "运行中。"
-          }
-        }
-      }
-    },
     "Runs": {
       "localizations": {
         "ja": {
@@ -36805,22 +37379,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "已保存"
-          }
-        }
-      }
-    },
-    "Saved the %@ bot.": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ を保存しました。"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已保存 %@。"
           }
         }
       }
@@ -37609,22 +38167,6 @@
         }
       }
     },
-    "Send the bot: /link %@": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ボットに送信: /link %@"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "给机器人发送：/link %@"
-          }
-        }
-      }
-    },
     "Send through a relay": {
       "localizations": {
         "ja": {
@@ -38101,22 +38643,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "设置密码"
-          }
-        }
-      }
-    },
-    "Set token": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "トークンを設定"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "设置令牌"
           }
         }
       }
@@ -40137,22 +40663,6 @@
         }
       }
     },
-    "Starting.": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "起動中。"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "正在启动。"
-          }
-        }
-      }
-    },
     "Starts": {
       "localizations": {
         "ja": {
@@ -41561,22 +42071,6 @@
         }
       }
     },
-    "Talk to your agent's main chat from Telegram or Discord, through a bot of your own. Make the bot in the app, paste its token here, then send the bot the code shown to link that chat. Only the linked chat reaches your agent; it types while it works, sends what it makes, takes files and photos, and asks on the same cards the drawer shows.": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "自分のボットを通じて、Telegram や Discord からエージェントのメインチャットと話せます。アプリでボットを作り、そのトークンをここに貼り付け、表示されたコードをボットに送ってそのチャットを結び付けます。結び付けたチャットだけがエージェントに届き、作業中は入力中と表示し、作ったものを送り、ファイルや写真を受け取り、ドロワーと同じカードで確認を求めます。"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "通过你自己的机器人，在 Telegram 或 Discord 中与助手的主聊天交谈。在应用里创建机器人，把它的令牌粘贴到这里，然后把显示的代码发给机器人以关联该聊天。只有关联的聊天能联系到你的助手；它工作时会显示正在输入，发送它制作的内容，接收文件和照片，并用抽屉里同样的卡片向你确认。"
-          }
-        }
-      }
-    },
     "Talking to the agent": {
       "localizations": {
         "ja": {
@@ -41704,22 +42198,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "团队午餐"
-          }
-        }
-      }
-    },
-    "Telegram": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Telegram ボット"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Telegram 机器人"
           }
         }
       }
@@ -42316,22 +42794,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "助手的步骤"
-          }
-        }
-      }
-    },
-    "The bot's token": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ボットのトークン"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "机器人的令牌"
           }
         }
       }
@@ -49502,22 +49964,6 @@
         }
       }
     },
-    "Your %@ bot": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "あなたの %@"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "你的 %@"
-          }
-        }
-      }
-    },
     "Your agent is not following anything right now.": {
       "localizations": {
         "ja": {
@@ -49774,18 +50220,18 @@
         }
       }
     },
-    "Your agent reads what arrives and tells you, unasked, when your mail shows something you should know now: a notice about your family, someone trying your account, a deadline today. It writes in the main conversation and in the chat app you linked.": {
+    "Your agent reads what arrives and tells you, unasked, when your mail shows something you should know now: a notice about your family, someone trying your account, a deadline today. It writes in the main conversation.": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "エージェントは届いたメールを読み、今知っておくべきことがあれば頼まれなくても伝えます。家族に関する連絡、アカウントへの不審なアクセス、今日が期限のものなどです。メインの会話と、連携したチャットアプリに書きます。"
+            "value": "エージェントは届いたメールを読み、今知っておくべきことがあれば頼まれなくても伝えます。家族に関する連絡、アカウントへの不審なアクセス、今日が期限のものなどです。メインの会話に書きます。"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "代理会阅读收到的邮件，当邮件里有你现在就该知道的事时，不等你问就告诉你：关于家人的通知、有人在尝试登录你的账户、今天到期的事。它会写在主对话和你关联的聊天应用里。"
+            "value": "代理会阅读收到的邮件，当邮件里有你现在就该知道的事时，不等你问就告诉你：关于家人的通知、有人在尝试登录你的账户、今天到期的事。它会写在主对话里。"
           }
         }
       }
@@ -100987,22 +101433,6 @@
         }
       }
     },
-    "Accounts and computers": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "アカウントとコンピュータ"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "账户和电脑"
-          }
-        }
-      }
-    },
     "The lead is not running.": {
       "localizations": {
         "ja": {
@@ -101197,6 +101627,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "在你的电脑上没有找到 Claude 或 Codex 账户。"
+          }
+        }
+      }
+    },
+    "coding-all-accounts": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All accounts"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "すべてのアカウント"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "所有账户"
           }
         }
       }

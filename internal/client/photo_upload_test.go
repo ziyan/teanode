@@ -22,12 +22,12 @@ type uploadServer struct {
 	// "all the bytes, not done" before it says it is done.
 	headsUntilDone int
 	// doneAnswer is what the question is answered once it is done.
-	doneWithPhotoID bool
+	doneWithPhotoId bool
 	// lostAfterHeads makes the question answer that the upload is gone after
 	// that many.
 	lostAfterHeads int
 	// foundPhotos is what FindPhotos answers.
-	foundPhotoID string
+	foundPhotoId string
 	headCount    int
 	graphqlCount int
 
@@ -60,7 +60,7 @@ func (self *uploadServer) count(method string) int {
 
 func newUploadServer(test *testing.T, sizeBytes int) *uploadServer {
 	test.Helper()
-	self := &uploadServer{doneWithPhotoID: true}
+	self := &uploadServer{doneWithPhotoId: true}
 	self.Server = httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
 		self.mutex.Lock()
 		defer self.mutex.Unlock()
@@ -99,13 +99,13 @@ func newUploadServer(test *testing.T, sizeBytes int) *uploadServer {
 			}
 			response.Header().Set("Upload-Offset", strconv.Itoa(sizeBytes))
 			response.Header().Set("Upload-Complete", "?1")
-			if self.doneWithPhotoID {
+			if self.doneWithPhotoId {
 				response.Header().Set("X-Photo-ID", "photo-made")
 			}
 			response.WriteHeader(http.StatusNoContent)
 		case request.URL.Path == "/api/v1/graphql":
 			self.graphqlCount++
-			_, _ = response.Write([]byte(`{"data":{"FindPhotos":[{"id":"` + self.foundPhotoID + `","clientPhotoId":"waits"}]}}`))
+			_, _ = response.Write([]byte(`{"data":{"FindPhotos":[{"id":"` + self.foundPhotoId + `","clientPhotoId":"waits"}]}}`))
 		default:
 			http.Error(response, "unexpected "+request.Method+" "+request.URL.Path, http.StatusInternalServerError)
 		}
@@ -125,7 +125,7 @@ func (self *cutTheAnswer) RoundTrip(request *http.Request) (*http.Response, erro
 		if err == nil {
 			_ = response.Body.Close()
 		}
-		return nil, errors.New("the answer did not come in time")
+		return nil, errors.New("client: the answer did not come in time")
 	}
 	return self.base.RoundTrip(request)
 }
@@ -177,8 +177,8 @@ func TestTheClientFindsThePhotoByItsNameWhenTheServerDoesNotSayWhich(test *testi
 	shortPollDelays(test)
 	content := strings.Repeat("y", 50)
 	server := newUploadServer(test, len(content))
-	server.doneWithPhotoID = false
-	server.foundPhotoID = "photo-by-name"
+	server.doneWithPhotoId = false
+	server.foundPhotoId = "photo-by-name"
 	connection, err := New(Options{URL: server.URL, Token: "t", HTTPClient: &http.Client{Transport: &cutTheAnswer{base: http.DefaultTransport}}})
 	if err != nil {
 		test.Fatal(err)

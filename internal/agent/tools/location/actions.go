@@ -218,7 +218,7 @@ func (self *scope) moment(value string) (*string, error) {
 	}
 	parsed, err := tools.ParseTime(value, self.where, self.now)
 	if err != nil {
-		return nil, fmt.Errorf("%q is not a date or time: write YYYY-MM-DD or YYYY-MM-DDTHH:MM", value)
+		return nil, fmt.Errorf("location: %q is not a date or time: write YYYY-MM-DD or YYYY-MM-DDTHH:MM", value)
 	}
 	text := parsed.UTC().Format(time.RFC3339)
 	return &text, nil
@@ -289,15 +289,15 @@ func (self *scope) personId(ctx context.Context, username string, doesNeedHistor
 	for _, each := range result.ListSharedLocations {
 		if strings.EqualFold(each.Username, username) {
 			if each.ShareLevel == "" {
-				return nil, fmt.Errorf("the person sees nothing of %s's location, since they share none of their own with them; people says why", each.Username)
+				return nil, fmt.Errorf("location: the person sees nothing of %s's location, since they share none of their own with them; people says why", each.Username)
 			}
 			if doesNeedHistory && each.ShareLevel != "history" {
-				return nil, fmt.Errorf("%s shares only where they are now", each.Username)
+				return nil, fmt.Errorf("location: %s shares only where they are now", each.Username)
 			}
 			return &each.UserID, nil
 		}
 	}
-	return nil, fmt.Errorf("%q does not share their location with the person; people says who does", username)
+	return nil, fmt.Errorf("location: %q does not share their location with the person; people says who does", username)
 }
 
 func roundTo(value float64, places int) float64 {
@@ -548,13 +548,13 @@ func runNow(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 	}
 	if found == nil || (found.LatestPoint == nil && found.OpenVisit == nil) {
 		if liveNote != "" {
-			return nil, fmt.Errorf("%s", liveNote)
+			return nil, fmt.Errorf("location: %s", liveNote)
 		}
 		who := "the person"
 		if userId != nil {
 			who = arguments.Person
 		}
-		return nil, fmt.Errorf("no position of %s is kept, and this turn cannot ask a browser or phone for one. Location can be set up in the TeaNode app on their phone (set_up opens the page), or ask them where they are", who)
+		return nil, fmt.Errorf("location: no position of %s is kept, and this turn cannot ask a browser or phone for one. Location can be set up in the TeaNode app on their phone (set_up opens the page), or ask them where they are", who)
 	}
 	answer := map[string]any{"timezone": here.where.String(), "asked_just_now": false}
 	if userId != nil {
@@ -786,7 +786,7 @@ func runPath(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 	if given := strings.TrimSpace(arguments.Day); given != "" {
 		parsed, err := time.ParseInLocation("2006-01-02", given, here.where)
 		if err != nil {
-			return nil, fmt.Errorf("%q is not a day: write YYYY-MM-DD", given)
+			return nil, fmt.Errorf("location: %q is not a day: write YYYY-MM-DD", given)
 		}
 		day = parsed
 	}
@@ -992,7 +992,7 @@ func (self *scope) lastPosition(ctx context.Context) (float64, float64, error) {
 		return 0, 0, err
 	}
 	if result.GetLocation == nil || result.GetLocation.LatestPoint == nil {
-		return 0, 0, fmt.Errorf("no position of the person is kept to look around: give latitude_degrees and longitude_degrees, or ask them where they are")
+		return 0, 0, fmt.Errorf("location: no position of the person is kept to look around: give latitude_degrees and longitude_degrees, or ask them where they are")
 	}
 	return result.GetLocation.LatestPoint.LatitudeDegrees, result.GetLocation.LatestPoint.LongitudeDegrees, nil
 }
@@ -1075,7 +1075,7 @@ func runNearby(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 // aroundPoint is the position given, or the person's last reported position.
 func (self *scope) aroundPoint(ctx context.Context, latitude, longitude *float64) (float64, float64, error) {
 	if (latitude == nil) != (longitude == nil) {
-		return 0, 0, fmt.Errorf("give both latitude_degrees and longitude_degrees")
+		return 0, 0, fmt.Errorf("location: give both latitude_degrees and longitude_degrees")
 	}
 	if latitude != nil {
 		return *latitude, *longitude, nil
@@ -1100,7 +1100,7 @@ func runSearch(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 	}
 	query := strings.TrimSpace(arguments.Query)
 	if query == "" {
-		return nil, fmt.Errorf("say what to search for, in query")
+		return nil, fmt.Errorf("location: say what to search for, in query")
 	}
 	here, err := scopeOf(ctx)
 	if err != nil {
@@ -1165,7 +1165,7 @@ func runFindAddress(ctx context.Context, call *tools.Call) (*tools.Result, error
 	}
 	query := strings.TrimSpace(arguments.Query)
 	if query == "" {
-		return nil, fmt.Errorf("say which address to look for, in query")
+		return nil, fmt.Errorf("location: say which address to look for, in query")
 	}
 	here, err := scopeOf(ctx)
 	if err != nil {
@@ -1250,15 +1250,15 @@ func runSavePlace(ctx context.Context, call *tools.Call) (*tools.Result, error) 
 	}
 	if arguments.AddressText != nil {
 		if strings.TrimSpace(*arguments.AddressText) == "" && variables["placeId"] == nil {
-			return nil, fmt.Errorf("address_text is the address a match of find_address gave, or one the person typed; leave it out to keep the address as it is")
+			return nil, fmt.Errorf("location: address_text is the address a match of find_address gave, or one the person typed; leave it out to keep the address as it is")
 		}
 		if strings.TrimSpace(*arguments.AddressText) != "" && variables["placeId"] == nil && (variables["latitudeDegrees"] == nil || variables["longitudeDegrees"] == nil) {
-			return nil, fmt.Errorf("give the position of the address too: latitude_degrees and longitude_degrees of the match")
+			return nil, fmt.Errorf("location: give the position of the address too: latitude_degrees and longitude_degrees of the match")
 		}
 		variables["addressText"] = strings.TrimSpace(*arguments.AddressText)
 	}
 	if variables["placeId"] == nil && (variables["latitudeDegrees"] == nil || variables["longitudeDegrees"] == nil) {
-		return nil, fmt.Errorf("say which place to change in place_id, or give latitude_degrees and longitude_degrees to make a new one")
+		return nil, fmt.Errorf("location: say which place to change in place_id, or give latitude_degrees and longitude_degrees to make a new one")
 	}
 	var result struct {
 		SavePlace placeData `json:"SavePlace"`
@@ -1281,10 +1281,10 @@ func runForgetPlace(ctx context.Context, call *tools.Call) (*tools.Result, error
 	}
 	place := strings.TrimSpace(arguments.PlaceID)
 	if place == "" {
-		return nil, fmt.Errorf("which place? give place_id, from places")
+		return nil, fmt.Errorf("location: which place? give place_id, from places")
 	}
 	if !call.Confirmed {
-		return nil, fmt.Errorf("forget_place needs the person's confirmation")
+		return nil, fmt.Errorf("location: forget_place needs the person's confirmation")
 	}
 	here, err := scopeOf(ctx)
 	if err != nil {
@@ -1307,10 +1307,10 @@ func runForgetVisit(ctx context.Context, call *tools.Call) (*tools.Result, error
 	}
 	visitId := strings.TrimSpace(arguments.VisitID)
 	if visitId == "" {
-		return nil, fmt.Errorf("which visit? give visit_id, from visits")
+		return nil, fmt.Errorf("location: which visit? give visit_id, from visits")
 	}
 	if !call.Confirmed {
-		return nil, fmt.Errorf("forget_visit needs the person's confirmation")
+		return nil, fmt.Errorf("location: forget_visit needs the person's confirmation")
 	}
 	here, err := scopeOf(ctx)
 	if err != nil {
@@ -1365,7 +1365,7 @@ func runPause(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 // people the location is shared with, so it waits for the person.
 func runResume(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 	if !call.Confirmed {
-		return nil, fmt.Errorf("resume needs the person's confirmation")
+		return nil, fmt.Errorf("location: resume needs the person's confirmation")
 	}
 	here, err := scopeOf(ctx)
 	if err != nil {
@@ -1402,7 +1402,7 @@ func runMute(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 		return nil, err
 	}
 	if userId == nil {
-		return nil, fmt.Errorf("whose notifications? give person, from people")
+		return nil, fmt.Errorf("location: whose notifications? give person, from people")
 	}
 	variables := map[string]any{"userId": *userId}
 	mutedUntil, err := here.moment(arguments.MutedUntil)
@@ -1443,7 +1443,7 @@ func runUnmute(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 		return nil, err
 	}
 	if userId == nil {
-		return nil, fmt.Errorf("whose notifications? give person, from people")
+		return nil, fmt.Errorf("location: whose notifications? give person, from people")
 	}
 	var result struct {
 		UnmuteLocationNotifications bool `json:"UnmuteLocationNotifications"`
@@ -1468,7 +1468,7 @@ func runCheckIn(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 		variables["placeId"] = place
 	} else {
 		if arguments.LatitudeDegrees == nil || arguments.LongitudeDegrees == nil {
-			return nil, fmt.Errorf("give place_id, or a found place's place_name, latitude_degrees and longitude_degrees")
+			return nil, fmt.Errorf("location: give place_id, or a found place's place_name, latitude_degrees and longitude_degrees")
 		}
 		variables["latitudeDegrees"], variables["longitudeDegrees"] = *arguments.LatitudeDegrees, *arguments.LongitudeDegrees
 		for name, value := range map[string]string{"placeName": arguments.PlaceName, "osmType": arguments.OSMType, "osmCategory": arguments.OSMCategory, "addressText": arguments.AddressText} {
@@ -1510,7 +1510,7 @@ func runErase(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 		return nil, err
 	}
 	if !call.Confirmed {
-		return nil, fmt.Errorf("erase needs the person's confirmation")
+		return nil, fmt.Errorf("location: erase needs the person's confirmation")
 	}
 	here, err := scopeOf(ctx)
 	if err != nil {
@@ -1672,7 +1672,7 @@ func runUnshare(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 		return nil, err
 	}
 	if strings.TrimSpace(arguments.ShareID) == "" {
-		return nil, fmt.Errorf("which share? give share_id, from shares")
+		return nil, fmt.Errorf("location: which share? give share_id, from shares")
 	}
 	here, err := scopeOf(ctx)
 	if err != nil {
@@ -1838,11 +1838,11 @@ func (self *scope) tripsWindow(arguments tripsArguments) (time.Time, time.Time, 
 	today := time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, self.where)
 	if given := strings.TrimSpace(arguments.Day); given != "" {
 		if strings.TrimSpace(arguments.From) != "" || strings.TrimSpace(arguments.Until) != "" {
-			return time.Time{}, time.Time{}, errors.New("give day, or from and until, not both")
+			return time.Time{}, time.Time{}, errors.New("location: give day, or from and until, not both")
 		}
 		day, err := time.ParseInLocation("2006-01-02", given, self.where)
 		if err != nil {
-			return time.Time{}, time.Time{}, fmt.Errorf("%q is not a day: write YYYY-MM-DD", given)
+			return time.Time{}, time.Time{}, fmt.Errorf("location: %q is not a day: write YYYY-MM-DD", given)
 		}
 		return day, day.AddDate(0, 0, 1), nil
 	}
@@ -1868,7 +1868,7 @@ func (self *scope) tripsWindow(arguments tripsArguments) (time.Time, time.Time, 
 		until = &end
 	}
 	if !until.After(*from) {
-		return time.Time{}, time.Time{}, errors.New("until must be after from")
+		return time.Time{}, time.Time{}, errors.New("location: until must be after from")
 	}
 	return *from, *until, nil
 }
@@ -1990,7 +1990,7 @@ func runTravelTotals(ctx context.Context, call *tools.Call) (*tools.Result, erro
 		period = "week"
 	}
 	if period != "day" && period != "week" && period != "month" && period != "year" {
-		return nil, fmt.Errorf("%q is not a period: write day, week, month or year", arguments.Period)
+		return nil, fmt.Errorf("location: %q is not a period: write day, week, month or year", arguments.Period)
 	}
 	until, err := here.parsedMoment(arguments.Until)
 	if err != nil {
@@ -2008,7 +2008,7 @@ func runTravelTotals(ctx context.Context, call *tools.Call) (*tools.Result, erro
 		from = &start
 	}
 	if !until.After(*from) {
-		return nil, errors.New("until must be after from")
+		return nil, errors.New("location: until must be after from")
 	}
 	variables := map[string]any{"period": period, "from": from.UTC().Format(time.RFC3339), "until": until.UTC().Format(time.RFC3339)}
 	userId, err := here.personId(ctx, arguments.Person, true)
@@ -2076,12 +2076,12 @@ func runTravelMode(ctx context.Context, call *tools.Call) (*tools.Result, error)
 	}
 	tripLegId := strings.TrimSpace(arguments.TripLegID)
 	if tripLegId == "" {
-		return nil, errors.New("trip_leg_id is needed: trips gives it for each leg")
+		return nil, errors.New("location: trip_leg_id is needed: trips gives it for each leg")
 	}
 	variables := map[string]any{"tripLegId": tripLegId}
 	if travelMode := strings.ToLower(strings.TrimSpace(arguments.TravelMode)); travelMode != "" {
 		if !slices.Contains(travelModes, travelMode) {
-			return nil, fmt.Errorf("%q is not a way of travel: write %s, or leave it empty to take the correction off", arguments.TravelMode, strings.Join(travelModes, ", "))
+			return nil, fmt.Errorf("location: %q is not a way of travel: write %s, or leave it empty to take the correction off", arguments.TravelMode, strings.Join(travelModes, ", "))
 		}
 		variables["travelMode"] = travelMode
 	}

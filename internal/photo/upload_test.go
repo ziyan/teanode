@@ -672,7 +672,7 @@ func TestAFileThatIsNeitherAPictureNorAVideoIsRefused(test *testing.T) {
 	}
 }
 
-func TestAnSvgIsRefusedWhateverItIsCalled(test *testing.T) {
+func TestAnSVGIsRefusedWhateverItIsCalled(test *testing.T) {
 	// An SVG is a document that can carry script, and a library serves what it
 	// keeps back to a browser.
 	fixture := newFixture(test)

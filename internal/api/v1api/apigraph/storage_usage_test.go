@@ -56,15 +56,15 @@ func TestOnlyTheOperatorSeesStorageAndItAddsUpTheFiles(test *testing.T) {
 	}
 	dbtest.Exec(test, database, `INSERT INTO "recording_blob" ("id", "recording_id", "recording_media_id", "created_at", "recording_blob_purpose", "blob_size_bytes", "blob_sha256")
 		VALUES ('storage-blob', 'storage-recording', 'storage-media-done', now(), 'audio', 300, 'sha')`)
-	var agentID string
+	var agentId string
 	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
 		agent, err := transaction.CreateAgent(&models.Agent{UserID: owner.ID, Name: "Storage agent"})
 		if err != nil {
 			test.Fatalf("CreateAgent: %s", err)
 		}
-		agentID = agent.ID
+		agentId = agent.ID
 	})
-	dbtest.Exec(test, database, `INSERT INTO "agent_attachment" ("id", "created_at", "agent_id", "name", "size") VALUES ('storage-attachment', now(), '`+agentID+`', 'notes.txt', 90)`)
+	dbtest.Exec(test, database, `INSERT INTO "agent_attachment" ("id", "created_at", "agent_id", "name", "size") VALUES ('storage-attachment', now(), '`+agentId+`', 'notes.txt', 90)`)
 	ownerContext := func(principal *api.Principal, transaction db.Transaction) context.Context {
 		return api.ContextWithTransaction(api.ContextWithPrincipal(context.Background(), principal), transaction)
 	}

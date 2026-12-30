@@ -19,6 +19,7 @@ import (
 	"github.com/ziyan/teanode/internal/place"
 	"github.com/ziyan/teanode/internal/travel"
 	"github.com/ziyan/teanode/internal/travel/rebuild"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 	"github.com/ziyan/teanode/internal/web"
 )
 
@@ -750,7 +751,7 @@ func (self *graph) reachLocation(ctx context.Context, principal *api.Principal, 
 // for refusals nobody can fix, drops.
 func locationFailure(err error) error {
 	if errors.Is(err, db.ErrInvalidArguments) {
-		detail := strings.TrimPrefix(err.Error(), db.ErrInvalidArguments.Error())
+		detail := strings.TrimPrefix(errorprefix.ForPerson(err), errorprefix.ForPerson(db.ErrInvalidArguments))
 		detail = strings.TrimPrefix(detail, ": ")
 		if detail == "" {
 			return api.ErrInvalidArguments
@@ -767,7 +768,7 @@ func placeProviderFailure(err error) error {
 	if errors.Is(err, place.ErrProviderBusy) {
 		return fmt.Errorf("%w: the place provider is busy; ask again in a moment", api.ErrInvalidArguments)
 	}
-	return fmt.Errorf("the place provider could not be asked just now: %s", place.FailureSentence(err))
+	return errorprefix.Errorf("apigraph: the place provider could not be asked just now: %s", place.FailureSentence(err))
 }
 
 // optionalPlaceProvider is the provider the server's settings name now, nil
@@ -776,7 +777,7 @@ func placeProviderFailure(err error) error {
 func (self *graph) optionalPlaceProvider() (place.Provider, error) {
 	provider, err := place.ProviderFor(self.config.Current())
 	if err != nil {
-		return nil, fmt.Errorf("%w: the place provider is not set up properly: %s", api.ErrInvalidArguments, err)
+		return nil, fmt.Errorf("%w: the place provider is not set up properly: %s", api.ErrInvalidArguments, errorprefix.ForPerson(err))
 	}
 	return provider, nil
 }

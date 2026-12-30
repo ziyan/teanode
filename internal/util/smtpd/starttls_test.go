@@ -27,7 +27,7 @@ func TestStartTLSIsOnlyOfferedWhenItCanBeDone(t *testing.T) {
 		{
 			name: "a certificate source that has nothing yet",
 			config: &tls.Config{GetCertificate: func(*tls.ClientHelloInfo) (*tls.Certificate, error) {
-				return nil, errors.New("no certificate obtained yet")
+				return nil, errors.New("smtpd: no certificate obtained yet")
 			}},
 			offered: false,
 		},

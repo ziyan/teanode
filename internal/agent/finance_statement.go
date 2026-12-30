@@ -22,6 +22,7 @@ import (
 	"github.com/ziyan/teanode/internal/finance"
 	"github.com/ziyan/teanode/internal/finance/ofx"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 	"github.com/ziyan/teanode/internal/util/mailparse"
 	"github.com/ziyan/teanode/internal/util/security"
 )
@@ -407,8 +408,8 @@ func StatementFilesOf(headers []string, body []byte) []*StatementFile {
 		if err != nil {
 			return nil
 		}
-		isNamedOFX := statementFileExtensions[strings.ToLower(filepath.Ext(fileName))]
-		if !isNamedOFX && !ofx.IsOFX(content) {
+		isNamedOfx := statementFileExtensions[strings.ToLower(filepath.Ext(fileName))]
+		if !isNamedOfx && !ofx.IsOFX(content) {
 			return nil
 		}
 		if fileName == "" {
@@ -779,7 +780,7 @@ func (self *Agent) importStatements(ctx context.Context, agentRow *models.Agent,
 				return err
 			}
 			if err != nil {
-				failures = append(failures, fmt.Sprintf("%s could not be read: %s", pending.statementName, strings.TrimPrefix(err.Error(), "finance: ")))
+				failures = append(failures, fmt.Sprintf("%s could not be read: %s", pending.statementName, strings.TrimPrefix(errorprefix.ForPerson(err), "finance: ")))
 				continue
 			}
 			syncedOn := statementImport.BalanceOn
@@ -789,7 +790,7 @@ func (self *Agent) importStatements(ctx context.Context, agentRow *models.Agent,
 			applied, err := tx.ApplyFinanceSync(agentRow.ID, source.ID, statementImport.SyncResult, syncedOn)
 			if err != nil {
 				if errors.Is(err, db.ErrInvalidArguments) {
-					failures = append(failures, fmt.Sprintf("%s could not be imported: %s", pending.statementName, err))
+					failures = append(failures, fmt.Sprintf("%s could not be imported: %s", pending.statementName, errorprefix.ForPerson(err)))
 					continue
 				}
 				return err

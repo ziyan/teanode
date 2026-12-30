@@ -217,9 +217,11 @@ type askedOfTab struct {
 
 func (self *fakeTab) Ask(_ context.Context, action string, arguments any) (json.RawMessage, error) {
 	encoded, _ := json.Marshal(arguments)
-	self.mutex.Lock()
-	self.asked = append(self.asked, askedOfTab{action: action, arguments: string(encoded)})
-	self.mutex.Unlock()
+	func() {
+		self.mutex.Lock()
+		defer self.mutex.Unlock()
+		self.asked = append(self.asked, askedOfTab{action: action, arguments: string(encoded)})
+	}()
 	if self.failure != "" {
 		return nil, fmt.Errorf("the person's browser refused: %s", self.failure)
 	}
@@ -339,12 +341,12 @@ func (self *fakeChrome) sent(method string) []string {
 
 // fillCall is one fill the page was sent: the script's arguments.
 type fillCall struct {
-	Host     string
-	Port     int
-	Ref      int
-	Kind     string
-	Text     string
-	IsSecret bool
+	Host      string
+	Port      int
+	Reference int
+	Kind      string
+	Text      string
+	IsSecret  bool
 }
 
 // fills are the fills the page was sent so far, in order. A fill is a single
@@ -372,7 +374,7 @@ func (self *fakeChrome) fills(test *testing.T) []fillCall {
 			test.Fatalf("the arguments of a fill: %v %v", arguments, err)
 		}
 		calls = append(calls, fillCall{
-			Host: arguments[0].(string), Port: int(arguments[1].(float64)), Ref: int(arguments[2].(float64)),
+			Host: arguments[0].(string), Port: int(arguments[1].(float64)), Reference: int(arguments[2].(float64)),
 			Kind: arguments[3].(string), Text: arguments[4].(string), IsSecret: arguments[5].(bool),
 		})
 	}
@@ -381,9 +383,12 @@ func (self *fakeChrome) fills(test *testing.T) []fillCall {
 
 // emit sends the page's event to the tool, as Chrome does.
 func (self *fakeChrome) emit(method, parameters string) {
-	self.mutex.Lock()
-	socket := self.socket
-	self.mutex.Unlock()
+	var socket *websocket.Conn
+	func() {
+		self.mutex.Lock()
+		defer self.mutex.Unlock()
+		socket = self.socket
+	}()
 	self.writeMutex.Lock()
 	defer self.writeMutex.Unlock()
 	_ = socket.WriteJSON(map[string]any{"method": method, "sessionId": "session-1", "params": json.RawMessage(parameters)})
@@ -403,28 +408,35 @@ func (self *fakeChrome) pageOf(test *testing.T) *devtools.Context {
 		if err != nil {
 			return
 		}
-		self.mutex.Lock()
-		self.socket = socket
-		self.mutex.Unlock()
+		func() {
+			self.mutex.Lock()
+			defer self.mutex.Unlock()
+			self.socket = socket
+		}()
 		defer func() { _ = socket.Close() }()
 		for {
 			var incoming struct {
-				ID        int64           `json:"id"`
-				SessionID string          `json:"sessionId"`
-				Method    string          `json:"method"`
-				Params    json.RawMessage `json:"params"`
+				ID         int64           `json:"id"`
+				SessionID  string          `json:"sessionId"`
+				Method     string          `json:"method"`
+				Parameters json.RawMessage `json:"params"`
 			}
 			if err := socket.ReadJSON(&incoming); err != nil {
 				return
 			}
-			self.mutex.Lock()
-			self.commands = append(self.commands, chromeCommand{method: incoming.Method, parameters: string(incoming.Params)})
-			address := self.address
-			loader, failFrameTree := self.loader, self.failFrameTree
-			if loader == "" {
-				loader = "loader-1"
-			}
-			self.mutex.Unlock()
+			var address string
+			var loader string
+			var failFrameTree bool
+			func() {
+				self.mutex.Lock()
+				defer self.mutex.Unlock()
+				self.commands = append(self.commands, chromeCommand{method: incoming.Method, parameters: string(incoming.Parameters)})
+				address = self.address
+				loader, failFrameTree = self.loader, self.failFrameTree
+				if loader == "" {
+					loader = "loader-1"
+				}
+			}()
 			var result any = map[string]any{}
 			switch incoming.Method {
 			case "Target.createBrowserContext":
@@ -437,15 +449,17 @@ func (self *fakeChrome) pageOf(test *testing.T) *devtools.Context {
 				result = map[string]any{"currentIndex": 1, "entries": []map[string]any{{"id": 1, "url": "about:blank"}, {"id": 2, "url": address}}}
 			case "Page.getFrameTree":
 				if failFrameTree {
-					self.writeMutex.Lock()
-					_ = socket.WriteJSON(map[string]any{"id": incoming.ID, "sessionId": incoming.SessionID, "error": map[string]any{"code": -32000, "message": "Not attached to an active page"}})
-					self.writeMutex.Unlock()
+					func() {
+						self.writeMutex.Lock()
+						defer self.writeMutex.Unlock()
+						_ = socket.WriteJSON(map[string]any{"id": incoming.ID, "sessionId": incoming.SessionID, "error": map[string]any{"code": -32000, "message": "Not attached to an active page"}})
+					}()
 					continue
 				}
 				result = map[string]any{"frameTree": map[string]any{"frame": map[string]any{"id": "main", "loaderId": loader, "url": address}}}
 			case "Runtime.evaluate":
 				value := any(map[string]any{"isFilled": true, "problem": ""})
-				if self.evaluated != nil && !strings.Contains(string(incoming.Params), "isFilled") {
+				if self.evaluated != nil && !strings.Contains(string(incoming.Parameters), "isFilled") {
 					value = self.evaluated
 				}
 				result = map[string]any{"result": map[string]any{"type": "object", "value": value}}
@@ -453,9 +467,11 @@ func (self *fakeChrome) pageOf(test *testing.T) *devtools.Context {
 				result = map[string]any{"authenticatorId": "authenticator-1"}
 			}
 			encoded, _ := json.Marshal(result)
-			self.writeMutex.Lock()
-			_ = socket.WriteJSON(map[string]any{"id": incoming.ID, "sessionId": incoming.SessionID, "result": json.RawMessage(encoded)})
-			self.writeMutex.Unlock()
+			func() {
+				self.writeMutex.Lock()
+				defer self.writeMutex.Unlock()
+				_ = socket.WriteJSON(map[string]any{"id": incoming.ID, "sessionId": incoming.SessionID, "result": json.RawMessage(encoded)})
+			}()
 		}
 	}))
 	test.Cleanup(server.Close)
@@ -655,18 +671,8 @@ func TestSignInActionsAreWritingActions(test *testing.T) {
 	}
 }
 
-// Over Telegram or Discord and in a chat with other people nothing is filled;
-// a schedule the person wrote is allowed.
 func TestSignInIsRefusedWhereOthersReadAndAllowedOnASchedule(test *testing.T) {
 	found := newWorld(test)
-	for _, surface := range []string{"telegram", "discord"} {
-		run := found.tabRun(shopAddress)
-		run.surface = surface
-		mustRefuse(test, run, fillLogin(found.grantedLogin), "never in a chat with other people")
-		if asked := run.tab.actions(); len(asked) != 0 {
-			test.Fatalf("%s: the tab was asked %v", surface, asked)
-		}
-	}
 	chatRun := found.tabRun(shopAddress)
 	chatRun.isChat = true
 	mustRefuse(test, chatRun, fillLogin(found.grantedLogin), "never in a chat with other people")
@@ -744,15 +750,15 @@ func TestSignInWithAOneTimeCodeInTheTab(test *testing.T) {
 		test.Fatalf("the tab was asked %v", asked)
 	}
 	var sent struct {
-		Host string `json:"host"`
-		Port int    `json:"port"`
-		Ref  int    `json:"ref"`
-		Code string `json:"code"`
+		Host      string `json:"host"`
+		Port      int    `json:"port"`
+		Reference int    `json:"ref"`
+		Code      string `json:"code"`
 	}
 	if err := json.Unmarshal([]byte(asked[0].arguments), &sent); err != nil {
 		test.Fatal(err)
 	}
-	if sent.Host != "shop.example.test" || sent.Port != 443 || sent.Ref != 6 || (sent.Code != before && sent.Code != after) {
+	if sent.Host != "shop.example.test" || sent.Port != 443 || sent.Reference != 6 || (sent.Code != before && sent.Code != after) {
 		test.Fatalf("the extension was sent %+v, wanted the code %s or %s", sent, before, after)
 	}
 	if strings.Contains(result.Content, sent.Code) {
@@ -809,8 +815,8 @@ func TestSignInInTheHeadlessBrowserFillsTheFields(test *testing.T) {
 	assertNoSecret(test, result.Content)
 	fills := chrome.fills(test)
 	wanted := []fillCall{
-		{Host: "shop.example.test", Port: 443, Ref: 3, Kind: "userName", Text: inventedUserName, IsSecret: false},
-		{Host: "shop.example.test", Port: 443, Ref: 4, Kind: "password", Text: inventedPassword, IsSecret: true},
+		{Host: "shop.example.test", Port: 443, Reference: 3, Kind: "userName", Text: inventedUserName, IsSecret: false},
+		{Host: "shop.example.test", Port: 443, Reference: 4, Kind: "password", Text: inventedPassword, IsSecret: true},
 	}
 	if fmt.Sprint(fills) != fmt.Sprint(wanted) {
 		test.Fatalf("filled %v, wanted %v", fills, wanted)
@@ -830,7 +836,7 @@ func TestSignInInTheHeadlessBrowserFillsTheFields(test *testing.T) {
 		test.Fatalf("a code: %v %v", result, err)
 	}
 	fills = chrome.fills(test)
-	if code := fills[len(fills)-1]; code.Kind != "oneTimeCode" || !code.IsSecret || code.Ref != 6 || (code.Text != before && code.Text != after) {
+	if code := fills[len(fills)-1]; code.Kind != "oneTimeCode" || !code.IsSecret || code.Reference != 6 || (code.Text != before && code.Text != after) {
 		test.Fatalf("filled %+v", code)
 	}
 	assertNoSecret(test, result.Content)
@@ -1094,9 +1100,11 @@ func TestAFilledHeadlessPageRefusesScriptsUntilItNavigatesAndHidesValues(test *t
 	// The site the script ran on is not filled, in any document; a fresh
 	// browser is.
 	mustRefuse(test, run, fillLogin(found.grantedLogin), devtools.ScriptedSiteWords)
-	chrome.mutex.Lock()
-	chrome.loader = "loader-1b"
-	chrome.mutex.Unlock()
+	func() {
+		chrome.mutex.Lock()
+		defer chrome.mutex.Unlock()
+		chrome.loader = "loader-1b"
+	}()
 	mustRefuse(test, run, fillLogin(found.grantedLogin), devtools.ScriptedSiteWords)
 	if _, err := browse(run, `{"action":"reset"}`); err != nil {
 		test.Fatal(err)
@@ -1114,9 +1122,11 @@ func TestAFilledHeadlessPageRefusesScriptsUntilItNavigatesAndHidesValues(test *t
 	chrome.emit("Page.frameNavigated", `{"frame":{"id":"inner","parentId":"main","loaderId":"loader-frame"}}`)
 	time.Sleep(100 * time.Millisecond)
 	mustRefuse(test, run, evaluate, lockedWords)
-	chrome.mutex.Lock()
-	chrome.loader = "loader-2"
-	chrome.mutex.Unlock()
+	func() {
+		chrome.mutex.Lock()
+		defer chrome.mutex.Unlock()
+		chrome.loader = "loader-2"
+	}()
 	chrome.emit("Page.frameNavigated", `{"frame":{"id":"main","loaderId":"loader-2","url":"https://shop.example.test/account"}}`)
 	deadline := time.Now().Add(5 * time.Second)
 	for run.page.Filled().IsLocked("") && time.Now().Before(deadline) {

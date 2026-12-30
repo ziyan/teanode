@@ -13,6 +13,7 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/mcp"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // A person's connections to the servers the operator declared: which
@@ -206,7 +207,7 @@ func (self *graph) ConnectAgentServer(ctx context.Context, arguments ConnectAgen
 	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) error {
 		if probeErr != nil {
 			stored.Status = models.ConnectionError
-			stored.LastError = probeErr.Error()
+			stored.LastError = errorprefix.ForPerson(probeErr)
 		} else {
 			now := time.Now()
 			stored.Status = models.ConnectionConnected
@@ -326,7 +327,7 @@ func (self *graph) FinishAgentServerOAuth(ctx context.Context, arguments FinishA
 	tokens, err := mcp.Exchange(ctx, settings, arguments.Code, pending.Verifier)
 	if err != nil {
 		connection.Status = models.ConnectionError
-		connection.LastError = err.Error()
+		connection.LastError = errorprefix.ForPerson(err)
 		connection.Pending = ""
 		_, _ = tx.PutAgentConnection(connection)
 		return self.serverView(server, connection), nil

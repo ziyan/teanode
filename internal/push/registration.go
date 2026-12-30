@@ -69,12 +69,12 @@ type Sealer struct {
 // of every registration: a relay given another key answers the old
 // registrations as gone, so servers clear them and the phones register
 // again.
-func NewSealer(keyID string, key *ecdsa.PrivateKey) (*Sealer, error) {
+func NewSealer(keyId string, key *ecdsa.PrivateKey) (*Sealer, error) {
 	secret, err := key.Bytes()
 	if err != nil {
 		return nil, err
 	}
-	return NewSealerFromSecret(keyID, secret)
+	return NewSealerFromSecret(keyId, secret)
 }
 
 // NewSealerFromSecret builds a sealer from a secret only the relay has and
@@ -82,15 +82,15 @@ func NewSealer(keyID string, key *ecdsa.PrivateKey) (*Sealer, error) {
 // key seals with it (NewSealer), so that adding Android to it leaves the
 // iPhones' registrations valid; a relay for Android alone seals with its
 // Firebase service account's key.
-func NewSealerFromSecret(keyID string, secret []byte) (*Sealer, error) {
-	if keyID == "" || strings.Contains(keyID, ".") {
-		return nil, fmt.Errorf("push: %q is not a key identifier", keyID)
+func NewSealerFromSecret(keyId string, secret []byte) (*Sealer, error) {
+	if keyId == "" || strings.Contains(keyId, ".") {
+		return nil, fmt.Errorf("push: %q is not a key identifier", keyId)
 	}
 	box, err := secretbox.New(secret, registrationLabel)
 	if err != nil {
 		return nil, err
 	}
-	return &Sealer{keyID: keyID, box: box}, nil
+	return &Sealer{keyID: keyId, box: box}, nil
 }
 
 // Seal writes a registration as the opaque text a phone hands its server.
@@ -110,11 +110,11 @@ func (self *Sealer) Seal(registration *Registration) (string, error) {
 // its lifetime, is ErrGone: the server should forget it and wait for the
 // phone to register again. One that does not open is ErrRefused.
 func (self *Sealer) Open(sealed string, now time.Time) (*Registration, error) {
-	keyID, rest, isFound := strings.Cut(sealed, ".")
+	keyId, rest, isFound := strings.Cut(sealed, ".")
 	if !isFound {
 		return nil, fmt.Errorf("%w: that is not a registration", ErrRefused)
 	}
-	if keyID != self.keyID {
+	if keyId != self.keyID {
 		return nil, fmt.Errorf("%w: the registration was made with a key the relay no longer uses", ErrGone)
 	}
 	plain, err := self.box.Open(rest)

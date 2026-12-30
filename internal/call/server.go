@@ -73,9 +73,9 @@ type Signal struct {
 
 // Server is the media server.
 type Server struct {
-	api         *webrtc.API
-	udpConn     net.PacketConn
-	tcpListener net.Listener
+	api           *webrtc.API
+	udpConnection net.PacketConn
+	tcpListener   net.Listener
 
 	mutex  sync.Mutex
 	rooms  map[string]*room
@@ -101,20 +101,20 @@ func New(settings Settings) (*Server, error) {
 	if settings.PublicAddress == "" {
 		return nil, errors.New("call: no public address to give devices")
 	}
-	udpConn, err := net.ListenPacket("udp4", net.JoinHostPort("", strconv.Itoa(settings.UDPPort)))
+	udpConnection, err := net.ListenPacket("udp4", net.JoinHostPort("", strconv.Itoa(settings.UDPPort)))
 	if err != nil {
 		return nil, fmt.Errorf("call: cannot listen on UDP port %d: %w", settings.UDPPort, err)
 	}
 	tcpListener, err := net.Listen("tcp4", net.JoinHostPort("", strconv.Itoa(settings.TCPPort)))
 	if err != nil {
-		_ = udpConn.Close()
+		_ = udpConnection.Close()
 		return nil, fmt.Errorf("call: cannot listen on TCP port %d: %w", settings.TCPPort, err)
 	}
 	loggerFactory := pionlogging.NewDefaultLoggerFactory()
 	engine := webrtc.SettingEngine{LoggerFactory: loggerFactory}
 	engine.SetLite(true)
 	engine.SetNetworkTypes([]webrtc.NetworkType{webrtc.NetworkTypeUDP4, webrtc.NetworkTypeTCP4})
-	engine.SetICEUDPMux(webrtc.NewICEUDPMux(loggerFactory.NewLogger("ice"), udpConn))
+	engine.SetICEUDPMux(webrtc.NewICEUDPMux(loggerFactory.NewLogger("ice"), udpConnection))
 	engine.SetICETCPMux(webrtc.NewICETCPMux(loggerFactory.NewLogger("ice"), tcpListener, 64))
 	// The public address beside the server's own: a device on the same
 	// network may reach it either way.
@@ -123,13 +123,13 @@ func New(settings Settings) (*Server, error) {
 		AsCandidateType: webrtc.ICECandidateTypeHost,
 		Mode:            webrtc.ICEAddressRewriteAppend,
 	}); err != nil {
-		_ = udpConn.Close()
+		_ = udpConnection.Close()
 		_ = tcpListener.Close()
 		return nil, fmt.Errorf("call: cannot give the public address: %w", err)
 	}
 	media, err := newMediaEngine()
 	if err != nil {
-		_ = udpConn.Close()
+		_ = udpConnection.Close()
 		_ = tcpListener.Close()
 		return nil, err
 	}
@@ -139,15 +139,15 @@ func New(settings Settings) (*Server, error) {
 	// from which it judges how much it can send.
 	interceptors := &interceptor.Registry{}
 	if err := webrtc.RegisterDefaultInterceptors(media, interceptors); err != nil {
-		_ = udpConn.Close()
+		_ = udpConnection.Close()
 		_ = tcpListener.Close()
 		return nil, err
 	}
 	return &Server{
-		api:         webrtc.NewAPI(webrtc.WithSettingEngine(engine), webrtc.WithMediaEngine(media), webrtc.WithInterceptorRegistry(interceptors)),
-		udpConn:     udpConn,
-		tcpListener: tcpListener,
-		rooms:       map[string]*room{},
+		api:           webrtc.NewAPI(webrtc.WithSettingEngine(engine), webrtc.WithMediaEngine(media), webrtc.WithInterceptorRegistry(interceptors)),
+		udpConnection: udpConnection,
+		tcpListener:   tcpListener,
+		rooms:         map[string]*room{},
 	}, nil
 }
 
@@ -223,7 +223,7 @@ func (self *Server) Close() error {
 	for _, room := range self.takeRooms() {
 		room.close()
 	}
-	return errors.Join(self.udpConn.Close(), self.tcpListener.Close())
+	return errors.Join(self.udpConnection.Close(), self.tcpListener.Close())
 }
 
 // takeRooms closes the server to new calls and hands over those it has.
@@ -256,12 +256,12 @@ func (self *Server) roomOf(callId string, isMade bool) (*room, error) {
 // moved to another device, or this one connected again. shouldTellSpeaker
 // says the device is to be told who is speaking; a device that does not read
 // such signals is not sent them.
-func (self *Server) Join(callId, userId, offerSDP string, shouldTellSpeaker bool, signal func(Signal)) (string, error) {
+func (self *Server) Join(callId, userId, offerSdp string, shouldTellSpeaker bool, signal func(Signal)) (string, error) {
 	room, err := self.roomOf(callId, true)
 	if err != nil {
 		return "", err
 	}
-	return room.join(userId, offerSDP, shouldTellSpeaker, signal)
+	return room.join(userId, offerSdp, shouldTellSpeaker, signal)
 }
 
 // Feature sets whose camera the person's device is sent whole: the person
@@ -299,7 +299,7 @@ func (self *Server) SpeakingUserID(callId string) string {
 }
 
 // Answer is a device's answer to the server's latest offer.
-func (self *Server) Answer(callId, userId, answerSDP string) error {
+func (self *Server) Answer(callId, userId, answerSdp string) error {
 	room, err := self.roomOf(callId, false)
 	if err != nil {
 		return err
@@ -307,7 +307,7 @@ func (self *Server) Answer(callId, userId, answerSDP string) error {
 	if room == nil {
 		return ErrNotOnCall
 	}
-	return room.answer(userId, answerSDP)
+	return room.answer(userId, answerSdp)
 }
 
 // Leave takes the person's device off a call.
@@ -410,7 +410,7 @@ type forwardedTrack struct {
 	publisher *webrtc.PeerConnection
 }
 
-func (self *room) join(userId, offerSDP string, shouldTellSpeaker bool, signal func(Signal)) (string, error) {
+func (self *room) join(userId, offerSdp string, shouldTellSpeaker bool, signal func(Signal)) (string, error) {
 	self.leave(userId)
 	connection, err := self.server.api.NewPeerConnection(webrtc.Configuration{})
 	if err != nil {
@@ -437,7 +437,7 @@ func (self *room) join(userId, offerSDP string, shouldTellSpeaker bool, signal f
 			}
 		}
 	})
-	if err := connection.SetRemoteDescription(webrtc.SessionDescription{Type: webrtc.SDPTypeOffer, SDP: offerSDP}); err != nil {
+	if err := connection.SetRemoteDescription(webrtc.SessionDescription{Type: webrtc.SDPTypeOffer, SDP: offerSdp}); err != nil {
 		_ = connection.Close()
 		return "", fmt.Errorf("call: cannot read the offer: %w", err)
 	}
@@ -446,7 +446,7 @@ func (self *room) join(userId, offerSDP string, shouldTellSpeaker bool, signal f
 		_ = connection.Close()
 		return "", err
 	}
-	answerSDP, err := setLocalAndGather(connection, answer)
+	answerSdp, err := setLocalAndGather(connection, answer)
 	if err != nil {
 		_ = connection.Close()
 		return "", err
@@ -458,7 +458,7 @@ func (self *room) join(userId, offerSDP string, shouldTellSpeaker bool, signal f
 	if shouldTellSpeaker && speaker != "" {
 		go signal(Signal{SpeakingUserID: speaker})
 	}
-	return answerSDP, nil
+	return answerSdp, nil
 }
 
 // admit puts a device in the room. It says whether an offer is owed to it, and
@@ -652,11 +652,11 @@ func (self *room) negotiate(to *participant) {
 		if err != nil {
 			return err
 		}
-		offerSDP, err := setLocalAndGather(to.connection, offer)
+		offerSdp, err := setLocalAndGather(to.connection, offer)
 		if err != nil {
 			return err
 		}
-		to.signal(Signal{OfferSDP: offerSDP})
+		to.signal(Signal{OfferSDP: offerSdp})
 		return nil
 	}); err != nil {
 		log.Warningf("cannot offer the changes of call %q to %q: %s", self.callId, to.userId, err)
@@ -692,12 +692,12 @@ func (self *participant) finishNegotiation() bool {
 	return self.isNegotiationOwed
 }
 
-func (self *room) answer(userId, answerSDP string) error {
+func (self *room) answer(userId, answerSdp string) error {
 	to := self.participantOf(userId)
 	if to == nil {
 		return ErrNotOnCall
 	}
-	if err := to.connection.SetRemoteDescription(webrtc.SessionDescription{Type: webrtc.SDPTypeAnswer, SDP: answerSDP}); err != nil {
+	if err := to.connection.SetRemoteDescription(webrtc.SessionDescription{Type: webrtc.SDPTypeAnswer, SDP: answerSdp}); err != nil {
 		return fmt.Errorf("call: cannot read the answer: %w", err)
 	}
 	if to.finishNegotiation() {

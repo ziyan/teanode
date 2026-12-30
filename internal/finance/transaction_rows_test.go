@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/ziyan/teanode/internal/finance/ofx"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // inventedBankInput is an invented bank account's list as read off two
@@ -96,6 +97,19 @@ func TestCheckTransactionRowsFindsAWrongAmount(test *testing.T) {
 	_, err := CheckTransactionRows(input, "")
 	if !isRefusal(err, "row 3 (2026-09-15, キユウヨ サンプル, 20000)", "shows a balance of 348512", "row 2 (2026-08-31", "180000 off") {
 		test.Errorf("a wrong amount answered %v", err)
+	}
+}
+
+func TestTransactionRowRefusalKeepsItsOldText(test *testing.T) {
+	input := inventedBankInput()
+	input.TransactionRows[0].Amount = "1,000"
+	_, err := CheckTransactionRows(input, "")
+	if !errors.Is(err, ErrTransactionRowsRefused) {
+		test.Fatalf("wrong refusal: %v", err)
+	}
+	want := `the transactions were not imported: row 1 (2026-08-28, サンプル商店): the amount "1,000" cannot be read: write it without thousands separators`
+	if got := errorprefix.ForPerson(err); got != want {
+		test.Fatalf("row refusal = %q, want %q", got, want)
 	}
 }
 

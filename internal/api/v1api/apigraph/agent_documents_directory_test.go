@@ -6,7 +6,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ziyan/teanode/internal/agent/indexed"
 	"github.com/ziyan/teanode/internal/api"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
@@ -92,7 +91,7 @@ func TestASearchSaysWhereItsHitsAreAndLooksInsideOne(test *testing.T) {
 			test.Fatalf("a directory is a folder, not the start of a name: %d passages", len(literal.Passages))
 		}
 
-		if _, err := resolver.SearchAgentDocuments(ctx, SearchAgentDocumentsArguments{Query: "retries", Directory: "/srv/elsewhere"}); !errors.Is(err, api.ErrInvalidArguments) || !strings.Contains(err.Error(), indexed.ErrNoSourceHoldsDirectory.Error()) {
+		if _, err := resolver.SearchAgentDocuments(ctx, SearchAgentDocumentsArguments{Query: "retries", Directory: "/srv/elsewhere"}); !errors.Is(err, api.ErrInvalidArguments) || err.Error() != "api: invalid arguments: no source reads that directory: /srv/elsewhere" {
 			test.Fatalf("a directory no source reads says so: %v", err)
 		}
 	})

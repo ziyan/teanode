@@ -453,7 +453,7 @@ func TestTypeSafeRefusalHoldsTheProvider(test *testing.T) {
 	now := time.Date(2031, 3, 4, 10, 0, 0, 0, time.UTC)
 	header := http.Header{}
 	header.Set("Retry-After", "90")
-	err := fmt.Errorf("decide: %w", &decide.Error{Status: 429, Said: "slow down", Header: header})
+	err := fmt.Errorf("llm: decide: %w", &decide.Error{Status: 429, Said: "slow down", Header: header})
 	limit := limitFor("typesafe", "model", err, now)
 	if limit == nil || !limit.Until.Equal(now.Add(90*time.Second)) || limit.Model != "model" {
 		test.Fatalf("limit = %+v", limit)

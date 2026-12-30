@@ -41,9 +41,9 @@ func newNetworkNumber(ip net.IP) networkNumber {
 		return nil
 	}
 	nn := make(networkNumber, parts)
-	for i := 0; i < parts; i++ {
-		index := i * net.IPv4len
-		nn[i] = binary.BigEndian.Uint32(coercedIp[index : index+net.IPv4len])
+	for partIndex := 0; partIndex < parts; partIndex++ {
+		index := partIndex * net.IPv4len
+		nn[partIndex] = binary.BigEndian.Uint32(coercedIp[index : index+net.IPv4len])
 	}
 	return nn
 }
@@ -67,9 +67,9 @@ func (self networkNumber) ToV6() networkNumber {
 // ToIP returns equivalent net.IP.
 func (self networkNumber) ToIP() net.IP {
 	ip := make(net.IP, len(self)*bytePerUint32)
-	for i := 0; i < len(self); i++ {
-		index := i * net.IPv4len
-		binary.BigEndian.PutUint32(ip[index:index+net.IPv4len], self[i])
+	for partIndex := 0; partIndex < len(self); partIndex++ {
+		index := partIndex * net.IPv4len
+		binary.BigEndian.PutUint32(ip[index:index+net.IPv4len], self[partIndex])
 	}
 	if len(ip) == net.IPv4len {
 		ip = net.IPv4(ip[0], ip[1], ip[2], ip[3])
@@ -95,9 +95,9 @@ func (self networkNumber) Equal(number networkNumber) bool {
 func (self networkNumber) Next() networkNumber {
 	newIp := make(networkNumber, len(self))
 	copy(newIp, self)
-	for i := len(newIp) - 1; i >= 0; i-- {
-		newIp[i]++
-		if newIp[i] > 0 {
+	for partIndex := len(newIp) - 1; partIndex >= 0; partIndex-- {
+		newIp[partIndex]++
+		if newIp[partIndex] > 0 {
 			break
 		}
 	}
@@ -108,9 +108,9 @@ func (self networkNumber) Next() networkNumber {
 func (self networkNumber) Previous() networkNumber {
 	newIp := make(networkNumber, len(self))
 	copy(newIp, self)
-	for i := len(newIp) - 1; i >= 0; i-- {
-		newIp[i]--
-		if newIp[i] < math.MaxUint32 {
+	for partIndex := len(newIp) - 1; partIndex >= 0; partIndex-- {
+		newIp[partIndex]--
+		if newIp[partIndex] < math.MaxUint32 {
 			break
 		}
 	}
@@ -138,15 +138,15 @@ func (self networkNumber) LeastCommonBitPosition(number networkNumber) (uint, er
 	if len(self) != len(number) {
 		return 0, fmt.Errorf("trie: network input version mismatch")
 	}
-	for i := 0; i < len(self); i++ {
+	for partIndex := 0; partIndex < len(self); partIndex++ {
 		mask := uint32(1) << 31
 		pos := uint(31)
 		for ; mask > 0; mask >>= 1 {
-			if self[i]&mask != number[i]&mask {
-				if i == 0 && pos == 31 {
+			if self[partIndex]&mask != number[partIndex]&mask {
+				if partIndex == 0 && pos == 31 {
 					return 0, fmt.Errorf("trie: no greatest common bit")
 				}
-				return (pos + 1) + uint(bitsPerUint32)*uint(len(self)-i-1), nil
+				return (pos + 1) + uint(bitsPerUint32)*uint(len(self)-partIndex-1), nil
 			}
 			pos--
 		}

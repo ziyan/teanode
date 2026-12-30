@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"net/http"
 	"slices"
 	"strings"
@@ -20,6 +19,7 @@ import (
 	"github.com/ziyan/teanode/internal/llm"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/util/deferutil"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 	"github.com/ziyan/teanode/internal/voice"
 	"github.com/ziyan/teanode/internal/voicemessage"
 )
@@ -50,19 +50,19 @@ const answerSegmentsAtOnce = 4
 const cueSegmentsAtOnce = 3
 
 // isCueSegment says a piece is one of the client's cues, by its id.
-func isCueSegment(answerSegmentID string) bool {
-	return strings.HasPrefix(answerSegmentID, "cue-") || strings.HasPrefix(answerSegmentID, "backchannel-")
+func isCueSegment(answerSegmentId string) bool {
+	return strings.HasPrefix(answerSegmentId, "cue-") || strings.HasPrefix(answerSegmentId, "backchannel-")
 }
 
 // hasRoomToSpeak says whether another piece may be spoken beside those
 // being spoken: answer pieces and cues each within their own bound.
-func hasRoomToSpeak(answerSegmentID string, speakingIDs []string) bool {
+func hasRoomToSpeak(answerSegmentId string, speakingIds []string) bool {
 	sameKindCount, sameKindLimit := 0, answerSegmentsAtOnce
-	if isCueSegment(answerSegmentID) {
+	if isCueSegment(answerSegmentId) {
 		sameKindLimit = cueSegmentsAtOnce
 	}
-	for _, speakingID := range speakingIDs {
-		if isCueSegment(speakingID) == isCueSegment(answerSegmentID) {
+	for _, speakingId := range speakingIds {
+		if isCueSegment(speakingId) == isCueSegment(answerSegmentId) {
 			sameKindCount++
 		}
 	}
@@ -258,11 +258,11 @@ func (self *graph) speakAsWAV(response http.ResponseWriter, request *http.Reques
 	var owner *models.User
 	if err := self.database.Transaction(func(tx db.Transaction) (err error) {
 		if owner, err = tx.GetUser(found.UserID); err != nil || owner == nil {
-			return fmt.Errorf("sign in first")
+			return errorprefix.Errorf("apigraph: sign in first")
 		}
 		return agent.RequireBudget(tx, configuration, found, owner, time.Now())
 	}); err != nil {
-		writeJSON(response, http.StatusForbidden, map[string]string{"error": err.Error()})
+		writeJSON(response, http.StatusForbidden, map[string]string{"error": errorprefix.ForPerson(err)})
 		return
 	}
 	settings := &voice.SpeechSettings{
@@ -279,7 +279,7 @@ func (self *graph) speakAsWAV(response http.ResponseWriter, request *http.Reques
 		agent.RecordUsage(self.database, found.ID, "", provider.Name+":"+settings.SpeechModel, "voice", llm.Usage{PromptTokens: usage.InputTokens, CompletionTokens: usage.OutputTokens})
 	}
 	if err != nil {
-		writeJSON(response, http.StatusBadGateway, map[string]string{"error": err.Error()})
+		writeJSON(response, http.StatusBadGateway, map[string]string{"error": errorprefix.ForPerson(err)})
 		return
 	}
 	response.Header().Set("Content-Type", "audio/wav")
@@ -302,15 +302,15 @@ func voiceSampleText(found *models.Agent) string {
 
 // voiceSocket is the drawer's websocket as both directions write to it.
 type voiceSocket struct {
-	conn  *websocket.Conn
-	mutex sync.Mutex
+	connection *websocket.Conn
+	mutex      sync.Mutex
 }
 
 func (self *voiceSocket) say(event *voice.Event) error {
 	self.mutex.Lock()
 	defer self.mutex.Unlock()
-	_ = self.conn.SetWriteDeadline(time.Now().Add(10 * time.Second))
-	return self.conn.WriteJSON(event)
+	_ = self.connection.SetWriteDeadline(time.Now().Add(10 * time.Second))
+	return self.connection.WriteJSON(event)
 }
 
 // voiceView is the drawer's voice websocket.
@@ -327,19 +327,19 @@ func (self *graph) voiceView(response http.ResponseWriter, request *http.Request
 	isFromThisServer := request.Header.Get("Origin") != "" && api.FromThisServer(request)
 	sessionUsername := api.UsernameFromRequest(request)
 	upgrader := websocket.Upgrader{CheckOrigin: api.FromThisServer}
-	conn, err := upgrader.Upgrade(response, request, nil)
+	connection, err := upgrader.Upgrade(response, request, nil)
 	if err != nil {
 		return
 	}
-	defer func() { _ = conn.Close() }()
-	conn.SetReadLimit(voice.MaximumFrameBytes + 1024)
-	socket := &voiceSocket{conn: conn}
+	defer func() { _ = connection.Close() }()
+	connection.SetReadLimit(voice.MaximumFrameBytes + 1024)
+	socket := &voiceSocket{connection: connection}
 	refuse := func(reason string) {
 		_ = socket.say(&voice.Event{VoiceEvent: voice.EventRefused, ErrorMessage: reason})
 	}
 
 	// Who this is comes with the first message.
-	_ = conn.SetReadDeadline(time.Now().Add(helloWait))
+	_ = connection.SetReadDeadline(time.Now().Add(helloWait))
 	var hello struct {
 		VoiceEvent    string `json:"voiceEvent"`
 		Authorization string `json:"authorization"`
@@ -362,7 +362,7 @@ func (self *graph) voiceView(response http.ResponseWriter, request *http.Request
 			SampleRate       any `json:"sampleRate"`
 		} `json:"captureSettings"`
 	}
-	if messageType, helloBytes, err := conn.ReadMessage(); err != nil || messageType != websocket.TextMessage || json.Unmarshal(helloBytes, &hello) != nil || hello.VoiceEvent != "hello" {
+	if messageType, helloBytes, err := connection.ReadMessage(); err != nil || messageType != websocket.TextMessage || json.Unmarshal(helloBytes, &hello) != nil || hello.VoiceEvent != "hello" {
 		refuse("the first message says hello")
 		return
 	}
@@ -388,17 +388,17 @@ func (self *graph) voiceView(response http.ResponseWriter, request *http.Request
 	}
 	found, err := self.agentOfPerson(username)
 	if err != nil {
-		refuse(err.Error())
+		refuse(errorprefix.ForPerson(err))
 		return
 	}
 	var owner *models.User
 	if err := self.database.Transaction(func(tx db.Transaction) (err error) {
 		if owner, err = tx.GetUserByUsername(username); err != nil || owner == nil {
-			return fmt.Errorf("sign in first")
+			return errorprefix.Errorf("apigraph: sign in first")
 		}
 		return agent.RequireBudget(tx, configuration, found, owner, time.Now())
 	}); err != nil {
-		refuse(err.Error())
+		refuse(errorprefix.ForPerson(err))
 		return
 	}
 
@@ -414,7 +414,7 @@ func (self *graph) voiceView(response http.ResponseWriter, request *http.Request
 	})
 	if err != nil {
 		log.Warningf("%s's voice session could not start: %s", username, err)
-		refuse("the transcription could not start: " + err.Error())
+		refuse("the transcription could not start: " + errorprefix.ForPerson(err))
 		return
 	}
 	defer func() { _ = session.Close() }()
@@ -454,14 +454,14 @@ func (self *graph) voiceView(response http.ResponseWriter, request *http.Request
 		select {
 		case err := <-read:
 			if err != nil {
-				_ = socket.say(&voice.Event{VoiceEvent: voice.EventError, ErrorMessage: "the transcription stopped: " + err.Error()})
+				_ = socket.say(&voice.Event{VoiceEvent: voice.EventError, ErrorMessage: "the transcription stopped: " + errorprefix.ForPerson(err)})
 			}
 		case <-ctx.Done():
 			_ = socket.say(&voice.Event{VoiceEvent: voice.EventError, ErrorMessage: "the session reached its end; start talking again"})
 		}
 		// Either way the drawer's socket ends with it, which ends the loop
 		// below.
-		_ = conn.Close()
+		_ = connection.Close()
 	}()
 
 	// The answers are spoken here too, a piece at a time as the drawer asks,
@@ -485,29 +485,29 @@ func (self *graph) voiceView(response http.ResponseWriter, request *http.Request
 	}
 	var speakingMutex sync.Mutex
 	speaking := map[string]*speakingPiece{}
-	speak := func(answerSegmentID, answerText string) {
+	speak := func(answerSegmentId, answerText string) {
 		// Dictation puts words in a box; nothing answers it.
 		if isDictation {
-			_ = socket.say(&voice.Event{VoiceEvent: voice.EventAnswerAudioFailed, AnswerSegmentID: answerSegmentID, ErrorMessage: "dictation has no answers to read"})
+			_ = socket.say(&voice.Event{VoiceEvent: voice.EventAnswerAudioFailed, AnswerSegmentID: answerSegmentId, ErrorMessage: "dictation has no answers to read"})
 			return
 		}
 		speechContext, piece := func() (context.Context, *speakingPiece) {
 			speakingMutex.Lock()
 			defer speakingMutex.Unlock()
-			speakingIDs := make([]string, 0, len(speaking))
-			for speakingID := range speaking {
-				speakingIDs = append(speakingIDs, speakingID)
+			speakingIds := make([]string, 0, len(speaking))
+			for speakingId := range speaking {
+				speakingIds = append(speakingIds, speakingId)
 			}
-			if _, isSpeaking := speaking[answerSegmentID]; isSpeaking || answerSegmentID == "" || !hasRoomToSpeak(answerSegmentID, speakingIDs) {
+			if _, isSpeaking := speaking[answerSegmentId]; isSpeaking || answerSegmentId == "" || !hasRoomToSpeak(answerSegmentId, speakingIds) {
 				return nil, nil
 			}
 			speechContext, cancelSpeech := context.WithCancel(ctx)
 			piece := &speakingPiece{cancel: cancelSpeech}
-			speaking[answerSegmentID] = piece
+			speaking[answerSegmentId] = piece
 			return speechContext, piece
 		}()
 		if piece == nil {
-			_ = socket.say(&voice.Event{VoiceEvent: voice.EventAnswerAudioFailed, AnswerSegmentID: answerSegmentID, ErrorMessage: "too many pieces of an answer at once"})
+			_ = socket.say(&voice.Event{VoiceEvent: voice.EventAnswerAudioFailed, AnswerSegmentID: answerSegmentId, ErrorMessage: "too many pieces of an answer at once"})
 			return
 		}
 		go func() {
@@ -518,12 +518,12 @@ func (self *graph) voiceView(response http.ResponseWriter, request *http.Request
 				defer speakingMutex.Unlock()
 				// Unless a cancellation already let it go, and the id was
 				// asked for again since.
-				if speaking[answerSegmentID] == piece {
-					delete(speaking, answerSegmentID)
+				if speaking[answerSegmentId] == piece {
+					delete(speaking, answerSegmentId)
 				}
 			}()
 			if err := requireBudget(); err != nil {
-				_ = socket.say(&voice.Event{VoiceEvent: voice.EventAnswerAudioFailed, AnswerSegmentID: answerSegmentID, ErrorMessage: err.Error()})
+				_ = socket.say(&voice.Event{VoiceEvent: voice.EventAnswerAudioFailed, AnswerSegmentID: answerSegmentId, ErrorMessage: errorprefix.ForPerson(err)})
 				return
 			}
 			// The person's voice as it is now: they may change it mid-call.
@@ -535,7 +535,7 @@ func (self *graph) voiceView(response http.ResponseWriter, request *http.Request
 			})
 			pieceSettings.SpeechVoice = speechVoiceOf(self.config.Current(), current)
 			usage, err := voice.Speak(speechContext, &pieceSettings, answerText, func(pcm []byte) error {
-				return socket.say(&voice.Event{VoiceEvent: voice.EventAnswerAudio, AnswerSegmentID: answerSegmentID, AnswerAudio: pcm})
+				return socket.say(&voice.Event{VoiceEvent: voice.EventAnswerAudio, AnswerSegmentID: answerSegmentId, AnswerAudio: pcm})
 			})
 			if usage == nil && speechContext.Err() != nil {
 				// Cut short, the provider says nothing of what it cost, and
@@ -550,29 +550,29 @@ func (self *graph) voiceView(response http.ResponseWriter, request *http.Request
 				// Cancelled: the drawer has moved on and wants nothing more.
 			case err != nil:
 				log.Warningf("%s's answer could not be spoken: %s", username, err)
-				_ = socket.say(&voice.Event{VoiceEvent: voice.EventAnswerAudioFailed, AnswerSegmentID: answerSegmentID, ErrorMessage: err.Error()})
+				_ = socket.say(&voice.Event{VoiceEvent: voice.EventAnswerAudioFailed, AnswerSegmentID: answerSegmentId, ErrorMessage: errorprefix.ForPerson(err)})
 			default:
-				_ = socket.say(&voice.Event{VoiceEvent: voice.EventAnswerAudioDone, AnswerSegmentID: answerSegmentID})
+				_ = socket.say(&voice.Event{VoiceEvent: voice.EventAnswerAudioDone, AnswerSegmentID: answerSegmentId})
 			}
 		}()
 	}
-	cancelSpeaking := func(answerSegmentIDs []string) {
+	cancelSpeaking := func(answerSegmentIds []string) {
 		speakingMutex.Lock()
 		defer speakingMutex.Unlock()
-		for _, answerSegmentID := range answerSegmentIDs {
-			if piece, isSpeaking := speaking[answerSegmentID]; isSpeaking {
+		for _, answerSegmentId := range answerSegmentIds {
+			if piece, isSpeaking := speaking[answerSegmentId]; isSpeaking {
 				piece.cancel()
 				// Its room is free now, not when its request gives up: the
 				// pieces of the next answer come at once.
-				delete(speaking, answerSegmentID)
+				delete(speaking, answerSegmentId)
 			}
 		}
 	}
 
 	budgetCheckedAt := time.Now()
 	for {
-		_ = conn.SetReadDeadline(time.Now().Add(voiceSilenceLongest))
-		messageType, messageBytes, err := conn.ReadMessage()
+		_ = connection.SetReadDeadline(time.Now().Add(voiceSilenceLongest))
+		messageType, messageBytes, err := connection.ReadMessage()
 		if err != nil {
 			return
 		}
@@ -580,12 +580,12 @@ func (self *graph) voiceView(response http.ResponseWriter, request *http.Request
 			if time.Since(budgetCheckedAt) > voiceBudgetRecheck {
 				budgetCheckedAt = time.Now()
 				if err := requireBudget(); err != nil {
-					_ = socket.say(&voice.Event{VoiceEvent: voice.EventError, ErrorMessage: err.Error()})
+					_ = socket.say(&voice.Event{VoiceEvent: voice.EventError, ErrorMessage: errorprefix.ForPerson(err)})
 					return
 				}
 			}
 			if err := session.Append(messageBytes); err != nil {
-				_ = socket.say(&voice.Event{VoiceEvent: voice.EventError, ErrorMessage: err.Error()})
+				_ = socket.say(&voice.Event{VoiceEvent: voice.EventError, ErrorMessage: errorprefix.ForPerson(err)})
 				return
 			}
 			continue

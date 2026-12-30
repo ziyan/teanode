@@ -9,6 +9,7 @@ import (
 	"github.com/ziyan/teanode/internal/agent"
 	"github.com/ziyan/teanode/internal/api"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // Relationships: what somebody the caller shares a circle with is to them.
@@ -68,7 +69,7 @@ func (self *graph) SetPersonRelationship(ctx context.Context, arguments SetPerso
 	}
 	term, err := models.ParseRelationshipTerm(arguments.RelationshipTerm)
 	if err != nil {
-		return nil, fmt.Errorf("%w: %s", api.ErrInvalidArguments, err)
+		return nil, fmt.Errorf("%w: %s", api.ErrInvalidArguments, errorprefix.ForPerson(err))
 	}
 	before, err := tx.GetPersonRelationship(user.ID, other.ID)
 	if err != nil {

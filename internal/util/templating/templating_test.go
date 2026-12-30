@@ -63,9 +63,9 @@ func TestRender(t *testing.T) {
 
 func BenchmarkRender(b *testing.B) {
 	var buffer bytes.Buffer
-	for i := 0; i < b.N; {
+	for iteration := 0; iteration < b.N; {
 		for _, renderTestCase := range renderTestCases {
-			if i++; i == b.N {
+			if iteration++; iteration == b.N {
 				break
 			}
 			buffer.Reset()

@@ -429,8 +429,8 @@ func (self plaidCursor) encode() string {
 
 func (self *Plaid) syncFrom(ctx context.Context, credential string, startingCursor string) (*SyncResult, error) {
 	syncResult := &SyncResult{NextCursor: startingCursor}
-	transactionIndexByID := map[string]int{}
-	accountIndexByID := map[string]int{}
+	transactionIndexById := map[string]int{}
+	accountIndexById := map[string]int{}
 	pageCursor := startingCursor
 
 	for pageCount := 0; ; pageCount++ {
@@ -458,10 +458,10 @@ func (self *Plaid) syncFrom(ctx context.Context, credential string, startingCurs
 			}
 			// Every page carries the accounts; the last page's balances
 			// are the newest.
-			if index, isSeen := accountIndexByID[account.ProviderAccountID]; isSeen {
+			if index, isSeen := accountIndexById[account.ProviderAccountID]; isSeen {
 				syncResult.Accounts[index] = account
 			} else {
-				accountIndexByID[account.ProviderAccountID] = len(syncResult.Accounts)
+				accountIndexById[account.ProviderAccountID] = len(syncResult.Accounts)
 				syncResult.Accounts = append(syncResult.Accounts, account)
 			}
 		}
@@ -472,10 +472,10 @@ func (self *Plaid) syncFrom(ctx context.Context, credential string, startingCurs
 			}
 			// A transaction modified on a later page than it was added on
 			// is kept once, as it was last described.
-			if index, isSeen := transactionIndexByID[transaction.ProviderTransactionID]; isSeen {
+			if index, isSeen := transactionIndexById[transaction.ProviderTransactionID]; isSeen {
 				syncResult.Added[index] = transaction
 			} else {
-				transactionIndexByID[transaction.ProviderTransactionID] = len(syncResult.Added)
+				transactionIndexById[transaction.ProviderTransactionID] = len(syncResult.Added)
 				syncResult.Added = append(syncResult.Added, transaction)
 			}
 		}
@@ -526,17 +526,17 @@ func (self *Plaid) readInvestments(ctx context.Context, credential string, parse
 		return err
 	}
 
-	securityByID := map[string]Security{}
+	securityById := map[string]Security{}
 	addSecurities := func(raws []json.RawMessage) error {
 		for _, raw := range raws {
 			security, err := plaidSecurityFrom(raw)
 			if err != nil {
 				return err
 			}
-			if _, isSeen := securityByID[security.ProviderSecurityID]; !isSeen {
+			if _, isSeen := securityById[security.ProviderSecurityID]; !isSeen {
 				syncResult.Securities = append(syncResult.Securities, security)
 			}
-			securityByID[security.ProviderSecurityID] = security
+			securityById[security.ProviderSecurityID] = security
 		}
 		return nil
 	}
@@ -571,7 +571,7 @@ func (self *Plaid) readInvestments(ctx context.Context, credential string, parse
 		}
 		// Cash is held as a security of kind cash; it is the account's
 		// own cash, valued on the account's asset, not a holding of it.
-		if securityByID[holding.ProviderSecurityID].SecurityKind == SecurityKindCash {
+		if securityById[holding.ProviderSecurityID].SecurityKind == SecurityKindCash {
 			continue
 		}
 		syncResult.Holdings = append(syncResult.Holdings, holding)
@@ -648,13 +648,13 @@ func (self *Plaid) isLinkedWithInvestments(ctx context.Context, credential strin
 // account's. Plaid names one on nearly every transaction; the rare one
 // without would otherwise be an amount in nothing.
 func fillTransactionCurrencies(syncResult *SyncResult) {
-	currencyByAccountID := make(map[string]string, len(syncResult.Accounts))
+	currencyByAccountId := make(map[string]string, len(syncResult.Accounts))
 	for _, account := range syncResult.Accounts {
-		currencyByAccountID[account.ProviderAccountID] = account.CurrencyCode
+		currencyByAccountId[account.ProviderAccountID] = account.CurrencyCode
 	}
 	for index := range syncResult.Added {
 		if syncResult.Added[index].CurrencyCode == "" {
-			syncResult.Added[index].CurrencyCode = currencyByAccountID[syncResult.Added[index].ProviderAccountID]
+			syncResult.Added[index].CurrencyCode = currencyByAccountId[syncResult.Added[index].ProviderAccountID]
 		}
 	}
 }

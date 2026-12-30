@@ -102,9 +102,11 @@ func TestSharedSubmissionAcceptanceAcrossInstancesAndObjectStoreFailure(test *te
 	if len(firstInstance.deliveryWake) != 0 {
 		test.Fatal("failed acceptance woke delivery")
 	}
-	mutex.Lock()
-	isUnavailable = false
-	mutex.Unlock()
+	func() {
+		mutex.Lock()
+		defer mutex.Unlock()
+		isUnavailable = false
+	}()
 	var accepted *models.Mail
 	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
 		var err error

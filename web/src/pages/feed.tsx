@@ -922,7 +922,7 @@ function FeedCard({
   const open = () => {
     const codingPath = codingSourcePath(item)
     if (codingPath) {
-      navigate(codingPath)
+      navigate(codingPath, { state: { hasSessionOrigin: item.feedSourceKind === 'coding_session' } })
       return
     }
     if (item.runConversationId && !openAgentConversation(item.runConversationId)) {
@@ -1094,9 +1094,9 @@ function FeedCard({
           </div>
         ) : (
           <>
-            {hasCardMedia && <FeedMediaGallery cardMedia={cardMedia} />}
+            {hasCardMedia && layout?.kind !== 'project' && <FeedMediaGallery cardMedia={cardMedia} />}
             {layout ? (
-              <FeedLayoutContent layout={layout} rowMediaByIndex={rowMediaByIndex} />
+              <FeedLayoutContent layout={layout} rowMediaByIndex={rowMediaByIndex} cardMedia={cardMedia} body={item.body} />
             ) : (
               item.body && (
                 <div className="feed-body">

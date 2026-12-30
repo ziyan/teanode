@@ -126,12 +126,12 @@ func Serve(ctx context.Context, listener net.Listener, settings *Settings) error
 		goimap.CapCondStore:   {},
 	}
 	server := imapserver.New(&imapserver.Options{
-		NewSession: func(conn *imapserver.Conn) (imapserver.Session, *imapserver.GreetingData, error) {
+		NewSession: func(connection *imapserver.Conn) (imapserver.Session, *imapserver.GreetingData, error) {
 			remote := ""
-			if address, ok := conn.NetConn().RemoteAddr().(*net.TCPAddr); ok {
+			if address, ok := connection.NetConn().RemoteAddr().(*net.TCPAddr); ok {
 				remote = address.IP.String()
 			}
-			return &session{settings: settings, hub: hub, remote: remote, gate: findBoundedConn(conn.NetConn())}, nil, nil
+			return &session{settings: settings, hub: hub, remote: remote, gate: findBoundedConnection(connection.NetConn())}, nil, nil
 		},
 		Caps:         caps,
 		TLSConfig:    settings.TLSConfig,
@@ -188,32 +188,32 @@ type boundedListener struct {
 
 func (self *boundedListener) Accept() (net.Conn, error) {
 	for {
-		conn, err := self.Listener.Accept()
+		connection, err := self.Listener.Accept()
 		if err != nil {
 			return nil, err
 		}
 		releaseHold := func() {}
 		if self.holds != nil {
-			release, ok := self.holds.Acquire(conn.RemoteAddr())
+			release, ok := self.holds.Acquire(connection.RemoteAddr())
 			if !ok {
 				log.Warningf("refusing a connection from %s: its address is already holding as many as it may",
-					conn.RemoteAddr())
-				_ = conn.Close()
+					connection.RemoteAddr())
+				_ = connection.Close()
 				continue
 			}
 			releaseHold = release
 		}
 		if self.held == nil {
-			return &boundedConn{Conn: conn, releaseHold: releaseHold}, nil
+			return &boundedConnection{Conn: connection, releaseHold: releaseHold}, nil
 		}
 		select {
 		case self.held <- struct{}{}:
-			return &boundedConn{Conn: conn, release: self.held, releaseHold: releaseHold}, nil
+			return &boundedConnection{Conn: connection, release: self.held, releaseHold: releaseHold}, nil
 		default:
 			log.Warningf("refusing a connection from %s: %d are already being served",
-				conn.RemoteAddr(), cap(self.held))
+				connection.RemoteAddr(), cap(self.held))
 			releaseHold()
-			_ = conn.Close()
+			_ = connection.Close()
 		}
 	}
 }
@@ -228,10 +228,10 @@ const bytesAllowedBeforeSignIn = 128 * 1024
 
 var errTooMuchBeforeSignIn = errors.New("too much data before signing in")
 
-// boundedConn gives its place back once, however many times it is closed, and
+// boundedConnection gives its place back once, however many times it is closed, and
 // refuses to read more than bytesAllowedBeforeSignIn until the session says
 // the person has signed in.
-type boundedConn struct {
+type boundedConnection struct {
 	net.Conn
 	release     chan struct{}
 	releaseHold func()
@@ -241,7 +241,7 @@ type boundedConn struct {
 	bytesBeforeSignIn atomic.Int64
 }
 
-func (self *boundedConn) Read(buffer []byte) (int, error) {
+func (self *boundedConnection) Read(buffer []byte) (int, error) {
 	count, err := self.Conn.Read(buffer)
 	if count > 0 && !self.isSignedIn.Load() && self.bytesBeforeSignIn.Add(int64(count)) > bytesAllowedBeforeSignIn {
 		_ = self.Close()
@@ -250,7 +250,7 @@ func (self *boundedConn) Read(buffer []byte) (int, error) {
 	return count, err
 }
 
-func (self *boundedConn) Close() error {
+func (self *boundedConnection) Close() error {
 	err := self.Conn.Close()
 	self.once.Do(func() {
 		if self.release != nil {
@@ -263,19 +263,19 @@ func (self *boundedConn) Close() error {
 	return err
 }
 
-// findBoundedConn finds the wrapper the listener put around a connection,
+// findBoundedConnection finds the wrapper the listener put around a connection,
 // through the TLS layer of an implicit-TLS port. It is called when the
 // connection is new, before STARTTLS can have put anything else in between.
-func findBoundedConn(conn net.Conn) *boundedConn {
-	for conn != nil {
-		if bounded, ok := conn.(*boundedConn); ok {
+func findBoundedConnection(connection net.Conn) *boundedConnection {
+	for connection != nil {
+		if bounded, ok := connection.(*boundedConnection); ok {
 			return bounded
 		}
-		wrapper, ok := conn.(interface{ NetConn() net.Conn })
+		wrapper, ok := connection.(interface{ NetConn() net.Conn })
 		if !ok {
 			return nil
 		}
-		conn = wrapper.NetConn()
+		connection = wrapper.NetConn()
 	}
 	return nil
 }
@@ -348,7 +348,7 @@ type session struct {
 
 	// gate is the connection's byte allowance until sign-in; nil where the
 	// connection was not made by the listener, as in tests.
-	gate *boundedConn
+	gate *boundedConnection
 
 	// Set by Login.
 	mailbox     *models.Mailbox

@@ -9,10 +9,8 @@ import (
 )
 
 // A conversation's feed: every event of every turn of the conversation,
-// wherever the turn was started — the drawer, a phone, a terminal, a chat
-// app — and whichever instance runs it. A drawer follows the feed of the
-// conversation it shows rather than the runs it started itself, so a
-// question asked from Telegram is answered in the drawer as it happens.
+// wherever the turn was started and whichever instance runs it. The drawer
+// follows the conversation so it can show a question asked on a phone.
 //
 // Across instances the events travel as PostgreSQL notifications: an
 // instance says what its runs emit, every other instance hears it and
@@ -299,4 +297,4 @@ func cutBytes(text string, excess int) string {
 	return text[:keep] + mark
 }
 
-func isRuneStart(b byte) bool { return b&0xC0 != 0x80 }
+func isRuneStart(byteValue byte) bool { return byteValue&0xC0 != 0x80 }

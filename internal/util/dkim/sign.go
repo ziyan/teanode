@@ -32,8 +32,8 @@ func Sign(headers []string, body []byte, options *SignOptions) ([]string, error)
 
 	// find headers of interest to hash
 	var headerKeys []string
-	for i := len(headers) - 1; i >= 0; i-- {
-		key, _ := mailparse.SplitHeader(headers[i])
+	for headerIndex := len(headers) - 1; headerIndex >= 0; headerIndex-- {
+		key, _ := mailparse.SplitHeader(headers[headerIndex])
 		if !mailparse.IsHeaderOfInterest(key, []string{
 			"To",
 			"From",
@@ -51,7 +51,7 @@ func Sign(headers []string, body []byte, options *SignOptions) ([]string, error)
 			continue
 		}
 		headerKeys = append(headerKeys, strings.ToLower(key))
-		if _, err := hasher.Write([]byte(canonicalizer.CanonicalizeHeader(headers[i]))); err != nil {
+		if _, err := hasher.Write([]byte(canonicalizer.CanonicalizeHeader(headers[headerIndex]))); err != nil {
 			return nil, err
 		}
 	}

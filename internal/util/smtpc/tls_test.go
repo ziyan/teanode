@@ -25,7 +25,7 @@ func TestTLSModes(t *testing.T) {
 
 	tests := []struct {
 		name        string
-		offerTLS    bool
+		offerTls    bool
 		mode        smtpc.TLSMode
 		serverName  string
 		wantErr     string
@@ -33,7 +33,7 @@ func TestTLSModes(t *testing.T) {
 	}{
 		{
 			name:        "opportunistic uses STARTTLS when it is offered",
-			offerTLS:    true,
+			offerTls:    true,
 			mode:        smtpc.TLSOpportunistic,
 			wantEncrypt: true,
 		},
@@ -42,12 +42,12 @@ func TestTLSModes(t *testing.T) {
 			// servers present a certificate for the wrong name, and refusing
 			// them would mean not delivering the mail.
 			name:     "opportunistic accepts a server that will not encrypt",
-			offerTLS: false,
+			offerTls: false,
 			mode:     smtpc.TLSOpportunistic,
 		},
 		{
 			name:        "required encrypts when it can",
-			offerTLS:    true,
+			offerTls:    true,
 			mode:        smtpc.TLSRequired,
 			wantEncrypt: true,
 		},
@@ -56,7 +56,7 @@ func TestTLSModes(t *testing.T) {
 			// would put the password and the message on the wire in the
 			// clear, so this is a refusal rather than a fallback.
 			name:     "required refuses a server that will not encrypt",
-			offerTLS: false,
+			offerTls: false,
 			mode:     smtpc.TLSRequired,
 			wantErr:  "does not offer STARTTLS",
 		},
@@ -65,14 +65,14 @@ func TestTLSModes(t *testing.T) {
 			// below, so this fails on the name alone. Without the check, the
 			// password goes to whoever answered.
 			name:       "a certificate for the wrong name is refused",
-			offerTLS:   true,
+			offerTls:   true,
 			mode:       smtpc.TLSRequired,
 			serverName: "not-the-name.example",
 			wantErr:    "not-the-name.example",
 		},
 		{
 			name:        "a certificate for the right name is accepted",
-			offerTLS:    true,
+			offerTls:    true,
 			mode:        smtpc.TLSRequired,
 			serverName:  "localhost",
 			wantEncrypt: true,
@@ -83,7 +83,7 @@ func TestTLSModes(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 
-			encrypted, err := converse(t, test.offerTLS, test.mode, test.serverName)
+			encrypted, err := converse(t, test.offerTls, test.mode, test.serverName)
 
 			switch {
 			case test.wantErr == "" && err != nil:
@@ -105,11 +105,11 @@ func TestTLSModes(t *testing.T) {
 func TestImplicitTLS(t *testing.T) {
 	t.Parallel()
 
-	serverTLS, roots, err := testCertificate()
+	serverTls, roots, err := testCertificate()
 	if err != nil {
 		t.Fatalf("generating a certificate: %s", err)
 	}
-	listener, err := tls.Listen("tcp", "127.0.0.1:0", serverTLS)
+	listener, err := tls.Listen("tcp", "127.0.0.1:0", serverTls)
 	if err != nil {
 		t.Fatalf("listen: %s", err)
 	}
@@ -119,22 +119,22 @@ func TestImplicitTLS(t *testing.T) {
 	waitGroup.Add(1)
 	go func() {
 		defer waitGroup.Done()
-		conn, err := listener.Accept()
+		connection, err := listener.Accept()
 		if err != nil {
 			return
 		}
-		defer func() { _ = conn.Close() }()
-		speak(conn, nil)
+		defer func() { _ = connection.Close() }()
+		speak(connection, nil)
 	}()
 
 	func() {
-		conn, err := net.Dial("tcp", listener.Addr().String())
+		connection, err := net.Dial("tcp", listener.Addr().String())
 		if err != nil {
 			t.Fatalf("dial: %s", err)
 		}
-		defer func() { _ = conn.Close() }()
+		defer func() { _ = connection.Close() }()
 
-		if err := smtpc.Send(context.TODO(), conn, "", "", "sender@localhost", []string{"recipient@localhost"},
+		if err := smtpc.Send(context.TODO(), connection, "", "", "sender@localhost", []string{"recipient@localhost"},
 			[]byte("Subject: hello\r\n\r\nbody\r\n"), &smtpc.Settings{
 				Hello:      "localhost",
 				Timeout:    3 * time.Second,
@@ -150,7 +150,7 @@ func TestImplicitTLS(t *testing.T) {
 
 // converse runs one exchange against a server that either offers STARTTLS or
 // does not, and reports whether the client ended up encrypted.
-func converse(t *testing.T, offerTLS bool, mode smtpc.TLSMode, serverName string) (bool, error) {
+func converse(t *testing.T, offerTls bool, mode smtpc.TLSMode, serverName string) (bool, error) {
 	t.Helper()
 
 	settings := &smtpc.Settings{
@@ -160,13 +160,13 @@ func converse(t *testing.T, offerTLS bool, mode smtpc.TLSMode, serverName string
 		ServerName: serverName,
 	}
 
-	var serverTLS *tls.Config
-	if offerTLS {
+	var serverTls *tls.Config
+	if offerTls {
 		generated, roots, err := testCertificate()
 		if err != nil {
 			t.Fatalf("generating a certificate: %s", err)
 		}
-		serverTLS, settings.RootCAs = generated, roots
+		serverTls, settings.RootCAs = generated, roots
 	}
 
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
@@ -177,25 +177,25 @@ func converse(t *testing.T, offerTLS bool, mode smtpc.TLSMode, serverName string
 
 	encrypted := make(chan bool, 1)
 	go func() {
-		conn, err := listener.Accept()
+		connection, err := listener.Accept()
 		if err != nil {
 			encrypted <- false
 			return
 		}
-		defer func() { _ = conn.Close() }()
-		encrypted <- speak(conn, serverTLS)
+		defer func() { _ = connection.Close() }()
+		encrypted <- speak(connection, serverTls)
 	}()
 
 	// Closed as soon as the exchange is over: the server reads until the
 	// connection goes away, so waiting for its verdict first would deadlock.
 	sendError := func() error {
-		conn, err := net.Dial("tcp", listener.Addr().String())
+		connection, err := net.Dial("tcp", listener.Addr().String())
 		if err != nil {
 			t.Fatalf("dial: %s", err)
 		}
-		defer func() { _ = conn.Close() }()
+		defer func() { _ = connection.Close() }()
 
-		return smtpc.Send(context.TODO(), conn, "", "", "sender@localhost", []string{"recipient@localhost"},
+		return smtpc.Send(context.TODO(), connection, "", "", "sender@localhost", []string{"recipient@localhost"},
 			[]byte("Subject: hello\r\n\r\nbody\r\n"), settings)
 	}()
 
@@ -210,11 +210,11 @@ func converse(t *testing.T, offerTLS bool, mode smtpc.TLSMode, serverName string
 // speak is the smallest SMTP server that can complete a transaction. A nil
 // configuration means it will not offer STARTTLS, which is the case the
 // required mode has to refuse.
-func speak(conn net.Conn, serverTLS *tls.Config) bool {
-	offerTLS := serverTLS != nil
+func speak(connection net.Conn, serverTls *tls.Config) bool {
+	offerTls := serverTls != nil
 	var upgraded bool
-	reader := bufio.NewReader(conn)
-	write := func(line string) { _, _ = conn.Write([]byte(line + "\r\n")) }
+	reader := bufio.NewReader(connection)
+	write := func(line string) { _, _ = connection.Write([]byte(line + "\r\n")) }
 
 	write("220 localhost ready")
 	for {
@@ -226,7 +226,7 @@ func speak(conn net.Conn, serverTLS *tls.Config) bool {
 
 		switch {
 		case strings.HasPrefix(command, "EHLO"):
-			if offerTLS && !upgraded {
+			if offerTls && !upgraded {
 				write("250-localhost")
 				write("250 STARTTLS")
 			} else {
@@ -234,13 +234,13 @@ func speak(conn net.Conn, serverTLS *tls.Config) bool {
 			}
 		case command == "STARTTLS":
 			write("220 go ahead")
-			tlsConn := tls.Server(conn, serverTLS)
-			if err := tlsConn.Handshake(); err != nil {
+			tlsConnection := tls.Server(connection, serverTls)
+			if err := tlsConnection.Handshake(); err != nil {
 				return upgraded
 			}
-			conn = tlsConn
-			reader = bufio.NewReader(tlsConn)
-			write = func(line string) { _, _ = tlsConn.Write([]byte(line + "\r\n")) }
+			connection = tlsConnection
+			reader = bufio.NewReader(tlsConnection)
+			write = func(line string) { _, _ = tlsConnection.Write([]byte(line + "\r\n")) }
 			upgraded = true
 		case strings.HasPrefix(command, "MAIL"), strings.HasPrefix(command, "RCPT"):
 			write("250 ok")
@@ -271,15 +271,15 @@ func speak(conn net.Conn, serverTLS *tls.Config) bool {
 // trust it — otherwise every verification test would fail on the chain and
 // prove nothing about the name.
 func testCertificate() (*tls.Config, *x509.CertPool, error) {
-	serverTLS, err := generateTestTlsConfig()
+	serverTls, err := generateTestTlsConfig()
 	if err != nil {
 		return nil, nil, err
 	}
-	parsed, err := x509.ParseCertificate(serverTLS.Certificates[0].Certificate[0])
+	parsed, err := x509.ParseCertificate(serverTls.Certificates[0].Certificate[0])
 	if err != nil {
 		return nil, nil, err
 	}
 	roots := x509.NewCertPool()
 	roots.AddCert(parsed)
-	return serverTLS, roots, nil
+	return serverTls, roots, nil
 }

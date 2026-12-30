@@ -44,6 +44,7 @@ public struct HerdrSession: Decodable, Hashable, Sendable, Identifiable {
     /// "claude" or "codex".
     public let codingAgentKind: String
     public let codingSessionId: String
+    public let currentTurnId: String?
     /// "idle", "working", "asking" or "unknown".
     public let herdrSessionState: String
     public let herdrAgentStatus: String
@@ -348,7 +349,7 @@ public struct HerdrScreen: Decodable, Hashable, Sendable {
 
 extension Documents {
     static let herdrSessionFields = """
-        computer paneId paneName codingAgentKind codingSessionId herdrSessionState herdrAgentStatus paneTitle workingDirectory transcriptPath isWatched suggestedText
+        computer paneId paneName codingAgentKind codingSessionId currentTurnId herdrSessionState herdrAgentStatus paneTitle workingDirectory transcriptPath isWatched suggestedText
         workspaceId workspaceLabel workspaceNumber tabId tabLabel tabNumber isTabFocused
         question { questionFingerprint herdrQuestionKind questionText isMultipleChoice isFromTranscript options { optionNumber optionLabel optionDescription herdrOptionKind } }
         """
@@ -390,6 +391,23 @@ extension Documents {
           SendAgentHerdrSession(computer: $computer, paneId: $paneId, text: $text, attachmentIds: $attachmentIds) { \(herdrSessionFields) }
         }
         """
+    public static let interruptHerdrSession = """
+        mutation ($computer: String, $paneId: String!, $expectedTurnId: String) {
+          InterruptAgentHerdrSession(computer: $computer, paneId: $paneId, expectedTurnId: $expectedTurnId) { \(herdrSessionFields) }
+        }
+        """
+    static let interruptHerdrSessionBeforeTurnID = """
+        mutation ($computer: String, $paneId: String!) {
+          InterruptAgentHerdrSession(computer: $computer, paneId: $paneId) { \(herdrSessionFields) }
+        }
+        """
+    public static let pressHerdrKeys = """
+        mutation ($computer: String, $paneId: String!, $keyNames: [String!]!, $shouldKeepColor: Boolean) {
+          PressAgentHerdrKeys(computer: $computer, paneId: $paneId, keyNames: $keyNames, shouldKeepColor: $shouldKeepColor) {
+            herdrSession { \(herdrSessionFields) } screenText
+          }
+        }
+        """
     public static let focusHerdrSession = """
         mutation ($computer: String, $paneId: String!) {
           FocusAgentHerdrSession(computer: $computer, paneId: $paneId) { \(herdrSessionFields) }
@@ -418,12 +436,25 @@ extension Documents {
 }
 
 extension Connection {
+    private func executeHerdr<Answer: Decodable & Sendable>(
+        _ document: String, variables: [String: JSONValue], as answer: Answer.Type
+    ) async throws -> Answer {
+        do {
+            return try await execute(document, variables: variables, as: answer)
+        } catch TeaNodeError.refused(let errorMessage)
+            where errorMessage.contains("Cannot query field") && errorMessage.contains("currentTurnId")
+        {
+            return try await execute(
+                document.replacingOccurrences(of: " currentTurnId", with: ""), variables: variables, as: answer)
+        }
+    }
+
     /// Every coding session on the person's computers, or on the one named.
     public func herdrSessions(computer: String? = nil) async throws -> HerdrList {
         struct Answer: Decodable, Sendable { let ListAgentHerdrSessions: HerdrList }
         var variables: [String: JSONValue] = [:]
         if let computer { variables["computer"] = .string(computer) }
-        return try await execute(Documents.listHerdrSessions, variables: variables, as: Answer.self).ListAgentHerdrSessions
+        return try await executeHerdr(Documents.listHerdrSessions, variables: variables, as: Answer.self).ListAgentHerdrSessions
     }
 
     /// A page of the session's turns matching the optional filter, oldest first.
@@ -441,13 +472,13 @@ extension Connection {
         if let beforeTurnId { variables["beforeTurnId"] = .string(beforeTurnId) }
         if let herdrTurnFilter { variables["herdrTurnFilter"] = .string(herdrTurnFilter) }
         let document = herdrTurnFilter == "files" ? Documents.readHerdrSessionFiles : Documents.readHerdrSession
-        return try await execute(document, variables: variables, as: Answer.self).ReadAgentHerdrSession
+        return try await executeHerdr(document, variables: variables, as: Answer.self).ReadAgentHerdrSession
     }
 
     /// A session's screen as it stands.
     public func readHerdrScreen(computer: String, paneId: String) async throws -> HerdrScreen {
         struct Answer: Decodable, Sendable { let ReadAgentHerdrScreen: HerdrScreen }
-        return try await execute(
+        return try await executeHerdr(
             Documents.readHerdrScreen, variables: ["computer": .string(computer), "paneId": .string(paneId), "shouldKeepColor": .bool(true)],
             as: Answer.self
         ).ReadAgentHerdrScreen
@@ -458,7 +489,7 @@ extension Connection {
     /// them.
     public func readHerdrSubagents(computer: String, paneId: String) async throws -> HerdrSubagents {
         struct Answer: Decodable, Sendable { let ReadAgentHerdrSubagents: HerdrSubagents }
-        return try await execute(
+        return try await executeHerdr(
             Documents.readHerdrSubagents, variables: ["computer": .string(computer), "paneId": .string(paneId)], as: Answer.self
         ).ReadAgentHerdrSubagents
     }
@@ -470,7 +501,36 @@ extension Connection {
         struct Answer: Decodable, Sendable { let SendAgentHerdrSession: HerdrSession }
         var variables: [String: JSONValue] = ["computer": .string(computer), "paneId": .string(paneId), "text": .string(text)]
         if !attachmentIds.isEmpty { variables["attachmentIds"] = .array(attachmentIds.map { .string($0) }) }
-        return try await execute(Documents.sendHerdrSession, variables: variables, as: Answer.self).SendAgentHerdrSession
+        return try await executeHerdr(Documents.sendHerdrSession, variables: variables, as: Answer.self).SendAgentHerdrSession
+    }
+
+    @discardableResult
+    public func interruptHerdrSession(computer: String, paneId: String, expectedTurnId: String?) async throws -> HerdrSession {
+        struct Answer: Decodable, Sendable { let InterruptAgentHerdrSession: HerdrSession }
+        var variables: [String: JSONValue] = ["computer": .string(computer), "paneId": .string(paneId)]
+        if let expectedTurnId { variables["expectedTurnId"] = .string(expectedTurnId) }
+        do {
+            return try await executeHerdr(
+                Documents.interruptHerdrSession, variables: variables, as: Answer.self
+            ).InterruptAgentHerdrSession
+        } catch TeaNodeError.refused(let errorMessage)
+            where errorMessage.contains("expectedTurnId") &&
+                (errorMessage.contains("Unknown argument") || errorMessage.contains("Unknown variable"))
+        {
+            variables.removeValue(forKey: "expectedTurnId")
+            return try await executeHerdr(
+                Documents.interruptHerdrSessionBeforeTurnID, variables: variables, as: Answer.self
+            ).InterruptAgentHerdrSession
+        }
+    }
+
+    public func pressHerdrKeys(computer: String, paneId: String, keyNames: [String]) async throws -> HerdrScreen {
+        struct Answer: Decodable, Sendable { let PressAgentHerdrKeys: HerdrScreen }
+        return try await executeHerdr(
+            Documents.pressHerdrKeys,
+            variables: ["computer": .string(computer), "paneId": .string(paneId), "keyNames": .array(keyNames.map { .string($0) }), "shouldKeepColor": .bool(true)],
+            as: Answer.self
+        ).PressAgentHerdrKeys
     }
 
     /// Brings a session's tab forward in herdr on its computer, so whoever
@@ -478,7 +538,7 @@ extension Connection {
     @discardableResult
     public func focusHerdrSession(computer: String, paneId: String) async throws -> HerdrSession {
         struct Answer: Decodable, Sendable { let FocusAgentHerdrSession: HerdrSession }
-        return try await execute(
+        return try await executeHerdr(
             Documents.focusHerdrSession, variables: ["computer": .string(computer), "paneId": .string(paneId)], as: Answer.self
         ).FocusAgentHerdrSession
     }
@@ -488,7 +548,7 @@ extension Connection {
     @discardableResult
     public func watchHerdrSession(computer: String, paneId: String) async throws -> HerdrSession {
         struct Answer: Decodable, Sendable { let WatchAgentHerdrSession: HerdrSession }
-        return try await execute(
+        return try await executeHerdr(
             Documents.watchHerdrSession, variables: ["computer": .string(computer), "paneId": .string(paneId)], as: Answer.self
         ).WatchAgentHerdrSession
     }
@@ -509,7 +569,7 @@ extension Connection {
         if let codingAgentKind { variables["codingAgentKind"] = .string(codingAgentKind) }
         if let agentName { variables["agentName"] = .string(agentName) }
         if shouldSkipPermissions { variables["shouldSkipPermissions"] = .bool(true) }
-        return try await execute(Documents.openHerdrSession, variables: variables, as: Answer.self).OpenAgentHerdrSession
+        return try await executeHerdr(Documents.openHerdrSession, variables: variables, as: Answer.self).OpenAgentHerdrSession
     }
 
     /// Starts a coding agent for a project, beside its other sessions, and
@@ -523,7 +583,7 @@ extension Connection {
             "shouldSkipPermissions": .bool(shouldSkipPermissions),
         ]
         if let agentName { variables["agentName"] = .string(agentName) }
-        return try await execute(Documents.openCodingSession, variables: variables, as: Answer.self).OpenCodingSession
+        return try await executeHerdr(Documents.openCodingSession, variables: variables, as: Answer.self).OpenCodingSession
     }
 
     /// Ends a session's coding agent and closes its pane; refused while it
@@ -531,7 +591,7 @@ extension Connection {
     @discardableResult
     public func closeHerdrSession(computer: String, paneId: String) async throws -> HerdrSession {
         struct Answer: Decodable, Sendable { let CloseAgentHerdrSession: HerdrSession }
-        return try await execute(
+        return try await executeHerdr(
             Documents.closeHerdrSession, variables: ["computer": .string(computer), "paneId": .string(paneId)], as: Answer.self
         ).CloseAgentHerdrSession
     }

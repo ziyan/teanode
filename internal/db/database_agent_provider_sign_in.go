@@ -54,11 +54,11 @@ type AgentProviderSignInOperation interface {
 
 	// GetAgentProviderSignIn returns a sign-in by its id, expired or not.
 	// ErrNotFound when there is none.
-	GetAgentProviderSignIn(signInID string) (*AgentProviderSignIn, error)
+	GetAgentProviderSignIn(signInId string) (*AgentProviderSignIn, error)
 
 	// DeleteAgentProviderSignIn removes a sign-in, finished or expired. Not an
 	// error when there is none.
-	DeleteAgentProviderSignIn(signInID string) error
+	DeleteAgentProviderSignIn(signInId string) error
 
 	// PutAgentProviderAccessToken stores the access token of a provider,
 	// replacing the one before it.
@@ -102,20 +102,20 @@ func (self *transaction) CreateAgentProviderSignIn(signIn *AgentProviderSignIn, 
 		return err
 	}
 	sealer := self.database.currentSealer()
-	sealedDeviceAuthID, err := sealer.seal(sealerKeyBox(sealer), signIn.DeviceAuthID)
+	sealedDeviceAuthId, err := sealer.seal(sealerKeyBox(sealer), signIn.DeviceAuthID)
 	if err != nil {
 		return fmt.Errorf("db: cannot encrypt the code of a sign-in: %w", err)
 	}
 	return self.tx.Create(&agentProviderSignInModel{
 		ID: signIn.ID, ProviderName: signIn.ProviderName, UserCode: signIn.UserCode,
-		VerificationAddress: signIn.VerificationAddress, SealedDeviceAuthID: sealedDeviceAuthID,
+		VerificationAddress: signIn.VerificationAddress, SealedDeviceAuthID: sealedDeviceAuthId,
 		PollIntervalMS: signIn.PollInterval.Milliseconds(), ExpiresAt: signIn.ExpiresAt,
 	}).Error
 }
 
-func (self *transaction) GetAgentProviderSignIn(signInID string) (*AgentProviderSignIn, error) {
+func (self *transaction) GetAgentProviderSignIn(signInId string) (*AgentProviderSignIn, error) {
 	var model agentProviderSignInModel
-	err := self.tx.Where(`"id" = ?`, signInID).First(&model).Error
+	err := self.tx.Where(`"id" = ?`, signInId).First(&model).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, ErrNotFound
 	}
@@ -123,19 +123,19 @@ func (self *transaction) GetAgentProviderSignIn(signInID string) (*AgentProvider
 		return nil, err
 	}
 	sealer := self.database.currentSealer()
-	deviceAuthID, err := sealer.open(sealerKeyBox(sealer), model.SealedDeviceAuthID, "code of a sign-in")
+	deviceAuthId, err := sealer.open(sealerKeyBox(sealer), model.SealedDeviceAuthID, "code of a sign-in")
 	if err != nil {
 		return nil, err
 	}
 	return &AgentProviderSignIn{
 		ID: model.ID, ProviderName: model.ProviderName, UserCode: model.UserCode,
-		VerificationAddress: model.VerificationAddress, DeviceAuthID: deviceAuthID,
+		VerificationAddress: model.VerificationAddress, DeviceAuthID: deviceAuthId,
 		PollInterval: time.Duration(model.PollIntervalMS) * time.Millisecond, ExpiresAt: model.ExpiresAt.In(time.Local),
 	}, nil
 }
 
-func (self *transaction) DeleteAgentProviderSignIn(signInID string) error {
-	return self.tx.Where(`"id" = ?`, signInID).Delete(&agentProviderSignInModel{}).Error
+func (self *transaction) DeleteAgentProviderSignIn(signInId string) error {
+	return self.tx.Where(`"id" = ?`, signInId).Delete(&agentProviderSignInModel{}).Error
 }
 
 func (self *transaction) PutAgentProviderAccessToken(accessToken *AgentProviderAccessToken) error {

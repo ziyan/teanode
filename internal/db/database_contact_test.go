@@ -63,9 +63,9 @@ func TestAnAddressBookHoldsContactsAndTakesThemWithIt(t *testing.T) {
 		}
 
 		// The card's own identifier is how the same person is recognized.
-		byUID, err := tx.GetContactByUID(book.ID, "urn:uuid:ada")
-		if err != nil || byUID == nil || byUID.ID != kept.ID {
-			t.Fatalf("found by uid: %v %v", byUID, err)
+		byUid, err := tx.GetContactByUID(book.ID, "urn:uuid:ada")
+		if err != nil || byUid == nil || byUid.ID != kept.ID {
+			t.Fatalf("found by uid: %v %v", byUid, err)
 		}
 		if missing, err := tx.GetContactByUID(book.ID, "urn:uuid:nobody"); err != nil || missing != nil {
 			t.Fatalf("an unknown uid is nothing, not an error: %v %v", missing, err)
@@ -324,9 +324,9 @@ func TestAContactLinkSurvivesSavingTheCard(t *testing.T) {
 		if err != nil || len(listed) != 1 || listed[0].AccountUserID != world.sam.ID {
 			t.Fatalf("a listing shows the link: %+v %v", listed, err)
 		}
-		byUID, err := tx.GetContactByUID(world.book.ID, "urn:uuid:sam")
-		if err != nil || byUID.AccountUserID != world.sam.ID {
-			t.Fatalf("a lookup by uid shows the link: %+v %v", byUID, err)
+		byUid, err := tx.GetContactByUID(world.book.ID, "urn:uuid:sam")
+		if err != nil || byUid.AccountUserID != world.sam.ID {
+			t.Fatalf("a lookup by uid shows the link: %+v %v", byUid, err)
 		}
 		found, err := tx.FindContactByAccount(world.owner.ID, world.sam.ID)
 		if err != nil || found == nil || found.ID != kept.ID {

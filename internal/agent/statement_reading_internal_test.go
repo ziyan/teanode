@@ -163,21 +163,26 @@ func TestTheReadingNamesTheAccountAScreenshotIsOf(test *testing.T) {
 	}
 	cardId := dbtest.QueryString(test, fixture.database, `SELECT "id" FROM "agent_finance_account" WHERE "currency_code" = 'USD' AND "account_kind" = 'credit'`)
 	syncedId := dbtest.QueryString(test, fixture.database, `SELECT "id" FROM "agent_finance_account" WHERE "account_name" = 'Everyday Checking'`)
-	model.mutex.Lock()
-	model.answers = append(model.answers,
-		`{"isStatement": true, "financeAccountId": "`+cardId+`", "institutionName": "Banco de Ejemplo", "statementAccountKind": "card", "currencyCode": "USD",
+	func() {
+		model.mutex.Lock()
+		defer model.mutex.Unlock()
+		model.answers = append(model.answers,
+			`{"isStatement": true, "financeAccountId": "`+cardId+`", "institutionName": "Banco de Ejemplo", "statementAccountKind": "card", "currencyCode": "USD",
  "transactionRows": [{"postedOn": "2026-09-12", "description": "BOOK SHOP", "amount": "-12.00"}]}`,
-		`{"isStatement": true, "syncedFinanceAccountId": "`+syncedId+`", "institutionName": "Another Bank", "statementAccountKind": "bank", "currencyCode": "USD",
+			`{"isStatement": true, "syncedFinanceAccountId": "`+syncedId+`", "institutionName": "Another Bank", "statementAccountKind": "bank", "currencyCode": "USD",
  "transactionRows": [{"postedOn": "2026-09-12", "description": "CORNER CAFE", "amount": "-4.50"}]}`)
-	model.mutex.Unlock()
+	}()
 
 	other := fixture.statementUpload(test, "picture-1.jpg", "image/jpeg", []byte("\xff\xd8\xffan invented screenshot"))
 	if err := fixture.worker.runReadStatementPhoto(test.Context(), fixture.statementJobRun(other.ID)); err != nil {
 		test.Fatalf("runReadStatementPhoto: %s", err)
 	}
-	model.mutex.Lock()
-	prompt := model.prompts[len(model.prompts)-1]
-	model.mutex.Unlock()
+	var prompt string
+	func() {
+		model.mutex.Lock()
+		defer model.mutex.Unlock()
+		prompt = model.prompts[len(model.prompts)-1]
+	}()
 	if !strings.Contains(prompt, cardId+": ") || !strings.Contains(prompt, syncedId+": Everyday Checking") {
 		test.Fatalf("the reading is shown the accounts: %s", prompt)
 	}
@@ -206,9 +211,12 @@ func TestAReadingThatDoesNotAddUpIsReadOnceMore(test *testing.T) {
 	if err := fixture.worker.runReadStatementPhoto(test.Context(), fixture.statementJobRun(upload.ID)); err != nil {
 		test.Fatalf("runReadStatementPhoto: %s", err)
 	}
-	model.mutex.Lock()
-	prompts := append([]string(nil), model.prompts...)
-	model.mutex.Unlock()
+	var prompts []string
+	func() {
+		model.mutex.Lock()
+		defer model.mutex.Unlock()
+		prompts = append([]string(nil), model.prompts...)
+	}()
 	if len(prompts) != 2 || !strings.Contains(prompts[1], "That reading does not add up: ") || !strings.Contains(prompts[1], "-90.00") {
 		test.Fatalf("the second look is told why: %d prompts", len(prompts))
 	}

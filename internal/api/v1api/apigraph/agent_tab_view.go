@@ -12,6 +12,7 @@ import (
 	"github.com/ziyan/teanode/internal/api"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/util/deferutil"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // The dashboard's browser page: a live view of the person's own browser
@@ -36,7 +37,7 @@ const tabViewerQuiet = 90 * time.Second
 // goroutine writes; the relay only queues, so a viewer on a slow network
 // never holds up the extension's socket, a turn, or a hand-back.
 type tabViewerSocket struct {
-	conn *websocket.Conn
+	connection *websocket.Conn
 	// writeMutex keeps the writer and a refusal from writing at once.
 	writeMutex sync.Mutex
 
@@ -57,8 +58,8 @@ type tabViewerSocket struct {
 // tabViewerBacklog is how many messages may wait for a viewer.
 const tabViewerBacklog = 64
 
-func newTabViewerSocket(conn *websocket.Conn) *tabViewerSocket {
-	socket := &tabViewerSocket{conn: conn, messages: make(chan []byte, tabViewerBacklog), ready: make(chan struct{}, 1), closed: make(chan struct{})}
+func newTabViewerSocket(connection *websocket.Conn) *tabViewerSocket {
+	socket := &tabViewerSocket{connection: connection, messages: make(chan []byte, tabViewerBacklog), ready: make(chan struct{}, 1), closed: make(chan struct{})}
 	go socket.write()
 	return socket
 }
@@ -154,8 +155,8 @@ func (self *tabViewerSocket) takePending() ([]byte, []byte) {
 func (self *tabViewerSocket) writeNow(message []byte) error {
 	self.writeMutex.Lock()
 	defer self.writeMutex.Unlock()
-	_ = self.conn.SetWriteDeadline(time.Now().Add(10 * time.Second))
-	return self.conn.WriteMessage(websocket.TextMessage, message)
+	_ = self.connection.SetWriteDeadline(time.Now().Add(10 * time.Second))
+	return self.connection.WriteMessage(websocket.TextMessage, message)
 }
 
 // refuse says why the view is not opened, written before the socket is
@@ -168,7 +169,7 @@ func (self *tabViewerSocket) refuse(reason string) {
 func (self *tabViewerSocket) close() {
 	self.closeOnce.Do(func() {
 		close(self.closed)
-		_ = self.conn.Close()
+		_ = self.connection.Close()
 	})
 }
 
@@ -208,12 +209,12 @@ func (self *graph) tabViewerView(response http.ResponseWriter, request *http.Req
 	}
 	sessionUsername := api.UsernameFromRequest(request)
 	upgrader := websocket.Upgrader{CheckOrigin: func(request *http.Request) bool { return true }}
-	conn, err := upgrader.Upgrade(response, request, nil)
+	connection, err := upgrader.Upgrade(response, request, nil)
 	if err != nil {
 		return
 	}
-	conn.SetReadLimit(tabViewerReadLimit)
-	socket := newTabViewerSocket(conn)
+	connection.SetReadLimit(tabViewerReadLimit)
+	socket := newTabViewerSocket(connection)
 	defer socket.close()
 	refuse := socket.refuse
 	var found *models.Agent
@@ -226,11 +227,11 @@ func (self *graph) tabViewerView(response http.ResponseWriter, request *http.Req
 	}()
 	for {
 		if found != nil {
-			_ = conn.SetReadDeadline(time.Now().Add(tabViewerQuiet))
+			_ = connection.SetReadDeadline(time.Now().Add(tabViewerQuiet))
 		} else {
-			_ = conn.SetReadDeadline(time.Now().Add(helloWait))
+			_ = connection.SetReadDeadline(time.Now().Add(helloWait))
 		}
-		_, data, err := conn.ReadMessage()
+		_, data, err := connection.ReadMessage()
 		if err != nil {
 			return
 		}
@@ -268,7 +269,7 @@ func (self *graph) tabViewerView(response http.ResponseWriter, request *http.Req
 			}
 			found, err = self.agentOfPerson(username)
 			if err != nil {
-				refuse(err.Error())
+				refuse(errorprefix.ForPerson(err))
 				return
 			}
 			credential = self.newSocketCredential(request, credentialToken, username)

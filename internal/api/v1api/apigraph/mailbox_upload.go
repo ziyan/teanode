@@ -14,6 +14,7 @@ import (
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 	"github.com/ziyan/teanode/internal/util/mailparse"
 )
 
@@ -99,7 +100,7 @@ func (self *graph) draftAttachmentsView(response http.ResponseWriter, request *h
 		if errors.Is(err, errTooLarge) || errors.As(err, &tooLarge) {
 			status = http.StatusRequestEntityTooLarge
 		}
-		writeJSON(response, status, map[string]string{"error": err.Error()})
+		writeJSON(response, status, map[string]string{"error": errorprefix.ForPerson(err)})
 		return
 	}
 
@@ -187,25 +188,25 @@ const multipartOverhead = 64 * 1024
 func writeUploadError(response http.ResponseWriter, username string, err error) {
 	switch {
 	case errors.Is(err, errTooLarge):
-		writeJSON(response, http.StatusRequestEntityTooLarge, map[string]string{"error": err.Error()})
+		writeJSON(response, http.StatusRequestEntityTooLarge, map[string]string{"error": errorprefix.ForPerson(err)})
 	case errors.Is(err, api.ErrNotFound):
 		writeJSON(response, http.StatusNotFound, map[string]string{"error": "no such draft or mailbox"})
 	case errors.Is(err, api.ErrInvalidArguments):
-		writeJSON(response, http.StatusBadRequest, map[string]string{"error": err.Error()})
+		writeJSON(response, http.StatusBadRequest, map[string]string{"error": errorprefix.ForPerson(err)})
 	default:
 		log.Errorf("attaching files to a draft for %q failed: %s", username, err)
 		writeJSON(response, http.StatusInternalServerError, map[string]string{"error": "the files could not be attached"})
 	}
 }
 
-var errTooLarge = errors.New("the files come to more than a message may be")
+var errTooLarge = errorprefix.New("apigraph: the files come to more than a message may be")
 
 // readUploads reads every "file" part of a multipart body, up to the limit
 // across all of them.
 func readUploads(request *http.Request, limit uint64) ([]*mailparse.Attachment, error) {
 	reader, err := request.MultipartReader()
 	if err != nil {
-		return nil, fmt.Errorf("expected a multipart body: %w", err)
+		return nil, errorprefix.Errorf("apigraph: expected a multipart body: %w", err)
 	}
 	var uploads []*mailparse.Attachment
 	var total uint64
@@ -215,7 +216,7 @@ func readUploads(request *http.Request, limit uint64) ([]*mailparse.Attachment, 
 			break
 		}
 		if err != nil {
-			return nil, fmt.Errorf("could not read the upload: %w", err)
+			return nil, errorprefix.Errorf("apigraph: could not read the upload: %w", err)
 		}
 		if part.FormName() != "file" || part.FileName() == "" {
 			_ = part.Close()
@@ -233,7 +234,7 @@ func readUploads(request *http.Request, limit uint64) ([]*mailparse.Attachment, 
 		}
 		_ = part.Close()
 		if err != nil {
-			return nil, fmt.Errorf("could not read %q: %w", part.FileName(), err)
+			return nil, errorprefix.Errorf("apigraph: could not read %q: %w", part.FileName(), err)
 		}
 		total += uint64(len(content))
 		if limit > 0 && total > limit {
@@ -250,7 +251,7 @@ func readUploads(request *http.Request, limit uint64) ([]*mailparse.Attachment, 
 		})
 	}
 	if len(uploads) == 0 {
-		return nil, errors.New("no file was sent")
+		return nil, errorprefix.New("apigraph: no file was sent")
 	}
 	return uploads, nil
 }

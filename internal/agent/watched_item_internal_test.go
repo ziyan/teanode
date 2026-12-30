@@ -64,16 +64,19 @@ type watchedWorld struct {
 	now      time.Time
 }
 
-func (self *watchedWorld) answer(action string, args json.RawMessage) (bool, string) {
+func (self *watchedWorld) answer(action string, arguments json.RawMessage) (bool, string) {
 	var call struct {
 		Command string `json:"command"`
 	}
-	_ = json.Unmarshal(args, &call)
+	_ = json.Unmarshal(arguments, &call)
 	command := strings.ReplaceAll(call.Command, "'", "")
-	self.mutex.Lock()
-	self.commands = append(self.commands, command)
-	isLater := self.isLater
-	self.mutex.Unlock()
+	var isLater bool
+	func() {
+		self.mutex.Lock()
+		defer self.mutex.Unlock()
+		self.commands = append(self.commands, command)
+		isLater = self.isLater
+	}()
 	at := func(ago time.Duration) string { return self.now.Add(-ago).UTC().Format(time.RFC3339) }
 	var printed string
 	switch {
@@ -160,11 +163,13 @@ func (self *judgingModel) serve(t *testing.T) *httptest.Server {
 			Stream bool `json:"stream"`
 		}
 		_ = json.Unmarshal(body, &parsed)
-		self.mutex.Lock()
-		if parsed.Stream {
-			self.prompts = append(self.prompts, prompt)
-		}
-		self.mutex.Unlock()
+		func() {
+			self.mutex.Lock()
+			defer self.mutex.Unlock()
+			if parsed.Stream {
+				self.prompts = append(self.prompts, prompt)
+			}
+		}()
 		content, _ := json.Marshal(answer)
 		if !parsed.Stream {
 			writer.Header().Set("Content-Type", "application/json")
@@ -250,9 +255,11 @@ func TestSkillWatchesNoteFirstThenJudgeWhatIsNew(t *testing.T) {
 		}
 	})
 
-	world.mutex.Lock()
-	world.isLater = true
-	world.mutex.Unlock()
+	func() {
+		world.mutex.Lock()
+		defer world.mutex.Unlock()
+		world.isLater = true
+	}()
 	look()
 	if world.count("papers thread t1") != 1 || world.count("papers thread t2") != 1 || world.count("papers thread t3") != 1 || world.count("papers thread t4") != 0 || provider.callCount() != 4 {
 		t.Fatalf("the reply, the new thread, the garbled one and the new charge judged; the old one not: %q, %d calls", world.commands, provider.callCount())
@@ -363,12 +370,12 @@ func TestWatchesTheJudgeRefusesDoNotRunAndUnreadableListsDoNotStall(t *testing.T
 		}
 	})
 	world := &watchedWorld{now: time.Now()}
-	answers := func(action string, args json.RawMessage) (bool, string) {
-		if strings.Contains(string(args), "garbled") {
+	answers := func(action string, arguments json.RawMessage) (bool, string) {
+		if strings.Contains(string(arguments), "garbled") {
 			encoded, _ := json.Marshal(map[string]any{"stdout": "[{\"id\": \"c1\"", "stderr": "", "exitCode": 0})
 			return true, string(encoded)
 		}
-		return world.answer(action, args)
+		return world.answer(action, arguments)
 	}
 	fixture.worker.AttachComputer(fixture.agent.ID, &fakeComputer{agent: fixture.worker, agentId: fixture.agent.ID, answers: answers}, ComputerIdentity{Name: "laptop", System: "linux", Home: "/home/robin"})
 	if err := fixture.worker.Tick(t.Context()); err != nil {

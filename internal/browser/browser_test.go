@@ -31,10 +31,10 @@ type fakeChrome struct {
 	// the ids of its entries (their positions plus one when not given), and
 	// currentIndex which one is current (the last when nil).
 	history      []string
-	entryIDs     []int
+	entryIds     []int
 	currentIndex *int
 	// loaderID is the id of the main frame's current document.
-	loaderID string
+	loaderId string
 	// historyFailures is how many reads of the history are answered "Not
 	// attached to an active page" before it answers.
 	historyFailures int
@@ -49,7 +49,7 @@ type fakeChrome struct {
 func (self *fakeChrome) historySnapshot() ([]string, []int, *int, string) {
 	self.mutex.Lock()
 	defer self.mutex.Unlock()
-	return append([]string{}, self.history...), append([]int{}, self.entryIDs...), self.currentIndex, self.loaderID
+	return append([]string{}, self.history...), append([]int{}, self.entryIds...), self.currentIndex, self.loaderId
 }
 
 // takeHistoryFailure says whether this read of the history is one that fails.
@@ -65,10 +65,10 @@ func (self *fakeChrome) takeHistoryFailure() bool {
 
 // setHistory says where the page is: its entries, their ids, which is current
 // (an index, or -1 for the last) and the main frame's document.
-func (self *fakeChrome) setHistory(addresses []string, entryIDs []int, current int, loaderID string) {
+func (self *fakeChrome) setHistory(addresses []string, entryIds []int, current int, loaderId string) {
 	self.mutex.Lock()
 	defer self.mutex.Unlock()
-	self.history, self.entryIDs, self.loaderID = addresses, entryIDs, loaderID
+	self.history, self.entryIds, self.loaderId = addresses, entryIds, loaderId
 	self.currentIndex = nil
 	if current >= 0 {
 		self.currentIndex = &current
@@ -76,8 +76,8 @@ func (self *fakeChrome) setHistory(addresses []string, entryIDs []int, current i
 }
 
 // emit sends the page an event, as the browser does.
-func (self *fakeChrome) emit(method string, params any) {
-	encoded, _ := json.Marshal(params)
+func (self *fakeChrome) emit(method string, parameters any) {
+	encoded, _ := json.Marshal(parameters)
 	self.writeMutex.Lock()
 	defer self.writeMutex.Unlock()
 	if self.socket != nil {
@@ -85,8 +85,8 @@ func (self *fakeChrome) emit(method string, params any) {
 	}
 }
 
-// paramsOf is what was sent with the first call of a command.
-func (self *fakeChrome) paramsOf(method string) string {
+// parametersOf is what was sent with the first call of a command.
+func (self *fakeChrome) parametersOf(method string) string {
 	self.mutex.Lock()
 	defer self.mutex.Unlock()
 	for index, command := range self.commands {
@@ -110,18 +110,22 @@ func (self *fakeChrome) serve(t *testing.T) *httptest.Server {
 			return
 		}
 		defer func() { _ = socket.Close() }()
-		self.writeMutex.Lock()
-		self.socket = socket
-		self.writeMutex.Unlock()
+		func() {
+			self.writeMutex.Lock()
+			defer self.writeMutex.Unlock()
+			self.socket = socket
+		}()
 		for {
 			var incoming message
 			if err := socket.ReadJSON(&incoming); err != nil {
 				return
 			}
-			self.mutex.Lock()
-			self.commands = append(self.commands, incoming.Method)
-			self.parameters = append(self.parameters, string(incoming.Params))
-			self.mutex.Unlock()
+			func() {
+				self.mutex.Lock()
+				defer self.mutex.Unlock()
+				self.commands = append(self.commands, incoming.Method)
+				self.parameters = append(self.parameters, string(incoming.Parameters))
+			}()
 			var result any = map[string]any{}
 			switch incoming.Method {
 			case "Target.createBrowserContext":
@@ -133,13 +137,13 @@ func (self *fakeChrome) serve(t *testing.T) *httptest.Server {
 			case "Page.navigate":
 				result = map[string]any{"frameId": "f"}
 			case "Runtime.evaluate":
-				var params struct {
+				var parameters struct {
 					Expression string `json:"expression"`
 				}
-				_ = json.Unmarshal(incoming.Params, &params)
+				_ = json.Unmarshal(incoming.Parameters, &parameters)
 				value := any(true)
 				if self.evaluate != nil {
-					value = self.evaluate(params.Expression)
+					value = self.evaluate(parameters.Expression)
 				}
 				result = map[string]any{"result": map[string]any{"type": "object", "value": value}}
 				if self.failEvaluate != "" {
@@ -147,17 +151,19 @@ func (self *fakeChrome) serve(t *testing.T) *httptest.Server {
 				}
 			case "Page.getNavigationHistory":
 				if self.takeHistoryFailure() {
-					self.writeMutex.Lock()
-					_ = socket.WriteJSON(map[string]any{"id": incoming.ID, "sessionId": incoming.SessionID, "error": map[string]any{"code": -32000, "message": "Not attached to an active page"}})
-					self.writeMutex.Unlock()
+					func() {
+						self.writeMutex.Lock()
+						defer self.writeMutex.Unlock()
+						_ = socket.WriteJSON(map[string]any{"id": incoming.ID, "sessionId": incoming.SessionID, "error": map[string]any{"code": -32000, "message": "Not attached to an active page"}})
+					}()
 					continue
 				}
-				history, entryIDs, currentIndex, _ := self.historySnapshot()
+				history, entryIds, currentIndex, _ := self.historySnapshot()
 				entries := []map[string]any{}
 				for index, address := range history {
 					identifier := index + 1
-					if index < len(entryIDs) {
-						identifier = entryIDs[index]
+					if index < len(entryIds) {
+						identifier = entryIds[index]
 					}
 					entries = append(entries, map[string]any{"id": identifier, "url": address})
 				}
@@ -167,21 +173,23 @@ func (self *fakeChrome) serve(t *testing.T) *httptest.Server {
 				}
 				result = map[string]any{"currentIndex": current, "entries": entries}
 			case "Page.getFrameTree":
-				history, _, _, loaderID := self.historySnapshot()
+				history, _, _, loaderId := self.historySnapshot()
 				address := ""
 				if len(history) > 0 {
 					address = history[len(history)-1]
 				}
-				result = map[string]any{"frameTree": map[string]any{"frame": map[string]any{"id": "main", "loaderId": loaderID, "url": address}}}
+				result = map[string]any{"frameTree": map[string]any{"frame": map[string]any{"id": "main", "loaderId": loaderId, "url": address}}}
 			case "WebAuthn.addVirtualAuthenticator":
 				result = map[string]any{"authenticatorId": "authenticator-1"}
 			case "Page.captureScreenshot":
 				result = map[string]any{"data": "iVBORw0KGgo="}
 			}
 			encoded, _ := json.Marshal(result)
-			self.writeMutex.Lock()
-			_ = socket.WriteJSON(map[string]any{"id": incoming.ID, "sessionId": incoming.SessionID, "result": json.RawMessage(encoded)})
-			self.writeMutex.Unlock()
+			func() {
+				self.writeMutex.Lock()
+				defer self.writeMutex.Unlock()
+				_ = socket.WriteJSON(map[string]any{"id": incoming.ID, "sessionId": incoming.SessionID, "result": json.RawMessage(encoded)})
+			}()
 		}
 	}))
 	return server
@@ -255,7 +263,7 @@ func TestBrowserDrivesAPageThroughTheProtocol(t *testing.T) {
 	if !strings.Contains(snapshot.Text, "[ref=1]") {
 		t.Fatalf("snapshot %+v", snapshot)
 	}
-	name, _, err := page.Click(context.Background(), Target{Ref: 1})
+	name, _, err := page.Click(context.Background(), Target{Reference: 1})
 	if err != nil {
 		t.Fatalf("Click: %s", err)
 	}
@@ -283,7 +291,7 @@ func TestBrowserDrivesAPageThroughTheProtocol(t *testing.T) {
 		return map[string]any{"ok": true}
 	}
 	page, _ = browser.NewContext(context.Background())
-	if err := page.Type(context.Background(), Target{Ref: 2}, "4111", false, false); err != nil {
+	if err := page.Type(context.Background(), Target{Reference: 2}, "4111", false, false); err != nil {
 		t.Fatalf("typing into a payment field: %v", err)
 	}
 	if chrome.sent("Input.insertText") != 1 {
@@ -293,7 +301,7 @@ func TestBrowserDrivesAPageThroughTheProtocol(t *testing.T) {
 	chrome.evaluate = func(expression string) any {
 		return map[string]any{"ok": false}
 	}
-	if err := page.Type(context.Background(), Target{Ref: 9}, "x", false, false); err == nil {
+	if err := page.Type(context.Background(), Target{Reference: 9}, "x", false, false); err == nil {
 		t.Fatal("a ref that matches nothing is said so")
 	}
 	_ = page.Close()
@@ -336,7 +344,7 @@ func TestEveryContextGoesOutThroughTheGuardedProxy(t *testing.T) {
 	if _, err := browser.NewContext(context.Background()); err != nil {
 		t.Fatalf("NewContext: %s", err)
 	}
-	created := chrome.paramsOf("Target.createBrowserContext")
+	created := chrome.parametersOf("Target.createBrowserContext")
 	if !strings.Contains(created, `"proxyServer":"`+browser.proxy.URL()+`"`) {
 		t.Fatalf("the context is given the proxy: %s", created)
 	}
@@ -346,7 +354,7 @@ func TestEveryContextGoesOutThroughTheGuardedProxy(t *testing.T) {
 		t.Fatalf("and nothing may bypass it, least of all this machine: %s", created)
 	}
 	// The proxy asks for a password, so Chrome has to be able to answer.
-	if fetch := chrome.paramsOf("Fetch.enable"); !strings.Contains(fetch, `"handleAuthRequests":true`) {
+	if fetch := chrome.parametersOf("Fetch.enable"); !strings.Contains(fetch, `"handleAuthRequests":true`) {
 		t.Fatalf("Chrome must be able to answer the proxy: %s", fetch)
 	}
 }
@@ -464,18 +472,18 @@ func TestARealChromeTypesIntoTheFieldsOfLabels(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Snapshot: %s", err)
 	}
-	refOf := func(pattern string) int {
+	referenceOf := func(pattern string) int {
 		found := regexp.MustCompile(pattern).FindStringSubmatch(snapshot.Text)
 		if found == nil {
 			t.Fatalf("no %s in the snapshot:\n%s", pattern, snapshot.Text)
 		}
-		ref, _ := strconv.Atoi(found[1])
-		return ref
+		reference, _ := strconv.Atoi(found[1])
+		return reference
 	}
-	if err := page.Type(ctx, Target{Ref: refOf(`\[ref=(\d+)\] input\(text\) "App name:"`)}, "Lantern", true, false); err != nil {
+	if err := page.Type(ctx, Target{Reference: referenceOf(`\[ref=(\d+)\] input\(text\) "App name:"`)}, "Lantern", true, false); err != nil {
 		t.Fatalf("Type: %s", err)
 	}
-	if _, err := page.Select(ctx, Target{Ref: refOf(`\[ref=(\d+)\] select "Platform:"`)}, "Tablet", -1); err != nil {
+	if _, err := page.Select(ctx, Target{Reference: referenceOf(`\[ref=(\d+)\] select "Platform:"`)}, "Tablet", -1); err != nil {
 		t.Fatalf("Select: %s", err)
 	}
 	if err := page.Type(ctx, Target{Selector: "label"}, " Mobile", false, false); err != nil {
@@ -491,7 +499,7 @@ func TestARealChromeTypesIntoTheFieldsOfLabels(t *testing.T) {
 	}
 	// A checkbox moved off the page is clicked by its label, which keeps
 	// its ref for that.
-	if _, _, err := page.Click(ctx, Target{Ref: refOf(`\[ref=(\d+)\] label "I agree"`)}); err != nil {
+	if _, _, err := page.Click(ctx, Target{Reference: referenceOf(`\[ref=(\d+)\] label "I agree"`)}); err != nil {
 		t.Fatalf("Click the label: %s", err)
 	}
 	if _, _, err := page.Click(ctx, Target{Selector: "button"}); err != nil {

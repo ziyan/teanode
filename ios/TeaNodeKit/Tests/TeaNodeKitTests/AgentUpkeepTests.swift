@@ -542,12 +542,6 @@ final class AgentUpkeepTests: XCTestCase {
         XCTAssertFalse(server.isConnected)
     }
 
-    func testSetsAChatBotWithoutAnEmptyToken() async throws {
-        let (connection, fake) = connection(answering: #"{"data":{"SetAgentChannel":null}}"#)
-        try await connection.setChatChannel(kind: "telegram", token: "", isEnabled: false)
-        XCTAssertEqual(try sentVariables(fake.sent[0]), ["kind": .string("telegram"), "enabled": .bool(false)])
-    }
-
     // MARK: Activity
 
     func testReadsAPageOfRunsNarrowedToADream() async throws {

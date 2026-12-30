@@ -16,6 +16,7 @@ import (
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 	"github.com/ziyan/teanode/internal/web"
 )
 
@@ -69,14 +70,14 @@ func readableAsJSON(request *http.Request) error {
 	}
 	kind, _, err := mime.ParseMediaType(request.Header.Get("Content-Type"))
 	if err != nil || !strings.EqualFold(kind, "application/json") {
-		return fmt.Errorf("this address takes application/json")
+		return errorprefix.Errorf("apigraph: this address takes application/json")
 	}
 	return nil
 }
 
 func (self *graph) graphView(response http.ResponseWriter, request *http.Request) {
 	if err := readableAsJSON(request); err != nil {
-		http.Error(response, err.Error(), http.StatusUnsupportedMediaType)
+		http.Error(response, errorprefix.ForPerson(err), http.StatusUnsupportedMediaType)
 		return
 	}
 	var data graphRequest
@@ -86,7 +87,7 @@ func (self *graph) graphView(response http.ResponseWriter, request *http.Request
 	}
 	request.Body = http.MaxBytesReader(response, request.Body, bodyLimit)
 	if err := json.NewDecoder(request.Body).Decode(&data); err != nil {
-		http.Error(response, fmt.Sprintf("failed to decode request: %s", err), http.StatusBadRequest)
+		http.Error(response, fmt.Sprintf("failed to decode request: %s", errorprefix.ForPerson(err)), http.StatusBadRequest)
 		return
 	}
 
@@ -153,7 +154,7 @@ func (self *graph) graphView(response http.ResponseWriter, request *http.Request
 	// one request.
 	if err == nil && username == "" && countRootFields(prepared.AST, operation) > maximumAnonymousRootFieldCount {
 		writeGraphResult(response, &graphql.Result{Errors: gqlerrors.FormatErrors(
-			fmt.Errorf("sign in to ask for more than %d things in one request", maximumAnonymousRootFieldCount))}, nil)
+			errorprefix.Errorf("apigraph: sign in to ask for more than %d things in one request", maximumAnonymousRootFieldCount))}, nil)
 		return
 	}
 	if err == nil && (operation.Operation == "query" || hasOnlyTransactionFreeMutations(operation)) {
@@ -182,7 +183,7 @@ func (self *graph) graphView(response http.ResponseWriter, request *http.Request
 		return nil
 	}); err != nil {
 		log.Errorf("failed to execute request: %s", err)
-		http.Error(response, fmt.Sprintf("failed to execute request: %s", err), http.StatusInternalServerError)
+		http.Error(response, fmt.Sprintf("failed to execute request: %s", errorprefix.ForPerson(err)), http.StatusInternalServerError)
 		return
 	}
 	writeGraphResult(response, result, afterResponse)
@@ -193,6 +194,7 @@ func (self *graph) graphView(response http.ResponseWriter, request *http.Request
 // large answer can take seconds on a slow server, which must not be taken from
 // the time the reader has to receive it.
 func writeGraphResult(response http.ResponseWriter, result *graphql.Result, afterResponse *afterResponse) {
+	personGraphErrors(result)
 	encoded, err := json.Marshal(result)
 	if err != nil {
 		log.Errorf("failed to encode response: %s", err)
@@ -206,6 +208,22 @@ func writeGraphResult(response http.ResponseWriter, result *graphql.Result, afte
 	response.WriteHeader(http.StatusOK)
 	if _, err := response.Write(append(encoded, '\n')); err != nil {
 		log.Errorf("failed to write response: %s", err)
+	}
+}
+
+func personGraphErrors(result *graphql.Result) {
+	if result == nil {
+		return
+	}
+	for index := range result.Errors {
+		formatted := &result.Errors[index]
+		original := formatted.OriginalError()
+		if located, isLocated := original.(*gqlerrors.Error); isLocated {
+			original = located.OriginalError
+		}
+		if original != nil && formatted.Message == original.Error() { // error-text-audit: compare raw text before stripping its prefix.
+			formatted.Message = errorprefix.ForPerson(original)
+		}
 	}
 }
 

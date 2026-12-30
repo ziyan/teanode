@@ -31,9 +31,9 @@ func (self *fakeDevice) startedIds() []string {
 
 func (self *fakeDevice) Send(message []byte) error {
 	var sent struct {
-		ID     int64           `json:"id"`
-		Action string          `json:"action"`
-		Args   json.RawMessage `json:"args"`
+		ID        int64           `json:"id"`
+		Action    string          `json:"action"`
+		Arguments json.RawMessage `json:"args"`
 	}
 	if err := json.Unmarshal(message, &sent); err != nil {
 		return err
@@ -43,20 +43,22 @@ func (self *fakeDevice) Send(message []byte) error {
 		Command string `json:"command"`
 		Data    string `json:"data"`
 	}
-	_ = json.Unmarshal(sent.Args, &arguments)
+	_ = json.Unmarshal(sent.Arguments, &arguments)
 
-	self.mutex.Lock()
-	switch sent.Action {
-	case "session_start":
-		self.started = append(self.started, arguments.Command)
-		self.ids = append(self.ids, arguments.Session)
-	case "session_write":
-		decoded, _ := base64.StdEncoding.DecodeString(arguments.Data)
-		self.written = append(self.written, string(decoded))
-	case "session_close":
-		self.closed = append(self.closed, arguments.Session)
-	}
-	self.mutex.Unlock()
+	func() {
+		self.mutex.Lock()
+		defer self.mutex.Unlock()
+		switch sent.Action {
+		case "session_start":
+			self.started = append(self.started, arguments.Command)
+			self.ids = append(self.ids, arguments.Session)
+		case "session_write":
+			decoded, _ := base64.StdEncoding.DecodeString(arguments.Data)
+			self.written = append(self.written, string(decoded))
+		case "session_close":
+			self.closed = append(self.closed, arguments.Session)
+		}
+	}()
 
 	// Answered on another goroutine, as a real device would: the caller is
 	// waiting on the answer while this returns.
@@ -257,9 +259,11 @@ func TestTheAttachedTerminalIsNotSweptForBeingIdle(t *testing.T) {
 	long := time.Now().Add(-2 * sessionIdle)
 	for _, id := range []string{"attached", opened.id} {
 		held := device.link.Session(id)
-		held.mutex.Lock()
-		held.touched = long
-		held.mutex.Unlock()
+		func() {
+			held.mutex.Lock()
+			defer held.mutex.Unlock()
+			held.touched = long
+		}()
 	}
 	now := time.Now()
 	if device.link.Session("attached").sweepable(now) {

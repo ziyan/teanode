@@ -66,9 +66,9 @@ func TestACalendarHoldsEventsAndTakesThemWithIt(t *testing.T) {
 		if !read.StartsAt.Equal(at(14, 10)) {
 			t.Fatalf("when it starts: %v", read.StartsAt)
 		}
-		byUID, err := tx.GetCalendarObjectByUID(calendar.ID, "weekly")
-		if err != nil || byUID == nil || byUID.ID != kept.ID {
-			t.Fatalf("found by the identifier the file carries: %v %v", byUID, err)
+		byUid, err := tx.GetCalendarObjectByUID(calendar.ID, "weekly")
+		if err != nil || byUid == nil || byUid.ID != kept.ID {
+			t.Fatalf("found by the identifier the file carries: %v %v", byUid, err)
 		}
 		count, err := tx.CountCalendarObjects(calendar.ID)
 		if err != nil || count != 1 {

@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -110,6 +111,22 @@ func NewTeamCommand() *cli.Command {
 			{Name: "progress", Usage: "say how far this session is with its work, from 0 to 1, with a short status such as \"implemented, waiting for the tests\"", ArgsUsage: "<0 to 1> <status>", Flags: []cli.Flag{
 				&cli.BoolFlag{Name: "clear", Usage: "take away what was said"},
 				&cli.StringFlag{Name: "session", Usage: "the session it is about; the one this runs in by default"}, JSONFlag()}, Action: runTeamProgress},
+			{
+				Name: "report", Usage: "say how the whole project stands, for the person to see at a glance; what you leave out stays as it was", ArgsUsage: "[sentence]",
+				Description: "The sentence says how it stands, in at most 160 characters. For example:\n" +
+					"teanode team report \"The beds are dug; planting starts once the fence is up.\" --progress 0.4 \\\n" +
+					"  --step done=Beds --step in_progress=Fence --step not_started=Planting --next \"the gate, about 2 h\" --picture beds.png",
+				Flags: []cli.Flag{
+					&cli.StringFlag{Name: "project", Usage: "the project; the one this session leads by default"},
+					&cli.FloatFlag{Name: "progress", Usage: "how far the whole project is, from 0 to 1"},
+					&cli.StringSliceFlag{Name: "step", Usage: "a main step as state=name, in order, eight at most: done, in_progress, waiting_for_person or not_started; repeatable, and they replace those shown"},
+					&cli.StringFlag{Name: "next", Usage: "what is next, and about how long it takes"},
+					&cli.StringFlag{Name: "picture", Usage: "a PNG, JPEG, WebP or GIF of how the work looks now; empty takes it away"},
+					&cli.StringFlag{Name: "session", Usage: "the lead that says it; the one this runs in by default"}, JSONFlag(),
+				},
+				DisableSliceFlagSeparator: true,
+				Action:                    runTeamReport,
+			},
 			{Name: "publish", Usage: "show a project's own figures, each as label=value; they replace those shown", ArgsUsage: "<project> [label=value]...", Flags: []cli.Flag{JSONFlag()}, Action: runTeamPublish},
 			{Name: "save", Usage: "make a project, or change the settings given of one", ArgsUsage: "[project]", Flags: settingFlags, DisableSliceFlagSeparator: true, Action: runTeamSave},
 			{Name: "order", Usage: "put the projects in order, the most important first", ArgsUsage: "<project>...", Action: runTeamOrder},
@@ -344,6 +361,54 @@ func runTeamProgress(ctx context.Context, command *cli.Command) error {
 	}, func(session *client.TeamSession) string {
 		return session.SessionName + ": " + client.CodingProgressText(session, time.Now()) + "\n"
 	})
+}
+
+func runTeamReport(ctx context.Context, command *cli.Command) error {
+	report := &client.CodingProjectReport{Project: command.String("project"), Pane: command.String("session")}
+	if report.Pane == "" {
+		report.Pane = ownSession()
+	}
+	if report.Project == "" && report.Pane == "" {
+		return fmt.Errorf("this is not a herdr pane; say the project with --project")
+	}
+	if headline := strings.Join(command.Args().Slice(), " "); headline != "" {
+		report.HeadlineText = &headline
+	}
+	if command.IsSet("progress") {
+		fraction := command.Float("progress")
+		report.ProgressFraction = &fraction
+	}
+	if command.IsSet("next") {
+		next := command.String("next")
+		report.NextText = &next
+	}
+	for _, each := range command.StringSlice("step") {
+		state, label, isPair := strings.Cut(each, "=")
+		if !isPair {
+			return fmt.Errorf("%q is not state=name, such as done=Beds", each)
+		}
+		report.ProjectSteps = append(report.ProjectSteps, &client.CodingProjectStep{StepLabel: label, StepState: state})
+	}
+	var picture []byte
+	if command.IsSet("picture") {
+		path := command.String("picture")
+		name := ""
+		if path != "" {
+			content, err := os.ReadFile(path)
+			if err != nil {
+				return err
+			}
+			picture, name = content, filepath.Base(path)
+		}
+		report.PictureName = &name
+	}
+	return onTeam(ctx, command, func(connection *client.Client) (*client.CodingProjectReported, error) {
+		reported, err := client.ReportCodingProject(ctx, connection, report)
+		if err != nil || picture == nil {
+			return reported, err
+		}
+		return reported, client.SendCodingProjectPicture(ctx, connection, reported, *report.PictureName, picture)
+	}, client.CodingProjectReportedText)
 }
 
 func runTeamPublish(ctx context.Context, command *cli.Command) error {

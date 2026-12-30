@@ -1203,7 +1203,7 @@ func TestBudgetAlertKeyIsWrittenOnceUnderConcurrentSyncs(t *testing.T) {
 	err := database.Transaction(func(tx db.Transaction) error {
 		isFound, err := tx.HasAgentBudgetAlert(fixture.agentId, budgetKey)
 		if err != nil || isFound {
-			return fmt.Errorf("nothing yet: %v %v", err, isFound)
+			return fmt.Errorf("db_test: nothing yet: %v %v", err, isFound)
 		}
 		if err := create(tx); err != nil {
 			return err

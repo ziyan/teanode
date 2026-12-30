@@ -52,9 +52,11 @@ func journalProvider(t *testing.T, answer func(prompt string) string) (*httptest
 			}
 			prompt = text
 		}
-		mutex.Lock()
-		prompts = append(prompts, prompt)
-		mutex.Unlock()
+		func() {
+			mutex.Lock()
+			defer mutex.Unlock()
+			prompts = append(prompts, prompt)
+		}()
 		content, _ := json.Marshal(answer(prompt))
 		if asked.Stream {
 			writer.Header().Set("Content-Type", "text/event-stream")

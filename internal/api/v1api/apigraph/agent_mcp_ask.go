@@ -11,6 +11,7 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/mcp"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // Putting a question to the agent, as one tool among its tools.
@@ -82,7 +83,7 @@ func (self *mcpCatalog) ask(ctx context.Context, arguments json.RawMessage) (str
 	}
 	if len(arguments) > 0 {
 		if err := json.Unmarshal(arguments, &call); err != nil {
-			return "", fmt.Errorf("the arguments are not an object: %w", err)
+			return "", errorprefix.Errorf("apigraph: the arguments are not an object: %w", err)
 		}
 	}
 	question := strings.TrimSpace(call.Question)
@@ -96,7 +97,7 @@ func (self *mcpCatalog) ask(ctx context.Context, arguments json.RawMessage) (str
 		conversation, err = self.graph.ownConversation(tx, self.person, call.Conversation, false)
 		return err
 	}); err != nil || conversation == nil {
-		return "", fmt.Errorf("there is no conversation of yours with that name")
+		return "", errorprefix.Errorf("apigraph: there is no conversation of yours with that name")
 	}
 
 	var run *agent.AskRun
@@ -106,8 +107,8 @@ func (self *mcpCatalog) ask(ctx context.Context, arguments json.RawMessage) (str
 		// replays what it said, so coming back a second late still hears
 		// the answer.
 		if run = self.worker.LatestIn(conversation.ID); run == nil {
-			return "", fmt.Errorf(
-				"nothing has been asked in that conversation lately: ask a question rather than waiting for one")
+			return "", errorprefix.Errorf(
+				"apigraph: nothing has been asked in that conversation lately: ask a question rather than waiting for one")
 		}
 	} else {
 		var err error
@@ -189,9 +190,7 @@ func mcpCollect(ctx context.Context, events <-chan agent.Event, personName, conv
 		case <-deadline.C:
 			said := strings.TrimSpace(answer.String())
 			if said == "" {
-				// The pieces are the answer as it streamed, hidden line and
-				// all, which the caller is no more able to read than a
-				// chat app is.
+				// The streamed pieces still contain the hidden line.
 				said = strings.TrimSpace(models.StripHiddenMarkers(pieces.String()))
 			}
 			unfinished := fmt.Sprintf(

@@ -2,7 +2,6 @@ package apigraph
 
 import (
 	"context"
-	"fmt"
 	"github.com/ziyan/teanode/internal/agent"
 	agenttools "github.com/ziyan/teanode/internal/agent/tools"
 	"strings"
@@ -11,6 +10,7 @@ import (
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/llm"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // AgentSettingsQuery is what the settings page asks a provider directly:
@@ -276,7 +276,6 @@ type AgentFeaturesSettings struct {
 	Browser          bool `json:"browser"`
 	ConnectedServers bool `json:"connectedServers"`
 	Computer         bool `json:"computer"`
-	ChatApps         bool `json:"chatApps"`
 	Skills           bool `json:"skills"`
 	Subagents        bool `json:"subagents"`
 	Remember         bool `json:"remember"`
@@ -431,9 +430,9 @@ type AgentMCPServerSettings struct {
 	EffectiveTransport    string   `json:"effectiveTransport"`
 	URL                   string   `json:"url"`
 	Command               string   `json:"command"`
-	Args                  []string `json:"args"`
+	Arguments             []string `json:"args"`
 	EnvNames              []string `json:"envNames"`
-	WorkingDir            string   `json:"workingDir"`
+	WorkingDirectory      string   `json:"workingDir"`
 	Auth                  string   `json:"auth"`
 	EffectiveAuth         string   `json:"effectiveAuth"`
 	HasAuthorization      bool     `json:"hasAuthorization"`
@@ -497,7 +496,6 @@ func describeAgentSettings(configuration *config.Configuration) *AgentSettings {
 			Browser:          agent.FeatureOn("browser"),
 			ConnectedServers: agent.FeatureOn("connectedServers"),
 			Computer:         agent.FeatureOn("computer"),
-			ChatApps:         agent.FeatureOn("chatApps"),
 			Skills:           agent.FeatureOn("skills"),
 			Subagents:        agent.FeatureOn("subagents"),
 			Remember:         agent.FeatureOn("remember"),
@@ -605,9 +603,9 @@ func describeAgentSettings(configuration *config.Configuration) *AgentSettings {
 			EffectiveTransport:    server.ResolvedTransport(),
 			URL:                   server.URL,
 			Command:               server.Command,
-			Args:                  nonNil(server.Args),
+			Arguments:             nonNil(server.Arguments),
 			EnvNames:              envNames,
-			WorkingDir:            server.WorkingDir,
+			WorkingDirectory:      server.WorkingDirectory,
 			Auth:                  server.Auth,
 			EffectiveAuth:         server.ResolvedAuth(),
 			HasAuthorization:      server.Authorization != "",
@@ -758,7 +756,6 @@ type AgentFeaturesParameters struct {
 	Browser          *bool `json:"browser"`
 	ConnectedServers *bool `json:"connectedServers"`
 	Computer         *bool `json:"computer"`
-	ChatApps         *bool `json:"chatApps"`
 	Skills           *bool `json:"skills"`
 	Subagents        *bool `json:"subagents"`
 	Remember         *bool `json:"remember"`
@@ -889,15 +886,15 @@ type AgentMCPServerParameters struct {
 
 	// PreviousName is what the server was called until this save, so a
 	// rename carries its stored secrets along.
-	PreviousName  string   `json:"previousName" graphapi:"nullable"`
-	Transport     string   `json:"transport" graphapi:"nullable"`
-	URL           string   `json:"url" graphapi:"nullable"`
-	Command       string   `json:"command" graphapi:"nullable"`
-	Args          []string `json:"args" graphapi:"nullable"`
-	Env           []string `json:"env" graphapi:"nullable"`
-	WorkingDir    string   `json:"workingDir" graphapi:"nullable"`
-	Auth          string   `json:"auth" graphapi:"nullable"`
-	Authorization string   `json:"authorization" graphapi:"nullable"`
+	PreviousName     string   `json:"previousName" graphapi:"nullable"`
+	Transport        string   `json:"transport" graphapi:"nullable"`
+	URL              string   `json:"url" graphapi:"nullable"`
+	Command          string   `json:"command" graphapi:"nullable"`
+	Arguments        []string `json:"args" graphapi:"nullable"`
+	Env              []string `json:"env" graphapi:"nullable"`
+	WorkingDirectory string   `json:"workingDir" graphapi:"nullable"`
+	Auth             string   `json:"auth" graphapi:"nullable"`
+	Authorization    string   `json:"authorization" graphapi:"nullable"`
 
 	OAuthClientID         string   `json:"oauthClientId" graphapi:"nullable"`
 	OAuthClientSecret     string   `json:"oauthClientSecret" graphapi:"nullable"`
@@ -1058,7 +1055,6 @@ func applyAgentSettings(configuration *config.Configuration, parameters *AgentPa
 		applyFeature(&features.Browser, parameters.Features.Browser)
 		applyFeature(&features.ConnectedServers, parameters.Features.ConnectedServers)
 		applyFeature(&features.Computer, parameters.Features.Computer)
-		applyFeature(&features.ChatApps, parameters.Features.ChatApps)
 		applyFeature(&features.Skills, parameters.Features.Skills)
 		applyFeature(&features.Subagents, parameters.Features.Subagents)
 		applyFeature(&features.Remember, parameters.Features.Remember)
@@ -1171,14 +1167,14 @@ func applyAgentSettings(configuration *config.Configuration, parameters *AgentPa
 			}
 			enabled := given.Enabled
 			server := config.AgentMCPServer{
-				Name:          name,
-				Transport:     strings.TrimSpace(given.Transport),
-				URL:           strings.TrimSpace(given.URL),
-				Command:       strings.TrimSpace(given.Command),
-				Args:          trimmed(given.Args),
-				WorkingDir:    strings.TrimSpace(given.WorkingDir),
-				Auth:          strings.TrimSpace(given.Auth),
-				Authorization: stored.Authorization,
+				Name:             name,
+				Transport:        strings.TrimSpace(given.Transport),
+				URL:              strings.TrimSpace(given.URL),
+				Command:          strings.TrimSpace(given.Command),
+				Arguments:        trimmed(given.Arguments),
+				WorkingDirectory: strings.TrimSpace(given.WorkingDirectory),
+				Auth:             strings.TrimSpace(given.Auth),
+				Authorization:    stored.Authorization,
 				OAuth: config.AgentMCPOAuth{
 					ClientID:         strings.TrimSpace(given.OAuthClientID),
 					ClientSecret:     stored.OAuth.ClientSecret,
@@ -1202,7 +1198,7 @@ func applyAgentSettings(configuration *config.Configuration, parameters *AgentPa
 			if given.Timeout != "" {
 				timeout, err := time.ParseDuration(strings.TrimSpace(given.Timeout))
 				if err != nil {
-					return fmt.Errorf("agent.mcp.servers[%s].timeout: %w", name, err)
+					return errorprefix.Errorf("apigraph: agent.mcp.servers[%s].timeout: %w", name, err)
 				}
 				server.Timeout = config.Duration(timeout)
 			}
@@ -1253,7 +1249,7 @@ func (self *graph) TestAgentProvider(ctx context.Context, arguments TestAgentPro
 	configuration := self.config.Current()
 	declared := configuration.Agent.Provider(strings.TrimSpace(arguments.Name))
 	if declared == nil {
-		return nil, fmt.Errorf("no provider called %q is declared; save the settings first", arguments.Name)
+		return nil, errorprefix.Errorf("apigraph: no provider called %q is declared; save the settings first", arguments.Name)
 	}
 	return listProviderModels(ctx, declared)
 }

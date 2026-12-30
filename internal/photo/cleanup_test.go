@@ -304,5 +304,5 @@ func TestACleanupThatCannotDeleteBytesLeavesThePhotoMarkedForTheNextPass(test *t
 type failingDeleteFiles struct{ *memoryFiles }
 
 func (self *failingDeleteFiles) DeleteFileEverywhere(ctx context.Context, id string) error {
-	return errors.New("the object store is down")
+	return errors.New("photo_test: the object store is down")
 }

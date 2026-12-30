@@ -47,8 +47,8 @@ func newTranscriptionServer(t *testing.T, words string) *transcriptionServer {
 		if fake.delay > 0 {
 			time.Sleep(fake.delay)
 		}
-		_, params, _ := mime.ParseMediaType(request.Header.Get("Content-Type"))
-		reader := multipart.NewReader(request.Body, params["boundary"])
+		_, parameters, _ := mime.ParseMediaType(request.Header.Get("Content-Type"))
+		reader := multipart.NewReader(request.Body, parameters["boundary"])
 		seen := transcriptionRequest{}
 		for {
 			part, err := reader.NextPart()
@@ -65,10 +65,13 @@ func newTranscriptionServer(t *testing.T, words string) *transcriptionServer {
 				seen.model = string(content)
 			}
 		}
-		fake.mutex.Lock()
-		fake.requests = append(fake.requests, seen)
-		status := fake.status
-		fake.mutex.Unlock()
+		var status int
+		func() {
+			fake.mutex.Lock()
+			defer fake.mutex.Unlock()
+			fake.requests = append(fake.requests, seen)
+			status = fake.status
+		}()
 		if status != 0 {
 			response.WriteHeader(status)
 			_, _ = response.Write([]byte(`{"error":{"message":"refused"}}`))
@@ -367,9 +370,11 @@ func TestAVoiceMessageWaitsForAProviderThatIsDownAndFailsForOneThatRefuses(t *te
 	fixture := newVoiceFixture(t, true, true)
 	message := fixture.post(t, models.VoiceTranscriptWaiting)
 
-	fixture.provider.mutex.Lock()
-	fixture.provider.status = http.StatusBadGateway
-	fixture.provider.mutex.Unlock()
+	func() {
+		fixture.provider.mutex.Lock()
+		defer fixture.provider.mutex.Unlock()
+		fixture.provider.status = http.StatusBadGateway
+	}()
 	if err := fixture.worker.TranscribeVoiceMessage(t.Context(), message.ID); err == nil {
 		t.Error("a provider that is down should be an error to try again")
 	}
@@ -386,9 +391,11 @@ func TestAVoiceMessageWaitsForAProviderThatIsDownAndFailsForOneThatRefuses(t *te
 	}
 
 	refused := fixture.post(t, models.VoiceTranscriptWaiting)
-	fixture.provider.mutex.Lock()
-	fixture.provider.status = http.StatusBadRequest
-	fixture.provider.mutex.Unlock()
+	func() {
+		fixture.provider.mutex.Lock()
+		defer fixture.provider.mutex.Unlock()
+		fixture.provider.status = http.StatusBadRequest
+	}()
 	if err := fixture.worker.TranscribeVoiceMessage(t.Context(), refused.ID); err != nil {
 		t.Errorf("TranscribeVoiceMessage: %s", err)
 	}
@@ -427,9 +434,11 @@ func TestTheSweepTranscribesWaitingVoiceMessagesAndGivesUpOnOldOnes(t *testing.T
 	// Once tried, one that has waited too long is given up on.
 	stale := fixture.post(t, models.VoiceTranscriptWaiting)
 	dbtest.Exec(t, fixture.database, `UPDATE "chat_message" SET "created_at" = now() - interval '31 minutes' WHERE "id" = '`+stale.ID+`'`)
-	fixture.provider.mutex.Lock()
-	fixture.provider.status = http.StatusBadGateway
-	fixture.provider.mutex.Unlock()
+	func() {
+		fixture.provider.mutex.Lock()
+		defer fixture.provider.mutex.Unlock()
+		fixture.provider.status = http.StatusBadGateway
+	}()
 	fixture.worker.ForgetLastVoiceMessageSweep()
 	if err := fixture.worker.Tick(t.Context()); err != nil {
 		t.Fatalf("Tick: %s", err)
@@ -474,9 +483,11 @@ func TestAVoiceMessageWaitsOutAProviderThatIsOutOfAllowance(t *testing.T) {
 	dbtest.Exec(t, fixture.database, `UPDATE "chat_member" SET "joined_at" = now() - interval '2 hours'`)
 	dbtest.Exec(t, fixture.database, `UPDATE "chat_message" SET "created_at" = now() - interval '31 minutes' WHERE "id" = '`+message.ID+`'`)
 
-	fixture.provider.mutex.Lock()
-	fixture.provider.status = http.StatusTooManyRequests
-	fixture.provider.mutex.Unlock()
+	func() {
+		fixture.provider.mutex.Lock()
+		defer fixture.provider.mutex.Unlock()
+		fixture.provider.status = http.StatusTooManyRequests
+	}()
 	err := fixture.worker.TranscribeVoiceMessage(t.Context(), message.ID)
 	if _, isLimit := llm.LimitOf(err); !isLimit {
 		t.Fatalf("the refusal should be a LimitError, got %v", err)
@@ -505,9 +516,11 @@ func TestAVoiceMessageRefusedForCreditWaitsInsteadOfFailing(t *testing.T) {
 	t.Parallel()
 	fixture := newVoiceFixture(t, true, true)
 	message := fixture.post(t, models.VoiceTranscriptWaiting)
-	fixture.provider.mutex.Lock()
-	fixture.provider.status = http.StatusPaymentRequired
-	fixture.provider.mutex.Unlock()
+	func() {
+		fixture.provider.mutex.Lock()
+		defer fixture.provider.mutex.Unlock()
+		fixture.provider.status = http.StatusPaymentRequired
+	}()
 	err := fixture.worker.TranscribeVoiceMessage(t.Context(), message.ID)
 	if _, isLimit := llm.LimitOf(err); !isLimit {
 		t.Fatalf("the refusal should come back as a LimitError, got %v", err)
@@ -526,9 +539,11 @@ func TestARestartDoesNotGiveUpOnVoiceMessagesThatWaitedOutALimit(t *testing.T) {
 	message := fixture.post(t, models.VoiceTranscriptWaiting)
 	dbtest.Exec(t, fixture.database, `UPDATE "chat_member" SET "joined_at" = now() - interval '2 hours'`)
 	dbtest.Exec(t, fixture.database, `UPDATE "chat_message" SET "created_at" = now() - interval '3 hours' WHERE "id" = '`+message.ID+`'`)
-	fixture.provider.mutex.Lock()
-	fixture.provider.status = http.StatusTooManyRequests
-	fixture.provider.mutex.Unlock()
+	func() {
+		fixture.provider.mutex.Lock()
+		defer fixture.provider.mutex.Unlock()
+		fixture.provider.status = http.StatusTooManyRequests
+	}()
 
 	for round := 0; round < 2; round++ {
 		fixture.worker.ForgetLastVoiceMessageSweep()

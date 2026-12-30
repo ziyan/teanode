@@ -31,7 +31,7 @@ func TestAFileIsShownInPlaceWhenItCanBeLookedAt(t *testing.T) {
 // A file called a PDF is shown in place only when it begins as one, since a
 // PDF is served without the sandbox; anything else under that name is a
 // download.
-func TestAFileCalledAPDFMustBeOne(t *testing.T) {
+func TestFileCalledPDFMustContainPDFData(t *testing.T) {
 	if view := ViewOfContent("report.pdf", "application/pdf", []byte("%PDF-1.7\n...")); view.Disposition != "inline" || view.ContentSecurityPolicy != filePolicyPDF {
 		t.Errorf("a PDF is %+v", view)
 	}

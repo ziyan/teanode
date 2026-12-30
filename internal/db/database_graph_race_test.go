@@ -215,7 +215,7 @@ func TestGraphSummarySetterWaitsBeforeComparing(t *testing.T) {
 				return err
 			}
 			if !changed {
-				return fmt.Errorf("restore of concurrently edited summary was treated as a no-op")
+				return fmt.Errorf("db_test: restore of concurrently edited summary was treated as a no-op")
 			}
 			return nil
 		})

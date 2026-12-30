@@ -739,9 +739,11 @@ func TestTwoGroupingsOfOnePersonTakeTurns(test *testing.T) {
 	var order []string
 	var orderMutex sync.Mutex
 	note := func(what string) {
-		orderMutex.Lock()
-		order = append(order, what)
-		orderMutex.Unlock()
+		func() {
+			orderMutex.Lock()
+			defer orderMutex.Unlock()
+			order = append(order, what)
+		}()
 	}
 	group.Add(1)
 	go func() {

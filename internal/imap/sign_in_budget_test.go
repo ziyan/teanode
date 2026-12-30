@@ -25,8 +25,8 @@ func TestAConnectionThatHasNotSignedInIsCutAfterAFewKilobytes(t *testing.T) {
 	t.Parallel()
 
 	server := imapserver.New(&imapserver.Options{
-		NewSession: func(conn *imapserver.Conn) (imapserver.Session, *imapserver.GreetingData, error) {
-			return &session{settings: &Settings{}, hub: newHub(), gate: findBoundedConn(conn.NetConn())}, nil, nil
+		NewSession: func(connection *imapserver.Conn) (imapserver.Session, *imapserver.GreetingData, error) {
+			return &session{settings: &Settings{}, hub: newHub(), gate: findBoundedConnection(connection.NetConn())}, nil, nil
 		},
 		Caps: goimap.CapSet{goimap.CapIMAP4rev1: {}, goimap.CapLiteralPlus: {}},
 	})
@@ -37,13 +37,13 @@ func TestAConnectionThatHasNotSignedInIsCutAfterAFewKilobytes(t *testing.T) {
 	go func() { _ = server.Serve(&boundedListener{Listener: raw}) }()
 	defer func() { _ = server.Close() }()
 
-	conn, err := net.Dial("tcp", raw.Addr().String())
+	connection, err := net.Dial("tcp", raw.Addr().String())
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer func() { _ = conn.Close() }()
-	_ = conn.SetDeadline(time.Now().Add(30 * time.Second))
-	reader := bufio.NewReader(conn)
+	defer func() { _ = connection.Close() }()
+	_ = connection.SetDeadline(time.Now().Add(30 * time.Second))
+	reader := bufio.NewReader(connection)
 	if _, err := reader.ReadString('\n'); err != nil {
 		t.Fatalf("greeting: %s", err)
 	}
@@ -58,7 +58,7 @@ func TestAConnectionThatHasNotSignedInIsCutAfterAFewKilobytes(t *testing.T) {
 	command.WriteString("\r\n")
 	// The write may fail halfway because the server has already hung up,
 	// which is the point.
-	_, _ = conn.Write(command.Bytes())
+	_, _ = connection.Write(command.Bytes())
 
 	// Nothing but a closed connection comes back: the command was never
 	// read to its end, so it is never answered.
@@ -73,7 +73,7 @@ func TestASignedInConnectionIsNotCut(t *testing.T) {
 
 	client, served := net.Pipe()
 	defer func() { _ = client.Close() }()
-	bounded := &boundedConn{Conn: served}
+	bounded := &boundedConnection{Conn: served}
 	defer func() { _ = bounded.Close() }()
 
 	chunk := make([]byte, 64*1024)
@@ -99,7 +99,7 @@ func TestASignedInConnectionIsNotCut(t *testing.T) {
 
 	client2, served2 := net.Pipe()
 	defer func() { _ = client2.Close() }()
-	signedIn := &boundedConn{Conn: served2}
+	signedIn := &boundedConnection{Conn: served2}
 	defer func() { _ = signedIn.Close() }()
 	signedIn.isSignedIn.Store(true)
 	go func() {
@@ -120,21 +120,21 @@ func TestASignedInConnectionIsNotCut(t *testing.T) {
 }
 
 // The wrapper is found through the TLS layer of the implicit-TLS port.
-func TestFindBoundedConnLooksThroughTheWrappers(t *testing.T) {
+func TestFindBoundedConnectionLooksThroughTheWrappers(t *testing.T) {
 	t.Parallel()
 
 	client, served := net.Pipe()
 	defer func() { _ = client.Close() }()
-	bounded := &boundedConn{Conn: served}
+	bounded := &boundedConnection{Conn: served}
 	defer func() { _ = bounded.Close() }()
 
-	if found := findBoundedConn(bounded); found != bounded {
+	if found := findBoundedConnection(bounded); found != bounded {
 		t.Errorf("a bare wrapper was not found")
 	}
-	if found := findBoundedConn(tls.Server(bounded, &tls.Config{})); found != bounded {
+	if found := findBoundedConnection(tls.Server(bounded, &tls.Config{})); found != bounded {
 		t.Errorf("a wrapper under TLS was not found")
 	}
-	if found := findBoundedConn(client); found != nil {
+	if found := findBoundedConnection(client); found != nil {
 		t.Errorf("a connection with no wrapper found %v", found)
 	}
 }

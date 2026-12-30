@@ -116,10 +116,10 @@ func TestSummarizeTaxYearPreviewsInvestmentIncome(t *testing.T) {
 }
 
 // invented1098 is a 1098 of an invented lender for 2025.
-func invented1098(id, recipientTaxIDMask, interest, principal, origination string, entries ...*models.FinanceTaxFormEntry) *models.FinanceTaxForm {
+func invented1098(id, recipientTaxIdMask, interest, principal, origination string, entries ...*models.FinanceTaxFormEntry) *models.FinanceTaxForm {
 	return &models.FinanceTaxForm{
 		ID: id, TaxFormKind: models.TaxFormKind1098, TaxYear: 2025, PayerName: "Example Mortgage Co", PayerTaxID: "12-3456789",
-		RecipientName: "PAT EXAMPLE", RecipientTaxIDMask: recipientTaxIDMask,
+		RecipientName: "PAT EXAMPLE", RecipientTaxIDMask: recipientTaxIdMask,
 		TaxFormEntries: append([]*models.FinanceTaxFormEntry{
 			{BoxCode: "1", Amount: interest}, {BoxCode: "2", Amount: principal}, {BoxCode: "3", TextValue: origination},
 			{BoxCode: "account", TextValue: "7788"},

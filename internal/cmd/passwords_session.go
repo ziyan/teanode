@@ -682,7 +682,7 @@ func (self *passwordsSession) openItem(view *client.PasswordItemView) (*password
 	}
 	var itemKey []byte
 	if view.IsSharedWithMe {
-		userID, err := self.currentUserID()
+		userId, err := self.currentUserID()
 		if err != nil {
 			return nil, err
 		}
@@ -694,7 +694,7 @@ func (self *passwordsSession) openItem(view *client.PasswordItemView) (*password
 		if err != nil {
 			return nil, fmt.Errorf("item %s: its key is not readable: %w", view.ID, err)
 		}
-		itemKey, err = self.keys.KeyPair.Open(sealed, ownerPublicKey, passwords.ShareData(view.ID, view.OwnerUserID, userID))
+		itemKey, err = self.keys.KeyPair.Open(sealed, ownerPublicKey, passwords.ShareData(view.ID, view.OwnerUserID, userId))
 		if err != nil {
 			return nil, fmt.Errorf("item %s: its key does not open: %w", view.ID, err)
 		}
@@ -829,12 +829,12 @@ func findItem(items []*passwordsItem, typed string) (*passwordsItem, error) {
 }
 
 // sealFields seals an item's fields with its item key.
-func sealFields(itemID string, kind passwords.ItemKind, fields any, itemKey []byte) (string, error) {
+func sealFields(itemId string, kind passwords.ItemKind, fields any, itemKey []byte) (string, error) {
 	plain, err := json.Marshal(fields)
 	if err != nil {
 		return "", err
 	}
-	sealed, err := passwords.Seal(itemKey, plain, passwords.ItemFieldsData(itemID, kind))
+	sealed, err := passwords.Seal(itemKey, plain, passwords.ItemFieldsData(itemId, kind))
 	if err != nil {
 		return "", err
 	}
@@ -855,7 +855,7 @@ func newItemID() (string, error) {
 
 // saveNewItem seals a new item with a new item key and saves it.
 func (self *passwordsSession) saveNewItem(kind passwords.ItemKind, fields any) (*client.PasswordItemView, error) {
-	itemID, err := newItemID()
+	itemId, err := newItemID()
 	if err != nil {
 		return nil, err
 	}
@@ -865,21 +865,21 @@ func (self *passwordsSession) saveNewItem(kind passwords.ItemKind, fields any) (
 	}
 	// A new item starts with a signed record that shares it with nobody, so
 	// that "no record" can only mean a record somebody took away.
-	access, err := passwords.SignAccess(self.keys.AccountKey, itemID, kind, nil, 0)
+	access, err := passwords.SignAccess(self.keys.AccountKey, itemId, kind, nil, 0)
 	if err != nil {
 		return nil, err
 	}
 	setFieldsAccess(fields, access)
-	encryptedFields, err := sealFields(itemID, kind, fields, itemKey)
+	encryptedFields, err := sealFields(itemId, kind, fields, itemKey)
 	if err != nil {
 		return nil, err
 	}
-	sealedItemKey, err := passwords.Seal(self.keys.AccountKey, itemKey, passwords.ItemKeyData(itemID))
+	sealedItemKey, err := passwords.Seal(self.keys.AccountKey, itemKey, passwords.ItemKeyData(itemId))
 	if err != nil {
 		return nil, err
 	}
 	view, err := client.SavePasswordItem(self.ctx, self.connection, &client.SavePasswordItemInput{
-		ID:              itemID,
+		ID:              itemId,
 		ItemKind:        string(kind),
 		EncryptedFields: encryptedFields,
 		ItemKey:         sealedItemKey.String(),
@@ -887,10 +887,10 @@ func (self *passwordsSession) saveNewItem(kind passwords.ItemKind, fields any) (
 	if err != nil {
 		return nil, err
 	}
-	if err := refuseAnswerAboutAnotherItem(itemID, view); err != nil {
+	if err := refuseAnswerAboutAnotherItem(itemId, view); err != nil {
 		return nil, err
 	}
-	self.rememberRecord(itemID, access)
+	self.rememberRecord(itemId, access)
 	return view, nil
 }
 
@@ -927,8 +927,8 @@ var errPasswordsAnsweredAboutAnotherItem error = passwordsSentenceError("The ser
 
 // refuseAnswerAboutAnotherItem is nil when the view the server answered a
 // change with is of the item that was asked about.
-func refuseAnswerAboutAnotherItem(requestedItemID string, view *client.PasswordItemView) error {
-	if view == nil || view.ID != requestedItemID {
+func refuseAnswerAboutAnotherItem(requestedItemId string, view *client.PasswordItemView) error {
+	if view == nil || view.ID != requestedItemId {
 		return errPasswordsAnsweredAboutAnotherItem
 	}
 	return nil

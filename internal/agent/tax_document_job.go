@@ -13,6 +13,7 @@ import (
 	"github.com/ziyan/teanode/internal/finance"
 	"github.com/ziyan/teanode/internal/llm"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // The tax document job: a file handed in as a paystub or a tax form is
@@ -296,7 +297,8 @@ func (self *Agent) runReadTaxDocument(ctx context.Context, run *Run) error {
 		// should be kept, so it is kept, marked for the person to see.
 		recorded, err := self.RecordPaystub(ctx, run.Agent, paystub, true)
 		if isTaxDocumentRefusal(err) {
-			title, whyNothing = fmt.Sprintf("Read %s, and recorded nothing: %s", sourceName, err), err.Error()
+			reason := errorprefix.ForPerson(err)
+			title, whyNothing = fmt.Sprintf("Read %s, and recorded nothing: %s", sourceName, reason), reason
 			break
 		}
 		if err != nil {
@@ -308,7 +310,8 @@ func (self *Agent) runReadTaxDocument(ctx context.Context, run *Run) error {
 		taxForm.AgentAttachmentID, taxForm.AgentJobID = source.attachment.ID, run.Job.ID
 		recorded, err := self.RecordTaxForm(ctx, run.Agent, taxForm)
 		if isTaxDocumentRefusal(err) {
-			title, whyNothing = fmt.Sprintf("Read %s, and recorded nothing: %s", sourceName, err), err.Error()
+			reason := errorprefix.ForPerson(err)
+			title, whyNothing = fmt.Sprintf("Read %s, and recorded nothing: %s", sourceName, reason), reason
 			break
 		}
 		if err != nil {
@@ -344,7 +347,7 @@ func (self *Agent) runReadTaxDocument(ctx context.Context, run *Run) error {
 			}
 			recorded, err := self.RecordTaxForm(ctx, run.Agent, taxForm)
 			if isTaxDocumentRefusal(err) {
-				titles = append(titles, fmt.Sprintf("not a %s: %s", finance.TaxFormKindName(taxForm.TaxFormKind), err))
+				titles = append(titles, fmt.Sprintf("not a %s: %s", finance.TaxFormKindName(taxForm.TaxFormKind), errorprefix.ForPerson(err)))
 				continue
 			}
 			if err != nil {

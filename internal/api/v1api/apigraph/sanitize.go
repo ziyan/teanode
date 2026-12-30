@@ -1,13 +1,14 @@
 package apigraph
 
 import (
-	"errors"
 	"io"
 	"mime/quotedprintable"
 	"strings"
 
 	"github.com/PuerkitoBio/goquery"
 	"golang.org/x/net/html"
+
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // attribute and commentNodeType alias the html package's types so the
@@ -85,7 +86,7 @@ func sanitizeHtml(input string) (string, bool) {
 	// the tree checked here is the tree the browser builds there.
 	root, err := html.ParseWithOptions(strings.NewReader(input), html.ParseOptionEnableScripting(false))
 	if err == nil && root == nil {
-		err = errors.New("no document")
+		err = errorprefix.New("apigraph: no document")
 	}
 	var document *goquery.Document
 	if err == nil {
@@ -216,11 +217,11 @@ func isSafeUrl(value string) bool {
 	trimmed := strings.ToLower(strings.TrimSpace(value))
 	// Control characters are stripped by parsers in inconsistent ways and are
 	// a classic way to smuggle a scheme past a check.
-	trimmed = strings.Map(func(r rune) rune {
-		if r < 0x20 || r == 0x7f {
+	trimmed = strings.Map(func(character rune) rune {
+		if character < 0x20 || character == 0x7f {
 			return -1
 		}
-		return r
+		return character
 	}, trimmed)
 
 	for _, scheme := range []string{"javascript:", "vbscript:", "data:", "file:", "about:"} {

@@ -76,7 +76,7 @@ func TestAPersonWhoLostPhotosUseEndsTheirAlbumShare(test *testing.T) {
 	test.Parallel()
 	world := newSharingWorld(test)
 	world.call(test, world.ada, fmt.Sprintf(`mutation { SharePhotoAlbum(photoAlbumId: %q, granteeUserId: %q, shareLevel: "view") { id } }`,
-		world.albumID, world.ben.ID))
+		world.albumId, world.ben.ID))
 	world.endAfterLosingThePermission(test, "photo_album", func(shareId string) string {
 		return fmt.Sprintf(`mutation { RemovePhotoAlbumShare(photoAlbumShareId: %q) }`, shareId)
 	})
@@ -138,7 +138,7 @@ func TestARecordingOwnerWhoLostAgentUseEndsTheShare(t *testing.T) {
 func TestAFinanceOwnerWhoLostAgentUseEndsTheShare(t *testing.T) {
 	t.Parallel()
 	world := newFinanceShareWorld(t)
-	share := world.shareAsTap(t, world.checkingID, world.ben.ID, nil, "spending")
+	share := world.shareAsTap(t, world.checkingId, world.ben.ID, nil, "spending")
 	takeRolePermissions(t, world.database, world.ada.Username+" agent role", models.PermissionCircleUse)
 	if _, failures := world.callWithCredential(t, world.ben, models.CredentialSession, unshareFinanceQuery, map[string]any{"shareId": share["id"]}); len(failures) == 0 {
 		t.Error("a reader ended the owner's share")

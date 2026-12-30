@@ -531,7 +531,7 @@ func TestThePictureTypeIsNotTheCardsToChoose(t *testing.T) {
 // A URI value cannot carry a newline into the card: everything after it would
 // become a property of its own, and a card ending its own VCARD early loses
 // every property that sorts after it.
-func TestAURICannotInjectAProperty(t *testing.T) {
+func TestURICannotInjectAProperty(t *testing.T) {
 	one := chr92()
 	for _, body := range []string{
 		"BEGIN:VCARD\r\nVERSION:4.0\r\nUID:u\r\nFN:A\r\nTEL:+1-555-0100\r\n" +

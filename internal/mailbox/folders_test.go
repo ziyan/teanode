@@ -105,7 +105,7 @@ func TestFolderCommandReusesLocksHeldByItsCaller(test *testing.T) {
 	}
 }
 
-var errDeletionFailure = errors.New("failure after folder deletion")
+var errDeletionFailure = errors.New("mailbox_test: failure after folder deletion")
 
 type failingDeletionScope struct{ mailbox.TransactionScope }
 

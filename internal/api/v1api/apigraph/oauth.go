@@ -104,7 +104,7 @@ type OAuthApproval struct {
 // The address is checked here rather than trusted because this is the check
 // that stops an approval being sent somewhere the program never registered,
 // which is the whole of what somebody attacking this would want.
-func (self *graph) requireClient(clientId, redirectURI string) (*models.OAuthClient, error) {
+func (self *graph) requireClient(clientId, redirectUri string) (*models.OAuthClient, error) {
 	client, err := self.database.GetOAuthClient(strings.TrimSpace(clientId))
 	if err != nil {
 		return nil, err
@@ -112,7 +112,7 @@ func (self *graph) requireClient(clientId, redirectURI string) (*models.OAuthCli
 	if client == nil {
 		return nil, fmt.Errorf("%w: no program is registered under that identifier", api.ErrNotFound)
 	}
-	if !allowsRedirect(client, redirectURI) {
+	if !allowsRedirect(client, redirectUri) {
 		return nil, fmt.Errorf("%w: that program did not register this address", api.ErrInvalidArguments)
 	}
 	return client, nil

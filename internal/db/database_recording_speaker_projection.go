@@ -14,15 +14,15 @@ func (self *transaction) ProjectRecordingSpeakerCorrections(userId string, segme
 		return err
 	}
 	confirmedNames := map[string]string{}
-	isOwnerByIdentityID := map[string]bool{}
+	isOwnerByIdentityId := map[string]bool{}
 	for _, identity := range identities {
 		confirmedNames[identity.ID] = identity.ConfirmedName
-		isOwnerByIdentityID[identity.ID] = identity.IsAccountOwner
+		isOwnerByIdentityId[identity.ID] = identity.IsAccountOwner
 	}
 	transcriptRuns := map[string]*models.RecordingTranscriptRun{}
-	recognizedByAttemptID := map[string]map[string]string{}
-	sentBlobIdsByAttemptID := map[string]map[string]bool{}
-	temporarySpeakersByRecordingID := map[string][]*recordingTemporarySpeakerModel{}
+	recognizedByAttemptId := map[string]map[string]string{}
+	sentBlobIdsByAttemptId := map[string]map[string]bool{}
+	temporarySpeakersByRecordingId := map[string][]*recordingTemporarySpeakerModel{}
 	correctionsByRecording := map[string][]*models.RecordingSpeakerCorrection{}
 	for _, segment := range segments {
 		if segment == nil {
@@ -37,17 +37,17 @@ func (self *transaction) ProjectRecordingSpeakerCorrections(userId string, segme
 		segment.AppliedSpeakerCorrectionID = ""
 		segment.TemporarySpeakerLabel = ""
 		segment.MergedTemporarySpeakerLabel = ""
-		recognized, isRead := recognizedByAttemptID[segment.RecordingTranscriptionAttemptID]
+		recognized, isRead := recognizedByAttemptId[segment.RecordingTranscriptionAttemptID]
 		if !isRead {
 			var err error
 			var sentBlobIds []string
 			if recognized, sentBlobIds, err = self.recognizedRecordingSpeakers(userId, segment.RecordingTranscriptionAttemptID, confirmedNames); err != nil {
 				return err
 			}
-			recognizedByAttemptID[segment.RecordingTranscriptionAttemptID] = recognized
-			sentBlobIdsByAttemptID[segment.RecordingTranscriptionAttemptID] = map[string]bool{}
+			recognizedByAttemptId[segment.RecordingTranscriptionAttemptID] = recognized
+			sentBlobIdsByAttemptId[segment.RecordingTranscriptionAttemptID] = map[string]bool{}
 			for _, sentBlobId := range sentBlobIds {
-				sentBlobIdsByAttemptID[segment.RecordingTranscriptionAttemptID][sentBlobId] = true
+				sentBlobIdsByAttemptId[segment.RecordingTranscriptionAttemptID][sentBlobId] = true
 			}
 		}
 		// A speaker the transcription named after a voice sample it was sent
@@ -56,7 +56,7 @@ func (self *transaction) ProjectRecordingSpeakerCorrections(userId string, segme
 			segment.EffectiveSpeakerIdentityID = identityId
 			segment.EffectiveSpeakerName = confirmedNames[identityId]
 			segment.IsRecognizedSpeaker = true
-			segment.IsAccountOwner = isOwnerByIdentityID[identityId]
+			segment.IsAccountOwner = isOwnerByIdentityId[identityId]
 		}
 		transcriptRun := transcriptRuns[segment.RecordingTranscriptRunID]
 		if transcriptRun == nil {
@@ -72,16 +72,16 @@ func (self *transaction) ProjectRecordingSpeakerCorrections(userId string, segme
 		// piece gave it, and the pieces it was sent to, under its own label.
 		// Once named, its identity takes over (sent under the name, a piece is
 		// recognized above; a piece sent before the naming is matched here).
-		temporarySpeakers, hasTemporarySpeakers := temporarySpeakersByRecordingID[transcriptRun.RecordingID]
+		temporarySpeakers, hasTemporarySpeakers := temporarySpeakersByRecordingId[transcriptRun.RecordingID]
 		if !hasTemporarySpeakers {
 			if err := self.tx.Where("recording_id = ?", transcriptRun.RecordingID).Order("created_at, id").Find(&temporarySpeakers).Error; err != nil {
 				return err
 			}
-			temporarySpeakersByRecordingID[transcriptRun.RecordingID] = temporarySpeakers
+			temporarySpeakersByRecordingId[transcriptRun.RecordingID] = temporarySpeakers
 		}
 		for _, temporarySpeaker := range temporarySpeakers {
 			isSourcePassage := segment.RecordingTranscriptionAttemptID == temporarySpeaker.SourceAttemptID && segment.LocalSpeakerID == temporarySpeaker.SourceLocalSpeakerID
-			isSentSample := temporarySpeaker.RecordingBlobID != nil && segment.LocalSpeakerID == temporarySpeaker.SpeakerLabel && sentBlobIdsByAttemptID[segment.RecordingTranscriptionAttemptID][*temporarySpeaker.RecordingBlobID]
+			isSentSample := temporarySpeaker.RecordingBlobID != nil && segment.LocalSpeakerID == temporarySpeaker.SpeakerLabel && sentBlobIdsByAttemptId[segment.RecordingTranscriptionAttemptID][*temporarySpeaker.RecordingBlobID]
 			if !isSourcePassage && !isSentSample {
 				continue
 			}
@@ -95,7 +95,7 @@ func (self *transaction) ProjectRecordingSpeakerCorrections(userId string, segme
 				segment.EffectiveSpeakerIdentityID = identityId
 				segment.EffectiveSpeakerName = confirmedNames[identityId]
 				segment.IsRecognizedSpeaker = true
-				segment.IsAccountOwner = isOwnerByIdentityID[identityId]
+				segment.IsAccountOwner = isOwnerByIdentityId[identityId]
 			} else {
 				segment.TemporarySpeakerLabel = shownSpeaker.SpeakerLabel
 				segment.EffectiveSpeakerName = shownSpeaker.SpeakerLabel
@@ -151,7 +151,7 @@ func (self *transaction) ProjectRecordingSpeakerCorrections(userId string, segme
 			segment.EffectiveSpeakerIdentityID = correction.SpeakerIdentityID
 			segment.EffectiveSpeakerName = confirmedNames[correction.SpeakerIdentityID]
 			segment.HasUserConfirmedSpeaker = true
-			segment.IsAccountOwner = isOwnerByIdentityID[correction.SpeakerIdentityID]
+			segment.IsAccountOwner = isOwnerByIdentityId[correction.SpeakerIdentityID]
 			segment.AppliedSpeakerCorrectionID = correction.ID
 		}
 	}

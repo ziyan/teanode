@@ -69,7 +69,7 @@ func TestTheRecordingSocketTranscribesALiveCaptureForItsOwner(t *testing.T) {
 		if err != nil {
 			t.Fatalf("CreateUser: %s", err)
 		}
-		grantMCPPermissions(t, tx, person, models.PermissionAgentUse)
+		grantMcpPermissions(t, tx, person, models.PermissionAgentUse)
 		created, err := tx.CreateAgent(&models.Agent{UserID: person.ID, Enabled: true, Name: "Bertie"})
 		if err != nil {
 			t.Fatalf("CreateAgent: %s", err)
@@ -99,16 +99,16 @@ func TestTheRecordingSocketTranscribesALiveCaptureForItsOwner(t *testing.T) {
 	// The provider: once audio arrives it says it heard one utterance at 500
 	// ms to 2,500 ms of the audio, with a control character in the words.
 	provider := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-		conn, err := (&websocket.Upgrader{}).Upgrade(writer, request, nil)
+		connection, err := (&websocket.Upgrader{}).Upgrade(writer, request, nil)
 		if err != nil {
 			return
 		}
-		defer func() { _ = conn.Close() }()
+		defer func() { _ = connection.Close() }()
 		var configured map[string]any
-		_ = conn.ReadJSON(&configured)
-		_ = conn.WriteJSON(map[string]any{"type": "session.updated"})
+		_ = connection.ReadJSON(&configured)
+		_ = connection.WriteJSON(map[string]any{"type": "session.updated"})
 		var appended map[string]any
-		if err := conn.ReadJSON(&appended); err != nil || appended["type"] != "input_audio_buffer.append" {
+		if err := connection.ReadJSON(&appended); err != nil || appended["type"] != "input_audio_buffer.append" {
 			return
 		}
 		for _, event := range []map[string]any{
@@ -117,13 +117,13 @@ func TestTheRecordingSocketTranscribesALiveCaptureForItsOwner(t *testing.T) {
 			{"type": "input_audio_buffer.committed", "item_id": "u1"},
 			{"type": "conversation.item.input_audio_transcription.completed", "item_id": "u1", "transcript": " Shall we begin?\x07 ", "usage": map[string]any{"input_tokens": 40, "output_tokens": 9}},
 		} {
-			_ = conn.WriteJSON(event)
+			_ = connection.WriteJSON(event)
 		}
 		// Keep reading until the server hangs up, so audio still on its way
 		// never meets a closed socket.
 		for {
 			var ignored map[string]any
-			if err := conn.ReadJSON(&ignored); err != nil {
+			if err := connection.ReadJSON(&ignored); err != nil {
 				return
 			}
 		}
@@ -161,14 +161,14 @@ func TestTheRecordingSocketTranscribesALiveCaptureForItsOwner(t *testing.T) {
 	}
 	refusal := func(server *httptest.Server, recordingId string, isSignedIn bool) string {
 		t.Helper()
-		conn, _, err := dial(server, recordingId, isSignedIn)
+		connection, _, err := dial(server, recordingId, isSignedIn)
 		if err != nil {
 			return "no socket: " + err.Error()
 		}
-		defer func() { _ = conn.Close() }()
-		_ = conn.WriteJSON(map[string]any{"voiceEvent": "hello", "streamStartMS": 0})
+		defer func() { _ = connection.Close() }()
+		_ = connection.WriteJSON(map[string]any{"voiceEvent": "hello", "streamStartMS": 0})
 		var said voice.Event
-		if err := conn.ReadJSON(&said); err != nil {
+		if err := connection.ReadJSON(&said); err != nil {
 			return "closed: " + err.Error()
 		}
 		return said.VoiceEvent + ": " + said.ErrorMessage
@@ -182,34 +182,34 @@ func TestTheRecordingSocketTranscribesALiveCaptureForItsOwner(t *testing.T) {
 	if said := refusal(server, captureId, false); !strings.Contains(said, "refused: sign in first") {
 		t.Fatalf("not signed in: %s", said)
 	}
-	if said := refusal(server, strangersId, true); !strings.Contains(said, "refused: that recording was not found") {
+	if said := refusal(server, strangersId, true); said != "refused: that recording was not found" {
 		t.Fatalf("somebody else's recording: %s", said)
 	}
-	if said := refusal(server, stoppedId, true); !strings.Contains(said, "refused: that recording is not being captured") {
+	if said := refusal(server, stoppedId, true); said != "refused: that recording is not being captured" {
 		t.Fatalf("a stopped capture: %s", said)
 	}
 
-	conn, _, err := dial(server, captureId, true)
+	connection, _, err := dial(server, captureId, true)
 	if err != nil {
 		t.Fatalf("Dial: %s", err)
 	}
-	defer func() { _ = conn.Close() }()
-	_ = conn.WriteJSON(map[string]any{"voiceEvent": "hello", "streamStartMS": 60000})
+	defer func() { _ = connection.Close() }()
+	_ = connection.WriteJSON(map[string]any{"voiceEvent": "hello", "streamStartMS": 60000})
 	var ready voice.Event
-	if err := conn.ReadJSON(&ready); err != nil || ready.VoiceEvent != voice.EventReady {
+	if err := connection.ReadJSON(&ready); err != nil || ready.VoiceEvent != voice.EventReady {
 		t.Fatalf("ready: %+v %v", ready, err)
 	}
 	// A frame past the limit ends the stream; ordinary ones, a second each, do not.
 	for second := 0; second < 3; second++ {
-		if err := conn.WriteMessage(websocket.BinaryMessage, make([]byte, 2*voice.SampleRate)); err != nil {
+		if err := connection.WriteMessage(websocket.BinaryMessage, make([]byte, 2*voice.SampleRate)); err != nil {
 			t.Fatalf("audio: %s", err)
 		}
 	}
 	var final voice.Event
 	for index := 0; index < 3; index++ {
-		_ = conn.SetReadDeadline(time.Now().Add(5 * time.Second))
+		_ = connection.SetReadDeadline(time.Now().Add(5 * time.Second))
 		var said voice.Event
-		if err := conn.ReadJSON(&said); err != nil {
+		if err := connection.ReadJSON(&said); err != nil {
 			t.Fatalf("heard %d events, then %s", index, err)
 		}
 		final = said
@@ -217,7 +217,7 @@ func TestTheRecordingSocketTranscribesALiveCaptureForItsOwner(t *testing.T) {
 	if final.VoiceEvent != voice.EventTranscriptFinal || final.TranscriptText != "Shall we begin?" || final.UtteranceStartMS != 60500 || final.UtteranceEndMS != 62500 {
 		t.Fatalf("on the recording's timeline: %+v", final)
 	}
-	_ = conn.WriteJSON(map[string]any{"voiceEvent": "stop"})
+	_ = connection.WriteJSON(map[string]any{"voiceEvent": "stop"})
 
 	deadline := time.Now().Add(5 * time.Second)
 	for {

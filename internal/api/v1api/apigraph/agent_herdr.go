@@ -85,6 +85,17 @@ type AgentHerdrMutation interface {
 	// sits there sees it. Needs agent:use.
 	FocusAgentHerdrSession(ctx context.Context, arguments FocusAgentHerdrSessionArguments) (*AgentHerdrSessionView, error)
 
+	// Stop the turn a session works on, as Escape at its keyboard does.
+	// Refused when it does not work. Needs agent:use.
+	InterruptAgentHerdrSession(ctx context.Context, arguments InterruptAgentHerdrSessionArguments) (*AgentHerdrSessionView, error)
+
+	// Press keys in a session's pane, in order and whatever it is doing: esc,
+	// enter, tab, shift+tab, up, down, left, right, space, backspace, f1 to
+	// f12, a single character, or one with ctrl+, alt+ or shift+. Answers the
+	// screen as it is after them. A key that is not known is refused before any
+	// is pressed. Needs agent:use.
+	PressAgentHerdrKeys(ctx context.Context, arguments PressAgentHerdrKeysArguments) (*AgentHerdrScreenView, error)
+
 	// End a session's coding agent and close its pane. Refused while it
 	// works. Needs agent:use.
 	CloseAgentHerdrSession(ctx context.Context, arguments CloseAgentHerdrSessionArguments) (*AgentHerdrSessionView, error)
@@ -213,6 +224,21 @@ type FocusAgentHerdrSessionArguments struct {
 	PaneID   string `json:"paneId"`
 }
 
+// InterruptAgentHerdrSessionArguments name a session.
+type InterruptAgentHerdrSessionArguments struct {
+	ExpectedTurnID string `json:"expectedTurnId" graphapi:"nullable"`
+	Computer       string `json:"computer" graphapi:"nullable"`
+	PaneID         string `json:"paneId"`
+}
+
+// PressAgentHerdrKeysArguments are the keys and the session they go to.
+type PressAgentHerdrKeysArguments struct {
+	Computer        string   `json:"computer" graphapi:"nullable"`
+	PaneID          string   `json:"paneId"`
+	KeyNames        []string `json:"keyNames"`
+	ShouldKeepColor bool     `json:"shouldKeepColor" graphapi:"nullable"`
+}
+
 // CloseAgentHerdrSessionArguments name a session.
 type CloseAgentHerdrSessionArguments struct {
 	Computer string `json:"computer" graphapi:"nullable"`
@@ -259,6 +285,7 @@ type AgentHerdrSessionView struct {
 	TabNumber       int    `json:"tabNumber"`
 	IsTabFocused    bool   `json:"isTabFocused"`
 	CodingAgentKind string `json:"codingAgentKind"`
+	CurrentTurnID   string `json:"currentTurnId"`
 	CodingSessionID string `json:"codingSessionId"`
 	// HerdrSessionState is idle, working, asking or unknown, as the
 	// program decided it; HerdrAgentStatus is what herdr itself said.
@@ -664,6 +691,38 @@ func (self *graph) FocusAgentHerdrSession(ctx context.Context, arguments FocusAg
 	return herdrSessionView(focused.ComputerName, focused.HerdrSession), nil
 }
 
+func (self *graph) InterruptAgentHerdrSession(ctx context.Context, arguments InterruptAgentHerdrSessionArguments) (*AgentHerdrSessionView, error) {
+	_, found, err := self.requireAgentPerson(ctx)
+	if err != nil {
+		return nil, err
+	}
+	worker := self.agentWorker()
+	if worker == nil {
+		return nil, agent.ErrUnavailable
+	}
+	interrupted, err := worker.InterruptHerdrSession(ctx, found.ID, arguments.Computer, arguments.PaneID, arguments.ExpectedTurnID)
+	if err != nil {
+		return nil, err
+	}
+	return herdrSessionView(interrupted.ComputerName, interrupted.HerdrSession), nil
+}
+
+func (self *graph) PressAgentHerdrKeys(ctx context.Context, arguments PressAgentHerdrKeysArguments) (*AgentHerdrScreenView, error) {
+	_, found, err := self.requireAgentPerson(ctx)
+	if err != nil {
+		return nil, err
+	}
+	worker := self.agentWorker()
+	if worker == nil {
+		return nil, agent.ErrUnavailable
+	}
+	screen, err := worker.PressHerdrKeys(ctx, found.ID, arguments.Computer, arguments.PaneID, arguments.KeyNames, arguments.ShouldKeepColor)
+	if err != nil {
+		return nil, err
+	}
+	return &AgentHerdrScreenView{HerdrSession: herdrSessionView(screen.ComputerName, screen.HerdrSession), ScreenText: screen.ScreenText}, nil
+}
+
 func (self *graph) CloseAgentHerdrSession(ctx context.Context, arguments CloseAgentHerdrSessionArguments) (*AgentHerdrSessionView, error) {
 	_, found, err := self.requireAgentPerson(ctx)
 	if err != nil {
@@ -711,7 +770,7 @@ func herdrSessionView(computerName string, session *computer.HerdrSession) *Agen
 		Computer: computerName, PaneID: session.PaneID, PaneName: session.PaneName,
 		OpenPlacement: session.OpenPlacement, WorkspaceID: session.WorkspaceID, WorkspaceLabel: session.WorkspaceLabel, WorkspaceNumber: session.WorkspaceNumber,
 		TabID: session.TabID, TabLabel: session.TabLabel, TabNumber: session.TabNumber, IsTabFocused: session.IsTabFocused,
-		CodingAgentKind: session.CodingAgentKind, CodingSessionID: session.CodingSessionID,
+		CodingAgentKind: session.CodingAgentKind, CodingSessionID: session.CodingSessionID, CurrentTurnID: session.CurrentTurnID,
 		HerdrSessionState: session.HerdrSessionState, HerdrAgentStatus: session.HerdrAgentStatus, PaneTitle: session.PaneTitle,
 		WorkingDirectory: session.WorkingDirectory, TranscriptPath: session.TranscriptPath, IsWatched: session.IsWatched,
 		SuggestedText: session.SuggestedText,

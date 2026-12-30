@@ -47,10 +47,10 @@ func runAskUser(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 		return nil, err
 	}
 	if strings.TrimSpace(arguments.Question) == "" {
-		return nil, fmt.Errorf("ask something")
+		return nil, fmt.Errorf("askuser: ask something")
 	}
 	if !run.CanAsk() || run.Surface() == "mail" || run.Surface() == "schedule" || run.Surface() == "research" {
-		return nil, fmt.Errorf("nobody is present to answer; state your assumption and go on, or say in the answer what you would have asked")
+		return nil, fmt.Errorf("askuser: nobody is present to answer; state your assumption and go on, or say in the answer what you would have asked")
 	}
 	answer, err := run.Ask(ctx, call.ID, arguments.Question, arguments.Choices)
 	if errors.Is(err, tools.ErrLeftOpen) {

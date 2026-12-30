@@ -139,9 +139,11 @@ func TestAScriptedHeadlessPageIsNotFilled(test *testing.T) {
 	}
 	// The sign-in page opened again is a new document of the same site, which
 	// the script may have left things on.
-	chrome.mutex.Lock()
-	chrome.loader = "loader-2"
-	chrome.mutex.Unlock()
+	func() {
+		chrome.mutex.Lock()
+		defer chrome.mutex.Unlock()
+		chrome.loader = "loader-2"
+	}()
 	mustRefuse(test, run, fillLogin(found.grantedLogin), devtools.ScriptedSiteWords)
 	// A fresh browser is filled, and a script on it marks its site again.
 	if _, err := browse(run, `{"action":"reset"}`); err != nil {

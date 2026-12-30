@@ -259,9 +259,11 @@ func TestAskingOtherPeoplesAgentsFromTheCommandLine(test *testing.T) {
 		_, _ = body.ReadFrom(request.Body)
 		response.Header().Set("Content-Type", "application/json")
 		if strings.Contains(body.String(), "AskAgent(") {
-			lock.Lock()
-			asked = body.String()
-			lock.Unlock()
+			func() {
+				lock.Lock()
+				defer lock.Unlock()
+				asked = body.String()
+			}()
 			_, _ = response.Write([]byte(`{"data":{"AskAgent":{"runId":"","conversationId":"c1"}}}`))
 			return
 		}
@@ -284,15 +286,20 @@ func TestAskingOtherPeoplesAgentsFromTheCommandLine(test *testing.T) {
 	if err := run("--address", "Maria", "--address", "agent-alice", "--address", "maria", "what time is it?"); err != nil {
 		test.Fatal(err)
 	}
-	lock.Lock()
-	sent := asked
-	lock.Unlock()
+	var sent string
+	func() {
+		lock.Lock()
+		defer lock.Unlock()
+		sent = asked
+	}()
 	if !strings.Contains(sent, `"addressedAgentIds":["agent-maria","agent-alice"]`) {
 		test.Errorf("the agents were sent as %s", sent)
 	}
-	lock.Lock()
-	asked = ""
-	lock.Unlock()
+	func() {
+		lock.Lock()
+		defer lock.Unlock()
+		asked = ""
+	}()
 	// Dana has no agent to ask here, and nobody is called Zed.
 	for _, name := range []string{"dana", "zed"} {
 		err := run("--address", name, "hello")
@@ -321,9 +328,11 @@ func TestSayingSomethingInAChatFromTheCommandLine(test *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
 		body := new(bytes.Buffer)
 		_, _ = body.ReadFrom(request.Body)
-		lock.Lock()
-		asked = append(asked, body.String())
-		lock.Unlock()
+		func() {
+			lock.Lock()
+			defer lock.Unlock()
+			asked = append(asked, body.String())
+		}()
 		response.Header().Set("Content-Type", "application/json")
 		if strings.Contains(body.String(), "SayInChatAsAgent(") {
 			_, _ = response.Write([]byte(`{"data":{"SayInChatAsAgent":{"id":"m2","content":"noted","authorName":"Agent"}}}`))
@@ -348,9 +357,12 @@ func TestSayingSomethingInAChatFromTheCommandLine(test *testing.T) {
 	if err != nil {
 		test.Fatal(err)
 	}
-	lock.Lock()
-	sent := asked[0]
-	lock.Unlock()
+	var sent string
+	func() {
+		lock.Lock()
+		defer lock.Unlock()
+		sent = asked[0]
+	}()
 	if !strings.Contains(sent, "SayInChat(") || !strings.Contains(sent, `"message":"@Maria on my way"`) || !strings.Contains(sent, `"replyToMessageId":"m0"`) {
 		test.Errorf("the server was asked %s", sent)
 	}

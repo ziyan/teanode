@@ -46,22 +46,22 @@ func fakeServer(t *testing.T, credential string, streaming bool) *httptest.Serve
 			writer.Header().Set("Mcp-Session-Id", "session-1")
 			result = map[string]any{"protocolVersion": ProtocolVersion, "serverInfo": map[string]any{"name": "tracker", "version": "1.0"}}
 		case "tools/list":
-			var params struct {
+			var parameters struct {
 				Cursor string `json:"cursor"`
 			}
-			_ = json.Unmarshal(message.Params, &params)
-			if params.Cursor == "" {
+			_ = json.Unmarshal(message.Parameters, &parameters)
+			if parameters.Cursor == "" {
 				result = map[string]any{"tools": []map[string]any{{"name": "track", "description": "Track a parcel.", "inputSchema": map[string]any{"type": "object", "properties": map[string]any{"number": map[string]any{"type": "string"}}}}}, "nextCursor": "page2"}
 			} else {
 				result = map[string]any{"tools": []map[string]any{{"name": "cancel", "description": "Cancel a shipment.", "inputSchema": map[string]any{"type": "object"}}}}
 			}
 		case "tools/call":
-			var params struct {
+			var parameters struct {
 				Name      string          `json:"name"`
 				Arguments json.RawMessage `json:"arguments"`
 			}
-			_ = json.Unmarshal(message.Params, &params)
-			result = map[string]any{"content": []map[string]any{{"type": "text", "text": "parcel " + string(params.Arguments) + " is in transit"}}}
+			_ = json.Unmarshal(message.Parameters, &parameters)
+			result = map[string]any{"content": []map[string]any{{"type": "text", "text": "parcel " + string(parameters.Arguments) + " is in transit"}}}
 		default:
 			response := Response{JSONRPC: "2.0", ID: message.ID, Error: &Error{Code: -32601, Message: "no such method"}}
 			_ = json.NewEncoder(writer).Encode(response)
@@ -151,7 +151,7 @@ func serveStdio() {
 		case "tools/list":
 			result = map[string]any{"tools": []map[string]any{{"name": "echo", "description": "Echo.", "inputSchema": map[string]any{"type": "object"}}}}
 		case "tools/call":
-			result = map[string]any{"content": []map[string]any{{"type": "text", "text": "echo: " + string(message.Params)}}}
+			result = map[string]any{"content": []map[string]any{{"type": "text", "text": "echo: " + string(message.Parameters)}}}
 		}
 		encoded, _ := json.Marshal(Response{JSONRPC: "2.0", ID: message.ID, Result: mustMarshal(result)})
 		fmt.Println(string(encoded))

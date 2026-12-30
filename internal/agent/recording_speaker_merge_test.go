@@ -4,7 +4,6 @@ import (
 	"slices"
 	"strconv"
 	"testing"
-	"time"
 
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
@@ -55,12 +54,7 @@ func fiveVoiceCapture(test *testing.T, fixture *liveRecordingFixture) []string {
 // finished piece starts in the background is over, so a test sees one at a time.
 func (self *liveRecordingFixture) curate() {
 	self.test.Helper()
-	for range 600 {
-		if _, isRunning := recordingCurationInFlight.Load(recordingCurationKey{Worker: self.worker, RecordingID: self.source.ID}); !isRunning {
-			break
-		}
-		time.Sleep(20 * time.Millisecond)
-	}
+	self.worker.Wait()
 	if err := self.worker.CurateRecordingSpeakers(self.test.Context(), self.userId, self.source.ID); err != nil {
 		self.test.Fatal(err)
 	}
@@ -83,9 +77,9 @@ func TestANewLabelOfAnEarlierVoiceIsMergedIntoIt(test *testing.T) {
 	if len(unsent) != 2 {
 		test.Fatal("two samples should have been left out of the fourth piece", unsent)
 	}
-	fixture.provider.checkAnswer = func(request fakeTranscriptionRequest) []fakeTranscriptionSegment {
+	fixture.provider.setMergeCheckAnswer(func(request fakeTranscriptionRequest) []fakeTranscriptionSegment {
 		return []fakeTranscriptionSegment{{SpeakerLabel: unsent[0], StartMS: 100, EndMS: request.AudioDurationMS - 100, Text: "A voice."}}
-	}
+	})
 	fixture.curate()
 	checks := fixture.provider.mergeCheckRequests()
 	if len(checks) != 1 {
@@ -116,11 +110,11 @@ func TestANewLabelOfAnEarlierVoiceIsMergedIntoIt(test *testing.T) {
 		test.Fatal("a checked label was asked about again")
 	}
 	// The provider answers with the samples it is sent, so no new label is made.
-	fixture.provider.answer = func(requestIndex int, request fakeTranscriptionRequest) []fakeTranscriptionSegment {
+	fixture.provider.setDiarizedAnswer(func(requestIndex int, request fakeTranscriptionRequest) []fakeTranscriptionSegment {
 		names := slices.Clone(request.KnownSpeakerNames)
 		slices.Sort(names)
 		return []fakeTranscriptionSegment{{SpeakerLabel: names[0], StartMS: 200, EndMS: 4200, Text: "The first voice."}, {SpeakerLabel: names[1], StartMS: 4300, EndMS: 7400, Text: "The second voice."}}
-	}
+	})
 	fixture.transcribe(fixture.addPiece(8000, 0))
 	if sent := fixture.provider.requestAt(fixture.provider.requestCount() - 1).KnownSpeakerNames; slices.Contains(sent, "Speaker 7") {
 		test.Fatal("a merged label's sample was sent again", sent)
@@ -181,14 +175,16 @@ func TestAnswersThatAreNotOneEarlierLabelDoNotMerge(test *testing.T) {
 			fixture := newLiveRecordingFixture(test)
 			unsent := fiveVoiceCapture(test, fixture)
 			// The capture may still be asking the provider.
-			fixture.provider.lock.Lock()
-			fixture.provider.checkStatus = scenario.status
-			if scenario.answer != nil {
-				fixture.provider.checkAnswer = func(request fakeTranscriptionRequest) []fakeTranscriptionSegment {
-					return scenario.answer(unsent, request)
+			func() {
+				fixture.provider.lock.Lock()
+				defer fixture.provider.lock.Unlock()
+				fixture.provider.checkStatus = scenario.status
+				if scenario.answer != nil {
+					fixture.provider.checkAnswer = func(request fakeTranscriptionRequest) []fakeTranscriptionSegment {
+						return scenario.answer(unsent, request)
+					}
 				}
-			}
-			fixture.provider.lock.Unlock()
+			}()
 			fixture.curate()
 			fixture.curate()
 			if len(fixture.provider.mergeCheckRequests()) != 1 {
@@ -253,20 +249,20 @@ func TestALabelFromAnOlderPieceIsStillAskedAbout(test *testing.T) {
 	}
 	// Later pieces, answered with the samples they are sent, make no new
 	// label and push the label's piece out of the latest transcripts.
-	fixture.provider.answer = func(requestIndex int, request fakeTranscriptionRequest) []fakeTranscriptionSegment {
+	fixture.provider.setDiarizedAnswer(func(requestIndex int, request fakeTranscriptionRequest) []fakeTranscriptionSegment {
 		names := slices.Clone(request.KnownSpeakerNames)
 		slices.Sort(names)
 		return []fakeTranscriptionSegment{{SpeakerLabel: names[0], StartMS: 200, EndMS: 4200, Text: "The first voice."}, {SpeakerLabel: names[1], StartMS: 4300, EndMS: 7400, Text: "The second voice."}}
-	}
+	})
 	for range recordingTemporaryCurationRuns {
 		fixture.transcribe(fixture.addPiece(8000, 0))
 		fixture.curate()
 	}
 	// As if it had never been asked.
 	dbtest.Exec(test, fixture.database, `UPDATE recording_temporary_speaker SET merge_checked_at = NULL WHERE speaker_label = 'Speaker 7'`)
-	fixture.provider.checkAnswer = func(request fakeTranscriptionRequest) []fakeTranscriptionSegment {
+	fixture.provider.setMergeCheckAnswer(func(request fakeTranscriptionRequest) []fakeTranscriptionSegment {
 		return []fakeTranscriptionSegment{{SpeakerLabel: unsent[0], StartMS: 100, EndMS: request.AudioDurationMS - 100, Text: "A voice."}}
-	}
+	})
 	fixture.curate()
 	if len(fixture.provider.mergeCheckRequests()) != 2 {
 		test.Fatal("the label from an older piece was not asked about", len(fixture.provider.mergeCheckRequests()))

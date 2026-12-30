@@ -258,16 +258,18 @@ func TestTheHeadlessPageTurnsTheNetworkLogOffBeforeTheFirstValueAndRefusesPictur
 		test.Fatal(err)
 	}
 	disabledAt, firstFillAt := -1, -1
-	chrome.mutex.Lock()
-	for index, command := range chrome.commands {
-		if command.method == "Network.disable" && disabledAt < 0 {
-			disabledAt = index
+	func() {
+		chrome.mutex.Lock()
+		defer chrome.mutex.Unlock()
+		for index, command := range chrome.commands {
+			if command.method == "Network.disable" && disabledAt < 0 {
+				disabledAt = index
+			}
+			if command.method == "Runtime.evaluate" && strings.Contains(command.parameters, "isFilled") && firstFillAt < 0 {
+				firstFillAt = index
+			}
 		}
-		if command.method == "Runtime.evaluate" && strings.Contains(command.parameters, "isFilled") && firstFillAt < 0 {
-			firstFillAt = index
-		}
-	}
-	chrome.mutex.Unlock()
+	}()
 	if disabledAt < 0 || firstFillAt < 0 || disabledAt > firstFillAt {
 		test.Fatalf("Network.disable at %d, the first fill at %d", disabledAt, firstFillAt)
 	}
@@ -581,7 +583,7 @@ func TestALockedTabRefusesCopyPasteAndDragCommands(test *testing.T) {
 // can match the start of a field's value that the page mirrors into its
 // markup), so a locked page, in either browser and also inside steps, is acted
 // on by ref alone, and waiting for a selector is refused.
-func TestALockedPageIsActedOnByRefAndNeverBySelector(test *testing.T) {
+func TestALockedPageIsActedOnByReferenceAndNeverBySelector(test *testing.T) {
 	found := newWorld(test)
 	tabRun := found.filledTab(test)
 	headlessRun, chrome := found.headlessRun(test, shopAddress)
@@ -646,17 +648,21 @@ func TestTheHeadlessPageIsLockedAgainWhenTheFilledDocumentIsBackBeforeAnyEvent(t
 	}
 	mustRefuse(test, run, `{"action":"evaluate","expression":"1"}`, lockedWords)
 	// The page moves on to a new document: unlocked.
-	chrome.mutex.Lock()
-	chrome.loader = "loader-2"
-	chrome.mutex.Unlock()
+	func() {
+		chrome.mutex.Lock()
+		defer chrome.mutex.Unlock()
+		chrome.loader = "loader-2"
+	}()
 	run.page.Filled().Committed("", devtools.Commit{DocumentID: "loader-2", Address: "https://shop.example.test/account", Count: 50})
 	if _, err := browse(run, `{"action":"evaluate","expression":"1"}`); err != nil {
 		test.Fatalf("a script on the new document: %s", err)
 	}
 	// The browser goes back to the filled document, with no event yet.
-	chrome.mutex.Lock()
-	chrome.loader = "loader-1"
-	chrome.mutex.Unlock()
+	func() {
+		chrome.mutex.Lock()
+		defer chrome.mutex.Unlock()
+		chrome.loader = "loader-1"
+	}()
 	for _, arguments := range []string{
 		`{"action":"evaluate","expression":"1"}`,
 		`{"action":"screenshot"}`,
@@ -676,9 +682,11 @@ func TestTheHeadlessPageIsLockedAgainWhenTheFilledDocumentIsBackBeforeAnyEvent(t
 	}
 	// When the browser does not say which document it shows, a command that
 	// could read the page is not run, and one that cannot is.
-	chrome.mutex.Lock()
-	chrome.failFrameTree = true
-	chrome.mutex.Unlock()
+	func() {
+		chrome.mutex.Lock()
+		defer chrome.mutex.Unlock()
+		chrome.failFrameTree = true
+	}()
 	run.page.Filled().Committed("", devtools.Commit{DocumentID: "loader-3", Address: "https://shop.example.test/other", Count: 51})
 	mustRefuse(test, run, `{"action":"evaluate","expression":"1"}`, documentUnknownWords)
 	if _, err := browse(run, `{"action":"hover","ref":2}`); err != nil {

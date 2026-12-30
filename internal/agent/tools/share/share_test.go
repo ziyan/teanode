@@ -50,8 +50,8 @@ var pixel = []byte{0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d
 
 type fakeComputer struct{}
 
-func (self *fakeComputer) Ask(_ context.Context, action string, args any, _ time.Duration) (json.RawMessage, error) {
-	encoded, _ := json.Marshal(args)
+func (self *fakeComputer) Ask(_ context.Context, action string, arguments any, _ time.Duration) (json.RawMessage, error) {
+	encoded, _ := json.Marshal(arguments)
 	if action != "filesystem" || !strings.Contains(string(encoded), `"action":"fetch"`) {
 		return nil, nil
 	}
@@ -145,10 +145,7 @@ func TestShareFileHandsOverAndLooks(t *testing.T) {
 		t.Fatal("an unknown attachment is an error")
 	}
 
-	// A file of another conversation of the same agent is not this
-	// conversation's to hand over: the ids of files in other
-	// conversations are readable, and a turn here can be started by
-	// somebody else in a linked group chat.
+	// Knowing another conversation's file ID does not grant access.
 	var elsewhere *models.AgentAttachment
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
 		other, err := tx.CreateAgentConversation(&models.AgentConversation{AgentID: run.agent.ID, Kind: models.AgentConversationNamed, Title: "Elsewhere", LastAt: time.Now()})

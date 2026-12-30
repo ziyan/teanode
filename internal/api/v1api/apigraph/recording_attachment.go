@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"fmt"
 	"io"
 	"strings"
 
@@ -12,6 +11,7 @@ import (
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/recording"
 	"github.com/ziyan/teanode/internal/storage"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // RecordingAttachmentMutation copies explicitly delivered account-owned evidence.
@@ -58,11 +58,11 @@ func (self *graph) ImportRecordingAttachment(ctx context.Context, arguments Impo
 	if strings.HasPrefix(attachment.ContentType, "video/") {
 		origin = models.RecordingOriginVideoImport
 	} else if !strings.HasPrefix(attachment.ContentType, "audio/") {
-		return nil, fmt.Errorf("attach an audio or video file")
+		return nil, errorprefix.Errorf("apigraph: attach an audio or video file")
 	}
 	files, isStreaming := self.storage.(storage.StreamFiles)
 	if !isStreaming {
-		return nil, fmt.Errorf("recording storage is unavailable")
+		return nil, errorprefix.Errorf("apigraph: recording storage is unavailable")
 	}
 	stream, err := files.OpenFileRange(ctx, attachment.ID, 0, attachment.Size)
 	if err != nil {
@@ -75,7 +75,7 @@ func (self *graph) ImportRecordingAttachment(ctx context.Context, arguments Impo
 		return nil, copyError
 	}
 	if copiedBytes != attachment.Size {
-		return nil, fmt.Errorf("attachment size does not match its stored bytes")
+		return nil, errorprefix.Errorf("apigraph: attachment size does not match its stored bytes")
 	}
 	var source *models.Recording
 	var media *models.RecordingMedia
@@ -121,7 +121,7 @@ func (self *graph) ImportRecordingAttachment(ctx context.Context, arguments Impo
 			return nil, readError
 		}
 		if int64(len(partBytes)) != partSizeBytes {
-			return nil, fmt.Errorf("attachment part is incomplete")
+			return nil, errorprefix.Errorf("apigraph: attachment part is incomplete")
 		}
 		partDigest := sha256.Sum256(partBytes)
 		if _, err := store.PutPart(ctx, owner.ID, media.ID, partIndex, hex.EncodeToString(partDigest[:]), partBytes); err != nil {

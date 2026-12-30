@@ -33,7 +33,7 @@ const (
 
 // ErrNotEmoji is what Split answers for text with anything in it that is
 // not an emoji: a letter, a symbol drawn as text, a stray joiner.
-var ErrNotEmoji = errors.New("not an emoji")
+var ErrNotEmoji = errors.New("emoji: not an emoji")
 
 // Split is the emoji the text is made of, in order, or ErrNotEmoji when
 // any part of it is not one. Empty text is no emoji and no error.

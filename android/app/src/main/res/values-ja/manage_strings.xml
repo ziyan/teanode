@@ -60,7 +60,6 @@
     <string name="manage_feature_ask">エージェントとの会話</string>
     <string name="manage_feature_auto_reply">本人に代わってメールに返信</string>
     <string name="manage_feature_browser">ブラウザ</string>
-    <string name="manage_feature_chat_apps">チャットアプリ：本人の Telegram または Discord ボット</string>
     <string name="manage_feature_computer">`teanode computer` で接続した本人のコンピューター</string>
     <string name="manage_feature_connected_servers">接続済みサーバー</string>
     <string name="manage_feature_draft_replies">求めに応じた返信の下書き</string>

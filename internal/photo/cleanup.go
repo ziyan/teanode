@@ -3,11 +3,11 @@ package photo
 import (
 	"context"
 	"errors"
-	"fmt"
 	"time"
 
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // Cleanup deletes what the library no longer needs, at most batchSize of
@@ -214,7 +214,7 @@ func (self *Store) AccountObjects(ctx context.Context, userId string) ([]string,
 			photoIds, err = transaction.ListPhotoIDsOfAccount(userId, afterPhotoId, accountObjectPageSize)
 			return err
 		}); err != nil {
-			return nil, fmt.Errorf("cannot list the photos of account %s: %w", userId, err)
+			return nil, errorprefix.Errorf("photo: cannot list the photos of account %s: %w", userId, err)
 		}
 		for _, photoId := range photoIds {
 			for _, photoPreviewSize := range []models.PhotoPreviewSize{models.PhotoPreviewSmall, models.PhotoPreviewLarge, models.PhotoPreviewVideo} {
@@ -244,7 +244,7 @@ func (self *Store) AccountObjects(ctx context.Context, userId string) ([]string,
 			}
 			return nil
 		}); err != nil {
-			return nil, fmt.Errorf("cannot list the uploads of account %s: %w", userId, err)
+			return nil, errorprefix.Errorf("photo: cannot list the uploads of account %s: %w", userId, err)
 		}
 		for _, upload := range uploads {
 			for partIndex := 0; partIndex <= partCounts[upload.ID]; partIndex++ {

@@ -12,9 +12,9 @@ func TestFormat(t *testing.T) {
 		test := test
 		t.Run(test.value, func(t *testing.T) {
 			t.Parallel()
-			v := authres.Format(test.identifier, test.results)
-			if v != test.value {
-				t.Errorf("Expected formatted header field to be \n%q\n but got \n%q", test.value, v)
+			formattedValue := authres.Format(test.identifier, test.results)
+			if formattedValue != test.value {
+				t.Errorf("Expected formatted header field to be \n%q\n but got \n%q", test.value, formattedValue)
 			}
 		})
 	}

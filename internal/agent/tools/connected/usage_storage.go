@@ -81,7 +81,7 @@ func runStorageUsage(ctx context.Context, arguments usageRequest, variables map[
 	run := tools.MustRun(ctx)
 	by := strings.TrimSpace(arguments.By)
 	if by != "" && by != "area" && by != "kind" && by != "person" {
-		return nil, fmt.Errorf("by for storage is area, kind or person")
+		return nil, fmt.Errorf("connected: by for storage is area, kind or person")
 	}
 	if by == "" {
 		variables["by"] = "area"
@@ -91,7 +91,7 @@ func runStorageUsage(ctx context.Context, arguments usageRequest, variables map[
 		return nil, err
 	}
 	if answer.StorageUsage == nil {
-		return nil, fmt.Errorf("the server did not answer with its storage")
+		return nil, fmt.Errorf("connected: the server did not answer with its storage")
 	}
 	return tools.JSONResult(describeStorage(answer.StorageUsage, strings.EqualFold(strings.TrimSpace(arguments.Part), "history"), arguments.Offset))
 }

@@ -66,9 +66,11 @@ func digestSplitProvider(most int) (*httptest.Server, func() []digestSplitCall) 
 		for _, message := range body.Messages {
 			shown += strings.Count(fmt.Sprint(message["content"]), digestSplitMarker)
 		}
-		mutex.Lock()
-		calls = append(calls, digestSplitCall{documents: shown, refused: shown > most})
-		mutex.Unlock()
+		func() {
+			mutex.Lock()
+			defer mutex.Unlock()
+			calls = append(calls, digestSplitCall{documents: shown, refused: shown > most})
+		}()
 		if shown > most {
 			writer.WriteHeader(http.StatusBadRequest)
 			_, _ = writer.Write([]byte(`{"error":{"message":"the request (33012 tokens) exceeds the available context size (32768 tokens)"}}`))
@@ -95,21 +97,21 @@ func digestSplitProvider(most int) (*httptest.Server, func() []digestSplitCall) 
 
 // digestSplitWorld is an agent whose one model is the given provider, the
 // person who owns it, and a run to read in.
-func digestSplitWorld(t *testing.T, database db.Database, providerURL string) (*Agent, *Run) {
+func digestSplitWorld(t *testing.T, database db.Database, providerUrl string) (*Agent, *Run) {
 	t.Helper()
-	return digestSplitWorldWith(t, database, providerURL, nil)
+	return digestSplitWorldWith(t, database, providerUrl, nil)
 }
 
 // digestSplitWorldWith is digestSplitWorld with the configuration changed
 // before the models are opened, for a test that assigns another model.
-func digestSplitWorldWith(t *testing.T, database db.Database, providerURL string, configure func(*config.Configuration)) (*Agent, *Run) {
+func digestSplitWorldWith(t *testing.T, database db.Database, providerUrl string, configure func(*config.Configuration)) (*Agent, *Run) {
 	t.Helper()
 	configuration := config.Default()
 	configuration.Agent.Enabled = true
 	// Whether a night is due depends on the wall clock, and this test
 	// calls the reading itself rather than waiting for one.
 	configuration.Agent.Features.Dreaming = new(bool)
-	configuration.Agent.Providers = []config.AgentProvider{{Name: "p", Kind: "openai", BaseURL: providerURL, APIKey: "k"}}
+	configuration.Agent.Providers = []config.AgentProvider{{Name: "p", Kind: "openai", BaseURL: providerUrl, APIKey: "k"}}
 	configuration.Agent.Models.Default = "p:thinker"
 	configuration.Agent.Models.Scan = "p:scan"
 	if configure != nil {

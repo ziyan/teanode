@@ -61,6 +61,13 @@ type AgentTeamMutation interface {
 	// those its sessions give. Needs agent:use.
 	PublishCodingFacts(ctx context.Context, arguments PublishCodingFactsArguments) (*models.CodingProject, error)
 
+	// Say how a whole project stands, for a look at a glance: how far it is
+	// from 0 to 1, one sentence, its main steps, what is next, and a picture.
+	// What is left out stays as it was. Without a project it is the one the
+	// session leads. A picture is uploaded to the address in the answer. Needs
+	// agent:use.
+	ReportCodingProject(ctx context.Context, arguments ReportCodingProjectArguments) (*CodingProjectReported, error)
+
 	// Put a question to the caller, in a project's list. Refused, with what
 	// to do instead, when the project does not let the one asking do so.
 	// Needs agent:use.
@@ -124,6 +131,10 @@ type CodingProjectArguments struct {
 type GetCodingProjectArguments struct {
 	Project string     `json:"project"`
 	Since   *time.Time `json:"since" graphapi:"nullable"`
+	// IsKeptWorkEnough answers at once with the pull requests and tickets as
+	// they were read last, up to an hour ago, and reads them again for the
+	// next time. A screen that asks again by itself says so.
+	IsKeptWorkEnough bool `json:"isKeptWorkEnough" graphapi:"nullable"`
 }
 
 // ListCodingQuestionsArguments narrow the listing.
@@ -182,6 +193,28 @@ type OrderCodingProjectsArguments struct {
 type PublishCodingFactsArguments struct {
 	Project  string               `json:"project"`
 	FactRows []models.FeedFactRow `json:"factRows"`
+}
+
+// ReportCodingProjectArguments are what a lead says of its project. Pane is the
+// session that says it, by its pane or name.
+type ReportCodingProjectArguments struct {
+	Project          string                      `json:"project" graphapi:"nullable"`
+	Computer         string                      `json:"computer" graphapi:"nullable"`
+	Pane             string                      `json:"pane" graphapi:"nullable"`
+	ProgressFraction *float64                    `json:"progressFraction" graphapi:"nullable"`
+	HeadlineText     *string                     `json:"headlineText" graphapi:"nullable"`
+	ProjectSteps     *[]models.CodingProjectStep `json:"projectSteps" graphapi:"nullable"`
+	NextText         *string                     `json:"nextText" graphapi:"nullable"`
+	// PictureName is the file name of a picture to upload; an empty one takes
+	// the picture away.
+	PictureName *string `json:"pictureName" graphapi:"nullable"`
+}
+
+// CodingProjectReported is the project as it stands now, and where to send the
+// picture's bytes, null without one.
+type CodingProjectReported struct {
+	Project       *models.CodingProject `json:"project"`
+	PictureUpload *AgentFileUpload      `json:"pictureUpload" graphapi:"nullable"`
 }
 
 // AskCodingQuestionArguments are a question, and who asks it: a session, by
@@ -323,7 +356,7 @@ func (self *graph) GetCodingTeam(ctx context.Context) (*agent.CodingTeam, error)
 
 func (self *graph) GetCodingProject(ctx context.Context, arguments GetCodingProjectArguments) (*agent.CodingProjectPage, error) {
 	return onTeam(self.requireCodingPerson(ctx), func(worker *agent.Agent, _ *api.Principal, agentId string) (*agent.CodingProjectPage, error) {
-		return worker.CodingProjectPage(ctx, agentId, arguments.Project, arguments.Since)
+		return worker.CodingProjectPage(ctx, agentId, arguments.Project, arguments.Since, arguments.IsKeptWorkEnough)
 	})
 }
 
@@ -390,6 +423,35 @@ func (self *graph) MarkCodingProjectLooked(ctx context.Context, arguments Coding
 func (self *graph) PublishCodingFacts(ctx context.Context, arguments PublishCodingFactsArguments) (*models.CodingProject, error) {
 	return onTeam(self.requireCodingPerson(ctx), func(worker *agent.Agent, _ *api.Principal, agentId string) (*models.CodingProject, error) {
 		return worker.PublishCodingFacts(ctx, agentId, arguments.Project, arguments.FactRows)
+	})
+}
+
+func (self *graph) ReportCodingProject(ctx context.Context, arguments ReportCodingProjectArguments) (*CodingProjectReported, error) {
+	_, found, err := self.requireAgentPerson(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return onTeam(self.requireCodingPerson(ctx), func(worker *agent.Agent, _ *api.Principal, agentId string) (*CodingProjectReported, error) {
+		report := &agent.CodingProjectReport{ProjectSaid: arguments.Project, ComputerName: arguments.Computer, PaneID: arguments.Pane, ProgressFraction: arguments.ProgressFraction,
+			HeadlineText: arguments.HeadlineText, ProjectSteps: arguments.ProjectSteps, NextText: arguments.NextText}
+		reported := &CodingProjectReported{}
+		if arguments.PictureName != nil {
+			attachmentId := ""
+			if *arguments.PictureName != "" {
+				upload, err := self.makeAgentUpload(ctx, found, &models.AgentAttachment{MessageID: models.AttachmentMessageUploadCodingProject, Name: *arguments.PictureName})
+				if err != nil {
+					return nil, err
+				}
+				reported.PictureUpload, attachmentId = upload, upload.AttachmentID
+			}
+			report.PictureAttachmentID = &attachmentId
+		}
+		project, err := worker.ReportCodingProject(ctx, agentId, report)
+		if err != nil {
+			return nil, err
+		}
+		reported.Project = project
+		return reported, nil
 	})
 }
 

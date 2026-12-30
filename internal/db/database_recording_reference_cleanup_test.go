@@ -33,7 +33,7 @@ func TestRevokedRecordingReferenceCleanupRetainsRefusalAndOwnership(test *testin
 	if !errors.Is(err, db.ErrNotFound) {
 		test.Fatal("other owner locked reference bytes", err)
 	}
-	storageFailure := errors.New("synthetic storage deletion failure")
+	storageFailure := errors.New("db_test: synthetic storage deletion failure")
 	err = fixture.database.Transaction(func(transaction db.Transaction) error {
 		locked, err := transaction.LockRevokedRecordingVoiceReferenceForCleanup(fixture.userId, reference.RecordingID, reference.ID)
 		if err != nil || locked.RecordingBlobID != reference.RecordingBlobID {

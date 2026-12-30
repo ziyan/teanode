@@ -11,7 +11,6 @@ import (
 	"github.com/ziyan/teanode/internal/agent/tools"
 	"github.com/ziyan/teanode/internal/client"
 	"github.com/ziyan/teanode/internal/health"
-	"github.com/ziyan/teanode/internal/models"
 )
 
 const (
@@ -48,8 +47,7 @@ const notAllowedWords = "The person has not let you read their Health data. " +
 const unattendedWords = "Health data is read only in a run the person started (a conversation with them, or a goal they wrote), not in a dream, a subagent, a background task or any other run nobody is watching, so ask them in a conversation instead."
 
 // elsewhereWords is the whole answer of every action that reads Health in a
-// run whose answer would leave the person's own conversation: over Telegram
-// or Discord, or into a chat room with other members.
+// run whose answer other people in a chat could read.
 const elsewhereWords = "Health is read only in the TeaNode app and on the dashboard."
 
 // Surfaces that are never the person asking: a turn woken by a finished
@@ -60,21 +58,6 @@ const (
 	backgroundSurface = "background"
 	subagentSurface   = "subagent"
 )
-
-// isOutsideOwnConversation says the run's answer would be sent where somebody
-// else can read it: out through a chat app's bot (Telegram, Discord), or into
-// a chat room with other members.
-func isOutsideOwnConversation(run tools.Run) bool {
-	if tools.IsAnsweringInChat(run) {
-		return true
-	}
-	for _, kind := range models.AgentChannelKinds {
-		if run.Surface() == string(kind) {
-			return true
-		}
-	}
-	return false
-}
 
 // scope is what every action needs: the run, the person's zone and now.
 type scope struct {
@@ -113,7 +96,7 @@ func (self *scope) day(name, value string, fallback time.Time) (time.Time, error
 	}
 	parsed, err := time.ParseInLocation(time.DateOnly, value, self.timeZone)
 	if err != nil {
-		return time.Time{}, fmt.Errorf("%s %q is not a day: write YYYY-MM-DD", name, value)
+		return time.Time{}, fmt.Errorf("health: %s %q is not a day: write YYYY-MM-DD", name, value)
 	}
 	return parsed, nil
 }
@@ -131,7 +114,7 @@ func (self *scope) days(from, to string) (time.Time, time.Time, error) {
 		return time.Time{}, time.Time{}, err
 	}
 	if lastDay.Before(firstDay) {
-		return time.Time{}, time.Time{}, errors.New("to is before from")
+		return time.Time{}, time.Time{}, errors.New("health: to is before from")
 	}
 	return firstDay, lastDay, nil
 }
@@ -166,7 +149,7 @@ func withGate(run func(ctx context.Context, call *tools.Call, here *scope) (*too
 		if !tools.IsStartedByPersonOrProgram(here.run) || here.run.Surface() == backgroundSurface || here.run.Surface() == subagentSurface {
 			return tools.TextResult("%s", unattendedWords), nil
 		}
-		if isOutsideOwnConversation(here.run) {
+		if tools.IsAnsweringInChat(here.run) {
 			return tools.TextResult("%s", elsewhereWords), nil
 		}
 		isAllowed, err := here.isAllowed(ctx)
@@ -249,21 +232,21 @@ var runSummary = withGate(func(ctx context.Context, call *tools.Call, here *scop
 	}
 	healthType := strings.TrimSpace(arguments.HealthType)
 	if healthType == "" {
-		return nil, errors.New("health_type is required: types lists the ones the person has")
+		return nil, errors.New("health: health_type is required: types lists the ones the person has")
 	}
 	period := strings.ToLower(strings.TrimSpace(arguments.Period))
 	if period == "" {
 		period = "day"
 	}
 	if period != "day" && period != "week" && period != "month" {
-		return nil, fmt.Errorf("period is day, week or month, not %q", arguments.Period)
+		return nil, fmt.Errorf("health: period is day, week or month, not %q", arguments.Period)
 	}
 	firstDay, lastDay, err := here.days(arguments.From, arguments.To)
 	if err != nil {
 		return nil, err
 	}
 	if periodCount(firstDay, lastDay, period) > periodLimit {
-		return nil, fmt.Errorf("that range makes more than %d periods: ask for a shorter range, or use period week or month", periodLimit)
+		return nil, fmt.Errorf("health: that range makes more than %d periods: ask for a shorter range, or use period week or month", periodLimit)
 	}
 	variables := map[string]any{
 		"healthType": healthType, "fromDay": firstDay.Format(time.DateOnly), "toDay": lastDay.Format(time.DateOnly), "period": period,
@@ -311,14 +294,14 @@ var runSamples = withGate(func(ctx context.Context, call *tools.Call, here *scop
 	}
 	healthType := strings.TrimSpace(arguments.HealthType)
 	if healthType == "" {
-		return nil, errors.New("health_type is required: types lists the ones the person has")
+		return nil, errors.New("health: health_type is required: types lists the ones the person has")
 	}
 	limitCount := defaultSampleLimit
 	if arguments.LimitCount != nil {
 		limitCount = *arguments.LimitCount
 	}
 	if limitCount < 1 || limitCount > largestSampleLimit {
-		return nil, fmt.Errorf("limit_count is between 1 and %d", largestSampleLimit)
+		return nil, fmt.Errorf("health: limit_count is between 1 and %d", largestSampleLimit)
 	}
 	firstDay, lastDay, err := here.days(arguments.From, arguments.To)
 	if err != nil {

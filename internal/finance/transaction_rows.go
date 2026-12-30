@@ -13,6 +13,7 @@ import (
 	normalization "golang.org/x/text/unicode/norm"
 
 	"github.com/ziyan/teanode/internal/finance/ofx"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // Transaction rows: the transactions of one account as somebody read them
@@ -119,7 +120,7 @@ func CurrencyMinorUnits(currencyCode string) int {
 }
 
 // ErrTransactionRowsRefused begins every refusal of transaction rows.
-var ErrTransactionRowsRefused = errors.New("the transactions were not imported")
+var ErrTransactionRowsRefused = errorprefix.New("finance: the transactions were not imported")
 
 func refuseRows(format string, arguments ...any) error {
 	return fmt.Errorf("%w: "+format, append([]any{ErrTransactionRowsRefused}, arguments...)...)
@@ -302,14 +303,14 @@ func normalizeAccountNumber(accountNumber string) (string, bool, error) {
 func parseRowAmount(text, currencyCode string) (*big.Rat, error) {
 	text = strings.ReplaceAll(strings.TrimSpace(normalization.NFKC.String(text)), "−", "-")
 	if strings.Contains(text, ",") {
-		return nil, errors.New("write it without thousands separators")
+		return nil, errorprefix.New("finance: write it without thousands separators")
 	}
 	amountValue, err := parseDecimal(text)
 	if err != nil {
-		return nil, errors.New("it is not a signed decimal amount")
+		return nil, errorprefix.New("finance: it is not a signed decimal amount")
 	}
 	if _, fraction, hasPoint := strings.Cut(text, "."); hasPoint && len(strings.TrimRight(fraction, "0")) > CurrencyMinorUnits(currencyCode) {
-		return nil, fmt.Errorf("it has more places than %s has", currencyCode)
+		return nil, errorprefix.Errorf("finance: it has more places than %s has", currencyCode)
 	}
 	return amountValue, nil
 }
@@ -403,7 +404,7 @@ func CheckTransactionRows(input *TransactionRowsInput, today string) (*Transacti
 			return nil, refuseRows("row %d (%s): the description is longer than %d characters; give what the list shows", row.RowNumber, row.PostedOn, MaximumTransactionTextLength)
 		}
 		if row.amountValue, err = parseRowAmount(given.Amount, check.CurrencyCode); err != nil {
-			return nil, refuseRows("row %d (%s, %s): the amount %q cannot be read: %s", row.RowNumber, row.PostedOn, row.Description, given.Amount, err)
+			return nil, refuseRows("row %d (%s, %s): the amount %q cannot be read: %s", row.RowNumber, row.PostedOn, row.Description, given.Amount, errorprefix.ForPerson(err))
 		}
 		row.Amount = FormatAmount(row.amountValue)
 		if kind := strings.ToLower(strings.TrimSpace(given.TransactionKind)); kind != "" {
@@ -414,7 +415,7 @@ func CheckTransactionRows(input *TransactionRowsInput, today string) (*Transacti
 		}
 		if balance := strings.TrimSpace(given.RunningBalanceAmount); balance != "" {
 			if row.balanceValue, err = parseRowAmount(balance, check.CurrencyCode); err != nil {
-				return nil, refuseRows("%s: the running balance %q cannot be read: %s", rowLabel(row, check.CurrencyCode), given.RunningBalanceAmount, err)
+				return nil, refuseRows("%s: the running balance %q cannot be read: %s", rowLabel(row, check.CurrencyCode), given.RunningBalanceAmount, errorprefix.ForPerson(err))
 			}
 			row.RunningBalanceAmount = FormatAmount(row.balanceValue)
 		}
@@ -483,7 +484,7 @@ func CheckTransactionRows(input *TransactionRowsInput, today string) (*Transacti
 	if amount := strings.TrimSpace(input.LedgerBalanceAmount); amount != "" {
 		balanceValue, err := parseRowAmount(amount, check.CurrencyCode)
 		if err != nil {
-			return nil, refuseRows("the ledger balance %q cannot be read: %s", input.LedgerBalanceAmount, err)
+			return nil, refuseRows("the ledger balance %q cannot be read: %s", input.LedgerBalanceAmount, errorprefix.ForPerson(err))
 		}
 		balanceOn, err := time.Parse(time.DateOnly, strings.TrimSpace(input.LedgerBalanceOn))
 		if err != nil {
@@ -611,7 +612,7 @@ func matchMonthlyTotals(rows []*CheckedTransactionRow, totals []MonthlyTotal, cu
 		isTotaled[month] = true
 		totalValue, err := parseRowAmount(total.TotalAmount, currencyCode)
 		if err != nil {
-			return nil, refuseRows("the total of %s, %q, cannot be read: %s", month, total.TotalAmount, err)
+			return nil, refuseRows("the total of %s, %q, cannot be read: %s", month, total.TotalAmount, errorprefix.ForPerson(err))
 		}
 		sum := sums[month]
 		if sum == nil {

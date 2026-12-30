@@ -2,6 +2,7 @@ package apigraph
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"mime/multipart"
 	"net/http/httptest"
@@ -76,5 +77,20 @@ func TestReadUploadsSkipsWhatIsNotAFile(test *testing.T) {
 	request.Header.Set("Content-Type", "application/json")
 	if _, err := readUploads(request, 0); err == nil {
 		test.Error("a JSON body was read as uploads")
+	}
+}
+
+func TestDraftUploadErrorKeepsItsHTTPText(test *testing.T) {
+	test.Parallel()
+	response := httptest.NewRecorder()
+	writeUploadError(response, "example", errTooLarge)
+	var answer struct {
+		Error string `json:"error"`
+	}
+	if err := json.Unmarshal(response.Body.Bytes(), &answer); err != nil {
+		test.Fatal(err)
+	}
+	if response.Code != 413 || answer.Error != "the files come to more than a message may be" {
+		test.Fatalf("upload answer: status %d, error %q", response.Code, answer.Error)
 	}
 }

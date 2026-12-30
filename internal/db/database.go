@@ -435,11 +435,11 @@ type transaction struct {
 	afterCommit     []func()
 }
 
-func (self *database) Transaction(f func(Transaction) error) error {
-	return self.TransactionContext(context.Background(), f)
+func (self *database) Transaction(transactionFunction func(Transaction) error) error {
+	return self.TransactionContext(context.Background(), transactionFunction)
 }
 
-func (self *database) TransactionContext(ctx context.Context, f func(Transaction) error) error {
+func (self *database) TransactionContext(ctx context.Context, transactionFunction func(Transaction) error) error {
 	tx := &transaction{
 		database: self,
 		ctx:      ctx,
@@ -449,7 +449,7 @@ func (self *database) TransactionContext(ctx context.Context, f func(Transaction
 	if err := tx.begin(); err != nil {
 		return err
 	}
-	if err := f(tx); err != nil {
+	if err := transactionFunction(tx); err != nil {
 		return err
 	}
 	if err := tx.commit(); err != nil {

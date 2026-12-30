@@ -31,7 +31,7 @@ func TestTheTabViewerSocketOpensOnlyForThePersonFromThisServer(t *testing.T) {
 		if err != nil {
 			t.Fatalf("CreateUser: %s", err)
 		}
-		grantMCPPermissions(t, tx, person, models.PermissionAgentUse)
+		grantMcpPermissions(t, tx, person, models.PermissionAgentUse)
 		if _, err := tx.CreateAgent(&models.Agent{UserID: person.ID, Enabled: true, Name: "Bertie"}); err != nil {
 			t.Fatalf("CreateAgent: %s", err)
 		}
@@ -70,17 +70,17 @@ func TestTheTabViewerSocketOpensOnlyForThePersonFromThisServer(t *testing.T) {
 		if isImpersonating {
 			header.Set("X-Test-Impersonating", "yes")
 		}
-		conn, _, err := websocket.DefaultDialer.Dial("ws://"+host, header)
+		connection, _, err := websocket.DefaultDialer.Dial("ws://"+host, header)
 		if err != nil {
 			t.Fatalf("Dial: %s", err)
 		}
-		defer func() { _ = conn.Close() }()
-		if err := conn.WriteJSON(map[string]any{"type": "hello"}); err != nil {
+		defer func() { _ = connection.Close() }()
+		if err := connection.WriteJSON(map[string]any{"type": "hello"}); err != nil {
 			t.Fatalf("hello: %s", err)
 		}
-		_ = conn.SetReadDeadline(time.Now().Add(5 * time.Second))
+		_ = connection.SetReadDeadline(time.Now().Add(5 * time.Second))
 		var said map[string]any
-		if err := conn.ReadJSON(&said); err != nil {
+		if err := connection.ReadJSON(&said); err != nil {
 			t.Fatalf("read: %s", err)
 		}
 		return said
@@ -110,11 +110,11 @@ func TestTheTabViewerSocketSendsTheNewestStateAndPicture(t *testing.T) {
 	t.Parallel()
 	sockets := make(chan *tabViewerSocket, 1)
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-		conn, err := (&websocket.Upgrader{}).Upgrade(writer, request, nil)
+		connection, err := (&websocket.Upgrader{}).Upgrade(writer, request, nil)
 		if err != nil {
 			return
 		}
-		sockets <- newTabViewerSocket(conn)
+		sockets <- newTabViewerSocket(connection)
 	}))
 	defer server.Close()
 	client, _, err := websocket.DefaultDialer.Dial("ws"+strings.TrimPrefix(server.URL, "http"), nil)

@@ -166,7 +166,7 @@ export const AGENT_SELECTION = `agent {
   enabled instructions allowPrivateAddresses skipCertificateCheck
   providers { name kind baseUrl hasApiKey hasBillingApiKey hasRefreshToken account privacyUrl enabled pricingInput pricingOutput pricingCacheRead pricingCacheWrite pricingAudioInput models { ${MODEL_ENTRY_FIELDS} } planUsage { planName observedAt windows { usedPercent windowMinutes resetsAt } } limitedUntil isOutOfCredit }
   models { default fast quick transcription embedding triage research summarize reply ask schedule compact scan synthesize decide categorize embeddingDimensions choices }
-  features { triage summaries draftReplies search research autoReply ask schedules browser connectedServers computer chatApps skills subagents remember knowledge dreaming }
+  features { triage summaries draftReplies search research autoReply ask schedules browser connectedServers computer skills subagents remember knowledge dreaming }
   limits { dailyTokensPerAgent monthlyTokensPerServer dailyCostPerAgent monthlyCostPerServer }
   currency
   search { kind hasApiKey }
@@ -203,7 +203,6 @@ const FEATURES = [
   'browser',
   'connectedServers',
   'computer',
-  'chatApps',
   'skills',
   'subagents',
   'remember',

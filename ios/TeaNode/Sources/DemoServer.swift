@@ -146,6 +146,13 @@
                 return (picture, HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
             }
             let query = String(decoding: request.httpBody ?? Data(), as: UTF8.self)
+            if query.contains("GetCodingProject"), Self.screen == "coding-project-loading" {
+                try await Task.sleep(for: .seconds(8))
+            } else if query.contains("GetCodingProject"), Self.screen == "coding-project-cached" {
+                try await Task.sleep(for: .seconds(2))
+            } else if query.contains("GetCodingProject"), Self.screen == "coding-project-return" {
+                try await Task.sleep(for: .milliseconds(300))
+            }
             let answer: String
             if let oversightAnswer = Self.oversightAnswer(query: query, body: request.httpBody) {
                 answer = oversightAnswer
@@ -178,7 +185,7 @@
                 answer = financeEntryAnswer
             } else if let recordingAnswer = Self.recordingAnswer(query: query) {
                 answer = recordingAnswer
-            } else if let codingTeamAnswer = Self.codingTeamAnswer(query: query) {
+            } else if let codingTeamAnswer = Self.codingTeamAnswer(query: query, body: request.httpBody) {
                 answer = codingTeamAnswer
             } else if let herdrAnswer = Self.herdrAnswer(query: query, body: request.httpBody) {
                 // Before "ReadAgent" below, which these operation names start with.
@@ -478,6 +485,8 @@
                 return herdrTurnsAnswer(session: named, variables: variables)
             } else if query.contains("ReadAgentHerdrScreen") {
                 return #"{"data":{"ReadAgentHerdrScreen":{"herdrSession":"# + named + #","screenText":"$ npm test\n \u001b[1;42;30m PASS \u001b[0m src/Footer.test.tsx\n \u001b[1mTests:\u001b[22m \u001b[32m4 passed\u001b[39m, 4 total"}}}"#
+            } else if query.contains("PressAgentHerdrKeys") {
+                return #"{"data":{"PressAgentHerdrKeys":{"herdrSession":"# + named + #","screenText":"$ npm test\n PASS src/Garden.test.tsx\n Tests: 4 passed, 4 total"}}}"#
             }
             if query.contains("SetUpAgentHerdrHooks") {
                 let isInstalled = (variables["isRemoval"] as? Bool) != true
@@ -488,7 +497,7 @@
                 return #"{"data":{"AnswerAgentHerdrQuestion":{"herdrSession":"# + named + #","isAnswerAccepted":true,"answeredWith":"Plain text link"}}}"#
             }
             // Send, focus, watch, open and close answer with the session.
-            for name in ["SendAgentHerdrSession", "FocusAgentHerdrSession", "WatchAgentHerdrSession", "OpenAgentHerdrSession", "CloseAgentHerdrSession"]
+            for name in ["SendAgentHerdrSession", "InterruptAgentHerdrSession", "FocusAgentHerdrSession", "WatchAgentHerdrSession", "OpenAgentHerdrSession", "CloseAgentHerdrSession"]
             where query.contains(name) {
                 return #"{"data":{"\#(name)":"# + named + "}}"
             }

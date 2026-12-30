@@ -19,6 +19,7 @@ import (
 	"github.com/ziyan/teanode/internal/llm"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/storage"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // fakeFinanceProvider answers each sync with what the test sets, and
@@ -32,6 +33,10 @@ type fakeFinanceProvider struct {
 	cursors     []string
 	removeCount int
 }
+
+type olderFinanceError string
+
+func (self olderFinanceError) Error() string { return string(self) }
 
 func (self *fakeFinanceProvider) Kind() finance.ProviderKind { return finance.ProviderKindSimpleFIN }
 
@@ -65,7 +70,7 @@ type financeFixture struct {
 
 const financeFixtureCredential = "https://person:invented-password@bridge.example.com/simplefin"
 
-func newFinanceFixture(t *testing.T, providerURL string) *financeFixture {
+func newFinanceFixture(t *testing.T, providerUrl string) *financeFixture {
 	t.Helper()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	t.Cleanup(closeDatabase)
@@ -75,8 +80,8 @@ func newFinanceFixture(t *testing.T, providerURL string) *financeFixture {
 	configuration.Server.Secret = "a secret long enough to seal things with"
 	configuration.Agent.Finance.OfferedProviders = []string{config.AgentFinanceProviderSimpleFIN}
 	settings := &Settings{Database: database, Configuration: func() *config.Configuration { return configuration }, Instance: "test", Tick: time.Hour}
-	if providerURL != "" {
-		configuration.Agent.Providers = []config.AgentProvider{{Name: "p", Kind: "openai", BaseURL: providerURL, APIKey: "k"}}
+	if providerUrl != "" {
+		configuration.Agent.Providers = []config.AgentProvider{{Name: "p", Kind: "openai", BaseURL: providerUrl, APIKey: "k"}}
 		configuration.Agent.Models.Default = "p:thinker"
 		registry, err := llm.Open(&configuration.Agent)
 		if err != nil {
@@ -109,10 +114,10 @@ func newFinanceFixture(t *testing.T, providerURL string) *financeFixture {
 		if fixture.agent, err = tx.CreateAgent(&models.Agent{UserID: fixture.owner.ID, Enabled: true, IsAlertsEnabled: true}); err != nil {
 			t.Fatalf("CreateAgent: %s", err)
 		}
-		settingsJSON, _ := json.Marshal(models.FinanceSourceSettings{InstitutionName: "Example Credit Union"})
+		settingsJson, _ := json.Marshal(models.FinanceSourceSettings{InstitutionName: "Example Credit Union"})
 		if fixture.source, err = tx.PutAgentSource(&models.AgentKnowledgeSource{
 			AgentID: fixture.agent.ID, Kind: models.SourceFinance, Name: "example-credit-union", Enabled: true, Cron: models.FinanceSourceCron,
-			Specification: models.AgentKnowledgeSpecification{Type: config.AgentFinanceProviderSimpleFIN, Settings: settingsJSON},
+			Specification: models.AgentKnowledgeSpecification{Type: config.AgentFinanceProviderSimpleFIN, Settings: settingsJson},
 		}); err != nil {
 			t.Fatalf("PutAgentSource: %s", err)
 		}
@@ -343,6 +348,18 @@ func TestFinanceSyncSaysARefusedCredentialNeedsLinkingAgain(t *testing.T) {
 	source = fixture.sync(t)
 	if fixture.provider.syncCount != 1 || source.LastError != financeCredentialRefusedError || !source.IsFinanceCredentialRefused() {
 		t.Fatalf("a refused credential is not tried again: %d calls, %q", fixture.provider.syncCount, source.LastError)
+	}
+}
+
+func TestFinanceSyncStoresTheOldErrorText(t *testing.T) {
+	fixture := newFinanceFixture(t, "")
+	fixture.provider.err = errorprefix.New("finance: temporary outage")
+	if source := fixture.sync(t); source.LastError != "temporary outage" {
+		t.Fatalf("stored marked error = %q", source.LastError)
+	}
+	fixture.provider.err = olderFinanceError("finance: older outage")
+	if source := fixture.sync(t); source.LastError != "finance: older outage" {
+		t.Fatalf("stored older error = %q", source.LastError)
 	}
 }
 

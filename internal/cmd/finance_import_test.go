@@ -29,9 +29,11 @@ func importServer(test *testing.T) (*httptest.Server, func() []map[string]any) {
 			response.WriteHeader(http.StatusBadRequest)
 			return
 		}
-		mutex.Lock()
-		asked = append(asked, document.Variables)
-		mutex.Unlock()
+		func() {
+			mutex.Lock()
+			defer mutex.Unlock()
+			asked = append(asked, document.Variables)
+		}()
 		response.Header().Set("Content-Type", "application/json")
 		_, _ = response.Write([]byte(`{"data":{"ImportFinanceCredential":{"id":"source-invented","name":"Invented Savings Bank",` +
 			`"providerKind":"plaid","institutionName":"Invented Savings Bank","isEnabled":true,"isSignInRequired":false,` +

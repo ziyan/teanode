@@ -74,8 +74,8 @@ type stage struct {
 	database  db.Database
 	store     *held
 	scheduler *scheduling.Scheduler
-	userID    string
-	mailboxID string
+	userId    string
+	mailboxId string
 	// The address delivery recorded, which is what an invitation is
 	// checked against.
 	recipient string
@@ -90,7 +90,7 @@ func newStage(t *testing.T) (*stage, func()) {
 		if err != nil {
 			t.Fatalf("CreateUser: %s", err)
 		}
-		here.userID = owner.ID
+		here.userId = owner.ID
 		if _, err := tx.CreateCalendar(&models.Calendar{UserID: owner.ID, Name: "Calendar"}); err != nil {
 			t.Fatalf("CreateCalendar: %s", err)
 		}
@@ -104,7 +104,7 @@ func newStage(t *testing.T) (*stage, func()) {
 		if err != nil {
 			t.Fatalf("CreateMailbox: %s", err)
 		}
-		here.mailboxID = mailbox.ID
+		here.mailboxId = mailbox.ID
 		if _, err := tx.CreateAlias(&models.Alias{
 			DomainID: domain.ID, Pattern: "^alice$", Kind: models.AliasKindMailbox, MailboxID: mailbox.ID,
 		}); err != nil {
@@ -121,20 +121,20 @@ func newStage(t *testing.T) (*stage, func()) {
 // The identifier comes back from the database rather than being chosen here,
 // because that is where it is minted -- a test that picks its own stores the
 // message somewhere the worker will never look.
-func (self *stage) deliver(t *testing.T, name string, passedDMARC bool, headers []string, body []byte) {
+func (self *stage) deliver(t *testing.T, name string, passedDmarc bool, headers []string, body []byte) {
 	t.Helper()
-	self.deliverFrom(t, name, "grace@example.com", passedDMARC, headers, body)
+	self.deliverFrom(t, name, "grace@example.com", passedDmarc, headers, body)
 }
 
 // deliverFrom is the same, from a named sender: what the file claims about
 // who is speaking is checked against this, so it is the interesting variable.
-func (self *stage) deliverFrom(t *testing.T, name, from string, passedDMARC bool, headers []string, body []byte) {
+func (self *stage) deliverFrom(t *testing.T, name, from string, passedDmarc bool, headers []string, body []byte) {
 	t.Helper()
-	self.deliverAs(t, name, from, passedDMARC, false, headers, body)
+	self.deliverAs(t, name, from, passedDmarc, false, headers, body)
 }
 
 // deliverAs is the same, for a message the spam filter failed.
-func (self *stage) deliverAs(t *testing.T, name, from string, passedDMARC, spam bool, headers []string, body []byte) {
+func (self *stage) deliverAs(t *testing.T, name, from string, passedDmarc, spam bool, headers []string, body []byte) {
 	t.Helper()
 	var mailId string
 	dbtest.RunTransactionOn(t, self.database, func(tx db.Transaction) {
@@ -142,7 +142,7 @@ func (self *stage) deliverAs(t *testing.T, name, from string, passedDMARC, spam 
 		if spam {
 			mail.AuthenticationResults.SpamFilter = &models.SpamFilterResult{Result: "fail"}
 		}
-		if passedDMARC {
+		if passedDmarc {
 			mail.AuthenticationResults.DMARC = &models.DMARCResult{Result: "pass"}
 		} else {
 			mail.AuthenticationResults.DMARC = &models.DMARCResult{Result: "fail"}
@@ -153,7 +153,7 @@ func (self *stage) deliverAs(t *testing.T, name, from string, passedDMARC, spam 
 		}
 		mailId = created.ID
 		if _, err := tx.NoteCalendarInvitation(&models.CalendarInvitation{
-			UserID: self.userID, MailboxID: self.mailboxID, ItemID: "item-" + name, MailID: mailId,
+			UserID: self.userId, MailboxID: self.mailboxId, ItemID: "item-" + name, MailID: mailId,
 			Recipient: self.recipient,
 		}); err != nil {
 			t.Fatalf("NoteCalendarInvitation: %s", err)
@@ -179,7 +179,7 @@ func (self *stage) deliverSubmitted(t *testing.T, name, from string, headers []s
 		}
 		mailId = created.ID
 		if _, err := tx.NoteCalendarInvitation(&models.CalendarInvitation{
-			UserID: self.userID, MailboxID: self.mailboxID, ItemID: "item-" + name, MailID: mailId,
+			UserID: self.userId, MailboxID: self.mailboxId, ItemID: "item-" + name, MailID: mailId,
 			Recipient: self.recipient,
 		}); err != nil {
 			t.Fatalf("NoteCalendarInvitation: %s", err)
@@ -203,7 +203,7 @@ func (self *stage) invitation(t *testing.T, mailId string) *models.CalendarInvit
 	var found *models.CalendarInvitation
 	dbtest.RunTransactionOn(t, self.database, func(tx db.Transaction) {
 		var err error
-		found, err = tx.GetCalendarInvitationForItem(self.mailboxID, "item-"+mailId)
+		found, err = tx.GetCalendarInvitationForItem(self.mailboxId, "item-"+mailId)
 		if err != nil {
 			t.Fatalf("reading it back: %s", err)
 		}
@@ -218,7 +218,7 @@ func (self *stage) events(t *testing.T) []*models.CalendarObject {
 	t.Helper()
 	var found []*models.CalendarObject
 	dbtest.RunTransactionOn(t, self.database, func(tx db.Transaction) {
-		calendars, err := tx.ListCalendars(self.userID)
+		calendars, err := tx.ListCalendars(self.userId)
 		if err != nil || len(calendars) == 0 {
 			t.Fatalf("listing calendars: %v %v", calendars, err)
 		}
@@ -230,6 +230,23 @@ func (self *stage) events(t *testing.T) []*models.CalendarObject {
 }
 
 // An invitation that arrives as mail becomes an event, waiting on an answer.
+func TestStoredInvitationErrorKeepsItsText(t *testing.T) {
+	here, done := newStage(t)
+	defer done()
+
+	headers, body := invitationMessage("REQUEST", "missing-message", "Planning",
+		"ORGANIZER:mailto:sender@example.com",
+		"ATTENDEE;PARTSTAT=NEEDS-ACTION:mailto:alice@example.com")
+	here.deliverFrom(t, "mail1", "sender@example.com", true, headers, body)
+	delete(here.store.headers, here.invitation(t, "mail1").MailID)
+	here.work(t)
+
+	want := "the message could not be read from storage: storage: message not found"
+	if got := here.invitation(t, "mail1").Error; got != want {
+		t.Fatalf("stored invitation error = %q, want %q", got, want)
+	}
+}
+
 func TestAnInvitationBecomesAnEvent(t *testing.T) {
 	here, done := newStage(t)
 	defer done()
@@ -633,7 +650,7 @@ func TestAnEventThatCannotBeReadIsNotReplaceableByAStranger(t *testing.T) {
 	// Something stored that this server will not parse back.
 	var calendarId string
 	dbtest.RunTransactionOn(t, here.database, func(tx db.Transaction) {
-		calendars, err := tx.ListCalendars(here.userID)
+		calendars, err := tx.ListCalendars(here.userId)
 		if err != nil || len(calendars) == 0 {
 			t.Fatalf("listing calendars: %v %v", calendars, err)
 		}
@@ -678,7 +695,7 @@ func TestAnAppointmentWithNoOrganizerIsNotReplaceableByAStranger(t *testing.T) {
 
 	var calendarId string
 	dbtest.RunTransactionOn(t, here.database, func(tx db.Transaction) {
-		calendars, err := tx.ListCalendars(here.userID)
+		calendars, err := tx.ListCalendars(here.userId)
 		if err != nil || len(calendars) == 0 {
 			t.Fatalf("listing calendars: %v %v", calendars, err)
 		}
@@ -766,7 +783,7 @@ func TestAnInvitationToACatchAllStillArrives(t *testing.T) {
 	// A mailbox whose only way in is a catch-all, so it advertises nothing.
 	var mailboxId string
 	dbtest.RunTransactionOn(t, here.database, func(tx db.Transaction) {
-		mailbox, err := tx.CreateMailbox(&models.Mailbox{UserID: here.userID, Name: "Everything"})
+		mailbox, err := tx.CreateMailbox(&models.Mailbox{UserID: here.userId, Name: "Everything"})
 		if err != nil {
 			t.Fatalf("CreateMailbox: %s", err)
 		}
@@ -784,7 +801,7 @@ func TestAnInvitationToACatchAllStillArrives(t *testing.T) {
 			t.Fatalf("a catch-all advertises no address, so this test is about nothing: %+v", found.Addresses)
 		}
 	})
-	here.mailboxID = mailboxId
+	here.mailboxId = mailboxId
 	here.recipient = "anything@example.com"
 
 	headers, body := invitationMessage("REQUEST", "caught", "Planning",

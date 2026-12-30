@@ -28,7 +28,7 @@ func TestTooMuchToAnswerIsRefusedInTermsTheClientCanRead(t *testing.T) {
 	}
 
 	// Anything else stays this server's own business.
-	status, message = statusOf(unexpectedCalendar(fmt.Errorf("the disk caught fire")))
+	status, message = statusOf(unexpectedCalendar(fmt.Errorf("dav: the disk caught fire")))
 	if status != http.StatusInternalServerError || strings.Contains(message, "fire") {
 		t.Fatalf("an internal failure says nothing about itself: %d %q", status, message)
 	}

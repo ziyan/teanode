@@ -486,7 +486,19 @@ const (
 	// AttachmentMessageUploadFeed is a file a program is to upload to the
 	// feed, kept with no bytes until it does.
 	AttachmentMessageUploadFeed = "upload_feed"
+	// AttachmentMessageCodingProject is the picture of a coding project, kept
+	// while the project or a card of the feed shows it.
+	AttachmentMessageCodingProject = "coding_project"
+	// AttachmentMessageUploadCodingProject is one a program is to upload,
+	// kept with no bytes until it does.
+	AttachmentMessageUploadCodingProject = "upload_coding_project"
 )
+
+// IsAttachmentWaitingForUpload says whether a file with this message id has no
+// bytes yet.
+func IsAttachmentWaitingForUpload(messageId string) bool {
+	return messageId == AttachmentMessageUpload || messageId == AttachmentMessageUploadFeed || messageId == AttachmentMessageUploadCodingProject
+}
 
 // IsOwnTurn says whether a turn's opening message is one of the agent's own
 // turns rather than something a person wrote.
@@ -870,7 +882,7 @@ const (
 )
 
 // noteEnglish is each kind in English, for whoever reads a note without
-// the kinds: the command line, a chat channel, an old client.
+// the kinds: the command line or an old client.
 var noteEnglish = map[AgentNoteKind]string{
 	NoteQueued:                "queued behind the turn before it",
 	NoteStopped:               "stopped",
@@ -1212,7 +1224,7 @@ type AgentInteraction struct {
 var suggestedRepliesPattern = regexp.MustCompile(`\n?<!--suggestions:(?:\[[^\]]*\]-->|[^>]*)\s*$`)
 
 // StripSuggestedReplies takes the hidden suggested replies off an answer,
-// for anywhere but the dashboard, which reads them: a chat app, a mail, a
+// for anywhere but the dashboard, which reads them: a mail, a
 // terminal. See web/src/suggestions.ts.
 func StripSuggestedReplies(text string) string {
 	return strings.TrimRight(suggestedRepliesPattern.ReplaceAllString(text, ""), " \n")

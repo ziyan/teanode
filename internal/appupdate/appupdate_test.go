@@ -141,7 +141,7 @@ func TestTheAndroidChannelWithNothingYetAnswersNothing(t *testing.T) {
 // The phone opens what this answers, so an answer leading anywhere but the
 // tester distribution or Google Play is refused, Apple's addresses included.
 func TestAnAndroidAnswerLeadingElsewhereIsRefused(t *testing.T) {
-	for name, installURL := range map[string]string{
+	for name, installUrl := range map[string]string{
 		"another host":     "https://appdistribution.firebase.google.com.example.net/testerapps/example",
 		"Apple":            "https://testflight.apple.com/v1/app/1",
 		"Apple's own kind": "itms-beta://beta.itunes.apple.com/v1/app/1",
@@ -149,7 +149,7 @@ func TestAnAndroidAnswerLeadingElsewhereIsRefused(t *testing.T) {
 		"another scheme":   "intent://example#Intent;end",
 	} {
 		checker, _ := checkerOf(t, func(writer http.ResponseWriter, _ *http.Request) {
-			_, _ = writer.Write([]byte(`{"version":"1.4.0","build":"42","installUrl":"` + installURL + `"}`))
+			_, _ = writer.Write([]byte(`{"version":"1.4.0","build":"42","installUrl":"` + installUrl + `"}`))
 		})
 		if update, err := checker.Latest(context.Background(), ChannelAndroid); err == nil {
 			t.Errorf("%s: %+v", name, update)

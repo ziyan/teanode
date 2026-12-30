@@ -118,9 +118,9 @@ type FCM struct {
 
 // NewFCM builds a client from a service account's JSON file, the one the
 // Firebase console hands out under Project settings, Service accounts.
-func NewFCM(serviceAccountJSON string) (*FCM, error) {
+func NewFCM(serviceAccountJson string) (*FCM, error) {
 	var account serviceAccount
-	if err := json.Unmarshal([]byte(serviceAccountJSON), &account); err != nil {
+	if err := json.Unmarshal([]byte(serviceAccountJson), &account); err != nil {
 		return nil, fmt.Errorf("push: the FCM service account is not a JSON file: %w", err)
 	}
 	if account.Type != "service_account" || account.ProjectID == "" || account.ClientEmail == "" || account.PrivateKey == "" {

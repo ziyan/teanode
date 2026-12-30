@@ -232,3 +232,20 @@ func TestAReadOfTurnsFitsWholeTurnsAndSaysWhereToReadOn(t *testing.T) {
 		t.Fatalf("an answer that fits is left alone")
 	}
 }
+
+func TestHerdrInterruptChecksTheTurnBeforeSending(t *testing.T) {
+	configuration := config.Default()
+	configuration.Agent.Enabled = true
+	attached := &herdrComputer{fakeComputer: fakeComputer{answers: map[string]string{
+		"herdr_turn":      `{"paneId":"w1:p1","herdrSessionState":"working","currentTurnId":"second"}`,
+		"herdr_interrupt": `{"paneId":"w1:p1","herdrSessionState":"idle"}`,
+	}}}
+	ctx := tools.WithRun(t.Context(), &fakeRun{computer: attached, config: configuration})
+	herdr := find(t, "herdr")
+	if _, err := herdr.Run(ctx, &tools.Call{Arguments: json.RawMessage(`{"action":"interrupt","pane":"Mixing","expected_turn_id":"first"}`)}); err == nil || len(attached.asked) != 1 {
+		t.Fatalf("stale interrupt: %v, %v", attached.asked, err)
+	}
+	if _, err := herdr.Run(ctx, &tools.Call{Arguments: json.RawMessage(`{"action":"interrupt","pane":"Mixing"}`)}); err != nil || len(attached.asked) != 3 || attached.asked[2] != `herdr_interrupt {"paneId":"w1:p1","expectedTurnId":"second"}` {
+		t.Fatalf("current interrupt: %v, %v", attached.asked, err)
+	}
+}

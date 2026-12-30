@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useAddressParameters } from '../hooks/useAddressParameters'
 import { useTranslation } from '../i18n/i18n'
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 
 import { IconButton } from '../components/iconButton'
 import { SearchField } from '../components/searchField'
@@ -487,7 +488,7 @@ function nameOf(node: Node, me: string): string {
 // a page another person shared with them (knowledgeShared.tsx), which is read
 // only and has nothing of the person's own beside it.
 export function KnowledgePage() {
-  const owner = useSearchParams()[0].get('owner')
+  const owner = useAddressParameters()[0].get('owner')
   return owner ? <SharedKnowledge owner={owner} /> : <OwnOrSharedKnowledge />
 }
 
@@ -530,7 +531,7 @@ function OwnKnowledge() {
   // The address can carry words for either lookup ("?search=" for the pages,
   // "?documents=" for what was read), as the search across everything opens
   // them.
-  const [addressParameters, setAddressParameters] = useSearchParams()
+  const [addressParameters, setAddressParameters] = useAddressParameters()
   const [filter, setFilter] = useState(() => addressParameters.get('search') ?? '')
   const search = filter.trim()
   // Whether the recall preview is open. A dialog rather than a third box

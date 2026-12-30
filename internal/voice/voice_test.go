@@ -22,47 +22,53 @@ type fakeProvider struct {
 	query         string
 	configured    map[string]any
 	audioBytes    int
-	script        func(conn *websocket.Conn)
+	script        func(connection *websocket.Conn)
 }
 
 func (self *fakeProvider) serve(t *testing.T) *httptest.Server {
 	t.Helper()
 	upgrader := websocket.Upgrader{}
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-		self.mutex.Lock()
-		self.authorization = request.Header.Get("Authorization")
-		self.query = request.URL.Path + "?" + request.URL.RawQuery
-		self.mutex.Unlock()
-		conn, err := upgrader.Upgrade(writer, request, nil)
+		func() {
+			self.mutex.Lock()
+			defer self.mutex.Unlock()
+			self.authorization = request.Header.Get("Authorization")
+			self.query = request.URL.Path + "?" + request.URL.RawQuery
+		}()
+		connection, err := upgrader.Upgrade(writer, request, nil)
 		if err != nil {
 			return
 		}
-		defer func() { _ = conn.Close() }()
+		defer func() { _ = connection.Close() }()
 		var configure map[string]any
-		if err := conn.ReadJSON(&configure); err != nil {
+		if err := connection.ReadJSON(&configure); err != nil {
 			return
 		}
-		self.mutex.Lock()
-		self.configured = configure
-		self.mutex.Unlock()
-		_ = conn.WriteJSON(map[string]any{"type": "session.updated"})
+		func() {
+			self.mutex.Lock()
+			defer self.mutex.Unlock()
+			self.configured = configure
+		}()
+		_ = connection.WriteJSON(map[string]any{"type": "session.updated"})
 		go func() {
 			for {
 				var message map[string]any
-				if err := conn.ReadJSON(&message); err != nil {
+				if err := connection.ReadJSON(&message); err != nil {
 					return
 				}
 				if message["type"] == "input_audio_buffer.append" {
 					decoded, _ := base64.StdEncoding.DecodeString(message["audio"].(string))
-					self.mutex.Lock()
-					self.audioBytes += len(decoded)
-					self.mutex.Unlock()
+					func() {
+						self.mutex.Lock()
+						defer self.mutex.Unlock()
+						self.audioBytes += len(decoded)
+					}()
 				}
 			}
 		}()
-		self.script(conn)
+		self.script(connection)
 		time.Sleep(100 * time.Millisecond)
-		_ = conn.WriteMessage(websocket.CloseMessage, websocket.FormatCloseMessage(websocket.CloseNormalClosure, ""))
+		_ = connection.WriteMessage(websocket.CloseMessage, websocket.FormatCloseMessage(websocket.CloseNormalClosure, ""))
 	}))
 	t.Cleanup(server.Close)
 	return server
@@ -72,7 +78,7 @@ func (self *fakeProvider) serve(t *testing.T) *httptest.Server {
 // boundaries and the words as they come, and the two final transcripts in
 // the order they were spoken, each once, with what each cost.
 func TestASessionTellsUtterancesInTheOrderSpoken(t *testing.T) {
-	provider := &fakeProvider{script: func(conn *websocket.Conn) {
+	provider := &fakeProvider{script: func(connection *websocket.Conn) {
 		for _, event := range []map[string]any{
 			{"type": "input_audio_buffer.speech_started", "item_id": "first"},
 			{"type": "input_audio_buffer.speech_stopped", "item_id": "first"},
@@ -85,7 +91,7 @@ func TestASessionTellsUtterancesInTheOrderSpoken(t *testing.T) {
 			// Said again: told once, and paid for once.
 			{"type": "conversation.item.input_audio_transcription.completed", "item_id": "first", "transcript": "What is on tomorrow?", "usage": map[string]any{"input_tokens": 30, "output_tokens": 8}},
 		} {
-			_ = conn.WriteJSON(event)
+			_ = connection.WriteJSON(event)
 		}
 	}}
 	server := provider.serve(t)
@@ -141,14 +147,14 @@ func TestASessionTellsUtterancesInTheOrderSpoken(t *testing.T) {
 func TestARefusedSessionSaysWhy(t *testing.T) {
 	upgrader := websocket.Upgrader{}
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-		conn, err := upgrader.Upgrade(writer, request, nil)
+		connection, err := upgrader.Upgrade(writer, request, nil)
 		if err != nil {
 			return
 		}
-		defer func() { _ = conn.Close() }()
+		defer func() { _ = connection.Close() }()
 		var configure map[string]any
-		_ = conn.ReadJSON(&configure)
-		_ = conn.WriteJSON(map[string]any{"type": "error", "error": map[string]any{"message": "model not supported in transcription sessions"}})
+		_ = connection.ReadJSON(&configure)
+		_ = connection.WriteJSON(map[string]any{"type": "error", "error": map[string]any{"message": "model not supported in transcription sessions"}})
 	}))
 	defer server.Close()
 	_, err := Open(context.Background(), &Settings{BaseURL: server.URL, APIKey: "k", TranscriptionModel: "something"})
@@ -288,25 +294,28 @@ func TestATurnEndsByTheWordsOrAfterAPause(t *testing.T) {
 		return append([]string(nil), configurations...)
 	}
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-		conn, err := upgrader.Upgrade(writer, request, nil)
+		connection, err := upgrader.Upgrade(writer, request, nil)
 		if err != nil {
 			return
 		}
-		defer func() { _ = conn.Close() }()
+		defer func() { _ = connection.Close() }()
 		for {
-			_, message, err := conn.ReadMessage()
+			_, message, err := connection.ReadMessage()
 			if err != nil {
 				return
 			}
-			mutex.Lock()
-			configurations = append(configurations, string(message))
-			isRefusing := isRefusingWords
-			mutex.Unlock()
+			var isRefusing bool
+			func() {
+				mutex.Lock()
+				defer mutex.Unlock()
+				configurations = append(configurations, string(message))
+				isRefusing = isRefusingWords
+			}()
 			if isRefusing && strings.Contains(string(message), `"semantic_vad"`) {
-				_ = conn.WriteJSON(map[string]any{"type": "error", "error": map[string]any{"message": "semantic_vad is not supported"}})
+				_ = connection.WriteJSON(map[string]any{"type": "error", "error": map[string]any{"message": "semantic_vad is not supported"}})
 				continue
 			}
-			_ = conn.WriteJSON(map[string]any{"type": "session.updated"})
+			_ = connection.WriteJSON(map[string]any{"type": "session.updated"})
 		}
 	}))
 	defer server.Close()
@@ -320,9 +329,11 @@ func TestATurnEndsByTheWordsOrAfterAPause(t *testing.T) {
 		t.Fatalf("the provider was not asked to judge from the words: %q", sent)
 	}
 
-	mutex.Lock()
-	configurations, isRefusingWords = nil, true
-	mutex.Unlock()
+	func() {
+		mutex.Lock()
+		defer mutex.Unlock()
+		configurations, isRefusingWords = nil, true
+	}()
 	session, err = Open(context.Background(), &Settings{BaseURL: server.URL, APIKey: "k", TranscriptionModel: "gpt-4o-transcribe"})
 	if err != nil {
 		t.Fatalf("open with the fallback: %s", err)

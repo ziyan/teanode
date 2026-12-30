@@ -229,28 +229,6 @@ mutation (${'$'}kind: String!, ${'$'}name: String!, ${'$'}computerName: String!)
 }
 """.trimEnd()
 
-    val CHAT_CHANNEL_FIELDS = """
-kind hasToken botName linked linkedName linkCode enabled running lastError
-""".trimEnd()
-
-    val CHAT_CHANNELS = """
-query { ListAgentChannels { ${CHAT_CHANNEL_FIELDS} } }
-""".trimEnd()
-
-    val SET_CHAT_CHANNEL = """
-mutation (${'$'}kind: String!, ${'$'}token: String, ${'$'}enabled: Boolean) {
-  SetAgentChannel(kind: ${'$'}kind, token: ${'$'}token, enabled: ${'$'}enabled) { ${CHAT_CHANNEL_FIELDS} }
-}
-""".trimEnd()
-
-    val UNLINK_CHAT_CHANNEL = """
-mutation (${'$'}kind: String!) { UnlinkAgentChannel(kind: ${'$'}kind) { kind } }
-""".trimEnd()
-
-    val REMOVE_CHAT_CHANNEL = """
-mutation (${'$'}kind: String!) { RemoveAgentChannel(kind: ${'$'}kind) }
-""".trimEnd()
-
     val BACKGROUND_WORK = """
 query {
   ListAgentBackgroundWork(first: 20) { id workKind workStatus title errorMessage runIds createdAt finishedAt }

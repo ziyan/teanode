@@ -38,10 +38,12 @@ func rowsServer(test *testing.T) (*httptest.Server, func() []map[string]any, fun
 		}
 		for operation, answer := range answers {
 			if strings.Contains(document.Query, operation) {
-				mutex.Lock()
-				asked = append(asked, document.Variables)
-				operationsAsked = append(operationsAsked, strings.TrimSuffix(strings.TrimSpace(operation), "("))
-				mutex.Unlock()
+				func() {
+					mutex.Lock()
+					defer mutex.Unlock()
+					asked = append(asked, document.Variables)
+					operationsAsked = append(operationsAsked, strings.TrimSuffix(strings.TrimSpace(operation), "("))
+				}()
 				response.Header().Set("Content-Type", "application/json")
 				_, _ = response.Write([]byte(`{"data":` + answer + `}`))
 				return
@@ -69,6 +71,20 @@ const inventedRowsFile = `{"institutionName":"Example Bank","accountNumber":"123
  {"postedOn":"2026-09-15","description":"ｷﾕｳﾖ","amount":"200000","transactionKind":"deposit","runningBalanceAmount":"348500"},
  {"postedOn":"2026-09-30","description":"ﾃﾞﾝｷﾀﾞｲ","amount":"-4500","runningBalanceAmount":"344000"}
 ]}`
+
+func TestFinanceImportTransactionsKeepsTheOldLocalRefusal(test *testing.T) {
+	server, _, _ := rowsServer(test)
+	path := filepath.Join(test.TempDir(), "rows.json")
+	rows := strings.Replace(inventedRowsFile, `"amount":"200000"`, `"amount":"1,000"`, 1)
+	if err := os.WriteFile(path, []byte(rows), 0o600); err != nil {
+		test.Fatal(err)
+	}
+	_, err := runFinanceAgainst(test, server, "import-transactions", path)
+	want := `the transactions were not imported: row 2 (2026-09-15, キユウヨ): the amount "1,000" cannot be read: write it without thousands separators`
+	if err == nil || err.Error() != want {
+		test.Fatalf("local refusal = %v, want %q", err, want)
+	}
+}
 
 // import-transactions sends the file's rows as the API names them, says
 // what was checked, and refuses rows that do not add up before sending

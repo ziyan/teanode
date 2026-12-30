@@ -91,11 +91,12 @@ const visitFieldsForTest = `id arrivedAt departedAt durationSeconds accuracyMete
 func TestAReportIsOneVisitWhenSentInPieces(t *testing.T) {
 	t.Parallel()
 	world := newLocationWorld(t)
-	arrival := ago(40 * time.Minute)
-	departure := ago(10 * time.Minute)
-	// One time for the point of both reports: a second call to ago can land in
-	// the next second, and the resent position would be a different one.
-	measuredAt := ago(30 * time.Minute)
+	// All from one reading of the clock: a second one can land in the next
+	// second, and the visit would last that second longer.
+	now := time.Now().UTC()
+	arrival := now.Add(-40 * time.Minute).Format(time.RFC3339)
+	departure := now.Add(-10 * time.Minute).Format(time.RFC3339)
+	measuredAt := now.Add(-30 * time.Minute).Format(time.RFC3339)
 
 	first := world.report(t, world.ada, pointInput(40.0005, -75.0003, measuredAt), visitInput("k1", 40.0005, -75.0003, arrival, ""))
 	if first["newPointCount"] != float64(1) || first["newVisitCount"] != float64(1) {
@@ -866,12 +867,15 @@ func (self *providerRequests) waitForNaming(t *testing.T) {
 	t.Helper()
 	deadline := time.Now().Add(10 * time.Second)
 	for {
-		self.mutex.Lock()
-		isNamed := slices.ContainsFunc(self.paths, func(path string) bool { return strings.HasPrefix(path, "/reverse") })
-		if isNamed {
-			self.paths = nil
-		}
-		self.mutex.Unlock()
+		var isNamed bool
+		func() {
+			self.mutex.Lock()
+			defer self.mutex.Unlock()
+			isNamed = slices.ContainsFunc(self.paths, func(path string) bool { return strings.HasPrefix(path, "/reverse") })
+			if isNamed {
+				self.paths = nil
+			}
+		}()
 		if isNamed {
 			return
 		}
@@ -889,9 +893,11 @@ func (self *locationWorld) addressProvider(t *testing.T) *providerRequests {
 	t.Helper()
 	requests := &providerRequests{}
 	provider := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
-		requests.mutex.Lock()
-		requests.paths = append(requests.paths, request.URL.Path+"?"+request.URL.RawQuery)
-		requests.mutex.Unlock()
+		func() {
+			requests.mutex.Lock()
+			defer requests.mutex.Unlock()
+			requests.paths = append(requests.paths, request.URL.Path+"?"+request.URL.RawQuery)
+		}()
 		response.Header().Set("Content-Type", "application/json")
 		if request.URL.Path != "/search" {
 			_, _ = response.Write([]byte(`{"osm_type":"node","osm_id":42,"lat":"40.5","lon":"-75.5","category":"amenity","type":"cafe","name":"Corner Cafe","display_name":"Corner Cafe, 1 Elm Street"}`))

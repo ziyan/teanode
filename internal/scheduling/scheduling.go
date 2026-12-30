@@ -11,6 +11,7 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/storage"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 	"github.com/ziyan/teanode/internal/util/mailparse"
 	"github.com/ziyan/teanode/internal/util/periodic"
 	"github.com/ziyan/teanode/internal/util/security"
@@ -269,7 +270,7 @@ func (self *Scheduler) read(ctx context.Context, invitation *models.CalendarInvi
 	outcome, err := self.consider(ctx, invitation)
 	if err != nil {
 		invitation.Status = models.CalendarInvitationWaiting
-		invitation.Error = err.Error()
+		invitation.Error = errorprefix.ForPerson(err)
 		// Waited on before it is tried again, and for longer each time.
 		// Claiming set this in the database, but the row in hand still
 		// carried what it had before -- nil -- and finishing wrote that
@@ -335,7 +336,7 @@ func (self *Scheduler) consider(ctx context.Context, invitation *models.Calendar
 	}
 	headers, body, err := self.store.Get(ctx, mail.ID)
 	if err != nil {
-		return nil, fmt.Errorf("the message could not be read from storage: %w", err)
+		return nil, fmt.Errorf("scheduling: the message could not be read from storage: %w", err)
 	}
 	text := CalendarPart(headers, body)
 	if text == nil {
@@ -455,7 +456,7 @@ func (self *Scheduler) addressedTo(ctx context.Context, invitation *models.Calen
 		if invitation.CreatedAt.IsZero() || invitation.CreatedAt.Before(recipientsRecordedFrom) {
 			return true, nil
 		}
-		return false, fmt.Errorf("the address this was delivered to was not recorded")
+		return false, fmt.Errorf("scheduling: the address this was delivered to was not recorded")
 	}
 	// Their own event coming back to them: from themselves, or from
 	// somebody at their own domain who says in the file that they posted it
@@ -682,14 +683,14 @@ func (self *Scheduler) request(ctx context.Context, invitation *models.CalendarI
 			merged, err := calendar.MergeOccurrence(held, parsed)
 			if err != nil {
 				result.status = models.CalendarInvitationIgnored
-				result.because = err.Error()
+				result.because = errorprefix.ForPerson(err)
 				result.objectId = existing.ID
 				return nil
 			}
 			keeping, err = calendar.Parse(merged)
 			if err != nil {
 				result.status = models.CalendarInvitationIgnored
-				result.because = err.Error()
+				result.because = errorprefix.ForPerson(err)
 				result.objectId = existing.ID
 				return nil
 			}
@@ -770,7 +771,7 @@ func (self *Scheduler) callOff(ctx context.Context, invitation *models.CalendarI
 		// way to delete somebody's appointments by writing to them.
 		held, err := calendar.Parse([]byte(existing.Data))
 		if err != nil {
-			return fmt.Errorf("a kept event could not be read back: %w", err)
+			return fmt.Errorf("scheduling: a kept event could not be read back: %w", err)
 		}
 		// Against the sender, not against the ORGANIZER line in the message
 		// -- that line is written by whoever sent it, so comparing the two
@@ -797,13 +798,13 @@ func (self *Scheduler) callOff(ctx context.Context, invitation *models.CalendarI
 			written, err := calendar.ExcludeOccurrence(held, parsed.Occurrence())
 			if err != nil {
 				result.status = models.CalendarInvitationIgnored
-				result.because = err.Error()
+				result.because = errorprefix.ForPerson(err)
 				result.objectId = existing.ID
 				return nil
 			}
 			if cancelled, err = calendar.Parse(written); err != nil {
 				result.status = models.CalendarInvitationIgnored
-				result.because = err.Error()
+				result.because = errorprefix.ForPerson(err)
 				result.objectId = existing.ID
 				return nil
 			}
@@ -953,7 +954,7 @@ func (self *Scheduler) reply(ctx context.Context, invitation *models.CalendarInv
 		}
 		if err != nil {
 			result.status = models.CalendarInvitationIgnored
-			result.because = err.Error()
+			result.because = errorprefix.ForPerson(err)
 			return nil
 		}
 		occurrences, indexedUntil, err := indexed(updated)

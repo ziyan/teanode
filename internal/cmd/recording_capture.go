@@ -80,9 +80,9 @@ func runRecordingRecord(ctx context.Context, command *cli.Command) error {
 	if err := ffmpeg.Start(); err != nil {
 		return err
 	}
-	isJSON := command.Bool("json")
+	isJson := command.Bool("json")
 	say := func(format string, values ...any) {
-		if !isJSON {
+		if !isJson {
 			fmt.Fprintf(os.Stderr, format+"\n", values...)
 		}
 	}
@@ -102,7 +102,7 @@ func runRecordingRecord(ctx context.Context, command *cli.Command) error {
 	if recording == nil {
 		return describeError(command, captureError)
 	}
-	if isJSON {
+	if isJson {
 		if err := PrintJSON(recording); err != nil {
 			return err
 		}

@@ -18,6 +18,7 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/storage"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // avatarUrl is where a person's picture is served, or nil when they have
@@ -100,7 +101,7 @@ func (self *graph) SetUserAvatar(ctx context.Context, arguments SetUserAvatarArg
 	// server allocate more than the picture is allowed to be.
 	text := strings.TrimSpace(arguments.Content)
 	if len(text) > base64.StdEncoding.EncodedLen(avatar.MaxInputBytes) {
-		return nil, fmt.Errorf("%w: %s", api.ErrInvalidArguments, avatar.ErrUnusable)
+		return nil, fmt.Errorf("%w: %s", api.ErrInvalidArguments, errorprefix.ForPerson(avatar.ErrUnusable))
 	}
 	content, err := base64.StdEncoding.DecodeString(text)
 	if err != nil {
@@ -109,7 +110,7 @@ func (self *graph) SetUserAvatar(ctx context.Context, arguments SetUserAvatarArg
 	normalized, err := avatar.Normalize(ctx, content)
 	if err != nil {
 		if errors.Is(err, avatar.ErrUnusable) {
-			return nil, fmt.Errorf("%w: %s", api.ErrInvalidArguments, err)
+			return nil, fmt.Errorf("%w: %s", api.ErrInvalidArguments, errorprefix.ForPerson(err))
 		}
 		// Others' pictures are being processed: the same picture sent again
 		// in a moment is accepted.

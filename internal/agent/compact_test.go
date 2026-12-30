@@ -46,9 +46,11 @@ func compactingModel(note, answer string, contextLength int) (server *httptest.S
 		}
 		var body map[string]any
 		_ = json.NewDecoder(request.Body).Decode(&body)
-		mutex.Lock()
-		requests = append(requests, body)
-		mutex.Unlock()
+		func() {
+			mutex.Lock()
+			defer mutex.Unlock()
+			requests = append(requests, body)
+		}()
 		said := answer
 		if strings.Contains(lastThingAsked(body), "Write a note that stands in for it") {
 			said = note
@@ -460,10 +462,13 @@ func TestACompactionCutShortKeepsThePartsItRead(t *testing.T) {
 		_ = json.NewDecoder(request.Body).Decode(&body)
 		said := "The answer."
 		if strings.Contains(lastThingAsked(body), "Write a note that stands in for it") {
-			mutex.Lock()
-			notesAsked++
-			asked := notesAsked
-			mutex.Unlock()
+			var asked int
+			func() {
+				mutex.Lock()
+				defer mutex.Unlock()
+				notesAsked++
+				asked = notesAsked
+			}()
 			if asked > 2 {
 				http.Error(writer, `{"error":{"message":"the provider is down"}}`, http.StatusBadRequest)
 				return
@@ -530,9 +535,12 @@ func TestACompactionCutShortKeepsThePartsItRead(t *testing.T) {
 	}
 	collect(run)
 
-	mutex.Lock()
-	asked := notesAsked
-	mutex.Unlock()
+	var asked int
+	func() {
+		mutex.Lock()
+		defer mutex.Unlock()
+		asked = notesAsked
+	}()
 	if asked < 3 {
 		t.Fatalf("the compaction asked for %d notes; the conversation is meant to need more than two parts", asked)
 	}

@@ -30,10 +30,13 @@ func (self *fakeCentralBank) serve(t *testing.T) *httptest.Server {
 	t.Helper()
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		fileName := request.URL.Path[strings.LastIndex(request.URL.Path, "/")+1:]
-		self.mutex.Lock()
-		self.requestCount[fileName]++
-		lastDay := self.lastDayByFile[fileName]
-		self.mutex.Unlock()
+		var lastDay string
+		func() {
+			self.mutex.Lock()
+			defer self.mutex.Unlock()
+			self.requestCount[fileName]++
+			lastDay = self.lastDayByFile[fileName]
+		}()
 		if lastDay == "" {
 			http.NotFound(writer, request)
 			return
@@ -181,7 +184,7 @@ func TestExchangeRateFetchThatHangsIsBounded(t *testing.T) {
 			return err
 		}
 		if !isLocked {
-			return errors.New("the fetch lock is held while the ECB is being asked")
+			return errors.New("rates: the fetch lock is held while the ECB is being asked")
 		}
 		return nil
 	}); err != nil {

@@ -221,7 +221,7 @@ func TestTripPlacesAreReducedForSomeoneTheyAreSharedWith(t *testing.T) {
 
 // A leg id the person was shown still names the leg after another report
 // builds the day again.
-func TestALegIdSurvivesAnotherReportOfTheSameDay(t *testing.T) {
+func TestALegIDSurvivesAnotherReportOfTheSameDay(t *testing.T) {
 	t.Parallel()
 	world := newLocationWorld(t)
 	base := time.Now().Add(-6 * time.Hour).UTC().Truncate(time.Second)

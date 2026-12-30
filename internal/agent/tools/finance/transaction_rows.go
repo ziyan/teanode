@@ -10,6 +10,7 @@ import (
 	"github.com/ziyan/teanode/internal/agent/tools"
 	"github.com/ziyan/teanode/internal/client"
 	financecore "github.com/ziyan/teanode/internal/finance"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // import_transactions is how the agent imports what it read off pictures:
@@ -78,7 +79,7 @@ func checkTransactionRowFields(call map[string]any) error {
 	// account would be keyed on them for good.
 	for _, key := range []string{"account_number", "bank_code"} {
 		if _, isNumber := call[key].(float64); isNumber {
-			return fmt.Errorf("give %s as a string, as the list shows it: a number can lose digits", key)
+			return errorprefix.Errorf("finance: give %s as a string, as the list shows it: a number can lose digits", key)
 		}
 	}
 	for key, fields := range map[string][]string{"transaction_rows": transactionRowFields, "monthly_totals": monthlyTotalFields} {
@@ -90,11 +91,11 @@ func checkTransactionRowFields(call map[string]any) error {
 		for index, element := range list {
 			object, isObject := element.(map[string]any)
 			if !isObject {
-				return fmt.Errorf("%s %d is not an object with %s", key, index+1, strings.Join(fields, ", "))
+				return errorprefix.Errorf("finance: %s %d is not an object with %s", key, index+1, strings.Join(fields, ", "))
 			}
 			for field := range object {
 				if !isField[field] {
-					return fmt.Errorf("%s %d has %s, which it does not take; it takes %s", key, index+1, field, strings.Join(fields, ", "))
+					return errorprefix.Errorf("finance: %s %d has %s, which it does not take; it takes %s", key, index+1, field, strings.Join(fields, ", "))
 				}
 			}
 		}
@@ -150,9 +151,10 @@ func isRefusedTransactionRows(arguments json.RawMessage) bool {
 // refusalText is a refusal of transaction rows without the words every
 // refusal begins with.
 func refusalText(err error) string {
-	said := err.Error()
-	if index := strings.Index(said, financecore.ErrTransactionRowsRefused.Error()+": "); index >= 0 {
-		said = said[index+len(financecore.ErrTransactionRowsRefused.Error()+": "):]
+	said := errorprefix.ForPerson(err)
+	refusal := errorprefix.ForPerson(financecore.ErrTransactionRowsRefused) + ": "
+	if index := strings.Index(said, refusal); index >= 0 {
+		said = said[index+len(refusal):]
 	}
 	return said
 }
@@ -174,7 +176,7 @@ func importTransactionsPreview(lookup *previewLookup, call map[string]any) strin
 	}
 	variables, err := transactionRowsVariables(call)
 	if err != nil {
-		return "Import transactions read from pictures; they will be refused: " + err.Error()
+		return "Import transactions read from pictures; they will be refused: " + errorprefix.ForPerson(err)
 	}
 	var preview *client.TransactionRowsPreview
 	if err := client.RunFinance(lookup.ctx, lookup.executor, "PreviewImportTransactions", variables, &preview); err != nil || preview == nil {

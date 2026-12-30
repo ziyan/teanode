@@ -11,6 +11,7 @@ import (
 	"github.com/graphql-go/graphql/language/source"
 
 	"github.com/ziyan/teanode/internal/config"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // prepareGraphRequest does the document work before acquiring a database
@@ -59,7 +60,7 @@ func (self *graph) prepareGraphRequest(request *graphRequest) (graphql.ExecutePa
 // strings and comments are tokens, not delimiters to count as nesting.
 func checkGraphTokens(requestSource *source.Source, limits config.GraphQL) error {
 	if len(requestSource.Body) > maximumRequestSize {
-		return fmt.Errorf("GraphQL document exceeds maximum size")
+		return errorprefix.Errorf("apigraph: GraphQL document exceeds maximum size")
 	}
 	nextToken := lexer.Lex(requestSource)
 	depth := 0
@@ -72,13 +73,13 @@ func checkGraphTokens(requestSource *source.Source, limits config.GraphQL) error
 			return nil
 		}
 		if tokenCount >= limits.MaximumTokenCount {
-			return fmt.Errorf("GraphQL document exceeds maximum token count")
+			return errorprefix.Errorf("apigraph: GraphQL document exceeds maximum token count")
 		}
 		switch token.Kind {
 		case lexer.BRACE_L, lexer.BRACKET_L, lexer.PAREN_L:
 			depth++
 			if depth > limits.MaximumDepth {
-				return fmt.Errorf("GraphQL document exceeds maximum depth")
+				return errorprefix.Errorf("apigraph: GraphQL document exceeds maximum depth")
 			}
 		case lexer.BRACE_R, lexer.BRACKET_R, lexer.PAREN_R:
 			depth--
@@ -101,12 +102,12 @@ func checkGraphSelections(document *ast.Document, limits config.GraphQL) error {
 			return nil
 		}
 		if depth > limits.MaximumDepth {
-			return fmt.Errorf("GraphQL document exceeds maximum expanded depth")
+			return errorprefix.Errorf("apigraph: GraphQL document exceeds maximum expanded depth")
 		}
 		for _, selection := range selections.Selections {
 			selectionCount++
 			if selectionCount > limits.MaximumSelectionCount {
-				return fmt.Errorf("GraphQL document exceeds maximum expanded selection count")
+				return errorprefix.Errorf("apigraph: GraphQL document exceeds maximum expanded selection count")
 			}
 			switch selected := selection.(type) {
 			case *ast.Field:
@@ -162,7 +163,7 @@ func selectGraphOperation(document *ast.Document, operationName string) (*ast.Op
 			}
 		case *ast.FragmentDefinition:
 		default:
-			return nil, fmt.Errorf("GraphQL cannot execute a request containing a %v", definition.GetKind())
+			return nil, errorprefix.Errorf("apigraph: GraphQL cannot execute a request containing a %v", definition.GetKind())
 		}
 	}
 	if operation == nil {

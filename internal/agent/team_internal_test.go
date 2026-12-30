@@ -138,9 +138,11 @@ type teamFixture struct {
 // look is a tick's look at the world as it is now, as of a moment.
 func (self *teamFixture) look(now time.Time) {
 	self.worker.forgetTeamReports(self.agent.ID)
-	self.worker.teamMutex.Lock()
-	self.worker.teamWork = nil
-	self.worker.teamMutex.Unlock()
+	func() {
+		self.worker.teamMutex.Lock()
+		defer self.worker.teamMutex.Unlock()
+		self.worker.teamWork = nil
+	}()
 	self.worker.tendCodingTeams(self.worker.ctx, now)
 	self.worker.waitGroup.Wait()
 }
@@ -257,11 +259,13 @@ func TestTheTeamPutsEachSessionInItsProject(t *testing.T) {
 
 	// A computer that stopped answering keeps what it last said for a while.
 	fixture.world.change(func() { fixture.world.isAway = true })
-	fixture.worker.teamMutex.Lock()
-	for _, kept := range fixture.worker.teamReports {
-		kept.observedAt = kept.observedAt.Add(-time.Minute)
-	}
-	fixture.worker.teamMutex.Unlock()
+	func() {
+		fixture.worker.teamMutex.Lock()
+		defer fixture.worker.teamMutex.Unlock()
+		for _, kept := range fixture.worker.teamReports {
+			kept.observedAt = kept.observedAt.Add(-time.Minute)
+		}
+	}()
 	team, err = fixture.worker.CodingTeam(t.Context(), fixture.agent.ID)
 	if err != nil || team.Computers[0].IsAnswering || len(team.Projects[0].Sessions) != 3 {
 		t.Fatalf("the last report stands while the computer is away: %+v %v", team.Computers[0], err)
@@ -528,19 +532,74 @@ func TestAPullRequestIsWatchedUntilItIsMerged(t *testing.T) {
 		{func() { change.ChangeChecksState = computer.ChangeChecksFailed }, "failed"},
 		{func() {}, ""},
 		{func() { change.ChangeChecksState = computer.ChangeChecksRunning }, ""},
-		{func() { change.ChangeChecksState = computer.ChangeChecksPassed }, "passed"},
+		{func() { change.ChangeChecksState = computer.ChangeChecksPassed }, ""},
+		{func() {}, "passed"},
 		{func() { fixture.world.work.AskedChange = nil }, ""},
 		{func() {
 			fixture.world.work.AskedChange, change.ChangeState = change, computer.ChangeStateMerged
 		}, "is merged"},
 		{func() { change.ChangeState = computer.ChangeStateClosed }, ""},
 	} {
-		fixture.world.change(step.change)
+		fixture.world.change(func() {
+			step.change()
+			fixture.world.work.ReadAt = now.Add(time.Duration(index) * time.Minute)
+		})
 		fixture.look(now.Add(time.Duration(index) * time.Minute))
 		typed := fixture.world.said()
 		if (step.newsLine == "" && len(typed) != 0) || (step.newsLine != "" && (len(typed) != 1 || !strings.Contains(typed[0], step.newsLine))) {
 			t.Fatalf("step %d: %q instead of %q", index, typed, step.newsLine)
 		}
+	}
+}
+
+func TestPullRequestPassedChecksNeedTwoFreshReads(t *testing.T) {
+	t.Parallel()
+	fixture := newTeamFixture(t)
+	change := &computer.RepositoryChange{ChangeURL: kitchenRepository + "/pull/8", ChangeChecksState: computer.ChangeChecksRunning, ChangeState: computer.ChangeStateOpen}
+	fixture.world.work = computer.RepositoryWork{RepositoryURL: kitchenRepository, AskedChange: change}
+	if _, err := fixture.worker.WatchCodingTeam(t.Context(), fixture.agent.ID, &CodingWatchAsk{PaneID: "Sink", ChangeURL: change.ChangeURL}); err != nil {
+		t.Fatal(err)
+	}
+	firstReadAt := time.Now()
+	for index, step := range []struct {
+		checksState      string
+		repositoryReadAt time.Time
+		newsLine         string
+	}{
+		{computer.ChangeChecksRunning, firstReadAt, ""},
+		{computer.ChangeChecksPassed, firstReadAt.Add(time.Second), ""},
+		{computer.ChangeChecksPassed, firstReadAt.Add(time.Second), ""},
+		{computer.ChangeChecksRunning, firstReadAt.Add(2 * time.Second), ""},
+		{computer.ChangeChecksPassed, firstReadAt.Add(3 * time.Second), ""},
+		{computer.ChangeChecksPassed, firstReadAt.Add(4 * time.Second), "passed"},
+		{computer.ChangeChecksPassed, firstReadAt.Add(5 * time.Second), ""},
+		{computer.ChangeChecksRunning, firstReadAt.Add(6 * time.Second), ""},
+		{computer.ChangeChecksPassed, firstReadAt.Add(7 * time.Second), ""},
+		{computer.ChangeChecksFailed, firstReadAt.Add(8 * time.Second), "failed"},
+	} {
+		fixture.world.change(func() {
+			change.ChangeChecksState = step.checksState
+			fixture.world.work.ReadAt = step.repositoryReadAt
+		})
+		fixture.look(firstReadAt.Add(time.Duration(index) * time.Minute))
+		typed := fixture.world.said()
+		if (step.newsLine == "" && len(typed) != 0) || (step.newsLine != "" && (len(typed) != 1 || !strings.Contains(typed[0], step.newsLine))) {
+			t.Fatalf("step %d: %q instead of %q", index, typed, step.newsLine)
+		}
+	}
+}
+
+func TestPullRequestAlreadyPassedWhenWatchStartsIsToldAtOnce(t *testing.T) {
+	t.Parallel()
+	fixture := newTeamFixture(t)
+	change := &computer.RepositoryChange{ChangeURL: kitchenRepository + "/pull/9", ChangeChecksState: computer.ChangeChecksPassed, ChangeState: computer.ChangeStateOpen}
+	fixture.world.work = computer.RepositoryWork{RepositoryURL: kitchenRepository, AskedChange: change, ReadAt: time.Now()}
+	if _, err := fixture.worker.WatchCodingTeam(t.Context(), fixture.agent.ID, &CodingWatchAsk{PaneID: "Sink", ChangeURL: change.ChangeURL}); err != nil {
+		t.Fatal(err)
+	}
+	fixture.look(time.Now())
+	if typed := fixture.world.said(); len(typed) != 1 || !strings.Contains(typed[0], "passed") {
+		t.Fatalf("already passed: %q", typed)
 	}
 }
 
@@ -671,7 +730,7 @@ func TestWhatIsLeftSaysWhoWorksOnIt(t *testing.T) {
 			OpenIssues:    []*computer.RepositoryIssue{{IssueNumber: 21, IssueTitle: "Fit the sink"}, {IssueNumber: 22, IssueTitle: "Paint"}}}
 	})
 	fixture.worker.forgetTeamReports(fixture.agent.ID)
-	page, err := fixture.worker.CodingProjectPage(t.Context(), fixture.agent.ID, "kitchen", nil)
+	page, err := fixture.worker.CodingProjectPage(t.Context(), fixture.agent.ID, "kitchen", nil, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -681,6 +740,61 @@ func TestWhatIsLeftSaysWhoWorksOnIt(t *testing.T) {
 	}
 	if want := []string{"merging #8 ", "open #7 Oven", "in_work #21 Sink #21", "not_started #22 ", "merged #5 "}; !slices.Equal(said, want) {
 		t.Fatalf("%q instead of %q", said, want)
+	}
+}
+
+// A screen is shown the work as it was read last, and the new one the next
+// time; whoever does not say so waits for the new one.
+func TestAScreenIsShownTheWorkReadLast(t *testing.T) {
+	t.Parallel()
+	fixture := newTeamFixture(t)
+	open := func(title string) {
+		fixture.world.change(func() {
+			fixture.world.work = computer.RepositoryWork{RepositoryURL: kitchenRepository, OpenChanges: []*computer.RepositoryChange{{ChangeURL: kitchenRepository + "/pull/7", ChangeTitle: title}}}
+		})
+	}
+	age := func(by time.Duration) {
+		fixture.worker.teamMutex.Lock()
+		defer fixture.worker.teamMutex.Unlock()
+		for _, kept := range fixture.worker.teamWork {
+			kept.readAt = kept.readAt.Add(-by)
+		}
+	}
+	shown := func(since *time.Time, isKeptWorkEnough bool) string {
+		t.Helper()
+		page, err := fixture.worker.CodingProjectPage(t.Context(), fixture.agent.ID, "KIT", since, isKeptWorkEnough)
+		if err != nil || len(page.WorkItems) != 1 {
+			t.Fatalf("%+v, %v", page, err)
+		}
+		return page.WorkItems[0].ItemTitle
+	}
+	fixture.worker.waitGroup.Wait()
+	open("Hang the door")
+	fixture.worker.teamMutex.Lock()
+	fixture.worker.teamWork = nil
+	fixture.worker.teamMutex.Unlock()
+	if title := shown(nil, true); title != "Hang the door" {
+		t.Fatalf("nothing was kept, so it is read: %q", title)
+	}
+	open("Paint the door")
+	age(10 * time.Minute)
+	// Looked at last long before the work was read.
+	if title := shown(pointerTo(time.Now().Add(-6*24*time.Hour)), true); title != "Hang the door" {
+		t.Fatalf("the work read last: %q", title)
+	}
+	fixture.worker.waitGroup.Wait()
+	if title := shown(nil, true); title != "Paint the door" {
+		t.Fatalf("read again behind the screen: %q", title)
+	}
+	open("Oil the door")
+	age(10 * time.Minute)
+	if title := shown(nil, false); title != "Oil the door" {
+		t.Fatalf("whoever wants the latest gets it: %q", title)
+	}
+	open("Close the door")
+	age(2 * time.Hour)
+	if title := shown(nil, true); title != "Close the door" {
+		t.Fatalf("work of two hours ago is shown to nobody: %q", title)
 	}
 }
 

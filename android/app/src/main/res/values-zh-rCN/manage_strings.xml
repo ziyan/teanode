@@ -60,7 +60,6 @@
     <string name="manage_feature_ask">与助手对话</string>
     <string name="manage_feature_auto_reply">代表用户回复邮件</string>
     <string name="manage_feature_browser">浏览器</string>
-    <string name="manage_feature_chat_apps">聊天应用：用户自己的 Telegram 或 Discord 机器人</string>
     <string name="manage_feature_computer">通过 `teanode computer` 附加的用户自己的电脑</string>
     <string name="manage_feature_connected_servers">已连接的服务器</string>
     <string name="manage_feature_draft_replies">按需起草回复</string>

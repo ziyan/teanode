@@ -41,11 +41,12 @@ const (
 )
 
 const (
-	watchStateWorking = "working"
-	watchStateGone    = "gone"
-	watchStateOpen    = "open"
-	watchStateMerged  = "merged"
-	watchStateClosed  = "closed"
+	watchStateWorking          = "working"
+	watchStateGone             = "gone"
+	watchStateOpen             = "open"
+	watchStateMerged           = "merged"
+	watchStateClosed           = "closed"
+	watchStateChecksPassedOnce = "checks passed once at "
 )
 
 // CodingWatchAsk says who wants to be told of what: a session, a change by its
@@ -240,7 +241,7 @@ func changeNewsOf(changeUrl, state string) string {
 	case "checks " + computer.ChangeChecksPassed:
 		return "the checks of " + changeUrl + " passed"
 	case "checks " + computer.ChangeChecksFailed:
-		return "a check of " + changeUrl + " failed"
+		return "a check of " + changeUrl + " failed or was cancelled"
 	}
 	return ""
 }
@@ -248,12 +249,12 @@ func changeNewsOf(changeUrl, state string) string {
 // tellCodingWatchers looks once at what is watched and tells who watches it.
 func (self *Agent) tellCodingWatchers(ctx context.Context, now time.Time) {
 	var watches []*models.CodingWatch
-	var ledProjects []*models.CodingProject
+	var owners []db.CodingProjectOwner
 	if err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
 		if watches, err = tx.ListCodingWatches(""); err != nil {
 			return err
 		}
-		ledProjects, err = tx.ListLedCodingProjects()
+		owners, err = tx.ListCodingProjectOwners()
 		return err
 	}); err != nil {
 		log.Warningf("cannot read what coding sessions wait for: %s", err)
@@ -267,9 +268,12 @@ func (self *Agent) tellCodingWatchers(ctx context.Context, now time.Time) {
 		}
 		byAgent[watch.AgentID] = append(byAgent[watch.AgentID], watch)
 	}
-	for _, project := range ledProjects {
-		if !slices.Contains(agentIds, project.AgentID) {
-			agentIds = append(agentIds, project.AgentID)
+	for _, owner := range owners {
+		if !owner.HasLead && now.Sub(self.lastProjectSamples[owner.AgentID]) < projectSampleEvery {
+			continue
+		}
+		if len(byAgent[owner.AgentID]) == 0 {
+			agentIds = append(agentIds, owner.AgentID)
 		}
 	}
 	for _, agentId := range agentIds {
@@ -281,6 +285,7 @@ func (self *Agent) tellCodingWatchers(ctx context.Context, now time.Time) {
 			log.Warningf("cannot look at the coding sessions of agent %q: %s", agentId, err)
 			continue
 		}
+		self.sampleProjects(ctx, agentId, view, now)
 		self.tellWatchersOf(ctx, agentId, view, withGoalWatches(agentId, view, byAgent[agentId]), now)
 	}
 }
@@ -420,7 +425,7 @@ func (self *Agent) lookAtWatch(ctx context.Context, agentId string, view *teamVi
 		return look
 	case models.CodingWatchChange:
 		repositoryUrl, changeNumber := repositoryOfChange(watch.ChangeURL)
-		work, err := self.repositoryWork(ctx, agentId, repositoryUrl, changeNumber, view.sessions, watch.CreatedAt)
+		work, err := self.repositoryWork(ctx, agentId, repositoryUrl, changeNumber, view.sessions, watch.CreatedAt, false)
 		if err != nil {
 			log.Debugf("cannot read how %s stands: %s", watch.ChangeURL, err)
 			return nil
@@ -429,8 +434,22 @@ func (self *Agent) lookAtWatch(ctx context.Context, agentId string, view *teamVi
 		if state == "" {
 			return nil
 		}
+		seenState := watch.SeenStates[watch.ChangeURL]
+		if state == "checks "+computer.ChangeChecksPassed && seenState != "" && seenState != state {
+			// A cached read cannot confirm the first passed report.
+			if firstReadAtText, isPending := strings.CutPrefix(seenState, watchStateChecksPassedOnce); isPending {
+				firstReadAt, err := time.Parse(time.RFC3339Nano, firstReadAtText)
+				if err != nil || !work.ReadAt.After(firstReadAt) {
+					look.seenStates[watch.ChangeURL] = seenState
+					return look
+				}
+			} else {
+				look.seenStates[watch.ChangeURL] = watchStateChecksPassedOnce + work.ReadAt.UTC().Format(time.RFC3339Nano)
+				return look
+			}
+		}
 		look.seenStates[watch.ChangeURL] = state
-		if state != watch.SeenStates[watch.ChangeURL] {
+		if state != seenState {
 			if news := changeNewsOf(watch.ChangeURL, state); news != "" {
 				look.newsLines = append(look.newsLines, news)
 			}

@@ -16,6 +16,7 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/health"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 	"github.com/ziyan/teanode/internal/util/graphapi"
 )
 
@@ -880,11 +881,11 @@ func (self *graph) ReadHealthSummary(ctx context.Context, arguments ReadHealthSu
 	}
 	fromDay, err := health.ParseDay(strings.TrimSpace(arguments.FromDay))
 	if err != nil {
-		return nil, fmt.Errorf("%w: fromDay: %s", api.ErrInvalidArguments, err)
+		return nil, fmt.Errorf("%w: fromDay: %s", api.ErrInvalidArguments, errorprefix.ForPerson(err))
 	}
 	toDay, err := health.ParseDay(strings.TrimSpace(arguments.ToDay))
 	if err != nil {
-		return nil, fmt.Errorf("%w: toDay: %s", api.ErrInvalidArguments, err)
+		return nil, fmt.Errorf("%w: toDay: %s", api.ErrInvalidArguments, errorprefix.ForPerson(err))
 	}
 	if toDay.Before(fromDay) {
 		return nil, fmt.Errorf("%w: toDay is before fromDay", api.ErrInvalidArguments)
@@ -1340,7 +1341,7 @@ func validateHealthReport(arguments ReportHealthArguments, now time.Time) error 
 		case !health.IsValidIdentifier(summary.HealthType):
 			return invalid("daySummaries[%d] needs a healthType of 1 to %d letters and digits, such as stepCount", index, health.IdentifierLongest)
 		case err != nil:
-			return invalid("daySummaries[%d] summaryDay: %s", index, err)
+			return invalid("daySummaries[%d] summaryDay: %s", index, errorprefix.ForPerson(err))
 		case day.Year() < healthEarliestYear:
 			return invalid("daySummaries[%d] is before the year %d", index, healthEarliestYear)
 		case day.After(latestDay):
@@ -1500,7 +1501,7 @@ func (self *graph) ReportHealth(ctx context.Context, arguments ReportHealthArgum
 	for _, route := range arguments.Routes {
 		routes = append(routes, &models.HealthRoute{HealthSampleID: route.HealthSampleID, RoutePoints: route.RoutePoints})
 	}
-	_, unmatchedRouteIDs, err := tx.UpsertHealthRoutes(user.ID, routes)
+	_, unmatchedRouteIds, err := tx.UpsertHealthRoutes(user.ID, routes)
 	if err != nil {
 		return nil, healthFailure(err)
 	}
@@ -1540,7 +1541,7 @@ func (self *graph) ReportHealth(ctx context.Context, arguments ReportHealthArgum
 
 	view := &ReportHealthView{
 		NewSampleCount: newSampleCount, DeletedSampleCount: len(deleted), UpdatedDayCount: updatedDayCount,
-		DeletedSamples: make([]*DeletedHealthSampleView, 0, len(deleted)), UnmatchedRouteHealthSampleIDs: unmatchedRouteIDs,
+		DeletedSamples: make([]*DeletedHealthSampleView, 0, len(deleted)), UnmatchedRouteHealthSampleIDs: unmatchedRouteIds,
 		HealthErasedAt: choices.HealthErasedAt,
 	}
 	for _, each := range deleted {

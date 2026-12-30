@@ -56,9 +56,11 @@ func healthServer(test *testing.T) (*httptest.Server, func(string) map[string]an
 		for operation, answer := range answers {
 			if strings.Contains(document.Query, operation+"(") || strings.Contains(document.Query, operation+" ") || strings.Contains(document.Query, operation+"\n") {
 				data[operation] = json.RawMessage(answer)
-				lock.Lock()
-				calls[operation] = document.Variables
-				lock.Unlock()
+				func() {
+					lock.Lock()
+					defer lock.Unlock()
+					calls[operation] = document.Variables
+				}()
 			}
 		}
 		response.Header().Set("Content-Type", "application/json")

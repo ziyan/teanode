@@ -14,7 +14,7 @@ import (
 // phone wallet's export: a header block, unclosed leaves, LF line endings,
 // zones written without a sign, and transactions with only a type, a day,
 // an amount, a FITID and a name.
-const cardStatementSGML = `OFXHEADER:100
+const cardStatementSgml = `OFXHEADER:100
 DATA:OFXSGML
 VERSION:102
 SECURITY:NONE
@@ -93,7 +93,7 @@ NEWFILEUID:NONE
 // bankStatementXML is an invented OFX 2.x bank statement: XML, every
 // element closed, a zone with a signed offset and milliseconds, a comma as
 // the decimal separator, and a memo and a payee.
-const bankStatementXML = `<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+const bankStatementXml = `<?xml version="1.0" encoding="UTF-8" standalone="no"?>
 <?OFX OFXHEADER="200" VERSION="211" SECURITY="NONE" OLDFILEUID="NONE" NEWFILEUID="NONE"?>
 <OFX>
   <SIGNONMSGSRSV1>
@@ -144,7 +144,7 @@ const bankStatementXML = `<?xml version="1.0" encoding="UTF-8" standalone="no"?>
 
 func TestParseCardStatementSGML(test *testing.T) {
 	test.Parallel()
-	document, err := ofx.Parse(test.Context(), []byte(cardStatementSGML))
+	document, err := ofx.Parse(test.Context(), []byte(cardStatementSgml))
 	if err != nil {
 		test.Fatal(err)
 	}
@@ -170,7 +170,7 @@ func TestParseCardStatementSGML(test *testing.T) {
 	if len(statement.Transactions) != 3 {
 		test.Fatalf("%d transactions", len(statement.Transactions))
 	}
-	wanted := []struct{ transactionType, amount, fitId, name, postedOn string }{
+	wanted := []struct{ transactionType, amount, fitid, name, postedOn string }{
 		{"DEBIT", "-23.40", "aaaa0001-0000-0000-0000-000000000001", "INVENTED COFFEE ROASTERS", "2026-01-05"},
 		{"PAYMENT", "150.00", "aaaa0001-0000-0000-0000-000000000002", "PAYMENT RECEIVED - THANK YOU", "2026-01-15"},
 		{"CREDIT", "12.00", "aaaa0001-0000-0000-0000-000000000003", "INVENTED BOOKSHOP & CAFE", "2026-01-20"},
@@ -178,7 +178,7 @@ func TestParseCardStatementSGML(test *testing.T) {
 	for index, transaction := range statement.Transactions {
 		expected := wanted[index]
 		if transaction.TransactionType != expected.transactionType || transaction.Amount != expected.amount ||
-			transaction.FITID != expected.fitId || transaction.Name != expected.name || transaction.PostedOn != expected.postedOn || !transaction.HasPostedTime {
+			transaction.FITID != expected.fitid || transaction.Name != expected.name || transaction.PostedOn != expected.postedOn || !transaction.HasPostedTime {
 			test.Errorf("transaction %d: %+v", index, transaction)
 		}
 	}
@@ -186,7 +186,7 @@ func TestParseCardStatementSGML(test *testing.T) {
 
 func TestParseBankStatementXML(test *testing.T) {
 	test.Parallel()
-	document, err := ofx.Parse(test.Context(), []byte(bankStatementXML))
+	document, err := ofx.Parse(test.Context(), []byte(bankStatementXml))
 	if err != nil {
 		test.Fatal(err)
 	}
@@ -222,7 +222,7 @@ func TestParseBankStatementXML(test *testing.T) {
 // empty leaf left unclosed all read.
 func TestParseToleratesHowFilesAreWritten(test *testing.T) {
 	test.Parallel()
-	content := strings.ReplaceAll(cardStatementSGML, "\n", "\r\n")
+	content := strings.ReplaceAll(cardStatementSgml, "\n", "\r\n")
 	content = strings.Replace(content, "<NAME>INVENTED COFFEE ROASTERS", "<name>INVENTED CAF\xc9\r\n<MEMO>", 1)
 	document, err := ofx.Parse(test.Context(), []byte(content))
 	if err != nil {
@@ -284,9 +284,9 @@ func TestParseAmount(test *testing.T) {
 	}
 }
 
-func TestIsOFX(test *testing.T) {
+func TestOFXDetection(test *testing.T) {
 	test.Parallel()
-	for _, content := range []string{cardStatementSGML, bankStatementXML, "\xef\xbb\xbfOFXHEADER:100\n<OFX></OFX>", "<OFX>\n<SIGNONMSGSRSV1>"} {
+	for _, content := range []string{cardStatementSgml, bankStatementXml, "\xef\xbb\xbfOFXHEADER:100\n<OFX></OFX>", "<OFX>\n<SIGNONMSGSRSV1>"} {
 		if !ofx.IsOFX([]byte(content)) {
 			test.Errorf("not taken for OFX: %.40q", content)
 		}
@@ -311,11 +311,11 @@ func TestParseRefusals(test *testing.T) {
 	if _, err := ofx.Parse(test.Context(), []byte(refusal)); !errors.Is(err, ofx.ErrNoStatement) || !strings.Contains(err.Error(), "Invented sign-on failure") {
 		test.Errorf("a refusal: %v", err)
 	}
-	noAccount := strings.Replace(cardStatementSGML, "<ACCTID>11111a11-1aa1-1111-a11\n", "", 1)
+	noAccount := strings.Replace(cardStatementSgml, "<ACCTID>11111a11-1aa1-1111-a11\n", "", 1)
 	if _, err := ofx.Parse(test.Context(), []byte(noAccount)); err == nil {
 		test.Error("a statement with no account was read")
 	}
-	badAmount := strings.Replace(cardStatementSGML, "<TRNAMT>-23.40", "<TRNAMT>about twenty", 1)
+	badAmount := strings.Replace(cardStatementSgml, "<TRNAMT>-23.40", "<TRNAMT>about twenty", 1)
 	if _, err := ofx.Parse(test.Context(), []byte(badAmount)); err == nil {
 		test.Error("an amount that is not one was read")
 	}
@@ -394,7 +394,7 @@ func TestParseStopsWhenCancelled(test *testing.T) {
 	test.Parallel()
 	ctx, cancel := context.WithCancel(test.Context())
 	cancel()
-	content := strings.Replace(cardStatementSGML, "<OFX>", "<OFX>"+strings.Repeat("<!---->", 10000), 1)
+	content := strings.Replace(cardStatementSgml, "<OFX>", "<OFX>"+strings.Repeat("<!---->", 10000), 1)
 	if err := parseWithin(test, ctx, content, 2*time.Second); !errors.Is(err, context.Canceled) {
 		test.Errorf("a cancelled parse: %v", err)
 	}
@@ -405,7 +405,7 @@ func TestParseStopsWhenCancelled(test *testing.T) {
 // made in.
 func TestParseTransactionCurrencies(test *testing.T) {
 	test.Parallel()
-	content := strings.Replace(cardStatementSGML, "<NAME>INVENTED COFFEE ROASTERS", "<NAME>INVENTED COFFEE ROASTERS\n<CURRENCY>\n<CURRATE>1.0800\n<CURSYM>eur\n</CURRENCY>", 1)
+	content := strings.Replace(cardStatementSgml, "<NAME>INVENTED COFFEE ROASTERS", "<NAME>INVENTED COFFEE ROASTERS\n<CURRENCY>\n<CURRATE>1.0800\n<CURSYM>eur\n</CURRENCY>", 1)
 	content = strings.Replace(content, "<NAME>INVENTED BOOKSHOP &amp; CAFE", "<NAME>INVENTED BOOKSHOP &amp; CAFE\n<ORIGCURRENCY>\n<CURRATE>1.2700\n<CURSYM>GBP\n</ORIGCURRENCY>", 1)
 	document, err := ofx.Parse(test.Context(), []byte(content))
 	if err != nil {

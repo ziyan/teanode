@@ -29,7 +29,7 @@ capture_phone_screens() {
 settle() {
   local target=$1 previous="$RUNNER_TEMP/settle-previous.png" look revision
   # Even a single launch interval reached 132 seconds on a busy runner.
-  local deadline=$((SECONDS + 132))
+  local deadline=$((SECONDS + 132)) blank_started=""
   while [ "$SECONDS" -lt "$deadline" ]; do
     revision=""
     if [ -f "$ready" ]; then revision=$(<"$ready"); fi
@@ -47,10 +47,30 @@ settle() {
       "$simctl" io "$device" screenshot "$target" >/dev/null 2>&1
       if [ "$(<"$ready")" != "$revision" ]; then break; fi
       # A continuously animated screen gets its last frame, as before.
-      if cmp -s "$previous" "$target" || [ "$look" = 7 ]; then return; fi
+      if cmp -s "$previous" "$target" || [ "$look" = 7 ]; then
+        if build/assert-drawn-screenshot "$name" "$target"; then
+          if [ -n "$blank_started" ]; then
+            echo "Retried blank $name for $((SECONDS - blank_started)) s before it drew"
+          fi
+          return 0
+        elif [ "$?" != 1 ]; then
+          exit 1
+        fi
+        if [ -z "$blank_started" ]; then
+          echo "Blank screenshot $name, retrying"
+          blank_started=$SECONDS
+          deadline=$((blank_started + 30))
+        fi
+        break
+      fi
+      if [ "$SECONDS" -ge "$deadline" ]; then break; fi
       cp "$target" "$previous"
     done
   done
+  if [ -n "$blank_started" ]; then
+    echo "No drawn, settled screenshot for $name after $((SECONDS - blank_started)) s of blank retries"
+    exit 1
+  fi
   echo "App did not settle for $name (first frame $has_frame, last marker $revision)"
   "$simctl" io "$device" screenshot "screenshots/$name-timeout.png" || true
   uptime
@@ -75,13 +95,14 @@ capture() {
   settle "screenshots/$name.png"
   echo "Saved $name after $((SECONDS - started)) s"
   case "$name" in
-    recordings-*|recording-*|device-setup-*|knowledge-records-*|conversation-long-message-*)
+    recordings-*|recording-*|device-setup-*|knowledge-records-*|conversation-long-message-*|search-open-*)
       # The screen may still be loading its demo answers: look
       # again a few times before calling it wrong.
       case "$name" in
         device-setup-*) assertion=build/assert-device-setup-screenshot ;;
         knowledge-records-*) assertion=build/assert-knowledge-screenshot ;;
         conversation-long-message-*) assertion=build/assert-conversation-screenshot ;;
+        search-open-*) assertion=build/assert-search-page-screenshot ;;
         *) assertion=build/assert-recording-screenshot ;;
       esac
       is_setup_ready=false

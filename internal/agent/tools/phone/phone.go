@@ -75,7 +75,7 @@ func Tools() []*tools.Tool {
 					return nil, err
 				}
 				if asked.PhoneID == "" || asked.PhoneName == "" {
-					return nil, fmt.Errorf("give phone_id, from phones, and phone_name")
+					return nil, fmt.Errorf("phone: give phone_id, from phones, and phone_name")
 				}
 				return operate(ctx, client.DocumentUpdateAgentPhone, map[string]any{"phoneId": asked.PhoneID, "phoneName": asked.PhoneName}, "UpdateAgentPhone", "renamed")
 			},
@@ -97,7 +97,7 @@ func Tools() []*tools.Tool {
 					return nil, err
 				}
 				if asked.PhoneID == "" || len(asked.NotificationKinds) == 0 {
-					return nil, fmt.Errorf("give phone_id, from phones, and notification_kinds")
+					return nil, fmt.Errorf("phone: give phone_id, from phones, and notification_kinds")
 				}
 				return operate(ctx, client.DocumentUpdateAgentPhone, map[string]any{"phoneId": asked.PhoneID, "notificationKinds": asked.NotificationKinds},
 					"UpdateAgentPhone", "the phone is told these kinds from now on")
@@ -114,7 +114,7 @@ func Tools() []*tools.Tool {
 					return nil, err
 				}
 				if asked.PhoneID == "" {
-					return nil, fmt.Errorf("which phone? give phone_id, from phones")
+					return nil, fmt.Errorf("phone: which phone? give phone_id, from phones")
 				}
 				return operate(ctx, client.DocumentTestAgentPhone, map[string]any{"phoneId": asked.PhoneID}, "TestAgentPhone", "a test notification is on its way; ask whether it arrived")
 			},
@@ -130,7 +130,7 @@ func Tools() []*tools.Tool {
 					return nil, err
 				}
 				if asked.PhoneID == "" {
-					return nil, fmt.Errorf("which phone? give phone_id, from phones")
+					return nil, fmt.Errorf("phone: which phone? give phone_id, from phones")
 				}
 				return operate(ctx, client.DocumentRemoveAgentPhone, map[string]any{"phoneId": asked.PhoneID}, "RemoveAgentPhone", "the phone is removed and signed out")
 			},
@@ -157,7 +157,7 @@ func decode(arguments json.RawMessage) (*phoneArguments, error) {
 }
 
 // show takes the dashboard the person reads this in to a page, or says
-// where to find it when there is no dashboard to take: a chat app, the
+// where to find it when there is no dashboard to take: the
 // command line, Siri, a mail, or a turn the agent started itself.
 func show(ctx context.Context, path, shownNote, elsewhere string) (*tools.Result, error) {
 	showing, ok := tools.MustRun(ctx).(tools.Showing)

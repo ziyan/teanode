@@ -15,11 +15,11 @@ package finance
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"time"
 
 	"github.com/op/go-logging"
 
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 	"github.com/ziyan/teanode/internal/version"
 )
 
@@ -214,7 +214,7 @@ type Provider interface {
 // ErrSignInRequired is the institution refusing the stored sign-in until
 // the person signs in again. Retrying does not help, so the reader stops
 // calling the provider until the finance source is repaired.
-var ErrSignInRequired = errors.New("the institution needs the person to sign in again")
+var ErrSignInRequired = errorprefix.New("finance: the institution needs the person to sign in again")
 
 // ErrCredentialRefused is a provider refusing the credential itself: for
 // SimpleFIN, the person revoked access on the bridge's website or the
@@ -222,7 +222,7 @@ var ErrSignInRequired = errors.New("the institution needs the person to sign in 
 // their consent. Unlike a sign-in, it cannot be repaired: the person
 // deletes the finance source and links the institution again, and until
 // then the reader does not call the provider.
-var ErrCredentialRefused = errors.New("the provider refused the credential; access may have been revoked")
+var ErrCredentialRefused = errorprefix.New("finance: the provider refused the credential; access may have been revoked")
 
 // UserAgent is what every request this package makes says it is. The
 // SimpleFIN bridge refuses a request with a generic library's user agent,

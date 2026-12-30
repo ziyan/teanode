@@ -14,6 +14,7 @@ import (
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // AgentQuery is a person's own agent.
@@ -276,7 +277,7 @@ func clockTime(value string) (string, error) {
 		return "", nil
 	}
 	if _, err := time.Parse("15:04", trimmed); err != nil {
-		return "", fmt.Errorf("%q is not an hour of the day; write it as 01:00", trimmed)
+		return "", errorprefix.Errorf("apigraph: %q is not an hour of the day; write it as 01:00", trimmed)
 	}
 	return trimmed, nil
 }
@@ -598,7 +599,7 @@ func (self *graph) UpdateAgent(ctx context.Context, arguments UpdateAgentArgumen
 		return nil, api.ErrNotLoggedIn
 	}
 	if !self.config.Current().Agent.Enabled {
-		return nil, fmt.Errorf("the operator has not enabled agents on this server")
+		return nil, errorprefix.Errorf("apigraph: the operator has not enabled agents on this server")
 	}
 	tx := self.transaction(ctx)
 	found, err := tx.GetAgentByUser(user.ID)
@@ -669,7 +670,7 @@ func (self *graph) UpdateAgent(ctx context.Context, arguments UpdateAgentArgumen
 		if arguments.AskModel != nil {
 			choice := strings.TrimSpace(*arguments.AskModel)
 			if choice != "" && !contains(choices, choice) {
-				return fmt.Errorf("%q is not one of the models the operator offers", choice)
+				return errorprefix.Errorf("apigraph: %q is not one of the models the operator offers", choice)
 			}
 			agent.AskModel = choice
 		}
@@ -816,7 +817,7 @@ func (self *graph) GrantAgentMailbox(ctx context.Context, arguments GrantAgentMa
 		return nil, err
 	}
 	if found == nil || found.IsPlaceholder() {
-		return nil, fmt.Errorf("turn the agent on before granting it a mailbox")
+		return nil, errorprefix.Errorf("apigraph: turn the agent on before granting it a mailbox")
 	}
 	allowed := self.allowed()
 	if _, err := tx.UpdateMailbox(mailbox.ID, func(mailbox *models.Mailbox) error {
@@ -1215,7 +1216,7 @@ func (self *graph) CancelAgentReply(ctx context.Context, arguments CancelAgentRe
 	if reply.Status != models.AgentReplyHeld {
 		return reply, nil // nothing to cancel; say where it stands
 	}
-	noLongerHeld := errors.New("reply is no longer held")
+	noLongerHeld := errorprefix.New("apigraph: reply is no longer held")
 	var updated *models.AgentReply
 	err = tx.TransactionContext(ctx, func(command db.Transaction) error {
 		if _, err := command.LockItem(reply.DraftItemID); err != nil {

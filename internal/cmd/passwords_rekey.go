@@ -35,7 +35,7 @@ func isChangedOnAnotherDevice(err error) bool {
 
 // sealItemKeyForAgent seals an item key for the agent key the server hands
 // out, the key the agent opens the items it may use with.
-func (self *passwordsSession) sealItemKeyForAgent(itemID string, itemKey []byte) (string, error) {
+func (self *passwordsSession) sealItemKeyForAgent(itemId string, itemKey []byte) (string, error) {
 	agentKey, err := client.ReadPasswordsAgentKey(self.ctx, self.connection)
 	if err != nil {
 		return "", err
@@ -44,11 +44,11 @@ func (self *passwordsSession) sealItemKeyForAgent(itemID string, itemKey []byte)
 	if err != nil {
 		return "", errors.New("the agent key the server gave is not a key")
 	}
-	ownerID, err := self.currentUserID()
+	ownerId, err := self.currentUserID()
 	if err != nil {
 		return "", err
 	}
-	sealed, err := passwords.SealForKeyPair(self.keys.KeyPair, publicKey, itemKey, passwords.ShareData(itemID, ownerID, passwords.AgentRecipientID))
+	sealed, err := passwords.SealForKeyPair(self.keys.KeyPair, publicKey, itemKey, passwords.ShareData(itemId, ownerId, passwords.AgentRecipientID))
 	if err != nil {
 		return "", fmt.Errorf("cannot seal the item for the agent key: %w", err)
 	}
@@ -56,17 +56,17 @@ func (self *passwordsSession) sealItemKeyForAgent(itemID string, itemKey []byte)
 }
 
 // reloadItem reads one of the person's items again, at the revision it has now.
-func (self *passwordsSession) reloadItem(itemID string) (*passwordsItem, error) {
+func (self *passwordsSession) reloadItem(itemId string) (*passwordsItem, error) {
 	list, err := client.ListPasswordItems(self.ctx, self.connection, nil)
 	if err != nil {
 		return nil, err
 	}
 	for _, view := range list.Items {
-		if view.ID == itemID {
+		if view.ID == itemId {
 			return self.openItem(view)
 		}
 	}
-	return nil, fmt.Errorf("item %s is not there any more", itemID)
+	return nil, fmt.Errorf("item %s is not there any more", itemId)
 }
 
 // rekeyKind is why an item is being given a new key, which decides how far
@@ -167,14 +167,14 @@ func (self *passwordsSession) refuseTooManyAutomaticRekeys(item *passwordsItem) 
 
 // rememberAutomaticRekey writes down when an item was last given a new key
 // nobody asked for.
-func (self *passwordsSession) rememberAutomaticRekey(itemID string) {
+func (self *passwordsSession) rememberAutomaticRekey(itemId string) {
 	known, err := self.knownKeys()
 	if err != nil {
 		return
 	}
 	moment := time.Now().Truncate(time.Second)
-	if err := known.updateItem(itemID, func(remembered *passwordsKnownItem) { remembered.LastAutomaticRekeyAt = &moment }); err != nil {
-		fmt.Fprintf(os.Stderr, "note: could not write down what is known of %s: %s\n", forTerminal(itemID), forTerminal(err.Error()))
+	if err := known.updateItem(itemId, func(remembered *passwordsKnownItem) { remembered.LastAutomaticRekeyAt = &moment }); err != nil {
+		fmt.Fprintf(os.Stderr, "note: could not write down what is known of %s: %s\n", forTerminal(itemId), forTerminal(err.Error()))
 	}
 }
 
@@ -220,9 +220,9 @@ func (self *passwordsSession) rekeyItemWithAccess(item *passwordsItem, isAgentWa
 	if knownErr != nil {
 		fmt.Fprintf(os.Stderr, "note: the file of known keys cannot be used, so nobody is given the new key until it is fixed: %s\n", forTerminal(knownErr.Error()))
 	}
-	circleIDs := circleIDsOfRecipients(item.View.Shares)
+	circleIds := circleIDsOfRecipients(item.View.Shares)
 	var reached, waiting, notSealedFor []*client.PasswordRecipientView
-	listedUserIDs := []string{}
+	listedUserIds := []string{}
 	seen := map[string]bool{}
 	for _, recipient := range existingRecipients(item.View) {
 		if seen[recipient.UserID] {
@@ -230,7 +230,7 @@ func (self *passwordsSession) rekeyItemWithAccess(item *passwordsItem, isAgentWa
 		}
 		seen[recipient.UserID] = true
 		switch {
-		case !item.isReachedBySealedAccess(recipient, circleIDs):
+		case !item.isReachedBySealedAccess(recipient, circleIds):
 			fmt.Fprintf(os.Stderr, "note: the server lists %s as having this item, but you did not share it with them, so they are not given the new key\n",
 				forTerminal(textFromServer(recipient.Username)))
 			continue
@@ -244,7 +244,7 @@ func (self *passwordsSession) rekeyItemWithAccess(item *passwordsItem, isAgentWa
 		default:
 			reached = append(reached, recipient)
 		}
-		listedUserIDs = append(listedUserIDs, recipient.UserID)
+		listedUserIds = append(listedUserIds, recipient.UserID)
 	}
 
 	newItemKey, err := passwords.NewKey()
@@ -307,17 +307,17 @@ func (self *passwordsSession) rekeyItemWithAccess(item *passwordsItem, isAgentWa
 	// What this computer now did itself: the people it sealed the new key for
 	// (and the ones it sealed for before who are still listed), and the agent's
 	// copy.
-	circleNotices := item.circleMemberLines(item.Access(), sealedFor, circleIDs, circleNamesOfShares(item.View.Shares))
-	var sealedUserIDs []string
+	circleNotices := item.circleMemberLines(item.Access(), sealedFor, circleIds, circleNamesOfShares(item.View.Shares))
+	var sealedUserIds []string
 	for _, recipient := range sealedFor {
-		sealedUserIDs = append(sealedUserIDs, recipient.UserID)
+		sealedUserIds = append(sealedUserIds, recipient.UserID)
 	}
-	for _, userID := range item.SealedForUserIDs {
-		if slices.Contains(listedUserIDs, userID) {
-			sealedUserIDs = append(sealedUserIDs, userID)
+	for _, userId := range item.SealedForUserIDs {
+		if slices.Contains(listedUserIds, userId) {
+			sealedUserIds = append(sealedUserIds, userId)
 		}
 	}
-	self.setSealedFor(item, sealedUserIDs)
+	self.setSealedFor(item, sealedUserIds)
 	self.rememberAgentCopy(item, isAgentKept)
 	for _, line := range circleNotices {
 		keyNoticeLine(line)
@@ -377,14 +377,14 @@ func (self *passwordsItem) rekeyPlan(changeAccess func(*passwords.PasswordAccess
 		access = changeAccess(access)
 	}
 	plan.IsAgentCopyMade = access != nil && access.IsUsableByAgent && self.View.IsUsableByAgent
-	circleIDs := circleIDsOfRecipients(self.View.Shares)
+	circleIds := circleIDsOfRecipients(self.View.Shares)
 	seen := map[string]bool{}
 	for _, recipient := range existingRecipients(self.View) {
 		if seen[recipient.UserID] {
 			continue
 		}
 		seen[recipient.UserID] = true
-		if !self.isReachedBySealedAccess(recipient, circleIDs) {
+		if !self.isReachedBySealedAccess(recipient, circleIds) {
 			continue
 		}
 		name := forTerminal(textFromServer(recipient.Username))

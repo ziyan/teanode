@@ -27,14 +27,14 @@ func reminder(uid, title string, extra ...string) string {
 // listing the calendar home, which is what makes it.
 func (self *world) remindersPath(t *testing.T) string {
 	t.Helper()
-	answer := self.ask(t, "PROPFIND", dav.Prefix+"/"+self.userID+"/calendars/", `<?xml version="1.0"?>
+	answer := self.ask(t, "PROPFIND", dav.Prefix+"/"+self.userId+"/calendars/", `<?xml version="1.0"?>
 		<d:propfind xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav">
 		  <d:prop><d:displayname/><c:supported-calendar-component-set/></d:prop>
 		</d:propfind>`, "Depth", "1")
 	_ = text(t, answer)
 	var found *models.Calendar
 	dbtest.RunTransactionOn(t, self.database, func(tx db.Transaction) {
-		calendars, err := tx.ListCalendars(self.userID)
+		calendars, err := tx.ListCalendars(self.userId)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -47,7 +47,7 @@ func (self *world) remindersPath(t *testing.T) string {
 	if found == nil {
 		t.Fatal("listing the calendar home made no reminders list")
 	}
-	return dav.Prefix + "/" + self.userID + "/calendars/" + found.ID + "/"
+	return dav.Prefix + "/" + self.userId + "/calendars/" + found.ID + "/"
 }
 
 // The Reminders app finds a list that takes reminders beside the calendar,
@@ -56,7 +56,7 @@ func TestAPhoneFindsARemindersListBesideTheCalendar(t *testing.T) {
 	here, done := newWorld(t)
 	defer done()
 
-	answer := here.ask(t, "PROPFIND", dav.Prefix+"/"+here.userID+"/calendars/", `<?xml version="1.0"?>
+	answer := here.ask(t, "PROPFIND", dav.Prefix+"/"+here.userId+"/calendars/", `<?xml version="1.0"?>
 		<d:propfind xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav">
 		  <d:prop><d:displayname/><c:supported-calendar-component-set/></d:prop>
 		</d:propfind>`, "Depth", "1")
@@ -71,7 +71,7 @@ func TestAPhoneFindsARemindersListBesideTheCalendar(t *testing.T) {
 	_ = here.remindersPath(t)
 	_ = here.remindersPath(t)
 	dbtest.RunTransactionOn(t, here.database, func(tx db.Transaction) {
-		calendars, _ := tx.ListCalendars(here.userID)
+		calendars, _ := tx.ListCalendars(here.userId)
 		if len(calendars) != 2 {
 			t.Fatalf("one calendar and one reminders list: %d", len(calendars))
 		}
@@ -157,7 +157,7 @@ func TestARemindersTimeRangeFollowsTheFormat(t *testing.T) {
 	here, done := newWorld(t)
 	defer done()
 	list := here.remindersPath(t)
-	listId := strings.TrimSuffix(strings.TrimPrefix(list, dav.Prefix+"/"+here.userID+"/calendars/"), "/")
+	listId := strings.TrimSuffix(strings.TrimPrefix(list, dav.Prefix+"/"+here.userId+"/calendars/"), "/")
 	dbtest.RunTransactionOn(t, here.database, func(tx db.Transaction) {
 		found, err := tx.GetCalendar(listId)
 		if err != nil || found == nil {

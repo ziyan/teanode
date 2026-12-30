@@ -69,9 +69,11 @@ func newBesideProvider(depth string) *besideProvider {
 }
 
 func (self *besideProvider) record(event string) {
-	self.mutex.Lock()
-	self.events = append(self.events, event)
-	self.mutex.Unlock()
+	func() {
+		self.mutex.Lock()
+		defer self.mutex.Unlock()
+		self.events = append(self.events, event)
+	}()
 }
 
 func (self *besideProvider) seen() []string {
@@ -143,10 +145,12 @@ func (self *besideProvider) handle(writer http.ResponseWriter, request *http.Req
 			}
 		}
 	}
-	self.mutex.Lock()
-	self.events = append(self.events, "round "+body.Model)
-	self.rounds = append(self.rounds, round)
-	self.mutex.Unlock()
+	func() {
+		self.mutex.Lock()
+		defer self.mutex.Unlock()
+		self.events = append(self.events, "round "+body.Model)
+		self.rounds = append(self.rounds, round)
+	}()
 	if body.Model == "quick" {
 		self.firstRoundOnce.Do(func() { close(self.firstRoundSeen) })
 	}

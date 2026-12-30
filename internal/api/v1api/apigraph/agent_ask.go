@@ -19,6 +19,7 @@ import (
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/travel/rebuild"
 	"github.com/ziyan/teanode/internal/util/deferutil"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // Ask: the person talking to their agent. A turn is started here, runs in
@@ -123,9 +124,9 @@ type AgentSubscription interface {
 	// Needs agent:use.
 	AgentRunEvents(ctx context.Context, arguments ReadAgentRunArguments) (<-chan *agent.Event, error)
 
-	// Every event of every turn of a conversation, wherever the turn was
-	// started — this drawer, a phone, a terminal, a chat app, another
-	// instance: the turns in flight are replayed, then it is live until
+	// Every event of every turn of a conversation, whether it was
+	// started in the drawer, on a phone, in a terminal or on another
+	// instance. The turns in flight are replayed, then it is live until
 	// the subscription ends. A turn begins with an "asked" event carrying
 	// what was said. A chat's feed carries what the people do in it: said,
 	// edited, deleted, reacted, read and typing. Needs agent:use, or
@@ -344,11 +345,11 @@ func asJSONValues(variables map[string]any) (map[string]any, error) {
 	}
 	written, err := json.Marshal(variables)
 	if err != nil {
-		return nil, fmt.Errorf("those arguments cannot be sent: %w", err)
+		return nil, errorprefix.Errorf("apigraph: those arguments cannot be sent: %w", err)
 	}
 	var asked map[string]any
 	if err := json.Unmarshal(written, &asked); err != nil {
-		return nil, fmt.Errorf("those arguments cannot be sent: %w", err)
+		return nil, errorprefix.Errorf("apigraph: those arguments cannot be sent: %w", err)
 	}
 	return asked, nil
 }
@@ -404,6 +405,7 @@ func (self *agentOperations) Execute(ctx context.Context, document string, varia
 	}
 	prepared, rejected := self.graph.prepareGraphRequest(&graphRequest{Query: document, Variables: variables})
 	if rejected != nil {
+		personGraphErrors(rejected)
 		return errors.New(rejected.Errors[0].Message)
 	}
 	ctx = api.ContextWithAuthenticatedUsername(ctx, self.user.Username)
@@ -421,6 +423,7 @@ func (self *agentOperations) Execute(ctx context.Context, document string, varia
 			Username: self.user.Username, User: self.user, Impersonator: self.impersonator, PermissionLimit: self.permissionLimit,
 		})
 		if outcome = graphql.Execute(prepared); len(outcome.Errors) > 0 {
+			personGraphErrors(outcome)
 			return errors.New(outcome.Errors[0].Message)
 		}
 	} else if err := self.graph.database.TransactionContext(ctx, func(tx db.Transaction) error {
@@ -442,6 +445,7 @@ func (self *agentOperations) Execute(ctx context.Context, document string, varia
 		prepared.Context = ctx
 		outcome = graphql.Execute(prepared)
 		if len(outcome.Errors) > 0 {
+			personGraphErrors(outcome)
 			// A failed operation must not leave half of itself behind.
 			return errors.New(outcome.Errors[0].Message)
 		}
@@ -1579,7 +1583,7 @@ func (self *graph) ReactToAgentMessage(ctx context.Context, arguments ReactToAge
 	reactionEmoji := strings.TrimSpace(arguments.Emoji)
 	if reactionEmoji != "" {
 		if err := models.ValidateReactionEmoji(reactionEmoji); err != nil {
-			return false, fmt.Errorf("%w: %s", api.ErrInvalidArguments, err)
+			return false, fmt.Errorf("%w: %s", api.ErrInvalidArguments, errorprefix.ForPerson(err))
 		}
 	}
 	tx := self.transaction(ctx)
@@ -1690,7 +1694,7 @@ func (self *graph) RegisterAgentLiveActivity(ctx context.Context, arguments Regi
 			return false, api.ErrNotFound
 		}
 		if err := run.RegisterLiveActivity(pushRegistration); err != nil {
-			return false, fmt.Errorf("%w: %s", api.ErrInvalidArguments, err)
+			return false, fmt.Errorf("%w: %s", api.ErrInvalidArguments, errorprefix.ForPerson(err))
 		}
 		return true, nil
 	}

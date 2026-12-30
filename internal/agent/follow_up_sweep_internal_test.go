@@ -490,7 +490,7 @@ func TestAlertJobTellsAFollowUpAndDropsOnePaidSince(t *testing.T) {
 	if len(alerts) != 1 || alerts[0].SubjectKey != reminded[0].FollowUpSubjectKey || len(alerts[0].CandidateIDs) != 1 || alerts[0].CandidateIDs[0] != reminded[0].ID {
 		t.Fatalf("one alert, under the follow-up's own subject key: %+v", alerts)
 	}
-	if dropped := fixture.candidateByID(t, paid[0].ID); dropped.DroppedAt == nil || dropped.DropReason != alertFollowUpGoneReason {
+	if dropped := fixture.candidateById(t, paid[0].ID); dropped.DroppedAt == nil || dropped.DropReason != alertFollowUpGoneReason {
 		t.Fatalf("the reminder for the paid bill is dropped: %+v", dropped)
 	}
 	if provider.callCount() != 1 || !strings.Contains(provider.prompts[0], "Riverbend County Tax Office") || strings.Contains(provider.prompts[0], "Hillside Gas") {

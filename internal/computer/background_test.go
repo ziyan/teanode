@@ -32,10 +32,10 @@ func serveForTest(t *testing.T, ctx context.Context, background *BackgroundComma
 	return &testComputer{t: t, connection: connection}
 }
 
-func (self *testComputer) ask(id int64, action string, args any) message {
+func (self *testComputer) ask(id int64, action string, arguments any) message {
 	self.t.Helper()
-	encoded, _ := json.Marshal(args)
-	self.connection.incoming <- message{Type: "act", ID: id, Action: action, Args: encoded}
+	encoded, _ := json.Marshal(arguments)
+	self.connection.incoming <- message{Type: "act", ID: id, Action: action, Arguments: encoded}
 	for {
 		select {
 		case sent := <-self.connection.outgoing:

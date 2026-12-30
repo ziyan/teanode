@@ -79,7 +79,7 @@ func TestRecordingFileImportResumesAndPreservesSource(test *testing.T) {
 			receipts = append(receipts, part)
 			if partIndex == 1 && !hasLostResponse {
 				hasLostResponse = true
-				return nil, fmt.Errorf("fixture response lost after durable upload")
+				return nil, fmt.Errorf("client: fixture response lost after durable upload")
 			}
 			answered = part
 		case strings.HasSuffix(request.URL.Path, "/complete"):

@@ -1122,10 +1122,12 @@ struct AnswerPicture: View {
                 if let link, let target = URL(string: link) {
                     Button(alt.isEmpty ? link : alt) { openURL(target) }
                         .font(.footnote)
+                        .buttonStyle(.borderless)
                 }
             }
         } else if let target = URL(string: link ?? address) {
             Button(alt.isEmpty ? address : alt) { openURL(target) }
+                .buttonStyle(.borderless)
         }
     }
 }

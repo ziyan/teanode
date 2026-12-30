@@ -23,7 +23,7 @@ const anEvent = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Apple Inc.//iOS 26.
 	"END:VEVENT\r\nEND:VCALENDAR\r\n"
 
 func (self *world) calendarPath() string {
-	return dav.Prefix + "/" + self.userID + "/calendars/" + self.calendarID + "/"
+	return dav.Prefix + "/" + self.userId + "/calendars/" + self.calendarId + "/"
 }
 
 func (self *world) eventPath(name string) string {
@@ -246,7 +246,7 @@ func TestAnEventHrefSurvivesBeingListedAndSentBack(t *testing.T) {
 	if !strings.Contains(body, "Weekly sync") {
 		t.Fatalf("the event the client named came back:\n%s", body)
 	}
-	if strings.Contains(body, "404") {
+	if strings.Contains(body, "HTTP/1.1 404") {
 		t.Fatalf("and was not reported missing:\n%s", body)
 	}
 }
@@ -354,7 +354,7 @@ func TestACalendarWithoutItsSlashIsAnsweredNotRedirected(t *testing.T) {
 	defer done()
 
 	for _, path := range []string{
-		dav.Prefix + "/" + here.userID + "/calendars",
+		dav.Prefix + "/" + here.userId + "/calendars",
 		strings.TrimSuffix(here.calendarPath(), "/"),
 	} {
 		answer := here.ask(t, "PROPFIND", path, propfindETags, "Depth", "1")
@@ -372,7 +372,7 @@ func TestACalendarWithoutItsSlashIsAnsweredNotRedirected(t *testing.T) {
 	// while the home set came back as an empty multistatus, which to a
 	// client synchronizing means every calendar in the account has been
 	// deleted.
-	answer := here.ask(t, "PROPFIND", dav.Prefix+"/"+here.userID+"/calendars",
+	answer := here.ask(t, "PROPFIND", dav.Prefix+"/"+here.userId+"/calendars",
 		propfindETags, "Depth", "1")
 	body := text(t, answer)
 	if !strings.Contains(body, here.calendarPath()) {

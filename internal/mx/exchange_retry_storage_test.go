@@ -15,7 +15,7 @@ import (
 type unavailableMessageStorage struct{ storage.Storage }
 
 func (self *unavailableMessageStorage) Get(context.Context, string) ([]string, []byte, error) {
-	return nil, nil, errors.New("storage unavailable")
+	return nil, nil, errors.New("mx: storage unavailable")
 }
 
 func TestDeliveryRetryDoesNotDispatchWithoutStoredContent(test *testing.T) {

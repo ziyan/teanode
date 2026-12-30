@@ -1,5 +1,4 @@
-import { useSearchParams } from 'react-router-dom'
-
+import { useAddressParameters } from '../hooks/useAddressParameters'
 import { RUN_KINDS, runKindLabel } from '../agentRuns'
 import { graphql, openAgentConversation } from '../api'
 import { ErrorMessage, Loading, Tag, formatCount, formatMoney, formatTime } from '../components/common'
@@ -101,7 +100,7 @@ function useKindLabel() {
 // narrows Recent to the runs of one job given up on, as the dead letters ask.
 export function OversightTab({ job, onAllRuns }: { job: string | null; onAllRuns: () => void }) {
   const { t } = useTranslation()
-  const [parameters, setParameters] = useSearchParams()
+  const [parameters, setParameters] = useAddressParameters()
   const range = rangeOf(parameters.get('range'))
   const kind = parameters.get('kind') ?? ''
 

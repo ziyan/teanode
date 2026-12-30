@@ -43,7 +43,7 @@ func (self *sendOperations) Execute(_ context.Context, document string, variable
 		response = map[string]any{"ListMailboxes": []any{map[string]any{"mailbox": map[string]any{"id": "mailbox-fixture", "agent": map[string]any{"granted": true}}}}}
 	case strings.Contains(document, "GetMailboxDraftSubmission"):
 		if self.hasDraftLookupFailure {
-			return errors.New("draft receipt lookup unavailable")
+			return errors.New("mailsend: draft receipt lookup unavailable")
 		}
 		var accepted any
 		if mailId := self.acceptedDrafts[variables["draftItemId"].(string)]; mailId != "" {
@@ -52,7 +52,7 @@ func (self *sendOperations) Execute(_ context.Context, document string, variable
 		response = map[string]any{"GetMailboxDraftSubmission": accepted}
 	case strings.Contains(document, "GetMailboxSubmission"):
 		if self.hasLookupFailure {
-			return errors.New("lookup unavailable")
+			return errors.New("mailsend: lookup unavailable")
 		}
 		var accepted any
 		if mailId := self.accepted[variables["submissionId"].(string)]; mailId != "" {
@@ -66,10 +66,10 @@ func (self *sendOperations) Execute(_ context.Context, document string, variable
 			self.hasDraftRemoved = true
 		}
 		if self.hasDraftRemoved {
-			return errors.New("draft was reconciled")
+			return errors.New("mailsend: draft was reconciled")
 		}
 		if len(self.accepted) > 0 && self.hasLostResponse {
-			return errors.New("draft already removed")
+			return errors.New("mailsend: draft already removed")
 		}
 		draftKey := variables["key"].(string)
 		if canonical := self.draftAliases[draftKey]; canonical != "" {
@@ -79,14 +79,14 @@ func (self *sendOperations) Execute(_ context.Context, document string, variable
 	case strings.Contains(document, "GetMailboxDraft"):
 		self.draftReadCount++
 		if self.hasDraftRemoved {
-			return errors.New("draft was reconciled")
+			return errors.New("mailsend: draft was reconciled")
 		}
 		response = map[string]any{"GetMailboxDraft": map[string]any{"from": "sender@example.com", "to": []string{"recipient@example.net"}, "subject": "Fixture", "text": "Fixture content"}}
 	case strings.Contains(document, "SendMailboxMessage"):
 		self.sendCount++
 		submissionId, ok := variables["submissionId"].(string)
 		if !ok || submissionId == "" || !strings.Contains(document, "submissionId: $submissionId") {
-			return errors.New("send omitted its identity")
+			return errors.New("mailsend: send omitted its identity")
 		}
 		mailId := fmt.Sprintf("accepted-mail-%d", self.sendCount)
 		self.accepted[submissionId] = mailId
@@ -95,11 +95,11 @@ func (self *sendOperations) Execute(_ context.Context, document string, variable
 		}
 		self.acceptedDrafts[variables["message"].(map[string]any)["draftItemId"].(string)] = mailId
 		if self.hasLostResponse {
-			return errors.New("response was lost after acceptance")
+			return errors.New("mailsend: response was lost after acceptance")
 		}
 		response = map[string]any{"SendMailboxMessage": map[string]any{"mail": map[string]any{"id": mailId}}}
 	default:
-		return fmt.Errorf("unexpected operation: %s", document)
+		return fmt.Errorf("mailsend: unexpected operation: %s", document)
 	}
 	encoded, err := json.Marshal(response)
 	if err != nil {

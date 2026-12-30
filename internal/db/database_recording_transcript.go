@@ -944,21 +944,21 @@ func (self *transaction) FinishRecordingTranscriptionAttempt(userId, attemptId s
 			return false, err
 		}
 	}
-	usageJSON, responseJSON := finished.ProviderUsageJSON, finished.ProviderResponseJSON
-	if len(usageJSON) == 0 {
-		usageJSON = json.RawMessage("{}")
+	usageJson, responseJson := finished.ProviderUsageJSON, finished.ProviderResponseJSON
+	if len(usageJson) == 0 {
+		usageJson = json.RawMessage("{}")
 	}
-	if len(responseJSON) == 0 {
-		responseJSON = json.RawMessage("{}")
+	if len(responseJson) == 0 {
+		responseJson = json.RawMessage("{}")
 	}
-	if !json.Valid(usageJSON) || !json.Valid(responseJSON) || len(usageJSON) > 1<<20 || len(responseJSON) > 32<<20 {
+	if !json.Valid(usageJson) || !json.Valid(responseJson) || len(usageJson) > 1<<20 || len(responseJson) > 32<<20 {
 		return false, ErrInvalidArguments
 	}
 	if err := self.tx.Model(&recordingAttemptModel{}).Where("id = ?", attemptId).Updates(map[string]any{
 		"recording_attempt_state": finished.RecordingAttemptState, "completed_at": time.Now().UTC().Truncate(time.Microsecond), "attempt_error_message": finished.AttemptErrorMessage,
 		"input_audio_tokens": finished.InputAudioTokens, "input_text_tokens": finished.InputTextTokens, "prompt_tokens": finished.PromptTokens, "completion_tokens": finished.CompletionTokens,
 		"provider_audio_duration_ms": finished.ProviderAudioDurationMS, "has_provider_usage": finished.HasProviderUsage, "estimated_cost_amount": finished.EstimatedCostAmount,
-		"provider_usage_json": string(usageJSON), "provider_response_json": string(responseJSON),
+		"provider_usage_json": string(usageJson), "provider_response_json": string(responseJson),
 	}).Error; err != nil {
 		return false, err
 	}

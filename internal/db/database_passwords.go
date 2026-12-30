@@ -1747,9 +1747,9 @@ func (self *transaction) fillOwnedPasswordItems(items []*models.PasswordItem) er
 	if err != nil {
 		return err
 	}
-	reachBySharedID := make(map[string][]passwordReachRow, len(shareRows))
+	reachBySharedId := make(map[string][]passwordReachRow, len(shareRows))
 	for _, reached := range reach {
-		reachBySharedID[reached.ShareID] = append(reachBySharedID[reached.ShareID], reached)
+		reachBySharedId[reached.ShareID] = append(reachBySharedId[reached.ShareID], reached)
 	}
 	circleNames := map[string]string{}
 	if len(circleIds) > 0 {
@@ -1772,7 +1772,7 @@ func (self *transaction) fillOwnedPasswordItems(items []*models.PasswordItem) er
 			share.GranteeCircleID = *row.GranteeCircleID
 			share.GranteeName = circleNames[share.GranteeCircleID]
 		}
-		for _, reached := range reachBySharedID[row.ID] {
+		for _, reached := range reachBySharedId[row.ID] {
 			if recipient := facts.recipient(reached.RecipientUserID, row.ItemID); recipient != nil {
 				share.Recipients = append(share.Recipients, recipient)
 			}
@@ -2167,7 +2167,7 @@ func (self *transaction) setPasswordItemShares(ownerUserId, itemId string, grant
 	before := auditedPasswordItem("shares_changed", row)
 	before.GranteeUserIDs, before.GranteeCircleIDs = granteeIdsOf(existing)
 	now := time.Now()
-	grantedUserIDs, grantedCircleIDs := sortedKeys(seenUsers), sortedKeys(seenCircles)
+	grantedUserIds, grantedCircleIds := sortedKeys(seenUsers), sortedKeys(seenCircles)
 
 	// The shares are written first, because who they reach decides which given
 	// keys are acceptable and which stored keys go. Everything that can refuse
@@ -2221,11 +2221,11 @@ func (self *transaction) setPasswordItemShares(ownerUserId, itemId string, grant
 	if err := self.checkPasswordShareKeys(keys, reached); err != nil {
 		return nil, err
 	}
-	unreachedRecipientIDs, err := self.unreachedPasswordShareKeyRecipients(itemId, reached)
+	unreachedRecipientIds, err := self.unreachedPasswordShareKeyRecipients(itemId, reached)
 	if err != nil {
 		return nil, err
 	}
-	if len(unreachedRecipientIDs) > 0 {
+	if len(unreachedRecipientIds) > 0 {
 		isNarrowed = true
 	}
 
@@ -2240,13 +2240,13 @@ func (self *transaction) setPasswordItemShares(ownerUserId, itemId string, grant
 		row.NeedsNewKey = true
 	}
 	after := auditedPasswordItem("shares_changed", row)
-	after.GranteeUserIDs, after.GranteeCircleIDs = grantedUserIDs, grantedCircleIDs
+	after.GranteeUserIDs, after.GranteeCircleIDs = grantedUserIds, grantedCircleIds
 	if err := self.applyMutation(models.AuditResourcePasswordItem, itemId, models.AuditActionUpdate, before, after, func(tx *gorm.DB) error {
 		if _, err := self.writePasswordShareKeys(itemId, keys, now, isByPerson); err != nil {
 			return err
 		}
-		if len(unreachedRecipientIDs) > 0 {
-			if err := tx.Where("\"item_id\" = ? AND \"recipient_user_id\" = ANY(?::text[])", itemId, pq.Array(unreachedRecipientIDs)).Delete(&passwordShareKeyModel{}).Error; err != nil {
+		if len(unreachedRecipientIds) > 0 {
+			if err := tx.Where("\"item_id\" = ? AND \"recipient_user_id\" = ANY(?::text[])", itemId, pq.Array(unreachedRecipientIds)).Delete(&passwordShareKeyModel{}).Error; err != nil {
 				return err
 			}
 		}
@@ -2439,13 +2439,13 @@ func (self *transaction) unreachedPasswordShareKeyRecipients(itemId string, reac
 	if err := self.tx.Where("\"item_id\" = ?", itemId).Find(&rows).Error; err != nil {
 		return nil, err
 	}
-	var recipientIDs []string
+	var recipientIds []string
 	for _, row := range rows {
 		if !reached[row.RecipientUserID] {
-			recipientIDs = append(recipientIDs, row.RecipientUserID)
+			recipientIds = append(recipientIds, row.RecipientUserID)
 		}
 	}
-	return recipientIDs, nil
+	return recipientIds, nil
 }
 
 func (self *transaction) AddPasswordShareKeys(ownerUserId string, keys []*models.PasswordShareKey, isByPerson bool) (int, error) {

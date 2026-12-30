@@ -552,7 +552,7 @@ func (self *Type) checkRequest(where string, request *Request, secrets map[strin
 		return fmt.Errorf("%s sends a credential over plain http", where)
 	}
 	host := address
-	if rest, isHTTPS := strings.CutPrefix(address, "https://"); isHTTPS {
+	if rest, isHttps := strings.CutPrefix(address, "https://"); isHttps {
 		host = rest
 	}
 	if end := strings.IndexAny(host, "/?#"); end >= 0 {

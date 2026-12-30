@@ -83,6 +83,18 @@ type fakeTranscriptionProvider struct {
 	maxInFlight int
 }
 
+func (self *fakeTranscriptionProvider) setDiarizedAnswer(answer func(int, fakeTranscriptionRequest) []fakeTranscriptionSegment) {
+	self.lock.Lock()
+	defer self.lock.Unlock()
+	self.answer = answer
+}
+
+func (self *fakeTranscriptionProvider) setMergeCheckAnswer(answer func(fakeTranscriptionRequest) []fakeTranscriptionSegment) {
+	self.lock.Lock()
+	defer self.lock.Unlock()
+	self.checkAnswer = answer
+}
+
 func newFakeTranscriptionProvider(test *testing.T) *fakeTranscriptionProvider {
 	test.Helper()
 	provider := &fakeTranscriptionProvider{}
@@ -103,27 +115,39 @@ func newFakeTranscriptionProvider(test *testing.T) *fakeTranscriptionProvider {
 			return
 		}
 		received := fakeTranscriptionRequest{AudioDurationMS: int64(len(waveBytes)-44) / 32, KnownSpeakerNames: request.MultipartForm.Value["known_speaker_names[]"], WaveBytes: waveBytes, Model: request.FormValue("model"), Prompt: request.FormValue("prompt")}
-		provider.lock.Lock()
-		received.IsMergeCheck = provider.hasMergeChecks && strings.Contains(received.Model, "diarize") && received.AudioDurationMS <= fakeMergeCheckClipLimitMS
-		requestIndex := len(provider.requests)
-		plainIndex := 0
-		for _, earlier := range provider.requests {
-			if !strings.Contains(earlier.Model, "diarize") {
-				plainIndex++
-			}
-		}
-		provider.requests = append(provider.requests, received)
-		answer := provider.answer
-		plainAnswer, plainStatus := provider.plainAnswer, provider.plainStatus
-		checkAnswer, checkStatus := provider.checkAnswer, provider.checkStatus
-		hold := provider.hold
-		provider.inFlight++
-		provider.maxInFlight = max(provider.maxInFlight, provider.inFlight)
-		provider.lock.Unlock()
-		defer func() {
+		var requestIndex int
+		var plainIndex int
+		var answer func(requestIndex int, request fakeTranscriptionRequest) []fakeTranscriptionSegment
+		var plainAnswer func(plainIndex int, request fakeTranscriptionRequest) string
+		var plainStatus int
+		var checkAnswer func(request fakeTranscriptionRequest) []fakeTranscriptionSegment
+		var checkStatus int
+		var hold func(requestContext context.Context, request fakeTranscriptionRequest)
+		func() {
 			provider.lock.Lock()
-			provider.inFlight--
-			provider.lock.Unlock()
+			defer provider.lock.Unlock()
+			received.IsMergeCheck = provider.hasMergeChecks && strings.Contains(received.Model, "diarize") && received.AudioDurationMS <= fakeMergeCheckClipLimitMS
+			requestIndex = len(provider.requests)
+			plainIndex = 0
+			for _, earlier := range provider.requests {
+				if !strings.Contains(earlier.Model, "diarize") {
+					plainIndex++
+				}
+			}
+			provider.requests = append(provider.requests, received)
+			answer = provider.answer
+			plainAnswer, plainStatus = provider.plainAnswer, provider.plainStatus
+			checkAnswer, checkStatus = provider.checkAnswer, provider.checkStatus
+			hold = provider.hold
+			provider.inFlight++
+			provider.maxInFlight = max(provider.maxInFlight, provider.inFlight)
+		}()
+		defer func() {
+			func() {
+				provider.lock.Lock()
+				defer provider.lock.Unlock()
+				provider.inFlight--
+			}()
 		}()
 		if hold != nil {
 			hold(request.Context(), received)

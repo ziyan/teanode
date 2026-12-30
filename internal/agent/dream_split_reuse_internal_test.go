@@ -32,11 +32,13 @@ func TestTheSplitJoinsAPageAlreadyThere(t *testing.T) {
 			Messages []map[string]any `json:"messages"`
 		}
 		_ = json.NewDecoder(request.Body).Decode(&body)
-		mutex.Lock()
-		for _, message := range body.Messages {
-			prompts = append(prompts, fmt.Sprint(message["content"]))
-		}
-		mutex.Unlock()
+		func() {
+			mutex.Lock()
+			defer mutex.Unlock()
+			for _, message := range body.Messages {
+				prompts = append(prompts, fmt.Sprint(message["content"]))
+			}
+		}()
 		writer.Header().Set("Content-Type", "text/event-stream")
 		_, _ = fmt.Fprintf(writer, "data: {\"choices\":[{\"delta\":{\"content\":%s},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n", answer)
 	}))
@@ -68,9 +70,12 @@ func TestTheSplitJoinsAPageAlreadyThere(t *testing.T) {
 	if moved != 2 {
 		t.Fatalf("two facts join the page already there, not %d", moved)
 	}
-	mutex.Lock()
-	shown := strings.Join(prompts, "\n")
-	mutex.Unlock()
+	var shown string
+	func() {
+		mutex.Lock()
+		defer mutex.Unlock()
+		shown = strings.Join(prompts, "\n")
+	}()
 	if !strings.Contains(shown, "spam-filtering — Spam filtering: How incoming mail is scored.") {
 		t.Fatalf("the split was not shown the page already under it")
 	}

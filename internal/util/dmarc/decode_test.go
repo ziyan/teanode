@@ -20,7 +20,7 @@ import (
 // report covering a day, with several source addresses and mixed verdicts.
 // It is written out rather than captured so that no real domain, address or
 // correspondence is committed.
-const reportXML = `<?xml version="1.0" encoding="UTF-8" ?>
+const reportXml = `<?xml version="1.0" encoding="UTF-8" ?>
 <feedback>
   <report_metadata>
     <org_name>reporter.example</org_name>
@@ -150,7 +150,7 @@ func assertReport(t *testing.T, feedback *dmarc.Feedback) {
 func TestDecode(t *testing.T) {
 	t.Parallel()
 
-	feedback, err := dmarc.Decode(strings.NewReader(reportXML))
+	feedback, err := dmarc.Decode(strings.NewReader(reportXml))
 	if err != nil {
 		t.Fatalf("failed to decode: %s", err)
 	}
@@ -197,7 +197,7 @@ func TestDecodeFromReportMail(t *testing.T) {
 					return nil
 				}
 				if header.Get("Content-Transfer-Encoding") != "base64" {
-					return fmt.Errorf("unexpected transfer encoding %q", header.Get("Content-Transfer-Encoding"))
+					return fmt.Errorf("dmarc_test: unexpected transfer encoding %q", header.Get("Content-Transfer-Encoding"))
 				}
 				content, err := io.ReadAll(base64.NewDecoder(base64.StdEncoding, reader))
 				if err != nil {
@@ -236,7 +236,7 @@ func decompress(mediaType string, content []byte) (*dmarc.Feedback, error) {
 			return nil, err
 		}
 		if len(reader.File) != 1 {
-			return nil, fmt.Errorf("expected one file in the archive, got %d", len(reader.File))
+			return nil, fmt.Errorf("dmarc_test: expected one file in the archive, got %d", len(reader.File))
 		}
 		file, err := reader.File[0].Open()
 		if err != nil {
@@ -245,7 +245,7 @@ func decompress(mediaType string, content []byte) (*dmarc.Feedback, error) {
 		defer func() { _ = file.Close() }()
 		return dmarc.Decode(file)
 	}
-	return nil, fmt.Errorf("unexpected media type %q", mediaType)
+	return nil, fmt.Errorf("dmarc_test: unexpected media type %q", mediaType)
 }
 
 func gzipReport(t *testing.T) []byte {
@@ -253,7 +253,7 @@ func gzipReport(t *testing.T) []byte {
 
 	var buffer bytes.Buffer
 	writer := gzip.NewWriter(&buffer)
-	if _, err := writer.Write([]byte(reportXML)); err != nil {
+	if _, err := writer.Write([]byte(reportXml)); err != nil {
 		t.Fatalf("failed to compress: %s", err)
 	}
 	if err := writer.Close(); err != nil {
@@ -271,7 +271,7 @@ func zipReport(t *testing.T) []byte {
 	if err != nil {
 		t.Fatalf("failed to compress: %s", err)
 	}
-	if _, err := file.Write([]byte(reportXML)); err != nil {
+	if _, err := file.Write([]byte(reportXml)); err != nil {
 		t.Fatalf("failed to compress: %s", err)
 	}
 	if err := writer.Close(); err != nil {
