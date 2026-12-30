@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/ziyan/teanode/internal/db"
+	"github.com/ziyan/teanode/internal/journaljobs"
 	"github.com/ziyan/teanode/internal/llm"
 	"github.com/ziyan/teanode/internal/memoryjobs"
 	"github.com/ziyan/teanode/internal/models"
@@ -54,7 +55,7 @@ func jobTimeout(jobKind models.AgentJobKind) time.Duration {
 	case models.AgentJobRecordingSummary:
 		return recordingjobs.SummaryTimeout
 	case models.AgentJobJournal:
-		return journalLongest
+		return journaljobs.Longest
 	default:
 		return 10 * time.Minute
 	}

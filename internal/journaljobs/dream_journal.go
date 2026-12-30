@@ -1,4 +1,4 @@
-package agent
+package journaljobs
 
 import (
 	"context"
@@ -6,7 +6,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/journal"
 	"github.com/ziyan/teanode/internal/models"
@@ -51,7 +50,7 @@ func isRecentlyRefused(failure string, modifiedAt time.Time, requestedAt *time.T
 	return failure != "" && requestedAt == nil && now.Sub(modifiedAt) < journalRefusedFor
 }
 
-func (self *Agent) dreamJournal(ctx context.Context, run *Run, record *models.AgentDream, budget *dreamBudget) {
+func (self *Worker) Dream(ctx context.Context, run *Run, record *models.AgentDream, budget Budget, ask journalAsk) {
 	if run.Owner == nil || !budget.Left() || ctx.Err() != nil {
 		return
 	}
@@ -66,14 +65,11 @@ func (self *Agent) dreamJournal(ctx context.Context, run *Run, record *models.Ag
 	if !permissions.Has(models.PermissionJournalUse) {
 		return
 	}
-	ask := func(ctx context.Context, title, prompt string) (string, error) {
-		return self.dreamThinkFor(ctx, run, budget, title, prompt, false, config.AgentWorkSynthesize)
-	}
-	counts := &journalCounts{}
+	counts := &Counts{}
 	defer func() {
-		record.JournalDaysWritten += counts.daysWritten
-		record.JournalPeriodsWritten += counts.periodsWritten
-		record.JournalNarrativesRefused += counts.refusedCount
+		record.JournalDaysWritten += counts.DaysWritten
+		record.JournalPeriodsWritten += counts.PeriodsWritten
+		record.JournalNarrativesRefused += counts.RefusedCount
 	}()
 	now := time.Now()
 	if !self.dreamJournalDays(ctx, run, budget, ask, counts, now) {
@@ -85,15 +81,15 @@ func (self *Agent) dreamJournal(ctx context.Context, run *Run, record *models.Ag
 // noteJournalStop says why the phase ends on an error from writing: the
 // night is out of budget or time, or the model could not be asked. The days
 // that were written stay written, and the rest is found stale next night.
-func noteJournalStop(err error) {
-	if !errors.Is(err, errNothingLeftToSpend) {
+func (self *Worker) noteJournalStop(err error) {
+	if !errors.Is(err, self.jobs.BudgetSpent) {
 		log.Debugf("cannot write the journal: %s", err)
 	}
 }
 
 // dreamJournalDays writes the days that need it, newest first. It answers
 // false when the phase should end.
-func (self *Agent) dreamJournalDays(ctx context.Context, run *Run, budget *dreamBudget, ask journalAsk, counts *journalCounts, now time.Time) bool {
+func (self *Worker) dreamJournalDays(ctx context.Context, run *Run, budget Budget, ask journalAsk, counts *Counts, now time.Time) bool {
 	today := journal.Today(run.Owner, now)
 	yesterday, err := journal.AddDays(today, -1)
 	if err != nil {
@@ -142,7 +138,7 @@ func (self *Agent) dreamJournalDays(ctx context.Context, run *Run, budget *dream
 // dreamJournalDay writes one day if what it would be written from is not
 // what its narrative was. It answers whether a model was asked, and whether
 // the phase should end.
-func (self *Agent) dreamJournalDay(ctx context.Context, run *Run, row *models.JournalDay, ask journalAsk, counts *journalCounts) (isAsked, isStopped bool) {
+func (self *Worker) dreamJournalDay(ctx context.Context, run *Run, row *models.JournalDay, ask journalAsk, counts *Counts) (isAsked, isStopped bool) {
 	var read *journal.Day
 	var access *journalAccess
 	if err := run.Database().TransactionContext(ctx, func(transaction db.Transaction) (err error) {
@@ -164,7 +160,7 @@ func (self *Agent) dreamJournalDay(ctx context.Context, run *Run, row *models.Jo
 		return false, false
 	}
 	if err := self.writeReadJournalDay(ctx, run, read, access, false, ask, counts); err != nil {
-		noteJournalStop(err)
+		self.noteJournalStop(err)
 		return true, true
 	}
 	return true, false
@@ -174,7 +170,7 @@ func (self *Agent) dreamJournalDay(ctx context.Context, run *Run, row *models.Jo
 // written below them and are not what their pages say now, each at most once
 // a day. Weeks come first, then months, then years, since each is written from
 // the one before.
-func (self *Agent) dreamJournalPeriods(ctx context.Context, run *Run, budget *dreamBudget, ask journalAsk, counts *journalCounts, now time.Time) {
+func (self *Worker) dreamJournalPeriods(ctx context.Context, run *Run, budget Budget, ask journalAsk, counts *Counts, now time.Time) {
 	today := journal.Today(run.Owner, now)
 	var targets [3][]models.JournalTarget
 	var options journal.ReadOptions
@@ -228,7 +224,7 @@ func (self *Agent) dreamJournalPeriods(ctx context.Context, run *Run, budget *dr
 			}
 			var input *journalPeriodInput
 			if err := run.Database().TransactionContext(ctx, func(transaction db.Transaction) (err error) {
-				input, err = readJournalPeriodInput(transaction, run.Owner, target, options, now)
+				input, err = ReadPeriodInput(transaction, run.Owner, target, options, now)
 				return err
 			}); err != nil {
 				log.Warningf("cannot read the journal %s from %s: %s", target.PeriodKind, target.PeriodStart, err)
@@ -249,7 +245,7 @@ func (self *Agent) dreamJournalPeriods(ctx context.Context, run *Run, budget *dr
 				}
 			}
 			if err := self.writeReadJournalPeriod(ctx, run, input, false, ask, counts); err != nil {
-				noteJournalStop(err)
+				self.noteJournalStop(err)
 				return
 			}
 		}

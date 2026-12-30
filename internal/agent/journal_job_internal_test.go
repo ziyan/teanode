@@ -9,6 +9,7 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
 	"github.com/ziyan/teanode/internal/journal"
+	"github.com/ziyan/teanode/internal/journaljobs"
 	"github.com/ziyan/teanode/internal/models"
 )
 
@@ -57,7 +58,7 @@ func TestATouchUpIsStoredWithTheDigestOfTheOriginalAndHow(t *testing.T) {
 	fixture.words(t, day, original)
 	fixture.requestTouchUp(t, day, "fix the grammar")
 
-	isMade, err := fixture.worker.touchUpJournalWords(t.Context(), fixture.run, models.JournalTarget{Day: day})
+	isMade, err := fixture.worker.journals.TouchUpWords(t.Context(), fixture.worker.journalRun(fixture.run), models.JournalTarget{Day: day})
 	if err != nil || !isMade {
 		t.Fatalf("touchUpJournalWords: %v %v", isMade, err)
 	}
@@ -85,7 +86,7 @@ func TestATouchUpWithNoInstructionFixesGrammarAndFlow(t *testing.T) {
 	day := fixture.dayAgo(1)
 	fixture.words(t, day, "a clean line")
 	fixture.requestTouchUp(t, day, "")
-	if _, err := fixture.worker.touchUpJournalWords(t.Context(), fixture.run, models.JournalTarget{Day: day}); err != nil {
+	if _, err := fixture.worker.journals.TouchUpWords(t.Context(), fixture.worker.journalRun(fixture.run), models.JournalTarget{Day: day}); err != nil {
 		t.Fatal(err)
 	}
 	if prompt := fixture.prompts()[0]; !strings.Contains(prompt, "fix the grammar and the flow and keep it about the same length") {
@@ -94,7 +95,7 @@ func TestATouchUpWithNoInstructionFixesGrammarAndFlow(t *testing.T) {
 	if row := fixture.day(t, day); row.TouchedUpWords == nil || *row.TouchedUpWords != "A clean line." || row.TouchedUpFromDigest != models.JournalWordsDigest("a clean line", "") {
 		t.Errorf("the stored day: %+v", row)
 	}
-	if cleaned := cleanTouchedUpWords("```markdown\nOne.\n\nTwo.\n```"); cleaned != "One.\n\nTwo." {
+	if cleaned := journaljobs.CleanTouchedUpWords("```markdown\nOne.\n\nTwo.\n```"); cleaned != "One.\n\nTwo." {
 		t.Errorf("a fence with a language: %q", cleaned)
 	}
 }

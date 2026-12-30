@@ -126,11 +126,11 @@ script and with no change in behavior: the background memory runs, ingest,
 recordings, the coding team, finance, budget, operator checks and journal
 writing. The agent keeps the turn. A
 package takes exactly what it needs in its constructor, returns its own type,
-and never the whole agent. `apigraph` and `db` stay together unless a split
-reduces work or reader load. The turn stays in `internal/agent/ask.go`: its
-budget, compaction, steering, model, tool and restart paths share state and
-save order across the proposed steps. Revisit it when a tested boundary
-reduces that shared state or measured work, not to shorten the file.
+and never the whole agent. `apigraph` and `db` stay in their current packages;
+a move needs evidence that it reduces work or reader load. The turn itself is
+kept in `internal/agent/ask.go`: its budget, compaction, steering, model,
+tool and restart paths share state and save order across the proposed steps.
+Revisit it when a tested boundary reduces that shared state or measured work.
 
 Before each move, the open pull requests that touch the same files are merged.
 
@@ -215,6 +215,8 @@ server is deployed and looked at, since a move breaks what no test covers.
     `Execute`-only `client.Executor`. An import guard rejects concrete client
     construction and types; shared documents and result types stay in client.
 - [ ] Milestone 4.
+  - [x] Move requested and nightly journal writing, refresh, evening questions
+    and location journals to `internal/journaljobs`.
   - [x] Move conversation filing and its sweep to `internal/memoryjobs`.
   - [x] Move dream scheduling, budgets, reading and graph maintenance to
     the same package. The agent handles model permissions and domain callbacks.
@@ -228,12 +230,20 @@ server is deployed and looked at, since a move breaks what no test covers.
     dream evidence checks, tool restrictions and the original job lifecycle.
   - [x] Move knowledge source readers and page checkpoints to `internal/ingest`.
     The agent schedules jobs, assigns computer turns and supplies model calls.
+  - [x] Keep `apigraph` in one package after a Health split pilot. On the same
+    eight-processor box, three runs gave median rebuilds after editing Health
+    of 3.23 seconds before and 0.25 seconds after; the 25 Health route tests
+    stayed in the parent package (3.87 and 3.58 seconds), and whole-package
+    test times overlapped (59.24 to 78.63 seconds before, 58.43 to 76.31 after).
+    The split also needed 19 lines of resolver wiring. Revisit it only when an
+    area owns its route tests without forwarding through the parent and a
+    repeatable whole-package benefit outweighs that wiring. Keep `db` together
+    under the same test: its size alone does not justify a split.
   - [x] Keep the turn in `ask.go`. Its steps cross the budget, compaction,
     steering and restart boundaries; moving methods into step files would
     leave the same state and ordering to understand across more files.
   - [x] Move provider price checks and storage samples to `internal/operatorjobs`.
     The agent delivers operator messages and waits for work at shutdown.
-  - [ ] Move journal work to `internal/journaljobs`.
 - [x] Milestone 5. `TestProjectStructure` checks the Go package list in both
   directions. The table in `CONTRIBUTING.md` names the check for each rule
   and says which parts need review.
