@@ -1,9 +1,11 @@
 package apigraph
 
 import (
+	"go/ast"
+	"go/parser"
+	"go/token"
 	"strings"
 	"testing"
-	"time"
 )
 
 // TestSanitizeHTMLRemovesActiveContent is the security boundary of the
@@ -268,21 +270,68 @@ func TestSanitizeKeepsHeadSheetsInOrder(t *testing.T) {
 	}
 }
 
-// A part made of many style elements in the head costs time in proportion to
-// their number. Looking the body up once per element made it the square, and a
-// part at the size limit took minutes on every open.
+// Each head sheet must not search the document or prepend to the body again.
 func TestSanitizeManyHeadSheetsIsFast(t *testing.T) {
 	t.Parallel()
 
 	input := "<head>" + strings.Repeat("<style>a{}</style>", 32_000) + "</head><body>x</body>"
-
-	started := time.Now()
-	sanitized, _ := sanitizeHtml(input)
-	if elapsed := time.Since(started); elapsed > 10*time.Second {
-		t.Errorf("sanitizing took %s", elapsed)
+	sourceFile, err := parser.ParseFile(token.NewFileSet(), "sanitize.go", nil, 0)
+	if err != nil {
+		t.Fatal(err)
 	}
+	var sanitizeFunction *ast.FuncDecl
+	for _, declaration := range sourceFile.Decls {
+		if function, ok := declaration.(*ast.FuncDecl); ok && function.Name.Name == "sanitizeHtml" {
+			sanitizeFunction = function
+			break
+		}
+	}
+	if sanitizeFunction == nil {
+		t.Fatal("sanitizeHtml was not found")
+	}
+
+	var bodyLookupCount, bodyPrependCount int
+	countOperations := func(node ast.Node, isInsideCallback bool) {
+		callExpression, ok := node.(*ast.CallExpr)
+		if !ok {
+			return
+		}
+		selector, ok := callExpression.Fun.(*ast.SelectorExpr)
+		if !ok {
+			return
+		}
+		isBodyLookup := selector.Sel.Name == "Find" && len(callExpression.Args) == 1
+		if isBodyLookup {
+			literal, ok := callExpression.Args[0].(*ast.BasicLit)
+			isBodyLookup = ok && strings.Trim(literal.Value, "\"`") == "body"
+		}
+		if isBodyLookup {
+			bodyLookupCount++
+		}
+		if selector.Sel.Name == "PrependHtml" {
+			bodyPrependCount++
+		}
+		if isInsideCallback && (isBodyLookup || selector.Sel.Name == "PrependHtml") {
+			t.Fatal("body lookup or prepend is inside a per-element callback")
+		}
+	}
+	ast.Inspect(sanitizeFunction.Body, func(node ast.Node) bool {
+		if callback, ok := node.(*ast.FuncLit); ok {
+			ast.Inspect(callback.Body, func(inner ast.Node) bool {
+				countOperations(inner, true)
+				return true
+			})
+			return false
+		}
+		countOperations(node, false)
+		return true
+	})
+	if bodyLookupCount != 1 || bodyPrependCount != 1 {
+		t.Fatalf("want one body lookup and one prepend, got %d and %d", bodyLookupCount, bodyPrependCount)
+	}
+	sanitized, _ := sanitizeHtml(input)
 	if !strings.Contains(sanitized, "x") {
-		t.Errorf("the body should survive")
+		t.Error("the body should survive")
 	}
 }
 
