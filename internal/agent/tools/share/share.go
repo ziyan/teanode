@@ -16,7 +16,9 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+
 	"github.com/ziyan/teanode/internal/config"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 	"mime"
 	"path/filepath"
 	"strconv"
@@ -117,7 +119,7 @@ func runShare(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 	// made only for a person who asked for it: a run nobody is present for
 	// may have been steered by a message it read.
 	if arguments.Link && run.Headless() {
-		return nil, fmt.Errorf("a link that opens with no sign-in is made only in a conversation with the person; hand over the file without link, or say that they can ask for the link")
+		return nil, errorprefix.Errorf("share: a link that opens with no sign-in is made only in a conversation with the person; hand over the file without link, or say that they can ask for the link")
 	}
 	to, err := destinationOf(run, arguments.To)
 	if err != nil {
@@ -125,7 +127,7 @@ func runShare(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 	}
 	if arguments.Source == "upload" {
 		if to == toHere {
-			return nil, fmt.Errorf("an upload is sent to the main chat or the feed; say main_chat or feed")
+			return nil, errorprefix.Errorf("share: an upload is sent to the main chat or the feed; say main_chat or feed")
 		}
 		return uploadForPerson(ctx, run, arguments, to)
 	}
@@ -238,16 +240,16 @@ func destinationOf(run tools.Run, asked string) (string, error) {
 			return toHere, nil
 		}
 		if _, ok := run.(tools.MainChatSending); !ok {
-			return "", fmt.Errorf("a file cannot be sent to the main chat from here")
+			return "", errorprefix.Errorf("share: a file cannot be sent to the main chat from here")
 		}
 		return toMainChat, nil
 	case toFeed:
 		if _, ok := run.(tools.MainChatSending); !ok {
-			return "", fmt.Errorf("a file cannot be sent to the feed from here")
+			return "", errorprefix.Errorf("share: a file cannot be sent to the feed from here")
 		}
 		return toFeed, nil
 	default:
-		return "", fmt.Errorf("%q is not here, main_chat or feed", asked)
+		return "", errorprefix.Errorf("share: %q is not here, main_chat or feed", asked)
 	}
 }
 
@@ -283,7 +285,7 @@ func sentByOf(ctx context.Context, run tools.Run) string {
 func fetchForMainChat(ctx context.Context, run tools.Run, arguments shareArguments) (*fetched, *models.AgentAttachment, error) {
 	store := run.Storage()
 	if store == nil {
-		return nil, nil, fmt.Errorf("nowhere to keep a file")
+		return nil, nil, errorprefix.Errorf("share: nowhere to keep a file")
 	}
 	var file *fetched
 	var err error
@@ -298,14 +300,14 @@ func fetchForMainChat(ctx context.Context, run tools.Run, arguments shareArgumen
 			file.content, err = store.GetFile(ctx, file.existing.ID)
 		}
 	default:
-		return nil, nil, fmt.Errorf("%q is not mail, computer, conversation or upload", arguments.Source)
+		return nil, nil, errorprefix.Errorf("share: %q is not mail, computer, conversation or upload", arguments.Source)
 	}
 	if err != nil {
 		return nil, nil, err
 	}
 	limit := uint64(config.MaxSentFileBytes)
 	if uint64(len(file.content)) > limit {
-		return nil, nil, fmt.Errorf("%s is %d bytes, more than %d; it is too large to send", file.name, len(file.content), limit)
+		return nil, nil, errorprefix.Errorf("share: %s is %d bytes, more than %d; it is too large to send", file.name, len(file.content), limit)
 	}
 	var attachment *models.AgentAttachment
 	if err := run.Database().TransactionContext(ctx, func(tx db.Transaction) (err error) {
@@ -332,7 +334,7 @@ func fetchForMainChat(ctx context.Context, run tools.Run, arguments shareArgumen
 func uploadForPerson(ctx context.Context, run tools.Run, arguments shareArguments, to string) (*tools.Result, error) {
 	name := safeName(arguments.Name)
 	if strings.TrimSpace(arguments.Name) == "" {
-		return nil, fmt.Errorf("an upload needs the file's name, with its extension")
+		return nil, errorprefix.Errorf("share: an upload needs the file's name, with its extension")
 	}
 	sending, _ := run.(tools.MainChatSending)
 	contentType := strings.TrimSpace(arguments.ContentType)
@@ -359,7 +361,7 @@ func uploadForPerson(ctx context.Context, run tools.Run, arguments shareArgument
 	}
 	link := sending.UploadLink(attachment.ID)
 	if link == "" {
-		return nil, fmt.Errorf("no upload address can be made from here; send a file from the person's computer, with source computer")
+		return nil, errorprefix.Errorf("share: no upload address can be made from here; send a file from the person's computer, with source computer")
 	}
 	destination := "the person's main chat"
 	if to == toFeed {
@@ -410,7 +412,7 @@ func FetchIntoConversation(ctx context.Context, run tools.Run, source FileSource
 func fetchIntoConversation(ctx context.Context, run tools.Run, arguments shareArguments) (*fetched, *models.AgentAttachment, error) {
 	store := run.Storage()
 	if store == nil {
-		return nil, nil, fmt.Errorf("nowhere to keep a file")
+		return nil, nil, errorprefix.Errorf("share: nowhere to keep a file")
 	}
 	var file *fetched
 	var err error
@@ -422,13 +424,13 @@ func fetchIntoConversation(ctx context.Context, run tools.Run, arguments shareAr
 	case "conversation":
 		file, err = fromConversation(ctx, run, arguments)
 	default:
-		return nil, nil, fmt.Errorf("%q is not mail, computer or conversation", arguments.Source)
+		return nil, nil, errorprefix.Errorf("share: %q is not mail, computer or conversation", arguments.Source)
 	}
 	if err != nil {
 		return nil, nil, err
 	}
 	if len(file.content) > shareBytes {
-		return nil, nil, fmt.Errorf("%s is %d bytes, more than %d; it is too large to hand over", file.name, len(file.content), shareBytes)
+		return nil, nil, errorprefix.Errorf("share: %s is %d bytes, more than %d; it is too large to hand over", file.name, len(file.content), shareBytes)
 	}
 	attachment := file.existing
 	if attachment == nil {
@@ -458,7 +460,7 @@ func fromMail(ctx context.Context, run tools.Run, arguments shareArguments) (*fe
 	itemId := strings.TrimSpace(arguments.ItemID)
 	wanted := strings.TrimSpace(arguments.Attachment)
 	if itemId == "" || wanted == "" {
-		return nil, fmt.Errorf("a message's item_id and the attachment's number or name are needed")
+		return nil, errorprefix.Errorf("share: a message's item_id and the attachment's number or name are needed")
 	}
 	operations := run.Operations()
 	views, err := mailbox.GrantedMailboxes(ctx, operations)
@@ -476,14 +478,14 @@ func fromMail(ctx context.Context, run tools.Run, arguments shareArguments) (*fe
 		}
 	}
 	if mailId == "" {
-		return nil, fmt.Errorf("there is no message %q", itemId)
+		return nil, errorprefix.Errorf("share: there is no message %q", itemId)
 	}
 	content, err := mailbox.GetContent(ctx, operations, mailId)
 	if err != nil {
 		return nil, err
 	}
 	if content == nil || len(content.Attachments) == 0 {
-		return nil, fmt.Errorf("the message has no attachments")
+		return nil, errorprefix.Errorf("share: the message has no attachments")
 	}
 	index := -1
 	if number, err := strconv.Atoi(wanted); err == nil && number >= 1 && number <= len(content.Attachments) {
@@ -500,7 +502,7 @@ func fromMail(ctx context.Context, run tools.Run, arguments shareArguments) (*fe
 		for number, attachment := range content.Attachments {
 			names = append(names, fmt.Sprintf("%d. %s", number+1, attachment.Filename))
 		}
-		return nil, fmt.Errorf("no attachment %q on the message; there are: %s", wanted, strings.Join(names, ", "))
+		return nil, errorprefix.Errorf("share: no attachment %q on the message; there are: %s", wanted, strings.Join(names, ", "))
 	}
 	headers, body, err := run.Storage().Get(ctx, mailId)
 	if err != nil {
@@ -525,7 +527,7 @@ func fromMail(ctx context.Context, run tools.Run, arguments shareArguments) (*fe
 // across.
 func fromComputer(ctx context.Context, run tools.Run, arguments shareArguments) (*fetched, error) {
 	if strings.TrimSpace(arguments.Path) == "" {
-		return nil, fmt.Errorf("the file's path is needed")
+		return nil, errorprefix.Errorf("share: the file's path is needed")
 	}
 	attached, err := computer.Of(run, arguments.Computer)
 	if err != nil {
@@ -542,14 +544,14 @@ func fromComputer(ctx context.Context, run tools.Run, arguments shareArguments) 
 		Base64      string `json:"base64"`
 	}
 	if err := json.Unmarshal(data, &answer); err != nil {
-		return nil, fmt.Errorf("the computer's answer could not be read: %w", err)
+		return nil, errorprefix.Errorf("share: the computer's answer could not be read: %w", err)
 	}
 	if answer.Error != "" {
-		return nil, fmt.Errorf("%s", answer.Error)
+		return nil, errorprefix.Errorf("share: %s", answer.Error)
 	}
 	content, err := base64.StdEncoding.DecodeString(answer.Base64)
 	if err != nil {
-		return nil, fmt.Errorf("the computer's answer could not be read: %w", err)
+		return nil, errorprefix.Errorf("share: the computer's answer could not be read: %w", err)
 	}
 	name := strings.TrimSpace(answer.Name)
 	if name == "" {
@@ -567,7 +569,7 @@ func fromComputer(ctx context.Context, run tools.Run, arguments shareArguments) 
 func fromConversation(ctx context.Context, run tools.Run, arguments shareArguments) (*fetched, error) {
 	id := strings.TrimSpace(arguments.AttachmentID)
 	if id == "" {
-		return nil, fmt.Errorf("the attachment_id is needed")
+		return nil, errorprefix.Errorf("share: the attachment_id is needed")
 	}
 	var attachment *models.AgentAttachment
 	if err := run.Database().TransactionContext(ctx, func(tx db.Transaction) (err error) {
@@ -579,7 +581,7 @@ func fromConversation(ctx context.Context, run tools.Run, arguments shareArgumen
 	// Conversation history can reveal file IDs from other conversations.
 	if attachment == nil || attachment.AgentID != run.Agent().ID ||
 		(attachment.ConversationID != "" && attachment.ConversationID != tools.ConversationIDOf(run)) {
-		return nil, fmt.Errorf("there is no attachment %q in this conversation", id)
+		return nil, errorprefix.Errorf("share: there is no attachment %q in this conversation", id)
 	}
 	file := &fetched{name: attachment.Name, contentType: attachment.ContentType, existing: attachment}
 	if arguments.Look && tools.IsImage(attachment.ContentType) && attachment.Size <= lookBytes {

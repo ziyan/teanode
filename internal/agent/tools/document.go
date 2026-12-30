@@ -2,11 +2,10 @@ package tools
 
 import (
 	"context"
-	"errors"
-	"fmt"
 
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/storage"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // The file behind a document a knowledge source indexed, and the bound on
@@ -42,16 +41,16 @@ const PictureLargest = 8 << 20
 // asleep, which is when the reading happens.
 func DocumentBytes(ctx context.Context, files storage.Files, document *models.AgentDocument) ([]byte, error) {
 	if document == nil {
-		return nil, errors.New("there is no document to read")
+		return nil, errorprefix.New("tools: there is no document to read")
 	}
 	if document.StorageKey == "" {
 		// Not a failure of this call, and said so rather than answered
 		// with nothing: a pass that could not reach the computer files
 		// the document without a key and the next one fills it in.
-		return nil, fmt.Errorf("%s has no stored bytes", document.Cite())
+		return nil, errorprefix.Errorf("tools: %s has no stored bytes", document.Cite())
 	}
 	if files == nil {
-		return nil, errors.New("this server has nowhere to keep a file")
+		return nil, errorprefix.New("tools: this server has nowhere to keep a file")
 	}
 	return files.GetFile(ctx, document.StorageKey)
 }

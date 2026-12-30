@@ -18,6 +18,7 @@ import (
 	"github.com/ziyan/teanode/internal/llm"
 	"github.com/ziyan/teanode/internal/mcp"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // A tool is one thing the agent can do for the person, task-shaped and
@@ -293,10 +294,10 @@ func NewCatalog() *Catalog {
 // error.
 func (self *Catalog) Register(tool *Tool) {
 	if tool == nil || tool.Name == "" {
-		panic("agent: a tool needs a name")
+		panic("tools: agent: a tool needs a name")
 	}
 	if _, exists := self.tools[tool.Name]; exists {
-		panic("agent: two tools named " + tool.Name)
+		panic("tools: agent: two tools named " + tool.Name)
 	}
 	if tool.Risk == "" {
 		tool.Risk = RiskRead
@@ -653,10 +654,10 @@ func DecodeArguments[T any](call *Call) (T, error) {
 	if err := json.Unmarshal([]byte(raw), &arguments); err != nil {
 		repaired, repairErr := llm.ExtractJSON(raw)
 		if repairErr != nil {
-			return arguments, fmt.Errorf("the arguments are not JSON: %w", err)
+			return arguments, errorprefix.Errorf("tools: the arguments are not JSON: %w", err)
 		}
 		if err := json.Unmarshal([]byte(repaired), &arguments); err != nil {
-			return arguments, fmt.Errorf("the arguments are not what the tool takes: %w", err)
+			return arguments, errorprefix.Errorf("tools: the arguments are not what the tool takes: %w", err)
 		}
 	}
 	return arguments, nil

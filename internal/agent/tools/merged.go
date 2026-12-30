@@ -9,6 +9,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // Merging: one tool per thing, not one per verb.
@@ -207,7 +208,7 @@ func Merge(merged MergedTool) *Tool {
 			}
 			tool := byAction[name]
 			if tool == nil {
-				return nil, fmt.Errorf("%q is not something %s does; it does %s", name, merged.Name, strings.Join(verbs, ", "))
+				return nil, errorprefix.Errorf("tools: %q is not something %s does; it does %s", name, merged.Name, strings.Join(verbs, ", "))
 			}
 			// The catalog admitted the tool on the union of what its
 			// actions ask for. This action asks for its own.
@@ -216,7 +217,7 @@ func Merge(merged MergedTool) *Tool {
 					return nil, err
 				}
 				if run.Operations() != nil && !AllowedByPermissions(tool, run.Operations().Permissions()) {
-					return nil, fmt.Errorf("%s %s is not something they may do", merged.Name, name)
+					return nil, errorprefix.Errorf("tools: %s %s is not something they may do", merged.Name, name)
 				}
 			}
 			return tool.Run(ctx, call)
@@ -243,14 +244,14 @@ func actionOf(arguments json.RawMessage) (string, error) {
 	}
 	settled := SettledArguments(arguments)
 	if len(settled) == 0 {
-		return "", fmt.Errorf("say which action to take")
+		return "", errorprefix.Errorf("tools: say which action to take")
 	}
 	if err := json.Unmarshal(settled, &asked); err != nil {
-		return "", fmt.Errorf("the arguments are not what the tool takes: %w", err)
+		return "", errorprefix.Errorf("tools: the arguments are not what the tool takes: %w", err)
 	}
 	name := strings.ToLower(strings.TrimSpace(asked.Action))
 	if name == "" {
-		return "", fmt.Errorf("say which action to take")
+		return "", errorprefix.Errorf("tools: say which action to take")
 	}
 	return name, nil
 }
