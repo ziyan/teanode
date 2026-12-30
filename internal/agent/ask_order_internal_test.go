@@ -18,21 +18,29 @@ import (
 	"github.com/ziyan/teanode/internal/models"
 )
 
-func TestSpentBudgetLeavesNoPersonMessageAndMakesNoModelCall(t *testing.T) {
+func TestSpentBudgetKeepsThePersonMessageAndMakesNoModelCall(t *testing.T) {
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 	var requests atomic.Int32
 	provider := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		requests.Add(1)
-		http.Error(writer, "unexpected model request", http.StatusInternalServerError)
+		writer.Header().Set("Content-Type", "text/event-stream")
+		_, _ = fmt.Fprintf(writer, "data: %s\n\ndata: [DONE]\n\n", saidByModel("The archive is ready."))
 	}))
 	defer provider.Close()
 	worker, run := digestSplitWorldWith(t, database, provider.URL, func(configuration *config.Configuration) {
 		configuration.Agent.Limits.DailyTokensPerAgent = 100
 	})
-	defer worker.Stop()
 	conversation := turnOrderConversation(t, database, run.Agent.ID)
+	var attachment *models.AgentAttachment
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
+		var err error
+		attachment, err = tx.CreateAgentAttachment(&models.AgentAttachment{
+			AgentID: run.Agent.ID, Name: "archive.txt", ContentType: "text/plain", Size: 18,
+		})
+		if err != nil {
+			t.Fatalf("CreateAgentAttachment: %s", err)
+		}
 		if err := tx.PutAgentUsage(&db.AgentUsage{
 			AgentID: run.Agent.ID, Model: "p:thinker", Kind: "ask",
 			At: DayStart(run.Owner, time.Now()).Add(time.Minute), Values: []uint64{100, 0, 0, 0, 1},
@@ -40,9 +48,13 @@ func TestSpentBudgetLeavesNoPersonMessageAndMakesNoModelCall(t *testing.T) {
 			t.Fatalf("PutAgentUsage: %s", err)
 		}
 	})
+	if err := worker.settings.Storage.PutFile(t.Context(), attachment.ID, []byte("An invented archive")); err != nil {
+		t.Fatalf("PutFile: %s", err)
+	}
 	turn, err := worker.Ask(&AskSettings{
 		Agent: run.Agent, Owner: run.Owner, Operations: &digestSplitOperations{},
-		Conversation: conversation, Message: "What is in the archive?", Surface: "cli", Effort: llm.EffortLow,
+		Conversation: conversation, Message: "What is in the archive?", Attachments: []*models.AgentAttachment{attachment},
+		Surface: "cli", Effort: llm.EffortLow,
 	})
 	if err != nil {
 		t.Fatalf("Ask: %s", err)
@@ -55,8 +67,93 @@ func TestSpentBudgetLeavesNoPersonMessageAndMakesNoModelCall(t *testing.T) {
 		t.Fatalf("the refused turn's events: %+v", events)
 	}
 	stored := turnOrderMessages(t, database, conversation.ID)
-	if len(stored) != 1 || stored[0].Role != models.AgentMessageNote || stored[0].Name != string(models.NoteFailed) {
-		t.Fatalf("the refused turn leaves a failure note but no person message: %+v", stored)
+	if len(stored) != 2 || stored[0].Role != string(llm.RoleUser) || stored[0].Content != "What is in the archive?" || len(stored[0].Attachments) != 1 || stored[0].Attachments[0].ID != attachment.ID || stored[1].Role != models.AgentMessageNote || stored[1].Name != string(models.NoteFailed) {
+		t.Fatalf("the refused turn keeps the message, file and failure note: %+v", stored)
+	}
+	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
+		claimed, err := tx.GetAgentAttachment(attachment.ID)
+		if err != nil || claimed.MessageID != stored[0].ID || claimed.ConversationID != conversation.ID {
+			t.Fatalf("the file belongs to the stored message: %+v, %v", claimed, err)
+		}
+		jobs, err := tx.ListAgentJobs(&db.AgentJobFilter{AgentID: run.Agent.ID, Kinds: []models.AgentJobKind{models.AgentJobAnswerLater}}, nil)
+		if err != nil || len(jobs) != 0 {
+			t.Fatalf("a budget refusal queued an answer later: %+v, %v", jobs, err)
+		}
+	})
+	worker.Stop()
+	settings := *worker.settings
+	settings.Instance = "restarted"
+	restarted := New(&settings)
+	defer restarted.Stop()
+	restarted.SetOperationsFactory(func(context.Context, *models.User) (Operations, error) {
+		return &digestSplitOperations{}, nil
+	})
+	restarted.resumeCutTurnsOnce(context.Background())
+	restarted.Wait()
+	if requests.Load() != 0 || len(turnOrderMessages(t, database, conversation.ID)) != 2 {
+		t.Fatal("a restart answered the refused turn")
+	}
+	settings.Configuration().Agent.Limits.DailyTokensPerAgent = 1000
+	turn, err = restarted.Ask(&AskSettings{
+		Agent: run.Agent, Owner: run.Owner, Operations: &digestSplitOperations{},
+		Conversation: conversation, Message: "Can you answer now?", Surface: "cli", Effort: llm.EffortLow,
+	})
+	if err != nil {
+		t.Fatalf("Ask again: %s", err)
+	}
+	collectEvents(turn)
+	stored = turnOrderMessages(t, database, conversation.ID)
+	if requests.Load() != 1 || len(stored) != 4 || stored[0].Content != "What is in the archive?" || stored[2].Content != "Can you answer now?" || stored[3].Content != "The archive is ready." {
+		t.Fatalf("the next question got one answer without repeating the first: %+v; %d model requests", stored, requests.Load())
+	}
+}
+
+func TestSpentBudgetDoesNotStoreAnUnattendedPrompt(t *testing.T) {
+	database, closeDatabase := dbtest.AcquireDatabase(t)
+	defer closeDatabase()
+	var requests atomic.Int32
+	provider := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		requests.Add(1)
+		http.Error(writer, "unexpected model request", http.StatusInternalServerError)
+	}))
+	defer provider.Close()
+	worker, run := digestSplitWorldWith(t, database, provider.URL, func(configuration *config.Configuration) {
+		configuration.Agent.Limits.DailyTokensPerAgent = 100
+	})
+	defer worker.Stop()
+	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
+		if err := tx.PutAgentUsage(&db.AgentUsage{
+			AgentID: run.Agent.ID, Model: "p:thinker", Kind: "ask",
+			At: DayStart(run.Owner, time.Now()).Add(time.Minute), Values: []uint64{100, 0, 0, 0, 1},
+		}); err != nil {
+			t.Fatalf("PutAgentUsage: %s", err)
+		}
+	})
+	for _, kind := range []string{"headless", "unattended", "agent's own"} {
+		t.Run(kind, func(t *testing.T) {
+			conversation := turnOrderConversation(t, database, run.Agent.ID)
+			settings := &AskSettings{
+				Agent: run.Agent, Owner: run.Owner, Operations: &digestSplitOperations{},
+				Conversation: conversation, Message: "Continue a background task", Surface: "goal", Effort: llm.EffortLow,
+			}
+			settings.Headless = kind == "headless"
+			settings.isUnattended = kind == "unattended"
+			if kind == "agent's own" {
+				settings.Message = models.BackgroundWorkMarker + " Continue a background task"
+			}
+			turn, err := worker.Ask(settings)
+			if err != nil {
+				t.Fatalf("Ask: %s", err)
+			}
+			collectEvents(turn)
+			stored := turnOrderMessages(t, database, conversation.ID)
+			if len(stored) != 1 || stored[0].Role != models.AgentMessageNote || stored[0].Name != string(models.NoteFailed) {
+				t.Fatalf("an unattended start changed its stored rows: %+v", stored)
+			}
+		})
+	}
+	if requests.Load() != 0 {
+		t.Fatalf("unattended starts made %d model requests", requests.Load())
 	}
 }
 
