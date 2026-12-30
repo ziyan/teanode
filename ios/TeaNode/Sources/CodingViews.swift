@@ -246,6 +246,9 @@ struct CodingScreen: View {
                         model.upsert(session)
                         path.append(CodingTarget(computer: session.computer, paneId: session.paneId))
                     }
+                    #if DEBUG && targetEnvironment(simulator)
+                        .onAppear { DemoScreenshot.sheetAppeared() }
+                    #endif
                 }
                 .sheet(isPresented: $isOpening) {
                     CodingOpenSheet(computerNames: model.list?.computerNames ?? [], connection: model.connection) { session in
@@ -846,6 +849,10 @@ struct CodingSessionView: View {
             }
             while !Task.isCancelled {
                 await refresh()
+                #if DEBUG && targetEnvironment(simulator)
+                    // Polling the same invented turns can invalidate every pair of frames.
+                    if DemoScreenshot.launch != nil { return }
+                #endif
                 // The Agents part changes while the session works, and is
                 // read every few seconds whatever the session says.
                 let isBusy = part != .files && (session?.isWorking == true || session?.isAsking == true || part == .agents)

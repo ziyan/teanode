@@ -539,7 +539,7 @@ struct ChatMenu: View {
                 // `-TeaNodeScreen chat-members`: the members sheet open over the chat.
                 .task {
                     guard DemoServer.isRequested, DemoServer.screen == "chat-members" else { return }
-                    try? await Task.sleep(for: .seconds(1))
+                    await DemoScreenshot.pause(for: .seconds(1))
                     isShowingMembers = true
                 }
             #endif

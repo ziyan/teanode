@@ -290,9 +290,9 @@ struct FinanceScreen: View {
                 // `-TeaNodeScreen finance-part-switch`: a transaction list is
                 // opened on Accounts, then Net worth is chosen in the title menu.
                 guard DemoServer.screen == "finance-part-switch" else { return }
-                try? await Task.sleep(for: .seconds(1))
+                await DemoScreenshot.pause(for: .seconds(1))
                 path.append(TransactionLink(filter: FinanceTransactionFilter()))
-                try? await Task.sleep(for: .milliseconds(1500))
+                await DemoScreenshot.pause(for: .milliseconds(1500))
                 part = .netWorth
             }
         #endif
@@ -1055,7 +1055,7 @@ struct SpendingView: View {
         private func showDemoScreen(scrollProxy: ScrollViewProxy) async {
             guard summary != nil, let screen = DemoServer.screen else { return }
             // The rows are laid out a moment after the answer arrives.
-            try? await Task.sleep(for: .milliseconds(500))
+            await DemoScreenshot.pause(for: .milliseconds(500))
             switch screen {
             case "spending-groups", "spending-chosen":
                 scrollProxy.scrollTo(Self.whereItWentId, anchor: .top)

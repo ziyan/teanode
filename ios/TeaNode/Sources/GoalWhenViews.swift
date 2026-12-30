@@ -333,7 +333,7 @@ struct GoalWhenEditor: View {
                 // Opened once the screen is in place: a sheet asked for as
                 // the screen is pushed is never shown.
                 .task {
-                    try? await Task.sleep(for: .seconds(1))
+                    await DemoScreenshot.pause(for: .seconds(1))
                     isEditing = true
                 }
         }

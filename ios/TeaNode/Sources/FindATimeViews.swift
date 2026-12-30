@@ -100,6 +100,9 @@ struct FindATimeScreen: View {
                 while !isLoaded { try? await Task.sleep(for: .milliseconds(100)) }
                 chosen = Set(people.prefix(2).map(\.userId))
                 await find()
+                #if targetEnvironment(simulator)
+                    DemoScreenshot.sheetAppeared()
+                #endif
             }
         #endif
         .toast(done: $doneText, problem: $problemText)

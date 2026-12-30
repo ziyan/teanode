@@ -125,7 +125,7 @@ struct ConversationView: View {
                 // `-TeaNodeScreen chat-call-choose`: choosing who to call in the group.
                 .task {
                     guard DemoServer.isRequested, DemoServer.screen == "chat-call-choose" else { return }
-                    try? await Task.sleep(for: .seconds(1))
+                    await DemoScreenshot.pause(for: .seconds(1))
                     isChoosingCallPeople = true
                 }
             #endif
@@ -303,7 +303,7 @@ struct ConversationView: View {
                     // `conversation-long-message-read`: the whole of it open.
                     guard DemoServer.isRequested, let screen = DemoServer.screen, screen.hasPrefix("conversation-long-message"), model.isLoaded
                     else { return }
-                    try? await Task.sleep(for: .seconds(2))
+                    await DemoScreenshot.pause(for: .seconds(2))
                     // Again once the lazy list has measured the long message:
                     // it is drawn at an estimated height first, and the bottom
                     // anchor for size changes pulls the view back down by the
@@ -314,7 +314,7 @@ struct ConversationView: View {
                         } else {
                             scrollPosition.scrollTo(edge: .top)
                         }
-                        try? await Task.sleep(for: .milliseconds(500))
+                        await DemoScreenshot.pause(for: .milliseconds(500))
                     }
                     if screen == "conversation-long-message-read" {
                         model.readingText = model.transcript.lines.first(where: { $0.kind == .person })?.text
