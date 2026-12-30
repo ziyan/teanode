@@ -120,8 +120,8 @@ const UnwantedCategories = "^(phishing|junk)$"
 // A rule rather than something built into delivery, for the reason every
 // other kind of filing here is a rule: it is in the list, it says what it
 // does, and it can be changed or switched off by whoever owns the mailbox.
-func DefaultRules(junkFolderID string) []MailboxRule {
-	if junkFolderID == "" {
+func DefaultRules(junkFolderId string) []MailboxRule {
+	if junkFolderId == "" {
 		return []MailboxRule{}
 	}
 	return []MailboxRule{{
@@ -132,7 +132,7 @@ func DefaultRules(junkFolderID string) []MailboxRule {
 			Field: "category", Operator: "matches", Value: UnwantedCategories,
 		}},
 		Actions: []MailboxRuleAction{
-			{Kind: "move", FolderID: junkFolderID},
+			{Kind: "move", FolderID: junkFolderId},
 			{Kind: "markRead"},
 		},
 	}}

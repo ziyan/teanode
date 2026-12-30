@@ -63,18 +63,18 @@ func (self ListInfo) Subscription() bool {
 // it when the list publishes no identity of its own.
 func ParseList(headers []string, from string) ListInfo {
 	unsubscribe := unfold(FindHeaderValue(headers, "List-Unsubscribe"))
-	listID := unfold(FindHeaderValue(headers, "List-Id"))
+	listId := unfold(FindHeaderValue(headers, "List-Id"))
 	post := unfold(FindHeaderValue(headers, "List-Unsubscribe-Post"))
 
 	// The third way in: the promise about an address, with no address. See
 	// the note above — a sender does not write this on its own.
 	stripped := unsubscribe == "" && post != ""
-	if unsubscribe == "" && listID == "" && !stripped {
+	if unsubscribe == "" && listId == "" && !stripped {
 		return ListInfo{}
 	}
 
 	info := ListInfo{Unsubscribe: unsubscribeURLs(unsubscribe), Stripped: stripped}
-	info.Key, info.Name = listIdentity(listID)
+	info.Key, info.Name = listIdentity(listId)
 	if info.Key == "" {
 		// No identity of its own, so the sender is the subscription. The
 		// address rather than the display name, which changes with every

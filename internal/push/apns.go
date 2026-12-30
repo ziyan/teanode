@@ -112,17 +112,17 @@ type APNs struct {
 
 // NewAPNs builds a client from an APNs authentication key: its identifier,
 // the team it belongs to, the app's bundle identifier, and the .p8 file.
-func NewAPNs(keyID, teamID, topic, keyPEM string) (*APNs, error) {
-	key, err := ParseKey(keyPEM)
+func NewAPNs(keyId, teamId, topic, keyPem string) (*APNs, error) {
+	key, err := ParseKey(keyPem)
 	if err != nil {
 		return nil, err
 	}
-	if keyID == "" || teamID == "" || topic == "" {
+	if keyId == "" || teamId == "" || topic == "" {
 		return nil, fmt.Errorf("push: an APNs key needs its key ID, team ID and topic")
 	}
 	return &APNs{
-		keyID:  keyID,
-		teamID: teamID,
+		keyID:  keyId,
+		teamID: teamId,
 		topic:  topic,
 		key:    key,
 		// HTTP/2, which APNs requires, is what Go's client negotiates over
@@ -143,11 +143,11 @@ func (self *APNs) UseHosts(client *http.Client, productionHost, sandboxHost stri
 // ParseKey reads an APNs authentication key, a PKCS #8 P-256 key: the .p8
 // file Apple hands out, or the base64 between its first and last lines on
 // one line, which is what a secret read from a pipe can carry.
-func ParseKey(keyPEM string) (*ecdsa.PrivateKey, error) {
+func ParseKey(keyPem string) (*ecdsa.PrivateKey, error) {
 	var der []byte
-	if block, _ := pem.Decode([]byte(keyPEM)); block != nil {
+	if block, _ := pem.Decode([]byte(keyPem)); block != nil {
 		der = block.Bytes
-	} else if decoded, err := base64.StdEncoding.DecodeString(strings.Join(strings.Fields(keyPEM), "")); err == nil {
+	} else if decoded, err := base64.StdEncoding.DecodeString(strings.Join(strings.Fields(keyPem), "")); err == nil {
 		der = decoded
 	} else {
 		return nil, fmt.Errorf("push: the APNs key is neither the .p8 file nor its base64")

@@ -1258,12 +1258,12 @@ const (
 // challenges first, then — when this process serves HTTPS itself — a
 // redirect there for everything else, and otherwise the handler as it is,
 // for a deployment whose TLS ends at a proxy in front.
-func withChallengeHandler(handler http.Handler, manager autoacme.Manager, redirectToTLS bool) http.Handler {
+func withChallengeHandler(handler http.Handler, manager autoacme.Manager, redirectToTls bool) http.Handler {
 	var challengeHandler http.Handler
 	if manager != nil {
 		challengeHandler = manager.HTTPHandler()
 	}
-	if challengeHandler == nil && !redirectToTLS {
+	if challengeHandler == nil && !redirectToTls {
 		return handler
 	}
 	return http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
@@ -1271,7 +1271,7 @@ func withChallengeHandler(handler http.Handler, manager autoacme.Manager, redire
 			challengeHandler.ServeHTTP(response, request)
 			return
 		}
-		if redirectToTLS && request.TLS == nil && !isConsoleRequest(request) {
+		if redirectToTls && request.TLS == nil && !isConsoleRequest(request) {
 			target := "https://" + request.Host + request.URL.RequestURI()
 			http.Redirect(response, request, target, http.StatusPermanentRedirect)
 			return
@@ -1507,8 +1507,8 @@ func (self *server) serve(ctx context.Context) error {
 	// process serves HTTPS itself, everything else on the plain listener is
 	// sent there: a hostname typed into a browser goes to port 80 first,
 	// and a dashboard that answered there took a password in the clear.
-	servesTLS := self.listeners.https != nil && self.handler != nil && tlsConfig != nil
-	httpHandler := withChallengeHandler(self.handler, self.acme, servesTLS)
+	servesTls := self.listeners.https != nil && self.handler != nil && tlsConfig != nil
+	httpHandler := withChallengeHandler(self.handler, self.acme, servesTls)
 	httpServer := &http.Server{Handler: httpHandler, ReadHeaderTimeout: httpReadHeaderTimeout, ReadTimeout: httpReadTimeout, IdleTimeout: httpIdleTimeout, MaxHeaderBytes: httpMaxHeaderBytes}
 	httpsServer := &http.Server{Handler: self.handler, ReadHeaderTimeout: httpReadHeaderTimeout, ReadTimeout: httpReadTimeout, IdleTimeout: httpIdleTimeout, MaxHeaderBytes: httpMaxHeaderBytes}
 
@@ -1524,7 +1524,7 @@ func (self *server) serve(ctx context.Context) error {
 		}()
 	}
 
-	if servesTLS {
+	if servesTls {
 		waitGroup.Add(1)
 		go func() {
 			defer deferutil.Recover()

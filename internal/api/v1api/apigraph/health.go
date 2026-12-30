@@ -1501,7 +1501,7 @@ func (self *graph) ReportHealth(ctx context.Context, arguments ReportHealthArgum
 	for _, route := range arguments.Routes {
 		routes = append(routes, &models.HealthRoute{HealthSampleID: route.HealthSampleID, RoutePoints: route.RoutePoints})
 	}
-	_, unmatchedRouteIDs, err := tx.UpsertHealthRoutes(user.ID, routes)
+	_, unmatchedRouteIds, err := tx.UpsertHealthRoutes(user.ID, routes)
 	if err != nil {
 		return nil, healthFailure(err)
 	}
@@ -1541,7 +1541,7 @@ func (self *graph) ReportHealth(ctx context.Context, arguments ReportHealthArgum
 
 	view := &ReportHealthView{
 		NewSampleCount: newSampleCount, DeletedSampleCount: len(deleted), UpdatedDayCount: updatedDayCount,
-		DeletedSamples: make([]*DeletedHealthSampleView, 0, len(deleted)), UnmatchedRouteHealthSampleIDs: unmatchedRouteIDs,
+		DeletedSamples: make([]*DeletedHealthSampleView, 0, len(deleted)), UnmatchedRouteHealthSampleIDs: unmatchedRouteIds,
 		HealthErasedAt: choices.HealthErasedAt,
 	}
 	for _, each := range deleted {

@@ -800,11 +800,11 @@ func (self *graph) JoinChatCallMedia(ctx context.Context, arguments JoinChatCall
 	}
 	box := self.chatCallSignals.box(chatCall.ID, session.User.ID)
 	box.drain()
-	answerSDP, err := server.Join(chatCall.ID, session.User.ID, arguments.OfferSDP, arguments.ShouldTellSpeaker, box.send)
+	answerSdp, err := server.Join(chatCall.ID, session.User.ID, arguments.OfferSDP, arguments.ShouldTellSpeaker, box.send)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %s", api.ErrInvalidArguments, err)
 	}
-	return &ChatCallMediaView{AnswerSDP: answerSDP}, nil
+	return &ChatCallMediaView{AnswerSDP: answerSdp}, nil
 }
 
 // chatCallDescriptionMostBytes bounds an offer or an answer a device sends.

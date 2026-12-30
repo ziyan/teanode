@@ -164,19 +164,19 @@ func consentProviderOf(provider *AgentProvider) ConsentProvider {
 	return view
 }
 
-func hostOf(baseURL string) string {
-	parsed, err := url.Parse(strings.TrimSpace(baseURL))
+func hostOf(baseUrl string) string {
+	parsed, err := url.Parse(strings.TrimSpace(baseUrl))
 	if err != nil {
 		return ""
 	}
 	return strings.ToLower(parsed.Hostname())
 }
 
-func isOtherThanCompanyHost(baseURL, companyHost string) bool {
-	if strings.TrimSpace(baseURL) == "" {
+func isOtherThanCompanyHost(baseUrl, companyHost string) bool {
+	if strings.TrimSpace(baseUrl) == "" {
 		return false
 	}
-	host := hostOf(baseURL)
+	host := hostOf(baseUrl)
 	return host == "" || host != companyHost
 }
 

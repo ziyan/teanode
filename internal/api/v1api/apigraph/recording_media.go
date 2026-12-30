@@ -110,9 +110,9 @@ func (self *graph) recordingPartView(response http.ResponseWriter, request *http
 		return
 	}
 	expectedPartBytes := media.PartSizeBytes(partIndex)
-	partSHA256 := request.Header.Get("X-Recording-Part-SHA256")
+	partSha256 := request.Header.Get("X-Recording-Part-SHA256")
 	contentType, _, err := mime.ParseMediaType(request.Header.Get("Content-Type"))
-	if expectedPartBytes <= 0 || len(partSHA256) != 64 || err != nil || contentType != "application/octet-stream" {
+	if expectedPartBytes <= 0 || len(partSha256) != 64 || err != nil || contentType != "application/octet-stream" {
 		recordingHTTPError(response, db.ErrInvalidArguments)
 		return
 	}
@@ -131,7 +131,7 @@ func (self *graph) recordingPartView(response http.ResponseWriter, request *http
 		recordingHTTPError(response, db.ErrInvalidArguments)
 		return
 	}
-	receipt, err := store.PutPart(ctx, user.ID, mediaId, partIndex, partSHA256, content)
+	receipt, err := store.PutPart(ctx, user.ID, mediaId, partIndex, partSha256, content)
 	if err != nil {
 		recordingHTTPError(response, err)
 		return

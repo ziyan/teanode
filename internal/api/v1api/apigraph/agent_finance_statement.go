@@ -85,11 +85,11 @@ func (self *graph) ReadStatement(ctx context.Context, arguments ReadStatementArg
 	if attachment == nil || attachment.AgentID != found.ID {
 		return nil, api.ErrNotFound
 	}
-	isPDF := agent.IsPDFAttachment(attachment)
-	if !isPDF && !agent.IsImageAttachment(attachment.ContentType) {
+	isPdf := agent.IsPDFAttachment(attachment)
+	if !isPdf && !agent.IsImageAttachment(attachment.ContentType) {
 		return nil, fmt.Errorf("%w: %s is not a picture or a PDF; an OFX file is imported with importStatement", api.ErrInvalidArguments, attachment.Name)
 	}
-	if isPDF && !agent.CanReadPDFs() {
+	if isPdf && !agent.CanReadPDFs() {
 		return nil, fmt.Errorf("%w: this server cannot read PDFs, so upload a screenshot or a photo of %s", api.ErrInvalidArguments, attachment.Name)
 	}
 	job, err := worker.QueueStatementReading(self.transaction(ctx), found.ID, attachment.ID)
