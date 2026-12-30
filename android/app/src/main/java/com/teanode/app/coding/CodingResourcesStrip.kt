@@ -97,8 +97,8 @@ private fun CodingAccountRing(account: TeamAccount, accountText: String, modifie
     val context = LocalContext.current
     val ringNumberStyle = MaterialTheme.typography.labelLarge
     val ringNumberSize = (ringNumberStyle.fontSize.value / LocalDensity.current.fontScale.coerceAtLeast(1f)).sp
-    val short = account.usageWindows.firstOrNull { it.windowMinutes == 300 } ?: account.shortWindow
-    val week = account.usageWindows.firstOrNull { it.windowMinutes == 10080 } ?: account.longWindow
+    val short = account.shortWindow
+    val week = account.longWindow
     val shortLeft = if (short?.hasReset == true) 100 else short?.leftPercent ?: 0
     val weekLeft = if (week?.hasReset == true) 100 else week?.leftPercent ?: 0
     val lesser = minOf(shortLeft, weekLeft)
@@ -130,13 +130,18 @@ private fun CodingAccountRing(account: TeamAccount, accountText: String, modifie
         if (isWarned) {
             val reset = codingAccountRecoveryAt(account)
             val timeText = reset?.let { moment -> feedEpochMS(moment) }?.let { milliseconds ->
-                DateUtils.formatDateTime(context, milliseconds, DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_ABBREV_ALL)
+                val day = when {
+                    DateUtils.isToday(milliseconds) -> 0
+                    kotlin.math.abs(milliseconds - System.currentTimeMillis()) < 6 * DateUtils.DAY_IN_MILLIS -> DateUtils.FORMAT_SHOW_WEEKDAY
+                    else -> DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_NO_YEAR
+                }
+                DateUtils.formatDateTime(context, milliseconds, day or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_ABBREV_ALL)
             }
             if (timeText != null) {
                 val spokenTime = stringResource(R.string.coding_status_back_at, timeText)
                 Text(stringResource(R.string.coding_status_back), Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
                     style = MaterialTheme.typography.labelSmall, color = warningColor)
-                Text(timeText, Modifier.fillMaxWidth().semantics { contentDescription = spokenTime }, maxLines = 1,
+                Text(timeText, Modifier.fillMaxWidth().semantics { contentDescription = spokenTime }, maxLines = 3,
                     overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
                     style = MaterialTheme.typography.labelSmall, color = warningColor)
             }
@@ -153,14 +158,16 @@ internal fun codingAccountText(account: TeamAccount, accounts: List<TeamAccount>
 
 internal fun codingAccountRecoveryAt(account: TeamAccount): String? {
     if (account.isUsedUp && account.usedUpUntil != null) return account.usedUpUntil
-    val short = account.usageWindows.firstOrNull { it.windowMinutes == 300 } ?: account.shortWindow
-    val week = account.usageWindows.firstOrNull { it.windowMinutes == 10080 } ?: account.longWindow
-    val shortLeft = if (short?.hasReset == true) 100 else short?.leftPercent ?: 100
-    val weekLeft = if (week?.hasReset == true) 100 else week?.leftPercent ?: 100
-    if (shortLeft <= 0 && weekLeft <= 0) {
-        return listOfNotNull(short?.resetsAt, week?.resetsAt).maxByOrNull { feedEpochMS(it) ?: Long.MIN_VALUE }
+    val short = account.shortWindow
+    val week = account.longWindow
+    val shortUsed = short?.takeUnless { it.hasReset }?.usedPercent ?: 0.0
+    val weekUsed = week?.takeUnless { it.hasReset }?.usedPercent ?: 0.0
+    if (shortUsed >= 100 && weekUsed >= 100) {
+        return listOfNotNull(week?.resetsAt, short?.resetsAt).maxByOrNull { feedEpochMS(it) ?: Long.MIN_VALUE }
     }
-    return (if (shortLeft <= weekLeft) short else week)?.resetsAt
+    if (weekUsed >= 80 && weekUsed > shortUsed) return week?.resetsAt
+    if (shortUsed >= 80) return short?.resetsAt
+    return account.usedUpUntil ?: short?.resetsAt ?: week?.resetsAt
 }
 
 @Composable
