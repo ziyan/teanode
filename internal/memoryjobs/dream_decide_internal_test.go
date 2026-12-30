@@ -97,7 +97,7 @@ func TestOneFailureSendsTheWholeBatchToAModel(test *testing.T) {
 type panickingDecider struct{}
 
 func (panickingDecider) Decide(context.Context, string, map[string]decide.Question) (decide.Answers, error) {
-	panic("agent: a bug")
+	panic("memoryjobs: a bug")
 }
 
 // A judgement that crashed is not a judgement that the file is furniture.
