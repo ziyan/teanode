@@ -425,6 +425,29 @@ struct CodingProjectOverview: View {
     }
 }
 
+private struct CodingProjectCardMenuButton: View, Equatable {
+    let projectId: String
+    let onOpen: () -> Void
+    let onAssign: () -> Void
+    let onSettings: () -> Void
+
+    nonisolated static func == (left: CodingProjectCardMenuButton, right: CodingProjectCardMenuButton) -> Bool {
+        left.projectId == right.projectId
+    }
+
+    var body: some View {
+        Menu {
+            Button("Open a session", systemImage: "plus", action: onOpen)
+            Button("Assign work", systemImage: "person.crop.circle.badge.plus", action: onAssign)
+            Button("Settings", systemImage: "gearshape", action: onSettings)
+        } label: {
+            Label("Project actions", systemImage: "ellipsis.circle")
+                .labelStyle(.iconOnly)
+                .frame(minWidth: 44, minHeight: 44)
+        }
+    }
+}
+
 /// CodingProjectCard is a project as the rows of a section: the project, its
 /// question, the sessions at work, and what can be done. Each is a row of its
 /// own, because a press on a row fires every link in it.
@@ -507,15 +530,13 @@ struct CodingProjectCard: View {
                 Button("Ask the lead") { sheet = .askLead(teamProject) }
                     .buttonStyle(.bordered)
             }
-            Menu {
-                Button("Open a session", systemImage: "plus") { sheet = .open(teamProject) }
-                Button("Assign work", systemImage: "person.crop.circle.badge.plus") { sheet = .assign(CodingAssignStart()) }
-                Button("Settings", systemImage: "gearshape") { sheet = .project(teamProject.project) }
-            } label: {
-                Label("Project actions", systemImage: "ellipsis.circle")
-                    .labelStyle(.iconOnly)
-                    .frame(minWidth: 44, minHeight: 44)
-            }
+            CodingProjectCardMenuButton(
+                projectId: teamProject.id,
+                onOpen: { sheet = .open(model.project(id: teamProject.id) ?? teamProject) },
+                onAssign: { sheet = .assign(CodingAssignStart()) },
+                onSettings: { sheet = .project((model.project(id: teamProject.id) ?? teamProject).project) }
+            )
+            .equatable()
         }
         .fixedSize(horizontal: true, vertical: false)
     }

@@ -730,6 +730,63 @@ private struct CodingTurnHistory {
     }
 }
 
+private struct CodingSessionMenuOptions: Equatable {
+    let sessionId: String
+    let canOpenTab: Bool
+    let isShowingToolCalls: Bool
+    let isWatched: Bool
+    let canCloseTab: Bool
+}
+
+/// The session read changes while this menu is open. Redraw its contents only
+/// when an option changes, so an in-flight tap keeps its action.
+private struct CodingSessionMenuButton: View, Equatable {
+    let options: CodingSessionMenuOptions
+    let onOpenTab: (String) -> Void
+    let onToggleToolCalls: () -> Void
+    let onShow: () -> Void
+    let onWatch: () -> Void
+    let onClose: () -> Void
+
+    nonisolated static func == (left: CodingSessionMenuButton, right: CodingSessionMenuButton) -> Bool {
+        left.options == right.options
+    }
+
+    var body: some View {
+        Menu {
+            Menu {
+                Button { onOpenTab("claude") } label: { Text(verbatim: "Claude Code") }
+                Button { onOpenTab("codex") } label: { Text(verbatim: "Codex") }
+            } label: {
+                Label("New tab", systemImage: "plus")
+            }
+            .disabled(!options.canOpenTab)
+            Button(options.isShowingToolCalls ? LocalizedStringKey("Hide tool calls") : "Show tool calls",
+                   systemImage: options.isShowingToolCalls ? "eye.slash" : "eye", action: onToggleToolCalls)
+            Button(action: onShow) {
+                Label("Show on computer", systemImage: "display")
+            }
+            if options.isWatched {
+                Button {} label: {
+                    Label("Telling you when it finishes", systemImage: "bell.fill")
+                }
+                .disabled(true)
+            } else {
+                Button(action: onWatch) {
+                    Label("Tell me when it finishes", systemImage: "bell")
+                }
+            }
+            Button(role: .destructive, action: onClose) {
+                Label("Close tab", systemImage: "xmark.circle")
+            }
+            .tint(.red)
+            .disabled(!options.canCloseTab)
+        } label: {
+            Label("Actions", systemImage: "ellipsis.circle")
+        }
+    }
+}
+
 /// CodingSessionView shows one session and keeps it up to date while open.
 struct CodingSessionView: View {
     let model: CodingModel
@@ -1183,47 +1240,23 @@ struct CodingSessionView: View {
     }
 
     private func actionsMenu(_ session: HerdrSession) -> some View {
-        Menu {
-            Menu {
-                Button { Task { await openTab(beside: session, codingAgentKind: "claude") } } label: { Text(verbatim: "Claude Code") }
-                Button { Task { await openTab(beside: session, codingAgentKind: "codex") } } label: { Text(verbatim: "Codex") }
-            } label: {
-                Label("New tab", systemImage: "plus")
-            }
-            // A computer program too old to say where the pane is cannot
-            // open beside it.
-            .disabled(isOpeningTab || session.workspaceId.isEmpty)
-            Button(isShowingToolCalls ? LocalizedStringKey("Hide tool calls") : "Show tool calls",
-                   systemImage: isShowingToolCalls ? "eye.slash" : "eye") {
-                isShowingToolCalls.toggle()
-            }
-            Button {
-                Task { await show(session) }
-            } label: {
-                Label("Show on computer", systemImage: "display")
-            }
-            if session.isWatched {
-                Button {} label: {
-                    Label("Telling you when it finishes", systemImage: "bell.fill")
-                }
-                .disabled(true)
-            } else {
-                Button {
-                    Task { await watch(session) }
-                } label: {
-                    Label("Tell me when it finishes", systemImage: "bell")
-                }
-            }
-            Button(role: .destructive) {
-                isConfirmingClose = true
-            } label: {
-                Label("Close tab", systemImage: "xmark.circle")
-            }
-            .tint(.red)
-            .disabled(session.isWorking)
-        } label: {
-            Label("Actions", systemImage: "ellipsis.circle")
-        }
+        CodingSessionMenuButton(
+            options: CodingSessionMenuOptions(
+                sessionId: session.id, canOpenTab: !isOpeningTab && !session.workspaceId.isEmpty,
+                isShowingToolCalls: isShowingToolCalls, isWatched: session.isWatched, canCloseTab: !session.isWorking),
+            onOpenTab: { kind in
+                if let current = model.session(id: session.id) { Task { await openTab(beside: current, codingAgentKind: kind) } }
+            },
+            onToggleToolCalls: { isShowingToolCalls.toggle() },
+            onShow: {
+                if let current = model.session(id: session.id) { Task { await show(current) } }
+            },
+            onWatch: {
+                if let current = model.session(id: session.id) { Task { await watch(current) } }
+            },
+            onClose: { isConfirmingClose = true }
+        )
+        .equatable()
         // On the menu, not on its item, which goes when the menu closes.
         .confirmationDialog("Close this coding session?", isPresented: $isConfirmingClose, titleVisibility: .visible) {
             Button("Close tab", role: .destructive) {

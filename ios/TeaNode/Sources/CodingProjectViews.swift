@@ -1,6 +1,30 @@
 import SwiftUI
 import TeaNodeKit
 
+/// The project's read can change while its toolbar menu is open.
+private struct CodingProjectPageMenuButton: View, Equatable {
+    let projectId: String
+    let hasPermissionPrompts: Bool
+    let onAssign: () -> Void
+    let onSettings: () -> Void
+
+    nonisolated static func == (left: CodingProjectPageMenuButton, right: CodingProjectPageMenuButton) -> Bool {
+        left.projectId == right.projectId && left.hasPermissionPrompts == right.hasPermissionPrompts
+    }
+
+    var body: some View {
+        Menu {
+            Button("Assign work", systemImage: "person.crop.circle.badge.plus", action: onAssign)
+            Button("Project settings", systemImage: "gearshape", action: onSettings)
+            if hasPermissionPrompts {
+                NavigationLink("Permission prompts", value: CodingTeamRoute.prompts(projectId))
+            }
+        } label: {
+            Label("Project actions", systemImage: "ellipsis.circle")
+        }
+    }
+}
+
 /// CodingProjectScreen is one project: what happened since the person last
 /// looked, what waits on them, what is left, a word with its lead, and who
 /// does what.
@@ -76,15 +100,14 @@ struct CodingProjectScreen: View {
                     Button("Open a session", systemImage: "plus") { sheet = .open(teamProject) }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
-                    Menu {
-                        Button("Assign work", systemImage: "person.crop.circle.badge.plus") { sheet = .assign(CodingAssignStart()) }
-                        Button("Project settings", systemImage: "gearshape") { sheet = .project(teamProject.project) }
-                        if (read?.answeredPromptCount ?? 0) > 0 {
-                            NavigationLink("Permission prompts", value: CodingTeamRoute.prompts(projectId))
+                    CodingProjectPageMenuButton(
+                        projectId: projectId, hasPermissionPrompts: (read?.answeredPromptCount ?? 0) > 0,
+                        onAssign: { sheet = .assign(CodingAssignStart()) },
+                        onSettings: {
+                            if let current = self.teamProject { sheet = .project(current.project) }
                         }
-                    } label: {
-                        Label("Project actions", systemImage: "ellipsis.circle")
-                    }
+                    )
+                    .equatable()
                 }
             }
         }

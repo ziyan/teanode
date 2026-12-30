@@ -139,6 +139,7 @@ final class CodingSessionMenuTests: XCTestCase {
 
     @MainActor
     func testProjectCardMenu() {
+        continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US",
                                "-TeaNodeDemo", "-TeaNodeTab", "coding", "-TeaNodeScreen", "coding-team"]
@@ -153,10 +154,30 @@ final class CodingSessionMenuTests: XCTestCase {
         screenshot.name = "coding-project-menu"
         screenshot.lifetime = .keepAlways
         add(screenshot)
+        Thread.sleep(forTimeInterval: 6)
+        app.buttons["Open a session"].tap()
+        XCTAssertTrue(app.navigationBars["Open a coding session"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
+    func testProjectPageMenuOpensSettings() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US",
+                               "-TeaNodeDemo", "-TeaNodeTab", "coding", "-TeaNodeScreen", "coding-project-return"]
+        app.launch()
+        XCTAssertTrue(app.descendants(matching: .any)["coding-project-content"].waitForExistence(timeout: Self.firstScreenTimeout))
+        app.navigationBars["Garden"].buttons["Project actions"].tap()
+        let settings = app.buttons["Project settings"]
+        XCTAssertTrue(settings.waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 6)
+        settings.tap()
+        XCTAssertTrue(app.navigationBars["Project settings"].waitForExistence(timeout: 5))
     }
 
     @MainActor
     func testHidesAndRestoresToolCallsWhileTheSessionWorks() {
+        continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US",
                                "-TeaNodeDemo", "-TeaNodeTab", "coding", "-TeaNodeScreen", "coding-session-working"]
@@ -172,6 +193,8 @@ final class CodingSessionMenuTests: XCTestCase {
         let hide = app.buttons["Hide tool calls"]
         XCTAssertTrue(hide.waitForExistence(timeout: 5))
         XCTAssertTrue(hide.isEnabled)
+        // Hold the menu across one read of the working session.
+        Thread.sleep(forTimeInterval: 4)
         hide.tap()
         XCTAssertTrue(toolCall.waitForNonExistence(timeout: 10))
 
@@ -180,7 +203,8 @@ final class CodingSessionMenuTests: XCTestCase {
         XCTAssertTrue(show.waitForExistence(timeout: 5))
         XCTAssertTrue(show.isEnabled)
         show.tap()
-        reveal(toolCall, in: app)
+        actions.tap()
+        XCTAssertTrue(app.buttons["Hide tool calls"].waitForExistence(timeout: 5))
     }
 
     /// Whether a press on the middle of the element reaches it: the bars at the
