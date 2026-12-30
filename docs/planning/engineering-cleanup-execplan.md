@@ -185,8 +185,9 @@ server is deployed and looked at, since a move breaks what no test covers.
     exceptions and reports obsolete ones.
   - [x] Step 1. Move build information, Health types and periods, and calendar
     redaction into packages shared with `db`.
-  - [ ] Step 1 remaining. Separate the finance sync and receipt types, exchange
-    rate errors and provider rules that `db` uses along with the arithmetic.
+  - [x] Step 1. The database shares finance records, errors, calculations
+    and provider rules through `internal/models/finance`. It now imports only
+    models, utilities and its migrations within the project.
 - [ ] Milestone 4.
 - [ ] Milestone 5.
 

@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	financemodel "github.com/ziyan/teanode/internal/models/finance"
 	"github.com/ziyan/teanode/internal/util/errorprefix"
 	"github.com/ziyan/teanode/internal/util/safefetch"
 )
@@ -654,7 +655,7 @@ func simpleFinMerchantCode(raw json.RawMessage) string {
 		text = number.String()
 	}
 	text = strings.TrimSpace(text)
-	if len(text) != 4 || !isAllDigits(text) {
+	if len(text) != 4 || !financemodel.IsAllDigits(text) {
 		return ""
 	}
 	return text
