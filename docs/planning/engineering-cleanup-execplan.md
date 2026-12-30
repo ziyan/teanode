@@ -172,6 +172,9 @@ server is deployed and looked at, since a move breaks what no test covers.
     Its relay, scan and command output keeps the same text, including
     the missing-hashes reply understood by older servers.
 - [ ] Milestone 3.
+  - [x] `internal/imports_test.go` checks the allowed imports, rejects new
+    exceptions and reports obsolete ones.
+  - [ ] Step 1. Remove the remaining upward imports from `db`.
 - [ ] Milestone 4.
 - [ ] Milestone 5.
 
