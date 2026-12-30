@@ -6,6 +6,12 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.263.20] - 2026-12-30
+
+### Fixed
+
+- Knowledge searches with common words no longer need to rank an unbounded set of passages. (#1061)
+
 ## [0.263.19] - 2026-12-30
 
 ### Fixed
