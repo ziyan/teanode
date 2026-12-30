@@ -651,7 +651,7 @@ func (self *transaction) CreateGroupChat(creatorUserId, title string, memberUser
 	if err := models.ValidateChatTitle(title); err != nil {
 		return nil, err
 	}
-	now := time.Now()
+	now := self.messageTime()
 	peopleCount := 1
 	for _, userId := range uniqueStrings(memberUserIds) {
 		if userId != creatorUserId {
@@ -720,7 +720,7 @@ func (self *transaction) AddChatMembers(chatId string, userIds []string) (*model
 	if _, err := self.lockedGroupChat(chatId); err != nil {
 		return nil, err
 	}
-	now := time.Now()
+	now := self.messageTime()
 	var currentUserIds []string
 	if err := self.tx.Model(&chatMemberModel{}).Where(`"chat_id" = ? AND "removed_at" IS NULL AND "user_id" IS NOT NULL`, chatId).Pluck("user_id", &currentUserIds).Error; err != nil {
 		return nil, err
@@ -754,7 +754,7 @@ func (self *transaction) RemoveChatMember(chatId, userId string) (*models.Chat, 
 	if len(rows) == 0 {
 		return nil, ErrNotFound
 	}
-	isDeleted, err := leaveChatRows(self.tx, chatId, userId, time.Now())
+	isDeleted, err := leaveChatRows(self.tx, chatId, userId, self.messageTime())
 	if err != nil || isDeleted {
 		return nil, err
 	}
@@ -855,7 +855,7 @@ func (self *transaction) joinCircleChat(circleId, userId string, memberRole mode
 	if err != nil {
 		return err
 	}
-	return self.joinChat(chatId, userId, memberRole, time.Now())
+	return self.joinChat(chatId, userId, memberRole, self.messageTime())
 }
 
 // syncCircleChatRoles gives the members of a circle's chat the roles they
@@ -1183,7 +1183,7 @@ func (self *transaction) AppendChatMessage(message *models.ChatMessage) (*models
 	if err != nil {
 		return nil, err
 	}
-	now := time.Now()
+	now := self.messageTime()
 	authorKind := models.ChatAuthorPerson
 	if message.AuthorAgentID != "" {
 		authorKind = models.ChatAuthorAgent

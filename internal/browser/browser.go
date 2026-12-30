@@ -166,11 +166,18 @@ type Context struct {
 	currentEntryId int
 	knownEntryIds  map[int]bool
 	// historyWait, when set, replaces historyAfterCommitWait. Tests only.
-	historyWait time.Duration
+	historyWait            time.Duration
+	beforeEvaluateForTests func()
+	watchProcessedForTests chan watchedEvent
 
 	// heldPasskey is the virtual authenticator a passkey sign-in put in the
 	// page; nil when there is none.
 	heldPasskey *heldPasskey
+}
+
+type watchedEvent struct {
+	method  string
+	address string
 }
 
 // openedPage is a browser context with one page in it, attached to.
@@ -856,6 +863,9 @@ func (self *Context) Evaluate(ctx context.Context, expression string, maximum in
 	events, stopListening := self.browser.connection.listen(self.session())
 	defer stopListening()
 	self.noteScript(ctx)
+	if self.beforeEvaluateForTests != nil {
+		self.beforeEvaluateForTests()
+	}
 	defer func() {
 		// The script's own context may be over; the mark still has to be made.
 		markCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)

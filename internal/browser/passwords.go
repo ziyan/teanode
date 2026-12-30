@@ -314,20 +314,25 @@ func (self *Context) PrepareToFill(ctx context.Context) {
 			case <-watch:
 				return
 			case event := <-events:
-				if event.Method != "Page.frameNavigated" {
-					continue
+				address := ""
+				if event.Method == "Page.frameNavigated" {
+					var navigated struct {
+						Frame struct {
+							ParentID string `json:"parentId"`
+							LoaderID string `json:"loaderId"`
+							URL      string `json:"url"`
+						} `json:"frame"`
+					}
+					if json.Unmarshal(event.Parameters, &navigated) == nil {
+						address = navigated.Frame.URL
+						if navigated.Frame.ParentID == "" {
+							self.committed(navigated.Frame.LoaderID, address, watch)
+						}
+					}
 				}
-				var navigated struct {
-					Frame struct {
-						ParentID string `json:"parentId"`
-						LoaderID string `json:"loaderId"`
-						URL      string `json:"url"`
-					} `json:"frame"`
+				if self.watchProcessedForTests != nil {
+					self.watchProcessedForTests <- watchedEvent{event.Method, address}
 				}
-				if json.Unmarshal(event.Parameters, &navigated) != nil || navigated.Frame.ParentID != "" {
-					continue
-				}
-				self.committed(navigated.Frame.LoaderID, navigated.Frame.URL, watch)
 			}
 		}
 	}()
@@ -658,10 +663,11 @@ func (self *Context) AddPasskey(ctx context.Context, passkey Passkey) error {
 	}
 	lifetime := passkeyLifetime
 	events, stopListening := self.browser.connection.listen(self.session())
-	held := &heldPasskey{done: make(chan struct{}), authenticatorId: added.AuthenticatorID}
+	held := &heldPasskey{done: make(chan struct{}), removed: make(chan struct{}), watchDone: make(chan struct{}), authenticatorId: added.AuthenticatorID}
 	self.holdPasskey(held)
 	go func() {
 		defer deferutil.Recover()
+		defer close(held.watchDone)
 		defer stopListening()
 		timer := time.NewTimer(lifetime)
 		defer timer.Stop()
@@ -721,6 +727,8 @@ func (self *Context) HasPasskey() bool {
 type heldPasskey struct {
 	// done is closed when the authenticator is gone, to end the watch.
 	done            chan struct{}
+	removed         chan struct{}
+	watchDone       chan struct{}
 	authenticatorId string
 }
 
@@ -731,6 +739,7 @@ func (self *Context) removePasskeyOf(held *heldPasskey) {
 	if !isStillHeld {
 		return
 	}
+	defer close(held.removed)
 	close(held.done)
 	if isClosed {
 		return

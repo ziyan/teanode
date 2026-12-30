@@ -83,8 +83,8 @@ check-secrets: ## Fail if a secret or private reference is in a tracked file
 check-config-docs: ## Fail if a configuration field is not documented
 	@scripts/check-config-docs.bash
 
-check-test-sleeps: ## Keep sleeps out of new test files
-	@LC_ALL=C git grep -lE 'time[.]Sleep[[:space:]]*[(]' -- 'cmd/*_test.go' 'internal/*_test.go' | diff -u scripts/tests-with-sleeps.txt -
+check-test-sleeps: ## Keep test sleep counts from growing
+	@python3 scripts/check-test-sleeps.py
 
 lint-ci: check check-secrets check-catalogs check-config-docs check-test-sleeps check-link-buttons check-button-colors check-row-symbols check-row-taps check-presentations check-title-menus ## Run the linters CI runs
 	@set -e; \
