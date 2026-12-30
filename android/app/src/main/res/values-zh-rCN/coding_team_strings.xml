@@ -159,6 +159,10 @@
     <string name="coding_team_checks_passed">检查通过</string>
     <string name="coding_team_checks_failed">检查失败</string>
     <string name="coding_team_checks_running">检查进行中</string>
+    <string name="coding_team_work_number">编号</string>
+    <string name="coding_team_work_title">标题</string>
+    <string name="coding_team_work_merged_at">合并时间</string>
+    <string name="coding_team_work_updated_at">更新时间</string>
     <string name="coding_team_what_is_left">剩余工作</string>
     <string name="coding_team_show_fewer">收起</string>
     <string name="coding_team_show_all">显示全部 %1$d 个</string>

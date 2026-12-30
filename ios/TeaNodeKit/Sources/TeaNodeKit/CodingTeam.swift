@@ -350,9 +350,14 @@ public struct CodingWorkItem: Decodable, Hashable, Sendable, Identifiable {
     public let hasConflict: Bool
     /// "passed", "failed", "running" or empty.
     public let changeChecksState: String
+    public let updatedAt: String?
+    public let mergedAt: String?
     public let sessionName: String
 
     public var id: String { itemUrl }
+
+    /// When it was merged, or last changed while it is not.
+    public var changedAt: String? { teamWorkState == "merged" ? mergedAt : updatedAt }
 }
 
 public struct CodingProjectRead: Decodable, Hashable, Sendable {
@@ -482,7 +487,7 @@ extension Documents {
         query ($project: String!, $since: DateTime, $isKeptWorkEnough: Boolean) {
           GetCodingProject(project: $project, since: $since, isKeptWorkEnough: $isKeptWorkEnough) {
             teamProject { \(codingTeamProjectFields) } sinceAt
-            workItems { teamWorkState itemLabel itemTitle itemUrl isDraft hasConflict changeChecksState sessionName }
+            workItems { teamWorkState itemLabel itemTitle itemUrl isDraft hasConflict changeChecksState updatedAt mergedAt sessionName }
             workFailures isWorkTruncated metGoalSessionNames answeredPromptCount
             activity { activityStartsAt activityStepMinutes workingSessionCounts mergedAts }
           }

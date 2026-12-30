@@ -147,6 +147,11 @@ enum CodingWords {
             : date.formatted(.dateTime.month(.abbreviated).day().hour().minute())
     }
 
+    /// A moment gone by, as the rest of the app says it: "2 hours ago".
+    static func ago(_ text: String?) -> String {
+        ServerTime.date(text)?.formatted(.relative(presentation: .named)) ?? ""
+    }
+
     static func attention(_ session: CodingTeamSession) -> String {
         switch session.teamAttention {
         case "asking": String(localized: "Waits for an answer on its screen")
@@ -765,7 +770,7 @@ struct CodingQuestionsScreen: View {
                     verbatim: [
                         shown.questionLabel, shown.projectName,
                         [question.askerName, question.askerComputerName].filter { !$0.isEmpty }.joined(separator: ", "),
-                        CodingWords.moment(question.createdAt),
+                        CodingWords.ago(question.createdAt),
                     ].filter { !$0.isEmpty }.joined(separator: " · ")
                 )
                 .font(.footnote)
