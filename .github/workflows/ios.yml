@@ -461,11 +461,14 @@ jobs:
             shoot "$recording_screen-largest-text" light accessibility-extra-extra-extra-large -TeaNodeDemo -TeaNodeTab recordings -TeaNodeScreen "$recording_screen"
           done
           shoot coding-light light large -TeaNodeDemo -TeaNodeTab coding -TeaNodeScreen coding
-          for coding_screen in coding-team coding-all-sessions coding-project coding-project-lead coding-project-work coding-waiting coding-question coding-accounts coding-computers coding-agents coding-prompts coding-assign coding-handoff coding-project-settings coding-project-suggested coding-project-open coding-order; do
+          for coding_screen in coding-team coding-all-sessions coding-project coding-project-lead coding-waiting coding-question coding-accounts coding-computers coding-agents coding-prompts coding-assign coding-handoff coding-project-settings coding-project-suggested coding-project-open coding-order; do
             shoot "$coding_screen-light" light large -TeaNodeDemo -TeaNodeTab coding -TeaNodeScreen "$coding_screen"
             shoot "$coding_screen-dark" dark large -TeaNodeDemo -TeaNodeTab coding -TeaNodeScreen "$coding_screen"
             shoot "$coding_screen-largest-text" light accessibility-extra-extra-extra-large -TeaNodeDemo -TeaNodeTab coding -TeaNodeScreen "$coding_screen"
           done
+          shoot coding-project-work-light light large -TeaNodeDemo -TeaNodeTab coding -TeaNodeScreen coding-project-work
+          shoot coding-project-work-dark dark large -TeaNodeDemo -TeaNodeTab coding -TeaNodeScreen coding-project-work
+          shoot coding-project-work-largest-text light accessibility-extra-extra-extra-large -TeaNodeDemo -TeaNodeTab coding -TeaNodeScreen coding-project-work
           shoot coding-session-light light large -TeaNodeDemo -TeaNodeTab coding -TeaNodeScreen coding-session
           shoot coding-session-dark dark large -TeaNodeDemo -TeaNodeTab coding -TeaNodeScreen coding-session
           shoot coding-session-largest-text light accessibility-extra-extra-extra-large -TeaNodeDemo -TeaNodeTab coding -TeaNodeScreen coding-session
