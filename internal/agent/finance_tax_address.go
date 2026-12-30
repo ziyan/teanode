@@ -10,6 +10,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 	"github.com/ziyan/teanode/internal/util/mailparse"
 )
 
@@ -146,7 +147,7 @@ func (self *Agent) runTaxMail(ctx context.Context, run *Run) error {
 	if err != nil {
 		// The message is stored just after the delivery commits; a job that
 		// runs first tries again on the ladder.
-		return fmt.Errorf("the message with the tax documents cannot be read yet: %w", err)
+		return errorprefix.Errorf("agent: the message with the tax documents cannot be read yet: %w", err)
 	}
 	if err := run.Database().TransactionContext(ctx, func(tx db.Transaction) error {
 		for _, attachment := range copied {

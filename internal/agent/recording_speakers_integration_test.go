@@ -19,6 +19,7 @@ import (
 	"github.com/ziyan/teanode/internal/llm"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/storage"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 type failingRecordingReferenceStore struct {
@@ -27,7 +28,7 @@ type failingRecordingReferenceStore struct {
 }
 
 func (self *failingRecordingReferenceStore) PutFileStream(ctx context.Context, blobId string, content io.ReadSeeker, sizeBytes int64) error {
-	return errors.New("fixture reference storage failure")
+	return errorprefix.New("agent: fixture reference storage failure")
 }
 
 type recordingCurationFixture struct {

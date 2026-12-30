@@ -166,7 +166,7 @@ func (self *Agent) keepDreamIdeas(ctx context.Context, run *Run, proposals []Ide
 			})
 		}
 		if err != nil {
-			refusalReason := strings.TrimPrefix(err.Error(), db.ErrInvalidArguments.Error()+": ")
+			refusalReason := strings.TrimPrefix(err.Error(), db.ErrInvalidArguments.Error()+": ") // error-text-audit: keep raw text for the log.
 			if errors.Is(err, db.ErrInvalidArguments) || idea == nil {
 				log.Infof("a dream's idea for agent %q was refused: %q: %s", run.Agent.ID, proposal.Headline, refusalReason)
 			} else {

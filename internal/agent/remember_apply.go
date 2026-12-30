@@ -8,6 +8,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // whatWasFiled is what a filing run kept, and what the evidence check
@@ -204,11 +205,11 @@ func linkWhatWasLearned(tx db.Transaction, agentId string, links []RememberedLin
 		}
 		fromNode, err := pageOfLinkEnd(tx, agentId, from, opened)
 		if err != nil {
-			return fmt.Errorf("reading %q: %w", from, err)
+			return errorprefix.Errorf("agent: reading %q: %w", from, err)
 		}
 		toNode, err := pageOfLinkEnd(tx, agentId, to, opened)
 		if err != nil {
-			return fmt.Errorf("reading %q: %w", to, err)
+			return errorprefix.Errorf("agent: reading %q: %w", to, err)
 		}
 		if fromNode == nil || toNode == nil {
 			continue
@@ -226,7 +227,7 @@ func linkWhatWasLearned(tx db.Transaction, agentId string, links []RememberedLin
 			AgentID: agentId, FromID: fromNode.ID, ToID: toNode.ID, Relation: relation,
 			Note: strings.TrimSpace(link.Note),
 		}); err != nil {
-			return fmt.Errorf("linking %s to %s: %w", from, to, err)
+			return errorprefix.Errorf("agent: linking %s to %s: %w", from, to, err)
 		}
 	}
 	return nil
@@ -267,7 +268,7 @@ func (self *Agent) openRememberedPages(ctx context.Context, run *Run, prepared [
 			// This keeps aliases from fragmenting facts across separate pages.
 			node, err := self.resolvePage(tx, agentId, ready.PagePath, ready.PageKind, ready.PageName, ready.PageSense)
 			if err != nil {
-				return fmt.Errorf("opening the page for %q: %w", ready.Text, err)
+				return errorprefix.Errorf("agent: opening the page for %q: %w", ready.Text, err)
 			}
 			if node == nil {
 				continue
@@ -311,23 +312,23 @@ func (self *Agent) applyRememberedFacts(tx db.Transaction, run *Run, answer *Rem
 		// before the row is written rather than after.
 		standing, err := whatThePageAlreadySays(tx, agentId, ready.Node, ready.Fact)
 		if err != nil {
-			return fmt.Errorf("reading what %q already says: %w", ready.Node.Path, err)
+			return errorprefix.Errorf("agent: reading what %q already says: %w", ready.Node.Path, err)
 		}
 		if standing != nil {
 			kept, err := takeTheEvidenceOf(tx, standing, ready.Fact)
 			if err != nil {
-				return fmt.Errorf("giving what %q brought to the fact that says it: %w", ready.Text, err)
+				return errorprefix.Errorf("agent: giving what %q brought to the fact that says it: %w", ready.Text, err)
 			}
 			filed[ready.AnswerIndex] = kept
 			continue
 		}
 		written, err := tx.AddAgentFact(ready.Fact)
 		if err != nil {
-			return fmt.Errorf("filing %q: %w", ready.Text, err)
+			return errorprefix.Errorf("agent: filing %q: %w", ready.Text, err)
 		}
 		became, err := self.foldIntoWhatThePageSays(tx, written, ready.Node, ready.Sense)
 		if err != nil {
-			return fmt.Errorf("folding %q into the page: %w", ready.Text, err)
+			return errorprefix.Errorf("agent: folding %q into the page: %w", ready.Text, err)
 		}
 		filed[ready.AnswerIndex] = became
 	}

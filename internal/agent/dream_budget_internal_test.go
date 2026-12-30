@@ -1,7 +1,6 @@
 package agent
 
 import (
-	"errors"
 	"strings"
 	"sync"
 	"testing"
@@ -12,6 +11,7 @@ import (
 	"github.com/ziyan/teanode/internal/db/dbtest"
 	"github.com/ziyan/teanode/internal/llm"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // A night has no share of the day of its own: the daily limit is what
@@ -242,7 +242,7 @@ func TestALimitedProviderEndsTheNightAndTheRowSaysUntilWhen(t *testing.T) {
 	t.Parallel()
 	budget := &dreamBudget{allowed: 1000000}
 	until := time.Date(2030, 1, 2, 3, 4, 5, 0, time.UTC)
-	budget.refuseForLimit(&llm.LimitError{Provider: "fixture", Until: until, Err: errors.New("rate limit")})
+	budget.refuseForLimit(&llm.LimitError{Provider: "fixture", Until: until, Err: errorprefix.New("agent: rate limit")})
 	if budget.left() || budget.reserve() || budget.reserveBeyondAllowance() {
 		t.Fatal("the night went on asking a provider that is out of allowance")
 	}

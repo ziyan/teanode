@@ -3,7 +3,6 @@ package agent
 import (
 	"context"
 	"errors"
-	"fmt"
 	"strings"
 	"time"
 
@@ -13,6 +12,7 @@ import (
 	"github.com/ziyan/teanode/internal/models"
 
 	"github.com/ziyan/teanode/internal/util/deferutil"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // A conversation is named and summarized by the fast model, in a line each,
@@ -250,7 +250,7 @@ func (self *Agent) describeConversation(ctx context.Context, conversation *model
 	if err != nil {
 		// The provider was not there: nothing is marked, and the next
 		// look tries again.
-		return "", fmt.Errorf("asking the model: %w", err)
+		return "", errorprefix.Errorf("agent: asking the model: %w", err)
 	}
 	answer, err := llm.Extract[describeAnswer](thinking.Text)
 	if err != nil {
@@ -258,7 +258,7 @@ func (self *Agent) describeConversation(ctx context.Context, conversation *model
 		if markErr != nil {
 			return "", markErr
 		}
-		return "", fmt.Errorf("reading the answer: %w", err)
+		return "", errorprefix.Errorf("agent: reading the answer: %w", err)
 	}
 	title, summary := describedAs(answer)
 	return mark(title, summary)

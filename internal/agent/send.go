@@ -3,13 +3,13 @@ package agent
 import (
 	"context"
 	"errors"
-	"fmt"
 	"strings"
 	"time"
 
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/mailer"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 	"github.com/ziyan/teanode/internal/util/mailparse"
 )
 
@@ -84,7 +84,7 @@ func (self *Agent) runSend(ctx context.Context, run *Run) error {
 		return settle(models.AgentReplyCancelled, "answering was switched off before the hold ended")
 	}
 	if self.settings.Mailer == nil {
-		return fmt.Errorf("no mailer")
+		return errorprefix.Errorf("agent: no mailer")
 	}
 	policy := source.AutoReply
 
@@ -163,11 +163,11 @@ func (self *Agent) runSend(ctx context.Context, run *Run) error {
 			return err
 		}
 		if !errors.Is(err, context.Canceled) && run.Job.FailureCount+1 > len(retryLadder) {
-			if settleErr := settle(models.AgentReplyFailed, "could not be sent: "+err.Error()); settleErr != nil {
+			if settleErr := settle(models.AgentReplyFailed, "could not be sent: "+errorprefix.ForPerson(err)); settleErr != nil {
 				log.Warningf("cannot record the failed reply %q: %s", reply.ID, settleErr)
 			}
 		}
-		return fmt.Errorf("sending the reply: %w", err)
+		return errorprefix.Errorf("agent: sending the reply: %w", err)
 	}
 	if wasAccepted {
 		log.Noticef("the agent of mailbox %q answered %q from %q", mailbox.ID, strings.TrimSpace(reply.To), reply.From)

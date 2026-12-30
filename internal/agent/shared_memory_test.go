@@ -12,6 +12,7 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // sharedWorld is two people who share a circle, one who shares none with
@@ -558,7 +559,7 @@ type permittedOperations struct {
 func (self *permittedOperations) Permissions() *models.EffectivePermissions { return self.permissions }
 
 func (self *permittedOperations) Execute(context.Context, string, map[string]any, any) error {
-	return fmt.Errorf("this test sends nothing to the API")
+	return errorprefix.Errorf("agent: this test sends nothing to the API")
 }
 
 // setSummary changes what the owner's page says about itself.

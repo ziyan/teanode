@@ -8,6 +8,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // The follow-up sweep: once a day, and once more on Sunday evening, the
@@ -59,7 +60,7 @@ const (
 
 // errFollowUpChanged says something else closed or told a follow-up between
 // reading it and changing it, so the sweep leaves it to that.
-var errFollowUpChanged = errors.New("the follow-up changed under the sweep")
+var errFollowUpChanged = errorprefix.New("agent: the follow-up changed under the sweep")
 
 // followUpDaysUntil is how many whole days from today the day given is,
 // negative when it has gone by, and whether the follow-up has a day at all.

@@ -3,13 +3,13 @@ package agent
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 var rightNowZone = time.FixedZone("test", -5*60*60)
@@ -155,7 +155,7 @@ func TestReadRightNowLocation(t *testing.T) {
 	if got := readRightNowLocation(context.Background(), operations, now, rightNowZone); got != "At Pine Hollow Cabins since 14:00." {
 		t.Fatalf("%q", got)
 	}
-	if got := readRightNowLocation(context.Background(), &rightNowOperations{err: errors.New("refused")}, now, rightNowZone); got != "" {
+	if got := readRightNowLocation(context.Background(), &rightNowOperations{err: errorprefix.New("agent: refused")}, now, rightNowZone); got != "" {
 		t.Fatalf("%q", got)
 	}
 	if got := readRightNowLocation(context.Background(), &rightNowOperations{answer: `{"GetLocation":null}`}, now, rightNowZone); got != "" {
@@ -167,7 +167,7 @@ func TestReadRightNowLocation(t *testing.T) {
 // there is told nothing of where the person is or what they owe.
 func TestRightNowIsNotToldInAChat(t *testing.T) {
 	t.Parallel()
-	run := &AskRun{settings: &AskSettings{Chat: &ChatTurn{}, Operations: &rightNowOperations{err: errors.New("the chat turn read the person's location")}}}
+	run := &AskRun{settings: &AskSettings{Chat: &ChatTurn{}, Operations: &rightNowOperations{err: errorprefix.New("agent: the chat turn read the person's location")}}}
 	if got := run.rightNowOverlay(context.Background()); got != "" {
 		t.Fatalf("%q", got)
 	}

@@ -2,14 +2,14 @@ package agent
 
 import (
 	"context"
-	"errors"
 	"reflect"
 
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
-var errIngestSourceChanged = errors.New("ingestion source was disabled, removed or changed")
+var errIngestSourceChanged = errorprefix.New("agent: ingestion source was disabled, removed or changed")
 
 func checkIngestSource(current, expected *models.AgentKnowledgeSource) error {
 	if current == nil || current.Generation != expected.Generation || !current.Enabled || current.Kind != expected.Kind || current.RootPath != expected.RootPath || current.Instance != expected.Instance || current.Cron != expected.Cron || !reflect.DeepEqual(current.Specification, expected.Specification) {

@@ -12,6 +12,7 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/llm"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // What an evaluation answers from. The recall evaluation says whether the
@@ -83,20 +84,20 @@ func (self *Agent) EvaluateAnswer(ctx context.Context, found *models.Agent, owne
 	answerFrom, isPlanned := strings.CutSuffix(answerFrom, answerFromPlanned)
 	if isPlanned && (answerFrom == AnswerFromMemory || answerFrom == AnswerFromBoth) {
 		if plan.isEmpty() {
-			return nil, fmt.Errorf("a planned answer needs a retrieval plan: planned searches or a broad question")
+			return nil, errorprefix.Errorf("agent: a planned answer needs a retrieval plan: planned searches or a broad question")
 		}
 	} else if isPlanned {
-		return nil, fmt.Errorf("only memory and both answer from a retrieval plan")
+		return nil, errorprefix.Errorf("agent: only memory and both answer from a retrieval plan")
 	} else {
 		plan = nil
 	}
 	question = strings.TrimSpace(question)
 	if question == "" || strings.TrimSpace(expectedAnswer) == "" {
-		return nil, fmt.Errorf("a question and its expected answer are both needed")
+		return nil, errorprefix.Errorf("agent: a question and its expected answer are both needed")
 	}
 	effort, research, isAgent := agentEffortOf(answerFrom)
 	if !isAgent && answerFrom != AnswerFromMemory && answerFrom != AnswerFromSources && answerFrom != AnswerFromBoth {
-		return nil, fmt.Errorf("answer from %q: memory, sources, both, or agent (agent@low, agent@medium, agent@high, each with +research)", answerFrom)
+		return nil, errorprefix.Errorf("agent: answer from %q: memory, sources, both, or agent (agent@low, agent@medium, agent@high, each with +research)", answerFrom)
 	}
 	if isAgent {
 		started := time.Now()
@@ -338,7 +339,7 @@ func (self *Agent) answerAsAgent(ctx context.Context, found *models.Agent, owner
 	}
 	answered := &thought{Conversation: conversation, Text: strings.TrimSpace(said), Usage: turn.Usage()}
 	if failure != "" {
-		return answered, fmt.Errorf("the agent's turn failed: %s", failure)
+		return answered, errorprefix.Errorf("agent: the agent's turn failed: %s", failure)
 	}
 	return answered, nil
 }
@@ -350,12 +351,12 @@ func CheckAnswerSource(answerFrom string) error {
 	answerFrom, isPlanned := strings.CutSuffix(answerFrom, answerFromPlanned)
 	if isPlanned {
 		if answerFrom != AnswerFromMemory && answerFrom != AnswerFromBoth {
-			return fmt.Errorf("answer from %q: only memory and both answer from a retrieval plan", answerFrom+answerFromPlanned)
+			return errorprefix.Errorf("agent: answer from %q: only memory and both answer from a retrieval plan", answerFrom+answerFromPlanned)
 		}
 		return nil
 	}
 	if _, _, isAgent := agentEffortOf(answerFrom); isAgent || answerFrom == AnswerFromMemory || answerFrom == AnswerFromSources || answerFrom == AnswerFromBoth {
 		return nil
 	}
-	return fmt.Errorf("answer from %q: memory, sources, both, or agent (agent@low, agent@medium, agent@high, each with +research)", answerFrom)
+	return errorprefix.Errorf("agent: answer from %q: memory, sources, both, or agent (agent@low, agent@medium, agent@high, each with +research)", answerFrom)
 }

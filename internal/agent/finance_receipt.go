@@ -11,6 +11,7 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/finance"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // Annotations and receipts on finance transactions: what the person or
@@ -21,11 +22,11 @@ import (
 
 // ErrAnnotationIsThePersons refuses the agent changing what the person
 // wrote on a finance transaction.
-var ErrAnnotationIsThePersons = errors.New("the person wrote this annotation, and the agent changes or removes it only when the person asks in a conversation they are there for")
+var ErrAnnotationIsThePersons = errorprefix.New("agent: the person wrote this annotation, and the agent changes or removes it only when the person asks in a conversation they are there for")
 
 // ErrReceiptUnbalanced refuses recording a receipt whose lines do not add
 // up to its printed totals, unless the person says to record it anyway.
-var ErrReceiptUnbalanced = errors.New("its lines do not add up to its printed totals")
+var ErrReceiptUnbalanced = errorprefix.New("agent: its lines do not add up to its printed totals")
 
 // AnnotateTransaction writes what the person or their agent says about a
 // finance transaction, empty to take it away, and answers the finance
@@ -296,7 +297,7 @@ func receiptMatchRefusalReason(err error) string {
 	if errors.Is(err, db.ErrNotFound) {
 		return "that charge is no longer there"
 	}
-	return strings.TrimPrefix(err.Error(), db.ErrInvalidArguments.Error()+": ")
+	return strings.TrimPrefix(errorprefix.ForPerson(err), errorprefix.ForPerson(db.ErrInvalidArguments)+": ")
 }
 
 // matchReceiptByHand matches a receipt to a charge as the person's, with

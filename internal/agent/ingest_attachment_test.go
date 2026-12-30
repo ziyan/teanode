@@ -14,6 +14,7 @@ import (
 	"github.com/ziyan/teanode/internal/db/dbtest"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/storage"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // The bytes of an attachment go into the store under their own hash and
@@ -303,7 +304,7 @@ func TestAnAttachmentWhoseBytesCannotBeFetchedIsStillFiled(t *testing.T) {
 		Metadata: map[string]any{"path": "~/records/files/shot.png"},
 	}
 	filed, err := worker.fileAttachment(ctx, run, source, entry, func(context.Context) ([]byte, error) {
-		return nil, errors.New("the computer went away")
+		return nil, errorprefix.New("agent: the computer went away")
 	})
 	if err != nil || !filed {
 		t.Fatalf("a file whose bytes did not arrive: filed %v, %v", filed, err)

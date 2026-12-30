@@ -9,6 +9,7 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/llm"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 const jobCompletionTimeout = 10 * time.Second
@@ -90,7 +91,7 @@ func outcomeForJob(job *models.AgentJob, err error, finishedAt time.Time) *db.Ag
 	if err == nil {
 		return outcome
 	}
-	outcome.ErrorMessage = err.Error()
+	outcome.ErrorMessage = errorprefix.ForPerson(err)
 	var deferral *Deferral
 	if errors.As(err, &deferral) {
 		outcome.JobStatus = models.AgentJobQueued

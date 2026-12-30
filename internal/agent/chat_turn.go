@@ -17,6 +17,7 @@ import (
 	"github.com/ziyan/teanode/internal/llm"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/util/deferutil"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 	"github.com/ziyan/teanode/internal/version"
 )
 
@@ -591,7 +592,7 @@ func (self *AskRun) postChatAnswer(tx db.Transaction, content string) ([]*posted
 		return nil, err
 	}
 	if chat == nil || chat.Member(settings.Owner.ID) == nil || chat.Member(settings.Owner.ID).IsRemoved {
-		return nil, fmt.Errorf("the person is no longer in this chat")
+		return nil, errorprefix.Errorf("agent: the person is no longer in this chat")
 	}
 	var posted []*postedChatMessage
 	for _, body := range splitChatBody(content, models.ChatMessageMostCharacters) {

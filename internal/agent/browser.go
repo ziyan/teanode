@@ -2,12 +2,12 @@ package agent
 
 import (
 	"context"
-	"fmt"
 	"sync"
 	"time"
 
 	"github.com/ziyan/teanode/internal/browser"
 	"github.com/ziyan/teanode/internal/config"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // The browser: one tool that drives a page, where the page opens being
@@ -36,10 +36,10 @@ func (self *Agent) browserFor(ctx context.Context, run *AskRun) (*browser.Contex
 	}
 	configuration := self.settings.Configuration()
 	if !configuration.Agent.Browser.Enabled || configuration.Agent.Browser.CDPEndpoint == "" {
-		return nil, fmt.Errorf("no browser is configured on this server")
+		return nil, errorprefix.Errorf("agent: no browser is configured on this server")
 	}
 	if !self.reserveContext(configuration) {
-		return nil, fmt.Errorf("the browser is busy with other runs; try again in a moment")
+		return nil, errorprefix.Errorf("agent: the browser is busy with other runs; try again in a moment")
 	}
 	release := func() {
 		self.contextsMutex.Lock()
@@ -84,10 +84,10 @@ func (self *Agent) browserRunnerFor(run *AskRun) *browserRunner {
 func (self *Agent) renderingPage(ctx context.Context) (*browser.Context, func(), error) {
 	configuration := self.settings.Configuration()
 	if !configuration.Agent.Browser.Enabled || configuration.Agent.Browser.CDPEndpoint == "" {
-		return nil, nil, fmt.Errorf("no browser is configured on this server")
+		return nil, nil, errorprefix.Errorf("agent: no browser is configured on this server")
 	}
 	if !self.reserveContext(configuration) {
-		return nil, nil, fmt.Errorf("the browser is busy with other runs; try again in a moment")
+		return nil, nil, errorprefix.Errorf("agent: the browser is busy with other runs; try again in a moment")
 	}
 	opened, err := browser.Connect(ctx, &browser.Settings{
 		Endpoint:     configuration.Agent.Browser.CDPEndpoint,

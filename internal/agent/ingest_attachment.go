@@ -6,8 +6,6 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
-	"errors"
-	"fmt"
 	"strings"
 
 	"github.com/ziyan/teanode/internal/agent/tools"
@@ -15,6 +13,7 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/storage"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // The pictures and files a record came with.
@@ -81,10 +80,10 @@ func keepAttachmentBytes(ctx context.Context, files storage.Files, hash, stored 
 	}
 	key := attachmentKey(hash)
 	if key == "" {
-		return "", fmt.Errorf("%q is not the hash of anything", hash)
+		return "", errorprefix.Errorf("agent: %q is not the hash of anything", hash)
 	}
 	if files == nil {
-		return "", errors.New("this server has nowhere to keep a file")
+		return "", errorprefix.New("agent: this server has nowhere to keep a file")
 	}
 	content, err := fetch(ctx)
 	if err != nil {
@@ -96,7 +95,7 @@ func keepAttachmentBytes(ctx context.Context, files storage.Files, hash, stored 
 	// because this is the end that writes the name.
 	sum := sha256.Sum256(content)
 	if hex.EncodeToString(sum[:]) != hash {
-		return "", fmt.Errorf("what came back is not the file that was scanned")
+		return "", errorprefix.Errorf("agent: what came back is not the file that was scanned")
 	}
 	if err := files.PutFile(ctx, key, content); err != nil {
 		return "", err
@@ -180,7 +179,7 @@ func blobFrom(device *attachedComputer, entry computer.ScanEntry, most int64) bl
 		}
 		path, _ := entry.Metadata["path"].(string)
 		if path == "" {
-			return nil, fmt.Errorf("the scan did not say where %q is", entry.Title)
+			return nil, errorprefix.Errorf("agent: the scan did not say where %q is", entry.Title)
 		}
 		answer, err := device.Ask(ctx, "blob", &computer.BlobArguments{
 			Path: path, Hash: entry.Hash, MaxBytes: most,
@@ -190,11 +189,11 @@ func blobFrom(device *attachedComputer, entry computer.ScanEntry, most int64) bl
 		}
 		var blob computer.BlobResult
 		if err := json.Unmarshal(answer, &blob); err != nil {
-			return nil, fmt.Errorf("the computer's answer is not readable: %w", err)
+			return nil, errorprefix.Errorf("agent: the computer's answer is not readable: %w", err)
 		}
 		content, err := base64.StdEncoding.DecodeString(blob.Base64)
 		if err != nil {
-			return nil, fmt.Errorf("the computer's answer is not base64: %w", err)
+			return nil, errorprefix.Errorf("agent: the computer's answer is not base64: %w", err)
 		}
 		return content, nil
 	}

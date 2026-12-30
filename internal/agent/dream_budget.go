@@ -2,7 +2,6 @@ package agent
 
 import (
 	"context"
-	"errors"
 	"sync"
 	"time"
 
@@ -10,13 +9,14 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/llm"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // errNothingLeftToSpend is a call the night's allowance cannot pay for.
 // Every caller already stops on an error from a call, which is what
 // should happen here too; it is named so that the reading can tell it
 // from a model that went quiet.
-var errNothingLeftToSpend = errors.New("the night has spent what the day allows")
+var errNothingLeftToSpend = errorprefix.New("agent: the night has spent what the day allows")
 
 // dreamBudget is what a night may spend.
 //

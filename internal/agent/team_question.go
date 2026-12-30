@@ -10,6 +10,7 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/push"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // codingQuestionNotification is the kind of a phone's notification that a
@@ -435,13 +436,13 @@ func (self *Agent) deliverCodingAnswer(ctx context.Context, asked *TeamQuestion)
 	}
 	message := fmt.Sprintf("The person's answer to %s%s (%s): %s", asked.QuestionLabel, forWhom, cutMarked(models.PlainText(question.QuestionText), 200), question.AnswerText)
 	if isUncertain, err := self.typeIntoSession(ctx, agentId, target.ComputerName, target.PaneID, message); isUncertain {
-		text := fmt.Sprintf("%s on %s may not have been told; look at it: %s", target.SessionName, target.ComputerName, err)
+		text := fmt.Sprintf("%s on %s may not have been told; look at it: %s", target.SessionName, target.ComputerName, errorprefix.ForPerson(err))
 		return settle(func(question *models.CodingQuestion) {
 			now := time.Now()
 			question.DeliveredAt, question.DeliveryError = &now, text
 		}), text
 	} else if err != nil {
-		text := "not typed in yet: " + err.Error()
+		text := "not typed in yet: " + errorprefix.ForPerson(err)
 		return settle(func(question *models.CodingQuestion) { question.DeliveryError = text }), text
 	}
 	self.forgetTeamReports(agentId)

@@ -7,7 +7,6 @@ import (
 	"encoding/binary"
 	"encoding/hex"
 	"errors"
-	"fmt"
 	"math"
 	"slices"
 	"sync"
@@ -19,6 +18,7 @@ import (
 	"github.com/ziyan/teanode/internal/recording"
 	"github.com/ziyan/teanode/internal/storage"
 	"github.com/ziyan/teanode/internal/util/deferutil"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // CurateRecordingSpeakers derives clean references only from explicit confirmed intervals.
@@ -26,7 +26,7 @@ import (
 func (self *Agent) CurateRecordingSpeakers(ctx context.Context, userId, recordingId string) error {
 	files, hasStreaming := self.settings.Storage.(storage.StreamFiles)
 	if !hasStreaming {
-		return fmt.Errorf("recording reference storage does not support streaming")
+		return errorprefix.Errorf("agent: recording reference storage does not support streaming")
 	}
 	if err := self.curateRecordingTemporarySpeakers(ctx, userId, recordingId, files); err != nil {
 		return err

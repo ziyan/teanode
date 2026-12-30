@@ -3,9 +3,10 @@ package agent
 import (
 	"encoding/base64"
 	"encoding/json"
-	"fmt"
 	"strings"
 	"time"
+
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 type sentIngestCursor struct {
@@ -21,7 +22,7 @@ func readSentCursor(cursor map[string]any, now time.Time) (sentIngestCursor, err
 	}
 	encoded, ok := raw.(string)
 	if !ok {
-		return sentIngestCursor{}, fmt.Errorf("sent source cursor must be a string")
+		return sentIngestCursor{}, errorprefix.Errorf("agent: sent source cursor must be a string")
 	}
 	if encoded == "" {
 		return position, nil
@@ -29,20 +30,20 @@ func readSentCursor(cursor map[string]any, now time.Time) (sentIngestCursor, err
 	if !strings.HasPrefix(encoded, "v1:") {
 		receivedAt, err := time.Parse(time.RFC3339Nano, encoded)
 		if err != nil {
-			return sentIngestCursor{}, fmt.Errorf("invalid legacy sent source cursor: %w", err)
+			return sentIngestCursor{}, errorprefix.Errorf("agent: invalid legacy sent source cursor: %w", err)
 		}
 		return sentIngestCursor{ReceivedAt: receivedAt}, nil
 	}
 	decoded, err := base64.RawURLEncoding.DecodeString(strings.TrimPrefix(encoded, "v1:"))
 	if err != nil {
-		return sentIngestCursor{}, fmt.Errorf("invalid sent source cursor: %w", err)
+		return sentIngestCursor{}, errorprefix.Errorf("agent: invalid sent source cursor: %w", err)
 	}
 	position = sentIngestCursor{}
 	if err := json.Unmarshal(decoded, &position); err != nil {
-		return sentIngestCursor{}, fmt.Errorf("invalid sent source cursor: %w", err)
+		return sentIngestCursor{}, errorprefix.Errorf("agent: invalid sent source cursor: %w", err)
 	}
 	if position.ReceivedAt.IsZero() || position.ItemID == "" {
-		return sentIngestCursor{}, fmt.Errorf("sent source cursor needs a time and item identifier")
+		return sentIngestCursor{}, errorprefix.Errorf("agent: sent source cursor needs a time and item identifier")
 	}
 	return position, nil
 }

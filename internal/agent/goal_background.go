@@ -3,12 +3,12 @@ package agent
 import (
 	"context"
 	"errors"
-	"fmt"
 	"strings"
 	"time"
 
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 	"github.com/ziyan/teanode/internal/util/security"
 )
 
@@ -66,7 +66,7 @@ func (self *Agent) StartGoal(tx db.Transaction, agent *models.Agent, owner *mode
 	goalTitle := strings.TrimSpace(strings.ReplaceAll(start.GoalTitle, "\n", " "))
 	goalDescription := strings.TrimSpace(start.GoalDescription)
 	if goalDescription == "" {
-		return nil, fmt.Errorf("a goal needs a description: what it is for and what done looks like")
+		return nil, errorprefix.Errorf("agent: a goal needs a description: what it is for and what done looks like")
 	}
 	if goalTitle == "" {
 		goalTitle = firstWords(goalDescription, goalTitleCharacters)
@@ -85,7 +85,7 @@ func (self *Agent) StartGoal(tx db.Transaction, agent *models.Agent, owner *mode
 		return nil, err
 	}
 	if len(goalTimes) > 0 && next == nil && len(start.GoalMailConditions) == 0 {
-		return nil, fmt.Errorf("every time given has passed; give one still to come")
+		return nil, errorprefix.Errorf("agent: every time given has passed; give one still to come")
 	}
 	if len(goalTimes) == 0 && len(start.GoalMailConditions) == 0 {
 		next = &now
@@ -120,7 +120,7 @@ func (self *Agent) StartGoal(tx db.Transaction, agent *models.Agent, owner *mode
 // has passed is refused.
 func (self *Agent) settleGoalTiming(owner *models.User, goalTimes []string, goalMailConditions []models.MailboxRuleCondition, now time.Time, isGiven bool) ([]string, *time.Time, error) {
 	if (len(goalTimes) > 0 || len(goalMailConditions) > 0) && !FeatureAllowed(self.settings.Configuration(), "schedules") {
-		return nil, nil, fmt.Errorf("this server does not run goals at set times or on arriving mail")
+		return nil, nil, errorprefix.Errorf("agent: this server does not run goals at set times or on arriving mail")
 	}
 	if err := models.ValidateGoalMailConditions(goalMailConditions); err != nil {
 		return nil, nil, err
@@ -164,7 +164,7 @@ func (self *Agent) UpdateGoal(tx db.Transaction, agent *models.Agent, owner *mod
 	}
 	isTimingChanged := change.GoalTimes != nil || change.GoalMailConditions != nil
 	if isTimingChanged && len(goalTimes) > 0 && next == nil && len(goalMailConditions) == 0 {
-		return nil, fmt.Errorf("every time given has passed; give one still to come")
+		return nil, errorprefix.Errorf("agent: every time given has passed; give one still to come")
 	}
 	// An emoji given is one emoji; an empty one asks for a fresh choice from
 	// the goal's words once the title and description are settled.
@@ -187,7 +187,7 @@ func (self *Agent) UpdateGoal(tx db.Transaction, agent *models.Agent, owner *mod
 		if change.GoalDescription != nil {
 			description := strings.TrimSpace(*change.GoalDescription)
 			if description == "" {
-				return fmt.Errorf("a goal needs a description: what it is for and what done looks like")
+				return errorprefix.Errorf("agent: a goal needs a description: what it is for and what done looks like")
 			}
 			changing.Goal = description
 		}
@@ -251,7 +251,7 @@ func (self *Agent) RunGoalNow(tx db.Transaction, agent *models.Agent, conversati
 		return nil, err
 	}
 	if goal.GoalState != models.GoalWorking {
-		return nil, fmt.Errorf("that goal is %s; switch it on before running it", goal.GoalState)
+		return nil, errorprefix.Errorf("agent: that goal is %s; switch it on before running it", goal.GoalState)
 	}
 	return tx.UpdateAgentConversation(goal.ID, func(changing *models.AgentConversation) error {
 		now := time.Now()
@@ -267,7 +267,7 @@ func (self *Agent) RunGoalNow(tx db.Transaction, agent *models.Agent, conversati
 func (self *Agent) TellGoal(tx db.Transaction, agent *models.Agent, conversationId, text string) (*models.AgentConversation, error) {
 	text = strings.TrimSpace(text)
 	if text == "" {
-		return nil, fmt.Errorf("say what to tell the goal")
+		return nil, errorprefix.Errorf("agent: say what to tell the goal")
 	}
 	var after *models.AgentConversation
 	if err := func() error {
@@ -276,7 +276,7 @@ func (self *Agent) TellGoal(tx db.Transaction, agent *models.Agent, conversation
 			return err
 		}
 		if goal.GoalState == models.GoalMet || goal.GoalState == models.GoalDropped || goal.GoalState == models.GoalPaused {
-			return fmt.Errorf("that goal is %s; take it up again first if there is more to do", goal.GoalState)
+			return errorprefix.Errorf("agent: that goal is %s; take it up again first if there is more to do", goal.GoalState)
 		}
 		if _, err := tx.AppendAgentMessage(&models.AgentMessage{
 			ConversationID: goal.ID, Role: "user", Content: models.GoalRelayMarker + " " + text,
@@ -308,7 +308,7 @@ func (self *Agent) TellGoal(tx db.Transaction, agent *models.Agent, conversation
 // its next time, not now.
 func (self *Agent) SetGoalState(tx db.Transaction, agent *models.Agent, owner *models.User, conversationId string, goalState models.AgentGoalState) (*models.AgentConversation, error) {
 	if goalState != models.GoalMet && goalState != models.GoalDropped && goalState != models.GoalWorking && goalState != models.GoalPaused {
-		return nil, fmt.Errorf("a goal can be marked met, dropped, paused, or working again, not %q", goalState)
+		return nil, errorprefix.Errorf("agent: a goal can be marked met, dropped, paused, or working again, not %q", goalState)
 	}
 	var after *models.AgentConversation
 	if err := func() error {
@@ -380,7 +380,7 @@ func ownGoal(tx db.Transaction, agentId, conversationId string) (*models.AgentCo
 		return nil, err
 	}
 	if goal == nil || goal.AgentID != agentId || !goal.IsGoal() || goal.Goal == "" {
-		return nil, fmt.Errorf("there is no goal %q", conversationId)
+		return nil, errorprefix.Errorf("agent: there is no goal %q", conversationId)
 	}
 	return goal, nil
 }

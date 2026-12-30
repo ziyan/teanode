@@ -12,6 +12,7 @@ import (
 	"github.com/ziyan/teanode/internal/computer"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // chatReadThroughKey is where a chat source's cursor remembers the newest
@@ -35,7 +36,7 @@ func (self *Agent) readChat(ctx context.Context, run *Run, source *models.AgentK
 	counts := db.SourceCounts{}
 	chatId := source.Specification.ChatID
 	if chatId == "" {
-		return "", counts, fmt.Errorf("which chat?")
+		return "", counts, errorprefix.Errorf("agent: which chat?")
 	}
 	after, _ := cursor[chatReadThroughKey].(string)
 	var chat *models.Chat

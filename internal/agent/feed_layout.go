@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // What a card's layout other than text carries, checked as it is posted so
@@ -77,7 +78,7 @@ func decodeLayoutContent(content string, target any) error {
 	decoder := json.NewDecoder(bytes.NewReader([]byte(content)))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(target); err != nil {
-		return feedRefusal("layout_content is not what this layout takes: %s", err)
+		return feedRefusal("layout_content is not what this layout takes: %s", errorprefix.ForPerson(err))
 	}
 	if decoder.More() {
 		return feedRefusal("layout_content must be one JSON object")

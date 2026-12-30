@@ -13,6 +13,7 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/llm"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // A goal is the conversation's own standing instruction: "reply to every
@@ -91,7 +92,7 @@ func (self *Agent) runGoal(ctx context.Context, run *Run) error {
 		return nil
 	}
 	if self.operations == nil {
-		return fmt.Errorf("no way to act as the person")
+		return errorprefix.Errorf("agent: no way to act as the person")
 	}
 	now := time.Now()
 	conversation, err := self.goalOwed(ctx, run, now)

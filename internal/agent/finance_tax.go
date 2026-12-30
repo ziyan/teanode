@@ -3,7 +3,6 @@ package agent
 import (
 	"bytes"
 	"context"
-	"errors"
 	"fmt"
 	"io"
 	"mime"
@@ -15,6 +14,7 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/finance"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 	"github.com/ziyan/teanode/internal/util/mailparse"
 )
 
@@ -26,7 +26,7 @@ import (
 
 // ErrPaystubUnbalanced refuses recording a paystub whose lines do not add
 // up to its printed totals, unless the person says to record it anyway.
-var ErrPaystubUnbalanced = errors.New("its lines do not add up to its printed totals")
+var ErrPaystubUnbalanced = errorprefix.New("agent: its lines do not add up to its printed totals")
 
 // RecordPaystub checks a paystub read out of an upload of the agent's and
 // records it, in the place of whatever was read out of that upload before.
@@ -137,11 +137,11 @@ const taxDocumentPartBytes = 20 << 20
 // carries no such file.
 func (self *Agent) CopyMailTaxDocuments(ctx context.Context, agentRow *models.Agent, mailId string) ([]*models.AgentAttachment, error) {
 	if self.settings.Storage == nil {
-		return nil, fmt.Errorf("there is no storage to read the message from")
+		return nil, errorprefix.Errorf("agent: there is no storage to read the message from")
 	}
 	headers, body, err := self.settings.Storage.Get(ctx, mailId)
 	if err != nil {
-		return nil, fmt.Errorf("the message cannot be read: %w", err)
+		return nil, errorprefix.Errorf("agent: the message cannot be read: %w", err)
 	}
 	type taxDocumentPart struct {
 		fileName, contentType string

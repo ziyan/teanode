@@ -2,7 +2,6 @@ package agent
 
 import (
 	"context"
-	"fmt"
 	"strings"
 	"time"
 
@@ -11,6 +10,7 @@ import (
 	"github.com/ziyan/teanode/internal/llm"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/util/deferutil"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // How hard a turn somebody typed thinks and looks before it answers.
@@ -360,7 +360,7 @@ func (self *Agent) JudgeRetrievalPlan(ctx context.Context, found *models.Agent, 
 	}
 	question = strings.TrimSpace(question)
 	if question == "" {
-		return nil, fmt.Errorf("a question is needed")
+		return nil, errorprefix.Errorf("agent: a question is needed")
 	}
 	run := &AskRun{agent: self, settings: &AskSettings{Agent: found, Owner: owner, Message: question}, promptMemories: map[string]bool{}}
 	run.ctx = ctx

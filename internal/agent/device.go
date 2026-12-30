@@ -3,12 +3,12 @@ package agent
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"sync"
 	"sync/atomic"
 	"time"
 
 	"github.com/ziyan/teanode/internal/agent/tools"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // A device is something on the person's side that keeps a websocket open
@@ -109,22 +109,22 @@ func (self *deviceLink) AskFor(ctx context.Context, action string, arguments any
 	message, _ := json.Marshal(deviceMessage{Type: "act", ID: id, Action: action, Arguments: encoded})
 	if err := self.connection.Send(message); err != nil {
 		forget()
-		return nil, fmt.Errorf("%s is gone: %w: %w", self.what, ErrDeviceDetached, err)
+		return nil, errorprefix.Errorf("agent: %s is gone: %w: %w", self.what, ErrDeviceDetached, err)
 	}
 	timer := time.NewTimer(wait)
 	defer timer.Stop()
 	select {
 	case answer, ok := <-channel:
 		if !ok {
-			return nil, &unansweredError{fmt.Errorf("%s: %w", self.what, ErrDeviceDetached)}
+			return nil, &unansweredError{errorprefix.Errorf("agent: %s: %w", self.what, ErrDeviceDetached)}
 		}
 		if !answer.OK {
-			return nil, fmt.Errorf("%s refused: %s", self.what, answer.Error)
+			return nil, errorprefix.Errorf("agent: %s refused: %s", self.what, answer.Error)
 		}
 		return answer.Data, nil
 	case <-timer.C:
 		forget()
-		return nil, &unansweredError{fmt.Errorf("%s did not answer within %s", self.what, wait.Round(time.Second))}
+		return nil, &unansweredError{errorprefix.Errorf("agent: %s did not answer within %s", self.what, wait.Round(time.Second))}
 	case <-ctx.Done():
 		forget()
 		return nil, &unansweredError{ctx.Err()}

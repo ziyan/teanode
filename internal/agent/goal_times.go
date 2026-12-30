@@ -2,7 +2,6 @@ package agent
 
 import (
 	"context"
-	"fmt"
 	"slices"
 	"strconv"
 	"strings"
@@ -12,6 +11,7 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/mx"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 	"github.com/ziyan/teanode/internal/util/mailparse"
 )
 
@@ -59,16 +59,16 @@ func settleGoalTimes(times []string, owner *models.User, now time.Time, isPassed
 		}
 		if tools.IsOneMoment(resolved) {
 			if _, err := tools.ParseMoment(strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(resolved), "@at ")), location); err != nil {
-				return nil, nil, fmt.Errorf("%q: %w", written, err)
+				return nil, nil, errorprefix.Errorf("agent: %q: %w", written, err)
 			}
 		}
 		at, err := nextCron(resolved, now, location)
 		if err != nil {
 			if !tools.IsOneMoment(resolved) {
-				return nil, nil, fmt.Errorf("%q: %w", written, err)
+				return nil, nil, errorprefix.Errorf("agent: %q: %w", written, err)
 			}
 			if isPassedRefused {
-				return nil, nil, fmt.Errorf("%q has passed; give a moment still to come", written)
+				return nil, nil, errorprefix.Errorf("agent: %q has passed; give a moment still to come", written)
 			}
 			// Passed: it has had its turn.
 			continue
@@ -286,7 +286,7 @@ func (self *Agent) afterGoalOnTimes(ctx context.Context, run *Run, goal *models.
 				// A line that stopped making sense: the goal is paused, so
 				// the person sees it and mends the time.
 				changing.GoalState, changing.GoalNextAt = models.GoalPaused, nil
-				changing.GoalNote = "a time it runs at no longer makes sense: " + err.Error()
+				changing.GoalNote = "a time it runs at no longer makes sense: " + errorprefix.ForPerson(err)
 				return nil
 			}
 			changing.GoalTimes = settled

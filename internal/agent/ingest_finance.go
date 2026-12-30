@@ -64,7 +64,7 @@ var newFinanceProvider = func(configuration *config.Configuration, providerKind 
 	case config.AgentFinanceProviderSimpleFIN:
 		return finance.NewSimpleFIN().InLocation(location), nil
 	}
-	return nil, fmt.Errorf("there is no provider called %q", providerKind)
+	return nil, errorprefix.Errorf("agent: there is no provider called %q", providerKind)
 }
 
 // runFinanceSync is the ingest job for a finance source: one sync, then
@@ -221,11 +221,11 @@ func (self *Agent) financeCredential(ctx context.Context, source *models.AgentKn
 		return "", err
 	}
 	if sealed == "" {
-		return "", errors.New("the finance source has no credential; delete it and link the institution again")
+		return "", errorprefix.New("agent: the finance source has no credential; delete it and link the institution again")
 	}
 	credential, err := self.OpenSecret(sealed)
 	if err != nil {
-		return "", fmt.Errorf("the finance source's credential cannot be opened: %w", err)
+		return "", errorprefix.Errorf("agent: the finance source's credential cannot be opened: %w", err)
 	}
 	return credential, nil
 }

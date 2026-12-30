@@ -2,7 +2,6 @@ package agent
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"strings"
 	"testing"
@@ -15,6 +14,7 @@ import (
 	"github.com/ziyan/teanode/internal/finance"
 	"github.com/ziyan/teanode/internal/llm"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // The categorize model is offered the other category, marked as what fits
@@ -49,7 +49,7 @@ type instructionsCategorizer struct {
 
 func (self *instructionsCategorizer) Decide(_ context.Context, _ string, questions map[string]decide.Question) (decide.Answers, error) {
 	self.instructions = append(self.instructions, questions[categorizeQuestion].Instructions)
-	return nil, errors.New("the service is down")
+	return nil, errorprefix.New("agent: the service is down")
 }
 
 // Both models are told the other category is the answer for what fits

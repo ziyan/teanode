@@ -2,7 +2,6 @@ package agent
 
 import (
 	"context"
-	"fmt"
 	"sort"
 	"strings"
 	"time"
@@ -11,6 +10,7 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/models/privateturn"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // Handing a piece of work to a run of its own.
@@ -61,14 +61,14 @@ func (self *Agent) runSubagent(ctx context.Context, call *Call) (*Result, error)
 	}
 	prompt := strings.TrimSpace(arguments.Prompt)
 	if prompt == "" {
-		return nil, fmt.Errorf("say what the subagent is to do")
+		return nil, errorprefix.Errorf("agent: say what the subagent is to do")
 	}
 	// The run this is being called from. It is the parent in every sense:
 	// its person, its permissions, its tools, and the place its
 	// confirmations are answered.
 	parent, ok := tools.MustRun(ctx).(*AskRun)
 	if !ok {
-		return nil, fmt.Errorf("a subagent can only be started from a turn")
+		return nil, errorprefix.Errorf("agent: a subagent can only be started from a turn")
 	}
 	title := strings.TrimSpace(arguments.Title)
 	if title == "" {
@@ -192,11 +192,11 @@ func followSubagent(ctx context.Context, turn *AskRun, conversationId string) (s
 		}
 	}
 	if failure != "" {
-		return "", calls, hasPrivateCall, fmt.Errorf("the subagent did not finish: %s", failure)
+		return "", calls, hasPrivateCall, errorprefix.Errorf("agent: the subagent did not finish: %s", failure)
 	}
 	answer = strings.TrimSpace(answer)
 	if answer == "" {
-		return "", calls, hasPrivateCall, fmt.Errorf("the subagent ended without answering; its working is in the run %s", conversationId)
+		return "", calls, hasPrivateCall, errorprefix.Errorf("agent: the subagent ended without answering; its working is in the run %s", conversationId)
 	}
 	return answer, calls, hasPrivateCall, nil
 }

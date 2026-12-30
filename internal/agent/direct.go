@@ -3,7 +3,6 @@ package agent
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"net/url"
 	"strings"
 	"sync"
@@ -15,6 +14,7 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/storage"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // A tool run with no conversation and no model in it.
@@ -143,7 +143,7 @@ func (self *directRun) Recalled() []string {
 // Saying so is better than guessing an answer on their behalf, and better
 // than hanging until the request times out.
 func (self *directRun) Ask(ctx context.Context, callId, question string, choices []string) (string, error) {
-	return "", fmt.Errorf("this call cannot put a question to anybody: ask the agent instead, which can")
+	return "", errorprefix.Errorf("agent: this call cannot put a question to anybody: ask the agent instead, which can")
 }
 
 func (self *directRun) Enqueue(tx db.Transaction, kind models.AgentJobKind, mailboxId, subjectId string) error {
@@ -227,10 +227,10 @@ func (self *Agent) CallDirect(
 		}
 	}
 	if found == nil {
-		return nil, fmt.Errorf("there is no tool called %q here", name)
+		return nil, errorprefix.Errorf("agent: there is no tool called %q here", name)
 	}
 	if found.Run == nil {
-		return nil, fmt.Errorf("the tool %q cannot be called directly", name)
+		return nil, errorprefix.Errorf("agent: the tool %q cannot be called directly", name)
 	}
 	run := &directRun{
 		agent: self, owner: owner, agentModel: person,
@@ -339,7 +339,7 @@ func (self *directRun) TabsAllowed() bool {
 // above is what a harness can drive, and the agent itself, asked through
 // teanode_ask, can use its own browser inside a turn.
 func (self *directRun) BrowserPage(ctx context.Context) (*browser.Context, error) {
-	return nil, fmt.Errorf("the server's own browser is used inside a conversation; drive the attached tab instead, or ask the agent")
+	return nil, errorprefix.Errorf("agent: the server's own browser is used inside a conversation; drive the attached tab instead, or ask the agent")
 }
 
 // RenderingPage is the server's browser for one read, as web_fetch uses it

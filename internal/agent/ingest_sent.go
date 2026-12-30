@@ -2,13 +2,13 @@ package agent
 
 import (
 	"context"
-	"fmt"
 	"strings"
 	"time"
 
 	"github.com/ziyan/teanode/internal/computer"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // readSentMail files the person's own sent messages, which is what lets
@@ -21,7 +21,7 @@ func (self *Agent) readSentMail(ctx context.Context, run *Run, source *models.Ag
 	counts := db.SourceCounts{}
 	mailboxId := source.Specification.MailboxID
 	if mailboxId == "" {
-		return "", counts, fmt.Errorf("which mailbox?")
+		return "", counts, errorprefix.Errorf("agent: which mailbox?")
 	}
 	position, err := readSentCursor(cursor, time.Now())
 	if err != nil {
@@ -46,7 +46,7 @@ func (self *Agent) readSentMail(ctx context.Context, run *Run, source *models.Ag
 		return "", counts, err
 	}
 	if folder == nil {
-		return "", counts, fmt.Errorf("that mailbox has no sent folder")
+		return "", counts, errorprefix.Errorf("agent: that mailbox has no sent folder")
 	}
 	if len(items) == 0 {
 		return "", counts, nil

@@ -132,6 +132,9 @@ func TestAlertMutesThroughTheAPI(t *testing.T) {
 				t.Fatalf("refused: %+v", refused)
 			}
 		}
+		if _, err := resolver.MuteAgentAlert(ctx, MuteAgentAlertArguments{MuteScope: "domain", MuteTarget: "bad name"}); !errors.Is(err, api.ErrInvalidArguments) || err.Error() != `api: invalid arguments: "bad name" is not a domain` {
+			t.Fatalf("domain refusal text = %v", err)
+		}
 		mutes, err := resolver.ListAgentAlertMutes(ctx)
 		if err != nil || len(mutes) != 4 {
 			t.Fatalf("ListAgentAlertMutes: %+v %v", mutes, err)

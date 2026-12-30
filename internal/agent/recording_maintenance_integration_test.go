@@ -10,6 +10,7 @@ import (
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/recording"
 	"github.com/ziyan/teanode/internal/storage"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 type failingRecordingReferenceDeletion struct {
@@ -89,7 +90,7 @@ func TestRecordingStoreMaintenanceWithoutModelWorkers(test *testing.T) {
 			test.Fatal(err)
 		}
 	})
-	failedDeletion := &failingRecordingReferenceDeletion{StreamFiles: fixture.files, deletionError: errors.New("synthetic byte deletion failure")}
+	failedDeletion := &failingRecordingReferenceDeletion{StreamFiles: fixture.files, deletionError: errorprefix.New("agent: synthetic byte deletion failure")}
 	cleanup := recording.New(fixture.database, failedDeletion)
 	if err := cleanup.DeleteRevokedReferences(test.Context(), 1); !errors.Is(err, failedDeletion.deletionError) {
 		test.Fatal("storage deletion failure was ignored", err)

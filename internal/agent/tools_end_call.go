@@ -2,10 +2,10 @@ package agent
 
 import (
 	"context"
-	"fmt"
 	"strings"
 
 	"github.com/ziyan/teanode/internal/agent/tools"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // Ending a call: on a call the person says goodbye, and a person on the
@@ -33,12 +33,12 @@ func (self *Agent) endCallTool() *Tool {
 func runEndCall(ctx context.Context, call *Call) (*Result, error) {
 	run, isTurn := tools.MustRun(ctx).(*AskRun)
 	if !isTurn || !isSpokenSurface(run.settings.Surface) {
-		return nil, fmt.Errorf("there is no call to end: this turn was not spoken")
+		return nil, errorprefix.Errorf("agent: there is no call to end: this turn was not spoken")
 	}
 	// Words that end in a question are never a goodbye: a model that
 	// answered one and hung up left the person talking to nobody.
 	if isQuestion(run.settings.Message) {
-		return nil, fmt.Errorf("they asked a question and have not said goodbye: answer it and stay on the call")
+		return nil, errorprefix.Errorf("agent: they asked a question and have not said goodbye: answer it and stay on the call")
 	}
 	return &Result{
 		Content: "The call ends once what you said has been played. Say nothing more.",

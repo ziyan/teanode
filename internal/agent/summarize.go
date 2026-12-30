@@ -11,6 +11,7 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/llm"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // A summary is written for a conversation, not a message: what it is about,
@@ -143,10 +144,10 @@ func (self *Agent) runSummarize(ctx context.Context, run *Run) error {
 	}
 	registry := run.Registry()
 	if registry == nil {
-		return fmt.Errorf("no model registry")
+		return errorprefix.Errorf("agent: no model registry")
 	}
 	if !self.canThink(configuration) {
-		return fmt.Errorf("no way to act as the person")
+		return errorprefix.Errorf("agent: no way to act as the person")
 	}
 	threadId := run.Job.SubjectID
 
@@ -223,7 +224,7 @@ func (self *Agent) runSummarize(ctx context.Context, run *Run) error {
 	modelName := registry.Configuration().Models.ForWork(config.AgentWorkSummarize)
 	text := thinking.Text
 	if text == "" {
-		return fmt.Errorf("the model answered with nothing")
+		return errorprefix.Errorf("agent: the model answered with nothing")
 	}
 
 	return run.Database().TransactionContext(ctx, func(tx db.Transaction) error {

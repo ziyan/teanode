@@ -15,6 +15,7 @@ import (
 	"github.com/ziyan/teanode/internal/llm"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/skills"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 	"github.com/ziyan/teanode/internal/util/safefetch"
 )
 
@@ -237,7 +238,7 @@ func (self *Agent) runWatch(ctx context.Context, run *Run) error {
 		return nil
 	}
 	if !self.canThink(configuration) {
-		return fmt.Errorf("no way to act as the person")
+		return errorprefix.Errorf("agent: no way to act as the person")
 	}
 	now := time.Now()
 	var skill *skills.Skill
@@ -295,7 +296,7 @@ func (self *Agent) runWatch(ctx context.Context, run *Run) error {
 	if err != nil {
 		// The computer went away or the program could not be run: tried
 		// again, from the same place.
-		return fmt.Errorf("%s on %s: %w", watchSubject(skill.Name, watch.Name), where, err)
+		return errorprefix.Errorf("agent: %s on %s: %w", watchSubject(skill.Name, watch.Name), where, err)
 	}
 	items, err := skills.ParseWatchedItems(listed)
 	if err != nil {
@@ -528,7 +529,7 @@ func (self *Agent) watchOne(ctx context.Context, run *Run, skill *skills.Skill, 
 		read, err := skill.Run(ctx, watch.Read.Tool, skill.ReadArguments(watch, item), running)
 		if err != nil {
 			// The computer or the program, not the item: tried again.
-			return fmt.Errorf("%s reading an item: %w", watchSubject(skill.Name, watch.Name), err)
+			return errorprefix.Errorf("agent: %s reading an item: %w", watchSubject(skill.Name, watch.Name), err)
 		}
 		text, _ := read["text"].(string)
 		text = strings.TrimSpace(text)

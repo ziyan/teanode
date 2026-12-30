@@ -2,7 +2,6 @@ package agent
 
 import (
 	"context"
-	"errors"
 	"sort"
 	"strings"
 	"unicode"
@@ -11,6 +10,7 @@ import (
 	"github.com/ziyan/teanode/internal/llm"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/storage"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 const (
@@ -257,7 +257,7 @@ func (self *Agent) recordingTurnAudio(ctx context.Context, userId string, files 
 		return nil, err
 	}
 	if !blob.IsStoredVerified {
-		return nil, errors.New("recording: derived audio is not verified")
+		return nil, errorprefix.New("agent: recording: derived audio is not verified")
 	}
 	lengthBytes := (turn.endMS() - turn.startMS()) * recordingPCMBytesPerMS
 	samples, err := readRecordingPcm(ctx, files, blob, 44+(turn.startMS()-turn.Chunk.TimelineStartMS)*recordingPCMBytesPerMS, lengthBytes)
