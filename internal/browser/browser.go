@@ -160,17 +160,25 @@ type Context struct {
 	filledWatch chan struct{}
 	isWatching  bool
 	// commitCount numbers the main frame's commits since the watch began,
-	// and currentEntryID and knownEntryIDs are the navigation history's
+	// and currentEntryId and knownEntryIds are the navigation history's
 	// entries, by which a new page is told from a move back or forward.
 	commitCount    int64
-	currentEntryID int
-	knownEntryIDs  map[int]bool
+	currentEntryId int
+	knownEntryIds  map[int]bool
 	// historyWait, when set, replaces historyAfterCommitWait. Tests only.
-	historyWait time.Duration
+	historyWait            time.Duration
+	beforeEvaluateForTests func()
+	watchProcessedForTests chan watchedEvent
+	watchDoneForTests      chan struct{}
 
 	// heldPasskey is the virtual authenticator a passkey sign-in put in the
 	// page; nil when there is none.
 	heldPasskey *heldPasskey
+}
+
+type watchedEvent struct {
+	method  string
+	address string
 }
 
 // openedPage is a browser context with one page in it, attached to.
@@ -312,8 +320,8 @@ func (self *Context) replacePage(opened *openedPage) (pageParts, chan struct{}, 
 	self.filledWatch = make(chan struct{})
 	self.isWatching = false
 	self.commitCount = 0
-	self.currentEntryID = 0
-	self.knownEntryIDs = nil
+	self.currentEntryId = 0
+	self.knownEntryIds = nil
 	self.heldPasskey = nil
 	self.lastAt = time.Now()
 	return old, self.pageDone, true
@@ -585,7 +593,7 @@ func (self *Context) elementCenter(ctx context.Context, where Target) (float64, 
 		XCoordinate float64 `json:"x"`
 		YCoordinate float64 `json:"y"`
 		Name        string  `json:"name"`
-		OK          bool    `json:"ok"`
+		IsFound     bool    `json:"ok"`
 	}
 	script := fmt.Sprintf(`(function () {
   const node = %s(%d, %q);
@@ -614,7 +622,7 @@ func (self *Context) elementCenter(ctx context.Context, where Target) (float64, 
 	if err := self.evaluate(ctx, script, &found); err != nil {
 		return 0, 0, "", err
 	}
-	if !found.OK {
+	if !found.IsFound {
 		return 0, 0, "", fmt.Errorf("browser: nothing matches ref %d / selector %q; take a snapshot first", where.Reference, where.Selector)
 	}
 	return found.XCoordinate, found.YCoordinate, found.Name, nil
@@ -658,7 +666,7 @@ func (self *Context) Hover(ctx context.Context, where Target) (string, error) {
 func (self *Context) Type(ctx context.Context, where Target, text string, clearFirst, submit bool) error {
 	self.touch()
 	var prepared struct {
-		OK          bool `json:"ok"`
+		IsFound     bool `json:"ok"`
 		IsNotAField bool `json:"isNotAField"`
 	}
 	script := fmt.Sprintf(`(function () {
@@ -685,7 +693,7 @@ func (self *Context) Type(ctx context.Context, where Target, text string, clearF
 	if prepared.IsNotAField {
 		return fmt.Errorf("browser: that is not a field to type into; take a snapshot and use the ref of the field itself")
 	}
-	if !prepared.OK {
+	if !prepared.IsFound {
 		return fmt.Errorf("browser: nothing matches ref %d / selector %q; take a snapshot first", where.Reference, where.Selector)
 	}
 	if err := self.call(ctx, "Input.insertText", map[string]any{"text": text}, nil); err != nil {
@@ -701,8 +709,8 @@ func (self *Context) Type(ctx context.Context, where Target, text string, clearF
 func (self *Context) Select(ctx context.Context, where Target, value string, index int) (string, error) {
 	self.touch()
 	var chosen struct {
-		OK    bool   `json:"ok"`
-		Value string `json:"value"`
+		IsFound bool   `json:"ok"`
+		Value   string `json:"value"`
 	}
 	script := fmt.Sprintf(`(function () {
   const node = %s(%d, %q);
@@ -720,7 +728,7 @@ func (self *Context) Select(ctx context.Context, where Target, value string, ind
 	if err := self.evaluate(ctx, script, &chosen); err != nil {
 		return "", err
 	}
-	if !chosen.OK {
+	if !chosen.IsFound {
 		return "", fmt.Errorf("browser: no such option; take a snapshot to see them")
 	}
 	return chosen.Value, nil
@@ -826,7 +834,7 @@ func (self *Context) Back(ctx context.Context) (*Location, error) {
 		deadline := time.Now().Add(backCommitWait)
 		for time.Now().Before(deadline) {
 			entries, err := self.history(ctx)
-			if err == nil && entries.currentID != before.currentID {
+			if err == nil && entries.currentId != before.currentId {
 				break
 			}
 			select {
@@ -856,6 +864,9 @@ func (self *Context) Evaluate(ctx context.Context, expression string, maximum in
 	events, stopListening := self.browser.connection.listen(self.session())
 	defer stopListening()
 	self.noteScript(ctx)
+	if self.beforeEvaluateForTests != nil {
+		self.beforeEvaluateForTests()
+	}
 	defer func() {
 		// The script's own context may be over; the mark still has to be made.
 		markCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)

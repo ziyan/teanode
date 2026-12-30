@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/ziyan/teanode/internal/db"
+	"github.com/ziyan/teanode/internal/journaljobs"
 	"github.com/ziyan/teanode/internal/models"
 )
 
@@ -55,7 +56,7 @@ func (self *Agent) Digest(ctx context.Context, agent *models.Agent, owner *model
 	var facts []*models.AgentFact
 	var own []*models.AgentDocument
 	var visits []*models.PlaceVisit
-	var presence locationPresence
+	var presence journaljobs.LocationPresence
 	openings := map[string]string{}
 	pages := map[string]string{}
 	if err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
@@ -65,7 +66,7 @@ func (self *Agent) Digest(ctx context.Context, agent *models.Agent, owner *model
 		// The days of the location journal are summed up under their own
 		// heading from the visits, not listed one by one among their notes.
 		documents = slices.DeleteFunc(documents, func(document *models.AgentDocument) bool {
-			return strings.HasPrefix(document.ExternalID, locationDayExternalIdPrefix)
+			return strings.HasPrefix(document.ExternalID, journaljobs.LocationDayExternalIDPrefix)
 		})
 		if facts, err = tx.ListAgentFactsBetween(agent.ID, from, until, 500); err != nil {
 			return err
@@ -74,7 +75,7 @@ func (self *Agent) Digest(ctx context.Context, agent *models.Agent, owner *model
 			if visits, err = listVisitsBetween(tx, owner.ID, from, until); err != nil {
 				return err
 			}
-			if presence, err = readLocationPresence(tx, owner.ID, time.Now()); err != nil {
+			if presence, err = journaljobs.ReadLocationPresence(tx, owner.ID, time.Now()); err != nil {
 				return err
 			}
 		}
@@ -185,7 +186,7 @@ func (self *Agent) Digest(ctx context.Context, agent *models.Agent, owner *model
 	}
 
 	// Where they went, as arithmetic over the month's visits.
-	if places := placesTheyWent(visits, from, until, presence.now, presence, Location(owner)); places != "" {
+	if places := placesTheyWent(visits, from, until, presence.Now, presence, Location(owner)); places != "" {
 		builder.WriteString("## places they went\n\n" + places + "\n")
 	}
 

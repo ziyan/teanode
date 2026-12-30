@@ -48,7 +48,7 @@ func (self *graph) agentPictureView(response http.ResponseWriter, request *http.
 	written := request.URL.Query().Get("url")
 	target, err := safefetch.ParseTarget(written)
 	if err != nil {
-		writeJSON(response, http.StatusBadRequest, map[string]string{"error": "not a fetchable address"})
+		writeJson(response, http.StatusBadRequest, map[string]string{"error": "not a fetchable address"})
 		return
 	}
 	shown := false
@@ -60,11 +60,11 @@ func (self *graph) agentPictureView(response http.ResponseWriter, request *http.
 		shown, err = tx.HasAgentToolAnswerContaining(conversationId, pictureAddressForms(written)...)
 		return err
 	}); err != nil {
-		writeJSON(response, http.StatusInternalServerError, map[string]string{"error": "cannot read the conversation"})
+		writeJson(response, http.StatusInternalServerError, map[string]string{"error": "cannot read the conversation"})
 		return
 	}
 	if !shown {
-		writeJSON(response, http.StatusNotFound, map[string]string{"error": "no tool showed this picture in the conversation"})
+		writeJson(response, http.StatusNotFound, map[string]string{"error": "no tool showed this picture in the conversation"})
 		return
 	}
 	contentType, body, err := safefetch.Image(request.Context(), target, agentPictureMaximumSize, func(contentType string) bool {
@@ -72,11 +72,11 @@ func (self *graph) agentPictureView(response http.ResponseWriter, request *http.
 	})
 	switch {
 	case errors.Is(err, safefetch.ErrNotImage):
-		writeJSON(response, http.StatusUnsupportedMediaType, map[string]string{"error": "not a picture"})
+		writeJson(response, http.StatusUnsupportedMediaType, map[string]string{"error": "not a picture"})
 		return
 	case err != nil:
 		log.Debugf("cannot fetch a picture of conversation %s from %q: %s", conversationId, target.Redacted(), err)
-		writeJSON(response, http.StatusBadGateway, map[string]string{"error": "could not fetch it"})
+		writeJson(response, http.StatusBadGateway, map[string]string{"error": "could not fetch it"})
 		return
 	}
 	response.Header().Set("Content-Type", contentType)

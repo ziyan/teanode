@@ -7,6 +7,13 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+
+internal val warningColor = Color(0xFFEF6C00)
+
+// Small labels need more contrast than the orange used for icons and charts.
+internal val ColorScheme.warningTextColor: Color
+    get() = if (background.luminance() < 0.5f) Color(0xFFFF993D) else Color(0xFFA94700)
 
 /**
  * The app's colors are TeaNode green (#729D39, the logo's), worked out into Material 3's tonal palette by hand rather

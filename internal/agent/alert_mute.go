@@ -1,15 +1,16 @@
 package agent
 
 import (
-	"fmt"
 	netmail "net/mail"
 	"regexp"
 	"slices"
 	"strings"
 	"time"
 
+	"github.com/ziyan/teanode/internal/budget"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // The person's say over alerts: the switches and the night are on the
@@ -72,7 +73,7 @@ func budgetCandidateFacts(candidate *models.AgentAlertCandidate) *alertFacts {
 	return &alertFacts{
 		subjectKeys:        []string{candidate.BudgetKey},
 		kinds:              []string{models.AlertKindBudget},
-		spendingCategoryId: spendingCategoryOfBudgetKey(candidate.BudgetKey),
+		spendingCategoryId: budget.SpendingCategoryOfBudgetKey(candidate.BudgetKey),
 	}
 }
 
@@ -243,14 +244,14 @@ func isAlertKind(agent *models.Agent, kind string) bool {
 // notification.
 func NormalizeAlertMute(muteScope models.AlertMuteScope, muteTarget string) (string, error) {
 	if !muteScope.IsValid() {
-		return "", fmt.Errorf("%q is not sender, domain, subjectKey, kind or spendingCategory", muteScope)
+		return "", errorprefix.Errorf("agent: %q is not sender, domain, subjectKey, kind or spendingCategory", muteScope)
 	}
 	muteTarget = strings.TrimSpace(muteTarget)
 	switch muteScope {
 	case models.AlertMuteSender:
 		muteTarget = alertSenderAddress(muteTarget)
 		if !strings.Contains(muteTarget, "@") {
-			return "", fmt.Errorf("%q is not an address", muteTarget)
+			return "", errorprefix.Errorf("agent: %q is not an address", muteTarget)
 		}
 	case models.AlertMuteDomain:
 		muteTarget = strings.ToLower(strings.TrimPrefix(strings.TrimPrefix(muteTarget, "@"), "*."))
@@ -258,25 +259,25 @@ func NormalizeAlertMute(muteScope models.AlertMuteScope, muteTarget string) (str
 			muteTarget = muteTarget[at+1:]
 		}
 		if !strings.Contains(muteTarget, ".") || strings.ContainsAny(muteTarget, " /") {
-			return "", fmt.Errorf("%q is not a domain", muteTarget)
+			return "", errorprefix.Errorf("agent: %q is not a domain", muteTarget)
 		}
 	case models.AlertMuteSubjectKey:
 		muteTarget = normalizedSubjectKey(muteTarget)
 	case models.AlertMuteKind:
 		muteTarget = strings.ToLower(muteTarget)
 		if strings.ContainsAny(muteTarget, " @") {
-			return "", fmt.Errorf("%q is not a kind: burst, budget, follow_up, bill, parcel, deadline, event, or a category such as notification", muteTarget)
+			return "", errorprefix.Errorf("agent: %q is not a kind: burst, budget, follow_up, bill, parcel, deadline, event, or a category such as notification", muteTarget)
 		}
 	case models.AlertMuteSpendingCategory:
 		// A spending category's id, as the budget alerts name it, in lower
 		// case like every other target; it is matched without case.
 		muteTarget = strings.ToLower(muteTarget)
 		if strings.ContainsAny(muteTarget, " @:") {
-			return "", fmt.Errorf("%q is not a spending category's id", muteTarget)
+			return "", errorprefix.Errorf("agent: %q is not a spending category's id", muteTarget)
 		}
 	}
 	if muteTarget == "" {
-		return "", fmt.Errorf("say what to mute")
+		return "", errorprefix.Errorf("agent: say what to mute")
 	}
 	return muteTarget, nil
 }
@@ -426,7 +427,7 @@ func alertMuteChoices(alert *models.AgentAlert, terms *coveredTerms) []*AlertMut
 // target every budget alert, since nothing narrower names it.
 func defaultAlertMuteScopeOf(alert *models.AgentAlert, terms *coveredTerms) models.AlertMuteScope {
 	if isBudgetAlert(alert) {
-		if spendingCategoryOfBudgetKey(alert.SubjectKey) != "" {
+		if budget.SpendingCategoryOfBudgetKey(alert.SubjectKey) != "" {
 			return models.AlertMuteSpendingCategory
 		}
 		return models.AlertMuteKind
@@ -451,7 +452,7 @@ func muteTargetsOf(alert *models.AgentAlert, terms *coveredTerms, muteScope mode
 		case models.AlertMuteKind:
 			return []string{models.AlertKindBudget}
 		case models.AlertMuteSpendingCategory:
-			if spendingCategoryId := spendingCategoryOfBudgetKey(alert.SubjectKey); spendingCategoryId != "" {
+			if spendingCategoryId := budget.SpendingCategoryOfBudgetKey(alert.SubjectKey); spendingCategoryId != "" {
 				return []string{spendingCategoryId}
 			}
 		}
@@ -542,7 +543,7 @@ func MuteAlert(tx db.Transaction, agent *models.Agent, alertId string, muteScope
 			return nil, err
 		}
 		if alert == nil {
-			return nil, fmt.Errorf("there is no alert %q", alertId)
+			return nil, errorprefix.Errorf("agent: there is no alert %q", alertId)
 		}
 		terms, err := alertCoveredTerms(tx, alert)
 		if err != nil {
@@ -552,10 +553,10 @@ func MuteAlert(tx db.Transaction, agent *models.Agent, alertId string, muteScope
 			muteScope = defaultAlertMuteScopeOf(alert, terms)
 		}
 		if !muteScope.IsValid() {
-			return nil, fmt.Errorf("%q is not sender, domain, subjectKey, kind or spendingCategory", muteScope)
+			return nil, errorprefix.Errorf("agent: %q is not sender, domain, subjectKey, kind or spendingCategory", muteScope)
 		}
 		if targets = muteTargetsOf(alert, terms, muteScope); len(targets) == 0 {
-			return nil, fmt.Errorf("the alert says nothing to mute by %s; the messages it was about may be gone, so mute it by another scope", muteScope)
+			return nil, errorprefix.Errorf("agent: the alert says nothing to mute by %s; the messages it was about may be gone, so mute it by another scope", muteScope)
 		}
 	}
 	var first *models.AgentAlertMute
@@ -565,7 +566,7 @@ func MuteAlert(tx db.Transaction, agent *models.Agent, alertId string, muteScope
 			return nil, err
 		}
 		if muteScope == models.AlertMuteKind && !isAlertKind(agent, normalized) {
-			return nil, fmt.Errorf("%q is not a kind of alert, so muting it would silence nothing: burst, budget, follow_up, bill, parcel, deadline, event, or a category of the sorting such as notification", normalized)
+			return nil, errorprefix.Errorf("agent: %q is not a kind of alert, so muting it would silence nothing: burst, budget, follow_up, bill, parcel, deadline, event, or a category of the sorting such as notification", normalized)
 		}
 		mute, err := tx.CreateAgentAlertMute(&models.AgentAlertMute{AgentID: agent.ID, MuteScope: muteScope, MuteTarget: normalized, AlertID: alertId})
 		if err != nil {

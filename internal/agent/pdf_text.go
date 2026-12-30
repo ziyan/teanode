@@ -3,7 +3,6 @@ package agent
 import (
 	"bytes"
 	"context"
-	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -16,6 +15,7 @@ import (
 	"github.com/ziyan/teanode/internal/finance"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/storage"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // An uploaded PDF is read on the server with poppler, the same readers the
@@ -60,7 +60,7 @@ var pdfReaders = make(chan struct{}, pdfReaderCount)
 
 // takePDFReader waits for a place to read a PDF in, and answers how to
 // give it back.
-func takePDFReader(ctx context.Context) (func(), error) {
+func takePdfReader(ctx context.Context) (func(), error) {
 	select {
 	case pdfReaders <- struct{}{}:
 		return func() { <-pdfReaders }, nil
@@ -69,8 +69,8 @@ func takePDFReader(ctx context.Context) (func(), error) {
 	}
 }
 
-// errPDFTooLarge refuses a PDF past pdfMaximumFileBytes.
-var errPDFTooLarge = fmt.Errorf("the PDF is larger than %d MB, more than is read", pdfMaximumFileBytes>>20)
+// errPdfTooLarge refuses a PDF past pdfMaximumFileBytes.
+var errPdfTooLarge = errorprefix.Errorf("agent: the PDF is larger than %d MB, more than is read", pdfMaximumFileBytes>>20)
 
 // limitedBuffer keeps what is written to it up to a limit and then refuses
 // more, which stops the program writing.
@@ -83,18 +83,18 @@ type limitedBuffer struct {
 func (self *limitedBuffer) Write(written []byte) (int, error) {
 	if self.buffer.Len()+len(written) > self.limit {
 		self.isTooBig = true
-		return 0, errors.New("too much output")
+		return 0, errorprefix.New("agent: too much output")
 	}
 	return self.buffer.Write(written)
 }
 
 // ErrPDFReaderMissing is a server without poppler's readers.
-var ErrPDFReaderMissing = errors.New("this server cannot read PDFs: poppler (pdftotext, pdftoppm) is not installed")
+var ErrPDFReaderMissing = errorprefix.New("agent: this server cannot read PDFs: poppler (pdftotext, pdftoppm) is not installed")
 
 // isPDFContent says whether bytes are a PDF, by their first bytes rather
 // than by a declared type or a name: a mail client may send one as
 // application/octet-stream named only ".pdf".
-func isPDFContent(content []byte) bool {
+func isPdfContent(content []byte) bool {
 	return bytes.HasPrefix(content, []byte("%PDF-"))
 }
 
@@ -121,7 +121,7 @@ func CanReadPDFs() bool {
 // declared, unless it says nothing (empty or application/octet-stream)
 // and the bytes are a PDF, so the dashboard shows and opens it as one.
 func AttachmentContentType(declared string, content []byte) string {
-	if isGenericContentType(declared) && isPDFContent(content) {
+	if isGenericContentType(declared) && isPdfContent(content) {
 		return "application/pdf"
 	}
 	return declared
@@ -129,7 +129,7 @@ func AttachmentContentType(declared string, content []byte) string {
 
 // writePDFFile puts the bytes in a file of their own for poppler, which
 // reads a path; the caller removes the directory.
-func writePDFFile(content []byte) (directory, path string, err error) {
+func writePdfFile(content []byte) (directory, path string, err error) {
 	directory, err = os.MkdirTemp("", "teanode-pdf-")
 	if err != nil {
 		return "", "", err
@@ -145,19 +145,19 @@ func writePDFFile(content []byte) (directory, path string, err error) {
 // readPDFText is the text of a PDF, whole, with the page layout kept;
 // empty for a PDF with no text layer. The caller decides how much of it a
 // model reads.
-func readPDFText(ctx context.Context, content []byte) (string, error) {
+func readPdfText(ctx context.Context, content []byte) (string, error) {
 	if _, err := exec.LookPath("pdftotext"); err != nil {
 		return "", ErrPDFReaderMissing
 	}
 	if len(content) > pdfMaximumFileBytes {
-		return "", errPDFTooLarge
+		return "", errPdfTooLarge
 	}
-	release, err := takePDFReader(ctx)
+	release, err := takePdfReader(ctx)
 	if err != nil {
 		return "", err
 	}
 	defer release()
-	directory, path, err := writePDFFile(content)
+	directory, path, err := writePdfFile(content)
 	if err != nil {
 		return "", err
 	}
@@ -169,9 +169,9 @@ func readPDFText(ctx context.Context, content []byte) (string, error) {
 	command.Stdout = output
 	if err := command.Run(); err != nil {
 		if output.isTooBig {
-			return "", fmt.Errorf("the PDF's text is larger than %d MB, more than is read", pdfMaximumTextBytes>>20)
+			return "", errorprefix.Errorf("agent: the PDF's text is larger than %d MB, more than is read", pdfMaximumTextBytes>>20)
 		}
-		return "", fmt.Errorf("pdftotext could not read it: %w", err)
+		return "", errorprefix.Errorf("agent: pdftotext could not read it: %w", err)
 	}
 	// Every page ends in a form feed, and a scan's pages are nothing else.
 	text := strings.TrimLeft(strings.ToValidUTF8(output.buffer.String(), ""), "\f\r\n")
@@ -180,7 +180,7 @@ func readPDFText(ctx context.Context, content []byte) (string, error) {
 
 // renderPDFPages is the first pages of a PDF as PNG pictures, at most
 // maximumPageCount of them, for showing a scan to a model.
-func renderPDFPages(ctx context.Context, content []byte, maximumPageCount int) ([][]byte, error) {
+func renderPdfPages(ctx context.Context, content []byte, maximumPageCount int) ([][]byte, error) {
 	if _, err := exec.LookPath("pdftoppm"); err != nil {
 		return nil, ErrPDFReaderMissing
 	}
@@ -188,14 +188,14 @@ func renderPDFPages(ctx context.Context, content []byte, maximumPageCount int) (
 		return nil, nil
 	}
 	if len(content) > pdfMaximumFileBytes {
-		return nil, errPDFTooLarge
+		return nil, errPdfTooLarge
 	}
-	release, err := takePDFReader(ctx)
+	release, err := takePdfReader(ctx)
 	if err != nil {
 		return nil, err
 	}
 	defer release()
-	directory, path, err := writePDFFile(content)
+	directory, path, err := writePdfFile(content)
 	if err != nil {
 		return nil, err
 	}
@@ -205,7 +205,7 @@ func renderPDFPages(ctx context.Context, content []byte, maximumPageCount int) (
 	prefix := filepath.Join(directory, "page")
 	if err := exec.CommandContext(callContext, "pdftoppm", "-q", "-png", "-r", pdfRenderResolution, "-W", pdfRenderWidth, "-H", pdfRenderHeight,
 		"-f", "1", "-l", fmt.Sprint(maximumPageCount), path, prefix).Run(); err != nil {
-		return nil, fmt.Errorf("pdftoppm could not render it: %w", err)
+		return nil, errorprefix.Errorf("agent: pdftoppm could not render it: %w", err)
 	}
 	// pdftoppm pads the page number to the width of the document's last
 	// page, so page-1.png or page-01.png; the padding keeps them in order.
@@ -233,7 +233,7 @@ func renderPDFPages(ctx context.Context, content []byte, maximumPageCount int) (
 // has no reader.
 func ReadAttachmentText(ctx context.Context, store storage.Storage, attachment *models.AgentAttachment) (string, error) {
 	if attachment.IsTaxDocument {
-		return "", fmt.Errorf("%s was handed in as a paystub or a tax form; only its reading job reads it", attachment.Name)
+		return "", errorprefix.Errorf("agent: %s was handed in as a paystub or a tax form; only its reading job reads it", attachment.Name)
 	}
 	if attachment.Text != "" {
 		return attachment.Text, nil
@@ -242,16 +242,16 @@ func ReadAttachmentText(ctx context.Context, store storage.Storage, attachment *
 		return "", nil
 	}
 	if store == nil {
-		return "", fmt.Errorf("there is no storage to read %s from", attachment.Name)
+		return "", errorprefix.Errorf("agent: there is no storage to read %s from", attachment.Name)
 	}
 	content, err := store.GetFile(ctx, attachment.ID)
 	if err != nil {
 		return "", err
 	}
-	if !isPDFContent(content) {
+	if !isPdfContent(content) {
 		return "", nil
 	}
-	text, err := readPDFText(ctx, content)
+	text, err := readPdfText(ctx, content)
 	return finance.MaskTaxpayerNumbersInFile(text), err
 }
 

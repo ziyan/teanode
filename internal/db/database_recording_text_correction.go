@@ -101,7 +101,7 @@ func (self *transaction) CorrectRecordingTranscriptText(userId string, input Rec
 	if transcriptRun.RecordingID != source.ID {
 		return nil, ErrNotFound
 	}
-	row := recordingTextCorrectionModel{ID: newID(), RecordingID: source.ID, RecordingMediaID: transcriptRun.RecordingMediaID, RecordingTranscriptRunID: transcriptRun.ID, RecordingTranscriptSegmentID: segment.ID, ClientCorrectionID: input.ClientCorrectionID, PassageStartMS: segment.SegmentStartMS, PassageEndMS: segment.SegmentEndMS, OriginalTranscriptText: segment.TranscriptText, CorrectedTranscriptText: input.CorrectedTranscriptText, SourceGeneration: source.SourceGeneration + 1, CreatedAt: time.Now().UTC().Truncate(time.Microsecond), TextCorrectionOrigin: models.TextCorrectionOriginPerson}
+	row := recordingTextCorrectionModel{ID: newId(), RecordingID: source.ID, RecordingMediaID: transcriptRun.RecordingMediaID, RecordingTranscriptRunID: transcriptRun.ID, RecordingTranscriptSegmentID: segment.ID, ClientCorrectionID: input.ClientCorrectionID, PassageStartMS: segment.SegmentStartMS, PassageEndMS: segment.SegmentEndMS, OriginalTranscriptText: segment.TranscriptText, CorrectedTranscriptText: input.CorrectedTranscriptText, SourceGeneration: source.SourceGeneration + 1, CreatedAt: time.Now().UTC().Truncate(time.Microsecond), TextCorrectionOrigin: models.TextCorrectionOriginPerson}
 	if err := self.tx.Create(&row).Error; err != nil {
 		return nil, err
 	}
@@ -372,7 +372,7 @@ func (self *transaction) ApplyRecordingGlossaryCorrections(userId, recordingId s
 		if err := self.supersedeRecordingGlossaryCorrections(source.ID, transcriptRun.RecordingMediaID, segment.ID, segment.SegmentStartMS, segment.SegmentEndMS, true); err != nil {
 			return nil, err
 		}
-		row := recordingTextCorrectionModel{ID: newID(), RecordingID: source.ID, RecordingMediaID: transcriptRun.RecordingMediaID, RecordingTranscriptRunID: transcriptRun.ID, RecordingTranscriptSegmentID: segment.ID, ClientCorrectionID: glossaryClientCorrectionID(segment.ID, proposal, generation+1), PassageStartMS: segment.SegmentStartMS, PassageEndMS: segment.SegmentEndMS, OriginalTranscriptText: segment.TranscriptText, CorrectedTranscriptText: correctedText, SourceGeneration: generation + 1, CreatedAt: time.Now().UTC().Truncate(time.Microsecond), TextCorrectionOrigin: models.TextCorrectionOriginGlossary, GlossaryTerm: proposal.GlossaryTerm, OriginalPhrase: proposal.OriginalPhrase, CorrectedPhrase: proposal.CorrectedPhrase}
+		row := recordingTextCorrectionModel{ID: newId(), RecordingID: source.ID, RecordingMediaID: transcriptRun.RecordingMediaID, RecordingTranscriptRunID: transcriptRun.ID, RecordingTranscriptSegmentID: segment.ID, ClientCorrectionID: glossaryClientCorrectionId(segment.ID, proposal, generation+1), PassageStartMS: segment.SegmentStartMS, PassageEndMS: segment.SegmentEndMS, OriginalTranscriptText: segment.TranscriptText, CorrectedTranscriptText: correctedText, SourceGeneration: generation + 1, CreatedAt: time.Now().UTC().Truncate(time.Microsecond), TextCorrectionOrigin: models.TextCorrectionOriginGlossary, GlossaryTerm: proposal.GlossaryTerm, OriginalPhrase: proposal.OriginalPhrase, CorrectedPhrase: proposal.CorrectedPhrase}
 		if err := self.tx.Create(&row).Error; err != nil {
 			return nil, err
 		}
@@ -394,7 +394,7 @@ func (self *transaction) ApplyRecordingGlossaryCorrections(userId, recordingId s
 // glossaryClientCorrectionID is a stable name for one fix, unique among the
 // recording's corrections, so a pass repeated against the same text names the
 // same fix the same way.
-func glossaryClientCorrectionID(segmentId string, proposal RecordingGlossaryCorrectionInput, sourceGeneration int64) string {
+func glossaryClientCorrectionId(segmentId string, proposal RecordingGlossaryCorrectionInput, sourceGeneration int64) string {
 	digest := sha256.Sum256([]byte(proposal.OriginalPhrase + "\x00" + proposal.CorrectedPhrase + "\x00" + strconv.FormatInt(sourceGeneration, 10)))
 	return "glossary-" + segmentId + "-" + hex.EncodeToString(digest[:8])
 }

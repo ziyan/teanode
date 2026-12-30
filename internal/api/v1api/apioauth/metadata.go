@@ -20,16 +20,16 @@ import (
 // what a consent page grants, because a page anybody can link to that hands
 // out everything is what phishing aims at.
 const (
-	scopeMCP = "mcp"
-	scopeAPI = "api"
+	scopeMcp = "mcp"
+	scopeApi = "api"
 )
 
 // scopeOfResource is the scope a token's resource came from.
 func scopeOfResource(resource string) string {
 	if resource == "" {
-		return scopeAPI
+		return scopeApi
 	}
-	return scopeMCP
+	return scopeMcp
 }
 
 // ProtectedResourceMetadata describes the thing being guarded: what it is,
@@ -82,7 +82,7 @@ func (self *oauth) protectedResourceView(response http.ResponseWriter, request *
 	writeMetadata(response, &ProtectedResourceMetadata{
 		Resource:             origin + api.PathAgentMCP,
 		AuthorizationServers: []string{origin},
-		ScopesSupported:      []string{scopeMCP},
+		ScopesSupported:      []string{scopeMcp},
 		// In a header, never a query parameter. A token in an address is a
 		// token in a proxy log and in a browser's history.
 		BearerMethodsSupported: []string{"header"},
@@ -106,7 +106,7 @@ func (self *oauth) authorizationServerView(response http.ResponseWriter, request
 		// issued one and does not authenticate at the token endpoint. The
 		// proof of possession is the PKCE verifier instead.
 		TokenEndpointAuthMethodsSupported: []string{"none"},
-		ScopesSupported:                   []string{scopeMCP, scopeAPI},
+		ScopesSupported:                   []string{scopeMcp, scopeApi},
 	})
 }
 

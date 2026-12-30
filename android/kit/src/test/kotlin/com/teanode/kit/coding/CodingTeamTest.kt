@@ -73,7 +73,7 @@ class CodingTeamTest {
         assertEquals("something_else", team.session("shed/w1:p2")?.herdrSessionState)
         assertEquals("Which bed?", team.session("shed/w1:p2")?.screenQuestion?.questionText)
         assertEquals(listOf("as1"), team.assignments.filter { assignment -> assignment.isOpen }.map { assignment -> assignment.id })
-        assertEquals("Water the beds", team.assignments.first().title)
+        assertEquals("Water the beds", team.assignments.first().workText)
         assertEquals(listOf("github.com/example/pantry"), team.addableRepositories(emptyList()))
         assertTrue(team.addableRepositories(listOf("github.com/example/pantry")).isEmpty())
     }

@@ -5,7 +5,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"time"
 
@@ -14,16 +13,17 @@ import (
 	mailboxcommands "github.com/ziyan/teanode/internal/mailbox"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/mx"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 	"github.com/ziyan/teanode/internal/util/mailparse"
 	"github.com/ziyan/teanode/internal/util/security"
 )
 
 // ErrSubmissionConflict means this owner already used the identifier for a
 // different request. The accepted result cannot be replaced or sent again.
-var ErrSubmissionConflict = errors.New("submission identifier already used for different content")
+var ErrSubmissionConflict = errorprefix.New("mailer: submission identifier already used for different content")
 
 // ErrSubmissionCancelled means a cancelled identifier cannot accept new mail.
-var ErrSubmissionCancelled = errors.New("submission was cancelled")
+var ErrSubmissionCancelled = errorprefix.New("mailer: submission was cancelled")
 
 type submissionTransactions interface {
 	TransactionContext(context.Context, func(db.Transaction) error) error
@@ -176,7 +176,7 @@ func (self *SubmissionCoordinator) Submit(ctx context.Context, principal *access
 			return err
 		}
 		if accepted == nil || accepted.ID == "" {
-			return fmt.Errorf("submission acceptor returned no stored mail")
+			return errorprefix.Errorf("mailer: submission acceptor returned no stored mail")
 		}
 		stored = &models.Submission{
 			OwnerID: principal.User.ID, SubmissionID: request.SubmissionID, MailboxID: mailbox.ID,

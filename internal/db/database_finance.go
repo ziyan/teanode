@@ -14,8 +14,9 @@ import (
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
-	"github.com/ziyan/teanode/internal/finance"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/models/finance"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // FinanceOperation is a person's finance accounts and finance
@@ -361,7 +362,7 @@ func (self *agentFinanceAccountModel) toModel() *models.FinanceAccount {
 		AccountName: self.AccountName, AccountMask: self.AccountMask, AccountKind: models.FinanceAccountKind(self.AccountKind),
 		CurrencyCode: self.CurrencyCode, CurrentBalance: optionalString(self.CurrentBalance),
 		AvailableBalance: optionalString(self.AvailableBalance), BalanceAt: localTime(self.BalanceAt),
-		CreditLimitAmount: optionalString(self.CreditLimitAmount), ProviderMetadata: rawJSON(self.ProviderMetadata),
+		CreditLimitAmount: optionalString(self.CreditLimitAmount), ProviderMetadata: rawJson(self.ProviderMetadata),
 		CreatedAt: self.CreatedAt.In(time.Local), ModifiedAt: self.ModifiedAt.In(time.Local),
 	}
 }
@@ -404,7 +405,7 @@ func (self *agentFinanceTransactionModel) toModel() *models.FinanceTransaction {
 		Description: self.Description, MerchantName: self.MerchantName,
 		ProviderCategoryPrimary: self.ProviderCategoryPrimary, ProviderCategoryDetailed: self.ProviderCategoryDetailed,
 		IsPending: self.IsPending, PendingProviderTransactionID: self.PendingProviderTransactionID,
-		ProviderMetadata:   rawJSON(self.ProviderMetadata),
+		ProviderMetadata:   rawJson(self.ProviderMetadata),
 		SpendingCategoryID: optionalString(self.SpendingCategoryID), CategorizedBy: models.CategorizedBy(self.CategorizedBy),
 		CategorizationConfidence: optionalString(self.CategorizationConfidence),
 		DuplicateOfTransactionID: optionalString(self.DuplicateOfTransactionID), DuplicateDecidedBy: models.DuplicateDecidedBy(self.DuplicateDecidedBy),
@@ -501,7 +502,7 @@ func optionalString(value *string) string {
 }
 
 // optionalID is an id for a nullable reference: NULL for empty.
-func optionalID(id string) *string {
+func optionalId(id string) *string {
 	if id == "" {
 		return nil
 	}
@@ -509,7 +510,7 @@ func optionalID(id string) *string {
 }
 
 // rawJSON is a jsonb column as it was stored, nil when empty.
-func rawJSON(value []byte) json.RawMessage {
+func rawJson(value []byte) json.RawMessage {
 	if len(value) == 0 {
 		return nil
 	}
@@ -519,7 +520,7 @@ func rawJSON(value []byte) json.RawMessage {
 // providerMetadataJSON is the provider's object as the jsonb column keeps
 // it: an empty object when there is none, and refused when it is not JSON
 // at all, since a provider that sends that has changed its format.
-func providerMetadataJSON(providerMetadata json.RawMessage) (string, error) {
+func providerMetadataJson(providerMetadata json.RawMessage) (string, error) {
 	if len(providerMetadata) == 0 {
 		return "{}", nil
 	}
@@ -607,7 +608,7 @@ func (self *transaction) RenameFinanceAccount(agentId, financeAccountId string, 
 	if rename.AccountMask != nil {
 		normalized, err := finance.NormalizePersonAccountMask(*rename.AccountMask)
 		if err != nil {
-			return nil, fmt.Errorf("%w: %s", ErrInvalidArguments, err)
+			return nil, fmt.Errorf("%w: %s", ErrInvalidArguments, errorprefix.ForPerson(err))
 		}
 		personAccountMask = normalized
 	}
@@ -1322,7 +1323,7 @@ func (self *transaction) upsertFinanceAccount(agentId, sourceId string, account 
 	if !account.BalanceAt.IsZero() {
 		balanceAt = &account.BalanceAt
 	}
-	providerMetadata, err := providerMetadataJSON(account.ProviderMetadata)
+	providerMetadata, err := providerMetadataJson(account.ProviderMetadata)
 	if err != nil {
 		return "", false, err
 	}
@@ -1346,7 +1347,7 @@ func (self *transaction) upsertFinanceAccount(agentId, sourceId string, account 
 			"provider_metadata" = CASE WHEN `+financeBalanceIsOlder+` THEN "existing"."provider_metadata" ELSE EXCLUDED."provider_metadata" END,
 			"modified_at" = EXCLUDED."modified_at"
 		RETURNING "id", ("xmax" = 0) AS "is_inserted"`,
-		newID(), agentId, sourceId, account.ProviderAccountID, account.AccountName, account.AccountMask,
+		newId(), agentId, sourceId, account.ProviderAccountID, account.AccountName, account.AccountMask,
 		string(accountKind), account.CurrencyCode, currentBalance, availableBalance, balanceAt, creditLimitAmount, providerMetadata, now, now,
 		isNewerBalanceKept, isNewerBalanceKept, isNewerBalanceKept, isNewerBalanceKept, isNewerBalanceKept).
 		Scan(&upserted).Error
@@ -1440,7 +1441,7 @@ func (self *transaction) createFinanceSyncAsset(agentId, financeAccountId string
 		assetName = "Account " + account.AccountMask
 	}
 	model := &agentAssetModel{
-		ID: newID(), AgentID: agentId, AssetName: strings.TrimSpace(assetName), AssetKind: string(assetKind),
+		ID: newId(), AgentID: agentId, AssetName: strings.TrimSpace(assetName), AssetKind: string(assetKind),
 		IsLiability: assetKind.IsLiability(), CurrencyCode: account.CurrencyCode, FinanceAccountID: &financeAccountId,
 		ValuationSource: string(models.ValuationSourceFinanceSync), CreatedAt: now, ModifiedAt: now,
 	}
@@ -1532,7 +1533,7 @@ func (self *transaction) upsertFinanceTransaction(agentId, financeAccountId stri
 	if err != nil {
 		return nil, err
 	}
-	providerMetadata, err := providerMetadataJSON(added.ProviderMetadata)
+	providerMetadata, err := providerMetadataJson(added.ProviderMetadata)
 	if err != nil {
 		return nil, err
 	}
@@ -1567,7 +1568,7 @@ func (self *transaction) upsertFinanceTransaction(agentId, financeAccountId stri
 				EXCLUDED."provider_category_detailed", EXCLUDED."is_pending", EXCLUDED."pending_provider_transaction_id",
 				EXCLUDED."provider_metadata")
 		RETURNING *`,
-		newID(), agentId, financeAccountId, added.ProviderTransactionID, postedOn, added.TransactedAt, amount,
+		newId(), agentId, financeAccountId, added.ProviderTransactionID, postedOn, added.TransactedAt, amount,
 		added.CurrencyCode, added.Description, added.MerchantName, added.ProviderCategoryPrimary,
 		added.ProviderCategoryDetailed, added.IsPending, added.PendingProviderTransactionID, providerMetadata, now, now).
 		Scan(&written).Error
@@ -1863,7 +1864,7 @@ func (self *transaction) SetTransactionCategorization(agentId, financeTransactio
 			"categorization_confidence" = ?::numeric, "modified_at" = ?,
 			"categorize_attempted_at" = CASE WHEN ? THEN NULL ELSE "categorize_attempted_at" END
 		WHERE "agent_id" = ? AND "id" = ? AND ("categorized_by" <> 'person' OR ? = 'person')`,
-		optionalID(spendingCategoryId), string(categorizedBy), confidence, time.Now(), spendingCategoryId != "",
+		optionalId(spendingCategoryId), string(categorizedBy), confidence, time.Now(), spendingCategoryId != "",
 		agentId, financeTransactionId, string(categorizedBy))
 	if updated.Error != nil {
 		return false, updated.Error

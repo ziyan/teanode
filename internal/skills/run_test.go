@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 	"github.com/ziyan/teanode/internal/util/safefetch"
 )
 
@@ -194,7 +195,7 @@ func TestARefusalSaysWhatWouldHaveWorked(t *testing.T) {
 		{map[string]any{"action": "read", "shelf_id": "a"}, "shelf_id is not a parameter of box_ops"},
 	} {
 		_, err := skill.Run(context.Background(), "box_ops", check.arguments, &Running{})
-		if err == nil || !strings.Contains(err.Error(), check.want) {
+		if err == nil || !strings.Contains(errorprefix.ForPerson(err), check.want) {
 			t.Errorf("%v: want %q, got %v", check.arguments, check.want, err)
 		}
 	}

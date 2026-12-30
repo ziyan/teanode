@@ -3,12 +3,12 @@ package recording
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"strings"
 
 	"github.com/ziyan/teanode/internal/agent/tools"
 	"github.com/ziyan/teanode/internal/client"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // Sharing a recording, and reading the ones other people shared with the
@@ -36,7 +36,7 @@ func runSharing(ctx context.Context, arguments *recordingArguments) (*tools.Resu
 	run := tools.MustRun(ctx)
 	isReadingShared := arguments.Operation == "shared" || arguments.Operation == "read-shared"
 	if isReadingShared && (!tools.IsStartedByPersonOrProgram(run) || tools.IsAnsweringInChat(run)) {
-		return nil, true, errors.New(sharedRecordingRefusal)
+		return nil, true, errorprefix.Errorf("recording: %s", sharedRecordingRefusal)
 	}
 	var grantee *tools.Grantee
 	if arguments.Operation == "share" {

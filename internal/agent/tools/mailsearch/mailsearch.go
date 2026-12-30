@@ -274,7 +274,7 @@ func runMailSearch(ctx context.Context, call *tools.Call) (*tools.Result, error)
 		}
 		for _, thread := range threads {
 			entry := row{ItemID: thread.Item.ID, ThreadID: thread.ThreadID, Mailbox: view.Mailbox.Name, Messages: thread.Count, Unread: thread.Unread > 0, Flagged: thread.Flagged}
-			if _, folder := mailbox.FolderById([]*mailbox.MailboxView{view}, thread.Item.FolderID); folder != nil {
+			if _, folder := mailbox.FolderByID([]*mailbox.MailboxView{view}, thread.Item.FolderID); folder != nil {
 				entry.Folder = mailbox.FolderPath(view, folder)
 			}
 			if mail := thread.Item.Mail; mail != nil {

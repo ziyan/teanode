@@ -12,8 +12,8 @@ import (
 
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
-	"github.com/ziyan/teanode/internal/finance"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/models/finance"
 )
 
 func shareAllFinance(t *testing.T, tx db.Transaction, world *financeShareWorld, granteeUserId, granteeCircleId string, level models.FinanceShareLevel) *models.AllFinanceShare {

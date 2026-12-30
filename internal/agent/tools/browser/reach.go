@@ -10,6 +10,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/agent/tools"
 	"github.com/ziyan/teanode/internal/config"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // What the agent may reach through the person's own browser.
@@ -485,8 +486,8 @@ func requestPlaces(parameters map[string]any) []string {
 // redirect, which has the same id and a new address) or a WebSocket created,
 // and every later event of it adds the places it names.
 func noteRequestEvent(session *tools.RequestSession, method string, parameters map[string]any) {
-	requestID, _ := parameters["requestId"].(string)
-	if requestID == "" {
+	requestId, _ := parameters["requestId"].(string)
+	if requestId == "" {
 		return
 	}
 	places := requestPlaces(parameters)
@@ -494,9 +495,9 @@ func noteRequestEvent(session *tools.RequestSession, method string, parameters m
 	isCreation := (method == "Network.requestWillBeSent" && !isRedirect) || method == "Network.webSocketCreated"
 	for _, place := range places {
 		if isCreation {
-			session.Create(requestID, place)
+			session.Create(requestId, place)
 		} else {
-			session.Add(requestID, place)
+			session.Add(requestId, place)
 		}
 	}
 }
@@ -522,9 +523,9 @@ func requestBodyRefusal(tab tools.Tab, method string, parameters map[string]any,
 	if method != "Network.getResponseBody" && method != "Network.getRequestPostData" {
 		return ""
 	}
-	requestID, _ := parameters["requestId"].(string)
-	places, isKnown := tab.WatchedRequests().PlacesOf(requestID)
-	if requestID == "" || !isRequestShown(places, isKnown, ownHosts) {
+	requestId, _ := parameters["requestId"].(string)
+	places, isKnown := tab.WatchedRequests().PlacesOf(requestId)
+	if requestId == "" || !isRequestShown(places, isKnown, ownHosts) {
 		return fmt.Sprintf("%s is only answered for a request that cdp_events has shown; a request to TeaNode itself, or one cdp_events has not shown, is not read", method)
 	}
 	return ""
@@ -551,13 +552,13 @@ func requestBodyRefusal(tab tools.Tab, method string, parameters map[string]any,
 func showForeignRequests(ledger *tools.RequestLedger, answer json.RawMessage, ownHosts map[string]bool, methodPrefix string, limit, offset int) (json.RawMessage, error) {
 	var decoded map[string]json.RawMessage
 	if err := json.Unmarshal(answer, &decoded); err != nil {
-		return nil, fmt.Errorf("the network events the browser sent could not be read, so none are shown: %w", err)
+		return nil, errorprefix.Errorf("browser: the network events the browser sent could not be read, so none are shown: %w", err)
 	}
 	// An answer with no events shows none.
 	var events []map[string]any
 	if encoded, isGiven := decoded["events"]; isGiven {
 		if err := json.Unmarshal(encoded, &events); err != nil {
-			return nil, fmt.Errorf("the network events the browser sent could not be read, so none are shown: %w", err)
+			return nil, errorprefix.Errorf("browser: the network events the browser sent could not be read, so none are shown: %w", err)
 		}
 	}
 	var sessionKey string
@@ -581,9 +582,9 @@ func showForeignRequests(ledger *tools.RequestLedger, answer json.RawMessage, ow
 			}
 			if strings.HasPrefix(method, "Network.") {
 				parameters, _ := event["params"].(map[string]any)
-				requestID, _ := parameters["requestId"].(string)
-				places, isKnown := session.Places(requestID)
-				if requestID == "" || !isRequestShown(places, isKnown, ownHosts) {
+				requestId, _ := parameters["requestId"].(string)
+				places, isKnown := session.Places(requestId)
+				if requestId == "" || !isRequestShown(places, isKnown, ownHosts) {
 					continue
 				}
 			}
@@ -606,7 +607,7 @@ func showForeignRequests(ledger *tools.RequestLedger, answer json.RawMessage, ow
 	}
 	shown, err := json.Marshal(kept)
 	if err != nil {
-		return nil, fmt.Errorf("the network events the browser sent could not be read, so none are shown: %w", err)
+		return nil, errorprefix.Errorf("browser: the network events the browser sent could not be read, so none are shown: %w", err)
 	}
 	decoded["events"] = shown
 	if earlierCount > 0 {
@@ -615,7 +616,7 @@ func showForeignRequests(ledger *tools.RequestLedger, answer json.RawMessage, ow
 	}
 	filtered, err := json.Marshal(decoded)
 	if err != nil {
-		return nil, fmt.Errorf("the network events the browser sent could not be read, so none are shown: %w", err)
+		return nil, errorprefix.Errorf("browser: the network events the browser sent could not be read, so none are shown: %w", err)
 	}
 	return filtered, nil
 }

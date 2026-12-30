@@ -145,7 +145,7 @@ func (self *transaction) CreateAgentAttachment(attachment *models.AgentAttachmen
 		return nil, fmt.Errorf("db: an attachment needs an agent and a name")
 	}
 	model := &agentAttachmentModel{
-		ID: newID(), CreatedAt: time.Now(), AgentID: attachment.AgentID,
+		ID: newId(), CreatedAt: time.Now(), AgentID: attachment.AgentID,
 		ConversationID: attachment.ConversationID, MessageID: attachment.MessageID,
 		Name: truncateRunes(attachment.Name, 255), ContentType: truncateRunes(attachment.ContentType, 128),
 		Size: attachment.Size, Text: attachment.Text, IsTaxDocument: attachment.IsTaxDocument,

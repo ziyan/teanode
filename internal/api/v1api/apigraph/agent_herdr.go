@@ -458,7 +458,7 @@ func (self *graph) ListAgentHerdrSessions(ctx context.Context, arguments ListAge
 	if err != nil {
 		return nil, err
 	}
-	if view.ShownQuestionCount, err = worker.ShownCodingQuestionCount(ctx, found.ID); err != nil {
+	if view.ShownQuestionCount, err = worker.Team().ShownCodingQuestionCount(ctx, found.ID); err != nil {
 		return nil, err
 	}
 	view.FailedComputerNames = failedComputerNames

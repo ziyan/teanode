@@ -539,7 +539,7 @@ func (self *transaction) CreateMailbox(mailbox *models.Mailbox) (*models.Mailbox
 	now := time.Now()
 	created := *mailbox
 	if created.ID == "" {
-		created.ID = newID()
+		created.ID = newId()
 	}
 	created.CreatedAt = now
 	created.ModifiedAt = now
@@ -549,7 +549,7 @@ func (self *transaction) CreateMailbox(mailbox *models.Mailbox) (*models.Mailbox
 	// into.
 	folderIds := make(map[models.MailboxFolderKind]string, len(models.DefaultFolders))
 	for _, folder := range models.DefaultFolders {
-		folderIds[folder.Kind] = newID()
+		folderIds[folder.Kind] = newId()
 	}
 	if len(created.Rules) == 0 {
 		created.Rules = models.DefaultRules(folderIds[models.MailboxFolderKindJunk])
@@ -749,7 +749,7 @@ func (self *transaction) CreateFolder(folder *models.MailboxFolder) (*models.Mai
 	}
 	now := time.Now()
 	model := &mailboxFolderModel{
-		ID: newID(), CreatedAt: now, ModifiedAt: now, MailboxID: folder.MailboxID,
+		ID: newId(), CreatedAt: now, ModifiedAt: now, MailboxID: folder.MailboxID,
 		Name: folder.Name, Kind: string(folder.Kind), UIDValidity: uidValidity(now), UIDNext: 1, ModSeq: 1,
 	}
 	if folder.ParentID != "" {
@@ -870,7 +870,7 @@ func (self *transaction) DeleteFolder(folderId string) error {
 // nextUIDAndModSeq takes the folder's next UID and next modseq, with the row
 // locked for the rest of the transaction, and notifies whoever is idling on
 // the folder.
-func (self *transaction) nextUIDAndModSeq(folderId string) (uid int64, modseq int64, err error) {
+func (self *transaction) nextUidAndModSeq(folderId string) (uid int64, modseq int64, err error) {
 	var folder mailboxFolderModel
 	result := self.tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("\"id\" = ?", folderId).Limit(1).Find(&folder)
 	if result.Error != nil {
@@ -915,12 +915,12 @@ func (self *transaction) notifyFolder(folderId string) error {
 }
 
 func (self *transaction) AddItem(folderId, mailId, subscriptionId string, flags models.MailboxItemFlags) (*models.MailboxItem, error) {
-	uid, modseq, err := self.nextUIDAndModSeq(folderId)
+	uid, modseq, err := self.nextUidAndModSeq(folderId)
 	if err != nil {
 		return nil, err
 	}
 	model := &mailboxItemModel{
-		ID: newID(), FolderID: folderId, MailID: mailId, UID: uid, ModSeq: modseq, AddedAt: time.Now(),
+		ID: newId(), FolderID: folderId, MailID: mailId, UID: uid, ModSeq: modseq, AddedAt: time.Now(),
 		SubscriptionID: subscriptionId,
 	}
 	applyFlags(model, flags)
@@ -1736,12 +1736,12 @@ func (self *transaction) MoveItems(itemIds []string, folderId string) ([]*models
 			moved = append(moved, itemFromModel(&row))
 			continue
 		}
-		uid, modseq, err := self.nextUIDAndModSeq(folderId)
+		uid, modseq, err := self.nextUidAndModSeq(folderId)
 		if err != nil {
 			return nil, err
 		}
 		created := row
-		created.ID, created.FolderID, created.UID, created.ModSeq, created.AddedAt = newID(), folderId, uid, modseq, time.Now()
+		created.ID, created.FolderID, created.UID, created.ModSeq, created.AddedAt = newId(), folderId, uid, modseq, time.Now()
 		if err := self.tx.Create(&created).Error; err != nil {
 			return nil, err
 		}
@@ -1993,7 +1993,7 @@ func (self *transaction) CreateAppPassword(appPassword *models.MailboxAppPasswor
 		return nil, ErrInvalidArguments
 	}
 	created := *appPassword
-	created.ID = newID()
+	created.ID = newId()
 	created.CreatedAt = time.Now()
 	if strings.TrimSpace(created.Name) == "" {
 		created.Name = "mail program"
@@ -2053,7 +2053,7 @@ func isUniqueViolation(err error) bool {
 	if errors.Is(err, gorm.ErrDuplicatedKey) {
 		return true
 	}
-	return strings.Contains(err.Error(), "23505")
+	return strings.Contains(err.Error(), "23505") // error-text-audit: matches PostgreSQL unique-violation code
 }
 
 var _ = security.NewULID

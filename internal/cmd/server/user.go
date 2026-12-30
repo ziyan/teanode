@@ -10,6 +10,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/access"
 	"github.com/ziyan/teanode/internal/cmd"
+	"github.com/ziyan/teanode/internal/configstore"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/util/security"
@@ -155,7 +156,7 @@ func runUserAdd(ctx context.Context, command *cli.Command) error {
 	if err != nil {
 		return err
 	}
-	configuration, err := cmd.LoadLocalConfiguration()
+	configuration, err := configstore.LoadLocalConfiguration()
 	if err != nil {
 		return err
 	}
@@ -294,7 +295,7 @@ func runUserRescue(ctx context.Context, command *cli.Command) error {
 // names, as the rescue actor: the one path that checks no permission, and so
 // the one most visibly recorded.
 func withLocalTransaction(function func(db.Transaction) error) error {
-	store, closeStore, err := cmd.OpenLocalStore()
+	store, closeStore, err := configstore.OpenLocalStore()
 	if err != nil {
 		return err
 	}
@@ -302,7 +303,7 @@ func withLocalTransaction(function func(db.Transaction) error) error {
 	defer func() {
 		_ = store.Close()
 	}()
-	database, closeDatabase, err := cmd.OpenLocalDatabase()
+	database, closeDatabase, err := configstore.OpenLocalDatabase()
 	if err != nil {
 		return err
 	}

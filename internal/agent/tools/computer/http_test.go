@@ -3,7 +3,6 @@ package computer
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -12,6 +11,7 @@ import (
 	"time"
 
 	"github.com/ziyan/teanode/internal/computer"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // relayComputer answers the way an attached computer does, by running the
@@ -23,7 +23,7 @@ type relayComputer struct {
 
 func (self *relayComputer) Ask(ctx context.Context, action string, actionArguments any, _ time.Duration) (json.RawMessage, error) {
 	if action != "http" || self.older {
-		return nil, errors.New(`"http" is not something this program does`)
+		return nil, errorprefix.New(`computer: "http" is not something this program does`)
 	}
 	encoded, _ := json.Marshal(actionArguments)
 	var arguments computer.HTTPArguments

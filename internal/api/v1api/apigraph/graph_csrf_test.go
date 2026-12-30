@@ -24,15 +24,15 @@ func TestACookieAuthenticatedPostHasToBeJSON(t *testing.T) {
 		return request
 	}
 
-	if err := readableAsJSON(withCookie("application/json")); err != nil {
+	if err := readableAsJson(withCookie("application/json")); err != nil {
 		t.Fatalf("the dashboard's own request: %s", err)
 	}
-	if err := readableAsJSON(withCookie("application/json; charset=utf-8")); err != nil {
+	if err := readableAsJson(withCookie("application/json; charset=utf-8")); err != nil {
 		t.Fatalf("with a charset: %s", err)
 	}
 	// The three a cross-origin form can send without being asked about.
 	for _, kind := range []string{"text/plain", "application/x-www-form-urlencoded", "multipart/form-data", ""} {
-		if err := readableAsJSON(withCookie(kind)); err == nil {
+		if err := readableAsJson(withCookie(kind)); err == nil {
 			t.Fatalf("%q is what a form can send, and is refused", kind)
 		}
 	}
@@ -41,11 +41,11 @@ func TestACookieAuthenticatedPostHasToBeJSON(t *testing.T) {
 	// it is forgeable by a page, and a script may post however it likes.
 	tokened := httptest.NewRequest(http.MethodPost, "/api/v1/graphql", nil)
 	tokened.Header.Set("Authorization", "Bearer something")
-	if err := readableAsJSON(tokened); err != nil {
+	if err := readableAsJson(tokened); err != nil {
 		t.Fatalf("a token-authenticated request is not a browser's: %s", err)
 	}
 	// And a request with no credential at all is not worth refusing here.
-	if err := readableAsJSON(httptest.NewRequest(http.MethodPost, "/api/v1/graphql", nil)); err != nil {
+	if err := readableAsJson(httptest.NewRequest(http.MethodPost, "/api/v1/graphql", nil)); err != nil {
 		t.Fatalf("an unauthenticated request: %s", err)
 	}
 }

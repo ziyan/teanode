@@ -15,6 +15,7 @@ import (
 	"github.com/ziyan/teanode/internal/contacts"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // maximumContactName is how long the last segment of a contact's URL may
@@ -75,7 +76,7 @@ func unexpected(err error) error {
 	}
 	log.Errorf("a contacts request could not be served: %s", err)
 	return webdav.NewHTTPError(http.StatusInternalServerError,
-		fmt.Errorf("this server could not do that just now"))
+		errorprefix.Errorf("dav: this server could not do that just now"))
 }
 
 // backend is the address book as CardDAV sees it. Every method takes only a
@@ -96,12 +97,12 @@ func (self *backend) who(ctx context.Context) *session {
 
 // CurrentUserPrincipal is the person, as a URL.
 func (self *backend) CurrentUserPrincipal(ctx context.Context) (string, error) {
-	return principalPath(self.who(ctx).userID), nil
+	return principalPath(self.who(ctx).userId), nil
 }
 
 // AddressBookHomeSetPath is where their address books live.
 func (self *backend) AddressBookHomeSetPath(ctx context.Context) (string, error) {
-	return homeSetPath(self.who(ctx).userID), nil
+	return homeSetPath(self.who(ctx).userId), nil
 }
 
 // ListAddressBooks is every book this person keeps, and then the books of the
@@ -114,16 +115,16 @@ func (self *backend) ListAddressBooks(ctx context.Context) ([]carddav.AddressBoo
 	signedIn := self.who(ctx)
 	var books []*models.ReachableAddressBook
 	if err := self.component.database.TransactionContext(ctx, func(tx db.Transaction) error {
-		found, err := tx.ListAddressBooks(signedIn.userID)
+		found, err := tx.ListAddressBooks(signedIn.userId)
 		if err != nil {
 			return unexpected(err)
 		}
 		if len(found) == 0 {
-			if _, err := tx.CreateAddressBook(&models.AddressBook{UserID: signedIn.userID, Name: "Contacts"}); err != nil {
+			if _, err := tx.CreateAddressBook(&models.AddressBook{UserID: signedIn.userId, Name: "Contacts"}); err != nil {
 				return unexpected(err)
 			}
 		}
-		books, err = tx.ListReachableAddressBooks(signedIn.userID)
+		books, err = tx.ListReachableAddressBooks(signedIn.userId)
 		return unexpected(err)
 	}); err != nil {
 		return nil, err
@@ -137,7 +138,7 @@ func (self *backend) ListAddressBooks(ctx context.Context) ([]carddav.AddressBoo
 
 func (self *backend) describe(signedIn *session, book *models.AddressBook) carddav.AddressBook {
 	return carddav.AddressBook{
-		Path:        bookPath(signedIn.userID, book.ID),
+		Path:        bookPath(signedIn.userId, book.ID),
 		Name:        book.Name,
 		Description: book.Description,
 		// So that a client knows not to try to send a ten megabyte
@@ -167,12 +168,12 @@ func (self *backend) GetAddressBook(ctx context.Context, address string) (*cardd
 // plainly is better than half-doing it.
 func (self *backend) CreateAddressBook(ctx context.Context, book *carddav.AddressBook) error {
 	return webdav.NewHTTPError(http.StatusForbidden,
-		fmt.Errorf("this server keeps one address book per person and one per circle, and makes them itself"))
+		errorprefix.Errorf("dav: this server keeps one address book per person and one per circle, and makes them itself"))
 }
 
 func (self *backend) DeleteAddressBook(ctx context.Context, address string) error {
 	return webdav.NewHTTPError(http.StatusForbidden,
-		fmt.Errorf("this server keeps one address book per person and one per circle, and makes them itself"))
+		errorprefix.Errorf("dav: this server keeps one address book per person and one per circle, and makes them itself"))
 }
 
 // GetAddressObject is one contact.
@@ -287,7 +288,7 @@ func (self *backend) PutAddressObject(ctx context.Context, address string, card 
 				}
 				if !matched {
 					return webdav.NewHTTPError(http.StatusPreconditionFailed,
-						fmt.Errorf("that contact has changed since you read it"))
+						errorprefix.Errorf("dav: that contact has changed since you read it"))
 				}
 			}
 			if options.IfNoneMatch.IsSet() && existing != nil {
@@ -296,12 +297,12 @@ func (self *backend) PutAddressObject(ctx context.Context, address string, card 
 				// which must not quietly become an overwrite.
 				if options.IfNoneMatch.IsWildcard() {
 					return webdav.NewHTTPError(http.StatusPreconditionFailed,
-						fmt.Errorf("there is already a contact there"))
+						errorprefix.Errorf("dav: there is already a contact there"))
 				}
 				matched, err := options.IfNoneMatch.MatchETag(existing.ETag)
 				if err == nil && matched {
 					return webdav.NewHTTPError(http.StatusPreconditionFailed,
-						fmt.Errorf("that contact is already the version you have"))
+						errorprefix.Errorf("dav: that contact is already the version you have"))
 				}
 			}
 		}
@@ -316,7 +317,7 @@ func (self *backend) PutAddressObject(ctx context.Context, address string, card 
 			}
 			if held >= db.ContactsPerBook {
 				return webdav.NewHTTPError(http.StatusInsufficientStorage,
-					fmt.Errorf("this address book already holds %d contacts, which is as many as this server keeps", db.ContactsPerBook))
+					errorprefix.Errorf("dav: this address book already holds %d contacts, which is as many as this server keeps", db.ContactsPerBook))
 			}
 		}
 		// A card names the person it is about, and a card claiming a name
@@ -341,7 +342,7 @@ func (self *backend) PutAddressObject(ctx context.Context, address string, card 
 		}
 		if twin != nil && twin.ID != contactId {
 			return webdav.NewHTTPError(http.StatusConflict,
-				fmt.Errorf("a contact with that identifier is already kept here under another name"))
+				errorprefix.Errorf("dav: a contact with that identifier is already kept here under another name"))
 		}
 		if existing != nil {
 			kept.CreatedAt = existing.CreatedAt
@@ -380,7 +381,7 @@ func (self *backend) DeleteAddressObject(ctx context.Context, address string) er
 			matched, err := wanted.MatchETag(existing.ETag)
 			if err != nil || !matched {
 				return webdav.NewHTTPError(http.StatusPreconditionFailed,
-					fmt.Errorf("that contact has changed since you read it"))
+					errorprefix.Errorf("dav: that contact has changed since you read it"))
 			}
 		}
 		return unexpected(tx.DeleteContact(book.ID, contactId))
@@ -400,7 +401,7 @@ func (self *backend) object(signedIn *session, contact *models.Contact) (*cardda
 	// that does not unescape semicolons, so it read two octets long for
 	// every semicolon in a note.
 	return &carddav.AddressObject{
-		Path:          contactPath(signedIn.userID, contact.AddressBookID, contact.ID),
+		Path:          contactPath(signedIn.userId, contact.AddressBookID, contact.ID),
 		ModTime:       contact.ModifiedAt,
 		ContentLength: int64(len(contact.Card)),
 		ETag:          contact.ETag,
@@ -422,7 +423,7 @@ func (self *backend) bookAt(ctx context.Context, signedIn *session, address stri
 		if book, err = tx.GetAddressBook(segments[2]); err != nil || book == nil {
 			return unexpected(err)
 		}
-		bookAccess, err = tx.AddressBookAccess(signedIn.userID, book)
+		bookAccess, err = tx.AddressBookAccess(signedIn.userId, book)
 		return unexpected(err)
 	}); err != nil {
 		return nil, err

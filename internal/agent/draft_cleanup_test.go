@@ -9,6 +9,7 @@ import (
 	"github.com/ziyan/teanode/internal/db/dbtest"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/storage"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 func TestAgentDraftCleanupRollbackKeepsContent(test *testing.T) {
@@ -48,7 +49,7 @@ func TestAgentDraftCleanupRollbackKeepsContent(test *testing.T) {
 		test.Fatal(err)
 	}
 	worker := &Agent{settings: &Settings{Storage: files}}
-	injected := errors.New("reply update failed")
+	injected := errorprefix.New("agent: reply update failed")
 	err = database.TransactionContext(context.Background(), func(transaction db.Transaction) error {
 		if err := worker.discardDraft(context.Background(), transaction, draft.ID); err != nil {
 			return err

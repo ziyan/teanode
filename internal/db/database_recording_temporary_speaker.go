@@ -112,7 +112,7 @@ func (self *transaction) CreateRecordingTemporarySpeaker(userId string, speaker 
 	if speaker == nil || speaker.SourceAttemptID == "" || speaker.SourceLocalSpeakerID == "" || len(speaker.SourceLocalSpeakerID) > 255 {
 		return nil, ErrInvalidArguments
 	}
-	if blob != nil && (speaker.PassageStartMS < 0 || speaker.PassageEndMS-speaker.PassageStartMS < 2000 || speaker.PassageEndMS-speaker.PassageStartMS > 10000 || blob.BlobSizeBytes <= 0 || blob.BlobSizeBytes > 320044 || !validRecordingSHA256(blob.BlobSHA256)) {
+	if blob != nil && (speaker.PassageStartMS < 0 || speaker.PassageEndMS-speaker.PassageStartMS < 2000 || speaker.PassageEndMS-speaker.PassageStartMS > 10000 || blob.BlobSizeBytes <= 0 || blob.BlobSizeBytes > 320044 || !validRecordingSha256(blob.BlobSHA256)) {
 		return nil, ErrInvalidArguments
 	}
 	var owner userModel
@@ -163,7 +163,7 @@ func (self *transaction) CreateRecordingTemporarySpeaker(userId string, speaker 
 		}
 	}
 	created := *speaker
-	created.ID = newID()
+	created.ID = newId()
 	created.SpeakerLabel = fmt.Sprintf("Speaker %d", highestNumber+1)
 	created.CreatedAt = time.Now().UTC().Truncate(time.Microsecond)
 	created.SpeakerIdentityID = ""
@@ -265,7 +265,7 @@ func (self *transaction) NameRecordingTemporarySpeakerAsContact(userId, recordin
 		if err != nil {
 			return err
 		}
-		appearances = append(appearances, withMergedSpeakerID(mergedAppearances, mergedSpeaker.ID)...)
+		appearances = append(appearances, withMergedSpeakerId(mergedAppearances, mergedSpeaker.ID)...)
 	}
 	if err := self.writeTemporarySpeakerCorrections(userId, source, speaker.ID, appearances, confirmedName, isAccountOwner); err != nil {
 		return err
@@ -343,7 +343,7 @@ func (self *transaction) recordingTemporarySpeakerAppearances(recordingId string
 	return appearances, nil
 }
 
-func withMergedSpeakerID(appearances []recordingSpeakerAppearance, mergedSpeakerId string) []recordingSpeakerAppearance {
+func withMergedSpeakerId(appearances []recordingSpeakerAppearance, mergedSpeakerId string) []recordingSpeakerAppearance {
 	for index := range appearances {
 		appearances[index].MergedSpeakerID = mergedSpeakerId
 	}

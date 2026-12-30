@@ -161,7 +161,7 @@ func (self *transaction) ShareLocation(sharerUserId string, share *models.Locati
 	}
 
 	row := &locationShareModel{
-		ID:              newID(),
+		ID:              newId(),
 		UserID:          sharerUserId,
 		GranteeUserID:   nullableText(share.GranteeUserID),
 		GranteeCircleID: nullableText(share.GranteeCircleID),
@@ -263,10 +263,10 @@ SELECT share.id AS share_id, share.user_id AS owner_user_id, share.share_level A
 FROM "location_share" share
 JOIN "user" owner_user ON owner_user.id = share.user_id AND owner_user.disabled_at IS NULL
 WHERE share.user_id <> @viewer
-  AND ` + userHasPermissionSQL("share.user_id") + `
+  AND ` + userHasPermissionSql("share.user_id") + `
   AND (@owner = '' OR share.user_id = @owner)
   AND EXISTS (SELECT 1 FROM "user" viewer_user WHERE viewer_user.id = @viewer AND viewer_user.disabled_at IS NULL)
-  AND ` + userHasPermissionSQL("@viewer") + `
+  AND ` + userHasPermissionSql("@viewer") + `
   AND (
     (share.grantee_user_id = @viewer AND EXISTS (
         SELECT 1 FROM "circle_member" mine
@@ -280,13 +280,13 @@ WHERE share.user_id <> @viewer
 
 // userHasPermissionSQL is a condition that is true when the user, an SQL
 // expression, has the permission @permission through a group's role.
-func userHasPermissionSQL(userExpression string) string {
-	return userHasNamedPermissionSQL(userExpression, "permission")
+func userHasPermissionSql(userExpression string) string {
+	return userHasNamedPermissionSql(userExpression, "permission")
 }
 
 // userHasNamedPermissionSQL is userHasPermissionSQL for the permission in the
 // named parameter, for a query that needs more than one permission.
-func userHasNamedPermissionSQL(userExpression, parameterName string) string {
+func userHasNamedPermissionSql(userExpression, parameterName string) string {
 	return `EXISTS (SELECT 1 FROM "user_group" JOIN "group_role" ON group_role.group_id = user_group.group_id
 		JOIN "role_permission" ON role_permission.role_id = group_role.role_id
 		WHERE user_group.user_id = ` + userExpression + ` AND role_permission.permission_key = @` + parameterName + `)`
@@ -452,7 +452,7 @@ func (self *transaction) ListLocationSharers(viewerUserId string) ([]*LocationSh
 // read from the owner's side: the owner's and the grantee's accounts are
 // enabled and both have location:use (@permission). A condition on
 // grantee.user_id may follow it.
-const locationGranteesSQL = `
+const locationGranteesSql = `
 SELECT grantee.user_id AS user_id, min(grantee.shared_at) AS shared_at FROM (
   SELECT share.grantee_user_id AS user_id, share.created_at AS shared_at
   FROM "location_share" share
@@ -486,7 +486,7 @@ func (self *transaction) ListLocationGrantees(ownerUserId string, neededSharedBa
 		SharedAt time.Time `gorm:"column:shared_at"`
 	}
 	if err := self.tx.Raw(`SELECT reached.user_id, grantee_agent.id AS agent_id, reached.shared_at FROM (`+
-		strings.Replace(locationGranteesSQL, "{GRANTEE_FILTER}", userHasPermissionSQL("grantee.user_id"), 1)+`) reached
+		strings.Replace(locationGranteesSql, "{GRANTEE_FILTER}", userHasPermissionSql("grantee.user_id"), 1)+`) reached
 JOIN "agent" grantee_agent ON grantee_agent.user_id = reached.user_id
 ORDER BY reached.user_id ASC`, sql.Named("owner", ownerUserId),
 		sql.Named("permission", string(models.PermissionLocationUse))).Scan(&rows).Error; err != nil {
@@ -544,7 +544,7 @@ func (self *transaction) FilterLocationGrantees(ownerUserId string, userIds []st
 	}
 	reached := []string{}
 	if err := self.tx.Raw(`SELECT reached.user_id FROM (`+
-		strings.Replace(locationGranteesSQL, "{GRANTEE_FILTER}", userHasPermissionSQL("grantee.user_id")+` AND grantee.user_id IN @candidates`, 1)+`) reached
+		strings.Replace(locationGranteesSql, "{GRANTEE_FILTER}", userHasPermissionSql("grantee.user_id")+` AND grantee.user_id IN @candidates`, 1)+`) reached
 ORDER BY reached.user_id ASC`, sql.Named("owner", ownerUserId), sql.Named("candidates", userIds),
 		sql.Named("permission", string(models.PermissionLocationUse))).Scan(&reached).Error; err != nil {
 		return nil, err

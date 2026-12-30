@@ -100,10 +100,10 @@ func (self *transaction) PutTaxYearSetting(setting *models.TaxYearSetting) (*mod
 		EstimatedGainNote: setting.EstimatedGainNote, ModifiedAt: time.Now(),
 	}
 	for _, field := range []struct {
-		what         string
-		amount       string
-		target       *string
-		isNegativeOK bool
+		what              string
+		amount            string
+		target            *string
+		isNegativeAllowed bool
 	}{
 		{"the dependent care paid", setting.DependentCareExpenseAmount, &row.DependentCareExpenseAmount, false},
 		{"the other income", setting.OtherIncomeAmount, &row.OtherIncomeAmount, true},
@@ -117,7 +117,7 @@ func (self *transaction) PutTaxYearSetting(setting *models.TaxYearSetting) (*mod
 		}
 		*field.target = "0"
 		if canonical != nil {
-			if !field.isNegativeOK && len(*canonical) > 0 && (*canonical)[0] == '-' {
+			if !field.isNegativeAllowed && len(*canonical) > 0 && (*canonical)[0] == '-' {
 				return nil, fmt.Errorf("%w: %s cannot be negative", ErrInvalidArguments, field.what)
 			}
 			*field.target = *canonical

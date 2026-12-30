@@ -51,7 +51,7 @@ func NewAgentCommand() *cli.Command {
 			newAgentKnowledgeCommand(),
 			newAgentDreamCommand(),
 			newAgentFeedbackCommand(),
-			newAgentMCPCommand(),
+			newAgentMcpCommand(),
 			newAgentSignInCommand(),
 			newAgentSettingsCommand(),
 			newAgentSourceCommand(),

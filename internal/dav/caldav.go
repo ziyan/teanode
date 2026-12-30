@@ -16,6 +16,7 @@ import (
 	"github.com/ziyan/teanode/internal/calendar/commands"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // maximumEventName is how long the last segment of an event's URL may be,
@@ -44,12 +45,12 @@ func (self *calendarBackend) who(ctx context.Context) *session {
 
 // CurrentUserPrincipal is the person, as a URL.
 func (self *calendarBackend) CurrentUserPrincipal(ctx context.Context) (string, error) {
-	return principalPath(self.who(ctx).userID), nil
+	return principalPath(self.who(ctx).userId), nil
 }
 
 // CalendarHomeSetPath is where their calendars live.
 func (self *calendarBackend) CalendarHomeSetPath(ctx context.Context) (string, error) {
-	return calendarHomeSetPath(self.who(ctx).userID), nil
+	return calendarHomeSetPath(self.who(ctx).userId), nil
 }
 
 // ListCalendars is every calendar this person keeps: their calendar and
@@ -73,11 +74,11 @@ func (self *calendarBackend) ListCalendars(ctx context.Context) ([]caldav.Calend
 			if !self.component.allows(signedIn, calendarService(kind)) {
 				continue
 			}
-			if _, err := tx.EnsureCalendar(signedIn.userID, kind, nil); err != nil {
+			if _, err := tx.EnsureCalendar(signedIn.userId, kind, nil); err != nil {
 				return unexpectedCalendar(err)
 			}
 		}
-		found, err := tx.ListReachableCalendars(signedIn.userID)
+		found, err := tx.ListReachableCalendars(signedIn.userId)
 		reachable = found
 		return unexpectedCalendar(err)
 	}); err != nil {
@@ -128,7 +129,7 @@ func (self *calendarBackend) describe(signedIn *session, found *reachedCalendar)
 		name = found.Name
 	}
 	return caldav.Calendar{
-		Path:        calendarPath(signedIn.userID, found.ID),
+		Path:        calendarPath(signedIn.userId, found.ID),
 		Name:        name,
 		Description: found.Description,
 		// So that a client knows not to try to send something enormous,
@@ -172,7 +173,7 @@ func storedAs(found *models.Calendar, objectId string, written []byte) (*models.
 		if err != nil {
 			if _, isEvent := calendar.Parse(written); isEvent == nil {
 				return nil, nil, webdav.NewHTTPError(http.StatusForbidden,
-					fmt.Errorf("this is the reminders list, which keeps reminders, not events"))
+					errorprefix.Errorf("dav: this is the reminders list, which keeps reminders, not events"))
 			}
 			return nil, nil, refused(err)
 		}
@@ -182,7 +183,7 @@ func storedAs(found *models.Calendar, objectId string, written []byte) (*models.
 	if err != nil {
 		if _, isReminder := calendar.ParseReminder(written); isReminder == nil {
 			return nil, nil, webdav.NewHTTPError(http.StatusForbidden,
-				fmt.Errorf("this is the calendar, which keeps events; reminders go in the reminders list"))
+				errorprefix.Errorf("dav: this is the calendar, which keeps events; reminders go in the reminders list"))
 		}
 		return nil, nil, refused(err)
 	}
@@ -224,7 +225,7 @@ func (self *calendarBackend) GetCalendar(ctx context.Context, address string) (*
 // do, and saying so plainly is better than half-doing it.
 func (self *calendarBackend) CreateCalendar(ctx context.Context, found *caldav.Calendar) error {
 	return webdav.NewHTTPError(http.StatusForbidden,
-		fmt.Errorf("this server keeps one calendar per person"))
+		errorprefix.Errorf("dav: this server keeps one calendar per person"))
 }
 
 // GetCalendarObject is one event.
@@ -304,7 +305,7 @@ func (self *calendarBackend) PutCalendarObject(ctx context.Context, address stri
 	// afterwards, the ETag included, is taken over those same bytes.
 	written, err := calendar.Encode(sent)
 	if err != nil {
-		return nil, webdav.NewHTTPError(http.StatusBadRequest, err)
+		return nil, webdav.NewHTTPError(http.StatusBadRequest, errors.New(errorprefix.ForPerson(err)))
 	}
 	kept, occurrences, err := storedAs(found.Calendar, objectId, written)
 	if err != nil {
@@ -348,7 +349,7 @@ func (self *calendarBackend) PutCalendarObject(ctx context.Context, address stri
 				}
 				if !matched {
 					return webdav.NewHTTPError(http.StatusPreconditionFailed,
-						fmt.Errorf("that event has changed since you read it"))
+						errorprefix.Errorf("dav: that event has changed since you read it"))
 				}
 			}
 			if options.IfNoneMatch.IsSet() && existing != nil {
@@ -357,12 +358,12 @@ func (self *calendarBackend) PutCalendarObject(ctx context.Context, address stri
 				// which must not quietly become an overwrite.
 				if options.IfNoneMatch.IsWildcard() {
 					return webdav.NewHTTPError(http.StatusPreconditionFailed,
-						fmt.Errorf("there is already an event there"))
+						errorprefix.Errorf("dav: there is already an event there"))
 				}
 				matched, err := options.IfNoneMatch.MatchETag(existing.ETag)
 				if err == nil && matched {
 					return webdav.NewHTTPError(http.StatusPreconditionFailed,
-						fmt.Errorf("that event is already the version you have"))
+						errorprefix.Errorf("dav: that event is already the version you have"))
 				}
 			}
 		}
@@ -377,7 +378,7 @@ func (self *calendarBackend) PutCalendarObject(ctx context.Context, address stri
 			}
 			if held >= db.ObjectsPerCalendar {
 				return webdav.NewHTTPError(http.StatusInsufficientStorage,
-					fmt.Errorf("this calendar already holds %d events, which is as many as this server keeps", db.ObjectsPerCalendar))
+					errorprefix.Errorf("dav: this calendar already holds %d events, which is as many as this server keeps", db.ObjectsPerCalendar))
 			}
 		}
 		// A file names the event it is about, and one claiming a name
@@ -391,7 +392,7 @@ func (self *calendarBackend) PutCalendarObject(ctx context.Context, address stri
 		}
 		if twin != nil && twin.ID != objectId {
 			return webdav.NewHTTPError(http.StatusConflict,
-				fmt.Errorf("an event with that identifier is already kept here under another name"))
+				errorprefix.Errorf("dav: an event with that identifier is already kept here under another name"))
 		}
 		if existing != nil {
 			kept.CreatedAt = existing.CreatedAt
@@ -439,7 +440,7 @@ func (self *calendarBackend) DeleteCalendarObject(ctx context.Context, address s
 			matched, err := wanted.MatchETag(existing.ETag)
 			if err != nil || !matched {
 				return webdav.NewHTTPError(http.StatusPreconditionFailed,
-					fmt.Errorf("that event has changed since you read it"))
+					errorprefix.Errorf("dav: that event has changed since you read it"))
 			}
 		}
 		return unexpectedCalendar(tx.DeleteCalendarObject(found.ID, objectId))
@@ -493,7 +494,7 @@ func (self *calendarBackend) object(signedIn *session, object *models.CalendarOb
 	// does not fold, and what is stored is folded, so it would read short
 	// by two octets for every line this server broke.
 	return &caldav.CalendarObject{
-		Path:          eventPath(signedIn.userID, object.CalendarID, object.ID),
+		Path:          eventPath(signedIn.userId, object.CalendarID, object.ID),
 		ModTime:       object.ModifiedAt,
 		ContentLength: int64(len(object.Data)),
 		ETag:          object.ETag,
@@ -524,7 +525,7 @@ func (self *calendarBackend) calendarAt(ctx context.Context, signedIn *session, 
 		if found == nil {
 			return nil
 		}
-		shareLevel, _, err := tx.CalendarAccess(signedIn.userID, found)
+		shareLevel, _, err := tx.CalendarAccess(signedIn.userId, found)
 		if err != nil {
 			return unexpectedCalendar(err)
 		}
@@ -637,7 +638,7 @@ func unexpectedCalendar(err error) error {
 	}
 	log.Errorf("a calendar request could not be served: %s", err)
 	return webdav.NewHTTPError(http.StatusInternalServerError,
-		fmt.Errorf("this server could not do that just now"))
+		errorprefix.Errorf("dav: this server could not do that just now"))
 }
 
 func calendarService(kind models.CalendarKind) models.Service {

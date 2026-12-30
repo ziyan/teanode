@@ -189,11 +189,11 @@ func codingProjectModelOf(value *models.CodingProject) *codingProjectModel {
 		CommandPromptPolicy:           string(value.CommandPromptPolicy),
 		IsAskingBeforeDelete:          value.IsAskingBeforeDelete,
 		IsAskingBeforeSudoOrForcePush: value.IsAskingBeforeSudoOrForcePush,
-		FactRows:                      factRowsJSON(value.FactRows),
+		FactRows:                      factRowsJson(value.FactRows),
 		FactsPublishedAt:              value.FactsPublishedAt,
 		ProgressFraction:              value.ProgressFraction,
 		HeadlineText:                  value.HeadlineText,
-		ProjectSteps:                  projectStepsJSON(value.ProjectSteps),
+		ProjectSteps:                  projectStepsJson(value.ProjectSteps),
 		NextText:                      value.NextText,
 		PictureAttachmentID:           value.PictureAttachmentID,
 		UploadingPictureAttachmentID:  value.UploadingPictureAttachmentID,
@@ -408,7 +408,7 @@ func factRowsOf(stored []byte) []models.FeedFactRow {
 	return rows
 }
 
-func factRowsJSON(rows []models.FeedFactRow) []byte {
+func factRowsJson(rows []models.FeedFactRow) []byte {
 	if len(rows) == 0 {
 		return []byte("[]")
 	}
@@ -422,7 +422,7 @@ func projectStepsOf(stored []byte) []models.CodingProjectStep {
 	return steps
 }
 
-func projectStepsJSON(steps []models.CodingProjectStep) []byte {
+func projectStepsJson(steps []models.CodingProjectStep) []byte {
 	if len(steps) == 0 {
 		return []byte("[]")
 	}

@@ -76,8 +76,8 @@ func IsTextAttachment(name, contentType string) bool {
 func ExtractAttachmentText(ctx context.Context, name, contentType string, content []byte) string {
 	var text string
 	switch {
-	case isPDFContent(content):
-		read, err := readPDFText(ctx, content)
+	case isPdfContent(content):
+		read, err := readPdfText(ctx, content)
 		if err != nil {
 			// Not fatal to the upload: the file is kept, and named to the
 			// model as one it cannot open.
@@ -323,7 +323,11 @@ func turnDetails(ctx context.Context, store storage.Storage, blocks []string, te
 	images = append(images, pictures...)
 	message := llm.ChatMessage{Role: llm.RoleUser, Content: strings.Join(blocks, "\n\n")}
 	if len(images) > 0 {
-		message.Parts = append([]llm.ContentPart{{Type: "text", Text: message.Content}}, images...)
+		// A provider refuses a request that holds a text without words.
+		if message.Content != "" {
+			message.Parts = append(message.Parts, llm.ContentPart{Type: "text", Text: message.Content})
+		}
+		message.Parts = append(message.Parts, images...)
 	}
 	return message
 }

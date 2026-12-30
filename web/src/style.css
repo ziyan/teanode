@@ -26728,6 +26728,20 @@ a.feed-file-row:hover {
   font-size: var(--text-label);
 }
 
+.coding-next {
+  margin-top: 4px;
+  font-size: var(--text-label);
+}
+
+span.warn.coding-next {
+  display: block;
+}
+
+.coding-next-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 /* A second, quieter line in a cell or under a choice. */
 .coding-sub {
   display: block;
@@ -26932,7 +26946,7 @@ a.feed-file-row:hover {
   text-align: center;
 }
 .coding-status-account > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.coding-status-account > small { max-width: 100%; color: var(--warn); font-size: var(--text-label); white-space: nowrap; }
+.coding-status-account > small { max-width: 100%; color: var(--warn); font-size: var(--text-label); text-wrap: balance; }
 
 .coding-status-rings {
   position: relative;
@@ -27267,31 +27281,58 @@ a.feed-file-row:hover {
   margin: 0;
 }
 
-.coding-merged,
-.coding-work ul,
 .coding-prompts {
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.coding-work h4 {
-  margin: var(--space-3) 0 var(--space-1);
+/* What was merged, and what is left. The title takes the room; the other
+   columns are as wide in one table as in the other, so they line up. */
+.coding-work {
+  min-width: 720px;
+  table-layout: fixed;
 }
 
-.coding-merged li,
-.coding-work li {
+.coding-work th:first-child {
+  width: 96px;
+}
+
+.coding-work th:nth-last-child(2) {
+  width: 20%;
+}
+
+.coding-work th:last-child {
+  width: 132px;
+}
+
+.coding-work:not(.coding-work-merged) thead th:nth-child(3) {
+  width: 20%;
+}
+
+.coding-work td:nth-child(2) {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+/* The heading only a screen reader hears is placed by its own cell, or it
+   stays behind when the table scrolls and widens the page. */
+.coding-sessions th.shrink {
+  position: relative;
+}
+
+.coding-work .coding-work-group th {
+  width: auto;
+  padding-block: var(--space-2);
+  background: var(--field);
+  font-size: var(--text-label);
+  font-weight: 600;
+}
+
+.coding-work-tags {
   display: flex;
-  align-items: baseline;
-  gap: var(--space-2);
-  padding: 3px 0;
-}
-
-.coding-work-title {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  flex-wrap: wrap;
+  gap: var(--space-1);
 }
 
 .coding-last-said {
@@ -27371,17 +27412,10 @@ fieldset.coding-choice label:last-child {
     white-space: normal;
   }
 
-  .coding-now-words {
+  .coding-now-words,
+  .coding-next {
     width: 260px;
     white-space: normal;
   }
 
-  .coding-work-title {
-    white-space: normal;
-  }
-
-  .coding-merged li,
-  .coding-work li {
-    flex-wrap: wrap;
-  }
 }

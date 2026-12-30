@@ -56,7 +56,7 @@ func TestPasswordsSealedRecordFollowsSharesAndAgent(test *testing.T) {
 	fake.mustRun(testToken, "", "add", "example.com", "--password", "shared-secret-example")
 	itemId := firstItemId(fake)
 	// A new item starts with a signed record that shares it with nobody.
-	if access := fake.openedItemAccess(testToken, testPassphrase, itemId); access == nil || access.IsUsableByAgent || len(access.Grantees) != 0 || access.RecordVersion != 1 || len(access.RecordMac) == 0 {
+	if access := fake.openedItemAccess(testToken, testPassphrase, itemId); access == nil || access.IsUsableByAgent || len(access.Grantees) != 0 || access.RecordVersion != 1 || len(access.RecordMAC) == 0 {
 		test.Fatalf("a new item's record: %+v", access)
 	}
 
@@ -559,7 +559,7 @@ func TestPasswordsCircleReach(test *testing.T) {
 		{GranteeCircleID: &circleId, Recipients: []*client.PasswordRecipientView{{UserID: "user-ben"}, {UserID: "user-cora"}}},
 		{GranteeCircleID: &otherCircleId, Recipients: []*client.PasswordRecipientView{{UserID: "user-cora"}}},
 	}
-	circleIds := circleIDsOfRecipients(shares)
+	circleIds := circleIdsOfRecipients(shares)
 	access := &passwords.PasswordAccess{Grantees: []passwords.PasswordGrantee{{CircleID: circleId}}}
 	for userId, wanted := range map[string]bool{"user-ben": true, "user-cora": true, "user-dan": false} {
 		if got := passwords.IsReachedByAccess(access, userId, circleIds[userId]); got != wanted {

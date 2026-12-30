@@ -3,10 +3,11 @@ package bimi
 import (
 	"encoding/xml"
 	"errors"
-	"fmt"
 	"io"
 	"strconv"
 	"strings"
+
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // Checking that a logo is the restricted kind of SVG a mark has to be.
@@ -68,10 +69,10 @@ var elementsForbidden = map[string]string{
 // go back to the designer about rather than a list to work through.
 func ValidateLogo(content []byte) (*Logo, error) {
 	if len(content) == 0 {
-		return nil, errors.New("the file is empty")
+		return nil, errorprefix.New("bimi: the file is empty")
 	}
 	if len(content) > MaximumLogoSize {
-		return nil, fmt.Errorf("the file is %d bytes; a mark has to be under %d", len(content), MaximumLogoSize)
+		return nil, errorprefix.Errorf("bimi: the file is %d bytes; a mark has to be under %d", len(content), MaximumLogoSize)
 	}
 
 	decoder := xml.NewDecoder(strings.NewReader(string(content)))
@@ -92,28 +93,28 @@ func ValidateLogo(content []byte) (*Logo, error) {
 			break
 		}
 		if err != nil {
-			return nil, fmt.Errorf("the file is not valid XML: %w", err)
+			return nil, errorprefix.Errorf("bimi: the file is not valid XML: %w", err)
 		}
 
 		switch element := token.(type) {
 		case xml.ProcInst:
 			// The XML declaration is ordinary; anything else is a program.
 			if !strings.EqualFold(element.Target, "xml") {
-				return nil, fmt.Errorf("the file carries a %q instruction", element.Target)
+				return nil, errorprefix.Errorf("bimi: the file carries a %q instruction", element.Target)
 			}
 		case xml.Directive:
 			// <!DOCTYPE ...> can declare entities, and this parser has been
 			// told to resolve none — but a document that needs one is not a
 			// mark.
 			if strings.HasPrefix(strings.ToUpper(strings.TrimSpace(string(element))), "DOCTYPE") {
-				return nil, errors.New("the file has a DOCTYPE, which a mark does not use")
+				return nil, errorprefix.New("bimi: the file has a DOCTYPE, which a mark does not use")
 			}
 		case xml.StartElement:
 			depth++
 			name := strings.ToLower(element.Name.Local)
 			if depth == 1 {
 				if name != "svg" {
-					return nil, fmt.Errorf("the file begins with <%s> rather than <svg>", name)
+					return nil, errorprefix.Errorf("bimi: the file begins with <%s> rather than <svg>", name)
 				}
 				root = true
 				if err := checkRoot(element); err != nil {
@@ -122,7 +123,7 @@ func ValidateLogo(content []byte) (*Logo, error) {
 				continue
 			}
 			if what, forbidden := elementsForbidden[name]; forbidden {
-				return nil, fmt.Errorf("the file contains %s, which a mark may not have (<%s>)", what, name)
+				return nil, errorprefix.Errorf("bimi: the file contains %s, which a mark may not have (<%s>)", what, name)
 			}
 			if name == "title" && depth == 2 {
 				inTitle = true
@@ -143,13 +144,13 @@ func ValidateLogo(content []byte) (*Logo, error) {
 	}
 
 	if !root {
-		return nil, errors.New("the file has no <svg> element")
+		return nil, errorprefix.New("bimi: the file has no <svg> element")
 	}
 	logo.Title = strings.TrimSpace(title.String())
 	if logo.Title == "" {
 		// Required by the profile, and the thing somebody using a screen
 		// reader hears where everybody else sees the mark.
-		return nil, errors.New("the file has no <title>, which the profile requires and a screen reader reads")
+		return nil, errorprefix.New("bimi: the file has no <title>, which the profile requires and a screen reader reads")
 	}
 	return logo, nil
 }
@@ -169,13 +170,13 @@ func checkRoot(element xml.StartElement) error {
 		}
 	}
 	if profile != "tiny-ps" {
-		return errors.New(`the <svg> element does not say baseProfile="tiny-ps", which is what marks a file as this profile`)
+		return errorprefix.New(`bimi: the <svg> element does not say baseProfile="tiny-ps", which is what marks a file as this profile`)
 	}
 	if version != "" && version != "1.2" {
-		return fmt.Errorf("the <svg> element says version %q; the profile is version 1.2", version)
+		return errorprefix.Errorf("bimi: the <svg> element says version %q; the profile is version 1.2", version)
 	}
 	if viewBox == "" {
-		return errors.New("the <svg> element has no viewBox, so a receiver cannot scale the mark")
+		return errorprefix.New("bimi: the <svg> element has no viewBox, so a receiver cannot scale the mark")
 	}
 	return checkSquare(viewBox)
 }
@@ -185,21 +186,21 @@ func checkRoot(element xml.StartElement) error {
 func checkSquare(viewBox string) error {
 	parts := strings.FieldsFunc(viewBox, func(letter rune) bool { return letter == ' ' || letter == ',' })
 	if len(parts) != 4 {
-		return fmt.Errorf("the viewBox %q is not four numbers", viewBox)
+		return errorprefix.Errorf("bimi: the viewBox %q is not four numbers", viewBox)
 	}
 	width, err := strconv.ParseFloat(parts[2], 64)
 	if err != nil {
-		return fmt.Errorf("the viewBox width %q is not a number", parts[2])
+		return errorprefix.Errorf("bimi: the viewBox width %q is not a number", parts[2])
 	}
 	height, err := strconv.ParseFloat(parts[3], 64)
 	if err != nil {
-		return fmt.Errorf("the viewBox height %q is not a number", parts[3])
+		return errorprefix.Errorf("bimi: the viewBox height %q is not a number", parts[3])
 	}
 	if width <= 0 || height <= 0 {
-		return fmt.Errorf("the viewBox %q has no area", viewBox)
+		return errorprefix.Errorf("bimi: the viewBox %q has no area", viewBox)
 	}
 	if width != height {
-		return fmt.Errorf("the mark is %gx%g; it has to be square, or a receiver will crop it", width, height)
+		return errorprefix.Errorf("bimi: the mark is %gx%g; it has to be square, or a receiver will crop it", width, height)
 	}
 	return nil
 }
@@ -210,16 +211,16 @@ func checkAttributes(element xml.StartElement) error {
 	for _, attribute := range element.Attr {
 		name := strings.ToLower(attribute.Name.Local)
 		if strings.HasPrefix(name, "on") {
-			return fmt.Errorf("the file has a %q handler on <%s>, which a mark may not have",
+			return errorprefix.Errorf("bimi: the file has a %q handler on <%s>, which a mark may not have",
 				attribute.Name.Local, element.Name.Local)
 		}
 		if name == "href" || name == "xlink:href" {
-			return fmt.Errorf("the file refers to %q; a mark may not point anywhere outside itself", attribute.Value)
+			return errorprefix.Errorf("bimi: the file refers to %q; a mark may not point anywhere outside itself", attribute.Value)
 		}
 		value := strings.ToLower(attribute.Value)
 		if strings.Contains(value, "url(http") || strings.Contains(value, "url(//") ||
 			strings.Contains(value, "javascript:") || strings.Contains(value, "data:") {
-			return fmt.Errorf("the file refers to something outside itself in %q", attribute.Name.Local)
+			return errorprefix.Errorf("bimi: the file refers to something outside itself in %q", attribute.Name.Local)
 		}
 	}
 	return nil

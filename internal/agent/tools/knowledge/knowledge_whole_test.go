@@ -108,7 +108,7 @@ func TestAPageOfWholePassagesFitsAndSaysWhereTheNextStarts(t *testing.T) {
 func TestAReadFillsWhatARunKeepsAndSaysWhereToReadOn(t *testing.T) {
 	run, database, closeDatabase := world(t, "readfills")
 	defer closeDatabase()
-	var documentID string
+	var documentId string
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
 		source, err := tx.PutAgentSource(&models.AgentKnowledgeSource{
 			AgentID: run.agent.ID, Kind: models.SourceArchive, Name: "field notes", Enabled: true,
@@ -124,7 +124,7 @@ func TestAReadFillsWhatARunKeepsAndSaysWhereToReadOn(t *testing.T) {
 		if err != nil {
 			t.Fatalf("PutAgentDocument: %s", err)
 		}
-		documentID = document.ID
+		documentId = document.ID
 		var passages []*models.AgentChunk
 		for number := 0; number < 40; number++ {
 			passages = append(passages, &models.AgentChunk{Text: strings.Repeat("é", 1999), Segmented: true})
@@ -134,7 +134,7 @@ func TestAReadFillsWhatARunKeepsAndSaysWhereToReadOn(t *testing.T) {
 		}
 	})
 	ctx := tools.WithRun(context.Background(), run)
-	result, err := find(t, "knowledge").Run(ctx, &tools.Call{ID: "c1", Arguments: []byte(`{"action":"read","id":"` + documentID + `"}`)})
+	result, err := find(t, "knowledge").Run(ctx, &tools.Call{ID: "c1", Arguments: []byte(`{"action":"read","id":"` + documentId + `"}`)})
 	if err != nil {
 		t.Fatalf("read: %s", err)
 	}

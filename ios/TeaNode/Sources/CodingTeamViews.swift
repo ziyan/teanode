@@ -17,7 +17,7 @@ enum CodingTeamRoute: Hashable {
     case waiting
     /// The questions one after another, of one project or of all, the one
     /// named first.
-    case questions(projectId: String?, firstId: String?)
+    case questions(CodingQuestionRoute, firstId: String?)
     case accounts
     case computers
     case work(projectId: String, teamWorkState: String)
@@ -145,6 +145,25 @@ enum CodingWords {
         return isSoon
             ? date.formatted(.dateTime.weekday(.abbreviated).hour().minute())
             : date.formatted(.dateTime.month(.abbreviated).day().hour().minute())
+    }
+
+    /// What a session gets next, or why it could not be given.
+    static func next(_ assignment: CodingAssignment) -> String {
+        switch assignment.assignmentStatus {
+        case "waiting_for_idle": return String(localized: "Next: \(assignment.workText)")
+        case "waiting_for_handoff":
+            return String(localized: "Next, after a note from \(assignment.sourcePaneName): \(assignment.workText)")
+        default:
+            let words = assignment.assignmentStatus == "retire_failed"
+                ? String(localized: "\(assignment.paneName) could not be closed.")
+                : String(localized: "Could not be given: \(assignment.workText)")
+            return [words, assignment.failureText].filter { !$0.isEmpty }.joined(separator: " · ")
+        }
+    }
+
+    /// A moment gone by, as the rest of the app says it: "2 hours ago".
+    static func ago(_ text: String?) -> String {
+        ServerTime.date(text)?.formatted(.relative(presentation: .named)) ?? ""
     }
 
     static func attention(_ session: CodingTeamSession) -> String {
@@ -373,10 +392,13 @@ struct CodingProgressBar: View {
 /// press opens the session itself.
 struct CodingTeamSessionLink: View {
     let session: CodingTeamSession
+    /// The work it gets next, and what could not be given to it.
+    var assignments: [CodingAssignment] = []
     /// On the list of projects: one line of words, and no place.
     var isShort = false
     /// Opens the session without the chevron of a link, which takes width.
     var onOpen: (() -> Void)?
+    var onNext: (() -> Void)?
     var onGiveWork: (() -> Void)?
     var onHandoff: (() -> Void)?
     var onClearGoal: (() -> Void)?
@@ -390,7 +412,7 @@ struct CodingTeamSessionLink: View {
     private var nameLine: some View {
         Text(verbatim: session.sessionName)
             .font(.headline)
-            .lineLimit(isShort && !dynamicTypeSize.isAccessibilitySize ? 1 : 2)
+            .lineLimit(dynamicTypeSize.isAccessibilitySize ? 5 : isShort ? 1 : 2)
     }
 
     @ViewBuilder private var marks: some View {
@@ -456,7 +478,10 @@ struct CodingTeamSessionLink: View {
             // At the largest text the marks leave the name no room beside them.
             if dynamicTypeSize.isAccessibilitySize {
                 nameLine
-                HStack(alignment: .firstTextBaseline) { marks }
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .firstTextBaseline) { marks }
+                    VStack(alignment: .leading, spacing: 4) { marks }
+                }
             } else {
                 HStack(alignment: .firstTextBaseline) {
                     nameLine
@@ -473,10 +498,16 @@ struct CodingTeamSessionLink: View {
                 Text(MarkdownView.inline(session.openingText))
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
-                    .lineLimit(3)
+                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? 6 : 3)
             }
             if let fraction = session.progressFraction {
                 CodingProgressBar(fraction: fraction, words: session.progressText ?? "")
+            }
+            ForEach(assignments) { assignment in
+                Text(verbatim: CodingWords.next(assignment))
+                    .font(.footnote)
+                    .foregroundStyle(assignment.isFailed ? .orange : .primary)
+                    .lineLimit(assignment.isFailed ? nil : dynamicTypeSize.isAccessibilitySize ? 6 : 2)
             }
             if !session.retiringAssignmentId.isEmpty {
                 Text("Retiring once done").font(.footnote).foregroundStyle(.secondary)
@@ -499,10 +530,13 @@ struct CodingTeamSessionLink: View {
 
     private var hasActions: Bool {
         (session.retiringAssignmentId.isEmpty && (onGiveWork != nil || onHandoff != nil || (!session.isLead && onRetire != nil)))
-            || (!session.goalText.isEmpty && onClearGoal != nil)
+            || (!session.goalText.isEmpty && onClearGoal != nil) || hasNext
     }
 
+    private var hasNext: Bool { onNext != nil && assignments.contains { !$0.isFailed } }
+
     @ViewBuilder private var actions: some View {
+        if let onNext, hasNext { Button("What is next", systemImage: "text.line.first.and.arrowtriangle.forward", action: onNext) }
         if let onGiveWork, session.retiringAssignmentId.isEmpty { Button("Give it work", systemImage: "person.crop.circle.badge.plus", action: onGiveWork) }
         if let onHandoff, session.retiringAssignmentId.isEmpty { Button("Hand off", systemImage: "arrow.left.arrow.right", action: onHandoff) }
         if let onClearGoal, !session.goalText.isEmpty { Button("Clear goal", systemImage: "flag.slash", action: onClearGoal) }
@@ -537,6 +571,7 @@ struct CodingChangeLinks: View {
 /// while it is shown.
 struct CodingTeamDestination: View {
     let route: CodingTeamRoute
+    @Binding var path: NavigationPath
     let model: CodingTeamModel
     @Binding var sheet: CodingTeamSheet?
     @Binding var doneText: String?
@@ -575,8 +610,8 @@ struct CodingTeamDestination: View {
             CodingOtherSessionsScreen(model: model, sheet: $sheet, doneText: $doneText, problemText: $problemText)
         case .waiting:
             CodingWaitingScreen(model: model)
-        case .questions(let projectId, let firstId):
-            CodingQuestionsScreen(projectId: projectId, firstId: firstId, model: model, doneText: $doneText, problemText: $problemText)
+        case .questions(let origin, let firstId):
+            CodingQuestionsScreen(origin: origin, firstId: firstId, path: $path, model: model, doneText: $doneText, problemText: $problemText)
         case .accounts:
             CodingAccountsScreen(model: model)
         case .computers:
@@ -602,7 +637,7 @@ struct CodingWaitingScreen: View {
                 let questions = model.shownQuestions(projectId: nil)
                 if questions.count > 1 {
                     Section {
-                        NavigationLink(value: CodingTeamRoute.questions(projectId: nil, firstId: nil)) {
+                        NavigationLink(value: CodingTeamRoute.questions(.waiting, firstId: nil)) {
                             Text("Go through them one by one")
                         }
                     }
@@ -618,7 +653,7 @@ struct CodingWaitingScreen: View {
                     let shown = model.shownQuestions(projectId: teamProject.id)
                     if !shown.isEmpty || teamProject.laterQuestionCount > 0 {
                         Section {
-                            CodingQuestionLinks(questions: shown, projectId: nil)
+                            CodingQuestionLinks(questions: shown, origin: .waiting)
                             if shown.isEmpty {
                                 Text("\(teamProject.laterQuestionCount) held back")
                                     .foregroundStyle(.secondary)
@@ -664,12 +699,11 @@ struct CodingLaterText: View {
 /// question with its answers.
 struct CodingQuestionLinks: View {
     let questions: [CodingProjectQuestion]
-    /// The project the answering stays in; nil goes on with every project's.
-    let projectId: String?
+    let origin: CodingQuestionRoute
 
     var body: some View {
         ForEach(questions) { question in
-            NavigationLink(value: CodingTeamRoute.questions(projectId: projectId, firstId: question.id)) {
+            NavigationLink(value: CodingTeamRoute.questions(origin, firstId: question.id)) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(MarkdownView.inline(question.question.questionText))
                         .lineLimit(3)
@@ -711,26 +745,30 @@ struct CodingScreenQuestionLink: View {
 /// offered as rows, an answer in the person's own words, and later. The next
 /// one follows an answer; after the last the screen closes.
 struct CodingQuestionsScreen: View {
-    let projectId: String?
+    let origin: CodingQuestionRoute
+    @Binding var path: NavigationPath
     let model: CodingTeamModel
     @Binding var doneText: String?
     @Binding var problemText: String?
     @Environment(AppModel.self) private var app
-    @Environment(\.dismiss) private var dismiss
+    @State private var isVisible = false
     @State private var shownId: String?
     @State private var replyText = ""
     @State private var isBusy = false
     @State private var answeredCount = 0
 
-    init(projectId: String?, firstId: String?, model: CodingTeamModel, doneText: Binding<String?>, problemText: Binding<String?>) {
-        self.projectId = projectId
+    init(origin: CodingQuestionRoute, firstId: String?, path: Binding<NavigationPath>, model: CodingTeamModel,
+        doneText: Binding<String?>, problemText: Binding<String?>)
+    {
+        self.origin = origin
+        _path = path
         self.model = model
         _doneText = doneText
         _problemText = problemText
         _shownId = State(initialValue: firstId)
     }
 
-    private var questions: [CodingProjectQuestion] { model.shownQuestions(projectId: projectId) }
+    private var questions: [CodingProjectQuestion] { model.shownQuestions(projectId: origin.projectId) }
     private var shown: CodingProjectQuestion? { questions.first { $0.id == shownId } ?? questions.first }
 
     var body: some View {
@@ -745,6 +783,8 @@ struct CodingQuestionsScreen: View {
                 ContentUnavailableView("All answered", systemImage: "checkmark.circle", description: Text("Nothing waits on you."))
             }
         }
+        .onAppear { isVisible = true }
+        .onDisappear { isVisible = false }
         .sensoryFeedback(.success, trigger: answeredCount)
     }
 
@@ -765,7 +805,7 @@ struct CodingQuestionsScreen: View {
                     verbatim: [
                         shown.questionLabel, shown.projectName,
                         [question.askerName, question.askerComputerName].filter { !$0.isEmpty }.joined(separator: ", "),
-                        CodingWords.moment(question.createdAt),
+                        CodingWords.ago(question.createdAt),
                     ].filter { !$0.isEmpty }.joined(separator: " · ")
                 )
                 .font(.footnote)
@@ -825,6 +865,7 @@ struct CodingQuestionsScreen: View {
 
     /// Runs what deals with the question, then shows the next one.
     private func run(_ shown: CodingProjectQuestion, isPostponed: Bool = false, _ operation: () async throws -> Void) async {
+        let submittedPath = path
         isBusy = true
         defer { isBusy = false }
         do {
@@ -832,11 +873,13 @@ struct CodingQuestionsScreen: View {
             if isPostponed { model.postponeQuestion(id: shown.id) }
             else { model.doneQuestionIds.insert(shown.id) }
             shownId = nil
-            await model.load()
-            if questions.isEmpty { dismiss() }
+            let pages = origin.pagesToRemove(
+                isCurrent: isVisible && path == submittedPath, hasMoreQuestions: !questions.isEmpty,
+                hasAskingSessions: model.team?.askingSessions.isEmpty == false, laterQuestionCount: model.team?.laterQuestionCount ?? 0)
+            if pages > 0 { path.removeLast(min(pages, path.count)) }
+            Task { await model.load() }
         } catch {
             problemText = app.describe(error)
-            await model.load()
         }
     }
 }

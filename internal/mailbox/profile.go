@@ -8,6 +8,8 @@ import (
 	"net"
 	"strconv"
 	"strings"
+
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // SetupProfile is what an iPhone or a Mac needs to read a mailbox in its own
@@ -58,13 +60,13 @@ type SetupProfile struct {
 // device installs.
 func (self *SetupProfile) Plist() ([]byte, error) {
 	if self.Address == "" || self.Password == "" || (!self.IsSyncOnly && (self.IMAPHost == "" || self.SubmissionHost == "")) {
-		return nil, fmt.Errorf("a setup profile needs an address, a password and the mail hosts")
+		return nil, errorprefix.Errorf("mailbox: a setup profile needs an address, a password and the mail hosts")
 	}
 	if self.Identifier == "" {
-		return nil, fmt.Errorf("a setup profile needs an identifier")
+		return nil, errorprefix.Errorf("mailbox: a setup profile needs an identifier")
 	}
 	if (self.DAVUsername == "") != (self.DAVPassword == "") {
-		return nil, fmt.Errorf("collection sync needs both its username and password")
+		return nil, errorprefix.Errorf("mailbox: collection sync needs both its username and password")
 	}
 	davUsername, davPassword := self.DAVUsername, self.DAVPassword
 	if davUsername == "" {
@@ -78,7 +80,7 @@ func (self *SetupProfile) Plist() ([]byte, error) {
 		{"PayloadType", "com.apple.mail.managed"},
 		{"PayloadVersion", 1},
 		{"PayloadIdentifier", self.Identifier + ".mail"},
-		{"PayloadUUID", newUUID()},
+		{"PayloadUUID", newUuid()},
 		{"PayloadDisplayName", "Mail: " + self.Address},
 		{"EmailAccountDescription", name},
 		{"EmailAccountName", name},
@@ -106,7 +108,7 @@ func (self *SetupProfile) Plist() ([]byte, error) {
 				{"PayloadType", "com.apple.caldav.account"},
 				{"PayloadVersion", 1},
 				{"PayloadIdentifier", self.Identifier + ".calendar"},
-				{"PayloadUUID", newUUID()},
+				{"PayloadUUID", newUuid()},
 				{"PayloadDisplayName", "Calendar: " + self.Address},
 				{"CalDAVAccountDescription", name},
 				{"CalDAVHostName", host},
@@ -120,7 +122,7 @@ func (self *SetupProfile) Plist() ([]byte, error) {
 				{"PayloadType", "com.apple.carddav.account"},
 				{"PayloadVersion", 1},
 				{"PayloadIdentifier", self.Identifier + ".contacts"},
-				{"PayloadUUID", newUUID()},
+				{"PayloadUUID", newUuid()},
 				{"PayloadDisplayName", "Contacts: " + self.Address},
 				{"CardDAVAccountDescription", name},
 				{"CardDAVHostName", host},
@@ -148,7 +150,7 @@ func (self *SetupProfile) Plist() ([]byte, error) {
 	}
 	payloads = filtered
 	if len(payloads) == 0 {
-		return nil, fmt.Errorf("a setup profile needs at least one enabled service")
+		return nil, errorprefix.Errorf("mailbox: a setup profile needs at least one enabled service")
 	}
 	description := "Adds " + self.Address + " to Mail"
 	if self.IsSyncOnly {
@@ -164,7 +166,7 @@ func (self *SetupProfile) Plist() ([]byte, error) {
 		{"PayloadType", "Configuration"},
 		{"PayloadVersion", 1},
 		{"PayloadIdentifier", self.Identifier},
-		{"PayloadUUID", newUUID()},
+		{"PayloadUUID", newUuid()},
 		{"PayloadDisplayName", "TeaNode: " + self.Address},
 		{"PayloadDescription", description + "."},
 		{"PayloadOrganization", "TeaNode"},
@@ -229,7 +231,7 @@ func writePlistValue(written *bytes.Buffer, value any, depth int) error {
 			written.WriteString(indent + "<false/>\n")
 		}
 	default:
-		return fmt.Errorf("a setup profile cannot hold a %T", value)
+		return errorprefix.Errorf("mailbox: a setup profile cannot hold a %T", value)
 	}
 	return nil
 }
@@ -248,8 +250,8 @@ func splitHostPort(authority string, fallback int) (string, int) {
 	return host, number
 }
 
-// newUUID is a random version 4 UUID, which every payload needs.
-func newUUID() string {
+// newUuid is a random version 4 UUID, which every payload needs.
+func newUuid() string {
 	var random [16]byte
 	_, _ = rand.Read(random[:])
 	random[6] = random[6]&0x0f | 0x40

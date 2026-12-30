@@ -4,6 +4,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/ziyan/teanode/internal/models/calendarfile"
 )
 
 // Free-busy is the question "when is this person busy", answered without
@@ -21,27 +23,12 @@ import (
 // somebody arranging a meeting will believe it and pick another time for
 // nothing.
 
-// IsPrivateClass reports whether an event's CLASS marks it as one its owner
-// wants nobody else to read: PRIVATE, or CONFIDENTIAL, which calendar programs
-// use for the same intent.
-//
-// Beside the four judgments of what makes somebody busy, because it is the
-// fifth thing the owner says about an event that decides what others are told,
-// and it is decided the same way for every door: a private event is busy to
-// everybody else whatever the level it was shared at. It changes nothing about
-// the owner's own free-busy, which is why it is not a reason to be left out
-// of MakesBusy.
-func IsPrivateClass(class string) bool {
-	switch strings.ToUpper(strings.TrimSpace(class)) {
-	case "PRIVATE", "CONFIDENTIAL":
-		return true
-	}
-	return false
-}
+// IsPrivateFile checks the stored file before an editor changes it.
+func IsPrivateFile(data string) bool { return calendarfile.IsPrivateFile(data) }
 
 // IsPrivate reports whether the owner marked an event private.
 func IsPrivate(parsed *Parsed) bool {
-	return parsed != nil && IsPrivateClass(parsed.Class)
+	return parsed != nil && calendarfile.IsPrivateClass(parsed.Class)
 }
 
 // Period is a stretch of time somebody is busy.
@@ -179,7 +166,7 @@ func WriteFreeBusy(periods []Period, from, until time.Time) []byte {
 	var written strings.Builder
 	written.WriteString("BEGIN:VCALENDAR\r\n")
 	written.WriteString("VERSION:2.0\r\n")
-	written.WriteString("PRODID:" + productID + "\r\n")
+	written.WriteString("PRODID:" + productId + "\r\n")
 	written.WriteString("BEGIN:VFREEBUSY\r\n")
 	written.WriteString("DTSTAMP:" + momentText(time.Now()) + "\r\n")
 	written.WriteString("DTSTART:" + momentText(from) + "\r\n")
@@ -194,7 +181,7 @@ func WriteFreeBusy(periods []Period, from, until time.Time) []byte {
 	}
 	written.WriteString("END:VFREEBUSY\r\n")
 	written.WriteString("END:VCALENDAR\r\n")
-	return fold([]byte(written.String()))
+	return calendarfile.Fold([]byte(written.String()))
 }
 
 // momentText writes a time the way the format wants it, in UTC. Named like

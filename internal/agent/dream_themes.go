@@ -8,6 +8,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // The bounds of the theme phase.
@@ -178,7 +179,7 @@ func (self *Agent) dreamThemes(ctx context.Context, run *Run, record *models.Age
 	// level-one groups, then the themes of themes over them, then the
 	// parts, largest first, each only once the theme it is a part of has
 	// a page to stand under.
-	canName := func() bool { return ctx.Err() == nil && budget.left() }
+	canName := func() bool { return ctx.Err() == nil && budget.Left() }
 	for _, group := range levelOneGroups {
 		if group.plan != nil {
 			continue
@@ -588,7 +589,7 @@ func keepTheme(tx db.Transaction, agentId string, record *models.AgentDream, pla
 		return err
 	}
 	if page == nil {
-		return fmt.Errorf("the theme %q is gone", plan.known.page.Path)
+		return errorprefix.Errorf("agent: the theme %q is gone", plan.known.page.Path)
 	}
 	if page.Dormant {
 		if err := setThemeDormant(tx, agentId, page, false); err != nil {
@@ -681,7 +682,7 @@ func freeThemePath(tx db.Transaction, agentId, parentPath, name string) (string,
 			return path, nil
 		}
 	}
-	return "", fmt.Errorf("no free path for a theme called %q under %s", name, parentPath)
+	return "", errorprefix.Errorf("agent: no free path for a theme called %q under %s", name, parentPath)
 }
 
 // setThemeDormant wakes a theme's page or puts it to sleep, from the page

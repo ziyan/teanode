@@ -2,13 +2,13 @@ package tools
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"testing"
 
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 type recordingEvidenceTestRun struct {
@@ -27,7 +27,7 @@ func (self *recordingEvidenceTestRun) GuardRecordingEvidence() bool { return sel
 type failedRecordingEvidenceDatabase struct{ db.Database }
 
 func (self *failedRecordingEvidenceDatabase) TransactionContext(context.Context, func(db.Transaction) error) error {
-	return errors.New("synthetic provenance read failure")
+	return errorprefix.New("tools: synthetic provenance read failure")
 }
 
 func TestRecordingEvidenceProvenanceFailureIsClosedWithoutChangingHumanReads(test *testing.T) {

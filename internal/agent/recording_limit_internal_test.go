@@ -16,6 +16,7 @@ import (
 	"github.com/ziyan/teanode/internal/llm"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/storage"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // refusingProvider is an OpenAI-shaped server that answers every request with
@@ -55,7 +56,7 @@ func TestRecordingChunkRefusedForWantOfAllowanceIsSentAgain(test *testing.T) {
 		name    string
 		refusal error
 	}{
-		{name: "limit", refusal: &llm.LimitError{Provider: "fixture", Until: time.Now().Add(time.Hour), Err: errors.New("out of allowance")}},
+		{name: "limit", refusal: &llm.LimitError{Provider: "fixture", Until: time.Now().Add(time.Hour), Err: errorprefix.New("agent: out of allowance")}},
 		{name: "too many requests", refusal: &llm.APIError{Status: http.StatusTooManyRequests, Message: "slow down"}},
 		{name: "payment required", refusal: &llm.APIError{Status: http.StatusPaymentRequired, Message: "pay up"}},
 	} {
@@ -140,13 +141,13 @@ func TestRecordingChunkRefusedForWantOfAllowanceIsSentAgain(test *testing.T) {
 			})
 			transcriptRun.DerivedDurationMS = 1000
 			transcriptRun.RecordingProcessingState = models.RecordingProcessingTranscribing
-			worker := &Agent{settings: &Settings{Database: database, Storage: files, Configuration: func() *config.Configuration { return configuration }}}
+			worker := New(&Settings{Database: database, Storage: files, Configuration: func() *config.Configuration { return configuration }})
 			run := &Run{Job: job, Agent: assistant, Owner: owner, settings: worker.settings}
 			provider := &refusedTranscriber{refusal: testCase.refusal}
 			selection := &llm.TranscriptionSelection{Transcriber: provider, Name: "fixture:speaker-model", Model: "speaker-model", Capabilities: provider.TranscriptionCapabilities("speaker-model")}
 			streamFiles := files.(storage.StreamFiles)
 
-			shouldContinue, err := worker.transcribeRecordingChunk(test.Context(), run, transcriptRun, selection, streamFiles, chunk, "", &models.RecordingMedia{})
+			shouldContinue, err := worker.Recordings().TranscribeChunk(test.Context(), worker.recordingRun(run), transcriptRun, selection, streamFiles, chunk, "", &models.RecordingMedia{})
 			if shouldContinue || err == nil {
 				test.Fatal("a refused request was taken for a transcript", err)
 			}
@@ -171,14 +172,14 @@ func TestRecordingChunkRefusedForWantOfAllowanceIsSentAgain(test *testing.T) {
 			// An account out of credit is probed again and again: six more
 			// refusals, seven in all, do not use up the chunk's six tries.
 			for refusalIndex := 1; refusalIndex < 7; refusalIndex++ {
-				if shouldContinue, err = worker.transcribeRecordingChunk(test.Context(), run, transcriptRun, selection, streamFiles, chunk, "", &models.RecordingMedia{}); shouldContinue || err == nil || errors.Is(err, db.ErrTooMuchAsked) {
+				if shouldContinue, err = worker.Recordings().TranscribeChunk(test.Context(), worker.recordingRun(run), transcriptRun, selection, streamFiles, chunk, "", &models.RecordingMedia{}); shouldContinue || err == nil || errors.Is(err, db.ErrTooMuchAsked) {
 					test.Fatalf("refusal %d was not taken as a refusal: %v", refusalIndex+1, err)
 				}
 			}
 
 			// The next run of the job sends the chunk again, as attempt eight.
 			provider.refusal = nil
-			shouldContinue, err = worker.transcribeRecordingChunk(test.Context(), run, transcriptRun, selection, streamFiles, chunk, "", &models.RecordingMedia{})
+			shouldContinue, err = worker.Recordings().TranscribeChunk(test.Context(), worker.recordingRun(run), transcriptRun, selection, streamFiles, chunk, "", &models.RecordingMedia{})
 			if err != nil || !shouldContinue || provider.callCount != 8 {
 				test.Fatal("the chunk was not transcribed after the refusal", shouldContinue, err, provider.callCount)
 			}
@@ -207,6 +208,7 @@ func TestRecordingTermsDefersToTheResetWhenTheProviderIsOutOfAllowance(test *tes
 	}
 	fixture.worker.settings.Configuration = func() *config.Configuration { return configuration }
 	fixture.worker.settings.Registry = registry
+	fixture.worker.registerRecordingJobs()
 
 	var job *models.AgentJob
 	dbtest.RunTransactionOn(test, fixture.database, func(transaction db.Transaction) {
@@ -227,7 +229,7 @@ func TestRecordingTermsDefersToTheResetWhenTheProviderIsOutOfAllowance(test *tes
 		test.Fatal("the terms job was not queued")
 	}
 	before := time.Now()
-	err = fixture.worker.runRecordingTerms(context.Background(), &Run{Job: job, Agent: fixture.assistant, Owner: fixture.owner, Now: time.Now(), settings: fixture.worker.settings})
+	err = fixture.worker.handlerFor(models.AgentJobRecordingTerms)(context.Background(), &Run{Job: job, Agent: fixture.assistant, Owner: fixture.owner, Now: time.Now(), settings: fixture.worker.settings})
 	limit, isLimit := llm.LimitOf(err)
 	if !isLimit {
 		test.Fatalf("the refusal was swallowed instead of deferring the job: %v", err)

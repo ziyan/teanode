@@ -90,69 +90,69 @@ func TestServeAnswersTheAgentInsideWhatWasAllowed(t *testing.T) {
 	answer := ask(1, "shell", ShellArguments{Command: "echo hi; echo oops >&2; exit 3"})
 	var ran ShellResult
 	_ = json.Unmarshal(answer.Data, &ran)
-	if !answer.OK || ran.Stdout != "hi\n" || ran.Stderr != "oops\n" || ran.ExitCode != 3 {
+	if !answer.IsSuccessful || ran.Stdout != "hi\n" || ran.Stderr != "oops\n" || ran.ExitCode != 3 {
 		t.Fatalf("shell %+v %+v", answer, ran)
 	}
-	if answer := ask(2, "shell", ShellArguments{Command: "   "}); answer.OK || answer.Error != "there is no command" {
+	if answer := ask(2, "shell", ShellArguments{Command: "   "}); answer.IsSuccessful || answer.Error != "there is no command" {
 		t.Fatalf("an empty command is said: %+v", answer)
 	}
-	if answer := ask(19, "scan", ScanArguments{Root: root, Format: FormatRecords, KnownID: "missing-pass"}); answer.OK || answer.Error != KnownMissingWireText {
+	if answer := ask(19, "scan", ScanArguments{Root: root, Format: FormatRecords, KnownID: "missing-pass"}); answer.IsSuccessful || answer.Error != KnownMissingWireText {
 		t.Fatalf("the known-hashes reply changed on the wire: %+v", answer)
 	}
-	if answer := ask(3, "shell", ShellArguments{Command: "sleep 5", Timeout: 1}); !answer.OK || !strings.Contains(string(answer.Data), `"timedOut":true`) {
+	if answer := ask(3, "shell", ShellArguments{Command: "sleep 5", Timeout: 1}); !answer.IsSuccessful || !strings.Contains(string(answer.Data), `"timedOut":true`) {
 		t.Fatalf("a long command is stopped: %+v", answer)
 	}
 	answer = ask(4, "filesystem", FilesystemArguments{Action: "list", Path: "."})
-	if !answer.OK || !strings.Contains(string(answer.Data), `"name":"notes.txt"`) {
+	if !answer.IsSuccessful || !strings.Contains(string(answer.Data), `"name":"notes.txt"`) {
 		t.Fatalf("list %+v", answer)
 	}
 	answer = ask(5, "filesystem", FilesystemArguments{Action: "read", Path: "~/notes.txt", Offset: 1, Limit: 1})
-	if !answer.OK || !strings.Contains(string(answer.Data), `"content":"second"`) || !strings.Contains(string(answer.Data), `"more":true`) {
+	if !answer.IsSuccessful || !strings.Contains(string(answer.Data), `"content":"second"`) || !strings.Contains(string(answer.Data), `"more":true`) {
 		t.Fatalf("read %+v", answer)
 	}
-	if answer := ask(6, "filesystem", FilesystemArguments{Action: "info", Path: "/"}); !answer.OK || !strings.Contains(string(answer.Data), `"kind":"directory"`) {
+	if answer := ask(6, "filesystem", FilesystemArguments{Action: "info", Path: "/"}); !answer.IsSuccessful || !strings.Contains(string(answer.Data), `"kind":"directory"`) {
 		t.Fatalf("anywhere on the machine, as the person: %+v", answer)
 	}
-	if answer := ask(7, "filesystem", FilesystemArguments{Action: "write", Path: "made/later.txt", Content: "x"}); !answer.OK {
+	if answer := ask(7, "filesystem", FilesystemArguments{Action: "write", Path: "made/later.txt", Content: "x"}); !answer.IsSuccessful {
 		t.Fatalf("a write makes the directories on the way: %+v", answer)
 	}
-	if answer := ask(8, "filesystem", FilesystemArguments{Action: "append", Path: "made/later.txt", Content: "yz\n"}); !answer.OK {
+	if answer := ask(8, "filesystem", FilesystemArguments{Action: "append", Path: "made/later.txt", Content: "yz\n"}); !answer.IsSuccessful {
 		t.Fatalf("append %+v", answer)
 	}
-	if answer := ask(9, "filesystem", FilesystemArguments{Action: "edit", Path: "made/later.txt", Find: "xyz", Replace: "abc"}); !answer.OK || !strings.Contains(string(answer.Data), `"replaced":1`) {
+	if answer := ask(9, "filesystem", FilesystemArguments{Action: "edit", Path: "made/later.txt", Find: "xyz", Replace: "abc"}); !answer.IsSuccessful || !strings.Contains(string(answer.Data), `"replaced":1`) {
 		t.Fatalf("edit %+v", answer)
 	}
-	if answer := ask(17, "filesystem", FilesystemArguments{Action: "edit", Path: "notes.txt", Find: "nowhere"}); answer.OK || !strings.Contains(answer.Error, "does not contain") {
+	if answer := ask(17, "filesystem", FilesystemArguments{Action: "edit", Path: "notes.txt", Find: "nowhere"}); answer.IsSuccessful || !strings.Contains(answer.Error, "does not contain") {
 		t.Fatalf("an edit of text that is not there changes nothing: %+v", answer)
 	}
-	if answer := ask(18, "filesystem", FilesystemArguments{Action: "edit", Path: "notes.txt", Find: "d", Replace: "D"}); answer.OK || !strings.Contains(answer.Error, "times") {
+	if answer := ask(18, "filesystem", FilesystemArguments{Action: "edit", Path: "notes.txt", Find: "d", Replace: "D"}); answer.IsSuccessful || !strings.Contains(answer.Error, "times") {
 		t.Fatalf("an ambiguous edit changes nothing: %+v", answer)
 	}
-	if answer := ask(19, "filesystem", FilesystemArguments{Action: "edit", Path: "notes.txt", Find: "d", Replace: "D", All: true}); !answer.OK || !strings.Contains(string(answer.Data), `"replaced":2`) {
+	if answer := ask(19, "filesystem", FilesystemArguments{Action: "edit", Path: "notes.txt", Find: "d", Replace: "D", All: true}); !answer.IsSuccessful || !strings.Contains(string(answer.Data), `"replaced":2`) {
 		t.Fatalf("all replaces every one: %+v", answer)
 	}
-	if answer := ask(20, "filesystem", FilesystemArguments{Action: "copy", Path: "made/later.txt", Destination: "copies/later.txt"}); !answer.OK {
+	if answer := ask(20, "filesystem", FilesystemArguments{Action: "copy", Path: "made/later.txt", Destination: "copies/later.txt"}); !answer.IsSuccessful {
 		t.Fatalf("copy %+v", answer)
 	}
 	if content, err := os.ReadFile(filepath.Join(root, "copies", "later.txt")); err != nil || string(content) != "abc\n" {
 		t.Fatalf("the copy carries the edited content: %q %v", content, err)
 	}
-	if answer := ask(10, "filesystem", FilesystemArguments{Action: "search", Path: ".", Pattern: "*.txt"}); !answer.OK || !strings.Contains(string(answer.Data), "later.txt") || !strings.Contains(string(answer.Data), "notes.txt") {
+	if answer := ask(10, "filesystem", FilesystemArguments{Action: "search", Path: ".", Pattern: "*.txt"}); !answer.IsSuccessful || !strings.Contains(string(answer.Data), "later.txt") || !strings.Contains(string(answer.Data), "notes.txt") {
 		t.Fatalf("search %+v", answer)
 	}
-	if answer := ask(15, "filesystem", FilesystemArguments{Action: "grep", Path: ".", Pattern: "sec.n[dD]|^abc$"}); !answer.OK || !strings.Contains(string(answer.Data), `"line":2,"text":"seconD"`) || !strings.Contains(string(answer.Data), "later.txt") {
+	if answer := ask(15, "filesystem", FilesystemArguments{Action: "grep", Path: ".", Pattern: "sec.n[dD]|^abc$"}); !answer.IsSuccessful || !strings.Contains(string(answer.Data), `"line":2,"text":"seconD"`) || !strings.Contains(string(answer.Data), "later.txt") {
 		t.Fatalf("grep %+v", answer)
 	}
-	if answer := ask(16, "filesystem", FilesystemArguments{Action: "grep", Path: "notes.txt", Pattern: "("}); answer.OK || !strings.Contains(answer.Error, "regular expression") {
+	if answer := ask(16, "filesystem", FilesystemArguments{Action: "grep", Path: "notes.txt", Pattern: "("}); answer.IsSuccessful || !strings.Contains(answer.Error, "regular expression") {
 		t.Fatalf("a bad pattern is said: %+v", answer)
 	}
-	if answer := ask(11, "filesystem", FilesystemArguments{Action: "move", Path: "made/later.txt", Destination: "moved.txt"}); !answer.OK {
+	if answer := ask(11, "filesystem", FilesystemArguments{Action: "move", Path: "made/later.txt", Destination: "moved.txt"}); !answer.IsSuccessful {
 		t.Fatalf("move %+v", answer)
 	}
-	if answer := ask(13, "filesystem", FilesystemArguments{Action: "delete", Path: "moved.txt"}); !answer.OK {
+	if answer := ask(13, "filesystem", FilesystemArguments{Action: "delete", Path: "moved.txt"}); !answer.IsSuccessful {
 		t.Fatalf("delete %+v", answer)
 	}
-	if answer := ask(14, "burn", nil); answer.OK || !strings.Contains(answer.Error, "not something") {
+	if answer := ask(14, "burn", nil); answer.IsSuccessful || !strings.Contains(answer.Error, "not something") {
 		t.Fatalf("an unknown action: %+v", answer)
 	}
 	cancel()

@@ -5,7 +5,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import com.teanode.kit.finance.isMatched
 import com.teanode.kit.asReasonSentence
-import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.Icon
 import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material.icons.outlined.Warning
@@ -47,6 +46,8 @@ import com.teanode.app.shopping.readPendingFile
 import com.teanode.app.ui.components.LocalSnackbar
 import com.teanode.app.ui.components.TeaNodeScreen
 import com.teanode.app.ui.components.TeaNodeSectionHeader
+import com.teanode.app.ui.theme.warningColor
+import com.teanode.app.ui.theme.warningTextColor
 import com.teanode.kit.finance.FinanceEntryKinds
 import com.teanode.kit.finance.FinanceEntryProblem
 import com.teanode.kit.finance.FinanceMoney
@@ -326,8 +327,8 @@ private fun ReceiptPreviewSections(preview: ReceiptEntryPreview, currencyCode: S
         }
     } else {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Icon(Icons.Outlined.Warning, null, tint = Color(0xFFEF6C00))
-            Text(stringResource(R.string.finance_tax_lines_off_by, FinanceMoney.shown(preview.checkDifferenceAmount, currencyCode)), color = Color(0xFFEF6C00))
+            Icon(Icons.Outlined.Warning, null, tint = warningColor)
+            Text(stringResource(R.string.finance_tax_lines_off_by, FinanceMoney.shown(preview.checkDifferenceAmount, currencyCode)), color = MaterialTheme.colorScheme.warningTextColor)
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.finance_entry_accept_unbalanced), Modifier.weight(1f)); Switch(isUnbalancedAccepted, onAcceptedChange)

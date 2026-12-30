@@ -6,7 +6,6 @@ import (
 	"compress/gzip"
 	"context"
 	"encoding/base64"
-	"fmt"
 	"io"
 	"mime"
 	"net"
@@ -19,6 +18,7 @@ import (
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/util/deferutil"
 	"github.com/ziyan/teanode/internal/util/dmarc"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 	"github.com/ziyan/teanode/internal/util/geoip"
 	"github.com/ziyan/teanode/internal/util/mailparse"
 	"github.com/ziyan/teanode/internal/util/security"
@@ -249,11 +249,11 @@ func (self *exchange) decodeDmarcFeedbacks(headers []string, body []byte) ([]*dm
 	// whether there is room for another.
 	kept := func(feedback *dmarc.Feedback) error {
 		if len(feedbacks) >= maximumReportsPerMessage {
-			return fmt.Errorf("the message carries more than %d reports", maximumReportsPerMessage)
+			return errorprefix.Errorf("mx: the message carries more than %d reports", maximumReportsPerMessage)
 		}
 		records += len(feedback.Records)
 		if records > maximumRecordsPerMessage {
-			return fmt.Errorf("the message carries more than %d records", maximumRecordsPerMessage)
+			return errorprefix.Errorf("mx: the message carries more than %d records", maximumRecordsPerMessage)
 		}
 		feedbacks = append(feedbacks, feedback)
 		return nil

@@ -14,17 +14,17 @@ import (
 	"github.com/ziyan/teanode/internal/api"
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
-	"github.com/ziyan/teanode/internal/health"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/util/errorprefix"
 	"github.com/ziyan/teanode/internal/util/graphapi"
+	"github.com/ziyan/teanode/internal/util/health"
 )
 
 // A person's Apple Health data, copied from their phone to their own server:
 // the readings (samples), each day's summary of a kind of reading, the paths
 // of workouts, and the facts about the person that HealthKit keeps once. What
 // each kind of data is called and which group of the Health app it is in is
-// internal/health.
+// internal/util/health.
 //
 // Every operation here is about one person's own records, except that
 // ListHealthTypes and ReadHealthSummary can read what somebody shared with
@@ -510,7 +510,7 @@ const (
 	// healthSamplesMost and the rest bound one batch. A phone that has more
 	// sends it in several.
 	healthSamplesMost         = 1000
-	healthDeletedIDsMost      = 2000
+	healthDeletedIdsMost      = 2000
 	healthDaySummariesMost    = 1000
 	healthRoutesMost          = 5
 	healthCharacteristicsMost = 20
@@ -540,7 +540,7 @@ const (
 
 	// healthSampleIDLongest and healthCharacteristicValueLongest are the
 	// widths of their columns.
-	healthSampleIDLongest            = 64
+	healthSampleIdLongest            = 64
 	healthCharacteristicValueLongest = 64
 	healthSampleCountMostPerDay      = 10_000_000
 	healthEarliestYear               = 1900
@@ -1224,7 +1224,7 @@ func healthInstantProblem(instant time.Time, latest time.Time) string {
 // healthJSONObjectProblem says what is wrong with text that must be a JSON
 // object of at most so many bytes, or empty. Empty text is fine: it is an
 // object with nothing in it.
-func healthJSONObjectProblem(text string, mostBytes int) string {
+func healthJsonObjectProblem(text string, mostBytes int) string {
 	if strings.TrimSpace(text) == "" {
 		return ""
 	}
@@ -1295,8 +1295,8 @@ func validateHealthReport(arguments ReportHealthArguments, now time.Time) error 
 	switch {
 	case len(arguments.Samples) > healthSamplesMost:
 		return invalid("send at most %d samples at a time", healthSamplesMost)
-	case len(arguments.DeletedHealthSampleIDs) > healthDeletedIDsMost:
-		return invalid("send at most %d deleted sample identifiers at a time", healthDeletedIDsMost)
+	case len(arguments.DeletedHealthSampleIDs) > healthDeletedIdsMost:
+		return invalid("send at most %d deleted sample identifiers at a time", healthDeletedIdsMost)
 	case len(arguments.DaySummaries) > healthDaySummariesMost:
 		return invalid("send at most %d day summaries at a time", healthDaySummariesMost)
 	case len(arguments.Routes) > healthRoutesMost:
@@ -1307,8 +1307,8 @@ func validateHealthReport(arguments ReportHealthArguments, now time.Time) error 
 	latest := now.Add(reportFutureMost)
 	for index, sample := range arguments.Samples {
 		switch {
-		case !isHealthIdentifierText(sample.HealthSampleID, healthSampleIDLongest):
-			return invalid("samples[%d] needs a healthSampleId of 1 to %d characters with no spaces", index, healthSampleIDLongest)
+		case !isHealthIdentifierText(sample.HealthSampleID, healthSampleIdLongest):
+			return invalid("samples[%d] needs a healthSampleId of 1 to %d characters with no spaces", index, healthSampleIdLongest)
 		case !health.IsValidIdentifier(sample.HealthType):
 			return invalid("samples[%d] needs a healthType of 1 to %d letters and digits, such as stepCount", index, health.IdentifierLongest)
 		case healthInstantProblem(sample.StartedAt, latest) != "":
@@ -1325,13 +1325,13 @@ func validateHealthReport(arguments ReportHealthArguments, now time.Time) error 
 			return invalid("samples[%d] has a quantityUnit that is not a unit such as count/min or ml/(kg*min)", index)
 		case strings.ContainsRune(sample.QuantityUnit+sample.WorkoutActivityType+sample.SourceName+sample.SourceBundleID+sample.DeviceName, 0):
 			return invalid("samples[%d] holds a null character", index)
-		case healthJSONObjectProblem(sample.SampleMetadataJSON, healthMetadataMostBytes) != "":
-			return invalid("samples[%d] sampleMetadataJson %s", index, healthJSONObjectProblem(sample.SampleMetadataJSON, healthMetadataMostBytes))
+		case healthJsonObjectProblem(sample.SampleMetadataJSON, healthMetadataMostBytes) != "":
+			return invalid("samples[%d] sampleMetadataJson %s", index, healthJsonObjectProblem(sample.SampleMetadataJSON, healthMetadataMostBytes))
 		}
 	}
 	for index, healthSampleId := range arguments.DeletedHealthSampleIDs {
-		if !isHealthIdentifierText(healthSampleId, healthSampleIDLongest) {
-			return invalid("deletedHealthSampleIds[%d] needs a healthSampleId of 1 to %d characters with no spaces", index, healthSampleIDLongest)
+		if !isHealthIdentifierText(healthSampleId, healthSampleIdLongest) {
+			return invalid("deletedHealthSampleIds[%d] needs a healthSampleId of 1 to %d characters with no spaces", index, healthSampleIdLongest)
 		}
 	}
 	latestDay := now.Add(healthSummaryDayFutureMost)
@@ -1358,7 +1358,7 @@ func validateHealthReport(arguments ReportHealthArguments, now time.Time) error 
 		case summary.WorkedOutAt != nil && healthInstantProblem(*summary.WorkedOutAt, latest) != "":
 			return invalid("daySummaries[%d] workedOutAt %s", index, healthInstantProblem(*summary.WorkedOutAt, latest))
 		}
-		if problem := healthJSONObjectProblem(summary.CategorySecondsJSON, healthCategorySecondsMostBytes); problem != "" {
+		if problem := healthJsonObjectProblem(summary.CategorySecondsJSON, healthCategorySecondsMostBytes); problem != "" {
 			return invalid("daySummaries[%d] categorySecondsJson %s", index, problem)
 		}
 		if strings.TrimSpace(summary.CategorySecondsJSON) != "" {
@@ -1374,7 +1374,7 @@ func validateHealthReport(arguments ReportHealthArguments, now time.Time) error 
 		}
 	}
 	for index, route := range arguments.Routes {
-		if !isHealthIdentifierText(route.HealthSampleID, healthSampleIDLongest) {
+		if !isHealthIdentifierText(route.HealthSampleID, healthSampleIdLongest) {
 			return invalid("routes[%d] needs the healthSampleId of its workout", index)
 		}
 		if len(route.RoutePoints) > healthRoutePointsMost {

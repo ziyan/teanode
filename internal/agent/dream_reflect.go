@@ -108,7 +108,7 @@ type retiredReflection struct {
 // replaces are superseded, not deleted, so what the night used to think
 // can still be read.
 func (self *Agent) dreamReflect(ctx context.Context, run *Run, record *models.AgentDream, budget *dreamBudget) {
-	if !budget.left() {
+	if !budget.Left() {
 		return
 	}
 	var themes []*models.AgentNode
@@ -120,7 +120,7 @@ func (self *Agent) dreamReflect(ctx context.Context, run *Run, record *models.Ag
 		return
 	}
 	for _, theme := range themes {
-		if ctx.Err() != nil || !budget.left() {
+		if ctx.Err() != nil || !budget.Left() {
 			return
 		}
 		var inputs *reflectionInputs
@@ -139,7 +139,7 @@ func (self *Agent) dreamReflect(ctx context.Context, run *Run, record *models.Ag
 		}
 		record.ReflectionsWritten += self.reflect(ctx, run, budget, theme, inputs, false, reflectedAt)
 	}
-	if ctx.Err() == nil && budget.left() {
+	if ctx.Err() == nil && budget.Left() {
 		record.ReflectionsWritten += self.reflectAcrossThemes(ctx, run, budget, time.Now())
 	}
 }

@@ -108,7 +108,7 @@ func act(t *testing.T, run tools.Run, action, arguments string) (string, *tools.
 	return result.Content, result, nil
 }
 
-func actJSON(t *testing.T, run tools.Run, action, arguments string) map[string]any {
+func actJson(t *testing.T, run tools.Run, action, arguments string) map[string]any {
 	t.Helper()
 	content, _, err := act(t, run, action, arguments)
 	if err != nil {
@@ -194,7 +194,7 @@ func TestDayDefaultsToYesterday(t *testing.T) {
 	run := aTurnOfAda(operations)
 	for _, arguments := range []string{`{}`, `{"day":"yesterday"}`} {
 		operations.sent = nil
-		actJSON(t, run, "day", arguments)
+		actJson(t, run, "day", arguments)
 		variables, _ := operations.called("ReadJournalDay")
 		yesterday := operationsDay(-1)
 		if variables["day"] != yesterday {
@@ -211,11 +211,11 @@ func TestDayDefaultsToYesterday(t *testing.T) {
 func TestDayPagesItsMoments(t *testing.T) {
 	operations := &routing{answers: map[string]string{"ReadJournalDay": harborDay(), "ReadHealthSettings": switchOn}}
 	run := aTurnOfAda(operations)
-	first := actJSON(t, run, "day", `{"day":"2026-10-22","limit_count":2}`)
+	first := actJson(t, run, "day", `{"day":"2026-10-22","limit_count":2}`)
 	if first["has_more"] != true || first["next_offset"] != float64(2) || len(first["moments"].([]any)) != 2 || first["words"] == nil {
 		t.Errorf("the first page: %v", first)
 	}
-	second := actJSON(t, run, "day", `{"day":"2026-10-22","limit_count":2,"offset":2}`)
+	second := actJson(t, run, "day", `{"day":"2026-10-22","limit_count":2,"offset":2}`)
 	if len(second["moments"].([]any)) != 1 || second["has_more"] != nil || second["words"] != nil {
 		t.Errorf("the second page has only the rest of the moments: %v", second)
 	}
@@ -256,7 +256,7 @@ func TestDayHasNoHealthWhileTheSwitchIsOff(t *testing.T) {
 	// A mood the person chose is theirs whatever the switch says.
 	chosen := strings.Replace(harborDay(), `"moodSource":"health"`, `"moodSource":"person"`, 1)
 	off = &routing{answers: map[string]string{"ReadJournalDay": chosen, "ReadHealthSettings": switchOff}}
-	if mood := actJSON(t, aTurnOfAda(off), "day", `{"day":"2026-10-22"}`)["mood"]; mood == nil {
+	if mood := actJson(t, aTurnOfAda(off), "day", `{"day":"2026-10-22"}`)["mood"]; mood == nil {
 		t.Errorf("the mood the person chose was dropped with the switch off")
 	}
 }
@@ -334,7 +334,7 @@ func TestDaysAndSearchPage(t *testing.T) {
 	operations := &routing{answers: map[string]string{"ListJournalDays": list, "ReadHealthSettings": switchOff,
 		"SearchJournal": `{"totalCount":2,"hits":[{"day":"2026-10-22","periodKind":"","headline":"A harbor lunch","snippet":"lunch with Ben"}]}`}}
 	run := aTurnOfAda(operations)
-	answer := actJSON(t, run, "days", `{"from":"2026-10-20","to":"2026-10-26","limit_count":1}`)
+	answer := actJson(t, run, "days", `{"from":"2026-10-20","to":"2026-10-26","limit_count":1}`)
 	if answer["has_more"] != true || answer["next_offset"] != float64(1) {
 		t.Errorf("the page of days: %v", answer)
 	}
@@ -345,7 +345,7 @@ func TestDaysAndSearchPage(t *testing.T) {
 	if strings.Contains(content, "8200") || strings.Contains(content, "mood") {
 		t.Errorf("Health in the days: %s", content)
 	}
-	hits := actJSON(t, run, "search", `{"query":"harbor","limit_count":1}`)
+	hits := actJson(t, run, "search", `{"query":"harbor","limit_count":1}`)
 	if hits["has_more"] != true || hits["next_offset"] != float64(1) {
 		t.Errorf("the page of hits: %v", hits)
 	}
@@ -408,7 +408,7 @@ func TestTheJournalIsRefusedInARunThePersonDidNotStart(t *testing.T) {
 func TestAddWordsKeepsTheOriginal(t *testing.T) {
 	operations := &routing{answers: map[string]string{"ReadJournalDay": harborDay(), "SetJournalWords": `{"day":"2026-10-22"}`}}
 	run := aTurnOfAda(operations)
-	answer := actJSON(t, run, "add_words", `{"day":"2026-10-22","text":"  Then a swim.  "}`)
+	answer := actJson(t, run, "add_words", `{"day":"2026-10-22","text":"  Then a swim.  "}`)
 	variables, isCalled := operations.called("SetJournalWords")
 	if !isCalled {
 		t.Fatalf("nothing was saved: %v", answer)
@@ -424,12 +424,12 @@ func TestAddWordsKeepsTheOriginal(t *testing.T) {
 	// of a period is added to in the same way.
 	empty := strings.Replace(harborDay(), `"original":"Lunch with Ben at the harbor."`, `"original":""`, 1)
 	operations = &routing{answers: map[string]string{"ReadJournalDay": empty, "SetJournalWords": `{}`}}
-	actJSON(t, aTurnOfAda(operations), "add_words", `{"day":"2026-10-22","text":"A first line."}`)
+	actJson(t, aTurnOfAda(operations), "add_words", `{"day":"2026-10-22","text":"A first line."}`)
 	if variables, _ := operations.called("SetJournalWords"); variables["words"] != "A first line." {
 		t.Errorf("the first words: %v", variables)
 	}
 	operations = &routing{answers: map[string]string{"ReadJournalPeriod": weekWithAHealthMood(), "SetJournalLookingBack": `{}`}}
-	actJSON(t, aTurnOfAda(operations), "add_words", `{"day":"2026-10-22","period_kind":"week","text":"Busy."}`)
+	actJson(t, aTurnOfAda(operations), "add_words", `{"day":"2026-10-22","period_kind":"week","text":"Busy."}`)
 	if variables, _ := operations.called("SetJournalLookingBack"); variables["lookingBack"] != "A week of docks.\n\nBusy." || variables["periodKind"] != "week" {
 		t.Errorf("the looking back: %v", variables)
 	}
@@ -469,7 +469,7 @@ func TestAProgramThePersonConnectedReadsAndWritesTheJournal(t *testing.T) {
 	if _, isRead := operations.called("ReadJournalDay"); !isRead {
 		t.Errorf("the program's read was refused: %v", operations.operation)
 	}
-	actJSON(t, program, "set_mood", `{"day":"2026-10-22","mood":"good"}`)
+	actJson(t, program, "set_mood", `{"day":"2026-10-22","mood":"good"}`)
 	if _, isSet := operations.called("SetJournalMood"); !isSet {
 		t.Errorf("the program's mood was refused: %v", operations.operation)
 	}
@@ -485,7 +485,7 @@ func TestSetMoodTakesANameOrANumber(t *testing.T) {
 	operations := &routing{answers: map[string]string{"SetJournalMood": `{}`}}
 	run := aTurnOfAda(operations)
 	for mood, level := range map[string]int{"good": 4, "Awful": 1, "3": 3} {
-		actJSON(t, run, "set_mood", `{"day":"2026-10-22","mood":"`+mood+`","mood_words":"  a calm one "}`)
+		actJson(t, run, "set_mood", `{"day":"2026-10-22","mood":"`+mood+`","mood_words":"  a calm one "}`)
 		variables, _ := operations.called("SetJournalMood")
 		if variables["moodLevel"] != level || variables["moodWords"] != "a calm one" {
 			t.Errorf("%s: %v", mood, variables)
@@ -505,15 +505,15 @@ func TestTouchUpCorrectAndPin(t *testing.T) {
 		"PinJournalRecord":        `{"linkId":"l1","record":{"reference":"mail:m1","title":"Budget"}}`,
 	}}
 	run := aTurnOfAda(operations)
-	actJSON(t, run, "touch_up", `{"day":"2026-10-22","how":" shorter "}`)
+	actJson(t, run, "touch_up", `{"day":"2026-10-22","how":" shorter "}`)
 	if variables, _ := operations.called("TouchUpJournalWords"); variables["how"] != "shorter" || variables["day"] != "2026-10-22" {
 		t.Errorf("touch up: %v", variables)
 	}
-	actJSON(t, run, "correct", `{"day":"2026-10-22","correction_text":"It was Ben, not Sam."}`)
+	actJson(t, run, "correct", `{"day":"2026-10-22","correction_text":"It was Ben, not Sam."}`)
 	if variables, _ := operations.called("CorrectJournalNarrative"); variables["correctionText"] != "It was Ben, not Sam." {
 		t.Errorf("correct: %v", variables)
 	}
-	actJSON(t, run, "pin", `{"day":"2026-10-22","record":"calendar_occurrence:e1@2026-10-22T12:00:00Z","reason":"the lunch"}`)
+	actJson(t, run, "pin", `{"day":"2026-10-22","record":"calendar_occurrence:e1@2026-10-22T12:00:00Z","reason":"the lunch"}`)
 	if variables, _ := operations.called("PinJournalRecord"); variables["recordKind"] != "calendar_occurrence" || variables["recordId"] != "e1@2026-10-22T12:00:00Z" || variables["linkReason"] != "the lunch" {
 		t.Errorf("pin: %v", variables)
 	}
@@ -536,7 +536,7 @@ func TestACorrectionSaysWhatTheNarrativeKeeps(t *testing.T) {
 		{"already kept", kept + `,"isCorrectionAlreadyKept":true}`, false, "already kept; nothing added"},
 	} {
 		run := aTurnOfAda(&routing{answers: map[string]string{"CorrectJournalNarrative": example.answer}})
-		answer := actJSON(t, run, "correct", `{"day":"2026-10-22","period_kind":"week","correction_text":"It was Ben, not Sam."}`)
+		answer := actJson(t, run, "correct", `{"day":"2026-10-22","period_kind":"week","correction_text":"It was Ben, not Sam."}`)
 		corrections, _ := answer["corrections"].([]any)
 		note, _ := answer["note"].(string)
 		if answer["is_added"] != example.isAdded || len(corrections) != 1 || corrections[0] != "It was Ben, not Sam." ||
@@ -565,21 +565,21 @@ func TestTakingBackActionsAndTheirRisk(t *testing.T) {
 		"EraseJournal":            `{"dayCount":2,"periodCount":1,"linkCount":0}`,
 	}}
 	run := aTurnOfAda(operations)
-	actJSON(t, run, "stop_touch_up", `{"day":"2026-10-22"}`)
-	actJSON(t, run, "remove_correction", `{"day":"2026-10-22","correction_index":0}`)
+	actJson(t, run, "stop_touch_up", `{"day":"2026-10-22"}`)
+	actJson(t, run, "remove_correction", `{"day":"2026-10-22","correction_index":0}`)
 	if variables, _ := operations.called("RemoveJournalCorrection"); variables["correctionIndex"] != 0 {
 		t.Errorf("remove correction: %v", variables)
 	}
-	actJSON(t, run, "delete_narrative", `{"day":"2026-10-22"}`)
-	actJSON(t, run, "remove_pin", `{"link_id":"l1"}`)
+	actJson(t, run, "delete_narrative", `{"day":"2026-10-22"}`)
+	actJson(t, run, "remove_pin", `{"link_id":"l1"}`)
 	if variables, _ := operations.called("RemoveJournalLink"); variables["linkId"] != "l1" {
 		t.Errorf("remove pin: %v", variables)
 	}
-	actJSON(t, run, "update_settings", `{"is_weather_on":false}`)
+	actJson(t, run, "update_settings", `{"is_weather_on":false}`)
 	if variables, _ := operations.called("UpdateJournalSettings"); variables["isWeatherOn"] != false {
 		t.Errorf("update settings: %v", variables)
 	}
-	actJSON(t, run, "erase", `{}`)
+	actJson(t, run, "erase", `{}`)
 	for _, name := range []string{"StopJournalTouchUp", "DeleteJournalNarrative", "EraseJournal"} {
 		if _, isCalled := operations.called(name); !isCalled {
 			t.Errorf("%s was not sent", name)

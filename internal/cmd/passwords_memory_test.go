@@ -84,7 +84,7 @@ func TestPasswordsFreshComputerLeavesTheNewKeyAndTheAgentCopyToThePerson(test *t
 		test.Fatalf("rekey did not give the item and the agent a new key: %+v", item)
 	}
 	// What it did itself is remembered, so the next re-key is automatic.
-	if remembered := rememberedItem(test, itemId); !remembered.HasMadeAgentCopy || remembered.HighestRecordMac == "" {
+	if remembered := rememberedItem(test, itemId); !remembered.HasMadeAgentCopy || remembered.HighestRecordMAC == "" {
 		test.Fatalf("after rekey: %+v", remembered)
 	}
 }
@@ -111,7 +111,7 @@ func TestPasswordsOnlyOwnSealsAreRemembered(test *testing.T) {
 	}
 	fake.mustRun(testToken, "", "list")
 	remembered := rememberedItem(test, itemId)
-	if remembered.HighestRecordVersion == 0 || remembered.HighestRecordMac == "" || len(remembered.SealedForUserIDs) != 0 || remembered.HasMadeAgentCopy {
+	if remembered.HighestRecordVersion == 0 || remembered.HighestRecordMAC == "" || len(remembered.SealedForUserIDs) != 0 || remembered.HasMadeAgentCopy {
 		test.Fatalf("what a view of the item wrote down: %+v", remembered)
 	}
 
@@ -148,7 +148,7 @@ func TestPasswordsSameVersionWithAnotherSignatureIsReplayed(test *testing.T) {
 	if err != nil {
 		test.Fatal(err)
 	}
-	if other.RecordVersion != current.RecordVersion || string(other.RecordMac) == string(current.RecordMac) {
+	if other.RecordVersion != current.RecordVersion || string(other.RecordMAC) == string(current.RecordMAC) {
 		test.Fatalf("the other record: %+v, the current one: %+v", other, current)
 	}
 	fake.replaceAccessOnServer(itemId, func(map[string]any) map[string]any {

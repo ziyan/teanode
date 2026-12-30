@@ -63,7 +63,7 @@ const (
 
 	// requeueInterval is how often an idle pass looks for ready photos that
 	// have no previews, and requeueBatchSize how many it takes back each time.
-	requeueInterval  = time.Minute
+	requeueInterval  = 24 * time.Hour
 	requeueBatchSize = 20
 )
 
@@ -549,10 +549,9 @@ func (self *Store) renewClaim(ctx context.Context, photo *models.Photo, claim *p
 	}
 }
 
-// requeuePhotosWithoutPreviews makes ready photos that have no small preview
-// wait for processing again, a few at a time and not more than once a minute,
-// because the question is asked of the whole library. It asks again at once
-// after finding some, so a library of them is worked through.
+// File arrivals and small preview removals already queue the affected photo.
+// Sweep at startup and daily for older or lost previews, draining one batch
+// per idle pass until the first empty batch.
 func (self *Store) requeuePhotosWithoutPreviews(ctx context.Context) error {
 	self.requeueMutex.Lock()
 	defer self.requeueMutex.Unlock()

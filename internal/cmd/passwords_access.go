@@ -11,6 +11,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/client"
 	"github.com/ziyan/teanode/internal/passwords"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // Who may have an item is written down twice. The server keeps a list of
@@ -24,7 +25,7 @@ import (
 
 // circleIDsOfRecipients are the circles the server lists each person as a
 // member of, by user id, read from the recipients of the item's circle shares.
-func circleIDsOfRecipients(shares []*client.PasswordShareView) map[string][]string {
+func circleIdsOfRecipients(shares []*client.PasswordShareView) map[string][]string {
 	circleIds := map[string][]string{}
 	for _, share := range shares {
 		if share.GranteeCircleID == nil {
@@ -271,7 +272,7 @@ func isOlderRecord(record *passwords.PasswordAccess, remembered passwordsKnownIt
 	if record.RecordVersion != remembered.HighestRecordVersion {
 		return record.RecordVersion < remembered.HighestRecordVersion
 	}
-	return remembered.HighestRecordMac != "" && remembered.HighestRecordMac != base64.StdEncoding.EncodeToString(record.RecordMac)
+	return remembered.HighestRecordMAC != "" && remembered.HighestRecordMAC != base64.StdEncoding.EncodeToString(record.RecordMAC)
 }
 
 // tellKnownKeysCannotBeUsed says once that the file this computer remembers
@@ -281,7 +282,7 @@ func (self *passwordsSession) tellKnownKeysCannotBeUsed(err error) {
 		return
 	}
 	self.isKnownKeysFaultTold = true
-	fmt.Fprintf(os.Stderr, "note: the file of known keys cannot be used, so an old copy of an item's sharing would not be noticed: %s\n", forTerminal(err.Error()))
+	fmt.Fprintf(os.Stderr, "note: the file of known keys cannot be used, so an old copy of an item's sharing would not be noticed: %s\n", forTerminal(errorprefix.ForPerson(err)))
 }
 
 // updateRemembered changes what is written down of an item, and tells the
@@ -293,7 +294,7 @@ func (self *passwordsSession) updateRemembered(itemId string, change func(rememb
 		return
 	}
 	if err := known.updateItem(itemId, change); err != nil {
-		fmt.Fprintf(os.Stderr, "note: could not write down what is known of %s: %s\n", forTerminal(itemId), forTerminal(err.Error()))
+		fmt.Fprintf(os.Stderr, "note: could not write down what is known of %s: %s\n", forTerminal(itemId), forTerminal(errorprefix.ForPerson(err)))
 	}
 }
 
@@ -301,9 +302,9 @@ func (self *passwordsSession) updateRemembered(itemId string, change func(rememb
 // record, if it is newer than what is written down.
 func (self *passwordsSession) rememberRecord(itemId string, record *passwords.PasswordAccess) {
 	self.updateRemembered(itemId, func(remembered *passwordsKnownItem) {
-		if record.RecordVersion > remembered.HighestRecordVersion || remembered.HighestRecordMac == "" && record.RecordVersion == remembered.HighestRecordVersion {
+		if record.RecordVersion > remembered.HighestRecordVersion || remembered.HighestRecordMAC == "" && record.RecordVersion == remembered.HighestRecordVersion {
 			remembered.HighestRecordVersion = record.RecordVersion
-			remembered.HighestRecordMac = base64.StdEncoding.EncodeToString(record.RecordMac)
+			remembered.HighestRecordMAC = base64.StdEncoding.EncodeToString(record.RecordMAC)
 		}
 	})
 }

@@ -14,6 +14,8 @@ import (
 	"github.com/ziyan/teanode/internal/agent/tools"
 	_ "github.com/ziyan/teanode/internal/agent/tools/all"
 	"github.com/ziyan/teanode/internal/call"
+	"github.com/ziyan/teanode/internal/codingteam"
+	"github.com/ziyan/teanode/internal/recordingjobs"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -29,10 +31,14 @@ import (
 	"github.com/ziyan/teanode/internal/mailer"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/mx"
+	"github.com/ziyan/teanode/internal/operatorjobs"
 	"github.com/ziyan/teanode/internal/storage"
 	"github.com/ziyan/teanode/internal/util/periodic"
 
+	"github.com/ziyan/teanode/internal/journaljobs"
+	"github.com/ziyan/teanode/internal/memoryjobs"
 	"github.com/ziyan/teanode/internal/util/deferutil"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 var log = logging.MustGetLogger("agent")
@@ -143,38 +149,29 @@ type Agent struct {
 
 	// operations makes the API as a person, for runs nobody started from
 	// a request; lastScavenge is when old rows were last swept.
-	operations                           OperationsFactory
-	lastScavenge                         time.Time
-	lastRecordingSummaryId               string
-	lastRecordingMediaId                 string
-	lastRecordingReferenceReconciliation time.Time
-	lastDescribe                         time.Time
-	lastQuietCompaction                  time.Time
-	lastPriceCheck                       time.Time
-	lastStorageSample                    time.Time
-	lastPlaceNaming                      time.Time
-	lastRemember                         time.Time
-	lastIngest                           time.Time
-	lastDream                            time.Time
-	lastSpeak                            time.Time
-	tripLooks                            map[string]*tripLook
-	tripLooksMutex                       sync.Mutex
-	lastWatch                            time.Time
-	lastFollowUpSweep                    time.Time
-	lastFollowUpBackfill                 time.Time
-	lastLocationJournal                  time.Time
-	lastPhotoReading                     time.Time
-	lastPhotoDocumentBackfill            time.Time
-	photoDocumentBackfills               map[string]*photoDocumentBackfillProgress
-	lastJournalRefresh                   time.Time
-	lastJournalEveningQuestion           time.Time
-	lastVoiceMessageSweep                time.Time
-	lastVoiceMessageHold                 time.Time
-	lastCatchUpSweep                     time.Time
+	operations                OperationsFactory
+	lastScavenge              time.Time
+	recordings                *recordingjobs.Worker
+	lastDescribe              time.Time
+	lastQuietCompaction       time.Time
+	operatorJobs              *operatorjobs.Worker
+	lastPlaceNaming           time.Time
+	memory                    *memoryjobs.Worker
+	lastIngest                time.Time
+	lastSpeak                 time.Time
+	tripLooks                 map[string]*tripLook
+	tripLooksMutex            sync.Mutex
+	lastWatch                 time.Time
+	lastFollowUpSweep         time.Time
+	lastFollowUpBackfill      time.Time
+	lastPhotoReading          time.Time
+	lastPhotoDocumentBackfill time.Time
+	photoDocumentBackfills    map[string]*photoDocumentBackfillProgress
+	lastVoiceMessageSweep     time.Time
+	lastVoiceMessageHold      time.Time
+	lastCatchUpSweep          time.Time
 
-	// journalWeather asks the weather service for a day's weather: Open-Meteo,
-	// through the server's safe outbound client. A test hands in its own.
-	journalWeather journal.WeatherFetcher
+	journals *journaljobs.Worker
 
 	// watchesQueuedAt is when a look was last queued for each person's
 	// watch, by agent and skill/watch; see queueWatching.
@@ -186,8 +183,6 @@ type Agent struct {
 	watchJudgements map[string]string
 	lastEvaluate    time.Time
 	describing      atomic.Bool
-	checkingPrices  atomic.Bool
-	samplingStorage atomic.Bool
 	namingPlaces    atomic.Bool
 
 	// compactingQuietly is set while the sweep of quiet conversations
@@ -207,10 +202,6 @@ type Agent struct {
 	// fillingPhotoVectors is set while photo vectors are being made beside
 	// the tick.
 	fillingPhotoVectors atomic.Bool
-
-	// refreshingJournals is set while the journals' numbers are brought up
-	// to date in the background.
-	refreshingJournals atomic.Bool
 
 	// presence is who has a dashboard open; see presence.go.
 	presence *Presence
@@ -270,27 +261,7 @@ type Agent struct {
 	computersMutex sync.Mutex
 	computers      map[string]map[string]*attachedComputer
 
-	// teamReports is what each computer last said of its coding sessions,
-	// teamWork the open work of each repository, both by agent, and
-	// tendingTeams says the tick's look at them is under way.
-	teamMutex     sync.Mutex
-	teamReports   map[string]*keptTeamReport
-	teamWork      map[string]*keptTeamWork
-	tendingTeams  atomic.Bool
-	lastLeadLook  time.Time
-	lastWatchLook time.Time
-	// computerSamples is the last hour of each computer's processor, by the
-	// keys of teamReports, teamWorkRefreshedAt when the work of an agent's
-	// projects was last read behind a page, both under teamMutex, and
-	// lastProjectSamples when an agent's projects were last noted, which only
-	// the tick touches.
-	computerSamples     map[string][]*ComputerSample
-	teamWorkRefreshedAt map[string]time.Time
-	lastProjectSamples  map[string]time.Time
-
-	// assignMutex is held while work is typed into sessions, so that no line is
-	// typed twice.
-	assignMutex sync.Mutex
+	team *codingteam.Team
 
 	// The background commands and work that ended and have a turn still
 	// to come, by id, and what each conversation has waiting to wake it.
@@ -383,11 +354,14 @@ func New(settings *Settings) *Agent {
 		settings.JobClaimRenewedEvery = time.Minute
 	}
 	self := &Agent{settings: settings, handlers: map[models.AgentJobKind]Handler{}, presence: settings.Presence, wakeGather: backgroundWakeGather}
-	self.journalWeather = journal.NewWeatherFetcher(nil, journal.DefaultWeatherURLs)
+	self.journals = self.newJournalJobs(journal.NewWeatherFetcher(nil, journal.DefaultWeatherURLs))
 	if self.presence == nil {
 		self.presence = NewPresence()
 	}
 	self.ctx, self.cancel = context.WithCancel(context.Background())
+	self.operatorJobs = operatorjobs.New(settings.Database, settings.Configuration, settings.UpdateConfiguration, &self.waitGroup, self.tellAgent, errTurnRunning)
+	bridge := teamBridge{worker: self}
+	self.team = codingteam.New(self.ctx, &self.waitGroup, settings.Database, bridge, bridge)
 	if self.phones = settings.Phones; self.phones == nil {
 		self.phones = NewPhoneNotifier(&PhoneNotifierSettings{
 			Database:      settings.Database,
@@ -411,12 +385,10 @@ func New(settings *Settings) *Agent {
 	self.Register(models.AgentJobGoal, self.runGoal)
 	self.Register(models.AgentJobResearch, self.runResearch)
 	self.Register(models.AgentJobExtract, self.runExtract)
+	self.memory = self.newMemoryJobs()
 	self.Register(models.AgentJobRemember, self.runRemember)
 	self.Register(models.AgentJobIngest, self.runIngest)
-	self.Register(models.AgentJobRecording, self.runRecording)
-	self.Register(models.AgentJobRecordingSummary, self.runRecordingSummary)
-	self.Register(models.AgentJobRecordingTerms, self.runRecordingTerms)
-	self.Register(models.AgentJobRecordingKnowledge, self.runRecordingKnowledge)
+	self.registerRecordingJobs()
 	self.Register(models.AgentJobDream, self.runDream)
 	self.Register(models.AgentJobSpeakFirst, self.runSpeakFirst)
 	self.Register(models.AgentJobEvaluate, self.runEvaluation)
@@ -600,13 +572,13 @@ func (self *Agent) tick(ctx context.Context) error {
 
 func (self *Agent) tickAt(ctx context.Context, now time.Time) error {
 	configuration := self.settings.Configuration()
-	self.reconcileRecordingReferences(ctx, now)
+	self.recordings.ReconcileReferences(ctx, now)
 	// Places are named whether or not the agent is on: they are the
 	// person's, and naming them asks a provider, not a model.
 	self.namePlacesInBackground(ctx, now)
 	self.sweepVoiceMessages(ctx, now)
 	// The storage sample and its warning are the operator's, and need no model.
-	self.sampleStorageInBackground(ctx, now)
+	self.operatorJobs.SampleStorageInBackground(ctx, now)
 	if !configuration.Agent.Enabled {
 		return nil
 	}
@@ -627,25 +599,25 @@ func (self *Agent) tickAt(ctx context.Context, now time.Time) error {
 	self.scavenge(ctx, now)
 	self.describeInBackground(ctx, now)
 	self.compactQuietConversationsInBackground(ctx, now)
-	self.checkPricesInBackground(ctx, now)
-	self.queueRemembering(ctx, now)
+	self.operatorJobs.CheckPricesInBackground(ctx, now)
+	self.memory.QueueRemembering(ctx, now)
 	self.queueIngestion(ctx, now)
-	self.queueRecordings(ctx)
-	self.queueRecordingSummaries(ctx)
-	self.queueRecordingSpeakerCuration(ctx)
-	self.queueRecordingKnowledgeSync(ctx)
-	self.queueDreaming(ctx, now)
+	self.recordings.QueueTranscriptions(ctx)
+	self.recordings.QueueSummaries(ctx)
+	self.recordings.QueueSpeakerCuration(ctx)
+	self.recordings.QueueKnowledgeSync(ctx)
+	self.memory.QueueDreaming(ctx, now)
 	self.queueSpeakingFirst(ctx, now)
 	self.queueWatching(ctx, now)
 	self.queueFollowUpSweeps(ctx, now)
 	self.queueFollowUpBackfills(ctx, now)
-	self.queueLocationJournals(ctx, now)
+	self.journals.QueueLocationJournals(ctx, now)
 	self.queuePhotoReading(ctx, now)
 	self.queueCatchUp(ctx, now)
 	self.queuePhotoDocumentBackfills(ctx, now)
-	self.refreshJournals(ctx, now)
-	self.askJournalEveningQuestions(ctx, now)
-	self.tendCodingTeams(ctx, now)
+	self.journals.Refresh(ctx, now)
+	self.journals.AskEveningQuestions(ctx, now)
+	self.team.Tick(ctx, now)
 	self.queueEvaluating(ctx, now)
 	self.sweepBackgroundWork(ctx, now)
 	self.sweepSkillShareCalls(ctx, now)
@@ -699,7 +671,7 @@ func (self *Agent) claimJobs(ctx context.Context, now time.Time) error {
 		jobs = claimed
 		return err
 	}); err != nil {
-		return fmt.Errorf("claiming agent jobs: %w", err)
+		return errorprefix.Errorf("agent: claiming agent jobs: %w", err)
 	}
 	for _, job := range jobs {
 		self.slots <- struct{}{}
@@ -793,7 +765,7 @@ func (self *Agent) execute(job *models.AgentJob, now time.Time) {
 	if err == nil {
 		handler := self.handlerFor(job.Kind)
 		if handler == nil {
-			err = fmt.Errorf("no handler for a %s job", job.Kind)
+			err = errorprefix.Errorf("agent: no handler for a %s job", job.Kind)
 		} else {
 			err = handler(ctx, run)
 		}
@@ -811,16 +783,21 @@ func (self *Agent) execute(job *models.AgentJob, now time.Time) {
 	}
 	completionContext, cancelCompletion := context.WithTimeout(context.WithoutCancel(ctx), jobCompletionTimeout)
 	defer cancelCompletion()
+	var reply *models.AgentMessage
 	if err := self.settings.Database.TransactionContext(completionContext, func(transaction db.Transaction) error {
 		hasFinished, err := transaction.FinishAgentJob(job.ID, job.ClaimID, outcome)
 		if err == nil && !hasFinished {
 			log.Noticef("ignored completion of an expired claim for job %s", job.ID)
 		}
+		if err == nil && hasFinished && outcome.JobStatus == models.AgentJobDead && run != nil && run.Owner != nil {
+			reply, err = finishDeadJob(transaction, run, outcome.FinishedAt)
+		}
 		return err
 	}); err != nil {
 		log.Errorf("cannot record how job %s ended: %s", job.ID, err)
+	} else if reply != nil {
+		self.publishDeadAnswerLater(reply)
 	}
-
 }
 
 // handlerFor is what runs a kind of job, or nil.
@@ -841,7 +818,7 @@ func (self *Agent) resolve(ctx context.Context, job *models.AgentJob) (*Run, err
 			return err
 		}
 		if agent == nil {
-			return fmt.Errorf("agent %s no longer exists", job.AgentID)
+			return errorprefix.Errorf("agent: agent %s no longer exists", job.AgentID)
 		}
 		run.Agent = agent
 		if run.Owner, err = tx.GetUser(agent.UserID); err != nil {

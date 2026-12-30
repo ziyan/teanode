@@ -26,6 +26,7 @@ type locationWorld struct {
 func newLocationWorld(t *testing.T) *locationWorld {
 	t.Helper()
 	world := &locationWorld{calendarShareWorld: newCalendarShareWorld(t)}
+	world.graph.placeProviderFor = testPlaceProviderFor
 	dbtest.RunTransactionOn(t, world.database, func(tx db.Transaction) {
 		role, err := tx.CreateRole(&models.Role{Name: "location role", Permissions: []models.Permission{models.PermissionLocationUse}})
 		if err != nil {
@@ -849,8 +850,9 @@ func TestListSharedLocationsDescribesEverySharer(t *testing.T) {
 // providerRequests are the paths the address provider was asked for. The
 // naming job asks from its own goroutine, so they are read under the mutex.
 type providerRequests struct {
-	mutex sync.Mutex
-	paths []string
+	mutex        sync.Mutex
+	paths        []string
+	requestAdded chan struct{}
 }
 
 // asked returns the paths asked for so far.
@@ -865,7 +867,7 @@ func (self *providerRequests) asked() []string {
 // for what a later step asks for.
 func (self *providerRequests) waitForNaming(t *testing.T) {
 	t.Helper()
-	deadline := time.Now().Add(10 * time.Second)
+	deadline := time.After(10 * time.Second)
 	for {
 		var isNamed bool
 		func() {
@@ -879,10 +881,11 @@ func (self *providerRequests) waitForNaming(t *testing.T) {
 		if isNamed {
 			return
 		}
-		if time.Now().After(deadline) {
+		select {
+		case <-self.requestAdded:
+		case <-deadline:
 			t.Fatalf("the new place was never named: %v", self.asked())
 		}
-		time.Sleep(20 * time.Millisecond)
 	}
 }
 
@@ -891,12 +894,16 @@ func (self *providerRequests) waitForNaming(t *testing.T) {
 // lookup (which would be the naming job replacing a typed address).
 func (self *locationWorld) addressProvider(t *testing.T) *providerRequests {
 	t.Helper()
-	requests := &providerRequests{}
+	requests := &providerRequests{requestAdded: make(chan struct{}, 1)}
 	provider := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
 		func() {
 			requests.mutex.Lock()
 			defer requests.mutex.Unlock()
 			requests.paths = append(requests.paths, request.URL.Path+"?"+request.URL.RawQuery)
+			select {
+			case requests.requestAdded <- struct{}{}:
+			default:
+			}
 		}()
 		response.Header().Set("Content-Type", "application/json")
 		if request.URL.Path != "/search" {

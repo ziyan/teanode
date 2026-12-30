@@ -9,6 +9,7 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
 	"github.com/ziyan/teanode/internal/journal"
+	"github.com/ziyan/teanode/internal/journaljobs"
 	"github.com/ziyan/teanode/internal/models"
 )
 
@@ -116,7 +117,7 @@ func TestTheDreamSkipsAPersonWithoutTheJournalAndANightWithoutBudget(t *testing.
 
 	other := newJournalFixture(t, nil)
 	other.words(t, other.dayAgo(1), "marker")
-	spent := &dreamBudget{exhausted: true}
+	spent := spentDreamBudget()
 	other.worker.dreamJournal(t.Context(), other.run, &models.AgentDream{}, spent)
 	if len(other.prompts()) != 0 {
 		t.Errorf("a spent night asked the model %d times", len(other.prompts()))
@@ -187,7 +188,7 @@ func TestTheDreamWritesTheWeeksMonthsAndYearsAboveTheDaysOnceADay(t *testing.T) 
 		t.Errorf("the year: %+v", year)
 	}
 	dbtest.RunTransactionOn(t, fixture.database, func(tx db.Transaction) {
-		input, err := readJournalPeriodInput(tx, fixture.run.Owner, models.JournalTarget{PeriodKind: models.JournalPeriodMonth, PeriodStart: monthStart}, journal.AllReadOptions(), time.Now())
+		input, err := journaljobs.ReadPeriodInput(tx, fixture.run.Owner, models.JournalTarget{PeriodKind: models.JournalPeriodMonth, PeriodStart: monthStart}, journal.AllReadOptions(), time.Now())
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -250,11 +251,11 @@ func TestAWeekMayNameOnlyWhatItsDaysNamed(t *testing.T) {
 		}
 		return `{"headline": "A week", "narrative": "You read the budget [[mail:budget]].", "choices": [{"reference": "mail:budget", "reason": "decided"}]}`
 	}}
-	counts := &journalCounts{}
-	if err := fixture.worker.writeJournalPeriod(t.Context(), fixture.run, target, false, asker.ask, counts); err != nil {
+	counts := &journaljobs.Counts{}
+	if err := fixture.worker.journals.WritePeriod(t.Context(), fixture.worker.journalRun(fixture.run), target, false, asker.ask, counts); err != nil {
 		t.Fatal(err)
 	}
-	if len(asker.prompts) != 2 || !strings.Contains(asker.prompts[1], "mail:invented") || counts.refusedCount != 1 || counts.periodsWritten != 1 {
+	if len(asker.prompts) != 2 || !strings.Contains(asker.prompts[1], "mail:invented") || counts.RefusedCount != 1 || counts.PeriodsWritten != 1 {
 		t.Fatalf("asked %d times, counts %+v", len(asker.prompts), counts)
 	}
 	if !strings.Contains(asker.prompts[0], "Headline of "+first) || !strings.Contains(asker.prompts[0], "Chosen: mail:budget (you were asked to decide)") {
@@ -269,39 +270,11 @@ func TestAWeekMayNameOnlyWhatItsDaysNamed(t *testing.T) {
 	again := &asking{answer: func(int, string) string {
 		return `{"headline": "A week", "narrative": "A week.", "choices": [{"reference": "mail:invented", "reason": "why not"}]}`
 	}}
-	if err := fixture.worker.writeJournalPeriod(t.Context(), fixture.run, target, true, again.ask, &journalCounts{}); err != nil {
+	if err := fixture.worker.journals.WritePeriod(t.Context(), fixture.worker.journalRun(fixture.run), target, true, again.ask, &journaljobs.Counts{}); err != nil {
 		t.Fatal(err)
 	}
 	if row = fixture.period(t, models.JournalPeriodWeek, week); !strings.Contains(row.NarrativeFailure, "refused twice") || row.Narrative == "" {
 		t.Errorf("the stored week after two refusals: %+v", row)
-	}
-}
-
-// A year's chapters are days of the year, in order, with a title.
-func TestAYearsChaptersMustBeDaysOfTheYear(t *testing.T) {
-	t.Parallel()
-	input := &journalPeriodInput{Target: models.JournalTarget{PeriodKind: models.JournalPeriodYear, PeriodStart: "2026-01-01"}, Start: "2026-01-01", End: "2026-12-31", allowed: map[string]bool{}}
-	answer := func(chapters ...models.JournalChapter) *journalPeriodAnswer {
-		return &journalPeriodAnswer{Headline: "A year", Narrative: "A year of docks.", Chapters: chapters}
-	}
-	writing, err := checkJournalPeriodAnswer(answer(models.JournalChapter{FromDay: "2026-03-01", UntilDay: "2026-05-31", Title: "Spring", Detail: "The dock."}), input)
-	if err != nil || len(writing.Chapters) != 1 || writing.Chapters[0].Title != "Spring" {
-		t.Fatalf("a chapter inside the year: %v %+v", err, writing)
-	}
-	for name, chapter := range map[string]models.JournalChapter{
-		"before the year": {FromDay: "2025-12-01", UntilDay: "2026-02-01", Title: "Winter"},
-		"backwards":       {FromDay: "2026-05-01", UntilDay: "2026-03-01", Title: "Spring"},
-		"not a day":       {FromDay: "spring", UntilDay: "2026-03-01", Title: "Spring"},
-		"no title":        {FromDay: "2026-03-01", UntilDay: "2026-05-01"},
-	} {
-		if _, err := checkJournalPeriodAnswer(answer(chapter), input); err == nil {
-			t.Errorf("a chapter %s was accepted", name)
-		}
-	}
-	// A week has no chapters, whatever the model says.
-	input.Target.PeriodKind = models.JournalPeriodWeek
-	if writing, err := checkJournalPeriodAnswer(answer(models.JournalChapter{FromDay: "bad", Title: "x"}), input); err != nil || len(writing.Chapters) != 0 {
-		t.Errorf("a week took chapters: %v %+v", err, writing)
 	}
 }
 
@@ -328,7 +301,7 @@ func TestAWeekHasAHealthMoodOnlyUnderTheSwitch(t *testing.T) {
 	target := models.JournalTarget{PeriodKind: models.JournalPeriodWeek, PeriodStart: week}
 	write := func() string {
 		asker := &asking{answer: func(int, string) string { return plainPage }}
-		if err := fixture.worker.writeJournalPeriod(t.Context(), fixture.run, target, false, asker.ask, &journalCounts{}); err != nil {
+		if err := fixture.worker.journals.WritePeriod(t.Context(), fixture.worker.journalRun(fixture.run), target, false, asker.ask, &journaljobs.Counts{}); err != nil {
 			t.Fatal(err)
 		}
 		return asker.prompts[0]

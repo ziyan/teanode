@@ -186,7 +186,7 @@ func TestParseAccessOfFields(test *testing.T) {
 
 func TestAccessRecordVersionAndMACRoundTrip(test *testing.T) {
 	mac := sequentialBytes(0x10, KeyLength)
-	access := &PasswordAccess{Grantees: []PasswordGrantee{{UserID: "user-ben"}}, RecordVersion: 3, RecordMac: mac}
+	access := &PasswordAccess{Grantees: []PasswordGrantee{{UserID: "user-ben"}}, RecordVersion: 3, RecordMAC: mac}
 	encoded, err := json.Marshal(NoteFields{Name: "Example", Access: access})
 	if err != nil {
 		test.Fatal(err)
@@ -206,7 +206,7 @@ func TestAccessReadsARecordWithoutVersionOrMAC(test *testing.T) {
 	if err := json.Unmarshal([]byte(`{"isUsableByAgent": true, "grantees": []}`), access); err != nil {
 		test.Fatal(err)
 	}
-	if access.RecordVersion != 0 || access.RecordMac != nil || !access.IsUsableByAgent {
+	if access.RecordVersion != 0 || access.RecordMAC != nil || !access.IsUsableByAgent {
 		test.Errorf("access = %+v", access)
 	}
 }
@@ -275,7 +275,7 @@ func TestAccessRefusesAControlCharacterInAGranteeIDWhenSigningAndVerifying(test 
 			}
 			// A record that arrives with a good signature of the naive bytes.
 			access.RecordVersion = 1
-			access.RecordMac = pairSigned.RecordMac
+			access.RecordMAC = pairSigned.RecordMAC
 			if err := CheckAccess(accountKey, "item-1", ItemKindNote, access); !errors.Is(err, ErrAccessNotVerified) {
 				test.Errorf("%s in %+v verified: %v", name, grantee, err)
 			}
@@ -298,12 +298,12 @@ func TestAccessRefusesAControlCharacterInAGranteeIDWhenSigningAndVerifying(test 
 }
 
 func TestAccessBuildersDropTheSignature(test *testing.T) {
-	signed := &PasswordAccess{Grantees: []PasswordGrantee{{UserID: "user-ben"}}, RecordVersion: 4, RecordMac: sequentialBytes(1, KeyLength)}
+	signed := &PasswordAccess{Grantees: []PasswordGrantee{{UserID: "user-ben"}}, RecordVersion: 4, RecordMAC: sequentialBytes(1, KeyLength)}
 	for name, changed := range map[string]*PasswordAccess{
 		"AccessWithGrantees": AccessWithGrantees(signed, nil),
 		"AccessWithAgentUse": AccessWithAgentUse(signed, true),
 	} {
-		if changed.RecordVersion != 0 || changed.RecordMac != nil {
+		if changed.RecordVersion != 0 || changed.RecordMAC != nil {
 			test.Errorf("%s kept the signature: %+v", name, changed)
 		}
 	}
@@ -319,7 +319,7 @@ func TestSignAccessAndCheckAccess(test *testing.T) {
 	if err != nil {
 		test.Fatal(err)
 	}
-	if signed.RecordVersion != 5 || len(signed.RecordMac) != KeyLength {
+	if signed.RecordVersion != 5 || len(signed.RecordMAC) != KeyLength {
 		test.Fatalf("signed = %+v", signed)
 	}
 	if err := CheckAccess(accountKey, "item-1", ItemKindLogin, signed); err != nil {
@@ -328,7 +328,7 @@ func TestSignAccessAndCheckAccess(test *testing.T) {
 
 	// The order of grantees does not matter.
 	reversed := AccessWithGrantees(signed, []PasswordGrantee{{CircleID: "circle-1"}, {UserID: "user-ben"}})
-	reversed.RecordVersion, reversed.RecordMac = signed.RecordVersion, signed.RecordMac
+	reversed.RecordVersion, reversed.RecordMAC = signed.RecordVersion, signed.RecordMAC
 	if err := CheckAccess(accountKey, "item-1", ItemKindLogin, reversed); err != nil {
 		test.Errorf("the same grantees in another order were refused: %v", err)
 	}
@@ -367,13 +367,13 @@ func TestSignAccessAndCheckAccess(test *testing.T) {
 		},
 		"a flipped signature bit": func() (string, ItemKind, *PasswordAccess, []byte) {
 			changed := *signed
-			changed.RecordMac = slices.Clone(signed.RecordMac)
-			changed.RecordMac[0] ^= 1
+			changed.RecordMAC = slices.Clone(signed.RecordMAC)
+			changed.RecordMAC[0] ^= 1
 			return "item-1", ItemKindLogin, &changed, accountKey
 		},
 		"no signature": func() (string, ItemKind, *PasswordAccess, []byte) {
 			changed := *signed
-			changed.RecordMac = nil
+			changed.RecordMAC = nil
 			return "item-1", ItemKindLogin, &changed, accountKey
 		},
 		"no version": func() (string, ItemKind, *PasswordAccess, []byte) {

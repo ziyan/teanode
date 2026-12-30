@@ -221,6 +221,29 @@ public struct CodingProjectQuestion: Decodable, Hashable, Sendable, Identifiable
     }
 }
 
+/// A notification puts a project under the question without a visit to that project.
+public enum CodingQuestionRoute: Hashable, Sendable {
+    case waiting
+    case project(String)
+    case notification(String)
+
+    public var projectId: String? {
+        switch self {
+        case .waiting: nil
+        case .project(let id), .notification(let id): id
+        }
+    }
+
+    public func pagesToRemove(isCurrent: Bool, hasMoreQuestions: Bool, hasAskingSessions: Bool, laterQuestionCount: Int) -> Int {
+        guard isCurrent, !hasMoreQuestions else { return 0 }
+        switch self {
+        case .project: return 1
+        case .notification: return 2
+        case .waiting: return hasAskingSessions || laterQuestionCount > 0 ? 1 : 2
+        }
+    }
+}
+
 public struct CodingQuestionReplyDraft: Sendable {
     private var questionId: String?
     private var answerText = ""
@@ -300,7 +323,8 @@ public struct CodingAssignment: Decodable, Hashable, Sendable, Identifiable {
     /// Whether it is not typed in yet, or could not be.
     public var isOpen: Bool { ["waiting_for_handoff", "waiting_for_idle", "failed", "retire_failed"].contains(assignmentStatus) }
     public var isFailed: Bool { ["failed", "retire_failed"].contains(assignmentStatus) }
-    public var title: String { [taskName, goalText, instructionText].first { !$0.isEmpty } ?? paneName }
+    /// What the work is. A name alone does not say it.
+    public var workText: String { [goalText, instructionText, taskName].first { !$0.isEmpty } ?? paneName }
 }
 
 /// CodingSuggestedProject is a repository several sessions of no project work on.
@@ -350,9 +374,14 @@ public struct CodingWorkItem: Decodable, Hashable, Sendable, Identifiable {
     public let hasConflict: Bool
     /// "passed", "failed", "running" or empty.
     public let changeChecksState: String
+    public let updatedAt: String?
+    public let mergedAt: String?
     public let sessionName: String
 
     public var id: String { itemUrl }
+
+    /// When it was merged, or last changed while it is not.
+    public var changedAt: String? { teamWorkState == "merged" ? mergedAt : updatedAt }
 }
 
 public struct CodingProjectRead: Decodable, Hashable, Sendable {
@@ -482,7 +511,7 @@ extension Documents {
         query ($project: String!, $since: DateTime, $isKeptWorkEnough: Boolean) {
           GetCodingProject(project: $project, since: $since, isKeptWorkEnough: $isKeptWorkEnough) {
             teamProject { \(codingTeamProjectFields) } sinceAt
-            workItems { teamWorkState itemLabel itemTitle itemUrl isDraft hasConflict changeChecksState sessionName }
+            workItems { teamWorkState itemLabel itemTitle itemUrl isDraft hasConflict changeChecksState updatedAt mergedAt sessionName }
             workFailures isWorkTruncated metGoalSessionNames answeredPromptCount
             activity { activityStartsAt activityStepMinutes workingSessionCounts mergedAts }
           }

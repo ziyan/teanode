@@ -62,7 +62,11 @@ func TestDigestResponseRecoversProseWithinItsBudget(test *testing.T) {
 			provider := scriptedProvider([]string{fmt.Sprintf(`{"choices":[{"delta":{"content":%s},"finish_reason":"stop"}]}`, encodedAnswer)})
 			defer provider.Close()
 			worker, run := digestSplitWorld(test, database, provider.URL)
-			answer, err := worker.parseDigestResponse(test.Context(), run, &dreamBudget{exhausted: scenario == "exhausted"}, strings.Repeat("A fixture conclusion in prose. ", 10))
+			responseBudget := &dreamBudget{}
+			if scenario == "exhausted" {
+				responseBudget = spentDreamBudget()
+			}
+			answer, err := worker.parseDigestResponse(test.Context(), run, responseBudget, strings.Repeat("A fixture conclusion in prose. ", 10))
 			if scenario == "object" {
 				if err != nil || answer == nil || len(answer.Facts) != 0 {
 					test.Fatalf("prose recovery = %+v, %v", answer, err)

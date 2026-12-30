@@ -92,7 +92,7 @@ type HerdrTurn struct {
 
 	// toolCallID ties a tool turn to the result that answers it, which a
 	// later line of the history file holds.
-	toolCallID string
+	toolCallId string
 	// isArtifactTool marks a Claude Code tool call whose result can name
 	// an artifact stored on the TeaNode server.
 	isArtifactTool bool
@@ -107,7 +107,7 @@ func toolTurn(line, inputText, callId string, at *time.Time) []*HerdrTurn {
 	turns := oneTurn(HerdrTurnRoleTool, line, at)
 	for _, turn := range turns {
 		turn.ToolInputText = inputText
-		turn.toolCallID = callId
+		turn.toolCallId = callId
 	}
 	return turns
 }
@@ -117,7 +117,7 @@ func toolResult(callId, text string) []*HerdrTurn {
 	if callId == "" {
 		return nil
 	}
-	return []*HerdrTurn{{toolCallID: callId, ToolResultText: strings.TrimSpace(text), isToolResult: true}}
+	return []*HerdrTurn{{toolCallId: callId, ToolResultText: strings.TrimSpace(text), isToolResult: true}}
 }
 
 // prettyInput is a tool's input as a person reads it: its JSON indented.
@@ -136,7 +136,7 @@ func attachToolResults(turns []*HerdrTurn) []*HerdrTurn {
 	kept := turns[:0]
 	for _, turn := range turns {
 		if turn.isToolResult {
-			if call := callOf[turn.toolCallID]; call != nil {
+			if call := callOf[turn.toolCallId]; call != nil {
 				call.ToolResultText = turn.ToolResultText
 				call.pictures = append(call.pictures, turn.pictures...)
 				call.paths = append(call.paths, turn.paths...)
@@ -148,20 +148,20 @@ func attachToolResults(turns []*HerdrTurn) []*HerdrTurn {
 			}
 			continue
 		}
-		if turn.toolCallID != "" {
-			callOf[turn.toolCallID] = turn
+		if turn.toolCallId != "" {
+			callOf[turn.toolCallId] = turn
 		}
 		kept = append(kept, turn)
 	}
 	return kept
 }
 
-var codingSessionIDPattern = regexp.MustCompile(`^[A-Za-z0-9-]+$`)
+var codingSessionIdPattern = regexp.MustCompile(`^[A-Za-z0-9-]+$`)
 
 // findTranscript is the history file of a coding session, or empty when it
 // has none yet.
 func findTranscript(home, codingAgentKind, codingSessionId string) string {
-	if !codingSessionIDPattern.MatchString(codingSessionId) {
+	if !codingSessionIdPattern.MatchString(codingSessionId) {
 		return ""
 	}
 	var pattern string
@@ -658,9 +658,9 @@ func codexToolOutput(output json.RawMessage) (string, []*turnPicture) {
 
 // codexPicture is a picture Codex keeps as a data address, numbered next in
 // its line; nil for one that is not held in the line.
-func codexPicture(imageURL string, pictureNumber *int) *turnPicture {
-	header, data, isData := strings.Cut(strings.TrimPrefix(imageURL, "data:"), ",")
-	if !strings.HasPrefix(imageURL, "data:") || !isData || !strings.HasSuffix(header, ";base64") {
+func codexPicture(imageUrl string, pictureNumber *int) *turnPicture {
+	header, data, isData := strings.Cut(strings.TrimPrefix(imageUrl, "data:"), ",")
+	if !strings.HasPrefix(imageUrl, "data:") || !isData || !strings.HasSuffix(header, ";base64") {
 		return nil
 	}
 	*pictureNumber++

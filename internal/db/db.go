@@ -219,8 +219,8 @@ type Transaction interface {
 	TryAdvisoryLock(key int64) (bool, error)
 
 	ThrottleOperation
-	AcmeChallengeOperation
-	McpHeldResultOperation
+	ACMEChallengeOperation
+	MCPHeldResultOperation
 	LocationVisitNoticeOperation
 	AgentProviderSignInOperation
 	AgentTurnOperation

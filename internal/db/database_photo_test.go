@@ -1515,3 +1515,42 @@ func TestTwoFilesRecordedAtOnceForOneAccountDoNotDeadlock(test *testing.T) {
 		test.Fatalf("%s files recorded, want 2", count)
 	}
 }
+
+func TestRemovingTheSmallPreviewQueuesOnlyItsPhoto(test *testing.T) {
+	test.Parallel()
+	database, release := dbtest.AcquireDatabase(test)
+	defer release()
+	ownerId := dbtest.CreateUser(test, database, "preview-owner")
+	other := newTestPhoto(test, database, ownerId, "older", nil)
+	dbtest.MarkPhotoReady(test, database, other.ID)
+	for _, guarded := range []bool{false, true} {
+		photo := newTestPhoto(test, database, ownerId, fmt.Sprintf("removal-%t", guarded), nil)
+		dbtest.MarkPhotoReady(test, database, photo.ID)
+		dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
+			preview, err := transaction.UpsertPhotoPreview(ownerId, &models.PhotoPreview{PhotoID: photo.ID, PhotoPreviewSize: models.PhotoPreviewSmall, ContentType: "image/jpeg", PreviewSizeBytes: 3})
+			if err != nil {
+				test.Fatal(err)
+			}
+			check := func(photoId string, want models.PhotoProcessingState) {
+				test.Helper()
+				found, err := transaction.GetPhoto(ownerId, photoId)
+				if err != nil || found.PhotoProcessingState != want {
+					test.Fatalf("wanted %s, got %+v: %v", want, found, err)
+				}
+			}
+			if guarded {
+				if deleted, err := transaction.DeletePhotoPreviewMadeAt(ownerId, photo.ID, models.PhotoPreviewSmall, preview.CreatedAt.Add(-time.Second)); err != nil || deleted {
+					test.Fatalf("stale removal: %v, %v", deleted, err)
+				}
+				check(photo.ID, models.PhotoProcessingReady)
+				if deleted, err := transaction.DeletePhotoPreviewMadeAt(ownerId, photo.ID, models.PhotoPreviewSmall, preview.CreatedAt); err != nil || !deleted {
+					test.Fatalf("current removal: %v, %v", deleted, err)
+				}
+			} else if err := transaction.DeletePhotoPreview(ownerId, photo.ID, models.PhotoPreviewSmall); err != nil {
+				test.Fatal(err)
+			}
+			check(photo.ID, models.PhotoProcessingWaiting)
+			check(other.ID, models.PhotoProcessingReady)
+		})
+	}
+}

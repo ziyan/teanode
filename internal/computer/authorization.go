@@ -123,7 +123,7 @@ func RunAuthorizationForward(arguments *AuthorizationForwardArguments) (*Authori
 			_, _ = response.Write([]byte("This address is where an authorization comes back to. There is nothing here.\n"))
 			return
 		}
-		http.Redirect(response, request, forwardedURL(forward, query), http.StatusFound)
+		http.Redirect(response, request, forwardedUrl(forward, query), http.StatusFound)
 		// One redirect is what this was opened for.
 		cancel()
 	})
@@ -170,7 +170,7 @@ func keepWaitingAuthorization(key string, waiting *waitingAuthorization) {
 
 // forwardedURL is the forward address with the authorization's parameters
 // added to whatever query it already has.
-func forwardedURL(forward *url.URL, query url.Values) string {
+func forwardedUrl(forward *url.URL, query url.Values) string {
 	target := *forward
 	values := target.Query()
 	for _, name := range authorizationParameters {

@@ -5,7 +5,22 @@ import (
 	"testing"
 
 	"github.com/ziyan/teanode/internal/client"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
+
+func TestDescribedErrorKeepsVisibleText(t *testing.T) {
+	for _, testCase := range []struct {
+		err  error
+		want string
+	}{
+		{errorprefix.New("cmd: the server answered no upload address"), "the server answered no upload address"},
+		{client.ErrNotFound, "client: not found"},
+	} {
+		if got := (&describedError{err: testCase.err}).Error(); got != testCase.want {
+			t.Errorf("displayed error: got %q, want %q", got, testCase.want)
+		}
+	}
+}
 
 func TestTruncateCountsCharacters(t *testing.T) {
 	t.Parallel()

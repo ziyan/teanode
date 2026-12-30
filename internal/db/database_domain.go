@@ -452,7 +452,7 @@ func (self *transaction) CreateDomain(domain *models.Domain) (*models.Domain, er
 	now := time.Now()
 	created := *domain
 	if created.ID == "" {
-		created.ID = newID()
+		created.ID = newId()
 	}
 	created.CreatedAt = now
 	created.ModifiedAt = now
@@ -583,7 +583,7 @@ func (self *transaction) CreateAlias(alias *models.Alias) (*models.Alias, error)
 	now := time.Now()
 	created := *alias
 	if created.ID == "" {
-		created.ID = newID()
+		created.ID = newId()
 	}
 	created.CreatedAt = now
 	created.ModifiedAt = now
@@ -720,7 +720,7 @@ func (self *transaction) CreateCredential(credential *models.Credential) (*model
 	now := time.Now()
 	created := *credential
 	if created.ID == "" {
-		created.ID = newID()
+		created.ID = newId()
 	}
 	created.CreatedAt = now
 	created.ModifiedAt = now

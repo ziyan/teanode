@@ -11,6 +11,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // The page is opened before the fact's embedding request. Renaming it in
@@ -45,7 +46,7 @@ func TestRememberDoesNotStoreMeaningPreparedForOldPageName(t *testing.T) {
 			renameResult <- world.database.Transaction(func(tx db.Transaction) error {
 				page, err := tx.GetAgentNode(world.agent.ID, "things/boiler")
 				if err != nil || page == nil {
-					return fmt.Errorf("opened page: %v %v", page, err)
+					return errorprefix.Errorf("agent_test: opened page: %v %v", page, err)
 				}
 				page.Name = "After"
 				_, err = tx.PutAgentNode(page)

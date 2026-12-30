@@ -3,7 +3,6 @@ package agent
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"strings"
 	"sync"
@@ -11,11 +10,13 @@ import (
 
 	"github.com/ziyan/teanode/internal/agent/tools"
 	computertools "github.com/ziyan/teanode/internal/agent/tools/computer"
+	"github.com/ziyan/teanode/internal/codingteam"
 	"github.com/ziyan/teanode/internal/computer"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/push"
 	"github.com/ziyan/teanode/internal/util/deferutil"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // The person's herdr sessions: the Claude Code and Codex sessions they keep
@@ -37,7 +38,7 @@ const (
 	herdrQuestionNotification = "herdr_question"
 
 	// herdrListWait is how long listing waits for each computer.
-	herdrListWait = 15 * time.Second
+	herdrListWait = codingteam.ListWait
 
 	// herdrActionWait is how long an action that presses keys and looks
 	// again is waited for.
@@ -78,18 +79,18 @@ func (self *Agent) herdrComputer(agentId, computerName string) (*attachedCompute
 	computerName = strings.TrimSpace(computerName)
 	attached := self.computersFor(agentId)
 	if len(attached) == 0 {
-		return nil, errors.New("no computer is attached; run `teanode computer start` on it")
+		return nil, errorprefix.New("agent: no computer is attached; run `teanode computer start` on it")
 	}
 	if computerName != "" {
 		for _, one := range attached {
 			if strings.EqualFold(one.name, computerName) {
 				if !one.HasFeature(computer.FeatureHerdr) {
-					return nil, fmt.Errorf("the program on %s is too old for herdr; update teanode there and restart it", one.name)
+					return nil, errorprefix.Errorf("agent: the program on %s is too old for herdr; update teanode there and restart it", one.name)
 				}
 				return one, nil
 			}
 		}
-		return nil, fmt.Errorf("no computer called %q is attached", computerName)
+		return nil, errorprefix.Errorf("agent: no computer called %q is attached", computerName)
 	}
 	watching := self.herdrComputers(agentId)
 	switch len(watching) {
@@ -98,7 +99,7 @@ func (self *Agent) herdrComputer(agentId, computerName string) (*attachedCompute
 		for _, one := range attached {
 			names = append(names, one.name)
 		}
-		return nil, fmt.Errorf("no attached computer watches herdr; the program on %s is too old for herdr, or herdr is not set up there: update teanode and restart it", strings.Join(names, ", "))
+		return nil, errorprefix.Errorf("agent: no attached computer watches herdr; the program on %s is too old for herdr, or herdr is not set up there: update teanode and restart it", strings.Join(names, ", "))
 	case 1:
 		return watching[0], nil
 	}
@@ -106,20 +107,27 @@ func (self *Agent) herdrComputer(agentId, computerName string) (*attachedCompute
 	for _, one := range watching {
 		names = append(names, one.name)
 	}
-	return nil, fmt.Errorf("several computers run herdr (%s); say which", strings.Join(names, ", "))
+	return nil, errorprefix.Errorf("agent: several computers run herdr (%s); say which", strings.Join(names, ", "))
 }
 
 // askHerdr asks a computer for a herdr action and decodes its answer.
 func askHerdr[Result any](ctx context.Context, attached *attachedComputer, action string, arguments *computer.HerdrArguments, wait time.Duration) (*Result, error) {
-	answer, err := attached.Ask(ctx, action, arguments, wait)
-	if err != nil {
+	var result Result
+	if err := attached.askHerdrInto(ctx, action, arguments, wait, &result); err != nil {
 		return nil, err
 	}
-	var result Result
-	if err := json.Unmarshal(answer, &result); err != nil {
-		return nil, fmt.Errorf("%s answered something unreadable: %w", attached.what, err)
-	}
 	return &result, nil
+}
+
+func (self *attachedComputer) askHerdrInto(ctx context.Context, action string, arguments *computer.HerdrArguments, wait time.Duration, target any) error {
+	answer, err := self.Ask(ctx, action, arguments, wait)
+	if err != nil {
+		return err
+	}
+	if err := json.Unmarshal(answer, target); err != nil {
+		return errorprefix.Errorf("agent: %s answered something unreadable: %w", self.what, err)
+	}
+	return nil
 }
 
 // HerdrSessions are the coding sessions on a person's computers, every
@@ -181,7 +189,7 @@ func (self *Agent) HerdrWakeConversation(ctx context.Context, agentId, conversat
 				return err
 			}
 			if found == nil || found.AgentID != agentId || found.Kind == models.AgentConversationRun {
-				return fmt.Errorf("there is no conversation %q of yours to wake", conversationId)
+				return errorprefix.Errorf("agent: there is no conversation %q of yours to wake", conversationId)
 			}
 			return nil
 		}
@@ -217,7 +225,7 @@ func (self *Agent) ReadHerdrSession(ctx context.Context, agentId, computerName s
 		return nil, err
 	}
 	if (arguments.HerdrTurnFilter != "" || arguments.BeforeTurnID != "") && !attached.HasFeature(computer.FeatureHerdrHistoryPages) {
-		return nil, fmt.Errorf("update teanode on %s to read filtered coding history", attached.name)
+		return nil, errorprefix.Errorf("agent: update teanode on %s to read filtered coding history", attached.name)
 	}
 	result, err := askHerdr[computer.HerdrReadResult](ctx, attached, "herdr_read", arguments, herdrActionWait)
 	if err != nil {
@@ -228,7 +236,7 @@ func (self *Agent) ReadHerdrSession(ctx context.Context, agentId, computerName s
 	}
 	for _, turn := range result.Turns {
 		if turn.HerdrTurnRole == computer.HerdrTurnRoleAgent {
-			turn.TurnText = linkNumbers(turn.TurnText, result.RepositoryURL)
+			turn.TurnText = codingteam.LinkNumbers(turn.TurnText, result.RepositoryURL)
 		}
 	}
 	return &HerdrRead{ComputerName: attached.name, HerdrReadResult: result}, nil
@@ -249,7 +257,7 @@ func (self *Agent) ReadHerdrSubagents(ctx context.Context, agentId, computerName
 		return nil, err
 	}
 	if !attached.HasFeature(computer.FeatureHerdrSubagents) {
-		return nil, fmt.Errorf("the program on %s is too old to show a session's agents; update teanode there and restart it", attached.name)
+		return nil, errorprefix.Errorf("agent: the program on %s is too old to show a session's agents; update teanode there and restart it", attached.name)
 	}
 	result, err := askHerdr[computer.HerdrSubagentsResult](ctx, attached, "herdr_subagents", &computer.HerdrArguments{PaneID: paneId, Offset: offset}, herdrActionWait)
 	if err != nil {
@@ -278,7 +286,7 @@ func (self *Agent) ReadHerdrFile(ctx context.Context, agentId, computerName, pan
 	}
 	if artifactId := computer.HerdrArtifactID(herdrFileReference); artifactId != "" {
 		if isThumbnail {
-			return nil, errors.New("coding artifacts have no thumbnail")
+			return nil, errorprefix.New("agent: coding artifacts have no thumbnail")
 		}
 		file, err := tools.ReadHerdrArtifact(ctx, self.settings.Database, self.settings.Storage, agentId, artifactId)
 		if err != nil {
@@ -287,7 +295,7 @@ func (self *Agent) ReadHerdrFile(ctx context.Context, agentId, computerName, pan
 		return &HerdrFile{ComputerName: attached.name, HerdrFileResult: file}, nil
 	}
 	if !attached.HasFeature(computer.FeatureHerdrTurnFiles) {
-		return nil, fmt.Errorf("the program on %s is too old to show a session's files; update teanode there and restart it", attached.name)
+		return nil, errorprefix.Errorf("agent: the program on %s is too old to show a session's files; update teanode there and restart it", attached.name)
 	}
 	result, err := askHerdr[computer.HerdrFileResult](ctx, attached, "herdr_file", &computer.HerdrArguments{PaneID: paneId, HerdrFileReference: herdrFileReference, IsThumbnail: isThumbnail}, herdrFileWait)
 	if err != nil {
@@ -329,7 +337,7 @@ func (self *Agent) sendHerdrSession(ctx context.Context, agentId, computerName s
 	wait := herdrActionWait
 	if len(attachmentIds) > 0 {
 		if !attached.HasFeature(computer.FeatureHerdrFiles) {
-			return nil, fmt.Errorf("the program on %s is too old to send files with; update teanode there and restart it", attached.name)
+			return nil, errorprefix.Errorf("agent: the program on %s is too old to send files with; update teanode there and restart it", attached.name)
 		}
 		asked.HerdrFiles, err = tools.HerdrFilesOf(ctx, self.settings.Database, self.settings.Storage, agentId, "", attachmentIds)
 		if err != nil {
@@ -397,7 +405,7 @@ func (self *Agent) AnswerHerdrQuestion(ctx context.Context, agentId, computerNam
 // WatchHerdrSession has a conversation woken when a session next finishes.
 func (self *Agent) WatchHerdrSession(ctx context.Context, agentId, computerName, paneId string, origin tools.BackgroundOrigin) (*HerdrSession, error) {
 	if origin.ConversationID == "" || origin.IsUnwakeable {
-		return nil, errors.New("there is no conversation to wake when it finishes")
+		return nil, errorprefix.New("agent: there is no conversation to wake when it finishes")
 	}
 	attached, err := self.herdrComputer(agentId, computerName)
 	if err != nil {
@@ -426,7 +434,7 @@ func (self *Agent) OpenHerdrSession(ctx context.Context, agentId, computerName, 
 		return nil, err
 	}
 	if strings.TrimSpace(paneId) != "" && !attached.HasFeature(computer.FeatureHerdrOpenBeside) {
-		return nil, fmt.Errorf("the program on %s is too old to open a tab beside a session; update teanode there and restart it", attached.name)
+		return nil, errorprefix.Errorf("agent: the program on %s is too old to open a tab beside a session; update teanode there and restart it", attached.name)
 	}
 	// A coding agent takes a while to start: up to a minute is waited for.
 	session, err := askHerdr[computer.HerdrSession](ctx, attached, "herdr_open", &computer.HerdrArguments{
@@ -593,14 +601,14 @@ func herdrToldKey(computerName string, event *computer.HerdrEvent) string {
 // reconnect is told once.
 func (self *Agent) tellHerdrQuestion(agentId string, attached *attachedComputer, event *computer.HerdrEvent) {
 	session := event.HerdrSession
-	if session.Question != nil && !self.answerCommandPrompt(agentId, attached, session) {
+	if session.Question != nil && !self.team.AnswerCommandPrompt(agentId, attached.name, session) {
 		key := herdrToldKey(attached.name, event)
 		if !self.noteHerdrTold(key) {
 			self.notifyPhones(agentId, models.NotificationQuestion, herdrQuestionContent(attached.name, session))
 			// The same question as a card in the feed, which the options
 			// answer without a turn. The phone is told once, above.
 			if _, _, err := self.PostFeedItem(self.ctx, &FeedPost{AgentID: agentId, Item: herdrFeedItem(attached.name, session)}); err != nil {
-				log.Warningf("cannot post the question of %q on %q to the feed: %s", paneNameOf(session), attached.name, err)
+				log.Warningf("cannot post the question of %q on %q to the feed: %s", codingteam.PaneNameOf(session), attached.name, err)
 			}
 		}
 	}
@@ -635,7 +643,7 @@ func (self *Agent) noteHerdrTold(key string) bool {
 // read back from the end of the key when an option is chosen.
 func herdrFeedItem(computerName string, session *computer.HerdrSession) *models.AgentFeedItem {
 	question := session.Question
-	paneName := paneNameOf(session)
+	paneName := codingteam.PaneNameOf(session)
 	item := &models.AgentFeedItem{
 		FeedItemKind: models.FeedItemDecision, FeedSourceKind: models.FeedSourceCodingSession,
 		FeedSourceID: computerName + "/" + session.PaneID,
@@ -681,7 +689,7 @@ func herdrQuestionContent(computerName string, session *computer.HerdrSession) *
 	case computer.HerdrQuestionKindPlanApproval:
 		phrase = phraseSessionAsksPlan
 	}
-	paneName := paneNameOf(session)
+	paneName := codingteam.PaneNameOf(session)
 	return &push.Content{
 		NotificationKind:    herdrQuestionNotification,
 		Title:               phrase.In(push.LanguageEnglish, paneName, computerName),
@@ -695,26 +703,6 @@ func herdrQuestionContent(computerName string, session *computer.HerdrSession) *
 			content.Title = phrase.In(language, paneName, computerName)
 		},
 	}
-}
-
-// paneNameOf is a session's pane as the person knows it in herdr, or its
-// id where herdr gave it no name.
-func paneNameOf(session *computer.HerdrSession) string {
-	if name := strings.TrimSpace(session.PaneName); name != "" {
-		return name
-	}
-	return "pane " + session.PaneID
-}
-
-// codingAgentName is what a coding agent is called to the person.
-func codingAgentName(codingAgentKind string) string {
-	switch codingAgentKind {
-	case computer.CodingAgentKindClaude:
-		return "Claude Code"
-	case computer.CodingAgentKindCodex:
-		return "Codex"
-	}
-	return codingAgentKind
 }
 
 // wakeForHerdrSettled has a watched session that finished wake the
@@ -765,7 +753,7 @@ func herdrSettledMessage(builder *strings.Builder, settlings []*herdrSettling) {
 		session := settling.event.HerdrSession
 		builder.WriteString("\n")
 		fmt.Fprintf(builder, "%s computer: %s\npane: %s (%s)\ncoding agent: %s\ndirectory: %s\nstate: %s\n", models.HerdrSessionMarker,
-			settling.computer.name, paneNameOf(session), session.PaneID, codingAgentName(session.CodingAgentKind), session.WorkingDirectory, session.HerdrSessionState)
+			settling.computer.name, codingteam.PaneNameOf(session), session.PaneID, codingteam.CodingAgentName(session.CodingAgentKind), session.WorkingDirectory, session.HerdrSessionState)
 		var said strings.Builder
 		if session.Question != nil {
 			fmt.Fprintf(&said, "It is asking: %s\n", session.Question.QuestionText)
@@ -786,7 +774,7 @@ func herdrSettledMessage(builder *strings.Builder, settlings []*herdrSettling) {
 func herdrSettledLine(settlings []*herdrSettling) string {
 	described := make([]string, 0, len(settlings))
 	for _, settling := range settlings {
-		described = append(described, fmt.Sprintf("%s on %s, %s", paneNameOf(settling.event.HerdrSession), settling.computer.name, settling.event.HerdrSession.HerdrSessionState))
+		described = append(described, fmt.Sprintf("%s on %s, %s", codingteam.PaneNameOf(settling.event.HerdrSession), settling.computer.name, settling.event.HerdrSession.HerdrSessionState))
 	}
 	return "Herdr sessions finished: " + strings.Join(described, "; ")
 }

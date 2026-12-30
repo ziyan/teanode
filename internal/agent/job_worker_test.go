@@ -2,7 +2,6 @@ package agent_test
 
 import (
 	"context"
-	"errors"
 	"testing"
 	"time"
 
@@ -11,6 +10,7 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 type jobWorkerFixture struct {
@@ -56,7 +56,7 @@ func TestWorkerRetriesAfterRepeatedDeferrals(test *testing.T) {
 		if claimCount <= 5 {
 			return &agent.Deferral{Until: run.Now.Add(time.Minute), Reason: "budget"}
 		}
-		return errors.New("temporary fixture failure")
+		return errorprefix.New("agent_test: temporary fixture failure")
 	})
 	now := time.Now()
 	for claimIndex := 0; claimIndex < 6; claimIndex++ {
@@ -69,6 +69,9 @@ func TestWorkerRetriesAfterRepeatedDeferrals(test *testing.T) {
 		job, err := transaction.GetAgentJob(fixture.jobId)
 		if err != nil {
 			test.Fatal(err)
+		}
+		if job.Error != "temporary fixture failure" {
+			test.Errorf("stored job error = %q", job.Error)
 		}
 		if job.Status != models.AgentJobQueued || job.Attempts != 6 || job.FailureCount != 1 || job.NotBefore == nil || job.ClaimID != "" {
 			test.Fatalf("deferrals exhausted retries: %+v", job)

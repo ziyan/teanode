@@ -19,11 +19,11 @@ type gemini struct {
 	client  *http.Client
 }
 
-const geminiDefaultBaseURL = "https://generativelanguage.googleapis.com"
+const geminiDefaultBaseUrl = "https://generativelanguage.googleapis.com"
 
 func newGemini(baseUrl, apiKey string, client *http.Client) *gemini {
 	if baseUrl == "" {
-		baseUrl = geminiDefaultBaseURL
+		baseUrl = geminiDefaultBaseUrl
 	}
 	return &gemini{baseUrl: strings.TrimRight(baseUrl, "/"), apiKey: apiKey, client: client}
 }
@@ -50,6 +50,9 @@ func (self *gemini) encode(request *ChatRequest) map[string]any {
 		contents = append(contents, map[string]any{"role": role, "parts": parts})
 	}
 	for _, message := range request.Messages {
+		if !message.prepareForWire() {
+			continue
+		}
 		switch message.Role {
 		case RoleSystem:
 			system = append(system, map[string]any{"text": message.Text()})
@@ -196,7 +199,7 @@ func (self *geminiResponse) apply(result *ChatResponse, text *strings.Builder, n
 func (self *gemini) Chat(ctx context.Context, request *ChatRequest) (*ChatResponse, error) {
 	var response geminiResponse
 	url := fmt.Sprintf("%s/v1beta/models/%s:generateContent", self.baseUrl, request.Model)
-	if err := doJSON(ctx, self.client, http.MethodPost, url, self.headers(), self.encode(request), &response); err != nil {
+	if err := doJson(ctx, self.client, http.MethodPost, url, self.headers(), self.encode(request), &response); err != nil {
 		return nil, err
 	}
 	result := &ChatResponse{FinishReason: "stop"}
@@ -272,7 +275,7 @@ func (self *gemini) ListModels(ctx context.Context) ([]ModelInformation, error) 
 			SupportedMethods []string `json:"supportedGenerationMethods"`
 		} `json:"models"`
 	}
-	if err := doJSON(ctx, self.client, http.MethodGet, self.baseUrl+"/v1beta/models?pageSize=200", self.headers(), nil, &response); err != nil {
+	if err := doJson(ctx, self.client, http.MethodGet, self.baseUrl+"/v1beta/models?pageSize=200", self.headers(), nil, &response); err != nil {
 		return nil, err
 	}
 	models := make([]ModelInformation, 0, len(response.Models))

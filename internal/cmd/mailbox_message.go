@@ -15,6 +15,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/api"
 	"github.com/ziyan/teanode/internal/client"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 	"github.com/ziyan/teanode/internal/util/security"
 )
 
@@ -142,7 +143,7 @@ func messageFlags(isSend bool) []cli.Flag {
 }
 
 // requireItemIDs is the messages a command acts on, from its arguments.
-func requireItemIDs(command *cli.Command, usageLine string) ([]string, error) {
+func requireItemIds(command *cli.Command, usageLine string) ([]string, error) {
 	itemIds := command.Args().Slice()
 	if len(itemIds) == 0 {
 		return nil, usage("which messages? usage: " + usageLine)
@@ -220,10 +221,10 @@ func runMessageList(ctx context.Context, command *cli.Command) error {
 		}
 	}
 	if options.Since, err = parseSince(command.String("since")); err != nil {
-		return usage("--since: " + err.Error())
+		return usage("--since: " + errorprefix.ForPerson(err))
 	}
 	if options.Before, err = parseSince(command.String("before")); err != nil {
-		return usage("--before: " + err.Error())
+		return usage("--before: " + errorprefix.ForPerson(err))
 	}
 	page, err := client.ListMailboxItems(ctx, connection, options)
 	if err != nil {
@@ -387,7 +388,7 @@ func showThread(ctx context.Context, command *cli.Command, connection *client.Cl
 		// One message whose text is gone must not hide the rest of the
 		// conversation.
 		if err := printMessage(command, entry.Item, content); errors.Is(err, errMessageNotStored) {
-			fmt.Printf("id: %s\n(%s)\n", entry.Item.ID, err)
+			fmt.Printf("id: %s\n(%s)\n", entry.Item.ID, errorprefix.ForPerson(err))
 		} else if err != nil {
 			return err
 		}
@@ -453,7 +454,7 @@ func createAttachmentFile(directory, name string) (*os.File, string, error) {
 }
 
 func runMessageMove(ctx context.Context, command *cli.Command) error {
-	itemIds, err := requireItemIDs(command, "teanode mailbox message move <id>... --folder <name>")
+	itemIds, err := requireItemIds(command, "teanode mailbox message move <id>... --folder <name>")
 	if err != nil {
 		return err
 	}
@@ -484,7 +485,7 @@ func runMessageMove(ctx context.Context, command *cli.Command) error {
 }
 
 func runMessageFlag(ctx context.Context, command *cli.Command) error {
-	itemIds, err := requireItemIDs(command, "teanode mailbox message flag <id>... [--read|--unread] [--flag|--unflag]")
+	itemIds, err := requireItemIds(command, "teanode mailbox message flag <id>... [--read|--unread] [--flag|--unflag]")
 	if err != nil {
 		return err
 	}
@@ -527,7 +528,7 @@ func runMessageFlag(ctx context.Context, command *cli.Command) error {
 }
 
 func runMessageJunk(ctx context.Context, command *cli.Command) error {
-	itemIds, err := requireItemIDs(command, "teanode mailbox message junk <id>... [--not-junk]")
+	itemIds, err := requireItemIds(command, "teanode mailbox message junk <id>... [--not-junk]")
 	if err != nil {
 		return err
 	}

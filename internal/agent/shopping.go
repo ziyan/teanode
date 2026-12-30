@@ -14,6 +14,7 @@ import (
 	"github.com/ziyan/teanode/internal/linkpreview"
 	"github.com/ziyan/teanode/internal/llm"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // Shopping lists' work for the agent: matching every receipt to the items a
@@ -226,8 +227,8 @@ func (self webShoppingPictureSources) FetchPicture(ctx context.Context, pictureU
 // as a product page found by a web search may.
 type shoppingPictureCandidate struct {
 	pageTitle  string
-	pageURL    string
-	pictureURL string
+	pageUrl    string
+	pictureUrl string
 	isPageRead bool
 }
 
@@ -336,7 +337,7 @@ func (self *Agent) findShoppingPicture(ctx context.Context, run *Run, sources sh
 			}
 			for _, index := range order {
 				result := offered[index]
-				products = append(products, shoppingPictureCandidate{pageTitle: result.Title, pageURL: result.URL, pictureURL: result.PictureURL, isPageRead: true})
+				products = append(products, shoppingPictureCandidate{pageTitle: result.Title, pageUrl: result.URL, pictureUrl: result.PictureURL, isPageRead: true})
 			}
 		}
 	}
@@ -354,7 +355,7 @@ func (self *Agent) findShoppingPicture(ctx context.Context, run *Run, sources sh
 	things := []shoppingPictureCandidate{}
 	for _, image := range images {
 		if image.PageURL != item.PicturePageURL {
-			things = append(things, shoppingPictureCandidate{pageTitle: image.Title, pageURL: image.PageURL, pictureURL: image.PictureURL})
+			things = append(things, shoppingPictureCandidate{pageTitle: image.Title, pageUrl: image.PageURL, pictureUrl: image.PictureURL})
 		}
 	}
 	if isKept, err := self.tryShoppingPictures(ctx, run, item, sources, things, shoppingPictureOfThing); isKept || err != nil {
@@ -382,7 +383,7 @@ func (self *Agent) tryShoppingPictures(ctx context.Context, run *Run, item *mode
 			return false, err
 		}
 		if isMatch {
-			return true, self.keepShoppingPicture(ctx, run, item, candidate.pageURL, image)
+			return true, self.keepShoppingPicture(ctx, run, item, candidate.pageUrl, image)
 		}
 	}
 	return false, nil
@@ -392,16 +393,16 @@ func (self *Agent) tryShoppingPictures(ctx context.Context, run *Run, item *mode
 // when the page may be read, at the address the page gives. Nil when neither
 // answers.
 func fetchShoppingPicture(ctx context.Context, sources shoppingPictureSources, candidate shoppingPictureCandidate) *linkpreview.Image {
-	if candidate.pictureURL != "" {
-		if image, err := sources.FetchPicture(ctx, candidate.pictureURL); err == nil {
+	if candidate.pictureUrl != "" {
+		if image, err := sources.FetchPicture(ctx, candidate.pictureUrl); err == nil {
 			return image
 		}
 	}
 	if !candidate.isPageRead {
 		return nil
 	}
-	pictureUrl, err := sources.PagePictureURL(ctx, candidate.pageURL)
-	if err != nil || pictureUrl == "" || pictureUrl == candidate.pictureURL {
+	pictureUrl, err := sources.PagePictureURL(ctx, candidate.pageUrl)
+	if err != nil || pictureUrl == "" || pictureUrl == candidate.pictureUrl {
 		return nil
 	}
 	image, err := sources.FetchPicture(ctx, pictureUrl)
@@ -457,7 +458,7 @@ type shoppingPictureCheckAnswer struct {
 func (self *Agent) isShoppingPictureOfItem(ctx context.Context, run *Run, item *models.ShoppingItem, candidate shoppingPictureCandidate, image *linkpreview.Image, check string) (bool, error) {
 	prompt, err := render(check, map[string]any{
 		"Item": fenced(item.ItemDescription + "\n" + item.ItemDetails + "\nstore: " + item.StoreName + storeBrandNote(item)),
-		"Page": fenced(candidate.pageTitle + "\n" + candidate.pageURL),
+		"Page": fenced(candidate.pageTitle + "\n" + candidate.pageUrl),
 	})
 	if err != nil {
 		return false, err
@@ -548,7 +549,7 @@ func (self *Agent) ReadShoppingList(ctx context.Context, agentRow *models.Agent,
 	for index := range pictures {
 		content, err := self.settings.Storage.GetFile(ctx, string(pictures[index].Data))
 		if err != nil {
-			return nil, fmt.Errorf("the picture of the list cannot be read: %w", err)
+			return nil, errorprefix.Errorf("agent: the picture of the list cannot be read: %w", err)
 		}
 		pictures[index].Data = content
 	}
@@ -563,11 +564,11 @@ func (self *Agent) ReadShoppingList(ctx context.Context, agentRow *models.Agent,
 	thinking, err := self.thinkAbout(ctx, self.runFor(agentRow, owner, nil, ""), "Reading a shopping list", prompt, pictures, noTools, 1,
 		models.AgentJobShoppingImport, config.AgentWorkScan)
 	if err != nil {
-		return nil, fmt.Errorf("asking the model: %w", err)
+		return nil, errorprefix.Errorf("agent: asking the model: %w", err)
 	}
 	answer := readModelAnswer[shoppingImportAnswer](thinking.Text, "shoppingItems")
 	if !answer.IsValid {
-		return nil, fmt.Errorf("could not read the list: %s", answer.Problem)
+		return nil, errorprefix.Errorf("agent: could not read the list: %s", answer.Problem)
 	}
 	items := []*models.ShoppingItem{}
 	for _, read := range answer.Value.ShoppingItems {

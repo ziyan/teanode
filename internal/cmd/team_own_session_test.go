@@ -35,7 +35,7 @@ func TestAHookOfCodexNamesItsSessionAndNotThePaneOfTheSharedProcess(t *testing.T
 	}
 	t.Setenv("HERDR_PANE_ID", "")
 	event := &hookEvent{SessionID: "session-1"}
-	if event.namePane("codex"); event.paneID != "" {
-		t.Errorf("outside herdr: %q", event.paneID)
+	if event.namePane("codex"); event.paneId != "" {
+		t.Errorf("outside herdr: %q", event.paneId)
 	}
 }

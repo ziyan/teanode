@@ -10,11 +10,13 @@ import (
 	"strings"
 	"time"
 
+	"github.com/ziyan/teanode/internal/budget"
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/finance"
 	"github.com/ziyan/teanode/internal/llm"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 	"github.com/ziyan/teanode/internal/util/security"
 )
 
@@ -234,7 +236,7 @@ func renderAlertFollowUp(followUp *models.AgentFollowUp, now time.Time) string {
 	if followUp.Amount != "" {
 		amount := followUp.Amount
 		if parsed, err := finance.ParseAmount(amount); err == nil {
-			amount = displayAmount(parsed)
+			amount = budget.DisplayAmount(parsed)
 		}
 		parts = append(parts, "amount "+strings.TrimSpace(amount+" "+followUp.CurrencyCode))
 	}
@@ -286,7 +288,7 @@ func (self *Agent) runAlert(ctx context.Context, run *Run) error {
 		return nil
 	}
 	if !self.canThink(configuration) {
-		return fmt.Errorf("no way to act as the person")
+		return errorprefix.Errorf("agent: no way to act as the person")
 	}
 	now := time.Now()
 	location := Location(run.Owner)
@@ -509,7 +511,7 @@ func (self *Agent) runAlert(ctx context.Context, run *Run) error {
 	}
 	decision, err := llm.Extract[AlertDecision](thinking.Text)
 	if err != nil {
-		return fmt.Errorf("the alert decision did not answer with an object: %w", err)
+		return errorprefix.Errorf("agent: the alert decision did not answer with an object: %w", err)
 	}
 	plan := planAlerts(&decision, labeled, recent, now, location, mutes)
 	self.retitle(ctx, run, thinking.Conversation, fmt.Sprintf("Alerts: told %d, dropped %d", len(plan.sends), len(plan.drops)))

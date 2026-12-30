@@ -29,6 +29,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // The two APNs hosts: production for App Store and TestFlight builds, the
@@ -94,8 +96,8 @@ type Notification struct {
 
 // APNs sends notifications to Apple with a token-based authentication key.
 type APNs struct {
-	keyID  string
-	teamID string
+	keyId  string
+	teamId string
 	topic  string
 	key    *ecdsa.PrivateKey
 	http   *http.Client
@@ -121,8 +123,8 @@ func NewAPNs(keyId, teamId, topic, keyPem string) (*APNs, error) {
 		return nil, fmt.Errorf("push: an APNs key needs its key ID, team ID and topic")
 	}
 	return &APNs{
-		keyID:  keyId,
-		teamID: teamId,
+		keyId:  keyId,
+		teamId: teamId,
 		topic:  topic,
 		key:    key,
 		// HTTP/2, which APNs requires, is what Go's client negotiates over
@@ -233,7 +235,7 @@ func (self *APNs) Send(ctx context.Context, deviceToken string, isSandbox bool, 
 		return ErrGone
 	case http.StatusBadRequest:
 		if refusal.Reason == "BadDeviceToken" || refusal.Reason == "DeviceTokenNotForTopic" {
-			return fmt.Errorf("%w (%s)", ErrGone, refusal.Reason)
+			return errorprefix.Errorf("push: %w (%s)", ErrGone, refusal.Reason)
 		}
 	case http.StatusRequestEntityTooLarge:
 		return ErrTooLarge
@@ -268,8 +270,8 @@ func (self *APNs) authenticationToken(now time.Time) (string, error) {
 	if self.token != "" && now.Sub(self.signedAt) < tokenLifetime {
 		return self.token, nil
 	}
-	header, _ := json.Marshal(map[string]string{"alg": "ES256", "kid": self.keyID})
-	claims, _ := json.Marshal(map[string]any{"iss": self.teamID, "iat": now.Unix()})
+	header, _ := json.Marshal(map[string]string{"alg": "ES256", "kid": self.keyId})
+	claims, _ := json.Marshal(map[string]any{"iss": self.teamId, "iat": now.Unix()})
 	signing := base64.RawURLEncoding.EncodeToString(header) + "." + base64.RawURLEncoding.EncodeToString(claims)
 	digest := sha256.Sum256([]byte(signing))
 	signatureR, signatureS, err := ecdsa.Sign(rand.Reader, self.key, digest[:])

@@ -26,6 +26,7 @@ func TestASessionRunsUntilItIsClosed(t *testing.T) {
 
 	var mutex sync.Mutex
 	var said strings.Builder
+	outputReceived := make(chan struct{}, 1)
 	finished := make(chan int, 1)
 
 	output := func(_, _, data string) {
@@ -39,6 +40,10 @@ func TestASessionRunsUntilItIsClosed(t *testing.T) {
 			defer mutex.Unlock()
 			said.Write(decoded)
 		}()
+		select {
+		case outputReceived <- struct{}{}:
+		default:
+		}
 	}
 	ended := func(_ string, code int) { finished <- code }
 
@@ -63,7 +68,7 @@ func TestASessionRunsUntilItIsClosed(t *testing.T) {
 	}
 
 	// What it says comes back without anybody asking for it.
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.After(5 * time.Second)
 	for {
 		var heard string
 		func() {
@@ -74,10 +79,11 @@ func TestASessionRunsUntilItIsClosed(t *testing.T) {
 		if strings.Contains(heard, "hello") {
 			break
 		}
-		if time.Now().After(deadline) {
+		select {
+		case <-outputReceived:
+		case <-deadline:
 			t.Fatalf("it never answered: %q", heard)
 		}
-		time.Sleep(20 * time.Millisecond)
 	}
 
 	if _, err := held.close(&SessionCloseArguments{Session: "one"}); err != nil {

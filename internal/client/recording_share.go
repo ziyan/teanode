@@ -1,10 +1,10 @@
 package client
 
 import (
-	"fmt"
 	"strings"
 
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // Sharing a recording and reading the ones shared with the caller: the same
@@ -44,15 +44,15 @@ func recordingShareAction(arguments RecordingActionArguments) (operationName str
 	switch arguments.Operation {
 	case "share":
 		if recordingId == "" {
-			return "", nil, true, fmt.Errorf("give recording_id explicitly")
+			return "", nil, true, errorprefix.Errorf("client: give recording_id explicitly")
 		}
 		recordingShareLevel, isGrantable := models.ParseRecordingShareLevel(arguments.RecordingShareLevel)
 		if !isGrantable {
-			return "", nil, true, fmt.Errorf("give recording_share_level: summary (the summary and who spoke) or transcript (also the words)")
+			return "", nil, true, errorprefix.Errorf("client: give recording_share_level: summary (the summary and who spoke) or transcript (also the words)")
 		}
 		granteeUserId, granteeCircleId := strings.TrimSpace(arguments.GranteeUserID), strings.TrimSpace(arguments.GranteeCircleID)
 		if (granteeUserId == "") == (granteeCircleId == "") {
-			return "", nil, true, fmt.Errorf("share with one person or one circle")
+			return "", nil, true, errorprefix.Errorf("client: share with one person or one circle")
 		}
 		variables["recordingId"], variables["recordingShareLevel"] = recordingId, string(recordingShareLevel)
 		variables["granteeUserId"], variables["granteeCircleId"] = nil, nil
@@ -64,13 +64,13 @@ func recordingShareAction(arguments RecordingActionArguments) (operationName str
 		return "ShareRecording", variables, true, nil
 	case "shares":
 		if recordingId == "" {
-			return "", nil, true, fmt.Errorf("give recording_id explicitly")
+			return "", nil, true, errorprefix.Errorf("client: give recording_id explicitly")
 		}
 		variables["recordingId"] = recordingId
 		return "ListRecordingShares", variables, true, nil
 	case "unshare":
 		if strings.TrimSpace(arguments.RecordingShareID) == "" {
-			return "", nil, true, fmt.Errorf("give recording_share_id, as shares lists it")
+			return "", nil, true, errorprefix.Errorf("client: give recording_share_id, as shares lists it")
 		}
 		variables["recordingShareId"] = strings.TrimSpace(arguments.RecordingShareID)
 		return "UnshareRecording", variables, true, nil
@@ -80,7 +80,7 @@ func recordingShareAction(arguments RecordingActionArguments) (operationName str
 			pageSize = 25
 		}
 		if pageSize < 1 || pageSize > 100 {
-			return "", nil, true, fmt.Errorf("page_size must be 1 to 100")
+			return "", nil, true, errorprefix.Errorf("client: page_size must be 1 to 100")
 		}
 		variables["pageSize"] = pageSize
 		if before := strings.TrimSpace(arguments.BeforeRecordingID); before != "" {
@@ -89,14 +89,14 @@ func recordingShareAction(arguments RecordingActionArguments) (operationName str
 		return "ListSharedRecordings", variables, true, nil
 	case "read-shared":
 		if recordingId == "" {
-			return "", nil, true, fmt.Errorf("give recording_id from shared")
+			return "", nil, true, errorprefix.Errorf("client: give recording_id from shared")
 		}
 		pageSize := arguments.PageSize
 		if pageSize == 0 {
 			pageSize = 50
 		}
 		if arguments.SegmentOffset < 0 || pageSize < 1 || pageSize > 250 {
-			return "", nil, true, fmt.Errorf("segment_offset must be nonnegative and page_size must be 1 to 250")
+			return "", nil, true, errorprefix.Errorf("client: segment_offset must be nonnegative and page_size must be 1 to 250")
 		}
 		variables["recordingId"], variables["passageOffset"], variables["pageSize"] = recordingId, arguments.SegmentOffset, pageSize
 		return "ReadSharedRecording", variables, true, nil

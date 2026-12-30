@@ -58,7 +58,7 @@ func (self *transaction) invalidateRecordingVoiceReferences(userId string, refer
 			if err != nil {
 				return err
 			}
-			row := recordingReferenceInvalidationModel{ID: newID(), RecordingID: transcriptRun.RecordingID, RecordingTranscriptRunID: transcriptRun.ID, RecordingTranscriptionAttemptID: attempt.ID, ReferenceBlobID: reference.RecordingBlobID, ReferenceRecordingID: reference.RecordingID, ReferenceTranscriptRunID: reference.RecordingTranscriptRunID, SpeakerIdentityID: reference.SpeakerIdentityID, InvalidatedConfirmedName: confirmedIdentity.ConfirmedName, ReferencePassageStartMS: reference.PassageStartMS, ReferencePassageEndMS: reference.PassageEndMS, ReferenceSourceGeneration: reference.SourceGeneration, InvalidationMessage: invalidationMessage, CreatedAt: time.Now().UTC().Truncate(time.Microsecond)}
+			row := recordingReferenceInvalidationModel{ID: newId(), RecordingID: transcriptRun.RecordingID, RecordingTranscriptRunID: transcriptRun.ID, RecordingTranscriptionAttemptID: attempt.ID, ReferenceBlobID: reference.RecordingBlobID, ReferenceRecordingID: reference.RecordingID, ReferenceTranscriptRunID: reference.RecordingTranscriptRunID, SpeakerIdentityID: reference.SpeakerIdentityID, InvalidatedConfirmedName: confirmedIdentity.ConfirmedName, ReferencePassageStartMS: reference.PassageStartMS, ReferencePassageEndMS: reference.PassageEndMS, ReferenceSourceGeneration: reference.SourceGeneration, InvalidationMessage: invalidationMessage, CreatedAt: time.Now().UTC().Truncate(time.Microsecond)}
 			if err := self.tx.Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "recording_transcription_attempt_id"}, {Name: "reference_blob_id"}}, DoNothing: true}).Create(&row).Error; err != nil {
 				return err
 			}

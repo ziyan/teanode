@@ -7,7 +7,25 @@ import (
 	"testing"
 
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
+
+func TestStoredDeliveryErrorKeepsItsText(t *testing.T) {
+	for _, testCase := range []struct {
+		err  error
+		want string
+	}{
+		{errorprefix.New("mx: cannot route this letter"), "cannot route this letter"},
+		{errors.New("mx: receiver refused"), "mx: receiver refused"},
+		{&textproto.Error{Code: 550, Msg: "imap: receiver refused"}, "imap: receiver refused"},
+	} {
+		delivery := &models.Delivery{}
+		recordFailure(delivery, testCase.err)
+		if delivery.Error != testCase.want {
+			t.Errorf("stored failure: got %q, want %q", delivery.Error, testCase.want)
+		}
+	}
+}
 
 // A 5xx reply is permanent and the delivery is dropped; a 4xx, or a failure
 // with no reply at all, stays on the retry schedule. The message Gmail had

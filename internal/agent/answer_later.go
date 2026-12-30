@@ -12,6 +12,7 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/llm"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 	"github.com/ziyan/teanode/internal/util/security"
 )
 
@@ -248,7 +249,7 @@ func (self *Agent) runAnswerLater(ctx context.Context, run *Run) error {
 	operations, err := self.operations(ctx, run.Owner)
 	if err != nil {
 		self.forgetTurnRecord(runId)
-		return fmt.Errorf("cannot act as %q to answer after a limit: %w", run.Owner.Username, err)
+		return errorprefix.Errorf("agent: cannot act as %q to answer after a limit: %w", run.Owner.Username, err)
 	}
 	ranWith := waiting.ranWith
 	message := answerLaterMessage
@@ -316,6 +317,8 @@ func (self *Agent) runAnswerLater(ctx context.Context, run *Run) error {
 
 // waitingAnswer is a message of the person's that nothing has answered.
 type waitingAnswer struct {
+	askedAt time.Time
+
 	// isInterrupted says the turn that was refused had already called
 	// tools, so that the conversation ends in what they answered.
 	isInterrupted bool
@@ -358,6 +361,7 @@ func findWaitingAnswer(tx db.Transaction, conversation *models.AgentConversation
 			return nil, nil
 		default:
 			asked = index
+			waiting.askedAt = message.CreatedAt
 		}
 	}
 	if asked < 0 {

@@ -13,6 +13,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/api"
 	"github.com/ziyan/teanode/internal/client"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // The protocol on a terminal's standard input and output, for a harness
@@ -32,7 +33,7 @@ import (
 // the server puts on one it receives.
 const mcpLineBytes = 1 << 20
 
-func newAgentMCPServeCommand() *cli.Command {
+func newAgentMcpServeCommand() *cli.Command {
 	return &cli.Command{
 		Name:  "serve",
 		Usage: "answer the Model Context Protocol on this terminal, so a program here can use your agent's tools",
@@ -41,11 +42,11 @@ func newAgentMCPServeCommand() *cli.Command {
 			"rather than at a URL, and it uses the credential this command line already has.\n\n" +
 			"This is the opposite direction from the rest of `teanode agent mcp`, which is about " +
 			"servers your agent connects out to.",
-		Action: runAgentMCPServe,
+		Action: runAgentMcpServe,
 	}
 }
 
-func runAgentMCPServe(ctx context.Context, command *cli.Command) error {
+func runAgentMcpServe(ctx context.Context, command *cli.Command) error {
 	connection, err := openClient(command)
 	if err != nil {
 		return err
@@ -53,17 +54,17 @@ func runAgentMCPServe(ctx context.Context, command *cli.Command) error {
 	// Nothing is printed to standard output but protocol, because the
 	// harness is reading it. Anything worth saying goes to standard error,
 	// where a harness shows it as the server's log.
-	return pipeMCP(ctx, connection, os.Stdin, os.Stdout, command.ErrWriter)
+	return pipeMcp(ctx, connection, os.Stdin, os.Stdout, command.ErrWriter)
 }
 
 // pipeMCP carries messages between a harness and the server until the
 // harness closes its end.
-func pipeMCP(ctx context.Context, connection *client.Client, in io.Reader, out io.Writer, complaints io.Writer) error {
+func pipeMcp(ctx context.Context, connection *client.Client, in io.Reader, out io.Writer, complaints io.Writer) error {
 	reader := bufio.NewReaderSize(in, mcpLineBytes)
 	writer := bufio.NewWriter(out)
 
 	for {
-		line, err := readMCPLine(reader)
+		line, err := readMcpLine(reader)
 		if err == io.EOF {
 			return nil
 		}
@@ -73,14 +74,14 @@ func pipeMCP(ctx context.Context, connection *client.Client, in io.Reader, out i
 		if strings.TrimSpace(string(line)) == "" {
 			continue
 		}
-		answer, err := forwardMCP(ctx, connection, line)
+		answer, err := forwardMcp(ctx, connection, line)
 		if err != nil {
 			// A failure to reach the server is this program's to report,
 			// not the protocol's: a harness that gets a JSON-RPC error
 			// shows it as the tool failing, and the tool is fine. Said on
 			// standard error, and the exchange ends, which is what a
 			// harness treats as the server going away.
-			_, _ = fmt.Fprintf(complaints, "teanode: %s\n", err)
+			_, _ = fmt.Fprintf(complaints, "teanode: %s\n", errorprefix.ForPerson(err))
 			return err
 		}
 		if len(answer) == 0 {
@@ -106,7 +107,7 @@ func pipeMCP(ctx context.Context, connection *client.Client, in io.Reader, out i
 
 // readMCPLine reads one message, refusing one longer than the bound rather
 // than growing to hold it.
-func readMCPLine(reader *bufio.Reader) ([]byte, error) {
+func readMcpLine(reader *bufio.Reader) ([]byte, error) {
 	line, err := reader.ReadBytes('\n')
 	if len(line) > 0 && err == io.EOF {
 		// A last message with no newline after it.
@@ -123,7 +124,7 @@ func readMCPLine(reader *bufio.Reader) ([]byte, error) {
 
 // forwardMCP posts one message and returns the answer, or nothing at all
 // where the server had nothing to say.
-func forwardMCP(ctx context.Context, connection *client.Client, message []byte) ([]byte, error) {
+func forwardMcp(ctx context.Context, connection *client.Client, message []byte) ([]byte, error) {
 	response, err := connection.PostJSON(ctx, api.PathAgentMCP, message)
 	if err != nil {
 		return nil, err

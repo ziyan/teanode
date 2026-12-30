@@ -34,7 +34,7 @@ func leadingPrefix(text string) string {
 		return ""
 	}
 	for position, character := range text[:index] {
-		if character >= 'a' && character <= 'z' {
+		if character >= 'a' && character <= 'z' || position > 0 && character == '_' {
 			continue
 		}
 		if position == 0 || character < '0' || character > '9' {
@@ -95,6 +95,7 @@ func ForPerson(err error) string {
 		}
 		return text
 	}
+	// These packages still return unmarked errors, including the computer relay reply for missing hashes.
 	for _, prefix := range [...]string{
 		"agentprofile: ", "askuser: ", "circle: ", "coding: ", "commands: ", "computer: ",
 		"connected: ", "datetime: ", "domain: ", "emoji: ", "folder: ", "health: ",

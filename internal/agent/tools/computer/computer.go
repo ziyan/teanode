@@ -23,6 +23,7 @@ import (
 	deviceComputer "github.com/ziyan/teanode/internal/computer"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 func init() {
@@ -209,7 +210,7 @@ type filesystemArguments struct {
 func ForReach(run tools.Run, name string) (tools.Computer, error) {
 	computing, ok := run.(tools.Computing)
 	if !ok || !computing.ComputersAllowed() || !tools.FeatureAllowed(run.Configuration(), "computer") {
-		return nil, fmt.Errorf("attaching a computer is off on this server")
+		return nil, errorprefix.Errorf("computer: attaching a computer is off on this server")
 	}
 	name = strings.TrimSpace(name)
 	attached := computing.AttachedComputers()
@@ -219,9 +220,9 @@ func ForReach(run tools.Run, name string) (tools.Computer, error) {
 		}
 	}
 	if len(attached) == 0 {
-		return nil, fmt.Errorf("it goes through the computer %q, and no computer is attached", name)
+		return nil, errorprefix.Errorf("computer: it goes through the computer %q, and no computer is attached", name)
 	}
-	return nil, fmt.Errorf("it goes through the computer %q, which is not attached; there are %s", name, names(attached))
+	return nil, errorprefix.Errorf("computer: it goes through the computer %q, which is not attached; there are %s", name, names(attached))
 }
 
 // computerOf is the person's computer a call means: the one named, the
@@ -236,7 +237,7 @@ func computerOf(run tools.Run, name string) (tools.Computer, error) {
 func Of(run tools.Run, name string) (tools.Computer, error) {
 	computing, ok := run.(tools.Computing)
 	if !ok || !computing.ComputersAllowed() || !tools.FeatureAllowed(run.Configuration(), "computer") {
-		return nil, fmt.Errorf("attaching a computer is off on this server")
+		return nil, errorprefix.Errorf("computer: attaching a computer is off on this server")
 	}
 	// Any run reaches it, with or without the person there: a schedule,
 	// a goal and a night all do their work on it. What would need the
@@ -244,21 +245,21 @@ func Of(run tools.Run, name string) (tools.Computer, error) {
 	// the confirmation the call is held to, not here.
 	attached := computing.AttachedComputers()
 	if len(attached) == 0 {
-		return nil, fmt.Errorf("no computer is attached; ask the person to run `teanode computer start` on it")
+		return nil, errorprefix.Errorf("computer: no computer is attached; ask the person to run `teanode computer start` on it")
 	}
 	name = strings.TrimSpace(name)
 	if name == "" {
 		if len(attached) == 1 {
 			return attached[0], nil
 		}
-		return nil, fmt.Errorf("several computers are attached (%s); say which in computer", names(attached))
+		return nil, errorprefix.Errorf("computer: several computers are attached (%s); say which in computer", names(attached))
 	}
 	for _, computer := range attached {
 		if strings.EqualFold(computer.Name(), name) {
 			return computer, nil
 		}
 	}
-	return nil, fmt.Errorf("no computer called %q is attached; there are %s", name, names(attached))
+	return nil, errorprefix.Errorf("computer: no computer called %q is attached; there are %s", name, names(attached))
 }
 
 func names(computers []tools.Computer) string {
@@ -374,15 +375,15 @@ func runShell(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 	case "", "run":
 		action = "run"
 		if strings.TrimSpace(arguments.Command) == "" {
-			return nil, fmt.Errorf("a command is needed")
+			return nil, errorprefix.Errorf("computer: a command is needed")
 		}
 	case "read", "stop":
 		if strings.TrimSpace(arguments.ID) == "" {
-			return nil, fmt.Errorf("%s needs the id of a background command", action)
+			return nil, errorprefix.Errorf("computer: %s needs the id of a background command", action)
 		}
 	case "list":
 	default:
-		return nil, fmt.Errorf("%q is not run, read, list or stop", arguments.Action)
+		return nil, errorprefix.Errorf("computer: %q is not run, read, list or stop", arguments.Action)
 	}
 	run, err := tools.RunFrom(ctx)
 	if err != nil {
@@ -396,12 +397,12 @@ func runShell(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 	hasBackground := holder != nil && holder.HasBackground()
 	if action != "run" || arguments.IsBackground {
 		if !hasBackground {
-			return nil, fmt.Errorf("the program on %s keeps no background commands; the person updates teanode there to have them", attached.Name())
+			return nil, errorprefix.Errorf("computer: the program on %s keeps no background commands; the person updates teanode there to have them", attached.Name())
 		}
 		// A run of its own, such as a night's, has no conversation to
 		// wake when one ends, and would leave it running for nothing.
 		if action == "run" && !tools.CanLeaveRunning(run) {
-			return nil, fmt.Errorf("this run has no conversation to be woken in when a background command ends; run it in the foreground")
+			return nil, errorprefix.Errorf("computer: this run has no conversation to be woken in when a background command ends; run it in the foreground")
 		}
 	}
 	switch action {
@@ -548,7 +549,7 @@ func listBackground(ctx context.Context, run tools.Run, attached tools.Computer)
 	}
 	var statuses []*deviceComputer.BackgroundStatus
 	if err := json.Unmarshal(answer, &statuses); err != nil {
-		return nil, fmt.Errorf("%s answered something unreadable: %w", attached.Name(), err)
+		return nil, errorprefix.Errorf("computer: %s answered something unreadable: %w", attached.Name(), err)
 	}
 	conversationId := tools.ConversationIDOf(run)
 	type listed struct {
@@ -581,16 +582,16 @@ func runFilesystem(ctx context.Context, call *tools.Call) (*tools.Result, error)
 	switch arguments.Action {
 	case "read", "edit", "write", "append", "list", "info", "mkdir", "copy", "move", "delete", "search", "grep", "put":
 	default:
-		return nil, fmt.Errorf("%q is not something the filesystem tool does", arguments.Action)
+		return nil, errorprefix.Errorf("computer: %q is not something the filesystem tool does", arguments.Action)
 	}
 	if strings.TrimSpace(arguments.Path) == "" {
-		return nil, fmt.Errorf("a path is needed")
+		return nil, errorprefix.Errorf("computer: a path is needed")
 	}
 	if (arguments.Action == "move" || arguments.Action == "copy") && strings.TrimSpace(arguments.Destination) == "" {
-		return nil, fmt.Errorf("%s needs a destination", arguments.Action)
+		return nil, errorprefix.Errorf("computer: %s needs a destination", arguments.Action)
 	}
 	if arguments.Action == "edit" && arguments.Find == "" {
-		return nil, fmt.Errorf("edit needs find: the text to replace, exactly as it is in the file")
+		return nil, errorprefix.Errorf("computer: edit needs find: the text to replace, exactly as it is in the file")
 	}
 	run, err := tools.RunFrom(ctx)
 	if err != nil {
@@ -663,7 +664,7 @@ func baseName(name string) string {
 func putOnComputer(ctx context.Context, run tools.Run, attached tools.Computer, arguments filesystemArguments) (*tools.Result, error) {
 	id := strings.TrimSpace(arguments.File)
 	if id == "" {
-		return nil, fmt.Errorf("put needs file: the attachment id of a file of this conversation")
+		return nil, errorprefix.Errorf("computer: put needs file: the attachment id of a file of this conversation")
 	}
 	var attachment *models.AgentAttachment
 	if err := run.Database().TransactionContext(ctx, func(tx db.Transaction) (err error) {
@@ -677,10 +678,10 @@ func putOnComputer(ctx context.Context, run tools.Run, attached tools.Computer, 
 	// conversation is not a file of another.
 	if attachment == nil || attachment.AgentID != run.Agent().ID ||
 		(attachment.ConversationID != "" && attachment.ConversationID != tools.ConversationIDOf(run)) {
-		return nil, fmt.Errorf("there is no file %q in this conversation", id)
+		return nil, errorprefix.Errorf("computer: there is no file %q in this conversation", id)
 	}
 	if attachment.Size > putBytes {
-		return nil, fmt.Errorf("%s is %d bytes, more than %d; it is too large to send across", attachment.Name, attachment.Size, putBytes)
+		return nil, errorprefix.Errorf("computer: %s is %d bytes, more than %d; it is too large to send across", attachment.Name, attachment.Size, putBytes)
 	}
 	content, err := run.Storage().GetFile(ctx, attachment.ID)
 	if err != nil {

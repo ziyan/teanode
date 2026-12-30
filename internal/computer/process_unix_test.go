@@ -64,7 +64,7 @@ func TestARequestEndsWithItsConnection(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatalf("Serve did not return when the connection ended")
 	}
-	if answer := connection.next(t, "result"); answer.OK || answer.ID != 1 {
+	if answer := connection.next(t, "result"); answer.IsSuccessful || answer.ID != 1 {
 		t.Fatalf("the request was not canceled: %+v", answer)
 	}
 }

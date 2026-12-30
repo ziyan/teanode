@@ -88,7 +88,7 @@ func act(t *testing.T, run tools.Run, action, arguments string) (string, *tools.
 }
 
 // actJSON is act for an action that answers an object.
-func actJSON(t *testing.T, run tools.Run, action, arguments string) (map[string]any, *tools.Result) {
+func actJson(t *testing.T, run tools.Run, action, arguments string) (map[string]any, *tools.Result) {
 	t.Helper()
 	content, result, err := act(t, run, action, arguments)
 	if err != nil {
@@ -239,7 +239,7 @@ func TestAddItemsSendsEveryFieldOfEveryItem(t *testing.T) {
 	operations := &routing{answers: map[string]string{"AddShoppingItems": `[
 		{"isMerged":false,"shoppingItem":` + applesItem("item-1") + `},
 		{"isMerged":true,"shoppingItem":{"id":"item-2","shoppingListId":"list-1","itemDescription":"Bread","neededQuantity":"2","shoppingItemState":"needed"}}]`}}
-	answer, result := actJSON(t, runOf(operations), "add_items", `{"list_id":"list-1","items":[
+	answer, result := actJson(t, runOf(operations), "add_items", `{"list_id":"list-1","items":[
 		{"item_description":"Apples","item_details":"Fuji preferred","needed_quantity":6,"aisle_name":"Produce","store_name":"Example Market","is_store_brand":true},
 		{"item_description":"Bread","needed_quantity":"2","quantity_unit":"loaf","unit_price_amount":3.5,"currency_code":"USD"}]}`)
 	if !result.Untrusted {
@@ -271,7 +271,7 @@ func TestAddItemsSendsEveryFieldOfEveryItem(t *testing.T) {
 // already done so that the model does not repeat them.
 func TestCheckTakesSeveralItems(t *testing.T) {
 	operations := &routing{answers: map[string]string{"CheckShoppingItem": applesItem("item-1")}}
-	answer, _ := actJSON(t, runOf(operations), "check", `{"item_id":"item-1","item_ids":["item-1","item-2"]}`)
+	answer, _ := actJson(t, runOf(operations), "check", `{"item_id":"item-1","item_ids":["item-1","item-2"]}`)
 	if rows := answer["items"].([]any); len(rows) != 2 {
 		t.Errorf("one row for each item named, once: %v", rows)
 	}
@@ -306,7 +306,7 @@ func TestAListIsReadAPageAtATime(t *testing.T) {
 	operations := &routing{answers: map[string]string{
 		"GetShoppingList": `{"totalCount":12,"shoppingList":` + groceriesList + `,"shoppingItems":[` + strings.Join(items, ",") + `],"shoppingTrips":[]}`,
 	}}
-	answer, result := actJSON(t, runOf(operations), "list", `{"list_id":"list-1","shopping_item_states":["needed"],"offset":4,"page_size":5}`)
+	answer, result := actJson(t, runOf(operations), "list", `{"list_id":"list-1","shopping_item_states":["needed"],"offset":4,"page_size":5}`)
 	if answer["has_more"] != true || answer["next_offset"] != float64(9) || answer["total_count"] != float64(12) {
 		t.Errorf("the paging: %v", answer)
 	}
@@ -322,14 +322,14 @@ func TestAListIsReadAPageAtATime(t *testing.T) {
 	operations = &routing{answers: map[string]string{
 		"ListShoppingStoreItems": `{"storeName":"Example Market","isReminded":true,"shoppingItems":[` + strings.Join(items, ",") + `],"shoppingLists":[],"shoppingTrips":[]}`,
 	}}
-	answer, _ = actJSON(t, runOf(operations), "store", `{"store_name":"Example Market","page_size":2,"offset":2}`)
+	answer, _ = actJson(t, runOf(operations), "store", `{"store_name":"Example Market","page_size":2,"offset":2}`)
 	if rows := answer["items"].([]any); len(rows) != 2 || rows[0].(map[string]any)["item_id"] != "item-3" {
 		t.Errorf("the second page: %v", answer["items"])
 	}
 	if answer["has_more"] != true || answer["next_offset"] != float64(4) || answer["total_count"] != float64(5) {
 		t.Errorf("the paging: %v", answer)
 	}
-	answer, _ = actJSON(t, runOf(operations), "store", `{"store_name":"Example Market","page_size":2,"offset":4}`)
+	answer, _ = actJson(t, runOf(operations), "store", `{"store_name":"Example Market","page_size":2,"offset":4}`)
 	if answer["has_more"] != false || answer["next_offset"] != nil {
 		t.Errorf("the last page says there is no more: %v", answer)
 	}
@@ -343,7 +343,7 @@ func TestShareResolvesWhoItIsFor(t *testing.T) {
 		"ListCircles":       `[{"id":"circle-1","name":"Family","members":[{"userId":"u-ada"},{"userId":"u-bo"}]}]`,
 		"ShareShoppingList": `{"id":"share-1","shoppingListId":"list-1","listName":"Groceries","granteeUserId":"u-bo","granteeUsername":"bo"}`,
 	}}
-	answer, _ := actJSON(t, runOf(operations), "share", `{"list_id":"list-1","with":"bo"}`)
+	answer, _ := actJson(t, runOf(operations), "share", `{"list_id":"list-1","with":"bo"}`)
 	if answer["share_id"] != "share-1" || !strings.Contains(answer["note"].(string), "only the owner can share it further or delete it") {
 		t.Errorf("the answer: %v", answer)
 	}
@@ -401,7 +401,7 @@ func TestTheWatchedStoresSayWhereEachBranchIs(t *testing.T) {
 		{"storeName":"Example Market","storeKey":"examplemarket","placeName":"Example Market","osmType":"node","osmId":11,"osmCategory":"shop=supermarket",
 		 "latitudeDegrees":40.01,"longitudeDegrees":-75,"radiusMeters":100,"distanceMeters":1112.0,"placeId":""}
 	]`}}
-	answer, _ := actJSON(t, runOf(operations), "watched_stores", `{}`)
+	answer, _ := actJson(t, runOf(operations), "watched_stores", `{}`)
 	rows := answer["watched_stores"].([]any)
 	if len(rows) != 2 {
 		t.Fatalf("both branches: %v", answer)
@@ -417,7 +417,7 @@ func TestTheWatchedStoresSayWhereEachBranchIs(t *testing.T) {
 		t.Errorf("asked around where the person was last reported to be: %v", sent)
 	}
 
-	answer, _ = actJSON(t, runOf(&routing{answers: map[string]string{"ListWatchedStores": `[]`}}), "watched_stores", `{}`)
+	answer, _ = actJson(t, runOf(&routing{answers: map[string]string{"ListWatchedStores": `[]`}}), "watched_stores", `{}`)
 	if note, _ := answer["note"].(string); !strings.Contains(note, "no store is watched") {
 		t.Errorf("none watched says why: %v", answer)
 	}

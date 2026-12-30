@@ -33,8 +33,8 @@ GOPACKAGES ?= ./cmd/... ./internal/...
 VERSION ?= $(shell git describe --tags 2>/dev/null || echo 0.1.0)
 COMMIT ?= $(shell git describe --match=NeVeRmAtCh --always --abbrev=40 --dirty)
 LDFLAGS := -s -w -extldflags "-static" \
-	-X github.com/ziyan/teanode/internal/version.version=$(VERSION) \
-	-X github.com/ziyan/teanode/internal/version.commit=$(COMMIT)
+	-X github.com/ziyan/teanode/internal/util/buildinfo.version=$(VERSION) \
+	-X github.com/ziyan/teanode/internal/util/buildinfo.commit=$(COMMIT)
 
 # Hidden directories are excluded wholesale rather than one at a time: .git
 # was already, and a git worktree left under .claude has its own vendor
@@ -83,8 +83,8 @@ check-secrets: ## Fail if a secret or private reference is in a tracked file
 check-config-docs: ## Fail if a configuration field is not documented
 	@scripts/check-config-docs.bash
 
-check-test-sleeps: ## Keep sleeps out of new test files
-	@LC_ALL=C git grep -lE 'time[.]Sleep[[:space:]]*[(]' -- 'cmd/*_test.go' 'internal/*_test.go' | diff -u scripts/tests-with-sleeps.txt -
+check-test-sleeps: ## Keep test sleep counts from growing
+	@python3 scripts/check-test-sleeps.py
 
 lint-ci: check check-secrets check-catalogs check-config-docs check-test-sleeps check-link-buttons check-button-colors check-row-symbols check-row-taps check-presentations check-title-menus ## Run the linters CI runs
 	@set -e; \
@@ -99,7 +99,8 @@ lint-ci: check-errorprefix-marked
 check-errorprefix-marked: ## Keep package prefixes on marked errors
 	@output="$$( $(GO) run scripts/check-errorprefix-marked.go scripts/testdata/errorprefix 2>&1 || true )"; \
 		echo "$$output" | grep -q 'errorprefix.New needs literal package prefix' && \
-		echo "$$output" | grep -q 'errorprefix.Errorf needs literal package prefix'
+		echo "$$output" | grep -q 'errorprefix.Errorf needs literal package prefix' && \
+		echo "$$output" | grep -q 'wrong_package_test.go:.*needs literal package prefix "finance_test: "'
 	@$(GO) run scripts/check-errorprefix-marked.go
 
 .PHONY: check-error-text-clean
@@ -108,6 +109,14 @@ check-error-text-clean: ## Keep error text clean at package output boundaries
 	@output="$$( $(GO) run scripts/audit-error-text.go -check-clean ./scripts/testdata/error-text 2>&1 || true )"; \
 		echo "$$output" | grep -q 'error becomes text without errorprefix.ForPerson'
 	@$(GO) run scripts/audit-error-text.go -check-clean ./internal/api/v1api/apigraph ./internal/finance ./internal/agent/tools/finance ./internal/photo
+	@$(GO) run scripts/audit-error-text.go -check-clean ./internal/client ./internal/dav ./internal/dns ./internal/models ./internal/mx
+	@$(GO) run scripts/audit-error-text.go -check-clean ./internal/avatar ./internal/bimi ./internal/decide ./internal/faces ./internal/imap ./internal/mailbox ./internal/mailer ./internal/mcp ./internal/passwords ./internal/push ./internal/skills
+	@$(GO) run scripts/audit-error-text.go -check-clean ./internal/cmd/...
+	@$(GO) run scripts/audit-error-text.go -check-clean ./internal/agent/tools/...
+	@$(GO) run scripts/audit-error-text.go -check-clean ./internal/agent ./internal/financejobs ./internal/ingest
+	@$(GO) run scripts/audit-error-text.go -check-clean ./internal/db
+	@$(GO) run scripts/audit-error-text.go -check-clean ./internal/llm
+	@$(GO) run scripts/audit-error-text.go -check-clean ./internal/sources
 
 # The naming, receiver and error-prefix conventions this project writes down,
 # checked mechanically. Configured by .gogolint.yaml.

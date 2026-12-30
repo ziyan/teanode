@@ -15,6 +15,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/agent/tools"
 	"github.com/ziyan/teanode/internal/client"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 const defaultQuestions = 20
@@ -237,7 +238,7 @@ func run(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 	}
 	for name, value := range needed[action] {
 		if strings.TrimSpace(value) == "" {
-			return nil, fmt.Errorf("%s needs %s", action, name)
+			return nil, errorprefix.Errorf("team: %s needs %s", action, name)
 		}
 	}
 	limit := asked.Limit
@@ -345,7 +346,7 @@ func run(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 		return plain(session.SessionName + ": " + client.CodingProgressText(session, time.Now()) + "\n"), nil
 	case "report":
 		if asked.Project == "" && asked.Session == "" {
-			return nil, fmt.Errorf("report needs project")
+			return nil, errorprefix.Errorf("team: report needs project")
 		}
 		report := &client.CodingProjectReport{Project: asked.Project, Computer: asked.Computer, Pane: asked.Session, ProgressFraction: asked.ProjectProgress, HeadlineText: asked.Headline,
 			NextText: asked.Next, PictureName: asked.PictureName}
@@ -399,7 +400,7 @@ func run(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 		}
 		return answerOf(client.CodingPromptsText(page, time.Local)), nil
 	}
-	return nil, fmt.Errorf("%q is not an action of team; overview shows everything", action)
+	return nil, errorprefix.Errorf("team: %q is not an action of team; overview shows everything", action)
 }
 
 // changes are the settings a call gives, by the operation's argument names.

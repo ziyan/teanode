@@ -262,7 +262,7 @@ func Seal(key, plaintext []byte, associatedData string) (*Sealed, error) {
 // sealWithNonce is Seal with the nonce given, so the test vectors are fixed.
 // A nonce must never be used twice under one key.
 func sealWithNonce(key, nonce, plaintext []byte, associatedData string) (*Sealed, error) {
-	aead, err := newAEAD(key)
+	aead, err := newAead(key)
 	if err != nil {
 		return nil, err
 	}
@@ -283,7 +283,7 @@ func Open(key []byte, sealed *Sealed, associatedData string) ([]byte, error) {
 	if err := sealed.check(); err != nil {
 		return nil, err
 	}
-	aead, err := newAEAD(key)
+	aead, err := newAead(key)
 	if err != nil {
 		return nil, err
 	}
@@ -294,7 +294,7 @@ func Open(key []byte, sealed *Sealed, associatedData string) ([]byte, error) {
 	return plaintext, nil
 }
 
-func newAEAD(key []byte) (cipher.AEAD, error) {
+func newAead(key []byte) (cipher.AEAD, error) {
 	if len(key) != KeyLength {
 		return nil, fmt.Errorf("passwords: a key is %d bytes, not %d", KeyLength, len(key))
 	}

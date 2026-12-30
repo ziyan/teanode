@@ -19,6 +19,7 @@ import (
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/util/aggregate"
 	"github.com/ziyan/teanode/internal/util/deferutil"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 type Settings struct {
@@ -414,8 +415,9 @@ func (self *database) Close() error {
 }
 
 type transaction struct {
-	tx       *gorm.DB
-	database *database
+	tx         *gorm.DB
+	database   *database
+	messageNow func() time.Time
 
 	// ctx bounds SQL work and carries who is acting for audit rows.
 	ctx context.Context
@@ -433,6 +435,17 @@ type transaction struct {
 	// each would wait the whole time again. See withPasswordsSavepoint.
 	isPasswordsBusy bool
 	afterCommit     []func()
+}
+
+func (self *transaction) SetMessageClockForTesting(now func() time.Time) {
+	self.messageNow = now
+}
+
+func (self *transaction) messageTime() time.Time {
+	if self.messageNow != nil {
+		return self.messageNow()
+	}
+	return time.Now()
 }
 
 func (self *database) Transaction(transactionFunction func(Transaction) error) error {
@@ -498,7 +511,7 @@ func (self *transaction) AfterCommit(callback func()) {
 
 func (self *transaction) Commit() error {
 	if self.isNested {
-		return fmt.Errorf("cannot commit a nested command transaction")
+		return errorprefix.Errorf("db: cannot commit a nested command transaction")
 	}
 	if err := self.commit(); err != nil {
 		return err

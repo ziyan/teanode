@@ -146,7 +146,7 @@ FROM "photo_album_share" share
 JOIN "photo_album" album ON album.id = share.photo_album_id
 JOIN "user" owner_user ON owner_user.id = album.user_id AND owner_user.disabled_at IS NULL
 WHERE album.user_id IS NOT NULL AND album.user_id <> @reader AND (@album = '' OR album.id = @album)
-  AND ` + userHasPermissionSQL("album.user_id") + `
+  AND ` + userHasPermissionSql("album.user_id") + `
   AND (
     (share.grantee_user_id = @reader AND EXISTS (
         SELECT 1 FROM "circle_member" mine
@@ -162,10 +162,10 @@ WHERE album.user_id IS NOT NULL AND album.user_id <> @reader AND (@album = '' OR
 // opened by the reader the expression names: it is theirs, or its owner is
 // enabled and has photos:use, which GetPhotoAccess asks of a photo that is
 // somebody else's. It needs @permission bound, as userHasPermissionSQL does.
-func photoIsOpenToSQL(photoUserExpression, readerExpression string) string {
+func photoIsOpenToSql(photoUserExpression, readerExpression string) string {
 	return `(` + photoUserExpression + ` = ` + readerExpression + ` OR (
 		EXISTS (SELECT 1 FROM "user" photo_owner WHERE photo_owner.id = ` + photoUserExpression + ` AND photo_owner.disabled_at IS NULL)
-		AND ` + userHasPermissionSQL(photoUserExpression) + `))`
+		AND ` + userHasPermissionSql(photoUserExpression) + `))`
 }
 
 type photoAlbumReachRow struct {
@@ -299,7 +299,7 @@ func (self *transaction) GetPhotoAccess(userId, photoId string) (*models.PhotoAc
 	// person as in its own, and neither do those of an account that no longer
 	// has photos:use, as the reach query has it for a share's owner.
 	var enabledCount int64
-	if err := self.tx.Raw(`SELECT count(*) FROM "user" owner_user WHERE owner_user.id = @owner AND owner_user.disabled_at IS NULL AND `+userHasPermissionSQL("owner_user.id"),
+	if err := self.tx.Raw(`SELECT count(*) FROM "user" owner_user WHERE owner_user.id = @owner AND owner_user.disabled_at IS NULL AND `+userHasPermissionSql("owner_user.id"),
 		sql.Named("owner", row.UserID), sql.Named("permission", string(models.PermissionPhotosUse))).Scan(&enabledCount).Error; err != nil {
 		return nil, err
 	}
@@ -406,7 +406,7 @@ func (self *transaction) SharePhotoAlbum(sharerUserId string, share *models.Phot
 	}
 
 	row := &photoAlbumShareModel{
-		ID:                  newID(),
+		ID:                  newId(),
 		PhotoAlbumID:        album.ID,
 		GranteeUserID:       nullableText(share.GranteeUserID),
 		GranteeCircleID:     nullableText(share.GranteeCircleID),

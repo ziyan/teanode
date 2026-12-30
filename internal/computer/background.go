@@ -388,7 +388,7 @@ func (self *BackgroundCommands) acknowledge(arguments *BackgroundAcknowledgeArgu
 			held.isAcknowledged = true
 		}
 	}
-	return &SessionResult{OK: true}, nil
+	return &SessionResult{IsSuccessful: true}, nil
 }
 
 // Close kills every one still running, for the program ending.

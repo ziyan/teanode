@@ -315,7 +315,7 @@ func TestThemesAreNotNamedWithoutBudget(t *testing.T) {
 	themeGraphWorld(t, database, run.Agent.ID)
 
 	record := &models.AgentDream{}
-	worker.dreamThemes(t.Context(), run, record, &dreamBudget{exhausted: true})
+	worker.dreamThemes(t.Context(), run, record, spentDreamBudget())
 	if record.ThemesMade != 0 || len(sentPrompts()) != 0 {
 		t.Errorf("a night with nothing left made %d themes and asked %d times", record.ThemesMade, len(sentPrompts()))
 	}

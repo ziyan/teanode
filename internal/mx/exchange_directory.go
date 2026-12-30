@@ -98,10 +98,10 @@ func (self *exchange) domainSource() domainSource {
 	return databaseDomains{database: self.database}
 }
 
-// domainListTTL bounds how stale the list of every domain may be. It is only
+// domainListTtl bounds how stale the list of every domain may be. It is only
 // asked for to decide which domain owns the server's own name, a question
 // whose answer changes when a domain is added, which is rare.
-const domainListTTL = 5 * time.Second
+const domainListTtl = 5 * time.Second
 
 // matchingAliases returns the enabled aliases of a domain that should receive
 // mail for a local part, in the order the operator arranged them.
@@ -200,7 +200,7 @@ func (self *exchange) domainByName(name string) *models.Domain {
 func (self *exchange) allDomains() []*models.Domain {
 	self.directory.domainsMutex.Lock()
 	defer self.directory.domainsMutex.Unlock()
-	if time.Since(self.directory.domainsFetchedAt) < domainListTTL {
+	if time.Since(self.directory.domainsFetchedAt) < domainListTtl {
 		return self.directory.domains
 	}
 	domains, err := self.domainSource().listDomains()

@@ -9,6 +9,7 @@ import (
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // Research is a run nobody is present for that looks something up about a
@@ -33,7 +34,7 @@ func (self *Agent) runResearch(ctx context.Context, run *Run) error {
 		return nil
 	}
 	if self.operations == nil {
-		return fmt.Errorf("no way to act as the person")
+		return errorprefix.Errorf("agent: no way to act as the person")
 	}
 	var mail *models.Mail
 	var insight *models.MailInsight
@@ -117,7 +118,7 @@ func (self *Agent) runResearch(ctx context.Context, run *Run) error {
 		}
 	}
 	if failure != "" {
-		return fmt.Errorf("the research turn failed: %s", failure)
+		return errorprefix.Errorf("agent: the research turn failed: %s", failure)
 	}
 	notes = strings.TrimSpace(notes)
 	if notes == "" {

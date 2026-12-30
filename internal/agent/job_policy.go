@@ -7,8 +7,12 @@ import (
 	"time"
 
 	"github.com/ziyan/teanode/internal/db"
+	"github.com/ziyan/teanode/internal/journaljobs"
 	"github.com/ziyan/teanode/internal/llm"
+	"github.com/ziyan/teanode/internal/memoryjobs"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/recordingjobs"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 const jobCompletionTimeout = 10 * time.Second
@@ -39,19 +43,19 @@ func hasOutwaitedLimits(job *models.AgentJob, finishedAt time.Time) bool {
 func jobTimeout(jobKind models.AgentJobKind) time.Duration {
 	switch jobKind {
 	case models.AgentJobDream:
-		return dreamLongest
+		return memoryjobs.DreamLongest
 	case models.AgentJobIngest:
 		return ingestLongest
 	case models.AgentJobRecording:
-		return recordingLongest
+		return recordingjobs.TranscriptionTimeout
 	case models.AgentJobEvaluate:
 		return evaluationLongest
 	case models.AgentJobCategorize:
 		return categorizeLongest
 	case models.AgentJobRecordingSummary:
-		return recordingSummaryLongest
+		return recordingjobs.SummaryTimeout
 	case models.AgentJobJournal:
-		return journalLongest
+		return journaljobs.Longest
 	default:
 		return 10 * time.Minute
 	}
@@ -90,7 +94,7 @@ func outcomeForJob(job *models.AgentJob, err error, finishedAt time.Time) *db.Ag
 	if err == nil {
 		return outcome
 	}
-	outcome.ErrorMessage = err.Error()
+	outcome.ErrorMessage = errorprefix.ForPerson(err)
 	var deferral *Deferral
 	if errors.As(err, &deferral) {
 		outcome.JobStatus = models.AgentJobQueued

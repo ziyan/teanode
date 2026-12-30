@@ -14,7 +14,14 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
+
+func advanceMessageClock(tx db.Transaction) func() {
+	now := time.Now().Add(time.Millisecond)
+	tx.(interface{ SetMessageClockForTesting(func() time.Time) }).SetMessageClockForTesting(func() time.Time { return now })
+	return func() { now = now.Add(time.Millisecond) }
+}
 
 type fakeRun struct {
 	tools.Run
@@ -398,7 +405,7 @@ func TestConversationRefusesToReactInARun(t *testing.T) {
 		"taking a reaction away in a run": `{"action":"react","emoji":""}`,
 	} {
 		_, err := tool.Run(ctx, &tools.Call{ID: "c1", Arguments: json.RawMessage(arguments)})
-		if err == nil || !strings.Contains(err.Error(), "background run") {
+		if err == nil || !strings.Contains(errorprefix.ForPerson(err), "background run") {
 			t.Errorf("%s: want the refusal, got %v", name, err)
 		}
 	}
@@ -478,6 +485,7 @@ func TestConversationListsReadsAndSendsInAChat(t *testing.T) {
 		if chatConversation, err = tx.EnsureChatConversation(run.agent.ID, chat.ID); err != nil {
 			t.Fatal(err)
 		}
+		advance := advanceMessageClock(tx)
 		for _, said := range []struct {
 			author *models.User
 			body   string
@@ -485,7 +493,7 @@ func TestConversationListsReadsAndSendsInAChat(t *testing.T) {
 			if _, err := tx.AppendChatMessage(&models.ChatMessage{ChatID: chat.ID, AuthorUserID: said.author.ID, AuthorName: said.author.DisplayName(), Body: said.body}); err != nil {
 				t.Fatal(err)
 			}
-			time.Sleep(3 * time.Millisecond)
+			advance()
 		}
 	})
 	ctx := tools.WithRun(context.Background(), run)
@@ -627,6 +635,7 @@ func TestAHeldRunReadsOnlyTheChatItIsIn(t *testing.T) {
 			t.Fatalf("EnsureChatConversation: %s", err)
 		}
 		run.conversation = thread
+		advance := advanceMessageClock(tx)
 		// Said before a third person joined, which she could not read.
 		if _, err := tx.AppendChatMessage(&models.ChatMessage{ChatID: chat.ID, AuthorUserID: friend.ID, AuthorName: "Bob Example", Body: "the surprise is a boat"}); err != nil {
 			t.Fatalf("AppendChatMessage: %s", err)
@@ -635,11 +644,11 @@ func TestAHeldRunReadsOnlyTheChatItIsIn(t *testing.T) {
 		if err != nil {
 			t.Fatalf("CreateUser: %s", err)
 		}
-		time.Sleep(5 * time.Millisecond)
+		advance()
 		if _, err := tx.AddChatMembers(chat.ID, []string{late.ID}); err != nil {
 			t.Fatalf("AddChatMembers: %s", err)
 		}
-		time.Sleep(5 * time.Millisecond)
+		advance()
 		if _, err := tx.AppendChatMessage(&models.ChatMessage{ChatID: chat.ID, AuthorUserID: friend.ID, AuthorName: "Bob Example", Body: "who is bringing the boat?"}); err != nil {
 			t.Fatalf("AppendChatMessage: %s", err)
 		}
@@ -772,7 +781,7 @@ func TestConversationSearchesChatsAndReactsInThem(t *testing.T) {
 	}
 	// With no message named, a chat has no latest message of the person's.
 	if _, err := tool.Run(ctx, &tools.Call{ID: "c4", Arguments: json.RawMessage(`{"action":"react","emoji":"👍"}`)}); err == nil ||
-		!strings.Contains(err.Error(), "chat_message_id") {
+		!strings.Contains(errorprefix.ForPerson(err), "chat_message_id") {
 		t.Errorf("react in a chat without a message: %v", err)
 	}
 	if len(operations.documents) != 2 {
@@ -785,7 +794,7 @@ func TestConversationSearchesChatsAndReactsInThem(t *testing.T) {
 type notFoundOperations struct{}
 
 func (self *notFoundOperations) Execute(context.Context, string, map[string]any, any) error {
-	return fmt.Errorf("api: not found")
+	return errorprefix.Errorf("conversation_test: api: not found")
 }
 
 func (self *notFoundOperations) Permissions() *models.EffectivePermissions { return nil }
@@ -858,7 +867,7 @@ func TestReactingToANamedMessageAsksAndAChatTheyCannotReadIsNotThere(t *testing.
 	// not there, whether or not the person is in its chat.
 	for name, messageId := range map[string]string{"one the person can read": friendsMessage.ID, "one the person cannot": run.hiddenMessageId, "none at all": "no-such-message"} {
 		_, err := tool.Run(ctx, &tools.Call{ID: "c0", Arguments: json.RawMessage(`{"action":"react","emoji":"👍","message_id":"` + messageId + `"}`)})
-		if err == nil || err.Error() != fmt.Sprintf("there is no message %q", messageId) {
+		if err == nil || errorprefix.ForPerson(err) != fmt.Sprintf("there is no message %q", messageId) {
 			t.Errorf("a chat message as a message_id (%s): %v", name, err)
 		}
 	}
@@ -871,7 +880,7 @@ func TestReactingToANamedMessageAsksAndAChatTheyCannotReadIsNotThere(t *testing.
 	if risk := tool.RiskFor(wordy); risk != tools.RiskRead || tools.NeedsConfirmation(tool, wordy, nil, nil) {
 		t.Errorf("a reaction whose emoji is a sentence is %s and must not ask", risk)
 	}
-	if _, err := tool.Run(ctx, &tools.Call{ID: "c0w", Arguments: wordy}); err == nil || !strings.Contains(err.Error(), "emoji") {
+	if _, err := tool.Run(ctx, &tools.Call{ID: "c0w", Arguments: wordy}); err == nil || !strings.Contains(errorprefix.ForPerson(err), "emoji") {
 		t.Errorf("a reaction whose emoji is a sentence: %v", err)
 	}
 	line := tool.PreviewLine(ctx, named)
@@ -882,11 +891,11 @@ func TestReactingToANamedMessageAsksAndAChatTheyCannotReadIsNotThere(t *testing.
 	// Both of these answer alike: the message of a chat the person is not in
 	// is not told apart from one that does not exist.
 	_, hiddenErr := tool.Run(ctx, &tools.Call{ID: "c1", Arguments: json.RawMessage(`{"action":"react","emoji":"👍","chat_message_id":"` + run.hiddenMessageId + `"}`)})
-	if hiddenErr == nil || hiddenErr.Error() != fmt.Sprintf("there is no message %q", run.hiddenMessageId) {
+	if hiddenErr == nil || errorprefix.ForPerson(hiddenErr) != fmt.Sprintf("there is no message %q", run.hiddenMessageId) {
 		t.Errorf("a chat message the person cannot read: %v", hiddenErr)
 	}
 	_, missingErr := tool.Run(ctx, &tools.Call{ID: "c2", Arguments: json.RawMessage(`{"action":"react","emoji":"👍","chat_message_id":"no-such-message"}`)})
-	if missingErr == nil || missingErr.Error() != `there is no message "no-such-message"` {
+	if missingErr == nil || errorprefix.ForPerson(missingErr) != `there is no message "no-such-message"` {
 		t.Errorf("a message that does not exist: %v", missingErr)
 	}
 }
@@ -1019,10 +1028,11 @@ func TestChatActionsRunTheOperationsAndAskInPlainWords(t *testing.T) {
 		if weekend, err = tx.EnsureChatConversation(run.agent.ID, chat.ID); err != nil {
 			t.Fatal(err)
 		}
+		advance := advanceMessageClock(tx)
 		if friendsMessage, err = tx.AppendChatMessage(&models.ChatMessage{ChatID: chat.ID, AuthorUserID: friend.ID, AuthorName: "Example Friend", Body: "the moorings are booked"}); err != nil {
 			t.Fatal(err)
 		}
-		time.Sleep(3 * time.Millisecond)
+		advance()
 		// The agent's own row in the chat's conversation is newer than the
 		// last thing anybody said, and is not a message of the chat.
 		if _, err := tx.AppendAgentMessage(&models.AgentMessage{ConversationID: weekend.ID, Role: "assistant", Content: "noted"}); err != nil {
@@ -1073,7 +1083,7 @@ func TestChatActionsRunTheOperationsAndAskInPlainWords(t *testing.T) {
 			t.Errorf("%s was accepted", arguments)
 		}
 	}
-	if _, err := call(`{"action":"direct","username":"act-stranger"}`); err == nil || !strings.Contains(err.Error(), "circle tool") {
+	if _, err := call(`{"action":"direct","username":"act-stranger"}`); err == nil || !strings.Contains(errorprefix.ForPerson(err), "circle tool") {
 		t.Errorf("a stranger: %v", err)
 	}
 	for _, document := range operations.documents[asked:] {
@@ -1122,7 +1132,7 @@ func TestChatActionsRunTheOperationsAndAskInPlainWords(t *testing.T) {
 			t.Errorf("remove_member asked %s with %v", document, variables)
 		}
 	}
-	if _, err := call(`{"action":"remove_member","conversation_id":"` + chatId + `","username":"act-neighbor"}`); err == nil || !strings.Contains(err.Error(), "is not in this chat") {
+	if _, err := call(`{"action":"remove_member","conversation_id":"` + chatId + `","username":"act-neighbor"}`); err == nil || !strings.Contains(errorprefix.ForPerson(err), "is not in this chat") {
 		t.Errorf("taking out somebody who is not in the chat: %v", err)
 	}
 	removing := json.RawMessage(`{"action":"remove_member","conversation_id":"` + chatId + `","username":"act-friend"}`)
@@ -1227,7 +1237,7 @@ func TestChatActionsRunTheOperationsAndAskInPlainWords(t *testing.T) {
 	}
 
 	// A conversation that is not the person's chat is not looked up.
-	if _, err := call(`{"action":"remove_member","conversation_id":"nobody-has-this","username":"act-friend"}`); err == nil || !strings.Contains(err.Error(), "there is no chat") {
+	if _, err := call(`{"action":"remove_member","conversation_id":"nobody-has-this","username":"act-friend"}`); err == nil || !strings.Contains(errorprefix.ForPerson(err), "there is no chat") {
 		t.Errorf("a chat that is not there: %v", err)
 	}
 
@@ -1258,7 +1268,7 @@ func TestAHeldRunChangesNoChat(t *testing.T) {
 	tool := find(t, "conversation")
 	for _, action := range chatActionsForTest() {
 		_, err := tool.Run(ctx, &tools.Call{ID: "c1", Arguments: json.RawMessage(`{"action":"` + action + `","conversation_id":"the-chat"}`)})
-		if err == nil || !strings.Contains(err.Error(), "you can only read the chat you are in") {
+		if err == nil || !strings.Contains(errorprefix.ForPerson(err), "you can only read the chat you are in") {
 			t.Errorf("%s in a held turn: %v", action, err)
 		}
 	}
@@ -1375,6 +1385,7 @@ func TestConversationReadsAVoiceMessageAsItsLengthAndWords(t *testing.T) {
 		if chatConversation, err = tx.EnsureChatConversation(run.agent.ID, chat.ID); err != nil {
 			t.Fatal(err)
 		}
+		advance := advanceMessageClock(tx)
 		for _, transcriptState := range []string{models.VoiceTranscriptDone, models.VoiceTranscriptWaiting} {
 			stored, err := tx.AppendChatMessage(&models.ChatMessage{
 				ChatID: chat.ID, AuthorUserID: friend.ID, AuthorName: friend.DisplayName(), IsVoiceMessage: true,
@@ -1389,7 +1400,7 @@ func TestConversationReadsAVoiceMessageAsItsLengthAndWords(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			time.Sleep(3 * time.Millisecond)
+			advance()
 		}
 	})
 	result, err := find(t, "conversation").Run(tools.WithRun(context.Background(), run), &tools.Call{ID: "c1", Arguments: json.RawMessage(`{"action":"read","conversation_id":"` + chatConversation.ID + `"}`)})

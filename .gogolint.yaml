@@ -71,6 +71,11 @@ naming:
     - WAV      # Waveform Audio file format
     - WWW      # World Wide Web
 
+  allow:
+    - IsOFX    # OFX follows Is; the checker overlaps it with ISO and FX.
+    - OSMID    # Adjacent OSM and ID acronyms are already correctly capitalized.
+    - RPID     # The browser protocol calls this credential field rpId.
+
 abbreviation:
   allow:
     # Methods of *net.Resolver, which the resolver interfaces are made for.
@@ -84,6 +89,8 @@ errorPrefix:
     # The command line prints its errors as they are, to a person who does not
     # care which package one came from.
     - internal/cmd/
+    # This test proves an older unmarked wrapper keeps its visible prefix.
+    - internal/util/errorprefix/errorprefix_test.go
 
 packageLog:
   # It makes a package that logs nothing declare a logger.

@@ -82,7 +82,7 @@ func TestALogoOnThisServerIsRecognisedAsOurs(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
-			if got := verifier.ownLogoID(test.address, test.host); got != test.want {
+			if got := verifier.ownLogoId(test.address, test.host); got != test.want {
 				t.Errorf("ownLogoID(%q, %q) = %q, want %q", test.address, test.host, got, test.want)
 			}
 		})

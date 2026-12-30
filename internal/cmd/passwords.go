@@ -20,6 +20,7 @@ import (
 	"github.com/ziyan/teanode/internal/client"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/passwords"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // passwordsTapPlace is where a change that needs the person's tap is done. Each
@@ -381,7 +382,7 @@ func NewPasswordsCommand() *cli.Command {
 							JSONFlag(), passphraseFlag(),
 							&cli.BoolFlag{Name: "dry-run", Usage: "say what would be imported, and save nothing"},
 						},
-						Action: runPasswordsImportCSV,
+						Action: runPasswordsImportCsv,
 					},
 				},
 			},
@@ -609,7 +610,7 @@ func runPasswordsSetup(ctx context.Context, command *cli.Command) error {
 	fmt.Println("this server can recover them for you. If you lose both, the only way out is to")
 	fmt.Println("erase Passwords and start again.")
 	if unlockErr != nil {
-		fmt.Fprintf(os.Stderr, "note: could not keep Passwords unlocked here: %s\n", unlockErr)
+		fmt.Fprintf(os.Stderr, "note: could not keep Passwords unlocked here: %s\n", errorprefix.ForPerson(unlockErr))
 	}
 	return nil
 }
@@ -1249,7 +1250,7 @@ func valueToCopy(command *cli.Command, item *passwordsItem) (what, value string,
 func oneTimeCodeAddress(typed, name string) (string, error) {
 	address, err := passwords.OneTimeCodeURIFromText(typed, name)
 	if err != nil {
-		return "", usage("--one-time-code is not an otpauth:// address or a base32 secret: " + err.Error())
+		return "", usage("--one-time-code is not an otpauth:// address or a base32 secret: " + errorprefix.ForPerson(err))
 	}
 	return address, nil
 }
@@ -1708,7 +1709,7 @@ func runPasswordsShare(ctx context.Context, command *cli.Command) error {
 	}
 	// Who is a member of which circle is the server's word, here for the
 	// circle being shared with too.
-	circleIds := circleIDsOfRecipients(item.View.Shares)
+	circleIds := circleIdsOfRecipients(item.View.Shares)
 	circleNames := circleNamesOfShares(item.View.Shares)
 	targetUserIds := map[string]bool{}
 	for _, recipient := range newRecipients {
@@ -1979,13 +1980,13 @@ func runPasswordsShareWaiting(ctx context.Context, command *cli.Command) error {
 			continue
 		}
 		if err := item.refuseWithoutVerifiedAccess("left alone"); err != nil {
-			fmt.Fprintf(os.Stderr, "note: %s: %s\n", forTerminal(item.Name()), forTerminal(err.Error()))
+			fmt.Fprintf(os.Stderr, "note: %s: %s\n", forTerminal(item.Name()), forTerminal(errorprefix.ForPerson(err)))
 			continue
 		}
 		if _, err := session.rekeyItem(item, nil, rekeyAutomatic); err != nil {
 			if errors.Is(err, errPasswordsNeedsYou) {
 				// Left for the person: nobody is given a key for this item here.
-				keyNoticeLine(forTerminal(err.Error()))
+				keyNoticeLine(forTerminal(errorprefix.ForPerson(err)))
 				leftForPerson[item.View.ID] = true
 				continue
 			}
@@ -2025,7 +2026,7 @@ func runPasswordsShareWaiting(ctx context.Context, command *cli.Command) error {
 			}
 			continue
 		}
-		if !item.isReachedBySealedAccess(each.Recipient, circleIDsOfRecipients(item.View.Shares)) {
+		if !item.isReachedBySealedAccess(each.Recipient, circleIdsOfRecipients(item.View.Shares)) {
 			fmt.Fprintf(os.Stderr, "note: the server lists %s as waiting for %s, but you did not share it with them, so no key is sealed for them\n",
 				forTerminal(textFromServer(each.Recipient.Username)), forTerminal(item.Name()))
 			continue

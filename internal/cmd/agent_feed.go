@@ -12,6 +12,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/client"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // newAgentFeedCommand builds "teanode agent feed": the cards your agent posts
@@ -621,7 +622,7 @@ func runAgentFeedPost(ctx context.Context, command *cli.Command) error {
 	if stills := strings.TrimSpace(command.String("camera-still")); stills != "" {
 		var entries []map[string]any
 		if err := json.Unmarshal([]byte(stills), &entries); err != nil {
-			return usage(fmt.Sprintf("--camera-still is a JSON array of objects: %s", err))
+			return usage(fmt.Sprintf("--camera-still is a JSON array of objects: %s", errorprefix.ForPerson(err)))
 		}
 		for _, entry := range entries {
 			caption, _ := entry["mediaCaption"].(string)
@@ -635,7 +636,7 @@ func runAgentFeedPost(ctx context.Context, command *cli.Command) error {
 	if charts := strings.TrimSpace(command.String("chart-blocks")); charts != "" {
 		var chartBlocks []map[string]any
 		if err := json.Unmarshal([]byte(charts), &chartBlocks); err != nil {
-			return usage(fmt.Sprintf("--chart-blocks is a JSON array of objects: %s", err))
+			return usage(fmt.Sprintf("--chart-blocks is a JSON array of objects: %s", errorprefix.ForPerson(err)))
 		}
 		variables["chartBlocks"] = chartBlocks
 	}

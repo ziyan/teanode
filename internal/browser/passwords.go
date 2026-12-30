@@ -244,7 +244,7 @@ func (self *Context) Filled() *FilledValues {
 
 // historyEntries is the page's navigation history as the browser keeps it.
 type historyEntries struct {
-	currentID    int
+	currentId    int
 	currentIndex int
 	ids          []int
 	address      string
@@ -266,7 +266,7 @@ func (self *Context) history(ctx context.Context) (*historyEntries, error) {
 	if history.CurrentIndex < 0 || history.CurrentIndex >= len(history.Entries) {
 		return nil, errors.New("browser: the browser did not say where the page is")
 	}
-	entries := &historyEntries{currentID: history.Entries[history.CurrentIndex].ID, currentIndex: history.CurrentIndex, address: history.Entries[history.CurrentIndex].URL}
+	entries := &historyEntries{currentId: history.Entries[history.CurrentIndex].ID, currentIndex: history.CurrentIndex, address: history.Entries[history.CurrentIndex].URL}
 	for _, entry := range history.Entries {
 		entries.ids = append(entries.ids, entry.ID)
 	}
@@ -309,25 +309,37 @@ func (self *Context) PrepareToFill(ctx context.Context) {
 	go func() {
 		defer deferutil.Recover()
 		defer stopListening()
+		if self.watchDoneForTests != nil {
+			defer close(self.watchDoneForTests)
+		}
 		for {
 			select {
 			case <-watch:
 				return
 			case event := <-events:
-				if event.Method != "Page.frameNavigated" {
-					continue
+				address := ""
+				if event.Method == "Page.frameNavigated" {
+					var navigated struct {
+						Frame struct {
+							ParentID string `json:"parentId"`
+							LoaderID string `json:"loaderId"`
+							URL      string `json:"url"`
+						} `json:"frame"`
+					}
+					if json.Unmarshal(event.Parameters, &navigated) == nil {
+						address = navigated.Frame.URL
+						if navigated.Frame.ParentID == "" {
+							self.committed(navigated.Frame.LoaderID, address, watch)
+						}
+					}
 				}
-				var navigated struct {
-					Frame struct {
-						ParentID string `json:"parentId"`
-						LoaderID string `json:"loaderId"`
-						URL      string `json:"url"`
-					} `json:"frame"`
+				if self.watchProcessedForTests != nil {
+					select {
+					case self.watchProcessedForTests <- watchedEvent{event.Method, address}:
+					case <-watch:
+						return
+					}
 				}
-				if json.Unmarshal(event.Parameters, &navigated) != nil || navigated.Frame.ParentID != "" {
-					continue
-				}
-				self.committed(navigated.Frame.LoaderID, navigated.Frame.URL, watch)
 			}
 		}
 	}()
@@ -347,12 +359,12 @@ func (self *Context) startWatching(entries *historyEntries, entriesErr error) (i
 }
 
 func (self *Context) keepEntriesLocked(entries *historyEntries) {
-	self.currentEntryID = entries.currentID
-	if self.knownEntryIDs == nil {
-		self.knownEntryIDs = map[int]bool{}
+	self.currentEntryId = entries.currentId
+	if self.knownEntryIds == nil {
+		self.knownEntryIds = map[int]bool{}
 	}
 	for _, identifier := range entries.ids {
-		self.knownEntryIDs[identifier] = true
+		self.knownEntryIds[identifier] = true
 	}
 }
 
@@ -430,7 +442,7 @@ func (self *Context) countCommit(entries *historyEntries, historyErr error) (boo
 	if historyErr != nil {
 		return true, self.commitCount
 	}
-	isBackForward := self.knownEntryIDs[entries.currentID] && entries.currentID != self.currentEntryID
+	isBackForward := self.knownEntryIds[entries.currentId] && entries.currentId != self.currentEntryId
 	self.keepEntriesLocked(entries)
 	return isBackForward, self.commitCount
 }
@@ -658,10 +670,11 @@ func (self *Context) AddPasskey(ctx context.Context, passkey Passkey) error {
 	}
 	lifetime := passkeyLifetime
 	events, stopListening := self.browser.connection.listen(self.session())
-	held := &heldPasskey{done: make(chan struct{}), authenticatorID: added.AuthenticatorID}
+	held := &heldPasskey{done: make(chan struct{}), removed: make(chan struct{}), watchDone: make(chan struct{}), authenticatorId: added.AuthenticatorID}
 	self.holdPasskey(held)
 	go func() {
 		defer deferutil.Recover()
+		defer close(held.watchDone)
 		defer stopListening()
 		timer := time.NewTimer(lifetime)
 		defer timer.Stop()
@@ -721,7 +734,9 @@ func (self *Context) HasPasskey() bool {
 type heldPasskey struct {
 	// done is closed when the authenticator is gone, to end the watch.
 	done            chan struct{}
-	authenticatorID string
+	removed         chan struct{}
+	watchDone       chan struct{}
+	authenticatorId string
 }
 
 // removePasskeyOf removes the authenticator once, however many of the
@@ -731,13 +746,14 @@ func (self *Context) removePasskeyOf(held *heldPasskey) {
 	if !isStillHeld {
 		return
 	}
+	defer close(held.removed)
 	close(held.done)
 	if isClosed {
 		return
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	_ = self.call(ctx, "WebAuthn.removeVirtualAuthenticator", map[string]any{"authenticatorId": held.authenticatorID}, nil)
+	_ = self.call(ctx, "WebAuthn.removeVirtualAuthenticator", map[string]any{"authenticatorId": held.authenticatorId}, nil)
 	_ = self.call(ctx, "WebAuthn.disable", nil, nil)
 }
 

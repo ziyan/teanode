@@ -12,22 +12,6 @@ import (
 	"unicode"
 
 	"github.com/ziyan/teanode/internal/finance/ofx"
-	"github.com/ziyan/teanode/internal/util/errorprefix"
-)
-
-// ProviderKindStatement is the finance source that holds the accounts of
-// imported statements: OFX files a person mails in or uploads. It has no
-// credential and nothing to poll; it changes only when a statement arrives.
-const ProviderKindStatement ProviderKind = "statement"
-
-// The provider categories a statement's transactions carry. The detailed
-// one is the OFX transaction type, written "ofx:DEBIT"; the primary one is
-// the side of the account it was on, because a PAYMENT means paying the
-// card on a card's statement and paying a bill on a bank's.
-const (
-	StatementCategoryPrefix             = "ofx:"
-	StatementCategoryPrimaryCreditCard  = "ofx:creditcard"
-	StatementCategoryPrimaryBankAccount = "ofx:bank"
 )
 
 // statementAccountMaskLength is how many of the end of an account's
@@ -66,11 +50,6 @@ type StatementImport struct {
 // account made before the institution was left out of the key.
 const statementAccountKeyInstitutionField = "statementAccountKeyInstitution"
 
-// StatementPersonAccountNameField is the account metadata field that keeps
-// the name the person gave a statement account, which every later import
-// keeps instead of the name its file or rows give.
-const StatementPersonAccountNameField = "personAccountName"
-
 // StatementPersonAccountName is the name the person gave a statement
 // account, empty when they gave none.
 func StatementPersonAccountName(providerMetadata json.RawMessage) string {
@@ -83,12 +62,6 @@ func StatementPersonAccountName(providerMetadata json.RawMessage) string {
 	return strings.TrimSpace(metadata.PersonAccountName)
 }
 
-// StatementPersonAccountMaskField is the account metadata field that keeps
-// the last digits of the account's number as the person gave them, which
-// every later import keeps instead of the end of the number its file or
-// rows give: a source can give a word in place of the number, or nothing.
-const StatementPersonAccountMaskField = "personAccountMask"
-
 // StatementPersonAccountMask is the end of the account's number as the
 // person gave it, empty when they gave none.
 func StatementPersonAccountMask(providerMetadata json.RawMessage) string {
@@ -99,52 +72,6 @@ func StatementPersonAccountMask(providerMetadata json.RawMessage) string {
 		return ""
 	}
 	return strings.TrimSpace(metadata.PersonAccountMask)
-}
-
-// StatementImportedAccountMask is the end of the account's number as the
-// last statement or set of rows gave it, which the account shows again
-// when the person takes back the number they gave.
-func StatementImportedAccountMask(providerMetadata json.RawMessage) string {
-	var metadata struct {
-		AccountMask string `json:"accountMask"`
-	}
-	if len(providerMetadata) == 0 || json.Unmarshal(providerMetadata, &metadata) != nil {
-		return ""
-	}
-	return strings.TrimSpace(metadata.AccountMask)
-}
-
-// The fewest and the most digits the person may give as the end of an
-// account's number. Screenshots find an account by the digits they show
-// ending with these, so two or three would also catch screenshots of
-// another account at the same institution whose number happens to end the
-// same way; four is what a statement or a card shows. Eight are more than
-// a statement shows while staying short of a whole number.
-const (
-	minimumPersonAccountMaskLength = 4
-	maximumPersonAccountMaskLength = 8
-)
-
-// NormalizePersonAccountMask is the end of an account's number as the
-// person typed it, trimmed, or a refusal saying what it must be: digits
-// only, four to eight of them. Empty stays empty, which takes back the
-// number given before.
-func NormalizePersonAccountMask(accountMask string) (string, error) {
-	accountMask = strings.TrimSpace(accountMask)
-	if accountMask == "" {
-		return "", nil
-	}
-	for _, character := range accountMask {
-		if character < '0' || character > '9' {
-			return "", errorprefix.Errorf("finance: the account number is its last digits only, %d to %d of them, such as 1234",
-				minimumPersonAccountMaskLength, maximumPersonAccountMaskLength)
-		}
-	}
-	if digitCount := len(accountMask); digitCount < minimumPersonAccountMaskLength || digitCount > maximumPersonAccountMaskLength {
-		return "", errorprefix.Errorf("finance: the account number is its last %d to %d digits, and %s has %d",
-			minimumPersonAccountMaskLength, maximumPersonAccountMaskLength, accountMask, digitCount)
-	}
-	return accountMask, nil
 }
 
 // statementAccountTypeCreditLine is the OFX bank account type of a line of
@@ -201,10 +128,10 @@ func StatementAccountID(accountKey []byte, statement *ofx.Statement) string {
 	return statementAccountHash(accountKey, string(statement.StatementKind), strings.TrimSpace(statement.BankID), strings.TrimSpace(statement.AccountID))
 }
 
-// legacyStatementAccountID is the provider account id the first version
+// legacyStatementAccountId is the provider account id the first version
 // kept an account under, with the institution as written in the file,
 // FID or else ORG, lower case.
-func legacyStatementAccountID(accountKey []byte, institution string, statement *ofx.Statement) string {
+func legacyStatementAccountId(accountKey []byte, institution string, statement *ofx.Statement) string {
 	return statementAccountHash(accountKey, string(statement.StatementKind), strings.ToLower(strings.TrimSpace(institution)), strings.TrimSpace(statement.BankID), strings.TrimSpace(statement.AccountID))
 }
 
@@ -217,14 +144,14 @@ func statementAccountHash(accountKey []byte, parts ...string) string {
 	return "ofx-" + hex.EncodeToString(mac.Sum(nil))[:32]
 }
 
-// resolveStatementAccountID is the provider account id to import a
+// resolveStatementAccountId is the provider account id to import a
 // statement under, and the institution it is keyed with when that is an
 // account made the earlier way. An account already under the current id
 // is that; otherwise an account made with the institution in its key is
 // found by keying this statement's identifier with the institution the
 // account's metadata names, and keeps its id, so an account made before
 // the change is not split from the one made after it.
-func resolveStatementAccountID(accountKey []byte, statement *ofx.Statement, existingAccounts []ExistingStatementAccount) (string, string) {
+func resolveStatementAccountId(accountKey []byte, statement *ofx.Statement, existingAccounts []ExistingStatementAccount) (string, string) {
 	providerAccountId := StatementAccountID(accountKey, statement)
 	for _, existing := range existingAccounts {
 		if existing.ProviderAccountID == providerAccountId {
@@ -233,7 +160,7 @@ func resolveStatementAccountID(accountKey []byte, statement *ofx.Statement, exis
 	}
 	for _, existing := range existingAccounts {
 		institution := statementAccountKeyInstitution(existing.ProviderMetadata)
-		if institution != "" && legacyStatementAccountID(accountKey, institution, statement) == existing.ProviderAccountID {
+		if institution != "" && legacyStatementAccountId(accountKey, institution, statement) == existing.ProviderAccountID {
 			return existing.ProviderAccountID, institution
 		}
 	}
@@ -310,7 +237,7 @@ func newStatementImport(accountKey []byte, document *ofx.Document, statement *of
 	if len(accountKey) == 0 {
 		return nil, errors.New("finance: a statement needs its finance source's account key")
 	}
-	providerAccountId, keyInstitution := resolveStatementAccountID(accountKey, statement, existingAccounts)
+	providerAccountId, keyInstitution := resolveStatementAccountId(accountKey, statement, existingAccounts)
 	currencyCode := strings.ToUpper(strings.TrimSpace(statement.CurrencyCode))
 	if currencyCode == "" {
 		return nil, errors.New("finance: the statement does not say its currency (CURDEF)")

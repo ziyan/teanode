@@ -85,7 +85,7 @@ func (self *graph) recordingPlaybackView(response http.ResponseWriter, request *
 	mediaId := mux.Vars(request)["mediaId"]
 	playback, err := store.ReadPlayback(ctx, owner.ID, mediaId)
 	if err != nil {
-		recordingHTTPError(response, err)
+		recordingHttpError(response, err)
 		return
 	}
 	if playback == nil {

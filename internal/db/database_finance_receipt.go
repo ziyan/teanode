@@ -13,8 +13,9 @@ import (
 	"github.com/lib/pq"
 	"gorm.io/gorm"
 
-	"github.com/ziyan/teanode/internal/finance"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/models/finance"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // FinanceReceiptOperation is the annotations on a person's finance
@@ -180,7 +181,7 @@ const (
 	maximumReceiptLineCount         = 500
 	maximumReceiptTextLength        = 500
 	maximumAnnotationLength         = 2000
-	maximumReceiptSourceIDLength    = 200
+	maximumReceiptSourceIdLength    = 200
 	maximumReceiptAccountMaskLength = 8
 )
 
@@ -462,8 +463,8 @@ func checkedReceiptRow(receipt *models.FinanceReceipt) (*agentFinanceReceiptMode
 	if sourceId == "" {
 		return nil, fmt.Errorf("%w: a receipt read from %s needs its id", ErrInvalidArguments, receipt.ReceiptSourceKind)
 	}
-	if len(sourceId) > maximumReceiptSourceIDLength {
-		return nil, fmt.Errorf("%w: the id of a receipt's source is at most %d characters", ErrInvalidArguments, maximumReceiptSourceIDLength)
+	if len(sourceId) > maximumReceiptSourceIdLength {
+		return nil, fmt.Errorf("%w: the id of a receipt's source is at most %d characters", ErrInvalidArguments, maximumReceiptSourceIdLength)
 	}
 	if !receipt.ReceiptCheckState.IsValid() {
 		return nil, fmt.Errorf("%w: %q is not a receipt check state", ErrInvalidArguments, receipt.ReceiptCheckState)
@@ -504,7 +505,7 @@ func checkedReceiptRow(receipt *models.FinanceReceipt) (*agentFinanceReceiptMode
 		MerchantName: strings.TrimSpace(receipt.MerchantName), MerchantReceiptNumber: strings.TrimSpace(receipt.MerchantReceiptNumber),
 		PurchasedAt: receipt.PurchasedAt, CurrencyCode: currencyCode, SubtotalAmount: subtotalAmount, TotalAmount: totalAmount,
 		PaymentAccountMask: paymentAccountMask, ReceiptCheckState: string(receipt.ReceiptCheckState), CheckDifferenceAmount: checkDifferenceAmount,
-		AgentJobID: optionalID(receipt.AgentJobID),
+		AgentJobID: optionalId(receipt.AgentJobID),
 	}
 	if purchasedOn != "" {
 		day, _ := time.Parse(time.DateOnly, purchasedOn)
@@ -567,7 +568,7 @@ func checkedReceiptLines(receipt *models.FinanceReceipt) ([]*agentFinanceReceipt
 			discountedByLineNumber[line.LineNumber] = line.DiscountedLineNumber
 		}
 		rows = append(rows, &agentFinanceReceiptLineModel{
-			ID: newID(), AgentID: receipt.AgentID, LineNumber: line.LineNumber, ReceiptLineKind: string(line.ReceiptLineKind),
+			ID: newId(), AgentID: receipt.AgentID, LineNumber: line.LineNumber, ReceiptLineKind: string(line.ReceiptLineKind),
 			Description: strings.TrimSpace(line.Description), Quantity: quantity, QuantityUnit: strings.TrimSpace(line.QuantityUnit),
 			UnitPriceAmount: unitPriceAmount, LineAmount: lineAmount, TaxClassCode: strings.TrimSpace(line.TaxClassCode),
 		})
@@ -635,7 +636,7 @@ func (self *transaction) PutFinanceReceipt(receipt *models.FinanceReceipt) (*mod
 			row.AgentJobID = existing[0].AgentJobID
 		}
 	} else {
-		row.ID, row.CreatedAt = newID(), now
+		row.ID, row.CreatedAt = newId(), now
 	}
 	stored := row.toModel()
 	stored.ReceiptLines = receipt.ReceiptLines
@@ -1075,7 +1076,7 @@ func (self *transaction) DropUnfittingFinanceReceiptMatches(agentId, receiptId s
 				return nil, err
 			}
 			dropped = append(dropped, &FinanceReceiptMatchDropped{
-				ReceiptMatch: match, DropReason: strings.TrimPrefix(err.Error(), ErrInvalidArguments.Error()+": "),
+				ReceiptMatch: match, DropReason: strings.TrimPrefix(errorprefix.ForPerson(err), errorprefix.ForPerson(ErrInvalidArguments)+": "),
 			})
 			continue
 		}

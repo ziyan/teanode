@@ -8,6 +8,7 @@ import (
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/llm"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // askWhatWasLearned puts the conversation to the scan model.
@@ -24,7 +25,7 @@ func (self *Agent) askWhatWasLearned(ctx context.Context, run *Run, conversation
 
 	thinking, err := self.oneShot(ctx, run, fmt.Sprintf("Filing what %s taught", chatName(conversation)), prompt, models.AgentJobRemember, config.AgentWorkScan)
 	if err != nil {
-		return modelAnswer[RememberAnswer]{}, nil, fmt.Errorf("asking the model: %w", err)
+		return modelAnswer[RememberAnswer]{}, nil, errorprefix.Errorf("agent: asking the model: %w", err)
 	}
 	return parseRememberAnswer(thinking.Text), thinking.Conversation, nil
 }

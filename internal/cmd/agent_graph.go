@@ -17,6 +17,7 @@ import (
 	"github.com/ziyan/teanode/internal/agent/reading"
 	"github.com/ziyan/teanode/internal/client"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // The graph from a terminal.
@@ -2324,7 +2325,7 @@ func waitForSurvey(ctx context.Context, command *cli.Command, connection *client
 			wait = surveyPollEvery
 		case client.IsTransient(err):
 			wait = min(2*wait, surveyRetryLongest)
-			_, _ = fmt.Fprintf(command.ErrWriter, "cannot read the survey %s just now, trying again in %s: %s\n", workId, wait, err)
+			_, _ = fmt.Fprintf(command.ErrWriter, "cannot read the survey %s just now, trying again in %s: %s\n", workId, wait, errorprefix.ForPerson(err))
 		default:
 			return nil, describeError(command, fmt.Errorf("cannot read the survey %s, which may go on; %s: %w", workId, lookAgain, err))
 		}

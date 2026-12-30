@@ -21,11 +21,11 @@ import (
 	"github.com/ziyan/teanode/internal/llm"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/storage"
-	"github.com/ziyan/teanode/internal/util/errorprefix"
 	"github.com/ziyan/teanode/internal/util/security"
 	"github.com/ziyan/teanode/internal/version"
 
 	"github.com/ziyan/teanode/internal/util/deferutil"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // Ask is the person talking to their agent: a conversation kept in the
@@ -526,7 +526,7 @@ type AskRun struct {
 	judgementUsage models.AgentUsageNote
 
 	// Files stay beside their source for the duration of this turn.
-	turnStartID     string
+	turnStartId     string
 	filesAfter      map[string]llm.ChatMessage
 	turnContext     []llm.ChatMessage
 	reactionChanges map[string]string
@@ -1350,9 +1350,13 @@ func (self *AskRun) turn() error {
 	// The person's turn, kept before anything is asked.
 	var history []llm.ChatMessage
 	var savedTurn *models.AgentMessage
+	var budgetDeferral *Deferral
 	if err := self.agent.settings.Database.TransactionContext(ctx, func(tx db.Transaction) error {
-		if err := RequireBudget(tx, configuration, settings.Agent, settings.Owner, time.Now()); err != nil {
-			return err
+		isPersonTurn := !settings.Headless && !settings.isUnattended && !settings.isAnsweringChatMessage() && !models.IsOwnTurn(settings.Message)
+		if !isPersonTurn {
+			if err := RequireBudget(tx, configuration, settings.Agent, settings.Owner, time.Now()); err != nil {
+				return err
+			}
 		}
 		if history, err = self.loadHistory(tx); err != nil {
 			return err
@@ -1366,6 +1370,14 @@ func (self *AskRun) turn() error {
 				return err
 			}
 			savedTurn = saved
+		}
+		if isPersonTurn {
+			if err := RequireBudget(tx, configuration, settings.Agent, settings.Owner, time.Now()); err != nil {
+				if !errors.As(err, &budgetDeferral) {
+					return err
+				}
+				return nil
+			}
 		}
 		if err := self.sayDepth(tx); err != nil {
 			return err
@@ -1383,6 +1395,9 @@ func (self *AskRun) turn() error {
 		return err
 	}); err != nil {
 		return err
+	}
+	if budgetDeferral != nil {
+		return budgetDeferral
 	}
 	// What the agent said last, for the reaction to be chosen against.
 	previousAnswer := ""
@@ -1402,7 +1417,7 @@ func (self *AskRun) turn() error {
 		history = append(history, self.savedUserTurn(ctx, settings, savedTurn))
 	}
 
-	self.turnStartID = history[len(history)-1].SourceID
+	self.turnStartId = history[len(history)-1].SourceID
 
 	// The catalog as this person sees it, and what the connected servers
 	// offer them.
@@ -1815,17 +1830,17 @@ func (self *AskRun) turn() error {
 				continue
 			}
 			if llm.IsPolicyRefusal(err) {
-				return fmt.Errorf("the model refused this request as against its usage policy, twice: %w", err)
+				return errorprefix.Errorf("agent: the model refused this request as against its usage policy, twice: %w", err)
 			}
-			if errors.Is(err, context.Canceled) && response != nil && strings.TrimSpace(response.Message.Content) != "" {
-				// Stopped mid-sentence: the words that had come stay in
-				// the conversation, so what was seen is what is kept.
+			if errors.Is(err, context.Canceled) && !self.isCutShortByStop() && response != nil && strings.TrimSpace(response.Message.Content) != "" {
+				// A person's stop keeps the words they saw. A server stop
+				// leaves the turn unfinished for the next start to carry on.
 				_ = self.agent.settings.Database.Transaction(func(tx db.Transaction) error {
 					_, err := tx.AppendAgentMessage(&models.AgentMessage{ConversationID: settings.Conversation.ID, Role: string(llm.RoleAssistant), Content: response.Message.Content})
 					return err
 				})
 			}
-			return fmt.Errorf("asking the model: %w", err)
+			return errorprefix.Errorf("agent: asking the model: %w", err)
 		}
 		retryNotice = ""
 		answer := response.Message
@@ -2307,7 +2322,7 @@ func (self *AskRun) chat(ctx context.Context, provider llm.Provider, request *ll
 		}
 	}
 	if response == nil {
-		return nil, fmt.Errorf("the stream ended without a response")
+		return nil, errorprefix.Errorf("agent: the stream ended without a response")
 	}
 	if response.Message.Content == "" {
 		response.Message.Content = text.String()
@@ -2443,7 +2458,7 @@ func (self *AskRun) runBatch(ctx context.Context, configuration *config.Configur
 			select {
 			case slots <- struct{}{}:
 			case <-ctx.Done():
-				outcomes[index] = toolOutcome{content: self.toolAnswer(toolCall, fmt.Sprintf(`{"error": %q}`, ctx.Err().Error()))}
+				outcomes[index] = toolOutcome{content: self.toolAnswer(toolCall, fmt.Sprintf(`{"error": %q}`, errorprefix.ForPerson(ctx.Err())))}
 				return
 			}
 			defer func() { <-slots }()
@@ -2698,7 +2713,7 @@ func (self *AskRun) confirmWaiting(ctx context.Context, tool *Tool, call *Call, 
 		if interaction != nil {
 			return false, self.leaveCardOpen()
 		}
-		return false, fmt.Errorf("the person did not answer within %s", wait)
+		return false, errorprefix.Errorf("agent: the person did not answer within %s", wait)
 	case <-ctx.Done():
 		if self.isStoppedByPerson.Load() {
 			self.claimInteraction(interaction, models.InteractionStopped)
@@ -2904,7 +2919,7 @@ const promptSnapshotLasts = 30 * time.Minute
 
 // promptSnapshot is what a conversation's prompt read of the person.
 type promptSnapshot struct {
-	agentID   string
+	agentId   string
 	knowledge []string
 	self      []string
 	takenAt   time.Time
@@ -2914,19 +2929,19 @@ type promptSnapshot struct {
 // conversation's snapshot while it lasts, read afresh otherwise.
 func (self *AskRun) personSnapshot(ctx context.Context) (knowledge, selfLines []string) {
 	settings := self.settings
-	conversationID := ""
+	conversationId := ""
 	if settings.Conversation != nil {
-		conversationID = settings.Conversation.ID
+		conversationId = settings.Conversation.ID
 	}
 	now := time.Now()
 	// A cached conversation snapshot does not retain its citations. A dream
 	// reads the owned graph afresh so provenance is checked before that text
 	// reaches the model; the ordinary conversation cache stays unchanged.
-	canCacheSnapshot := conversationID != "" && !self.GuardRecordingEvidence()
+	canCacheSnapshot := conversationId != "" && !self.GuardRecordingEvidence()
 	if canCacheSnapshot {
-		if found, isFound := self.agent.promptSnapshots.Load(conversationID); isFound {
+		if found, isFound := self.agent.promptSnapshots.Load(conversationId); isFound {
 			snapshot := found.(*promptSnapshot)
-			if snapshot.agentID == settings.Agent.ID && now.Sub(snapshot.takenAt) < promptSnapshotLasts {
+			if snapshot.agentId == settings.Agent.ID && now.Sub(snapshot.takenAt) < promptSnapshotLasts {
 				return snapshot.knowledge, snapshot.self
 			}
 		}
@@ -2937,7 +2952,7 @@ func (self *AskRun) personSnapshot(ctx context.Context) (knowledge, selfLines []
 	// in the overlay after the history (sharedIndexOverlay).
 	selfLines = self.agent.selfLines(ctx, settings.Agent, settings.Owner)
 	if canCacheSnapshot {
-		self.agent.promptSnapshots.Store(conversationID, &promptSnapshot{agentID: settings.Agent.ID, knowledge: knowledge, self: selfLines, takenAt: now})
+		self.agent.promptSnapshots.Store(conversationId, &promptSnapshot{agentId: settings.Agent.ID, knowledge: knowledge, self: selfLines, takenAt: now})
 		// The ones run out are let go here, so that the map holds only
 		// the conversations of the last half hour.
 		self.agent.promptSnapshots.Range(func(key, value any) bool {
@@ -3429,7 +3444,7 @@ func (self *AskRun) waitForPerson(ctx context.Context, card *models.AgentInterac
 		if interaction != nil {
 			return "", self.leaveCardOpen()
 		}
-		return "", fmt.Errorf("the person did not answer within %s", wait)
+		return "", errorprefix.Errorf("agent: the person did not answer within %s", wait)
 	case <-ctx.Done():
 		if self.isStoppedByPerson.Load() {
 			self.claimInteraction(interaction, models.InteractionStopped)

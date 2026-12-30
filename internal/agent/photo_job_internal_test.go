@@ -602,3 +602,42 @@ func TestThePhotoDescriptionIsUnavailableWithoutTheAssistantOrAModel(test *testi
 		test.Fatalf("%q", why)
 	}
 }
+
+// A job that gave up leaves no description on its way, so the photo can be
+// asked about again.
+func TestAPhotoDescriptionThatGaveUpCanBeAskedForAgain(test *testing.T) {
+	test.Parallel()
+	fixture := newPhotoJobFixture(test, false, lighthouseAnswer)
+	fixture.worker.ctx = test.Context()
+	waiting := fixture.addPhoto(test, "waiting-one", "", false)
+	var job *models.AgentJob
+	dbtest.RunTransactionOn(test, fixture.database, func(tx db.Transaction) {
+		var err error
+		if job, err = fixture.worker.QueuePhotoDescription(tx, fixture.agent.ID, waiting.ID); err != nil {
+			test.Fatal(err)
+		}
+	})
+	for failureCount := 1; failureCount <= len(retryLadder)+1; failureCount++ {
+		if !fixture.read(test, waiting).IsDescriptionRequested {
+			test.Fatalf("the request ended before failure %d", failureCount)
+		}
+		now := time.Now().Add(time.Duration(failureCount) * 24 * time.Hour)
+		dbtest.RunTransactionOn(test, fixture.database, func(tx db.Transaction) {
+			claimed, err := tx.ClaimAgentJobs("test", 1, now)
+			if err != nil || len(claimed) != 1 || claimed[0].ID != job.ID {
+				test.Fatalf("claimed %d jobs: %v", len(claimed), err)
+			}
+			job = claimed[0]
+		})
+		fixture.worker.execute(job, now)
+	}
+	dbtest.RunTransactionOn(test, fixture.database, func(tx db.Transaction) {
+		ended, err := tx.GetAgentJob(job.ID)
+		if err != nil || ended.Status != models.AgentJobDead {
+			test.Fatalf("the job ended as %+v: %v", ended, err)
+		}
+	})
+	if fixture.read(test, waiting).IsDescriptionRequested {
+		test.Fatal("the photo still says that a description is on its way")
+	}
+}

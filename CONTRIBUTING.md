@@ -8,39 +8,48 @@ Start with `docs/reference/local-development.md` to get a build and a database.
 
 ## Where each rule is
 
-Follow the agreed architecture in every change, however small. Read the rules that
-apply before you plan, keep to them while you build, and check them again when
-you review. Each rule has one home, listed here; other documents link to it.
+Use the last column to find the check to run. Named tests cover specific cases.
+Where a rule needs human judgment, the table says **review**.
 
-| What you change | The rule | More | Checked by |
-|---|---|---|---|
-| Any feature | [Building a feature](#building-a-feature): every surface, one operation | `docs/subsystems/` | the parity tests, review |
-| A field, a route, a command, a format | [Replace, do not keep both](#building-a-feature), [apps that are installed](#one-current-contract) | | review |
-| A package or an import | [Package boundaries](#package-boundaries) | `docs/reference/project-structure.md`, [the cleanup plan](docs/planning/engineering-cleanup-execplan.md) | review; an import test is planned |
-| Anything a later request needs | [Any instance can take the next request](#any-instance-can-take-the-next-request) | [Streaming and instances](docs/subsystems/streaming-and-instances.md) | tests of the area, review |
-| Who may see or do something | [Permissions](#permissions) | `docs/coding/frontend-design.md` for what a screen hides | tests of `internal/access`, `apigraph` and `internal/db` |
-| Tables and stored data | [Storage](#storage), [invariants](#invariants) | [Database migrations](docs/coding/database-migrations.md) | tests of `internal/db` |
-| A number, a limit, a default | [A constant is an alarm](#a-constant-is-an-alarm) | [Configuration](docs/configuration.md) | `make check-config-docs`, review |
-| The agent, its tools and prompts | [The agent](#the-agent) | `docs/subsystems/the-ask-loop.md` | `docs/evaluation/`, review |
-| A screen | [The dashboard](#the-dashboard), [iPhone](#the-iphone-app), [Android](#the-android-app) | `docs/coding/frontend-design.md`, `ios/DESIGN.md` | the `check-*` targets, screenshots |
-| Names, comments, errors | [Naming](#naming), [Comments](#comments), [Errors](#errors) | [Coding standards](docs/coding/coding-standards.md) | `make lint` |
-| Tests | [Tests](#tests) | | CI |
-| How sessions work together | [The agent team](docs/team/agent-team.md) | [The coding team](docs/subsystems/coding-team.md) | the lead |
-| Everything | [Invariants](#invariants), [lessons learned](docs/coding/lessons-learned.md) | [Decisions](docs/decisions/README.md) | `make lint-ci`, `make test` |
+| What you change | The rule | What checks it |
+| --- | --- | --- |
+| [A feature](#building-a-feature) | Ship the same GraphQL operation on the dashboard, in tools, on the command line and in both apps in one pull request. | Command and tool parity tests such as `TestGoalParity` in `internal/cmd`, review of all five surfaces |
+| [A contract](#one-current-contract) | Move callers together. Give compatibility code for released apps a removal date. | review |
+| A Go package | Add, move or remove its row in the [package list](docs/reference/project-structure.md). | `TestProjectStructure` in `internal` |
+| Imports | Follow the [allowed import directions](internal/imports_test.go). Remove obsolete exceptions. | `TestImportDirections` in `internal` |
+| [Package boundaries](#package-boundaries) | Give each decision one owner. Only the package that owns a type may change its state. Explain mutable package variables beside the declaration. | review |
+| Exports and callers | Remove unused code and keep names private to their package where possible. | `make lint-ci` for unused private code, review for exports |
+| [Shared work](#any-instance-can-take-the-next-request) | Persist progress and claim jobs in the database. A replaced worker cannot finish the new claim. | `TestOldJobClaimCannotFinishAReplacement` in `internal/db`, review of recovery |
+| [Permissions](#permissions) | Enforce access on the server. Test a permitted and a refused call. | API tests such as `TestACallerWithoutThePermissionSeesNotFound` in `apigraph`, review |
+| [Storage](#storage) | Put searchable records in PostgreSQL and file contents in the blob store. | review |
+| [Migrations](docs/coding/database-migrations.md) | Pair each migration with its `.reverse.sql` and test the data after rollback. | `make test` loads both files and runs `TestMigrate`, review of rollback coverage |
+| [Settings and defaults](#a-constant-is-an-alarm) | Document configuration fields in [Configuration](docs/configuration.md). Explain fixed limits. | `make check-config-docs` for fields, review of defaults and limits |
+| [Server invariants](#invariants) | Keep identifiers and the server secret stable. Leave disabled integrations idle and serve ACME challenges before authentication. | review |
+| Go formatting and lint exceptions | Run gofmt and remove ineffective `nolint` directives. | `make check`, `make lint-ci` |
+| [Go names](#naming), receivers and struct tags | Follow the acronym and abbreviation rules, use `self` and spell tags consistently. | `make check-naming` with gogolint installed |
+| Locks and goroutines | Defer unlock and start goroutines with `defer deferutil.Recover()`. | `make check-naming` with gogolint installed |
+| [Comments](#comments) and terminology | Explain decisions, document exports and use consistent American English. | review |
+| [Errors](#errors) | Mark internal errors with the package name and strip it from text for people. | `make check-errorprefix-marked`, `make check-error-text-clean` for the packages it lists, review elsewhere |
+| [Agent tools and prompts](#the-agent) | Enforce limits at the call site. Try prompt changes on a real model. | review of limits and [evaluation results](docs/evaluation/), `TestDraftPromptGolden` for the draft prompt |
+| [Dashboard](#the-dashboard) | Match the English catalog, explain link-style buttons and validate queries against a running server. | `make check-catalogs`, `make check-link-buttons`, `make check-queries` |
+| Dashboard CSS | Use palette tokens. Remove unused classes, `!important`, duplicate properties and ID selectors. | `make lint-css` |
+| [iPhone buttons and rows](#the-iphone-app) | Match symbol and text colors, align row symbols and give a tap one action. | `make check-button-colors`, `make check-row-symbols`, `make check-row-taps` |
+| iPhone navigation | Attach sheets outside lists and menus, use inline titles for title menus and hide the tab bar under a screen's own bottom bar. | `make check-presentations`, `make check-title-menus`, `make check-tab-bars` |
+| [Mobile screens](#the-android-app) | Ship the server first. Supply demos in both apps and inspect the pictures. | iOS screenshot jobs, Android `:app:testDebugUnitTest`, review |
+| [Tests](#tests) | Run independent tests in parallel. Keep unit tests off the network and new Go tests free of sleeps. | `make check-test-sleeps` for files calling `time.Sleep`, review of isolation and behavior |
+| Examples and credentials | Invent all examples and keep private data and secrets out of the repository. | `make check-secrets`, Gitleaks, review |
+| [Changelog](#changelog) | Describe user-visible changes or label internal work `no changelog`. | `.github/scripts/check-pr-changelog.sh` for entries, review of exemptions |
+| [Team coordination](docs/team/agent-team.md), [decisions](#decisions) and documentation links | Coordinate overlapping changes, record exceptions and check links. | review |
 
-A change that does not fit a rule changes the rule first: a new
-[decision record](docs/decisions/README.md), a pointer to it from the one it
-replaces, and the corrected text here, in the same pull request. An exception in
-the code alone is not a decision. When two rules disagree, show both and ask;
-do not pick one silently.
-
-A rule marked as planned is not met everywhere yet. New code keeps to it, and a
-change to old code does not make it worse.
+If rules disagree, raise both before choosing. Change a rule through a
+[decision record](docs/decisions/README.md), link it from the decision it
+replaces and update this guide in the same pull request. See also
+[lessons learned](docs/coding/lessons-learned.md).
 
 ## Before you send a change
 
     make format        # gofmt
-    make lint          # golangci-lint, then the naming checks if you have them
+    make lint
     make test          # starts a PostgreSQL container automatically
     make build
 
@@ -49,9 +58,8 @@ change to a screen, the CI screenshots or a running server. A branch that
 another open pull request is based on keeps its branch when it merges, or
 GitHub closes the one stacked on it.
 
-CI runs `make lint-ci`, which is golangci-lint only. A local check enforces this
-project's naming conventions and is local-only, so a contributor without it is
-never blocked; run it anyway if you have it.
+Run `make lint-ci` to reproduce the server lint job. `make lint` also runs
+Stylelint and the local naming check, which skips if gogolint is absent.
 
 ## Building a feature
 
@@ -69,15 +77,9 @@ A feature is done when all of these hold, not when the code compiles.
   files or screens. Build on it or settle an order instead of colliding.
   Rebase onto `main` before opening, and renumber a migration if `main` took
   its number meanwhile.
-- **Every surface, the same behavior.** Every feature, new or changed, ships
-  on all five surfaces together, in the same pull request: the dashboard,
-  the agent's tools, the command line, the iPhone app and the Android app.
-  All five go through the same GraphQL operation, with the same names, the
-  same fields and the same refusals. A feature missing from one of them is
-  not done, and a pull request that leaves one out says which and why, and
-  opens the follow-up before it merges. The parity tests check the command
-  line and tool names against the operation's; the iPhone app follows
-  `ios/DESIGN.md`, the Android app `android/README.md`.
+- **Keep all five surfaces in step.** Use the same fields, names and
+  refusals everywhere. If a surface must wait, explain why in the pull
+  request and open the follow-up before merging.
 - **Follow the closest existing feature.** Copy the shape of its tables,
   operations, job, tool entries and pages, and reuse the words it already
   uses for the same idea. A new word for an old idea, or a convention no
@@ -97,21 +99,14 @@ A feature is done when all of these hold, not when the code compiles.
   done; a finding left open says why in the pull request. Then review again:
   fixes bring their own findings, and a change is ready when a round finds
   nothing.
-- **Replace, do not keep both.** When something is renamed, moved or
-  removed, the old one goes in the same change: no redirect from an old
-  dashboard path, no alias for an old word, no compatibility branch for a
-  shape nobody outside this repository depends on. A migration still carries
-  forward data a person would miss.
 
 ## Architecture
 
 ### One current contract
 
-Keep only the current operation, command, tool, route and format, and move every
-caller in the same change. What is dropped goes completely: code, tests,
-documentation, translations, permissions, tables and columns. Look for stored
-rows, queued work and connected computers that still use it, and carry them over
-once, with a migration.
+Remove old routes, aliases, formats, tests, documentation, translations,
+permissions, tables and columns in the same change. Migrate stored rows, queued
+work and connected computers that still depend on them.
 
 A phone app is the one caller that cannot move with the change, because it is
 already installed. A field or operation that a released app reads stays until a
@@ -120,7 +115,7 @@ when. A server that reads unknown input refuses it plainly and never guesses.
 
 ### Package boundaries
 
-- **Give each decision one owning package.** When a change gives a package a second
+- **Split unrelated work.** When a change gives a package a second
   job, split it. Follow a real caller through the new owner, and remove the old path
   and its copies in the same change.
 - **Handlers, commands and tools are thin.** They translate what comes in, call a
@@ -133,12 +128,6 @@ when. A server that reads unknown input refuses it plainly and never guesses.
   function that does the one thing, never the whole agent or the whole server. With
   one implementation it returns the type itself; a caller that needs less declares
   its own small interface.
-- **State that a type keeps is changed only by its own package.** Others call a method
-  that says what happened.
-- **A package variable that changes needs a reason** beside it. State belongs to a
-  value somebody made and can throw away.
-- **What nothing uses is removed**, not kept for later. A name only its own package uses
-  is not exported.
 - **Add to a family the way its members are added.** A tool, an area of the API, a
   provider or a command group is a new file or folder and one line where its kind is
   registered, with no edit to its neighbors.
@@ -182,8 +171,6 @@ named, with the reason beside it.
 
 ## Naming
 
-These are not negotiable, and `make lint` checks most of them.
-
 - **Acronyms follow the first letter.** If the identifier starts with a
   capital, acronyms are fully capitalized: `ReferenceURI`, `SessionID`,
   `GetFTPID`, `DKIMResult`. If it starts lowercase, only the first letter of
@@ -194,8 +181,6 @@ These are not negotiable, and `make lint` checks most of them.
   `request`, not `req`. Go package names are the exception and should be short.
 - **No single-letter variables.** `err` is the one blessed short name, and Go
   errors should be called `err` wherever possible.
-- **Struct receivers are `self`.** Consistently, across the whole codebase.
-  `.golangci.yml` disables the linters that would object.
 - **Name the same thing the same way everywhere.** If it is a `delivery` in the
   database it is not a `send` in the API, the command line, the dashboard or
   a translation. One idea has one name: when two features turn out to be the
@@ -204,7 +189,6 @@ These are not negotiable, and `make lint` checks most of them.
   for something else (a mailbox rule and an agent's standing instruction,
   say) is renamed before it ships.
 - **Table names are singular**: `agent_follow_up`, not `agent_follow_ups`.
-- **American English**, in names and in words: `color`, `canceled`, `neighbor`.
 - **A name says what the value holds and in what unit.** No bare `state`, `status`,
   `kind`, `value`, `count`, `data`, `result` or `reason`: `runState`, `messageCount`,
   `refusalReason`. Numbers carry their unit: `waitSeconds`, `sizeBytes`. Booleans start
@@ -226,14 +210,9 @@ change most likely to be sent back.
 `ios/DESIGN.md` is the app's rulebook: system components first, the green
 accent, every string in the String Catalog in all three languages.
 
-- **The server goes first.** An app build that reads a new field breaks
-  against a server that does not have it yet, and TestFlight hands it out
-  within the hour, so the server side is deployed before the app is built.
-- **Every screen has a demo.** CI runs the app against `DemoServer` and takes
-  a screenshot of each screen listed in `.github/workflows/ios.yml`, in light
-  and dark. A new screen adds its demo data and its `shoot` lines, and
-  somebody opens the screenshots before the pull request merges: CI passing
-  says the screen was drawn, not that it looks right.
+Add each new screen to `DemoServer` and the `shoot` list in
+`.github/workflows/ios.yml`. Inspect both light and dark appearances.
+
 - **A symbol is the color of its words.** On a button: green for an action,
   red for one that destroys, grey while it cannot be pressed. On a row that
   opens a page or shows something: the text color, as the side menu's parts
@@ -243,9 +222,7 @@ accent, every string in the String Catalog in all three languages.
   `.tint(.red)` of one that destroys), anything else with
   `.foregroundStyle(.primary)`. A destructive button anywhere carries
   `.tint(.red)` straight after it, for swipe actions, menus and toolbars.
-  `make check-button-colors` fails on a symbol without its color, and
-  `node ios/scripts/check-button-colors.mjs --fix` adds it. Never color the
-  words and the symbol separately.
+  `node ios/scripts/check-button-colors.mjs --fix` adds missing colors.
 - **A drag that moves the screen fires nothing under it.** The side menu's
   drag slides the screen with the finger, so the touch never leaves the row,
   photo or person it began on, and a tap that is allowed to run beside the
@@ -269,24 +246,15 @@ it and how a section is laid out.
   states and the same words, drawn the Android way (Material components,
   the system back gesture, snackbars). Port the logic and its tests into
   `kit` first; a screen only draws it.
-- **The server goes first,** for the same reason as the iPhone app: testers
-  get a new build within minutes.
-- **Every screen has a demo.** Screens are photographed by Robolectric and
-  Roborazzi against the demo server, in light and dark, with no emulator.
-  A new screen adds its demo data and its screenshot test, and somebody
-  opens the pictures before the pull request merges.
+- Add screenshot tests with Robolectric and Roborazzi against the demo
+  server in both light and dark.
 - **Every string in three languages:** `values/`, `values-zh-rCN/` and
   `values-ja/`, with the iPhone app's words.
 
 ## Comments
 
-Explain **why**, not what. The what is in the code underneath.
-
-A comment earns its place when it records something the reader cannot recover
-from the code: a protocol requirement, a failure that was observed in
-production, a deliberate choice among several reasonable ones. `// increment
-the counter` above `counter++` is noise. `// Reject before the DATA command so
-a spammer pays for the connection` is worth having.
+Record what a reader cannot recover from the code, such as a protocol
+requirement or the reason for choosing one approach over another.
 
 Exported identifiers get a doc comment starting with their name.
 
@@ -298,18 +266,14 @@ passed on, never turned into "not found", an empty list or signed out. What it s
 may be kept from the caller and logged. Only work that nothing depends on may log an
 error and go on.
 
-Errors start with the package's name and say what was being tried. A goroutine
-begins with `defer deferutil.Recover()`, because a panic in one takes the whole server
-down. [Coding standards](docs/coding/coding-standards.md) has examples.
+Say what was being tried. See [Coding standards](docs/coding/coding-standards.md)
+for examples.
 
 ## The agent
 
 The agent acts for a person, so most of its rules are about doing what that
 person could do, no more and no less, without making them do it twice.
 
-- **Its tools can do what the person can.** Anything the dashboard or the
-  command line lets a person do, under their permissions, the agent's tools
-  can do too, through the same operation and with the same refusals.
 - **Few tools, many actions.** A new capability is an action on the tool
   that owns its subject, with the arguments that action needs, before it is
   a tool of its own. Every tool the model is shown costs every turn, and a
@@ -317,9 +281,6 @@ person could do, no more and no less, without making them do it twice.
 - **Long results page.** A tool that can return a lot returns a part of it,
   says there is more, and takes the offset to read on. What was stored is
   never cut to fit: a document is kept whole and read in parts.
-- **Limits are code.** A cap on searches, spending or retries is enforced
-  where the call is made. A prompt can say why a limit exists; it cannot be
-  the limit.
 - **No ceremony for what was already allowed.** A person who attached their
   own computer or browser has authorized the agent to use it as them. A
   confirmation card is for spending money, sending as the person and
@@ -344,11 +305,9 @@ person could do, no more and no less, without making them do it twice.
   code, a limit or a check where the call is made, for anything mechanical.
   A line added to the conduct, or a tool made core, pays for itself by
   something taken out.
-- **Prompts stay short, and are tried.** A prompt says what the model cannot
+- **Keep prompts short.** A prompt says what the model cannot
   work out for itself, once, in the file under `internal/agent/prompts/`
-  that owns it. A change to one is run against a real model before it
-  ships, through the tasks in `docs/evaluation/`, and the pull request says
-  what was asked and what came back.
+  that owns it. Report what you asked and what came back in the pull request.
 - **A restart can come at any moment.** A deploy restarts the server in the
   middle of a turn, a dream or a job. A job is retried, a turn the restart
   cut short is carried on when the server is back, and new background work
@@ -356,20 +315,11 @@ person could do, no more and no less, without making them do it twice.
 
 ## Storage
 
-Rows describe and blobs hold: what is searched, listed or joined lives in
-PostgreSQL, and the bytes of a message, an attachment, a photo or a
-recording live in the blob store with a row pointing at them. Something a
-person deletes is soft deleted first when they might want it back.
+Keep a row pointing to each stored message, attachment, photo or recording.
+Soft delete anything a person might want back.
 
 ## Invariants
 
-Break any of these and something downstream fails in a way that is hard to
-trace back.
-
-- **Every migration ships a matching `.reverse.sql`.** The migration runner in
-  `internal/db/database_migrate.go` reverts unknown migrations using the
-  reverse SQL it recorded when applying them, and panics when it is missing.
-  See `docs/coding/database-migrations.md`.
 - **Configuration identifiers are stable.** A domain, alias or credential `id`
   in the configuration is generated once and never changed, because stored mail
   and deliveries reference it. Editing a pattern must not regenerate an id.
@@ -386,14 +336,9 @@ trace back.
   not meet authentication, a redirect to HTTPS, or a catch-all route.
 - **The server secret is generated once.** It signs bounce return paths and
   every SMTP credential's password. Rotating it invalidates all of them.
-- **Never commit a secret or anything real.** `make check-secrets` scans
-  tracked files and gitleaks scans every branch's history, so a slip is not
-  undone by a later commit. Test fixtures use `example.com` and
-  `example.net`. Invent every example in a comment, a test, a plan or a pull
-  request: no real person, company, host, account number, document id or
-  home-directory path, and no account of the incident that motivated a
-  change beyond what the engineering reason needs. Deleting an example is
-  usually better than renaming it to something that reads as real.
+- Use `example.com` or `example.net` for fixtures. Omit real names, companies,
+  hosts, paths, account numbers and document identifiers even in comments,
+  plans and pull requests. Keep only the engineering reason for a change.
 
 ## Tests
 
@@ -403,10 +348,8 @@ runs is not worth the maintenance.
 Tests that need PostgreSQL take it from `internal/db/dbtest`, which skips when
 `TEANODE_TEST_DATABASE_HOST` is unset, so `go test` still works without Docker.
 
-**A test begins with `t.Parallel()`** unless it, or a helper it calls, sets the
-environment, the working folder or a package variable, or bounds the time
-something takes. Each test has a database of its own, and most of its time is
-spent waiting for it.
+Start with `t.Parallel()` unless the test or a helper changes the environment,
+working directory or a package variable, or measures elapsed time.
 
 **A test checks behavior, not a declaration.** Do not compare a constant or a list
 with a copy of itself, read back a field you just set, or test only a fake: such a
@@ -415,19 +358,15 @@ Call what production calls and check what comes out. What leaves the process or
 outlives it (JSON, GraphQL, a stored row, an address, a signature) is worth pinning,
 through the real encoder or database.
 
-**A test does not wait on the real clock.** Hand in the time, run code that waits
-inside `testing/synctest` (vitest: fake timers), or wait for the thing itself: a
-channel, a row, a line of output. Tests that still sleep are being changed; add no
-new one. The limit for a test that hangs is `go test`'s own.
+Pass in a clock, use `testing/synctest` or Vitest fake timers, or wait for a
+channel, a row or a line of output. Let `go test` time out a hung test.
 
 **A test goes with the code it is about.** Removing a feature removes its tests. A
 failing test is a finding, never a reason to delete it. A slow one is made to do
 less; its limit is not raised.
 
-**A unit test must not reach the network.** This was learned the hard way: an
-early version of `autoacme.Open` started its renewal loop during construction,
-so merely building a manager in a test contacted Let's Encrypt production.
-Construction and starting are now separate for exactly this reason.
+Separate construction from startup so that creating a client in a unit test
+cannot start a network request.
 
 ## Commits
 

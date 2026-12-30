@@ -11,6 +11,7 @@ import (
 	"github.com/emersion/go-vcard"
 
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // Answering a REPORT here rather than letting the protocol library do it.
@@ -132,7 +133,7 @@ func (self *component) serveReport(writer http.ResponseWriter, request *http.Req
 		// empty -- which a client enumerating with a query reads as
 		// everybody having been deleted.
 		if err := filter.check(); err != nil {
-			http.Error(writer, err.Error(), http.StatusBadRequest)
+			http.Error(writer, errorprefix.ForPerson(err), http.StatusBadRequest)
 			return true
 		}
 		for _, contact := range contacts {
@@ -186,7 +187,7 @@ func found(signedIn *session, contact *models.Contact, etag, length, data bool) 
 		held.AddressData = contact.Card
 	}
 	return davResponse{
-		Href:     encodeHref(contactPath(signedIn.userID, contact.AddressBookID, contact.ID)),
+		Href:     encodeHref(contactPath(signedIn.userId, contact.AddressBookID, contact.ID)),
 		PropStat: []propStat{{Prop: held, Status: statusLine(http.StatusOK)}},
 	}
 }
@@ -252,19 +253,19 @@ func (self *queryFilter) check() error {
 	switch self.Filter.Test {
 	case "", "anyof", "allof":
 	default:
-		return fmt.Errorf("a filter test of %q is not one this server knows", self.Filter.Test)
+		return errorprefix.Errorf("dav: a filter test of %q is not one this server knows", self.Filter.Test)
 	}
 	for _, filter := range self.Filter.PropFilters {
 		switch filter.Test {
 		case "", "anyof", "allof":
 		default:
-			return fmt.Errorf("a property filter test of %q is not one this server knows", filter.Test)
+			return errorprefix.Errorf("dav: a property filter test of %q is not one this server knows", filter.Test)
 		}
 		for _, match := range filter.TextMatches {
 			switch match.MatchType {
 			case "", "contains", "equals", "starts-with", "ends-with":
 			default:
-				return fmt.Errorf("a match type of %q is not one this server knows", match.MatchType)
+				return errorprefix.Errorf("dav: a match type of %q is not one this server knows", match.MatchType)
 			}
 			// The default collation is case-insensitive and so is the
 			// only one offered; anything else has to be refused rather
@@ -272,7 +273,7 @@ func (self *queryFilter) check() error {
 			switch match.Collation {
 			case "", "default", "i;unicode-casemap", "i;ascii-casemap":
 			default:
-				return fmt.Errorf("a collation of %q is not one this server offers", match.Collation)
+				return errorprefix.Errorf("dav: a collation of %q is not one this server offers", match.Collation)
 			}
 		}
 	}

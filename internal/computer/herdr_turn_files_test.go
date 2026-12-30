@@ -289,9 +289,9 @@ func TestHerdrFiltersHistoryBeforePaging(t *testing.T) {
 
 func TestClaudeArtifactIsAttachedToItsToolCall(t *testing.T) {
 	const artifactId = "01aaaaaaaaaaaaaaaaaaaaaaaa"
-	artifactJSON := `{"artifact_id":"` + artifactId + `","title":"Layout notes","kind":"html","url":"/api/v1/agent/attachments/` + artifactId + `"}`
+	artifactJson := `{"artifact_id":"` + artifactId + `","title":"Layout notes","kind":"html","url":"/api/v1/agent/attachments/` + artifactId + `"}`
 	transcript := `{"type":"assistant","message":{"content":[{"type":"tool_use","name":"mcp__teanode__artifact","id":"make-layout","input":{}}]}}` +
-		"\n" + fmt.Sprintf(`{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"make-layout","content":%q}]}}`, artifactJSON)
+		"\n" + fmt.Sprintf(`{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"make-layout","content":%q}]}}`, artifactJson)
 	turns, _, err := readTurnsFrom(strings.NewReader(transcript), int64(len(transcript)), CodingAgentKindClaude, 10, 0)
 	if err != nil || len(turns) != 1 || len(turns[0].TurnFiles) != 1 ||
 		HerdrArtifactID(turns[0].TurnFiles[0].HerdrFileReference) != artifactId {

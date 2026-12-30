@@ -317,7 +317,7 @@ func (self *transaction) CreateRecordingTranscriptRun(userId, mediaId, agentId, 
 		return nil, ErrAlreadyExists
 	}
 	now := time.Now().UTC().Truncate(time.Microsecond)
-	transcriptRun := models.RecordingTranscriptRun{ID: newID(), RecordingID: media.RecordingID, RecordingMediaID: mediaId, AgentID: agentId, ClientRunID: clientRunId, CreatedAt: now, UpdatedAt: now, VersionNumber: versionNumber + 1, RecordingProcessingState: models.RecordingProcessingQueued, ProviderModelName: providerModelName, OriginalSHA256: media.OriginalSHA256, IsReprocessingRequested: isReprocessingRequested}
+	transcriptRun := models.RecordingTranscriptRun{ID: newId(), RecordingID: media.RecordingID, RecordingMediaID: mediaId, AgentID: agentId, ClientRunID: clientRunId, CreatedAt: now, UpdatedAt: now, VersionNumber: versionNumber + 1, RecordingProcessingState: models.RecordingProcessingQueued, ProviderModelName: providerModelName, OriginalSHA256: media.OriginalSHA256, IsReprocessingRequested: isReprocessingRequested}
 	row := recordingRunModel{RecordingTranscriptRun: transcriptRun, AgentID: new(agentId)}
 	if err := self.tx.Create(&row).Error; err != nil {
 		return nil, err
@@ -611,7 +611,7 @@ func (self *transaction) GetRecordingBlob(userId, blobId string) (*models.Record
 }
 
 func (self *transaction) CreateRecordingAudioChunk(userId, runId string, claim RecordingWorkerClaim, chunk *models.RecordingAudioChunk, blob *models.RecordingBlob, maximumAccountBytes int64) (*models.RecordingAudioChunk, error) {
-	if chunk == nil || blob == nil || chunk.ChunkIndex < 0 || chunk.TimelineStartMS < 0 || chunk.AudioDurationMS <= 0 || chunk.TimelineStartMS > math.MaxInt64-chunk.AudioDurationMS || blob.ID == "" || len(blob.ID) > 128 || blob.BlobSizeBytes <= 0 || !validRecordingSHA256(blob.BlobSHA256) || maximumAccountBytes <= 0 {
+	if chunk == nil || blob == nil || chunk.ChunkIndex < 0 || chunk.TimelineStartMS < 0 || chunk.AudioDurationMS <= 0 || chunk.TimelineStartMS > math.MaxInt64-chunk.AudioDurationMS || blob.ID == "" || len(blob.ID) > 128 || blob.BlobSizeBytes <= 0 || !validRecordingSha256(blob.BlobSHA256) || maximumAccountBytes <= 0 {
 		return nil, ErrInvalidArguments
 	}
 	// Match initialization's owner-before-recording lock order for quota reservations.
@@ -699,7 +699,7 @@ func (self *transaction) CreateRecordingAudioChunk(userId, runId string, claim R
 		return nil, err
 	}
 	createdChunk := *chunk
-	createdChunk.ID = newID()
+	createdChunk.ID = newId()
 	createdChunk.RecordingTranscriptRunID = runId
 	createdChunk.RecordingBlobID = createdBlob.ID
 	row := recordingChunkModel(createdChunk)
@@ -823,7 +823,7 @@ func (self *transaction) CreateRecordingTranscriptionAttempt(userId, runId, chun
 	} else if !errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, err
 	}
-	attempt := models.RecordingTranscriptionAttempt{ID: newID(), RecordingTranscriptRunID: runId, RecordingAudioChunkID: chunkId, AttemptIndex: attemptIndex, CreatedAt: time.Now().UTC().Truncate(time.Microsecond), RecordingAttemptState: models.RecordingAttemptPrepared, ProviderModelName: transcriptRun.ProviderModelName, CurrencyCode: currencyCode, ReferenceBlobIDs: referenceBlobIds}
+	attempt := models.RecordingTranscriptionAttempt{ID: newId(), RecordingTranscriptRunID: runId, RecordingAudioChunkID: chunkId, AttemptIndex: attemptIndex, CreatedAt: time.Now().UTC().Truncate(time.Microsecond), RecordingAttemptState: models.RecordingAttemptPrepared, ProviderModelName: transcriptRun.ProviderModelName, CurrencyCode: currencyCode, ReferenceBlobIDs: referenceBlobIds}
 	row := recordingAttemptModel(attempt)
 	row.ProviderUsageJSON = json.RawMessage("{}")
 	row.ProviderResponseJSON = json.RawMessage("{}")
@@ -936,7 +936,7 @@ func (self *transaction) FinishRecordingTranscriptionAttempt(userId, attemptId s
 			return false, ErrTooMuchAsked
 		}
 		createdSegment := *segment
-		createdSegment.ID = newID()
+		createdSegment.ID = newId()
 		createdSegment.RecordingTranscriptRunID = transcriptRun.ID
 		createdSegment.RecordingTranscriptionAttemptID = attemptId
 		row := recordingSegmentModel(createdSegment)

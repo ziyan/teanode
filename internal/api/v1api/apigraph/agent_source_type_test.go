@@ -13,6 +13,7 @@ import (
 	"github.com/ziyan/teanode/internal/db/dbtest"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/sources"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 const inventedSourceType = `---
@@ -85,6 +86,9 @@ func TestASourceIsAddedOfAType(t *testing.T) {
 	as(operator, func(ctx context.Context) {
 		if _, err := resolver.AddLocalAgentSourceType(ctx, AddLocalAgentSourceTypeArguments{Content: "---\nname: broken\n---\n"}); err == nil {
 			t.Errorf("a type that does not parse was added")
+		}
+		if _, err := resolver.AddLocalAgentSourceType(ctx, AddLocalAgentSourceTypeArguments{Content: "---\nname: Bad\ndescription: example\n---\n"}); err == nil || errorprefix.ForPerson(err) != `api: invalid arguments: sources: Bad: the name "Bad" is not lowercase letters, digits and hyphens` {
+			t.Errorf("the invalid type's GraphQL text changed: %v", err)
 		}
 		for _, content := range []string{inventedSourceType, inventedFolderType} {
 			added, err := resolver.AddLocalAgentSourceType(ctx, AddLocalAgentSourceTypeArguments{Content: content})

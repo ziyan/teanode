@@ -10,7 +10,7 @@ import (
 	"github.com/ziyan/teanode/internal/db/dbtest"
 )
 
-var testHeldLimits = db.McpHeldResultLimits{
+var testHeldLimits = db.MCPHeldResultLimits{
 	HeldFor:            30 * time.Minute,
 	ByteCountPerHolder: 100,
 	ByteCount:          250,
@@ -19,17 +19,17 @@ var testHeldLimits = db.McpHeldResultLimits{
 func keepHeld(test *testing.T, database db.Database, holder, id, text string, now time.Time) {
 	test.Helper()
 	if err := database.Transaction(func(tx db.Transaction) error {
-		return tx.KeepMcpHeldResult(&db.McpHeldResult{ID: id, Holder: holder, ResultText: text, IsUntrusted: true}, testHeldLimits, now)
+		return tx.KeepMCPHeldResult(&db.MCPHeldResult{ID: id, Holder: holder, ResultText: text, IsUntrusted: true}, testHeldLimits, now)
 	}); err != nil {
 		test.Fatalf("keeping %s: %s", id, err)
 	}
 }
 
-func findHeld(test *testing.T, database db.Database, holder, id string, notBefore time.Time) *db.McpHeldResult {
+func findHeld(test *testing.T, database db.Database, holder, id string, notBefore time.Time) *db.MCPHeldResult {
 	test.Helper()
-	var found *db.McpHeldResult
+	var found *db.MCPHeldResult
 	if err := database.Transaction(func(tx db.Transaction) (err error) {
-		found, err = tx.FindMcpHeldResult(holder, id, notBefore)
+		found, err = tx.FindMCPHeldResult(holder, id, notBefore)
 		return err
 	}); err != nil {
 		test.Fatalf("finding %s: %s", id, err)

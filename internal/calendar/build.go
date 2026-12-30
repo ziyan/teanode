@@ -9,6 +9,7 @@ import (
 
 	"github.com/emersion/go-ical"
 
+	"github.com/ziyan/teanode/internal/models/calendarfile"
 	"github.com/ziyan/teanode/internal/util/security"
 )
 
@@ -84,12 +85,12 @@ func Build(previous []byte, fields *Fields) (*Parsed, error) {
 	}
 	if cal == nil {
 		cal = ical.NewCalendar()
-		cal.Props.SetText(ical.PropProductID, productID)
+		cal.Props.SetText(ical.PropProductID, productId)
 		cal.Props.SetText(ical.PropVersion, "2.0")
 	}
 	if event == nil {
 		event = ical.NewEvent()
-		event.Props.SetText(ical.PropUID, newUID())
+		event.Props.SetText(ical.PropUID, newUid())
 		cal.Children = append(cal.Children, event.Component)
 	}
 
@@ -271,9 +272,7 @@ func setGuests(event *ical.Event, fields *Fields) error {
 	return nil
 }
 
-// productID names what wrote a file. It is what other calendar programs show
-// when they say where an invitation came from.
-const productID = "-//TeaNode//Calendar//EN"
+const productId = calendarfile.ProductID
 
 // setWhen writes the start and the end, and the zone they are in.
 //
@@ -410,11 +409,11 @@ func setText(event *ical.Event, name string, value *string) {
 	event.Props.SetText(name, text)
 }
 
-// newUID names an event in a way that will not collide with one made
+// newUid names an event in a way that will not collide with one made
 // anywhere else, since the same identifier in two places is the same event.
 // The host part is what the format asks for and what other calendar programs
 // show when they say where an invitation came from.
-func newUID() string {
+func newUid() string {
 	return security.NewULID() + "@teanode"
 }
 

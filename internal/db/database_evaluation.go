@@ -150,7 +150,7 @@ func (self *transaction) CreateAgentEvaluationQuestion(question *models.AgentEva
 	if err := validEvaluationQuestion(&created); err != nil {
 		return nil, err
 	}
-	created.ID = newID()
+	created.ID = newId()
 	created.CreatedAt = time.Now()
 	created.ModifiedAt = created.CreatedAt
 	if err := self.tx.Create(agentEvaluationQuestionToModel(&created)).Error; err != nil {
@@ -335,7 +335,7 @@ func (self *agentEvaluationAnswerModel) toModel() *models.AgentEvaluationAnswer 
 }
 
 func (self *transaction) CreateAgentEvaluationRun(agentId string) (*models.AgentEvaluationRun, error) {
-	model := &agentEvaluationRunModel{ID: newID(), AgentID: agentId, StartedAt: time.Now(), SourceScores: []byte("[]")}
+	model := &agentEvaluationRunModel{ID: newId(), AgentID: agentId, StartedAt: time.Now(), SourceScores: []byte("[]")}
 	if err := self.tx.Create(model).Error; err != nil {
 		return nil, err
 	}
@@ -384,7 +384,7 @@ func (self *transaction) ListAgentEvaluationRuns(agentId string, limit int) ([]*
 
 func (self *transaction) PutAgentEvaluationAnswer(answer *models.AgentEvaluationAnswer) (*models.AgentEvaluationAnswer, error) {
 	model := &agentEvaluationAnswerModel{
-		ID: newID(), RunID: answer.RunID, QuestionID: answer.QuestionID, CreatedAt: time.Now(),
+		ID: newId(), RunID: answer.RunID, QuestionID: answer.QuestionID, CreatedAt: time.Now(),
 		AnswerFrom: answer.AnswerFrom, AnswerVerdict: answer.AnswerVerdict, VerdictReason: answer.VerdictReason,
 		AnswerText: answer.AnswerText, Cost: answer.Cost,
 	}

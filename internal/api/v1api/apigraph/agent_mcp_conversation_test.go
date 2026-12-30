@@ -39,7 +39,7 @@ func TestEachProgramAsksInAConversationOfItsOwn(test *testing.T) {
 		return found
 	}
 
-	assistant := mcpCaller{name: "A coding assistant", isProgramHeld: true, programID: "01assistantregistration000"}
+	assistant := mcpCaller{name: "A coding assistant", isProgramHeld: true, programId: "01assistantregistration000"}
 	first := conversationOf(assistant)
 	again := conversationOf(assistant)
 	if first == nil || again == nil || first.ID != again.ID {
@@ -49,7 +49,7 @@ func TestEachProgramAsksInAConversationOfItsOwn(test *testing.T) {
 		test.Errorf("the program's conversation is %+v", first)
 	}
 
-	other := conversationOf(mcpCaller{name: "An editor", programID: "01editortoken0000000000000"})
+	other := conversationOf(mcpCaller{name: "An editor", programId: "01editortoken0000000000000"})
 	if other.ID == first.ID {
 		test.Error("two programs share a conversation")
 	}

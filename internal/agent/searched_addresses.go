@@ -2,9 +2,10 @@ package agent
 
 import (
 	"encoding/json"
-	"fmt"
 	"net/url"
 	"strings"
+
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // searchedAddressKey is an address as two spellings of the same page agree on
@@ -50,12 +51,12 @@ func (self *AskRun) checkFetchAllowed(arguments json.RawMessage) error {
 		URL string `json:"url"`
 	}
 	if err := json.Unmarshal(arguments, &asked); err != nil {
-		return fmt.Errorf("the address is needed")
+		return errorprefix.Errorf("agent: the address is needed")
 	}
 	self.searchedAddressesMutex.Lock()
 	defer self.searchedAddressesMutex.Unlock()
 	if !self.searchedAddresses[searchedAddressKey(asked.URL)] {
-		return fmt.Errorf("this run fetches only a page that a web_search in it returned; search for the page, then fetch the address the search gave")
+		return errorprefix.Errorf("agent: this run fetches only a page that a web_search in it returned; search for the page, then fetch the address the search gave")
 	}
 	return nil
 }

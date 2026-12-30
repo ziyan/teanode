@@ -101,7 +101,7 @@ type acmeChallengeStore struct {
 	database db.Database
 
 	mutex       sync.Mutex
-	outstanding map[db.AcmeChallengeKey]string
+	outstanding map[db.ACMEChallengeKey]string
 	readAt      time.Time
 }
 
@@ -112,14 +112,14 @@ const acmeChallengesFresh = time.Second
 func (self *acmeChallengeStore) Put(ctx context.Context, challengeKind, challengeKey, keyAuthorization string, expiresAt time.Time) error {
 	defer self.forget()
 	return self.database.TransactionContext(ctx, func(tx db.Transaction) error {
-		return tx.PutAcmeChallenge(challengeKey, challengeKind, keyAuthorization, expiresAt, time.Now())
+		return tx.PutACMEChallenge(challengeKey, challengeKind, keyAuthorization, expiresAt, time.Now())
 	})
 }
 
 func (self *acmeChallengeStore) Delete(ctx context.Context, challengeKey string) error {
 	defer self.forget()
 	return self.database.TransactionContext(ctx, func(tx db.Transaction) error {
-		return tx.DeleteAcmeChallenge(challengeKey)
+		return tx.DeleteACMEChallenge(challengeKey)
 	})
 }
 
@@ -128,16 +128,16 @@ func (self *acmeChallengeStore) Find(ctx context.Context, challengeKind, challen
 	defer self.mutex.Unlock()
 	now := time.Now()
 	if self.outstanding == nil || now.Sub(self.readAt) >= acmeChallengesFresh {
-		var outstanding map[db.AcmeChallengeKey]string
+		var outstanding map[db.ACMEChallengeKey]string
 		if err := self.database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
-			outstanding, err = tx.ListAcmeChallenges(now)
+			outstanding, err = tx.ListACMEChallenges(now)
 			return err
 		}); err != nil {
 			return "", false, err
 		}
 		self.outstanding, self.readAt = outstanding, now
 	}
-	keyAuthorization, isOutstanding := self.outstanding[db.AcmeChallengeKey{ChallengeKind: challengeKind, ChallengeKey: challengeKey}]
+	keyAuthorization, isOutstanding := self.outstanding[db.ACMEChallengeKey{ChallengeKind: challengeKind, ChallengeKey: challengeKey}]
 	return keyAuthorization, isOutstanding, nil
 }
 

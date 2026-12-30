@@ -6,6 +6,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // A watch is something the agent looks at on its own, through the skill's
@@ -181,11 +183,11 @@ func ParseWatchedItems(answer map[string]any) ([]*WatchedItem, error) {
 			Items []*WatchedItem `json:"items"`
 		}
 		if err := json.Unmarshal([]byte(text), &wrapped); err != nil {
-			return nil, fmt.Errorf("the list did not answer with items: %w", err)
+			return nil, errorprefix.Errorf("skills: the list did not answer with items: %w", err)
 		}
 		items = wrapped.Items
 	} else if err := json.Unmarshal([]byte(text), &items); err != nil {
-		return nil, fmt.Errorf("the list did not answer with items: %s", cutTo(text, 300))
+		return nil, errorprefix.Errorf("skills: the list did not answer with items: %s", cutTo(text, 300))
 	}
 	kept := items[:0]
 	for _, item := range items {

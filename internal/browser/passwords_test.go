@@ -56,12 +56,29 @@ func startFake(test *testing.T) (*fakeChrome, *Context, func()) {
 	return chrome, page, func() { _ = browser.Close(); server.Close() }
 }
 
-func waitUntil(condition func() bool) bool {
-	deadline := time.Now().Add(5 * time.Second)
-	for !condition() && time.Now().Before(deadline) {
-		time.Sleep(10 * time.Millisecond)
+func waitForWatchedEvent(test *testing.T, page *Context, method string, address ...string) {
+	test.Helper()
+	timer := time.NewTimer(5 * time.Second)
+	defer timer.Stop()
+	for {
+		select {
+		case handled := <-page.watchProcessedForTests:
+			if handled.method == method && (len(address) == 0 || handled.address == address[0]) {
+				return
+			}
+		case <-timer.C:
+			test.Fatalf("the page did not handle %s", method)
+		}
 	}
-	return condition()
+}
+
+func waitForPasskeyEvent(test *testing.T, done <-chan struct{}) {
+	test.Helper()
+	select {
+	case <-done:
+	case <-time.After(10 * time.Second):
+		test.Fatal("the passkey watch did not finish")
+	}
 }
 
 // FillSecret needs a ref, a site, a kind and something to fill, and never
@@ -142,6 +159,8 @@ func TestFillSecretIsOneScriptThatChecksAndFills(test *testing.T) {
 func TestPrepareToFillLocksThePageUntilItCommitsANewDocument(test *testing.T) {
 	chrome, page, finish := startFake(test)
 	defer finish()
+	page.watchProcessedForTests = make(chan watchedEvent, 1)
+	page.watchDoneForTests = make(chan struct{})
 	signIn := "https://shop.example.test/sign-in"
 	chrome.setHistory([]string{"about:blank", signIn}, []int{1, 2}, -1, "loader-1")
 
@@ -160,13 +179,13 @@ func TestPrepareToFillLocksThePageUntilItCommitsANewDocument(test *testing.T) {
 		}
 		chrome.emit("Page.frameNavigated", map[string]any{"frame": frame})
 	}
-	settle := func() { time.Sleep(150 * time.Millisecond) }
 
 	// A frame inside the page, a change of the address that keeps the
 	// document, and a fragment do not unlock it.
 	navigated("loader-frame", "https://ads.example.test/", "main")
 	chrome.emit("Page.navigatedWithinDocument", map[string]any{"frameId": "main", "url": signIn + "#next"})
-	settle()
+	waitForWatchedEvent(test, page, "Page.frameNavigated")
+	waitForWatchedEvent(test, page, "Page.navigatedWithinDocument")
 	if !page.Filled().IsLocked("") {
 		test.Fatal("something that is not a new document unlocked the page")
 	}
@@ -174,26 +193,29 @@ func TestPrepareToFillLocksThePageUntilItCommitsANewDocument(test *testing.T) {
 	// A new page: a new history entry.
 	chrome.setHistory([]string{"about:blank", signIn, "https://shop.example.test/account"}, []int{1, 2, 3}, -1, "loader-2")
 	navigated("loader-2", "https://shop.example.test/account", "")
-	if !waitUntil(func() bool { return !page.Filled().IsLocked("") }) {
+	waitForWatchedEvent(test, page, "Page.frameNavigated")
+	if page.Filled().IsLocked("") {
 		test.Fatal("a new page did not unlock")
 	}
 
 	// Back to a page that was not filled: still unlocked.
 	chrome.setHistory([]string{"about:blank", signIn, "https://shop.example.test/account"}, []int{1, 2, 3}, 0, "loader-3")
 	navigated("loader-3", "about:blank", "")
-	settle()
+	waitForWatchedEvent(test, page, "Page.frameNavigated")
 	if page.Filled().IsLocked("") {
 		test.Fatal("going back locked the page")
 	}
 	// Forward to the page that was filled: locked again.
 	chrome.setHistory([]string{"about:blank", signIn, "https://shop.example.test/account"}, []int{1, 2, 3}, 1, "loader-4")
 	navigated("loader-4", signIn, "")
-	if !waitUntil(func() bool { return page.Filled().IsLocked("") }) {
+	waitForWatchedEvent(test, page, "Page.frameNavigated")
+	if !page.Filled().IsLocked("") {
 		test.Fatal("coming back to the filled page did not lock it")
 	}
 	// A reload is a new document at the same entry: unlocked.
 	navigated("loader-5", signIn, "")
-	if !waitUntil(func() bool { return !page.Filled().IsLocked("") }) {
+	waitForWatchedEvent(test, page, "Page.frameNavigated")
+	if page.Filled().IsLocked("") {
 		test.Fatal("a reload did not unlock")
 	}
 
@@ -207,13 +229,36 @@ func TestPrepareToFillLocksThePageUntilItCommitsANewDocument(test *testing.T) {
 	page.historyWait = 200 * time.Millisecond
 	chrome.setHistory(nil, nil, -1, "loader-6")
 	navigated("loader-6", "https://shop.example.test/elsewhere", "")
-	settle()
+	waitForWatchedEvent(test, page, "Page.frameNavigated")
 	if !page.Filled().IsLocked("") {
 		test.Fatal("a commit that could not be classified unlocked the page")
 	}
 	// What was filled stays hidden.
 	if page.Filled().Scrub("a-password another") != "[hidden] [hidden]" {
 		test.Fatal("values were forgotten")
+	}
+	readHistory := make(chan struct{}, 1)
+	chrome.setHistoryReadCallback(func() {
+		_ = chrome.sent("Page.getNavigationHistory")
+		select {
+		case readHistory <- struct{}{}:
+		default:
+		}
+	})
+	chrome.emit("Page.navigatedWithinDocument", map[string]any{"frameId": "main", "url": signIn + "#again"})
+	chrome.emit("Page.frameNavigated", map[string]any{"frame": map[string]any{"id": "main", "loaderId": "loader-7", "url": signIn}})
+	select {
+	case <-readHistory:
+	case <-time.After(5 * time.Second):
+		test.Fatal("the watcher did not handle the final navigation")
+	}
+	if err := page.Close(); err != nil {
+		test.Fatal(err)
+	}
+	select {
+	case <-page.watchDoneForTests:
+	case <-time.After(5 * time.Second):
+		test.Fatal("closing the page left its watcher blocked")
 	}
 }
 
@@ -223,6 +268,7 @@ func TestPrepareToFillLocksThePageUntilItCommitsANewDocument(test *testing.T) {
 func TestACommitWaitsForTheHistoryWhileThePageSwapsIn(test *testing.T) {
 	chrome, page, finish := startFake(test)
 	defer finish()
+	page.watchProcessedForTests = make(chan watchedEvent, 32)
 	signIn := "https://shop.example.test/sign-in"
 	chrome.setHistory([]string{"about:blank", signIn}, []int{1, 2}, -1, "loader-1")
 	page.Filled().Remember("a-password")
@@ -235,7 +281,8 @@ func TestACommitWaitsForTheHistoryWhileThePageSwapsIn(test *testing.T) {
 		chrome.historyFailures = 3
 	}()
 	chrome.emit("Page.frameNavigated", map[string]any{"frame": map[string]any{"id": "main", "loaderId": "loader-2", "url": "https://shop.example.test/account"}})
-	if !waitUntil(func() bool { return !page.Filled().IsLocked("") }) {
+	waitForWatchedEvent(test, page, "Page.frameNavigated")
+	if page.Filled().IsLocked("") {
 		test.Fatal("a new page that was committed while the history was not readable did not unlock")
 	}
 }
@@ -257,14 +304,6 @@ func TestAddPasskeyIsRemovedByNavigationTimeOrClose(test *testing.T) {
 		}
 		return chrome, page, func() { _ = browser.Close(); server.Close() }
 	}
-	waitFor := func(condition func() bool) bool {
-		deadline := time.Now().Add(5 * time.Second)
-		for !condition() && time.Now().Before(deadline) {
-			time.Sleep(10 * time.Millisecond)
-		}
-		return condition()
-	}
-
 	chrome, page, finish := start()
 	defer finish()
 	if err := page.AddPasskey(context.Background(), Passkey{}); err == nil {
@@ -294,7 +333,9 @@ func TestAddPasskeyIsRemovedByNavigationTimeOrClose(test *testing.T) {
 	if err := page.AddPasskey(context.Background(), passkey); err != nil {
 		test.Fatal(err)
 	}
-	if !waitFor(func() bool { return !page.HasPasskey() }) {
+	expiring := page.currentPasskey()
+	waitForPasskeyEvent(test, expiring.removed)
+	if page.HasPasskey() {
 		test.Fatal("the passkey was not removed when its time ran out")
 	}
 	passkeyLifetimeForTests(time.Minute)
@@ -303,9 +344,10 @@ func TestAddPasskeyIsRemovedByNavigationTimeOrClose(test *testing.T) {
 	if err := page.AddPasskey(context.Background(), passkey); err != nil {
 		test.Fatal(err)
 	}
+	closing := page.currentPasskey()
 	removed := chrome.sent("WebAuthn.removeVirtualAuthenticator")
 	_ = page.Close()
-	time.Sleep(50 * time.Millisecond)
+	waitForPasskeyEvent(test, closing.watchDone)
 	if page.HasPasskey() || chrome.sent("WebAuthn.removeVirtualAuthenticator") != removed {
 		test.Fatal("closing the page")
 	}
@@ -500,6 +542,7 @@ func TestARealChromeFillsASecretAndSignsWithAPasskey(test *testing.T) {
 	// The lock: filling a password locks the page; a change that keeps the
 	// document (history.pushState, a fragment) does not unlock it, a new
 	// document does, and going back to the filled page locks it again.
+	page.watchProcessedForTests = make(chan watchedEvent, 32)
 	page.Filled().Remember(secret)
 	page.PrepareToFill(ctx)
 	if !page.Filled().IsLocked("") {
@@ -531,14 +574,16 @@ func TestARealChromeFillsASecretAndSignsWithAPasskey(test *testing.T) {
 	if _, err := read(ctx, `location.hash = '#next'; true`, 20); err != nil {
 		test.Fatal(err)
 	}
-	time.Sleep(300 * time.Millisecond)
+	waitForWatchedEvent(test, page, "Page.navigatedWithinDocument")
+	waitForWatchedEvent(test, page, "Page.navigatedWithinDocument")
 	if !page.Filled().IsLocked("") {
 		test.Fatal("pushState or a fragment unlocked the page")
 	}
 	if _, err := page.Navigate(ctx, address+"/other"); err != nil {
 		test.Fatal(err)
 	}
-	if !waitUntil(func() bool { return !page.Filled().IsLocked("") }) {
+	waitForWatchedEvent(test, page, "Page.frameNavigated", address+"/other")
+	if page.Filled().IsLocked("") {
 		test.Fatal("a new document did not unlock the page")
 	}
 	// Going back is not a new page: it does not unlock what it returns to.
@@ -555,20 +600,22 @@ func TestARealChromeFillsASecretAndSignsWithAPasskey(test *testing.T) {
 	if _, err := page.Navigate(ctx, address+"/other2"); err != nil {
 		test.Fatal(err)
 	}
-	if !waitUntil(func() bool { return !page.Filled().IsLocked("") }) {
+	waitForWatchedEvent(test, page, "Page.frameNavigated", address+"/other2")
+	if page.Filled().IsLocked("") {
 		test.Fatal("a new document did not unlock the page")
 	}
 	if _, err := page.Back(ctx); err != nil {
 		test.Fatal(err)
 	}
-	if !waitUntil(func() bool { return page.Filled().IsLocked("") }) {
+	if !page.Filled().IsLocked("") {
 		test.Fatal("going back to the filled page did not lock it")
 	}
 	// Away to a page that is new: unlocked again.
 	if _, err := page.Navigate(ctx, address+"/other3"); err != nil {
 		test.Fatal(err)
 	}
-	if !waitUntil(func() bool { return !page.Filled().IsLocked("") }) {
+	waitForWatchedEvent(test, page, "Page.frameNavigated", address+"/other3")
+	if page.Filled().IsLocked("") {
 		test.Fatal("a new document did not unlock the page")
 	}
 	// What was filled is hidden for as long as the page lives.
@@ -585,6 +632,7 @@ func TestARealChromeFillsASecretAndSignsWithAPasskey(test *testing.T) {
 	if err := page.AddPasskey(ctx, Passkey{CredentialID: credentialId, RelyingPartyID: "localhost", UserHandle: []byte("handle"), PrivateKey: privateKey}); err != nil {
 		test.Fatal(err)
 	}
+	signing := page.currentPasskey()
 	identifier, _ := json.Marshal(credentialId)
 	ask := fmt.Sprintf(`navigator.credentials.get({publicKey: {challenge: new Uint8Array(32), rpId: 'localhost', userVerification: 'required', timeout: 5000,
   allowCredentials: [{type: 'public-key', id: Uint8Array.from(atob(%s), (c) => c.charCodeAt(0))}]}}).then((credential) => credential.response.signature.byteLength > 0, (failure) => failure.name)`, identifier)
@@ -594,10 +642,7 @@ func TestARealChromeFillsASecretAndSignsWithAPasskey(test *testing.T) {
 	if _, err := page.Navigate(ctx, address); err != nil {
 		test.Fatal(err)
 	}
-	deadline := time.Now().Add(5 * time.Second)
-	for page.HasPasskey() && time.Now().Before(deadline) {
-		time.Sleep(20 * time.Millisecond)
-	}
+	waitForPasskeyEvent(test, signing.removed)
 	if page.HasPasskey() {
 		test.Fatal("the passkey stayed after the page navigated")
 	}
@@ -617,6 +662,7 @@ func TestARealChromeFillsASecretAndSignsWithAPasskey(test *testing.T) {
 func TestBackWaitsForTheMoveAndLocksAgainWhenTheFilledDocumentComesBack(test *testing.T) {
 	chrome, page, finish := startFake(test)
 	defer finish()
+	page.watchProcessedForTests = make(chan watchedEvent, 32)
 	signIn := "https://shop.example.test/sign-in"
 	account := "https://shop.example.test/account"
 	chrome.setHistory([]string{"about:blank", signIn}, []int{1, 2}, -1, "loader-1")
@@ -626,19 +672,34 @@ func TestBackWaitsForTheMoveAndLocksAgainWhenTheFilledDocumentComesBack(test *te
 	// A new page: unlocked.
 	chrome.setHistory([]string{"about:blank", signIn, account}, []int{1, 2, 3}, -1, "loader-2")
 	chrome.emit("Page.frameNavigated", map[string]any{"frame": map[string]any{"id": "main", "loaderId": "loader-2", "url": account}})
-	if !waitUntil(func() bool { return !page.Filled().IsLocked("") }) {
+	waitForWatchedEvent(test, page, "Page.frameNavigated")
+	if page.Filled().IsLocked("") {
 		test.Fatal("a new page did not unlock")
 	}
 
 	// history.back() takes a moment to reach the browser's history, and no
 	// event is sent for the move.
+	backIssued := make(chan struct{})
+	allowMove := make(chan struct{})
+	historyReadAfterBack := make(chan struct{}, 1)
 	func() {
 		chrome.mutex.Lock()
 		defer chrome.mutex.Unlock()
+		chrome.onHistoryRead = func() {
+			select {
+			case <-backIssued:
+				select {
+				case historyReadAfterBack <- struct{}{}:
+				default:
+				}
+			default:
+			}
+		}
 		chrome.evaluate = func(expression string) any {
 			if strings.Contains(expression, "history.back") {
+				close(backIssued)
 				go func() {
-					time.Sleep(150 * time.Millisecond)
+					<-allowMove
 					chrome.setHistory([]string{"about:blank", signIn, account}, []int{1, 2, 3}, 1, "loader-1")
 				}()
 			}
@@ -648,12 +709,31 @@ func TestBackWaitsForTheMoveAndLocksAgainWhenTheFilledDocumentComesBack(test *te
 			return true
 		}
 	}()
-	started := time.Now()
-	if _, err := page.Back(context.Background()); err != nil {
-		test.Fatal(err)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	returned := make(chan error, 1)
+	go func() {
+		_, err := page.Back(ctx)
+		returned <- err
+	}()
+	select {
+	case <-backIssued:
+	case <-ctx.Done():
+		test.Fatal("Back did not ask the browser to move")
 	}
-	if time.Since(started) < 100*time.Millisecond {
+	select {
+	case <-historyReadAfterBack:
+	case <-ctx.Done():
+		test.Fatal("Back did not wait for the browser history")
+	}
+	select {
+	case <-returned:
 		test.Fatal("Back returned before the browser had moved")
+	default:
+	}
+	close(allowMove)
+	if err := <-returned; err != nil {
+		test.Fatal(err)
 	}
 	if !page.Filled().IsLocked("") {
 		test.Fatal("the filled document came back and the page was not locked")

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 
 import { PageHeadingActions, useBreadcrumbDetail, useHeadingActionSlot } from '../components/breadcrumb'
 import {
@@ -10,10 +10,8 @@ import {
   ScreenQuestion,
   sessionKeyOf,
   SessionsTable,
-  shortMomentText,
   TEAM_EVERY_MS,
   TeamQuestionRow,
-  type CodingAssignment,
   type CodingProject,
   type CodingProjectRead,
   type CodingTeam,
@@ -28,6 +26,7 @@ import { codingPagePath, HerdrOpenDialog } from '../components/herdrSessions'
 import { Markdown } from '../components/markdown'
 import { MenuButton } from '../components/menuButton'
 import { PageToolbar } from '../components/pageToolbar'
+import { RelativeTime } from '../components/relativeTime'
 import { SettingsEmpty } from '../components/settingsList'
 import { useToast } from '../components/toast'
 import { useVisiblePolling } from '../components/visiblePolling'
@@ -47,30 +46,109 @@ const WORK_GROUPS: { state: TeamWorkItem['teamWorkState']; label: Key }[] = [
   { state: 'not_started', label: 'coding.workNotStarted' },
 ]
 
+interface WorkGroup {
+  state: TeamWorkItem['teamWorkState']
+  label?: Key
+  items: TeamWorkItem[]
+}
+
 function WorkItemRow({ item }: { item: TeamWorkItem }) {
   const { t } = useTranslation()
+  const isMerged = item.teamWorkState === 'merged'
+  const changedAt = isMerged ? item.mergedAt : item.updatedAt
   return (
-    <li>
-      <a href={item.itemUrl} target="_blank" rel="noreferrer">
-        {item.itemLabel}
-      </a>
-      <span className="coding-work-title">{item.itemTitle}</span>
-      {item.isDraft ? <Tag value={t('coding.draft')} /> : null}
-      {item.hasConflict ? <Tag value={t('coding.conflict')} tone="bad" /> : null}
-      {item.changeChecksState ? (
-        <Tag
-          value={t(`coding.checks.${item.changeChecksState}` as 'coding.checks.passed')}
-          tone={item.changeChecksState === 'passed' ? 'good' : item.changeChecksState === 'failed' ? 'bad' : undefined}
-        />
-      ) : null}
-      {item.sessionName ? <span className="muted">{item.sessionName}</span> : null}
-    </li>
+    <tr>
+      <td className="nowrap">
+        <a href={item.itemUrl} target="_blank" rel="noreferrer">
+          {item.itemLabel}
+        </a>
+      </td>
+      <td>{item.itemTitle}</td>
+      {isMerged ? null : (
+        <td>
+          <span className="coding-work-tags">
+            {item.isDraft ? <Tag value={t('coding.draft')} /> : null}
+            {item.hasConflict ? <Tag value={t('coding.conflict')} tone="bad" /> : null}
+            {item.changeChecksState ? (
+              <Tag
+                value={t(`coding.checks.${item.changeChecksState}` as 'coding.checks.passed')}
+                tone={item.changeChecksState === 'passed' ? 'good' : item.changeChecksState === 'failed' ? 'bad' : undefined}
+              />
+            ) : null}
+          </span>
+        </td>
+      )}
+      <td>
+        {item.sessionName && item.paneId ? (
+          <Link to={codingPagePath({ computer: item.computerName, paneId: item.paneId })} state={{ hasSessionOrigin: true }}>{item.sessionName}</Link>
+        ) : (
+          item.sessionName
+        )}
+      </td>
+      <td className="nowrap muted">{changedAt ? <RelativeTime value={changedAt} /> : null}</td>
+    </tr>
+  )
+}
+
+// WorkTable lists work in columns, a kind under its own heading. Kinds share
+// the columns, so states and sessions line up through the whole table.
+function WorkTable({ groups, label }: { groups: WorkGroup[]; label: string }) {
+  const { t } = useTranslation()
+  const [openStates, setOpenStates] = useState<string[]>([])
+  const areMerged = groups.every((group) => group.state === 'merged')
+  const columnCount = areMerged ? 4 : 5
+  return (
+    <div className="table-wrap">
+      <table className={areMerged ? 'coding-work coding-work-merged' : 'coding-work'} aria-label={label}>
+        <thead>
+          <tr>
+            <th>{t('coding.workNumber')}</th>
+            <th>{t('coding.workTitle')}</th>
+            {areMerged ? null : <th>{t('coding.state')}</th>}
+            <th>{t('coding.workSession')}</th>
+            <th>{areMerged ? t('coding.workMergedAt') : t('coding.workUpdatedAt')}</th>
+          </tr>
+        </thead>
+        {groups.map(({ state, label: groupLabel, items }) => {
+          const isAllShown = openStates.includes(state) || items.length <= WORK_ITEMS_SHOWN
+          return (
+            <tbody key={state}>
+              {groupLabel ? (
+                <tr className="coding-work-group">
+                  <th colSpan={columnCount} scope="colgroup">
+                    {t(groupLabel)} <span className="muted">{items.length}</span>
+                  </th>
+                </tr>
+              ) : null}
+              {(isAllShown ? items : items.slice(0, WORK_ITEMS_SHOWN)).map((item) => (
+                <WorkItemRow key={item.itemUrl} item={item} />
+              ))}
+              {items.length > WORK_ITEMS_SHOWN ? (
+                <tr>
+                  <td colSpan={columnCount}>
+                    <button
+                      type="button"
+                      className="compact"
+                      aria-expanded={isAllShown}
+                      onClick={() =>
+                        setOpenStates(isAllShown ? openStates.filter((each) => each !== state) : [...openStates, state])
+                      }
+                    >
+                      {isAllShown ? t('coding.showFewer') : t('coding.showAll', { count: items.length })}
+                    </button>
+                  </td>
+                </tr>
+              ) : null}
+            </tbody>
+          )
+        })}
+      </table>
+    </div>
   )
 }
 
 function WhatIsLeft({ read }: { read: CodingProjectRead }) {
   const { t } = useTranslation()
-  const [openStates, setOpenStates] = useState<string[]>([])
   const groups = WORK_GROUPS.map((group) => ({
     ...group,
     items: read.workItems.filter((item) => item.teamWorkState === group.state),
@@ -79,33 +157,7 @@ function WhatIsLeft({ read }: { read: CodingProjectRead }) {
   return (
     <section className="card coding-card" aria-label={t('coding.whatIsLeft')}>
       <h3>{t('coding.whatIsLeft')}</h3>
-      {groups.map(({ state, label, items }) => {
-        const isAllShown = openStates.includes(state) || items.length <= WORK_ITEMS_SHOWN
-        return (
-          <div key={state} className="coding-work">
-            <h4>
-              {t(label)} <span className="muted">{items.length}</span>
-            </h4>
-            <ul>
-              {(isAllShown ? items : items.slice(0, WORK_ITEMS_SHOWN)).map((item) => (
-                <WorkItemRow key={item.itemUrl} item={item} />
-              ))}
-            </ul>
-            {items.length > WORK_ITEMS_SHOWN ? (
-              <button
-                type="button"
-                className="compact"
-                aria-expanded={isAllShown}
-                onClick={() =>
-                  setOpenStates(isAllShown ? openStates.filter((each) => each !== state) : [...openStates, state])
-                }
-              >
-                {isAllShown ? t('coding.showFewer') : t('coding.showAll', { count: items.length })}
-              </button>
-            ) : null}
-          </div>
-        )
-      })}
+      {groups.length > 0 ? <WorkTable groups={groups} label={t('coding.whatIsLeft')} /> : null}
       {read.isWorkTruncated ? <p className="muted">{t('coding.workTruncated')}</p> : null}
       {read.workFailures.map((failure) => (
         <p key={failure} className="warn">
@@ -125,7 +177,7 @@ function AskTheLead({
   lead: TeamSession | undefined
   onAsked: () => void
 }) {
-  const { t, language } = useTranslation()
+  const { t } = useTranslation()
   const toast = useToast()
   const [text, setText] = useState('')
   const [isBusy, setBusy] = useState(false)
@@ -152,6 +204,8 @@ function AskTheLead({
     )
   }
   const canAsk = lead.herdrSessionState !== 'asking'
+  // The time in the middle of the words is a component of its own.
+  const lastSaidWords = t('coding.lastSaid', { time: '\n' }).split('\n')
   return (
     <section id="ask-lead" className="card coding-card" aria-label={t('coding.askTheLead')}>
       <div className="coding-card-head">
@@ -165,9 +219,9 @@ function AskTheLead({
       {lead.lastAgentText ? (
         <div className="coding-last-said">
           <span className="muted">
-            {t('coding.lastSaid', {
-              time: lead.lastAgentTextAt ? shortMomentText(lead.lastAgentTextAt, language) : '',
-            })}
+            {lastSaidWords[0]}
+            {lead.lastAgentTextAt ? <RelativeTime value={lead.lastAgentTextAt} /> : null}
+            {lastSaidWords[1]}
           </span>
           <Markdown text={lead.lastAgentText} />
         </div>
@@ -203,60 +257,8 @@ function AskTheLead({
   )
 }
 
-const ASSIGNMENT_KEYS: Record<string, Key> = {
-  waiting_for_handoff: 'coding.assignment.waitingForHandoff',
-  waiting_for_idle: 'coding.assignment.waitingForIdle',
-  failed: 'coding.assignment.failed',
-  retire_failed: 'coding.assignment.retireFailed',
-}
-
-// AssignmentsCard is the work that is not typed in yet, or could not be.
-function isFailed(assignment: CodingAssignment): boolean {
-  return assignment.assignmentStatus === 'failed' || assignment.assignmentStatus === 'retire_failed'
-}
-
-function AssignmentsCard({ assignments, onChanged }: { assignments: CodingAssignment[]; onChanged: () => void }) {
-  const { t } = useTranslation()
-  const toast = useToast()
-  const open = assignments.filter((assignment) => ASSIGNMENT_KEYS[assignment.assignmentStatus])
-  if (open.length === 0) return null
-  return (
-    <section className="card coding-card" aria-label={t('coding.onItsWay')}>
-      <h3>{t('coding.onItsWay')}</h3>
-      {open.map((assignment) => (
-        <div key={assignment.id} className="coding-notice">
-          <span>
-            <strong>
-              {assignment.taskName || assignment.goalText || assignment.instructionText || assignment.paneName}
-            </strong>
-            <span className={isFailed(assignment) ? 'warn coding-sub' : 'muted coding-sub'}>
-              {t(ASSIGNMENT_KEYS[assignment.assignmentStatus], {
-                session: assignment.paneName,
-                source: assignment.sourcePaneName,
-              })}
-              {assignment.failureText ? ` ${assignment.failureText}` : ''}
-            </span>
-          </span>
-          {isFailed(assignment) ? null : (
-            <button
-              type="button"
-              onClick={() =>
-                void runOnTeam('CancelCodingAssignment', { assignmentId: assignment.id })
-                  .catch((caught) => toast.failure(caught, t('coding.cancelFailed')))
-                  .finally(onChanged)
-              }
-            >
-              {t('common.cancel')}
-            </button>
-          )}
-        </div>
-      ))}
-    </section>
-  )
-}
-
 export function CodingProjectPage() {
-  const { t, plural, language } = useTranslation()
+  const { t, plural } = useTranslation()
   const toast = useToast()
   const navigate = useNavigate()
   const { projectId = '' } = useParams()
@@ -325,7 +327,6 @@ export function CodingProjectPage() {
   const { project, sessions } = teamProject
   const { countsText, attentionText } = projectCountsText(sessions, { t, plural })
   const merged = projectRead.workItems.filter((item) => item.teamWorkState === 'merged')
-  const sessionKeys = new Set(sessions.map(sessionKeyOf))
   const newsTexts = [
     projectRead.metGoalSessionNames.length > 0
       ? t('coding.goalsMet', { sessions: projectRead.metGoalSessionNames.join(', ') })
@@ -368,39 +369,6 @@ export function CodingProjectPage() {
         {project.nextText ? <p>{t('coding.nextText', { text: project.nextText })}</p> : null}
         <ProjectActivityGraph activity={projectRead.activity} />
       </section>
-      <section className="card coding-card" aria-label={t('coding.sinceYouLooked')}>
-        <div className="coding-card-head">
-          <h3>{t('coding.sinceYouLooked')}</h3>
-          <span className="muted">{shortMomentText(projectRead.sinceAt, language)}</span>
-        </div>
-        <p>
-          {[
-            countsText,
-            plural(merged.length, { one: 'coding.mergedOne', other: 'coding.mergedOther' }),
-            ...newsTexts,
-          ].join(' · ')}
-          {attentionText ? <span className="warn">{` · ${attentionText}`}</span> : null}
-        </p>
-        {merged.length > 0 ? (
-          <ul className="coding-merged">
-            {merged.map((item) => (
-              <WorkItemRow key={item.itemUrl} item={item} />
-            ))}
-          </ul>
-        ) : null}
-        <FactRows factRows={project.factRows} />
-        {projectRead.answeredPromptCount > 0 ? (
-          <div className="coding-notice">
-            <span className="muted">
-              {plural(projectRead.answeredPromptCount, {
-                one: 'coding.promptsAnsweredOne',
-                other: 'coding.promptsAnsweredOther',
-              })}
-            </span>
-          </div>
-        ) : null}
-      </section>
-
       {screenQuestions.length > 0 || teamProject.shownQuestions.length > 0 || teamProject.laterQuestionCount > 0 ? (
         <section className="card coding-card" aria-label={t('coding.waitingOnYou')}>
           <h3>{t('coding.waitingOnYou')}</h3>
@@ -423,19 +391,43 @@ export function CodingProjectPage() {
         </section>
       ) : null}
 
-      <WhatIsLeft read={projectRead} />
-      <AskTheLead project={project} lead={sessions.find((session) => session.isLead)} onAsked={reload} />
-      <AssignmentsCard
-        assignments={team.assignments.filter((assignment) => sessionKeys.has(sessionKeyOf(assignment)))}
-        onChanged={reload}
-      />
       <section className="card coding-card" aria-label={t('coding.sessions')}>
         <h3>{t('coding.sessions')}</h3>
-        <SessionsTable sessions={sessions} observedAt={team.observedAt} onChanged={reload}
+        <SessionsTable sessions={sessions} assignments={team.assignments} observedAt={team.observedAt} onChanged={reload}
           onAssign={(session, isHandoff) => setAssignStart(isHandoff
             ? { isHandoff: true, sourceKey: sessionKeyOf(session) }
             : { targetKey: sessionKeyOf(session) })} />
       </section>
+      <AskTheLead project={project} lead={sessions.find((session) => session.isLead)} onAsked={reload} />
+      <section className="card coding-card" aria-label={t('coding.sinceYouLooked')}>
+        <div className="coding-card-head">
+          <h3>{t('coding.sinceYouLooked')}</h3>
+          <span className="muted"><RelativeTime value={projectRead.sinceAt} /></span>
+        </div>
+        <p>
+          {[
+            countsText,
+            plural(merged.length, { one: 'coding.mergedOne', other: 'coding.mergedOther' }),
+            ...newsTexts,
+          ].join(' · ')}
+          {attentionText ? <span className="warn">{` · ${attentionText}`}</span> : null}
+        </p>
+        {merged.length > 0 ? (
+          <WorkTable groups={[{ state: 'merged', items: merged }]} label={t('coding.sinceYouLooked')} />
+        ) : null}
+        <FactRows factRows={project.factRows} />
+        {projectRead.answeredPromptCount > 0 ? (
+          <div className="coding-notice">
+            <span className="muted">
+              {plural(projectRead.answeredPromptCount, {
+                one: 'coding.promptsAnsweredOne',
+                other: 'coding.promptsAnsweredOther',
+              })}
+            </span>
+          </div>
+        ) : null}
+      </section>
+      <WhatIsLeft read={projectRead} />
 
       {isOpening ? (
         <HerdrOpenDialog

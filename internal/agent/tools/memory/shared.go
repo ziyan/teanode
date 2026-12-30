@@ -10,6 +10,7 @@ import (
 	"github.com/ziyan/teanode/internal/agent/tools"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // Pages other people shared with the person, and sharing the person's own.
@@ -54,7 +55,7 @@ func refuseWritingToAnotherOwner(run tools.Run, item *memoryItem) error {
 		return nil
 	}
 	if _, isOther := otherOwner(run, item); isOther && !readsSharedPages(item.Action) {
-		return fmt.Errorf("pages another person shared are read only: owner is for get, index and search, and %s works on the person's own pages", item.Action)
+		return errorprefix.Errorf("memory: pages another person shared are read only: owner is for get, index and search, and %s works on the person's own pages", item.Action)
 	}
 	return nil
 }
@@ -64,7 +65,7 @@ func refuseWritingToAnotherOwner(run tools.Run, item *memoryItem) error {
 func sharedMemoryOf(run tools.Run) (tools.SharedMemory, error) {
 	shared, ok := run.(tools.SharedMemory)
 	if !ok || !shared.CanReadSharedPages() {
-		return nil, fmt.Errorf("pages other people shared are read only in a one-to-one conversation with the person, not in a chat with others or a background run; tell the person to ask in their own drawer")
+		return nil, errorprefix.Errorf("memory: pages other people shared are read only in a one-to-one conversation with the person, not in a chat with others or a background run; tell the person to ask in their own drawer")
 	}
 	return shared, nil
 }
@@ -87,7 +88,7 @@ func sharedRootsOf(ctx context.Context, shared tools.SharedMemory, owner string)
 		}
 	}
 	if len(kept) == 0 {
-		return nil, fmt.Errorf("nobody called %q has shared pages with the person; `shared` lists who has", owner)
+		return nil, errorprefix.Errorf("memory: nobody called %q has shared pages with the person; `shared` lists who has", owner)
 	}
 	return kept, nil
 }
@@ -174,7 +175,7 @@ func sharedIndexAction(ctx context.Context, run tools.Run, item *memoryItem, own
 		return nil, err
 	}
 	if page == nil {
-		return nil, fmt.Errorf("%s shared no page at %s with the person; index with owner: %s lists what they did", owner, path, owner)
+		return nil, errorprefix.Errorf("memory: %s shared no page at %s with the person; index with owner: %s lists what they did", owner, path, owner)
 	}
 	lines := []string{sharedPageLine(page)}
 	for _, child := range page.Children {
@@ -211,7 +212,7 @@ func sharedPageLine(page *models.SharedPage) string {
 func sharedGetAction(ctx context.Context, run tools.Run, item *memoryItem, owner string) (*tools.Result, error) {
 	path := models.NormalizePath(item.Path)
 	if path == "" {
-		return nil, fmt.Errorf("which page? give a path, like people/alice-chen; index with owner: %s lists what they shared", owner)
+		return nil, errorprefix.Errorf("memory: which page? give a path, like people/alice-chen; index with owner: %s lists what they shared", owner)
 	}
 	shared, err := sharedMemoryOf(run)
 	if err != nil {
@@ -231,7 +232,7 @@ func sharedGetAction(ctx context.Context, run tools.Run, item *memoryItem, owner
 		for _, root := range roots {
 			names = append(names, root.Path)
 		}
-		return nil, fmt.Errorf("%s shared no page at %s with the person. What they shared: %s", owner, path, strings.Join(names, ", "))
+		return nil, errorprefix.Errorf("memory: %s shared no page at %s with the person. What they shared: %s", owner, path, strings.Join(names, ", "))
 	}
 	if item.LinkOffset > 0 {
 		return sharedPageResult(sharedHeading(page) + renderSharedLinks(page, item.LinkOffset)), nil
@@ -411,7 +412,7 @@ func searchSharedAction(ctx context.Context, run tools.Run, item *memoryItem, ow
 		query = strings.TrimSpace(item.Text)
 	}
 	if query == "" {
-		return nil, fmt.Errorf("search what? give some words")
+		return nil, errorprefix.Errorf("memory: search what? give some words")
 	}
 	shared, err := sharedMemoryOf(run)
 	if err != nil {
@@ -453,7 +454,7 @@ func withSharedSearch(ctx context.Context, run tools.Run, item *memoryItem, own 
 	}
 	text, err := sharedSearch(ctx, shared, query, "", limit)
 	if err != nil {
-		own.Content += "\n\n(the pages other people shared could not be searched: " + err.Error() + ")"
+		own.Content += "\n\n(the pages other people shared could not be searched: " + errorprefix.ForPerson(err) + ")"
 		return own
 	}
 	if text == "" {
@@ -477,7 +478,7 @@ func withSharedSearch(ctx context.Context, run tools.Run, item *memoryItem, own 
 func shareAction(ctx context.Context, run tools.Run, item *memoryItem) (*tools.Result, error) {
 	path := models.NormalizePath(item.Path)
 	if path == "" {
-		return nil, fmt.Errorf("which page? give a path, like people/alice-chen")
+		return nil, errorprefix.Errorf("memory: which page? give a path, like people/alice-chen")
 	}
 	grantee, err := tools.ResolveGrantee(ctx, run.Operations(), item.With)
 	if err != nil {
@@ -531,7 +532,7 @@ const previewFactsShown = 20
 func previewShareAction(ctx context.Context, run tools.Run, item *memoryItem) (*tools.Result, error) {
 	path := models.NormalizePath(item.Path)
 	if path == "" {
-		return nil, fmt.Errorf("which page? give a path, like people/alice-chen")
+		return nil, errorprefix.Errorf("memory: which page? give a path, like people/alice-chen")
 	}
 	grantee, err := tools.ResolveGrantee(ctx, run.Operations(), item.With)
 	if err != nil {
@@ -668,7 +669,7 @@ func sharesAction(ctx context.Context, run tools.Run) (*tools.Result, error) {
 func unshareAction(ctx context.Context, run tools.Run, item *memoryItem) (*tools.Result, error) {
 	shareId := strings.TrimSpace(item.ShareID)
 	if shareId == "" {
-		return nil, fmt.Errorf("which share? give share_id, from `shares`")
+		return nil, errorprefix.Errorf("memory: which share? give share_id, from `shares`")
 	}
 	if err := run.Operations().Execute(ctx, `mutation ($shareId: String!) { UnshareAgentPage(shareId: $shareId) }`,
 		map[string]any{"shareId": shareId}, &struct{}{}); err != nil {

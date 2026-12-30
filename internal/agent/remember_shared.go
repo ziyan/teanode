@@ -6,6 +6,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/agent/tools"
 	"github.com/ziyan/teanode/internal/llm"
+	"github.com/ziyan/teanode/internal/memoryjobs"
 	"github.com/ziyan/teanode/internal/models"
 )
 
@@ -87,15 +88,15 @@ func (self *sharedWords) holds(wanted RememberedFact, shown map[string]string, t
 		return false
 	}
 	claim := strings.TrimSpace(wanted.Quote)
-	if len(evidenceWords(claim)) < minimumSharedWords {
+	if len(memoryjobs.EvidenceWords(claim)) < minimumSharedWords {
 		claim = strings.TrimSpace(wanted.Text)
 	}
-	if len(evidenceWords(claim)) < minimumSharedWords {
+	if len(memoryjobs.EvidenceWords(claim)) < minimumSharedWords {
 		return false
 	}
 	isShared := false
 	for _, text := range self.texts {
-		if quoteOccursIn(claim, text) {
+		if memoryjobs.QuoteOccursIn(claim, text) {
 			isShared = true
 			break
 		}
@@ -104,7 +105,7 @@ func (self *sharedWords) holds(wanted RememberedFact, shown map[string]string, t
 		return false
 	}
 	for id := range theirWords {
-		if quoteOccursIn(claim, shown[id]) {
+		if memoryjobs.QuoteOccursIn(claim, shown[id]) {
 			return false
 		}
 	}

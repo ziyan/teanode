@@ -241,7 +241,7 @@ export function CodingTeamPage() {
             </div>
           ))}
           {openIds.includes(OTHER_SESSIONS) ? (
-            <SessionsTable sessions={team.otherSessions} observedAt={team.observedAt} onChanged={reload}
+            <SessionsTable sessions={team.otherSessions} assignments={team.assignments} observedAt={team.observedAt} onChanged={reload}
               onAssign={(session, isHandoff) => setAssignStart(isHandoff
                 ? { isHandoff: true, sourceKey: sessionKeyOf(session) }
                 : { targetKey: sessionKeyOf(session) })} />

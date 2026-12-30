@@ -17,7 +17,7 @@ import (
 // And `serve`, which goes the other way: this command line answering the
 // protocol so that a harness here can use the agent's own tools.
 
-func newAgentMCPCommand() *cli.Command {
+func newAgentMcpCommand() *cli.Command {
 	return &cli.Command{
 		Name:  "mcp",
 		Usage: "the connected servers your agent reaches out to, and serving your agent's own tools to a program here",
@@ -26,7 +26,7 @@ func newAgentMCPCommand() *cli.Command {
 				Name:   "list",
 				Usage:  "the servers, and where you stand with each",
 				Flags:  []cli.Flag{JSONFlag()},
-				Action: runAgentMCPList,
+				Action: runAgentMcpList,
 			},
 			{
 				Name:      "connect",
@@ -37,23 +37,23 @@ func newAgentMCPCommand() *cli.Command {
 					&cli.StringFlag{Name: "credential", Usage: "your credential for the server; - reads it from stdin"},
 					&cli.BoolFlag{Name: "loopback", Usage: "bring the authorization back to this terminal, for a service that answers only to a loopback address"},
 				},
-				Action: runAgentMCPConnect,
+				Action: runAgentMcpConnect,
 			},
 			{
 				Name:      "disconnect",
 				Usage:     "forget your credential or authorization for a server",
 				ArgsUsage: "<server>",
 				Flags:     []cli.Flag{JSONFlag()},
-				Action:    runAgentMCPDisconnect,
+				Action:    runAgentMcpDisconnect,
 			},
 			// And the other direction: this server answering the protocol
 			// for a program on this machine.
-			newAgentMCPServeCommand(),
+			newAgentMcpServeCommand(),
 		},
 	}
 }
 
-func runAgentMCPList(ctx context.Context, command *cli.Command) error {
+func runAgentMcpList(ctx context.Context, command *cli.Command) error {
 	connection, err := openClient(command)
 	if err != nil {
 		return err
@@ -83,7 +83,7 @@ func runAgentMCPList(ctx context.Context, command *cli.Command) error {
 	return printTable([]string{"server", "transport", "auth", "status", "error"}, rows)
 }
 
-func runAgentMCPConnect(ctx context.Context, command *cli.Command) error {
+func runAgentMcpConnect(ctx context.Context, command *cli.Command) error {
 	name := command.Args().First()
 	if name == "" {
 		return fmt.Errorf("which server? teanode agent mcp list shows them")
@@ -135,7 +135,7 @@ func runAgentMCPConnect(ctx context.Context, command *cli.Command) error {
 	return nil
 }
 
-func runAgentMCPDisconnect(ctx context.Context, command *cli.Command) error {
+func runAgentMcpDisconnect(ctx context.Context, command *cli.Command) error {
 	name := command.Args().First()
 	if name == "" {
 		return fmt.Errorf("which server? teanode agent mcp list shows them")

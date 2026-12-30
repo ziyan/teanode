@@ -264,7 +264,8 @@ data class CodingAssignment(
     val createdAt: String = "",
 ) {
     val sessionKey: String get() = "$computerName/$paneId"
-    val title: String get() = taskName.ifEmpty { goalText.ifEmpty { instructionText.ifEmpty { paneName } } }
+    /** What the work is. A name alone does not say it. */
+    val workText: String get() = goalText.ifEmpty { instructionText.ifEmpty { taskName.ifEmpty { paneName } } }
 
     /** Not typed in yet, or could not be. */
     val isOpen: Boolean get() = assignmentStatus == "waiting_for_handoff" || assignmentStatus == "waiting_for_idle" || isFailed
@@ -327,9 +328,14 @@ data class TeamWorkItem(
     val hasConflict: Boolean = false,
     /** "", "passed", "failed" or "running". */
     val changeChecksState: String = "",
+    val updatedAt: String? = null,
+    val mergedAt: String? = null,
     val sessionName: String = "",
     val computerName: String = "",
-)
+) {
+    /** When it was merged, or last changed while it is not. */
+    val changedAt: String? get() = if (teamWorkState == "merged") mergedAt else updatedAt
+}
 
 @Serializable
 data class CodingProjectActivity(
@@ -526,7 +532,7 @@ object CodingTeamDocuments {
             "    options { optionNumber optionLabel optionDescription herdrOptionKind } } } projectFolders { computerName workingDirectory sessionCount } isLeadMissing workingSessionCount\n" +
             "  attentionCount shownQuestions { questionLabel projectName question { id questionText questionDetail suggestedAnswer answerOptions isUrgent\n" +
             "  askerName askerComputerName createdAt } } laterQuestionCount } sinceAt workItems { teamWorkState itemLabel itemTitle itemUrl isChange isDraft hasConflict\n" +
-            "      changeChecksState sessionName computerName } workFailures isWorkTruncated metGoalSessionNames answeredPromptCount\n" +
+            "      changeChecksState updatedAt mergedAt sessionName computerName } workFailures isWorkTruncated metGoalSessionNames answeredPromptCount\n" +
             "      activity { activityStartsAt activityStepMinutes workingSessionCounts mergedAts } } }"
     const val LIST_CODING_PROMPTS =
         "query (\$project: String!, \$limit: Int, \$offset: Int) {\n" +

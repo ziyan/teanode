@@ -88,6 +88,8 @@ import com.teanode.app.ui.components.TeaNodeRow
 import com.teanode.app.ui.components.TeaNodeScreen
 import com.teanode.app.ui.components.TeaNodeSectionHeader
 import com.teanode.app.ui.components.rememberLoad
+import com.teanode.app.ui.theme.warningColor
+import com.teanode.app.ui.theme.warningTextColor
 import com.teanode.kit.asReasonSentence
 import com.teanode.kit.finance.FinanceMoney
 import com.teanode.kit.finance.FinancePaystub
@@ -147,8 +149,6 @@ private class TaxesRead(val summary: TaxYearSummary?, val paystubs: List<Finance
 
 /** The currency of every figure of a tax year: dollars, as a W-2's are. */
 private const val TAX_CURRENCY_CODE = "USD"
-
-private val warningColor = Color(0xFFEF6C00)
 
 @Composable
 private fun figureWords(kind: TaxYearFigureKind): String = when (kind) {
@@ -261,7 +261,7 @@ private fun TaxYearComparisonRow(comparison: TaxYearSummary.Comparison) {
             Text(stringResource(R.string.finance_tax_matches), Modifier.padding(start = 4.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
             Icon(Icons.Outlined.Warning, null, tint = warningColor)
-            Text(stringResource(R.string.finance_tax_differs_by, taxMoney(comparison.differenceAmount)), Modifier.padding(start = 4.dp), style = MaterialTheme.typography.bodyMedium, color = warningColor)
+            Text(stringResource(R.string.finance_tax_differs_by, taxMoney(comparison.differenceAmount)), Modifier.padding(start = 4.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.warningTextColor)
         }
     }
 }
@@ -283,7 +283,7 @@ private fun TaxFormRow(form: FinanceTaxFormView, onClick: () -> Unit) {
                 if (form.disagreeingCount > 0) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Outlined.Warning, null, Modifier.size(16.dp), tint = warningColor)
-                        Text(pluralStringResource(R.plurals.finance_tax_checks_disagree, form.disagreeingCount, form.disagreeingCount), Modifier.padding(start = 4.dp), color = warningColor)
+                        Text(pluralStringResource(R.plurals.finance_tax_checks_disagree, form.disagreeingCount, form.disagreeingCount), Modifier.padding(start = 4.dp), color = MaterialTheme.colorScheme.warningTextColor)
                     }
                 }
             }
@@ -303,7 +303,7 @@ private fun PaystubRow(paystub: FinancePaystub, onClick: () -> Unit) {
                 if (!paystub.isBalanced) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Outlined.Warning, null, Modifier.size(16.dp), tint = warningColor)
-                        Text(stringResource(R.string.finance_tax_off_by, FinanceMoney.shown(paystub.checkDifferenceAmount, paystub.currencyCode)), Modifier.padding(start = 4.dp), color = warningColor)
+                        Text(stringResource(R.string.finance_tax_off_by, FinanceMoney.shown(paystub.checkDifferenceAmount, paystub.currencyCode)), Modifier.padding(start = 4.dp), color = MaterialTheme.colorScheme.warningTextColor)
                     }
                 }
             }
@@ -811,7 +811,7 @@ fun FinancePaystubDetailScreen(paystubId: String) {
                             Text(stringResource(R.string.finance_tax_lines_add_up), color = MaterialTheme.colorScheme.onSurfaceVariant)
                         } else {
                             Icon(Icons.Outlined.Warning, null, tint = warningColor)
-                            Text(stringResource(R.string.finance_tax_lines_off_by, FinanceMoney.shown(paystub.checkDifferenceAmount, currency)), color = warningColor)
+                            Text(stringResource(R.string.finance_tax_lines_off_by, FinanceMoney.shown(paystub.checkDifferenceAmount, currency)), color = MaterialTheme.colorScheme.warningTextColor)
                         }
                     }
                 }

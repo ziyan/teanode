@@ -14,7 +14,36 @@ import (
 
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/decide"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
+
+func TestHeldProviderErrorKeepsItsVisibleText(test *testing.T) {
+	until := time.Date(2031, 3, 4, 11, 0, 0, 0, time.UTC)
+	for _, scenario := range []struct {
+		name string
+		err  error
+		want string
+	}{
+		{"new prefix", errorprefix.New("llm: provider refused"), "provider refused"},
+		{"old prefix", errors.New("llm: provider refused"), "llm: provider refused"},
+	} {
+		test.Run(scenario.name, func(test *testing.T) {
+			hold := &providerHold{}
+			hold.extend(&LimitError{Until: until}, scenario.err)
+			_, err := hold.check("fixture", "", until.Add(-time.Minute))
+			if err == nil {
+				test.Fatal("the hold did not refuse the request")
+			}
+			want := "llm: provider \"fixture\" is out of allowance until 2031-03-04T11:00:00Z: the provider is held back, it last said: " + scenario.want
+			if got := err.Error(); got != want {
+				test.Fatalf("error = %q, want %q", got, want)
+			}
+			if got := errorprefix.ForPerson(err); got != want {
+				test.Fatalf("visible error = %q, want %q", got, want)
+			}
+		})
+	}
+}
 
 // limitFixture is a registry with one OpenAI-style provider in front of a
 // server that answers as the test says, and a clock the test moves.

@@ -16,6 +16,7 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/push"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 	"github.com/ziyan/teanode/internal/util/security"
 )
 
@@ -228,7 +229,7 @@ func hasTools(needed []string, toolRisks map[string]tools.Risk) bool {
 // idea may promise.
 func (self *Agent) ToolRisks(ctx context.Context, agent *models.Agent, owner *models.User) (map[string]tools.Risk, error) {
 	if self.operations == nil {
-		return nil, fmt.Errorf("no way to act as the person")
+		return nil, errorprefix.Errorf("agent: no way to act as the person")
 	}
 	operations, err := self.operations(ctx, owner)
 	if err != nil {
@@ -594,11 +595,11 @@ func (self *IdeaProposal) Idea(now time.Time) (*models.AgentIdea, error) {
 	if on := strings.TrimSpace(self.ExpiresOn); on != "" {
 		day, err := time.ParseInLocation("2006-01-02", on, time.Local)
 		if err != nil {
-			return nil, fmt.Errorf("the day it stops mattering is written as 2006-01-02, not %q", on)
+			return nil, errorprefix.Errorf("agent: the day it stops mattering is written as 2006-01-02, not %q", on)
 		}
 		expires = day.Add(24 * time.Hour)
 		if expires.Before(now) || expires.After(now.Add(personalIdeaLastsMost)) {
-			return nil, fmt.Errorf("the day it stops mattering is between today and a year from now")
+			return nil, errorprefix.Errorf("agent: the day it stops mattering is between today and a year from now")
 		}
 	}
 	return &models.AgentIdea{

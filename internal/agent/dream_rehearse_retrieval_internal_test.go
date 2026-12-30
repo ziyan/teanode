@@ -12,6 +12,7 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
 	"github.com/ziyan/teanode/internal/llm"
+	"github.com/ziyan/teanode/internal/memoryjobs"
 	"github.com/ziyan/teanode/internal/models"
 )
 
@@ -33,7 +34,7 @@ func TestRehearsalCannotCallAFailedRetrievalAGap(t *testing.T) {
 		Configuration: func() *config.Configuration { return configuration },
 	}}
 	run := &Run{Agent: &models.Agent{ID: "agent"}}
-	if got := worker.canAnswerFromMemory(context.Background(), run, &dreamBudget{allowed: 1000}, "what did I promise the Rivermouth team?"); got != rehearsalUnknown {
+	if got := worker.canAnswerFromMemory(context.Background(), run, newDreamBudget(config.Default(), &models.Agent{DailyTokens: 1000}, 0), "what did I promise the Rivermouth team?"); got != memoryjobs.RehearsalUnknown {
 		t.Fatalf("a search that could not be made is unknown, not %d", got)
 	}
 }
@@ -94,7 +95,7 @@ func TestRehearsalCallsAnEmptyGraphAGap(t *testing.T) {
 	})
 
 	run := &Run{Agent: person}
-	if got := worker.canAnswerFromMemory(context.Background(), run, &dreamBudget{allowed: 1000}, "what did I promise the Rivermouth team?"); got != rehearsalGap {
+	if got := worker.canAnswerFromMemory(context.Background(), run, newDreamBudget(config.Default(), &models.Agent{DailyTokens: 1000}, 0), "what did I promise the Rivermouth team?"); got != memoryjobs.RehearsalGap {
 		t.Fatalf("a graph that was asked and had nothing is a gap, not %d", got)
 	}
 }

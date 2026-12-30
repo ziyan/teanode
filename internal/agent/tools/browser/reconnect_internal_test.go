@@ -3,7 +3,6 @@ package browser
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"strings"
 	"sync"
 	"testing"
@@ -15,6 +14,7 @@ import (
 	"github.com/ziyan/teanode/internal/browser"
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // fakeLink is one connection to the person's browser: it answers every
@@ -56,7 +56,7 @@ func (self *fakeLink) Ask(_ context.Context, action string, _ any) (json.RawMess
 		}
 	}()
 	if self.isDropped {
-		return nil, fmt.Errorf("the person's browser: %w", tools.ErrDeviceDetached)
+		return nil, errorprefix.Errorf("browser: the person's browser: %w", tools.ErrDeviceDetached)
 	}
 	if next != "" {
 		return json.RawMessage(next), nil
@@ -120,7 +120,7 @@ func (self *fakeBrowsingRun) Configuration() *config.Configuration {
 	return configuration
 }
 func (self *fakeBrowsingRun) BrowserPage(context.Context) (*browser.Context, error) {
-	return nil, fmt.Errorf("no headless browser in this test")
+	return nil, errorprefix.Errorf("browser: no headless browser in this test")
 }
 func (self *fakeBrowsingRun) ReconnectedTab(_ context.Context, dropped tools.Tab, wait time.Duration) tools.Tab {
 	self.mutex.Lock()
@@ -221,7 +221,7 @@ func TestARefusalIsNotWaitedOn(t *testing.T) {
 	refused := &refusingLink{}
 	run := &fakeBrowsingRun{first: &fakeLink{}, isReconnect: true}
 	_, err := askTab(tools.WithRun(context.Background(), run), run, refused, "click", nil)
-	if err == nil || err.Error() != "the person's browser refused: nothing matches" {
+	if err == nil || errorprefix.ForPerson(err) != "the person's browser refused: nothing matches" {
 		t.Errorf("the refusal became %v", err)
 	}
 	if len(run.waitedFor) != 0 {
@@ -232,7 +232,7 @@ func TestARefusalIsNotWaitedOn(t *testing.T) {
 type refusingLink struct{ fakeLink }
 
 func (self *refusingLink) Ask(context.Context, string, any) (json.RawMessage, error) {
-	return nil, fmt.Errorf("the person's browser refused: nothing matches")
+	return nil, errorprefix.Errorf("browser: the person's browser refused: nothing matches")
 }
 
 // The server's log says which action the dropped connection ended, how long

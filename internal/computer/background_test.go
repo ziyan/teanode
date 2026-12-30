@@ -85,7 +85,7 @@ func TestACommandPastItsWaitGoesOnInTheBackgroundAndSaysWhenItEnds(t *testing.T)
 	answer := computer.ask(1, "shell", ShellArguments{Command: "echo started; sleep 2; echo finished; exit 4", Timeout: 1, ShouldKeepOnTimeout: true, Origin: origin})
 	var ran ShellResult
 	_ = json.Unmarshal(answer.Data, &ran)
-	if !answer.OK || ran.BackgroundID == "" || ran.TimedOut || ran.Stdout != "started\n" {
+	if !answer.IsSuccessful || ran.BackgroundID == "" || ran.TimedOut || ran.Stdout != "started\n" {
 		t.Fatalf("the wait running out leaves it running, with what it wrote so far: %+v %+v", answer, ran)
 	}
 
@@ -93,7 +93,7 @@ func TestACommandPastItsWaitGoesOnInTheBackgroundAndSaysWhenItEnds(t *testing.T)
 	answer = computer.ask(2, "background_read", BackgroundReadArguments{ID: ran.BackgroundID})
 	var status BackgroundStatus
 	_ = json.Unmarshal(answer.Data, &status)
-	if !answer.OK || !status.IsRunning || status.Stdout != "started\n" {
+	if !answer.IsSuccessful || !status.IsRunning || status.Stdout != "started\n" {
 		t.Fatalf("read while running: %+v %+v", answer, status)
 	}
 
@@ -117,7 +117,7 @@ func TestACommandPastItsWaitGoesOnInTheBackgroundAndSaysWhenItEnds(t *testing.T)
 	if again == nil || again.Session != ran.BackgroundID {
 		t.Fatalf("an ending nobody acknowledged is told again: %+v", again)
 	}
-	if answer := computer.ask(3, "background_acknowledge", BackgroundAcknowledgeArguments{IDs: []string{ran.BackgroundID}}); !answer.OK {
+	if answer := computer.ask(3, "background_acknowledge", BackgroundAcknowledgeArguments{IDs: []string{ran.BackgroundID}}); !answer.IsSuccessful {
 		t.Fatalf("acknowledge: %+v", answer)
 	}
 	cancelSecond()
@@ -148,7 +148,7 @@ func TestABackgroundCommandIsStoppedWhenAsked(t *testing.T) {
 	answer := computer.ask(1, "shell", ShellArguments{Command: "while true; do echo tick; sleep 0.1; done", IsBackground: true})
 	var ran ShellResult
 	_ = json.Unmarshal(answer.Data, &ran)
-	if !answer.OK || ran.BackgroundID == "" {
+	if !answer.IsSuccessful || ran.BackgroundID == "" {
 		t.Fatalf("started in the background: %+v", answer)
 	}
 	deadline := time.After(5 * time.Second)
@@ -164,7 +164,7 @@ func TestABackgroundCommandIsStoppedWhenAsked(t *testing.T) {
 	answer = computer.ask(2, "background_stop", BackgroundStopArguments{ID: ran.BackgroundID})
 	var status BackgroundStatus
 	_ = json.Unmarshal(answer.Data, &status)
-	if !answer.OK || status.IsRunning || status.StopReason != BackgroundStopReasonStopped || status.StdoutByteCount == 0 {
+	if !answer.IsSuccessful || status.IsRunning || status.StopReason != BackgroundStopReasonStopped || status.StdoutByteCount == 0 {
 		t.Fatalf("stopped: %+v %+v", answer, status)
 	}
 	// Stopped by somebody who did not say they know: still told.
@@ -176,7 +176,7 @@ func TestABackgroundCommandIsStoppedWhenAsked(t *testing.T) {
 	answer = computer.ask(3, "shell", ShellArguments{Command: "sleep 30", IsBackground: true})
 	_ = json.Unmarshal(answer.Data, &ran)
 	answer = computer.ask(4, "background_stop", BackgroundStopArguments{ID: ran.BackgroundID, IsAcknowledged: true})
-	if !answer.OK {
+	if !answer.IsSuccessful {
 		t.Fatalf("stop: %+v", answer)
 	}
 	if told := computer.ending(300 * time.Millisecond); told != nil {

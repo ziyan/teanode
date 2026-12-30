@@ -14,6 +14,7 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // ErrJournalChanged is a save of words or looking back that was based on an
@@ -95,6 +96,9 @@ type JournalOperation interface {
 	// StopJournalTouchUp turns touching up off for a target and deletes the
 	// touched-up text.
 	StopJournalTouchUp(userId string, target models.JournalTarget) error
+
+	// FailJournalRequests ends requests covered by the last claim and reports newer ones.
+	FailJournalRequests(userId string, claimedAt, finishedAt time.Time, failure string) (bool, error)
 
 	// ListJournalTouchUpsWaiting is the targets of a person whose touch-up was
 	// asked for and not yet made, or whose touched-up text was made from
@@ -239,7 +243,7 @@ func decodeJournalCorrections(encoded []byte) ([]models.JournalCorrection, error
 		return corrections, nil
 	}
 	if err := json.Unmarshal(encoded, &corrections); err != nil {
-		return nil, fmt.Errorf("the corrections of a narrative are not a JSON list: %w", err)
+		return nil, errorprefix.Errorf("db: the corrections of a narrative are not a JSON list: %w", err)
 	}
 	if corrections == nil {
 		corrections = []models.JournalCorrection{}
@@ -269,13 +273,13 @@ func (self *journalDayModel) toModel() (*models.JournalDay, error) {
 	if len(self.Weather) > 0 {
 		day.Weather = &models.JournalWeather{}
 		if err := json.Unmarshal(self.Weather, day.Weather); err != nil {
-			return nil, fmt.Errorf("the weather of %s is not a JSON object: %w", self.Day, err)
+			return nil, errorprefix.Errorf("db: the weather of %s is not a JSON object: %w", self.Day, err)
 		}
 		day.Weather.FetchedAt = day.Weather.FetchedAt.In(time.Local)
 	}
 	if len(self.Facts) > 0 {
 		if err := json.Unmarshal(self.Facts, &day.Facts); err != nil {
-			return nil, fmt.Errorf("the facts of %s are not a JSON object: %w", self.Day, err)
+			return nil, errorprefix.Errorf("db: the facts of %s are not a JSON object: %w", self.Day, err)
 		}
 	}
 	var err error
@@ -332,7 +336,7 @@ func (self *journalPeriodModel) toModel() (*models.JournalPeriod, error) {
 	}
 	if len(self.Chapters) > 0 {
 		if err := json.Unmarshal(self.Chapters, &period.Chapters); err != nil {
-			return nil, fmt.Errorf("the chapters of %s %s are not a JSON list: %w", self.PeriodKind, self.PeriodStart, err)
+			return nil, errorprefix.Errorf("db: the chapters of %s %s are not a JSON list: %w", self.PeriodKind, self.PeriodStart, err)
 		}
 		if period.Chapters == nil {
 			period.Chapters = []models.JournalChapter{}
@@ -449,7 +453,7 @@ func (self *journalSubject) ensure(tx *gorm.DB, userId string, target models.Jou
 	if target.IsPeriod() {
 		if err := tx.Exec(`INSERT INTO "journal_period" ("id", "user_id", "period_kind", "period_start", "created_at", "modified_at")
 			VALUES (?, ?, ?, ?::date, ?, ?) ON CONFLICT ("user_id", "period_kind", "period_start") DO NOTHING`,
-			newID(), userId, string(target.PeriodKind), target.PeriodStart, at, at).Error; err != nil {
+			newId(), userId, string(target.PeriodKind), target.PeriodStart, at, at).Error; err != nil {
 			return "", err
 		}
 	} else {
@@ -458,7 +462,7 @@ func (self *journalSubject) ensure(tx *gorm.DB, userId string, target models.Jou
 		}
 		if err := tx.Exec(`INSERT INTO "journal_day" ("id", "user_id", "day", "time_zone", "created_at", "modified_at")
 			VALUES (?, ?, ?::date, ?, ?, ?) ON CONFLICT ("user_id", "day") DO NOTHING`,
-			newID(), userId, target.Day, timeZone, at, at).Error; err != nil {
+			newId(), userId, target.Day, timeZone, at, at).Error; err != nil {
 			return "", err
 		}
 	}
@@ -655,7 +659,7 @@ func (self *transaction) PutJournalFacts(userId, day, timeZone string, facts mod
 	}
 	encoded, err := json.Marshal(facts)
 	if err != nil {
-		return fmt.Errorf("%w: the facts cannot be stored: %s", ErrInvalidArguments, err)
+		return fmt.Errorf("%w: the facts cannot be stored: %s", ErrInvalidArguments, errorprefix.ForPerson(err))
 	}
 	if facts.HasActivity {
 		if _, err := subject.ensure(self.tx, userId, target, timeZone, at); err != nil {
@@ -677,7 +681,7 @@ func (self *transaction) PutJournalWeather(userId, day string, weather *models.J
 	if weather != nil {
 		bytes, err := json.Marshal(weather)
 		if err != nil {
-			return fmt.Errorf("%w: the weather cannot be stored: %s", ErrInvalidArguments, err)
+			return fmt.Errorf("%w: the weather cannot be stored: %s", ErrInvalidArguments, errorprefix.ForPerson(err))
 		}
 		encoded = string(bytes)
 	}
@@ -799,6 +803,40 @@ func (self *transaction) StopJournalTouchUp(userId string, target models.Journal
 	return err
 }
 
+func (self *transaction) FailJournalRequests(userId string, claimedAt, finishedAt time.Time, failure string) (bool, error) {
+	// A touch-up can still be waiting by digest after an older answer cleared its request time.
+	touchUps, err := self.ListJournalTouchUpsWaiting(userId)
+	if err != nil {
+		return false, err
+	}
+	for _, target := range touchUps {
+		subject, err := newJournalSubject(userId, target)
+		if err != nil {
+			return false, err
+		}
+		// As in StopJournalTouchUp, keep the original and the instructions.
+		arguments := append([]any{finishedAt, claimedAt}, subject.keyArguments...)
+		if err := self.tx.Exec(`UPDATE "`+subject.table+`" SET "`+subject.touchedUpColumn+`" = NULL,
+            "touch_up_requested_at" = NULL, "touched_up_from_digest" = '', "modified_at" = ?
+        WHERE COALESCE("touch_up_requested_at", "modified_at") <= ? AND `+subject.keyCondition, arguments...).Error; err != nil {
+			return false, err
+		}
+	}
+	for _, table := range []string{"journal_day", "journal_period"} {
+		if err := self.tx.Exec(`UPDATE "`+table+`" SET "narrative_requested_at" = NULL,
+            "narrative_failure" = ?, "modified_at" = ?
+        WHERE "user_id" = ? AND "narrative_requested_at" <= ?`, failure, finishedAt, userId, claimedAt).Error; err != nil {
+			return false, err
+		}
+	}
+	remaining, err := self.ListJournalTouchUpsWaiting(userId)
+	if err != nil || len(remaining) > 0 {
+		return len(remaining) > 0, err
+	}
+	narratives, err := self.ListJournalNarrativesWaiting(userId)
+	return len(narratives) > 0, err
+}
+
 func (self *transaction) ListJournalTouchUpsWaiting(userId string) ([]models.JournalTarget, error) {
 	if userId == "" {
 		return nil, ErrInvalidArguments
@@ -897,7 +935,7 @@ func (self *transaction) PutJournalNarrative(userId string, target models.Journa
 	for rank, choice := range narrative.Choices {
 		if err := self.tx.Exec(`INSERT INTO "journal_link" ("id", "user_id", "`+ownerColumn+`", "record_kind", "record_id", "link_source", "link_reason", "link_rank", "is_hidden", "created_at")
 			VALUES (?, ?, ?, ?, ?, 'agent', ?, ?, false, ?) ON CONFLICT DO NOTHING`,
-			newID(), userId, ownerId, string(choice.RecordKind), choice.RecordID, truncateRunes(choice.LinkReason, journalLinkReasonCharactersMost), rank, at).Error; err != nil {
+			newId(), userId, ownerId, string(choice.RecordKind), choice.RecordID, truncateRunes(choice.LinkReason, journalLinkReasonCharactersMost), rank, at).Error; err != nil {
 			return err
 		}
 	}
@@ -1142,7 +1180,7 @@ func (self *transaction) PinJournalRecord(userId, day, timeZone string, recordKi
 		return nil, err
 	}
 	link := &models.JournalLink{
-		ID: newID(), UserID: userId, JournalDayID: dayId, RecordKind: recordKind, RecordID: recordId,
+		ID: newId(), UserID: userId, JournalDayID: dayId, RecordKind: recordKind, RecordID: recordId,
 		LinkSource: models.JournalLinkFromPerson, LinkReason: linkReason, LinkRank: nextRanks[0], CreatedAt: at,
 	}
 	if err := self.tx.Exec(`INSERT INTO "journal_link" ("id", "user_id", "journal_day_id", "record_kind", "record_id", "link_source", "link_reason", "link_rank", "is_hidden", "created_at")

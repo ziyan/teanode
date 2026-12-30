@@ -12,6 +12,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // Scope is what a template can refer to: settings, container, item, each,
@@ -80,7 +82,7 @@ func compileTemplate(text string) (compiled, error) {
 		}
 		end := strings.Index(text[start:], "}}")
 		if end < 0 {
-			return nil, fmt.Errorf("%q opens {{ and never closes it", text)
+			return nil, errorprefix.Errorf("sources: %q opens {{ and never closes it", text)
 		}
 		parsed, err := parseExpression(strings.TrimSpace(text[start+2 : start+end]))
 		if err != nil {
@@ -100,7 +102,7 @@ func words(text string) ([]string, error) {
 			quote := text[0]
 			end := strings.IndexByte(text[1:], quote)
 			if end < 0 {
-				return nil, fmt.Errorf("a quoted string in %q never closes", text)
+				return nil, errorprefix.Errorf("sources: a quoted string in %q never closes", text)
 			}
 			result = append(result, text[:end+2])
 			text = text[end+2:]
@@ -129,10 +131,10 @@ func parseExpression(text string) (*expression, error) {
 			return nil, err
 		}
 		if len(split) == 0 {
-			return nil, fmt.Errorf("%q has an empty filter", text)
+			return nil, errorprefix.Errorf("sources: %q has an empty filter", text)
 		}
 		if !knownFilters[split[0]] {
-			return nil, fmt.Errorf("%q is not a filter", split[0])
+			return nil, errorprefix.Errorf("sources: %q is not a filter", split[0])
 		}
 		one := filter{name: split[0]}
 		for _, argument := range split[1:] {
@@ -156,11 +158,11 @@ var knownFilters = map[string]bool{
 
 func parseOperand(text string) (operand, error) {
 	if text == "" {
-		return operand{}, fmt.Errorf("an expression is empty")
+		return operand{}, errorprefix.Errorf("sources: an expression is empty")
 	}
 	if text[0] == '"' || text[0] == '\'' {
 		if len(text) < 2 || text[len(text)-1] != text[0] {
-			return operand{}, fmt.Errorf("%s is a quoted string that never closes", text)
+			return operand{}, errorprefix.Errorf("sources: %s is a quoted string that never closes", text)
 		}
 		unquoted := text[1 : len(text)-1]
 		if text[0] == '"' {
@@ -206,7 +208,7 @@ func parsePath(text string) ([]step, error) {
 		one := step{}
 		if open := strings.IndexByte(segment, '['); open >= 0 {
 			if !strings.HasSuffix(segment, "]") {
-				return nil, fmt.Errorf("%q opens [ and never closes it", segment)
+				return nil, errorprefix.Errorf("sources: %q opens [ and never closes it", segment)
 			}
 			index, err := parsePath(segment[open+1 : len(segment)-1])
 			if err != nil {
@@ -216,7 +218,7 @@ func parsePath(text string) ([]step, error) {
 			segment = segment[:open]
 		}
 		if !pathName.MatchString(segment) {
-			return nil, fmt.Errorf("%q is not a name", segment)
+			return nil, errorprefix.Errorf("sources: %q is not a name", segment)
 		}
 		one.name = segment
 		path = append(path, one)
@@ -370,7 +372,7 @@ func lookup(root any, path []step, scope Scope) any {
 func (self filter) apply(value any, scope Scope) (any, error) {
 	argument := func(index int) (any, error) {
 		if index >= len(self.arguments) {
-			return nil, fmt.Errorf("%s needs %d arguments", self.name, index+1)
+			return nil, errorprefix.Errorf("sources: %s needs %d arguments", self.name, index+1)
 		}
 		return self.arguments[index].evaluate(scope)
 	}
@@ -452,7 +454,7 @@ func (self filter) apply(value any, scope Scope) (any, error) {
 		}
 		limit, err := strconv.Atoi(text(count))
 		if err != nil || limit < 0 {
-			return nil, fmt.Errorf("first takes a number of characters")
+			return nil, errorprefix.Errorf("sources: first takes a number of characters")
 		}
 		runes := []rune(text(value))
 		if len(runes) > limit {
@@ -542,7 +544,7 @@ func (self filter) apply(value any, scope Scope) (any, error) {
 		}
 		return whenFalse, nil
 	}
-	return nil, fmt.Errorf("%q is not a filter", self.name)
+	return nil, errorprefix.Errorf("sources: %q is not a filter", self.name)
 }
 
 // text is a value as the text a command or a record carries.

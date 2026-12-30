@@ -114,7 +114,7 @@ func TestASignedReleaseIsFoundBehindManyThatAreNot(t *testing.T) {
 
 func TestTheBuiltInReleaseKeyIsAKey(t *testing.T) {
 	t.Parallel()
-	if _, err := signingkey.Parse(releaseKeyPEM); err != nil {
+	if _, err := signingkey.Parse(releaseKeyPem); err != nil {
 		t.Fatal(err)
 	}
 }

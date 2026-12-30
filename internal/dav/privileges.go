@@ -58,13 +58,13 @@ func (self *component) refuseReadOnly(response http.ResponseWriter, request *htt
 func (self *component) readOnlyCalendars(ctx context.Context, signedIn *session) (map[string]bool, error) {
 	readOnly := map[string]bool{}
 	err := self.database.TransactionContext(ctx, func(tx db.Transaction) error {
-		reachable, err := tx.ListReachableCalendars(signedIn.userID)
+		reachable, err := tx.ListReachableCalendars(signedIn.userId)
 		if err != nil {
 			return err
 		}
 		for _, each := range reachable {
 			if each.ShareLevel.CanRead() && !each.ShareLevel.CanWrite() {
-				readOnly[calendarPath(signedIn.userID, each.Calendar.ID)] = true
+				readOnly[calendarPath(signedIn.userId, each.Calendar.ID)] = true
 			}
 		}
 		return nil

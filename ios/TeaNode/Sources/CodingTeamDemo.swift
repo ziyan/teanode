@@ -28,10 +28,10 @@
         /// The screen a screenshot asks for, nil when it is not one of these.
         static func demo(_ screen: String?) -> CodingTeamRoute? {
             switch screen {
-            case "coding-project", "coding-project-lead", "coding-project-loading", "coding-project-return": .project("garden")
+            case "coding-project", "coding-project-lead", "coding-project-work", "coding-project-sessions", "coding-project-loading", "coding-project-return": .project("garden")
             case "coding-agents": .agents("garden")
             case "coding-waiting": .waiting
-            case "coding-question": .questions(projectId: nil, firstId: nil)
+            case "coding-question": .questions(.waiting, firstId: nil)
             case "coding-accounts": .accounts
             case "coding-computers": .computers
             case "coding-prompts": .prompts("garden")
@@ -49,6 +49,7 @@
             case "coding-project-settings": .project(team.projects.first?.project)
             case "coding-project-suggested": team.suggestedProjects.first.map(CodingTeamSheet.suggested)
             case "coding-order": .order
+            case "coding-next": .next(team.assignments)
             default: nil
             }
         }
@@ -186,6 +187,13 @@
                 "progressFraction": 0.72, "progressChange": NSNull(), "changeSinceAt": NSNull(), "isPaused": true, "pausedUntil": ago(-55),
                 "changeCounts": ["mergedTodayCount": 0, "openCount": 2, "failingCount": 0], "pictureUrl": "",
             ]
+            if screen == "coding-last-question" {
+                var project = garden
+                project["shownQuestions"] = [questions[0]]
+                project["sessions"] = [sessions[0]]
+                project["laterQuestionCount"] = 0
+                return [project]
+            }
             return [garden, kitchen, workshop]
         }
 
@@ -285,19 +293,22 @@
                 "assignments": [
                     [
                         "id": "assignment-1", "computerName": "laptop", "paneId": "p3", "paneName": "Price table", "taskName": "Search on the shop page",
-                        "goalText": "", "instructionText": "", "sourcePaneName": "", "assignmentStatus": "waiting_for_idle", "failureText": "",
+                        "goalText": "Let a visitor search the shop by name and by price, on the phone too.",
+                        "instructionText": "Start with the search box at the top of the page, then the price range.", "sourcePaneName": "", "assignmentStatus": "waiting_for_idle", "failureText": "",
                     ]
                 ],
             ]
         }
 
         private static func workItem(
-            _ state: String, _ number: Int, _ title: String, isDraft: Bool = false, hasConflict: Bool = false, checks: String = "", session: String = ""
+            _ state: String, _ number: Int, _ title: String, isDraft: Bool = false, hasConflict: Bool = false, checks: String = "", session: String = "",
+            changedMinutesAgo: Int = 95
         ) -> [String: Any] {
             [
                 "teamWorkState": state, "itemLabel": "#\(number)", "itemTitle": title,
                 "itemUrl": "https://github.com/example/website/\(state == "not_started" ? "issues" : "pull")/\(number)", "isDraft": isDraft,
                 "hasConflict": hasConflict, "changeChecksState": checks, "sessionName": session,
+                "updatedAt": ago(changedMinutesAgo), "mergedAt": state == "merged" ? ago(changedMinutesAgo) as Any : NSNull(),
             ]
         }
 
@@ -309,10 +320,10 @@
                 "teamProject": teamProjects[0], "sinceAt": ago(190),
                 "workItems": isLeadShot ? [] : [
                     workItem("merged", 211, "Show the opening hours in the visitor's own time zone"),
-                    workItem("merging", 214, "Load the pictures of the shop page as they come into view", checks: "running", session: "Releases and reviews"),
+                    workItem("merging", 214, "Load the pictures of the shop page as they come into view", checks: "running", session: "Releases and reviews", changedMinutesAgo: 4),
                     workItem("open", 216, "Send a receipt by mail after a purchase", checks: "passed"),
                     workItem("open", 219, "Link the contact page from the footer", isDraft: true, hasConflict: true, checks: "failed", session: "Footer links"),
-                    workItem("not_started", 205, "Let visitors filter the shop by color"),
+                    workItem("not_started", 205, "Let visitors filter the shop by color", changedMinutesAgo: 7200),
                 ],
                 "workFailures": [], "isWorkTruncated": false, "metGoalSessionNames": ["Opening hours"], "answeredPromptCount": isLeadShot ? 0 : 7,
                 "activity": ["activityStartsAt": ago(1440), "activityStepMinutes": 30,

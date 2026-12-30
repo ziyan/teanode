@@ -2,7 +2,6 @@ package agent
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"sort"
 	"strings"
@@ -12,6 +11,7 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/util/deferutil"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // Answering a question about a whole area of what the agent knows.
@@ -139,7 +139,7 @@ func (self *Agent) Survey(ctx context.Context, agent *models.Agent, owner *model
 	}
 	question = strings.TrimSpace(question)
 	if question == "" {
-		return nil, fmt.Errorf("ask a question to survey")
+		return nil, errorprefix.Errorf("agent: ask a question to survey")
 	}
 	var scope *surveyScope
 	if err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
@@ -149,7 +149,7 @@ func (self *Agent) Survey(ctx context.Context, agent *models.Agent, owner *model
 		return nil, err
 	}
 	if len(scope.pages) == 0 {
-		return nil, fmt.Errorf("nothing in that scope has an overview yet; the night writes them, and 'teanode agent dream now' starts one")
+		return nil, errorprefix.Errorf("agent: nothing in that scope has an overview yet; the night writes them, and 'teanode agent dream now' starts one")
 	}
 
 	run := self.runFor(agent, owner, nil, "")
@@ -179,7 +179,7 @@ func (self *Agent) Survey(ctx context.Context, agent *models.Agent, owner *model
 		}
 	}
 	if len(report.CoveredPaths) == 0 {
-		return report, fmt.Errorf("no page in scope could answer; the runs are %s", strings.Join(report.RunIDs, ", "))
+		return report, errorprefix.Errorf("agent: no page in scope could answer; the runs are %s", strings.Join(report.RunIDs, ", "))
 	}
 
 	combined := ""
@@ -322,7 +322,7 @@ func surveyCoverage(report *SurveyReport) string {
 }
 
 // errNoSuchScope is a scope that names no page.
-var errNoSuchScope = errors.New("there is no page at that path to survey")
+var errNoSuchScope = errorprefix.New("agent: there is no page at that path to survey")
 
 // resolveSurveyScope is the pages a survey asks, and the reflections
 // over the whole:

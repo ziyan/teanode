@@ -59,7 +59,7 @@ func (self *transaction) CreateAgentVoiceTurnTiming(timing *models.AgentVoiceTur
 	}
 	now := time.Now()
 	model := &agentVoiceTurnTimingModel{
-		ID: newID(), AgentID: timing.AgentID, AgentRunID: truncateRunes(timing.AgentRunID, 32), Surface: truncateRunes(timing.Surface, 16),
+		ID: newId(), AgentID: timing.AgentID, AgentRunID: truncateRunes(timing.AgentRunID, 32), Surface: truncateRunes(timing.Surface, 16),
 		TranscriptWaitMS: timing.TranscriptWaitMS, SendWaitMS: timing.SendWaitMS, FirstWordsWaitMS: timing.FirstWordsWaitMS,
 		SpeechWaitMS: timing.SpeechWaitMS, AnswerWaitMS: timing.AnswerWaitMS, CueWaitMS: timing.CueWaitMS,
 		CreatedAt: now,

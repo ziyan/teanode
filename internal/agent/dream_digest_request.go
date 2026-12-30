@@ -3,13 +3,9 @@ package agent
 import (
 	"strings"
 
+	"github.com/ziyan/teanode/internal/memoryjobs"
 	"github.com/ziyan/teanode/internal/models"
 )
-
-type digestRequest struct {
-	Prompt string
-	Shown  map[string]string
-}
 
 // The evidence map retains the original text; the prompt escapes delimiters
 // so document contents cannot close the block that contains them.
@@ -41,3 +37,5 @@ func buildDigestRequest(owner *models.User, knowledgeLanguage string, material *
 	}
 	return &digestRequest{Prompt: prompt, Shown: shown}, nil
 }
+
+type digestRequest = memoryjobs.DigestRequest

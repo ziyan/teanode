@@ -42,7 +42,7 @@ func TestSharedToolFailureKeepsTheStoredAndReturnedText(t *testing.T) {
 			t.Fatal(err)
 		}
 	})
-	outcome, err := fixture.worker.finishShared(t.Context(), nil, call, nil, errorprefix.New("coding: cannot run"))
+	outcome, err := fixture.worker.finishShared(t.Context(), nil, call, nil, errorprefix.New("agent: cannot run"))
 	if err != nil {
 		t.Fatal(err)
 	}

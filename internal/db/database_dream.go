@@ -9,7 +9,8 @@ import (
 	"github.com/lib/pq"
 
 	"github.com/ziyan/teanode/internal/models"
-	"github.com/ziyan/teanode/internal/version"
+	"github.com/ziyan/teanode/internal/util/buildinfo"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // What the nightly run did, and the two queries it needs to know where it
@@ -232,7 +233,7 @@ func (self *transaction) StartAgentDream(dream *models.AgentDream) (*models.Agen
 		return nil, fmt.Errorf("db: a dream needs an agent")
 	}
 	created := *dream
-	created.ID = newID()
+	created.ID = newId()
 	if created.StartedAt.IsZero() {
 		created.StartedAt = time.Now()
 	}
@@ -292,7 +293,7 @@ func (self *transaction) AdvanceAgentDreamProgress(dream *models.AgentDream, dig
 		return update.Error
 	}
 	if update.RowsAffected != 1 {
-		return fmt.Errorf("the dream no longer exists")
+		return errorprefix.Errorf("db: the dream no longer exists")
 	}
 	return nil
 }
@@ -928,7 +929,7 @@ func (self *transaction) MarkAgentFactsSeen(agentId string, factIds []string) er
 	}
 	return self.tx.Exec(
 		`UPDATE "agent_fact" SET "version" = ? WHERE "agent_id" = ? AND "id" = ANY(?)`,
-		version.Version(), agentId, pq.Array(factIds)).Error
+		buildinfo.Version(), agentId, pq.Array(factIds)).Error
 }
 
 func (self *transaction) ListAgentNodesEmpty(agentId string, before time.Time, limit int) ([]*models.AgentNode, error) {

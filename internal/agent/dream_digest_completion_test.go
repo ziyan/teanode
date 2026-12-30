@@ -9,6 +9,8 @@ import (
 
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
+	"github.com/ziyan/teanode/internal/llm"
+	"github.com/ziyan/teanode/internal/memoryjobs"
 	"github.com/ziyan/teanode/internal/models"
 )
 
@@ -121,7 +123,9 @@ func TestConcurrentDigestCompletionsAccumulate(test *testing.T) {
 	documents := digestSplitDocuments(test, database, run, 8)
 	record := startDigestRecord(test, database, run)
 	var mutex sync.Mutex
-	complete := dreamDigestCompletion(record, &dreamBudget{spent: 100}, &mutex)
+	budget := &dreamBudget{}
+	budget.Settle(llm.Usage{PromptTokens: 100})
+	complete := dreamDigestCompletion(record, budget, &mutex)
 	var group sync.WaitGroup
 	failures := make(chan error, len(documents))
 	for _, document := range documents {
@@ -207,9 +211,9 @@ func TestDreamDigestReadsEveryPageOfWhatIsWaiting(test *testing.T) {
 	provider, _ := authoringProvider("projects/fixture", "Fixture")
 	defer provider.Close()
 	worker, run := digestSplitWorld(test, database, provider.URL)
-	previous := dreamDigestPage
-	dreamDigestPage = 1
-	defer func() { dreamDigestPage = previous }()
+	previous := memoryjobs.DreamDigestPage
+	memoryjobs.DreamDigestPage = 1
+	defer func() { memoryjobs.DreamDigestPage = previous }()
 	fileAuthoredCommits(test, database, run, []authoredCommit{
 		{subject: "Record the fixture workspace as blue.", author: "Fixture Writer <writer@example.net>"},
 		{subject: "Record the fixture workspace as green.", author: "Fixture Writer <writer@example.net>"},
@@ -220,5 +224,52 @@ func TestDreamDigestReadsEveryPageOfWhatIsWaiting(test *testing.T) {
 	assertDigestProgress(test, database, record, 3)
 	if record.Backlog != 3 {
 		test.Errorf("the backlog is what was waiting at the start: %d", record.Backlog)
+	}
+}
+
+func TestDreamRestartReadsOnlyUnfinishedDocuments(test *testing.T) {
+	test.Parallel()
+	database, release := dbtest.AcquireDatabase(test)
+	defer release()
+	provider, prompts := authoringProvider("projects/fixture", "Fixture")
+	defer provider.Close()
+	worker, run := digestSplitWorld(test, database, provider.URL)
+	documents := fileAuthoredCommits(test, database, run, []authoredCommit{
+		{subject: "Paint the sail blue.", author: "Fixture Writer <writer@example.net>"},
+		{subject: "Raise the sail.", author: "Fixture Maker <maker@example.net>"},
+	})
+	record := startDigestRecord(test, database, run)
+	budget := &dreamBudget{}
+	var mutex sync.Mutex
+	_, ok := worker.digestBatch(test.Context(), run, documents[:1], budget, false, dreamDigestCompletion(record, budget, &mutex))
+	worker.Stop()
+	if !ok {
+		test.Fatal("first batch failed")
+	}
+	assertDigestProgress(test, database, record, 1)
+
+	replacement := New(run.settings)
+	defer replacement.Stop()
+	replacement.SetOperationsFactory(func(context.Context, *models.User) (Operations, error) {
+		return &digestSplitOperations{}, nil
+	})
+	resumed := startDigestRecord(test, database, run)
+	replacement.dreamDigest(test.Context(), run, resumed, &dreamBudget{})
+	if resumed.Backlog != 1 || resumed.Digested != 1 {
+		test.Fatalf("resumed with %d waiting and %d digested, want one each", resumed.Backlog, resumed.Digested)
+	}
+	readCounts := make(map[string]int)
+	for _, prompt := range prompts() {
+		for _, item := range authoringItems(prompt) {
+			readCounts[item.id]++
+		}
+	}
+	for _, document := range documents {
+		if readCounts[document.ID] != 1 {
+			test.Errorf("%q read %d times, want once", document.Title, readCounts[document.ID])
+		}
+	}
+	if factCount := dbtest.QueryString(test, database, `SELECT count(*)::text FROM agent_fact WHERE text LIKE 'Works on %'`); factCount != "2" {
+		test.Errorf("got %s author facts, want two", factCount)
 	}
 }

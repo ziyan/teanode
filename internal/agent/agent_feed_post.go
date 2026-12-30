@@ -2,16 +2,17 @@ package agent
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"net/url"
 	"slices"
 	"strings"
 	"time"
 
+	"github.com/ziyan/teanode/internal/codingteam"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/push"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // The agent's feed: what it says without being asked, as cards the person
@@ -21,7 +22,7 @@ import (
 // ErrFeedRefused is wrapped by every refusal of a post or a choice that the
 // caller can fix: a card with no headline, a link already in an open card, a
 // choice already made.
-var ErrFeedRefused = errors.New("the feed refuses this")
+var ErrFeedRefused = errorprefix.New("agent: the feed refuses this")
 
 // feedRefused is a refusal that says only what is wrong, and is
 // ErrFeedRefused to errors.Is.
@@ -37,8 +38,8 @@ func feedRefusal(format string, arguments ...any) error {
 // The lengths a card's short fields are kept to. Its title and body are kept
 // whole: the screens wrap them, and a cut headline reads as a broken one.
 const (
-	feedLabelCharacters = 80
-	feedFactCharacters  = 200
+	feedLabelCharacters = codingteam.FeedLabelCharacters
+	feedFactCharacters  = codingteam.FeedFactCharacters
 	feedLinksMost       = 12
 )
 
@@ -264,7 +265,7 @@ func (self *Agent) PostFeedItem(ctx context.Context, post *FeedPost) (*models.Ag
 			// The call is named by the card's own new id: a run raises one
 			// question per call, and this card is not a call of any run.
 			interaction, err := tx.CreateAgentInteraction(&models.AgentInteraction{
-				AgentID: found.ID, ConversationID: post.InteractionConversationID, RunID: "feed", CallID: newFeedCallID(),
+				AgentID: found.ID, ConversationID: post.InteractionConversationID, RunID: "feed", CallID: newFeedCallId(),
 				InteractionKind: models.InteractionQuestion, ToolName: "feed", InteractionText: item.Title, InteractionChoices: labels,
 			})
 			if err != nil {
@@ -312,7 +313,7 @@ func (self *Agent) PostFeedItem(ctx context.Context, post *FeedPost) (*models.Ag
 }
 
 // newFeedCallID is a call id for a card's question.
-func newFeedCallID() string {
+func newFeedCallId() string {
 	return "feed-" + fmt.Sprint(time.Now().UnixNano())
 }
 

@@ -20,6 +20,7 @@ import (
 	"github.com/urfave/cli/v3"
 
 	"github.com/ziyan/teanode/internal/passwords"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // Import and export of Passwords: the pass password store, CSV exports of other
@@ -27,7 +28,7 @@ import (
 
 // passwordsGPGProgram is the program that decrypts the files of a pass store;
 // a test replaces it. It is run once for each file, without a shell.
-var passwordsGPGProgram = "gpg"
+var passwordsGpgProgram = "gpg"
 
 // passwordsImportCounts is what an import did, and says nothing about what the
 // items hold.
@@ -115,7 +116,7 @@ func importItems(session *passwordsSession, imported []passwords.ImportedItem, i
 		}
 		if _, err := session.saveNewItem(each.ItemKind, fields); err != nil {
 			counts.FailedCount++
-			fmt.Fprintf(os.Stderr, "note: could not save an item: %s\n", forTerminal(err.Error()))
+			fmt.Fprintf(os.Stderr, "note: could not save an item: %s\n", forTerminal(errorprefix.ForPerson(err)))
 			continue
 		}
 		counts.ImportedCount++
@@ -161,8 +162,8 @@ func expandHome(path string) (string, error) {
 // computer. gpg asks for its own passphrase through its agent, as pass does.
 // The path comes after "--", so that a file named like an option is a file.
 // Its error output is not passed on: it can quote what it was decrypting.
-func decryptWithGPG(ctx context.Context, path string) (string, error) {
-	process := exec.CommandContext(ctx, passwordsGPGProgram, "--quiet", "--batch", "--decrypt", "--", path)
+func decryptWithGpg(ctx context.Context, path string) (string, error) {
+	process := exec.CommandContext(ctx, passwordsGpgProgram, "--quiet", "--batch", "--decrypt", "--", path)
 	var output bytes.Buffer
 	process.Stdout = &output
 	if err := process.Run(); err != nil {
@@ -207,16 +208,16 @@ func readPassStore(ctx context.Context, store string, counts *passwordsImportCou
 			return err
 		}
 		entryPath := filepath.ToSlash(relative)
-		text, err := decryptWithGPG(ctx, path)
+		text, err := decryptWithGpg(ctx, path)
 		if err != nil {
 			counts.FailedCount++
-			fmt.Fprintf(os.Stderr, "note: %s: %s\n", forTerminal(entryPath), err)
+			fmt.Fprintf(os.Stderr, "note: %s: %s\n", forTerminal(entryPath), errorprefix.ForPerson(err))
 			return nil
 		}
 		item, err := passwords.ParsePassEntry(entryPath, text)
 		if err != nil {
 			counts.FailedCount++
-			fmt.Fprintf(os.Stderr, "note: %s: %s\n", forTerminal(entryPath), err)
+			fmt.Fprintf(os.Stderr, "note: %s: %s\n", forTerminal(entryPath), errorprefix.ForPerson(err))
 			return nil
 		}
 		imported = append(imported, *item)
@@ -253,7 +254,7 @@ func runPasswordsImportPass(ctx context.Context, command *cli.Command) error {
 	return counts.print(command)
 }
 
-func runPasswordsImportCSV(ctx context.Context, command *cli.Command) error {
+func runPasswordsImportCsv(ctx context.Context, command *cli.Command) error {
 	if command.Args().Len() != 1 {
 		return usage("usage: teanode passwords import csv <file>")
 	}
@@ -276,7 +277,7 @@ func runPasswordsImportCSV(ctx context.Context, command *cli.Command) error {
 	}
 	parsed, err := passwords.ParseCSV(reader)
 	if err != nil {
-		return usage(err.Error())
+		return usage(errorprefix.ForPerson(err))
 	}
 	counts := &passwordsImportCounts{IsDryRun: command.Bool("dry-run"), FoundCount: len(parsed.Items) + len(parsed.SkippedItemNames), LeftOutNames: parsed.SkippedItemNames}
 	if err := importItems(session, parsed.Items, counts.IsDryRun, counts); err != nil {
@@ -294,13 +295,13 @@ type passwordsExportItem struct {
 }
 
 // passwordsExportCSVHeader is Bitwarden's, which 'import csv' reads back.
-var passwordsExportCSVHeader = []string{"folder", "favorite", "type", "name", "notes", "fields", "reprompt", "login_uri", "login_username", "login_password", "login_totp"}
+var passwordsExportCsvHeader = []string{"folder", "favorite", "type", "name", "notes", "fields", "reprompt", "login_uri", "login_username", "login_password", "login_totp"}
 
 // writeExportCSV writes the logins and notes as a Bitwarden-style CSV, and says
 // how many items it left out because the format has no place for them (cards).
-func writeExportCSV(writer io.Writer, items []*passwordsItem) (leftOutCount int, err error) {
+func writeExportCsv(writer io.Writer, items []*passwordsItem) (leftOutCount int, err error) {
 	rows := csv.NewWriter(writer)
-	if err := rows.Write(passwordsExportCSVHeader); err != nil {
+	if err := rows.Write(passwordsExportCsvHeader); err != nil {
 		return 0, err
 	}
 	for _, item := range items {
@@ -335,7 +336,7 @@ type passwordsExportFile struct {
 // passwordsExportVersion is the version of the JSON export's shape.
 const passwordsExportVersion = 1
 
-func writeExportJSON(writer io.Writer, items []*passwordsItem) error {
+func writeExportJson(writer io.Writer, items []*passwordsItem) error {
 	exported := make([]passwordsExportItem, 0, len(items))
 	for _, item := range items {
 		exported = append(exported, passwordsExportItem{ID: item.View.ID, ItemKind: string(item.Kind), Fields: item.fieldsWithoutAccess()})
@@ -377,9 +378,9 @@ func writeExportFile(path, format string, items []*passwordsItem) (leftOutCount 
 		return 0, fmt.Errorf("cannot write %s: %w", path, err)
 	}
 	if format == "csv" {
-		leftOutCount, err = writeExportCSV(file, items)
+		leftOutCount, err = writeExportCsv(file, items)
 	} else {
-		err = writeExportJSON(file, items)
+		err = writeExportJson(file, items)
 	}
 	if err == nil {
 		err = file.Sync()

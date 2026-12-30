@@ -3,7 +3,6 @@ package agent
 import (
 	"bytes"
 	"context"
-	"errors"
 	"image"
 	"image/jpeg"
 	"strings"
@@ -16,6 +15,7 @@ import (
 	"github.com/ziyan/teanode/internal/linkpreview"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/push"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // A receipt is one system: reading a receipt from a mail queues the shopping
@@ -180,7 +180,7 @@ func TestAShoppingPictureIsKeptOnlyWhenTheModelSeesTheItem(t *testing.T) {
 		t.Fatal(err)
 	}
 	item := &models.ShoppingItem{ItemDescription: "Frozen petite peas", StoreName: "Example Market"}
-	page := shoppingPictureCandidate{pageTitle: "Petite peas", pageURL: "https://shop.example.com/peas"}
+	page := shoppingPictureCandidate{pageTitle: "Petite peas", pageUrl: "https://shop.example.com/peas"}
 	picture := &linkpreview.Image{Content: encoded.Bytes(), WidthPixels: 8, HeightPixels: 8}
 	for attempt, want := range []bool{true, false, false} {
 		isMatch, err := fixture.worker.isShoppingPictureOfItem(t.Context(), fixture.run(), item, page, picture, shoppingPictureOfProduct)
@@ -220,12 +220,12 @@ func (self *inventedShoppingPictureSources) PagePictureURL(ctx context.Context, 
 	if pictureUrl, isThere := self.pagePictures[pageUrl]; isThere {
 		return pictureUrl, nil
 	}
-	return "", errors.New("the page refused the request")
+	return "", errorprefix.New("agent: the page refused the request")
 }
 
 func (self *inventedShoppingPictureSources) FetchPicture(ctx context.Context, pictureUrl string) (*linkpreview.Image, error) {
 	if !self.pictures[pictureUrl] {
-		return nil, errors.New("no such picture")
+		return nil, errorprefix.New("agent: no such picture")
 	}
 	var encoded bytes.Buffer
 	if err := jpeg.Encode(&encoded, image.NewRGBA(image.Rect(0, 0, 8, 8)), nil); err != nil {

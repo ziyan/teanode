@@ -7,8 +7,8 @@ import (
 	"github.com/urfave/cli/v3"
 
 	"github.com/ziyan/teanode/internal/bootstrap"
-	"github.com/ziyan/teanode/internal/cmd"
 	"github.com/ziyan/teanode/internal/config"
+	"github.com/ziyan/teanode/internal/configstore"
 	"github.com/ziyan/teanode/internal/upgrade"
 	"github.com/ziyan/teanode/internal/version"
 )
@@ -102,7 +102,7 @@ func runConfigImport(ctx context.Context, command *cli.Command) error {
 		return fmt.Errorf("cannot import without a database")
 	}
 
-	database, closeDatabase, err := cmd.OpenBootstrapDatabase(bootstrapped)
+	database, closeDatabase, err := configstore.OpenBootstrapDatabase(bootstrapped)
 	if err != nil {
 		return err
 	}
@@ -162,7 +162,7 @@ func runConfigImport(ctx context.Context, command *cli.Command) error {
 		}
 	}
 
-	if _, err := config.Replace(database, stored, secretFile); err != nil {
+	if _, err := configstore.Replace(database, stored, secretFile); err != nil {
 		return err
 	}
 

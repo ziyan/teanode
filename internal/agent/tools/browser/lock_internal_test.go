@@ -18,7 +18,7 @@ import (
 func (self *world) filledTab(test *testing.T) *signInRun {
 	test.Helper()
 	run := self.tabRun(shopAddress)
-	run.tab.tabID = "7"
+	run.tab.tabId = "7"
 	run.tab.fillAnswer = `{"isFilled":true,"tab":7,"documentId":"doc-1","commitCount":3}`
 	run.tab.answer = `{"result":"fine"}`
 	if _, err := browse(run, fillLogin(self.grantedLogin)); err != nil {
@@ -41,8 +41,8 @@ func TestTheLockBelongsToTheFilledTabAndNoOtherTab(test *testing.T) {
 	if _, err := browse(run, `{"action":"switch","tab":8}`); err != nil {
 		test.Fatal(err)
 	}
-	if run.tab.tabID != "8" {
-		test.Fatalf("the tab the actions go to is %q", run.tab.tabID)
+	if run.tab.tabId != "8" {
+		test.Fatalf("the tab the actions go to is %q", run.tab.tabId)
 	}
 	if _, err := browse(run, evaluate); err != nil {
 		test.Fatalf("a script in another tab: %s", err)
@@ -73,8 +73,8 @@ func TestTheLockBelongsToTheFilledTabAndNoOtherTab(test *testing.T) {
 	if _, err := browse(run, `{"action":"tabs"}`); err != nil {
 		test.Fatal(err)
 	}
-	if run.tab.tabID != "9" {
-		test.Fatalf("the list says the actions go to %q", run.tab.tabID)
+	if run.tab.tabId != "9" {
+		test.Fatalf("the list says the actions go to %q", run.tab.tabId)
 	}
 	run.tab.answer = `{"result":"fine"}`
 	if _, err := browse(run, evaluate); err != nil {
@@ -92,17 +92,17 @@ func TestTheLockBelongsToTheFilledTabAndNoOtherTab(test *testing.T) {
 func TestAFillLocksTheTabTheExtensionNamesAndATabThatFailed(test *testing.T) {
 	found := newWorld(test)
 	run := found.tabRun(shopAddress)
-	run.tab.tabID = "7"
+	run.tab.tabId = "7"
 	run.tab.fillAnswer = `{"isFilled":true,"tab":12,"documentId":"doc-1","commitCount":3}`
 	if _, err := browse(run, fillLogin(found.grantedLogin)); err != nil {
 		test.Fatal(err)
 	}
-	if !run.tab.Filled().IsLocked("12") || !run.tab.Filled().IsLocked("7") || run.tab.tabID != "12" {
-		test.Fatalf("tab %q, 12 locked %v, 7 locked %v", run.tab.tabID, run.tab.Filled().IsLocked("12"), run.tab.Filled().IsLocked("7"))
+	if !run.tab.Filled().IsLocked("12") || !run.tab.Filled().IsLocked("7") || run.tab.tabId != "12" {
+		test.Fatalf("tab %q, 12 locked %v, 7 locked %v", run.tab.tabId, run.tab.Filled().IsLocked("12"), run.tab.Filled().IsLocked("7"))
 	}
 
 	failing := found.tabRun(shopAddress)
-	failing.tab.tabID = "5"
+	failing.tab.tabId = "5"
 	failing.tab.failure = "the tab is gone"
 	if _, err := browse(failing, fillLogin(found.grantedLogin)); err == nil {
 		test.Fatal("a fill that failed was taken for one that worked")
@@ -219,7 +219,7 @@ func TestTheModelCannotNameTheTabACallIsCheckedFor(test *testing.T) {
 	if asked := run.tab.actions(); strings.Contains(asked[len(asked)-1].arguments, "99") || strings.Contains(asked[len(asked)-1].arguments, "expectedTab") {
 		test.Fatalf("the model's tab was passed on: %s", asked[len(asked)-1].arguments)
 	}
-	run.tab.tabID = "7"
+	run.tab.tabId = "7"
 	if _, err := browse(run, arguments); err != nil {
 		test.Fatal(err)
 	}
@@ -371,7 +371,7 @@ func TestTheOverlayAndTheTabsResultHideWhatWasFilled(test *testing.T) {
 	// The headless browser's own tabs answer.
 	headless, _ := found.headlessRun(test, shopAddress)
 	headless.tab = run.tab
-	run.tab.tabID = "7"
+	run.tab.tabId = "7"
 	tabs, err := browse(headless, `{"action":"tabs","target":"headless"}`)
 	if err != nil {
 		test.Fatal(err)

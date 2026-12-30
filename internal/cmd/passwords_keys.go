@@ -17,6 +17,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/client"
 	"github.com/ziyan/teanode/internal/passwords"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // The public keys this computer knows: one for each person, the first key it
@@ -79,7 +80,7 @@ type passwordsKnownItem struct {
 	// needing a new key and not deleted is written here, or one this computer
 	// signed itself.
 	HighestRecordVersion int    `json:"highestRecordVersion,omitempty"`
-	HighestRecordMac     string `json:"highestRecordMac,omitempty"`
+	HighestRecordMAC     string `json:"highestRecordMac,omitempty"`
 
 	// SealedForUserIDs are the people this computer itself gave the item key to,
 	// or shared the item with at the person's command while they had no key yet.
@@ -479,7 +480,7 @@ func (self *passwordsSession) checkedOwnerKey(view *client.PasswordItemView) ([]
 			// the server gives. Sealing for anybody still refuses (see
 			// sealItemKeyFor).
 			keyNoticeLine(fmt.Sprintf("note: the file of known keys cannot be used, so the key of %s is not written down and a change of it would not be noticed; fix the file to have it written down: %s",
-				forTerminal(textFromServer(view.OwnerName)), forTerminal(err.Error())))
+				forTerminal(textFromServer(view.OwnerName)), forTerminal(errorprefix.ForPerson(err))))
 			return &ownerKeyDecision{}
 		}
 		if known.knownKey(view.OwnerUserID) == view.OwnerPublicKey {
@@ -515,7 +516,7 @@ func (self *passwordsSession) recordOwnerKey(view *client.PasswordItemView) {
 	record := decision.record
 	decision.record = nil
 	if err := record(); err != nil {
-		fmt.Fprintf(os.Stderr, "note: could not write down the key of %s: %s\n", forTerminal(textFromServer(view.OwnerName)), err)
+		fmt.Fprintf(os.Stderr, "note: could not write down the key of %s: %s\n", forTerminal(textFromServer(view.OwnerName)), errorprefix.ForPerson(err))
 	}
 }
 
@@ -538,7 +539,7 @@ func (self *passwordsSession) sealItemKeyFor(itemId string, itemKey []byte, seal
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", recipient.Username, err)
 	}
-	ownerId, err := self.currentUserID()
+	ownerId, err := self.currentUserId()
 	if err != nil {
 		return nil, err
 	}

@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 	"github.com/ziyan/teanode/internal/util/safefetch"
 )
 
@@ -184,7 +185,7 @@ func Discover(ctx context.Context, settings *OAuthSettings) (*Metadata, error) {
 	// The protected resource may name its authorization server.
 	named := map[string]bool{}
 	var resourceScopes []string
-	if resource, err := fetchJSON[struct {
+	if resource, err := fetchJson[struct {
 		AuthorizationServers []string `json:"authorization_servers"`
 		ScopesSupported      []string `json:"scopes_supported"`
 	}](ctx, settings.client(), origin+"/.well-known/oauth-protected-resource"); err == nil {
@@ -206,7 +207,7 @@ func Discover(ctx context.Context, settings *OAuthSettings) (*Metadata, error) {
 		if named[candidate] {
 			fetch = settings.followed()
 		}
-		metadata, err := fetchJSON[Metadata](ctx, fetch, candidate)
+		metadata, err := fetchJson[Metadata](ctx, fetch, candidate)
 		if err != nil {
 			lastErr = err
 			continue
@@ -233,7 +234,7 @@ func Discover(ctx context.Context, settings *OAuthSettings) (*Metadata, error) {
 		return &metadata, nil
 	}
 	if lastErr == nil {
-		lastErr = fmt.Errorf("no authorization endpoints published")
+		lastErr = errorprefix.Errorf("mcp: no authorization endpoints published")
 	}
 	return nil, fmt.Errorf("mcp: cannot discover the authorization server of %s: %w", settings.ServerURL, lastErr)
 }
@@ -336,7 +337,7 @@ func Register(ctx context.Context, settings *OAuthSettings, metadata *Metadata) 
 	return registered.ClientID, registered.ClientSecret, nil
 }
 
-func fetchJSON[T any](ctx context.Context, client *http.Client, address string) (T, error) {
+func fetchJson[T any](ctx context.Context, client *http.Client, address string) (T, error) {
 	var value T
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)
 	if err != nil {
@@ -349,7 +350,7 @@ func fetchJSON[T any](ctx context.Context, client *http.Client, address string) 
 	}
 	defer func() { _ = response.Body.Close() }()
 	if response.StatusCode != http.StatusOK {
-		return value, fmt.Errorf("%s answered %d", address, response.StatusCode)
+		return value, errorprefix.Errorf("mcp: %s answered %d", address, response.StatusCode)
 	}
 	if err := json.NewDecoder(io.LimitReader(response.Body, 1<<20)).Decode(&value); err != nil {
 		return value, err

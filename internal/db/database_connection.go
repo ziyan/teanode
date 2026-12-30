@@ -60,7 +60,7 @@ func (self *transaction) PutAgentConnection(connection *models.AgentConnection) 
 		stored.ID = existing.ID
 		stored.CreatedAt = existing.CreatedAt
 	} else {
-		stored.ID = newID()
+		stored.ID = newId()
 		stored.CreatedAt = stored.ModifiedAt
 	}
 	model := &agentConnectionModel{ID: stored.ID, CreatedAt: stored.CreatedAt, ModifiedAt: stored.ModifiedAt, AgentID: stored.AgentID, ServerName: stored.ServerName, Status: string(stored.Status), Credential: stored.Credential, Tokens: stored.Tokens, Pending: stored.Pending, LastError: stored.LastError, LastConnectedAt: stored.LastConnectedAt}

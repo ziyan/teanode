@@ -10,6 +10,7 @@ import (
 	"github.com/urfave/cli/v3"
 
 	"github.com/ziyan/teanode/internal/client"
+	"github.com/ziyan/teanode/internal/localserver"
 	"github.com/ziyan/teanode/internal/models"
 )
 
@@ -168,7 +169,7 @@ func dkimRecord(domain *client.Domain) *client.Record {
 // that is not running yet. It cannot say whether the record is published,
 // because that needs the DNS check the server performs.
 func showDkimOffline(command *cli.Command, domainName string) error {
-	domains, err := LoadLocalDomains()
+	domains, err := localserver.LoadDomains()
 	if err != nil {
 		return err
 	}

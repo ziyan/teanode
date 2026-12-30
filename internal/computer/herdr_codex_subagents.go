@@ -162,7 +162,7 @@ func codexSubagentStateOf(agentStatus json.RawMessage) string {
 func (self *codexSubagentHistory) recordItem(item *codexSubagentItem, ownerId string, recordedAt *time.Time, spawn codexSpawnArguments) {
 	switch item.Type {
 	case "SubAgentActivity":
-		if !codingSessionIDPattern.MatchString(item.AgentThreadID) || item.AgentThreadID == ownerId {
+		if !codingSessionIdPattern.MatchString(item.AgentThreadID) || item.AgentThreadID == ownerId {
 			return
 		}
 		child := self.children[item.AgentThreadID]
@@ -192,7 +192,7 @@ func (self *codexSubagentHistory) recordItem(item *codexSubagentItem, ownerId st
 				spawn.Message = item.Prompt
 			}
 			for _, subagentId := range item.ReceiverThreadIDs {
-				if codingSessionIDPattern.MatchString(subagentId) && subagentId != ownerId {
+				if codingSessionIdPattern.MatchString(subagentId) && subagentId != ownerId {
 					self.child(subagentId).started(recordedAt, spawn, item.Model)
 				}
 			}
@@ -393,7 +393,7 @@ func (self *codexSubagentHistory) recordLine(line []byte, ownerId string, create
 			}
 			self.recordItem(&item, ownerId, record.Timestamp, self.spawnCalls[payload.EventID])
 		case "collab_agent_spawn_end":
-			if payload.SenderThreadID == ownerId && payload.NewThreadID != ownerId && codingSessionIDPattern.MatchString(payload.NewThreadID) {
+			if payload.SenderThreadID == ownerId && payload.NewThreadID != ownerId && codingSessionIdPattern.MatchString(payload.NewThreadID) {
 				child := self.child(payload.NewThreadID)
 				child.started(record.Timestamp, codexSpawnArguments{Message: payload.Prompt, AgentType: payload.NewAgentRole}, payload.Model)
 				child.subagent.SubagentName = payload.NewAgentNickname
@@ -418,7 +418,7 @@ func (self *codexSubagentHistory) recordSpawnOutput(output json.RawMessage, owne
 		AgentID  string `json:"agent_id"`
 		Nickname string `json:"nickname"`
 	}
-	if json.Unmarshal(output, &spawnOutput) != nil || spawnOutput.AgentID == ownerId || !codingSessionIDPattern.MatchString(spawnOutput.AgentID) {
+	if json.Unmarshal(output, &spawnOutput) != nil || spawnOutput.AgentID == ownerId || !codingSessionIdPattern.MatchString(spawnOutput.AgentID) {
 		return
 	}
 	if self.children[spawnOutput.AgentID] == nil {

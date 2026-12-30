@@ -3,7 +3,6 @@ package agent
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -20,6 +19,7 @@ import (
 	"github.com/ziyan/teanode/internal/db/dbtest"
 	"github.com/ziyan/teanode/internal/llm"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // failingTool is a tool that fails the same way every time.
@@ -29,7 +29,7 @@ func failingTool(name string, runCount *atomic.Int32) *Tool {
 		Description: "a tool for a test that always fails", Parameters: tools.Object(map[string]any{}),
 		Run: func(context.Context, *Call) (*Result, error) {
 			runCount.Add(1)
-			return nil, errors.New("there is no such shelf")
+			return nil, errorprefix.New("agent: there is no such shelf")
 		},
 	}
 }
@@ -213,7 +213,7 @@ func TestAPersonIsAskedOnceAndOnlyAboutWhatCanWork(t *testing.T) {
 	var runCount atomic.Int32
 	demolish := sameAnswerTool("shed_demolish", RiskDestructive, &runCount)
 	missing := sameAnswerTool("shed_missing", RiskDestructive, &runCount)
-	missing.Precheck = func(context.Context, json.RawMessage) error { return errors.New("there is no such shed") }
+	missing.Precheck = func(context.Context, json.RawMessage) error { return errorprefix.New("agent: there is no such shed") }
 	worker, run, conversation := batchWorld(t, database,
 		[]string{
 			callsRound([2]string{"call_missing", "shed_missing"}),

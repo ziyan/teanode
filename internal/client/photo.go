@@ -16,6 +16,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/api"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // The photo library: the same operations as the dashboard's Photos page, the
@@ -410,7 +411,7 @@ func ParsePhotoTakenAt(text string) (time.Time, error) {
 	text = strings.TrimSpace(text)
 	takenAt, err := time.Parse(time.RFC3339, text)
 	if err != nil {
-		return time.Time{}, fmt.Errorf("the date must be an RFC 3339 time with the offset of the place the photo was taken, such as 2025-07-12T14:30:00+09:00, not %q", text)
+		return time.Time{}, errorprefix.Errorf("client: the date must be an RFC 3339 time with the offset of the place the photo was taken, such as 2025-07-12T14:30:00+09:00, not %q", text)
 	}
 	return takenAt, nil
 }
@@ -482,7 +483,7 @@ func SearchPhotoPlaces(ctx context.Context, executor Executor, query string, nea
 }
 
 // ErrNoPlaceMatches is words no city in the server's table matches.
-var ErrNoPlaceMatches = errors.New("no city matches")
+var ErrNoPlaceMatches = errorprefix.New("client: no city matches")
 
 // ResolvePhotoPlace is the place a set-location goes to: the best match for
 // some words, or a position given as a latitude and a longitude, which the
@@ -491,7 +492,7 @@ func ResolvePhotoPlace(ctx context.Context, executor Executor, words string, lat
 	query := strings.TrimSpace(words)
 	if query == "" {
 		if latitude == nil || longitude == nil {
-			return nil, errors.New("a place needs words, or a latitude and a longitude")
+			return nil, errorprefix.New("client: a place needs words, or a latitude and a longitude")
 		}
 		query = strconv.FormatFloat(*latitude, 'f', -1, 64) + ", " + strconv.FormatFloat(*longitude, 'f', -1, 64)
 	}
@@ -500,7 +501,7 @@ func ResolvePhotoPlace(ctx context.Context, executor Executor, words string, lat
 		return nil, err
 	}
 	if len(places) == 0 {
-		return nil, fmt.Errorf("%w %q", ErrNoPlaceMatches, query)
+		return nil, errorprefix.Errorf("client: %w %q", ErrNoPlaceMatches, query)
 	}
 	return places[0], nil
 }
@@ -756,7 +757,7 @@ func (self *photoUploader) run(ctx context.Context) (string, error) {
 			offsetBytes = recovered.offsetBytes
 			self.reportProgress(offsetBytes)
 			failureCount++
-			lastFailure = fmt.Errorf("the server was at %d bytes of %d", offsetBytes, self.upload.SizeBytes)
+			lastFailure = errorprefix.Errorf("client: the server was at %d bytes of %d", offsetBytes, self.upload.SizeBytes)
 			continue
 		}
 		endBytes := min(offsetBytes+models.PhotoUploadPartBytes, self.upload.SizeBytes)
@@ -801,7 +802,7 @@ func (self *photoUploader) run(ctx context.Context) (string, error) {
 				failureCount = 0
 			} else {
 				failureCount++
-				lastFailure = fmt.Errorf("the server stored nothing of the part")
+				lastFailure = errorprefix.Errorf("client: the server stored nothing of the part")
 			}
 			offsetBytes = storedBytes
 			self.reportProgress(offsetBytes)
@@ -814,17 +815,17 @@ func (self *photoUploader) run(ctx context.Context) (string, error) {
 			}
 			if storedBytes < self.upload.SizeBytes {
 				failureCount++
-				lastFailure = fmt.Errorf("the server was at %d bytes, not %d", storedBytes, offsetBytes)
+				lastFailure = errorprefix.Errorf("client: the server was at %d bytes, not %d", storedBytes, offsetBytes)
 			}
 			offsetBytes = storedBytes
 		case outcome.statusCode == http.StatusNotFound && self.location != "":
 			// Cancelled or failed on the server; the upload begins again.
 			failureCount++
-			lastFailure = fmt.Errorf("the server no longer has the upload: %s", outcome.message)
+			lastFailure = errorprefix.Errorf("client: the server no longer has the upload: %s", outcome.message)
 			self.location, offsetBytes = "", 0
 		case isRetryablePhotoStatus(outcome.statusCode):
 			failureCount++
-			lastFailure = fmt.Errorf("the server answered HTTP %d: %s", outcome.statusCode, outcome.message)
+			lastFailure = errorprefix.Errorf("client: the server answered HTTP %d: %s", outcome.statusCode, outcome.message)
 			if recovered, err := self.recover(ctx); err == nil {
 				if photoId, err := self.completedPhotoId(ctx, recovered); photoId != "" || err != nil {
 					return photoId, err
@@ -1009,7 +1010,7 @@ func (self *photoUploader) recover(ctx context.Context) (*photoRecovery, error) 
 	case http.StatusUnauthorized:
 		return nil, fmt.Errorf("%w: %s refused the question of where the upload is", ErrUnauthorized, self.client.url)
 	default:
-		return nil, fmt.Errorf("the server answered HTTP %d when asked where the upload is", outcome.statusCode)
+		return nil, errorprefix.Errorf("client: the server answered HTTP %d when asked where the upload is", outcome.statusCode)
 	}
 	recovery := &photoRecovery{photoId: outcome.header.Get("X-Photo-ID"), isComplete: outcome.header.Get("Upload-Complete") == "?1"}
 	if recovery.isComplete {
@@ -1017,7 +1018,7 @@ func (self *photoUploader) recover(ctx context.Context) (*photoRecovery, error) 
 	}
 	storedBytes, err := strconv.ParseInt(outcome.header.Get("Upload-Offset"), 10, 64)
 	if err != nil || storedBytes < 0 || storedBytes > self.upload.SizeBytes {
-		return nil, fmt.Errorf("the server did not say how much of the upload it has")
+		return nil, errorprefix.Errorf("client: the server did not say how much of the upload it has")
 	}
 	recovery.offsetBytes = storedBytes
 	return recovery, nil
@@ -1081,7 +1082,7 @@ func (self *photoUploader) awaitCompletion(ctx context.Context) (string, *photoR
 					return photoId, nil, nil
 				}
 			case outcome.statusCode == http.StatusConflict || isRetryablePhotoStatus(outcome.statusCode):
-				lastError = fmt.Errorf("the server answered HTTP %d: %s", outcome.statusCode, outcome.message)
+				lastError = errorprefix.Errorf("client: the server answered HTTP %d: %s", outcome.statusCode, outcome.message)
 			default:
 				return "", nil, fmt.Errorf("client: %s was refused (HTTP %d): %s", self.describe(), outcome.statusCode, outcome.message)
 			}

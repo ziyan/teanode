@@ -3,7 +3,6 @@ package agent
 import (
 	"context"
 	"errors"
-	"fmt"
 	"strings"
 	"time"
 
@@ -12,6 +11,7 @@ import (
 	"github.com/ziyan/teanode/internal/finance"
 	"github.com/ziyan/teanode/internal/llm"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // The photo transcription job: a photo the description said is a whiteboard,
@@ -79,14 +79,14 @@ func (self *Agent) runTranscribePhotoDocument(ctx context.Context, run *Run) err
 		if photo.PhotoProcessingState == models.PhotoProcessingFailed {
 			return nil
 		}
-		return fmt.Errorf("the preview of photo %s is not made yet", photoId)
+		return errorprefix.Errorf("agent: the preview of photo %s is not made yet", photoId)
 	}
 	if run.Storage() == nil {
-		return fmt.Errorf("there is no storage to read the picture of the photo from")
+		return errorprefix.Errorf("agent: there is no storage to read the picture of the photo from")
 	}
 	content, err := run.Storage().GetFile(ctx, models.PhotoPreviewFileID(photoId, models.PhotoPreviewLarge))
 	if err != nil {
-		return fmt.Errorf("the picture of photo %s cannot be read yet: %w", photoId, err)
+		return errorprefix.Errorf("agent: the picture of photo %s cannot be read yet: %w", photoId, err)
 	}
 	if len(content) == 0 || len(content) > attachmentImageBytes {
 		return nil // a picture a model cannot be shown stays described only

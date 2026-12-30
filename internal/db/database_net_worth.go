@@ -175,8 +175,8 @@ func (self *transaction) validateAsset(asset *models.Asset) error {
 func assetToModel(asset *models.Asset) *agentAssetModel {
 	model := &agentAssetModel{
 		ID: asset.ID, AgentID: asset.AgentID, AssetName: asset.AssetName, AssetKind: string(asset.AssetKind),
-		IsLiability: asset.IsLiability, CurrencyCode: asset.CurrencyCode, FinanceAccountID: optionalID(asset.FinanceAccountID),
-		FinanceSecurityID: optionalID(asset.FinanceSecurityID),
+		IsLiability: asset.IsLiability, CurrencyCode: asset.CurrencyCode, FinanceAccountID: optionalId(asset.FinanceAccountID),
+		FinanceSecurityID: optionalId(asset.FinanceSecurityID),
 		ValuationSource:   string(asset.ValuationSource), EstimateDescription: asset.EstimateDescription,
 		IsEstimateAllowed: asset.IsEstimateAllowed, CreatedAt: asset.CreatedAt, ModifiedAt: asset.ModifiedAt,
 	}
@@ -202,7 +202,7 @@ func (self *transaction) CreateAsset(asset *models.Asset) (*models.Asset, error)
 			return nil, ErrNotFound
 		}
 	}
-	created.ID = newID()
+	created.ID = newId()
 	created.CreatedAt = time.Now()
 	created.ModifiedAt = created.CreatedAt
 	if err := self.applyMutation(models.AuditResourceAsset, created.ID, models.AuditActionCreate, nil, &created, func(tx *gorm.DB) error {
@@ -349,7 +349,7 @@ func (self *transaction) RecordValuation(valuation *models.AssetValuation) (*mod
 		return nil, err
 	}
 	auditAction := models.AuditActionCreate
-	recorded.ID = newID()
+	recorded.ID = newId()
 	if len(existing) > 0 {
 		before = existing[0].toModel()
 		auditAction = models.AuditActionUpdate
@@ -415,7 +415,7 @@ func (self *transaction) upsertAssetValuation(valuation *models.AssetValuation, 
 	}
 	valuationId := valuation.ID
 	if valuationId == "" {
-		valuationId = newID()
+		valuationId = newId()
 	}
 	var written []agentAssetValuationModel
 	if err := self.tx.Raw(`INSERT INTO "agent_asset_valuation" ("id", "agent_id", "asset_id", "valued_on", "value", "currency_code",

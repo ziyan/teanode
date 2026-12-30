@@ -17,6 +17,8 @@ import (
 	"github.com/urfave/cli/v3"
 
 	"github.com/ziyan/teanode/internal/client"
+	"github.com/ziyan/teanode/internal/localserver"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // The hooks a coding tool runs: Claude Code and Codex call `teanode hook
@@ -130,15 +132,15 @@ type hookEvent struct {
 	Source         string `json:"source"`
 
 	// paneID names the session to the server, empty outside herdr.
-	paneID string
+	paneId string
 }
 
 // namePane says which session the event is of. Codex runs the hooks of all its
 // sessions in one process, whose pane is not theirs, so its session's own name is
 // taken.
 func (self *hookEvent) namePane(tool string) {
-	if self.paneID = os.Getenv(paneVariable); self.paneID != "" && tool == "codex" {
-		self.paneID = self.SessionID
+	if self.paneId = os.Getenv(paneVariable); self.paneId != "" && tool == "codex" {
+		self.paneId = self.SessionID
 	}
 }
 
@@ -211,7 +213,7 @@ func hookTarget(command *cli.Command) (*target, error) {
 
 func codingPlaceOf(ctx context.Context, command *cli.Command, event *hookEvent) *client.AgentCodingPlace {
 	place := codingPlaceAt(ctx, command, event.Directory, event.SessionID)
-	place.PaneID = event.paneID
+	place.PaneID = event.paneId
 	return place
 }
 
@@ -551,7 +553,7 @@ func runHookInstall(ctx context.Context, command *cli.Command) error {
 	if resolved.Local {
 		// Only where this computer runs a server: with no profile saved
 		// and none here, every hook would fail, silently.
-		if _, err := LoadLocalConfiguration(); err != nil {
+		if _, err := localserver.LoadConfiguration(); err != nil {
 			return usage("no server is signed in to here: sign in with teanode auth login --url <server> first")
 		}
 		profile = LocalProfileName
@@ -588,7 +590,7 @@ func runHookInstall(ctx context.Context, command *cli.Command) error {
 	}
 	_, _ = fmt.Fprintf(command.Root().Writer, "Installed in %s: %s\n", file, hookCommand)
 	if skillFile, err := installTeamSkill(tool); err != nil {
-		_, _ = fmt.Fprintf(command.Root().Writer, "The skill for working in a team is not installed: %s\n", err)
+		_, _ = fmt.Fprintf(command.Root().Writer, "The skill for working in a team is not installed: %s\n", errorprefix.ForPerson(err))
 	} else {
 		_, _ = fmt.Fprintf(command.Root().Writer, "Installed the skill for working in a team in %s\n", skillFile)
 	}

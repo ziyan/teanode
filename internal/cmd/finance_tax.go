@@ -18,6 +18,7 @@ import (
 	"github.com/ziyan/teanode/internal/client"
 	"github.com/ziyan/teanode/internal/finance"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // maximumTaxDocumentBytes is the largest file read-tax-document sends:
@@ -338,7 +339,7 @@ func readTaxDocumentFile(path string) (map[string]any, error) {
 	decoder.UseNumber()
 	var variables map[string]any
 	if err := decoder.Decode(&variables); err != nil {
-		return nil, usage("the file is not one JSON object: " + err.Error())
+		return nil, usage("the file is not one JSON object: " + errorprefix.ForPerson(err))
 	}
 	return variables, nil
 }

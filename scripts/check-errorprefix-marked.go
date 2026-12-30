@@ -25,11 +25,11 @@ func main() {
 			if walkErr != nil {
 				return walkErr
 			}
-			if entry.IsDir() || !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") {
+			if entry.IsDir() || !strings.HasSuffix(name, ".go") {
 				return nil
 			}
 			data, err := os.ReadFile(name)
-			if err != nil || !bytes.Contains(data, []byte("errorprefix.")) {
+			if err != nil || !bytes.Contains(data, []byte("errorprefix")) {
 				return err
 			}
 			positions := token.NewFileSet()
@@ -54,12 +54,21 @@ func main() {
 				if !ok {
 					return true
 				}
-				selector, ok := call.Fun.(*ast.SelectorExpr)
-				if !ok || (selector.Sel.Name != "New" && selector.Sel.Name != "Errorf") {
-					return true
+				var constructor string
+				switch function := call.Fun.(type) {
+				case *ast.SelectorExpr:
+					receiver, ok := function.X.(*ast.Ident)
+					if !ok || !imports[receiver.Name] {
+						return true
+					}
+					constructor = function.Sel.Name
+				case *ast.Ident:
+					if file.Name.Name != "errorprefix" && !imports["."] {
+						return true
+					}
+					constructor = function.Name
 				}
-				nameOfPackage, ok := selector.X.(*ast.Ident)
-				if !ok || !imports[nameOfPackage.Name] {
+				if constructor != "New" && constructor != "Errorf" {
 					return true
 				}
 				prefix := file.Name.Name + ": "
@@ -71,7 +80,7 @@ func main() {
 					}
 				}
 				if !valid {
-					fmt.Fprintf(os.Stderr, "%s: errorprefix.%s needs literal package prefix %q\n", positions.Position(call.Pos()), selector.Sel.Name, prefix)
+					fmt.Fprintf(os.Stderr, "%s: errorprefix.%s needs literal package prefix %q\n", positions.Position(call.Pos()), constructor, prefix)
 					failed = true
 				}
 				return true

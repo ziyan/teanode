@@ -63,8 +63,8 @@ type DeviceSignIn struct {
 // DeviceSignInEndpoints are the service a code is asked of and redeemed at.
 type DeviceSignInEndpoints struct {
 	Issuer   string
-	ClientId string
-	TokenUrl string
+	ClientID string
+	TokenURL string
 
 	// Client is what talks to the service; nil means a plain one.
 	Client *http.Client
@@ -74,7 +74,7 @@ type DeviceSignInEndpoints struct {
 func DeviceSignInEndpointsFor(kind string) (*DeviceSignInEndpoints, error) {
 	switch kind {
 	case config.AgentProviderKindCodex:
-		return &DeviceSignInEndpoints{Issuer: codexIssuer, ClientId: codexClientId, TokenUrl: codexTokenUrl}, nil
+		return &DeviceSignInEndpoints{Issuer: codexIssuer, ClientID: codexClientId, TokenURL: codexTokenUrl}, nil
 	}
 	return nil, fmt.Errorf("llm: %q is not a provider kind that signs in", kind)
 }
@@ -90,7 +90,7 @@ func BeginDeviceSignIn(ctx context.Context, kind string) (*DeviceSignIn, error) 
 
 // BeginDeviceSignInAt asks the service at the endpoints for a one-time code.
 func BeginDeviceSignInAt(ctx context.Context, endpoints *DeviceSignInEndpoints) (*DeviceSignIn, error) {
-	return beginDeviceSignIn(ctx, endpoints.Issuer, endpoints.ClientId, endpoints.TokenUrl, endpoints.Client)
+	return beginDeviceSignIn(ctx, endpoints.Issuer, endpoints.ClientID, endpoints.TokenURL, endpoints.Client)
 }
 
 // DeviceSignInRecord is what a sign-in waiting for its code needs kept so
@@ -133,8 +133,8 @@ func ResumeDeviceSignIn(endpoints *DeviceSignInEndpoints, record DeviceSignInRec
 		VerificationAddress: record.VerificationAddress,
 		ExpiresAt:           record.ExpiresAt,
 		issuer:              endpoints.Issuer,
-		clientId:            endpoints.ClientId,
-		tokenUrl:            endpoints.TokenUrl,
+		clientId:            endpoints.ClientID,
+		tokenUrl:            endpoints.TokenURL,
 		deviceAuthId:        record.DeviceAuthID,
 		interval:            interval,
 		http:                client,
@@ -151,7 +151,7 @@ func beginDeviceSignIn(ctx context.Context, issuer, clientId, tokenUrl string, c
 		Interval     any    `json:"interval"`
 		ExpiresAt    string `json:"expires_at"`
 	}
-	status, err := postDeviceJSON(ctx, client, issuer+"/api/accounts/deviceauth/usercode", map[string]string{"client_id": clientId}, &answer)
+	status, err := postDeviceJson(ctx, client, issuer+"/api/accounts/deviceauth/usercode", map[string]string{"client_id": clientId}, &answer)
 	if err != nil {
 		return nil, err
 	}
@@ -232,7 +232,7 @@ func (self *DeviceSignIn) poll(ctx context.Context) (code, verifier string, err 
 			Code    string `json:"code"`
 		} `json:"error"`
 	}
-	status, err := postDeviceJSON(ctx, self.http, self.issuer+"/api/accounts/deviceauth/token",
+	status, err := postDeviceJson(ctx, self.http, self.issuer+"/api/accounts/deviceauth/token",
 		map[string]string{"device_auth_id": self.deviceAuthId, "user_code": self.UserCode}, &answer)
 	if err != nil {
 		if ctx.Err() != nil {
@@ -254,9 +254,9 @@ func (self *DeviceSignIn) poll(ctx context.Context) (code, verifier string, err 
 	return "", "", &SignInError{Status: status, Said: said}
 }
 
-// postDeviceJSON posts a JSON body and reads a JSON answer, whatever the
+// postDeviceJson posts a JSON body and reads a JSON answer, whatever the
 // status: the service explains a refusal in the body.
-func postDeviceJSON(ctx context.Context, client *http.Client, address string, body any, answer any) (int, error) {
+func postDeviceJson(ctx context.Context, client *http.Client, address string, body any, answer any) (int, error) {
 	encoded, err := json.Marshal(body)
 	if err != nil {
 		return 0, fmt.Errorf("llm: %w", err)

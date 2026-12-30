@@ -47,7 +47,7 @@ all gone with the account:
 
 Percentages are kept as HealthKit keeps them, a fraction (0.97), and every
 surface shows them as a percentage. The types and how each adds up are one
-table, `internal/health/types.go`, mirrored in TeaNodeKit's `HealthTypes.swift`.
+table, `internal/util/health/types.go`, mirrored in TeaNodeKit's `HealthTypes.swift`.
 A type the table does not know is kept under the category `other`, so a new
 iOS type needs no server change.
 

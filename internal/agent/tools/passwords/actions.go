@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/base64"
 	"errors"
-	"fmt"
 	"strings"
 	"time"
 
@@ -12,6 +11,7 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/passwords"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 	"github.com/ziyan/teanode/internal/util/secretbox"
 )
 
@@ -122,7 +122,7 @@ func ownerKeyOf(tx db.Transaction, ownerUserId string) ([]byte, error) {
 		return nil, err
 	}
 	if setup == nil {
-		return nil, errors.New("the person has not set up Passwords")
+		return nil, errorprefix.New("passwords: the person has not set up Passwords")
 	}
 	return base64.StdEncoding.DecodeString(setup.PublicKey)
 }
@@ -148,11 +148,11 @@ func openerFor(tx db.Transaction, run tools.Run) (*passwords.AgentOpener, error)
 	}
 	box, err := secretbox.New(run.Configuration().Secret(), models.PasswordAgentKeyLabel)
 	if err != nil {
-		return nil, fmt.Errorf("the agent key cannot be opened: %w", err)
+		return nil, errorprefix.Errorf("passwords: the agent key cannot be opened: %w", err)
 	}
 	privateKey, err := box.Open(key.PrivateKeySealed)
 	if err != nil {
-		return nil, fmt.Errorf("the agent key cannot be opened: %w", err)
+		return nil, errorprefix.Errorf("passwords: the agent key cannot be opened: %w", err)
 	}
 	return passwords.NewAgentOpener(privateKey)
 }
@@ -263,7 +263,7 @@ var runReadNote = withGate(func(ctx context.Context, call *tools.Call, run tools
 	}
 	itemId := strings.ToLower(strings.TrimSpace(arguments.ItemID))
 	if itemId == "" {
-		return nil, errors.New("say which note: the item_id that list gives")
+		return nil, errorprefix.New("passwords: say which note: the item_id that list gives")
 	}
 	// A note read in a subagent would come back to its parent as a tool
 	// result that filing into memory cannot tell from any other.
@@ -310,7 +310,7 @@ var runReadNote = withGate(func(ctx context.Context, call *tools.Call, run tools
 			return err
 		}
 		if opener == nil {
-			return errors.New("the server has no agent key, so no note can be opened")
+			return errorprefix.New("passwords: the server has no agent key, so no note can be opened")
 		}
 		ownerPublicKey, err := ownerKeyOf(tx, run.Owner().ID)
 		if err != nil {
@@ -320,7 +320,7 @@ var runReadNote = withGate(func(ctx context.Context, call *tools.Call, run tools
 			refusal = notUsableWords
 			return nil
 		} else if err != nil {
-			return fmt.Errorf("the note cannot be opened: %w", err)
+			return errorprefix.Errorf("passwords: the note cannot be opened: %w", err)
 		}
 		// The use is recorded before the text is given out: a note that
 		// cannot be recorded as used is not read.

@@ -1,12 +1,14 @@
 package agent
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"strings"
 	"testing"
 
 	"github.com/ziyan/teanode/internal/agent/tools"
+	"github.com/ziyan/teanode/internal/llm"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/storage"
 )
@@ -159,5 +161,26 @@ func TestSavedTurnKeepsFileContentsBesideTheMessage(t *testing.T) {
 	}
 	if len(turn.turnContext) != 0 || !strings.Contains(turn.filesAfter[saved.ID].Content, file.Text) {
 		t.Fatal("the file contents did not stay with the message")
+	}
+}
+
+// A background run hands over a picture and no words with it. Providers refuse
+// a request in which a text says nothing.
+func TestAPictureWithoutWordsSendsNoEmptyText(t *testing.T) {
+	t.Parallel()
+	saved := &models.AgentMessage{ID: "first", Role: "user", Content: "Describe the picture."}
+	turn := &AskRun{agent: &Agent{settings: &Settings{}}}
+	picture := llm.ContentPart{Type: "image", MediaType: "image/png", Data: []byte("a picture")}
+	first := turn.savedUserTurn(t.Context(), &AskSettings{Message: saved.Content, Pictures: []llm.ContentPart{picture}}, saved)
+	messages := turn.withTurnFiles([]llm.ChatMessage{first})
+	if len(messages) != 2 || len(messages[1].Parts) != 1 || messages[1].Parts[0].Type != "image" {
+		t.Fatalf("the picture did not follow the message alone: %d messages", len(messages))
+	}
+	body, err := llm.EncodeResponses(&llm.ChatRequest{Model: "example", Messages: messages}, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bytes.Contains(body, []byte(`{"type":"input_text"}`)) || !bytes.Contains(body, []byte("input_image")) {
+		t.Fatalf("the request holds a text without words: %s", body)
 	}
 }

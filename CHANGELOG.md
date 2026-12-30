@@ -6,6 +6,96 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.263.14] - 2026-12-30
+
+### Changed
+
+- Coding: work that waits for a session is shown on that session's row, with what the work is, instead of in a list of its own. The row's menu shows all of it and can take it back. (#1023)
+
+### Fixed
+
+- iPhone: a session's row in Coding is no longer cut off at the largest text size. (#1023)
+
+## [0.263.13] - 2026-12-30
+
+### Fixed
+
+- A message you send after the daily budget is spent stays in the conversation. (#1047)
+
+## [0.263.12] - 2026-12-30
+
+### Fixed
+
+- An answer cut off by a server restart is carried on and finished. (#1046)
+
+## [0.263.11] - 2026-12-30
+
+### Fixed
+
+- If a deferred answer runs out of retries, the agent now asks you to ask again in the conversation. (#1042)
+- You can retry a failed journal request without losing your original writing. (#1042)
+
+## [0.263.10] - 2026-12-30
+
+### Fixed
+
+- Photo preview repair no longer scans the whole library every minute when nothing has changed. (#1045)
+
+## [0.263.9] - 2026-12-30
+
+### Fixed
+
+- Photos without captions can be described without sending an empty text block to the model. (#1037)
+
+## [0.263.8] - 2026-12-30
+
+### Fixed
+
+- Knowledge scans hide credentials in errors and reject continuation cursors containing a credential of eight or more characters. Short account names and numbers no longer block an ordinary page. (#1035)
+
+## [0.263.7] - 2026-12-30
+
+### Fixed
+
+- A photo whose description failed can be asked about again at once. It said for a day that a description was on its way. (#1034)
+
+## [0.263.6] - 2026-12-30
+
+### Fixed
+
+- New photos, and receipts, statements and tax documents that are pictures, are read again. The model provider refused these requests. (#1032)
+
+## [0.263.5] - 2026-12-30
+
+### Changed
+
+- A project's page in Coding shows its sessions right after its status, then ask the lead, what was merged and what is left. The last two are tables, on the web, iPhone and Android. (#1003)
+- Times on that page are relative ("2 hours ago"), with the full date and time in a tooltip on the web. (#1003)
+
+## [0.263.4] - 2026-12-30
+
+### Fixed
+
+- Spending categorization respects the model budget even when a decision model runs first. Bank sync and link repair discard credentials echoed by a provider. (#1022)
+
+## [0.263.3] - 2026-12-30
+
+### Fixed
+
+- On iPhone, answering the last Coding question no longer leaves you on an empty page or makes you go back twice. (#998)
+
+## [0.263.2] - 2026-12-30
+
+### Fixed
+
+- Coding on web and Android shows which day a low account recovers. Android highlights low accounts in orange and gives the empty message field more room while a turn runs. (#996)
+
+## [0.263.1] - 2026-12-30
+
+### Fixed
+
+- Watching a pull or merge request no longer repeats a conflict alert from a single cached result after a push. (#994)
+
 ## [0.263.0] - 2026-12-30
 
 ### Added

@@ -865,8 +865,8 @@ func SummarizeTaxYear(taxYear int, paystubs []*models.FinancePaystub, taxForms [
 	if filingStatus != TaxFilingStatusMarriedFilingJointly {
 		for _, sums := range assumedRecipients {
 			recipient := strings.TrimSpace(sums.recipientName)
-			if recipient == "" && sums.recipientTaxIDMask != "" {
-				recipient = "the taxpayer whose number ends in " + sums.recipientTaxIDMask
+			if recipient == "" && sums.recipientTaxIdMask != "" {
+				recipient = "the taxpayer whose number ends in " + sums.recipientTaxIdMask
 			} else if recipient == "" {
 				recipient = "nobody by name"
 			}

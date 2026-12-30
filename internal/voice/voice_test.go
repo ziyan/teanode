@@ -215,11 +215,11 @@ func TestTheRealtimeAddressFollowsTheProvidersAddress(t *testing.T) {
 		"https://api.openai.com/v1/": "wss://api.openai.com/v1/realtime?intent=transcription",
 		"http://localhost:8080/v1":   "ws://localhost:8080/v1/realtime?intent=transcription",
 	} {
-		if got, err := realtimeURL(base); err != nil || got != want {
+		if got, err := realtimeUrl(base); err != nil || got != want {
 			t.Errorf("%q: %q %v", base, got, err)
 		}
 	}
-	if _, err := realtimeURL("ftp://example.com"); err == nil {
+	if _, err := realtimeUrl("ftp://example.com"); err == nil {
 		t.Error("an address that is not http is refused")
 	}
 }

@@ -3,7 +3,6 @@ package agent_test
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -18,6 +17,7 @@ import (
 	"github.com/ziyan/teanode/internal/llm"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/storage"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // A replacement that cannot be written leaves the fact it was replacing
@@ -246,7 +246,7 @@ type failingTransaction struct {
 
 // errConnectionWentAway is the shape of failure this is standing in for:
 // not a rejected write, but the database going away in the middle of one.
-var errConnectionWentAway = errors.New("the connection went away")
+var errConnectionWentAway = errorprefix.New("agent_test: the connection went away")
 
 func (self *failingTransaction) AddAgentFact(fact *models.AgentFact) (*models.AgentFact, error) {
 	if self.failing == "AddAgentFact" {

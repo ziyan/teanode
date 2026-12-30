@@ -15,6 +15,7 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/llm"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // Lessons from verified work.
@@ -356,7 +357,7 @@ func (self *Agent) readLessons(ctx context.Context, run *Run, conversation *mode
 			filedCount += partFiledCount
 			if err != nil {
 				if len(parts) > 1 {
-					err = fmt.Errorf("part %d of %d: %w", index+1, len(parts), err)
+					err = errorprefix.Errorf("agent: part %d of %d: %w", index+1, len(parts), err)
 				}
 				return filedCount, readCount, err
 			}
@@ -386,7 +387,7 @@ func (self *Agent) readLessonPart(ctx context.Context, run *Run, conversation *m
 	}
 	thinking, err := self.oneShot(ctx, run, title, prompt, models.AgentJobRemember, config.AgentWorkScan)
 	if err != nil {
-		return 0, fmt.Errorf("asking the model: %w", err)
+		return 0, errorprefix.Errorf("agent: asking the model: %w", err)
 	}
 	answer := readModelAnswer[lessonAnswer](thinking.Text, "lessons")
 	if !answer.IsValid {

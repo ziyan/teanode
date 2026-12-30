@@ -9,9 +9,11 @@ import (
 	"strings"
 	"time"
 
+	"github.com/ziyan/teanode/internal/codingteam"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/llm"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // A coding tool's session (Claude Code, Codex) is shown what memory knows
@@ -260,7 +262,7 @@ func (self *Agent) CodingSessionStart(ctx context.Context, found *models.Agent, 
 	}); err != nil {
 		return nil, err
 	}
-	result.TeamText = self.codingTeamRole(ctx, found.ID, request)
+	result.TeamText = self.team.Role(ctx, found.ID, &codingteam.RoleRequest{ComputerName: request.ComputerName, PaneID: request.PaneID, SessionID: request.SessionID, Directory: request.Directory, RemoteURLs: request.RemoteURLs})
 	result.Text = renderCodingStart(result)
 	return result, nil
 }
@@ -334,7 +336,7 @@ func (self *Agent) CodingPromptRecall(ctx context.Context, found *models.Agent, 
 // short answers before a pass begins is that one pass.
 func CaptureCodingSession(tx db.Transaction, agentId, computerName, assistant string) (bool, error) {
 	if !slices.Contains(models.CodingAssistantTypes, assistant) {
-		return false, fmt.Errorf("a coding tool is one of %s, not %q", strings.Join(models.CodingAssistantTypes, ", "), assistant)
+		return false, errorprefix.Errorf("agent: a coding tool is one of %s, not %q", strings.Join(models.CodingAssistantTypes, ", "), assistant)
 	}
 	sources, err := tx.ListAgentSources(agentId)
 	if err != nil {
@@ -439,7 +441,7 @@ func (self *Agent) captureCodingSession(ctx context.Context, agentId, computerNa
 		}
 	}
 	if computerName == "" {
-		return false, fmt.Errorf("which computer? name the one the coding sessions run on")
+		return false, errorprefix.Errorf("agent: which computer? name the one the coding sessions run on")
 	}
 	var isAsked bool
 	err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) (err error) {

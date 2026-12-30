@@ -2,7 +2,6 @@ package dns
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -16,6 +15,7 @@ import (
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 	"github.com/ziyan/teanode/internal/util/mailparse"
 	"github.com/ziyan/teanode/internal/util/safefetch"
 	"github.com/ziyan/teanode/internal/util/security"
@@ -225,7 +225,7 @@ func (self *verifier) resolveDomainRecords(ctx context.Context, configuration *c
 	// mail on a pair of names gets a pair of rows, each ticked on its own.
 	published, resolveErr := []string(nil), error(nil)
 	if _, records, err := self.resolveMx(ctx, domain.Domain); err != nil {
-		recordSet.Error = err.Error()
+		recordSet.Error = errorprefix.ForPerson(err)
 		resolveErr = err
 	} else {
 		published = records
@@ -504,7 +504,7 @@ func (self *verifier) checkBimi(ctx context.Context, domain *models.Domain, dmar
 	// answers — a wrong address, a server that refuses, or a file the
 	// receiver would reject.
 	if err := self.checkPublishedLogo(ctx, domain, published, host); err != nil {
-		record.Blocked = err.Error()
+		record.Blocked = errorprefix.ForPerson(err)
 		return record
 	}
 	record.Verified = true
@@ -520,22 +520,22 @@ func (self *verifier) checkBimi(ctx context.Context, domain *models.Domain, dmar
 // network. Fetching our own file would then fail with "not a public address"
 // and tell the operator their correct record is wrong.
 func (self *verifier) checkPublishedLogo(ctx context.Context, domain *models.Domain, address, host string) error {
-	if fileId := self.ownLogoID(address, host); fileId != "" {
+	if fileId := self.ownLogoId(address, host); fileId != "" {
 		content, err := self.readOwnLogo(ctx, domain, fileId)
 		if err != nil {
 			return err
 		}
 		if _, err := bimi.ValidateLogo(content); err != nil {
-			return fmt.Errorf("the published logo would be refused: %s", err)
+			return errorprefix.Errorf("dns: the published logo would be refused: %s", errorprefix.ForPerson(err))
 		}
 		return nil
 	}
 	return self.fetchPublishedLogo(ctx, address)
 }
 
-// ownLogoID is the file this server serves, when the address is one of ours,
+// ownLogoId is the file this server serves, when the address is one of ours,
 // and empty when it names somebody else's server.
-func (self *verifier) ownLogoID(address, host string) string {
+func (self *verifier) ownLogoId(address, host string) string {
 	// Whichever name the record was written with. A domain that published its
 	// mark under one name and later moved to another still has the old
 	// address in DNS, and reading that file from storage is right for the
@@ -576,14 +576,14 @@ func (self *verifier) readOwnLogo(ctx context.Context, domain *models.Domain, fi
 		return nil, err
 	}
 	if publication == nil || publication.FileID != fileId {
-		return nil, errors.New("the record names a logo this server no longer publishes; copy the value above again")
+		return nil, errorprefix.New("dns: the record names a logo this server no longer publishes; copy the value above again")
 	}
 	if self.settings.PublishedLogo == nil {
-		return nil, errors.New("this server cannot read the logo it publishes")
+		return nil, errorprefix.New("dns: this server cannot read the logo it publishes")
 	}
 	content, err := self.settings.PublishedLogo(ctx, publication.FileID)
 	if err != nil {
-		return nil, fmt.Errorf("the published logo could not be read: %s", err)
+		return nil, errorprefix.Errorf("dns: the published logo could not be read: %s", errorprefix.ForPerson(err))
 	}
 	return content, nil
 }
@@ -597,10 +597,10 @@ func (self *verifier) readOwnLogo(ctx context.Context, domain *models.Domain, fi
 func (self *verifier) fetchPublishedLogo(ctx context.Context, address string) error {
 	target, err := safefetch.ParseTarget(address)
 	if err != nil {
-		return fmt.Errorf("the logo address is not one this will fetch: %s", err)
+		return errorprefix.Errorf("dns: the logo address is not one this will fetch: %s", errorprefix.ForPerson(err))
 	}
 	if target.Scheme != "https" {
-		return errors.New("the logo is published over http; a mark has to be served over https")
+		return errorprefix.New("dns: the logo is published over http; a mark has to be served over https")
 	}
 	timed, cancel := context.WithTimeout(ctx, safefetch.Timeout)
 	defer cancel()
@@ -610,7 +610,7 @@ func (self *verifier) fetchPublishedLogo(ctx context.Context, address string) er
 	}
 	response, err := safefetch.Client().Do(request)
 	if err != nil {
-		return fmt.Errorf("the logo could not be fetched: %s", err)
+		return errorprefix.Errorf("dns: the logo could not be fetched: %s", errorprefix.ForPerson(err))
 	}
 	defer func() {
 		if err := response.Body.Close(); err != nil {
@@ -618,14 +618,14 @@ func (self *verifier) fetchPublishedLogo(ctx context.Context, address string) er
 		}
 	}()
 	if response.StatusCode != http.StatusOK {
-		return fmt.Errorf("the logo address answered %s", response.Status)
+		return errorprefix.Errorf("dns: the logo address answered %s", response.Status)
 	}
 	content, err := io.ReadAll(io.LimitReader(response.Body, bimi.MaximumLogoSize+1))
 	if err != nil {
-		return fmt.Errorf("the logo could not be read: %s", err)
+		return errorprefix.Errorf("dns: the logo could not be read: %s", errorprefix.ForPerson(err))
 	}
 	if _, err := bimi.ValidateLogo(content); err != nil {
-		return fmt.Errorf("the published logo would be refused: %s", err)
+		return errorprefix.Errorf("dns: the published logo would be refused: %s", errorprefix.ForPerson(err))
 	}
 	return nil
 }

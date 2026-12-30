@@ -127,15 +127,15 @@ func runWebFetch(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 	contentType := response.Header.Get("Content-Type")
 	page := string(body)
 	lowered := strings.ToLower(strings.TrimSpace(page))
-	isHTML := strings.Contains(contentType, "html") || strings.HasPrefix(lowered, "<!doctype html") || strings.HasPrefix(lowered, "<html")
+	isHtml := strings.Contains(contentType, "html") || strings.HasPrefix(lowered, "<!doctype html") || strings.HasPrefix(lowered, "<html")
 	result := map[string]any{"status": response.StatusCode, "content_type": contentType, "url": target.String()}
 	if isPageCut {
 		result["size_note"] = fmt.Sprintf("the page is larger than %d MiB; only its first %d MiB was read and the rest was not", webFetchBytes>>20, webFetchBytes>>20)
 	}
 	text := page
-	if isHTML {
+	if isHtml {
 		base := response.Request.URL
-		read := readHTML(page, base)
+		read := readHtml(page, base)
 		if wantsRendering(arguments.Render, read) {
 			switch {
 			case through != "":
@@ -148,7 +148,7 @@ func runWebFetch(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 					if parsed, err := url.Parse(finalAddress); err == nil && parsed.Host != "" {
 						base = parsed
 					}
-					read = readHTML(rendered, base)
+					read = readHtml(rendered, base)
 					result["rendered"] = true
 					if isRenderedCut {
 						result["size_note"] = fmt.Sprintf("the page, once its scripts ran, is larger than %d MiB; only its first %d MiB was read and the rest was not", renderedBytes>>20, renderedBytes>>20)

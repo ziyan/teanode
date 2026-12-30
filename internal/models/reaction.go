@@ -1,10 +1,10 @@
 package models
 
 import (
-	"fmt"
 	"time"
 
 	"github.com/ziyan/teanode/internal/util/emoji"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // AgentReactorKind is who put a reaction on a message of a conversation.
@@ -58,17 +58,17 @@ const (
 // away, which the caller decides before asking.
 func ValidateReactionEmoji(reactionEmoji string) error {
 	if reactionEmoji == "" {
-		return fmt.Errorf("a reaction needs an emoji")
+		return errorprefix.Errorf("models: a reaction needs an emoji")
 	}
 	if len(reactionEmoji) > ReactionEmojiMaximumBytes {
-		return fmt.Errorf("a reaction is at most %d bytes of emoji", ReactionEmojiMaximumBytes)
+		return errorprefix.Errorf("models: a reaction is at most %d bytes of emoji", ReactionEmojiMaximumBytes)
 	}
 	found, err := emoji.Split(reactionEmoji)
 	if err != nil {
-		return fmt.Errorf("a reaction is emoji and nothing else, and %q is not", reactionEmoji)
+		return errorprefix.Errorf("models: a reaction is emoji and nothing else, and %q is not", reactionEmoji)
 	}
 	if len(found) > ReactionEmojiMaximumCount {
-		return fmt.Errorf("a reaction is at most %d emoji, and %q is %d", ReactionEmojiMaximumCount, reactionEmoji, len(found))
+		return errorprefix.Errorf("models: a reaction is at most %d emoji, and %q is %d", ReactionEmojiMaximumCount, reactionEmoji, len(found))
 	}
 	return nil
 }

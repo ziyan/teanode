@@ -10,6 +10,7 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/llm"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // Thinking with something to hand.
@@ -137,16 +138,10 @@ func (self *Agent) thinking(ctx context.Context, run *Run, title, prompt string,
 	return self.thinkingOn(ctx, run, title, prompt, pictures, allow, rounds, kind, work, "", readOnly, readOnlyTools)
 }
 
-// oneShotOn is oneShot on a model named by the caller rather than chosen
-// by a kind of work.
-func (self *Agent) oneShotOn(ctx context.Context, run *Run, title, prompt string, kind models.AgentJobKind, modelName string) (*thought, error) {
-	return self.thinkingOn(ctx, run, title, prompt, nil, noTools, 1, kind, "", modelName, true, nil)
-}
-
 // thinkingOn is thinking, on the model named when one is.
 func (self *Agent) thinkingOn(ctx context.Context, run *Run, title, prompt string, pictures []llm.ContentPart, allow map[string]bool, rounds int, kind models.AgentJobKind, work config.AgentWork, modelName string, readOnly bool, readOnlyTools map[string]bool) (*thought, error) {
 	if self.operations == nil {
-		return nil, fmt.Errorf("no way to act as the person")
+		return nil, errorprefix.Errorf("agent: no way to act as the person")
 	}
 	var conversation *models.AgentConversation
 	if err := run.Database().TransactionContext(ctx, func(tx db.Transaction) error {
@@ -220,9 +215,9 @@ func (self *Agent) thinkingOn(ctx context.Context, run *Run, title, prompt strin
 		// chain where there is one, so that a provider's limit is still
 		// found by the queue.
 		if failureError != nil {
-			return &thought{Conversation: conversation, Usage: turn.Usage()}, fmt.Errorf("the %s turn failed: %w", kind, failureError)
+			return &thought{Conversation: conversation, Usage: turn.Usage()}, errorprefix.Errorf("agent: the %s turn failed: %w", kind, failureError)
 		}
-		return &thought{Conversation: conversation, Usage: turn.Usage()}, fmt.Errorf("the %s turn failed: %s", kind, failure)
+		return &thought{Conversation: conversation, Usage: turn.Usage()}, errorprefix.Errorf("agent: the %s turn failed: %s", kind, failure)
 	}
 	return &thought{Conversation: conversation, Text: strings.TrimSpace(said), Usage: turn.Usage()}, nil
 }

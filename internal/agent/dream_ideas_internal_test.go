@@ -129,7 +129,7 @@ func TestTheIdeaStepLooksOnceADayWhateverTheReadingSpent(t *testing.T) {
 	})
 
 	// A night whose share of the day was gone before it began.
-	spent := &dreamBudget{exhausted: true}
+	spent := spentDreamBudget()
 	worker.dreamIdeas(t.Context(), run, spent)
 	if calls.Load() == 0 {
 		t.Fatal("a spent share does not stop the one look a day")
@@ -162,8 +162,9 @@ func TestTheIdeaStepLooksOnceADayWhateverTheReadingSpent(t *testing.T) {
 	}
 
 	// A provider that will not bill the account stops even this call.
-	refused := &dreamBudget{refused: true}
-	if refused.reserveBeyondAllowance() {
+	refused := &dreamBudget{}
+	refused.Refuse()
+	if refused.ReserveBeyondAllowance() {
 		t.Fatal("a refused provider refuses the look for ideas too")
 	}
 }

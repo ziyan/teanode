@@ -37,11 +37,11 @@ func TestACaptureIsSyncedAndNamedOnceWhenItStops(test *testing.T) {
 		if stopped.RecordingCaptureState != models.RecordingCaptureStopped {
 			test.Fatal("the capture did not stop")
 		}
-		if err := fixture.worker.FinishRecordingCapture(transaction, fixture.userId, source.ID); err != nil {
+		if err := fixture.worker.Recordings().FinishRecordingCapture(transaction, fixture.userId, source.ID); err != nil {
 			test.Fatal(err)
 		}
 		// A second stop report must not queue a second job.
-		if err := fixture.worker.FinishRecordingCapture(transaction, fixture.userId, source.ID); err != nil {
+		if err := fixture.worker.Recordings().FinishRecordingCapture(transaction, fixture.userId, source.ID); err != nil {
 			test.Fatal(err)
 		}
 	})
@@ -80,7 +80,7 @@ func TestTheLastPieceUploadedAfterTheStopSyncsAndNames(test *testing.T) {
 		if _, err := transaction.UpdateRecordingCapture(fixture.userId, source.ID, source.SourceGeneration, models.RecordingCaptureStopped, 10000, nil); err != nil {
 			test.Fatal(err)
 		}
-		if err := fixture.worker.FinishRecordingCapture(transaction, fixture.userId, source.ID); err != nil {
+		if err := fixture.worker.Recordings().FinishRecordingCapture(transaction, fixture.userId, source.ID); err != nil {
 			test.Fatal(err)
 		}
 	})

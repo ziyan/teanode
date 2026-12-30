@@ -7,7 +7,6 @@ package reminder
 
 import (
 	"context"
-	"fmt"
 	"strings"
 	"time"
 
@@ -15,6 +14,7 @@ import (
 	"github.com/ziyan/teanode/internal/agent/tools/operator"
 	"github.com/ziyan/teanode/internal/client"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 func init() {
@@ -93,10 +93,10 @@ func run(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 		return tools.JSONResult(map[string]any{"reminders": result["ListReminders"]})
 	case "add", "edit":
 		if action == "add" && strings.TrimSpace(asked.Title) == "" {
-			return nil, fmt.Errorf("add needs a title")
+			return nil, errorprefix.Errorf("reminder: add needs a title")
 		}
 		if action == "edit" && reminderId == "" {
-			return nil, fmt.Errorf("edit needs reminder_id")
+			return nil, errorprefix.Errorf("reminder: edit needs reminder_id")
 		}
 		variables := map[string]any{"isDueCleared": asked.IsDueCleared}
 		if reminderId != "" {
@@ -117,7 +117,7 @@ func run(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 			} else {
 				at, err := tools.ParseTime(due, tools.Location(current.Owner()), time.Now())
 				if err != nil {
-					return nil, fmt.Errorf("due %q is not a day or a time: %w", due, err)
+					return nil, errorprefix.Errorf("reminder: due %q is not a day or a time: %w", due, err)
 				}
 				variables["dueAt"] = at.Format(time.RFC3339)
 			}
@@ -139,7 +139,7 @@ func run(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 		return answer, nil
 	case "done", "reopen":
 		if reminderId == "" {
-			return nil, fmt.Errorf("%s needs reminder_id", action)
+			return nil, errorprefix.Errorf("reminder: %s needs reminder_id", action)
 		}
 		result, err := operator.Execute(ctx, client.DocumentSetReminderDone, map[string]any{"reminderId": reminderId, "isDone": action == "done"})
 		if err != nil {
@@ -148,14 +148,14 @@ func run(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 		return tools.JSONResult(result["SetReminderDone"])
 	case "remove":
 		if reminderId == "" {
-			return nil, fmt.Errorf("remove needs reminder_id")
+			return nil, errorprefix.Errorf("reminder: remove needs reminder_id")
 		}
 		if _, err := operator.Execute(ctx, client.DocumentDeleteReminder, map[string]any{"reminderId": reminderId}); err != nil {
 			return nil, err
 		}
 		return tools.TextResult("removed the reminder"), nil
 	default:
-		return nil, fmt.Errorf("%q is not list, add, edit, done, reopen or remove", action)
+		return nil, errorprefix.Errorf("reminder: %q is not list, add, edit, done, reopen or remove", action)
 	}
 }
 
@@ -176,5 +176,5 @@ func requireGranted(ctx context.Context) error {
 			}
 		}
 	}
-	return fmt.Errorf("they have not given you their reminders; it is a switch on their agent's page, beside the calendar")
+	return errorprefix.Errorf("reminder: they have not given you their reminders; it is a switch on their agent's page, beside the calendar")
 }

@@ -2,8 +2,9 @@ package client
 
 import (
 	"context"
-	"errors"
 	"time"
+
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // The person's coding sessions as a team: accounts, computers, projects with a
@@ -518,7 +519,7 @@ func ReportCodingProject(ctx context.Context, executor Executor, report *CodingP
 // SendCodingProjectPicture sends the picture a report named.
 func SendCodingProjectPicture(ctx context.Context, connection *Client, reported *CodingProjectReported, name string, content []byte) error {
 	if reported.PictureUpload == nil {
-		return errors.New("the server answered no address for the picture")
+		return errorprefix.New("client: the server answered no address for the picture")
 	}
 	return sendUpload(ctx, connection, reported.PictureUpload, name, "", content)
 }

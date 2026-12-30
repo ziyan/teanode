@@ -6,6 +6,7 @@ import { graphql } from '../api'
 import {
   CODING_TEAM_DOCUMENTS,
   SessionsTable,
+  type CodingAssignment,
   type CodingProject,
   type CodingProjectRead,
   type CodingTeam,
@@ -333,7 +334,7 @@ it('keeps the merged list and its since moment on a return to the project', asyn
   const mergedItem: TeamWorkItem = {
     teamWorkState: 'merged', itemLabel: '#33', itemTitle: 'Finish the gate',
     itemUrl: 'https://git.example.com/garden/33', isChange: true, isDraft: false,
-    hasConflict: false, changeChecksState: '', sessionName: '', computerName: '',
+    hasConflict: false, changeChecksState: '', updatedAt: NOW, mergedAt: NOW, sessionName: '', computerName: '', paneId: '',
   }
   const projectRead: CodingProjectRead = {
     teamProject, sinceAt: NOW, workItems: [mergedItem], workFailures: [],
@@ -356,6 +357,44 @@ it('keeps the merged list and its since moment on a return to the project', asyn
   expect(sent('GetCodingProject')[0]).toEqual({ project: 'return-visit', since: NOW, isKeptWorkEnough: true })
   expect(screen.getByRole('link', { name: '#33' })).toBeTruthy()
   expect(sent('MarkCodingProjectLooked')).toHaveLength(0)
+})
+
+it('lists the project page in the order it is read, with what is merged and left in tables', async () => {
+  const item: TeamWorkItem = {
+    teamWorkState: 'open', itemLabel: '#34', itemTitle: 'Water the beds', itemUrl: 'https://git.example.com/garden/34',
+    isChange: true, isDraft: true, hasConflict: false, changeChecksState: 'failed', updatedAt: NOW, mergedAt: null,
+    sessionName: 'Hedges', computerName: 'maple', paneId: 'w1:p2',
+  }
+  const workItems: TeamWorkItem[] = [
+    { ...item, teamWorkState: 'merged', itemLabel: '#33', itemTitle: 'Finish the gate',
+      itemUrl: 'https://git.example.com/garden/33', isDraft: false, changeChecksState: '', mergedAt: NOW },
+    item,
+    ...Array.from({ length: 9 }, (_, index): TeamWorkItem => ({ ...item, teamWorkState: 'not_started',
+      itemLabel: `#${50 + index}`, itemUrl: `https://git.example.com/garden/${50 + index}`, isDraft: false, changeChecksState: '' })),
+  ]
+  const projectRead: CodingProjectRead = {
+    teamProject, sinceAt: NOW, workItems, workFailures: [], isWorkTruncated: false, metGoalSessionNames: [], answeredPromptCount: 0,
+  }
+  rememberCodingProject('in-order', projectRead, team, true, NOW)
+  execute.mockImplementation(async (document) => {
+    if (document === CODING_TEAM_DOCUMENTS.GetCodingProject) return { GetCodingProject: projectRead } as never
+    if (document === CODING_TEAM_DOCUMENTS.GetCodingTeam) return { GetCodingTeam: team } as never
+    return { MarkCodingProjectLooked: true } as never
+  })
+  open('/coding/projects/in-order')
+  const headings = screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent)
+  const order = ['Sessions', 'Ask the lead', 'Since you last looked', 'What is left']
+  expect(headings.filter((heading) => order.includes(heading ?? ''))).toEqual(order)
+  const merged = screen.getByRole('table', { name: 'Since you last looked' })
+  expect(within(merged).getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual(['Number', 'Title', 'Session', 'Merged'])
+  const left = screen.getByRole('table', { name: 'What is left' })
+  const row = within(left).getByRole('link', { name: '#34' }).closest('tr') as HTMLElement
+  expect(within(row).getByText('Water the beds')).toBeTruthy()
+  expect(within(row).getByRole('link', { name: 'Hedges' })).toBeTruthy()
+  expect(row.querySelector('time')?.getAttribute('dateTime')).toBe(new Date(NOW).toISOString())
+  expect(within(left).queryByRole('link', { name: '#58' })).toBeNull()
+  fireEvent.click(within(left).getByRole('button', { name: 'Show all 9' }))
+  expect(within(left).getByRole('link', { name: '#58' })).toBeTruthy()
 })
 
 it('draws a bar for a session that says how far it is, and none for one that does not', async () => {
@@ -436,4 +475,48 @@ it('retires a session once asked twice, and keeps it open on second thoughts', a
   await waitFor(() => expect(sent('CancelCodingAssignment')).toEqual([{ assignmentId: 'assignment-1' }]))
   drawn.rerender(table(sessionOf({ isLead: true })))
   expect(drawn.queryByRole('button', { name: 'Retire' })).toBeNull()
+})
+
+it('says on a session what it works on next, and takes it back', async () => {
+  const assignment: CodingAssignment = {
+    id: 'assignment-7',
+    computerName: 'maple',
+    paneId: 'w1:p1',
+    paneName: 'garden · 1',
+    taskName: 'Autumn beds',
+    goalText: 'Plant the garlic before the first frost.',
+    instructionText: 'Start with the bed at the wall.',
+    sourcePaneName: '',
+    assignmentStatus: 'waiting_for_idle',
+    failureText: '',
+    createdAt: NOW,
+  }
+  const table = (assignments: CodingAssignment[]) => (
+    <TranslationProvider>
+      <MemoryRouter>
+        <ToastProvider>
+          <SessionsTable
+            sessions={[sessionOf({ sessionName: 'Hedges' }), sessionOf({ paneId: 'w1:p2', sessionName: 'Pond' })]}
+            assignments={assignments}
+            observedAt={NOW}
+            onChanged={() => undefined}
+          />
+        </ToastProvider>
+      </MemoryRouter>
+    </TranslationProvider>
+  )
+  const drawn = render(table([assignment, { ...assignment, id: 'assignment-8', assignmentStatus: 'sent' }]))
+  const line = await drawn.findByText('Next: Plant the garlic before the first frost.')
+  expect(within(line.closest('tr')!).getByText('Hedges')).toBeTruthy()
+  fireEvent.click(drawn.getAllByRole('button', { name: 'Session actions' })[0])
+  fireEvent.click(screen.getByRole('menuitem', { name: 'What is next' }))
+  const dialog = await screen.findByRole('dialog', { name: 'Autumn beds' })
+  expect(within(dialog).getByText('Start with the bed at the wall.')).toBeTruthy()
+  expect(sent('CancelCodingAssignment')).toEqual([])
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Take it back' }))
+  await waitFor(() => expect(sent('CancelCodingAssignment')).toEqual([{ assignmentId: 'assignment-7' }]))
+
+  drawn.rerender(table([{ ...assignment, assignmentStatus: 'failed', failureText: 'The session is gone.' }]))
+  const failure = drawn.getByText('Could not be given: Plant the garlic before the first frost. · The session is gone.')
+  expect(failure.className).toContain('warn')
 })

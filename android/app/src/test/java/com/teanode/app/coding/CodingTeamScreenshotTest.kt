@@ -182,11 +182,27 @@ class CodingTeamScreenshotTest {
         composeRule.photograph("coding-project-work-$name")
         scrollTo("Ask the lead")
         composeRule.photograph("coding-project-lead-$name")
-        scrollTo("On its way")
-        composeRule.photograph("coding-project-on-its-way-$name")
         scrollTo("Sessions")
         composeRule.photograph("coding-project-sessions-$name")
     }
+
+    private fun next(look: Look, name: String, fontScale: Float = 1f) {
+        draw(look, fontScale) { CodingProjectScreen("seedling", {}) }
+        scrollTo("Sessions")
+        composeRule.onNodeWithText("Next: Show when each bed can be harvested, week by week.").performScrollTo()
+        composeRule.photograph("coding-project-next-$name")
+        composeRule.onNodeWithTag("coding-session-actions-laptop/p3").performClick()
+        composeRule.onNodeWithText("What is next").performClick()
+        composeRule.onNodeWithText("Start with the beans, then the squash.").assertExists()
+        composeRule.onNodeWithText("Take it back").assertExists()
+        composeRule.photograph("coding-next-$name")
+    }
+
+    @Test fun `next work light`() = next(Look.Light, "light")
+
+    @Test fun `next work dark`() = next(Look.Dark, "dark")
+
+    @Test fun `next work largest text`() = next(Look.Light, "largest-text-light", 2f)
 
     @Test fun `project light`() = project(Look.Light, "light")
 

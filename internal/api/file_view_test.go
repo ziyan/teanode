@@ -32,7 +32,7 @@ func TestAFileIsShownInPlaceWhenItCanBeLookedAt(t *testing.T) {
 // PDF is served without the sandbox; anything else under that name is a
 // download.
 func TestFileCalledPDFMustContainPDFData(t *testing.T) {
-	if view := ViewOfContent("report.pdf", "application/pdf", []byte("%PDF-1.7\n...")); view.Disposition != "inline" || view.ContentSecurityPolicy != filePolicyPDF {
+	if view := ViewOfContent("report.pdf", "application/pdf", []byte("%PDF-1.7\n...")); view.Disposition != "inline" || view.ContentSecurityPolicy != filePolicyPdf {
 		t.Errorf("a PDF is %+v", view)
 	}
 	if view := ViewOfContent("report.pdf", "application/pdf", []byte("<html><script>alert(1)</script></html>")); view.Disposition != "attachment" || view.ContentType != "application/octet-stream" || view.ContentSecurityPolicy != filePolicySandboxed {

@@ -14,7 +14,8 @@ import (
 	"gorm.io/gorm/clause"
 
 	"github.com/ziyan/teanode/internal/models"
-	"github.com/ziyan/teanode/internal/version"
+	"github.com/ziyan/teanode/internal/util/buildinfo"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // The graph's store: pages addressed by path, facts on them, edges
@@ -364,7 +365,7 @@ func nodeToModel(node *models.AgentNode) (*agentNodeModel, error) {
 		// The build doing the writing, always this one: a row's version
 		// answers "what wrote what is there now", not "what wrote it
 		// first". See migration 0073.
-		Version:   version.Version(),
+		Version:   buildinfo.Version(),
 		CreatedAt: node.CreatedAt, ModifiedAt: node.ModifiedAt,
 	}
 	if node.ParentID != "" {
@@ -429,7 +430,7 @@ func factToModel(fact *models.AgentFact) (*agentFactModel, error) {
 		HappenedPrecision: fact.HappenedPrecision,
 		Confidence:        fact.Confidence, Inferred: fact.Inferred,
 		Evidence: encodedEvidence, Audiences: encodedAudiences,
-		Dormant: fact.Dormant, UsedAt: fact.UsedAt, Version: version.Version(),
+		Dormant: fact.Dormant, UsedAt: fact.UsedAt, Version: buildinfo.Version(),
 		CreatedAt: fact.CreatedAt, ModifiedAt: fact.ModifiedAt,
 	}
 	if fact.SupersededBy != "" {
@@ -639,7 +640,7 @@ func (self *transaction) PutAgentNode(node *models.AgentNode) (*models.AgentNode
 			written.UsedAt = existing.UsedAt
 		}
 	} else {
-		written.ID = newID()
+		written.ID = newId()
 		written.CreatedAt = now
 	}
 	written.ModifiedAt = now
@@ -1085,7 +1086,7 @@ func (self *transaction) AddAgentFact(fact *models.AgentFact) (*models.AgentFact
 		return nil, fmt.Errorf("db: no page %q to put a fact on", fact.NodeID)
 	}
 	created := *fact
-	created.ID = newID()
+	created.ID = newId()
 	created.Number = numbers[0]
 	created.CreatedAt = time.Now().Truncate(time.Microsecond)
 	created.ModifiedAt = created.CreatedAt
@@ -1892,14 +1893,14 @@ func (self *transaction) MergeAgentNodes(agentId, fromPath, intoPath string) (*m
 		return nil, err
 	}
 	if from == nil {
-		return nil, fmt.Errorf("there is no page at %s", fromPath)
+		return nil, errorprefix.Errorf("db: there is no page at %s", fromPath)
 	}
 	into, err := self.GetAgentNode(agentId, intoPath)
 	if err != nil {
 		return nil, err
 	}
 	if into == nil {
-		return nil, fmt.Errorf("there is no page at %s", intoPath)
+		return nil, errorprefix.Errorf("db: there is no page at %s", intoPath)
 	}
 	if from.ID == into.ID {
 		return into, nil

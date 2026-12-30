@@ -21,6 +21,7 @@ import (
 	"github.com/ziyan/teanode/internal/db/dbtest"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/passwords"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 	"github.com/ziyan/teanode/internal/util/secretbox"
 )
 
@@ -202,7 +203,7 @@ type fakeTab struct {
 	fillAnswer string
 	// tabID is the number of the tab the actions go to, as the server last
 	// heard it.
-	tabID    string
+	tabId    string
 	filled   devtools.FilledValues
 	requests tools.RequestLedger
 
@@ -223,7 +224,7 @@ func (self *fakeTab) Ask(_ context.Context, action string, arguments any) (json.
 		self.asked = append(self.asked, askedOfTab{action: action, arguments: string(encoded)})
 	}()
 	if self.failure != "" {
-		return nil, fmt.Errorf("the person's browser refused: %s", self.failure)
+		return nil, errorprefix.Errorf("browser: the person's browser refused: %s", self.failure)
 	}
 	if self.answer != "" && action != "fill_login" && action != "fill_one_time_code" {
 		return json.RawMessage(self.answer), nil
@@ -240,8 +241,8 @@ func (self *fakeTab) IsTakenOver() bool              { return self.isTakenOver }
 func (self *fakeTab) IsWatchable() bool              { return true }
 func (self *fakeTab) Filled() *devtools.FilledValues { return &self.filled }
 func (self *fakeTab) CanFillPasswords() bool         { return self.canFillPasswords }
-func (self *fakeTab) CurrentTabID() string           { return self.tabID }
-func (self *fakeTab) NoteCurrentTab(tab string)      { self.tabID = tab }
+func (self *fakeTab) CurrentTabID() string           { return self.tabId }
+func (self *fakeTab) NoteCurrentTab(tab string)      { self.tabId = tab }
 func (self *fakeTab) ServerHost() string             { return "" }
 func (self *fakeTab) ListedTabs() []tools.TabAddress { return nil }
 func (self *fakeTab) WatchedRequests() *tools.RequestLedger {
@@ -292,7 +293,7 @@ func (self *signInRun) Configuration() *config.Configuration {
 }
 func (self *signInRun) BrowserPage(context.Context) (*devtools.Context, error) {
 	if self.page == nil {
-		return nil, fmt.Errorf("no headless browser in this test")
+		return nil, errorprefix.Errorf("browser: no headless browser in this test")
 	}
 	return self.page, nil
 }
@@ -316,10 +317,11 @@ type fakeChrome struct {
 	// evaluated is what a script of the model's evaluates to, when set.
 	evaluated any
 
-	mutex      sync.Mutex
-	commands   []chromeCommand
-	socket     *websocket.Conn
-	writeMutex sync.Mutex
+	mutex        sync.Mutex
+	commands     []chromeCommand
+	commandAdded chan struct{}
+	socket       *websocket.Conn
+	writeMutex   sync.Mutex
 }
 
 type chromeCommand struct {
@@ -431,6 +433,10 @@ func (self *fakeChrome) pageOf(test *testing.T) *devtools.Context {
 				self.mutex.Lock()
 				defer self.mutex.Unlock()
 				self.commands = append(self.commands, chromeCommand{method: incoming.Method, parameters: string(incoming.Parameters)})
+				select {
+				case self.commandAdded <- struct{}{}:
+				default:
+				}
 				address = self.address
 				loader, failFrameTree = self.loader, self.failFrameTree
 				if loader == "" {
@@ -489,7 +495,7 @@ func (self *fakeChrome) pageOf(test *testing.T) *devtools.Context {
 
 func (self *world) headlessRun(test *testing.T, address string) (*signInRun, *fakeChrome) {
 	test.Helper()
-	chrome := &fakeChrome{address: address}
+	chrome := &fakeChrome{address: address, commandAdded: make(chan struct{}, 1)}
 	return &signInRun{database: self.database, owner: self.ada, surface: "web", page: chrome.pageOf(test)}, chrome
 }
 
@@ -911,9 +917,13 @@ func TestPasskeySignInSetsUpAVirtualAuthenticatorForTheRelyingParty(test *testin
 	// page's own does.
 	chrome.emit("Page.frameNavigated", `{"frame":{"id":"inner","parentId":"main"}}`)
 	chrome.emit("Page.frameNavigated", `{"frame":{"id":"main"}}`)
-	deadline := time.Now().Add(5 * time.Second)
-	for len(chrome.sent("WebAuthn.removeVirtualAuthenticator")) == 0 && time.Now().Before(deadline) {
-		time.Sleep(10 * time.Millisecond)
+	deadline := time.After(5 * time.Second)
+	for len(chrome.sent("WebAuthn.removeVirtualAuthenticator")) == 0 {
+		select {
+		case <-chrome.commandAdded:
+		case <-deadline:
+			test.Fatal("the virtual authenticator was not removed")
+		}
 	}
 	removed := chrome.sent("WebAuthn.removeVirtualAuthenticator")
 	if len(removed) != 1 || !strings.Contains(removed[0], "authenticator-1") || run.page.HasPasskey() {
@@ -968,7 +978,7 @@ func TestSignInActionsAreWritesInTheToolDefinition(test *testing.T) {
 func TestAFilledTabRefusesScriptsUntilItCommitsANewDocument(test *testing.T) {
 	found := newWorld(test)
 	run := found.tabRun(shopAddress)
-	run.tab.tabID = "7"
+	run.tab.tabId = "7"
 	run.tab.fillAnswer = `{"isFilled":true,"tab":7,"documentId":"doc-1","commitCount":3}`
 	run.tab.answer = `{"result":"fine"}`
 	evaluate := `{"action":"evaluate","expression":"1+1"}`

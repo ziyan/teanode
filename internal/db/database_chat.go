@@ -352,7 +352,7 @@ func (self *transaction) EnsureChatConversation(agentId, chatId string) (*models
 	}
 	now := time.Now()
 	model := &agentConversationModel{
-		ID: newID(), CreatedAt: now, ModifiedAt: now, AgentID: agentId,
+		ID: newId(), CreatedAt: now, ModifiedAt: now, AgentID: agentId,
 		Kind: string(models.AgentConversationChat), LastAt: now, ChatID: &chatId,
 	}
 	// One per agent per chat: the unique key settles two at once.
@@ -614,7 +614,7 @@ func (self *transaction) OpenDirectChat(userId, otherUserId string) (*models.Cha
 	now := time.Now()
 	key := models.ChatDirectKey(userId, otherUserId)
 	model := &chatModel{
-		ID: newID(), CreatedAt: now, ModifiedAt: now, ChatKind: string(models.ChatKindDirect),
+		ID: newId(), CreatedAt: now, ModifiedAt: now, ChatKind: string(models.ChatKindDirect),
 		CreatedByUserID: &userId, DirectKey: &key,
 	}
 	for _, id := range []string{userId, otherUserId} {
@@ -651,7 +651,7 @@ func (self *transaction) CreateGroupChat(creatorUserId, title string, memberUser
 	if err := models.ValidateChatTitle(title); err != nil {
 		return nil, err
 	}
-	now := time.Now()
+	now := self.messageTime()
 	peopleCount := 1
 	for _, userId := range uniqueStrings(memberUserIds) {
 		if userId != creatorUserId {
@@ -671,7 +671,7 @@ func (self *transaction) CreateGroupChat(creatorUserId, title string, memberUser
 		return nil, limitReached("you have started %d group chats in the last day, the most one person starts; try again tomorrow", models.GroupChatsMadePerDayMost)
 	}
 	model := &chatModel{
-		ID: newID(), CreatedAt: now, ModifiedAt: now, ChatKind: string(models.ChatKindGroup),
+		ID: newId(), CreatedAt: now, ModifiedAt: now, ChatKind: string(models.ChatKindGroup),
 		Title: stringPointer(title), CreatedByUserID: &creatorUserId,
 	}
 	if err := self.tx.Create(model).Error; err != nil {
@@ -720,7 +720,7 @@ func (self *transaction) AddChatMembers(chatId string, userIds []string) (*model
 	if _, err := self.lockedGroupChat(chatId); err != nil {
 		return nil, err
 	}
-	now := time.Now()
+	now := self.messageTime()
 	var currentUserIds []string
 	if err := self.tx.Model(&chatMemberModel{}).Where(`"chat_id" = ? AND "removed_at" IS NULL AND "user_id" IS NOT NULL`, chatId).Pluck("user_id", &currentUserIds).Error; err != nil {
 		return nil, err
@@ -754,7 +754,7 @@ func (self *transaction) RemoveChatMember(chatId, userId string) (*models.Chat, 
 	if len(rows) == 0 {
 		return nil, ErrNotFound
 	}
-	isDeleted, err := leaveChatRows(self.tx, chatId, userId, time.Now())
+	isDeleted, err := leaveChatRows(self.tx, chatId, userId, self.messageTime())
 	if err != nil || isDeleted {
 		return nil, err
 	}
@@ -827,7 +827,7 @@ func (self *transaction) ensureCircleChat(circleId string) (string, error) {
 	}
 	now := time.Now()
 	model := &chatModel{
-		ID: newID(), CreatedAt: now, ModifiedAt: now, ChatKind: string(models.ChatKindGroup),
+		ID: newId(), CreatedAt: now, ModifiedAt: now, ChatKind: string(models.ChatKindGroup),
 		Title: stringPointer(circle.Name), CircleID: &circleId, CreatedByUserID: circle.CreatedByUserID,
 	}
 	if err := self.tx.Create(model).Error; err != nil {
@@ -855,7 +855,7 @@ func (self *transaction) joinCircleChat(circleId, userId string, memberRole mode
 	if err != nil {
 		return err
 	}
-	return self.joinChat(chatId, userId, memberRole, time.Now())
+	return self.joinChat(chatId, userId, memberRole, self.messageTime())
 }
 
 // syncCircleChatRoles gives the members of a circle's chat the roles they
@@ -1124,7 +1124,7 @@ func encodeChatAttachments(attachments []models.AgentAttachment) ([]byte, error)
 			AudioDurationMS: attachment.AudioDurationMS, AudioWaveform: attachment.AudioWaveform,
 		})
 	}
-	return encodeJSON(kept)
+	return encodeJson(kept)
 }
 
 func chatMessageFromModel(model *chatMessageModel) (*models.ChatMessage, error) {
@@ -1143,10 +1143,10 @@ func chatMessageFromModel(model *chatMessageModel) (*models.ChatMessage, error) 
 		EditedAt:         localTime(model.EditedAt),
 		DeletedAt:        localTime(model.DeletedAt),
 	}
-	if err := decodeJSON(model.Attachments, &message.Attachments); err != nil {
+	if err := decodeJson(model.Attachments, &message.Attachments); err != nil {
 		return nil, fmt.Errorf("db: cannot read the attachments of chat message %q: %w", model.ID, err)
 	}
-	if err := decodeJSON(model.MentionedUserIDs, &message.MentionedUserIDs); err != nil {
+	if err := decodeJson(model.MentionedUserIDs, &message.MentionedUserIDs); err != nil {
 		return nil, fmt.Errorf("db: cannot read whom chat message %q mentions: %w", model.ID, err)
 	}
 	if len(message.MentionedUserIDs) == 0 {
@@ -1183,7 +1183,7 @@ func (self *transaction) AppendChatMessage(message *models.ChatMessage) (*models
 	if err != nil {
 		return nil, err
 	}
-	now := time.Now()
+	now := self.messageTime()
 	authorKind := models.ChatAuthorPerson
 	if message.AuthorAgentID != "" {
 		authorKind = models.ChatAuthorAgent
@@ -1205,7 +1205,7 @@ func (self *transaction) AppendChatMessage(message *models.ChatMessage) (*models
 		authorOwnerName = truncateRunes(ownerName, 100)
 	}
 	model := &chatMessageModel{
-		ID: newID(), ChatID: message.ChatID, CreatedAt: now,
+		ID: newId(), ChatID: message.ChatID, CreatedAt: now,
 		AuthorUserID: stringPointer(message.AuthorUserID), AuthorMemberName: truncateRunes(message.AuthorName, 100),
 		AuthorOwnerName: authorOwnerName,
 		AuthorKind:      string(authorKind),

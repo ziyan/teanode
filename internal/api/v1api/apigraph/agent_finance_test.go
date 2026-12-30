@@ -18,6 +18,7 @@ import (
 	"github.com/ziyan/teanode/internal/finance"
 	"github.com/ziyan/teanode/internal/finance/rates"
 	"github.com/ziyan/teanode/internal/models"
+	financemodel "github.com/ziyan/teanode/internal/models/finance"
 	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
@@ -310,7 +311,7 @@ func TestFinanceDataIsTheCallersOwn(test *testing.T) {
 		}
 		categories, err := tx.ListSpendingCategories(fixture.ownerAgent.ID)
 		// The defaults, the person's own and the transfer category.
-		if err != nil || len(categories) != len(finance.DefaultSpendingCategoryNames)+2 {
+		if err != nil || len(categories) != len(financemodel.DefaultSpendingCategoryNames)+2 {
 			test.Errorf("the default spending categories were not made: %d %v", len(categories), err)
 		}
 	})

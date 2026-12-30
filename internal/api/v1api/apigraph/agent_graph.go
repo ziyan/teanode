@@ -1733,7 +1733,7 @@ func (self *graph) SearchAgentDocuments(ctx context.Context, arguments SearchAge
 		meaning = worker.KnowledgeMeaning(found.ID)
 	}
 	result, err := indexed.Search(ctx, tx, meaning, found.ID, indexed.Query{
-		Words: arguments.Query, SourceIds: sourceIds, Limit: arguments.First, Offset: arguments.Offset,
+		Words: arguments.Query, SourceIDs: sourceIds, Limit: arguments.First, Offset: arguments.Offset,
 		Directory: arguments.Directory, ComputerName: arguments.ComputerName,
 	})
 	if errors.Is(err, indexed.ErrNoSourceHoldsDirectory) {

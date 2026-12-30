@@ -41,6 +41,11 @@ func (self *recordingReconciliationTransaction) ReconcileRecordingReferenceInval
 	return nil
 }
 
+// Another instance holds the storage sample lock.
+func (self *recordingReconciliationTransaction) TryAdvisoryLock(int64) (bool, error) {
+	return false, nil
+}
+
 // The voice message sweep runs with the agent off too; there is none here.
 func (self *recordingReconciliationTransaction) FailStaleVoiceMessages(before time.Time) ([]*models.ChatMessage, error) {
 	return nil, nil
@@ -55,9 +60,12 @@ func TestRecordingReferenceReconciliationContinuesWithAgentDisabled(test *testin
 	configuration := config.Default()
 	configuration.Agent.Enabled = false
 	database := &recordingReconciliationDatabase{}
-	worker := &Agent{settings: &Settings{Database: database, Configuration: func() *config.Configuration { return configuration }}}
+	worker := New(&Settings{Database: database, Configuration: func() *config.Configuration { return configuration }})
+	defer worker.Stop()
 	now := time.Now()
 	for _, tickTime := range []time.Time{now, now.Add(5 * time.Second), now.Add(time.Minute)} {
+		// Skip place naming in this fixture.
+		worker.lastPlaceNaming = tickTime
 		if err := worker.TickAt(test.Context(), tickTime); err != nil {
 			test.Fatal(err)
 		}

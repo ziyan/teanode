@@ -15,6 +15,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/agent"
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/codingteam"
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
@@ -34,7 +35,7 @@ func (self *graph) agentAttachmentUploadView(response http.ResponseWriter, reque
 	attachmentId := mux.Vars(request)["attachmentId"]
 	worker := self.agentWorker()
 	if worker == nil || !worker.UploadAllowed(attachmentId, request.URL.Query().Get("upload")) {
-		writeJSON(response, http.StatusNotFound, map[string]string{"error": "the upload address is not good, or no longer"})
+		writeJson(response, http.StatusNotFound, map[string]string{"error": "the upload address is not good, or no longer"})
 		return
 	}
 	attachment, ok := self.agentAttachmentRow(response, attachmentId)
@@ -42,13 +43,13 @@ func (self *graph) agentAttachmentUploadView(response http.ResponseWriter, reque
 		return
 	}
 	if attachment == nil {
-		writeJSON(response, http.StatusNotFound, map[string]string{"error": "no such file"})
+		writeJson(response, http.StatusNotFound, map[string]string{"error": "no such file"})
 		return
 	}
 	isForFeed := attachment.MessageID == models.AttachmentMessageUploadFeed
 	isForCodingProject := attachment.MessageID == models.AttachmentMessageUploadCodingProject
 	if !models.IsAttachmentWaitingForUpload(attachment.MessageID) {
-		writeJSON(response, http.StatusConflict, map[string]string{"error": "the file was uploaded already"})
+		writeJson(response, http.StatusConflict, map[string]string{"error": "the file was uploaded already"})
 		return
 	}
 	limit := int64(config.MaxSentFileBytes)
@@ -56,14 +57,14 @@ func (self *graph) agentAttachmentUploadView(response http.ResponseWriter, reque
 	if err != nil {
 		var tooLarge *http.MaxBytesError
 		if errors.As(err, &tooLarge) {
-			writeJSON(response, http.StatusRequestEntityTooLarge, map[string]string{"error": fmt.Sprintf("the file is more than %d bytes", limit)})
+			writeJson(response, http.StatusRequestEntityTooLarge, map[string]string{"error": fmt.Sprintf("the file is more than %d bytes", limit)})
 			return
 		}
-		writeJSON(response, http.StatusBadRequest, map[string]string{"error": "the file could not be read"})
+		writeJson(response, http.StatusBadRequest, map[string]string{"error": "the file could not be read"})
 		return
 	}
 	if len(content) == 0 {
-		writeJSON(response, http.StatusBadRequest, map[string]string{"error": "the file is empty"})
+		writeJson(response, http.StatusBadRequest, map[string]string{"error": "the file is empty"})
 		return
 	}
 	// The type the program named when it asked for the address, unless it
@@ -78,7 +79,7 @@ func (self *graph) agentAttachmentUploadView(response http.ResponseWriter, reque
 		// A report gives only a filename. Verify the bytes before replacing the previous picture.
 		contentType = http.DetectContentType(content)
 		if _, err := photopicture.Decode(content); err != nil || !isShownPicture(contentType) {
-			writeJSON(response, http.StatusUnsupportedMediaType, map[string]string{"error": "the picture of a project is a PNG, JPEG, WebP or GIF"})
+			writeJson(response, http.StatusUnsupportedMediaType, map[string]string{"error": "the picture of a project is a PNG, JPEG, WebP or GIF"})
 			return
 		}
 	}
@@ -87,26 +88,26 @@ func (self *graph) agentAttachmentUploadView(response http.ResponseWriter, reque
 	// without them is a file nobody can open.
 	if err := self.storage.PutFile(ctx, attachment.ID, content); err != nil {
 		log.Errorf("storing the upload of file %q failed: %s", attachment.ID, err)
-		writeJSON(response, http.StatusInternalServerError, map[string]string{"error": "the file could not be stored"})
+		writeJson(response, http.StatusInternalServerError, map[string]string{"error": "the file could not be stored"})
 		return
 	}
 	var isFinished bool
 	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
 		isFinished, err = tx.FinishAgentAttachmentUpload(attachment.ID, contentType, int64(len(content)))
 		if err == nil && isFinished && isForCodingProject {
-			err = agent.FinishCodingProjectPicture(tx, attachment.AgentID, attachment.ID)
+			err = codingteam.FinishCodingProjectPicture(tx, attachment.AgentID, attachment.ID)
 		}
 		return err
 	}); err != nil {
-		writeJSON(response, http.StatusInternalServerError, map[string]string{"error": "the file could not be stored"})
+		writeJson(response, http.StatusInternalServerError, map[string]string{"error": "the file could not be stored"})
 		return
 	}
 	if !isFinished {
-		writeJSON(response, http.StatusConflict, map[string]string{"error": "the file was uploaded already"})
+		writeJson(response, http.StatusConflict, map[string]string{"error": "the file was uploaded already"})
 		return
 	}
 	if isForCodingProject {
-		writeJSON(response, http.StatusOK, map[string]any{
+		writeJson(response, http.StatusOK, map[string]any{
 			"attachmentId": attachment.ID, "name": attachment.Name, "contentType": contentType, "size": len(content), "sentTo": "the coding project",
 		})
 		return
@@ -121,10 +122,10 @@ func (self *graph) agentAttachmentUploadView(response http.ResponseWriter, reque
 			}); err != nil {
 				log.Errorf("reopening the upload of file %q failed: %s", attachment.ID, err)
 			}
-			writeJSON(response, http.StatusInternalServerError, map[string]string{"error": "the file could not be posted to the feed; send it again"})
+			writeJson(response, http.StatusInternalServerError, map[string]string{"error": "the file could not be posted to the feed; send it again"})
 			return
 		}
-		writeJSON(response, http.StatusOK, map[string]any{
+		writeJson(response, http.StatusOK, map[string]any{
 			"attachmentId": attachment.ID, "name": attachment.Name, "contentType": contentType, "size": len(content),
 			"sentTo": "a card of the person's feed", "feedItemId": item.ID,
 		})
@@ -132,10 +133,10 @@ func (self *graph) agentAttachmentUploadView(response http.ResponseWriter, reque
 	}
 	if err := worker.SendFileToMainChat(ctx, attachment.AgentID, attachment.ID, attachment.Caption, attachment.SentBy); err != nil {
 		log.Errorf("posting file %q to the main chat failed: %s", attachment.ID, err)
-		writeJSON(response, http.StatusInternalServerError, map[string]string{"error": "the file was kept, and could not be posted to the main chat yet"})
+		writeJson(response, http.StatusInternalServerError, map[string]string{"error": "the file was kept, and could not be posted to the main chat yet"})
 		return
 	}
-	writeJSON(response, http.StatusOK, map[string]any{
+	writeJson(response, http.StatusOK, map[string]any{
 		"attachmentId": attachment.ID, "name": attachment.Name, "contentType": contentType, "size": len(content),
 		"sentTo": "the person's main chat",
 	})

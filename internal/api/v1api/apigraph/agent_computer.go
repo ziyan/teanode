@@ -125,22 +125,22 @@ func (self *graph) computerView(response http.ResponseWriter, request *http.Requ
 			return
 		}
 		var message struct {
-			Type        string          `json:"type"`
-			Protocol    int             `json:"protocol"`
-			Token       string          `json:"token"`
-			Name        string          `json:"name"`
-			System      string          `json:"system"`
-			Home        string          `json:"home"`
-			Description string          `json:"description"`
-			ID          int64           `json:"id"`
-			OK          bool            `json:"ok"`
-			Data        json.RawMessage `json:"data"`
-			Error       string          `json:"error"`
-			Session     string          `json:"session"`
-			Event       string          `json:"event"`
-			Stream      string          `json:"stream"`
-			Code        int             `json:"code"`
-			Features    []string        `json:"features"`
+			Type         string          `json:"type"`
+			Protocol     int             `json:"protocol"`
+			Token        string          `json:"token"`
+			Name         string          `json:"name"`
+			System       string          `json:"system"`
+			Home         string          `json:"home"`
+			Description  string          `json:"description"`
+			ID           int64           `json:"id"`
+			IsSuccessful bool            `json:"ok"`
+			Data         json.RawMessage `json:"data"`
+			Error        string          `json:"error"`
+			Session      string          `json:"session"`
+			Event        string          `json:"event"`
+			Stream       string          `json:"stream"`
+			Code         int             `json:"code"`
+			Features     []string        `json:"features"`
 		}
 		if err := json.Unmarshal(data, &message); err != nil {
 			continue
@@ -187,7 +187,7 @@ func (self *graph) computerView(response http.ResponseWriter, request *http.Requ
 			_ = socket.Send(pong)
 		case "result":
 			if attached {
-				worker.ComputerAnswered(found.ID, socket, message.ID, message.OK, message.Data, message.Error)
+				worker.ComputerAnswered(found.ID, socket, message.ID, message.IsSuccessful, message.Data, message.Error)
 			}
 		case "session":
 			// A session speaks without being asked, so this carries no

@@ -10,6 +10,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/client"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // NewUserCommand builds "teanode user", for the accounts that administer this
@@ -115,7 +116,7 @@ func NewUserCommand() *cli.Command {
 					},
 				},
 			},
-			newUserAIConsentCommand(),
+			newUserAiConsentCommand(),
 			{
 				Name:      "delete",
 				Aliases:   []string{"remove"},
@@ -189,7 +190,7 @@ func runUserCreate(ctx context.Context, command *cli.Command) error {
 	for _, circleId := range command.StringSlice("circle") {
 		circle, err := client.AddCircleMember(ctx, connection, circleId, username, string(models.MemberRoleMember))
 		if err != nil {
-			refused = append(refused, fmt.Sprintf("circle %s: %s (try: teanode circle add %s %s)", circleId, err, circleId, username))
+			refused = append(refused, fmt.Sprintf("circle %s: %s (try: teanode circle add %s %s)", circleId, errorprefix.ForPerson(err), circleId, username))
 			continue
 		}
 		fmt.Printf("put %s in %s\n", username, circleDescription(circle))

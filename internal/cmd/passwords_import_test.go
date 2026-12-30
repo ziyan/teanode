@@ -346,9 +346,9 @@ func TestPasswordsImportPassCallsGPGAfterTwoDashes(test *testing.T) {
 	if err := os.WriteFile(program, []byte(script), 0o700); err != nil {
 		test.Fatal(err)
 	}
-	original := passwordsGPGProgram
-	passwordsGPGProgram = program
-	test.Cleanup(func() { passwordsGPGProgram = original })
+	original := passwordsGpgProgram
+	passwordsGpgProgram = program
+	test.Cleanup(func() { passwordsGpgProgram = original })
 
 	// A relative store named like an option, with one entry in it.
 	workingDirectory := test.TempDir()

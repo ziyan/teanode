@@ -15,7 +15,8 @@ import {
   type TeamSession,
   type SuggestedProject,
 } from './codingTeam'
-import { formatTime, Loading } from './common'
+import { Loading } from './common'
+import { RelativeTime } from './relativeTime'
 import { ConfirmDialog, FormDialog } from './dialog'
 import { codingAgentName } from './herdrSessions'
 import { IconButton } from './iconButton'
@@ -584,7 +585,8 @@ export function CodingPromptsDialog({ project, onClose }: { project: CodingProje
               {data.prompts.map((prompt, index) => (
                 <li key={`${prompt.createdAt}/${index}`}>
                   <span className="muted">
-                    {[formatTime(prompt.createdAt), prompt.paneName, prompt.computerName].filter(Boolean).join(' · ')}
+                    <RelativeTime value={prompt.createdAt} />
+                    {[prompt.paneName, prompt.computerName].filter(Boolean).map((text) => ` · ${text}`).join('')}
                   </span>
                   <pre>{prompt.promptText}</pre>
                 </li>

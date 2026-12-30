@@ -20,6 +20,7 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/mcp"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 	"github.com/ziyan/teanode/internal/version"
 )
 
@@ -164,7 +165,7 @@ func (self *Agent) transportFor(ctx context.Context, server *config.AgentMCPServ
 		// this one cannot.
 		through, err := self.attachedNamed(agentId, computerName)
 		if err != nil {
-			return nil, fmt.Errorf("the server %q goes through the computer %q: %w", server.Name, computerName, err)
+			return nil, errorprefix.Errorf("agent: the server %q goes through the computer %q: %w", server.Name, computerName, err)
 		}
 		settings.Client = computertools.HTTPClient(through)
 	}
@@ -184,11 +185,11 @@ func (self *Agent) computerForServer(agentId, serverName, computerName string) (
 	computers := self.computersFor(agentId)
 	switch len(computers) {
 	case 0:
-		return nil, fmt.Errorf("the server %q runs on the person's computer, and none is attached", serverName)
+		return nil, errorprefix.Errorf("agent: the server %q runs on the person's computer, and none is attached", serverName)
 	case 1:
 		return computers[0], nil
 	}
-	return nil, fmt.Errorf("the server %q runs on the person's computer, and several are attached; set its reach on the Connections tab", serverName)
+	return nil, errorprefix.Errorf("agent: the server %q runs on the person's computer, and several are attached; set its reach on the Connections tab", serverName)
 }
 
 // ForwardAuthorization asks the person's attached computer to listen on its
@@ -204,27 +205,27 @@ func (self *Agent) ForwardAuthorization(ctx context.Context, agentId string, ser
 	if computerName != "" {
 		found, err := self.attachedNamed(agentId, computerName)
 		if err != nil {
-			return "", fmt.Errorf("your computer %s is not attached; start teanode computer there", computerName)
+			return "", errorprefix.Errorf("agent: your computer %s is not attached; start teanode computer there", computerName)
 		}
 		on = found
 	} else if named := self.reachOf(ctx, agentId, models.AgentReachServer, server.Name); named != "" {
 		found, err := self.attachedNamed(agentId, named)
 		if err != nil {
-			return "", fmt.Errorf("%s is authorized on your computer %s, which is not attached; start teanode computer there", server.Name, named)
+			return "", errorprefix.Errorf("agent: %s is authorized on your computer %s, which is not attached; start teanode computer there", server.Name, named)
 		}
 		on = found
 	} else {
 		switch len(computers) {
 		case 0:
-			return "", fmt.Errorf("%s is authorized on your own computer, and none is attached; start teanode computer on the one with your browser", server.Name)
+			return "", errorprefix.Errorf("agent: %s is authorized on your own computer, and none is attached; start teanode computer on the one with your browser", server.Name)
 		case 1:
 			on = computers[0]
 		default:
-			return "", fmt.Errorf("%s is authorized on your own computer, and several are attached; choose the one you are signing in on", server.Name)
+			return "", errorprefix.Errorf("agent: %s is authorized on your own computer, and several are attached; choose the one you are signing in on", server.Name)
 		}
 	}
 	if !slices.Contains(on.features, computer.FeatureAuthorizationForward) {
-		return "", fmt.Errorf("teanode computer on %s is too old to bring an authorization back; update it and start it again", on.name)
+		return "", errorprefix.Errorf("agent: teanode computer on %s is too old to bring an authorization back; update it and start it again", on.name)
 	}
 	answer, err := on.Ask(ctx, "authorization_forward", computer.AuthorizationForwardArguments{ForwardURL: forwardUrl}, 30*time.Second)
 	if err != nil {
@@ -232,14 +233,14 @@ func (self *Agent) ForwardAuthorization(ctx context.Context, agentId string, ser
 	}
 	var result computer.AuthorizationForwardResult
 	if err := json.Unmarshal(answer, &result); err != nil {
-		return "", fmt.Errorf("the computer %s answered with something that is not an address: %w", on.name, err)
+		return "", errorprefix.Errorf("agent: the computer %s answered with something that is not an address: %w", on.name, err)
 	}
 	// The address goes to the service as the place to send a person's
 	// authorization, so it has to be the loopback address this was for and
 	// nothing else the computer might have said.
 	parsed, err := url.Parse(result.RedirectURL)
 	if err != nil || parsed.Scheme != "http" || !api.IsLoopbackHost(parsed.Hostname()) {
-		return "", fmt.Errorf("the computer %s answered with %q, which is not a loopback address", on.name, result.RedirectURL)
+		return "", errorprefix.Errorf("agent: the computer %s answered with %q, which is not a loopback address", on.name, result.RedirectURL)
 	}
 	return result.RedirectURL, nil
 }
@@ -252,7 +253,7 @@ func (self *Agent) attachedNamed(agentId, name string) (*attachedComputer, error
 			return computer, nil
 		}
 	}
-	return nil, fmt.Errorf("the computer %q is not attached", name)
+	return nil, errorprefix.Errorf("agent: the computer %q is not attached", name)
 }
 
 // personCredential is the person's own credential for a server, opened.
@@ -265,7 +266,7 @@ func (self *Agent) personCredential(ctx context.Context, agentId, serverName str
 		return "", err
 	}
 	if connection == nil || connection.Status != models.ConnectionConnected {
-		return "", fmt.Errorf("the person has not connected %s", serverName)
+		return "", errorprefix.Errorf("agent: the person has not connected %s", serverName)
 	}
 	return self.OpenSecret(connection.Credential)
 }
@@ -281,7 +282,7 @@ func (self *Agent) personToken(ctx context.Context, agentId string, server *conf
 		return "", err
 	}
 	if connection == nil || connection.Status != models.ConnectionConnected {
-		return "", fmt.Errorf("the person has not connected %s", server.Name)
+		return "", errorprefix.Errorf("agent: the person has not connected %s", server.Name)
 	}
 	opened, err := self.OpenSecret(connection.Tokens)
 	if err != nil {
@@ -289,7 +290,7 @@ func (self *Agent) personToken(ctx context.Context, agentId string, server *conf
 	}
 	var tokens mcp.Tokens
 	if err := json.Unmarshal([]byte(opened), &tokens); err != nil {
-		return "", fmt.Errorf("the stored tokens are unreadable: %w", err)
+		return "", errorprefix.Errorf("agent: the stored tokens are unreadable: %w", err)
 	}
 	if !tokens.Expired(time.Now()) {
 		return tokens.AccessToken, nil
@@ -311,7 +312,7 @@ func (self *Agent) refreshPersonToken(ctx context.Context, agentId string, serve
 			return err
 		}
 		if connection == nil || connection.Status != models.ConnectionConnected {
-			return fmt.Errorf("the person has not connected %s", server.Name)
+			return errorprefix.Errorf("agent: the person has not connected %s", server.Name)
 		}
 		opened, err := self.OpenSecret(connection.Tokens)
 		if err != nil {
@@ -319,14 +320,14 @@ func (self *Agent) refreshPersonToken(ctx context.Context, agentId string, serve
 		}
 		var tokens mcp.Tokens
 		if err := json.Unmarshal([]byte(opened), &tokens); err != nil {
-			return fmt.Errorf("the stored tokens are unreadable: %w", err)
+			return errorprefix.Errorf("agent: the stored tokens are unreadable: %w", err)
 		}
 		if !tokens.Expired(time.Now()) {
 			accessToken = tokens.AccessToken
 			return nil
 		}
 		if tokens.RefreshToken == "" {
-			return fmt.Errorf("the authorization for %s has expired; connect it again", server.Name)
+			return errorprefix.Errorf("agent: the authorization for %s has expired; connect it again", server.Name)
 		}
 		settings := self.OAuthSettings(server, "")
 		if tokens.ClientID != "" {
@@ -696,7 +697,7 @@ func (self *Agent) remoteRunner(server *config.AgentMCPServer, toolName string, 
 			entry, err = self.connection(ctx, server, agentId)
 		}
 		if err != nil {
-			return nil, fmt.Errorf("%s is not answering: %w", server.Name, err)
+			return nil, errorprefix.Errorf("agent: %s is not answering: %w", server.Name, err)
 		}
 		// No bound unless the person set a timeout on the server: the call
 		// ends when the server answers, when its connection goes (the
@@ -713,7 +714,7 @@ func (self *Agent) remoteRunner(server *config.AgentMCPServer, toolName string, 
 		// entry another turn has just emptied. Calling a tool on nothing is
 		// a nil dereference in a goroutine.
 		if client == nil {
-			return nil, fmt.Errorf("%s is not answering", server.Name)
+			return nil, errorprefix.Errorf("agent: %s is not answering", server.Name)
 		}
 		result, err := client.CallTool(callContext, toolName, arguments)
 		if err != nil {

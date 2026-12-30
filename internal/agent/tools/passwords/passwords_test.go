@@ -14,6 +14,7 @@ import (
 	"github.com/ziyan/teanode/internal/db/dbtest"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/passwords"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 	"github.com/ziyan/teanode/internal/util/secretbox"
 )
 
@@ -36,7 +37,7 @@ func (permissions) Permissions() *models.EffectivePermissions {
 }
 
 func (permissions) Execute(context.Context, string, map[string]any, any) error {
-	panic("the passwords tool does not use the API")
+	panic("passwords: the passwords tool does not use the API")
 }
 
 // fakeRun is a run of ada's agent with a database.
@@ -321,39 +322,39 @@ func TestListShowsOnlyGrantedItemsAndNoSecrets(test *testing.T) {
 	if err := json.Unmarshal([]byte(content), &answer); err != nil {
 		test.Fatalf("%s: %s", err, content)
 	}
-	byID := map[string]listedItem{}
+	byId := map[string]listedItem{}
 	for _, item := range answer.ItemList {
-		byID[item.ItemID] = item
+		byId[item.ItemID] = item
 	}
-	login, ok := byID[found.grantedLogin]
+	login, ok := byId[found.grantedLogin]
 	if !ok || login.ItemKind != "login" || login.ItemName != "Example shop" || login.LoginUserName != "ada@example.test" ||
 		len(login.Sites) != 1 || login.Sites[0] != "https://shop.example.test" ||
 		login.HasOneTimeCode == nil || !*login.HasOneTimeCode || login.HasPasskeys == nil || !*login.HasPasskeys {
 		test.Fatalf("the granted login: %+v in %s", login, content)
 	}
-	if note, ok := byID[found.grantedNote]; !ok || note.ItemKind != "note" || note.ItemName != "Shed" {
+	if note, ok := byId[found.grantedNote]; !ok || note.ItemKind != "note" || note.ItemName != "Shed" {
 		test.Fatalf("the granted note: %+v in %s", note, content)
 	}
 	// A note's text is not in the list, only its name.
 	if strings.Contains(content, "padlock") {
 		test.Fatalf("a note's text in the list: %s", content)
 	}
-	if _, listed := byID[found.ungrantedLogin]; listed || strings.Contains(content, "Example bank") {
+	if _, listed := byId[found.ungrantedLogin]; listed || strings.Contains(content, "Example bank") {
 		test.Fatalf("an item the person did not turn on: %s", content)
 	}
-	if _, listed := byID[found.othersNote]; listed || strings.Contains(content, "Garage") {
+	if _, listed := byId[found.othersNote]; listed || strings.Contains(content, "Garage") {
 		test.Fatalf("somebody else's item: %s", content)
 	}
 	// The card was somehow marked usable: it is listed as unreadable, by id
 	// only, without its name.
-	card, listed := byID[found.card]
+	card, listed := byId[found.card]
 	if !listed || !card.IsUnreadable || card.ItemName != "" || strings.Contains(content, "Example card") {
 		test.Fatalf("the card: %+v in %s", card, content)
 	}
 	// An item whose sealed record does not let the agent use it is listed the
 	// same way, by id only.
 	for _, itemId := range []string{found.unmarkedNote, found.unmarkedLogin} {
-		unmarked, listed := byID[itemId]
+		unmarked, listed := byId[itemId]
 		if !listed || !unmarked.IsUnreadable || unmarked.ItemName != "" || strings.Contains(content, "Loft") || strings.Contains(content, "Example club") {
 			test.Fatalf("an item whose sealed record does not allow the agent: %+v in %s", unmarked, content)
 		}
@@ -495,7 +496,7 @@ func TestARunThatContentStartedUsesNothing(test *testing.T) {
 			}
 		}
 		err := CheckSignInHere(run)
-		if err == nil || !strings.Contains(err.Error(), "content started") {
+		if err == nil || !strings.Contains(errorprefix.ForPerson(err), "content started") {
 			test.Errorf("%q signs in: %v", surface, err)
 		}
 	}
@@ -557,7 +558,7 @@ func TestARunOfAnAgentsGoalIsToldHowThePersonOpensIt(test *testing.T) {
 		}
 	}
 	err := CheckSignInHere(run)
-	if err == nil || !strings.Contains(err.Error(), wanted) {
+	if err == nil || !strings.Contains(errorprefix.ForPerson(err), wanted) {
 		test.Errorf("sign in: %v", err)
 	}
 	// A run that content started, which no schedule woke, keeps the general words.
@@ -582,7 +583,7 @@ func TestAnItemWhoseSealedRecordDoesNotAllowTheAgentIsRefused(test *testing.T) {
 		test.Error("a refused read was recorded as a use")
 	}
 	_, err := OpenLoginToSignIn(context.Background(), run, found.unmarkedLogin)
-	if err == nil || !strings.HasPrefix(err.Error(), "This item is not one you may use.") || strings.Contains(err.Error(), "club-password") {
+	if err == nil || errorprefix.ForPerson(err) != notUsableWords || strings.Contains(errorprefix.ForPerson(err), "club-password") {
 		test.Errorf("sign in: %v", err)
 	}
 }
@@ -614,7 +615,7 @@ func TestTheOwnerMustStillHoldThePasswordsPermissionAtTheMomentOfUse(test *testi
 		test.Fatal("a refused read was recorded")
 	}
 	_, err := OpenLoginToSignIn(context.Background(), run, found.grantedLogin)
-	if err == nil || !strings.Contains(err.Error(), "not allowed to use Passwords") {
+	if err == nil || !strings.Contains(errorprefix.ForPerson(err), "not allowed to use Passwords") {
 		test.Fatalf("OpenLoginToSignIn: %v", err)
 	}
 }

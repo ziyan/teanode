@@ -36,7 +36,7 @@ func TestAScriptedPageIsNotFilled(test *testing.T) {
 		"navigate to a script":                 `{"action":"navigate","url":"javascript:void(0)"}`,
 	} {
 		run := found.tabRun(shopAddress)
-		run.tab.tabID = "7"
+		run.tab.tabId = "7"
 		run.tab.fillAnswer = `{"isFilled":true,"tab":7,"documentId":"doc-9","commitCount":9}`
 		run.tab.answer = `{"result":"fine"}`
 		newCommit(run, 1)
@@ -77,7 +77,7 @@ func TestAScriptedPageIsNotFilled(test *testing.T) {
 		"Accessibility.getFull": `{"action":"cdp","method":"Accessibility.getFullAXTree"}`,
 	} {
 		run := found.tabRun(shopAddress)
-		run.tab.tabID = "7"
+		run.tab.tabId = "7"
 		run.tab.answer = `{"result":"fine"}`
 		newCommit(run, 1)
 		if _, err := browse(run, arguments); err != nil {
@@ -94,7 +94,7 @@ func TestAScriptedPageIsNotFilled(test *testing.T) {
 	// the stricter of the two, and a new tab is filled.
 	for _, method := range []string{"Page.addScriptToEvaluateOnNewDocument", "Runtime.addBinding", "Debugger.enable", "Fetch.enable", "Network.setRequestInterception"} {
 		run := found.tabRun(shopAddress)
-		run.tab.tabID = "7"
+		run.tab.tabId = "7"
 		run.tab.answer = `{"result":"fine"}`
 		newCommit(run, 1)
 		asked := len(run.tab.actions())
@@ -107,7 +107,7 @@ func TestAScriptedPageIsNotFilled(test *testing.T) {
 		}
 		newCommit(run, 2)
 		mustRefuse(test, run, fillLogin(found.grantedLogin), devtools.ScriptOnEveryPageWords)
-		run.tab.tabID = "8"
+		run.tab.tabId = "8"
 		if _, err := browse(run, fillLogin(found.grantedLogin)); err != nil {
 			test.Fatalf("%s: another tab was not filled: %s", method, err)
 		}
@@ -179,7 +179,7 @@ func TestResetStartsAFreshHeadlessBrowserAndIsRefusedOnTheTab(test *testing.T) {
 func TestATabScriptIsMarkedInTheDocumentTheExtensionSaysItRanIn(test *testing.T) {
 	found := newWorld(test)
 	run := found.tabRun(shopAddress)
-	run.tab.tabID = "7"
+	run.tab.tabId = "7"
 	run.tab.fillAnswer = `{"isFilled":true,"tab":7,"documentId":"doc-9","commitCount":9}`
 	for _, tab := range []string{"", "7"} {
 		run.tab.Filled().Committed(tab, devtools.Commit{DocumentID: "doc-1", Address: shopAddress, Count: 1})
@@ -230,7 +230,7 @@ func TestATabScriptIsMarkedInTheDocumentTheExtensionSaysItRanIn(test *testing.T)
 func TestTheSessionOfASignedInTabIsNotRead(test *testing.T) {
 	found := newWorld(test)
 	run := found.tabRun(shopAddress)
-	run.tab.tabID = "7"
+	run.tab.tabId = "7"
 	run.tab.fillAnswer = `{"isFilled":true,"tab":7,"documentId":"doc-1","commitCount":3}`
 	run.tab.answer = `{"result":"fine"}`
 	sessionMethods := []string{
@@ -307,7 +307,7 @@ func TestTheSessionOfASignedInTabIsNotRead(test *testing.T) {
 
 	// Another tab was not signed in to.
 	other := found.tabRun(shopAddress)
-	other.tab.tabID = "8"
+	other.tab.tabId = "8"
 	other.tab.answer = `{"result":"fine"}`
 	if _, err := browse(other, `{"action":"storage"}`); err != nil {
 		test.Errorf("storage of a tab nothing was filled into: %s", err)
@@ -315,7 +315,7 @@ func TestTheSessionOfASignedInTabIsNotRead(test *testing.T) {
 
 	// A one-time code holds a session too.
 	codeRun := found.tabRun(shopAddress)
-	codeRun.tab.tabID = "7"
+	codeRun.tab.tabId = "7"
 	codeRun.tab.answer = `{"result":"fine"}`
 	if _, err := browse(codeRun, fmt.Sprintf(`{"action":"fill_one_time_code","item_id":%q,"ref":6}`, found.grantedLogin)); err != nil {
 		test.Fatal(err)

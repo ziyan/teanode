@@ -32,6 +32,7 @@ import (
 	"github.com/ziyan/teanode/internal/chat"
 	"github.com/ziyan/teanode/internal/cmd"
 	"github.com/ziyan/teanode/internal/config"
+	"github.com/ziyan/teanode/internal/configstore"
 	"github.com/ziyan/teanode/internal/dav"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/dns"
@@ -152,7 +153,7 @@ func serveUntilStopped(ctx context.Context, command *cli.Command) (string, strin
 	if err != nil {
 		return "", "", err
 	}
-	seeded, err := config.Initialize(database, bootstrapped.SeedConfiguration, secretFile)
+	seeded, err := configstore.Initialize(database, bootstrapped.SeedConfiguration, secretFile)
 	if err != nil {
 		return "", "", err
 	}
@@ -162,7 +163,7 @@ func serveUntilStopped(ctx context.Context, command *cli.Command) (string, strin
 		}
 	}
 
-	store, err := config.OpenStore(database, bootstrapped.Database, secretFile)
+	store, err := configstore.OpenStore(database, bootstrapped.Database, secretFile)
 	if err != nil {
 		return "", "", err
 	}
@@ -253,7 +254,7 @@ func serveUntilStopped(ctx context.Context, command *cli.Command) (string, strin
 // openDatabase connects and migrates, before there is any configuration to
 // read, because the configuration is in there.
 func openDatabase(bootstrapped *bootstrap.Bootstrap) (db.Database, func(), error) {
-	database, closeDatabase, err := cmd.OpenBootstrapDatabase(bootstrapped)
+	database, closeDatabase, err := configstore.OpenBootstrapDatabase(bootstrapped)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -1023,7 +1024,7 @@ func (self *server) openWeb(configuration *config.Configuration) error {
 			if _, err := tx.DeleteRateLimitBucketsRefilledBefore(now.Add(-24 * time.Hour)); err != nil {
 				return err
 			}
-			_, err := tx.DeleteMcpHeldResultsStoredBefore(now.Add(-time.Hour))
+			_, err := tx.DeleteMCPHeldResultsStoredBefore(now.Add(-time.Hour))
 			return err
 		}); err != nil {
 			return err

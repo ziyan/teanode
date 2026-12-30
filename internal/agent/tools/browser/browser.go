@@ -17,6 +17,7 @@ import (
 	passwordstool "github.com/ziyan/teanode/internal/agent/tools/passwords"
 	devtools "github.com/ziyan/teanode/internal/browser"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 func init() {
@@ -118,7 +119,7 @@ func init() {
 func browsingOf(run tools.Run) (tools.Browsing, error) {
 	browsing, ok := run.(tools.Browsing)
 	if !ok {
-		return nil, fmt.Errorf("this run has no browser")
+		return nil, errorprefix.Errorf("browser: this run has no browser")
 	}
 	return browsing, nil
 }
@@ -203,7 +204,7 @@ func runBrowser(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 	run := tools.MustRun(ctx)
 	configuration := run.Configuration()
 	if !tools.FeatureAllowed(configuration, "browser") {
-		return nil, fmt.Errorf("the browser is off on this server")
+		return nil, errorprefix.Errorf("browser: the browser is off on this server")
 	}
 	// A call that names no target goes to the person's own browser while
 	// it is connected, a tab attached or not: what the agent does for them
@@ -214,7 +215,7 @@ func runBrowser(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 	}
 	// The person's own tab needs no Chrome beside the server.
 	if !configuration.Agent.Browser.Enabled && arguments.Target != "tab" {
-		return nil, fmt.Errorf("no headless browser is configured on this server; the person's attached tab (target tab) is the only page to drive")
+		return nil, errorprefix.Errorf("browser: no headless browser is configured on this server; the person's attached tab (target tab) is the only page to drive")
 	}
 	if arguments.Action == "steps" {
 		var results []any
@@ -225,13 +226,13 @@ func runBrowser(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 			var inner browserArguments
 			_ = json.Unmarshal(step, &inner)
 			if inner.Action == "steps" {
-				return nil, fmt.Errorf("step %d is a steps call; list the steps in one steps call, they cannot be nested", index+1)
+				return nil, errorprefix.Errorf("browser: step %d is a steps call; list the steps in one steps call, they cannot be nested", index+1)
 			}
 		}
 		for index, step := range arguments.Steps {
 			result, err := runBrowser(ctx, &tools.Call{ID: call.ID, Arguments: step, Confirmed: call.Confirmed})
 			if err != nil {
-				results = append(results, map[string]any{"step": index + 1, "error": err.Error()})
+				results = append(results, map[string]any{"step": index + 1, "error": errorprefix.ForPerson(err)})
 				break
 			}
 			var decoded any
@@ -336,7 +337,7 @@ func runBrowserOnPage(ctx context.Context, run tools.Run, page *devtools.Context
 			return nil, err
 		}
 		if len(image) > 2<<20 {
-			return nil, fmt.Errorf("the screenshot is too large to send; take a snapshot instead")
+			return nil, errorprefix.Errorf("browser: the screenshot is too large to send; take a snapshot instead")
 		}
 		return screenshotResult(ctx, image, arguments.Show)
 	case "click":
@@ -368,7 +369,7 @@ func runBrowserOnPage(ctx context.Context, run tools.Run, page *devtools.Context
 		return untrusted(map[string]any{"typed": len(arguments.Text)}, "typed into the page")
 	case "press":
 		if arguments.Key == "" {
-			return nil, fmt.Errorf("which key?")
+			return nil, errorprefix.Errorf("browser: which key?")
 		}
 		if err := page.Press(ctx, arguments.Key); err != nil {
 			return nil, err
@@ -406,7 +407,7 @@ func runBrowserOnPage(ctx context.Context, run tools.Run, page *devtools.Context
 		// into it is hidden here too: its address can carry a form's value.
 		return untrusted(map[string]any{"headless": true, "tab": map[string]any{"title": attached.Filled().Scrub(attached.Title()), "url": attached.Filled().Scrub(attached.URL())}}, "a tab is attached")
 	}
-	return nil, fmt.Errorf("%q is not an action of browser", arguments.Action)
+	return nil, errorprefix.Errorf("browser: %q is not an action of browser", arguments.Action)
 }
 
 func browserTarget(reference int, selector string) devtools.Target {
@@ -466,17 +467,17 @@ func runBrowserOnTabChecked(ctx context.Context, run tools.Run, arguments *brows
 	// ask first. With nobody present the tab is read, not acted in, unless
 	// the person lets the agent speak for them when they are not there.
 	if run.Headless() && browserWritingActions[arguments.Action] && !run.Agent().IsAllowedUnattended([]models.UnattendedRisk{models.UnattendedRiskOutward}) {
-		return nil, fmt.Errorf("a run with nobody present reads the person's tab but does not act in it, where it would act as them; %s is not done; say what you would have done", arguments.Action)
+		return nil, errorprefix.Errorf("browser: a run with nobody present reads the person's tab but does not act in it, where it would act as them; %s is not done; say what you would have done", arguments.Action)
 	}
 	if browsing, err := browsingOf(run); err != nil || !browsing.TabsAllowed() {
-		return nil, fmt.Errorf("attaching a tab is off on this server")
+		return nil, errorprefix.Errorf("browser: attaching a tab is off on this server")
 	}
 	tab := tabOf(run)
 	if tab == nil {
-		return nil, fmt.Errorf("the person's browser is not connected; ask them to sign the extension in, or use the headless browser")
+		return nil, errorprefix.Errorf("browser: the person's browser is not connected; ask them to sign the extension in, or use the headless browser")
 	}
 	if tab.IsTakenOver() && !browserReadingActions[arguments.Action] {
-		return nil, fmt.Errorf("the person has taken over their tab from the dashboard, so %s is not done; wait for them to hand it back (ask_to_take_over waits for that) or do something else; reading the page still works", arguments.Action)
+		return nil, errorprefix.Errorf("browser: the person has taken over their tab from the dashboard, so %s is not done; wait for them to hand it back (ask_to_take_over waits for that) or do something else; reading the page still works", arguments.Action)
 	}
 	// Connected with no tab: the one thing to do is open one, and going to
 	// a page is opening it.
@@ -484,14 +485,14 @@ func runBrowserOnTabChecked(ctx context.Context, run tools.Run, arguments *brows
 		arguments.Action = "open"
 	}
 	if !tab.HasTab() && arguments.Action != "open" && arguments.Action != "tabs" {
-		return nil, fmt.Errorf("no tab is open in the person's browser for you yet; open one with action open and the page's address")
+		return nil, errorprefix.Errorf("browser: no tab is open in the person's browser for you yet; open one with action open and the page's address")
 	}
 	switch arguments.Action {
 	case "navigate", "snapshot", "screenshot", "click", "hover", "select", "type", "press", "scroll", "wait", "back", "evaluate", "fetch", "storage", "tabs", "open", "switch", "close", "cdp", "cdp_events", "cdp_stop":
 	case "fill_login", "fill_one_time_code", "passkey_sign_in":
 		return runPasswordActionOnTab(ctx, run, tab, arguments)
 	default:
-		return nil, fmt.Errorf("%q is not an action a tab does", arguments.Action)
+		return nil, errorprefix.Errorf("browser: %q is not an action a tab does", arguments.Action)
 	}
 	// The person's session must not be put to work on TeaNode itself, and
 	// no file of theirs may be put into a page: refused here, before the
@@ -664,24 +665,24 @@ func tabsSaidWhose(data json.RawMessage) json.RawMessage {
 func askToTakeOver(ctx context.Context, run tools.Run, call *tools.Call, arguments *browserArguments) (*tools.Result, error) {
 	request := strings.TrimSpace(arguments.Text)
 	if request == "" {
-		return nil, fmt.Errorf("say in text what the person should do in the tab")
+		return nil, errorprefix.Errorf("browser: say in text what the person should do in the tab")
 	}
 	if arguments.Target == "headless" {
-		return nil, fmt.Errorf("the headless browser cannot be handed to the person; ask_to_take_over is for their own tab")
+		return nil, errorprefix.Errorf("browser: the headless browser cannot be handed to the person; ask_to_take_over is for their own tab")
 	}
 	asker, isAsker := run.(tools.TakeOverAsker)
 	if !isAsker || run.Headless() || !run.CanAsk() || run.Surface() == "mail" || run.Surface() == "schedule" || run.Surface() == "research" {
-		return nil, fmt.Errorf("nobody is present to take over the tab; say in your answer what they need to do there")
+		return nil, errorprefix.Errorf("browser: nobody is present to take over the tab; say in your answer what they need to do there")
 	}
 	if browsing, err := browsingOf(run); err != nil || !browsing.TabsAllowed() {
-		return nil, fmt.Errorf("attaching a tab is off on this server")
+		return nil, errorprefix.Errorf("browser: attaching a tab is off on this server")
 	}
 	tab := tabOf(run)
 	if tab == nil || !tab.HasTab() {
-		return nil, fmt.Errorf("no tab is open in the person's browser for them to take over; open one first")
+		return nil, errorprefix.Errorf("browser: no tab is open in the person's browser for them to take over; open one first")
 	}
 	if !tab.IsWatchable() {
-		return nil, fmt.Errorf("the person's TeaNode extension is too old to hand them the tab; ask them to update it, or say in your answer what they need to do there")
+		return nil, errorprefix.Errorf("browser: the person's TeaNode extension is too old to hand them the tab; ask them to update it, or say in your answer what they need to do there")
 	}
 	answer, err := asker.AskToTakeOver(ctx, call.ID, request)
 	if errors.Is(err, tools.ErrLeftOpen) {
