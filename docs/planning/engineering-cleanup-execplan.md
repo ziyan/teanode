@@ -223,6 +223,8 @@ server is deployed and looked at, since a move breaks what no test covers.
     to `internal/financejobs`. The agent checks budgets and records model usage.
   - [x] Move recording jobs to `internal/recordingjobs`. The agent keeps
     dream evidence checks, tool restrictions and the original job lifecycle.
+  - [x] Move knowledge source readers and page checkpoints to `internal/ingest`.
+    The agent schedules jobs, assigns computer turns and supplies model calls.
 - [x] Milestone 5. `TestProjectStructure` checks the Go package list in both
   directions. The table in `CONTRIBUTING.md` names the check for each rule
   and says which parts need review.

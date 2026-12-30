@@ -3,21 +3,10 @@ package tools
 import (
 	"context"
 
+	"github.com/ziyan/teanode/internal/ingest"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/storage"
-	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
-
-// The file behind a document a knowledge source indexed, and the bound on
-// showing one to a model.
-//
-// Both live here rather than in the agent package because two callers need
-// them and one of them is a tool. The night reads a picture during a dream
-// (internal/agent/dream_attachment.go); the memory tool's `look` reads the
-// same picture again when the person asks about it. A tool package imports
-// this package and nothing above it, so anything both ends share has to be
-// at this level -- the same reason IsImage is here rather than beside the
-// conversation's attachments.
 
 // PictureLargest is the largest picture this program sends to a model.
 //
@@ -40,19 +29,7 @@ const PictureLargest = 8 << 20
 // wanted: this answers with the laptop they came from shut and the person
 // asleep, which is when the reading happens.
 func DocumentBytes(ctx context.Context, files storage.Files, document *models.AgentDocument) ([]byte, error) {
-	if document == nil {
-		return nil, errorprefix.New("tools: there is no document to read")
-	}
-	if document.StorageKey == "" {
-		// Not a failure of this call, and said so rather than answered
-		// with nothing: a pass that could not reach the computer files
-		// the document without a key and the next one fills it in.
-		return nil, errorprefix.Errorf("tools: %s has no stored bytes", document.Cite())
-	}
-	if files == nil {
-		return nil, errorprefix.New("tools: this server has nowhere to keep a file")
-	}
-	return files.GetFile(ctx, document.StorageKey)
+	return ingest.DocumentBytes(ctx, files, document)
 }
 
 // AttachmentPageCharacters is how much of a file's text one view of it holds:

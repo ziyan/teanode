@@ -98,35 +98,6 @@ func TestASourceAskedToReadNowGoesNext(t *testing.T) {
 	}
 }
 
-// A source that could not reach its computer tries again soon; one whose
-// computer is away tries again in a few minutes, or at its scheduled time
-// if that comes first, rather than waiting for its hour.
-func TestASourceThatCouldNotReachItsComputerTriesAgainSoon(t *testing.T) {
-	t.Parallel()
-	now := time.Date(2026, 8, 14, 9, 0, 0, 0, time.UTC)
-	tomorrow, shortly := now.Add(20*time.Hour), now.Add(time.Minute)
-	for _, each := range []struct {
-		what       string
-		waiting    waitingForDevice
-		isAttached bool
-		hasMore    bool
-		scheduled  time.Time
-		want       time.Time
-	}{
-		{"a laptop that is closed", waitingForDevice{name: "laptop"}, false, false, tomorrow, now.Add(ingestRetry)},
-		{"a laptop that is closed, due sooner anyway", waitingForDevice{name: "laptop"}, false, false, shortly, shortly},
-		{"a laptop that is closed, with no schedule", waitingForDevice{name: "laptop"}, false, false, time.Time{}, now.Add(ingestRetry)},
-		{"a laptop that is closed partway through", waitingForDevice{name: "laptop"}, false, true, tomorrow, now.Add(ingestSoon)},
-		{"an answer cut off by a restart", waitingForDevice{name: "laptop"}, true, false, tomorrow, now.Add(ingestSoon)},
-		{"another source reading", waitingForDevice{name: "laptop", readingOther: "chat"}, true, false, tomorrow, now.Add(ingestSoon)},
-		{"another source waiting longer", waitingForDevice{name: "laptop", behindOther: "drive"}, true, false, tomorrow, now.Add(ingestSoon)},
-	} {
-		if got := waitedUntil(&each.waiting, each.isAttached, each.hasMore, each.scheduled, now); !got.Equal(each.want) {
-			t.Errorf("%s: tries again at %s, want %s", each.what, got, each.want)
-		}
-	}
-}
-
 // An evaluation answered by the agent itself names its effort after an @.
 func TestAnAgentAnswerNamesItsEffort(t *testing.T) {
 	t.Parallel()
@@ -142,28 +113,5 @@ func TestAnAgentAnswerNamesItsEffort(t *testing.T) {
 		if effort != want.effort || research != want.research || isAgent != want.isAgent {
 			t.Errorf("%s: %q %v %v", answerFrom, effort, research, isAgent)
 		}
-	}
-}
-
-// A request to read a source is answered by the pass that finishes after
-// it; one with a page that ran out of time keeps it for the next pass,
-// but not for ever.
-func TestARequestOutlivesOneUnfinishedPassOnly(t *testing.T) {
-	t.Parallel()
-	cursor := map[string]any{}
-	first := time.Date(2026, 8, 14, 9, 0, 0, 0, time.UTC)
-	second := first.Add(time.Minute)
-	third := second.Add(time.Minute)
-	if answered := requestsAnsweredBefore(cursor, first, true); !answered.IsZero() {
-		t.Fatalf("an unfinished pass answers nothing the first time: %v", answered)
-	}
-	if answered := requestsAnsweredBefore(cursor, second, true); !answered.Equal(first) {
-		t.Fatalf("a second unfinished pass answers what was asked before the first: %v", answered)
-	}
-	if answered := requestsAnsweredBefore(cursor, third, false); !answered.Equal(third) {
-		t.Fatalf("a finished pass answers what was asked before it began: %v", answered)
-	}
-	if _, isKept := cursor[cursorRequestKeptSince]; isKept {
-		t.Fatalf("and forgets the unfinished passes")
 	}
 }

@@ -1,4 +1,4 @@
-package agent
+package ingest
 
 import (
 	"context"
@@ -70,10 +70,10 @@ func shouldSweepIngestPass(cursor map[string]any, startedPass, now time.Time) bo
 
 // completeIngestPass commits sweeping, counts and cursor reset together.
 // Its returned cursor is usable only after the transaction succeeds.
-func (self *Agent) completeIngestPass(ctx context.Context, source *models.AgentKnowledgeSource, cursor map[string]any, startedPass time.Time, counts db.SourceCounts) (*ingestCompletion, error) {
+func (self *Service) completeIngestPass(ctx context.Context, source *models.AgentKnowledgeSource, cursor map[string]any, startedPass time.Time, counts db.SourceCounts) (*ingestCompletion, error) {
 	completion := &ingestCompletion{Cursor: maps.Clone(cursor), Counts: counts}
-	err := self.settings.Database.TransactionContext(ctx, func(transaction db.Transaction) error {
-		if err := lockIngestSource(transaction, source); err != nil {
+	err := self.database.TransactionContext(ctx, func(transaction db.Transaction) error {
+		if err := LockSource(transaction, source); err != nil {
 			return err
 		}
 		if walksAWholeTree(source) && shouldSweepIngestPass(cursor, startedPass, time.Now()) {

@@ -90,7 +90,7 @@ func TestEmbeddingKeepsRegistryIdentityUntilRestart(test *testing.T) {
 			if count := dbtest.QueryString(test, database, `SELECT count(*)::text FROM agent_job`); count != "0" {
 				test.Fatalf("backfill queued %s jobs for completed vectors", count)
 			}
-			if _, _, err := worker.readSentMail(test.Context(), run, source, map[string]any{"before": "2031-01-01T00:00:00Z"}); err != nil {
+			if _, _, err := worker.ingestJobs().ReadSentMail(test.Context(), worker.ingestRun(run), source, map[string]any{"before": "2031-01-01T00:00:00Z"}); err != nil {
 				test.Fatal(err)
 			}
 			writtenCount, leftCount, err := worker.embedChunks(test.Context(), run.Agent, 10)

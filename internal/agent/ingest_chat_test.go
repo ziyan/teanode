@@ -6,6 +6,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
+	"github.com/ziyan/teanode/internal/ingest"
 	"github.com/ziyan/teanode/internal/models"
 )
 
@@ -49,7 +50,7 @@ func TestAChatSourceReadsWhatIsSaidAfterItWasSwitchedOn(test *testing.T) {
 	}
 
 	cursor := source.Cursor
-	next, counts, err := worker.readChat(test.Context(), run, source, cursor)
+	next, counts, err := worker.ingestJobs().ReadChat(test.Context(), worker.ingestRun(run), source, cursor)
 	if err != nil || next != "" || counts.Documents != 1 {
 		test.Fatalf("first pass: next=%q counts=%+v, %v", next, counts, err)
 	}
@@ -68,7 +69,7 @@ func TestAChatSourceReadsWhatIsSaidAfterItWasSwitchedOn(test *testing.T) {
 	}
 
 	// Nothing new, nothing filed.
-	if _, counts, err := worker.readChat(test.Context(), run, source, cursor); err != nil || counts.Documents != 0 {
+	if _, counts, err := worker.ingestJobs().ReadChat(test.Context(), worker.ingestRun(run), source, cursor); err != nil || counts.Documents != 0 {
 		test.Fatalf("second pass: counts=%+v, %v", counts, err)
 	}
 
@@ -81,7 +82,7 @@ func TestAChatSourceReadsWhatIsSaidAfterItWasSwitchedOn(test *testing.T) {
 			test.Fatal(err)
 		}
 	})
-	if _, counts, err := worker.readChat(test.Context(), run, source, cursor); err != nil || counts.Documents != 0 {
+	if _, counts, err := worker.ingestJobs().ReadChat(test.Context(), worker.ingestRun(run), source, cursor); err != nil || counts.Documents != 0 {
 		test.Fatalf("after switching it off: counts=%+v, %v", counts, err)
 	}
 }
@@ -266,7 +267,7 @@ func TestAChatSourceFilesAVoiceMessageOnceItHasItsWords(test *testing.T) {
 		}
 	})
 
-	next, counts, err := worker.readChat(test.Context(), run, source, source.Cursor)
+	next, counts, err := worker.ingestJobs().ReadChat(test.Context(), worker.ingestRun(run), source, source.Cursor)
 	if err != nil || next != "" || counts.Documents != 1 {
 		test.Fatalf("first pass: next=%q counts=%+v, %v", next, counts, err)
 	}
@@ -280,8 +281,8 @@ func TestAChatSourceFilesAVoiceMessageOnceItHasItsWords(test *testing.T) {
 			test.Fatal(err)
 		}
 	})
-	cursor := map[string]any{chatReadThroughKey: dbtest.QueryString(test, database, `SELECT "id" FROM "chat_message" WHERE "body" = 'the boat is booked for Saturday'`)}
-	if _, counts, err := worker.readChat(test.Context(), run, source, cursor); err != nil || counts.Documents != 1 {
+	cursor := map[string]any{ingest.ChatReadThroughKey: dbtest.QueryString(test, database, `SELECT "id" FROM "chat_message" WHERE "body" = 'the boat is booked for Saturday'`)}
+	if _, counts, err := worker.ingestJobs().ReadChat(test.Context(), worker.ingestRun(run), source, cursor); err != nil || counts.Documents != 1 {
 		test.Fatalf("second pass: counts=%+v, %v", counts, err)
 	}
 	text = dbtest.QueryString(test, database, `SELECT string_agg(text, ' ') FROM agent_chunk WHERE source_id = '`+source.ID+`'`)

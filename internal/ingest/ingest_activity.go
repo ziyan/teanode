@@ -1,4 +1,4 @@
-package agent
+package ingest
 
 import (
 	"context"
@@ -98,12 +98,12 @@ func activityRange(count int, what string) string {
 // checkoutActivity reads them: counted once for a pass and kept on its
 // index, since every checkout of the pass reads the same counts. A count
 // that cannot be made is logged and taken as none known.
-func (self *Agent) projectPostsOf(ctx context.Context, agentId string, checkouts *checkoutIndex) []*db.AgentProjectPostCount {
+func (self *Service) projectPostsOf(ctx context.Context, agentId string, checkouts *checkoutIndex) []*db.AgentProjectPostCount {
 	if checkouts != nil && checkouts.isProjectPostsCounted {
 		return checkouts.projectPosts
 	}
 	var projectPosts []*db.AgentProjectPostCount
-	if err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
+	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
 		projectPosts, err = tx.CountAgentProjectPosts(agentId, time.Now().AddDate(0, 0, -90))
 		return err
 	}); err != nil {

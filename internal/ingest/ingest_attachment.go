@@ -1,4 +1,4 @@
-package agent
+package ingest
 
 import (
 	"context"
@@ -8,7 +8,6 @@ import (
 	"encoding/json"
 	"strings"
 
-	"github.com/ziyan/teanode/internal/agent/tools"
 	"github.com/ziyan/teanode/internal/computer"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
@@ -62,14 +61,14 @@ func attachmentKey(hash string) string {
 	return hash
 }
 
-// blobFetcher fetches an attachment's bytes from the machine they are on.
+// BlobFetcher fetches an attachment's bytes from the machine they are on.
 // A function rather than the computer itself, so that what is decided
 // here -- already held, or worth asking for -- can be tested without one.
-type blobFetcher func(ctx context.Context) ([]byte, error)
+type BlobFetcher func(ctx context.Context) ([]byte, error)
 
 // keepAttachmentBytes answers the key an attachment's bytes are kept
 // under, fetching them only when nothing holds them already.
-func keepAttachmentBytes(ctx context.Context, files storage.Files, hash, stored string, fetch blobFetcher) (string, error) {
+func keepAttachmentBytes(ctx context.Context, files storage.Files, hash, stored string, fetch BlobFetcher) (string, error) {
 	if stored != "" {
 		// Something already holds these bytes: the same picture in
 		// another thread, in another source, or in this one before a
@@ -80,10 +79,10 @@ func keepAttachmentBytes(ctx context.Context, files storage.Files, hash, stored 
 	}
 	key := attachmentKey(hash)
 	if key == "" {
-		return "", errorprefix.Errorf("agent: %q is not the hash of anything", hash)
+		return "", errorprefix.Errorf("ingest: %q is not the hash of anything", hash)
 	}
 	if files == nil {
-		return "", errorprefix.New("agent: this server has nowhere to keep a file")
+		return "", errorprefix.New("ingest: this server has nowhere to keep a file")
 	}
 	content, err := fetch(ctx)
 	if err != nil {
@@ -95,7 +94,7 @@ func keepAttachmentBytes(ctx context.Context, files storage.Files, hash, stored 
 	// because this is the end that writes the name.
 	sum := sha256.Sum256(content)
 	if hex.EncodeToString(sum[:]) != hash {
-		return "", errorprefix.Errorf("agent: what came back is not the file that was scanned")
+		return "", errorprefix.Errorf("ingest: what came back is not the file that was scanned")
 	}
 	if err := files.PutFile(ctx, key, content); err != nil {
 		return "", err
@@ -105,12 +104,23 @@ func keepAttachmentBytes(ctx context.Context, files storage.Files, hash, stored 
 
 // DocumentBytes is an attachment document's bytes, out of the store.
 //
-// The work is in the tools package, because the memory tool's `look` reads
-// the same bytes for the person and a tool cannot import this one. Kept
-// here as well so that every caller in this package and in the API says
-// the same name for the same thing.
+// The whole reason the bytes are kept rather than fetched when they are
+// wanted: this answers with the laptop they came from shut and the person
+// asleep, which is when the reading happens.
 func DocumentBytes(ctx context.Context, files storage.Files, document *models.AgentDocument) ([]byte, error) {
-	return tools.DocumentBytes(ctx, files, document)
+	if document == nil {
+		return nil, errorprefix.New("ingest: there is no document to read")
+	}
+	if document.StorageKey == "" {
+		// Not a failure of this call, and said so rather than answered
+		// with nothing: a pass that could not reach the computer files
+		// the document without a key and the next one fills it in.
+		return nil, errorprefix.Errorf("ingest: %s has no stored bytes", document.Cite())
+	}
+	if files == nil {
+		return nil, errorprefix.New("ingest: this server has nowhere to keep a file")
+	}
+	return files.GetFile(ctx, document.StorageKey)
 }
 
 // fileAttachment writes one attachment down and keeps its bytes.
@@ -119,12 +129,12 @@ func DocumentBytes(ctx context.Context, files storage.Files, document *models.Ag
 // is not the pass's failure: the document is written without a key, the
 // next pass finds it without one and asks again, and one file that was
 // busy does not stop a source of four hundred thousand.
-func (self *Agent) fileAttachment(ctx context.Context, run *Run, source *models.AgentKnowledgeSource,
-	entry computer.ScanEntry, fetch blobFetcher) (bool, error) {
+func (self *Service) fileAttachment(ctx context.Context, run *Run, source *models.AgentKnowledgeSource,
+	entry computer.ScanEntry, fetch BlobFetcher) (bool, error) {
 	var existing *models.AgentDocument
 	var stored string
 	wasRead := true
-	if err := run.Database().TransactionContext(ctx, func(tx db.Transaction) (err error) {
+	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
 		if existing, err = tx.GetAgentDocumentByExternal(source.ID, entry.ExternalID); err != nil {
 			return err
 		}
@@ -155,7 +165,7 @@ func (self *Agent) fileAttachment(ctx context.Context, run *Run, source *models.
 	if existing != nil && existing.Hash == entry.Hash && existing.StorageKey != "" && wasRead {
 		return false, nil
 	}
-	key, err := keepAttachmentBytes(ctx, run.Storage(), entry.Hash, stored, fetch)
+	key, err := keepAttachmentBytes(ctx, self.files, entry.Hash, stored, fetch)
 	if err != nil {
 		log.Warningf("cannot keep the bytes of %q of source %q: %s", entry.ExternalID, source.ID, err)
 		key = ""
@@ -172,28 +182,28 @@ func (self *Agent) fileAttachment(ctx context.Context, run *Run, source *models.
 // bounded at a few megabytes and one attachment may be twenty-five, so
 // the bytes are asked for one file at a time and only for what this
 // server does not already hold.
-func blobFrom(device *attachedComputer, entry computer.ScanEntry, most int64) blobFetcher {
+func blobFrom(device Device, entry computer.ScanEntry, most int64) BlobFetcher {
 	return func(ctx context.Context) ([]byte, error) {
 		if device == nil {
-			return nil, ErrDeviceDetached
+			return nil, errorprefix.New("ingest: was detached")
 		}
 		path, _ := entry.Metadata["path"].(string)
 		if path == "" {
-			return nil, errorprefix.Errorf("agent: the scan did not say where %q is", entry.Title)
+			return nil, errorprefix.Errorf("ingest: the scan did not say where %q is", entry.Title)
 		}
 		answer, err := device.Ask(ctx, "blob", &computer.BlobArguments{
 			Path: path, Hash: entry.Hash, MaxBytes: most,
-		}, ingestDeviceWait)
+		}, DeviceWait)
 		if err != nil {
 			return nil, err
 		}
 		var blob computer.BlobResult
 		if err := json.Unmarshal(answer, &blob); err != nil {
-			return nil, errorprefix.Errorf("agent: the computer's answer is not readable: %w", err)
+			return nil, errorprefix.Errorf("ingest: the computer's answer is not readable: %w", err)
 		}
 		content, err := base64.StdEncoding.DecodeString(blob.Base64)
 		if err != nil {
-			return nil, errorprefix.Errorf("agent: the computer's answer is not base64: %w", err)
+			return nil, errorprefix.Errorf("ingest: the computer's answer is not base64: %w", err)
 		}
 		return content, nil
 	}

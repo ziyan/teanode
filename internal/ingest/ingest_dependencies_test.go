@@ -1,4 +1,4 @@
-package agent
+package ingest
 
 import (
 	"reflect"
@@ -17,7 +17,7 @@ import (
 // moduleset that builds both. requiresLibrary says whether the app's
 // go.mod still names the library, and modulesetRequiresLibrary whether
 // the moduleset still builds the app after it.
-func exampleCheckouts(requiresLibrary, modulesetRequiresLibrary bool) ingestPage {
+func exampleCheckouts(requiresLibrary, modulesetRequiresLibrary bool) Page {
 	application := &computer.RepositoryProfile{
 		IsBuildRead: true,
 		Head:        "1111111111111111111111111111111111111111",
@@ -51,7 +51,7 @@ func exampleCheckouts(requiresLibrary, modulesetRequiresLibrary bool) ingestPage
 			{Name: "exampletoolcpp", Repository: "example-tool", Dependencies: []string{"examplelibcpp"}, File: "modulesets/example.modules"},
 		},
 	}
-	return ingestPage{IsComplete: true, Entries: []computer.ScanEntry{
+	return Page{IsComplete: true, Entries: []computer.ScanEntry{
 		{ExternalID: "example-app", Kind: "repository", Title: "example-app", Repository: application},
 		{ExternalID: "example-build", Kind: "repository", Title: "example-build", Repository: build},
 		{ExternalID: "example-lib", Kind: "repository", Title: "example-lib", Repository: library},
@@ -86,8 +86,8 @@ func dependencyLinksOf(test *testing.T, database db.Database, agentId string) []
 func TestCheckoutsAreLinkedByWhatTheirBuildFilesSay(test *testing.T) {
 	test.Parallel()
 	database, worker, run, source := ingestionPageFixture(test)
-	if _, _, err := worker.fileComputerPage(test.Context(), run, source, exampleCheckouts(true, true), nil); err != nil {
-		test.Fatalf("fileComputerPage: %s", err)
+	if _, _, err := worker.FileComputerPage(test.Context(), run, source, exampleCheckouts(true, true), nil); err != nil {
+		test.Fatalf("FileComputerPage: %s", err)
 	}
 	both := "projects/example-app -> projects/example-lib: dependency:git.example.com/core/example-lib, moduleset:projects/example-build:modulesets/example.modules"
 	if got := dependencyLinksOf(test, database, source.AgentID); !reflect.DeepEqual(got, []string{both}) {
@@ -116,8 +116,8 @@ func TestCheckoutsAreLinkedByWhatTheirBuildFilesSay(test *testing.T) {
 
 	// The app stops naming the library; the moduleset still builds it
 	// after the library, so the link stays on that evidence alone.
-	if _, _, err := worker.fileComputerPage(test.Context(), run, source, exampleCheckouts(false, true), nil); err != nil {
-		test.Fatalf("fileComputerPage: %s", err)
+	if _, _, err := worker.FileComputerPage(test.Context(), run, source, exampleCheckouts(false, true), nil); err != nil {
+		test.Fatalf("FileComputerPage: %s", err)
 	}
 	moduleset := "projects/example-app -> projects/example-lib: moduleset:projects/example-build:modulesets/example.modules"
 	if got := dependencyLinksOf(test, database, source.AgentID); !reflect.DeepEqual(got, []string{moduleset, drawn}) {
@@ -126,8 +126,8 @@ func TestCheckoutsAreLinkedByWhatTheirBuildFilesSay(test *testing.T) {
 
 	// Neither says so: the link is gone, and the one the person drew is
 	// not.
-	if _, _, err := worker.fileComputerPage(test.Context(), run, source, exampleCheckouts(false, false), nil); err != nil {
-		test.Fatalf("fileComputerPage: %s", err)
+	if _, _, err := worker.FileComputerPage(test.Context(), run, source, exampleCheckouts(false, false), nil); err != nil {
+		test.Fatalf("FileComputerPage: %s", err)
 	}
 	if got := dependencyLinksOf(test, database, source.AgentID); !reflect.DeepEqual(got, []string{drawn}) {
 		test.Fatalf("links after nothing names the library:\n%s", strings.Join(got, "\n"))
@@ -139,8 +139,8 @@ func TestCheckoutsAreLinkedByWhatTheirBuildFilesSay(test *testing.T) {
 func TestDependenciesThatAreNotCheckoutsAreCounted(test *testing.T) {
 	test.Parallel()
 	database, worker, run, source := ingestionPageFixture(test)
-	if _, _, err := worker.fileComputerPage(test.Context(), run, source, exampleCheckouts(true, true), nil); err != nil {
-		test.Fatalf("fileComputerPage: %s", err)
+	if _, _, err := worker.FileComputerPage(test.Context(), run, source, exampleCheckouts(true, true), nil); err != nil {
+		test.Fatalf("FileComputerPage: %s", err)
 	}
 	var texts []string
 	dbtest.RunTransactionOn(test, database, func(tx db.Transaction) {
@@ -196,7 +196,7 @@ func TestRemoteLocation(test *testing.T) {
 func TestAMonoreposComponentsArePagesWithTheirOwnLinks(test *testing.T) {
 	test.Parallel()
 	database, worker, run, source := ingestionPageFixture(test)
-	page := func(hasViewer bool) ingestPage {
+	page := func(hasViewer bool) Page {
 		components := []computer.RepositoryComponent{
 			{Path: "libs/core", Name: "examplecore", Ecosystem: computer.EcosystemCMake, File: "libs/core/CMakeLists.txt"},
 			{Path: "tools/sync", Name: "git.example.com/mono/tools/sync", Ecosystem: computer.EcosystemGo, File: "tools/sync/go.mod",
@@ -208,7 +208,7 @@ func TestAMonoreposComponentsArePagesWithTheirOwnLinks(test *testing.T) {
 				Dependencies: []string{"examplecore"},
 			})
 		}
-		return ingestPage{IsComplete: true, Entries: []computer.ScanEntry{
+		return Page{IsComplete: true, Entries: []computer.ScanEntry{
 			{ExternalID: "example-lib", Kind: "repository", Title: "example-lib", Repository: &computer.RepositoryProfile{
 				IsBuildRead: true, Head: "2222222222222222222222222222222222222222", Remotes: []string{"https://git.example.com/core/example-lib.git"},
 			}},
@@ -217,8 +217,8 @@ func TestAMonoreposComponentsArePagesWithTheirOwnLinks(test *testing.T) {
 			}},
 		}}
 	}
-	if _, _, err := worker.fileComputerPage(test.Context(), run, source, page(true), nil); err != nil {
-		test.Fatalf("fileComputerPage: %s", err)
+	if _, _, err := worker.FileComputerPage(test.Context(), run, source, page(true), nil); err != nil {
+		test.Fatalf("FileComputerPage: %s", err)
 	}
 	want := []string{
 		"projects/example-mono/apps-viewer -> projects/example-mono/libs-core: dependency:examplecore",
@@ -238,8 +238,8 @@ func TestAMonoreposComponentsArePagesWithTheirOwnLinks(test *testing.T) {
 	})
 
 	// The viewer is gone from the checkout.
-	if _, _, err := worker.fileComputerPage(test.Context(), run, source, page(false), nil); err != nil {
-		test.Fatalf("fileComputerPage: %s", err)
+	if _, _, err := worker.FileComputerPage(test.Context(), run, source, page(false), nil); err != nil {
+		test.Fatalf("FileComputerPage: %s", err)
 	}
 	if got := dependencyLinksOf(test, database, source.AgentID); !reflect.DeepEqual(got, want[1:]) {
 		test.Fatalf("links after the viewer went:\n%s", strings.Join(got, "\n"))
@@ -256,8 +256,8 @@ func TestAMonoreposComponentsArePagesWithTheirOwnLinks(test *testing.T) {
 	})
 
 	// And back again.
-	if _, _, err := worker.fileComputerPage(test.Context(), run, source, page(true), nil); err != nil {
-		test.Fatalf("fileComputerPage: %s", err)
+	if _, _, err := worker.FileComputerPage(test.Context(), run, source, page(true), nil); err != nil {
+		test.Fatalf("FileComputerPage: %s", err)
 	}
 	dbtest.RunTransactionOn(test, database, func(tx db.Transaction) {
 		viewer, err := tx.GetAgentNode(source.AgentID, "projects/example-mono/apps-viewer")
@@ -299,8 +299,8 @@ func TestAProfileFromAnOlderProgramLeavesWhatTheBuildFilesSaidAlone(test *testin
 	application.Components = []computer.RepositoryComponent{
 		{Path: "cmd/example", Name: "git.example.com/apps/example-app/cmd/example", Ecosystem: computer.EcosystemGo, File: "cmd/example/go.mod"},
 	}
-	if _, _, err := worker.fileComputerPage(test.Context(), run, source, page, nil); err != nil {
-		test.Fatalf("fileComputerPage: %s", err)
+	if _, _, err := worker.FileComputerPage(test.Context(), run, source, page, nil); err != nil {
+		test.Fatalf("FileComputerPage: %s", err)
 	}
 	linksBefore := dependencyLinksOf(test, database, source.AgentID)
 	factsBefore := factTextsOf(test, database, source.AgentID, "projects/example-app")
@@ -314,8 +314,8 @@ func TestAProfileFromAnOlderProgramLeavesWhatTheBuildFilesSaidAlone(test *testin
 		profile.IsBuildRead, profile.Dependencies, profile.Modules, profile.Components, profile.Activity = false, nil, nil, nil, nil
 		older.Entries[index].Repository = &profile
 	}
-	if _, _, err := worker.fileComputerPage(test.Context(), run, source, older, nil); err != nil {
-		test.Fatalf("fileComputerPage: %s", err)
+	if _, _, err := worker.FileComputerPage(test.Context(), run, source, older, nil); err != nil {
+		test.Fatalf("FileComputerPage: %s", err)
 	}
 	if got := dependencyLinksOf(test, database, source.AgentID); !reflect.DeepEqual(got, linksBefore) {
 		test.Fatalf("links after an older program's pass:\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(linksBefore, "\n"))
@@ -337,8 +337,8 @@ func TestAProfileFromAnOlderProgramLeavesWhatTheBuildFilesSaidAlone(test *testin
 func TestCheckoutsSharingADirectoryNameKeepTheirOwnPages(test *testing.T) {
 	test.Parallel()
 	database, worker, run, source := ingestionPageFixture(test)
-	page := func() ingestPage {
-		return ingestPage{IsComplete: true, Entries: []computer.ScanEntry{
+	page := func() Page {
+		return Page{IsComplete: true, Entries: []computer.ScanEntry{
 			{ExternalID: "tools/example-lib", Kind: "repository", Title: "example-lib", Repository: &computer.RepositoryProfile{
 				IsBuildRead: true, Head: "5555555555555555555555555555555555555555",
 			}},
@@ -358,21 +358,21 @@ func TestCheckoutsSharingADirectoryNameKeepTheirOwnPages(test *testing.T) {
 		if err != nil {
 			test.Fatal(err)
 		}
-		if err := putKeyedRepositoryFact(tx, source.AgentID, existing.ID, checkoutFactKey,
-			checkoutLine("/fixture/upstream/example-lib", "fixture-computer"), "6666666666666666666666666666666666666666"); err != nil {
+		if err := PutKeyedRepositoryFact(tx, source.AgentID, existing.ID, CheckoutFactKey,
+			CheckoutLine("/fixture/upstream/example-lib", "fixture-computer"), "6666666666666666666666666666666666666666"); err != nil {
 			test.Fatal(err)
 		}
 	})
 	for range 2 {
-		if _, _, err := worker.fileComputerPage(test.Context(), run, source, page(), nil); err != nil {
-			test.Fatalf("fileComputerPage: %s", err)
+		if _, _, err := worker.FileComputerPage(test.Context(), run, source, page(), nil); err != nil {
+			test.Fatalf("FileComputerPage: %s", err)
 		}
 	}
 	for path, where := range map[string]string{
 		"projects/example-lib":       "/fixture/upstream/example-lib",
 		"projects/example-lib-tools": "/fixture/tools/example-lib",
 	} {
-		if texts := factTextsOf(test, database, source.AgentID, path); !containsText(texts, checkoutLine(where, "fixture-computer")) {
+		if texts := factTextsOf(test, database, source.AgentID, path); !containsText(texts, CheckoutLine(where, "fixture-computer")) {
 			test.Errorf("%s is not the checkout at %s: %v", path, where, texts)
 		}
 	}
@@ -390,7 +390,7 @@ func TestCheckoutsSharingADirectoryNameKeepTheirOwnPages(test *testing.T) {
 func TestVersionedAndScopedNamesFindTheirCheckouts(test *testing.T) {
 	test.Parallel()
 	database, worker, run, source := ingestionPageFixture(test)
-	page := ingestPage{IsComplete: true, Entries: []computer.ScanEntry{
+	page := Page{IsComplete: true, Entries: []computer.ScanEntry{
 		{ExternalID: "example-lib", Kind: "repository", Title: "example-lib", Repository: &computer.RepositoryProfile{
 			IsBuildRead: true, Head: "8888888888888888888888888888888888888888",
 			Module: "git.example.com/core/example-lib", Remotes: []string{"git@git.example.com:core/example-lib.git"},
@@ -406,8 +406,8 @@ func TestVersionedAndScopedNamesFindTheirCheckouts(test *testing.T) {
 			},
 		}},
 	}}
-	if _, _, err := worker.fileComputerPage(test.Context(), run, source, page, nil); err != nil {
-		test.Fatalf("fileComputerPage: %s", err)
+	if _, _, err := worker.FileComputerPage(test.Context(), run, source, page, nil); err != nil {
+		test.Fatalf("FileComputerPage: %s", err)
 	}
 	want := []string{
 		"projects/example-app -> projects/example-lib: dependency:git.example.com/core/example-lib/v3",
@@ -435,7 +435,7 @@ func TestAComponentDoesNotTakeOverThePersonsPage(test *testing.T) {
 			test.Fatal(err)
 		}
 	})
-	page := ingestPage{IsComplete: true, Entries: []computer.ScanEntry{
+	page := Page{IsComplete: true, Entries: []computer.ScanEntry{
 		{ExternalID: "example-mono", Kind: "repository", Title: "example-mono", Repository: &computer.RepositoryProfile{
 			IsBuildRead: true, Head: "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
 			Components: []computer.RepositoryComponent{
@@ -445,8 +445,8 @@ func TestAComponentDoesNotTakeOverThePersonsPage(test *testing.T) {
 			},
 		}},
 	}}
-	if _, _, err := worker.fileComputerPage(test.Context(), run, source, page, nil); err != nil {
-		test.Fatalf("fileComputerPage: %s", err)
+	if _, _, err := worker.FileComputerPage(test.Context(), run, source, page, nil); err != nil {
+		test.Fatalf("FileComputerPage: %s", err)
 	}
 	if texts := factTextsOf(test, database, source.AgentID, "projects/example-mono/libs-core"); !reflect.DeepEqual(texts, []string{"The core is due a rewrite."}) {
 		test.Errorf("the person's page was written on: %v", texts)

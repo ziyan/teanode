@@ -1,4 +1,4 @@
-package agent
+package ingest
 
 import (
 	"context"
@@ -134,10 +134,10 @@ func checkoutOfPage(tx db.Transaction, source *models.AgentKnowledgeSource, page
 		return "", false
 	}
 	for _, fact := range facts {
-		if key, isKeyed := repositoryKeyOf(fact); !isKeyed || key != checkoutFactKey {
+		if key, isKeyed := RepositoryKeyOf(fact); !isKeyed || key != CheckoutFactKey {
 			continue
 		}
-		if where, computerName, isCheckout := checkoutLocationOf(fact.Text); isCheckout && computerName == source.Specification.Computer {
+		if where, computerName, isCheckout := CheckoutLocationOf(fact.Text); isCheckout && computerName == source.Specification.Computer {
 			return where, true
 		}
 	}
@@ -596,7 +596,7 @@ func dependencyEvidenceOwner(edge *models.AgentEdge, evidence models.Evidence) (
 // Among links that are this code's, a pass replaces only the evidence of
 // its own checkouts, so a link two checkouts state lasts until neither
 // does.
-func (self *Agent) linkCheckoutDependencies(ctx context.Context, source *models.AgentKnowledgeSource, index *checkoutIndex) {
+func (self *Service) linkCheckoutDependencies(ctx context.Context, source *models.AgentKnowledgeSource, index *checkoutIndex) {
 	if len(index.checkouts) == 0 {
 		return
 	}
@@ -614,8 +614,8 @@ func (self *Agent) linkCheckoutDependencies(ctx context.Context, source *models.
 	isInPass := func(owner string) bool {
 		return inPass[owner] || inPass[models.ParentPath(owner)]
 	}
-	if err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) error {
-		if err := lockIngestSource(tx, source); err != nil {
+	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) error {
+		if err := LockSource(tx, source); err != nil {
 			return err
 		}
 		tx.AsActor(models.ActorIngest)

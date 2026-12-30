@@ -1,4 +1,4 @@
-package agent
+package ingest
 
 import (
 	"context"
@@ -15,14 +15,14 @@ import (
 	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
-// chatReadThroughKey is where a chat source's cursor remembers the newest
+// ChatReadThroughKey is where a chat source's cursor remembers the newest
 // message it has filed. The ingest pass keeps the keys it does not know, and
 // db.SetChatAgentReading sets it to the newest message there is when the
 // member switches the reading on, so that neither what was said before nor
 // what is said while it is off is read.
-const chatReadThroughKey = "chatReadThrough"
+const ChatReadThroughKey = "chatReadThrough"
 
-// readChat files what was said in a chat since the last pass, for the agent
+// ReadChat files what was said in a chat since the last pass, for the agent
 // of a member who let it remember the chat. A pass takes the messages after
 // the newest one filed and files each day's as a document of its own, so a
 // day said over several passes is several documents rather than one that is
@@ -32,16 +32,16 @@ const chatReadThroughKey = "chatReadThrough"
 // It reads as the member does: what was said while they were in the chat, by
 // anybody, their own agent included. It stops when they leave or switch it
 // off, which also switches the source off (db.switchOffChatAgent).
-func (self *Agent) readChat(ctx context.Context, run *Run, source *models.AgentKnowledgeSource, cursor map[string]any) (string, db.SourceCounts, error) {
+func (self *Service) ReadChat(ctx context.Context, run *Run, source *models.AgentKnowledgeSource, cursor map[string]any) (string, db.SourceCounts, error) {
 	counts := db.SourceCounts{}
 	chatId := source.Specification.ChatID
 	if chatId == "" {
-		return "", counts, errorprefix.Errorf("agent: which chat?")
+		return "", counts, errorprefix.Errorf("ingest: which chat?")
 	}
-	after, _ := cursor[chatReadThroughKey].(string)
+	after, _ := cursor[ChatReadThroughKey].(string)
 	var chat *models.Chat
 	var messages []*models.ChatMessage
-	if err := run.Database().TransactionContext(ctx, func(tx db.Transaction) (err error) {
+	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
 		if chat, err = tx.GetChat(chatId); err != nil || chat == nil {
 			return err
 		}
@@ -50,7 +50,7 @@ func (self *Agent) readChat(ctx context.Context, run *Run, source *models.AgentK
 			chat = nil
 			return nil
 		}
-		messages, err = tx.ListChatMessagesAfter(chatId, after, ingestEntries)
+		messages, err = tx.ListChatMessagesAfter(chatId, after, Entries)
 		return err
 	}); err != nil {
 		return "", counts, err
@@ -68,7 +68,7 @@ func (self *Agent) readChat(ctx context.Context, run *Run, source *models.AgentK
 		return "", counts, nil
 	}
 	title := db.ChatViewOf(chat, run.Owner.ID).Title
-	location := Location(run.Owner)
+	location := run.Location
 	for start := 0; start < len(messages); {
 		// One document for a run of messages on the same day, in the zone
 		// of the person who reads them.
@@ -77,7 +77,7 @@ func (self *Agent) readChat(ctx context.Context, run *Run, source *models.AgentK
 		for end < len(messages) && messages[end].CreatedAt.In(location).Format("2006-01-02") == day {
 			end++
 		}
-		if err := self.checkSourceRead(ctx, source); err != nil {
+		if err := self.CheckSourceRead(ctx, source); err != nil {
 			return "", counts, err
 		}
 		written, err := self.fileChatDay(ctx, run, source, chat, title, day, messages[start:end])
@@ -88,17 +88,17 @@ func (self *Agent) readChat(ctx context.Context, run *Run, source *models.AgentK
 		counts.Chunks += written
 		start = end
 	}
-	cursor[chatReadThroughKey] = messages[len(messages)-1].ID
+	cursor[ChatReadThroughKey] = messages[len(messages)-1].ID
 	// A full page means there may be more.
-	if len(messages) == ingestEntries {
+	if len(messages) == Entries {
 		return messages[len(messages)-1].ID, counts, nil
 	}
 	return "", counts, nil
 }
 
 // fileChatDay files one run of a day's messages as a document.
-func (self *Agent) fileChatDay(ctx context.Context, run *Run, source *models.AgentKnowledgeSource, chat *models.Chat, title, day string, messages []*models.ChatMessage) (int, error) {
-	location := Location(run.Owner)
+func (self *Service) fileChatDay(ctx context.Context, run *Run, source *models.AgentKnowledgeSource, chat *models.Chat, title, day string, messages []*models.ChatMessage) (int, error) {
+	location := run.Location
 	var text strings.Builder
 	fmt.Fprintf(&text, "A chat with other people: %s, %s.\n\n", title, day)
 	speakers := []string{}

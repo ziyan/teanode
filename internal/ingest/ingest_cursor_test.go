@@ -1,4 +1,4 @@
-package agent
+package ingest
 
 import (
 	"encoding/json"
@@ -59,7 +59,7 @@ func TestDeviceCursorRejectsUnsafePersistedValues(test *testing.T) {
 
 func TestInvalidDeviceCursorStopsBeforeDeviceAccess(test *testing.T) {
 	test.Parallel()
-	worker := &Agent{}
+	worker := &Service{}
 	if _, _, err := worker.readFromComputer(test.Context(), nil, nil, map[string]any{"after": 42}); err == nil {
 		test.Fatal("invalid cursor reached device access")
 	}

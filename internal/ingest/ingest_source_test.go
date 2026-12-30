@@ -1,4 +1,4 @@
-package agent
+package ingest
 
 import (
 	"context"
@@ -52,17 +52,17 @@ func TestIngestionRejectsRevokedAndChangedSources(test *testing.T) {
 					test.Fatal(err)
 				}
 			})
-			if _, _, err := worker.readOnePass(test.Context(), run, source, map[string]any{}); !errors.Is(err, errIngestSourceChanged) {
+			if _, _, err := worker.ReadPage(test.Context(), run, source, map[string]any{}); !errors.Is(err, ErrSourceChanged) {
 				test.Fatalf("read=%v", err)
 			}
-			if _, err := worker.fileDocument(test.Context(), run, source, entry, ""); !errors.Is(err, errIngestSourceChanged) {
+			if _, err := worker.fileDocument(test.Context(), run, source, entry, ""); !errors.Is(err, ErrSourceChanged) {
 				test.Fatalf("write=%v", err)
 			}
-			if err := worker.markSource(test.Context(), source, map[string]any{"after": "old-cursor"}, db.SourceCounts{}, true, "", time.Time{}); !errors.Is(err, errIngestSourceChanged) {
+			if err := worker.MarkSource(test.Context(), source, map[string]any{"after": "old-cursor"}, db.SourceCounts{}, true, "", time.Time{}); !errors.Is(err, ErrSourceChanged) {
 				test.Fatalf("progress=%v", err)
 			}
 			counts := db.SourceCounts{Documents: 1}
-			if _, err := worker.completeIngestPass(test.Context(), source, map[string]any{cursorPassSeen: 1}, time.Now(), counts); !errors.Is(err, errIngestSourceChanged) {
+			if _, err := worker.completeIngestPass(test.Context(), source, map[string]any{cursorPassSeen: 1}, time.Now(), counts); !errors.Is(err, ErrSourceChanged) {
 				test.Fatalf("completion=%v", err)
 			}
 			if change != "deleted" {
@@ -102,7 +102,7 @@ func TestIngestionWriteWaitsForSourceRevocation(test *testing.T) {
 		case <-time.After(100 * time.Millisecond):
 		}
 	})
-	if err := <-writeErrors; !errors.Is(err, errIngestSourceChanged) {
+	if err := <-writeErrors; !errors.Is(err, ErrSourceChanged) {
 		test.Fatalf("late write=%v", err)
 	}
 	if count := dbtest.QueryString(test, database, `SELECT count(*)::text FROM agent_document`); count != "0" {
@@ -113,7 +113,7 @@ func TestIngestionWriteWaitsForSourceRevocation(test *testing.T) {
 func TestSourceProgressDoesNotInvalidateCurrentIngestion(test *testing.T) {
 	test.Parallel()
 	database, worker, run, source := ingestionPageFixture(test)
-	if err := worker.markSource(test.Context(), source, map[string]any{"after": "next"}, db.SourceCounts{}, true, "", time.Time{}); err != nil {
+	if err := worker.MarkSource(test.Context(), source, map[string]any{"after": "next"}, db.SourceCounts{}, true, "", time.Time{}); err != nil {
 		test.Fatal(err)
 	}
 	worker.notedUnknownAuthors(test.Context(), source, []string{"author@example.com"})

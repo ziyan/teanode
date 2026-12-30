@@ -1,4 +1,4 @@
-package agent
+package ingest
 
 import (
 	"context"
@@ -8,12 +8,12 @@ import (
 	"github.com/ziyan/teanode/internal/models"
 )
 
-// ingestChunksPerRun is how many chunks one pass of an ingest job embeds
+// ChunksPerRun is how many chunks one pass of an ingest job embeds
 // before it hands the queue back, so that one source cannot hold the worker
 // for as long as an archive is large.
-const ingestChunksPerRun = 2000
+const ChunksPerRun = 2000
 
-// embedChunks gives vectors to chunks that have none, and says how many
+// EmbedChunks gives vectors to chunks that have none, and says how many
 // it wrote and how many are left. A most of zero or less writes every one
 // that is waiting, until the context ends.
 //
@@ -22,8 +22,8 @@ const ingestChunksPerRun = 2000
 // archive is on the order of a hundred million tokens at a thousandth of
 // the price of a conversation; counting it against the same cap would
 // stop the load on its first night and every night after.
-func (self *Agent) embedChunks(ctx context.Context, agent *models.Agent, most int) (int, int64, error) {
-	_, _, modelName, _, ok := self.embedderFor()
+func (self *Service) EmbedChunks(ctx context.Context, agent *models.Agent, most int) (int, int64, error) {
+	modelName, ok := self.model.EmbeddingModel()
 	if !ok {
 		return 0, 0, nil
 	}
@@ -37,7 +37,7 @@ func (self *Agent) embedChunks(ctx context.Context, agent *models.Agent, most in
 			batch = remaining
 		}
 		var chunks []*models.AgentChunk
-		if err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
+		if err := self.database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
 			chunks, err = tx.ListAgentChunksWithoutVector(agent.ID, modelName, batch)
 			return err
 		}); err != nil {
@@ -50,7 +50,7 @@ func (self *Agent) embedChunks(ctx context.Context, agent *models.Agent, most in
 		for _, chunk := range chunks {
 			texts = append(texts, chunk.Text)
 		}
-		vectors, _, err := self.embedOrError(ctx, agent.ID, "ingest", texts)
+		vectors, err := self.model.Embed(ctx, agent.ID, texts)
 		if _, isLimit := llm.LimitOf(err); isLimit {
 			// Asking again before the reset would be refused, and the caller
 			// is told so that it waits for the reset rather than trying
@@ -83,7 +83,7 @@ func (self *Agent) embedChunks(ctx context.Context, agent *models.Agent, most in
 			log.Warningf("the embedding model answered with nothing for %d passage(s) of agent %s", len(chunks), agent.ID)
 			break
 		}
-		if err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) error {
+		if err := self.database.TransactionContext(ctx, func(tx db.Transaction) error {
 			// In a fixed order, because two ingest runs happen at once and
 			// their batches overlap.
 			return tx.PutAgentChunkVectors(agent.ID, writing)
@@ -93,7 +93,7 @@ func (self *Agent) embedChunks(ctx context.Context, agent *models.Agent, most in
 		written += len(writing)
 	}
 	var left int64
-	if err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
+	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
 		left, err = tx.CountAgentChunksWithoutVector(agent.ID, modelName)
 		return err
 	}); err != nil {

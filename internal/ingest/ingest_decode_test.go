@@ -1,4 +1,4 @@
-package agent
+package ingest
 
 import (
 	"encoding/json"
@@ -39,8 +39,8 @@ func TestIngestPageRejectsFalseCompletionAndRepeatedCursor(test *testing.T) {
 
 func TestUnvalidatedPageCannotMeanCompletion(test *testing.T) {
 	test.Parallel()
-	worker := &Agent{}
-	if next, _, err := worker.fileComputerPage(test.Context(), nil, nil, ingestPage{}, nil); err == nil || next != "" {
+	worker := &Service{}
+	if next, _, err := worker.FileComputerPage(test.Context(), nil, nil, Page{}, nil); err == nil || next != "" {
 		test.Fatalf("zero page completed: %q, %v", next, err)
 	}
 }

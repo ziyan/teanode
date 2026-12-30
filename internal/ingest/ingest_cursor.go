@@ -1,4 +1,4 @@
-package agent
+package ingest
 
 import (
 	"math"
@@ -33,22 +33,22 @@ func readDeviceCursor(cursor map[string]any, now time.Time) (deviceIngestCursor,
 		}
 		text, ok := raw.(string)
 		if !ok {
-			return deviceIngestCursor{}, errorprefix.Errorf("agent: source cursor %s must be a string", field.key)
+			return deviceIngestCursor{}, errorprefix.Errorf("ingest: source cursor %s must be a string", field.key)
 		}
 		*field.target = text
 	}
 	if raw := cursor[cursorPassStarted]; raw != nil {
 		text, ok := raw.(string)
 		if !ok {
-			return deviceIngestCursor{}, errorprefix.Errorf("agent: source cursor pass start must be a string")
+			return deviceIngestCursor{}, errorprefix.Errorf("ingest: source cursor pass start must be a string")
 		}
 		if text != "" {
 			started, err := time.Parse(time.RFC3339Nano, text)
 			if err != nil {
-				return deviceIngestCursor{}, errorprefix.Errorf("agent: invalid source pass start: %w", err)
+				return deviceIngestCursor{}, errorprefix.Errorf("ingest: invalid source pass start: %w", err)
 			}
 			if started.After(now) {
-				return deviceIngestCursor{}, errorprefix.Errorf("agent: source pass start is in the future")
+				return deviceIngestCursor{}, errorprefix.Errorf("ingest: source pass start is in the future")
 			}
 			position.PassStartedAt = started
 		}
@@ -63,16 +63,16 @@ func readDeviceCursor(cursor map[string]any, now time.Time) (deviceIngestCursor,
 		case nil:
 		case int:
 			if number < 0 {
-				return deviceIngestCursor{}, errorprefix.Errorf("agent: source cursor %s must not be negative", field.key)
+				return deviceIngestCursor{}, errorprefix.Errorf("ingest: source cursor %s must not be negative", field.key)
 			}
 			*field.target = number
 		case float64:
 			if math.IsNaN(number) || math.IsInf(number, 0) || number < 0 || math.Trunc(number) != number || number >= math.Exp2(float64(strconv.IntSize-1)) {
-				return deviceIngestCursor{}, errorprefix.Errorf("agent: source cursor %s is not a supported count", field.key)
+				return deviceIngestCursor{}, errorprefix.Errorf("ingest: source cursor %s is not a supported count", field.key)
 			}
 			*field.target = int(number)
 		default:
-			return deviceIngestCursor{}, errorprefix.Errorf("agent: source cursor %s must be a count", field.key)
+			return deviceIngestCursor{}, errorprefix.Errorf("ingest: source cursor %s must be a count", field.key)
 		}
 	}
 	return position, nil

@@ -2,12 +2,15 @@ package agent
 
 import (
 	"context"
-	"strings"
+	"encoding/json"
 	"testing"
+	"time"
 
 	"github.com/ziyan/teanode/internal/computer"
+	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
+	"github.com/ziyan/teanode/internal/ingest"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
@@ -34,83 +37,99 @@ func ingestionPageFixture(test *testing.T) (db.Database, *Agent, *Run, *models.A
 	return database, &Agent{settings: settings}, &Run{settings: settings}, source
 }
 
-func TestIngestionPageFailureRetainsContinuationForReplay(test *testing.T) {
-	test.Parallel()
-	database, worker, run, source := ingestionPageFixture(test)
-	page := ingestPage{NextCursor: "next-page", Entries: []computer.ScanEntry{
-		{ExternalID: "first", Kind: "file", Hash: "first-hash", Text: "First searchable document."},
-		{ExternalID: "second", Kind: "file", Hash: "second-hash", Text: "Second searchable document."},
-	}}
-	dbtest.Exec(test, database, `ALTER TABLE agent_document ADD CONSTRAINT fixture_refusal CHECK (external_id <> 'second')`)
-	next, _, err := worker.fileComputerPage(test.Context(), run, source, page, nil)
-	if err == nil || next != "" {
-		test.Fatalf("failed page advanced: %q, %v", next, err)
+// An ingest job may run for as long as its slowest page waits.
+//
+// The first page of a records source runs the folder's refresh script and
+// waits thirty-five minutes for it, but the wait selects on the job's own
+// context and the job was given ten minutes: the scan was abandoned on
+// the deadline every time, and the source never got past its first page.
+func TestAnIngestJobOutlastsTheRefreshWait(t *testing.T) {
+	t.Parallel()
+	if jobTimeout(models.AgentJobIngest) <= ingest.RefreshWait {
+		t.Fatalf("an ingest job (%s) outlasts the refresh it waits for (%s)",
+			jobTimeout(models.AgentJobIngest), ingest.RefreshWait)
 	}
-	if count := dbtest.QueryString(test, database, `SELECT count(*)::text FROM agent_document`); count != "1" {
-		test.Fatalf("partial documents=%s", count)
-	}
-	dbtest.Exec(test, database, `ALTER TABLE agent_document DROP CONSTRAINT fixture_refusal`)
-	next, _, err = worker.fileComputerPage(test.Context(), run, source, page, nil)
-	if err != nil || next != page.NextCursor {
-		test.Fatalf("replayed page=%q, %v", next, err)
-	}
-	if count := dbtest.QueryString(test, database, `SELECT count(*)::text FROM agent_document`); count != "2" {
-		test.Fatalf("replay documents=%s", count)
-	}
-	if count := dbtest.QueryString(test, database, `SELECT count(*)::text FROM agent_chunk`); count != "2" {
-		test.Fatalf("replay chunks=%s", count)
+	// And the ordinary wait for a device is well inside it, so a page
+	// that is merely slow is not cut short either.
+	if jobTimeout(models.AgentJobIngest) <= ingest.DeviceWait {
+		t.Fatalf("and outlasts an ordinary scan (%s)", ingest.DeviceWait)
 	}
 }
 
-func TestIngestionAttachmentMetadataFailureDoesNotCompletePage(test *testing.T) {
-	test.Parallel()
-	database, worker, run, source := ingestionPageFixture(test)
-	dbtest.Exec(test, database, `ALTER TABLE agent_document ADD CONSTRAINT fixture_attachment_refusal CHECK (external_id <> 'attachment')`)
-	failure := errorprefix.New("agent: fixture attachment unavailable")
-	page := ingestPage{NextCursor: "next-page", Entries: []computer.ScanEntry{{ExternalID: "attachment", Kind: computer.KindAttachment, Hash: strings.Repeat("a", 64), Size: 10}}}
-	next, _, err := worker.fileComputerPage(test.Context(), run, source, page, func(computer.ScanEntry) blobFetcher {
-		return func(context.Context) ([]byte, error) { return nil, failure }
-	})
-	if err == nil || !strings.Contains(err.Error(), "fixture_attachment_refusal") || next != "" {
-		test.Fatalf("failed attachment advanced: %q, %v", next, err)
-	}
-}
+var checkoutLine = ingest.CheckoutLine
+var componentLine = ingest.ComponentLine
+var putKeyedRepositoryFact = ingest.PutKeyedRepositoryFact
 
-func TestDocumentReplacementClearsSymbolsAtomically(test *testing.T) {
-	test.Parallel()
-	database, worker, run, source := ingestionPageFixture(test)
-	original := computer.ScanEntry{ExternalID: "fixture.go", Kind: "file", Hash: "original-hash", Text: "Original searchable content.", Symbols: []computer.ScanSymbol{{Symbol: "OriginalFunction", Kind: "function", Line: 1}}}
-	if _, err := worker.fileDocument(test.Context(), run, source, original, ""); err != nil {
-		test.Fatal(err)
-	}
-	replacement := original
-	replacement.Hash = "replacement-hash"
-	replacement.Text = "Replacement searchable content."
-	replacement.Symbols = nil
-	dbtest.Exec(test, database, `CREATE FUNCTION refuse_symbol_delete() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'fixture symbol failure'; END $$`)
-	dbtest.Exec(test, database, `CREATE TRIGGER refuse_symbol_delete BEFORE DELETE ON agent_symbol FOR EACH ROW EXECUTE FUNCTION refuse_symbol_delete()`)
-	if _, err := worker.fileDocument(test.Context(), run, source, replacement, ""); err == nil {
-		test.Fatal("symbol deletion failure did not fail replacement")
-	}
-	if hash := dbtest.QueryString(test, database, `SELECT hash FROM agent_document`); hash != original.Hash {
-		test.Fatalf("failed replacement changed hash: %s", hash)
-	}
-	if content := dbtest.QueryString(test, database, `SELECT text FROM agent_chunk`); content != original.Text {
-		test.Fatalf("failed replacement changed content: %s", content)
-	}
-	if symbolCount := dbtest.QueryString(test, database, `SELECT count(*)::text FROM agent_symbol`); symbolCount != "1" {
-		test.Fatalf("failed replacement lost symbols: %s", symbolCount)
-	}
-	dbtest.Exec(test, database, `DROP TRIGGER refuse_symbol_delete ON agent_symbol`)
-	for range 2 {
-		if _, err := worker.fileDocument(test.Context(), run, source, replacement, ""); err != nil {
-			test.Fatal(err)
+func TestIngestionResumesFromStoredPageAfterRestart(t *testing.T) {
+	t.Parallel()
+	database, _, _, source := ingestionPageFixture(t)
+	read := func(isRestart bool) *models.AgentKnowledgeSource {
+		configuration := config.Default()
+		configuration.Agent.Enabled = true
+		settings := &Settings{Database: database, Configuration: func() *config.Configuration { return configuration }, Instance: "test"}
+		worker := New(settings)
+		run := &Run{settings: settings, Agent: &models.Agent{ID: source.AgentID}, Owner: &models.User{Timezone: "UTC"}, Job: &models.AgentJob{SubjectID: source.ID}}
+		device := &fakeComputer{agent: worker, agentId: source.AgentID, answers: func(action string, arguments json.RawMessage) (bool, string) {
+			var request computer.ScanArguments
+			if action != "scan" || json.Unmarshal(arguments, &request) != nil {
+				t.Error("expected scan")
+				return false, "invalid request"
+			}
+			if !isRestart && request.After == "" {
+				return true, `{"entries":[{"id":"one","kind":"file","hash":"one","text":"first"}],"next":"page-two"}`
+			}
+			if request.After != "page-two" {
+				t.Errorf("unexpected cursor %q", request.After)
+				return false, "wrong cursor"
+			}
+			if !isRestart {
+				return true, `{}`
+			}
+			return true, `{"entries":[{"id":"two","kind":"file","hash":"two","text":"second"}]}`
+		}}
+		worker.AttachComputer(source.AgentID, device, ComputerIdentity{Name: source.Specification.Computer, System: "linux", Home: "~"})
+		ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+		defer cancel()
+		if err := worker.runIngest(ctx, run); err != nil {
+			t.Fatal(err)
 		}
+		var stored *models.AgentKnowledgeSource
+		dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
+			var err error
+			stored, err = tx.GetAgentSource(source.AgentID, source.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+		})
+		return stored
 	}
-	if symbolCount := dbtest.QueryString(test, database, `SELECT count(*)::text FROM agent_symbol`); symbolCount != "0" {
-		test.Fatalf("obsolete symbols survived: %s", symbolCount)
+	interrupted := read(false)
+	before := errorprefix.ForPerson(errorprefix.Errorf("agent: the computer's answer is not readable: %w", errorprefix.New("agent: source page has no entries field")))
+	if interrupted.LastError != before || !interrupted.More || interrupted.Cursor["after"] != "page-two" || interrupted.DocumentCount != 1 {
+		t.Fatalf("interrupted at %v with %d documents and %q, expected %q", interrupted.Cursor, interrupted.DocumentCount, interrupted.LastError, before)
 	}
-	if documentCount := dbtest.QueryString(test, database, `SELECT count(*)::text FROM agent_document`); documentCount != "1" {
-		test.Fatalf("replay documents: %s", documentCount)
+	chunkIdFor := func(externalId, text string) string {
+		t.Helper()
+		var chunkId string
+		dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
+			document, err := tx.GetAgentDocumentByExternal(source.ID, externalId)
+			if err != nil || document == nil {
+				t.Fatalf("missing document %q: %v", externalId, err)
+			}
+			chunks, err := tx.ListAgentChunks(source.AgentID, document.ID)
+			if err != nil || len(chunks) != 1 || chunks[0].Text != text {
+				t.Fatalf("expected one intact chunk for %q: %v", externalId, err)
+			}
+			chunkId = chunks[0].ID
+		})
+		return chunkId
+	}
+	firstChunkId := chunkIdFor("one", "first")
+	finished := read(true)
+	if finished.LastError != "" || finished.More || finished.Cursor["after"] != nil || finished.DocumentCount != 2 || finished.ChunkCount != 2 {
+		t.Fatalf("finished at %v with %d documents, %d chunks and %q", finished.Cursor, finished.DocumentCount, finished.ChunkCount, finished.LastError)
+	}
+	if chunkIdFor("one", "first") != firstChunkId || chunkIdFor("two", "second") == firstChunkId {
+		t.Fatal("the restart must retain the first chunk and file each document once")
 	}
 }
