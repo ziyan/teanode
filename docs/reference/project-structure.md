@@ -32,6 +32,7 @@ Fixtures, standalone scripts and third-party dependencies have no row.
 | `internal/client` | Calls the server's GraphQL API and reads its schema for the command line. |
 | `internal/bootstrap` | Reads the environment needed to reach the database and initialize a server. |
 | `internal/config` | Defines settings, validates changes and publishes configuration snapshots. |
+| `internal/configstore` | Loads and saves the server configuration in PostgreSQL. |
 | `internal/access` | Resolves permissions, provisions accounts and handles sign-in and recovery. |
 | `internal/sso` | Signs people in through an OpenID Connect identity provider. |
 | `internal/version` | Reports the running program's version and commit. |
@@ -111,6 +112,7 @@ Fixtures, standalone scripts and third-party dependencies have no row.
 | `internal/finance` | Talks to financial data providers and downloads exchange rates. |
 | `internal/finance/ofx` | Reads bank and card statements in OFX, QFX and QBO files. |
 | `internal/finance/rates` | Updates stored exchange rates and converts amounts between currencies. |
+| `internal/budget` | Projects spending, income and savings and records candidates for budget alerts. |
 | `internal/passwords` | Implements the shared password vault format, passkeys, one-time codes and imports. |
 | `internal/search` | Searches across the records a person may read. |
 | `internal/recordlink` | Reads the records linked to a memory page. |
@@ -130,6 +132,7 @@ Fixtures, standalone scripts and third-party dependencies have no row.
 | `internal/mcp` | Discovers and calls tools on connected Model Context Protocol servers. |
 | `internal/mcpserve` | Exposes TeaNode tools to Model Context Protocol clients. |
 | `internal/computer` | Connects a person's computer to the server and executes requests there. |
+| `internal/codingteam` | Coordinates projects and coding sessions across computers. |
 | `internal/browser` | Drives an isolated Chrome session through the DevTools protocol. |
 
 ### Agent tools

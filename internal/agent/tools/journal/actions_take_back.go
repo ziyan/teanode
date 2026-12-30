@@ -2,11 +2,11 @@ package journal
 
 import (
 	"context"
-	"errors"
 	"strings"
 
 	"github.com/ziyan/teanode/internal/agent/tools"
 	"github.com/ziyan/teanode/internal/client"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // The actions that take something out of the journal or change how it is
@@ -71,7 +71,7 @@ func runRemoveCorrection(ctx context.Context, call *tools.Call, here *scope) (*t
 		return nil, err
 	}
 	if arguments.CorrectionIndex == nil || *arguments.CorrectionIndex < 0 {
-		return nil, errors.New("correction_index is required: the place of the correction in the narrative's corrections list, counting from 0")
+		return nil, errorprefix.New("journal: correction_index is required: the place of the correction in the narrative's corrections list, counting from 0")
 	}
 	day, variables, err := here.targetVariables(arguments.targetArguments)
 	if err != nil {
@@ -122,7 +122,7 @@ func runRemovePin(ctx context.Context, call *tools.Call, here *scope) (*tools.Re
 	}
 	linkId := strings.TrimSpace(arguments.LinkID)
 	if linkId == "" {
-		return nil, errors.New("link_id is required: the link_id a day's pinned_records or chosen_records gives")
+		return nil, errorprefix.New("journal: link_id is required: the link_id a day's pinned_records or chosen_records gives")
 	}
 	var result struct {
 		RemoveJournalLink bool `json:"RemoveJournalLink"`
@@ -155,7 +155,7 @@ func runUpdateSettings(ctx context.Context, call *tools.Call, here *scope) (*too
 		variables["eveningQuestionTime"] = *arguments.EveningQuestionTime
 	}
 	if len(variables) == 0 {
-		return nil, errors.New("give at least one of is_weather_on, is_evening_question_on and evening_question_time")
+		return nil, errorprefix.New("journal: give at least one of is_weather_on, is_evening_question_on and evening_question_time")
 	}
 	var result struct {
 		UpdateJournalSettings *client.JournalSettingsView `json:"UpdateJournalSettings"`

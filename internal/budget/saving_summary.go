@@ -1,4 +1,4 @@
-package agent
+package budget
 
 import (
 	"context"
@@ -23,8 +23,8 @@ import (
 // all income and all spending the way cash flow does, budgeted or not,
 // each day at its own rate; a currency with a day that has no rate is left
 // out whole and named, as cash flow leaves it out.
-func SavingSummary(ctx context.Context, tx db.Transaction, fetcher *rates.Fetcher, agentId, month, today, currencyCode string) (*models.SavingSummary, error) {
-	budgetStatus, err := BudgetStatus(ctx, tx, fetcher, agentId, month, today)
+func (self *Calculator) SavingSummary(ctx context.Context, tx db.Transaction, agentId, month, today, currencyCode string) (*models.SavingSummary, error) {
+	budgetStatus, err := self.BudgetStatus(ctx, tx, agentId, month, today)
 	if err != nil {
 		return nil, err
 	}
@@ -55,7 +55,7 @@ func SavingSummary(ctx context.Context, tx db.Transaction, fetcher *rates.Fetche
 		return nil, err
 	}
 	isMonthOver := todayDay.After(monthStart.AddDate(0, 1, -1))
-	converter := rates.NewConverter(ctx, fetcher, tx)
+	converter := rates.NewConverter(ctx, self.fetcher, tx)
 	unconverted := map[string]bool{}
 
 	// The budgets, and what each income budget still expects: its

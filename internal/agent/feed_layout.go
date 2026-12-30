@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/ziyan/teanode/internal/codingteam"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
@@ -156,7 +157,7 @@ func normalizeFeedLayout(item *models.AgentFeedItem) error {
 	}
 	// A project's status is TeaNode's own card, whose content it made itself.
 	if item.FeedCardLayout == models.FeedLayoutProject && item.FeedSourceKind == models.FeedSourceCodingProject {
-		return decodeLayoutContent(item.LayoutContent, &feedProjectLayout{})
+		return decodeLayoutContent(item.LayoutContent, &codingteam.ProjectLayout{})
 	}
 	if !models.IsFeedCardLayout(item.FeedCardLayout) || item.FeedCardLayout == models.FeedLayoutProject {
 		return feedRefusal("%q is not a card_layout; use text, list, weather or agenda", item.FeedCardLayout)

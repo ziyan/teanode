@@ -1,4 +1,4 @@
-package agent
+package budget
 
 import (
 	"context"
@@ -42,14 +42,6 @@ var budgetCrossings = []string{budgetCrossingEightyPercent, budgetCrossingAtRisk
 // word: most of it gone with the month still running.
 var budgetAlertShare = big.NewRat(8, 10)
 
-// exchangeRateFetcher is the fetcher budgets convert with.
-func (self *Agent) exchangeRateFetcher() *rates.Fetcher {
-	if self.exchangeRates != nil {
-		return self.exchangeRates
-	}
-	return rates.Shared(self.settings.Database)
-}
-
 // BudgetStatus is every spending category with a budget in a month
 // ("2006-01"), against its budget, as of today ("2006-01-02", the person's
 // local day): the last day for a past month. Spending in another currency
@@ -61,7 +53,7 @@ func (self *Agent) exchangeRateFetcher() *rates.Fetcher {
 // that have no budget of their own. A budget on an income spending
 // category is the income expected, and is listed apart with a pace of its
 // own (ProjectIncomeCategoryMonth); budget alerts read only the spending.
-func BudgetStatus(ctx context.Context, tx db.Transaction, fetcher *rates.Fetcher, agentId, month, today string) (*models.BudgetStatus, error) {
+func (self *Calculator) BudgetStatus(ctx context.Context, tx db.Transaction, agentId, month, today string) (*models.BudgetStatus, error) {
 	monthStart, err := time.Parse("2006-01", month)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %q is not a month written 2006-01", db.ErrInvalidArguments, month)
@@ -122,7 +114,7 @@ func BudgetStatus(ctx context.Context, tx db.Transaction, fetcher *rates.Fetcher
 	if err != nil {
 		return nil, err
 	}
-	converter := rates.NewConverter(ctx, fetcher, tx)
+	converter := rates.NewConverter(ctx, self.fetcher, tx)
 
 	hasBudget := map[string]bool{}
 	for _, budget := range budgets {
@@ -457,137 +449,65 @@ func addTo(sums map[string]*big.Rat, currencyCode, amount string) {
 	sums[currencyCode].Add(sums[currencyCode], amountValue)
 }
 
-// displayAmount is an amount as a person reads it: two places.
-func displayAmount(amountValue *big.Rat) string {
+// DisplayAmount is an amount as a person reads it: two places.
+func DisplayAmount(amountValue *big.Rat) string {
 	return amountValue.FloatString(2)
 }
 
-// noteBudgetCandidates writes the budget alert candidates a sync gave rise
-// to: for each spending category of this month that crossed eighty percent
-// of its budget, became at_risk or went over, and for each savings target
-// that fell behind. Each crossing is written once, and a less severe one
-// after a more severe one of the same month not at all; a muted spending
-// category, or budget alerts muted altogether, writes nothing.
-func (self *Agent) noteBudgetCandidates(ctx context.Context, run *Run, now time.Time) error {
-	if !run.Agent.Active() || !run.Agent.IsAlertsEnabled {
-		return nil
-	}
-	local := now.In(Location(run.Owner))
+// NoteCandidates uses only stored rates while the transaction is open.
+func NoteCandidates(ctx context.Context, tx db.Transaction, agentId string, local time.Time, isMuted func(string) bool) (bool, error) {
 	today := local.Format(time.DateOnly)
 	month := local.Format("2006-01")
-	agentId := run.Agent.ID
-	// The rates are brought up to date before the transaction opens, and
-	// the computation inside it converts with what is stored: an ECB that
-	// does not answer must not hold the transaction open while it waits.
-	ensureRatesOutsideTransaction(ctx, run.Database(), self.exchangeRateFetcher(), agentId, today)
-	return run.Database().TransactionContext(ctx, func(tx db.Transaction) error {
-		mutes, err := tx.ListAgentAlertMutes(agentId)
-		if err != nil {
-			return err
-		}
-		if mutedBy(mutes, &alertFacts{kinds: []string{models.AlertKindBudget}}) != nil {
-			return nil
-		}
-		budgetStatus, err := BudgetStatus(ctx, tx, nil, agentId, month, today)
-		if err != nil {
-			return err
-		}
-		isWritten := false
-		for _, row := range budgetStatus.SpendingCategories {
-			crossing := budgetCrossingOf(row)
-			if crossing == "" || mutedBy(mutes, &alertFacts{spendingCategoryId: row.SpendingCategoryID}) != nil {
-				continue
-			}
-			isToldAlready := false
-			for index := slices.Index(budgetCrossings, crossing); index < len(budgetCrossings) && !isToldAlready; index++ {
-				if isToldAlready, err = tx.HasAgentBudgetAlert(agentId, spendingCategoryBudgetKey(row.SpendingCategoryID, month, budgetCrossings[index])); err != nil {
-					return err
-				}
-			}
-			if isToldAlready {
-				continue
-			}
-			if _, err := tx.CreateAgentAlertCandidate(&models.AgentAlertCandidate{
-				AgentID: agentId, CandidateKind: models.AlertCandidateBudget, AlertSignal: models.AlertSignalSoon,
-				CandidateReason: budgetCrossingReason(row, crossing, budgetStatus),
-				BudgetKey:       spendingCategoryBudgetKey(row.SpendingCategoryID, month, crossing),
-			}); err != nil {
-				return err
-			}
-			isWritten = true
-		}
-		behind, err := savingsTargetsBehind(tx, rates.NewConverter(ctx, nil, tx), agentId, local)
-		if err != nil {
-			return err
-		}
-		for _, targetBehind := range behind {
-			budgetKey := "savings-target:" + targetBehind.savingsTarget.ID + ":" + month + ":" + savingsTargetCrossingBehind
-			isToldAlready, err := tx.HasAgentBudgetAlert(agentId, budgetKey)
-			if err != nil {
-				return err
-			}
-			if isToldAlready {
-				continue
-			}
-			if _, err := tx.CreateAgentAlertCandidate(&models.AgentAlertCandidate{
-				AgentID: agentId, CandidateKind: models.AlertCandidateBudget, AlertSignal: models.AlertSignalSoon,
-				CandidateReason: targetBehind.candidateReason, BudgetKey: budgetKey,
-			}); err != nil {
-				return err
-			}
-			isWritten = true
-		}
-		if !isWritten {
-			return nil
-		}
-		return queueAlert(tx, agentId, false, now)
-	})
-}
-
-// ensureRatesOutsideTransaction brings the stored exchange rates up to
-// today, outside any transaction, when the agent's finance accounts,
-// budgets and savings targets are in more than one currency; an agent
-// whose money is all in one never fetches. A fetch that fails is logged,
-// and the computation that follows converts with what is stored, leaving
-// what it cannot convert reported as unconverted.
-func ensureRatesOutsideTransaction(ctx context.Context, database db.Database, fetcher *rates.Fetcher, agentId, today string) {
-	if fetcher == nil {
-		return
+	budgetStatus, err := New(nil).BudgetStatus(ctx, tx, agentId, month, today)
+	if err != nil {
+		return false, err
 	}
-	isCurrencyCode := map[string]bool{}
-	if err := database.TransactionContext(ctx, func(tx db.Transaction) error {
-		financeAccounts, err := tx.ListFinanceAccounts(agentId, "")
-		if err != nil {
-			return err
+	isWritten := false
+	for _, row := range budgetStatus.SpendingCategories {
+		crossing := budgetCrossingOf(row)
+		if crossing == "" || isMuted(row.SpendingCategoryID) {
+			continue
 		}
-		for _, financeAccount := range financeAccounts {
-			isCurrencyCode[financeAccount.CurrencyCode] = true
+		isToldAlready := false
+		for index := slices.Index(budgetCrossings, crossing); index < len(budgetCrossings) && !isToldAlready; index++ {
+			if isToldAlready, err = tx.HasAgentBudgetAlert(agentId, spendingCategoryBudgetKey(row.SpendingCategoryID, month, budgetCrossings[index])); err != nil {
+				return false, err
+			}
 		}
-		budgets, err := tx.ListBudgets(agentId)
-		if err != nil {
-			return err
+		if isToldAlready {
+			continue
 		}
-		for _, budget := range budgets {
-			isCurrencyCode[budget.CurrencyCode] = true
+		if _, err := tx.CreateAgentAlertCandidate(&models.AgentAlertCandidate{
+			AgentID: agentId, CandidateKind: models.AlertCandidateBudget, AlertSignal: models.AlertSignalSoon,
+			CandidateReason: budgetCrossingReason(row, crossing, budgetStatus),
+			BudgetKey:       spendingCategoryBudgetKey(row.SpendingCategoryID, month, crossing),
+		}); err != nil {
+			return false, err
 		}
-		savingsTargets, err := tx.ListSavingsTargets(agentId)
-		if err != nil {
-			return err
-		}
-		for _, savingsTarget := range savingsTargets {
-			isCurrencyCode[savingsTarget.CurrencyCode] = true
-		}
-		return nil
-	}); err != nil {
-		log.Warningf("cannot tell which currencies agent %q uses to bring the exchange rates up to date: %s", agentId, err)
-		return
+		isWritten = true
 	}
-	if len(isCurrencyCode) < 2 {
-		return
+	behind, err := savingsTargetsBehind(tx, rates.NewConverter(ctx, nil, tx), agentId, local)
+	if err != nil {
+		return false, err
 	}
-	if err := fetcher.EnsureRates(ctx, today); err != nil {
-		log.Warningf("cannot bring the exchange rates up to %s, converting with what is stored: %s", today, err)
+	for _, targetBehind := range behind {
+		budgetKey := "savings-target:" + targetBehind.savingsTarget.ID + ":" + month + ":" + savingsTargetCrossingBehind
+		isToldAlready, err := tx.HasAgentBudgetAlert(agentId, budgetKey)
+		if err != nil {
+			return false, err
+		}
+		if isToldAlready {
+			continue
+		}
+		if _, err := tx.CreateAgentAlertCandidate(&models.AgentAlertCandidate{
+			AgentID: agentId, CandidateKind: models.AlertCandidateBudget, AlertSignal: models.AlertSignalSoon,
+			CandidateReason: targetBehind.candidateReason, BudgetKey: budgetKey,
+		}); err != nil {
+			return false, err
+		}
+		isWritten = true
 	}
+	return isWritten, nil
 }
 
 // budgetCrossingOf is the most severe crossing a spending category is
@@ -616,9 +536,9 @@ func spendingCategoryBudgetKey(spendingCategoryId, month, crossing string) strin
 	return "spending-category:" + spendingCategoryId + ":" + month + ":" + crossing
 }
 
-// spendingCategoryOfBudgetKey is the spending category a budget key names,
+// SpendingCategoryOfBudgetKey is the spending category a budget key names,
 // or empty for a savings target's.
-func spendingCategoryOfBudgetKey(budgetKey string) string {
+func SpendingCategoryOfBudgetKey(budgetKey string) string {
 	rest, isSpendingCategory := strings.CutPrefix(budgetKey, "spending-category:")
 	if !isSpendingCategory {
 		return ""
@@ -648,14 +568,14 @@ func budgetCrossingReason(row *models.SpendingCategoryBudgetStatus, crossing str
 		crossingDescription = "has used most of its monthly budget"
 	}
 	candidateReason := fmt.Sprintf("Spending category %q %s: %s of %s %s spent (%d%%) by day %d of %d; the month is projected to end at %s %s.",
-		row.SpendingCategoryName, crossingDescription, displayAmount(ratOrZero(spendingAmount)), displayAmount(ratOrZero(budgetAmount)), row.CurrencyCode, spentPercent,
-		budgetStatus.DayOfMonth, budgetStatus.DaysInMonth, displayAmount(ratOrZero(projectedAmount)), row.CurrencyCode)
+		row.SpendingCategoryName, crossingDescription, DisplayAmount(ratOrZero(spendingAmount)), DisplayAmount(ratOrZero(budgetAmount)), row.CurrencyCode, spentPercent,
+		budgetStatus.DayOfMonth, budgetStatus.DaysInMonth, DisplayAmount(ratOrZero(projectedAmount)), row.CurrencyCode)
 	if fixedChargesDueAmount, err := finance.ParseAmount(row.FixedChargesDueAmount); err == nil && fixedChargesDueAmount.Sign() > 0 {
 		candidateReason += fmt.Sprintf(" That counts %s %s of repeat charges still expected this month (merchants that charged it in each of the last three months)%s.",
-			displayAmount(fixedChargesDueAmount), row.CurrencyCode, repeatChargeList(row.ExpectedRepeatCharges))
+			DisplayAmount(fixedChargesDueAmount), row.CurrencyCode, repeatChargeList(row.ExpectedRepeatCharges))
 	}
 	if lastMonthSpendingAmount, err := finance.ParseAmount(row.SpendingBySameDayLastMonthAmount); err == nil {
-		candidateReason += fmt.Sprintf(" By the same day last month it was %s %s.", displayAmount(lastMonthSpendingAmount), row.CurrencyCode)
+		candidateReason += fmt.Sprintf(" By the same day last month it was %s %s.", DisplayAmount(lastMonthSpendingAmount), row.CurrencyCode)
 	}
 	return candidateReason
 }
@@ -672,7 +592,7 @@ func repeatChargeList(charges []*models.ExpectedRepeatCharge) string {
 		if err != nil {
 			continue
 		}
-		lines = append(lines, fmt.Sprintf("%s %s %s", charge.MerchantName, displayAmount(expectedAmount), charge.CurrencyCode))
+		lines = append(lines, fmt.Sprintf("%s %s %s", charge.MerchantName, DisplayAmount(expectedAmount), charge.CurrencyCode))
 	}
 	return ": " + strings.Join(lines, ", ")
 }
@@ -731,9 +651,9 @@ func savingsTargetsBehind(tx db.Transaction, converter *rates.Converter, agentId
 			continue
 		}
 		candidateReason := fmt.Sprintf("Savings target %q (%s %s by %s) is behind: %s saved %s %s against the %s %s it needed, and %s saved %s %s against %s %s.",
-			savingsTarget.SavingsTargetName, displayAmount(targetAmount), savingsTarget.CurrencyCode, savingsTarget.TargetOn,
-			firstMonth.Format("January"), displayAmount(firstSaved), savingsTarget.CurrencyCode, displayAmount(firstRequired), savingsTarget.CurrencyCode,
-			secondMonth.Format("January"), displayAmount(secondSaved), savingsTarget.CurrencyCode, displayAmount(secondRequired), savingsTarget.CurrencyCode)
+			savingsTarget.SavingsTargetName, DisplayAmount(targetAmount), savingsTarget.CurrencyCode, savingsTarget.TargetOn,
+			firstMonth.Format("January"), DisplayAmount(firstSaved), savingsTarget.CurrencyCode, DisplayAmount(firstRequired), savingsTarget.CurrencyCode,
+			secondMonth.Format("January"), DisplayAmount(secondSaved), savingsTarget.CurrencyCode, DisplayAmount(secondRequired), savingsTarget.CurrencyCode)
 		if len(unconvertedCurrencyCodes) > 0 {
 			candidateReason += fmt.Sprintf(" Money in %s is left out: there is no exchange rate from it into %s.",
 				strings.Join(unconvertedCurrencyCodes, ", "), savingsTarget.CurrencyCode)
@@ -897,8 +817,8 @@ func netWorthIn(converter *rates.Converter, tx db.Transaction, agentId, currency
 // decimal, with the currencies left out for want of a rate: what a net
 // worth savings target records as its starting amount. A nil fetcher
 // converts with the rates already stored.
-func NetWorthOn(ctx context.Context, tx db.Transaction, fetcher *rates.Fetcher, agentId, currencyCode, day string) (string, []string, error) {
-	netWorthAmount, unconverted, err := netWorthIn(rates.NewConverter(ctx, fetcher, tx), tx, agentId, currencyCode, day)
+func (self *Calculator) NetWorthOn(ctx context.Context, tx db.Transaction, agentId, currencyCode, day string) (string, []string, error) {
+	netWorthAmount, unconverted, err := netWorthIn(rates.NewConverter(ctx, self.fetcher, tx), tx, agentId, currencyCode, day)
 	if err != nil {
 		return "", nil, err
 	}
@@ -908,7 +828,7 @@ func NetWorthOn(ctx context.Context, tx db.Transaction, fetcher *rates.Fetcher, 
 // SavingsTargetProgressOf is how one savings target stands as of today
 // ("2006-01-02", the person's local day), measured the way its alert is.
 // A nil fetcher converts with the rates already stored.
-func SavingsTargetProgressOf(ctx context.Context, tx db.Transaction, fetcher *rates.Fetcher, agentId string, savingsTarget *models.SavingsTarget, today string) (*SavingsTargetProgress, error) {
+func (self *Calculator) SavingsTargetProgressOf(ctx context.Context, tx db.Transaction, agentId string, savingsTarget *models.SavingsTarget, today string) (*SavingsTargetProgress, error) {
 	local, err := time.Parse(time.DateOnly, today)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %q is not a day written 2006-01-02", db.ErrInvalidArguments, today)
@@ -921,7 +841,7 @@ func SavingsTargetProgressOf(ctx context.Context, tx db.Transaction, fetcher *ra
 	if err != nil {
 		return nil, err
 	}
-	converter := rates.NewConverter(ctx, fetcher, tx)
+	converter := rates.NewConverter(ctx, self.fetcher, tx)
 	monthStart := time.Date(local.Year(), local.Month(), 1, 0, 0, 0, 0, time.UTC)
 	progress := &SavingsTargetProgress{UnconvertedCurrencyCodes: []string{}}
 	savedAmount := new(big.Rat)

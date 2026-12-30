@@ -15,6 +15,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/agent"
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/codingteam"
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
@@ -94,7 +95,7 @@ func (self *graph) agentAttachmentUploadView(response http.ResponseWriter, reque
 	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
 		isFinished, err = tx.FinishAgentAttachmentUpload(attachment.ID, contentType, int64(len(content)))
 		if err == nil && isFinished && isForCodingProject {
-			err = agent.FinishCodingProjectPicture(tx, attachment.AgentID, attachment.ID)
+			err = codingteam.FinishCodingProjectPicture(tx, attachment.AgentID, attachment.ID)
 		}
 		return err
 	}); err != nil {

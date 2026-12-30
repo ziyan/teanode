@@ -1,4 +1,4 @@
-package agent
+package codingteam
 
 import (
 	"context"
@@ -15,15 +15,15 @@ import (
 // worth a moment, not a computer that does not answer.
 const teamRoleWait = 5 * time.Second
 
-// codingTeamRole says to a session that starts in herdr which project it works
+// Role says to a session that starts in herdr which project it works
 // for, whether it leads it or who does, and how it asks, waits and reports.
 // Empty when it is in no project.
-func (self *Agent) codingTeamRole(ctx context.Context, agentId string, request *CodingRequest) string {
+func (self *Team) Role(ctx context.Context, agentId string, request *RoleRequest) string {
 	if request.PaneID == "" {
 		return ""
 	}
 	var projects []*models.CodingProject
-	if err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
+	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
 		projects, err = tx.ListCodingProjects(agentId)
 		return err
 	}); err != nil || len(projects) == 0 {

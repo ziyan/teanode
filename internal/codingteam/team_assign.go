@@ -1,4 +1,4 @@
-package agent
+package codingteam
 
 import (
 	"context"
@@ -58,7 +58,7 @@ type CodingAssign struct {
 
 // AssignCodingWork keeps work for a session and types it in as soon as the
 // session is idle.
-func (self *Agent) AssignCodingWork(ctx context.Context, agentId string, assign *CodingAssign) (*models.CodingAssignment, error) {
+func (self *Team) AssignCodingWork(ctx context.Context, agentId string, assign *CodingAssign) (*models.CodingAssignment, error) {
 	view, err := self.viewTeam(ctx, agentId)
 	if err != nil {
 		return nil, err
@@ -107,7 +107,7 @@ func (self *Agent) AssignCodingWork(ctx context.Context, agentId string, assign 
 	if (assignment.GoalText != "" || assignment.IsGoalCleared) && target.CodingGoalState == computer.CodingGoalStateActive && !assign.ShouldReplaceGoal && !assignment.IsGoalCleared {
 		return nil, teamRefusal("%s is still at a goal: %q. Choose another session, or say that its goal may be replaced", target.SessionName, cutMarked(target.GoalText, 300))
 	}
-	if err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
+	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
 		assignment, err = tx.CreateCodingAssignment(assignment)
 		return err
 	}); err != nil {
@@ -132,9 +132,9 @@ func (self *teamView) isYesWidened(source, target *TeamSession) bool {
 }
 
 // CancelCodingAssignment takes back work that has not all been typed yet.
-func (self *Agent) CancelCodingAssignment(ctx context.Context, agentId, assignmentId string) (*models.CodingAssignment, error) {
+func (self *Team) CancelCodingAssignment(ctx context.Context, agentId, assignmentId string) (*models.CodingAssignment, error) {
 	var canceled *models.CodingAssignment
-	if err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
+	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
 		canceled, err = tx.UpdateCodingAssignment(agentId, strings.TrimSpace(assignmentId), func(assignment *models.CodingAssignment) error {
 			if !isAssignmentOpen(assignment) {
 				return teamRefusal("this work was %s already", assignment.AssignmentStatus)
@@ -176,11 +176,11 @@ func assignmentSteps(assignment *models.CodingAssignment) []string {
 }
 
 // advanceAssignments moves every assignment as far as it can go now.
-func (self *Agent) advanceAssignments(ctx context.Context, now time.Time) {
+func (self *Team) advanceAssignments(ctx context.Context, now time.Time) {
 	self.assignMutex.Lock()
 	defer self.assignMutex.Unlock()
 	var open []*models.CodingAssignment
-	if err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
+	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
 		open, err = tx.ListOpenCodingAssignments()
 		return err
 	}); err != nil {
@@ -198,7 +198,7 @@ func (self *Agent) advanceAssignments(ctx context.Context, now time.Time) {
 	// One piece of work at a time for a session, the oldest first.
 	isBusy := map[string]bool{}
 	for _, assignment := range open {
-		if len(self.herdrComputers(assignment.AgentID)) == 0 {
+		if len(self.sessions.Computers(assignment.AgentID)) == 0 {
 			continue
 		}
 		view := views[assignment.AgentID]
@@ -233,9 +233,9 @@ func (self *Agent) advanceAssignments(ctx context.Context, now time.Time) {
 
 // updateAssignment changes one that is still open; nil when it is not any
 // more, or could not be changed.
-func (self *Agent) updateAssignment(ctx context.Context, assignment *models.CodingAssignment, modify func(*models.CodingAssignment)) *models.CodingAssignment {
+func (self *Team) updateAssignment(ctx context.Context, assignment *models.CodingAssignment, modify func(*models.CodingAssignment)) *models.CodingAssignment {
 	var updated *models.CodingAssignment
-	if err := self.settings.Database.TransactionContext(context.WithoutCancel(ctx), func(tx db.Transaction) (err error) {
+	if err := self.database.TransactionContext(context.WithoutCancel(ctx), func(tx db.Transaction) (err error) {
 		updated, err = tx.UpdateCodingAssignment(assignment.AgentID, assignment.ID, func(assignment *models.CodingAssignment) error {
 			if !isAssignmentOpen(assignment) {
 				return db.ErrNotFound
@@ -250,7 +250,7 @@ func (self *Agent) updateAssignment(ctx context.Context, assignment *models.Codi
 	return updated
 }
 
-func (self *Agent) failAssignment(ctx context.Context, assignment *models.CodingAssignment, format string, arguments ...any) {
+func (self *Team) failAssignment(ctx context.Context, assignment *models.CodingAssignment, format string, arguments ...any) {
 	self.updateAssignment(ctx, assignment, func(assignment *models.CodingAssignment) {
 		assignment.AssignmentStatus, assignment.FailureText = models.CodingAssignmentFailed, fmt.Sprintf(format, arguments...)
 	})
@@ -259,7 +259,7 @@ func (self *Agent) failAssignment(ctx context.Context, assignment *models.Coding
 // advanceHandoff asks the session that hands off for its note, or takes the
 // note it has written since. It answers with the assignment as it is then, nil
 // when there is nothing more to do with it now.
-func (self *Agent) advanceHandoff(ctx context.Context, view *teamView, assignment *models.CodingAssignment, now time.Time) *models.CodingAssignment {
+func (self *Team) advanceHandoff(ctx context.Context, view *teamView, assignment *models.CodingAssignment, now time.Time) *models.CodingAssignment {
 	source := view.session(assignment.SourceComputerName, assignment.SourcePaneID)
 	if source == nil {
 		if view.isAnswering(assignment.SourceComputerName) && now.Sub(assignment.ModifiedAt) > assignmentGoneAfter {
@@ -298,7 +298,7 @@ func (self *Agent) advanceHandoff(ctx context.Context, view *teamView, assignmen
 	}
 	// The one that handed off lets go of its goal, or it would go on with it;
 	// and when it was a project's lead, the other is the lead now.
-	if err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) error {
+	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) error {
 		if source.CodingGoalState == computer.CodingGoalStateActive {
 			if _, err := tx.CreateCodingAssignment(&models.CodingAssignment{AgentID: assignment.AgentID, ComputerName: source.ComputerName, PaneID: source.PaneID, PaneName: source.SessionName,
 				IsGoalCleared: true, AssignmentStatus: models.CodingAssignmentWaitingForIdle}); err != nil {
@@ -324,8 +324,8 @@ func (self *Agent) advanceHandoff(ctx context.Context, view *teamView, assignmen
 // agentTextSince is the newest thing a session said since a moment that holds
 // a line beginning with the marker, from the marker on; empty when there is
 // none.
-func (self *Agent) agentTextSince(ctx context.Context, agentId string, session *TeamSession, since time.Time, marker string) string {
-	read, err := self.ReadHerdrSession(ctx, agentId, session.ComputerName, &computer.HerdrArguments{PaneID: session.PaneID, TurnCount: 40})
+func (self *Team) agentTextSince(ctx context.Context, agentId string, session *TeamSession, since time.Time, marker string) string {
+	read, err := self.sessions.Read(ctx, agentId, session.ComputerName, &computer.HerdrArguments{PaneID: session.PaneID, TurnCount: 40})
 	if err != nil {
 		return ""
 	}
@@ -358,7 +358,7 @@ func textFromMarker(text, marker string) (string, bool) {
 
 // typeAssignment types the lines of an assignment that were not typed yet, as
 // long as the session is idle.
-func (self *Agent) typeAssignment(ctx context.Context, view *teamView, assignment *models.CodingAssignment, now time.Time) {
+func (self *Team) typeAssignment(ctx context.Context, view *teamView, assignment *models.CodingAssignment, now time.Time) {
 	target := view.session(assignment.ComputerName, assignment.PaneID)
 	if target == nil {
 		if view.isAnswering(assignment.ComputerName) && now.Sub(assignment.ModifiedAt) > assignmentGoneAfter {

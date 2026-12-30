@@ -15,6 +15,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/util/buildinfo"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // The graph's store: pages addressed by path, facts on them, edges
@@ -1892,14 +1893,14 @@ func (self *transaction) MergeAgentNodes(agentId, fromPath, intoPath string) (*m
 		return nil, err
 	}
 	if from == nil {
-		return nil, fmt.Errorf("there is no page at %s", fromPath)
+		return nil, errorprefix.Errorf("db: there is no page at %s", fromPath)
 	}
 	into, err := self.GetAgentNode(agentId, intoPath)
 	if err != nil {
 		return nil, err
 	}
 	if into == nil {
-		return nil, fmt.Errorf("there is no page at %s", intoPath)
+		return nil, errorprefix.Errorf("db: there is no page at %s", intoPath)
 	}
 	if from.ID == into.ID {
 		return into, nil

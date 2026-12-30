@@ -14,6 +14,7 @@ import (
 	"gorm.io/gorm/clause"
 
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // SubmissionOperation keeps local acceptance and later mailbox reconciliation
@@ -106,17 +107,17 @@ func readSubmission(query *gorm.DB, ownerId, submissionId string) (*models.Submi
 
 func (self *transaction) CreateSubmission(submission *models.Submission) error {
 	if submission == nil {
-		return fmt.Errorf("submission is required")
+		return errorprefix.Errorf("db: submission is required")
 	}
 	if err := validateSubmissionIdentity(submission.OwnerID, submission.SubmissionID); err != nil {
 		return err
 	}
 	digest, err := hex.DecodeString(submission.RequestDigest)
 	if err != nil || len(digest) != sha256.Size || hex.EncodeToString(digest) != submission.RequestDigest {
-		return fmt.Errorf("submission requires a SHA-256 request digest")
+		return errorprefix.Errorf("db: submission requires a SHA-256 request digest")
 	}
 	if submission.MailboxID == "" || submission.MailID == "" || submission.AcceptedAt.IsZero() {
-		return fmt.Errorf("submission requires accepted mail and mailbox identities and time")
+		return errorprefix.Errorf("db: submission requires accepted mail and mailbox identities and time")
 	}
 	stored := submissionModel(*submission)
 	return self.tx.Create(&stored).Error
@@ -143,7 +144,7 @@ func (self *transaction) MarkSubmissionReconciled(ownerId, submissionId string, 
 		return err
 	}
 	if reconciledAt.IsZero() {
-		return fmt.Errorf("submission reconciliation time is required")
+		return errorprefix.Errorf("db: submission reconciliation time is required")
 	}
 	return self.tx.Model(&submissionModel{}).Where("owner_id = ? AND submission_id = ? AND reconciled_at IS NULL", ownerId, submissionId).
 		Update("reconciled_at", reconciledAt).Error
@@ -155,7 +156,7 @@ func (self *transaction) DeferSubmissionReconciliation(ownerId, submissionId str
 		return err
 	}
 	if retryAt.IsZero() {
-		return fmt.Errorf("submission retry time is required")
+		return errorprefix.Errorf("db: submission retry time is required")
 	}
 	return self.tx.Model(&submissionModel{}).Where("owner_id = ? AND submission_id = ? AND reconciled_at IS NULL", ownerId, submissionId).Update("reconcile_after", retryAt).Error
 }

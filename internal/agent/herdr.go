@@ -10,6 +10,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/agent/tools"
 	computertools "github.com/ziyan/teanode/internal/agent/tools/computer"
+	"github.com/ziyan/teanode/internal/codingteam"
 	"github.com/ziyan/teanode/internal/computer"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
@@ -37,7 +38,7 @@ const (
 	herdrQuestionNotification = "herdr_question"
 
 	// herdrListWait is how long listing waits for each computer.
-	herdrListWait = 15 * time.Second
+	herdrListWait = codingteam.ListWait
 
 	// herdrActionWait is how long an action that presses keys and looks
 	// again is waited for.
@@ -111,15 +112,22 @@ func (self *Agent) herdrComputer(agentId, computerName string) (*attachedCompute
 
 // askHerdr asks a computer for a herdr action and decodes its answer.
 func askHerdr[Result any](ctx context.Context, attached *attachedComputer, action string, arguments *computer.HerdrArguments, wait time.Duration) (*Result, error) {
-	answer, err := attached.Ask(ctx, action, arguments, wait)
-	if err != nil {
+	var result Result
+	if err := attached.askHerdrInto(ctx, action, arguments, wait, &result); err != nil {
 		return nil, err
 	}
-	var result Result
-	if err := json.Unmarshal(answer, &result); err != nil {
-		return nil, errorprefix.Errorf("agent: %s answered something unreadable: %w", attached.what, err)
-	}
 	return &result, nil
+}
+
+func (self *attachedComputer) askHerdrInto(ctx context.Context, action string, arguments *computer.HerdrArguments, wait time.Duration, target any) error {
+	answer, err := self.Ask(ctx, action, arguments, wait)
+	if err != nil {
+		return err
+	}
+	if err := json.Unmarshal(answer, target); err != nil {
+		return errorprefix.Errorf("agent: %s answered something unreadable: %w", self.what, err)
+	}
+	return nil
 }
 
 // HerdrSessions are the coding sessions on a person's computers, every
@@ -228,7 +236,7 @@ func (self *Agent) ReadHerdrSession(ctx context.Context, agentId, computerName s
 	}
 	for _, turn := range result.Turns {
 		if turn.HerdrTurnRole == computer.HerdrTurnRoleAgent {
-			turn.TurnText = linkNumbers(turn.TurnText, result.RepositoryURL)
+			turn.TurnText = codingteam.LinkNumbers(turn.TurnText, result.RepositoryURL)
 		}
 	}
 	return &HerdrRead{ComputerName: attached.name, HerdrReadResult: result}, nil
@@ -593,14 +601,14 @@ func herdrToldKey(computerName string, event *computer.HerdrEvent) string {
 // reconnect is told once.
 func (self *Agent) tellHerdrQuestion(agentId string, attached *attachedComputer, event *computer.HerdrEvent) {
 	session := event.HerdrSession
-	if session.Question != nil && !self.answerCommandPrompt(agentId, attached, session) {
+	if session.Question != nil && !self.team.AnswerCommandPrompt(agentId, attached.name, session) {
 		key := herdrToldKey(attached.name, event)
 		if !self.noteHerdrTold(key) {
 			self.notifyPhones(agentId, models.NotificationQuestion, herdrQuestionContent(attached.name, session))
 			// The same question as a card in the feed, which the options
 			// answer without a turn. The phone is told once, above.
 			if _, _, err := self.PostFeedItem(self.ctx, &FeedPost{AgentID: agentId, Item: herdrFeedItem(attached.name, session)}); err != nil {
-				log.Warningf("cannot post the question of %q on %q to the feed: %s", paneNameOf(session), attached.name, err)
+				log.Warningf("cannot post the question of %q on %q to the feed: %s", codingteam.PaneNameOf(session), attached.name, err)
 			}
 		}
 	}
@@ -635,7 +643,7 @@ func (self *Agent) noteHerdrTold(key string) bool {
 // read back from the end of the key when an option is chosen.
 func herdrFeedItem(computerName string, session *computer.HerdrSession) *models.AgentFeedItem {
 	question := session.Question
-	paneName := paneNameOf(session)
+	paneName := codingteam.PaneNameOf(session)
 	item := &models.AgentFeedItem{
 		FeedItemKind: models.FeedItemDecision, FeedSourceKind: models.FeedSourceCodingSession,
 		FeedSourceID: computerName + "/" + session.PaneID,
@@ -681,7 +689,7 @@ func herdrQuestionContent(computerName string, session *computer.HerdrSession) *
 	case computer.HerdrQuestionKindPlanApproval:
 		phrase = phraseSessionAsksPlan
 	}
-	paneName := paneNameOf(session)
+	paneName := codingteam.PaneNameOf(session)
 	return &push.Content{
 		NotificationKind:    herdrQuestionNotification,
 		Title:               phrase.In(push.LanguageEnglish, paneName, computerName),
@@ -695,26 +703,6 @@ func herdrQuestionContent(computerName string, session *computer.HerdrSession) *
 			content.Title = phrase.In(language, paneName, computerName)
 		},
 	}
-}
-
-// paneNameOf is a session's pane as the person knows it in herdr, or its
-// id where herdr gave it no name.
-func paneNameOf(session *computer.HerdrSession) string {
-	if name := strings.TrimSpace(session.PaneName); name != "" {
-		return name
-	}
-	return "pane " + session.PaneID
-}
-
-// codingAgentName is what a coding agent is called to the person.
-func codingAgentName(codingAgentKind string) string {
-	switch codingAgentKind {
-	case computer.CodingAgentKindClaude:
-		return "Claude Code"
-	case computer.CodingAgentKindCodex:
-		return "Codex"
-	}
-	return codingAgentKind
 }
 
 // wakeForHerdrSettled has a watched session that finished wake the
@@ -765,7 +753,7 @@ func herdrSettledMessage(builder *strings.Builder, settlings []*herdrSettling) {
 		session := settling.event.HerdrSession
 		builder.WriteString("\n")
 		fmt.Fprintf(builder, "%s computer: %s\npane: %s (%s)\ncoding agent: %s\ndirectory: %s\nstate: %s\n", models.HerdrSessionMarker,
-			settling.computer.name, paneNameOf(session), session.PaneID, codingAgentName(session.CodingAgentKind), session.WorkingDirectory, session.HerdrSessionState)
+			settling.computer.name, codingteam.PaneNameOf(session), session.PaneID, codingteam.CodingAgentName(session.CodingAgentKind), session.WorkingDirectory, session.HerdrSessionState)
 		var said strings.Builder
 		if session.Question != nil {
 			fmt.Fprintf(&said, "It is asking: %s\n", session.Question.QuestionText)
@@ -786,7 +774,7 @@ func herdrSettledMessage(builder *strings.Builder, settlings []*herdrSettling) {
 func herdrSettledLine(settlings []*herdrSettling) string {
 	described := make([]string, 0, len(settlings))
 	for _, settling := range settlings {
-		described = append(described, fmt.Sprintf("%s on %s, %s", paneNameOf(settling.event.HerdrSession), settling.computer.name, settling.event.HerdrSession.HerdrSessionState))
+		described = append(described, fmt.Sprintf("%s on %s, %s", codingteam.PaneNameOf(settling.event.HerdrSession), settling.computer.name, settling.event.HerdrSession.HerdrSessionState))
 	}
 	return "Herdr sessions finished: " + strings.Join(described, "; ")
 }

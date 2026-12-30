@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ziyan/teanode/internal/db"
+	"github.com/ziyan/teanode/internal/models"
 )
 
 // A fresh server names places from the public Nominatim server, and the
@@ -49,7 +49,7 @@ func TestAProviderSwitchedOffStaysOffAfterARestart(t *testing.T) {
 
 	// A database written before the section existed has none, and takes the
 	// defaults.
-	older, err := decodeRows(&db.ConfigurationRows{Settings: map[string]string{}})
+	older, err := decodeRows(&models.ConfigurationRows{Settings: map[string]string{}})
 	if err != nil {
 		t.Fatalf("decodeRows: %s", err)
 	}

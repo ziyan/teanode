@@ -15,6 +15,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/models/finance"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // FinanceReceiptOperation is the annotations on a person's finance
@@ -1075,7 +1076,7 @@ func (self *transaction) DropUnfittingFinanceReceiptMatches(agentId, receiptId s
 				return nil, err
 			}
 			dropped = append(dropped, &FinanceReceiptMatchDropped{
-				ReceiptMatch: match, DropReason: strings.TrimPrefix(err.Error(), ErrInvalidArguments.Error()+": "),
+				ReceiptMatch: match, DropReason: strings.TrimPrefix(errorprefix.ForPerson(err), errorprefix.ForPerson(ErrInvalidArguments)+": "),
 			})
 			continue
 		}

@@ -1,4 +1,4 @@
-package agent
+package codingteam
 
 import (
 	"cmp"
@@ -244,8 +244,8 @@ type teamView struct {
 
 // teamReportOf is one computer's report, asked now unless one was a moment
 // ago. The bool says it answered.
-func (self *Agent) teamReportOf(ctx context.Context, agentId string, attached *attachedComputer, now time.Time) (*keptTeamReport, bool) {
-	key := agentId + "\x00" + attached.name
+func (self *Team) teamReportOf(ctx context.Context, agentId string, attached *Computer, now time.Time) (*keptTeamReport, bool) {
+	key := agentId + "\x00" + attached.Name
 	kept := self.lastTeamReport(key)
 	if kept != nil && now.Sub(kept.observedAt) < teamReportKept {
 		return kept, true
@@ -258,7 +258,7 @@ func (self *Agent) teamReportOf(ctx context.Context, agentId string, attached *a
 		defer deferutil.Recover()
 		defer waitGroup.Done()
 		var sessions *[]*computer.HerdrSession
-		if sessions, sessionsErr = askHerdr[[]*computer.HerdrSession](ctx, attached, "herdr_list", &computer.HerdrArguments{}, herdrListWait); sessionsErr == nil {
+		if sessions, sessionsErr = askHerdr[[]*computer.HerdrSession](ctx, attached, "herdr_list", &computer.HerdrArguments{}, ListWait); sessionsErr == nil {
 			fresh.sessions, fresh.areSessionsKnown = *sessions, true
 		}
 	}()
@@ -268,7 +268,7 @@ func (self *Agent) teamReportOf(ctx context.Context, agentId string, attached *a
 	waitGroup.Wait()
 	// A computer without herdr running still reports itself and its accounts.
 	if reportErr != nil || (sessionsErr != nil && fresh.report == nil) {
-		log.Debugf("cannot read the coding team on %q: %v", attached.name, errors.Join(sessionsErr, reportErr))
+		log.Debugf("cannot read the coding team on %q: %v", attached.Name, errors.Join(sessionsErr, reportErr))
 		if kept != nil && now.Sub(kept.observedAt) < teamReportStale {
 			return kept, false
 		}
@@ -285,7 +285,7 @@ func (self *Agent) teamReportOf(ctx context.Context, agentId string, attached *a
 }
 
 // lastTeamReport is the report kept under a key, or nil.
-func (self *Agent) lastTeamReport(key string) *keptTeamReport {
+func (self *Team) lastTeamReport(key string) *keptTeamReport {
 	self.teamMutex.Lock()
 	defer self.teamMutex.Unlock()
 	if self.teamReports == nil {
@@ -297,7 +297,7 @@ func (self *Agent) lastTeamReport(key string) *keptTeamReport {
 
 // forgetTeamReports has the next look ask the computers again, after something
 // was typed into a session.
-func (self *Agent) forgetTeamReports(agentId string) {
+func (self *Team) forgetTeamReports(agentId string) {
 	self.teamMutex.Lock()
 	defer self.teamMutex.Unlock()
 	for key, kept := range self.teamReports {
@@ -310,11 +310,11 @@ func (self *Agent) forgetTeamReports(agentId string) {
 }
 
 // viewTeam asks every computer at once and puts each session in its project.
-func (self *Agent) viewTeam(ctx context.Context, agentId string) (*teamView, error) {
+func (self *Team) viewTeam(ctx context.Context, agentId string) (*teamView, error) {
 	view := &teamView{observedAt: time.Now(), projectOf: map[*TeamSession]*models.CodingProject{}}
 	var progress []*models.CodingProgress
 	var open []*models.CodingAssignment
-	if err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
+	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
 		if view.projects, err = tx.ListCodingProjects(agentId); err != nil {
 			return err
 		}
@@ -326,7 +326,7 @@ func (self *Agent) viewTeam(ctx context.Context, agentId string) (*teamView, err
 	}); err != nil {
 		return nil, err
 	}
-	attached := self.herdrComputers(agentId)
+	attached := self.sessions.Computers(agentId)
 	reports := make([]*keptTeamReport, len(attached))
 	isAnswering := make([]bool, len(attached))
 	var waitGroup sync.WaitGroup
@@ -340,8 +340,8 @@ func (self *Agent) viewTeam(ctx context.Context, agentId string) (*teamView, err
 	}
 	waitGroup.Wait()
 	for index, one := range attached {
-		view.add(one.name, reports[index], isAnswering[index])
-		view.computers[len(view.computers)-1].ComputerSamples = self.computerSamplesOf(agentId + "\x00" + one.name)
+		view.add(one.Name, reports[index], isAnswering[index])
+		view.computers[len(view.computers)-1].ComputerSamples = self.computerSamplesOf(agentId + "\x00" + one.Name)
 	}
 	view.addProgress(progress)
 	for _, assignment := range open {
@@ -372,7 +372,7 @@ func (self *teamView) add(computerName string, kept *keptTeamReport, isAnswering
 	}
 	for _, listed := range kept.sessions {
 		session := &TeamSession{
-			ComputerName: computerName, PaneID: listed.PaneID, PaneName: paneNameOf(listed), WorkspaceLabel: listed.WorkspaceLabel, TabLabel: listed.TabLabel,
+			ComputerName: computerName, PaneID: listed.PaneID, PaneName: PaneNameOf(listed), WorkspaceLabel: listed.WorkspaceLabel, TabLabel: listed.TabLabel,
 			CodingAgentKind: listed.CodingAgentKind, CodingSessionID: listed.CodingSessionID, HerdrSessionState: listed.HerdrSessionState,
 			WorkingDirectory: listed.WorkingDirectory, Question: listed.Question, Changes: []*TeamChange{},
 		}
@@ -384,8 +384,8 @@ func (self *teamView) add(computerName string, kept *keptTeamReport, isAnswering
 			}
 			session.RepositoryURL, session.AccountKey = report.RepositoryURL, report.AccountKey
 			session.GoalText, session.CodingGoalState, session.GoalReason = report.GoalText, report.CodingGoalState, report.GoalReason
-			session.LastAgentText, session.LastAgentTextAt = linkNumbers(report.LastAgentText, report.RepositoryURL), report.LastAgentTextAt
-			session.LastAgentOpeningText = linkNumbers(messageOpeningOf(report.LastAgentText), report.RepositoryURL)
+			session.LastAgentText, session.LastAgentTextAt = LinkNumbers(report.LastAgentText, report.RepositoryURL), report.LastAgentTextAt
+			session.LastAgentOpeningText = LinkNumbers(messageOpeningOf(report.LastAgentText), report.RepositoryURL)
 			session.LastWrittenAt = report.LastWrittenAt
 			session.RunningCommandCount, session.OldestCommandAt = report.RunningCommandCount, report.OldestCommandAt
 			session.RunningSubagentCount = report.RunningSubagentCount
@@ -662,7 +662,7 @@ func changeLabelOf(changeUrl string) string {
 }
 
 // CodingTeam is the person's coding sessions as a team.
-func (self *Agent) CodingTeam(ctx context.Context, agentId string) (*CodingTeam, error) {
+func (self *Team) CodingTeam(ctx context.Context, agentId string) (*CodingTeam, error) {
 	view, err := self.viewTeam(ctx, agentId)
 	if err != nil {
 		return nil, err
@@ -670,7 +670,7 @@ func (self *Agent) CodingTeam(ctx context.Context, agentId string) (*CodingTeam,
 	var questions []*models.CodingQuestion
 	var assignments []*models.CodingAssignment
 	projects := make([]*TeamProject, 0, len(view.projects))
-	if err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
+	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
 		if questions, err = tx.ListCodingQuestions(agentId, "", models.CodingQuestionWaiting, 0); err != nil {
 			return err
 		}
@@ -729,7 +729,7 @@ func suggestedProjects(sessions []*TeamSession) []*SuggestedProject {
 
 // teamProjectOf is one project of the view, with the questions that wait in
 // it. The person's day began at midnight.
-func (self *Agent) teamProjectOf(view *teamView, project *models.CodingProject, questions []*models.CodingQuestion, midnight time.Time) *TeamProject {
+func (self *Team) teamProjectOf(view *teamView, project *models.CodingProject, questions []*models.CodingQuestion, midnight time.Time) *TeamProject {
 	one := &TeamProject{Project: project, Sessions: view.sessionsOf(project), ShownQuestions: []*TeamQuestion{}}
 	one.ProjectFolders = projectFoldersOf(one.Sessions)
 	hasLead := false

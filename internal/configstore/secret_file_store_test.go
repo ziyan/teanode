@@ -1,4 +1,4 @@
-package config_test
+package configstore_test
 
 import (
 	"path/filepath"
@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/ziyan/teanode/internal/config"
+	"github.com/ziyan/teanode/internal/configstore"
 	"github.com/ziyan/teanode/internal/db/dbtest"
 )
 
@@ -19,10 +20,11 @@ func TestOpeningWithASecretFileMovesTheSecretOut(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	_, seed := writeValidConfiguration(t, nil)
+	seed := config.Example()
+	seed.Server.DataDirectory = t.TempDir()
 	seed.Server.Secret = strings.Repeat("m", 40)
 	seed.Session.Key = strings.Repeat("n", 40)
-	if _, err := config.Initialize(database, func() (*config.Configuration, error) { return seed, nil }, nil); err != nil {
+	if _, err := configstore.Initialize(database, func() (*config.Configuration, error) { return seed, nil }, nil); err != nil {
 		t.Fatal(err)
 	}
 
@@ -34,7 +36,7 @@ func TestOpeningWithASecretFileMovesTheSecretOut(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	store, err := config.OpenStore(database, seed.Database, secretFile)
+	store, err := configstore.OpenStore(database, seed.Database, secretFile)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -52,7 +54,7 @@ func TestOpeningWithASecretFileMovesTheSecretOut(t *testing.T) {
 			t.Fatalf("the %s row still holds the secret", key)
 		}
 	}
-	if _, err := config.OpenStore(database, seed.Database, nil); err == nil {
+	if _, err := configstore.OpenStore(database, seed.Database, nil); err == nil {
 		t.Fatal("a database whose secret is in a file was opened without it")
 	}
 }

@@ -220,7 +220,7 @@ func decodeCategorySeconds(encoded []byte) (map[string]float64, error) {
 		return categorySeconds, nil
 	}
 	if err := json.Unmarshal(encoded, &categorySeconds); err != nil {
-		return nil, fmt.Errorf("the seconds by category of a day are not a JSON object of numbers: %w", err)
+		return nil, errorprefix.Errorf("db: the seconds by category of a day are not a JSON object of numbers: %w", err)
 	}
 	return categorySeconds, nil
 }
@@ -393,7 +393,7 @@ func (self *transaction) UpsertHealthDaySummaries(userId string, summaries []*mo
 		}
 		decoded, err := decodeCategorySeconds(categorySeconds)
 		if err != nil {
-			return 0, fmt.Errorf("%w: %s", ErrInvalidArguments, err)
+			return 0, fmt.Errorf("%w: %s", ErrInvalidArguments, errorprefix.ForPerson(err))
 		}
 		for _, seconds := range decoded {
 			if math.IsNaN(seconds) || math.IsInf(seconds, 0) {
@@ -770,7 +770,7 @@ func (self *transaction) GetHealthRoute(userId, healthSampleId string) (*models.
 	}
 	route := &models.HealthRoute{UserID: userId, HealthSampleID: healthSampleId, ReceivedAt: rows[0].ReceivedAt.In(time.Local)}
 	if err := json.Unmarshal(rows[0].RoutePoints, &route.RoutePoints); err != nil {
-		return nil, fmt.Errorf("the route of %s is not a list of points: %w", healthSampleId, err)
+		return nil, errorprefix.Errorf("db: the route of %s is not a list of points: %w", healthSampleId, err)
 	}
 	if route.RoutePoints == nil {
 		route.RoutePoints = [][]float64{}

@@ -431,7 +431,7 @@ func runMemoryItem(ctx context.Context, run tools.Run, call *tools.Call, argumen
 	case "batch":
 		return batchAction(ctx, run, call, arguments)
 	}
-	return nil, fmt.Errorf("%q is not an action of memory", arguments.Action)
+	return nil, errorprefix.Errorf("memory: %q is not an action of memory", arguments.Action)
 }
 
 // ownPath is the path as the graph has it: a page under people that names
@@ -527,7 +527,7 @@ func indexAction(ctx context.Context, run tools.Run, arguments *memoryArguments)
 func getAction(ctx context.Context, run tools.Run, arguments *memoryArguments) (*tools.Result, error) {
 	path := ownPath(run, arguments.Path)
 	if path == "" {
-		return nil, fmt.Errorf("which page? give a path, like people/alice-chen")
+		return nil, errorprefix.Errorf("memory: which page? give a path, like people/alice-chen")
 	}
 	var node *models.AgentNode
 	var facts []*models.AgentFact
@@ -831,7 +831,7 @@ func searchAction(ctx context.Context, run tools.Run, arguments *memoryArguments
 		query = strings.TrimSpace(arguments.Text)
 	}
 	if query == "" {
-		return nil, fmt.Errorf("search what? give some words")
+		return nil, errorprefix.Errorf("memory: search what? give some words")
 	}
 	limit := arguments.Limit
 	if limit <= 0 {
@@ -1055,7 +1055,7 @@ func mergeFacts(first, second []*models.AgentFact, limit int) []*models.AgentFac
 func historyAction(ctx context.Context, run tools.Run, arguments *memoryArguments) (*tools.Result, error) {
 	path := ownPath(run, arguments.Path)
 	if path == "" {
-		return nil, fmt.Errorf("which page? give a path, like people/alice-chen")
+		return nil, errorprefix.Errorf("memory: which page? give a path, like people/alice-chen")
 	}
 	limit := arguments.Limit
 	if limit <= 0 {
@@ -1116,12 +1116,12 @@ func noteAction(ctx context.Context, run tools.Run, arguments *memoryArguments) 
 	path := ownPath(run, arguments.Path)
 	text := strings.TrimSpace(arguments.Text)
 	if text == "" {
-		return nil, fmt.Errorf("note what? give the fact as text")
+		return nil, errorprefix.Errorf("memory: note what? give the fact as text")
 	}
 	// Shared knowledge is read where it lives: a note that only repeats
 	// what a page somebody else shared said is the copy that goes stale.
 	if shared, ok := run.(tools.SharedMemory); ok && shared.RestsOnSharedPages(ctx, text) {
-		return nil, fmt.Errorf("%s", tools.SharedPageRefusal)
+		return nil, errorprefix.Errorf("memory: %s", tools.SharedPageRefusal)
 	}
 	if arguments.Number > 0 {
 		return editFactAction(ctx, run, arguments, path, text)
@@ -1137,7 +1137,7 @@ func noteAction(ctx context.Context, run tools.Run, arguments *memoryArguments) 
 		kind = models.FactPlain
 	}
 	if !models.IsAgentFactKind(kind) || kind.FromItsOwnReasoning() {
-		return nil, fmt.Errorf("%q is not a kind of fact; use one of %s", arguments.FactKind, joinKinds())
+		return nil, errorprefix.Errorf("memory: %q is not a kind of fact; use one of %s", arguments.FactKind, joinKinds())
 	}
 	happened, happenedPrecision, err := whenItWasTrue(run, arguments.Happened)
 	if err != nil {
@@ -1159,7 +1159,7 @@ func noteAction(ctx context.Context, run tools.Run, arguments *memoryArguments) 
 			return err
 		}
 		if existing == nil {
-			return fmt.Errorf("there is nowhere to put that")
+			return errorprefix.Errorf("memory: there is nowhere to put that")
 		}
 		node = existing
 		fact, err = tx.AddAgentFact(&models.AgentFact{
@@ -1190,7 +1190,7 @@ func noteAction(ctx context.Context, run tools.Run, arguments *memoryArguments) 
 // new fact would file the correction of one sentence as a second one.
 func editFactAction(ctx context.Context, run tools.Run, arguments *memoryArguments, path, text string) (*tools.Result, error) {
 	if path == "" {
-		return nil, fmt.Errorf("which fact? give the page's path as well as the number")
+		return nil, errorprefix.Errorf("memory: which fact? give the page's path as well as the number")
 	}
 	// The kind and the date change only where the call gives them. A
 	// correction is nearly always to the words alone, and reading a
@@ -1199,7 +1199,7 @@ func editFactAction(ctx context.Context, run tools.Run, arguments *memoryArgumen
 	// it was fixed.
 	kind := models.AgentFactKind(strings.ToLower(strings.TrimSpace(arguments.FactKind)))
 	if kind != "" && (!models.IsAgentFactKind(kind) || kind.FromItsOwnReasoning()) {
-		return nil, fmt.Errorf("%q is not a kind of fact; use one of %s", arguments.FactKind, joinKinds())
+		return nil, errorprefix.Errorf("memory: %q is not a kind of fact; use one of %s", arguments.FactKind, joinKinds())
 	}
 	var happened *time.Time
 	var happenedPrecision string
@@ -1219,7 +1219,7 @@ func editFactAction(ctx context.Context, run tools.Run, arguments *memoryArgumen
 			return err
 		}
 		if found == nil {
-			return fmt.Errorf("there is no page at %s", path)
+			return errorprefix.Errorf("memory: there is no page at %s", path)
 		}
 		node = found
 		existing, err := tx.GetAgentFact(agentId, node.ID, arguments.Number)
@@ -1227,7 +1227,7 @@ func editFactAction(ctx context.Context, run tools.Run, arguments *memoryArgumen
 			return err
 		}
 		if existing == nil {
-			return fmt.Errorf("there is no %s", path+"#"+strconv.Itoa(arguments.Number))
+			return errorprefix.Errorf("memory: there is no %s", path+"#"+strconv.Itoa(arguments.Number))
 		}
 		fact, err = tx.UpdateAgentFact(agentId, existing.ID, func(fact *models.AgentFact) error {
 			fact.Text = text
@@ -1302,7 +1302,7 @@ func whenItWasTrue(run tools.Run, said string) (*time.Time, string, error) {
 	}
 	when, err := tools.ParseTime(said, tools.Location(run.Owner()), time.Now())
 	if err != nil {
-		return nil, "", fmt.Errorf("%q is not a date I can read: %w", said, err)
+		return nil, "", errorprefix.Errorf("memory: %q is not a date I can read: %w", said, err)
 	}
 	return &when, models.HappenedDay, nil
 }
@@ -1365,7 +1365,7 @@ func joinKinds() string {
 func pageAction(ctx context.Context, run tools.Run, arguments *memoryArguments) (*tools.Result, error) {
 	path := ownPath(run, arguments.Path)
 	if path == "" {
-		return nil, fmt.Errorf("which page? give a path")
+		return nil, errorprefix.Errorf("memory: which page? give a path")
 	}
 	agentId := run.Agent().ID
 	var node *models.AgentNode
@@ -1415,7 +1415,7 @@ func linkAction(ctx context.Context, run tools.Run, arguments *memoryArguments) 
 	from := ownPath(run, arguments.Path)
 	to := ownPath(run, arguments.To)
 	if from == "" || to == "" {
-		return nil, fmt.Errorf("link what to what? give path and to")
+		return nil, errorprefix.Errorf("memory: link what to what? give path and to")
 	}
 	relation := models.AgentEdgeRelation(strings.ToLower(strings.TrimSpace(arguments.Relation)))
 	if relation == "" {
@@ -1426,7 +1426,7 @@ func linkAction(ctx context.Context, run tools.Run, arguments *memoryArguments) 
 		for _, known := range models.AgentEdgeRelations {
 			names = append(names, string(known))
 		}
-		return nil, fmt.Errorf("%q is not a relation; use one of %s", arguments.Relation, strings.Join(names, ", "))
+		return nil, errorprefix.Errorf("memory: %q is not a relation; use one of %s", arguments.Relation, strings.Join(names, ", "))
 	}
 	agentId := run.Agent().ID
 	if err := run.Database().TransactionContext(ctx, func(tx db.Transaction) error {
@@ -1435,14 +1435,14 @@ func linkAction(ctx context.Context, run tools.Run, arguments *memoryArguments) 
 			return err
 		}
 		if fromNode == nil {
-			return fmt.Errorf("there is no page at %s", from)
+			return errorprefix.Errorf("memory: there is no page at %s", from)
 		}
 		toNode, err := tx.GetAgentNode(agentId, to)
 		if err != nil {
 			return err
 		}
 		if toNode == nil {
-			return fmt.Errorf("there is no page at %s", to)
+			return errorprefix.Errorf("memory: there is no page at %s", to)
 		}
 		return tx.PutAgentEdge(&models.AgentEdge{
 			AgentID: agentId, FromID: fromNode.ID, ToID: toNode.ID, Relation: relation,
@@ -1462,7 +1462,7 @@ func unlinkAction(ctx context.Context, run tools.Run, arguments *memoryArguments
 	from := models.NormalizePath(arguments.Path)
 	to := models.NormalizePath(arguments.To)
 	if from == "" || to == "" {
-		return nil, fmt.Errorf("unlink what from what? give path and to")
+		return nil, errorprefix.Errorf("memory: unlink what from what? give path and to")
 	}
 	relation := models.AgentEdgeRelation(strings.ToLower(strings.TrimSpace(arguments.Relation)))
 	if relation == "" {
@@ -1475,14 +1475,14 @@ func unlinkAction(ctx context.Context, run tools.Run, arguments *memoryArguments
 			return err
 		}
 		if fromNode == nil {
-			return fmt.Errorf("there is no page at %s", from)
+			return errorprefix.Errorf("memory: there is no page at %s", from)
 		}
 		toNode, err := tx.GetAgentNode(agentId, to)
 		if err != nil {
 			return err
 		}
 		if toNode == nil {
-			return fmt.Errorf("there is no page at %s", to)
+			return errorprefix.Errorf("memory: there is no page at %s", to)
 		}
 		return tx.DeleteAgentEdge(agentId, fromNode.ID, toNode.ID, relation)
 	}); err != nil {
@@ -1499,11 +1499,11 @@ func mergeAction(ctx context.Context, run tools.Run, arguments *memoryArguments)
 	path := models.NormalizePath(arguments.Path)
 	into := models.NormalizePath(arguments.To)
 	if path == "" || into == "" {
-		return nil, fmt.Errorf("merge what into what? give path and to")
+		return nil, errorprefix.Errorf("memory: merge what into what? give path and to")
 	}
 	for _, root := range models.AgentRoots {
 		if root.Path == path {
-			return nil, fmt.Errorf("%s is one of the places things are filed, and cannot be merged away", path)
+			return nil, errorprefix.Errorf("memory: %s is one of the places things are filed, and cannot be merged away", path)
 		}
 	}
 	var survivor *models.AgentNode
@@ -1523,7 +1523,7 @@ func moveAction(ctx context.Context, run tools.Run, arguments *memoryArguments) 
 	path := models.NormalizePath(arguments.Path)
 	under := models.NormalizePath(arguments.To)
 	if path == "" {
-		return nil, fmt.Errorf("move what? give a path")
+		return nil, errorprefix.Errorf("memory: move what? give a path")
 	}
 	if arguments.Number > 0 {
 		return moveFactAction(ctx, run, path, under, arguments.Number)
@@ -1566,7 +1566,7 @@ func moveAction(ctx context.Context, run tools.Run, arguments *memoryArguments) 
 // nobody reads.
 func moveFactAction(ctx context.Context, run tools.Run, path, to string, number int) (*tools.Result, error) {
 	if to == "" {
-		return nil, fmt.Errorf("move the fact to which page? give to")
+		return nil, errorprefix.Errorf("memory: move the fact to which page? give to")
 	}
 	agentId := run.Agent().ID
 	var answer string
@@ -1576,21 +1576,21 @@ func moveFactAction(ctx context.Context, run tools.Run, path, to string, number 
 			return err
 		}
 		if node == nil {
-			return fmt.Errorf("there is no page at %s", path)
+			return errorprefix.Errorf("memory: there is no page at %s", path)
 		}
 		fact, err := tx.GetAgentFact(agentId, node.ID, number)
 		if err != nil {
 			return err
 		}
 		if fact == nil {
-			return fmt.Errorf("there is no %s", path+"#"+strconv.Itoa(number))
+			return errorprefix.Errorf("memory: there is no %s", path+"#"+strconv.Itoa(number))
 		}
 		destination, err := tx.GetAgentNode(agentId, to)
 		if err != nil {
 			return err
 		}
 		if destination == nil {
-			return fmt.Errorf("there is no page at %s", to)
+			return errorprefix.Errorf("memory: there is no page at %s", to)
 		}
 		moved, err := tx.MoveAgentFact(agentId, fact.ID, destination.ID)
 		if err != nil {
@@ -1610,7 +1610,7 @@ func moveFactAction(ctx context.Context, run tools.Run, path, to string, number 
 func forgetAction(ctx context.Context, run tools.Run, arguments *memoryArguments) (*tools.Result, error) {
 	path := models.NormalizePath(arguments.Path)
 	if path == "" {
-		return nil, fmt.Errorf("forget what? give a path, and a number for one fact")
+		return nil, errorprefix.Errorf("memory: forget what? give a path, and a number for one fact")
 	}
 	agentId := run.Agent().ID
 	var answer string
@@ -1620,7 +1620,7 @@ func forgetAction(ctx context.Context, run tools.Run, arguments *memoryArguments
 			return err
 		}
 		if node == nil {
-			return fmt.Errorf("there is no page at %s", path)
+			return errorprefix.Errorf("memory: there is no page at %s", path)
 		}
 		if arguments.Number > 0 {
 			fact, err := tx.GetAgentFact(agentId, node.ID, arguments.Number)
@@ -1628,7 +1628,7 @@ func forgetAction(ctx context.Context, run tools.Run, arguments *memoryArguments
 				return err
 			}
 			if fact == nil {
-				return fmt.Errorf("there is no %s", path+"#"+strconv.Itoa(arguments.Number))
+				return errorprefix.Errorf("memory: there is no %s", path+"#"+strconv.Itoa(arguments.Number))
 			}
 			// Kept as struck, as a fact struck on the dashboard is, or the
 			// next filing of the same conversation writes it back.
@@ -1758,11 +1758,11 @@ func factAudiences(names []string) []models.AgentAudience {
 func checkoutAction(ctx context.Context, run tools.Run, arguments *memoryArguments) (*tools.Result, error) {
 	directory := strings.TrimSpace(arguments.Directory)
 	if directory == "" {
-		return nil, fmt.Errorf("which directory? give the checkout's directory on the person's computer")
+		return nil, errorprefix.Errorf("memory: which directory? give the checkout's directory on the person's computer")
 	}
 	remembering, isCoding := run.(tools.CodingRemembering)
 	if !isCoding {
-		return nil, fmt.Errorf("this run cannot read what a coding session is shown")
+		return nil, errorprefix.Errorf("memory: this run cannot read what a coding session is shown")
 	}
 	text, err := remembering.CodingMemory(ctx, directory, strings.TrimSpace(arguments.Computer), strings.TrimSpace(arguments.Query))
 	if err != nil {
@@ -1780,11 +1780,11 @@ func checkoutAction(ctx context.Context, run tools.Run, arguments *memoryArgumen
 func captureAction(ctx context.Context, run tools.Run, arguments *memoryArguments) (*tools.Result, error) {
 	assistant := strings.TrimSpace(arguments.Assistant)
 	if assistant != "claude-code" && assistant != "codex" {
-		return nil, fmt.Errorf("which assistant? claude-code or codex")
+		return nil, errorprefix.Errorf("memory: which assistant? claude-code or codex")
 	}
 	remembering, isCoding := run.(tools.CodingRemembering)
 	if !isCoding {
-		return nil, fmt.Errorf("this run cannot read coding sessions")
+		return nil, errorprefix.Errorf("memory: this run cannot read coding sessions")
 	}
 	computerName := strings.TrimSpace(arguments.Computer)
 	isAsked, err := remembering.CaptureCodingSession(ctx, computerName, assistant)

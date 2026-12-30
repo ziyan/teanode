@@ -315,10 +315,9 @@ it('offers suggestions at the top, links one, and remembers Not now for a contac
   expect(within(notice).getByText('Second Guest may be Robin Example in your circles')).toBeTruthy()
 
   // Not now hides that contact's offer and writes nothing to the server.
-  const callsBefore = vi.mocked(graphql).mock.calls.length
   fireEvent.click(within(notice).getByRole('button', { name: 'Not now for Second Guest' }))
   await waitFor(() => expect(within(notice).queryByText(/Second Guest may be/)).toBeNull())
-  expect(vi.mocked(graphql).mock.calls.length).toBe(callsBefore)
+  expect(vi.mocked(graphql).mock.calls.filter(([document]) => /^\s*mutation\b/.test(document))).toHaveLength(0)
   expect(JSON.parse(window.localStorage.getItem('teanode.addressBook.dismissedSuggestions') ?? '[]')).toEqual([
     'card-9',
   ])

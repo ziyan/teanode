@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/ziyan/teanode/internal/budget"
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/finance"
@@ -235,7 +236,7 @@ func renderAlertFollowUp(followUp *models.AgentFollowUp, now time.Time) string {
 	if followUp.Amount != "" {
 		amount := followUp.Amount
 		if parsed, err := finance.ParseAmount(amount); err == nil {
-			amount = displayAmount(parsed)
+			amount = budget.DisplayAmount(parsed)
 		}
 		parts = append(parts, "amount "+strings.TrimSpace(amount+" "+followUp.CurrencyCode))
 	}

@@ -1,4 +1,4 @@
-package agent
+package budget
 
 import (
 	"math/big"

@@ -7,6 +7,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/agent"
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/codingteam"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
 )
@@ -22,16 +23,16 @@ type AgentTeamQuery interface {
 	// computers with how loaded each is, and the coding sessions by
 	// project, with what each does, which needs a look, and the questions
 	// to answer now. Needs agent:use.
-	GetCodingTeam(ctx context.Context) (*agent.CodingTeam, error)
+	GetCodingTeam(ctx context.Context) (*codingteam.CodingTeam, error)
 
 	// One project whole: its sessions, its questions, and its open work
 	// from GitHub or GitLab, with what changed since a moment, or since the
 	// caller last looked. Needs agent:use.
-	GetCodingProject(ctx context.Context, arguments GetCodingProjectArguments) (*agent.CodingProjectPage, error)
+	GetCodingProject(ctx context.Context, arguments GetCodingProjectArguments) (*codingteam.CodingProjectPage, error)
 
 	// The questions of a project, or of every project, in a status: waiting
 	// ones by default, in the order they are shown. Needs agent:use.
-	ListCodingQuestions(ctx context.Context, arguments ListCodingQuestionsArguments) ([]*agent.TeamQuestion, error)
+	ListCodingQuestions(ctx context.Context, arguments ListCodingQuestionsArguments) ([]*codingteam.TeamQuestion, error)
 
 	// The permission prompts that were answered with yes for a project
 	// because it always says yes, the newest first. Needs agent:use.
@@ -71,18 +72,18 @@ type AgentTeamMutation interface {
 	// Put a question to the caller, in a project's list. Refused, with what
 	// to do instead, when the project does not let the one asking do so.
 	// Needs agent:use.
-	AskCodingQuestion(ctx context.Context, arguments AskCodingQuestionArguments) (*agent.CodingQuestionResult, error)
+	AskCodingQuestion(ctx context.Context, arguments AskCodingQuestionArguments) (*codingteam.CodingQuestionResult, error)
 
 	// Answer a question by its id or its label, such as KIT-7. The answer is
 	// typed into the session that asked. The first answer counts. Needs
 	// agent:use.
-	AnswerCodingQuestion(ctx context.Context, arguments AnswerCodingQuestionArguments) (*agent.CodingQuestionResult, error)
+	AnswerCodingQuestion(ctx context.Context, arguments AnswerCodingQuestionArguments) (*codingteam.CodingQuestionResult, error)
 
 	// Send a question behind the rest of its project. Needs agent:use.
-	PostponeCodingQuestion(ctx context.Context, arguments CodingQuestionArguments) (*agent.CodingQuestionResult, error)
+	PostponeCodingQuestion(ctx context.Context, arguments CodingQuestionArguments) (*codingteam.CodingQuestionResult, error)
 
 	// Take a question back: nobody needs its answer. Needs agent:use.
-	WithdrawCodingQuestion(ctx context.Context, arguments CodingQuestionArguments) (*agent.CodingQuestionResult, error)
+	WithdrawCodingQuestion(ctx context.Context, arguments CodingQuestionArguments) (*codingteam.CodingQuestionResult, error)
 
 	// Give work to a session: a name, a goal and an instruction, typed in
 	// once it is idle; or have it take over another session's work, which
@@ -114,11 +115,11 @@ type AgentTeamMutation interface {
 	// Say how far a coding session is with its work, by its own estimate from
 	// 0 to 1 and in a few words; without a fraction, take that away. New work
 	// begins it over. Needs agent:use.
-	ReportCodingProgress(ctx context.Context, arguments ReportCodingProgressArguments) (*agent.TeamSession, error)
+	ReportCodingProgress(ctx context.Context, arguments ReportCodingProgressArguments) (*codingteam.TeamSession, error)
 
 	// Type a question or an instruction into a project's lead. A lead at
 	// work reads it in its turn. Needs agent:use.
-	AskCodingLead(ctx context.Context, arguments AskCodingLeadArguments) (*agent.TeamSession, error)
+	AskCodingLead(ctx context.Context, arguments AskCodingLeadArguments) (*codingteam.TeamSession, error)
 }
 
 // CodingProjectArguments name a project, by its id, key or name.
@@ -336,31 +337,31 @@ func (self *graph) requireCodingPerson(ctx context.Context) *codingCaller {
 }
 
 // onTeam runs one operation as the caller's agent.
-func onTeam[Result any](caller *codingCaller, run func(worker *agent.Agent, principal *api.Principal, agentId string) (Result, error)) (Result, error) {
+func onTeam[Result any](caller *codingCaller, run func(worker *codingteam.Team, principal *api.Principal, agentId string) (Result, error)) (Result, error) {
 	var none Result
 	if caller.refusal != nil {
 		return none, caller.refusal
 	}
-	result, err := run(caller.worker, caller.principal, caller.agentId)
+	result, err := run(caller.worker.Team(), caller.principal, caller.agentId)
 	if err != nil {
 		return none, translateError(err)
 	}
 	return result, nil
 }
 
-func (self *graph) GetCodingTeam(ctx context.Context) (*agent.CodingTeam, error) {
-	return onTeam(self.requireCodingPerson(ctx), func(worker *agent.Agent, _ *api.Principal, agentId string) (*agent.CodingTeam, error) {
+func (self *graph) GetCodingTeam(ctx context.Context) (*codingteam.CodingTeam, error) {
+	return onTeam(self.requireCodingPerson(ctx), func(worker *codingteam.Team, _ *api.Principal, agentId string) (*codingteam.CodingTeam, error) {
 		return worker.CodingTeam(ctx, agentId)
 	})
 }
 
-func (self *graph) GetCodingProject(ctx context.Context, arguments GetCodingProjectArguments) (*agent.CodingProjectPage, error) {
-	return onTeam(self.requireCodingPerson(ctx), func(worker *agent.Agent, _ *api.Principal, agentId string) (*agent.CodingProjectPage, error) {
+func (self *graph) GetCodingProject(ctx context.Context, arguments GetCodingProjectArguments) (*codingteam.CodingProjectPage, error) {
+	return onTeam(self.requireCodingPerson(ctx), func(worker *codingteam.Team, _ *api.Principal, agentId string) (*codingteam.CodingProjectPage, error) {
 		return worker.CodingProjectPage(ctx, agentId, arguments.Project, arguments.Since, arguments.IsKeptWorkEnough)
 	})
 }
 
-func (self *graph) ListCodingQuestions(ctx context.Context, arguments ListCodingQuestionsArguments) ([]*agent.TeamQuestion, error) {
+func (self *graph) ListCodingQuestions(ctx context.Context, arguments ListCodingQuestionsArguments) ([]*codingteam.TeamQuestion, error) {
 	status := models.CodingQuestionStatus(arguments.QuestionStatus)
 	switch status {
 	case "":
@@ -369,7 +370,7 @@ func (self *graph) ListCodingQuestions(ctx context.Context, arguments ListCoding
 	default:
 		return nil, fmt.Errorf("%w: %q is not waiting, answered or withdrawn", api.ErrInvalidArguments, status)
 	}
-	return onTeam(self.requireCodingPerson(ctx), func(worker *agent.Agent, _ *api.Principal, agentId string) ([]*agent.TeamQuestion, error) {
+	return onTeam(self.requireCodingPerson(ctx), func(worker *codingteam.Team, _ *api.Principal, agentId string) ([]*codingteam.TeamQuestion, error) {
 		return worker.CodingQuestions(ctx, agentId, arguments.Project, status, max(arguments.Limit, 0))
 	})
 }
@@ -379,16 +380,16 @@ func (self *graph) ListCodingPrompts(ctx context.Context, arguments ListCodingPr
 	if limit <= 0 || limit > 200 {
 		limit = 50
 	}
-	return onTeam(self.requireCodingPerson(ctx), func(worker *agent.Agent, _ *api.Principal, agentId string) (*CodingPromptPage, error) {
+	return onTeam(self.requireCodingPerson(ctx), func(worker *codingteam.Team, _ *api.Principal, agentId string) (*CodingPromptPage, error) {
 		prompts, count, err := worker.CodingPrompts(ctx, agentId, arguments.Project, limit, max(arguments.Offset, 0))
 		return &CodingPromptPage{Prompts: prompts, TotalCount: count}, err
 	})
 }
 
 func (self *graph) SaveCodingProject(ctx context.Context, arguments SaveCodingProjectArguments) (*models.CodingProject, error) {
-	return onTeam(self.requireCodingPerson(ctx), func(worker *agent.Agent, principal *api.Principal, agentId string) (*models.CodingProject, error) {
+	return onTeam(self.requireCodingPerson(ctx), func(worker *codingteam.Team, principal *api.Principal, agentId string) (*models.CodingProject, error) {
 		isPersonsTap := principal.IsPersonsTap() && db.PrincipalFromContext(ctx).ActorKind != models.AuditActorAgent
-		return worker.SaveCodingProject(ctx, agentId, arguments.Project, &agent.CodingProjectChange{
+		return worker.SaveCodingProject(ctx, agentId, arguments.Project, &codingteam.CodingProjectChange{
 			ProjectName: arguments.ProjectName, ProjectKey: arguments.ProjectKey, SessionMatches: arguments.SessionMatches,
 			LeadComputerName: arguments.LeadComputer, LeadPaneID: arguments.LeadPane, IsLeadKeptRunning: arguments.IsLeadKeptRunning,
 			QuestionAsker: arguments.QuestionAsker, QuestionsShownMost: arguments.QuestionsShownMost, CommonQuestions: arguments.CommonQuestions,
@@ -399,19 +400,19 @@ func (self *graph) SaveCodingProject(ctx context.Context, arguments SaveCodingPr
 }
 
 func (self *graph) DeleteCodingProject(ctx context.Context, arguments CodingProjectArguments) (bool, error) {
-	return onTeam(self.requireCodingPerson(ctx), func(worker *agent.Agent, _ *api.Principal, agentId string) (bool, error) {
+	return onTeam(self.requireCodingPerson(ctx), func(worker *codingteam.Team, _ *api.Principal, agentId string) (bool, error) {
 		return true, worker.DeleteCodingProject(ctx, agentId, arguments.Project)
 	})
 }
 
 func (self *graph) OrderCodingProjects(ctx context.Context, arguments OrderCodingProjectsArguments) ([]*models.CodingProject, error) {
-	return onTeam(self.requireCodingPerson(ctx), func(worker *agent.Agent, _ *api.Principal, agentId string) ([]*models.CodingProject, error) {
+	return onTeam(self.requireCodingPerson(ctx), func(worker *codingteam.Team, _ *api.Principal, agentId string) ([]*models.CodingProject, error) {
 		return worker.OrderCodingProjects(ctx, agentId, arguments.Projects)
 	})
 }
 
 func (self *graph) MarkCodingProjectLooked(ctx context.Context, arguments CodingProjectArguments) (bool, error) {
-	return onTeam(self.requireCodingPerson(ctx), func(worker *agent.Agent, principal *api.Principal, agentId string) (bool, error) {
+	return onTeam(self.requireCodingPerson(ctx), func(worker *codingteam.Team, principal *api.Principal, agentId string) (bool, error) {
 		// An operator signed in as the person is not the person looking.
 		if principal.IsImpersonation() {
 			return false, nil
@@ -421,7 +422,7 @@ func (self *graph) MarkCodingProjectLooked(ctx context.Context, arguments Coding
 }
 
 func (self *graph) PublishCodingFacts(ctx context.Context, arguments PublishCodingFactsArguments) (*models.CodingProject, error) {
-	return onTeam(self.requireCodingPerson(ctx), func(worker *agent.Agent, _ *api.Principal, agentId string) (*models.CodingProject, error) {
+	return onTeam(self.requireCodingPerson(ctx), func(worker *codingteam.Team, _ *api.Principal, agentId string) (*models.CodingProject, error) {
 		return worker.PublishCodingFacts(ctx, agentId, arguments.Project, arguments.FactRows)
 	})
 }
@@ -431,8 +432,8 @@ func (self *graph) ReportCodingProject(ctx context.Context, arguments ReportCodi
 	if err != nil {
 		return nil, err
 	}
-	return onTeam(self.requireCodingPerson(ctx), func(worker *agent.Agent, _ *api.Principal, agentId string) (*CodingProjectReported, error) {
-		report := &agent.CodingProjectReport{ProjectSaid: arguments.Project, ComputerName: arguments.Computer, PaneID: arguments.Pane, ProgressFraction: arguments.ProgressFraction,
+	return onTeam(self.requireCodingPerson(ctx), func(worker *codingteam.Team, _ *api.Principal, agentId string) (*CodingProjectReported, error) {
+		report := &codingteam.CodingProjectReport{ProjectSaid: arguments.Project, ComputerName: arguments.Computer, PaneID: arguments.Pane, ProgressFraction: arguments.ProgressFraction,
 			HeadlineText: arguments.HeadlineText, ProjectSteps: arguments.ProjectSteps, NextText: arguments.NextText}
 		reported := &CodingProjectReported{}
 		if arguments.PictureName != nil {
@@ -455,9 +456,9 @@ func (self *graph) ReportCodingProject(ctx context.Context, arguments ReportCodi
 	})
 }
 
-func (self *graph) AskCodingQuestion(ctx context.Context, arguments AskCodingQuestionArguments) (*agent.CodingQuestionResult, error) {
-	return onTeam(self.requireCodingPerson(ctx), func(worker *agent.Agent, _ *api.Principal, agentId string) (*agent.CodingQuestionResult, error) {
-		return worker.AskCodingQuestion(ctx, agentId, &agent.CodingQuestionAsk{
+func (self *graph) AskCodingQuestion(ctx context.Context, arguments AskCodingQuestionArguments) (*codingteam.CodingQuestionResult, error) {
+	return onTeam(self.requireCodingPerson(ctx), func(worker *codingteam.Team, _ *api.Principal, agentId string) (*codingteam.CodingQuestionResult, error) {
+		return worker.AskCodingQuestion(ctx, agentId, &codingteam.CodingQuestionAsk{
 			ProjectSaid: arguments.Project, ComputerName: arguments.Computer, PaneID: arguments.Pane, AskerName: arguments.AskerName,
 			QuestionText: arguments.QuestionText, QuestionDetail: arguments.QuestionDetail, SuggestedAnswer: arguments.SuggestedAnswer,
 			AnswerOptions: arguments.AnswerOptions, IsUrgent: arguments.IsUrgent,
@@ -478,27 +479,27 @@ func answeredFrom(ctx context.Context, principal *api.Principal) string {
 	return "a program with the person's token"
 }
 
-func (self *graph) AnswerCodingQuestion(ctx context.Context, arguments AnswerCodingQuestionArguments) (*agent.CodingQuestionResult, error) {
-	return onTeam(self.requireCodingPerson(ctx), func(worker *agent.Agent, principal *api.Principal, agentId string) (*agent.CodingQuestionResult, error) {
+func (self *graph) AnswerCodingQuestion(ctx context.Context, arguments AnswerCodingQuestionArguments) (*codingteam.CodingQuestionResult, error) {
+	return onTeam(self.requireCodingPerson(ctx), func(worker *codingteam.Team, principal *api.Principal, agentId string) (*codingteam.CodingQuestionResult, error) {
 		return worker.AnswerCodingQuestion(ctx, agentId, arguments.Question, arguments.AnswerText, answeredFrom(ctx, principal))
 	})
 }
 
-func (self *graph) PostponeCodingQuestion(ctx context.Context, arguments CodingQuestionArguments) (*agent.CodingQuestionResult, error) {
-	return onTeam(self.requireCodingPerson(ctx), func(worker *agent.Agent, _ *api.Principal, agentId string) (*agent.CodingQuestionResult, error) {
+func (self *graph) PostponeCodingQuestion(ctx context.Context, arguments CodingQuestionArguments) (*codingteam.CodingQuestionResult, error) {
+	return onTeam(self.requireCodingPerson(ctx), func(worker *codingteam.Team, _ *api.Principal, agentId string) (*codingteam.CodingQuestionResult, error) {
 		return worker.PostponeCodingQuestion(ctx, agentId, arguments.Question)
 	})
 }
 
-func (self *graph) WithdrawCodingQuestion(ctx context.Context, arguments CodingQuestionArguments) (*agent.CodingQuestionResult, error) {
-	return onTeam(self.requireCodingPerson(ctx), func(worker *agent.Agent, _ *api.Principal, agentId string) (*agent.CodingQuestionResult, error) {
+func (self *graph) WithdrawCodingQuestion(ctx context.Context, arguments CodingQuestionArguments) (*codingteam.CodingQuestionResult, error) {
+	return onTeam(self.requireCodingPerson(ctx), func(worker *codingteam.Team, _ *api.Principal, agentId string) (*codingteam.CodingQuestionResult, error) {
 		return worker.WithdrawCodingQuestion(ctx, agentId, arguments.Question)
 	})
 }
 
 func (self *graph) AssignCodingWork(ctx context.Context, arguments AssignCodingWorkArguments) (*models.CodingAssignment, error) {
-	return onTeam(self.requireCodingPerson(ctx), func(worker *agent.Agent, _ *api.Principal, agentId string) (*models.CodingAssignment, error) {
-		return worker.AssignCodingWork(ctx, agentId, &agent.CodingAssign{
+	return onTeam(self.requireCodingPerson(ctx), func(worker *codingteam.Team, _ *api.Principal, agentId string) (*models.CodingAssignment, error) {
+		return worker.AssignCodingWork(ctx, agentId, &codingteam.CodingAssign{
 			ComputerName: arguments.Computer, PaneID: arguments.Pane, TaskName: arguments.TaskName, GoalText: arguments.GoalText,
 			InstructionText: arguments.InstructionText, IsGoalCleared: arguments.IsGoalCleared, ShouldReplaceGoal: arguments.ShouldReplaceGoal,
 			FromComputerName: arguments.FromComputer, FromPaneID: arguments.FromPane,
@@ -507,8 +508,8 @@ func (self *graph) AssignCodingWork(ctx context.Context, arguments AssignCodingW
 }
 
 func (self *graph) OpenCodingSession(ctx context.Context, arguments OpenCodingSessionArguments) (*AgentHerdrSessionView, error) {
-	return onTeam(self.requireCodingPerson(ctx), func(worker *agent.Agent, _ *api.Principal, agentId string) (*AgentHerdrSessionView, error) {
-		opened, err := worker.OpenCodingSession(ctx, agentId, &agent.CodingOpen{ProjectID: arguments.Project, ComputerName: arguments.Computer, Directory: arguments.Directory,
+	return onTeam(self.requireCodingPerson(ctx), func(worker *codingteam.Team, _ *api.Principal, agentId string) (*AgentHerdrSessionView, error) {
+		opened, err := worker.OpenCodingSession(ctx, agentId, &codingteam.CodingOpen{ProjectID: arguments.Project, ComputerName: arguments.Computer, Directory: arguments.Directory,
 			CodingAgentKind: arguments.CodingAgentKind, AgentName: arguments.AgentName, ShouldSkipPermissions: arguments.ShouldSkipPermissions, SenderPaneID: arguments.FromPane})
 		if err != nil {
 			return nil, err
@@ -518,34 +519,34 @@ func (self *graph) OpenCodingSession(ctx context.Context, arguments OpenCodingSe
 }
 
 func (self *graph) RetireCodingSession(ctx context.Context, arguments RetireCodingSessionArguments) (*models.CodingAssignment, error) {
-	return onTeam(self.requireCodingPerson(ctx), func(worker *agent.Agent, _ *api.Principal, agentId string) (*models.CodingAssignment, error) {
+	return onTeam(self.requireCodingPerson(ctx), func(worker *codingteam.Team, _ *api.Principal, agentId string) (*models.CodingAssignment, error) {
 		return worker.RetireCodingSession(ctx, agentId, arguments.Computer, arguments.Pane, arguments.FromPane)
 	})
 }
 
 func (self *graph) CancelCodingAssignment(ctx context.Context, arguments CancelCodingAssignmentArguments) (*models.CodingAssignment, error) {
-	return onTeam(self.requireCodingPerson(ctx), func(worker *agent.Agent, _ *api.Principal, agentId string) (*models.CodingAssignment, error) {
+	return onTeam(self.requireCodingPerson(ctx), func(worker *codingteam.Team, _ *api.Principal, agentId string) (*models.CodingAssignment, error) {
 		return worker.CancelCodingAssignment(ctx, agentId, arguments.AssignmentID)
 	})
 }
 
 func (self *graph) WatchCodingTeam(ctx context.Context, arguments WatchCodingTeamArguments) ([]*models.CodingWatch, error) {
-	return onTeam(self.requireCodingPerson(ctx), func(worker *agent.Agent, _ *api.Principal, agentId string) ([]*models.CodingWatch, error) {
-		return worker.WatchCodingTeam(ctx, agentId, &agent.CodingWatchAsk{
+	return onTeam(self.requireCodingPerson(ctx), func(worker *codingteam.Team, _ *api.Principal, agentId string) ([]*models.CodingWatch, error) {
+		return worker.WatchCodingTeam(ctx, agentId, &codingteam.CodingWatchAsk{
 			ComputerName: arguments.Computer, PaneID: arguments.Pane, TargetComputerName: arguments.TargetComputer, TargetPaneID: arguments.TargetPane,
 			ChangeURL: arguments.ChangeURL, IsStopped: arguments.IsStopped,
 		})
 	})
 }
 
-func (self *graph) ReportCodingProgress(ctx context.Context, arguments ReportCodingProgressArguments) (*agent.TeamSession, error) {
-	return onTeam(self.requireCodingPerson(ctx), func(worker *agent.Agent, _ *api.Principal, agentId string) (*agent.TeamSession, error) {
+func (self *graph) ReportCodingProgress(ctx context.Context, arguments ReportCodingProgressArguments) (*codingteam.TeamSession, error) {
+	return onTeam(self.requireCodingPerson(ctx), func(worker *codingteam.Team, _ *api.Principal, agentId string) (*codingteam.TeamSession, error) {
 		return worker.ReportCodingProgress(ctx, agentId, arguments.Computer, arguments.Pane, arguments.ProgressFraction, arguments.ProgressText)
 	})
 }
 
-func (self *graph) AskCodingLead(ctx context.Context, arguments AskCodingLeadArguments) (*agent.TeamSession, error) {
-	return onTeam(self.requireCodingPerson(ctx), func(worker *agent.Agent, _ *api.Principal, agentId string) (*agent.TeamSession, error) {
+func (self *graph) AskCodingLead(ctx context.Context, arguments AskCodingLeadArguments) (*codingteam.TeamSession, error) {
+	return onTeam(self.requireCodingPerson(ctx), func(worker *codingteam.Team, _ *api.Principal, agentId string) (*codingteam.TeamSession, error) {
 		return worker.AskCodingLead(ctx, agentId, arguments.Project, arguments.Text)
 	})
 }

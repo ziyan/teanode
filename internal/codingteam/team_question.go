@@ -1,4 +1,4 @@
-package agent
+package codingteam
 
 import (
 	"context"
@@ -55,7 +55,7 @@ type CodingQuestionResult struct {
 
 // AskCodingQuestion puts a question in a project's list, when the project lets
 // the one asking do so.
-func (self *Agent) AskCodingQuestion(ctx context.Context, agentId string, ask *CodingQuestionAsk) (*CodingQuestionResult, error) {
+func (self *Team) AskCodingQuestion(ctx context.Context, agentId string, ask *CodingQuestionAsk) (*CodingQuestionResult, error) {
 	if strings.TrimSpace(ask.QuestionText) == "" {
 		return nil, teamRefusal("say the question")
 	}
@@ -91,11 +91,11 @@ func (self *Agent) AskCodingQuestion(ctx context.Context, agentId string, ask *C
 		return nil, refusal
 	}
 	question.ProjectID = project.ID
-	question.QuestionText = linkNumbers(question.QuestionText, repositoryOfAsker(asker))
-	question.QuestionDetail = linkNumbers(question.QuestionDetail, repositoryOfAsker(asker))
+	question.QuestionText = LinkNumbers(question.QuestionText, repositoryOfAsker(asker))
+	question.QuestionDetail = LinkNumbers(question.QuestionDetail, repositoryOfAsker(asker))
 	var kept *models.CodingQuestion
 	result := &CodingQuestionResult{}
-	if err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
+	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
 		waiting, err := tx.ListCodingQuestions(agentId, project.ID, models.CodingQuestionWaiting, 0)
 		if err != nil {
 			return err
@@ -126,7 +126,7 @@ func (self *Agent) AskCodingQuestion(ctx context.Context, agentId string, ask *C
 	}
 	result.Question = teamQuestionOf(project, kept)
 	if result.IsShown {
-		self.notifyPhones(agentId, models.NotificationQuestion, codingQuestionContent(result.Question))
+		self.notices.NotifyQuestion(agentId, codingQuestionContent(result.Question))
 	}
 	return result, nil
 }
@@ -165,7 +165,7 @@ func codingQuestionContent(question *TeamQuestion) *push.Content {
 	return &push.Content{
 		NotificationKind: codingQuestionNotification,
 		Title:            phraseCodingQuestionTitle.In(push.LanguageEnglish, question.ProjectName, question.QuestionLabel),
-		Body:             PhoneBody(question.Question.QuestionText),
+		Body:             question.Question.QuestionText,
 		ThreadID:         codingQuestionNotification + ":" + question.Question.ProjectID,
 		CodingProjectID:  question.Question.ProjectID,
 		CodingQuestionID: question.Question.ID,
@@ -236,9 +236,9 @@ func closedRefusal(project *models.CodingProject, question *models.CodingQuestio
 
 // changeWaitingQuestion changes a question that still waits, and says what is
 // next.
-func (self *Agent) changeWaitingQuestion(ctx context.Context, agentId, questionSaid string, modify func(*models.CodingQuestion)) (*CodingQuestionResult, error) {
+func (self *Team) changeWaitingQuestion(ctx context.Context, agentId, questionSaid string, modify func(*models.CodingQuestion)) (*CodingQuestionResult, error) {
 	result := &CodingQuestionResult{}
-	if err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) error {
+	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) error {
 		project, question, err := findCodingQuestion(tx, agentId, questionSaid)
 		if err != nil {
 			return err
@@ -281,7 +281,7 @@ func (self *Agent) changeWaitingQuestion(ctx context.Context, agentId, questionS
 
 // AnswerCodingQuestion records the person's answer and types it into the
 // session that asked. The first answer counts.
-func (self *Agent) AnswerCodingQuestion(ctx context.Context, agentId, questionSaid, answerText, answeredFrom string) (*CodingQuestionResult, error) {
+func (self *Team) AnswerCodingQuestion(ctx context.Context, agentId, questionSaid, answerText, answeredFrom string) (*CodingQuestionResult, error) {
 	answerText = strings.TrimSpace(answerText)
 	if answerText == "" {
 		return nil, teamRefusal("say the answer")
@@ -306,7 +306,7 @@ const codingQuestionPutOff = 4 * time.Hour
 
 // PostponeCodingQuestion puts a question away for a while, and then behind the
 // rest of its project.
-func (self *Agent) PostponeCodingQuestion(ctx context.Context, agentId, questionSaid string) (*CodingQuestionResult, error) {
+func (self *Team) PostponeCodingQuestion(ctx context.Context, agentId, questionSaid string) (*CodingQuestionResult, error) {
 	result, err := self.changeWaitingQuestion(ctx, agentId, questionSaid, func(question *models.CodingQuestion) {
 		now := time.Now()
 		question.PostponedAt, question.IsUrgent = &now, false
@@ -319,7 +319,7 @@ func (self *Agent) PostponeCodingQuestion(ctx context.Context, agentId, question
 }
 
 // WithdrawCodingQuestion takes a question back: nobody needs its answer.
-func (self *Agent) WithdrawCodingQuestion(ctx context.Context, agentId, questionSaid string) (*CodingQuestionResult, error) {
+func (self *Team) WithdrawCodingQuestion(ctx context.Context, agentId, questionSaid string) (*CodingQuestionResult, error) {
 	return self.changeWaitingQuestion(ctx, agentId, questionSaid, func(question *models.CodingQuestion) {
 		question.QuestionStatus = models.CodingQuestionWithdrawn
 	})
@@ -327,9 +327,9 @@ func (self *Agent) WithdrawCodingQuestion(ctx context.Context, agentId, question
 
 // CodingQuestions are the questions of one project, or of all with projectSaid
 // empty, in a status.
-func (self *Agent) CodingQuestions(ctx context.Context, agentId, projectSaid string, status models.CodingQuestionStatus, most int) ([]*TeamQuestion, error) {
+func (self *Team) CodingQuestions(ctx context.Context, agentId, projectSaid string, status models.CodingQuestionStatus, most int) ([]*TeamQuestion, error) {
 	found := []*TeamQuestion{}
-	if err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) error {
+	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) error {
 		projects, err := tx.ListCodingProjects(agentId)
 		if err != nil {
 			return err
@@ -364,10 +364,10 @@ func (self *Agent) CodingQuestions(ctx context.Context, agentId, projectSaid str
 
 // CodingPrompts are the permission prompts answered by themselves for a
 // project, the newest first, and how many there are.
-func (self *Agent) CodingPrompts(ctx context.Context, agentId, projectSaid string, limit, offset int) ([]*models.CodingPrompt, int, error) {
+func (self *Team) CodingPrompts(ctx context.Context, agentId, projectSaid string, limit, offset int) ([]*models.CodingPrompt, int, error) {
 	var prompts []*models.CodingPrompt
 	count := 0
-	err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) error {
+	err := self.database.TransactionContext(ctx, func(tx db.Transaction) error {
 		projects, err := tx.ListCodingProjects(agentId)
 		if err != nil {
 			return err
@@ -386,12 +386,12 @@ func (self *Agent) CodingPrompts(ctx context.Context, agentId, projectSaid strin
 // its conversation is now, or into the project's lead when it is gone. What
 // cannot be typed yet is tried again by the tick. It answers with the question
 // as stored then, and what became of the answer in words.
-func (self *Agent) deliverCodingAnswer(ctx context.Context, asked *TeamQuestion) (*models.CodingQuestion, string) {
+func (self *Team) deliverCodingAnswer(ctx context.Context, asked *TeamQuestion) (*models.CodingQuestion, string) {
 	question := asked.Question
 	agentId := question.AgentID
 	settle := func(modify func(*models.CodingQuestion)) *models.CodingQuestion {
 		var settled *models.CodingQuestion
-		if err := self.settings.Database.TransactionContext(context.WithoutCancel(ctx), func(tx db.Transaction) (err error) {
+		if err := self.database.TransactionContext(context.WithoutCancel(ctx), func(tx db.Transaction) (err error) {
 			settled, err = tx.UpdateCodingQuestion(agentId, question.ID, func(question *models.CodingQuestion) error { modify(question); return nil })
 			return err
 		}); err != nil {
@@ -453,9 +453,9 @@ func (self *Agent) deliverCodingAnswer(ctx context.Context, asked *TeamQuestion)
 }
 
 // deliverCodingAnswers tries the answers that could not be typed before.
-func (self *Agent) deliverCodingAnswers(ctx context.Context, now time.Time) {
+func (self *Team) deliverCodingAnswers(ctx context.Context, now time.Time) {
 	var undelivered []*TeamQuestion
-	if err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) error {
+	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) error {
 		questions, err := tx.ListUndeliveredCodingQuestions(now.Add(-codingAnswerKept))
 		if err != nil {
 			return err
@@ -479,7 +479,7 @@ func (self *Agent) deliverCodingAnswers(ctx context.Context, now time.Time) {
 		return
 	}
 	for _, question := range undelivered {
-		if len(self.herdrComputers(question.Question.AgentID)) > 0 {
+		if len(self.sessions.Computers(question.Question.AgentID)) > 0 {
 			self.deliverCodingAnswer(ctx, question)
 		}
 	}
@@ -487,9 +487,9 @@ func (self *Agent) deliverCodingAnswers(ctx context.Context, now time.Time) {
 
 // ShownCodingQuestionCount is how many questions the person sees now, in all
 // projects.
-func (self *Agent) ShownCodingQuestionCount(ctx context.Context, agentId string) (int, error) {
+func (self *Team) ShownCodingQuestionCount(ctx context.Context, agentId string) (int, error) {
 	count := 0
-	err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) error {
+	err := self.database.TransactionContext(ctx, func(tx db.Transaction) error {
 		projects, err := tx.ListCodingProjects(agentId)
 		if err != nil || len(projects) == 0 {
 			return err

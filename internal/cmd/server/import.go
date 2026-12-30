@@ -9,6 +9,7 @@ import (
 	"github.com/ziyan/teanode/internal/bootstrap"
 	"github.com/ziyan/teanode/internal/cmd"
 	"github.com/ziyan/teanode/internal/config"
+	"github.com/ziyan/teanode/internal/configstore"
 	"github.com/ziyan/teanode/internal/upgrade"
 	"github.com/ziyan/teanode/internal/version"
 )
@@ -162,7 +163,7 @@ func runConfigImport(ctx context.Context, command *cli.Command) error {
 		}
 	}
 
-	if _, err := config.Replace(database, stored, secretFile); err != nil {
+	if _, err := configstore.Replace(database, stored, secretFile); err != nil {
 		return err
 	}
 

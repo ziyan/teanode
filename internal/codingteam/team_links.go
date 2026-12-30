@@ -1,4 +1,4 @@
-package agent
+package codingteam
 
 import (
 	"net/url"
@@ -16,10 +16,10 @@ var (
 	numberLinkPattern = regexp.MustCompile(`(^|[\s(\["'“,;:/])((?:[A-Za-z0-9_.-]+/)+[A-Za-z0-9_.-]+)?([#!])([1-9]\d{0,6})\b`)
 )
 
-// linkNumbers makes the numbers in Markdown links into the repository at
+// LinkNumbers makes the numbers in Markdown links into the repository at
 // repositoryUrl, or into the one named before the number on the same service.
 // Without a repository the text stays as it is.
-func linkNumbers(text, repositoryUrl string) string {
+func LinkNumbers(text, repositoryUrl string) string {
 	page, err := url.Parse(repositoryUrl)
 	if err != nil || page.Host == "" || !strings.ContainsAny(text, "#!") {
 		return text

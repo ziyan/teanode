@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/ziyan/teanode/internal/agent/tools"
+	_ "github.com/ziyan/teanode/internal/agent/tools/all"
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/mcp"
 	"github.com/ziyan/teanode/internal/mcpserve"
@@ -15,9 +16,11 @@ import (
 
 type errorPrefixRun struct {
 	tools.Run
-	withMailbox  bool
-	withDomain   bool
-	withoutAgent bool
+	withMailbox       bool
+	withDomain        bool
+	withoutAgent      bool
+	isStartedByPerson bool
+	isAgentEnabled    bool
 }
 
 func (self *errorPrefixRun) Owner() *models.User {
@@ -32,14 +35,19 @@ func (self *errorPrefixRun) Agent() *models.Agent {
 func (self *errorPrefixRun) Conversation() *models.AgentConversation {
 	return &models.AgentConversation{ID: "c1"}
 }
-func (self *errorPrefixRun) Configuration() *config.Configuration { return config.Default() }
+func (self *errorPrefixRun) Configuration() *config.Configuration {
+	configuration := config.Default()
+	configuration.Agent.Enabled = self.isAgentEnabled
+	return configuration
+}
 func (self *errorPrefixRun) Operations() tools.Operations {
 	return errorPrefixOperations{withMailbox: self.withMailbox, withDomain: self.withDomain}
 }
-func (self *errorPrefixRun) Surface() string { return "" }
-func (self *errorPrefixRun) Headless() bool  { return false }
-func (self *errorPrefixRun) CanAsk() bool    { return false }
-func (self *errorPrefixRun) ReadOnly() bool  { return false }
+func (self *errorPrefixRun) Surface() string         { return "" }
+func (self *errorPrefixRun) Headless() bool          { return false }
+func (self *errorPrefixRun) CanAsk() bool            { return false }
+func (self *errorPrefixRun) ReadOnly() bool          { return false }
+func (self *errorPrefixRun) IsStartedByPerson() bool { return self.isStartedByPerson }
 
 type errorPrefixOperations struct{ withMailbox, withDomain bool }
 
@@ -71,11 +79,12 @@ func (self errorPrefixMcpTools) Call(ctx context.Context, name string, arguments
 
 func TestToolErrorsKeepTheirTextAtTheMCPEdge(t *testing.T) {
 	for _, testCase := range []struct {
-		packageName, toolName, arguments      string
-		withMailbox, withDomain, withoutAgent bool
+		packageName, toolName, arguments, expectedText                           string
+		withMailbox, withDomain, withoutAgent, isStartedByPerson, isAgentEnabled bool
 	}{
 		{packageName: "agentprofile", toolName: "agent_profile", arguments: `{}`},
 		{packageName: "askuser", toolName: "ask_user", arguments: `{}`},
+		{packageName: "browser", toolName: "browser", arguments: `{"action":"steps","target":"tab","steps":[{"action":"steps"}]}`, expectedText: "step 1 is a steps call; list the steps in one steps call, they cannot be nested", isAgentEnabled: true},
 		{packageName: "circle", toolName: "circle", arguments: `{"action":"role","member_role":"bogus"}`},
 		{packageName: "coding", toolName: "codex", arguments: `{}`},
 		{packageName: "connected", toolName: "connected_server", arguments: `{}`},
@@ -83,6 +92,7 @@ func TestToolErrorsKeepTheirTextAtTheMCPEdge(t *testing.T) {
 		{packageName: "domain", toolName: "domain", arguments: `{"action":"update"}`, withDomain: true},
 		{packageName: "folder", toolName: "folder_manage", arguments: `{"action":"bogus"}`, withMailbox: true},
 		{packageName: "finance", toolName: "finance", arguments: `{"operation":"bogus"}`},
+		{packageName: "journal", toolName: "journal", arguments: `{"action":"day","day":"not-a-day"}`, expectedText: `day "not-a-day" is not a day: write YYYY-MM-DD, yesterday or today`, isStartedByPerson: true},
 		{packageName: "location", toolName: "location", arguments: `{"action":"search"}`},
 		{packageName: "mailact", toolName: "mail_act", arguments: `{}`},
 		{packageName: "mailaudit", toolName: "mail_audit", arguments: `{"action":"content","mail_id":"m1"}`},
@@ -92,6 +102,7 @@ func TestToolErrorsKeepTheirTextAtTheMCPEdge(t *testing.T) {
 		{packageName: "mailread", toolName: "mail_read", arguments: `{}`},
 		{packageName: "mailsearch", toolName: "mail_search", arguments: `{}`},
 		{packageName: "mailsend", toolName: "mail_send", arguments: `{}`},
+		{packageName: "memory", toolName: "memory", arguments: `{"action":"bogus"}`, expectedText: `"bogus" is not an action of memory`},
 		{packageName: "memorycheck", toolName: "memory_check", arguments: `{}`, withoutAgent: true},
 		{packageName: "openpage", toolName: "open_page", arguments: `{}`},
 		{packageName: "operator", toolName: "domain", arguments: `{"action":"update"}`},
@@ -109,7 +120,7 @@ func TestToolErrorsKeepTheirTextAtTheMCPEdge(t *testing.T) {
 			if tool == nil {
 				t.Fatalf("missing tool %s", testCase.toolName)
 			}
-			run := &errorPrefixRun{withMailbox: testCase.withMailbox, withDomain: testCase.withDomain, withoutAgent: testCase.withoutAgent}
+			run := &errorPrefixRun{withMailbox: testCase.withMailbox, withDomain: testCase.withDomain, withoutAgent: testCase.withoutAgent, isStartedByPerson: testCase.isStartedByPerson, isAgentEnabled: testCase.isAgentEnabled}
 			_, toolError := tool.Run(tools.WithRun(context.Background(), run), &tools.Call{ID: "call", Arguments: []byte(testCase.arguments)})
 			if toolError == nil {
 				t.Fatal("wrong argument did not fail")
@@ -141,6 +152,9 @@ func TestToolErrorsKeepTheirTextAtTheMCPEdge(t *testing.T) {
 			}
 			if testCase.packageName != "webfetch" && answer != strings.TrimPrefix(toolError.Error(), testCase.packageName+": ") {
 				t.Fatalf("MCP changed the old answer: got %q, raw %q", answer, toolError)
+			}
+			if testCase.expectedText != "" && answer != testCase.expectedText {
+				t.Fatalf("MCP answer = %q, want %q", answer, testCase.expectedText)
 			}
 		})
 	}
