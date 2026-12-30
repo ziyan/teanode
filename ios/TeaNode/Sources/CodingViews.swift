@@ -148,6 +148,8 @@ struct CodingScreen: View {
     @State private var model: CodingModel
     @State private var teamModel: CodingTeamModel
     @State private var path = NavigationPath()
+    // Removing a parent recreates the visible page. Show Coding underneath until the person goes back.
+    @State private var skippedParent: CodingTeamRoute?
     @State private var sheet: CodingTeamSheet?
     @State private var isOpening = false
     @State private var tool: CodingTool?
@@ -163,32 +165,58 @@ struct CodingScreen: View {
         _teamModel = State(initialValue: CodingTeamModel(connection: connection))
     }
 
+    private var projects: some View {
+        CodingTeamList(model: teamModel, onOpenProject: { path.append(CodingTeamRoute.project($0)) },
+            onOpenSession: { path.append(CodingTarget(computer: $0.computerName, paneId: $0.paneId)) },
+            sheet: $sheet, doneText: $doneText, problemText: $problemText)
+            .navigationTitle("Coding")
+            .toolbar {
+                MoreBackButton()
+                ToolbarItem(placement: .topBarTrailing) {
+                    codingMenu
+                }
+                if model.list?.computerNames.isEmpty == false {
+                    ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        isOpening = true
+                    } label: {
+                        Label("Open a session", systemImage: "plus")
+                    }
+                    }
+                }
+            }
+    }
+
     var body: some View {
         NavigationStack(path: $path) {
-            CodingTeamList(model: teamModel, onOpenProject: { path.append(CodingTeamRoute.project($0)) },
-                onOpenSession: { path.append(CodingTarget(computer: $0.computerName, paneId: $0.paneId)) },
-                sheet: $sheet, doneText: $doneText, problemText: $problemText)
-                .navigationTitle("Coding")
+            projects
+                // Match the list revealed by the swipe, even if Waiting was opened after scrolling.
+                .id(skippedParent)
                 .navigationDestination(for: CodingTarget.self) { target in
-                    CodingSessionView(model: model, initialId: target.id, doneText: $doneText, problemText: $problemText)
-                }
-                .toolbar {
-                    MoreBackButton()
-                    ToolbarItem(placement: .topBarTrailing) {
-                        codingMenu
-                    }
-                    if model.list?.computerNames.isEmpty == false {
-                        ToolbarItem(placement: .topBarTrailing) {
-                        Button {
-                            isOpening = true
-                        } label: {
-                            Label("Open a session", systemImage: "plus")
-                        }
-                        }
+                    CodingSessionView(model: model, initialId: target.id, doneText: $doneText, problemText: $problemText) {
+                        var fromWaiting = NavigationPath([CodingTeamRoute.waiting])
+                        fromWaiting.append(target)
+                        if path == fromWaiting { skippedParent = .waiting }
                     }
                 }
                 .navigationDestination(for: CodingTeamRoute.self) { route in
-                    CodingTeamDestination(route: route, path: $path, model: teamModel, sheet: $sheet, doneText: $doneText, problemText: $problemText)
+                    if route == skippedParent {
+                        projects
+                            .navigationBarTitleDisplayMode(.large)
+                            .navigationBarBackButtonHidden()
+                    } else {
+                        CodingTeamDestination(route: route, path: $path, skippedParent: $skippedParent, model: teamModel,
+                            sheet: $sheet, doneText: $doneText, problemText: $problemText)
+                    }
+                }
+                .onChange(of: path) {
+                    guard let skippedParent, path.count < 2 else { return }
+                    var transaction = Transaction()
+                    transaction.disablesAnimations = true
+                    withTransaction(transaction) {
+                        if path == NavigationPath([skippedParent]) { path = NavigationPath() }
+                        self.skippedParent = nil
+                    }
                 }
                 .navigationDestination(for: CodingSessionsRoute.self) { _ in
                     sessionList
@@ -223,6 +251,7 @@ struct CodingScreen: View {
                 .onChange(of: app.openedCodingTarget, initial: true) { _, target in
                     guard let target else { return }
                     app.openedCodingTarget = nil
+                    skippedParent = nil
                     path = NavigationPath([target])
                 }
                 // The badge on the tab that holds Coding counts what asks, from each
@@ -238,6 +267,7 @@ struct CodingScreen: View {
                 .onChange(of: app.openedCodingProject, initial: true) { _, opened in
                     guard let opened else { return }
                     app.openedCodingProject = nil
+                    skippedParent = nil
                     path = NavigationPath([CodingTeamRoute.project(opened.projectId)])
                     if !opened.questionId.isEmpty { path.append(CodingTeamRoute.questions(.notification(opened.projectId), firstId: opened.questionId)) }
                 }
@@ -734,6 +764,7 @@ private struct CodingTurnHistory {
 struct CodingSessionView: View {
     let model: CodingModel
     let initialId: String
+    let onAnswered: () -> Void
     @Binding var doneText: String?
     @Binding var problemText: String?
     @Environment(AppModel.self) private var app
@@ -760,6 +791,7 @@ struct CodingSessionView: View {
     @State private var isShowingMoreKeys = false
     @State private var idleControlCCount = 0
     @State private var sentCount = 0
+    @State private var answeredCount = 0
     @State private var isOpeningTab = false
     @State private var isConfirmingClose = false
     @State private var isAtEnd = true
@@ -779,7 +811,8 @@ struct CodingSessionView: View {
 
     private static let turnPageCount = 50
 
-    init(model: CodingModel, initialId: String, doneText: Binding<String?>, problemText: Binding<String?>) {
+    init(model: CodingModel, initialId: String, doneText: Binding<String?>, problemText: Binding<String?>, onAnswered: @escaping () -> Void) {
+        self.onAnswered = onAnswered
         self.model = model
         self.initialId = initialId
         _doneText = doneText
@@ -865,7 +898,7 @@ struct CodingSessionView: View {
                 if let session { pressKeys([keyName], in: session) }
             }
         }
-        .sensoryFeedback(.success, trigger: sentCount)
+        .sensoryFeedback(.success, trigger: sentCount + answeredCount)
     }
 
     // MARK: Layout
@@ -1430,7 +1463,8 @@ struct CodingSessionView: View {
     private func answer(_ question: CodingQuestion, options: [CodingQuestion.Option], freeText: String?) async {
         do {
             _ = try await connection.answerCodingQuestion(question, options: options, freeText: freeText)
-            sentCount += 1
+            answeredCount += 1
+            onAnswered()
             await refresh()
         } catch {
             problemText = app.describe(error)

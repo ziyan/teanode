@@ -4,6 +4,94 @@ final class CodingSessionMenuTests: XCTestCase {
     /// The first start of a fresh install takes half a minute on a busy Mac.
     private static let firstScreenTimeout: TimeInterval = 60
 
+    private enum BackRoute: String {
+        case remaining, later, asking, session, project, notification
+    }
+
+    @MainActor func testBackAfterTwoAnswers() { checkBack(.remaining) }
+    @MainActor func testLastWithLater() { checkBack(.later) }
+    @MainActor func testLastWithAskingSession() { checkBack(.asking) }
+    @MainActor func testBackAfterSessionAnswer() { checkBack(.session) }
+    @MainActor func testBackAfterProjectAnswer() { checkBack(.project) }
+    @MainActor func testBackAfterNotificationAnswer() { checkBack(.notification) }
+
+    @MainActor
+    private func checkBack(_ route: BackRoute) {
+        continueAfterFailure = false
+        for swipe in [true, false] {
+            let app = XCUIApplication()
+            app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US",
+                                   "-TeaNodeDemo", "-TeaNodeTab", "coding", "-TeaNodeScreen", "coding-last-question"]
+            app.launchEnvironment["QUESTION_ROUTE"] = route.rawValue
+            if route == .notification { app.launchArguments.append("-TeaNodeQuestionNotification") }
+            app.launch()
+            defer { app.terminate() }
+            let coding = app.navigationBars["Coding"]
+            func button(_ words: String) -> XCUIElement {
+                app.buttons.matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch
+            }
+            if route != .notification {
+                let link = button(route == .project ? "Garden" : "waiting on you")
+                XCTAssertTrue(coding.waitForExistence(timeout: Self.firstScreenTimeout))
+                scroll(to: link, in: app)
+                link.tap()
+                let row = button(route == .session ? "Footer links" : "Keep the old gate")
+                scroll(to: row, in: app)
+                row.tap()
+            }
+            if route == .session {
+                let option = button("Underlined link")
+                XCTAssertTrue(option.waitForExistence(timeout: 20))
+                let details = app.buttons["Details"].firstMatch
+                scroll(to: details, in: app)
+                details.tap()
+                XCTAssertTrue(app.buttons["Hide details"].waitForExistence(timeout: 5))
+                XCTAssertTrue(option.wait(for: \.isHittable, toEqual: true, timeout: 5))
+                let before = option.frame
+                option.tap()
+                XCTAssertTrue(option.wait(for: \.isEnabled, toEqual: true, timeout: 10))
+                XCTAssertTrue(app.buttons["Hide details"].exists)
+                XCTAssertEqual(option.frame.midY, before.midY, accuracy: 2)
+            } else {
+                let answer = button("Keep it")
+                XCTAssertTrue(answer.waitForExistence(timeout: Self.firstScreenTimeout))
+                answer.tap()
+                if route != .later && route != .asking {
+                    let next = button("Yes")
+                    XCTAssertTrue(next.waitForExistence(timeout: 10))
+                    next.tap()
+                }
+                XCTAssertTrue(app.navigationBars["1 to answer"].waitForExistence(timeout: 10))
+            }
+
+            let back = app.navigationBars.buttons["BackButton"].firstMatch
+            XCTAssertEqual(back.label, route == .project ? "Garden" : "Coding")
+            if swipe {
+                app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5))
+                    .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.5)))
+            } else {
+                back.tap()
+            }
+            let destination = route == .project ? app.navigationBars["Garden"] : coding
+            XCTAssertTrue(destination.waitForExistence(timeout: 5), "After \(route), swipe \(swipe)")
+            if route == .later || route == .asking {
+                let waiting = button("waiting on you")
+                scroll(to: waiting, in: app)
+                waiting.tap()
+                let last = button("Paint the fence")
+                scroll(to: last, in: app)
+                last.tap()
+                let answer = button(swipe ? "Yes" : "Ask me later")
+                scroll(to: answer, in: app)
+                answer.tap()
+                XCTAssertTrue(coding.waitForExistence(timeout: 2), "The last answer should return directly to Coding")
+            }
+            if route == .remaining {
+                XCTAssertTrue(button("1 waiting on you").exists)
+            }
+        }
+    }
+
     @MainActor
     func testLastAnswerFromWaiting() {
         answerLastQuestion(from: .waiting)
