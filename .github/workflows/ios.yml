@@ -204,6 +204,8 @@ jobs:
           time xcrun simctl install "$device" "$app"
           uptime
           ready="$(xcrun simctl get_app_container "$device" "$bundle" data)/tmp/screenshot-ready"
+          wait_for_quiet_simulator
+          warm_simulator
           mkdir -p screenshots
           shoot connect-light light large
           shoot connect-dark dark large
@@ -842,6 +844,8 @@ jobs:
           time xcrun simctl install "$device" "$app"
           uptime
           ready="$(xcrun simctl get_app_container "$device" "$bundle" data)/tmp/screenshot-ready"
+          wait_for_quiet_simulator
+          warm_simulator
           # The iPad's screens, a few of each part, upright then on its
           # side: the name of the picture, then what opens the screen.
           ipad_screens=(

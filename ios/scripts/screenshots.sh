@@ -4,6 +4,38 @@ simctl=$(xcrun --find simctl)
 shot_index=0
 shown_appearance="" shown_size=""
 phone_screens=()
+wait_for_quiet_simulator() {
+  local started=$SECONDS load
+  while :; do
+    load=$(sysctl -n vm.loadavg | awk '{print $2}')
+    if awk -v current_load="$load" 'BEGIN { exit !(current_load < 300) }'; then
+      echo "Simulator quiet after $((SECONDS - started)) s (one-minute load $load)"
+      return
+    fi
+    if [ $((SECONDS - started)) -ge 180 ]; then
+      echo "Simulator still busy after $((SECONDS - started)) s (one-minute load $load); warming app"
+      return
+    fi
+    sleep 2
+  done
+}
+
+warm_simulator() {
+  local started=$SECONDS marker="warmup-$RANDOM" revision
+  SIMCTL_CHILD_TEANODE_SCREENSHOT="$marker" "$simctl" launch --terminate-running-process "$device" "$bundle" -TeaNodeDemo -TeaNodeScreen conversation
+  while [ $((SECONDS - started)) -lt 132 ]; do
+    revision=""
+    if [ -f "$ready" ]; then revision=$(<"$ready"); fi
+    if [[ "$revision" == "$marker:ready:"* ]]; then
+      echo "Warm launch ready after $((SECONDS - started)) s"
+      return
+    fi
+    sleep 0.05
+  done
+  echo "Warm launch did not become ready after $((SECONDS - started)) s (last marker $revision)"
+  exit 1
+}
+
 shoot() {
   local index=$shot_index row
   shot_index=$((shot_index + 1))
