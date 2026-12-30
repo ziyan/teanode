@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // MailInsight is what the agent worked out about one message for one
@@ -338,7 +340,7 @@ func ValidateGoalMailConditions(conditions []MailboxRuleCondition) error {
 		case "contains", "equals", "":
 		case "matches":
 			if _, err := regexp.Compile(condition.Value); err != nil {
-				errors.add("goalMailConditions", "condition %d: %q is not a pattern: %s", index, condition.Value, err)
+				errors.add("goalMailConditions", "condition %d: %q is not a pattern: %s", index, condition.Value, errorprefix.ForPerson(err))
 			}
 		default:
 			errors.add("goalMailConditions", "condition %d: %q is not an operator; use contains, equals or matches", index, condition.Operator)

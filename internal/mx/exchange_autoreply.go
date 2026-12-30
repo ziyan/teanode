@@ -11,6 +11,7 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/util/dkim"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 	"github.com/ziyan/teanode/internal/util/mailparse"
 	"github.com/ziyan/teanode/internal/util/security"
 )
@@ -239,7 +240,7 @@ func (self *exchange) sendAutoReply(tx db.Transaction, mailbox *models.Mailbox, 
 		return err
 	}
 	if domain == nil {
-		return fmt.Errorf("the domain of %q is gone", recipient)
+		return errorprefix.Errorf("mx: the domain of %q is gone", recipient)
 	}
 	to := strings.TrimSpace(original.Sender)
 

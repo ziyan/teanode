@@ -14,6 +14,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 const (
@@ -131,7 +133,7 @@ func ParseOneTimeCodeURI(address string) (*OneTimeCode, error) {
 func parseOneTimeCodeNumber(text string) (int, error) {
 	for _, character := range text {
 		if character < '0' || character > '9' {
-			return 0, errors.New("not a number")
+			return 0, errorprefix.New("passwords: not a number")
 		}
 	}
 	return strconv.Atoi(text)

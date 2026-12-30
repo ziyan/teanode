@@ -13,6 +13,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/client"
 	"github.com/ziyan/teanode/internal/passwords"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // Giving an item a new item key. When access to an item narrows (the agent is
@@ -30,7 +31,7 @@ const passwordsRekeyFailedWords = "Removed. The item could not be given a new ke
 // isChangedOnAnotherDevice is whether the server refused a save because the
 // item moved on since it was read.
 func isChangedOnAnotherDevice(err error) bool {
-	return err != nil && strings.Contains(err.Error(), "changed on another device")
+	return err != nil && strings.Contains(errorprefix.ForPerson(err), "changed on another device")
 }
 
 // sealItemKeyForAgent seals an item key for the agent key the server hands
@@ -174,7 +175,7 @@ func (self *passwordsSession) rememberAutomaticRekey(itemId string) {
 	}
 	moment := time.Now().Truncate(time.Second)
 	if err := known.updateItem(itemId, func(remembered *passwordsKnownItem) { remembered.LastAutomaticRekeyAt = &moment }); err != nil {
-		fmt.Fprintf(os.Stderr, "note: could not write down what is known of %s: %s\n", forTerminal(itemId), forTerminal(err.Error()))
+		fmt.Fprintf(os.Stderr, "note: could not write down what is known of %s: %s\n", forTerminal(itemId), forTerminal(errorprefix.ForPerson(err)))
 	}
 }
 
@@ -218,7 +219,7 @@ func (self *passwordsSession) rekeyItemWithAccess(item *passwordsItem, isAgentWa
 	// the new key, and the person is told how to fix the file.
 	_, knownErr := self.knownKeys()
 	if knownErr != nil {
-		fmt.Fprintf(os.Stderr, "note: the file of known keys cannot be used, so nobody is given the new key until it is fixed: %s\n", forTerminal(knownErr.Error()))
+		fmt.Fprintf(os.Stderr, "note: the file of known keys cannot be used, so nobody is given the new key until it is fixed: %s\n", forTerminal(errorprefix.ForPerson(knownErr)))
 	}
 	circleIds := circleIdsOfRecipients(item.View.Shares)
 	var reached, waiting, notSealedFor []*client.PasswordRecipientView
@@ -262,7 +263,7 @@ func (self *passwordsSession) rekeyItemWithAccess(item *passwordsItem, isAgentWa
 			continue
 		}
 		if err := self.recordRecipientKey(recipient, ""); err != nil {
-			fmt.Fprintf(os.Stderr, "note: %s waits for the item's new key: %s\n", forTerminal(textFromServer(recipient.Username)), forTerminal(err.Error()))
+			fmt.Fprintf(os.Stderr, "note: %s waits for the item's new key: %s\n", forTerminal(textFromServer(recipient.Username)), forTerminal(errorprefix.ForPerson(err)))
 			waiting = append(waiting, recipient)
 			continue
 		}

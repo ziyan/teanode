@@ -17,6 +17,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/client"
 	"github.com/ziyan/teanode/internal/passwords"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // The public keys this computer knows: one for each person, the first key it
@@ -479,7 +480,7 @@ func (self *passwordsSession) checkedOwnerKey(view *client.PasswordItemView) ([]
 			// the server gives. Sealing for anybody still refuses (see
 			// sealItemKeyFor).
 			keyNoticeLine(fmt.Sprintf("note: the file of known keys cannot be used, so the key of %s is not written down and a change of it would not be noticed; fix the file to have it written down: %s",
-				forTerminal(textFromServer(view.OwnerName)), forTerminal(err.Error())))
+				forTerminal(textFromServer(view.OwnerName)), forTerminal(errorprefix.ForPerson(err))))
 			return &ownerKeyDecision{}
 		}
 		if known.knownKey(view.OwnerUserID) == view.OwnerPublicKey {
@@ -515,7 +516,7 @@ func (self *passwordsSession) recordOwnerKey(view *client.PasswordItemView) {
 	record := decision.record
 	decision.record = nil
 	if err := record(); err != nil {
-		fmt.Fprintf(os.Stderr, "note: could not write down the key of %s: %s\n", forTerminal(textFromServer(view.OwnerName)), err)
+		fmt.Fprintf(os.Stderr, "note: could not write down the key of %s: %s\n", forTerminal(textFromServer(view.OwnerName)), errorprefix.ForPerson(err))
 	}
 }
 

@@ -5,10 +5,11 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"net/http"
 	"net/url"
 	"time"
+
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // DocumentSendAgentFileToMainChat names a file to send to the person's main
@@ -71,7 +72,7 @@ func sendAgentFile(ctx context.Context, connection *Client, isForFeed bool, name
 		upload = result.SendAgentFileToFeed
 	}
 	if upload == nil {
-		return nil, errors.New("the server answered no upload address")
+		return nil, errorprefix.New("client: the server answered no upload address")
 	}
 	if err := sendUpload(ctx, connection, upload, name, contentType, content); err != nil {
 		return nil, err
@@ -83,7 +84,7 @@ func sendAgentFile(ctx context.Context, connection *Client, isForFeed bool, name
 // it.
 func sendUpload(ctx context.Context, connection *Client, upload *AgentFileUpload, name, contentType string, content []byte) error {
 	if upload.MaxBytes > 0 && int64(len(content)) > upload.MaxBytes {
-		return fmt.Errorf("%s is %d bytes, more than the %d a file sent to you may be", name, len(content), upload.MaxBytes)
+		return errorprefix.Errorf("client: %s is %d bytes, more than the %d a file sent to you may be", name, len(content), upload.MaxBytes)
 	}
 	// The path and the signature of the address the server made, sent to
 	// the server this command reaches: the address names the server as the
@@ -91,7 +92,7 @@ func sendUpload(ctx context.Context, connection *Client, upload *AgentFileUpload
 	// reaches it.
 	address, err := url.Parse(upload.UploadURL)
 	if err != nil {
-		return fmt.Errorf("the server answered an upload address that cannot be read: %w", err)
+		return errorprefix.Errorf("client: the server answered an upload address that cannot be read: %w", err)
 	}
 	request, err := http.NewRequestWithContext(ctx, http.MethodPut, connection.url+address.RequestURI(), bytes.NewReader(content))
 	if err != nil {
@@ -114,7 +115,7 @@ func sendUpload(ctx context.Context, connection *Client, upload *AgentFileUpload
 		if json.NewDecoder(response.Body).Decode(&answer) == nil && answer.Error != "" {
 			return errors.New(answer.Error)
 		}
-		return fmt.Errorf("%s answered HTTP %d", connection.url, response.StatusCode)
+		return errorprefix.Errorf("client: %s answered HTTP %d", connection.url, response.StatusCode)
 	}
 	return nil
 }

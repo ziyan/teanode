@@ -10,6 +10,7 @@ import (
 	"github.com/ziyan/teanode/internal/agent/tools"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // Pages other people shared with the person, and sharing the person's own.
@@ -453,7 +454,7 @@ func withSharedSearch(ctx context.Context, run tools.Run, item *memoryItem, own 
 	}
 	text, err := sharedSearch(ctx, shared, query, "", limit)
 	if err != nil {
-		own.Content += "\n\n(the pages other people shared could not be searched: " + err.Error() + ")"
+		own.Content += "\n\n(the pages other people shared could not be searched: " + errorprefix.ForPerson(err) + ")"
 		return own
 	}
 	if text == "" {

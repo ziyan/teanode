@@ -1,11 +1,11 @@
 package models
 
 import (
-	"fmt"
 	"strings"
 	"unicode"
 
 	"github.com/ziyan/teanode/internal/util/emoji"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // GoalEmojiMaximumBytes is the most bytes a goal's emoji takes: one emoji, as
@@ -22,17 +22,17 @@ const DefaultGoalEmoji = "🎯"
 // for me", which the caller decides before asking.
 func ValidateGoalEmoji(goalEmoji string) error {
 	if goalEmoji == "" {
-		return fmt.Errorf("a goal's emoji is one emoji, and this is empty")
+		return errorprefix.Errorf("models: a goal's emoji is one emoji, and this is empty")
 	}
 	if len(goalEmoji) > GoalEmojiMaximumBytes {
-		return fmt.Errorf("a goal's emoji is at most %d bytes", GoalEmojiMaximumBytes)
+		return errorprefix.Errorf("models: a goal's emoji is at most %d bytes", GoalEmojiMaximumBytes)
 	}
 	found, err := emoji.Split(goalEmoji)
 	if err != nil {
-		return fmt.Errorf("a goal's emoji is emoji and nothing else, and %q is not", goalEmoji)
+		return errorprefix.Errorf("models: a goal's emoji is emoji and nothing else, and %q is not", goalEmoji)
 	}
 	if len(found) != 1 {
-		return fmt.Errorf("a goal's emoji is one emoji, and %q is %d", goalEmoji, len(found))
+		return errorprefix.Errorf("models: a goal's emoji is one emoji, and %q is %d", goalEmoji, len(found))
 	}
 	return nil
 }

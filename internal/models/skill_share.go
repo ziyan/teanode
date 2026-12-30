@@ -7,6 +7,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // A person shares named tools of an installed skill with one person in a
@@ -82,7 +84,7 @@ func SkillShareCallStatesAsked(words []string) ([]SkillShareCallState, error) {
 			callState = SkillShareCallWaitingForApproval
 		}
 		if !callState.IsValid() {
-			return nil, fmt.Errorf("a call state is ran, failed, refused, waiting, declined or expired; %q is none of them", word)
+			return nil, errorprefix.Errorf("models: a call state is ran, failed, refused, waiting, declined or expired; %q is none of them", word)
 		}
 		if !slices.Contains(askedCallStates, callState) {
 			askedCallStates = append(askedCallStates, callState)
@@ -355,25 +357,25 @@ func ParseMinor(text, currencyCode string) (int64, error) {
 	exponent := CurrencyExponent(currencyCode)
 	whole, fraction, hasFraction := strings.Cut(text, ".")
 	if whole == "" || (hasFraction && fraction == "" && exponent > 0) {
-		return 0, fmt.Errorf("%q is not an amount", text)
+		return 0, errorprefix.Errorf("models: %q is not an amount", text)
 	}
 	if len(fraction) > exponent {
-		return 0, fmt.Errorf("%q has more digits after the point than %s has", text, strings.ToUpper(currencyCode))
+		return 0, errorprefix.Errorf("models: %q has more digits after the point than %s has", text, strings.ToUpper(currencyCode))
 	}
 	for _, digits := range []string{whole, fraction} {
 		for _, digit := range digits {
 			if digit < '0' || digit > '9' {
-				return 0, fmt.Errorf("%q is not an amount", text)
+				return 0, errorprefix.Errorf("models: %q is not an amount", text)
 			}
 		}
 	}
 	if len(whole) > 15 {
-		return 0, fmt.Errorf("%q is too large", text)
+		return 0, errorprefix.Errorf("models: %q is too large", text)
 	}
 	padded := whole + fraction + strings.Repeat("0", exponent-len(fraction))
 	minor, err := strconv.ParseInt(padded, 10, 64)
 	if err != nil || minor <= 0 {
-		return 0, fmt.Errorf("%q is not an amount above zero", text)
+		return 0, errorprefix.Errorf("models: %q is not an amount above zero", text)
 	}
 	return minor, nil
 }

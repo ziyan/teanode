@@ -27,6 +27,7 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/llm"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 func init() {
@@ -953,7 +954,7 @@ func look(ctx context.Context, current tools.Run, asked *arguments) (*tools.Resu
 			err = checkPhotosAllowedHere(current, view.Photo)
 		}
 		if err != nil {
-			lines = append(lines, photoId+": "+err.Error())
+			lines = append(lines, photoId+": "+errorprefix.ForPerson(err))
 			continue
 		}
 		content, why := previewOfPhoto(ctx, current, view)
@@ -980,7 +981,7 @@ func look(ctx context.Context, current tools.Run, asked *arguments) (*tools.Resu
 		queuedCount, problem := 0, ""
 		for _, photoId := range undescribedIds {
 			if _, err := client.DescribePhoto(ctx, current.Operations(), photoId, false); err != nil {
-				problem = err.Error()
+				problem = errorprefix.ForPerson(err)
 				continue
 			}
 			queuedCount++
@@ -1011,7 +1012,7 @@ func describe(ctx context.Context, current tools.Run, asked *arguments) (*tools.
 		photo, err := client.DescribePhoto(ctx, current.Operations(), photoId, asked.IsRedescribed)
 		switch {
 		case err != nil:
-			lines = append(lines, photoId+": "+err.Error())
+			lines = append(lines, photoId+": "+errorprefix.ForPerson(err))
 		case photo == nil:
 			lines = append(lines, photoId+": no answer")
 		case photo.IsDescriptionRequested:
@@ -1067,7 +1068,7 @@ func show(ctx context.Context, current tools.Run, asked *arguments) (*tools.Resu
 			err = checkPhotosAllowedHere(current, view.Photo)
 		}
 		if err != nil {
-			notShown = append(notShown, photoId+": "+err.Error())
+			notShown = append(notShown, photoId+": "+errorprefix.ForPerson(err))
 			continue
 		}
 		content, why := previewOfPhoto(ctx, current, view)

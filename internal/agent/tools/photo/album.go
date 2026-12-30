@@ -11,6 +11,7 @@ import (
 	"github.com/ziyan/teanode/internal/agent/tools"
 	"github.com/ziyan/teanode/internal/client"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // Albums are named sets of the library's photos. The operations call the ones
@@ -614,7 +615,7 @@ func saveShared(ctx context.Context, executor client.Executor, asked *arguments)
 	for _, photoId := range photoIds {
 		saved, err := client.SavePhotoToLibrary(ctx, executor, photoId)
 		if err != nil {
-			rows = append(rows, photoId+": "+err.Error())
+			rows = append(rows, photoId+": "+errorprefix.ForPerson(err))
 			continue
 		}
 		savedCount++

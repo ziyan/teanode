@@ -30,6 +30,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // Timeout is how long one decision may take. Generous for something that
@@ -216,20 +218,20 @@ func (self *Client) Ask(ctx context.Context, state string, questions map[string]
 func (self *Question) encode() (map[string]any, error) {
 	instructions := strings.TrimSpace(self.Instructions)
 	if instructions == "" {
-		return nil, errors.New("the question is not written down")
+		return nil, errorprefix.New("decide: the question is not written down")
 	}
 	switch {
 	case len(self.Choices) > 0 && len(self.Levels) > 0:
-		return nil, errors.New("it is either a choice or a scale, not both")
+		return nil, errorprefix.New("decide: it is either a choice or a scale, not both")
 
 	case len(self.Choices) > 0:
 		if len(self.Choices) < 2 {
-			return nil, errors.New("a choice of one is not a choice")
+			return nil, errorprefix.New("decide: a choice of one is not a choice")
 		}
 		criteria := make(map[string]string, len(self.Choices))
 		for name, meaning := range self.Choices {
 			if strings.TrimSpace(name) == "" {
-				return nil, errors.New("an answer with no name")
+				return nil, errorprefix.New("decide: an answer with no name")
 			}
 			criteria[name] = strings.TrimSpace(meaning)
 		}
@@ -255,12 +257,12 @@ func (self *Question) encode() (map[string]any, error) {
 
 	case len(self.Levels) > 0:
 		if len(self.Levels) < 2 {
-			return nil, errors.New("a scale needs at least two rungs")
+			return nil, errorprefix.New("decide: a scale needs at least two rungs")
 		}
 		levels := make([]string, 0, len(self.Levels))
 		for _, level := range self.Levels {
 			if strings.TrimSpace(level) == "" {
-				return nil, errors.New("a rung with no name")
+				return nil, errorprefix.New("decide: a rung with no name")
 			}
 			levels = append(levels, strings.TrimSpace(level))
 		}
@@ -270,7 +272,7 @@ func (self *Question) encode() (map[string]any, error) {
 			"criteria":     levels,
 		}, nil
 	}
-	return nil, errors.New("the question has no answers to choose from")
+	return nil, errorprefix.New("decide: the question has no answers to choose from")
 }
 
 // Names are a question's answers in a settled order, for writing a question

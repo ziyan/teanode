@@ -5,6 +5,8 @@ import (
 	"time"
 
 	"golang.org/x/crypto/bcrypt"
+
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // User is somebody with an account on this server: a person who signs in to
@@ -131,7 +133,7 @@ func (self *User) Validate() error {
 	}
 	if self.PasswordHash != "" {
 		if _, err := bcrypt.Cost([]byte(self.PasswordHash)); err != nil {
-			errors.add("passwordHash", "is not a bcrypt hash (%s)", err)
+			errors.add("passwordHash", "is not a bcrypt hash (%s)", errorprefix.ForPerson(err))
 		}
 	}
 	if self.Email != "" && !IsEmailAddress(self.Email) {

@@ -17,6 +17,7 @@ import (
 	passwordstool "github.com/ziyan/teanode/internal/agent/tools/passwords"
 	devtools "github.com/ziyan/teanode/internal/browser"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 func init() {
@@ -231,7 +232,7 @@ func runBrowser(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 		for index, step := range arguments.Steps {
 			result, err := runBrowser(ctx, &tools.Call{ID: call.ID, Arguments: step, Confirmed: call.Confirmed})
 			if err != nil {
-				results = append(results, map[string]any{"step": index + 1, "error": err.Error()})
+				results = append(results, map[string]any{"step": index + 1, "error": errorprefix.ForPerson(err)})
 				break
 			}
 			var decoded any

@@ -10,6 +10,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/client"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // Recordings shared with other people: who a recording is shared with and at
@@ -92,7 +93,7 @@ func runRecordingShare(ctx context.Context, command *cli.Command) error {
 		RecordingShareLevel: string(recordingShareLevel),
 	})
 	if err != nil {
-		return usage(err.Error())
+		return usage(errorprefix.ForPerson(err))
 	}
 	var share client.RecordingShare
 	if err := client.RunRecording(ctx, connection, operationName, variables, &share); err != nil {
@@ -111,7 +112,7 @@ func runRecordingShares(ctx context.Context, command *cli.Command) error {
 	}
 	operationName, variables, err := client.RecordingAction(client.RecordingActionArguments{Operation: "shares", RecordingID: command.Args().First()})
 	if err != nil {
-		return usage(err.Error())
+		return usage(errorprefix.ForPerson(err))
 	}
 	var shares []*client.RecordingShare
 	if err := recordingCall(ctx, command, operationName, variables, &shares); err != nil {
@@ -144,7 +145,7 @@ func runRecordingUnshare(ctx context.Context, command *cli.Command) error {
 	}
 	operationName, variables, err := client.RecordingAction(client.RecordingActionArguments{Operation: "unshare", RecordingShareID: command.Args().First()})
 	if err != nil {
-		return usage(err.Error())
+		return usage(errorprefix.ForPerson(err))
 	}
 	var isUnshared bool
 	if err := recordingCall(ctx, command, operationName, variables, &isUnshared); err != nil {
@@ -168,7 +169,7 @@ func runRecordingShared(ctx context.Context, command *cli.Command) error {
 		Operation: "shared", PageSize: command.Int("limit"), BeforeRecordingID: command.String("before"),
 	})
 	if err != nil {
-		return usage(err.Error())
+		return usage(errorprefix.ForPerson(err))
 	}
 	var shared []*models.SharedRecording
 	if err := recordingCall(ctx, command, operationName, variables, &shared); err != nil {
@@ -209,7 +210,7 @@ func runRecordingReadShared(ctx context.Context, command *cli.Command) error {
 		Operation: "read-shared", RecordingID: command.Args().First(), SegmentOffset: command.Int("offset"), PageSize: command.Int("limit"),
 	})
 	if err != nil {
-		return usage(err.Error())
+		return usage(errorprefix.ForPerson(err))
 	}
 	var shared models.SharedRecording
 	if err := recordingCall(ctx, command, operationName, variables, &shared); err != nil {

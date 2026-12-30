@@ -10,6 +10,7 @@ import (
 	"github.com/urfave/cli/v3"
 
 	"github.com/ziyan/teanode/internal/client"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // NewAuthCommand builds "teanode auth": signing in to a server and keeping
@@ -279,7 +280,7 @@ func revokeReplacedToken(ctx context.Context, command *cli.Command, existing, re
 	}
 	if err := client.DeleteToken(ctx, connection, existing.TokenID, ""); err != nil {
 		fmt.Printf("The previous token %s could not be revoked (%s); revoke it with 'teanode token revoke %s' if it is still listed.\n",
-			existing.TokenID, err, existing.TokenID)
+			existing.TokenID, errorprefix.ForPerson(err), existing.TokenID)
 		return
 	}
 	fmt.Printf("Revoked the previous token %s.\n", existing.TokenID)
@@ -349,7 +350,7 @@ func runAuthLogout(ctx context.Context, command *cli.Command) error {
 			// Forgetting the profile is still the right thing to do; a
 			// token that could not be revoked is named so it can be revoked
 			// from the dashboard.
-			fmt.Printf("could not revoke token %s on %s: %s\n", profile.TokenID, profile.URL, err)
+			fmt.Printf("could not revoke token %s on %s: %s\n", profile.TokenID, profile.URL, errorprefix.ForPerson(err))
 		}
 	}
 
@@ -380,12 +381,12 @@ func runAuthStatus(ctx context.Context, command *cli.Command) error {
 	var problem string
 	connection, err := openClient(command)
 	if err != nil {
-		problem = err.Error()
+		problem = errorprefix.ForPerson(err)
 	} else {
 		current, err := client.GetCurrentUser(probeContext, connection)
 		switch {
 		case err != nil:
-			problem = err.Error()
+			problem = errorprefix.ForPerson(err)
 		case current != nil:
 			reachable, username = true, current.Username
 		default:

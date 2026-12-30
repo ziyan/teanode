@@ -8,6 +8,8 @@ import (
 	"regexp/syntax"
 	"strconv"
 	"strings"
+
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // ValidationError is one thing wrong with a row, named by the field it is
@@ -31,7 +33,7 @@ type ValidationErrors []*ValidationError
 func (self ValidationErrors) Error() string {
 	messages := make([]string, 0, len(self))
 	for _, err := range self {
-		messages = append(messages, err.Error())
+		messages = append(messages, errorprefix.ForPerson(err))
 	}
 	return strings.Join(messages, "; ")
 }
@@ -138,5 +140,5 @@ func RegexpErrorMessage(err error) string {
 	if errors.As(err, &parseError) {
 		return fmt.Sprintf("%s in %s", parseError.Code, parseError.Expr)
 	}
-	return err.Error()
+	return errorprefix.ForPerson(err)
 }

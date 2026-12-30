@@ -20,6 +20,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // Firebase Cloud Messaging, the way Android phones are reached: the relay's
@@ -244,13 +246,13 @@ func (self *FCM) sendFailure(statusCode int, answer []byte) error {
 	case "UNREGISTERED", "SENDER_ID_MISMATCH":
 		// The app was uninstalled or cleared its data, or the token was made
 		// for another Firebase project.
-		return fmt.Errorf("%w (%s)", ErrGone, errorCode)
+		return errorprefix.Errorf("push: %w (%s)", ErrGone, errorCode)
 	case "INVALID_ARGUMENT":
 		// The same code answers a bad token and a bad message; only the
 		// words say which. The message is made here, so a refusal that does
 		// not name the token is ours to see.
 		if strings.Contains(strings.ToLower(refusal.Error.Message), "registration token") {
-			return fmt.Errorf("%w (%s)", ErrGone, errorCode)
+			return errorprefix.Errorf("push: %w (%s)", ErrGone, errorCode)
 		}
 	case "UNAUTHENTICATED", "THIRD_PARTY_AUTH_ERROR":
 		// An access token Google no longer takes is traded for again.
