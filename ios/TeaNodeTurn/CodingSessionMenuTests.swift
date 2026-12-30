@@ -32,7 +32,7 @@ final class CodingSessionMenuTests: XCTestCase {
         if origin != .notification {
             let label = origin == .waiting ? "1 waiting on you" : "Garden"
             let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", label)).firstMatch
-            XCTAssertTrue(row.waitForExistence(timeout: Self.firstScreenTimeout))
+            XCTAssertTrue(app.navigationBars["Coding"].waitForExistence(timeout: Self.firstScreenTimeout))
             scroll(to: row, in: app)
             row.tap()
             let question = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Keep the old gate")).firstMatch
@@ -41,7 +41,7 @@ final class CodingSessionMenuTests: XCTestCase {
             question.tap()
         }
         let answer = app.buttons["Keep it"]
-        XCTAssertTrue(answer.waitForExistence(timeout: Self.firstScreenTimeout))
+        XCTAssertTrue(app.navigationBars["1 to answer"].waitForExistence(timeout: Self.firstScreenTimeout))
         scroll(to: answer, in: app)
         answer.tap()
         let destination = app.navigationBars[origin == .project ? "Garden" : "Coding"]
