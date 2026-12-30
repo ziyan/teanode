@@ -246,13 +246,20 @@ func TestAClaimLostWithTheInstanceIsRecoveredOnStart(test *testing.T) {
 		test.Fatal("the second piece did not wait", err)
 	}
 	fixture.finishJob(secondRun, err)
+	before := fixture.job(firstRun)
 	// The first job is running, and its instance is gone.
 	dbtest.RunTransactionOn(test, fixture.database, func(transaction db.Transaction) {
 		if released, err := transaction.ReleaseAgentJobsClaimedBy("live-worker"); err != nil || released != 1 {
 			test.Fatal("the lost claim was not put back", err, released)
 		}
 	})
+	if released := fixture.job(firstRun); released.Attempts != before.Attempts || released.FailureCount != before.FailureCount {
+		test.Fatalf("release changed counters: %+v", released)
+	}
 	fixture.claimAgain(time.Now())
+	if claimed := fixture.job(firstRun); claimed.Attempts != before.Attempts+1 || claimed.FailureCount != before.FailureCount {
+		test.Fatalf("recovery must count one new claim and no failures: %+v", claimed)
+	}
 	if fixture.job(firstRun).Status != models.AgentJobRunning {
 		test.Fatal("the first piece's job was not claimed again")
 	}
