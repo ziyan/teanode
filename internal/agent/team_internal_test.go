@@ -809,9 +809,12 @@ func TestAScreenIsShownTheWorkReadLast(t *testing.T) {
 	}
 	fixture.worker.waitGroup.Wait()
 	open("Hang the door")
-	fixture.worker.teamMutex.Lock()
-	fixture.worker.teamWork = nil
-	fixture.worker.teamMutex.Unlock()
+	clearKeptWork := func() {
+		fixture.worker.teamMutex.Lock()
+		defer fixture.worker.teamMutex.Unlock()
+		fixture.worker.teamWork = nil
+	}
+	clearKeptWork()
 	if title := shown(nil, true); title != "Hang the door" {
 		t.Fatalf("nothing was kept, so it is read: %q", title)
 	}
