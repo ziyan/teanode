@@ -238,14 +238,13 @@ func TestPrepareToFillLocksThePageUntilItCommitsANewDocument(test *testing.T) {
 		test.Fatal("values were forgotten")
 	}
 	readHistory := make(chan struct{}, 1)
-	chrome.mutex.Lock()
-	chrome.onHistoryRead = func() {
+	chrome.setHistoryReadCallback(func() {
+		_ = chrome.sent("Page.getNavigationHistory")
 		select {
 		case readHistory <- struct{}{}:
 		default:
 		}
-	}
-	chrome.mutex.Unlock()
+	})
 	chrome.emit("Page.navigatedWithinDocument", map[string]any{"frameId": "main", "url": signIn + "#again"})
 	chrome.emit("Page.frameNavigated", map[string]any{"frame": map[string]any{"id": "main", "loaderId": "loader-7", "url": signIn}})
 	select {
