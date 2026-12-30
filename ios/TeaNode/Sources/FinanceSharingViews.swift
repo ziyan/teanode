@@ -559,7 +559,7 @@ struct FinanceSharingView: View {
             .task {
                 // `-TeaNodeScreen finance-sharing-all`: the sheet that shares all the finance.
                 guard DemoServer.screen == "finance-sharing-all" else { return }
-                try? await Task.sleep(for: .seconds(1))
+                await DemoScreenshot.pause(for: .seconds(1))
                 presentedSheet = .allFinance
             }
         #endif

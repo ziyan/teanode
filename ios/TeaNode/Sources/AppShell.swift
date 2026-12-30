@@ -426,9 +426,9 @@ struct MainView: View {
                 guard DemoServer.isRequested, DemoServer.screen == "tab-bar-edited" else { return }
                 tabBarText = TabBarChoice.text(of: [.agent, .mail, .photos])
                 tab = .more
-                try? await Task.sleep(for: .seconds(1))
+                await DemoScreenshot.pause(for: .seconds(1))
                 tabBarText = TabBarChoice.text(of: [.feed, .agent, .mail])
-                try? await Task.sleep(for: .seconds(1))
+                await DemoScreenshot.pause(for: .seconds(1))
                 tab = .section(.agent)
             }
         #endif

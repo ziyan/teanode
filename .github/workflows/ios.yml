@@ -9,6 +9,11 @@ on:
   # on any branch, for a build that also goes to TestFlight.
   pull_request:
   workflow_dispatch:
+    inputs:
+      with_screenshots:
+        description: Take screenshots alongside the TestFlight build
+        type: boolean
+        default: false
 
 concurrency:
   group: ios-${{ github.ref }}
@@ -27,6 +32,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       ios: ${{ steps.diff.outputs.ios }}
+      screenshots: ${{ steps.diff.outputs.ios == 'true' && (github.event_name == 'pull_request' || inputs.with_screenshots) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -37,7 +43,10 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          if [ "$EVENT_NAME" != pull_request ] || git diff --name-only "$BASE_SHA...$HEAD_SHA" | grep -qE '^(ios/|\.github/workflows/ios\.yml$)'; then
+          if [ "$EVENT_NAME" = pull_request ]; then
+            changed=$(git diff --name-only "$BASE_SHA...$HEAD_SHA" -- ios/ .github/workflows/ios.yml)
+          fi
+          if [ "$EVENT_NAME" != pull_request ] || [ -n "$changed" ]; then
             echo "ios=true" >> "$GITHUB_OUTPUT"
           else
             echo "ios=false" >> "$GITHUB_OUTPUT"
@@ -56,6 +65,18 @@ jobs:
         working-directory: ios/TeaNodeKit
         run: swift test
 
+  # Start the simulator build alongside the Mac package tests on pull requests.
+  mac-kit:
+    name: TeaNodeKit on macOS
+    needs: changes
+    if: github.event_name == 'pull_request' && needs.changes.outputs.ios == 'true'
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Test TeaNodeKit
+        working-directory: ios/TeaNodeKit
+        run: swift test
+
   app:
     name: App on macOS
     needs: changes
@@ -70,6 +91,7 @@ jobs:
           swift --version
 
       - name: Test TeaNodeKit
+        if: github.event_name == 'workflow_dispatch'
         working-directory: ios/TeaNodeKit
         run: swift test
 
@@ -83,29 +105,42 @@ jobs:
       # developer account's secrets either.
       - name: Build for the simulator
         working-directory: ios
-        run: >
-          xcodebuild build
-          -project TeaNode.xcodeproj
-          -scheme TeaNode
-          -destination 'generic/platform=iOS Simulator'
-          -derivedDataPath build
-          CODE_SIGNING_ALLOWED=NO
-          -quiet
+        env:
+          SCREENSHOTS: ${{ needs.changes.outputs.screenshots }}
+        run: |
+          if [ "$SCREENSHOTS" = true ]; then
+            # TeaNodeTurn depends on the app. Keep both for test-without-building.
+            set -- build-for-testing -scheme TeaNodeTurn ARCHS="$(uname -m)"
+          else
+            set -- build -scheme TeaNode
+          fi
+          xcodebuild "$@" -project TeaNode.xcodeproj -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO -quiet
+          if [ "$SCREENSHOTS" = true ]; then
+            # Compile the Vision checks once, before any simulator boots.
+            for check in recording device-setup knowledge conversation search-page drawn; do
+              swiftc -O "scripts/assert-$check-screenshot.swift" -o "build/assert-$check-screenshot" &
+              checks+=("$!")
+            done
+            for check in "${checks[@]}"; do wait "$check"; done
+            tar -cf simulator.tar build/Build/Products build/assert-*-screenshot
+          fi
 
-  # The screens, in a job of their own beside the build, so that TestFlight
-  # waits only for the build and the tests. The screenshot checks compile
-  # while the app builds; the simulators boot after it, since a booting
-  # simulator's first-run setup took the CPU and made the build four times
-  # slower (23 minutes against 5).
-  #
-  # They are split across four machines, since a hundred and sixty screens
-  # one after another took most of an hour: three take every third screen
-  # of the list, and the fourth takes the App Store's set, which needs a
-  # simulator of its own to boot.
+      # tar preserves the app's executables and framework symlinks.
+      - name: Share the simulator build
+        if: needs.changes.outputs.screenshots == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: simulator
+          path: ios/simulator.tar
+          overwrite: true
+          retention-days: 1
+          if-no-files-found: error
+
   screenshots:
     name: Screenshots (${{ matrix.shard }})
-    needs: changes
-    if: needs.changes.outputs.ios == 'true'
+    needs: [changes, app]
+    if: needs.changes.outputs.screenshots == 'true'
     runs-on: macos-latest
     strategy:
       fail-fast: false
@@ -114,10 +149,16 @@ jobs:
     env:
       SHARD: ${{ matrix.shard }}
       SHARD_COUNT: 3
+      SCREENSHOT_CHECK_ALL_SHEETS: ${{ github.event_name != 'pull_request' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - name: Pick the simulators and compile the checks
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: simulator
+          path: ios
+
+      - name: Pick the simulators and unpack the build
         working-directory: ios
         run: |
           # The newest simulator whose name starts and ends with the two
@@ -144,44 +185,11 @@ jobs:
               exit 1
             fi
           done
-          echo "PHONE=$phone" >> "$GITHUB_ENV"
-          echo "LARGEST_PHONE=$largest" >> "$GITHUB_ENV"
           echo "IPAD=$ipad" >> "$GITHUB_ENV"
-          mkdir -p build
-          for check in recording device-setup knowledge conversation search-page; do
-            swiftc "scripts/assert-$check-screenshot.swift" -o "build/assert-$check-screenshot" &
-          done
-          wait
-
-      - name: Generate the project
-        working-directory: ios
-        run: |
-          brew install xcodegen
-          xcodegen generate
-
-      - name: Build for the simulator
-        working-directory: ios
-        run: >
-          xcodebuild build
-          -project TeaNode.xcodeproj
-          -scheme TeaNode
-          -destination 'generic/platform=iOS Simulator'
-          -derivedDataPath build
-          CODE_SIGNING_ALLOWED=NO
-          -quiet
-
-      # This shard exercises the Coding menu and turns the iPad for screenshots.
-      - name: Build the UI tests
-        if: matrix.shard == 3
-        working-directory: ios
-        run: >
-          xcodebuild build-for-testing
-          -project TeaNode.xcodeproj
-          -scheme TeaNodeTurn
-          -destination "id=$IPAD"
-          -derivedDataPath build
-          CODE_SIGNING_ALLOWED=NO
-          -quiet
+          device=$phone
+          if [ "$SHARD" = 3 ]; then device=$largest; fi
+          echo "DEVICE=$device" >> "$GITHUB_ENV"
+          tar -xf simulator.tar
 
       # What the screens look like, for the review ios/DESIGN.md asks for:
       # the connect screen, and a conversation of invented data from the
@@ -189,96 +197,17 @@ jobs:
       - name: Take screenshots
         working-directory: ios
         run: |
+          source scripts/screenshots.sh
           app=build/Build/Products/Debug-iphonesimulator/TeaNode.app
           bundle=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")
-          # The machine for the App Store's set boots only the largest phone,
-          # and takes none of the screens of the list (its shard matches no
-          # third of it).
-          device=$PHONE
-          if [ "$SHARD" = 3 ]; then
-            device=$LARGEST_PHONE
-          fi
-          xcrun simctl boot "$device"
-          xcrun simctl bootstatus "$device" -b
-          xcrun simctl install "$device" "$app"
-          if [ "$SHARD" = 3 ]; then
-            xcrun simctl ui "$device" appearance dark
-            xcrun simctl ui "$device" content_size accessibility-extra-extra-extra-large
-            xcodebuild test-without-building -project TeaNode.xcodeproj -scheme TeaNodeTurn \
-              -destination "id=$device" -derivedDataPath build -parallel-testing-enabled NO \
-              -only-testing:TeaNodeTurn/CodingSessionMenuTests \
-              -only-testing:TeaNodeTurn/SearchPlaceNavigationTests CODE_SIGNING_ALLOWED=NO -quiet
-          fi
+          device=$DEVICE
+          time xcrun simctl bootstatus "$device" -b
+          time xcrun simctl install "$device" "$app"
+          uptime
+          ready="$(xcrun simctl get_app_container "$device" "$bundle" data)/tmp/screenshot-ready"
+          wait_for_quiet_simulator
+          warm_simulator
           mkdir -p screenshots
-          # A screen is taken once it has stopped changing: two looks a
-          # second apart that are the same, after six seconds at least and
-          # twelve at most. Not sooner: the launch screen is blank and holds
-          # still, and two seconds took it for the app's.
-          settle() {
-            target=$1
-            previous="$RUNNER_TEMP/settle-previous.png"
-            sleep 5
-            xcrun simctl io "$device" screenshot "$previous" >/dev/null 2>&1
-            for look in {1..7}; do
-              sleep 1
-              xcrun simctl io "$device" screenshot "$target" >/dev/null 2>&1
-              if cmp -s "$previous" "$target"; then
-                return
-              fi
-              cp "$target" "$previous"
-            done
-          }
-          # The appearance and the text size are set only when they change:
-          # each change redraws the whole simulator.
-          shown_appearance="" shown_size=""
-          shot_index=0
-          shoot() {
-            name=$1 appearance=$2 size=$3
-            shift 3
-            # Every third screen is this machine's.
-            shot_index=$((shot_index + 1))
-            if [ $(((shot_index - 1) % SHARD_COUNT)) != "$SHARD" ]; then
-              return 0
-            fi
-            if [ "$appearance" != "$shown_appearance" ]; then
-              xcrun simctl ui "$device" appearance "$appearance"
-              shown_appearance=$appearance
-            fi
-            if [ "$size" != "$shown_size" ]; then
-              xcrun simctl ui "$device" content_size "$size"
-              shown_size=$size
-            fi
-            xcrun simctl terminate "$device" "$bundle" 2>/dev/null || true
-            xcrun simctl launch "$device" "$bundle" "$@"
-            settle "screenshots/$name.png"
-            case "$name" in
-              recordings-*|recording-*|device-setup-*|knowledge-records-*|conversation-long-message-*|search-open-*)
-                # The screen may still be loading its demo answers: look
-                # again a few times before calling it wrong.
-                case "$name" in
-                  device-setup-*) assertion=build/assert-device-setup-screenshot ;;
-                  knowledge-records-*) assertion=build/assert-knowledge-screenshot ;;
-                  conversation-long-message-*) assertion=build/assert-conversation-screenshot ;;
-                  search-open-*) assertion=build/assert-search-page-screenshot ;;
-                  *) assertion=build/assert-recording-screenshot ;;
-                esac
-                is_setup_ready=false
-                for setup_attempt in {1..10}; do
-                  if "$assertion" "$name" "screenshots/$name.png"; then
-                    is_setup_ready=true
-                    break
-                  fi
-                  cp "screenshots/$name.png" "screenshots/$name-attempt-$setup_attempt.png"
-                  sleep 3
-                  xcrun simctl io "$device" screenshot "screenshots/$name.png"
-                done
-                if [ "$is_setup_ready" != true ]; then
-                  xcrun simctl spawn "$device" log show --last 2m --style compact --predicate 'process == "TeaNode"' || true
-                  exit 1
-                fi
-                ;;
-            esac
-          }
           shoot connect-light light large
           shoot connect-dark dark large
           shoot connect-largest-text light accessibility-extra-extra-extra-large
@@ -286,14 +215,6 @@ jobs:
           shoot server-setup-dark dark large -TeaNodeScreen server-setup
           shoot server-setup-largest-text light accessibility-extra-extra-extra-large -TeaNodeScreen server-setup
           shoot conversation-light light large -TeaNodeDemo -TeaNodeScreen conversation
-          if [ -f screenshots/conversation-light.png ] && build/assert-recording-screenshot recordings-light screenshots/conversation-light.png; then
-            echo "Recording content assertion accepted the conversation screen."
-            exit 1
-          fi
-          if [ -f screenshots/conversation-light.png ] && build/assert-device-setup-screenshot device-setup-light screenshots/conversation-light.png; then
-            echo "Device setup assertion accepted the conversation screen."
-            exit 1
-          fi
           shoot conversation-dark dark large -TeaNodeDemo -TeaNodeScreen conversation
           shoot conversation-largest-text light accessibility-extra-extra-extra-large -TeaNodeDemo -TeaNodeScreen conversation
           shoot conversation-long-message-light light large -TeaNodeDemo -TeaNodeScreen conversation-long-message
@@ -461,7 +382,7 @@ jobs:
             shoot "$recording_screen-largest-text" light accessibility-extra-extra-extra-large -TeaNodeDemo -TeaNodeTab recordings -TeaNodeScreen "$recording_screen"
           done
           shoot coding-light light large -TeaNodeDemo -TeaNodeTab coding -TeaNodeScreen coding
-          for coding_screen in coding-team coding-all-sessions coding-project coding-project-lead coding-waiting coding-question coding-accounts coding-computers coding-agents coding-prompts coding-assign coding-handoff coding-project-settings coding-project-suggested coding-project-open coding-order; do
+          for coding_screen in coding-team coding-team-busy coding-all-sessions coding-project coding-project-lead coding-waiting coding-question coding-accounts coding-computers coding-agents coding-prompts coding-assign coding-handoff coding-project-settings coding-project-suggested coding-project-open coding-order; do
             shoot "$coding_screen-light" light large -TeaNodeDemo -TeaNodeTab coding -TeaNodeScreen "$coding_screen"
             shoot "$coding_screen-dark" dark large -TeaNodeDemo -TeaNodeTab coding -TeaNodeScreen "$coding_screen"
             shoot "$coding_screen-largest-text" light accessibility-extra-extra-extra-large -TeaNodeDemo -TeaNodeTab coding -TeaNodeScreen "$coding_screen"
@@ -877,13 +798,16 @@ jobs:
             shoot "$knowledge_screen-largest-text" light accessibility-extra-extra-extra-large -TeaNodeDemo -TeaNodeTab knowledge -TeaNodeScreen "$knowledge_screen"
           done
 
+          capture_phone_screens
+
           # The App Store's set: the largest iPhone, which its listing needs,
           # with the status bar Apple's own screenshots show. The fourth
           # machine's, every screen of it.
           if [ "$SHARD" != 3 ]; then
+            check_unconfirmed_screens
             exit 0
           fi
-          SHARD_COUNT=1 SHARD=0
+          shoot() { capture "$@"; }
           xcrun simctl status_bar "$device" override --time 9:41 --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4 --operatorName ""
           mkdir -p screenshots/store
           # Ten at most, the first ones the most seen.
@@ -905,6 +829,15 @@ jobs:
           done
           shoot store/10-conversation-dark dark large -TeaNodeDemo -TeaNodeScreen conversation
 
+          # Run the menu tests on the warm phone, before switching to the iPad.
+          xcrun simctl status_bar "$device" clear
+          xcrun simctl ui "$device" appearance dark
+          xcrun simctl ui "$device" content_size accessibility-extra-extra-extra-large
+          xcodebuild test-without-building -xctestrun build/Build/Products/*.xctestrun \
+            -destination "id=$device" -parallel-testing-enabled NO \
+            -only-testing:TeaNodeTurn/CodingSessionMenuTests \
+            -only-testing:TeaNodeTurn/SearchPlaceNavigationTests CODE_SIGNING_ALLOWED=NO
+
           # The iPad: the same tabs, as the sidebar's tab bar with the parts that are under More
           # on the phone in groups, upright. The phone is shut down
           # first, so two simulators are not up at once, and the iPad has its
@@ -912,9 +845,12 @@ jobs:
           xcrun simctl shutdown "$device"
           device=$IPAD
           shown_appearance="" shown_size=""
-          xcrun simctl boot "$device"
-          xcrun simctl bootstatus "$device" -b
-          xcrun simctl install "$device" "$app"
+          time xcrun simctl bootstatus "$device" -b
+          time xcrun simctl install "$device" "$app"
+          uptime
+          ready="$(xcrun simctl get_app_container "$device" "$bundle" data)/tmp/screenshot-ready"
+          wait_for_quiet_simulator
+          warm_simulator
           # The iPad's screens, a few of each part, upright then on its
           # side: the name of the picture, then what opens the screen.
           ipad_screens=(
@@ -954,6 +890,7 @@ jobs:
             "recording-transcript|-TeaNodeTab recordings -TeaNodeScreen recording-transcript"
             "coding|-TeaNodeTab coding -TeaNodeScreen coding"
             "coding-team|-TeaNodeTab coding -TeaNodeScreen coding-team"
+            "coding-all-sessions|-TeaNodeTab coding -TeaNodeScreen coding-all-sessions"
             "coding-team-busy|-TeaNodeTab coding -TeaNodeScreen coding-team-busy"
             "coding-project|-TeaNodeTab coding -TeaNodeScreen coding-project"
             "coding-session|-TeaNodeTab coding -TeaNodeScreen coding-session"
@@ -979,9 +916,6 @@ jobs:
             "photos-backup-on|-TeaNodeTab settings -TeaNodeScreen photos-backup-on"
             "passwords-settings|-TeaNodeTab passwords -TeaNodeScreen passwords-settings"
             "feed|-TeaNodeTab feed -TeaNodeScreen feed"
-            "coding-team|-TeaNodeTab coding -TeaNodeScreen coding-team"
-            "coding-all-sessions|-TeaNodeTab coding -TeaNodeScreen coding-all-sessions"
-            "coding-project|-TeaNodeTab coding -TeaNodeScreen coding-project"
             "feed-project-status|-TeaNodeTab feed -TeaNodeScreen feed-project-status"
           )
           shoot ipad-connect-light light large
@@ -1015,9 +949,10 @@ jobs:
           # a turned simulator comes out as the screen's upright pixels, with
           # the picture's top at its right, so it is turned a quarter
           # anticlockwise to read the right way up.
-          xcodebuild test-without-building -project TeaNode.xcodeproj -scheme TeaNodeTurn \
-            -destination "id=$device" -derivedDataPath build \
+          xcodebuild test-without-building -xctestrun build/Build/Products/*.xctestrun \
+            -destination "id=$device" \
             -only-testing:TeaNodeTurn/TurnSideways CODE_SIGNING_ALLOWED=NO -quiet
+          ready="$(xcrun simctl get_app_container "$device" "$bundle" data)/tmp/screenshot-ready"
           shoot_sideways() {
             shoot "$@"
             file="screenshots/$1.png"
@@ -1036,12 +971,14 @@ jobs:
           shoot_sideways ipad-sideways-location-dark dark large -TeaNodeDemo -TeaNodeTab location
           shoot_sideways ipad-sideways-calendar-dark dark large -TeaNodeDemo -TeaNodeTab calendar
           shoot_sideways ipad-sideways-calendar-largest-text light accessibility-extra-extra-extra-large -TeaNodeDemo -TeaNodeTab calendar
+          check_unconfirmed_screens
 
       - name: Keep the screenshots
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: screenshots-${{ matrix.shard }}
+          overwrite: true
           path: ios/screenshots
 
   # Signs the app and uploads it to App Store Connect, where it appears in
@@ -1049,8 +986,7 @@ jobs:
   # Signing is automatic: the development certificate kept in the secrets
   # signs the archive, and the App Store Connect key, with the Admin role,
   # lets Xcode fetch the profiles and the distribution certificate it
-  # needs. Only a push to main or to an ios/... branch uploads, never a
-  # pull request.
+  # needs. Only a manual run uploads to TestFlight.
   testflight:
     name: TestFlight
     if: github.event_name != 'pull_request'

@@ -32,7 +32,7 @@ struct GoalsScreen: View {
                     // `-TeaNodeScreen goals-ideas`: the list scrolled to its Ideas section.
                     .task(id: ideaList?.isShownInGoals) {
                         guard DemoServer.isRequested, DemoServer.screen == "goals-ideas", ideaList?.isShownInGoals == true else { return }
-                        try? await Task.sleep(for: .milliseconds(500))
+                        await DemoScreenshot.pause(for: .milliseconds(500))
                         proxy.scrollTo(GoalsScreen.ideasSectionId, anchor: .top)
                     }
                 #endif

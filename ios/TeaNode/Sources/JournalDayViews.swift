@@ -205,7 +205,7 @@ struct JournalDayScreen: View {
                         case "journal-day-shopping": sectionId = Self.shoppingSectionId
                         default: return
                         }
-                        try? await Task.sleep(for: .milliseconds(400))
+                        await DemoScreenshot.pause(for: .milliseconds(400))
                         proxy.scrollTo(sectionId, anchor: .top)
                     #endif
                 }

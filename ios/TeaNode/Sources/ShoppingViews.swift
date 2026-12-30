@@ -1137,12 +1137,12 @@ struct ShoppingAddItemSheet: View {
             case "shopping-add-alike":
                 // Bought before, so choosing it needs it again.
                 itemDescription = "Banana"
-                try? await Task.sleep(for: .milliseconds(500))
+                await DemoScreenshot.pause(for: .milliseconds(500))
                 await add()
             case "shopping-add-store":
                 itemDescription = "Rice"
                 storeName = "Co"
-                try? await Task.sleep(for: .milliseconds(500))
+                await DemoScreenshot.pause(for: .milliseconds(500))
                 isStoreFocused = true
             default:
                 return

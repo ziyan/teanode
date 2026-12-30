@@ -1407,8 +1407,8 @@ struct PhotosScreen: View {
                 guard DemoServer.isRequested, ["photos-viewer", "photos-viewer-described", "photos-viewer-info", "photos-viewer-hidden", "photos-video-viewer", "photos-viewer-failed", "photos-change-date", "photos-location", "photos-document-viewer"].contains(screen ?? ""), !isDemoViewerOpened else { return }
                 let photoId: String?
                 switch screen {
-                case "photos-viewer-failed": photoId = "demo-08"
-                case "photos-video-viewer": photoId = "demo-03"
+                case "photos-viewer-failed": photoId = model.photos(in: .library).first(where: \.isFailed)?.id
+                case "photos-video-viewer": photoId = model.photos(in: .library).first(where: \.isVideo)?.id
                 case "photos-document-viewer": photoId = model.photos(in: .collection(.documents)).first?.id
                 default: photoId = model.photos(in: .library).first?.id
                 }

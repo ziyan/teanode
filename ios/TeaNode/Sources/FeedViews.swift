@@ -638,7 +638,7 @@ struct FeedList: View {
                     } else {
                         return
                     }
-                    try? await Task.sleep(for: .milliseconds(400))
+                    await DemoScreenshot.pause(for: .milliseconds(400))
                     proxy.scrollTo(target, anchor: .top)
                 }
             #endif

@@ -2978,7 +2978,7 @@ struct AgentActivityView: View {
             .task {
                 // `-TeaNodeScreen activity-run`: a run opened from the list, with the way back to it.
                 guard DemoServer.isRequested, DemoServer.screen == "activity-run" else { return }
-                try? await Task.sleep(for: .seconds(1))
+                await DemoScreenshot.pause(for: .seconds(1))
                 openedRunId = "main"
             }
         #endif

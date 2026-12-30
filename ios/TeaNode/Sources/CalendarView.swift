@@ -98,6 +98,11 @@ struct CalendarScreen: View {
         }
         .sheet(isPresented: $isShowingCalendars) {
             CalendarListSheet(model: model)
+                #if DEBUG && targetEnvironment(simulator)
+                    .onAppear {
+                        if DemoServer.screen == "calendar-sheet" { DemoScreenshot.sheetAppeared() }
+                    }
+                #endif
         }
         .toast(done: $model.doneText, problem: $model.problemText)
     }

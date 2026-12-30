@@ -397,7 +397,7 @@ struct PhotoAlbumShareSheet: View {
                 // `-TeaNodeScreen photos-share-stop` asks the question before the first share is stopped.
                 .task(id: isLoaded) {
                     guard DemoServer.isRequested, DemoServer.screen == "photos-share-stop", isLoaded, let first = shares.first else { return }
-                    try? await Task.sleep(for: .seconds(1))
+                    await DemoScreenshot.pause(for: .seconds(1))
                     shareToStop = first
                 }
             #endif

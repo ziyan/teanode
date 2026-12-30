@@ -55,7 +55,7 @@ struct ShoppingStoreScreen: View {
                 .task {
                     // `-TeaNodeScreen shopping-cart` opens the cart over the store.
                     if DemoServer.isRequested, DemoServer.screen == "shopping-cart" {
-                        try? await Task.sleep(for: .milliseconds(600))
+                        await DemoScreenshot.pause(for: .milliseconds(600))
                         isShowingCart = true
                     }
                 }

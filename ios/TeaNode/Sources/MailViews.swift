@@ -69,7 +69,7 @@ struct MailScreen: View {
                 path.append(MailPlace.folder(inbox.id))
                 if screen != "mail-inbox" { path.append(OpenedThread(itemId: "m3", folderId: inbox.id)) }
                 if screen == "mail-opened-over-open" {
-                    try? await Task.sleep(for: .seconds(2))
+                    await DemoScreenshot.pause(for: .seconds(2))
                     app.openedMailItemId = "m1"
                 }
             }

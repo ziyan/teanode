@@ -302,12 +302,12 @@ struct CircleDetailView: View {
                         guard DemoServer.isRequested, ["circle-detail", "circle-detail-operator"].contains(DemoServer.screen), directory.isLoaded,
                             let invitation = circle?.pendingInvitations.first
                         else { return }
-                        try? await Task.sleep(for: .seconds(1))
+                        await DemoScreenshot.pause(for: .seconds(1))
                         withAnimation { scroller.scrollTo(invitation.id, anchor: .bottom) }
                     }
                     .task(id: albums != nil) {
                         guard DemoServer.isRequested, DemoServer.screen == "circle-detail-photos", albums != nil else { return }
-                        try? await Task.sleep(for: .seconds(1))
+                        await DemoScreenshot.pause(for: .seconds(1))
                         withAnimation { scroller.scrollTo(Self.newAlbumRowId, anchor: .bottom) }
                     }
             }
