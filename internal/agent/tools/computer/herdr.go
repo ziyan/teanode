@@ -396,12 +396,12 @@ func readHerdrTurns(ctx context.Context, run tools.Run, attached tools.Computer,
 			return nil, fmt.Errorf("update teanode on %s to read filtered coding history", attached.Name())
 		}
 	}
-	pageJSON, err := attached.Ask(ctx, "herdr_read", asked, wait)
+	pageJson, err := attached.Ask(ctx, "herdr_read", asked, wait)
 	if err != nil {
 		return nil, err
 	}
 	var page deviceComputer.HerdrReadResult
-	if err := json.Unmarshal(pageJSON, &page); err != nil {
+	if err := json.Unmarshal(pageJson, &page); err != nil {
 		return nil, err
 	}
 	if err := tools.ResolveHerdrArtifacts(ctx, run.Database(), run.Agent().ID, page.Turns); err != nil {

@@ -202,7 +202,7 @@ type fakeTab struct {
 	fillAnswer string
 	// tabID is the number of the tab the actions go to, as the server last
 	// heard it.
-	tabID    string
+	tabId    string
 	filled   devtools.FilledValues
 	requests tools.RequestLedger
 
@@ -240,8 +240,8 @@ func (self *fakeTab) IsTakenOver() bool              { return self.isTakenOver }
 func (self *fakeTab) IsWatchable() bool              { return true }
 func (self *fakeTab) Filled() *devtools.FilledValues { return &self.filled }
 func (self *fakeTab) CanFillPasswords() bool         { return self.canFillPasswords }
-func (self *fakeTab) CurrentTabID() string           { return self.tabID }
-func (self *fakeTab) NoteCurrentTab(tab string)      { self.tabID = tab }
+func (self *fakeTab) CurrentTabID() string           { return self.tabId }
+func (self *fakeTab) NoteCurrentTab(tab string)      { self.tabId = tab }
 func (self *fakeTab) ServerHost() string             { return "" }
 func (self *fakeTab) ListedTabs() []tools.TabAddress { return nil }
 func (self *fakeTab) WatchedRequests() *tools.RequestLedger {
@@ -968,7 +968,7 @@ func TestSignInActionsAreWritesInTheToolDefinition(test *testing.T) {
 func TestAFilledTabRefusesScriptsUntilItCommitsANewDocument(test *testing.T) {
 	found := newWorld(test)
 	run := found.tabRun(shopAddress)
-	run.tab.tabID = "7"
+	run.tab.tabId = "7"
 	run.tab.fillAnswer = `{"isFilled":true,"tab":7,"documentId":"doc-1","commitCount":3}`
 	run.tab.answer = `{"result":"fine"}`
 	evaluate := `{"action":"evaluate","expression":"1+1"}`

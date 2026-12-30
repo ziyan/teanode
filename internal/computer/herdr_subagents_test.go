@@ -103,7 +103,7 @@ func writeSubagentSession(t *testing.T, home, codingSessionId string) (string, *
 	return path, &subagentFiles{t: t, folder: filepath.Join(strings.TrimSuffix(path, ".jsonl"), "subagents")}
 }
 
-func subagentByID(result *HerdrSubagentsResult, subagentId string) *HerdrSubagent {
+func subagentById(result *HerdrSubagentsResult, subagentId string) *HerdrSubagent {
 	for _, subagent := range result.Subagents {
 		if subagent.SubagentID == subagentId {
 			return subagent
@@ -178,7 +178,7 @@ func TestTheAgentsOfARequestAreATreeWithStatesModelsAndTools(t *testing.T) {
 		t.Error("truncated")
 	}
 
-	done := subagentByID(result, "a0000000000000001")
+	done := subagentById(result, "a0000000000000001")
 	if done.SubagentState != HerdrSubagentStateDone || done.SubagentType != "Explore" || done.TaskText != "Look at the first file" || done.ModelName != "example-model-small" || done.ParentSubagentID != "" || done.SpawnDepth != 1 {
 		t.Errorf("the done agent: %+v", done)
 	}
@@ -190,7 +190,7 @@ func TestTheAgentsOfARequestAreATreeWithStatesModelsAndTools(t *testing.T) {
 		t.Errorf("the done agent's tools: %v, %d calls", done.ToolNames, done.ToolCallCount)
 	}
 
-	stopped := subagentByID(result, "a0000000000000002")
+	stopped := subagentById(result, "a0000000000000002")
 	if stopped.SubagentState != HerdrSubagentStateStopped || stopped.SubagentName != "writer" || stopped.EndedAt == nil {
 		t.Errorf("the stopped agent: %+v", stopped)
 	}
@@ -199,18 +199,18 @@ func TestTheAgentsOfARequestAreATreeWithStatesModelsAndTools(t *testing.T) {
 		t.Errorf("the stopped agent's model: %q", stopped.ModelName)
 	}
 
-	running := subagentByID(result, "a0000000000000003")
+	running := subagentById(result, "a0000000000000003")
 	if running.SubagentState != HerdrSubagentStateRunning || running.EndedAt != nil || !slices.Equal(running.ToolNames, []string{"Read"}) {
 		t.Errorf("the running agent: %+v", running)
 	}
-	nested := subagentByID(result, "a0000000000000004")
+	nested := subagentById(result, "a0000000000000004")
 	if nested.ParentSubagentID != "a0000000000000003" || nested.SpawnDepth != 2 || nested.SubagentState != HerdrSubagentStateDone {
 		t.Errorf("the nested agent: %+v", nested)
 	}
-	if subagentByID(result, "a0000000000000005") != nil {
+	if subagentById(result, "a0000000000000005") != nil {
 		t.Error("an agent of an earlier request is shown")
 	}
-	if earlier := subagentByID(result, "a0000000000000006"); earlier.SubagentState != HerdrSubagentStateRunning {
+	if earlier := subagentById(result, "a0000000000000006"); earlier.SubagentState != HerdrSubagentStateRunning {
 		t.Errorf("the long job from before: %+v", earlier)
 	}
 }

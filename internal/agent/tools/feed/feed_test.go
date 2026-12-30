@@ -18,7 +18,7 @@ type recordedOperations struct {
 
 	// cardSourceID is the goal the card that GetAgentFeedItem answers with
 	// came from.
-	cardSourceID string
+	cardSourceId string
 }
 
 func (self *recordedOperations) Permissions() *models.EffectivePermissions {
@@ -28,7 +28,7 @@ func (self *recordedOperations) Permissions() *models.EffectivePermissions {
 func (self *recordedOperations) Execute(_ context.Context, document string, variables map[string]any, response any) error {
 	self.documents = append(self.documents, document)
 	self.variables = append(self.variables, variables)
-	card := `{"feedItemId":"card-1","feedSourceKind":"goal","feedSourceId":"` + self.cardSourceID + `"}`
+	card := `{"feedItemId":"card-1","feedSourceKind":"goal","feedSourceId":"` + self.cardSourceId + `"}`
 	return json.Unmarshal([]byte(`{"GetAgentFeedItem":`+card+`,"PostAgentFeedItem":{"feedItemId":"card-1"},"DismissAgentFeedItems":["card-1"],"RestoreAgentFeedItems":["card-1"],"WithdrawAgentFeedItem":true,"ResolveAgentFeedItem":{"feedItemId":"card-1","isResolved":true},"UnresolveAgentFeedItem":{"feedItemId":"card-1"},"ListAgentFeed":{"feedItems":[],"unreadCount":0},"ListAgentFeedStack":{"feedItems":[],"unreadCount":0},"ChooseAgentFeedItem":{"feedItemId":"card-1"},"LikeAgentFeedItem":{"feedItemId":"card-1"},"ShowLessLikeAgentFeedItem":{"feedItemId":"card-1"},"MarkAgentFeedRead":1}`), response)
 }
 

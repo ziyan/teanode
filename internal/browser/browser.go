@@ -585,7 +585,7 @@ func (self *Context) elementCenter(ctx context.Context, where Target) (float64, 
 		XCoordinate float64 `json:"x"`
 		YCoordinate float64 `json:"y"`
 		Name        string  `json:"name"`
-		OK          bool    `json:"ok"`
+		IsFound     bool    `json:"ok"`
 	}
 	script := fmt.Sprintf(`(function () {
   const node = %s(%d, %q);
@@ -614,7 +614,7 @@ func (self *Context) elementCenter(ctx context.Context, where Target) (float64, 
 	if err := self.evaluate(ctx, script, &found); err != nil {
 		return 0, 0, "", err
 	}
-	if !found.OK {
+	if !found.IsFound {
 		return 0, 0, "", fmt.Errorf("browser: nothing matches ref %d / selector %q; take a snapshot first", where.Reference, where.Selector)
 	}
 	return found.XCoordinate, found.YCoordinate, found.Name, nil
@@ -658,7 +658,7 @@ func (self *Context) Hover(ctx context.Context, where Target) (string, error) {
 func (self *Context) Type(ctx context.Context, where Target, text string, clearFirst, submit bool) error {
 	self.touch()
 	var prepared struct {
-		OK          bool `json:"ok"`
+		IsFound     bool `json:"ok"`
 		IsNotAField bool `json:"isNotAField"`
 	}
 	script := fmt.Sprintf(`(function () {
@@ -685,7 +685,7 @@ func (self *Context) Type(ctx context.Context, where Target, text string, clearF
 	if prepared.IsNotAField {
 		return fmt.Errorf("browser: that is not a field to type into; take a snapshot and use the ref of the field itself")
 	}
-	if !prepared.OK {
+	if !prepared.IsFound {
 		return fmt.Errorf("browser: nothing matches ref %d / selector %q; take a snapshot first", where.Reference, where.Selector)
 	}
 	if err := self.call(ctx, "Input.insertText", map[string]any{"text": text}, nil); err != nil {
@@ -701,8 +701,8 @@ func (self *Context) Type(ctx context.Context, where Target, text string, clearF
 func (self *Context) Select(ctx context.Context, where Target, value string, index int) (string, error) {
 	self.touch()
 	var chosen struct {
-		OK    bool   `json:"ok"`
-		Value string `json:"value"`
+		IsFound bool   `json:"ok"`
+		Value   string `json:"value"`
 	}
 	script := fmt.Sprintf(`(function () {
   const node = %s(%d, %q);
@@ -720,7 +720,7 @@ func (self *Context) Select(ctx context.Context, where Target, value string, ind
 	if err := self.evaluate(ctx, script, &chosen); err != nil {
 		return "", err
 	}
-	if !chosen.OK {
+	if !chosen.IsFound {
 		return "", fmt.Errorf("browser: no such option; take a snapshot to see them")
 	}
 	return chosen.Value, nil

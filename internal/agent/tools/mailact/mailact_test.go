@@ -23,7 +23,7 @@ type invitationOperations struct {
 	isSendRefused bool
 	// isWithoutAnswerPermissions leaves the person with mail:write alone.
 	isWithoutAnswerPermissions bool
-	invitationJSON             string
+	invitationJson             string
 	sent                       []sentOperation
 }
 
@@ -43,7 +43,7 @@ func (self *invitationOperations) Execute(_ context.Context, document string, va
 	case strings.Contains(document, "GetMailboxThread"):
 		return json.Unmarshal([]byte(`{"GetMailboxThread":{"threadId":"thread-one","subject":"Planning","items":[{"folderId":"folder-inbox","item":{"id":"item-one"}}]}}`), response)
 	case strings.Contains(document, "GetMailInvitation") && !strings.Contains(document, "AnswerMailInvitation"):
-		return json.Unmarshal([]byte(`{"GetMailInvitation":`+self.invitationJSON+`}`), response)
+		return json.Unmarshal([]byte(`{"GetMailInvitation":`+self.invitationJson+`}`), response)
 	case strings.Contains(document, "AnswerMailInvitation"):
 		if self.isSendRefused {
 			return context.DeadlineExceeded
@@ -212,7 +212,7 @@ func TestAnswerInvitationSendsOneRequestIdentifierPerCall(test *testing.T) {
 func TestAnswerInvitationCardNamesTheEventAndTheOrganizer(test *testing.T) {
 	tool := mailActTool(test)
 	arguments := []byte(`{"action":"answer_invitation","item_ids":["item-one"],"answer":"accepted"}`)
-	operations := &invitationOperations{invitationJSON: `{"method":"REQUEST","summary":"Planning","startsAt":"2031-03-04T10:00:00Z","organizer":"ann@example.org"}`}
+	operations := &invitationOperations{invitationJson: `{"method":"REQUEST","summary":"Planning","startsAt":"2031-03-04T10:00:00Z","organizer":"ann@example.org"}`}
 	ctx := tools.WithRun(context.Background(), &invitationRun{operations: operations})
 
 	said := tool.PreviewLine(ctx, arguments)
@@ -221,7 +221,7 @@ func TestAnswerInvitationCardNamesTheEventAndTheOrganizer(test *testing.T) {
 			test.Errorf("the card %q does not say %q", said, wanted)
 		}
 	}
-	operations.invitationJSON = `{"method":"REQUEST","summary":"Planning"}`
+	operations.invitationJson = `{"method":"REQUEST","summary":"Planning"}`
 	if said := tool.PreviewLine(ctx, arguments); !strings.Contains(said, "no organizer") {
 		test.Errorf("the card %q does not say nobody is mailed", said)
 	}

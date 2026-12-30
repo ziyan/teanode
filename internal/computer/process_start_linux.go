@@ -74,7 +74,7 @@ func launchDirectoryOfProcess(processId int) string {
 		return ""
 	}
 	for _, variable := range bytes.Split(environment, []byte{0}) {
-		if value, isPWD := strings.CutPrefix(string(variable), "PWD="); isPWD {
+		if value, isPwd := strings.CutPrefix(string(variable), "PWD="); isPwd {
 			return value
 		}
 	}

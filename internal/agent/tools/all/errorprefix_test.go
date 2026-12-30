@@ -56,11 +56,11 @@ func (self errorPrefixOperations) Execute(_ context.Context, document string, _ 
 	return nil
 }
 
-type errorPrefixMCPTools struct{ run tools.Run }
+type errorPrefixMcpTools struct{ run tools.Run }
 
-func (self errorPrefixMCPTools) List(context.Context) ([]mcp.Tool, error) { return nil, nil }
+func (self errorPrefixMcpTools) List(context.Context) ([]mcp.Tool, error) { return nil, nil }
 
-func (self errorPrefixMCPTools) Call(ctx context.Context, name string, arguments json.RawMessage) (mcpserve.Answer, error) {
+func (self errorPrefixMcpTools) Call(ctx context.Context, name string, arguments json.RawMessage) (mcpserve.Answer, error) {
 	tool := tools.Build().Get(name)
 	result, err := tool.Run(tools.WithRun(ctx, self.run), &tools.Call{ID: "call", Arguments: arguments})
 	if err != nil {
@@ -121,9 +121,9 @@ func TestToolErrorsKeepTheirTextAtTheMCPEdge(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			requestID := int64(1)
-			response := mcpserve.New("test", "v1", errorPrefixMCPTools{run: run}).Handle(context.Background(), &mcp.Request{
-				JSONRPC: "2.0", ID: &requestID, Method: "tools/call", Parameters: parameters,
+			requestId := int64(1)
+			response := mcpserve.New("test", "v1", errorPrefixMcpTools{run: run}).Handle(context.Background(), &mcp.Request{
+				JSONRPC: "2.0", ID: &requestId, Method: "tools/call", Parameters: parameters,
 			})
 			if response == nil || response.Error != nil {
 				t.Fatalf("MCP call failed: %+v", response)

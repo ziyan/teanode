@@ -307,7 +307,7 @@ func TestStoppingACommandAcknowledgesItsEnding(t *testing.T) {
 
 // A command that printed more than an answer holds still says it is running
 // and under which id: the cut is made after the note, not before it.
-func TestALongOutputKeepsTheBackgroundId(t *testing.T) {
+func TestALongOutputKeepsTheBackgroundID(t *testing.T) {
 	configuration := config.Default()
 	configuration.Agent.Enabled = true
 	shell := find(t, "shell")

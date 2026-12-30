@@ -96,12 +96,12 @@ func (self signInSecrets) hide(err error) error {
 
 // pageHostOf is the host a page's address is for, after the checks that stand
 // before any secret: there is an address, and it is https (or loopback).
-func pageHostOf(pageURL string) (string, error) {
-	host := passwords.NormalizedHost(pageURL)
+func pageHostOf(pageUrl string) (string, error) {
+	host := passwords.NormalizedHost(pageUrl)
 	if host == "" {
 		return "", errors.New("the page has no site to sign in to; open the site's sign-in page first")
 	}
-	parsed, err := url.Parse(pageURL)
+	parsed, err := url.Parse(pageUrl)
 	if err != nil {
 		return "", errors.New("the page's address cannot be read")
 	}
@@ -130,19 +130,19 @@ type signInTarget struct {
 // pageURL is what the browser said, and is read after the item is checked so
 // that a refused item costs the page nothing. When shouldMatchSites is false
 // the caller checks the host another way (a passkey's relying party).
-func prepareSignIn(ctx context.Context, run tools.Run, itemId, pageURL string, shouldMatchSites bool) (*signInTarget, error) {
+func prepareSignIn(ctx context.Context, run tools.Run, itemId, pageUrl string, shouldMatchSites bool) (*signInTarget, error) {
 	login, err := passwordstool.OpenLoginToSignIn(ctx, run, itemId)
 	if err != nil {
 		return nil, err
 	}
-	host, err := pageHostOf(pageURL)
+	host, err := pageHostOf(pageUrl)
 	if err != nil {
 		return nil, err
 	}
-	if shouldMatchSites && !passwords.IsOriginOfSites(login.Sites, pageURL) {
+	if shouldMatchSites && !passwords.IsOriginOfSites(login.Sites, pageUrl) {
 		return nil, fmt.Errorf("the page is on %s, which is not one of that login's sites (the same host and the same port), so nothing was filled; a page that asks for this login anywhere else is not the site it is for", host)
 	}
-	return &signInTarget{login: login, host: host, port: passwords.EffectivePort(pageURL)}, nil
+	return &signInTarget{login: login, host: host, port: passwords.EffectivePort(pageUrl)}, nil
 }
 
 // loginName is how the result names the item.
@@ -207,7 +207,7 @@ func userNameAndPassword(isUserName, isPassword bool) string {
 
 // runPasswordAction is a sign-in action in the headless browser.
 func runPasswordAction(ctx context.Context, run tools.Run, page *devtools.Context, arguments *browserArguments) (*tools.Result, error) {
-	pageURL, err := page.PageURL(ctx)
+	pageUrl, err := page.PageURL(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -218,7 +218,7 @@ func runPasswordAction(ctx context.Context, run tools.Run, page *devtools.Contex
 	}
 	switch arguments.Action {
 	case "fill_login":
-		target, err := prepareSignIn(ctx, run, arguments.ItemID, pageURL, true)
+		target, err := prepareSignIn(ctx, run, arguments.ItemID, pageUrl, true)
 		if err != nil {
 			return nil, err
 		}
@@ -249,7 +249,7 @@ func runPasswordAction(ctx context.Context, run tools.Run, page *devtools.Contex
 		}
 		return filledWords(userNameAndPassword(isUserName, isPassword), target.host, target.login), nil
 	case "fill_one_time_code":
-		target, err := prepareSignIn(ctx, run, arguments.ItemID, pageURL, true)
+		target, err := prepareSignIn(ctx, run, arguments.ItemID, pageUrl, true)
 		if err != nil {
 			return nil, err
 		}
@@ -271,7 +271,7 @@ func runPasswordAction(ctx context.Context, run tools.Run, page *devtools.Contex
 		}
 		return filledWords("one-time code", target.host, target.login), nil
 	case "passkey_sign_in":
-		return runPasskeySignIn(ctx, run, page, arguments, pageURL)
+		return runPasskeySignIn(ctx, run, page, arguments, pageUrl)
 	}
 	return nil, fmt.Errorf("%q is not a way to sign in", arguments.Action)
 }
@@ -280,10 +280,10 @@ func runPasswordAction(ctx context.Context, run tools.Run, page *devtools.Contex
 // the item's passkey for the page's relying party. The agent then clicks the
 // site's sign-in button with the usual actions; the authenticator is removed
 // after the page's next navigation or after a minute.
-func runPasskeySignIn(ctx context.Context, run tools.Run, page *devtools.Context, arguments *browserArguments, pageURL string) (*tools.Result, error) {
+func runPasskeySignIn(ctx context.Context, run tools.Run, page *devtools.Context, arguments *browserArguments, pageUrl string) (*tools.Result, error) {
 	// A passkey is bound to its relying party by the browser itself, so the
 	// rule here is the relying party's, not the item's list of sites.
-	target, err := prepareSignIn(ctx, run, arguments.ItemID, pageURL, false)
+	target, err := prepareSignIn(ctx, run, arguments.ItemID, pageUrl, false)
 	if err != nil {
 		return nil, err
 	}
@@ -293,7 +293,7 @@ func runPasskeySignIn(ctx context.Context, run tools.Run, page *devtools.Context
 	var chosen *passwords.LoginPasskey
 	for index := range target.login.Passkeys {
 		candidate := &target.login.Passkeys[index]
-		if !passwords.IsRelyingPartyOfHost(candidate.RelyingPartyID, pageURL) {
+		if !passwords.IsRelyingPartyOfHost(candidate.RelyingPartyID, pageUrl) {
 			continue
 		}
 		// The newest passkey for this page: an RFC 3339 time sorts as text.

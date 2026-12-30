@@ -574,13 +574,13 @@ func init() {
 					if err != nil {
 						return nil, err
 					}
-					circleID := strings.TrimSpace(arguments.CircleID)
-					member, err := findMember(ctx, circleID, arguments.Username)
+					circleId := strings.TrimSpace(arguments.CircleID)
+					member, err := findMember(ctx, circleId, arguments.Username)
 					if err != nil {
 						return nil, err
 					}
 					if _, err := operator.Execute(ctx, `mutation ($circleId: String!, $userId: String!) { RemoveCircleMember(circleId: $circleId, userId: $userId) { id } }`,
-						map[string]any{"circleId": circleID, "userId": member.UserID}); err != nil {
+						map[string]any{"circleId": circleId, "userId": member.UserID}); err != nil {
 						return nil, err
 					}
 					return tools.TextResult("removed %s from the circle", member.Username), nil
@@ -628,13 +628,13 @@ func init() {
 					if memberRole != string(models.MemberRoleAdmin) && memberRole != string(models.MemberRoleMember) {
 						return nil, fmt.Errorf("circle: member_role is admin or member")
 					}
-					circleID := strings.TrimSpace(arguments.CircleID)
-					member, err := findMember(ctx, circleID, arguments.Username)
+					circleId := strings.TrimSpace(arguments.CircleID)
+					member, err := findMember(ctx, circleId, arguments.Username)
 					if err != nil {
 						return nil, err
 					}
 					if _, err := operator.Execute(ctx, `mutation ($circleId: String!, $userId: String!, $memberRole: String!) { SetCircleMemberRole(circleId: $circleId, userId: $userId, memberRole: $memberRole) { id } }`,
-						map[string]any{"circleId": circleID, "userId": member.UserID, "memberRole": memberRole}); err != nil {
+						map[string]any{"circleId": circleId, "userId": member.UserID, "memberRole": memberRole}); err != nil {
 						return nil, err
 					}
 					return tools.TextResult("%s is now %s of the circle", member.Username, memberRole), nil
@@ -921,12 +921,12 @@ type circleMembers struct {
 // readCircleMembers reads a circle as the person. The schema takes a member's
 // account id and the person speaks in usernames, so removing and changing a
 // role look the member up here, as the command line does.
-func readCircleMembers(ctx context.Context, operations tools.Operations, circleID string) (*circleMembers, error) {
+func readCircleMembers(ctx context.Context, operations tools.Operations, circleId string) (*circleMembers, error) {
 	var result struct {
 		ReadCircle *circleMembers `json:"ReadCircle"`
 	}
 	if err := operations.Execute(ctx, `query ($circleId: String!) { ReadCircle(circleId: $circleId) { name members `+memberFields+` } }`,
-		map[string]any{"circleId": strings.TrimSpace(circleID)}, &result); err != nil {
+		map[string]any{"circleId": strings.TrimSpace(circleId)}, &result); err != nil {
 		return nil, err
 	}
 	if result.ReadCircle == nil {
@@ -948,8 +948,8 @@ func (self *circleMembers) memberWithUsername(username string) *circleMember {
 
 // findMember is the member of a circle with a username, or an error saying
 // nobody by that name is in it.
-func findMember(ctx context.Context, circleID, username string) (*circleMember, error) {
-	circle, err := readCircleMembers(ctx, tools.MustRun(ctx).Operations(), circleID)
+func findMember(ctx context.Context, circleId, username string) (*circleMember, error) {
+	circle, err := readCircleMembers(ctx, tools.MustRun(ctx).Operations(), circleId)
 	if err != nil {
 		return nil, err
 	}
@@ -965,14 +965,14 @@ func findMember(ctx context.Context, circleID, username string) (*circleMember, 
 // identifiers. The circle is said as everywhere else (name in quotes, size).
 // The card is drawn before anything is checked, and sometimes with no run at
 // all; then it says what it can without looking anything up.
-func cardWords(ctx context.Context, circleID, username string) (circleWords, personWords string) {
+func cardWords(ctx context.Context, circleId, username string) (circleWords, personWords string) {
 	circleWords = "one of your circles"
 	personWords = tools.Named(username, "somebody")
 	run, err := tools.RunFrom(ctx)
 	if err != nil {
 		return circleWords, personWords
 	}
-	circle, err := readCircleMembers(ctx, run.Operations(), circleID)
+	circle, err := readCircleMembers(ctx, run.Operations(), circleId)
 	if err != nil {
 		return circleWords, personWords
 	}

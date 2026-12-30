@@ -321,39 +321,39 @@ func TestListShowsOnlyGrantedItemsAndNoSecrets(test *testing.T) {
 	if err := json.Unmarshal([]byte(content), &answer); err != nil {
 		test.Fatalf("%s: %s", err, content)
 	}
-	byID := map[string]listedItem{}
+	byId := map[string]listedItem{}
 	for _, item := range answer.ItemList {
-		byID[item.ItemID] = item
+		byId[item.ItemID] = item
 	}
-	login, ok := byID[found.grantedLogin]
+	login, ok := byId[found.grantedLogin]
 	if !ok || login.ItemKind != "login" || login.ItemName != "Example shop" || login.LoginUserName != "ada@example.test" ||
 		len(login.Sites) != 1 || login.Sites[0] != "https://shop.example.test" ||
 		login.HasOneTimeCode == nil || !*login.HasOneTimeCode || login.HasPasskeys == nil || !*login.HasPasskeys {
 		test.Fatalf("the granted login: %+v in %s", login, content)
 	}
-	if note, ok := byID[found.grantedNote]; !ok || note.ItemKind != "note" || note.ItemName != "Shed" {
+	if note, ok := byId[found.grantedNote]; !ok || note.ItemKind != "note" || note.ItemName != "Shed" {
 		test.Fatalf("the granted note: %+v in %s", note, content)
 	}
 	// A note's text is not in the list, only its name.
 	if strings.Contains(content, "padlock") {
 		test.Fatalf("a note's text in the list: %s", content)
 	}
-	if _, listed := byID[found.ungrantedLogin]; listed || strings.Contains(content, "Example bank") {
+	if _, listed := byId[found.ungrantedLogin]; listed || strings.Contains(content, "Example bank") {
 		test.Fatalf("an item the person did not turn on: %s", content)
 	}
-	if _, listed := byID[found.othersNote]; listed || strings.Contains(content, "Garage") {
+	if _, listed := byId[found.othersNote]; listed || strings.Contains(content, "Garage") {
 		test.Fatalf("somebody else's item: %s", content)
 	}
 	// The card was somehow marked usable: it is listed as unreadable, by id
 	// only, without its name.
-	card, listed := byID[found.card]
+	card, listed := byId[found.card]
 	if !listed || !card.IsUnreadable || card.ItemName != "" || strings.Contains(content, "Example card") {
 		test.Fatalf("the card: %+v in %s", card, content)
 	}
 	// An item whose sealed record does not let the agent use it is listed the
 	// same way, by id only.
 	for _, itemId := range []string{found.unmarkedNote, found.unmarkedLogin} {
-		unmarked, listed := byID[itemId]
+		unmarked, listed := byId[itemId]
 		if !listed || !unmarked.IsUnreadable || unmarked.ItemName != "" || strings.Contains(content, "Loft") || strings.Contains(content, "Example club") {
 			test.Fatalf("an item whose sealed record does not allow the agent: %+v in %s", unmarked, content)
 		}

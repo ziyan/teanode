@@ -50,7 +50,7 @@ type readPage struct {
 
 // readHTML reads a page's HTML, with each media address made whole against
 // base, the address the page came from.
-func readHTML(page string, base *url.URL) readPage {
+func readHtml(page string, base *url.URL) readPage {
 	read := readPage{text: tools.NormalizeText(tools.HTMLToText(page))}
 	document, err := goquery.NewDocumentFromReader(strings.NewReader(page))
 	if err != nil {

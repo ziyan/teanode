@@ -32,7 +32,7 @@ const (
 	taskNameCharacters = 200
 	// changeURLsMost is how many pull or merge requests a session is said to
 	// have worked on, the newest.
-	changeURLsMost = 5
+	changeUrlsMost = 5
 )
 
 type codingHistory struct {
@@ -46,7 +46,7 @@ type codingHistory struct {
 	goalReason      string
 	lastAgentText   string
 	lastAgentTextAt *time.Time
-	changeURLs      []string
+	changeUrls      []string
 	codexCommands   codexCommands
 }
 
@@ -179,7 +179,7 @@ func (self *codingHistory) readClaudeLine(line []byte) {
 	case record.Type == "custom-title":
 		self.taskName = taskNameOf(record.CustomTitle)
 	case record.Type == "pr-link" && record.PullURL != "":
-		self.addChangeURL(record.PullURL)
+		self.addChangeUrl(record.PullURL)
 	case record.Type == "attachment" && record.Attachment.Type == "goal_status":
 		self.goalText, self.goalReason = strings.TrimSpace(record.Attachment.Condition), strings.TrimSpace(record.Attachment.Reason)
 		switch {
@@ -202,15 +202,15 @@ func (self *codingHistory) readClaudeLine(line []byte) {
 	}
 }
 
-func (self *codingHistory) addChangeURL(changeUrl string) {
-	kept := self.changeURLs[:0:0]
-	for _, each := range self.changeURLs {
+func (self *codingHistory) addChangeUrl(changeUrl string) {
+	kept := self.changeUrls[:0:0]
+	for _, each := range self.changeUrls {
 		if each != changeUrl {
 			kept = append(kept, each)
 		}
 	}
 	kept = append(kept, changeUrl)
-	self.changeURLs = kept[max(len(kept)-changeURLsMost, 0):]
+	self.changeUrls = kept[max(len(kept)-changeUrlsMost, 0):]
 }
 
 // cutText is the first characters of a text with its lines as they are, since
@@ -233,7 +233,7 @@ func (self *codingHistory) fill(report *CodingSessionReport) {
 	report.TaskName, report.GoalText = firstCharacters(self.taskName, taskNameCharacters), cutText(self.goalText, goalTextCharacters)
 	report.CodingGoalState, report.GoalReason = self.codingGoalState, firstCharacters(self.goalReason, lastAgentTextCharacters)
 	report.LastAgentText, report.LastAgentTextAt = cutText(self.lastAgentText, lastAgentTextCharacters), self.lastAgentTextAt
-	report.ChangeURLs = append(report.ChangeURLs, self.changeURLs...)
+	report.ChangeURLs = append(report.ChangeURLs, self.changeUrls...)
 	if !self.writtenAt.IsZero() {
 		writtenAt := self.writtenAt
 		report.LastWrittenAt = &writtenAt

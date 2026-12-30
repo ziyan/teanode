@@ -485,8 +485,8 @@ func requestPlaces(parameters map[string]any) []string {
 // redirect, which has the same id and a new address) or a WebSocket created,
 // and every later event of it adds the places it names.
 func noteRequestEvent(session *tools.RequestSession, method string, parameters map[string]any) {
-	requestID, _ := parameters["requestId"].(string)
-	if requestID == "" {
+	requestId, _ := parameters["requestId"].(string)
+	if requestId == "" {
 		return
 	}
 	places := requestPlaces(parameters)
@@ -494,9 +494,9 @@ func noteRequestEvent(session *tools.RequestSession, method string, parameters m
 	isCreation := (method == "Network.requestWillBeSent" && !isRedirect) || method == "Network.webSocketCreated"
 	for _, place := range places {
 		if isCreation {
-			session.Create(requestID, place)
+			session.Create(requestId, place)
 		} else {
-			session.Add(requestID, place)
+			session.Add(requestId, place)
 		}
 	}
 }
@@ -522,9 +522,9 @@ func requestBodyRefusal(tab tools.Tab, method string, parameters map[string]any,
 	if method != "Network.getResponseBody" && method != "Network.getRequestPostData" {
 		return ""
 	}
-	requestID, _ := parameters["requestId"].(string)
-	places, isKnown := tab.WatchedRequests().PlacesOf(requestID)
-	if requestID == "" || !isRequestShown(places, isKnown, ownHosts) {
+	requestId, _ := parameters["requestId"].(string)
+	places, isKnown := tab.WatchedRequests().PlacesOf(requestId)
+	if requestId == "" || !isRequestShown(places, isKnown, ownHosts) {
 		return fmt.Sprintf("%s is only answered for a request that cdp_events has shown; a request to TeaNode itself, or one cdp_events has not shown, is not read", method)
 	}
 	return ""
@@ -581,9 +581,9 @@ func showForeignRequests(ledger *tools.RequestLedger, answer json.RawMessage, ow
 			}
 			if strings.HasPrefix(method, "Network.") {
 				parameters, _ := event["params"].(map[string]any)
-				requestID, _ := parameters["requestId"].(string)
-				places, isKnown := session.Places(requestID)
-				if requestID == "" || !isRequestShown(places, isKnown, ownHosts) {
+				requestId, _ := parameters["requestId"].(string)
+				places, isKnown := session.Places(requestId)
+				if requestId == "" || !isRequestShown(places, isKnown, ownHosts) {
 					continue
 				}
 			}

@@ -112,7 +112,7 @@ func (self *Tool) IsDestructive() bool {
 type Content struct {
 	Type     string `json:"type"`
 	Text     string `json:"text,omitempty"`
-	MimeType string `json:"mimeType,omitempty"`
+	MIMEType string `json:"mimeType,omitempty"`
 	Data     string `json:"data,omitempty"`
 }
 
@@ -130,7 +130,7 @@ func (self *CallResult) Text() string {
 		case "text":
 			text += part.Text + "\n"
 		default:
-			text += fmt.Sprintf("[%s content, %s]\n", part.Type, part.MimeType)
+			text += fmt.Sprintf("[%s content, %s]\n", part.Type, part.MIMEType)
 		}
 	}
 	return text

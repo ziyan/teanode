@@ -680,7 +680,7 @@ func buildAccessRecordVector(test *testing.T, accountKey []byte, unsigned *Passw
 	changed := func(change func(access *PasswordAccess)) *PasswordAccess {
 		copied := AccessWithAgentUse(signed, signed.IsUsableByAgent)
 		copied.RecordVersion = signed.RecordVersion
-		copied.RecordMac = signed.RecordMac
+		copied.RecordMAC = signed.RecordMAC
 		change(copied)
 		return copied
 	}
@@ -703,7 +703,7 @@ func buildAccessRecordVector(test *testing.T, accountKey []byte, unsigned *Passw
 				access.Grantees = []PasswordGrantee{{CircleID: vectorRecipientId}, {CircleID: vectorCircleId}}
 			})},
 			{"an older version", vectorItemId, string(ItemKindLogin), changed(func(access *PasswordAccess) { access.RecordVersion-- })},
-			{"no signature", vectorItemId, string(ItemKindLogin), changed(func(access *PasswordAccess) { access.RecordMac = nil })},
+			{"no signature", vectorItemId, string(ItemKindLogin), changed(func(access *PasswordAccess) { access.RecordMAC = nil })},
 			{"no version", vectorItemId, string(ItemKindLogin), changed(func(access *PasswordAccess) { access.RecordVersion = 0 })},
 			{"another item", vectorOwnerId, string(ItemKindLogin), signed},
 			{"another kind", vectorItemId, string(ItemKindNote), signed},
@@ -754,7 +754,7 @@ func signedWithUnsafeGrantee(test *testing.T, macKey []byte, signed *PasswordAcc
 	}
 	mac := hmac.New(sha256.New, macKey)
 	mac.Write(signedBytes)
-	forged.RecordMac = mac.Sum(nil)
+	forged.RecordMAC = mac.Sum(nil)
 	return forged
 }
 
@@ -779,7 +779,7 @@ func buildAccessReadCases(test *testing.T, accountKey []byte, unsigned *Password
 		return strings.Replace(canonicalText, from, to, 1)
 	}
 	userKey := `{"userId":"` + vectorRecipientId + `"}`
-	macText := base64.StdEncoding.EncodeToString(first.RecordMac)
+	macText := base64.StdEncoding.EncodeToString(first.RecordMAC)
 	// The last base64 character of 32 bytes carries two unused bits, which
 	// must be zero. Another character with the same top four bits reads as the
 	// same bytes in a lenient decoder.

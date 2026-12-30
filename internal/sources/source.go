@@ -17,6 +17,7 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/ziyan/teanode/internal/skills"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // The readers built into TeaNode that a type may name instead of saying
@@ -270,7 +271,7 @@ func (self *Attachments) UnmarshalYAML(node *yaml.Node) error {
 		}
 		*self = Attachments{one}
 	default:
-		return fmt.Errorf("attachments is a command or a list of them")
+		return errorprefix.Errorf("sources: attachments is a command or a list of them")
 	}
 	return nil
 }
@@ -308,7 +309,7 @@ func (self *Parsing) UnmarshalYAML(node *yaml.Node) error {
 		return err
 	}
 	if len(shaped) != 1 {
-		return fmt.Errorf("parse is one of json, xml, jsonl, lines, markdown or text")
+		return errorprefix.Errorf("sources: parse is one of json, xml, jsonl, lines, markdown or text")
 	}
 	for kind, shape := range shaped {
 		self.Kind, self.Items, self.Pattern = kind, shape.Items, shape.Pattern
@@ -346,7 +347,7 @@ func (self *Paging) UnmarshalYAML(node *yaml.Node) error {
 		return err
 	}
 	if len(shaped) != 1 {
-		return fmt.Errorf("paging is one of none, all, token, limit, offset or link")
+		return errorprefix.Errorf("sources: paging is one of none, all, token, limit, offset or link")
 	}
 	for kind, shape := range shaped {
 		self.Kind, self.Field, self.Flag, self.Size, self.BaseField = kind, shape.Field, shape.Flag, shape.Size, shape.Base
