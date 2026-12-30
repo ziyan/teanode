@@ -107,7 +107,8 @@ final class CodingSessionMenuTests: XCTestCase {
         XCTAssertTrue(app.navigationBars["1 to answer"].waitForExistence(timeout: 10))
         goBack(swipe: true)
         if route == .remaining {
-            XCTAssertTrue(button("1 waiting on you").exists)
+            scroll(to: button("waiting on you"), in: app)
+            XCTAssertTrue(button("1 waiting on you").waitForExistence(timeout: 5))
         }
         if route == .later || route == .asking {
             open("waiting on you")

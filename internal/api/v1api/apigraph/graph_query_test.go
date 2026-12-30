@@ -6,7 +6,10 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"runtime"
+	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -27,6 +30,9 @@ type queryTransactionDatabase struct {
 	activeCount          atomic.Int64
 	beginCount           atomic.Int64
 	hasNestedTransaction atomic.Bool
+	mutex                sync.Mutex
+	depthByGoroutine     map[uint64]int
+	idle                 chan struct{}
 }
 
 func (self *queryTransactionDatabase) Transaction(function func(db.Transaction) error) error {
@@ -36,12 +42,86 @@ func (self *queryTransactionDatabase) Transaction(function func(db.Transaction) 
 func (self *queryTransactionDatabase) TransactionContext(ctx context.Context, function func(db.Transaction) error) error {
 	self.beginCount.Add(1)
 	return self.Database.TransactionContext(ctx, func(transaction db.Transaction) error {
-		if self.activeCount.Add(1) > 1 {
-			self.hasNestedTransaction.Store(true)
+		var stack [64]byte
+		fields := strings.Fields(string(stack[:runtime.Stack(stack[:], false)]))
+		goroutineId, err := strconv.ParseUint(fields[1], 10, 64)
+		if err != nil {
+			panic(err)
 		}
-		defer self.activeCount.Add(-1)
+		self.transactionStarted(goroutineId)
+		defer self.transactionFinished(goroutineId)
 		return function(transaction)
 	})
+}
+
+func (self *queryTransactionDatabase) transactionStarted(goroutineId uint64) {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	if self.depthByGoroutine == nil {
+		self.depthByGoroutine = make(map[uint64]int)
+	}
+	if self.depthByGoroutine[goroutineId] > 0 {
+		self.hasNestedTransaction.Store(true)
+	}
+	self.depthByGoroutine[goroutineId]++
+	if self.activeCount.Add(1) == 1 {
+		self.idle = make(chan struct{})
+	}
+}
+
+func (self *queryTransactionDatabase) transactionFinished(goroutineId uint64) {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	self.depthByGoroutine[goroutineId]--
+	if self.depthByGoroutine[goroutineId] == 0 {
+		delete(self.depthByGoroutine, goroutineId)
+	}
+	if self.activeCount.Add(-1) == 0 {
+		close(self.idle)
+		self.idle = nil
+	}
+}
+
+func (self *queryTransactionDatabase) idleChannel() chan struct{} {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	return self.idle
+}
+
+func (self *queryTransactionDatabase) waitForIdle(ctx context.Context) error {
+	deadline, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	for {
+		idle := self.idleChannel()
+		if idle == nil {
+			return nil
+		}
+		select {
+		case <-idle:
+		case <-deadline.Done():
+			return deadline.Err()
+		}
+	}
+}
+
+func TestQueryTransactionTrackerDetectsNestedCalls(test *testing.T) {
+	database, release := dbtest.AcquireDatabase(test)
+	defer release()
+	tracked := &queryTransactionDatabase{Database: database}
+	err := tracked.TransactionContext(test.Context(), func(db.Transaction) error {
+		deadline, cancel := context.WithTimeout(test.Context(), 50*time.Millisecond)
+		defer cancel()
+		if err := tracked.waitForIdle(deadline); err == nil {
+			test.Fatal("a transaction held across the model wait was missed")
+		}
+		return tracked.TransactionContext(test.Context(), func(db.Transaction) error { return nil })
+	})
+	if err != nil {
+		test.Fatal(err)
+	}
+	if !tracked.hasNestedTransaction.Load() {
+		test.Fatal("a second transaction opened within a first was missed")
+	}
 }
 
 func TestRecallHTTPReleasesTransactionsAndRechecksAuthorization(test *testing.T) {
@@ -87,12 +167,16 @@ func TestRecallHTTPReleasesTransactionsAndRechecksAuthorization(test *testing.T)
 				}
 			})
 			var requestCount atomic.Int64
-			var hasOpenTransaction atomic.Bool
 			providerErrors := make(chan error, 1)
 			provider := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 				requestCount.Add(1)
-				if tracked.activeCount.Load() != 0 {
-					hasOpenTransaction.Store(true)
+				if err := tracked.waitForIdle(request.Context()); err != nil {
+					select {
+					case providerErrors <- err:
+					default:
+					}
+					http.Error(writer, "fixture failure", 500)
+					return
 				}
 				err := database.TransactionContext(request.Context(), func(transaction db.Transaction) error {
 					switch scenario {
@@ -169,8 +253,8 @@ func TestRecallHTTPReleasesTransactionsAndRechecksAuthorization(test *testing.T)
 				test.Fatal("revoked result was returned")
 			}
 			shouldAsk := scenario != "denied" && scenario != "anonymous" && scenario != "skipped"
-			if (requestCount.Load() > 0) != shouldAsk || hasOpenTransaction.Load() || tracked.hasNestedTransaction.Load() {
-				test.Fatalf("requests=%d, transaction during model=%v, nested=%v", requestCount.Load(), hasOpenTransaction.Load(), tracked.hasNestedTransaction.Load())
+			if (requestCount.Load() > 0) != shouldAsk || tracked.activeCount.Load() != 0 || tracked.hasNestedTransaction.Load() {
+				test.Fatalf("requests=%d, active=%d, nested=%v", requestCount.Load(), tracked.activeCount.Load(), tracked.hasNestedTransaction.Load())
 			}
 		})
 	}
