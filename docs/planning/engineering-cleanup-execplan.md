@@ -178,6 +178,8 @@ server is deployed and looked at, since a move breaks what no test covers.
     redaction into packages shared with `db`.
   - [ ] Step 1 remaining. Separate the finance sync and receipt types, exchange
     rate errors and provider rules that `db` uses along with the arithmetic.
+  - [x] Step 2. Server startup and local commands open the database store in
+    `internal/configstore`. The configuration package has no database import.
 - [ ] Milestone 4.
 - [ ] Milestone 5.
 

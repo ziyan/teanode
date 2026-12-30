@@ -96,9 +96,9 @@ func secretCheckOf(secret []byte) string {
 	return hex.EncodeToString(mac.Sum(nil)[:16])
 }
 
-// isSecretStored says the stored rows hold the secret itself, as every
+// IsSecretStored says the stored rows hold the secret itself, as every
 // server did before the secret could be kept in a file.
-func isSecretStored(configuration *Configuration) bool {
+func IsSecretStored(configuration *Configuration) bool {
 	return strings.TrimSpace(configuration.Server.Secret) != ""
 }
 
@@ -111,7 +111,7 @@ func isSecretStored(configuration *Configuration) bool {
 func applySecretFile(configuration *Configuration, secretFile *SecretFile) error {
 	check := strings.TrimSpace(configuration.Server.SecretCheck)
 	if secretFile == nil {
-		if !isSecretStored(configuration) && check != "" {
+		if !IsSecretStored(configuration) && check != "" {
 			return fmt.Errorf("config: this database's server secret is kept in a file; " +
 				"start with --secret-file (or TEANODE_SECRET_FILE) naming it")
 		}
@@ -120,7 +120,7 @@ func applySecretFile(configuration *Configuration, secretFile *SecretFile) error
 	if secretFile.Secret == nil {
 		return fmt.Errorf("config: the server secret file %s does not exist", secretFile.Path)
 	}
-	if isSecretStored(configuration) && !hmac.Equal(configuration.Secret(), secretFile.Secret) {
+	if IsSecretStored(configuration) && !hmac.Equal(configuration.Secret(), secretFile.Secret) {
 		return fmt.Errorf("config: the server secret file %s does not hold the secret this database holds; "+
 			"refusing to start rather than seal anything with the wrong one", secretFile.Path)
 	}
@@ -140,7 +140,7 @@ func prepareSecretFile(stored *Configuration, secretFile *SecretFile) error {
 	if secretFile == nil || secretFile.Secret != nil {
 		return nil
 	}
-	if isSecretStored(stored) {
+	if IsSecretStored(stored) {
 		return fmt.Errorf("config: the server secret file %s does not exist, and the database holds a secret already", secretFile.Path)
 	}
 	if strings.TrimSpace(stored.Server.SecretCheck) != "" {

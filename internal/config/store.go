@@ -22,8 +22,7 @@ var (
 
 // Store owns the configuration. It holds the active configuration in memory,
 // hands out snapshots that callers treat as read only, and persists changes
-// wherever the implementation keeps them — for the server, the database; see
-// the configuration table; see dbstore.go.
+// wherever the implementation keeps them. The server uses internal/configstore.
 //
 // The mail path reads Current() per message rather than caching it, so a
 // change made in the dashboard takes effect on the next message without a
@@ -74,7 +73,7 @@ type memoryStore struct {
 // nowhere else.
 //
 // For tests, and for the commands that construct a configuration to look at
-// rather than to persist. A server uses OpenStore, because a change made
+// rather than to persist. A server uses configstore.OpenStore, because a change made
 // on one instance has to reach the others.
 func NewMemoryStore(configuration *Configuration) Store {
 	return &memoryStore{
