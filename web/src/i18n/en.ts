@@ -3877,6 +3877,7 @@ export const en = {
   'knowledge.documents.blank': 'That document was indexed with no text in it.',
   'knowledge.documents.gone': 'That document is no longer indexed. Search again for what is.',
   'knowledge.documents.wordsOnly': 'Found by words alone: this server has no model to search by meaning.',
+  'knowledge.documents.partial': 'This search looked at part of the matching passages. Narrow the source or use more specific words.',
   // The whole graph, drawn. A page of its own rather than a bigger card: a
   // drawing you pan and zoom wants the window, and the card beside a page is
   // about that page.

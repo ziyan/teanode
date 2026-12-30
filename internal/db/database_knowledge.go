@@ -175,7 +175,8 @@ type KnowledgeOperation interface {
 	// HasAgentChunks says whether a document has any passages: whether
 	// anything was read out of it.
 	HasAgentChunks(agentId, documentId string) (bool, error)
-	SearchAgentChunks(agentId string, sourceIds []string, documentPrefix string, query string, limit int) ([]*models.AgentChunk, error)
+	// SearchAgentChunks reports when its candidate limit left some matches unread.
+	SearchAgentChunks(agentId string, sourceIds []string, documentPrefix string, query string, limit int, deadline time.Time) ([]*models.AgentChunk, bool, error)
 	SearchAgentChunksMostWords(agentId string, query string, limit int) ([]*models.AgentChunk, error)
 
 	// ListAgentChunksWithoutVector is what is still waiting to be
@@ -1192,37 +1193,6 @@ func (self *transaction) ListAgentChunkPosts(agentId string, documentIds []strin
 	return posts, nil
 }
 
-// SearchAgentChunks finds chunks by words.
-//
-// This is also the candidate set the server-side ranking uses where the
-// database has no vector index: the words find two thousand, and cosine
-// puts them in order. That finds everything the words find, in a better
-// order, and misses a paraphrase that shares no word with the question.
-//
-// The order ends with the identifier, so that two passages the words rank
-// the same come back in the same order every time: a search read a page
-// at a time asks for more of the same list, and the shorter list has to
-// be the start of the longer one.
-func (self *transaction) SearchAgentChunks(agentId string, sourceIds []string, documentPrefix string, query string, limit int) ([]*models.AgentChunk, error) {
-	if strings.TrimSpace(query) == "" {
-		return nil, nil
-	}
-	if limit <= 0 {
-		limit = 20
-	}
-	// Any of the words that carry meaning, best match first: see AnyWord
-	// and SearchText for why neither every word nor any word is the rule.
-	query = SearchText(query)
-	statement := self.tx.Raw(`
-		SELECT * FROM "agent_chunk"
-		WHERE "agent_id" = ? AND "search" @@ `+AnyWord+`
-		  AND (? OR "source_id" = ANY(?))
-		  AND (? = '' OR "document_id" IN (SELECT "id" FROM "agent_document" WHERE "agent_id" = ? AND (? OR "source_id" = ANY(?)) AND "external_id" LIKE ?))
-		ORDER BY ts_rank("search", `+AnyWord+`) DESC, "id" ASC LIMIT ?`,
-		agentId, query, len(sourceIds) == 0, pq.Array(sourceIds), documentPrefix, agentId, len(sourceIds) == 0, pq.Array(sourceIds), LikePrefix(documentPrefix), query, limit)
-	return self.searchChunksWithTimeout(statement)
-}
-
 // LikePrefix is a LIKE pattern matching what starts with prefix, its own
 // % and _ taken literally. Backslash is LIKE's escape by default, and no
 // ESCAPE clause is written: with one, PostgreSQL will not use an index
@@ -1237,10 +1207,8 @@ func LikePrefix(prefix string) string {
 // which finds what is said in other words. Those with every word come first,
 // then the best match.
 //
-// Any of the words matching is what SearchAgentChunks does, and on millions of
-// passages a question of common words matched hundreds of thousands, every one
-// of them ranked to pick forty. All but one is answered from the index in
-// milliseconds, because a passage has to hold one of the two rarest words.
+// SearchAgentChunks uses bounded candidates before ranking. This narrower
+// turn search needs every word (or all but one for a short query).
 func (self *transaction) SearchAgentChunksMostWords(agentId string, query string, limit int) ([]*models.AgentChunk, error) {
 	if strings.TrimSpace(query) == "" {
 		return nil, nil

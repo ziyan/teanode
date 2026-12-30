@@ -3844,6 +3844,7 @@ export const ja: Catalog = {
   'knowledge.documents.blank': 'この文書は本文のないまま取り込まれています。',
   'knowledge.documents.gone': 'この文書はもう索引にありません。あらためて検索してください。',
   'knowledge.documents.wordsOnly': '言葉だけで見つけました。このサーバーには意味で検索できるモデルがありません。',
+  'knowledge.documents.partial': 'この検索では、一致する文章の一部だけを調べました。検索元を絞るか、より具体的な語を使ってください。',
   'knowledge.explore.title': 'グラフ',
   'knowledge.explore.record': 'あなたの記録',
   'knowledge.explore.openRecord': '記録を開く',

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
@@ -38,7 +39,7 @@ func TestKnowledgeSearchTimeoutSaysWhatToTry(test *testing.T) {
 		run  func(db.Transaction) error
 	}{
 		{"ranked words", func(transaction db.Transaction) error {
-			_, err := transaction.SearchAgentChunks(agentId, nil, "", "lantern", 40)
+			_, _, err := transaction.SearchAgentChunks(agentId, nil, "", "lantern", 40, time.Now().Add(time.Minute))
 			return err
 		}},
 		{"most words", func(transaction db.Transaction) error {

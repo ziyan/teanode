@@ -233,3 +233,26 @@ it('searches at once for the words it was opened with', async () => {
     first: 20,
   })
 })
+
+it('says when a broad document search looked at only part of its matches', async () => {
+  execute.mockImplementation(async (document: string) => {
+    if (document.includes('ListAgentKnowledgeSources')) return { ListAgentKnowledgeSources: [] }
+    return {
+      SearchAgentDocuments: {
+        passages: [passage('document01', 1)],
+        definitions: [],
+        meaningful: true,
+        moreCount: 0,
+        isMoreCountLowerBound: false,
+        isSearchPartial: true,
+        nextOffset: 0,
+      },
+    }
+  })
+  render(
+    <MemoryRouter>
+      <DocumentsDialog initialQuery="fixture word" onClose={() => {}} />
+    </MemoryRouter>,
+  )
+  expect(await screen.findByText('knowledge.documents.partial')).toBeTruthy()
+})
