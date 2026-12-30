@@ -110,13 +110,13 @@ type openAiRequest struct {
 // reasoning_effort to 'none'". The call is repeated with exactly that,
 // and the model is remembered so the next call does not pay twice.
 func reasoningRefused(err error) bool {
-	return err != nil && strings.Contains(err.Error(), "reasoning_effort")
+	return err != nil && strings.Contains(err.Error(), "reasoning_effort") // error-text-audit: compares provider refusal words
 }
 
 // noReasoningRefused says whether an error is a model refusing an effort of
 // "none": "'reasoning_effort' does not support 'none' with this model".
 func noReasoningRefused(err error) bool {
-	return err != nil && strings.Contains(err.Error(), "does not support 'none'")
+	return err != nil && strings.Contains(err.Error(), "does not support 'none'") // error-text-audit: compares provider refusal words
 }
 
 func (self *openAi) refusesReasoning(model string) bool {
@@ -128,7 +128,7 @@ func (self *openAi) refusesReasoning(model string) bool {
 // systemRefused says the template refused a system message anywhere but
 // first. The words are llama.cpp's, raised from the Qwen template.
 func systemRefused(err error) bool {
-	return err != nil && strings.Contains(err.Error(), "System message must be at the beginning")
+	return err != nil && strings.Contains(err.Error(), "System message must be at the beginning") // error-text-audit: compares provider refusal words
 }
 
 func (self *openAi) wantsSystemFirst(model string) bool {

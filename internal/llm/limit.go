@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // A provider that is out of allowance refuses every request until a time it
@@ -49,16 +51,20 @@ type LimitError struct {
 }
 
 func (self *LimitError) Error() string {
+	message := fmt.Sprintf("%s", self.Err) // error-text-audit: preserves nil error formatting
+	if self.Err != nil {
+		message = errorprefix.ForPerson(self.Err)
+	}
 	if self.IsOutOfCredit {
-		return fmt.Sprintf("llm: provider %q is out of credit; asking again after %s: %s", self.Provider, self.Until.UTC().Format(time.RFC3339), self.Err)
+		return fmt.Sprintf("llm: provider %q is out of credit; asking again after %s: %s", self.Provider, self.Until.UTC().Format(time.RFC3339), message)
 	}
 	if self.Model != "" {
-		return fmt.Sprintf("llm: model %q of provider %q is rate limited until %s: %s", self.Model, self.Provider, self.Until.UTC().Format(time.RFC3339), self.Err)
+		return fmt.Sprintf("llm: model %q of provider %q is rate limited until %s: %s", self.Model, self.Provider, self.Until.UTC().Format(time.RFC3339), message)
 	}
 	if self.ResetsAt.After(self.Until) {
-		return fmt.Sprintf("llm: %s %s, asking again after %s: %s", OutOfAllowanceWords(self.Provider), self.ResetsAt.UTC().Format(time.RFC3339), self.Until.UTC().Format(time.RFC3339), self.Err)
+		return fmt.Sprintf("llm: %s %s, asking again after %s: %s", OutOfAllowanceWords(self.Provider), self.ResetsAt.UTC().Format(time.RFC3339), self.Until.UTC().Format(time.RFC3339), message)
 	}
-	return fmt.Sprintf("llm: %s %s: %s", OutOfAllowanceWords(self.Provider), self.Until.UTC().Format(time.RFC3339), self.Err)
+	return fmt.Sprintf("llm: %s %s: %s", OutOfAllowanceWords(self.Provider), self.Until.UTC().Format(time.RFC3339), message)
 }
 
 // OutOfAllowanceWords is how a LimitError names a provider held back for
