@@ -11,6 +11,7 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/recordingjobs"
 )
 
 // waitUntil polls a condition a background job is expected to make true.
@@ -309,7 +310,7 @@ func TestOnlyAFewPiecesOfARecordingAreInFlightAtOnce(test *testing.T) {
 	}
 	fixture.claimAgain(time.Now())
 	for index, transcriptRun := range runs {
-		if isClaimed := fixture.claimedJobs[transcriptRun.ID] != nil; isClaimed != (index < recordingPiecesAtOnce) {
+		if isClaimed := fixture.claimedJobs[transcriptRun.ID] != nil; isClaimed != (index < recordingjobs.PiecesAtOnce) {
 			test.Fatal("the wrong pieces were due", index, isClaimed)
 		}
 	}

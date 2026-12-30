@@ -44,11 +44,11 @@ const (
 	// is left as the piece heard it.
 	recordingHandoffHeadLongestMS int64 = 30000
 
-	// recordingPiecesAtOnce is how many pieces of one recording are between
+	// PiecesAtOnce is how many pieces of one recording are between
 	// their upload and their publication at a time. Their provider requests
 	// do not depend on one another, so this is what a backlog of pieces
 	// clears at; it is bounded so one recording cannot take every slot.
-	recordingPiecesAtOnce = 3
+	PiecesAtOnce = 3
 
 	// recordingWaitingPoll is the longest a piece that cannot go on yet waits
 	// before looking again. The piece it waits for wakes it when it is done;
@@ -109,7 +109,7 @@ func countPendingRecordingPiecesBefore(pieces []*db.RecordingPiece, media *model
 
 // isRecordingPieceTooFarAhead says a new run's piece is behind enough
 // unpublished pieces that it would be told to wait if it started now.
-func (self *Agent) isRecordingPieceTooFarAhead(transaction db.Transaction, userId string, transcriptRun *models.RecordingTranscriptRun) (bool, error) {
+func (self *Worker) isRecordingPieceTooFarAhead(transaction db.Transaction, userId string, transcriptRun *models.RecordingTranscriptRun) (bool, error) {
 	media, err := transaction.GetRecordingMedia(userId, transcriptRun.RecordingMediaID)
 	if err != nil {
 		return false, err
@@ -118,40 +118,40 @@ func (self *Agent) isRecordingPieceTooFarAhead(transaction db.Transaction, userI
 	if err != nil {
 		return false, err
 	}
-	return countPendingRecordingPiecesBefore(pieces, media) >= recordingPiecesAtOnce, nil
+	return countPendingRecordingPiecesBefore(pieces, media) >= PiecesAtOnce, nil
 }
 
 // waitForRecordingWindow keeps a piece from starting while the pieces before
 // it that are not yet published already fill the window, so a backlog is worked
 // off a few pieces at a time in the order it was recorded. It returns a Deferral
 // when the piece must wait.
-func (self *Agent) waitForRecordingWindow(ctx context.Context, job *models.AgentJob, userId string, media *models.RecordingMedia) error {
+func (self *Worker) waitForRecordingWindow(ctx context.Context, job *models.AgentJob, userId string, media *models.RecordingMedia) error {
 	var pieces []*db.RecordingPiece
-	if err := self.settings.Database.TransactionContext(ctx, func(transaction db.Transaction) (err error) {
+	if err := self.database.TransactionContext(ctx, func(transaction db.Transaction) (err error) {
 		pieces, err = transaction.ListRecordingPieces(userId, media.RecordingID)
 		return err
 	}); err != nil {
 		return err
 	}
-	if countPendingRecordingPiecesBefore(pieces, media) >= recordingPiecesAtOnce {
-		return &Deferral{Until: time.Now().Add(recordingWaitingPollFor(job)), Reason: "waiting for earlier pieces of the recording to be published"}
+	if countPendingRecordingPiecesBefore(pieces, media) >= PiecesAtOnce {
+		return self.jobs.Defer(time.Now().Add(recordingWaitingPollFor(job)), "waiting for earlier pieces of the recording to be published")
 	}
 	return nil
 }
 
 // wakeRecordingPieces makes the pieces of a recording that can go on now due
 // and claims them, after a piece was published or ended without a transcript.
-func (self *Agent) wakeRecordingPieces(ctx context.Context, userId, recordingId string) {
+func (self *Worker) wakeRecordingPieces(ctx context.Context, userId, recordingId string) {
 	var wokenCount int64
-	if err := self.settings.Database.TransactionContext(context.WithoutCancel(ctx), func(transaction db.Transaction) (err error) {
-		wokenCount, err = transaction.WakeRecordingTranscriptionJobs(userId, recordingId, recordingPiecesAtOnce)
+	if err := self.database.TransactionContext(context.WithoutCancel(ctx), func(transaction db.Transaction) (err error) {
+		wokenCount, err = transaction.WakeRecordingTranscriptionJobs(userId, recordingId, PiecesAtOnce)
 		return err
 	}); err != nil {
 		log.Warningf("cannot wake the pieces of recording %q: %s", recordingId, err)
 		return
 	}
 	if wokenCount > 0 {
-		self.claimSoon()
+		self.jobs.ClaimSoon()
 	}
 }
 
@@ -167,7 +167,7 @@ func (self *Agent) wakeRecordingPieces(ctx context.Context, userId, recordingId 
 // The passages this piece heard on its own in that stretch are replaced by the
 // ones from the second look, and the predecessor's are hidden from where it
 // began (see db.PublishRecordingTranscriptRun).
-func (self *Agent) publishRecordingRun(ctx context.Context, run *Run, transcriptRun *models.RecordingTranscriptRun, selection *llm.TranscriptionSelection, files storage.StreamFiles, vocabularyPrompt string) error {
+func (self *Worker) publishRecordingRun(ctx context.Context, run *Run, transcriptRun *models.RecordingTranscriptRun, selection *llm.TranscriptionSelection, files storage.StreamFiles, vocabularyPrompt string) error {
 	if transcriptRun.PublishedAt != nil {
 		return nil
 	}
@@ -178,7 +178,7 @@ func (self *Agent) publishRecordingRun(ctx context.Context, run *Run, transcript
 	var pieces []*db.RecordingPiece
 	var chunks []*models.RecordingAudioChunk
 	var segments []*models.RecordingTranscriptSegment
-	if err := self.settings.Database.TransactionContext(ctx, func(transaction db.Transaction) (err error) {
+	if err := self.database.TransactionContext(ctx, func(transaction db.Transaction) (err error) {
 		if source, err = transaction.GetRecording(userId, transcriptRun.RecordingID); err != nil {
 			return err
 		}
@@ -199,7 +199,7 @@ func (self *Agent) publishRecordingRun(ctx context.Context, run *Run, transcript
 		return err
 	}
 	publish := func(handoff *db.RecordingHandoffPublication) error {
-		if err := self.settings.Database.TransactionContext(ctx, func(transaction db.Transaction) error {
+		if err := self.database.TransactionContext(ctx, func(transaction db.Transaction) error {
 			return transaction.PublishRecordingTranscriptRun(userId, transcriptRun.ID, claim, handoff)
 		}); err != nil {
 			return err
@@ -228,7 +228,7 @@ func (self *Agent) publishRecordingRun(ctx context.Context, run *Run, transcript
 			// abandoned piece must not hold up the rest of the recording.
 			isWaitingForUpload := previous.RecordingTranscriptRunID == "" && previous.VerifiedAt != nil && time.Since(*previous.VerifiedAt) < recordingHandoffWait
 			if (isWaitingForUpload || previous.IsPending()) && time.Since(transcriptRun.UpdatedAt) < recordingHandoffWait {
-				return &Deferral{Until: time.Now().Add(recordingWaitingPollFor(run.Job)), Reason: "waiting for the previous piece to be published"}
+				return self.jobs.Defer(time.Now().Add(recordingWaitingPollFor(run.Job)), "waiting for the previous piece to be published")
 			}
 		}
 		handoff, err := self.recordingHandoffBefore(ctx, userId, media, previous, files)
@@ -255,19 +255,19 @@ func (self *Agent) publishRecordingRun(ctx context.Context, run *Run, transcript
 			return err
 		}
 	}
-	shouldContinue, err := self.transcribeRecordingChunk(ctx, run, transcriptRun, selection, files, handoffChunk, vocabularyPrompt, media)
+	shouldContinue, err := self.TranscribeChunk(ctx, run, transcriptRun, selection, files, handoffChunk, vocabularyPrompt, media)
 	if err != nil || !shouldContinue {
 		return err
 	}
 	var attempt *models.RecordingTranscriptionAttempt
-	if err := self.settings.Database.TransactionContext(ctx, func(transaction db.Transaction) (err error) {
+	if err := self.database.TransactionContext(ctx, func(transaction db.Transaction) (err error) {
 		attempt, err = transaction.GetLatestRecordingChunkAttempt(userId, handoffChunk.ID)
 		return err
 	}); err != nil {
 		return err
 	}
 	if attempt == nil || attempt.RecordingAttemptState != models.RecordingAttemptComplete {
-		return errorprefix.Errorf("agent: recording: the second look at the cut has no transcript")
+		return errorprefix.Errorf("recordingjobs: recording: the second look at the cut has no transcript")
 	}
 	return publish(&db.RecordingHandoffPublication{HandoffStartMS: handoffChunk.TimelineStartMS, HandoffEndMS: handoffChunk.TimelineStartMS + handoffChunk.AudioDurationMS, HandoffAttemptID: attempt.ID})
 }
@@ -307,9 +307,9 @@ func recordingHandoffHeadMS(media *models.RecordingMedia, chunks []*models.Recor
 // recordingHandoffAudio joins the end of the piece before with the start of this
 // piece, read from its first chunk, into one chunk that begins where the handoff
 // does. It is nil when the first chunk's audio cannot be read.
-func (self *Agent) recordingHandoffAudio(ctx context.Context, userId string, media *models.RecordingMedia, chunks []*models.RecordingAudioChunk, handoff *recordingHandoff, headMS int64, files storage.StreamFiles) (*recording.DecodedAudioChunk, error) {
+func (self *Worker) recordingHandoffAudio(ctx context.Context, userId string, media *models.RecordingMedia, chunks []*models.RecordingAudioChunk, handoff *recordingHandoff, headMS int64, files storage.StreamFiles) (*recording.DecodedAudioChunk, error) {
 	var blob *models.RecordingBlob
-	if err := self.settings.Database.TransactionContext(ctx, func(transaction db.Transaction) (err error) {
+	if err := self.database.TransactionContext(ctx, func(transaction db.Transaction) (err error) {
 		blob, err = transaction.GetRecordingBlob(userId, chunks[0].RecordingBlobID)
 		return err
 	}); err != nil {
@@ -327,7 +327,7 @@ func (self *Agent) recordingHandoffAudio(ctx context.Context, userId string, med
 		return nil, err
 	}
 	samples := append(append(make([]byte, 0, len(handoff.PCM)+len(head)), handoff.PCM...), head...)
-	return &recording.DecodedAudioChunk{TimelineStartMS: handoff.StartMS, AudioDurationMS: media.TimelineStartMS - handoff.StartMS + headMS, WaveBytes: recordingReferenceWave(samples)}, nil
+	return &recording.DecodedAudioChunk{TimelineStartMS: handoff.StartMS, AudioDurationMS: media.TimelineStartMS - handoff.StartMS + headMS, WaveBytes: ReferenceWave(samples)}, nil
 }
 
 // recordingHandoffBefore finds out whether the speech at the end of the piece
@@ -335,7 +335,7 @@ func (self *Agent) recordingHandoffAudio(ctx context.Context, userId string, med
 // is nil when there is nothing to hand off: an import, a first piece, a pause
 // between pieces, a last passage that ended before the cut, or a piece before
 // that has no published transcript.
-func (self *Agent) recordingHandoffBefore(ctx context.Context, userId string, media *models.RecordingMedia, previous *db.RecordingPiece, files storage.StreamFiles) (*recordingHandoff, error) {
+func (self *Worker) recordingHandoffBefore(ctx context.Context, userId string, media *models.RecordingMedia, previous *db.RecordingPiece, files storage.StreamFiles) (*recordingHandoff, error) {
 	if previous == nil || !previous.IsUploadComplete || previous.RecordingTranscriptRunID == "" {
 		return nil, nil
 	}
@@ -347,7 +347,7 @@ func (self *Agent) recordingHandoffBefore(ctx context.Context, userId string, me
 	}
 	var segments []*models.RecordingTranscriptSegment
 	var chunks []*models.RecordingAudioChunk
-	if err := self.settings.Database.TransactionContext(ctx, func(transaction db.Transaction) (err error) {
+	if err := self.database.TransactionContext(ctx, func(transaction db.Transaction) (err error) {
 		segments, err = transaction.ListRecordingTranscriptSegments(userId, previous.RecordingTranscriptRunID)
 		if err != nil {
 			return err
@@ -385,7 +385,7 @@ func (self *Agent) recordingHandoffBefore(ctx context.Context, userId string, me
 			continue
 		}
 		var blob *models.RecordingBlob
-		if err := self.settings.Database.TransactionContext(ctx, func(transaction db.Transaction) (err error) {
+		if err := self.database.TransactionContext(ctx, func(transaction db.Transaction) (err error) {
 			blob, err = transaction.GetRecordingBlob(userId, chunk.RecordingBlobID)
 			return err
 		}); err != nil {

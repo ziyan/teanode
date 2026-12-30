@@ -91,14 +91,14 @@ func (self *glossaryTerms) add(term string) {
 	self.terms = append(self.terms, term)
 }
 
-// buildRecordingGlossary reads the glossary for one recording, in priority
+// BuildGlossary reads the glossary for one recording, in priority
 // order: the title the person typed, the people and subject of the calendar
 // events around the recording, the pages of the agent's memory graph, and the
 // contacts the person gave their agent. The pages are the first
 // recordingGlossaryNodeCandidateCount of the graph index (pinned, then most
 // important, then most recently changed), listed here most recently changed
 // first.
-func buildRecordingGlossary(transaction db.Transaction, agent *models.Agent, source *models.Recording) ([]string, error) {
+func BuildGlossary(transaction db.Transaction, agent *models.Agent, source *models.Recording) ([]string, error) {
 	collected := &glossaryTerms{}
 	if source.RecordingTitleSource == models.RecordingTitleSourceUser {
 		collected.add(source.RecordingTitle)

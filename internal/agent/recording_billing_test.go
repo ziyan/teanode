@@ -41,11 +41,11 @@ func TestRecordingSummaryChecksBudgetAndChargesTheSummaryModel(test *testing.T) 
 	roles.Summarize, roles.Default = roles.Default, "other:default"
 	spendRecordingBudget(test, fixture.database, run.Agent.ID, configuration)
 	var deferral *Deferral
-	if err := fixture.worker.runRecordingSummary(test.Context(), run); !errors.As(err, &deferral) || model.requestCount() != 0 {
+	if err := fixture.worker.handlerFor(models.AgentJobRecordingSummary)(test.Context(), run); !errors.As(err, &deferral) || model.requestCount() != 0 {
 		test.Fatalf("spent budget: %v, %d calls", err, model.requestCount())
 	}
 	configuration.Agent.Limits.DailyTokensPerAgent = 0
-	if err := fixture.worker.runRecordingSummary(test.Context(), run); err != nil {
+	if err := fixture.worker.handlerFor(models.AgentJobRecordingSummary)(test.Context(), run); err != nil {
 		test.Fatal(err)
 	}
 	checkRecordingCharge(test, fixture.database, run.Agent.ID, models.AgentJobRecordingSummary, "fake:summarizer")
@@ -61,7 +61,7 @@ func TestRecordingTermsCheckBudgetAndChargeTheCompactModel(test *testing.T) {
 	roles.Compact, roles.Default = roles.Default, "other:default"
 	spendRecordingBudget(test, fixture.database, run.Agent.ID, configuration)
 	var deferral *Deferral
-	if err := fixture.worker.correctRecordingTerms(test.Context(), run); !errors.As(err, &deferral) || fixture.model.callCount() != 0 {
+	if err := fixture.worker.Recordings().CorrectTranscript(test.Context(), fixture.worker.recordingRun(run)); !errors.As(err, &deferral) || fixture.model.callCount() != 0 {
 		test.Fatalf("spent budget: %v, %d calls", err, fixture.model.callCount())
 	}
 	configuration.Agent.Limits.DailyTokensPerAgent = 0

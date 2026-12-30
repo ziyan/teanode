@@ -136,7 +136,7 @@ func TestRecordingChunkRetriesPreserveUsageEvidenceAndUnknownOutcomes(test *test
 			})
 			transcriptRun.DerivedDurationMS = 1000
 			transcriptRun.RecordingProcessingState = models.RecordingProcessingTranscribing
-			worker := &Agent{settings: &Settings{Database: database, Storage: files, Configuration: func() *config.Configuration { return configuration }}}
+			worker := New(&Settings{Database: database, Storage: files, Configuration: func() *config.Configuration { return configuration }})
 			run := &Run{Job: job, Agent: assistant, Owner: owner, settings: worker.settings}
 			provider := &recordingFixtureTranscriber{hasProviderFailure: hasProviderFailure}
 			selection := &llm.TranscriptionSelection{Transcriber: provider, Name: "fixture:speaker-model", Model: "speaker-model", Capabilities: provider.TranscriptionCapabilities("speaker-model")}
@@ -146,7 +146,7 @@ func TestRecordingChunkRetriesPreserveUsageEvidenceAndUnknownOutcomes(test *test
 					test.Fatal(err)
 				}
 			})
-			shouldContinue, budgetError := worker.transcribeRecordingChunk(test.Context(), run, transcriptRun, selection, files.(storage.StreamFiles), chunk, "", testCase.media)
+			shouldContinue, budgetError := worker.Recordings().TranscribeChunk(test.Context(), worker.recordingRun(run), transcriptRun, selection, files.(storage.StreamFiles), chunk, "", testCase.media)
 			var deferral *Deferral
 			if shouldContinue || !errors.As(budgetError, &deferral) || provider.callCount != 0 {
 				test.Fatal("exhausted budget submitted paid transcription", budgetError)
@@ -154,12 +154,12 @@ func TestRecordingChunkRetriesPreserveUsageEvidenceAndUnknownOutcomes(test *test
 			configuration.Agent.Limits.DailyTokensPerAgent = 200000
 			for attemptIndex := 0; attemptIndex < 2; attemptIndex++ {
 				if hasProviderFailure && attemptIndex == 1 {
-					if err := worker.runRecording(test.Context(), run); err != nil {
+					if err := worker.handlerFor(models.AgentJobRecording)(test.Context(), run); err != nil {
 						test.Fatal(err)
 					}
 					continue
 				}
-				shouldContinue, err := worker.transcribeRecordingChunk(test.Context(), run, transcriptRun, selection, files.(storage.StreamFiles), chunk, "", testCase.media)
+				shouldContinue, err := worker.Recordings().TranscribeChunk(test.Context(), worker.recordingRun(run), transcriptRun, selection, files.(storage.StreamFiles), chunk, "", testCase.media)
 				if err != nil || shouldContinue == hasProviderFailure {
 					test.Fatal("unexpected chunk outcome", shouldContinue, err)
 				}

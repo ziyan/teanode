@@ -24,12 +24,12 @@ type recordingReferenceCandidate struct {
 	DurationMS  int64
 }
 
-// recordingSpeakerReferences picks the voice samples to send with a piece of a
+// SpeakerReferences picks the voice samples to send with a piece of a
 // recording. The provider takes at most four, so they go in this order: people
 // already named in this recording, then the person themselves, then the
 // recording's speakers nobody has named yet (who has spoken most first), then
 // the account's other known voices, newest first. One sample per name.
-func (self *Agent) recordingSpeakerReferences(ctx context.Context, userId, recordingId string, capabilities llm.TranscriptionCapabilities, files storage.StreamFiles) ([]llm.SpeakerReference, []string, error) {
+func (self *Worker) SpeakerReferences(ctx context.Context, userId, recordingId string, capabilities llm.TranscriptionCapabilities, files storage.StreamFiles) ([]llm.SpeakerReference, []string, error) {
 	if !capabilities.HasSpeakerReferences || capabilities.MaximumSpeakerReferenceCount <= 0 {
 		return nil, nil, nil
 	}
@@ -39,7 +39,7 @@ func (self *Agent) recordingSpeakerReferences(ctx context.Context, userId, recor
 	var corrections []*models.RecordingSpeakerCorrection
 	var temporarySpeakers []*models.RecordingTemporarySpeaker
 	var recentSpeakerNames map[string]bool
-	if err := self.settings.Database.TransactionContext(ctx, func(transaction db.Transaction) (err error) {
+	if err := self.database.TransactionContext(ctx, func(transaction db.Transaction) (err error) {
 		references, err = transaction.ListUsableRecordingVoiceReferences(userId, 24)
 		if err != nil {
 			return err
@@ -148,9 +148,9 @@ func (self *Agent) recordingSpeakerReferences(ctx context.Context, userId, recor
 // that it is a verified speaker reference of a size a provider takes. A sample
 // that is missing, deleted or not yet written is not usable, which is not an
 // error: it is left out. One whose bytes fail the integrity check is an error.
-func (self *Agent) readRecordingSpeakerSample(ctx context.Context, userId, blobId string, files storage.StreamFiles) ([]byte, bool, error) {
+func (self *Worker) readRecordingSpeakerSample(ctx context.Context, userId, blobId string, files storage.StreamFiles) ([]byte, bool, error) {
 	var blob *models.RecordingBlob
-	err := self.settings.Database.TransactionContext(ctx, func(transaction db.Transaction) (err error) {
+	err := self.database.TransactionContext(ctx, func(transaction db.Transaction) (err error) {
 		blob, err = transaction.GetRecordingBlob(userId, blobId)
 		return err
 	})
@@ -177,7 +177,7 @@ func (self *Agent) readRecordingSpeakerSample(ctx context.Context, userId, blobI
 	}
 	digest := sha256.Sum256(content)
 	if int64(len(content)) != blob.BlobSizeBytes || hex.EncodeToString(digest[:]) != blob.BlobSHA256 {
-		return nil, false, errorprefix.Errorf("agent: recording voice reference failed its integrity check")
+		return nil, false, errorprefix.Errorf("recordingjobs: recording voice reference failed its integrity check")
 	}
 	return content, true, nil
 }

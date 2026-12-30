@@ -82,7 +82,7 @@ func TestASentenceAcrossACutIsReadOnceAndWhole(test *testing.T) {
 		if _, err := transaction.UpdateRecordingCapture(fixture.userId, source.ID, source.SourceGeneration, models.RecordingCaptureStopped, 20000, nil); err != nil {
 			test.Fatal(err)
 		}
-		if err := fixture.worker.FinishRecordingCapture(transaction, fixture.userId, source.ID); err != nil {
+		if err := fixture.worker.Recordings().FinishRecordingCapture(transaction, fixture.userId, source.ID); err != nil {
 			test.Fatal(err)
 		}
 	})

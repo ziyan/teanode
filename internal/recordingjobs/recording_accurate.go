@@ -78,8 +78,8 @@ func recordingTurnsOf(segments []*models.RecordingTranscriptSegment, chunks []*m
 // recordingAccurateModelName is the plain transcription model the second pass
 // uses, written provider:model, or empty when there is none: the voice
 // settings' model through their OpenAI-compatible provider.
-func (self *Agent) recordingAccurateModelName() string {
-	configuration := self.settings.Configuration()
+func (self *Worker) recordingAccurateModelName() string {
+	configuration := self.configuration()
 	if !configuration.Agent.Recording.IsAccurateWordsOn() {
 		return ""
 	}
@@ -90,7 +90,7 @@ func (self *Agent) recordingAccurateModelName() string {
 	return provider.Name + ":" + configuration.Agent.Voice.EffectiveTranscriptionModel()
 }
 
-// transcribeRecordingAccurateWords is the second pass over a run whose
+// TranscribeAccurateWords is the second pass over a run whose
 // speaker-separated passages are published. Each turn's audio is sent to the
 // plain transcription model with the vocabulary hint and the end of the turn
 // before, and the words that come back are stored beside the passages' first
@@ -98,18 +98,18 @@ func (self *Agent) recordingAccurateModelName() string {
 // transcribed again keeps the first words, and so does everything after a
 // failure that would repeat (the budget, the provider being unavailable): the
 // pass never fails the run, only a canceled context ends it early.
-func (self *Agent) transcribeRecordingAccurateWords(ctx context.Context, run *Run, transcriptRun *models.RecordingTranscriptRun, files storage.StreamFiles, chunks []*models.RecordingAudioChunk, vocabularyPrompt string) error {
+func (self *Worker) TranscribeAccurateWords(ctx context.Context, run *Run, transcriptRun *models.RecordingTranscriptRun, files storage.StreamFiles, chunks []*models.RecordingAudioChunk, vocabularyPrompt string) error {
 	modelName := self.recordingAccurateModelName()
-	if modelName == "" || self.settings.Registry == nil {
+	if modelName == "" || self.registry == nil {
 		return nil
 	}
-	selection, err := self.settings.Registry.TranscribingFor(modelName, false, false)
+	selection, err := self.registry.TranscribingFor(modelName, false, false)
 	if err != nil {
 		log.Warningf("recording %q keeps its first words, the second pass cannot use %q: %s", transcriptRun.RecordingID, modelName, err)
 		return nil
 	}
 	var segments []*models.RecordingTranscriptSegment
-	if err := self.settings.Database.TransactionContext(ctx, func(transaction db.Transaction) (err error) {
+	if err := self.database.TransactionContext(ctx, func(transaction db.Transaction) (err error) {
 		segments, err = transaction.ListRecordingTranscriptSegments(run.Agent.UserID, transcriptRun.ID)
 		return err
 	}); err != nil {
@@ -200,8 +200,8 @@ func joinedAccurateTurnText(segments []*models.RecordingTranscriptSegment) strin
 // transcribeRecordingTurn sends one turn and stores its words. It returns the
 // words stored, empty when the first words stand, and whether the pass should
 // stop because the next turn would fail the same way.
-func (self *Agent) transcribeRecordingTurn(ctx context.Context, run *Run, transcriptRun *models.RecordingTranscriptRun, selection *llm.TranscriptionSelection, files storage.StreamFiles, claim db.RecordingWorkerClaim, turn *recordingTurn, modelName, vocabularyPrompt, previousText string) (string, bool, error) {
-	if err := self.settings.Database.TransactionContext(ctx, func(transaction db.Transaction) error {
+func (self *Worker) transcribeRecordingTurn(ctx context.Context, run *Run, transcriptRun *models.RecordingTranscriptRun, selection *llm.TranscriptionSelection, files storage.StreamFiles, claim db.RecordingWorkerClaim, turn *recordingTurn, modelName, vocabularyPrompt, previousText string) (string, bool, error) {
+	if err := self.database.TransactionContext(ctx, func(transaction db.Transaction) error {
 		return self.recordingAuthority(transaction, run, modelName, true)
 	}); err != nil {
 		if ctx.Err() != nil {
@@ -226,12 +226,12 @@ func (self *Agent) transcribeRecordingTurn(ctx context.Context, run *Run, transc
 	}
 	accurateText := strings.TrimSpace(response.TranscriptText)
 	texts := splitRecordingTurnText(accurateText, turn.Segments)
-	completionContext, cancelCompletion := context.WithTimeout(context.WithoutCancel(ctx), jobCompletionTimeout)
+	completionContext, cancelCompletion := context.WithTimeout(context.WithoutCancel(ctx), self.jobs.CompletionTimeout)
 	defer cancelCompletion()
 	// The words and what they cost are written together, so a turn paid for
 	// is a turn kept.
-	if err := self.settings.Database.TransactionContext(completionContext, func(transaction db.Transaction) error {
-		if err := RecordUsageIn(transaction, run.Agent.ID, "", modelName, string(models.AgentJobRecording), response.TranscriptionUsage.Usage); err != nil {
+	if err := self.database.TransactionContext(completionContext, func(transaction db.Transaction) error {
+		if err := self.calls.RecordUsageIn(transaction, run.Agent.ID, "", modelName, string(models.AgentJobRecording), response.TranscriptionUsage.Usage); err != nil {
 			return err
 		}
 		if texts == nil {
@@ -248,23 +248,23 @@ func (self *Agent) transcribeRecordingTurn(ctx context.Context, run *Run, transc
 }
 
 // recordingTurnAudio cuts the turn's span from the chunk it lies in.
-func (self *Agent) recordingTurnAudio(ctx context.Context, userId string, files storage.StreamFiles, turn *recordingTurn) ([]byte, error) {
+func (self *Worker) recordingTurnAudio(ctx context.Context, userId string, files storage.StreamFiles, turn *recordingTurn) ([]byte, error) {
 	var blob *models.RecordingBlob
-	if err := self.settings.Database.TransactionContext(ctx, func(transaction db.Transaction) (err error) {
+	if err := self.database.TransactionContext(ctx, func(transaction db.Transaction) (err error) {
 		blob, err = transaction.GetRecordingBlob(userId, turn.Chunk.RecordingBlobID)
 		return err
 	}); err != nil {
 		return nil, err
 	}
 	if !blob.IsStoredVerified {
-		return nil, errorprefix.New("agent: recording: derived audio is not verified")
+		return nil, errorprefix.New("recordingjobs: recording: derived audio is not verified")
 	}
 	lengthBytes := (turn.endMS() - turn.startMS()) * recordingPCMBytesPerMS
 	samples, err := readRecordingPcm(ctx, files, blob, 44+(turn.startMS()-turn.Chunk.TimelineStartMS)*recordingPCMBytesPerMS, lengthBytes)
 	if err != nil {
 		return nil, err
 	}
-	return recordingReferenceWave(samples), nil
+	return ReferenceWave(samples), nil
 }
 
 // recordingTurnContext is the end of text, at most count characters, starting at a

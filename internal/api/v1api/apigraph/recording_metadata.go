@@ -39,7 +39,7 @@ func (self *graph) UpdateRecordingMetadata(ctx context.Context, arguments Update
 	// "unchanged", is not a request to rename a recording that has none.
 	if arguments.RecordingTitle != nil && previous.RecordingTitle != "" && source.RecordingTitleSource == models.RecordingTitleSourceNone {
 		if worker := self.agentWorker(); worker != nil {
-			if err := worker.QueueRecordingSummary(self.transaction(ctx), owner.ID, source.ID); err != nil {
+			if err := worker.Recordings().QueueRecordingSummary(self.transaction(ctx), owner.ID, source.ID); err != nil {
 				return nil, translateError(err)
 			}
 		}

@@ -28,15 +28,15 @@ const recordingMergeCandidateLimit = 4
 // person behind another's label, which costs more than a label to merge by hand.
 // It does nothing while transcription is unavailable or the budget is spent,
 // and tries again at the next curation.
-func (self *Agent) checkRecordingTemporarySpeakerMerges(ctx context.Context, userId, recordingId string, transcriptRuns []*models.RecordingTranscriptRun, files storage.StreamFiles) error {
-	if self.settings.Registry == nil || len(transcriptRuns) == 0 {
+func (self *Worker) checkRecordingTemporarySpeakerMerges(ctx context.Context, userId, recordingId string, transcriptRuns []*models.RecordingTranscriptRun, files storage.StreamFiles) error {
+	if self.registry == nil || len(transcriptRuns) == 0 {
 		return nil
 	}
 	var temporarySpeakers []*models.RecordingTemporarySpeaker
 	var identities []*models.RecordingSpeakerIdentity
 	attemptsById := map[string]*models.RecordingTranscriptionAttempt{}
 	var segments []*models.RecordingTranscriptSegment
-	if err := self.settings.Database.TransactionContext(ctx, func(transaction db.Transaction) (err error) {
+	if err := self.database.TransactionContext(ctx, func(transaction db.Transaction) (err error) {
 		if temporarySpeakers, err = transaction.ListRecordingTemporarySpeakers(userId, recordingId); err != nil {
 			return err
 		}
@@ -100,7 +100,7 @@ func (self *Agent) checkRecordingTemporarySpeakerMerges(ctx context.Context, use
 	if len(speakersToCheck) == 0 {
 		return nil
 	}
-	selection, err := self.settings.Registry.TranscribingFor(transcriptRuns[0].ProviderModelName, true, true)
+	selection, err := self.registry.TranscribingFor(transcriptRuns[0].ProviderModelName, true, true)
 	if err != nil || selection.Capabilities.MaximumSpeakerReferenceCount <= 0 {
 		return nil
 	}
@@ -149,7 +149,7 @@ func isRecordingMergeCheckDue(temporarySpeaker *models.RecordingTemporarySpeaker
 // checkRecordingTemporarySpeakerMerge is one label's check. It returns false,
 // with no error, when the check cannot be made now and the rest should wait for
 // the next curation too.
-func (self *Agent) checkRecordingTemporarySpeakerMerge(ctx context.Context, userId string, selection *llm.TranscriptionSelection, temporarySpeaker *models.RecordingTemporarySpeaker, temporarySpeakers []*models.RecordingTemporarySpeaker, attempt *models.RecordingTranscriptionAttempt, namesSpeaking map[string]bool, confirmedNames map[string]string, files storage.StreamFiles) (bool, error) {
+func (self *Worker) checkRecordingTemporarySpeakerMerge(ctx context.Context, userId string, selection *llm.TranscriptionSelection, temporarySpeaker *models.RecordingTemporarySpeaker, temporarySpeakers []*models.RecordingTemporarySpeaker, attempt *models.RecordingTranscriptionAttempt, namesSpeaking map[string]bool, confirmedNames map[string]string, files storage.StreamFiles) (bool, error) {
 	var candidates []*models.RecordingTemporarySpeaker
 	for _, candidate := range temporarySpeakers {
 		if candidate.ID == temporarySpeaker.ID || candidate.RecordingBlobID == "" || candidate.MergedIntoTemporarySpeakerID != "" || !candidate.CreatedAt.Before(temporarySpeaker.CreatedAt) || candidate.PassageEndMS-candidate.PassageStartMS < 2000 || candidate.PassageEndMS-candidate.PassageStartMS > 10000 {
@@ -188,7 +188,7 @@ func (self *Agent) checkRecordingTemporarySpeakerMerge(ctx context.Context, user
 		return true, err
 	}
 	var currentAgent *models.Agent
-	if err := self.settings.Database.TransactionContext(ctx, func(transaction db.Transaction) (err error) {
+	if err := self.database.TransactionContext(ctx, func(transaction db.Transaction) (err error) {
 		if currentAgent, err = transaction.GetAgentByUser(userId); err != nil || currentAgent == nil {
 			return err
 		}
@@ -198,8 +198,7 @@ func (self *Agent) checkRecordingTemporarySpeakerMerge(ctx context.Context, user
 		}
 		return self.recordingAuthority(transaction, &Run{Agent: currentAgent, Owner: owner}, selection.Name, true)
 	}); err != nil {
-		var deferral *Deferral
-		if errors.As(err, &deferral) {
+		if _, isDeferred := self.jobs.DeferralReason(err); isDeferred {
 			return false, nil
 		}
 		return false, err
@@ -237,8 +236,8 @@ func (self *Agent) checkRecordingTemporarySpeakerMerge(ctx context.Context, user
 // claimRecordingTemporarySpeakerMergeCheck records that the label is being
 // asked about, and says whether this call was the one to claim it: a label
 // another curation claimed first is left to it.
-func (self *Agent) claimRecordingTemporarySpeakerMergeCheck(ctx context.Context, userId string, temporarySpeaker *models.RecordingTemporarySpeaker) (bool, error) {
-	err := self.settings.Database.TransactionContext(ctx, func(transaction db.Transaction) error {
+func (self *Worker) claimRecordingTemporarySpeakerMergeCheck(ctx context.Context, userId string, temporarySpeaker *models.RecordingTemporarySpeaker) (bool, error) {
+	err := self.database.TransactionContext(ctx, func(transaction db.Transaction) error {
 		return transaction.MarkRecordingTemporarySpeakerMergeChecked(userId, temporarySpeaker.ID)
 	})
 	if errors.Is(err, db.ErrAlreadyExists) {
@@ -251,13 +250,13 @@ func (self *Agent) claimRecordingTemporarySpeakerMergeCheck(ctx context.Context,
 // merges the label when the provider named an earlier one. A person who named
 // or merged the label while the provider was answering wins: the merge is then
 // refused and left out.
-func (self *Agent) mergeRecordingTemporarySpeakerAfterCheck(ctx context.Context, userId string, temporarySpeaker, mergedInto *models.RecordingTemporarySpeaker, currentAgent *models.Agent, modelName string, usage llm.Usage) error {
-	if err := self.settings.Database.TransactionContext(ctx, func(transaction db.Transaction) error {
-		return RecordUsageIn(transaction, currentAgent.ID, "", modelName, string(models.AgentJobRecording), usage)
+func (self *Worker) mergeRecordingTemporarySpeakerAfterCheck(ctx context.Context, userId string, temporarySpeaker, mergedInto *models.RecordingTemporarySpeaker, currentAgent *models.Agent, modelName string, usage llm.Usage) error {
+	if err := self.database.TransactionContext(ctx, func(transaction db.Transaction) error {
+		return self.calls.RecordUsageIn(transaction, currentAgent.ID, "", modelName, string(models.AgentJobRecording), usage)
 	}); err != nil || mergedInto == nil {
 		return err
 	}
-	err := self.settings.Database.TransactionContext(ctx, func(transaction db.Transaction) error {
+	err := self.database.TransactionContext(ctx, func(transaction db.Transaction) error {
 		if err := transaction.MergeRecordingTemporarySpeaker(userId, temporarySpeaker.RecordingID, temporarySpeaker.SpeakerLabel, mergedInto.SpeakerLabel); err != nil {
 			return err
 		}
