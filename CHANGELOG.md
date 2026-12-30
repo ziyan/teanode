@@ -6,6 +6,12 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.263.13] - 2026-12-30
+
+### Fixed
+
+- A message you send after the daily budget is spent stays in the conversation. (#1047)
+
 ## [0.263.12] - 2026-12-30
 
 ### Fixed
