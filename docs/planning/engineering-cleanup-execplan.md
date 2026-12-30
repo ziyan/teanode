@@ -112,8 +112,12 @@ exceptions; the list may only get shorter.
    `teanode hook install` detects the local server. Those first-run commands
    and their names remain available. `internal/cmd` and `internal/client`
    import no `db`, `configstore` or `bootstrap`.
-4. Agent tools take the small interface they need instead of
-   `internal/client`'s types.
+4. Agent tools use `tools.Operations` for the person's calls, with its
+   `Execute` and `Permissions` methods. Packages that need only `Execute`
+   use `client.Executor`. The tools keep shared API documents, result types
+   and formatting from `internal/client`; moving these would add wrappers
+   without removing a dependency. An import guard rejects concrete
+   `client.Client` and `client.New` use in tool packages.
 
 ### 4. Packages with one job
 
@@ -190,7 +194,7 @@ server is deployed and looked at, since a move breaks what no test covers.
   - [ ] The naming batches leave 262 unit findings and
     `recordingPCMBytesPerMS`, which waits for the unit rule. The other two
     names added after the inventory are corrected here.
-- [ ] Milestone 3.
+- [x] Milestone 3.
   - [x] `internal/imports_test.go` checks the allowed imports, rejects new
     exceptions and reports obsolete ones.
   - [x] Step 1. Move build information, Health types and periods, and calendar
@@ -204,6 +208,9 @@ server is deployed and looked at, since a move breaks what no test covers.
     commands call them, and the client uses narrow local reads for its
     existing first-run console and otherwise calls the server through
     `internal/client`.
+  - [x] Step 4. Tool packages already call through `tools.Operations` or the
+    `Execute`-only `client.Executor`. An import guard rejects concrete client
+    construction and types; shared documents and result types stay in client.
 - [ ] Milestone 4.
   - [x] Move conversation filing and its sweep to `internal/memoryjobs`.
   - [ ] Move dreams into the same package after remembering.
@@ -272,6 +279,10 @@ server is deployed and looked at, since a move breaks what no test covers.
 - Keep those three local client behaviors. `internal/configstore` owns the
   shared local database openers; `internal/localserver` exposes only the two
   reads the client needs. The import guard names both packages and their reasons.
+- Tool packages use narrow call interfaces already. Moving shared API documents
+  and result types out of `internal/client` would add indirection without
+  changing what the tools depend on, so step 4 guards against concrete client
+  use instead of rewriting the tools.
 - A test stays serial when it, or a helper it calls, sets the environment, the
   working folder or a package variable, or bounds the time something takes.
   The 457 that do run first, by themselves.
