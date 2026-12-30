@@ -433,8 +433,9 @@ final class AppModel {
 
     /// Where a link anywhere in the app goes: a recording this server's own
     /// link names opens in Recordings, a web page opens in the app's browser
-    /// (a GitHub pull request or issue in GitHub's app, when installed), and anything else (mailto:, tel:, Maps, this app's own universal links)
-    /// is the system's. It is the environment's openURL, set at the root.
+    /// (a GitHub pull request or issue in GitHub's app, when installed), and
+    /// anything else (mailto:, tel:, Maps, this app's own universal links) is
+    /// the system's. It is the environment's openURL, set at the root.
     func followLink(_ address: URL) -> OpenURLAction.Result {
         if openRecording(address) { return .handled }
         switch LinkOpening.way(for: address) {

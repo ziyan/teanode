@@ -119,9 +119,9 @@ its pull request is opened.
   system keeps what it does better: mailto:, tel:, sms:, teanode://, the app's
   own universal links, Maps, and a configuration profile. A GitHub pull request
   or issue opens in GitHub's app when it is installed, and in the app's own
-  browser when it is not. Every link goes
-  through the environment's `openURL`, set once at the root; nothing calls
-  `UIApplication.shared.open` for a web page itself.
+  browser when it is not. Every link goes through the environment's `openURL`,
+  set once at the root; nothing calls `UIApplication.shared.open` for a web page
+  itself.
 - A message held offers Read aloud, in the voice the person chose for their
   agent, or the phone's own when the server has none. While it reads, a banner
   at the top of the conversation says so and stops it on a tap, and leaving the
