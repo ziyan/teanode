@@ -14,6 +14,7 @@ import (
 	"github.com/ziyan/teanode/internal/db/dbtest"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/push"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 func newTeamWorker(t *testing.T, world *teamWorld) *teamFixture {
@@ -53,7 +54,7 @@ func (self *teamWorld) Computers(string) []*Computer {
 
 func (self *teamWorld) Computer(agentId, computerName string) (*Computer, error) {
 	if computerName != "" && computerName != "laptop" {
-		return nil, errors.New("unknown computer")
+		return nil, errorprefix.New("codingteam: unknown computer")
 	}
 	return self.Computers(agentId)[0], nil
 }

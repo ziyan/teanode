@@ -3,7 +3,6 @@ package configstore
 
 import (
 	"errors"
-	"fmt"
 	"path/filepath"
 	"sync"
 	"time"
@@ -13,6 +12,7 @@ import (
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/util/deferutil"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 var log = logging.MustGetLogger("config")
@@ -94,7 +94,7 @@ func OpenStore(database db.Database, connection config.Database, secretFile *con
 		// Rewritten with nothing changed: the rows are written without the
 		// secret now, and with the check that ties them to the file.
 		if err := self.Update(func(*config.Configuration) error { return nil }); err != nil {
-			return nil, fmt.Errorf("config: cannot remove the server secret from the database: %w", err)
+			return nil, errorprefix.Errorf("configstore: config: cannot remove the server secret from the database: %w", err)
 		}
 		log.Noticef("removed the server secret from the database; it is read from %s from now on, "+
 			"and a backup of the database no longer opens what is sealed in it", secretFile.Path)
@@ -115,8 +115,7 @@ func OpenStore(database db.Database, connection config.Database, secretFile *con
 func validatePaths(configuration *config.Configuration) error {
 	directory := configuration.Server.DataDirectory
 	if directory != "" && !filepath.IsAbs(directory) {
-		return fmt.Errorf("config: server.dataDirectory is %q, which is relative; "+
-			"it has to be an absolute path now that there is no configuration file to resolve it against", directory)
+		return errorprefix.Errorf("configstore: config: server.dataDirectory is %q, which is relative; it has to be an absolute path now that there is no configuration file to resolve it against", directory)
 	}
 	return nil
 }
@@ -153,7 +152,7 @@ func (self *dbStore) Reload() error {
 	// Validated on the way in as well as on the way out: it may have been
 	// written by a newer release, or by hand.
 	if err := configuration.Validate(); err != nil {
-		return fmt.Errorf("config: the stored configuration is not usable: %w", err)
+		return errorprefix.Errorf("configstore: config: the stored configuration is not usable: %w", err)
 	}
 	if err := validatePaths(configuration); err != nil {
 		return err
