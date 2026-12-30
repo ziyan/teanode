@@ -150,7 +150,7 @@ server is deployed and looked at, since a move breaks what no test covers.
     linters that never ran are gone.
   - [x] Every goroutine has a panic guard (`recover`, 111), and the loops that
     run as long as the server guard each step.
-  - [ ] The other findings, a rule at a time. There were 4,470: `errorprefix` 1,926,
+  - [ ] The other findings, a rule at a time. The initial 4,470 were: `errorprefix` 1,926,
     `naming` 1,482, `deferunlock` 599, `abbreviation` 241, `recover` 111,
     `singleletter` 110, `receiver` 1.
   - [x] (2026-12-29) The `receiver` finding is gone: `tokenKindAndCount` names its
@@ -171,6 +171,15 @@ server is deployed and looked at, since a move breaks what no test covers.
   - [x] The `errorprefix` trial prefixes errors made by `internal/computer`.
     Its relay, scan and command output keeps the same text, including
     the missing-hashes reply understood by older servers.
+  - [x] The server and computer locks were moved into short scopes in
+    [the server locking change](https://github.com/ziyan/teanode/pull/942).
+    Three releases remain manual because another function hands them the lock.
+    [The remaining locking batch](https://github.com/ziyan/teanode/pull/978)
+    cleared 264 findings in its trial. Two later `internal/agent` sites now
+    release by defer in helpers, leaving work after the release outside the lock.
+  - [ ] The naming batches leave 262 unit findings and
+    `recordingPCMBytesPerMS`, which waits for the unit rule. The other two
+    names added after the inventory are corrected here.
 - [ ] Milestone 3.
   - [x] `internal/imports_test.go` checks the allowed imports, rejects new
     exceptions and reports obsolete ones.
@@ -205,7 +214,7 @@ server is deployed and looked at, since a move breaks what no test covers.
   that reads as a real one; `deferutil.Protect` answers it as an error. Around a
   loop it ends the loop: outgoing mail and the messages between instances would
   have stopped until the next restart. And a lock released without `defer` stays
-  held, which makes `deferunlock` the next rule to clear.
+  held. The locking changes above cleared the historical `deferunlock` count.
 - `internal/util/periodic` ended the process when a run panicked.
 - On a small build box, the default temporary filesystem filled while the
   pinned linter checked every package. An on-disk temporary directory lets the

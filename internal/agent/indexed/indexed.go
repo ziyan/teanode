@@ -79,7 +79,7 @@ type Query struct {
 	// log.
 	Words string
 
-	// SourceIds narrows the search to those sources; empty searches all
+	// SourceIDs narrows the search to those sources; empty searches all
 	// of them.
 	SourceIDs []string
 
