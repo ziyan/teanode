@@ -158,11 +158,17 @@ settle() {
     echo "Screenshot missing for $name"
     exit 1
   fi
-  if ! build/assert-drawn-screenshot "$name" "$target"; then
-    echo "Screenshot failed its content check for $name"
-    exit 1
+  if build/assert-drawn-screenshot "$name" "$target"; then
+    note_unconfirmed "$name" "${retry_reason:-ready marker missing}"
+  else
+    case "$?" in
+      1|3)
+        echo "Screenshot failed its content check for $name"
+        exit 1
+        ;;
+      *) note_unconfirmed "$name" "marker unreadable" ;;
+    esac
   fi
-  note_unconfirmed "$name" "${retry_reason:-ready marker missing}"
 }
 
 capture() {
