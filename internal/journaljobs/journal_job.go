@@ -23,34 +23,15 @@ import (
 // budget like any other job.
 
 const (
-	// journalLongest bounds one run of the job, which looks again for what
+	// Longest bounds one run of the job, which looks again for what
 	// was asked for while it worked, until nothing it has not tried is
 	// waiting.
-	journalLongest = 30 * time.Minute
+	Longest = 30 * time.Minute
 )
 
-// journalJobAsk asks the model for the job: the person's budget is checked
-// before each call, and the call is a run of the agent with its transcript and
-// usage like any other.
-func (self *Agent) journalJobAsk(run *Run, work config.AgentWork) journalAsk {
-	return func(ctx context.Context, title, prompt string) (string, error) {
-		if err := run.Database().TransactionContext(ctx, func(transaction db.Transaction) error {
-			return RequireBudget(transaction, self.settings.Configuration(), run.Agent, run.Owner, time.Now())
-		}); err != nil {
-			return "", err
-		}
-		thinking, err := self.oneShot(ctx, run, title, prompt, models.AgentJobJournal, work)
-		if err != nil {
-			return "", err
-		}
-		return thinking.Text, nil
-	}
-}
-
-// runJournal is the handler for a journal job.
-func (self *Agent) runJournal(ctx context.Context, run *Run) error {
-	configuration := self.settings.Configuration()
-	if self.settings.Registry == nil || configuration.Agent.Models.ForWork(config.AgentWorkSynthesize) == "" {
+// WriteRequested is the handler for a journal job.
+func (self *Worker) WriteRequested(ctx context.Context, run *Run) error {
+	if !self.jobs.CanWrite() {
 		return nil
 	}
 	userId := run.Owner.ID
@@ -97,7 +78,7 @@ func (self *Agent) runJournal(ctx context.Context, run *Run) error {
 			return nil
 		}
 		for _, target := range touchUpsToMake {
-			isMade, err := self.touchUpJournalWords(ctx, run, target)
+			isMade, err := self.TouchUpWords(ctx, run, target)
 			if err != nil {
 				return err
 			}
@@ -123,20 +104,22 @@ func journalTargetKey(target models.JournalTarget) string {
 
 // writeRequestedJournalNarrative writes a day or a period the person asked
 // for.
-func (self *Agent) writeRequestedJournalNarrative(ctx context.Context, run *Run, target models.JournalTarget) error {
-	ask := self.journalJobAsk(run, config.AgentWorkSynthesize)
-	counts := &journalCounts{}
-	if target.IsPeriod() {
-		return self.writeJournalPeriod(ctx, run, target, true, ask, counts)
+func (self *Worker) writeRequestedJournalNarrative(ctx context.Context, run *Run, target models.JournalTarget) error {
+	ask := func(ctx context.Context, title, prompt string) (string, error) {
+		return run.Ask(ctx, title, prompt, config.AgentWorkSynthesize)
 	}
-	return self.writeJournalDay(ctx, run, target.Day, true, ask, counts)
+	counts := &Counts{}
+	if target.IsPeriod() {
+		return self.WritePeriod(ctx, run, target, true, ask, counts)
+	}
+	return self.WriteDay(ctx, run, target.Day, true, ask, counts)
 }
 
-// touchUpJournalWords makes the touched-up text of a day's words or a
+// TouchUpWords makes the touched-up text of a day's words or a
 // period's looking back from the original, and stores it with the digest of
 // the original and what was asked for. A text changed again while it was
 // being made is found stale by that digest and made again.
-func (self *Agent) touchUpJournalWords(ctx context.Context, run *Run, target models.JournalTarget) (bool, error) {
+func (self *Worker) TouchUpWords(ctx context.Context, run *Run, target models.JournalTarget) (bool, error) {
 	var original, how, subject string
 	if err := run.Database().TransactionContext(ctx, func(transaction db.Transaction) error {
 		if target.IsPeriod() {
@@ -171,20 +154,20 @@ func (self *Agent) touchUpJournalWords(ctx context.Context, run *Run, target mod
 	if strings.TrimSpace(original) == "" || subject == "" {
 		return false, nil
 	}
-	prompt, err := render("journal_touch_up.txt", map[string]any{
-		"PersonName": personName(run.Owner),
+	prompt, err := self.prompts.Render("journal_touch_up.txt", map[string]any{
+		"PersonName": self.prompts.PersonName(run.Owner),
 		"Subject":    subject,
-		"How":        fencedIfAny(strings.TrimSpace(how)),
-		"Original":   fenced(original),
+		"How":        self.fencedIfAny(strings.TrimSpace(how)),
+		"Original":   self.prompts.Fence(original),
 	})
 	if err != nil {
 		return false, err
 	}
-	said, err := self.journalJobAsk(run, config.AgentWorkSummarize)(ctx, "Touched up the words of "+subject, prompt)
+	said, err := run.Ask(ctx, "Touched up the words of "+subject, prompt, config.AgentWorkSummarize)
 	if err != nil {
 		return false, err
 	}
-	touchedUp := cleanTouchedUpWords(said)
+	touchedUp := CleanTouchedUpWords(said)
 	if touchedUp == "" {
 		log.Warningf("the model touched up %s with nothing for agent %q", subject, run.Agent.ID)
 		return false, nil
@@ -197,17 +180,17 @@ func (self *Agent) touchUpJournalWords(ctx context.Context, run *Run, target mod
 	return isStored, err
 }
 
-func fencedIfAny(text string) string {
+func (self *Worker) fencedIfAny(text string) string {
 	if text == "" {
 		return ""
 	}
-	return fenced(text)
+	return self.prompts.Fence(text)
 }
 
-// cleanTouchedUpWords is what a model answered for a touch-up, as the text
+// CleanTouchedUpWords is what a model answered for a touch-up, as the text
 // to keep: without the Markdown code fence a model sometimes wraps an answer
 // in.
-func cleanTouchedUpWords(said string) string {
+func CleanTouchedUpWords(said string) string {
 	text := strings.TrimSpace(said)
 	if strings.HasPrefix(text, "```") && strings.HasSuffix(text, "```") && len(text) >= 6 {
 		inside := strings.TrimSuffix(strings.TrimPrefix(text, "```"), "```")

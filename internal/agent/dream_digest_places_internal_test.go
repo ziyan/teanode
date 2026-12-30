@@ -7,6 +7,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
+	"github.com/ziyan/teanode/internal/journaljobs"
 	"github.com/ziyan/teanode/internal/models"
 )
 
@@ -182,8 +183,8 @@ func TestPlacesTheyWentEndsAnOpenVisitAtTheNextAndCleansNames(t *testing.T) {
 	}
 }
 
-func reportedAt(now, latestReportAt time.Time) locationPresence {
-	return locationPresence{now: now, latestReportAt: latestReportAt}
+func reportedAt(now, latestReportAt time.Time) journaljobs.LocationPresence {
+	return journaljobs.LocationPresence{Now: now, LatestReportAt: latestReportAt}
 }
 
 // A person at home sends no positions, so a visit with no departure lasts
@@ -202,11 +203,11 @@ func TestPlacesTheyWentEndsAnOpenVisitWhereTheLatestReportSays(t *testing.T) {
 		t.Errorf("no position since the arrival: thirty hours until now:\n%s", got)
 	}
 	insidePoint := &models.LocationPoint{MeasuredAt: arrivedAt.Add(time.Hour), LatitudeDegrees: home.LatitudeDegrees, LongitudeDegrees: home.LongitudeDegrees}
-	if got := placesTheyWent(visits, from, until, now, locationPresence{now: now, latestPoint: insidePoint, latestReportAt: insidePoint.MeasuredAt}, time.UTC); !strings.Contains(got, "1 visit, 30 h,") {
+	if got := placesTheyWent(visits, from, until, now, journaljobs.LocationPresence{Now: now, LatestPoint: insidePoint, LatestReportAt: insidePoint.MeasuredAt}, time.UTC); !strings.Contains(got, "1 visit, 30 h,") {
 		t.Errorf("the latest position is at home: still until now:\n%s", got)
 	}
 	outsidePoint := &models.LocationPoint{MeasuredAt: arrivedAt.Add(2 * time.Hour), LatitudeDegrees: home.LatitudeDegrees + 1, LongitudeDegrees: home.LongitudeDegrees}
-	if got := placesTheyWent(visits, from, until, now, locationPresence{now: now, latestPoint: outsidePoint, latestReportAt: outsidePoint.MeasuredAt}, time.UTC); !strings.Contains(got, "1 visit, 2.0 h,") {
+	if got := placesTheyWent(visits, from, until, now, journaljobs.LocationPresence{Now: now, LatestPoint: outsidePoint, LatestReportAt: outsidePoint.MeasuredAt}, time.UTC); !strings.Contains(got, "1 visit, 2.0 h,") {
 		t.Errorf("the latest position is away: two hours:\n%s", got)
 	}
 	now = arrivedAt.Add(4 * 24 * time.Hour)

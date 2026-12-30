@@ -110,10 +110,10 @@ func visibleJournalLinks(transaction db.Transaction, userId, journalDayId, journ
 	return visible, nil
 }
 
-// readJournalPeriodInput reads what the period named by target is written
+// ReadPeriodInput reads what the period named by target is written
 // from. The days' moods are the person's own unless the agent may read
 // Health; the days' numbers are not given to the model at all.
-func readJournalPeriodInput(transaction db.Transaction, user *models.User, target models.JournalTarget, options journal.ReadOptions, now time.Time) (*journalPeriodInput, error) {
+func ReadPeriodInput(transaction db.Transaction, user *models.User, target models.JournalTarget, options journal.ReadOptions, now time.Time) (*journalPeriodInput, error) {
 	weekStart := ""
 	if target.PeriodKind == models.JournalPeriodWeek {
 		var err error
@@ -258,12 +258,12 @@ func pageOf(heading, headline, narrative string, links []*models.JournalLink) st
 	var builder strings.Builder
 	builder.WriteString(heading + "\n")
 	if headline != "" {
-		builder.WriteString("Headline: " + oneLineForModel(headline, journalHeadlineCharacters) + "\n")
+		builder.WriteString("Headline: " + OneLineForModel(headline, journalHeadlineCharacters) + "\n")
 	}
 	builder.WriteString(strings.TrimSpace(narrative) + "\n")
 	var chosen []string
 	for _, link := range links {
-		reason := oneLineForModel(link.LinkReason, journalReasonCharacters)
+		reason := OneLineForModel(link.LinkReason, journalReasonCharacters)
 		entry := string(link.RecordKind) + ":" + link.RecordID
 		if reason != "" {
 			entry += " (" + reason + ")"
@@ -307,7 +307,7 @@ func (self *journalPeriodInput) pages() string {
 type journalPeriodAnswer struct {
 	Headline  string                  `json:"headline"`
 	Narrative string                  `json:"narrative"`
-	Choices   []journalChoiceAnswer   `json:"choices"`
+	Choices   []ChoiceAnswer          `json:"choices"`
 	Chapters  []models.JournalChapter `json:"chapters"`
 }
 
@@ -332,8 +332,8 @@ func checkJournalPeriodAnswer(answer *journalPeriodAnswer, input *journalPeriodI
 		return writing, nil
 	}
 	for _, chapter := range answer.Chapters {
-		chapter.Title = oneLineForModel(chapter.Title, journalHeadlineCharacters)
-		chapter.Detail = oneLineForModel(chapter.Detail, journalChapterDetailCharacters)
+		chapter.Title = OneLineForModel(chapter.Title, journalHeadlineCharacters)
+		chapter.Detail = OneLineForModel(chapter.Detail, journalChapterDetailCharacters)
 		_, fromError := journal.ParseDay(chapter.FromDay)
 		_, untilError := journal.ParseDay(chapter.UntilDay)
 		switch {
@@ -351,15 +351,15 @@ func checkJournalPeriodAnswer(answer *journalPeriodAnswer, input *journalPeriodI
 	return writing, nil
 }
 
-// writeJournalPeriod reads what a period is written from and writes it.
-func (self *Agent) writeJournalPeriod(ctx context.Context, run *Run, target models.JournalTarget, isRequested bool, ask journalAsk, counts *journalCounts) error {
+// WritePeriod reads what a period is written from and writes it.
+func (self *Worker) WritePeriod(ctx context.Context, run *Run, target models.JournalTarget, isRequested bool, ask journalAsk, counts *Counts) error {
 	var input *journalPeriodInput
 	var access *journalAccess
 	if err := run.Database().TransactionContext(ctx, func(transaction db.Transaction) (err error) {
 		if access, err = readJournalAccess(transaction, run.Owner.ID); err != nil {
 			return err
 		}
-		input, err = readJournalPeriodInput(transaction, run.Owner, target, access.options(), time.Now())
+		input, err = ReadPeriodInput(transaction, run.Owner, target, access.options(), time.Now())
 		return err
 	}); err != nil {
 		return err
@@ -367,8 +367,8 @@ func (self *Agent) writeJournalPeriod(ctx context.Context, run *Run, target mode
 	return self.writeReadJournalPeriod(ctx, run, input, isRequested, ask, counts)
 }
 
-// writeReadJournalPeriod is writeJournalPeriod for a period already read.
-func (self *Agent) writeReadJournalPeriod(ctx context.Context, run *Run, input *journalPeriodInput, isRequested bool, ask journalAsk, counts *journalCounts) error {
+// writeReadJournalPeriod is WritePeriod for a period already read.
+func (self *Worker) writeReadJournalPeriod(ctx context.Context, run *Run, input *journalPeriodInput, isRequested bool, ask journalAsk, counts *Counts) error {
 	timeZone := journal.Zone(run.Owner).String()
 	if !input.HasPages() {
 		if !isRequested {
@@ -377,13 +377,13 @@ func (self *Agent) writeReadJournalPeriod(ctx context.Context, run *Run, input *
 		return self.storeJournalFailure(ctx, run, input.Target, timeZone, "none of the days in it has a page written yet")
 	}
 	data := map[string]any{
-		"PersonName": personName(run.Owner),
-		"Language":   languageName(KnowledgeLanguage(run.Agent, run.Owner)),
+		"PersonName": self.prompts.PersonName(run.Owner),
+		"Language":   self.prompts.Language(run.Agent, run.Owner),
 		"PeriodKind": string(input.Target.PeriodKind),
 		"Range":      input.Start + " to " + input.End,
 		"IsOpen":     input.Today >= input.Start && input.Today <= input.End,
 		"IsYear":     input.Target.PeriodKind == models.JournalPeriodYear,
-		"Pages":      fenced(input.pages()),
+		"Pages":      self.prompts.Fence(input.pages()),
 
 		"LookingBack":  "",
 		"Corrections":  "",
@@ -391,17 +391,17 @@ func (self *Agent) writeReadJournalPeriod(ctx context.Context, run *Run, input *
 	}
 	if row := input.Row; row != nil {
 		if words := strings.TrimSpace(row.LookingBack); words != "" {
-			data["LookingBack"] = fenced(words)
+			data["LookingBack"] = self.prompts.Fence(words)
 		}
 		if len(row.NarrativeCorrections) > 0 {
 			corrections := make([]string, 0, len(row.NarrativeCorrections))
 			for _, correction := range row.NarrativeCorrections {
 				corrections = append(corrections, "- "+strings.TrimSpace(correction.CorrectionText))
 			}
-			data["Corrections"] = fenced(strings.Join(corrections, "\n"))
+			data["Corrections"] = self.prompts.Fence(strings.Join(corrections, "\n"))
 		}
 	}
-	prompt, err := render("journal_period.txt", data)
+	prompt, err := self.prompts.Render("journal_period.txt", data)
 	if err != nil {
 		return err
 	}
@@ -410,7 +410,7 @@ func (self *Agent) writeReadJournalPeriod(ctx context.Context, run *Run, input *
 		func(answer *journalPeriodAnswer) (*models.JournalNarrativeWriting, error) {
 			return checkJournalPeriodAnswer(answer, input)
 		})
-	counts.refusedCount += refusedCount
+	counts.RefusedCount += refusedCount
 	var refusal *journalRefusal
 	if errors.As(err, &refusal) {
 		return self.storeJournalFailure(ctx, run, input.Target, timeZone, "the writing was refused twice: "+refusal.reason)
@@ -424,6 +424,6 @@ func (self *Agent) writeReadJournalPeriod(ctx context.Context, run *Run, input *
 	}); err != nil {
 		return err
 	}
-	counts.periodsWritten++
+	counts.PeriodsWritten++
 	return nil
 }

@@ -65,14 +65,14 @@ func TestTheWorkerRefreshesTheJournalsOfThoseWhoKeepOne(t *testing.T) {
 	t.Parallel()
 	fixture := newJournalFixture(t, nil)
 	asked := 0
-	fixture.worker.journalWeather = func(context.Context, float64, float64, string, string, bool) (*models.JournalWeather, error) {
+	fixture.worker.journals = fixture.worker.newJournalJobs(func(context.Context, float64, float64, string, string, bool) (*models.JournalWeather, error) {
 		asked++
 		return nil, nil
-	}
+	})
 	today := fixture.dayAgo(0)
 	fixture.words(t, today, "marker")
 	now := time.Now()
-	fixture.worker.refreshJournals(t.Context(), now)
+	fixture.worker.journals.Refresh(t.Context(), now)
 	fixture.worker.waitGroup.Wait()
 	if row := fixture.day(t, today); row.FactsComputedAt == nil || !row.Facts.HasActivity {
 		t.Errorf("the numbers of today were not stored: %+v", row)
@@ -80,7 +80,8 @@ func TestTheWorkerRefreshesTheJournalsOfThoseWhoKeepOne(t *testing.T) {
 	if asked != 0 {
 		t.Errorf("the weather was asked for a day with no place")
 	}
-	if fixture.worker.lastJournalRefresh != now {
+	if fixture.worker.journals.Refresh(t.Context(), now) {
+		fixture.worker.Wait()
 		t.Errorf("the refresh does not remember when it ran")
 	}
 }
@@ -100,7 +101,7 @@ func (self *phoneFixture) askAt(t *testing.T, eveningQuestionTime string) {
 
 func (self *phoneFixture) ask(t *testing.T, now time.Time) {
 	t.Helper()
-	if err := self.worker.askJournalEveningQuestion(t.Context(), self.agent, self.owner, now); err != nil {
+	if err := self.worker.journals.AskEveningQuestion(t.Context(), self.agent, self.owner, now); err != nil {
 		t.Fatal(err)
 	}
 	self.worker.waitGroup.Wait()

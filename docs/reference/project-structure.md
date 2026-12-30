@@ -111,6 +111,7 @@ Fixtures, standalone scripts and third-party dependencies have no row.
 | `internal/travel/rebuild` | Reconstructs and saves trips from stored visits and positions. |
 | `internal/health` | Formats health readings for people and agents. |
 | `internal/journal` | Assembles the events and entries of a person's day. |
+| `internal/journaljobs` | Refreshes journal days, asks evening questions, writes narratives and records location days. |
 | `internal/finance` | Talks to financial data providers and downloads exchange rates. |
 | `internal/finance/ofx` | Reads bank and card statements in OFX, QFX and QBO files. |
 | `internal/finance/rates` | Updates stored exchange rates and converts amounts between currencies. |

@@ -5,7 +5,6 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/ziyan/teanode/internal/agent/reading"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/journal"
 	"github.com/ziyan/teanode/internal/models"
@@ -94,7 +93,7 @@ func journalProjectTalk(project journal.WorkProject, reference string, chunkText
 				report = post
 				continue
 			}
-			request := oneLineForModel(post.text, journalRequestCharacters)
+			request := OneLineForModel(post.text, journalRequestCharacters)
 			if utf8.RuneCountInString(request) < journalRequestCharactersLeast || seen[request] {
 				continue
 			}
@@ -102,7 +101,7 @@ func journalProjectTalk(project journal.WorkProject, reference string, chunkText
 			requests = append(requests, "- "+post.clock+" "+request)
 		}
 		if report != nil {
-			if text := oneLineForModel(report.text, journalReportCharacters); text != "" {
+			if text := OneLineForModel(report.text, journalReportCharacters); text != "" {
 				reports = append(reports, "- "+report.clock+" "+text)
 			}
 		}
@@ -125,7 +124,7 @@ func journalProjectTalk(project journal.WorkProject, reference string, chunkText
 // readJournalWorkTalk reads the transcripts of the day's coding stretches and
 // says, project by project, what was asked for and done. Only the projects
 // whose line the writer reads (a session's project) are told.
-func readJournalWorkTalk(transaction db.Transaction, owner *models.User, agent *models.Agent, day *journal.Day) (string, error) {
+func (self *Worker) readJournalWorkTalk(transaction db.Transaction, owner *models.User, agent *models.Agent, day *journal.Day) (string, error) {
 	if agent == nil || len(day.WorkProjects) == 0 {
 		return "", nil
 	}
@@ -137,7 +136,7 @@ func readJournalWorkTalk(transaction db.Transaction, owner *models.User, agent *
 	if err != nil {
 		return "", err
 	}
-	personNames := reading.ChatNamesOf(owner)
+	personNames := self.jobs.ChatNamesOf(owner)
 	var told []string
 	characters := 0
 	for _, project := range day.WorkProjects {

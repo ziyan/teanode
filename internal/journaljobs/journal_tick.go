@@ -42,19 +42,19 @@ var (
 	phraseJournalEveningBody  = push.Phrase{English: "One tap is enough.", Chinese: "点一下就好。", Japanese: "タップするだけです。"}
 )
 
-// refreshJournals brings the journal numbers of every active person who keeps
+// Refresh brings the journal numbers of every active person who keeps
 // a journal up to date, at most once an hour, in the background: reading a
 // person's days and asking the weather service take minutes, and the tick
 // must go on claiming jobs. It makes no model call.
-func (self *Agent) refreshJournals(ctx context.Context, now time.Time) {
+func (self *Worker) Refresh(ctx context.Context, now time.Time) bool {
 	// lastJournalRefresh is read and written only while refreshingJournals
 	// is held, since the refresh writes it from its own goroutine.
 	if !self.refreshingJournals.CompareAndSwap(false, true) {
-		return
+		return false
 	}
 	if now.Sub(self.lastJournalRefresh) < journalRefreshEvery {
 		self.refreshingJournals.Store(false)
-		return
+		return false
 	}
 	self.lastJournalRefresh = now
 	self.waitGroup.Add(1)
@@ -72,23 +72,24 @@ func (self *Agent) refreshJournals(ctx context.Context, now time.Time) {
 			}
 		}
 		if isAnyRefused {
-			self.lastJournalRefresh = now.Add(-journalRefreshEvery + sweepRetry)
+			self.lastJournalRefresh = now.Add(-journalRefreshEvery + self.jobs.SweepRetry)
 		}
 	}()
+	return true
 }
 
 // refreshJournal brings one person's numbers up to date in one transaction,
 // then the weather, whose requests are made outside any transaction. It says
 // false when another instance had the turn, to be tried again soon.
-func (self *Agent) refreshJournal(ctx context.Context, person journalPerson, now time.Time) bool {
+func (self *Worker) refreshJournal(ctx context.Context, person journalPerson, now time.Time) bool {
 	refreshContext, cancel := context.WithTimeout(ctx, journalRefreshTimeout)
 	defer cancel()
 	isFree := false
-	if err := self.settings.Database.TransactionContext(refreshContext, func(transaction db.Transaction) (err error) {
+	if err := self.database.TransactionContext(refreshContext, func(transaction db.Transaction) (err error) {
 		// An hour for the whole server: the weather is asked from a service
 		// that is not ours, and the numbers are written the same by any
 		// instance.
-		if isFree, err = takeSweep(transaction, "journal-refresh:"+person.agent.ID, journalRefreshEvery, now); err != nil || !isFree {
+		if isFree, err = self.jobs.TakeSweep(transaction, "journal-refresh:"+person.agent.ID, journalRefreshEvery, now); err != nil || !isFree {
 			return err
 		}
 		_, err = journal.Refresh(refreshContext, transaction, person.owner, person.agent, now)
@@ -101,9 +102,9 @@ func (self *Agent) refreshJournal(ctx context.Context, person journalPerson, now
 		return false
 	}
 	inTransaction := func(run func(transaction db.Transaction) error) error {
-		return self.settings.Database.TransactionContext(refreshContext, run)
+		return self.database.TransactionContext(refreshContext, run)
 	}
-	result, err := journal.RefreshWeather(refreshContext, inTransaction, person.owner, now, self.journalWeather)
+	result, err := journal.RefreshWeather(refreshContext, inTransaction, person.owner, now, self.jobs.Weather)
 	if err != nil {
 		log.Warningf("cannot keep the weather of agent %q: %s", person.agent.ID, err)
 		return true
@@ -122,9 +123,9 @@ type journalPerson struct {
 }
 
 // journalPeople are the active agents whose person holds journal:use.
-func (self *Agent) journalPeople(ctx context.Context) []journalPerson {
+func (self *Worker) journalPeople(ctx context.Context) []journalPerson {
 	var agents []*models.Agent
-	if err := self.settings.Database.TransactionContext(ctx, func(transaction db.Transaction) (err error) {
+	if err := self.database.TransactionContext(ctx, func(transaction db.Transaction) (err error) {
 		agents, err = transaction.ListAgents(nil)
 		return err
 	}); err != nil {
@@ -136,12 +137,12 @@ func (self *Agent) journalPeople(ctx context.Context) []journalPerson {
 		if !agent.Active() {
 			continue
 		}
-		owner := self.ownerOf(ctx, agent)
+		owner := self.jobs.OwnerOf(ctx, agent)
 		if owner == nil {
 			continue
 		}
 		var permissions *models.EffectivePermissions
-		if err := self.settings.Database.TransactionContext(ctx, func(transaction db.Transaction) (err error) {
+		if err := self.database.TransactionContext(ctx, func(transaction db.Transaction) (err error) {
 			permissions, err = transaction.EffectivePermissions(owner.ID)
 			return err
 		}); err != nil {
@@ -155,31 +156,31 @@ func (self *Agent) journalPeople(ctx context.Context) []journalPerson {
 	return people
 }
 
-// askJournalEveningQuestions sends "How was today?" to the phones of each
+// AskEveningQuestions sends "How was today?" to the phones of each
 // person whose evening has come and who has not chosen a mood today.
-func (self *Agent) askJournalEveningQuestions(ctx context.Context, now time.Time) {
+func (self *Worker) AskEveningQuestions(ctx context.Context, now time.Time) {
 	if now.Sub(self.lastJournalEveningQuestion) < journalEveningQuestionEvery {
 		return
 	}
 	self.lastJournalEveningQuestion = now
-	if sender, err := self.phoneSender(); err != nil || sender == nil {
+	if sender, err := self.jobs.PhoneSender(); err != nil || sender == nil {
 		return
 	}
 	for _, person := range self.journalPeople(ctx) {
-		if err := self.askJournalEveningQuestion(ctx, person.agent, person.owner, now); err != nil {
+		if err := self.AskEveningQuestion(ctx, person.agent, person.owner, now); err != nil {
 			log.Warningf("cannot ask the evening question of agent %q: %s", person.agent.ID, err)
 		}
 	}
 }
 
-// askJournalEveningQuestion asks one person, if it is time and they have not
+// AskEveningQuestion asks one person, if it is time and they have not
 // been asked today. The day is remembered before the phones are told, so a
 // question is never sent twice, and not remembered when no phone can be told,
 // so that a phone registered later in the evening still gets it.
-func (self *Agent) askJournalEveningQuestion(ctx context.Context, agent *models.Agent, owner *models.User, now time.Time) error {
+func (self *Worker) AskEveningQuestion(ctx context.Context, agent *models.Agent, owner *models.User, now time.Time) error {
 	var day string
 	var phones []*models.AgentPhone
-	err := self.settings.Database.TransactionContext(ctx, func(transaction db.Transaction) error {
+	err := self.database.TransactionContext(ctx, func(transaction db.Transaction) error {
 		// Every instance asks. One at a time per person, so that two do not
 		// both find the day not yet asked and both tell the phones; the
 		// instance that finds another in the middle of it leaves it to that
@@ -224,7 +225,7 @@ func (self *Agent) askJournalEveningQuestion(ctx context.Context, agent *models.
 		if len(phones) == 0 {
 			return nil
 		}
-		if _, err := self.Enqueue(transaction, models.AgentJobNoop, agent.ID, "", subject); err != nil {
+		if _, err := self.jobs.Enqueue(transaction, models.AgentJobNoop, agent.ID, "", subject); err != nil {
 			return err
 		}
 		day = today
@@ -233,7 +234,7 @@ func (self *Agent) askJournalEveningQuestion(ctx context.Context, agent *models.
 	if err != nil || day == "" {
 		return err
 	}
-	self.notifyPhones(agent.ID, models.NotificationJournalEveningQuestion, &push.Content{
+	self.jobs.NotifyPhones(agent.ID, models.NotificationJournalEveningQuestion, &push.Content{
 		NotificationKind: models.NotificationJournalEveningQuestion,
 		JournalDay:       day,
 		Title:            phraseJournalEveningTitle.English,

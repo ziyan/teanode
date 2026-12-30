@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/ziyan/teanode/internal/db"
+	"github.com/ziyan/teanode/internal/journaljobs"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/place"
 )
@@ -65,14 +66,14 @@ func rightNowPlaceWords(found *models.Place) string {
 	if found == nil {
 		return ""
 	}
-	name, address := placeTextForModel(found.OSMName), placeTextForModel(found.AddressText)
+	name, address := journaljobs.PlaceTextForModel(found.OSMName), journaljobs.PlaceTextForModel(found.AddressText)
 	switch {
 	case found.IsNamedByPerson && found.PlaceName != "":
-		name = placeTextForModel(found.PlaceName)
+		name = journaljobs.PlaceTextForModel(found.PlaceName)
 	case found.PlaceLabel != "":
-		name = placeTextForModel(string(found.PlaceLabel))
+		name = journaljobs.PlaceTextForModel(string(found.PlaceLabel))
 	case name == "":
-		name = placeTextForModel(found.PlaceName)
+		name = journaljobs.PlaceTextForModel(found.PlaceName)
 	}
 	// Home and work need no address: the person knows where they are.
 	if found.PlaceLabel != "" || name == address {
@@ -124,7 +125,7 @@ func (self *rightNowLocation) line(now time.Time, location *time.Location) strin
 		if visit.ArrivedAt != nil && visit.ArrivedAt.After(lastHeardAt) {
 			lastHeardAt = *visit.ArrivedAt
 		}
-		if words := rightNowPlaceWords(visit.Place); words != "" && now.Sub(lastHeardAt) <= openVisitSilenceMost {
+		if words := rightNowPlaceWords(visit.Place); words != "" && now.Sub(lastHeardAt) <= journaljobs.OpenVisitSilenceMost {
 			line := "At " + words
 			if visit.ArrivedAt != nil {
 				line += " since " + rightNowDayAndTime(*visit.ArrivedAt, now, location)
@@ -173,16 +174,16 @@ func isFollowUpInView(followUp *models.AgentFollowUp, today time.Time) bool {
 
 // followUpLine says one follow-up in a line.
 func followUpLine(followUp *models.AgentFollowUp, today time.Time) string {
-	title := oneLineForModel(followUp.FollowUpTitle, rightNowTextCharacters)
+	title := journaljobs.OneLineForModel(followUp.FollowUpTitle, rightNowTextCharacters)
 	parts := []string{string(followUp.FollowUpKind) + ": " + title}
 	if followUp.Amount != "" {
 		parts = append(parts, strings.TrimSpace(readableAmount(followUp.Amount)+" "+followUp.CurrencyCode))
 	}
 	if followUp.Carrier != "" {
-		parts = append(parts, "with "+oneLineForModel(followUp.Carrier, rightNowTextCharacters))
+		parts = append(parts, "with "+journaljobs.OneLineForModel(followUp.Carrier, rightNowTextCharacters))
 	}
 	if followUp.Place != "" {
-		parts = append(parts, "at "+oneLineForModel(followUp.Place, rightNowTextCharacters))
+		parts = append(parts, "at "+journaljobs.OneLineForModel(followUp.Place, rightNowTextCharacters))
 	}
 	if dueOn, err := time.ParseInLocation(time.DateOnly, followUp.DueOn, today.Location()); err == nil {
 		dueWords := "due "

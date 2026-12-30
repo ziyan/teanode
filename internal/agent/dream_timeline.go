@@ -8,6 +8,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/journal"
+	"github.com/ziyan/teanode/internal/journaljobs"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/recordlink"
 )
@@ -230,8 +231,8 @@ func (self *Agent) writeMonthsFromJournal(ctx context.Context, run *Run, record 
 // title, or taken out when the agent may not read the record.
 func (self *Agent) monthPageFromJournal(tx db.Transaction, run *Run, period *models.JournalPeriod, from time.Time) string {
 	reader := recordlink.Reader{UserID: run.Owner.ID, AgentID: run.Agent.ID, IsAgent: true}
-	narrative := journalReferencePattern.ReplaceAllStringFunc(period.Narrative, func(mention string) string {
-		parts := journalReferencePattern.FindStringSubmatch(mention)
+	narrative := journaljobs.ReferencePattern.ReplaceAllStringFunc(period.Narrative, func(mention string) string {
+		parts := journaljobs.ReferencePattern.FindStringSubmatch(mention)
 		resolved, err := recordlink.ResolveRecord(tx, reader, models.AgentRecordKind(parts[1]), parts[2], models.AgentRecordDetail{}, 0, 0)
 		if err != nil || resolved == nil || !resolved.IsReadable() || resolved.Title == "" {
 			return ""

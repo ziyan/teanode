@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/ziyan/teanode/internal/db"
+	"github.com/ziyan/teanode/internal/journaljobs"
 	"github.com/ziyan/teanode/internal/models"
 )
 
@@ -61,13 +62,13 @@ type digestPlaceTotals struct {
 // the place names in them were written by strangers, or empty when the stretch
 // has no visits. A visit is counted in the stretch it began in, and its hours
 // are cut to the stretch. A visit with no departure lasts until a later visit
-// began or as openVisitEnds says, and not
+// began or as journaljobs.OpenVisitEnds says, and not
 // after now. Places with a label come first, one line
 // for each label, then the places with no label that took the most hours.
-func placesTheyWent(visits []*models.PlaceVisit, from, until, now time.Time, presence locationPresence, zone *time.Location) string {
+func placesTheyWent(visits []*models.PlaceVisit, from, until, now time.Time, presence journaljobs.LocationPresence, zone *time.Location) string {
 	byLabel := map[models.PlaceLabel]*digestPlaceTotals{}
 	byPlace := map[string]*digestPlaceTotals{}
-	laterVisitStarts := openVisitEnds(visits, presence)
+	laterVisitStarts := journaljobs.OpenVisitEnds(visits, presence)
 	for _, visit := range visits {
 		place := visit.Place
 		if place == nil {
@@ -116,7 +117,7 @@ func placesTheyWent(visits []*models.PlaceVisit, from, until, now time.Time, pre
 			}
 		}
 		if totals.name == "" || place.PlaceLabel == "" {
-			totals.name = placeTextForModel(place.PlaceName)
+			totals.name = journaljobs.PlaceTextForModel(place.PlaceName)
 		}
 		totals.placeIds[place.ID] = true
 		if !startedAt.Before(from) && startedAt.Before(until) {
