@@ -6,6 +6,12 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.263.6] - 2026-12-30
+
+### Fixed
+
+- New photos, and receipts, statements and tax documents that are pictures, are read again. The model provider refused these requests. (#1032)
+
 ## [0.263.5] - 2026-12-30
 
 ### Changed
