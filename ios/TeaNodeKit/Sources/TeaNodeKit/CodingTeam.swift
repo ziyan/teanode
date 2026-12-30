@@ -1,5 +1,7 @@
 import Foundation
-import Observation
+#if canImport(SwiftUI)
+    import Observation
+#endif
 
 /// The person's coding sessions as a team: the accounts they run on, the
 /// computers, the projects with a lead, and the questions that wait. The same
@@ -245,8 +247,10 @@ public enum CodingQuestionRoute: Hashable, Sendable {
     }
 }
 
+#if canImport(SwiftUI)
+    @Observable
+#endif
 @MainActor
-@Observable
 public final class CodingQuestionReplyDraft {
     public var text = ""
     public var chosen: Set<Int> = []

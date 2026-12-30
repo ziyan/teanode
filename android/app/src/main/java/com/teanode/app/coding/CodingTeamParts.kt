@@ -40,6 +40,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -355,7 +357,23 @@ internal fun ScreenQuestionCard(session: TeamSession, actions: TeamActions) {
 internal fun TeamQuestionCard(teamQuestion: TeamQuestion, isProjectNamed: Boolean, actions: TeamActions, onAnswered: () -> Unit = {}) {
     val connection = LocalConnection.current
     val question = teamQuestion.question
-    val draft = CodingTeamModel.of(connection).draft(question.id)
+    val model = CodingTeamModel.of(connection)
+    // Restore after process death only. A live draft may have changed on another page.
+    val draft = rememberSaveable(
+        model, question.id,
+        saver = listSaver<CodingReplyDraft, String>(
+            save = { listOf(connection.accountKey, question.id, it.text, it.isReplying.toString()) },
+            restore = { (accountKey, questionId, text, isReplying) ->
+                if (accountKey != connection.accountKey || questionId != question.id) null
+                else model.draft(questionId) {
+                    CodingReplyDraft().apply {
+                        this.text = text
+                        this.isReplying = isReplying.toBoolean()
+                    }
+                }
+            },
+        ),
+    ) { model.draft(question.id) }
     val failedText = stringResource(R.string.coding_team_answer_failed)
     val answeredText = stringResource(R.string.coding_team_answered)
     val postponedText = stringResource(R.string.coding_team_postponed)

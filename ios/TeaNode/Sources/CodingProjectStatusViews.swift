@@ -571,8 +571,6 @@ struct CodingProjectQuestionInline: View {
         .background(Color.orange.opacity(0.12), in: .rect(cornerRadius: 12))
         .disabled(draft.isBusy)
         .toast(done: .constant(nil), problem: $problemText)
-        .onAppear { model.isWritingAnswer = draft.isWriting }
-        .onDisappear { model.isWritingAnswer = false }
     }
 
     @ViewBuilder private var actions: some View {
@@ -589,7 +587,6 @@ struct CodingProjectQuestionInline: View {
         }.buttonStyle(.bordered)
         Button("Reply") {
             draft.isWriting.toggle()
-            model.isWritingAnswer = draft.isWriting
         }.buttonStyle(.bordered)
     }
 
@@ -600,7 +597,6 @@ struct CodingProjectQuestionInline: View {
             _ = try await model.connection.answerCodingProjectQuestion(id: questionId, answerText: text)
             draft.answered()
             model.doneQuestionIds.insert(questionId)
-            model.isWritingAnswer = false
             await model.load()
         } catch { problemText = app.describe(error) }
     }
@@ -611,7 +607,6 @@ struct CodingProjectQuestionInline: View {
         do {
             try await model.connection.postponeCodingQuestion(id: questionId)
             model.postponeQuestion(id: questionId)
-            model.isWritingAnswer = false
             await model.load()
         } catch { problemText = app.describe(error) }
     }

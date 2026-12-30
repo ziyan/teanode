@@ -3,6 +3,7 @@ package com.teanode.app.coding
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -45,6 +46,25 @@ class CodingQuestionDraftTest {
         compose.onNode(hasSetTextAction()).performTextInput("Paint it")
         compose.runOnIdle { current.value = "gate" }
         compose.onNodeWithText("Repair it").assertExists()
+    }
+
+    @Test fun restoredReplyChecksTheQuestionId() {
+        val restoration = StateRestorationTester(compose)
+        var questionId = "gate"
+        restoration.setContent {
+            DemoHost {
+                val question = TeamQuestion(question = CodingProjectQuestion(id = questionId, questionText = questionId))
+                TeamQuestionCard(question, false, TeamActions { _, _, _ -> })
+            }
+        }
+        compose.onNodeWithText("Reply").performClick()
+        compose.onNode(hasSetTextAction()).performTextInput("Repair it")
+        restoration.emulateSavedInstanceStateRestore()
+        compose.onNodeWithText("Repair it").assertExists()
+        questionId = "fence"
+        restoration.emulateSavedInstanceStateRestore()
+        compose.onNodeWithText("fence").assertExists()
+        compose.onNodeWithText("Repair it").assertDoesNotExist()
     }
 
     @Test fun feedDraftFollowsTheQuestionIntoCoding() {

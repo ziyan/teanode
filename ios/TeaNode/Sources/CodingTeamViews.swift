@@ -45,7 +45,6 @@ final class CodingTeamModel {
     /// The questions answered here, which the next read may still have.
     var doneQuestionIds: Set<String> = []
     var questionPostponement = CodingQuestionPostponement()
-    var isWritingAnswer = false
     let drafts: CodingQuestionDrafts
 
     init(connection: Connection) {

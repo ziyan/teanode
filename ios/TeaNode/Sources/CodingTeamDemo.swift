@@ -153,6 +153,7 @@
             let questions: [[String: Any]] = [
                 teamQuestion(
                     "question-1", label: "GAR-12", project: "Garden", "Keep the old gate, or order a new one?",
+                    detail: screen == "coding-reply-refresh" ? "Checked at \(Date.now.formatted(date: .omitted, time: .standard))" : "",
                     suggested: "Order a new one", options: ["Order a new one", "Keep it"], isUrgent: true,
                     asker: "Releases and reviews", minutesAgo: 25),
                 teamQuestion(

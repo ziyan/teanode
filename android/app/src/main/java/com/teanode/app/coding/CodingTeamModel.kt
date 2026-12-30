@@ -71,7 +71,8 @@ class CodingTeamModel(connection: Connection, private val clock: () -> Long = Sy
     private data class SessionQuestion(val computer: String, val paneId: String, val fingerprint: String)
     private val sessionDrafts = mutableMapOf<SessionQuestion, CodingReplyDraft>()
 
-    internal fun draft(questionId: String) = projectDrafts.getOrPut(questionId) { CodingReplyDraft() }
+    internal fun draft(questionId: String, initial: () -> CodingReplyDraft = ::CodingReplyDraft) =
+        projectDrafts.getOrPut(questionId, initial)
 
     internal fun draft(question: CodingQuestion) = sessionDrafts.getOrPut(
         SessionQuestion(question.computer, question.paneId, question.questionFingerprint),
