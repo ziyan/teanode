@@ -116,9 +116,8 @@ func TestSetPasswordItemSharesRefusesAKeyFromAnOldItemKey(test *testing.T) {
 	}
 }
 
-// holdPasswordsTransaction runs the first step in a transaction that stays
-// open, with its locks held, until the second, started once it is open, has
-// had half a second to wait behind it.
+// holdPasswordsTransaction keeps the first transaction open until the second
+// reaches its lock.
 func holdPasswordsTransaction(test *testing.T, world *passwordsWorld, first func(tx db.Transaction), second func()) {
 	test.Helper()
 	done := make(chan struct{})
@@ -128,7 +127,19 @@ func holdPasswordsTransaction(test *testing.T, world *passwordsWorld, first func
 			defer close(done)
 			second()
 		}()
-		time.Sleep(500 * time.Millisecond)
+		deadline := time.Now().Add(10 * time.Second)
+		for dbtest.QueryString(test, world.database, `SELECT COUNT(*)::text FROM pg_stat_activity
+			WHERE datname = current_database() AND wait_event_type = 'Lock'`) == "0" {
+			if time.Now().After(deadline) {
+				test.Fatal("the second call did not wait for the first transaction's lock")
+			}
+			select {
+			case <-done:
+				test.Fatal("the second call finished before waiting for the lock")
+			default:
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
 	})
 	select {
 	case <-done:
@@ -226,7 +237,6 @@ func TestTheListingPlaceIsHeldUntilTheAnswerIsWritten(test *testing.T) {
 	if _, err := slow.Peek(16); err != nil {
 		test.Fatal(err)
 	}
-	time.Sleep(500 * time.Millisecond)
 	if inFlight.Load() != 1 {
 		test.Fatalf("%d handlers are running", inFlight.Load())
 	}

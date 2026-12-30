@@ -41,8 +41,8 @@
         /// from Sam and one of Robin's own, each with a link.
         static var linkChatMessages: [String] {
             [
-                chatMessageJSON("c07", daysAgo: 0, hour: 9, minute: 3, from: "sam", "This is the chair I meant: \(linkShopAddress)"),
-                chatMessageJSON("c08", daysAgo: 0, hour: 9, minute: 6, from: "robin", "And how to look after it: \(linkGuideAddress)"),
+                chatMessageJSON("c08", daysAgo: 0, hour: 9, minute: 3, from: "sam", "This is the chair I meant: \(linkShopAddress)"),
+                chatMessageJSON("c09", daysAgo: 0, hour: 9, minute: 6, from: "robin", "And how to look after it: \(linkGuideAddress)"),
             ]
         }
 

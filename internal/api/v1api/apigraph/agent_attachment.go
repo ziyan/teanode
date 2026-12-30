@@ -167,7 +167,7 @@ func (self *graph) agentAttachmentsView(response http.ResponseWriter, request *h
 		// for the length of a file.
 		contentType := contentTypeOf(upload.Filename, upload.ContentType, upload.Content)
 		name, content := upload.Filename, upload.Content
-		var audioDurationMS int64
+		var audioDurationMs int64
 		var audioWaveform string
 		if isVoiceMessage {
 			prepared, err := voicemessage.Prepare(ctx, content)
@@ -185,7 +185,7 @@ func (self *graph) agentAttachmentsView(response http.ResponseWriter, request *h
 				return
 			}
 			name, contentType, content = voicemessage.FileName, voicemessage.ContentType, prepared.Content
-			audioDurationMS, audioWaveform = prepared.DurationMS, prepared.Waveform
+			audioDurationMs, audioWaveform = prepared.DurationMS, prepared.Waveform
 		}
 		// A paystub's or a tax form's text holds the person's taxpayer
 		// number, and is read from the file each time it is needed.
@@ -201,7 +201,7 @@ func (self *graph) agentAttachmentsView(response http.ResponseWriter, request *h
 				Size:            int64(len(content)),
 				Text:            text,
 				IsTaxDocument:   isTaxDocument,
-				AudioDurationMS: audioDurationMS,
+				AudioDurationMS: audioDurationMs,
 				AudioWaveform:   audioWaveform,
 			})
 			if err != nil {

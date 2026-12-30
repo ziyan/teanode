@@ -2,16 +2,16 @@ package models
 
 import "testing"
 
-func waitOfMS(waitMS int) *int { return &waitMS }
+func waitOfMs(waitMs int) *int { return &waitMs }
 
 // A summary takes the median and the slowest tenth of each wait over the
 // turns that saw it, all together and by surface.
 func TestVoiceTimingsAreSummedUp(t *testing.T) {
 	var timings []*AgentVoiceTurnTiming
 	for index := 1; index <= 10; index++ {
-		timings = append(timings, &AgentVoiceTurnTiming{Surface: "voice", AnswerWaitMS: waitOfMS(index * 100)})
+		timings = append(timings, &AgentVoiceTurnTiming{Surface: "voice", AnswerWaitMS: waitOfMs(index * 100)})
 	}
-	timings = append(timings, &AgentVoiceTurnTiming{Surface: "ios_voice", AnswerWaitMS: waitOfMS(5000), CueWaitMS: waitOfMS(700)})
+	timings = append(timings, &AgentVoiceTurnTiming{Surface: "ios_voice", AnswerWaitMS: waitOfMs(5000), CueWaitMS: waitOfMs(700)})
 	overall, bySurface := SummarizeVoiceTurnTimings(timings)
 	if overall.Surface != "" || overall.TurnCount != 11 || overall.AnswerWait.SampleCount != 11 {
 		t.Fatalf("overall %+v", overall)

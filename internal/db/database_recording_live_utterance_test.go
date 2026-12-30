@@ -11,10 +11,10 @@ import (
 	"github.com/ziyan/teanode/internal/models"
 )
 
-func saveLiveUtterance(test *testing.T, fixture *transcriptFixture, utteranceId string, startMS, endMS int64, text string) error {
+func saveLiveUtterance(test *testing.T, fixture *transcriptFixture, utteranceId string, startMs, endMs int64, text string) error {
 	test.Helper()
 	return fixture.database.Transaction(func(transaction db.Transaction) error {
-		return transaction.SaveRecordingLiveUtterance(fixture.userId, fixture.media.RecordingID, &models.RecordingLiveUtterance{UtteranceID: utteranceId, UtteranceStartMS: startMS, UtteranceEndMS: endMS, TranscriptText: text})
+		return transaction.SaveRecordingLiveUtterance(fixture.userId, fixture.media.RecordingID, &models.RecordingLiveUtterance{UtteranceID: utteranceId, UtteranceStartMS: startMs, UtteranceEndMS: endMs, TranscriptText: text})
 	})
 }
 

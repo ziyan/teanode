@@ -119,7 +119,7 @@ func TestABackgroundSurveyRunsAsAJobAndWakesItsConversation(t *testing.T) {
 	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
-	provider, asked := surveyProvider(t, nil, nil)
+	provider, asked := surveyProvider(t, nil, nil, false)
 	worker, run := digestSplitWorld(t, database, provider.URL)
 	surveyOrchards(t, database, run.Agent.ID)
 	conversation := backgroundConversation(t, database, run.Agent.ID)

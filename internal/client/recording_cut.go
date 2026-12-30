@@ -17,42 +17,42 @@ package client
 const (
 	RecordingPieceMinimumMS      = 20_000
 	RecordingPieceMaximumMS      = 60_000
-	recordingQuietWindowMS       = 10_000
-	recordingQuietHoldMS         = 250
+	recordingQuietWindowMs       = 10_000
+	recordingQuietHoldMs         = 250
 	recordingQuietMarginDecibels = 6
 )
 
 type recordingFrameLevel struct {
-	frameEndMS    int64
+	frameEndMs    int64
 	levelDecibels float64
 }
 
 // RecordingCutPolicy decides where the piece being recorded ends.
 type RecordingCutPolicy struct {
-	pieceStartMS int64
+	pieceStartMs int64
 	recentLevels []recordingFrameLevel
-	quietSinceMS int64
+	quietSinceMs int64
 	isQuietSince bool
 }
 
 // StartPiece begins a piece at pieceStartMS on the recording's timeline.
-func (self *RecordingCutPolicy) StartPiece(pieceStartMS int64) {
-	self.pieceStartMS = pieceStartMS
+func (self *RecordingCutPolicy) StartPiece(pieceStartMs int64) {
+	self.pieceStartMs = pieceStartMs
 	self.isQuietSince = false
 }
 
 // ObserveFrame is told of each frame of audio: where it ended on the timeline
 // and how loud it was. It says whether to cut at the frame's end.
-func (self *RecordingCutPolicy) ObserveFrame(frameEndMS int64, levelDecibels float64, isLiveConnected bool) bool {
-	self.recentLevels = append(self.recentLevels, recordingFrameLevel{frameEndMS: frameEndMS, levelDecibels: levelDecibels})
-	for len(self.recentLevels) > 0 && self.recentLevels[0].frameEndMS < frameEndMS-recordingQuietWindowMS {
+func (self *RecordingCutPolicy) ObserveFrame(frameEndMs int64, levelDecibels float64, isLiveConnected bool) bool {
+	self.recentLevels = append(self.recentLevels, recordingFrameLevel{frameEndMs: frameEndMs, levelDecibels: levelDecibels})
+	for len(self.recentLevels) > 0 && self.recentLevels[0].frameEndMs < frameEndMs-recordingQuietWindowMs {
 		self.recentLevels = self.recentLevels[1:]
 	}
-	pieceLengthMS := frameEndMS - self.pieceStartMS
-	if pieceLengthMS >= RecordingPieceMaximumMS {
+	pieceLengthMs := frameEndMs - self.pieceStartMs
+	if pieceLengthMs >= RecordingPieceMaximumMS {
 		return true
 	}
-	if pieceLengthMS < RecordingPieceMinimumMS || isLiveConnected {
+	if pieceLengthMs < RecordingPieceMinimumMS || isLiveConnected {
 		self.isQuietSince = false
 		return false
 	}
@@ -65,14 +65,14 @@ func (self *RecordingCutPolicy) ObserveFrame(frameEndMS int64, levelDecibels flo
 		return false
 	}
 	if !self.isQuietSince {
-		self.quietSinceMS, self.isQuietSince = frameEndMS, true
+		self.quietSinceMs, self.isQuietSince = frameEndMs, true
 	}
-	return frameEndMS-self.quietSinceMS >= recordingQuietHoldMS
+	return frameEndMs-self.quietSinceMs >= recordingQuietHoldMs
 }
 
 // ObserveUtteranceEnd is told where the live transcription says an utterance
 // ended and how much audio is held. It says whether to cut there: an end
 // before the piece is long enough, or past the audio held, is not used.
-func (self *RecordingCutPolicy) ObserveUtteranceEnd(utteranceEndMS, bufferedEndMS int64) bool {
-	return utteranceEndMS-self.pieceStartMS >= RecordingPieceMinimumMS && utteranceEndMS <= bufferedEndMS
+func (self *RecordingCutPolicy) ObserveUtteranceEnd(utteranceEndMs, bufferedEndMs int64) bool {
+	return utteranceEndMs-self.pieceStartMs >= RecordingPieceMinimumMS && utteranceEndMs <= bufferedEndMs
 }

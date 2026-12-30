@@ -18,15 +18,15 @@ const (
 	// recordingHandoffLongestMS is how much of the previous piece is read again.
 	// A passage that began earlier than this before the cut is left as it is,
 	// because replacing only its tail would show its beginning twice.
-	recordingHandoffLongestMS int64 = 15000
+	recordingHandoffLongestMs int64 = 15000
 
 	// recordingHandoffNearCutMS is how close to the end of a piece its last
 	// passage must end for the speech to count as running into the cut.
-	recordingHandoffNearCutMS int64 = 500
+	recordingHandoffNearCutMs int64 = 500
 
 	// recordingHandoffGapMS is the longest silence between two pieces that
 	// still counts as one continuous recording. A longer one is a pause.
-	recordingHandoffGapMS int64 = 1000
+	recordingHandoffGapMs int64 = 1000
 
 	// recordingHandoffWait is how long a piece waits for the piece before it
 	// to be published, so the handoff is not skipped only because the two were
@@ -37,12 +37,12 @@ const (
 	// recordingHandoffContinuationMS is how soon after the start of a piece its
 	// first passage must begin for the speech to count as running on from the
 	// piece before it.
-	recordingHandoffContinuationMS int64 = 2000
+	recordingHandoffContinuationMs int64 = 2000
 
 	// recordingHandoffHeadLongestMS bounds how much of a piece is sent again
 	// beside the end of the piece before it. A first passage longer than this
 	// is left as the piece heard it.
-	recordingHandoffHeadLongestMS int64 = 30000
+	recordingHandoffHeadLongestMs int64 = 30000
 
 	// PiecesAtOnce is how many pieces of one recording are between
 	// their upload and their publication at a time. Their provider requests
@@ -62,7 +62,7 @@ const (
 	recordingWaitingPollFirst = 2 * time.Second
 
 	// recordingPCMBytesPerMS is 16 kHz mono 16-bit audio.
-	recordingPCMBytesPerMS int64 = recording.AudioSampleRateHz * 2 / 1000
+	recordingPcmBytesPerMs int64 = recording.AudioSampleRateHz * 2 / 1000
 )
 
 // recordingHandoff is the end of the previous piece of a capture, to be read
@@ -235,14 +235,14 @@ func (self *Worker) publishRecordingRun(ctx context.Context, run *Run, transcrip
 		if err != nil {
 			return err
 		}
-		var headMS int64
+		var headMs int64
 		if handoff != nil {
-			headMS = recordingHandoffHeadMS(media, chunks, segments)
+			headMs = recordingHandoffHeadMs(media, chunks, segments)
 		}
-		if handoff == nil || headMS == 0 {
+		if handoff == nil || headMs == 0 {
 			return publish(nil)
 		}
-		decoded, err := self.recordingHandoffAudio(ctx, userId, media, chunks, handoff, headMS, files)
+		decoded, err := self.recordingHandoffAudio(ctx, userId, media, chunks, handoff, headMs, files)
 		if err != nil {
 			return err
 		}
@@ -277,37 +277,37 @@ func (self *Worker) publishRecordingRun(ctx context.Context, run *Run, transcrip
 // carried on from the cut, and anything that overlaps it. It is zero when the
 // piece does not start with such a passage, or when it is too long to be sent
 // again.
-func recordingHandoffHeadMS(media *models.RecordingMedia, chunks []*models.RecordingAudioChunk, segments []*models.RecordingTranscriptSegment) int64 {
+func recordingHandoffHeadMs(media *models.RecordingMedia, chunks []*models.RecordingAudioChunk, segments []*models.RecordingTranscriptSegment) int64 {
 	var first *models.RecordingTranscriptSegment
 	for _, segment := range segments {
 		if first == nil || segment.SegmentStartMS < first.SegmentStartMS || (segment.SegmentStartMS == first.SegmentStartMS && segment.SegmentEndMS > first.SegmentEndMS) {
 			first = segment
 		}
 	}
-	if first == nil || first.SegmentStartMS-media.TimelineStartMS > recordingHandoffContinuationMS {
+	if first == nil || first.SegmentStartMS-media.TimelineStartMS > recordingHandoffContinuationMs {
 		return 0
 	}
-	endMS := first.SegmentEndMS
+	endMs := first.SegmentEndMS
 	for isExtended := true; isExtended; {
 		isExtended = false
 		for _, segment := range segments {
-			if segment.SegmentStartMS < endMS && segment.SegmentEndMS > endMS {
-				endMS = segment.SegmentEndMS
+			if segment.SegmentStartMS < endMs && segment.SegmentEndMS > endMs {
+				endMs = segment.SegmentEndMS
 				isExtended = true
 			}
 		}
 	}
-	headMS := endMS - media.TimelineStartMS
-	if headMS <= 0 || headMS > recordingHandoffHeadLongestMS || len(chunks) == 0 || endMS > chunks[0].TimelineStartMS+chunks[0].AudioDurationMS {
+	headMs := endMs - media.TimelineStartMS
+	if headMs <= 0 || headMs > recordingHandoffHeadLongestMs || len(chunks) == 0 || endMs > chunks[0].TimelineStartMS+chunks[0].AudioDurationMS {
 		return 0
 	}
-	return headMS
+	return headMs
 }
 
 // recordingHandoffAudio joins the end of the piece before with the start of this
 // piece, read from its first chunk, into one chunk that begins where the handoff
 // does. It is nil when the first chunk's audio cannot be read.
-func (self *Worker) recordingHandoffAudio(ctx context.Context, userId string, media *models.RecordingMedia, chunks []*models.RecordingAudioChunk, handoff *recordingHandoff, headMS int64, files storage.StreamFiles) (*recording.DecodedAudioChunk, error) {
+func (self *Worker) recordingHandoffAudio(ctx context.Context, userId string, media *models.RecordingMedia, chunks []*models.RecordingAudioChunk, handoff *recordingHandoff, headMs int64, files storage.StreamFiles) (*recording.DecodedAudioChunk, error) {
 	var blob *models.RecordingBlob
 	if err := self.database.TransactionContext(ctx, func(transaction db.Transaction) (err error) {
 		blob, err = transaction.GetRecordingBlob(userId, chunks[0].RecordingBlobID)
@@ -318,7 +318,7 @@ func (self *Worker) recordingHandoffAudio(ctx context.Context, userId string, me
 	if !blob.IsStoredVerified {
 		return nil, nil
 	}
-	headBytes := headMS * recordingPCMBytesPerMS
+	headBytes := headMs * recordingPcmBytesPerMs
 	head, err := readRecordingPcm(ctx, files, blob, 44, headBytes)
 	if errors.Is(err, storage.ErrNotFound) {
 		return nil, nil
@@ -327,7 +327,7 @@ func (self *Worker) recordingHandoffAudio(ctx context.Context, userId string, me
 		return nil, err
 	}
 	samples := append(append(make([]byte, 0, len(handoff.PCM)+len(head)), handoff.PCM...), head...)
-	return &recording.DecodedAudioChunk{TimelineStartMS: handoff.StartMS, AudioDurationMS: media.TimelineStartMS - handoff.StartMS + headMS, WaveBytes: ReferenceWave(samples)}, nil
+	return &recording.DecodedAudioChunk{TimelineStartMS: handoff.StartMS, AudioDurationMS: media.TimelineStartMS - handoff.StartMS + headMs, WaveBytes: ReferenceWave(samples)}, nil
 }
 
 // recordingHandoffBefore finds out whether the speech at the end of the piece
@@ -366,22 +366,22 @@ func (self *Worker) recordingHandoffBefore(ctx context.Context, userId string, m
 	if lastSegment == nil {
 		return nil, nil
 	}
-	previousEndMS := previous.TimelineStartMS + previous.DerivedDurationMS
-	gapMS := media.TimelineStartMS - previousEndMS
-	if previousEndMS-lastSegment.SegmentEndMS > recordingHandoffNearCutMS || gapMS > recordingHandoffGapMS || gapMS < -recordingHandoffNearCutMS {
+	previousEndMs := previous.TimelineStartMS + previous.DerivedDurationMS
+	gapMs := media.TimelineStartMS - previousEndMs
+	if previousEndMs-lastSegment.SegmentEndMS > recordingHandoffNearCutMs || gapMs > recordingHandoffGapMs || gapMs < -recordingHandoffNearCutMs {
 		return nil, nil
 	}
-	if lastSegment.SegmentStartMS >= media.TimelineStartMS || media.TimelineStartMS-lastSegment.SegmentStartMS > recordingHandoffLongestMS {
+	if lastSegment.SegmentStartMS >= media.TimelineStartMS || media.TimelineStartMS-lastSegment.SegmentStartMS > recordingHandoffLongestMs {
 		return nil, nil
 	}
-	handoff := &recordingHandoff{StartMS: lastSegment.SegmentStartMS, PCM: make([]byte, (media.TimelineStartMS-lastSegment.SegmentStartMS)*recordingPCMBytesPerMS)}
+	handoff := &recordingHandoff{StartMS: lastSegment.SegmentStartMS, PCM: make([]byte, (media.TimelineStartMS-lastSegment.SegmentStartMS)*recordingPcmBytesPerMs)}
 	// The previous piece's own decoded audio is kept, so the tail is cut from
 	// it instead of decoding the original again. Where it ends before this
 	// piece begins, the rest stays silent.
 	for _, chunk := range chunks {
-		overlapStartMS := max(handoff.StartMS, chunk.TimelineStartMS)
-		overlapEndMS := min(media.TimelineStartMS, chunk.TimelineStartMS+chunk.AudioDurationMS)
-		if overlapEndMS <= overlapStartMS {
+		overlapStartMs := max(handoff.StartMS, chunk.TimelineStartMS)
+		overlapEndMs := min(media.TimelineStartMS, chunk.TimelineStartMS+chunk.AudioDurationMS)
+		if overlapEndMs <= overlapStartMs {
 			continue
 		}
 		var blob *models.RecordingBlob
@@ -397,15 +397,15 @@ func (self *Worker) recordingHandoffBefore(ctx context.Context, userId string, m
 		if !blob.IsStoredVerified {
 			return nil, nil
 		}
-		lengthBytes := (overlapEndMS - overlapStartMS) * recordingPCMBytesPerMS
-		overlap, err := readRecordingPcm(ctx, files, blob, 44+(overlapStartMS-chunk.TimelineStartMS)*recordingPCMBytesPerMS, lengthBytes)
+		lengthBytes := (overlapEndMs - overlapStartMs) * recordingPcmBytesPerMs
+		overlap, err := readRecordingPcm(ctx, files, blob, 44+(overlapStartMs-chunk.TimelineStartMS)*recordingPcmBytesPerMs, lengthBytes)
 		if errors.Is(err, storage.ErrNotFound) {
 			return nil, nil
 		}
 		if err != nil {
 			return nil, err
 		}
-		copy(handoff.PCM[(overlapStartMS-handoff.StartMS)*recordingPCMBytesPerMS:], overlap)
+		copy(handoff.PCM[(overlapStartMs-handoff.StartMS)*recordingPcmBytesPerMs:], overlap)
 	}
 	return handoff, nil
 }

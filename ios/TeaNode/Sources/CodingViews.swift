@@ -146,7 +146,7 @@ private struct CodingActionsMenuOptions: Equatable {
     let computerNames: [String]
 }
 
-private struct CodingActionsMenuButton: View, Equatable {
+private struct CodingActionsMenuButton: View {
     let options: CodingActionsMenuOptions
     let onAssign: () -> Void
     let onNewProject: () -> Void
@@ -154,10 +154,6 @@ private struct CodingActionsMenuButton: View, Equatable {
     let onHooks: () -> Void
     let onPreview: () -> Void
     let onReadSessions: (String, String, String) -> Void
-
-    nonisolated static func == (left: CodingActionsMenuButton, right: CodingActionsMenuButton) -> Bool {
-        left.options == right.options
-    }
 
     var body: some View {
         Menu {
@@ -192,6 +188,37 @@ private struct CodingActionsMenuButton: View, Equatable {
     }
 }
 
+private struct CodingActionsMenuObserver: View {
+    let model: CodingModel
+    let teamModel: CodingTeamModel
+    let onOptions: (CodingActionsMenuOptions) -> Void
+    let onWaitingCount: (Int) -> Void
+    let onDemoComputers: () -> Void
+    let onDemoTeam: () -> Void
+
+    private var options: CodingActionsMenuOptions {
+        let team = teamModel.team
+        return CodingActionsMenuOptions(
+            hasTeam: team != nil, canAssign: team?.sessions.isEmpty == false,
+            hasProjects: team?.projects.isEmpty == false, computerNames: model.list?.computerNames ?? [])
+    }
+
+    var body: some View {
+        Color.clear
+            .onChange(of: options, initial: true) { _, options in onOptions(options) }
+            .onChange(of: model.list?.waitingCount) { _, waitingCount in
+                if let waitingCount { onWaitingCount(waitingCount) }
+            }
+            .onChange(of: teamModel.team?.waitingCount) { _, waitingCount in
+                if let waitingCount { onWaitingCount(waitingCount) }
+            }
+            #if DEBUG
+                .task(id: model.list?.computerNames.count ?? 0) { onDemoComputers() }
+                .task(id: teamModel.team == nil) { onDemoTeam() }
+            #endif
+    }
+}
+
 /// CodingScreen is the Coding section: the person's projects with what waits
 /// on them. Every session is a page under the projects.
 struct CodingScreen: View {
@@ -201,11 +228,15 @@ struct CodingScreen: View {
     @State private var model: CodingModel
     @State private var teamModel: CodingTeamModel
     @State private var path = NavigationPath()
+    // Removing a parent recreates the visible page. Show Coding underneath until the person goes back.
+    @State private var skippedParent: CodingTeamRoute?
     @State private var sheet: CodingTeamSheet?
     @State private var isOpening = false
     @State private var tool: CodingTool?
     @State private var doneText: String?
     @State private var problemText: String?
+    @State private var codingMenuOptions = CodingActionsMenuOptions(
+        hasTeam: false, canAssign: false, hasProjects: false, computerNames: [])
     #if DEBUG
         @State private var hasOpenedProjectReturnDemo = false
     #endif
@@ -216,32 +247,82 @@ struct CodingScreen: View {
         _teamModel = State(initialValue: CodingTeamModel(connection: connection))
     }
 
-    var body: some View {
-        NavigationStack(path: $path) {
-            CodingTeamList(model: teamModel, onOpenProject: { path.append(CodingTeamRoute.project($0)) },
+    private var projects: some View {
+        CodingTeamList(model: teamModel, onOpenProject: { path.append(CodingTeamRoute.project($0)) },
                 onOpenSession: { path.append(CodingTarget(computer: $0.computerName, paneId: $0.paneId)) },
                 sheet: $sheet, doneText: $doneText, problemText: $problemText)
-                .navigationTitle("Coding")
-                .navigationDestination(for: CodingTarget.self) { target in
-                    CodingSessionView(model: model, initialId: target.id, doneText: $doneText, problemText: $problemText)
+                .background {
+                    CodingActionsMenuObserver(
+                        model: model, teamModel: teamModel,
+                        onOptions: { options in
+                            if codingMenuOptions != options { codingMenuOptions = options }
+                        },
+                        onWaitingCount: { app.noteCodingAsking($0) },
+                        onDemoComputers: {
+                            #if DEBUG
+                                if DemoServer.isRequested, DemoServer.screen == "coding-hooks", tool == nil,
+                                    !codingMenuOptions.computerNames.isEmpty {
+                                    tool = .hooks
+                                }
+                            #endif
+                        },
+                        onDemoTeam: {
+                            #if DEBUG
+                                if DemoServer.isRequested, let team = teamModel.team, sheet == nil {
+                                    sheet = .demo(DemoServer.screen, team: team)
+                                }
+                            #endif
+                        }
+                    )
                 }
+                .navigationTitle("Coding")
                 .toolbar {
                     MoreBackButton()
                     ToolbarItem(placement: .topBarTrailing) {
                         codingMenu
                     }
-                    if model.list?.computerNames.isEmpty == false {
+                    if !codingMenuOptions.computerNames.isEmpty {
                         ToolbarItem(placement: .topBarTrailing) {
-                        Button {
-                            isOpening = true
-                        } label: {
-                            Label("Open a session", systemImage: "plus")
-                        }
+                            Button {
+                                isOpening = true
+                            } label: {
+                                Label("Open a session", systemImage: "plus")
+                            }
                         }
                     }
                 }
+    }
+
+    var body: some View {
+        NavigationStack(path: $path) {
+            projects
+                // Match the list revealed by the swipe, even if Waiting was opened after scrolling.
+                .id(skippedParent)
+                .navigationDestination(for: CodingTarget.self) { target in
+                    CodingSessionView(model: model, initialId: target.id, doneText: $doneText, problemText: $problemText) {
+                        var fromWaiting = NavigationPath([CodingTeamRoute.waiting])
+                        fromWaiting.append(target)
+                        if path == fromWaiting { skippedParent = .waiting }
+                    }
+                }
                 .navigationDestination(for: CodingTeamRoute.self) { route in
-                    CodingTeamDestination(route: route, path: $path, model: teamModel, sheet: $sheet, doneText: $doneText, problemText: $problemText)
+                    if route == skippedParent {
+                        projects
+                            .navigationBarTitleDisplayMode(.large)
+                            .navigationBarBackButtonHidden()
+                    } else {
+                        CodingTeamDestination(route: route, path: $path, skippedParent: $skippedParent, model: teamModel,
+                            sheet: $sheet, doneText: $doneText, problemText: $problemText)
+                    }
+                }
+                .onChange(of: path) {
+                    guard let skippedParent, path.count < 2 else { return }
+                    var transaction = Transaction()
+                    transaction.disablesAnimations = true
+                    withTransaction(transaction) {
+                        if path == NavigationPath([skippedParent]) { path = NavigationPath() }
+                        self.skippedParent = nil
+                    }
                 }
                 .navigationDestination(for: CodingSessionsRoute.self) { _ in
                     sessionList
@@ -268,7 +349,13 @@ struct CodingScreen: View {
                         }
                         if model.list?.computerNames.isEmpty != false { await model.load() }
                         if model.list?.computerNames.isEmpty == false { app.noteCodingComputers() }
-                        do { try await Task.sleep(for: .seconds(5)) } catch { return }
+                        #if DEBUG
+                            let isFastDemoRead = DemoServer.isRequested && ProcessInfo.processInfo.arguments.contains("-TeaNodeFastHerdrRead")
+                            let readDelay: Duration = isFastDemoRead ? .milliseconds(600) : .seconds(5)
+                        #else
+                            let readDelay: Duration = .seconds(5)
+                        #endif
+                        do { try await Task.sleep(for: readDelay) } catch { return }
                     }
                 }
                 // A pressed notification of a session's question opens it here, on
@@ -276,21 +363,15 @@ struct CodingScreen: View {
                 .onChange(of: app.openedCodingTarget, initial: true) { _, target in
                     guard let target else { return }
                     app.openedCodingTarget = nil
+                    skippedParent = nil
                     path = NavigationPath([target])
-                }
-                // The badge on the tab that holds Coding counts what asks, from each
-                // read here too, so an answered question leaves it at once.
-                .onChange(of: model.list?.waitingCount) { _, waitingCount in
-                    if let waitingCount { app.noteCodingAsking(waitingCount) }
-                }
-                .onChange(of: teamModel.team?.waitingCount) { _, waitingCount in
-                    if let waitingCount { app.noteCodingAsking(waitingCount) }
                 }
                 // A status card of the feed, or a pressed notification of a
                 // project's question, opens the project here.
                 .onChange(of: app.openedCodingProject, initial: true) { _, opened in
                     guard let opened else { return }
                     app.openedCodingProject = nil
+                    skippedParent = nil
                     path = NavigationPath([CodingTeamRoute.project(opened.projectId)])
                     if !opened.questionId.isEmpty { path.append(CodingTeamRoute.questions(.notification(opened.projectId), firstId: opened.questionId)) }
                 }
@@ -328,7 +409,7 @@ struct CodingScreen: View {
                             hasOpenedProjectReturnDemo = true
                             app.openedCodingProject = CodingProjectPlace(projectId: "garden", questionId: "question-1")
                         }
-                        if DemoServer.screen == "coding-project-return" {
+                        if DemoServer.screen == "coding-project-return" || DemoServer.screen == "coding-waiting" {
                             guard !hasOpenedProjectReturnDemo else { return }
                             hasOpenedProjectReturnDemo = true
                         }
@@ -350,14 +431,6 @@ struct CodingScreen: View {
                     }
                     // A screenshot of the reporting hooks, once the computers
                     // are known (`-TeaNodeScreen coding-hooks`).
-                    .task(id: model.list?.computerNames.count ?? 0) {
-                        if DemoServer.isRequested, DemoServer.screen == "coding-hooks", tool == nil, model.list?.computerNames.isEmpty == false {
-                            tool = .hooks
-                        }
-                    }
-                    .task(id: teamModel.team == nil) {
-                        if DemoServer.isRequested, let team = teamModel.team, sheet == nil { sheet = .demo(DemoServer.screen, team: team) }
-                    }
                 #endif
         }
         .toast(done: $doneText, problem: $problemText)
@@ -436,11 +509,8 @@ extension CodingScreen {
     /// What the list does besides opening a session: set up the hooks, see
     /// what a session is shown, and read new sessions now.
     fileprivate var codingMenu: some View {
-        let team = teamModel.team
         return CodingActionsMenuButton(
-            options: CodingActionsMenuOptions(
-                hasTeam: team != nil, canAssign: team?.sessions.isEmpty == false,
-                hasProjects: team?.projects.isEmpty == false, computerNames: model.list?.computerNames ?? []),
+            options: codingMenuOptions,
             onAssign: { sheet = .assign(CodingAssignStart()) },
             onNewProject: { sheet = .project(nil) },
             onOrder: { sheet = .order },
@@ -450,7 +520,6 @@ extension CodingScreen {
                 Task { await readNewSessions(computer: computer, assistant: assistant, assistantName: assistantName) }
             }
         )
-        .equatable()
     }
 
     fileprivate func readNewSessions(computer: String, assistant: String, assistantName: String) async {
@@ -808,19 +877,13 @@ private struct CodingPartMenuButton: View, Equatable {
     }
 }
 
-/// The session read changes while this menu is open. Redraw its contents only
-/// when an option changes, so an in-flight tap keeps its action.
-private struct CodingSessionMenuButton: View, Equatable {
+private struct CodingSessionMenuButton: View {
     let options: CodingSessionMenuOptions
     let onOpenTab: (String) -> Void
     let onToggleToolCalls: () -> Void
     let onShow: () -> Void
     let onWatch: () -> Void
     let onClose: () -> Void
-
-    nonisolated static func == (left: CodingSessionMenuButton, right: CodingSessionMenuButton) -> Bool {
-        left.options == right.options
-    }
 
     var body: some View {
         Menu {
@@ -859,18 +922,174 @@ private struct CodingSessionMenuButton: View, Equatable {
     }
 }
 
-/// CodingSessionView shows one session and keeps it up to date while open.
+private struct CodingSessionToolbarSnapshot: Equatable {
+    let options: CodingSessionMenuOptions
+    let title: String
+    let subtitle: String
+    let closeMessage: String
+
+    init(session: HerdrSession, isShowingToolCalls: Bool, isOpeningTab: Bool) {
+        options = CodingSessionMenuOptions(
+            sessionId: session.id, canOpenTab: !isOpeningTab && !session.workspaceId.isEmpty,
+            isShowingToolCalls: isShowingToolCalls, isWatched: session.isWatched, canCloseTab: !session.isWorking)
+        title = session.workspaceTitle
+        subtitle = session.computer
+        closeMessage = String(localized: "This ends \(session.codingAgentName) in \(session.tabTitle) on \(session.computer) and closes its pane. What was said stays in its history.")
+    }
+}
+
+/// CodingSessionView owns the toolbar apart from the live session read below it.
 struct CodingSessionView: View {
     let model: CodingModel
     let initialId: String
+    let onAnswered: () -> Void
     @Binding var doneText: String?
     @Binding var problemText: String?
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.scenePhase) private var scenePhase
     @AppStorage("showCodingToolCalls") private var isShowingToolCalls = true
     @State private var selectedId: String
-    @State private var part = CodingPart.turns
+    @State private var isOpeningTab = false
+    @State private var isConfirmingClose = false
+    @State private var isClosed = false
+    @State private var toolbarSnapshot: CodingSessionToolbarSnapshot?
+
+    init(model: CodingModel, initialId: String, doneText: Binding<String?>, problemText: Binding<String?>, onAnswered: @escaping () -> Void) {
+        self.onAnswered = onAnswered
+        self.model = model
+        self.initialId = initialId
+        _doneText = doneText
+        _problemText = problemText
+        _selectedId = State(initialValue: initialId)
+        if let session = model.session(id: initialId) {
+            let isShowing = UserDefaults.standard.object(forKey: "showCodingToolCalls") as? Bool ?? true
+            _toolbarSnapshot = State(initialValue: CodingSessionToolbarSnapshot(
+                session: session, isShowingToolCalls: isShowing, isOpeningTab: false))
+        }
+    }
+
+    var body: some View {
+        CodingSessionContentView(
+            model: model, selectedId: $selectedId, isShowingToolCalls: $isShowingToolCalls,
+            isOpeningTab: $isOpeningTab, isClosed: $isClosed,
+            doneText: $doneText, problemText: $problemText,
+            onAnswered: onAnswered,
+            onToolbarSnapshot: { snapshot in
+                if toolbarSnapshot != snapshot { toolbarSnapshot = snapshot }
+            }
+        )
+        .navigationTitle(toolbarSnapshot?.title ?? "")
+        .navigationSubtitle(toolbarSnapshot?.subtitle ?? "")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if let snapshot = toolbarSnapshot {
+                ToolbarItem(placement: .topBarTrailing) {
+                    actionsMenu(snapshot.options)
+                }
+            }
+        }
+        .confirmationDialog("Close this coding session?", isPresented: $isConfirmingClose, titleVisibility: .visible) {
+            Button("Close tab", role: .destructive) {
+                guard let session = model.session(id: selectedId) else { return }
+                Task { await close(session) }
+            }
+        } message: {
+            Text(toolbarSnapshot?.closeMessage ?? "")
+        }
+    }
+
+    private func actionsMenu(_ options: CodingSessionMenuOptions) -> some View {
+        CodingSessionMenuButton(
+            options: options,
+            onOpenTab: { kind in
+                guard let session = model.session(id: options.sessionId) else { return }
+                Task { await openTab(beside: session, codingAgentKind: kind) }
+            },
+            onToggleToolCalls: { isShowingToolCalls.toggle() },
+            onShow: {
+                guard let session = model.session(id: options.sessionId) else { return }
+                Task { await show(session) }
+            },
+            onWatch: {
+                guard let session = model.session(id: options.sessionId) else { return }
+                Task { await watch(session) }
+            },
+            onClose: { isConfirmingClose = true }
+        )
+    }
+
+    private func show(_ session: HerdrSession) async {
+        do {
+            model.upsert(try await model.connection.focusHerdrSession(computer: session.computer, paneId: session.paneId))
+            doneText = String(localized: "Shown on \(session.computer)")
+            await model.load()
+        } catch {
+            problemText = app.describe(error)
+        }
+    }
+
+    private func watch(_ session: HerdrSession) async {
+        do {
+            model.upsert(try await model.connection.watchHerdrSession(computer: session.computer, paneId: session.paneId))
+            doneText = String(localized: "Your agent will tell you when \(session.tabTitle) finishes")
+        } catch {
+            problemText = app.describe(error)
+        }
+    }
+
+    private func close(_ session: HerdrSession) async {
+        do {
+            _ = try await model.connection.closeHerdrSession(computer: session.computer, paneId: session.paneId)
+            doneText = String(localized: "Closed \(session.tabTitle)")
+            isClosed = true
+            model.remove(id: session.id)
+            dismiss()
+        } catch {
+            problemText = app.describe(error)
+        }
+    }
+
+    private func openTab(beside session: HerdrSession, codingAgentKind: String) async {
+        isOpeningTab = true
+        defer { isOpeningTab = false }
+        do {
+            let opened = try await model.connection.openHerdrSession(
+                computer: session.computer, paneId: session.paneId, codingAgentKind: codingAgentKind)
+            model.upsert(opened)
+            selectedId = opened.id
+            await model.load()
+        } catch {
+            problemText = app.describe(error)
+        }
+    }
+}
+
+/// CodingSessionContentView reads the session without redrawing its parent's toolbar.
+private struct CodingSessionContentView: View {
+    let model: CodingModel
+    @Binding var selectedId: String
+    @Binding var isShowingToolCalls: Bool
+    @Binding var isOpeningTab: Bool
+    @Binding var isClosed: Bool
+    @Binding var doneText: String?
+    @Binding var problemText: String?
+    let onAnswered: () -> Void
+    let onToolbarSnapshot: (CodingSessionToolbarSnapshot?) -> Void
+    @Environment(AppModel.self) private var app
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var part: CodingPart = {
+        #if DEBUG
+            if DemoServer.isRequested {
+                switch DemoServer.screen {
+                case "coding-session-agents": return .agents
+                case "coding-session-files": return .files
+                case "coding-session-keys": return .screen
+                default: break
+                }
+            }
+        #endif
+        return .turns
+    }()
     @State private var history = CodingTurnHistory()
     @State private var activeHistoryKey: String?
     @State private var historyGeneration = UUID()
@@ -889,8 +1108,7 @@ struct CodingSessionView: View {
     @State private var isShowingMoreKeys = false
     @State private var idleControlCCount = 0
     @State private var sentCount = 0
-    @State private var isOpeningTab = false
-    @State private var isConfirmingClose = false
+    @State private var answeredCount = 0
     @State private var isAtEnd = true
     /// Whether the person opened a tool call, so reads bring each one's
     /// input and result; until then they are left out, being most of a
@@ -899,7 +1117,6 @@ struct CodingSessionView: View {
     /// The words of the turn opened to select part of them, from its menu.
     @State private var selectingText: String?
     /// Whether the person closed this session here, and the view is leaving.
-    @State private var isClosed = false
     /// The last failure said, so a read failing again every few seconds is
     /// not said again each time.
     @State private var failureText: String?
@@ -907,24 +1124,6 @@ struct CodingSessionView: View {
     @State private var filesScrollPosition = ScrollPosition(edge: .top)
 
     private static let turnPageCount = 50
-
-    init(model: CodingModel, initialId: String, doneText: Binding<String?>, problemText: Binding<String?>) {
-        self.model = model
-        self.initialId = initialId
-        _doneText = doneText
-        _problemText = problemText
-        _selectedId = State(initialValue: initialId)
-        #if DEBUG
-            // The Agents and Files views can be opened directly for screenshots.
-            if DemoServer.isRequested, DemoServer.screen == "coding-session-agents" {
-                _part = State(initialValue: .agents)
-            } else if DemoServer.isRequested, DemoServer.screen == "coding-session-files" {
-                _part = State(initialValue: .files)
-            } else if DemoServer.isRequested, DemoServer.screen == "coding-session-keys" {
-                _part = State(initialValue: .screen)
-            }
-        #endif
-    }
 
     private var connection: Connection { model.connection }
     private var session: HerdrSession? { model.session(id: selectedId) }
@@ -938,6 +1137,12 @@ struct CodingSessionView: View {
     /// whether or not the list has it. A pane's id has no slash; a
     /// computer's name might.
     private var selectedComputer: String { String(selectedId[..<(selectedId.lastIndex(of: "/") ?? selectedId.endIndex)]) }
+
+    private var toolbarSnapshot: CodingSessionToolbarSnapshot? {
+        guard let session else { return nil }
+        return CodingSessionToolbarSnapshot(
+            session: session, isShowingToolCalls: isShowingToolCalls, isOpeningTab: isOpeningTab)
+    }
 
     var body: some View {
         Group {
@@ -955,16 +1160,7 @@ struct CodingSessionView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .navigationTitle(session?.workspaceTitle ?? "")
-        .navigationSubtitle(session?.computer ?? "")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            if let session {
-                ToolbarItem(placement: .topBarTrailing) {
-                    actionsMenu(session)
-                }
-            }
-        }
+        .onChange(of: toolbarSnapshot, initial: true) { _, snapshot in onToolbarSnapshot(snapshot) }
         // Read while this is on screen and the app is in front: quickly
         // while the session works or asks, slowly while it is idle.
         .task(id: "\(historyKey)-\(isToolDetailWanted)-\(scenePhase == .active)") {
@@ -985,7 +1181,13 @@ struct CodingSessionView: View {
                 // The Agents part changes while the session works, and is
                 // read every few seconds whatever the session says.
                 let isBusy = part != .files && (session?.isWorking == true || session?.isAsking == true || part == .agents)
-                do { try await Task.sleep(for: .seconds(isBusy ? 3 : 15)) } catch { return }
+                #if DEBUG
+                    let isFastDemoRead = DemoServer.isRequested && ProcessInfo.processInfo.arguments.contains("-TeaNodeFastHerdrRead")
+                    let readDelay: Duration = isFastDemoRead ? .milliseconds(600) : .seconds(isBusy ? 3 : 15)
+                #else
+                    let readDelay: Duration = .seconds(isBusy ? 3 : 15)
+                #endif
+                do { try await Task.sleep(for: readDelay) } catch { return }
             }
         }
         .messagePresentations()
@@ -994,7 +1196,7 @@ struct CodingSessionView: View {
                 if let session { pressKeys([keyName], in: session) }
             }
         }
-        .sensoryFeedback(.success, trigger: sentCount)
+        .sensoryFeedback(.success, trigger: sentCount + answeredCount)
     }
 
     // MARK: Layout
@@ -1290,34 +1492,6 @@ struct CodingSessionView: View {
         }
     }
 
-    private func actionsMenu(_ session: HerdrSession) -> some View {
-        CodingSessionMenuButton(
-            options: CodingSessionMenuOptions(
-                sessionId: session.id, canOpenTab: !isOpeningTab && !session.workspaceId.isEmpty,
-                isShowingToolCalls: isShowingToolCalls, isWatched: session.isWatched, canCloseTab: !session.isWorking),
-            onOpenTab: { kind in
-                if let current = model.session(id: session.id) { Task { await openTab(beside: current, codingAgentKind: kind) } }
-            },
-            onToggleToolCalls: { isShowingToolCalls.toggle() },
-            onShow: {
-                if let current = model.session(id: session.id) { Task { await show(current) } }
-            },
-            onWatch: {
-                if let current = model.session(id: session.id) { Task { await watch(current) } }
-            },
-            onClose: { isConfirmingClose = true }
-        )
-        .equatable()
-        // On the menu, not on its item, which goes when the menu closes.
-        .confirmationDialog("Close this coding session?", isPresented: $isConfirmingClose, titleVisibility: .visible) {
-            Button("Close tab", role: .destructive) {
-                Task { await close(session) }
-            }
-        } message: {
-            Text("This ends \(session.codingAgentName) in \(session.tabTitle) on \(session.computer) and closes its pane. What was said stays in its history.")
-        }
-    }
-
     private func composer(_ session: HerdrSession) -> some View {
         let sessionId = session.id
         return CodingComposer(
@@ -1515,7 +1689,8 @@ struct CodingSessionView: View {
     private func answer(_ question: CodingQuestion, options: [CodingQuestion.Option], freeText: String?) async {
         do {
             _ = try await connection.answerCodingQuestion(question, options: options, freeText: freeText)
-            sentCount += 1
+            answeredCount += 1
+            onAnswered()
             await refresh()
         } catch {
             problemText = app.describe(error)
@@ -1523,54 +1698,6 @@ struct CodingSessionView: View {
         }
     }
 
-    private func show(_ session: HerdrSession) async {
-        do {
-            model.upsert(try await connection.focusHerdrSession(computer: session.computer, paneId: session.paneId))
-            doneText = String(localized: "Shown on \(session.computer)")
-            await model.load()
-        } catch {
-            problemText = app.describe(error)
-        }
-    }
-
-    private func watch(_ session: HerdrSession) async {
-        do {
-            model.upsert(try await connection.watchHerdrSession(computer: session.computer, paneId: session.paneId))
-            doneText = String(localized: "Your agent will tell you when \(session.tabTitle) finishes")
-        } catch {
-            problemText = app.describe(error)
-        }
-    }
-
-    private func close(_ session: HerdrSession) async {
-        do {
-            _ = try await connection.closeHerdrSession(computer: session.computer, paneId: session.paneId)
-            doneText = String(localized: "Closed \(session.tabTitle)")
-            // Back to the list, which holds the workspace's other tabs. The
-            // view stays on screen while it leaves, so it draws nothing
-            // rather than saying the session is gone.
-            isClosed = true
-            model.remove(id: session.id)
-            dismiss()
-        } catch {
-            problemText = app.describe(error)
-        }
-    }
-
-    /// Opens a new tab in this session's workspace, in its directory, and
-    /// shows it.
-    private func openTab(beside session: HerdrSession, codingAgentKind: String) async {
-        isOpeningTab = true
-        defer { isOpeningTab = false }
-        do {
-            let opened = try await connection.openHerdrSession(computer: session.computer, paneId: session.paneId, codingAgentKind: codingAgentKind)
-            model.upsert(opened)
-            selectedId = opened.id
-            await model.load()
-        } catch {
-            problemText = app.describe(error)
-        }
-    }
 }
 
 /// CodingToolTurnView is a tool call: one line, which opens, when the read

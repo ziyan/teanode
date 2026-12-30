@@ -1,16 +1,11 @@
 import SwiftUI
 import TeaNodeKit
 
-/// The project's read can change while its toolbar menu is open.
-private struct CodingProjectPageMenuButton: View, Equatable {
+private struct CodingProjectPageMenuButton: View {
     let projectId: String
     let hasPermissionPrompts: Bool
     let onAssign: () -> Void
     let onSettings: () -> Void
-
-    nonisolated static func == (left: CodingProjectPageMenuButton, right: CodingProjectPageMenuButton) -> Bool {
-        left.projectId == right.projectId && left.hasPermissionPrompts == right.hasPermissionPrompts
-    }
 
     var body: some View {
         Menu {
@@ -25,15 +20,83 @@ private struct CodingProjectPageMenuButton: View, Equatable {
     }
 }
 
-/// CodingProjectScreen is one project: what happened since the person last
-/// looked, what waits on them, what is left, a word with its lead, and who
-/// does what.
+private struct CodingProjectToolbarSnapshot: Equatable {
+    let title: String
+    let hasPermissionPrompts: Bool
+
+    init(project: CodingTeamProject, read: CodingProjectRead?) {
+        title = project.project.projectName
+        hasPermissionPrompts = (read?.answeredPromptCount ?? 0) > 0
+    }
+}
+
+/// CodingProjectScreen keeps its toolbar apart from the project's live read.
 struct CodingProjectScreen: View {
     let projectId: String
     let model: CodingTeamModel
     @Binding var sheet: CodingTeamSheet?
     @Binding var doneText: String?
     @Binding var problemText: String?
+    @State private var toolbarSnapshot: CodingProjectToolbarSnapshot?
+
+    init(
+        projectId: String, model: CodingTeamModel, sheet: Binding<CodingTeamSheet?>,
+        doneText: Binding<String?>, problemText: Binding<String?>
+    ) {
+        self.projectId = projectId
+        self.model = model
+        _sheet = sheet
+        _doneText = doneText
+        _problemText = problemText
+        let read = model.projectReads[projectId]
+        if let project = model.project(id: projectId) ?? read?.teamProject {
+            _toolbarSnapshot = State(initialValue: CodingProjectToolbarSnapshot(project: project, read: read))
+        }
+    }
+
+    var body: some View {
+        CodingProjectContentView(
+            projectId: projectId, model: model, sheet: $sheet,
+            doneText: $doneText, problemText: $problemText,
+            onToolbarSnapshot: { snapshot in
+                if toolbarSnapshot != snapshot { toolbarSnapshot = snapshot }
+            }
+        )
+        .navigationTitle(Text(verbatim: toolbarSnapshot?.title ?? ""))
+        .toolbar {
+            if let snapshot = toolbarSnapshot {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Open a session", systemImage: "plus") {
+                        if let project = model.project(id: projectId) ?? model.projectReads[projectId]?.teamProject {
+                            sheet = .open(project)
+                        }
+                    }
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    CodingProjectPageMenuButton(
+                        projectId: projectId, hasPermissionPrompts: snapshot.hasPermissionPrompts,
+                        onAssign: { sheet = .assign(CodingAssignStart()) },
+                        onSettings: {
+                            if let project = model.project(id: projectId) ?? model.projectReads[projectId]?.teamProject {
+                                sheet = .project(project.project)
+                            }
+                        }
+                    )
+                }
+            }
+        }
+    }
+}
+
+/// CodingProjectContentView shows what happened since the last look, what
+/// waits, what is left, and who does what.
+private struct CodingProjectContentView: View {
+    let projectId: String
+    let model: CodingTeamModel
+    @Binding var sheet: CodingTeamSheet?
+    @Binding var doneText: String?
+    @Binding var problemText: String?
+    let onToolbarSnapshot: (CodingProjectToolbarSnapshot?) -> Void
     @Environment(AppModel.self) private var app
     @State private var askText = ""
     @State private var isAsking = false
@@ -46,6 +109,24 @@ struct CodingProjectScreen: View {
     private var read: CodingProjectRead? { model.projectReads[projectId] }
     private var teamProject: CodingTeamProject? { model.project(id: projectId) ?? read?.teamProject }
 
+    private var toolbarSnapshot: CodingProjectToolbarSnapshot? {
+        guard let teamProject else { return nil }
+        return CodingProjectToolbarSnapshot(project: teamProject, read: read)
+    }
+
+    init(
+        projectId: String, model: CodingTeamModel, sheet: Binding<CodingTeamSheet?>,
+        doneText: Binding<String?>, problemText: Binding<String?>,
+        onToolbarSnapshot: @escaping (CodingProjectToolbarSnapshot?) -> Void
+    ) {
+        self.projectId = projectId
+        self.model = model
+        _sheet = sheet
+        _doneText = doneText
+        _problemText = problemText
+        self.onToolbarSnapshot = onToolbarSnapshot
+    }
+
     var body: some View {
         List {
             if let teamProject {
@@ -56,6 +137,8 @@ struct CodingProjectScreen: View {
                             .accessibilityIdentifier("coding-project-placeholder")
                         ProgressView().frame(maxWidth: .infinity)
                     }
+                } else if Self.isShownAlone("coding-project-activity") || Self.isShownAlone("coding-project-activity-selected") {
+                    if let activity = read?.activity { CodingProjectActivityView(activity: activity) }
                 } else if Self.isShownAlone("coding-project-sessions") {
                     sessionsSection(teamProject)
                 } else if Self.isShownAlone("coding-project-work") {
@@ -67,9 +150,7 @@ struct CodingProjectScreen: View {
                             .accessibilityIdentifier("coding-project-content")
                     }
                     if let activity = read?.activity {
-                        Section(activity.mergedAts.isEmpty ? "Sessions at work" : "Sessions at work, and what was merged") {
-                            CodingProjectActivityView(activity: activity)
-                        }
+                        CodingProjectActivityView(activity: activity)
                     }
                     waitingSection(teamProject)
                     sessionsSection(teamProject)
@@ -89,27 +170,10 @@ struct CodingProjectScreen: View {
                 }
             }
         }
-        .navigationTitle(Text(verbatim: teamProject?.project.projectName ?? ""))
+        .onChange(of: toolbarSnapshot, initial: true) { _, snapshot in onToolbarSnapshot(snapshot) }
         .refreshable {
             await model.load()
             await readProject()
-        }
-        .toolbar {
-            if let teamProject {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Open a session", systemImage: "plus") { sheet = .open(teamProject) }
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    CodingProjectPageMenuButton(
-                        projectId: projectId, hasPermissionPrompts: (read?.answeredPromptCount ?? 0) > 0,
-                        onAssign: { sheet = .assign(CodingAssignStart()) },
-                        onSettings: {
-                            if let current = self.teamProject { sheet = .project(current.project) }
-                        }
-                    )
-                    .equatable()
-                }
-            }
         }
         .overlay {
             if model.team != nil, teamProject == nil {

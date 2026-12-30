@@ -157,14 +157,14 @@ func (self *Worker) createRecordingTemporarySpeaker(ctx context.Context, userId 
 		if candidateIndex == recordingTemporaryCandidates {
 			break
 		}
-		clipStartMS := passage.SegmentStartMS + 200
-		clipEndMS := min(passage.SegmentEndMS-200, clipStartMS+6000)
-		if passage.SegmentEndMS-passage.SegmentStartMS < 2400 || clipStartMS < audioChunk.TimelineStartMS || clipEndMS > audioChunk.TimelineStartMS+audioChunk.AudioDurationMS {
+		clipStartMs := passage.SegmentStartMS + 200
+		clipEndMs := min(passage.SegmentEndMS-200, clipStartMs+6000)
+		if passage.SegmentEndMS-passage.SegmentStartMS < 2400 || clipStartMs < audioChunk.TimelineStartMS || clipEndMs > audioChunk.TimelineStartMS+audioChunk.AudioDurationMS {
 			continue
 		}
 		var hasOverlap bool
 		if err := self.database.TransactionContext(ctx, func(transaction db.Transaction) (err error) {
-			hasOverlap, err = transaction.HasRecordingSpeakerOverlap(userId, transcriptRun.ID, attempt.ID, localSpeakerId, clipStartMS-200, clipEndMS+200)
+			hasOverlap, err = transaction.HasRecordingSpeakerOverlap(userId, transcriptRun.ID, attempt.ID, localSpeakerId, clipStartMs-200, clipEndMs+200)
 			return err
 		}); err != nil {
 			return err
@@ -172,8 +172,8 @@ func (self *Worker) createRecordingTemporarySpeaker(ctx context.Context, userId 
 		if hasOverlap {
 			continue
 		}
-		sampleOffsetBytes := 44 + (clipStartMS-audioChunk.TimelineStartMS)*recording.AudioSampleRateHz*2/1000
-		clipSizeBytes := (clipEndMS - clipStartMS) * recording.AudioSampleRateHz * 2 / 1000
+		sampleOffsetBytes := 44 + (clipStartMs-audioChunk.TimelineStartMS)*recording.AudioSampleRateHz*2/1000
+		clipSizeBytes := (clipEndMs - clipStartMs) * recording.AudioSampleRateHz * 2 / 1000
 		samples, err := readRecordingPcm(ctx, files, audioBlob, sampleOffsetBytes, clipSizeBytes)
 		if err != nil {
 			return err
@@ -186,7 +186,7 @@ func (self *Worker) createRecordingTemporarySpeaker(ctx context.Context, userId 
 		blob := &models.RecordingBlob{BlobSHA256: hex.EncodeToString(digest[:]), BlobSizeBytes: int64(len(waveBytes))}
 		var temporarySpeaker *models.RecordingTemporarySpeaker
 		err = self.database.TransactionContext(ctx, func(transaction db.Transaction) (err error) {
-			temporarySpeaker, err = transaction.CreateRecordingTemporarySpeaker(userId, &models.RecordingTemporarySpeaker{RecordingID: transcriptRun.RecordingID, SourceAttemptID: attempt.ID, SourceLocalSpeakerID: localSpeakerId, PassageStartMS: clipStartMS, PassageEndMS: clipEndMS}, blob, int64(maximumAccountBytes))
+			temporarySpeaker, err = transaction.CreateRecordingTemporarySpeaker(userId, &models.RecordingTemporarySpeaker{RecordingID: transcriptRun.RecordingID, SourceAttemptID: attempt.ID, SourceLocalSpeakerID: localSpeakerId, PassageStartMS: clipStartMs, PassageEndMS: clipEndMs}, blob, int64(maximumAccountBytes))
 			return err
 		})
 		if errors.Is(err, db.ErrTooMuchAsked) {

@@ -38,8 +38,8 @@ naming:
     - ISO      # International Organization for Standardization
     - MAC      # Message Authentication Code
     - MCP      # Model Context Protocol
-    - MM       # Millimeters, a unit suffix
-    - MS       # Milliseconds, a unit suffix
+    - MM       # Millimeters
+    - MS       # Milliseconds
     - MTA      # Mail Transfer Agent
     - MX       # Mail Exchange, the DNS record naming a domain's mail servers
     - NS       # Namespace
@@ -64,7 +64,7 @@ naming:
     - SSO      # Single Sign-On
     - SVG      # Scalable Vector Graphics
     - TXT      # the DNS TXT record type
-    - US       # Microseconds, a unit suffix; United States in locale names
+    - US       # Microseconds, also United States in locale names
     - USD      # United States dollar, the ISO currency code
     - UTC      # Coordinated Universal Time
     - VP       # Video Processor, the VP8 codec family
@@ -91,6 +91,8 @@ errorPrefix:
     - internal/cmd/
     # This test proves an older unmarked wrapper keeps its visible prefix.
     - internal/util/errorprefix/errorprefix_test.go
+    # This test keeps an older server's GraphQL error text verbatim.
+    - internal/client/agent_team_test.go
 
 packageLog:
   # It makes a package that logs nothing declare a logger.

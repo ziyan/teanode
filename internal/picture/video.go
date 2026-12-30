@@ -141,9 +141,9 @@ func ProbeVideo(ctx context.Context, path string) (*VideoMetadata, error) {
 	if !hasVideo {
 		return nil, errors.New("picture: the file has no video")
 	}
-	metadata.DurationMS = parseDurationMS(probe.Format.Duration)
+	metadata.DurationMS = parseDurationMs(probe.Format.Duration)
 	if metadata.DurationMS == 0 {
-		metadata.DurationMS = parseDurationMS(streamDuration)
+		metadata.DurationMS = parseDurationMs(streamDuration)
 	}
 
 	// The QuickTime tags of an iPhone carry the date with its offset and the
@@ -166,7 +166,7 @@ func ProbeVideo(ctx context.Context, path string) (*VideoMetadata, error) {
 	return metadata, nil
 }
 
-func parseDurationMS(seconds string) int64 {
+func parseDurationMs(seconds string) int64 {
 	value, err := strconv.ParseFloat(seconds, 64)
 	if err != nil || math.IsNaN(value) || math.IsInf(value, 0) || value <= 0 || value > 365*24*3600 {
 		return 0
@@ -293,7 +293,7 @@ func VideoPoster(ctx context.Context, path string) ([]byte, error) {
 // what it is shown of one. A frame that cannot be cut, as past the end of a
 // video shorter than it claims, is left out; it is an error only when none
 // can be.
-func VideoFrames(ctx context.Context, path string, durationMS int64, frameCount, longSidePixels int) ([][]byte, error) {
+func VideoFrames(ctx context.Context, path string, durationMs int64, frameCount, longSidePixels int) ([][]byte, error) {
 	if frameCount <= 0 || longSidePixels <= 0 {
 		return nil, errors.New("picture: frames are cut at least one at a time, and with a size")
 	}
@@ -316,12 +316,12 @@ func VideoFrames(ctx context.Context, path string, durationMS int64, frameCount,
 	for index := range frameCount {
 		// The middle of each of frameCount equal parts, so neither the
 		// first frame nor the last, which are often black, is one of them.
-		atMS := max(durationMS, 0) * int64(2*index+1) / int64(2*frameCount)
+		atMs := max(durationMs, 0) * int64(2*index+1) / int64(2*frameCount)
 		if _, err := file.Seek(0, io.SeekStart); err != nil {
 			return nil, err
 		}
 		arguments := []string{"-nostdin", "-hide_banner", "-loglevel", "error", "-threads", encodeThreadCount,
-			"-ss", strconv.FormatFloat(float64(atMS)/1000, 'f', 3, 64)}
+			"-ss", strconv.FormatFloat(float64(atMs)/1000, 'f', 3, 64)}
 		arguments = append(arguments, videoInputArguments()...)
 		arguments = append(arguments, "-map", "0:v:0", "-frames:v", "1", "-an", "-sn", "-dn", "-vf", scale,
 			"-threads", encodeThreadCount, "-f", "image2pipe", "-c:v", "mjpeg", "-q:v", "3", "pipe:1")

@@ -14,7 +14,7 @@ type RecordingMetadataOperation interface {
 	MarkRecordingSummaryQueued(userId, recordingId string) error
 	StoreGeneratedRecordingSummary(userId, recordingId, recordingTitle, recordingSummary string) error
 	SetRecordingRecordedAtIfUnset(userId, recordingId string, recordedAt time.Time) (bool, error)
-	SetRecordingMediaDurationIfUnknown(userId, mediaId string, mediaDurationMS int64) (bool, error)
+	SetRecordingMediaDurationIfUnknown(userId, mediaId string, mediaDurationMs int64) (bool, error)
 	ListImportedMediaWithoutDuration(afterMediaId string, limit int) ([]ImportedMediaReference, error)
 }
 
@@ -27,8 +27,8 @@ type ImportedMediaReference struct {
 // SetRecordingMediaDurationIfUnknown fills the length of an imported original
 // that arrived without one, read from its container, and stretches the
 // recording's timeline to its end. A length already known is never replaced.
-func (self *transaction) SetRecordingMediaDurationIfUnknown(userId, mediaId string, mediaDurationMS int64) (bool, error) {
-	if mediaDurationMS <= 0 {
+func (self *transaction) SetRecordingMediaDurationIfUnknown(userId, mediaId string, mediaDurationMs int64) (bool, error) {
+	if mediaDurationMs <= 0 {
 		return false, ErrInvalidArguments
 	}
 	media, err := self.GetRecordingMedia(userId, mediaId)
@@ -42,11 +42,11 @@ func (self *transaction) SetRecordingMediaDurationIfUnknown(userId, mediaId stri
 	if source.RecordingOrigin == models.RecordingOriginCapture {
 		return false, nil
 	}
-	update := self.tx.Model(&recordingMediaModel{}).Where("id = ? AND media_duration_ms = 0", mediaId).Update("media_duration_ms", mediaDurationMS)
+	update := self.tx.Model(&recordingMediaModel{}).Where("id = ? AND media_duration_ms = 0", mediaId).Update("media_duration_ms", mediaDurationMs)
 	if update.Error != nil || update.RowsAffected == 0 {
 		return false, update.Error
 	}
-	if end := media.TimelineStartMS + mediaDurationMS; end > source.TimelineDurationMS {
+	if end := media.TimelineStartMS + mediaDurationMs; end > source.TimelineDurationMS {
 		if err := self.tx.Model(&recordingModel{}).Where("id = ?", source.ID).Update("timeline_duration_ms", end).Error; err != nil {
 			return false, err
 		}

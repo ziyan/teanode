@@ -98,7 +98,7 @@ func (self *Worker) SpeakerReferences(ctx context.Context, userId, recordingId s
 	// The provider takes few samples: those who have spoken most are the
 	// likeliest to speak again, and the ones a wrong label costs most.
 	sort.SliceStable(temporaryCandidates, func(left, right int) bool {
-		return spokenMS(temporarySpeakers, temporaryCandidates[left].BlobID) > spokenMS(temporarySpeakers, temporaryCandidates[right].BlobID)
+		return spokenMs(temporarySpeakers, temporaryCandidates[left].BlobID) > spokenMs(temporarySpeakers, temporaryCandidates[right].BlobID)
 	})
 	for _, reference := range references {
 		candidate := recordingReferenceCandidate{SpeakerName: names[reference.SpeakerIdentityID], BlobID: reference.RecordingBlobID, DurationMS: reference.PassageEndMS - reference.PassageStartMS}
@@ -182,7 +182,7 @@ func (self *Worker) readRecordingSpeakerSample(ctx context.Context, userId, blob
 	return content, true, nil
 }
 
-func spokenMS(temporarySpeakers []*models.RecordingTemporarySpeaker, blobId string) int64 {
+func spokenMs(temporarySpeakers []*models.RecordingTemporarySpeaker, blobId string) int64 {
 	for _, temporarySpeaker := range temporarySpeakers {
 		if temporarySpeaker.RecordingBlobID == blobId {
 			return temporarySpeaker.SpokenMS

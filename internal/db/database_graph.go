@@ -234,8 +234,8 @@ type GraphOperation interface {
 	// for a card swapped for another. A stated link to a person page's
 	// card sets the page's contact, and removing that link clears it.
 	PutAgentRecordLink(link *models.AgentRecordLink) (*models.AgentRecordLink, error)
-	DeleteAgentRecordLink(agentId, nodeId string, recordKind models.AgentRecordKind, recordId string, recordRelation models.AgentRecordRelation, startMS, endMS int64) (int64, error)
-	WithdrawAgentRecordLink(agentId, nodeId string, recordKind models.AgentRecordKind, recordId string, recordRelation models.AgentRecordRelation, startMS, endMS int64) (int64, error)
+	DeleteAgentRecordLink(agentId, nodeId string, recordKind models.AgentRecordKind, recordId string, recordRelation models.AgentRecordRelation, startMs, endMs int64) (int64, error)
+	WithdrawAgentRecordLink(agentId, nodeId string, recordKind models.AgentRecordKind, recordId string, recordRelation models.AgentRecordRelation, startMs, endMs int64) (int64, error)
 	GetAgentRecordLink(agentId, linkId string) (*models.AgentRecordLink, error)
 
 	// ListAgentRecordLinkDismissals is the links the person took off a
@@ -257,7 +257,7 @@ type GraphOperation interface {
 	// filled in. For a passage of a recording, a range narrows it to the
 	// passages that overlap it.
 	ListAgentRecordLinks(agentId, nodeId string) ([]*models.AgentRecordLink, error)
-	ListAgentRecordBacklinks(agentId string, recordKind models.AgentRecordKind, recordId string, startMS, endMS int64, limit int) ([]*models.AgentRecordLink, error)
+	ListAgentRecordBacklinks(agentId string, recordKind models.AgentRecordKind, recordId string, startMs, endMs int64, limit int) ([]*models.AgentRecordLink, error)
 
 	// SetAgentNodeContact names the address book entry a page is about,
 	// and empty clears it. It writes that one column: saving the whole
@@ -1475,19 +1475,21 @@ func (self *transaction) SearchAgentGraphFrom(agentId, query string, offset, lim
 	offset = max(offset, 0)
 	query = SearchText(query)
 	var nodeIds []string
-	if err := self.tx.Raw(
-		`SELECT "id" FROM "agent_node"
-		 WHERE "agent_id" = ? AND "search" @@ `+AnyWord+`
-		 ORDER BY ts_rank("search", `+AnyWord+`) DESC, "importance" DESC, "id" ASC LIMIT ? OFFSET ?`,
-		agentId, query, query, limit, offset).Scan(&nodeIds).Error; err != nil {
-		return nil, nil, err
-	}
 	var factIds []string
-	if err := self.tx.Raw(
-		`SELECT "id" FROM "agent_fact"
-		 WHERE "agent_id" = ? AND NOT "dormant" AND "superseded_by" IS NULL AND "search" @@ `+AnyWord+`
-		 ORDER BY ts_rank("search", `+AnyWord+`) DESC, "modified_at" DESC, "id" ASC LIMIT ? OFFSET ?`,
-		agentId, query, query, limit, offset).Scan(&factIds).Error; err != nil {
+	if err := self.withoutJit(func() error {
+		if err := self.tx.Raw(
+			`SELECT "id" FROM "agent_node"
+			 WHERE "agent_id" = ? AND "search" @@ `+AnyWord+`
+			 ORDER BY ts_rank("search", `+AnyWord+`) DESC, "importance" DESC, "id" ASC LIMIT ? OFFSET ?`,
+			agentId, query, query, limit, offset).Scan(&nodeIds).Error; err != nil {
+			return err
+		}
+		return self.tx.Raw(
+			`SELECT "id" FROM "agent_fact"
+			 WHERE "agent_id" = ? AND NOT "dormant" AND "superseded_by" IS NULL AND "search" @@ `+AnyWord+`
+			 ORDER BY ts_rank("search", `+AnyWord+`) DESC, "modified_at" DESC, "id" ASC LIMIT ? OFFSET ?`,
+			agentId, query, query, limit, offset).Scan(&factIds).Error
+	}); err != nil {
 		return nil, nil, err
 	}
 	nodes, err := self.GetAgentNodes(agentId, nodeIds)

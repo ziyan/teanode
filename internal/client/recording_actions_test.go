@@ -10,8 +10,8 @@ func TestRecordingActionRequiresExplicitEditsAndStableKeys(test *testing.T) {
 	groupBound := int64(-1)
 	unknownDate := ""
 	emptySourceCron := ""
-	passageStartMS := int64(2000)
-	passageEndMS := int64(4000)
+	passageStartMs := int64(2000)
+	passageEndMs := int64(4000)
 	cases := []struct {
 		arguments     RecordingActionArguments
 		isAllowed     bool
@@ -22,8 +22,8 @@ func TestRecordingActionRequiresExplicitEditsAndStableKeys(test *testing.T) {
 		{RecordingActionArguments{Operation: "read-playback", RecordingMediaID: "fixture-media"}, true, "ReadRecordingPlayback"},
 		{RecordingActionArguments{Operation: "resume-learning", RecordingID: "fixture-recording"}, false, ""},
 		{RecordingActionArguments{Operation: "resume-learning", RecordingID: "fixture-recording", ExpectedSourceGeneration: &generation}, true, "ResumeRecordingLearning"},
-		{RecordingActionArguments{Operation: "passage-offset", RecordingTranscriptRunID: "fixture-run", PassageStartMS: &passageStartMS, PassageEndMS: &passageEndMS}, true, "ReadRecordingTranscriptPassageOffset"},
-		{RecordingActionArguments{Operation: "passage-offset", RecordingTranscriptRunID: "fixture-run", PassageStartMS: &groupBound, PassageEndMS: &passageEndMS}, false, ""},
+		{RecordingActionArguments{Operation: "passage-offset", RecordingTranscriptRunID: "fixture-run", PassageStartMS: &passageStartMs, PassageEndMS: &passageEndMs}, true, "ReadRecordingTranscriptPassageOffset"},
+		{RecordingActionArguments{Operation: "passage-offset", RecordingTranscriptRunID: "fixture-run", PassageStartMS: &groupBound, PassageEndMS: &passageEndMs}, false, ""},
 		{RecordingActionArguments{Operation: "source-schedule", KnowledgeSourceID: "fixture-source"}, false, ""},
 		{RecordingActionArguments{Operation: "source-schedule", KnowledgeSourceID: "fixture-source", SourceCron: &emptySourceCron}, true, "SaveRecordingSourceSchedule"},
 		{RecordingActionArguments{Operation: "source-schedule", SourceCron: &emptySourceCron}, false, ""},

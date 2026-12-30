@@ -18,8 +18,8 @@ import (
 // AudioSampleRateHz is the normalized mono PCM rate used for transcripts and clips.
 const AudioSampleRateHz int64 = 16000
 const audioSampleBytes int64 = 2
-const maximumAudioChunkDurationMS int64 = 10 * 60 * 1000
-const maximumAudioChunkPcmBytes = maximumAudioChunkDurationMS * AudioSampleRateHz * audioSampleBytes / 1000
+const maximumAudioChunkDurationMs int64 = 10 * 60 * 1000
+const maximumAudioChunkPcmBytes = maximumAudioChunkDurationMs * AudioSampleRateHz * audioSampleBytes / 1000
 
 // AudioDecoder reads media through a seekable descriptor, never a source URL.
 type AudioDecoder struct {
@@ -122,7 +122,7 @@ type mediaProbe struct {
 	} `json:"format"`
 }
 
-func (self *AudioDecoder) probe(ctx context.Context, file *os.File, maximumDurationMS int64) error {
+func (self *AudioDecoder) probe(ctx context.Context, file *os.File, maximumDurationMs int64) error {
 	if _, err := file.Seek(0, io.SeekStart); err != nil {
 		return err
 	}
@@ -152,7 +152,7 @@ func (self *AudioDecoder) probe(ctx context.Context, file *os.File, maximumDurat
 		if err != nil || math.IsNaN(durationSeconds) || math.IsInf(durationSeconds, 0) || durationSeconds <= 0 {
 			return fmt.Errorf("recording: media duration is invalid")
 		}
-		if durationSeconds > float64(maximumDurationMS)/1000 {
+		if durationSeconds > float64(maximumDurationMs)/1000 {
 			return fmt.Errorf("recording: media exceeds the configured duration limit")
 		}
 	}
@@ -161,42 +161,42 @@ func (self *AudioDecoder) probe(ctx context.Context, file *os.File, maximumDurat
 
 // Decode preserves container time with leading silence and timestamp gaps.
 // It never decodes video frames or passes recorded speech to a conversation.
-func (self *AudioDecoder) Decode(ctx context.Context, file *os.File, timelineStartMS, maximumDurationMS, chunkDurationMS int64, acceptChunk func(*DecodedAudioChunk) error) (int64, error) {
-	if file == nil || acceptChunk == nil || timelineStartMS < 0 || maximumDurationMS <= 0 || timelineStartMS > math.MaxInt64-maximumDurationMS || maximumDurationMS > 7*24*60*60*1000 || chunkDurationMS <= 0 || chunkDurationMS > maximumAudioChunkDurationMS {
+func (self *AudioDecoder) Decode(ctx context.Context, file *os.File, timelineStartMs, maximumDurationMs, chunkDurationMs int64, acceptChunk func(*DecodedAudioChunk) error) (int64, error) {
+	if file == nil || acceptChunk == nil || timelineStartMs < 0 || maximumDurationMs <= 0 || timelineStartMs > math.MaxInt64-maximumDurationMs || maximumDurationMs > 7*24*60*60*1000 || chunkDurationMs <= 0 || chunkDurationMs > maximumAudioChunkDurationMs {
 		return 0, fmt.Errorf("recording: invalid audio decode limits")
 	}
-	if err := self.probe(ctx, file, maximumDurationMS); err != nil {
+	if err := self.probe(ctx, file, maximumDurationMs); err != nil {
 		return 0, err
 	}
 	if _, err := file.Seek(0, io.SeekStart); err != nil {
 		return 0, err
 	}
-	writer := &audioChunkWriter{ctx: ctx, timelineStartMS: timelineStartMS, maximumSampleCount: maximumDurationMS * AudioSampleRateHz / 1000, chunkSampleCount: chunkDurationMS * AudioSampleRateHz / 1000, acceptChunk: acceptChunk}
+	writer := &audioChunkWriter{ctx: ctx, timelineStartMs: timelineStartMs, maximumSampleCount: maximumDurationMs * AudioSampleRateHz / 1000, chunkSampleCount: chunkDurationMs * AudioSampleRateHz / 1000, acceptChunk: acceptChunk}
 	arguments := []string{"-nostdin", "-hide_banner", "-loglevel", "error", "-threads", "1", "-copyts", "-start_at_zero"}
 	arguments = append(arguments, MediaDescriptorArguments()...)
-	arguments = append(arguments, "-map", "0:a:0", "-vn", "-sn", "-dn", "-af", "aresample=16000:async=1:first_pts=0", "-ac", "1", "-ar", "16000", "-t", strconv.FormatFloat(float64(maximumDurationMS)/1000+1, 'f', 3, 64), "-f", "s16le", "pipe:1")
+	arguments = append(arguments, "-map", "0:a:0", "-vn", "-sn", "-dn", "-af", "aresample=16000:async=1:first_pts=0", "-ac", "1", "-ar", "16000", "-t", strconv.FormatFloat(float64(maximumDurationMs)/1000+1, 'f', 3, 64), "-f", "s16le", "pipe:1")
 	command := exec.CommandContext(ctx, self.ffmpegPath, arguments...)
 	command.ExtraFiles = []*os.File{file}
 	command.Stdout = writer
 	command.Stderr = io.Discard
 	if err := command.Run(); err != nil {
 		if writer.writeError != nil {
-			return writer.durationMS(), writer.writeError
+			return writer.durationMs(), writer.writeError
 		}
 		if err := ctx.Err(); err != nil {
-			return writer.durationMS(), err
+			return writer.durationMs(), err
 		}
-		return writer.durationMS(), fmt.Errorf("recording: audio could not be decoded")
+		return writer.durationMs(), fmt.Errorf("recording: audio could not be decoded")
 	}
 	if err := writer.finish(); err != nil {
-		return writer.durationMS(), err
+		return writer.durationMs(), err
 	}
-	return writer.durationMS(), nil
+	return writer.durationMs(), nil
 }
 
 type audioChunkWriter struct {
 	ctx                 context.Context
-	timelineStartMS     int64
+	timelineStartMs     int64
 	maximumSampleCount  int64
 	chunkSampleCount    int64
 	acceptedSampleCount int64
@@ -206,7 +206,7 @@ type audioChunkWriter struct {
 	writeError          error
 }
 
-func (self *audioChunkWriter) durationMS() int64 {
+func (self *audioChunkWriter) durationMs() int64 {
 	return (self.acceptedSampleCount*1000 + AudioSampleRateHz - 1) / AudioSampleRateHz
 }
 func (self *audioChunkWriter) Write(content []byte) (int, error) {
@@ -245,7 +245,7 @@ func (self *audioChunkWriter) flush() error {
 		return err
 	}
 	sampleCount := int64(len(self.pendingPcm)) / audioSampleBytes
-	chunk := &DecodedAudioChunk{ChunkIndex: self.chunkIndex, TimelineStartMS: self.timelineStartMS + self.acceptedSampleCount*1000/AudioSampleRateHz, AudioDurationMS: (sampleCount*1000 + AudioSampleRateHz - 1) / AudioSampleRateHz, WaveBytes: waveBytes}
+	chunk := &DecodedAudioChunk{ChunkIndex: self.chunkIndex, TimelineStartMS: self.timelineStartMs + self.acceptedSampleCount*1000/AudioSampleRateHz, AudioDurationMS: (sampleCount*1000 + AudioSampleRateHz - 1) / AudioSampleRateHz, WaveBytes: waveBytes}
 	if err := self.acceptChunk(chunk); err != nil {
 		return err
 	}

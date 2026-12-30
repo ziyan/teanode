@@ -62,7 +62,7 @@ func (self *transaction) EnsureLocationSource(agentId string) (*models.AgentKnow
 			return source, nil
 		}
 	}
-	return self.PutAgentSource(&models.AgentKnowledgeSource{
+	return self.PutGeneratedAgentSource(&models.AgentKnowledgeSource{
 		AgentID: agentId, Kind: models.SourceLocation, Name: "location", Enabled: true,
 	})
 }

@@ -10,7 +10,7 @@ import (
 	"github.com/ziyan/teanode/internal/models"
 )
 
-func waitOfMS(waitMS int) *int { return &waitMS }
+func waitOfMs(waitMs int) *int { return &waitMs }
 
 // A spoken turn's timing is kept, listed newest first, and let go of after
 // thirty days; a wait that is not one is refused.
@@ -29,16 +29,16 @@ func TestVoiceTurnTimingsAreKeptAndLetGo(t *testing.T) {
 			t.Fatal(err)
 		}
 		agentId = agent.ID
-		if err := tx.CreateAgentVoiceTurnTiming(&models.AgentVoiceTurnTiming{AgentID: agent.ID, Surface: "voice", AnswerWaitMS: waitOfMS(-5)}); !errors.Is(err, db.ErrInvalidArguments) {
+		if err := tx.CreateAgentVoiceTurnTiming(&models.AgentVoiceTurnTiming{AgentID: agent.ID, Surface: "voice", AnswerWaitMS: waitOfMs(-5)}); !errors.Is(err, db.ErrInvalidArguments) {
 			t.Fatalf("a negative wait was kept: %v", err)
 		}
 		if err := tx.CreateAgentVoiceTurnTiming(&models.AgentVoiceTurnTiming{Surface: "voice"}); !errors.Is(err, db.ErrInvalidArguments) {
 			t.Fatalf("a timing with no agent was kept: %v", err)
 		}
-		if err := tx.CreateAgentVoiceTurnTiming(&models.AgentVoiceTurnTiming{AgentID: agent.ID, Surface: "voice", AgentRunID: "run-1", AnswerWaitMS: waitOfMS(1200)}); err != nil {
+		if err := tx.CreateAgentVoiceTurnTiming(&models.AgentVoiceTurnTiming{AgentID: agent.ID, Surface: "voice", AgentRunID: "run-1", AnswerWaitMS: waitOfMs(1200)}); err != nil {
 			t.Fatal(err)
 		}
-		if err := tx.CreateAgentVoiceTurnTiming(&models.AgentVoiceTurnTiming{AgentID: agent.ID, Surface: "ios_voice", AgentRunID: "run-2", AnswerWaitMS: waitOfMS(900), CueWaitMS: waitOfMS(700)}); err != nil {
+		if err := tx.CreateAgentVoiceTurnTiming(&models.AgentVoiceTurnTiming{AgentID: agent.ID, Surface: "ios_voice", AgentRunID: "run-2", AnswerWaitMS: waitOfMs(900), CueWaitMS: waitOfMs(700)}); err != nil {
 			t.Fatal(err)
 		}
 		timings, err := tx.ListAgentVoiceTurnTimings(agent.ID, 10)
@@ -49,7 +49,7 @@ func TestVoiceTurnTimingsAreKeptAndLetGo(t *testing.T) {
 	// One from before the thirty days goes when the next is kept.
 	dbtest.Exec(t, database, `UPDATE "agent_voice_turn_timing" SET "created_at" = now() - interval '31 days' WHERE "agent_run_id" = 'run-1'`)
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
-		if err := tx.CreateAgentVoiceTurnTiming(&models.AgentVoiceTurnTiming{AgentID: agentId, Surface: "voice", AgentRunID: "run-3", AnswerWaitMS: waitOfMS(1000)}); err != nil {
+		if err := tx.CreateAgentVoiceTurnTiming(&models.AgentVoiceTurnTiming{AgentID: agentId, Surface: "voice", AgentRunID: "run-3", AnswerWaitMS: waitOfMs(1000)}); err != nil {
 			t.Fatal(err)
 		}
 		timings, err := tx.ListAgentVoiceTurnTimings(agentId, 10)

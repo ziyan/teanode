@@ -163,7 +163,7 @@ type browserArguments struct {
 	Direction         string            `json:"direction"`
 	Amount            int               `json:"amount"`
 	For               string            `json:"for"`
-	TimeoutMs         int               `json:"timeout_ms"`
+	TimeoutMS         int               `json:"timeout_ms"`
 	Expression        string            `json:"expression"`
 	Steps             []json.RawMessage `json:"steps"`
 
@@ -381,7 +381,7 @@ func runBrowserOnPage(ctx context.Context, run tools.Run, page *devtools.Context
 		}
 		return untrusted(map[string]any{"scrolled": arguments.Direction}, "scrolled")
 	case "wait":
-		ended, err := page.Wait(ctx, arguments.For, arguments.Selector, time.Duration(arguments.TimeoutMs)*time.Millisecond)
+		ended, err := page.Wait(ctx, arguments.For, arguments.Selector, time.Duration(arguments.TimeoutMS)*time.Millisecond)
 		if err != nil {
 			return nil, err
 		}

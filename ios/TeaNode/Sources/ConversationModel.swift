@@ -200,6 +200,12 @@ final class ConversationModel {
         while !Task.isCancelled {
             do {
                 try await load(isFeedReplaying: true)
+                #if DEBUG
+                    if DemoServer.isRequested, DemoServer.screen == "conversation-tool" {
+                        draft = "Check again"
+                        return
+                    }
+                #endif
                 guard let conversationId else { return }
                 for try await event in ConversationFeed.events(connection: connection, conversationId: conversationId) {
                     apply(event)

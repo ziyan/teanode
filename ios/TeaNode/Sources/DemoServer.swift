@@ -2,6 +2,13 @@
     import Foundation
     import TeaNodeKit
 
+    @_silgen_name("notify_register_check")
+    private func registerFastReadNotification(_ name: UnsafePointer<CChar>, _ token: UnsafeMutablePointer<Int32>) -> UInt32
+    @_silgen_name("notify_set_state")
+    private func setFastReadNotificationState(_ token: Int32, _ state: UInt64) -> UInt32
+    @_silgen_name("notify_cancel")
+    private func cancelFastReadNotification(_ token: Int32) -> UInt32
+
     #if targetEnvironment(simulator)
         import QuartzCore
     #endif
@@ -94,6 +101,32 @@
     /// answers the app's GraphQL with an invented conversation; its live feed
     /// never connects, which the screens show as they would a slow network.
     struct DemoServer: HTTPTransport {
+        private final class FastReadCounter: @unchecked Sendable {
+            private let lock = NSLock()
+            private var count = 0
+            private var token: Int32 = 0
+
+            init(name: String) {
+                name.withCString { pointer in
+                    _ = registerFastReadNotification(pointer, &token)
+                }
+            }
+
+            deinit { _ = cancelFastReadNotification(token) }
+
+            func record() {
+                lock.withLock {
+                    count += 1
+                    _ = setFastReadNotificationState(token, UInt64(count))
+                }
+            }
+        }
+
+        private static let fastHerdrReadCounter = FastReadCounter(name: "com.teanode.tests.fast-herdr-read")
+        private static let fastChatReadCounter = FastReadCounter(name: "com.teanode.tests.fast-chat-read")
+
+        static func recordFastChatRead() { fastChatReadCounter.record() }
+
         static var isRequested: Bool {
             ProcessInfo.processInfo.arguments.contains("-TeaNodeDemo")
         }
@@ -220,9 +253,23 @@
                 }
             } else if query.contains("GetServiceCapabilities") {
                 answer = #"{"data":{"GetServiceCapabilities":{"isMailRoutingEnabled":true,"isMailboxEnabled":true,"isCalendarEnabled":true,"isRemindersEnabled":true,"isContactsEnabled":true,"isPhotosEnabled":true,"isAssistantEnabled":true,"hasPendingServiceRestart":false,"hasCompletedSetup":true}}}"#
+            } else if Self.screen == "conversation-tool", query.contains("AskAgent") {
+                answer = #"{"data":{"AskAgent":{"runId":"","conversationId":"main"}}}"#
             } else if query.contains("ReadAgentConversation") {
                 if Self.screen?.hasPrefix("conversation-long-message") == true {
                     answer = Self.longMessageConversation
+                } else if Self.screen == "conversation-tool" {
+                    answer = #"""
+                        {"data":{"ReadAgentConversation":{
+                            "conversation":{"id":"main","kind":"main","title":null,"summary":null,"lastAt":"2032-01-01T10:00:00Z"},
+                            "todos":[],"messages":[
+                                {"id":"call","createdAt":"2032-01-01T10:00:00Z","role":"assistant","content":"","toolCalls":[{"id":"lookup","name":"calendar","arguments":"{}","intention":"Checking the garden schedule"}]},
+                                {"id":"result","createdAt":"2032-01-01T10:00:00Z","role":"tool","content":"Water the seedlings","toolCallId":"lookup"}
+                            ],"total":2
+                        },"ListAgentInteractions":[]}}
+                        """#
+                } else if Self.screen == "conversation-history" {
+                    answer = Self.conversationHistory
                 } else if Self.screen == "conversation-link" {
                     answer = Self.linkConversation
                 } else {
@@ -284,6 +331,11 @@
             } else if query.contains("AddAgentFollowUp") {
                 // The list is fixed, so an added one is acknowledged and not shown.
                 answer = #"{"data":{"AddAgentFollowUp":{"id":"follow-up-added","followUpTitle":"Added"}}}"#
+            } else if query.contains("ListAgentKnowledgeSources") {
+                answer = #"{"data":{"ListAgentKnowledgeSources":[]}}"#
+            } else if query.contains("SearchAgentDocuments") {
+                let isSearchPartial = Self.screen == "knowledge-documents-partial" ? "true" : "false"
+                answer = #"{"data":{"SearchAgentDocuments":{"passages":[{"documentId":"note-1","externalId":"garden.txt","title":"Garden notes","author":"","source":"Notes","happenedAt":null,"number":1,"text":"The seed tray sits by the window."}],"definitions":[],"directories":[],"meaningful":false,"moreCount":0,"isMoreCountLowerBound":false,"isSearchPartial":\#(isSearchPartial),"nextOffset":0}}}"#
             } else if query.contains("ReadAgent") {
                 answer = Self.agent
             } else if query.contains("ListAgentDreams") {
@@ -430,6 +482,14 @@
         }
 
         private static func herdrTurnsAnswer(session: String, variables: [String: Any]) -> String {
+            if ProcessInfo.processInfo.arguments.contains("-TeaNodeFastHerdrRead") {
+                let person = #"{"herdrTurnRole":"person","turnText":"Check the footer.","turnId":"demo-fast-person"}"#
+                fastHerdrReadCounter.record()
+                let tool = #"{"herdrTurnRole":"tool","turnText":"Bash: npm run screenshot -- footer","turnId":"demo-fast-tool"}"#
+                let turns = variables["herdrTurnFilter"] as? String == "conversation" ? [person] : [person, tool]
+                let head = #"{"data":{"ReadAgentHerdrSession":{"herdrSession":"# + session
+                return head + #","turns":[\#(turns.joined(separator: ","))],"isTruncated":false,"nextOffset":0}}}"#
+            }
             let turnRecords = [
                 #"{"herdrTurnRole":"person","turnText":"Can you check the footer links?","turnId":"demo-turn-earliest"}"#,
                 #"{"herdrTurnRole":"agent","turnText":"I found the footer navigation.","turnId":"demo-turn-earlier"}"#,
@@ -1006,7 +1066,7 @@
         /// `conversation-long-message` that open one with a long message.
         static var opensMainChat: Bool {
             guard isRequested, let screen else { return false }
-            return screen == "conversation" || screen == "conversation-link" || screen.hasPrefix("conversation-long-message")
+            return screen == "conversation" || screen == "conversation-tool" || screen == "conversation-history" || screen == "conversation-link" || screen.hasPrefix("conversation-long-message")
         }
 
         /// What the Search tab finds for the words, as the server answers a
@@ -1100,6 +1160,22 @@
               {"id":"taxes","kind":"named","title":"Receipts for the year","summary":null,"lastAt":"2026-10-02T12:00:00Z"}
             ]}}
             """#
+
+        /// Uneven rows much taller than the viewport at the largest text size.
+        private static var conversationHistory: String {
+            let messages = (0..<50).map { index -> String in
+                let role = index.isMultiple(of: 2) ? "user" : "assistant"
+                let words = String(repeating: "The path winds through the trees. ", count: (index + 6) % 11 + 1)
+                let time = String(format: "2032-01-01T10:%02d:00Z", index)
+                return #"{"id":"row-\#(index)","createdAt":"\#(time)","role":"\#(role)","content":"\#(words)Page \#(index + 1)"}"#
+            }
+            return #"""
+                {"data":{"ReadAgentConversation":{
+                    "conversation":{"id":"main","kind":"main","title":null,"summary":null,"lastAt":"2032-01-01T10:49:00Z"},
+                    "todos":[],"messages":[\#(messages.joined(separator: ","))],"total":50
+                },"ListAgentInteractions":[]}}
+                """#
+        }
 
         /// `-TeaNodeScreen conversation-long-message`: a message many screens
         /// tall, opened at its first line, so a screenshot shows the top of it

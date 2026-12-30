@@ -44,6 +44,7 @@
     <string name="knowledge_forget_page_question">忘记这个页面？</string>
     <string name="knowledge_forgotten">已忘记</string>
     <string name="knowledge_found_by_words_alone">仅按字词匹配，而非按含义。</string>
+    <string name="knowledge_search_partial">此次搜索只查看了部分匹配段落。请缩小来源范围或使用更具体的词语。</string>
     <string name="knowledge_happened_format">年、月或日：2023、2023-06 或 2023-06-14。</string>
     <string name="knowledge_history">历史</string>
     <string name="knowledge_in_a_directory">在某个目录中（可选）</string>

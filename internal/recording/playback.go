@@ -19,7 +19,7 @@ import (
 var playbackPreparationSlots = make(chan struct{}, 2)
 
 const maximumPlaybackBytes int64 = 2 << 30
-const maximumPlaybackDurationMS int64 = 7 * 24 * 60 * 60 * 1000
+const maximumPlaybackDurationMs int64 = 7 * 24 * 60 * 60 * 1000
 
 func playbackView(media *models.RecordingMedia, blob *models.RecordingBlob) *models.RecordingPlayback {
 	return &models.RecordingPlayback{
@@ -138,7 +138,7 @@ func (self *Store) PreparePlayback(ctx context.Context, userId, mediaId string, 
 		return nil, err
 	}
 	previewSizeBytes := int64(len(waveHeader))
-	_, err = decoder.Decode(ctx, original, media.TimelineStartMS, maximumPlaybackDurationMS, maximumAudioChunkDurationMS, func(chunk *DecodedAudioChunk) error {
+	_, err = decoder.Decode(ctx, original, media.TimelineStartMS, maximumPlaybackDurationMs, maximumAudioChunkDurationMs, func(chunk *DecodedAudioChunk) error {
 		pcmBytes := chunk.WaveBytes[44:]
 		if int64(len(pcmBytes)) > maximumPlaybackBytes-previewSizeBytes {
 			return db.ErrTooMuchAsked

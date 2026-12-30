@@ -661,12 +661,12 @@ func TestPhotosAddedToASharedAlbumAreAnnouncedOncePerTenMinutes(test *testing.T)
 
 	configuration := config.Default()
 	configuration.Server.Secret = "a secret for sealing in this test"
-	relay := &chatRelay{}
+	relay := &chatRelay{waitGroup: &sync.WaitGroup{}}
 	hub := chat.New(&chat.Settings{
 		Database: world.database, Configuration: func() *config.Configuration { return configuration }, Instance: "photo-test",
 		Phones: agent.NewPhoneNotifier(&agent.PhoneNotifierSettings{
 			Database: world.database, Configuration: func() *config.Configuration { return configuration },
-			Context: context.Background(), WaitGroup: &sync.WaitGroup{}, Sender: relay,
+			Context: context.Background(), WaitGroup: relay.waitGroup, Sender: relay,
 		}),
 	})
 	world.graph.settings = &api.Settings{Chat: hub}
@@ -722,7 +722,7 @@ func TestPhotosAddedToASharedAlbumAreAnnouncedOncePerTenMinutes(test *testing.T)
 		})
 	}
 	add(photos[0].ID, photos[1].ID)
-	sent := relay.settled(1)
+	sent := relay.settled()
 	if len(sent) != 1 {
 		test.Fatalf("%d notifications went out, want one, to Ben alone (Cora has no phone, the adder is not told, and a person who may not keep photos could not open it)", len(sent))
 	}
@@ -735,14 +735,14 @@ func TestPhotosAddedToASharedAlbumAreAnnouncedOncePerTenMinutes(test *testing.T)
 	}
 	// Another photo within the ten minutes is not announced again.
 	add(photos[2].ID)
-	if sent := relay.settled(2); len(sent) != 1 {
+	if sent := relay.settled(); len(sent) != 1 {
 		test.Fatalf("a second notification within ten minutes: %d in all", len(sent))
 	}
 	// And a reader is told again once the interval has passed, counted in the
 	// database whichever instance told them last.
 	dbtest.Exec(test, world.database, `UPDATE throttle SET taken_at = taken_at - interval '11 minutes' WHERE throttle_key LIKE 'photo-add-notice:%'`)
 	add(photos[3].ID)
-	if sent := relay.settled(2); len(sent) != 2 {
+	if sent := relay.settled(); len(sent) != 2 {
 		test.Fatalf("no notification after the interval: %d in all", len(sent))
 	}
 }

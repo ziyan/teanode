@@ -81,19 +81,19 @@ func SummarizeVoiceTurnTimings(timings []*AgentVoiceTurnTiming) (overall *VoiceT
 
 func summarizeVoiceTurnTimings(surfaceName string, timings []*AgentVoiceTurnTiming) *VoiceTurnTimingSummary {
 	waitOf := func(pick func(*AgentVoiceTurnTiming) *int) VoiceWaitSummary {
-		var waitsMS []int
+		var waitsMs []int
 		for _, timing := range timings {
-			if waitMS := pick(timing); waitMS != nil {
-				waitsMS = append(waitsMS, *waitMS)
+			if waitMs := pick(timing); waitMs != nil {
+				waitsMs = append(waitsMs, *waitMs)
 			}
 		}
-		summary := VoiceWaitSummary{SampleCount: len(waitsMS)}
-		if len(waitsMS) == 0 {
+		summary := VoiceWaitSummary{SampleCount: len(waitsMs)}
+		if len(waitsMs) == 0 {
 			return summary
 		}
-		sort.Ints(waitsMS)
-		median := waitsMS[(len(waitsMS)-1)/2]
-		ninetieth := waitsMS[(len(waitsMS)*9+9)/10-1]
+		sort.Ints(waitsMs)
+		median := waitsMs[(len(waitsMs)-1)/2]
+		ninetieth := waitsMs[(len(waitsMs)*9+9)/10-1]
 		summary.MedianMS, summary.NinetiethPercentMS = &median, &ninetieth
 		return summary
 	}

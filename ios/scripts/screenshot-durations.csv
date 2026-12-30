@@ -133,6 +133,12 @@ coding-next-light,9,9
 coding-order-dark,9.12,16.9
 coding-order-largest-text,8.12,10
 coding-order-light,9.79,10.0
+coding-project-activity-dark,,
+coding-project-activity-largest-text,,
+coding-project-activity-light,,
+coding-project-activity-selected-dark,,
+coding-project-activity-selected-largest-text,,
+coding-project-activity-selected-light,,
 coding-project-dark,9.89,20.8
 coding-project-largest-text,9.46,12
 coding-project-lead-dark,7.61,11.1
@@ -195,6 +201,7 @@ contacts-circle-book-light,6.97,5.59
 contacts-dark,6.92,8.35
 contacts-light,4.02,9.17
 conversation-dark,13.4,17.76
+conversation-history-largest-text,,
 conversation-largest-text,13.81,9.96
 conversation-light,16.91,15
 conversation-link-dark,5.68,9.19
@@ -263,6 +270,12 @@ feed-largest-text,11.39,9.35
 feed-light,7.67,6.77
 feed-media-dark,9.85,9.87
 feed-media-light,9.55,12
+feed-project-activity-dark,,
+feed-project-activity-largest-text,,
+feed-project-activity-light,,
+feed-project-activity-selected-dark,,
+feed-project-activity-selected-largest-text,,
+feed-project-activity-selected-light,,
 feed-project-status-dark,10.92,12.44
 feed-project-status-largest-text,18.98,10.59
 feed-project-status-light,7.4,8

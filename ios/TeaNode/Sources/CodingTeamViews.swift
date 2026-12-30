@@ -146,9 +146,11 @@ enum CodingWords {
     static func moment(_ text: String?) -> String {
         guard let date = ServerTime.date(text) else { return "" }
         let isSoon = abs(date.timeIntervalSinceNow) < 6 * 24 * 3600
-        return isSoon
+        let moment = isSoon
             ? date.formatted(.dateTime.weekday(.abbreviated).hour().minute())
             : date.formatted(.dateTime.month(.abbreviated).day().hour().minute())
+        let clock = date.formatted(.dateTime.hour().minute())
+        return moment.replacingOccurrences(of: clock, with: clock.replacingOccurrences(of: " ", with: "\u{00a0}"))
     }
 
     /// What a session gets next, or why it could not be given.
@@ -619,6 +621,7 @@ struct CodingChangeLinks: View {
 struct CodingTeamDestination: View {
     let route: CodingTeamRoute
     @Binding var path: NavigationPath
+    @Binding var skippedParent: CodingTeamRoute?
     let model: CodingTeamModel
     @Binding var sheet: CodingTeamSheet?
     @Binding var doneText: String?
@@ -641,7 +644,13 @@ struct CodingTeamDestination: View {
                 guard scenePhase == .active else { return }
                 while !Task.isCancelled {
                     await model.load()
-                    do { try await Task.sleep(for: .seconds(5)) } catch { return }
+                    #if DEBUG
+                        let isFastDemoRead = DemoServer.isRequested && ProcessInfo.processInfo.arguments.contains("-TeaNodeFastHerdrRead")
+                        let readDelay: Duration = isFastDemoRead ? .milliseconds(600) : .seconds(5)
+                    #else
+                        let readDelay: Duration = .seconds(5)
+                    #endif
+                    do { try await Task.sleep(for: readDelay) } catch { return }
                 }
             }
     }
@@ -658,7 +667,7 @@ struct CodingTeamDestination: View {
         case .waiting:
             CodingWaitingScreen(model: model)
         case .questions(let origin, let firstId):
-            CodingQuestionsScreen(origin: origin, firstId: firstId, path: $path, model: model, doneText: $doneText, problemText: $problemText)
+            CodingQuestionsScreen(origin: origin, firstId: firstId, path: $path, skippedParent: $skippedParent, model: model, doneText: $doneText, problemText: $problemText)
         case .accounts:
             CodingAccountsScreen(model: model)
         case .computers:
@@ -794,6 +803,7 @@ struct CodingScreenQuestionLink: View {
 struct CodingQuestionsScreen: View {
     let origin: CodingQuestionRoute
     @Binding var path: NavigationPath
+    @Binding var skippedParent: CodingTeamRoute?
     let model: CodingTeamModel
     @Binding var doneText: String?
     @Binding var problemText: String?
@@ -804,10 +814,11 @@ struct CodingQuestionsScreen: View {
     @State private var isBusy = false
     @State private var answeredCount = 0
 
-    init(origin: CodingQuestionRoute, firstId: String?, path: Binding<NavigationPath>, model: CodingTeamModel,
+    init(origin: CodingQuestionRoute, firstId: String?, path: Binding<NavigationPath>, skippedParent: Binding<CodingTeamRoute?>, model: CodingTeamModel,
         doneText: Binding<String?>, problemText: Binding<String?>)
     {
         self.origin = origin
+        _skippedParent = skippedParent
         _path = path
         self.model = model
         _doneText = doneText
@@ -920,10 +931,12 @@ struct CodingQuestionsScreen: View {
             if isPostponed { model.postponeQuestion(id: shown.id) }
             else { model.doneQuestionIds.insert(shown.id) }
             shownId = nil
-            let pages = origin.pagesToRemove(
-                isCurrent: isVisible && path == submittedPath, hasMoreQuestions: !questions.isEmpty,
-                hasAskingSessions: model.team?.askingSessions.isEmpty == false, laterQuestionCount: model.team?.laterQuestionCount ?? 0)
-            if pages > 0 { path.removeLast(min(pages, path.count)) }
+            switch origin.afterAnswer(isCurrent: isVisible && path == submittedPath, hasMoreQuestions: !questions.isEmpty) {
+            case .stay: break
+            case .close: path.removeLast()
+            case .returnToCoding: path = NavigationPath()
+            case .skipParent: skippedParent = origin.projectId.map(CodingTeamRoute.project) ?? .waiting
+            }
             Task { await model.load() }
         } catch {
             problemText = app.describe(error)

@@ -32,6 +32,36 @@ type fakeRun struct {
 	resultCharacters int
 }
 
+type severalComputersRun struct {
+	*fakeRun
+	attached []tools.Computer
+}
+
+func (self *severalComputersRun) AttachedComputers() []tools.Computer { return self.attached }
+
+func TestComputerNameSelectsExactAndRefusesAmbiguity(test *testing.T) {
+	configuration := config.Default()
+	configuration.Agent.Enabled = true
+	first := &fakeComputer{name: "Atlas"}
+	second := &fakeComputer{name: "atlas"}
+	run := &severalComputersRun{fakeRun: &fakeRun{config: configuration}, attached: []tools.Computer{first, second}}
+	for _, selection := range []struct {
+		name string
+		want tools.Computer
+	}{{"Atlas", first}, {"atlas", second}} {
+		chosen, err := Of(run, selection.name)
+		if err != nil || chosen != selection.want {
+			test.Errorf("Of(%q) = %v, %v; want %v", selection.name, chosen, err, selection.want)
+		}
+	}
+	if chosen, err := Of(run, "ATLAS"); chosen != nil || err == nil {
+		test.Errorf("ambiguous computer selected %v, error %v", chosen, err)
+	}
+	if chosen, err := ForReach(run, "ATLAS"); chosen != nil || err == nil {
+		test.Errorf("ambiguous reach selected %v, error %v", chosen, err)
+	}
+}
+
 func (self *fakeRun) ResultCharacters() int { return self.resultCharacters }
 
 func (self *fakeRun) AttachedComputers() []tools.Computer {

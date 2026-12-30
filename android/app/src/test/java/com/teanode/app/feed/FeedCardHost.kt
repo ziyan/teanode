@@ -30,7 +30,13 @@ fun FeedCardHost(feedItemId: String, onBack: () -> Unit = {}) {
     val navigator = LocalAppNavigator.current
     val linkOpener = rememberAppLinkOpener()
     val scope = rememberCoroutineScope()
-    val model = remember(feedItemId) { FeedModel(connection, scope, readPage = { AgentFeedPage(listOf(demoFeedCard(feedItemId)), null, 1) }) }
+    val model = remember(feedItemId) {
+        // After a swipe the model asks for the page again.
+        var cards = listOf(demoFeedCard(feedItemId))
+        FeedModel(connection, scope, readPage = { AgentFeedPage(cards, null, cards.size) }).apply {
+            onDismissed = { ids -> cards = cards.filterNot { it.feedItemId in ids } }
+        }
+    }
     model.onProblem = { failure -> snackbar.showError(failure) }
     val actions = remember(model) { FeedActions(model, scope, navigator, linkOpener) }
     LaunchedEffect(model) { model.load() }

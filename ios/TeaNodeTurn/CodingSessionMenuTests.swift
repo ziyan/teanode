@@ -1,8 +1,150 @@
 import XCTest
 
+@_silgen_name("notify_register_check")
+private func registerFastReadNotification(_ name: UnsafePointer<CChar>, _ token: UnsafeMutablePointer<Int32>) -> UInt32
+@_silgen_name("notify_get_state")
+private func getFastReadNotificationState(_ token: Int32, _ state: UnsafeMutablePointer<UInt64>) -> UInt32
+@_silgen_name("notify_cancel")
+private func cancelFastReadNotification(_ token: Int32) -> UInt32
+
+final class FastDemoReadEvents: @unchecked Sendable {
+    private var token: Int32 = 0
+
+    init(name: String = "com.teanode.tests.fast-herdr-read") {
+        name.withCString { pointer in
+            _ = registerFastReadNotification(pointer, &token)
+        }
+    }
+
+    deinit { _ = cancelFastReadNotification(token) }
+
+    func count() -> UInt64 {
+        var state: UInt64 = 0
+        _ = getFastReadNotificationState(token, &state)
+        return state
+    }
+}
+
 final class CodingSessionMenuTests: XCTestCase {
     /// The first start of a fresh install takes half a minute on a busy Mac.
     private static let firstScreenTimeout: TimeInterval = 60
+
+    private enum BackRoute: String {
+        case remaining, later, asking, session, project, notification
+    }
+
+    @MainActor func testBackAfterTwoAnswers() { checkBack(.remaining) }
+    @MainActor func testLastWithLater() { checkBack(.later) }
+    @MainActor func testLastWithAskingSession() { checkBack(.asking) }
+    @MainActor func testBackAfterSessionAnswer() { checkBack(.session) }
+    @MainActor func testBackAfterProjectAnswer() { checkBack(.project) }
+    @MainActor func testBackAfterNotificationAnswer() { checkBack(.notification) }
+
+    @MainActor
+    private func checkBack(_ route: BackRoute) {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        let screen = switch route {
+        case .project: "coding-project"
+        case .notification: "coding-last-question"
+        default: "coding-waiting"
+        }
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US",
+                               "-TeaNodeDemo", "-TeaNodeTab", "coding", "-TeaNodeScreen", screen]
+        app.launchEnvironment["QUESTION_ROUTE"] = route.rawValue
+        if route == .notification { app.launchArguments.append("-TeaNodeQuestionNotification") }
+        app.launch()
+        let coding = app.navigationBars["Coding"]
+        func button(_ words: String) -> XCUIElement {
+            app.buttons.matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch
+        }
+        func open(_ words: String) {
+            let row = button(words)
+            scroll(to: row, in: app)
+            row.tap()
+        }
+        func goBack(swipe: Bool) {
+            let back = app.navigationBars.buttons["BackButton"].firstMatch
+            XCTAssertEqual(back.label, route == .project ? "Garden" : "Coding")
+            if swipe {
+                app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5))
+                    .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.5)))
+            } else {
+                back.tap()
+            }
+            let destination = route == .project ? app.navigationBars["Garden"] : coding
+            if !destination.waitForExistence(timeout: 5) {
+                let screen = XCTAttachment(screenshot: app.screenshot())
+                screen.name = "Back \(route) swipe \(swipe)"
+                add(screen)
+                let bars = app.navigationBars.allElementsBoundByIndex.map(\.identifier)
+                let buttons = app.buttons.allElementsBoundByIndex.map(\.label)
+                let tree = XCTAttachment(string: app.debugDescription)
+                tree.name = "Back elements \(route) swipe \(swipe)"
+                add(tree)
+                XCTFail("After \(route), swipe \(swipe), bars \(bars), buttons \(buttons)")
+            }
+        }
+
+        if route != .notification {
+            let parent = route == .project ? "Garden" : "Waiting on you"
+            XCTAssertTrue(app.navigationBars[parent].waitForExistence(timeout: Self.firstScreenTimeout))
+        }
+        if route == .session {
+            for swipe in [true, false] {
+                if !swipe { open("waiting on you") }
+                open("Footer links")
+                let option = button("Underlined link")
+                XCTAssertTrue(option.waitForExistence(timeout: 20))
+                let expanded = app.buttons["Hide details"].firstMatch
+                if !expanded.exists {
+                    let details = app.buttons["Details"].firstMatch
+                    scroll(to: details, in: app)
+                    details.tap()
+                    XCTAssertTrue(expanded.waitForExistence(timeout: 5))
+                }
+                scroll(to: option, in: app, isLastRow: true)
+                let before = option.frame
+                option.tap()
+                XCTAssertTrue(option.wait(for: \.isEnabled, toEqual: true, timeout: 10))
+                XCTAssertTrue(expanded.exists)
+                XCTAssertEqual(option.frame.midY, before.midY, accuracy: 2)
+                goBack(swipe: swipe)
+            }
+            return
+        }
+
+        if route != .notification { open("Keep the old gate") }
+        let answer = button("Keep it")
+        XCTAssertTrue(answer.waitForExistence(timeout: Self.firstScreenTimeout))
+        answer.tap()
+        if route == .remaining {
+            XCTAssertTrue(app.navigationBars["2 to answer"].waitForExistence(timeout: 10))
+            goBack(swipe: false)
+            open("2 waiting on you")
+            open("Paint the fence")
+        }
+        if route != .later && route != .asking {
+            let next = button("Yes")
+            XCTAssertTrue(next.waitForExistence(timeout: 10))
+            next.tap()
+        }
+        XCTAssertTrue(app.navigationBars["1 to answer"].waitForExistence(timeout: 10))
+        goBack(swipe: true)
+        if route == .remaining {
+            scroll(to: button("waiting on you"), in: app)
+            XCTAssertTrue(button("1 waiting on you").waitForExistence(timeout: 5))
+        }
+        if route == .later || route == .asking {
+            open("waiting on you")
+            open("Paint the fence")
+            XCTAssertTrue(app.navigationBars["1 to answer"].waitForExistence(timeout: 10))
+            let last = button(route == .later ? "Ask me later" : "Yes")
+            scroll(to: last, in: app, isLastRow: route == .later)
+            last.tap()
+            XCTAssertTrue(coding.waitForExistence(timeout: 2), "The last answer should return directly to Coding")
+        }
+    }
 
     @MainActor
     func testLastAnswerFromWaiting() {
@@ -68,6 +210,65 @@ final class CodingSessionMenuTests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.descendants(matching: .any)["coding-project-content"].waitForExistence(timeout: Self.firstScreenTimeout))
         XCTAssertFalse(app.descendants(matching: .any)["coding-project-placeholder"].exists)
+    }
+
+    @MainActor
+    func testProjectActivityByHour() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        let latestTitle = "Keep the pond filter running at night"
+        for tab in ["feed", "coding"] {
+            app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US",
+                                   "-TeaNodeDemo", "-TeaNodeTab", tab, "-TeaNodeScreen", "\(tab)-project-activity"]
+            app.launch()
+            let hour = app.buttons.matching(NSPredicate(format: "label ENDSWITH %@", "merged: 5")).firstMatch
+            XCTAssertTrue(hour.waitForExistence(timeout: Self.firstScreenTimeout))
+            hour.tap()
+            XCTAssertTrue(hour.wait(for: \.isSelected, toEqual: true, timeout: 5))
+            let latest = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", latestTitle)).firstMatch
+            if tab == "coding" {
+                let start = hour.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+                start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: -100, dy: 0)))
+                let other = app.buttons.matching(NSPredicate(format: "label CONTAINS 'merged:' AND selected == YES")).firstMatch
+                XCTAssertTrue(other.waitForExistence(timeout: 5))
+                XCTAssertFalse(hour.isSelected)
+                hour.tap()
+                for _ in 0..<3 where !latest.exists { app.swipeUp() }
+                XCTAssertTrue(latest.exists)
+                let graphY = visibleHourCenter(hour, in: app).y
+                let edge = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 1, dy: graphY))
+                edge.press(forDuration: 0.05, thenDragTo: edge.withOffset(CGVector(dx: app.frame.width * 0.85, dy: 0)))
+                XCTAssertTrue(app.navigationBars["Coding"].waitForExistence(timeout: 5))
+            } else {
+                XCTAssertFalse(latest.exists)
+                hour.tap()
+                XCTAssertTrue(hour.wait(for: \.isSelected, toEqual: false, timeout: 5))
+                let title = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH '24 hours until'")).firstMatch
+                XCTAssertTrue(title.exists)
+                let start = hour.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+                start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: -80, dy: 0)),
+                            withVelocity: .slow, thenHoldForDuration: 0.3)
+                XCTAssertTrue(title.exists)
+                let before = hour.frame.midY
+                start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -140)))
+                XCTAssertTrue(!hour.exists || hour.frame.midY < before - 40)
+                let center = visibleHourCenter(hour, in: app)
+                let dismissal = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: center.x, dy: center.y))
+                dismissal.press(forDuration: 0.05, thenDragTo: dismissal.withOffset(CGVector(dx: -app.frame.width * 0.55, dy: 0)))
+                XCTAssertTrue(hour.waitForNonExistence(timeout: 5))
+                app.terminate()
+            }
+        }
+    }
+
+    @MainActor
+    private func visibleHourCenter(_ hour: XCUIElement, in app: XCUIApplication) -> CGPoint {
+        // A sliver can be hittable while the center is behind the navigation bar.
+        let height = app.frame.height
+        if !hour.exists || hour.frame.midY < height * 0.3 { app.swipeDown() }
+        let frame = hour.frame
+        XCTAssertTrue(hour.isHittable && frame.midY > height * 0.2 && frame.midY < height * 0.8, "Hour frame \(frame)")
+        return CGPoint(x: frame.midX, y: frame.midY)
     }
 
     @MainActor
@@ -247,6 +448,86 @@ final class CodingSessionMenuTests: XCTestCase {
         XCTAssertTrue(app.buttons["Hide tool calls"].waitForExistence(timeout: 5))
     }
 
+    @MainActor
+    func testMenuActionsReachTheSessionDuringFastReads() {
+        continueAfterFailure = false
+        let reads = FastDemoReadEvents()
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US",
+                               "-TeaNodeDemo", "-TeaNodeTab", "coding", "-TeaNodeScreen", "coding-session-working",
+                               "-TeaNodeFastHerdrRead"]
+        app.launch()
+
+        let actions = app.buttons["Actions"]
+        let toolCall = app.staticTexts.matching(NSPredicate(
+            format: "label BEGINSWITH %@", "Bash: npm run screenshot -- footer")).firstMatch
+        XCTAssertTrue(actions.waitForExistence(timeout: Self.firstScreenTimeout))
+        reveal(toolCall, in: app)
+        XCTAssertTrue(toolCall.waitForExistence(timeout: 10))
+
+        var misses = 0
+        var pressesAcrossReads = 0
+        for attempt in 0..<16 {
+            let wasVisible = toolCall.exists
+            let isMenuOpen = app.buttons["Hide tool calls"].exists || app.buttons["Show tool calls"].exists
+            if !isMenuOpen { actions.tap() }
+            let item = app.buttons[wasVisible ? "Hide tool calls" : "Show tool calls"]
+            guard item.waitForExistence(timeout: 3) else {
+                misses += 1
+                continue
+            }
+            let itemFrame = item.frame
+            guard itemFrame.width.isFinite, itemFrame.height.isFinite,
+                  itemFrame.width > 0, itemFrame.height > 0 else {
+                misses += 1
+                continue
+            }
+            let readsBeforePress = reads.count()
+            item.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            let readsDuringPress = reads.count() - readsBeforePress
+            if readsDuringPress > 0 { pressesAcrossReads += 1 }
+            let changed = wasVisible ? toolCall.waitForNonExistence(timeout: 3)
+                                     : toolCall.waitForExistence(timeout: 3)
+            if !changed { misses += 1 }
+            print("MENU_PRESS attempt=\(attempt) readsDuringPress=\(readsDuringPress) changed=\(changed)")
+        }
+        print("MENU_STRESS misses=\(misses) pressesAcrossReads=\(pressesAcrossReads)")
+        XCTAssertGreaterThanOrEqual(pressesAcrossReads, 12)
+        XCTAssertEqual(misses, 0, "A menu action was missed during fast session reads")
+    }
+
+    @MainActor
+    func testNewTabSubmenuStaysOpenAcrossSessionReads() {
+        continueAfterFailure = false
+        let reads = FastDemoReadEvents()
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US",
+                               "-TeaNodeDemo", "-TeaNodeTab", "coding", "-TeaNodeScreen", "coding-session-working",
+                               "-TeaNodeFastHerdrRead"]
+        app.launch()
+
+        let actions = app.buttons["Actions"]
+        XCTAssertTrue(actions.waitForExistence(timeout: Self.firstScreenTimeout))
+        let toolCall = app.staticTexts.matching(NSPredicate(
+            format: "label BEGINSWITH %@", "Bash: npm run screenshot -- footer")).firstMatch
+        reveal(toolCall, in: app)
+        XCTAssertTrue(toolCall.waitForExistence(timeout: 10))
+        actions.tap()
+        let newTab = app.buttons["New tab"]
+        XCTAssertTrue(newTab.waitForExistence(timeout: 5))
+        newTab.tap()
+        let choice = app.buttons["Claude Code"]
+        XCTAssertTrue(choice.waitForExistence(timeout: 5))
+        let readCountBefore = reads.count()
+        Thread.sleep(forTimeInterval: 10)
+        let screenshot = XCTAttachment(screenshot: app.screenshot())
+        screenshot.name = "coding-new-tab-submenu-after-reads"
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
+        XCTAssertGreaterThanOrEqual(reads.count() - readCountBefore, 5)
+        XCTAssertTrue(choice.exists && choice.isHittable, "A session read closed the open submenu")
+    }
+
     /// Whether a press on the middle of the element reaches it: the bars at the
     /// top and the bottom float over the list.
     @MainActor
@@ -258,12 +539,12 @@ final class CodingSessionMenuTests: XCTestCase {
     /// Drags by parts of a screen: a swipe can jump past a row, and at the
     /// largest text size a card is several screens long.
     @MainActor
-    private func scroll(to element: XCUIElement, in app: XCUIApplication) {
+    private func scroll(to element: XCUIElement, in app: XCUIApplication, isLastRow: Bool = false) {
         for _ in 0..<30 {
             let ends: (from: CGFloat, to: CGFloat)
             if !element.exists {
                 ends = (0.78, 0.25)
-            } else if isInReach(element, in: app) {
+            } else if isLastRow ? element.isHittable : isInReach(element, in: app) {
                 return
             } else {
                 ends = element.frame.midY > app.frame.midY ? (0.7, 0.45) : (0.45, 0.7)

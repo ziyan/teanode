@@ -7,10 +7,10 @@ import (
 	"github.com/ziyan/teanode/internal/recordlink"
 )
 
-func passageLink(recordId string, relation models.AgentRecordRelation, status models.AgentEdgeStatus, startMS, endMS int64) *models.AgentRecordLink {
+func passageLink(recordId string, relation models.AgentRecordRelation, status models.AgentEdgeStatus, startMs, endMs int64) *models.AgentRecordLink {
 	return &models.AgentRecordLink{
-		ID: recordId + "-" + string(rune('a'+startMS/1000)), NodeID: "node", RecordKind: models.RecordRecordingPassage,
-		RecordID: recordId, RecordRelation: relation, LinkStatus: status, PassageStartMS: startMS, PassageEndMS: endMS,
+		ID: recordId + "-" + string(rune('a'+startMs/1000)), NodeID: "node", RecordKind: models.RecordRecordingPassage,
+		RecordID: recordId, RecordRelation: relation, LinkStatus: status, PassageStartMS: startMs, PassageEndMS: endMs,
 	}
 }
 

@@ -49,6 +49,7 @@ type phoneWorld struct {
 	relay     *fakeRelay
 	recipient Recipient
 	key       []byte
+	waitGroup *sync.WaitGroup
 }
 
 func newPhoneWorld(t *testing.T) *phoneWorld {
@@ -58,11 +59,11 @@ func newPhoneWorld(t *testing.T) *phoneWorld {
 	configuration := config.Default()
 	configuration.Server.Secret = "a secret for sealing in this test"
 	configuration.Agent.Enabled = false
-	world := &phoneWorld{relay: &fakeRelay{}, key: make([]byte, push.PhoneKeyBytes)}
+	world := &phoneWorld{relay: &fakeRelay{}, key: make([]byte, push.PhoneKeyBytes), waitGroup: &sync.WaitGroup{}}
 	_, _ = rand.Read(world.key)
 	getConfiguration := func() *config.Configuration { return configuration }
 	phones := agent.NewPhoneNotifier(&agent.PhoneNotifierSettings{
-		Database: database, Configuration: getConfiguration, Context: context.Background(), WaitGroup: &sync.WaitGroup{}, Sender: world.relay,
+		Database: database, Configuration: getConfiguration, Context: context.Background(), WaitGroup: world.waitGroup, Sender: world.relay,
 	})
 	world.hub = New(&Settings{Database: database, Configuration: getConfiguration, Instance: "only", Phones: phones})
 	sealedKey, err := agent.SealConnectionSecret(configuration, base64.StdEncoding.EncodeToString(world.key))
@@ -108,16 +109,10 @@ func newPhoneWorld(t *testing.T) *phoneWorld {
 	return world
 }
 
-// expectSent waits for the notifications on their way to the phone, which are
-// sent in the background, and fails unless exactly count arrived: it gives a
-// notification that should not come a moment to come.
+// expectSent waits for the background phone sends and checks their exact count.
 func (self *phoneWorld) expectSent(t *testing.T, count int, why string) []*push.Delivery {
 	t.Helper()
-	deadline := time.Now().Add(2 * time.Second)
-	for len(self.relay.to("sealed:a-registration")) < count && time.Now().Before(deadline) {
-		time.Sleep(10 * time.Millisecond)
-	}
-	time.Sleep(150 * time.Millisecond)
+	self.waitGroup.Wait()
 	deliveries := self.relay.to("sealed:a-registration")
 	if len(deliveries) != count {
 		t.Fatalf("%s: %d notifications reached the phone, want %d", why, len(deliveries), count)

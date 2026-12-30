@@ -64,6 +64,17 @@ type recordingKnowledgeSettings struct {
 
 func recordingKnowledgeName(recordingId string) string { return "recording:" + recordingId }
 
+func (self *transaction) recordingKnowledgeSource(agentId, recordingId string) (*models.AgentKnowledgeSource, error) {
+	sources, err := self.sourcesFrom(self.tx.Where(`"agent_id" = ? AND "kind" = ? AND
+		("specification"->'settings'->>'recordingId' = ? OR
+		 ("name" = ? AND "specification"->'settings'->>'recordingId' IS NULL))`,
+		agentId, models.SourceRecording, recordingId, recordingKnowledgeName(recordingId)))
+	if err != nil {
+		return nil, err
+	}
+	return uniqueAgentSource(recordingKnowledgeName(recordingId), sources)
+}
+
 // recordingKnowledgeInitializationCandidates excludes retained mappings from Stop reading.
 // This is SQL-only recovery; enabled model configuration is checked by the existing workers.
 func (self *transaction) recordingKnowledgeInitializationCandidates() *gorm.DB {
@@ -78,8 +89,8 @@ func (self *transaction) recordingKnowledgeInitializationCandidates() *gorm.DB {
 			JOIN role_permission ON role_permission.role_id = group_role.role_id
 			WHERE user_group.user_id = recording.user_id AND role_permission.permission_key = ?)`, models.PermissionAgentUse).
 		Where(`NOT EXISTS (SELECT 1 FROM agent_source WHERE agent_source.agent_id = agent.id
-			AND (agent_source.name = 'recording:' || recording.id
-			OR (agent_source.kind = ? AND agent_source.specification->'settings'->>'recordingId' = recording.id)))`, models.SourceRecording).
+			AND agent_source.kind = ? AND (agent_source.specification->'settings'->>'recordingId' = recording.id
+			OR (agent_source.name = 'recording:' || recording.id AND agent_source.specification->'settings'->>'recordingId' IS NULL)))`, models.SourceRecording).
 		Where("NOT EXISTS (SELECT 1 FROM recording_knowledge_document WHERE recording_knowledge_document.recording_id = recording.id)")
 }
 
@@ -231,7 +242,7 @@ func (self *transaction) syncRecordingKnowledgeSlices(userId, recordingId string
 	if err != nil || ownerAgent == nil {
 		return false, err
 	}
-	source, err := self.GetAgentSourceByName(ownerAgent.ID, recordingKnowledgeName(recordingId))
+	source, err := self.recordingKnowledgeSource(ownerAgent.ID, recordingId)
 	if err != nil {
 		return false, err
 	}
@@ -263,7 +274,7 @@ func (self *transaction) syncRecordingKnowledgeSlices(userId, recordingId string
 			return true, nil
 		}
 
-		source, err = self.PutAgentSource(&models.AgentKnowledgeSource{AgentID: ownerAgent.ID, Kind: models.SourceRecording, Name: recordingKnowledgeName(recordingId), Enabled: true, Specification: models.AgentKnowledgeSpecification{Settings: json.RawMessage(sourceSettings)}})
+		source, err = self.PutGeneratedAgentSource(&models.AgentKnowledgeSource{AgentID: ownerAgent.ID, Kind: models.SourceRecording, Name: recordingKnowledgeName(recordingId), Enabled: true, Specification: models.AgentKnowledgeSpecification{Settings: json.RawMessage(sourceSettings)}})
 		if err != nil {
 			return false, err
 		}
@@ -342,26 +353,26 @@ func (self *transaction) syncRecordingKnowledgeSlices(userId, recordingId string
 			continue
 		}
 		// The follower of a piece re-read its last passage, so the piece's own copy is not evidence.
-		segmentLimitMS := int64(math.MaxInt64)
-		if cutoffMS, isCut := handoffCutoffs[transcriptRun.ID]; isCut {
-			segmentLimitMS = cutoffMS
+		segmentLimitMs := int64(math.MaxInt64)
+		if cutoffMs, isCut := handoffCutoffs[transcriptRun.ID]; isCut {
+			segmentLimitMs = cutoffMs
 		}
-		segmentCursorStartMS := int64(-1)
+		segmentCursorStartMs := int64(-1)
 		segmentCursorId := ""
 		if transcriptRun.ID == progress.RunID {
-			segmentCursorStartMS, segmentCursorId = progress.SegmentCursorStartMS, progress.SegmentCursorID
+			segmentCursorStartMs, segmentCursorId = progress.SegmentCursorStartMS, progress.SegmentCursorID
 		}
 		for {
 			if maximumPageCount > 0 && pageCount >= maximumPageCount {
 				progress.RunID, progress.IsRunFinished = transcriptRun.ID, false
-				progress.SegmentCursorStartMS, progress.SegmentCursorID = segmentCursorStartMS, segmentCursorId
+				progress.SegmentCursorStartMS, progress.SegmentCursorID = segmentCursorStartMs, segmentCursorId
 				progress.HasChangedEvidence = hasChangedEvidence
 				return false, nil
 			}
 			pageCount++
 			changedDocumentIds := []string{}
 			var segmentRows []*recordingSegmentModel
-			if err := self.tx.Where("recording_transcript_run_id = ? AND segment_start_ms < ? AND (segment_start_ms > ? OR (segment_start_ms = ? AND id > ?))", transcriptRun.ID, segmentLimitMS, segmentCursorStartMS, segmentCursorStartMS, segmentCursorId).Order("segment_start_ms,id").Limit(recordingKnowledgeSliceSegmentCount).Find(&segmentRows).Error; err != nil {
+			if err := self.tx.Where("recording_transcript_run_id = ? AND segment_start_ms < ? AND (segment_start_ms > ? OR (segment_start_ms = ? AND id > ?))", transcriptRun.ID, segmentLimitMs, segmentCursorStartMs, segmentCursorStartMs, segmentCursorId).Order("segment_start_ms,id").Limit(recordingKnowledgeSliceSegmentCount).Find(&segmentRows).Error; err != nil {
 				return false, err
 			}
 			segments := make([]*models.RecordingTranscriptSegment, 0, len(segmentRows))
@@ -491,7 +502,7 @@ func (self *transaction) syncRecordingKnowledgeSlices(userId, recordingId string
 				break
 			}
 			lastSegment := segmentRows[len(segmentRows)-1]
-			segmentCursorStartMS = lastSegment.SegmentStartMS
+			segmentCursorStartMs = lastSegment.SegmentStartMS
 			segmentCursorId = lastSegment.ID
 		}
 		progress.RunID, progress.IsRunFinished = transcriptRun.ID, true
@@ -631,7 +642,8 @@ func (self *transaction) ReconcileDeletedRecordingKnowledge(recordingId string) 
 		return err
 	}
 	var sources []*agentSourceModel
-	if err := self.tx.Where("kind = ? AND (name = ? OR specification->'settings'->>'recordingId' = ?)", models.SourceRecording, recordingKnowledgeName(recordingId), recordingId).Find(&sources).Error; err != nil {
+	if err := self.tx.Where(`kind = ? AND (specification->'settings'->>'recordingId' = ? OR
+		(name = ? AND specification->'settings'->>'recordingId' IS NULL))`, models.SourceRecording, recordingId, recordingKnowledgeName(recordingId)).Find(&sources).Error; err != nil {
 		return err
 	}
 	for _, source := range sources {
@@ -687,7 +699,14 @@ func (self *transaction) CheckRecordingKnowledgeEvidence(userId string, document
 			return err
 		}
 		recordingId, _ := document.Metadata["recordingId"].(string)
-		if source == nil || !source.Enabled || source.Kind != models.SourceRecording || source.Name != recordingKnowledgeName(recordingId) {
+		var sourceSettings recordingKnowledgeSettings
+		if source != nil {
+			_ = json.Unmarshal(source.Specification.Settings, &sourceSettings)
+		}
+		isSourceForRecording := source != nil && (sourceSettings.RecordingID == recordingId ||
+			(sourceSettings.RecordingID == "" && source.Name == recordingKnowledgeName(recordingId)))
+		if source == nil || !source.Enabled || source.Kind != models.SourceRecording ||
+			!isSourceForRecording {
 			return ErrAlreadyExists
 		}
 		current, err := self.GetAgentDocument(document.AgentID, document.ID)
@@ -717,7 +736,7 @@ func (self *transaction) ReadRecordingLearning(userId, recordingId string) (*mod
 		return learning, err
 	}
 	learning.HasAgent = true
-	learning.KnowledgeSource, err = self.GetAgentSourceByName(ownerAgent.ID, recordingKnowledgeName(recordingId))
+	learning.KnowledgeSource, err = self.recordingKnowledgeSource(ownerAgent.ID, recordingId)
 	if err != nil {
 		return nil, err
 	}

@@ -136,7 +136,7 @@ func TestAProjectSaysWhatIsNewSinceThePersonLooked(t *testing.T) {
 			}
 		}
 	}
-	if len(page.Activity.WorkingSessionCounts) != 48 || seen != 2 {
+	if len(page.Activity.WorkingSessionCounts) != 49 || seen != 2 {
 		t.Fatalf("two half hours of the day were seen: %+v", page.Activity)
 	}
 }
@@ -176,6 +176,42 @@ func TestProjectActivityIncludesMergesBeforeTheLastVisit(t *testing.T) {
 	}
 	if !slices.EqualFunc(page.Activity.MergedAts, []time.Time{earlier, later}, time.Time.Equal) {
 		t.Fatalf("both merges belong on the graph: %v", page.Activity.MergedAts)
+	}
+	if items := page.Activity.MergedItems; len(items) != 2 || !items[0].MergedAt.Equal(later) || items[1].ItemURL != kitchenRepository+"/pull/1" {
+		t.Fatalf("both changes belong on the graph, newest first: %+v", items)
+	}
+}
+
+func TestProjectActivitySpansTheDayInClockHalfHours(t *testing.T) {
+	t.Parallel()
+	hour := time.Date(2025, time.June, 8, 12, 0, 0, 0, time.UTC)
+	now := hour.Add(7 * time.Minute)
+	since := now.Add(-24 * time.Hour)
+	samples := []*models.CodingProjectSample{
+		{SampledAt: since.Add(-time.Second), WorkingSessionCount: 9},
+		{SampledAt: since.Add(time.Minute), WorkingSessionCount: 1},
+		{SampledAt: hour, WorkingSessionCount: 4},
+		{SampledAt: now, WorkingSessionCount: 8},
+	}
+	items := []*TeamWorkItem{{}, {MergedAt: &since}, {MergedAt: pointerTo(now.Add(time.Second))}}
+	empty := activityOf(nil, items, now)
+	if !empty.ActivityStartsAt.Equal(hour.Add(-24*time.Hour)) || empty.ActivityStepMinutes != 30 || len(empty.MergedAts) != 0 || len(empty.MergedItems) != 0 {
+		t.Fatalf("empty day: %+v", empty)
+	}
+	for range 99 {
+		items = append(items, &TeamWorkItem{MergedAt: &hour})
+	}
+	items = append(items, &TeamWorkItem{MergedAt: &now, ItemTitle: "Move the gate", ItemLabel: "#12", ItemURL: "https://example.org/pull/12"})
+	activity := activityOf(samples, items, now)
+	counts := activity.WorkingSessionCounts
+	if len(counts) != 49 || counts[0] == nil || *counts[0] != 1 || counts[47] != nil || counts[48] == nil || *counts[48] != 6 {
+		t.Fatalf("first and current half hours, with a gap: %v", counts)
+	}
+	if len(activity.MergedAts) != 100 || len(activity.MergedItems) != 100 || !activity.MergedAts[98].Equal(hour) || !activity.MergedAts[99].Equal(now) {
+		t.Fatalf("coincident merges: %+v", activity)
+	}
+	if got := activity.MergedItems[0]; !got.MergedAt.Equal(now) || got.ItemLabel != "#12" || got.ItemTitle != "Move the gate" || got.ItemURL != "https://example.org/pull/12" {
+		t.Fatalf("latest change: %+v", got)
 	}
 }
 

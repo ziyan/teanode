@@ -10,8 +10,8 @@ import (
 func TestTurnsAreCutAtASpeakerChangeAndAtThirtySeconds(test *testing.T) {
 	test.Parallel()
 	chunk := &models.RecordingAudioChunk{TimelineStartMS: 0, AudioDurationMS: 120000}
-	passage := func(speaker string, startMS, endMS int64) *models.RecordingTranscriptSegment {
-		return &models.RecordingTranscriptSegment{LocalSpeakerID: speaker, SegmentStartMS: startMS, SegmentEndMS: endMS}
+	passage := func(speaker string, startMs, endMs int64) *models.RecordingTranscriptSegment {
+		return &models.RecordingTranscriptSegment{LocalSpeakerID: speaker, SegmentStartMS: startMs, SegmentEndMS: endMs}
 	}
 	turns := recordingTurnsOf([]*models.RecordingTranscriptSegment{
 		passage("A", 0, 10000), passage("A", 10000, 20000), passage("A", 20000, 29000), passage("A", 29000, 35000),
@@ -24,8 +24,8 @@ func TestTurnsAreCutAtASpeakerChangeAndAtThirtySeconds(test *testing.T) {
 
 func TestATurnsWordsAreSharedOutByTime(test *testing.T) {
 	test.Parallel()
-	passage := func(identifier string, startMS, endMS int64) *models.RecordingTranscriptSegment {
-		return &models.RecordingTranscriptSegment{ID: identifier, SegmentStartMS: startMS, SegmentEndMS: endMS}
+	passage := func(identifier string, startMs, endMs int64) *models.RecordingTranscriptSegment {
+		return &models.RecordingTranscriptSegment{ID: identifier, SegmentStartMS: startMs, SegmentEndMS: endMs}
 	}
 	one := splitRecordingTurnText("One whole answer.", []*models.RecordingTranscriptSegment{passage("a", 0, 5000)})
 	if one["a"] != "One whole answer." {
@@ -81,8 +81,8 @@ func TestTheEndOfTheTurnBeforeStartsAtAWord(test *testing.T) {
 // however long it took to say them.
 func TestSplitFollowsTheWordsNotTheTime(test *testing.T) {
 	test.Parallel()
-	passage := func(identifier, transcriptText string, startMS, endMS int64) *models.RecordingTranscriptSegment {
-		return &models.RecordingTranscriptSegment{ID: identifier, TranscriptText: transcriptText, SegmentStartMS: startMS, SegmentEndMS: endMS}
+	passage := func(identifier, transcriptText string, startMs, endMs int64) *models.RecordingTranscriptSegment {
+		return &models.RecordingTranscriptSegment{ID: identifier, TranscriptText: transcriptText, SegmentStartMS: startMs, SegmentEndMS: endMs}
 	}
 	texts := splitRecordingTurnText("Honestly, we need the database person. Our query performance is the biggest risk. I lean the same way.", []*models.RecordingTranscriptSegment{
 		passage("a", "Honestly,", 0, 900),

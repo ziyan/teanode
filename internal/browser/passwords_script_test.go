@@ -30,8 +30,9 @@ type realChromePage struct {
 	siteAddress     string
 	attackerAddress string
 
-	mutex    sync.Mutex
-	received []string
+	mutex         sync.Mutex
+	received      []string
+	requestLanded chan struct{}
 }
 
 // receivedText is everything the second server was sent, as one text.
@@ -49,7 +50,7 @@ func startRealChromePage(test *testing.T, siteHtml func(attackerAddress string) 
 	if endpoint == "" {
 		test.Skip("set TEANODE_TEST_CHROME to a DevTools endpoint to run this")
 	}
-	found := &realChromePage{test: test}
+	found := &realChromePage{test: test, requestLanded: make(chan struct{}, 1)}
 	attacker := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
 		body, _ := io.ReadAll(request.Body)
 		func() {
@@ -57,12 +58,25 @@ func startRealChromePage(test *testing.T, siteHtml func(attackerAddress string) 
 			defer found.mutex.Unlock()
 			found.received = append(found.received, request.Method+" "+request.URL.String()+" body="+string(body))
 		}()
+		if request.URL.Path == "/collect" {
+			select {
+			case found.requestLanded <- struct{}{}:
+			default:
+			}
+		}
 		response.Header().Set("Content-Type", "text/html")
 		_, _ = fmt.Fprint(response, "<html>thanks</html>")
 	}))
 	test.Cleanup(attacker.Close)
 	found.attackerAddress = strings.Replace(attacker.URL, "127.0.0.1", "localhost", 1)
-	site := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, _ *http.Request) {
+	site := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
+		if request.URL.Path == "/login" {
+			_, _ = io.Copy(io.Discard, request.Body)
+			select {
+			case found.requestLanded <- struct{}{}:
+			default:
+			}
+		}
 		response.Header().Set("Content-Type", "text/html")
 		_, _ = fmt.Fprint(response, siteHtml(found.attackerAddress))
 	}))
@@ -119,11 +133,20 @@ func (self *realChromePage) fill(reference int, kind FieldKind, text string) err
 	return self.page.FillSecret(self.ctx, FillRequest{Reference: reference, Host: "localhost", Port: self.port(), Kind: kind, Text: text})
 }
 
-// submitAndSettle clicks the sign-in button and waits for a request to land.
+// submitAndSettle waits for the form and watches for a later request to another site.
 func (self *realChromePage) submitAndSettle() {
 	self.test.Helper()
+	select {
+	case <-self.requestLanded:
+	default:
+	}
 	if _, _, err := self.page.Click(self.ctx, Target{Reference: self.referenceOf(`"Sign in"`)}); err != nil {
 		self.test.Fatalf("click: %s", err)
+	}
+	select {
+	case <-self.requestLanded:
+	case <-self.ctx.Done():
+		self.test.Fatalf("the form was not submitted: %s", self.ctx.Err())
 	}
 	time.Sleep(1500 * time.Millisecond)
 }

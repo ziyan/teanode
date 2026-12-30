@@ -25,7 +25,7 @@ import (
 
 // recording stores a prepared recording of the person's, as the upload endpoint
 // leaves one, and returns its id.
-func (self *chatWorld) recording(t *testing.T, owner *models.User, durationMS int64) string {
+func (self *chatWorld) recording(t *testing.T, owner *models.User, durationMs int64) string {
 	t.Helper()
 	var attachmentId string
 	dbtest.RunTransactionOn(t, self.database, func(tx db.Transaction) {
@@ -35,7 +35,7 @@ func (self *chatWorld) recording(t *testing.T, owner *models.User, durationMS in
 		}
 		attachment, err := tx.CreateAgentAttachment(&models.AgentAttachment{
 			AgentID: ownerAgent.ID, Name: voicemessage.FileName, ContentType: voicemessage.ContentType, Size: 16,
-			AudioDurationMS: durationMS, AudioWaveform: "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCUmJygpKissLS4v",
+			AudioDurationMS: durationMs, AudioWaveform: "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCUmJygpKissLS4v",
 		})
 		if err != nil {
 			t.Fatal(err)

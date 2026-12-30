@@ -6,6 +6,53 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.264.1] - 2026-12-30
+
+### Changed
+
+- Improved memory recall latency without changing results. (#1064)
+
+## [0.264.0] - 2026-12-30
+
+### Added
+
+- Phone apps show when a document search looked at only part of the matching passages. (#1062)
+
+## [0.263.21] - 2026-12-30
+
+### Changed
+
+- Project pages and Feed cards show working sessions and hourly merges on separate scales. Select an hour on the project page to see the changes merged then. (#1060)
+
+### Fixed
+
+- On iPhone at large text sizes, the progress change moves below the percentage so the time stays together. (#1060)
+
+## [0.263.20] - 2026-12-30
+
+### Fixed
+
+- Knowledge searches with common words no longer need to rank an unbounded set of passages. (#1061)
+
+## [0.263.19] - 2026-12-30
+
+### Fixed
+
+- Knowledge source actions choose the source that was named; server-created sources no longer fail when a name is already used. (#1058)
+- A long knowledge search stops with a plain suggestion instead of continuing indefinitely. (#1058)
+
+## [0.263.18] - 2026-12-30
+
+### Fixed
+
+- At accessibility text sizes on iPhone, resolved Feed cards and Mail rows could extend beyond the screen, and reactions could cover message text. (#1052)
+
+## [0.263.17] - 2026-12-30
+
+### Fixed
+
+- On iPhone, opening a conversation with long messages could leave the conversation blank. (#1050)
+
 ## [0.263.16] - 2026-12-30
 
 ### Fixed

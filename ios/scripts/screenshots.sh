@@ -57,7 +57,7 @@ wait_for_quiet_simulator() {
       return
     fi
     if [ $((SECONDS - started)) -ge 180 ]; then
-      echo "Simulator still busy after $((SECONDS - started)) s (one-minute load $load); warming app"
+      echo "Simulator still busy after $((SECONDS - started)) s (one-minute load $load)"
       return
     fi
     sleep 2
@@ -77,6 +77,7 @@ warm_simulator() {
     sleep 0.05
   done
   echo "Warm launch did not become ready after $((SECONDS - started)) s (last marker $revision)"
+  if [ "${1:-}" = required ]; then return 1; fi
 }
 
 shoot() {
@@ -108,7 +109,7 @@ capture_phone_screens() {
 settle() {
   local target=$1 previous="$RUNNER_TEMP/settle-previous.png" look revision
   # Even a single launch interval reached 132 seconds on a busy runner.
-  local deadline=$((SECONDS + 132)) blank_retry_started="" sheet_read_count=0 retry_reason="" assertion_status
+  local deadline=$((SECONDS + 132)) retry_started="" retry_reason="" assertion_status
   while [ "$SECONDS" -lt "$deadline" ]; do
     revision=""
     if [ -f "$ready" ]; then revision=$(<"$ready"); fi
@@ -130,34 +131,22 @@ settle() {
         if [ "$SECONDS" -ge "$deadline" ]; then break; fi
         if SCREENSHOT_CHECK_SECONDS=$((deadline - SECONDS)) build/assert-drawn-screenshot "$name" "$target"; then
           if [ "$(<"$ready")" != "$revision" ]; then break; fi
-          if [ -n "$blank_retry_started" ]; then
-            echo "Retried blank $name for $((SECONDS - blank_retry_started)) s before it drew"
-          elif [ "$sheet_read_count" -gt 0 ]; then
-            echo "Sheet marker appeared on the second read for $name"
+          if [ -n "$retry_started" ]; then
+            echo "Retried $name ($retry_reason) for $((SECONDS - retry_started)) s"
           fi
           return 0
         else
           assertion_status=$?
           case "$assertion_status" in
-            1)
-              retry_reason=blank
-              if [ -z "$blank_retry_started" ]; then
-                echo "Retrying $name (blank)"
-                blank_retry_started=$SECONDS
-                deadline=$((blank_retry_started + 30))
-              fi
-              ;;
-            *)
-              if [ "$assertion_status" = 3 ]; then
-                retry_reason="missing sheet"
-              else
-                retry_reason="marker unreadable"
-              fi
-              sheet_read_count=$((sheet_read_count + 1))
-              if [ "$sheet_read_count" -ge 2 ]; then break 2; fi
-              echo "Reading sheet marker once more for $name ($retry_reason)"
-              ;;
+            1) retry_reason=blank ;;
+            3) retry_reason="missing sheet or menu" ;;
+            *) retry_reason="marker unreadable" ;;
           esac
+          if [ -z "$retry_started" ]; then
+            echo "Retrying $name ($retry_reason)"
+            retry_started=$SECONDS
+            deadline=$((retry_started + 30))
+          fi
         fi
         break
       fi
@@ -165,22 +154,22 @@ settle() {
       cp "$target" "$previous"
     done
   done
-  if [ -n "$blank_retry_started" ]; then
-    echo "Blank frame persisted for $name after $((SECONDS - blank_retry_started)) s"
-  elif [ "$sheet_read_count" -gt 0 ]; then
-    echo "Sheet marker not confirmed for $name after $sheet_read_count reads"
-  else
-    echo "App did not settle for $name (first frame $has_frame, last marker $revision)"
-  fi
+  echo "App did not settle for $name (first frame $has_frame, last marker $revision, $retry_reason)"
   if ! "$simctl" io "$device" screenshot "$target" >/dev/null 2>&1; then
     echo "Screenshot missing for $name"
     exit 1
   fi
-  if ! SCREENSHOT_PIXELS_ONLY=1 build/assert-drawn-screenshot "$name" "$target"; then
-    echo "Screenshot missing or blank for $name"
-    exit 1
+  if build/assert-drawn-screenshot "$name" "$target"; then
+    note_unconfirmed "$name" "${retry_reason:-ready marker missing}"
+  else
+    case "$?" in
+      1|3)
+        echo "Screenshot failed its content check for $name"
+        exit 1
+        ;;
+      *) note_unconfirmed "$name" "marker unreadable" ;;
+    esac
   fi
-  note_unconfirmed "$name" "${retry_reason:-ready marker missing}"
 }
 
 capture() {

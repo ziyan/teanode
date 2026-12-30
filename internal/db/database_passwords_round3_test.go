@@ -156,7 +156,9 @@ func TestASaveThenAShareDoesNotDeadlockWithLeavingACircle(test *testing.T) {
 			close(saved)
 			// Ben starts leaving the circle now, and waits for this request.
 			<-leaving
-			time.Sleep(500 * time.Millisecond)
+			if !waitForLockWaiter(test, database) {
+				return fmt.Errorf("db: circle leave never waited for the save")
+			}
 			_, err = tx.SetPasswordItemShares(world.ada.ID, item.ID, []models.PasswordShareGrantee{{GranteeUserID: world.ben.ID}}, []*models.PasswordShareKey{passwordKeyFor(item, world.ben)}, true)
 			return err
 		})
