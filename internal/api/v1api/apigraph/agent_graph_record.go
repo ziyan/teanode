@@ -317,8 +317,8 @@ func (self *graph) ReadRecordMemoryLinks(ctx context.Context, arguments ReadReco
 // requireOwnRecord is the record a person names, found as theirs, or why
 // they cannot link it. Somebody else's record and one that does not exist
 // are refused alike.
-func (self *graph) requireOwnRecord(tx db.Transaction, found *models.Agent, recordKind models.AgentRecordKind, recordId string, detail models.AgentRecordDetail, startMS, endMS int64) error {
-	resolved, err := recordlink.ResolveRecord(tx, self.recordLinkReader(found), recordKind, recordId, detail, startMS, endMS)
+func (self *graph) requireOwnRecord(tx db.Transaction, found *models.Agent, recordKind models.AgentRecordKind, recordId string, detail models.AgentRecordDetail, startMs, endMs int64) error {
+	resolved, err := recordlink.ResolveRecord(tx, self.recordLinkReader(found), recordKind, recordId, detail, startMs, endMs)
 	if err != nil {
 		return err
 	}

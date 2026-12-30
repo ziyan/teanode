@@ -267,8 +267,8 @@ func (self *transaction) canProjectRecordingTextCorrection(correction *models.Re
 // segment of the same media whose interval overlaps (or equals) the passage's.
 const recordingTextCorrectionOverlapCondition = "(recording_transcript_segment_id = ? OR (recording_media_id = ? AND ((passage_start_ms < ? AND passage_end_ms > ?) OR (passage_start_ms = ? AND passage_end_ms = ?))))"
 
-func recordingTextCorrectionOverlapArguments(segmentId, recordingMediaId string, segmentStartMS, segmentEndMS int64) []any {
-	return []any{segmentId, recordingMediaId, segmentEndMS, segmentStartMS, segmentStartMS, segmentEndMS}
+func recordingTextCorrectionOverlapArguments(segmentId, recordingMediaId string, segmentStartMs, segmentEndMs int64) []any {
+	return []any{segmentId, recordingMediaId, segmentEndMs, segmentStartMs, segmentStartMs, segmentEndMs}
 }
 
 // supersedeRecordingGlossaryCorrections marks the glossary fixes on a passage,
@@ -277,20 +277,20 @@ func recordingTextCorrectionOverlapArguments(segmentId, recordingMediaId string,
 // words written next sort newer than they do. A removed glossary fix is also
 // what stops the pass from making the same fix again, unless isFolded says it
 // was removed only because a later fix of the passage took it in.
-func (self *transaction) supersedeRecordingGlossaryCorrections(recordingId, recordingMediaId, segmentId string, segmentStartMS, segmentEndMS int64, isFolded bool) error {
+func (self *transaction) supersedeRecordingGlossaryCorrections(recordingId, recordingMediaId, segmentId string, segmentStartMs, segmentEndMs int64, isFolded bool) error {
 	return self.tx.Model(&recordingTextCorrectionModel{}).
 		Where("recording_id = ? AND text_correction_origin = ? AND NOT is_removed AND (recording_transcript_segment_id = ? OR (recording_media_id = ? AND passage_start_ms = ? AND passage_end_ms = ?))",
-			recordingId, models.TextCorrectionOriginGlossary, segmentId, recordingMediaId, segmentStartMS, segmentEndMS).
+			recordingId, models.TextCorrectionOriginGlossary, segmentId, recordingMediaId, segmentStartMs, segmentEndMs).
 		Updates(map[string]any{"is_removed": true, "is_folded": isFolded}).Error
 }
 
 // hasRecordingPersonCorrection says whether the person has corrected this
 // passage, in this version or, by the same interval, in another.
-func (self *transaction) hasRecordingPersonCorrection(recordingId, recordingMediaId, segmentId string, segmentStartMS, segmentEndMS int64) (bool, error) {
+func (self *transaction) hasRecordingPersonCorrection(recordingId, recordingMediaId, segmentId string, segmentStartMs, segmentEndMs int64) (bool, error) {
 	var count int64
 	err := self.tx.Model(&recordingTextCorrectionModel{}).
 		Where("recording_id = ? AND text_correction_origin = ? AND NOT is_removed AND (recording_transcript_segment_id = ? OR (recording_media_id = ? AND passage_start_ms = ? AND passage_end_ms = ?))",
-			recordingId, models.TextCorrectionOriginPerson, segmentId, recordingMediaId, segmentStartMS, segmentEndMS).Count(&count).Error
+			recordingId, models.TextCorrectionOriginPerson, segmentId, recordingMediaId, segmentStartMs, segmentEndMs).Count(&count).Error
 	return count > 0, err
 }
 
@@ -301,11 +301,11 @@ func (self *transaction) hasRecordingPersonCorrection(recordingId, recordingMedi
 // so a rerun that reads the misheard words a little differently ("T node is"
 // after "T node") does not bring back what was undone. Removed because the
 // person rewrote the passage counts as undone too.
-func (self *transaction) isRecordingGlossaryCorrectionRejected(recordingId, recordingMediaId, segmentId string, segmentStartMS, segmentEndMS int64, glossaryTerm string) (bool, error) {
+func (self *transaction) isRecordingGlossaryCorrectionRejected(recordingId, recordingMediaId, segmentId string, segmentStartMs, segmentEndMs int64, glossaryTerm string) (bool, error) {
 	var count int64
 	err := self.tx.Model(&recordingTextCorrectionModel{}).
 		Where("recording_id = ? AND text_correction_origin = ? AND is_removed AND NOT is_folded AND LOWER(glossary_term) = LOWER(?) AND "+recordingTextCorrectionOverlapCondition,
-			append([]any{recordingId, models.TextCorrectionOriginGlossary, glossaryTerm}, recordingTextCorrectionOverlapArguments(segmentId, recordingMediaId, segmentStartMS, segmentEndMS)...)...).Count(&count).Error
+			append([]any{recordingId, models.TextCorrectionOriginGlossary, glossaryTerm}, recordingTextCorrectionOverlapArguments(segmentId, recordingMediaId, segmentStartMs, segmentEndMs)...)...).Count(&count).Error
 	return count > 0, err
 }
 

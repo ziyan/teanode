@@ -35,8 +35,8 @@ func TestNamingASpeakerDuringCaptureSurvivesProgressReports(test *testing.T) {
 			test.Fatal(err)
 		}
 		readGeneration = source.SourceGeneration
-		for _, durationMS := range []int64{4000, 8000, 12000} {
-			updated, err := transaction.UpdateRecordingCapture(fixture.userId, source.ID, readGeneration, models.RecordingCaptureActive, durationMS, nil)
+		for _, durationMs := range []int64{4000, 8000, 12000} {
+			updated, err := transaction.UpdateRecordingCapture(fixture.userId, source.ID, readGeneration, models.RecordingCaptureActive, durationMs, nil)
 			if err != nil {
 				test.Fatal("a progress report was refused", err)
 			}
@@ -139,9 +139,9 @@ func TestAHandoffIsOnlyForAPieceOfACaptureAndReplacesWhatTheSecondLookCovers(tes
 	// made in the middle of preparing, and it begins before the piece does.
 	handoffBlob := &models.RecordingBlob{ID: db.RecordingAudioFileID(captured.transcriptRun.ID, 1), BlobSizeBytes: 128, BlobSHA256: blob.BlobSHA256}
 	var handoffChunk *models.RecordingAudioChunk
-	for name, startMS := range map[string]int64{"at the piece's own start": 2000, "after the piece's start": 2500, "before the start of the timeline": -1} {
+	for name, startMs := range map[string]int64{"at the piece's own start": 2000, "after the piece's start": 2500, "before the start of the timeline": -1} {
 		err := captured.database.Transaction(func(transaction db.Transaction) error {
-			_, err := transaction.CreateRecordingAudioChunk(captured.userId, captured.transcriptRun.ID, captured.claim, &models.RecordingAudioChunk{ChunkIndex: 1, TimelineStartMS: startMS, AudioDurationMS: 1000}, handoffBlob, 4096)
+			_, err := transaction.CreateRecordingAudioChunk(captured.userId, captured.transcriptRun.ID, captured.claim, &models.RecordingAudioChunk{ChunkIndex: 1, TimelineStartMS: startMs, AudioDurationMS: 1000}, handoffBlob, 4096)
 			return err
 		})
 		if !errors.Is(err, db.ErrInvalidArguments) {

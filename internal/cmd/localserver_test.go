@@ -47,7 +47,7 @@ func TestLocalProfileMintsTokenFromStoredConfiguration(test *testing.T) {
 	}
 }
 
-func TestDkimShowReadsDomainsBeforeServerStarts(test *testing.T) {
+func TestDKIMShowReadsDomainsBeforeServerStarts(test *testing.T) {
 	database := localServerDatabase(test)
 	if err := database.SetSecret([]byte(strings.Repeat("s", 40))); err != nil {
 		test.Fatal(err)

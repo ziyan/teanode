@@ -656,14 +656,14 @@ func chatMessageWords(message *client.AgentMessage) string {
 	if !message.IsVoiceMessage {
 		return message.Content
 	}
-	var durationMS int64
+	var durationMs int64
 	for _, attachment := range message.Attachments {
 		if attachment.AudioDurationMS > 0 {
-			durationMS = attachment.AudioDurationMS
+			durationMs = attachment.AudioDurationMS
 			break
 		}
 	}
-	prefix := "(voice message " + models.VoiceMessageClock(durationMS) + ")"
+	prefix := "(voice message " + models.VoiceMessageClock(durationMs) + ")"
 	switch {
 	case message.TranscriptState == models.VoiceTranscriptDone && strings.TrimSpace(message.TranscriptText) != "":
 		return prefix + " " + strings.TrimSpace(message.TranscriptText)

@@ -38,7 +38,7 @@ type RecordingTranscriptOperation interface {
 	PublishRecordingTranscriptRun(userId, runId string, claim RecordingWorkerClaim, handoff *RecordingHandoffPublication) error
 	ListRecordingPieces(userId, recordingId string) ([]*RecordingPiece, error)
 	WakeRecordingTranscriptionJobs(userId, recordingId string, limit int) (int64, error)
-	UpdateRecordingTranscriptProgress(userId, runId string, claim RecordingWorkerClaim, processingState models.RecordingProcessingState, errorMessage string, derivedDurationMS int64) error
+	UpdateRecordingTranscriptProgress(userId, runId string, claim RecordingWorkerClaim, processingState models.RecordingProcessingState, errorMessage string, derivedDurationMs int64) error
 	CreateRecordingAudioChunk(userId, runId string, claim RecordingWorkerClaim, chunk *models.RecordingAudioChunk, blob *models.RecordingBlob, maximumAccountBytes int64) (*models.RecordingAudioChunk, error)
 	ListRecordingAudioChunks(userId, runId string) ([]*models.RecordingAudioChunk, error)
 	GetRecordingBlob(userId, blobId string) (*models.RecordingBlob, error)
@@ -83,8 +83,8 @@ func (self *transaction) ReadRecordingTranscriptTimelinePage(userId, recordingId
 		return nil, nil, 0, err
 	}
 	for _, runId := range runIds {
-		if cutoffMS, isCut := cutoffs[runId]; isCut {
-			query = query.Where("NOT (recording_transcript_run_id = ? AND segment_start_ms >= ?)", runId, cutoffMS)
+		if cutoffMs, isCut := cutoffs[runId]; isCut {
+			query = query.Where("NOT (recording_transcript_run_id = ? AND segment_start_ms >= ?)", runId, cutoffMs)
 		}
 	}
 	var segmentCount int64
@@ -395,7 +395,7 @@ func (self *transaction) lockRecordingWorker(userId, runId string, claim Recordi
 
 // recordingHandoffLongestMS bounds how far before a piece's own start its audio
 // may begin when it re-reads the end of the piece before it.
-const recordingHandoffLongestMS = 15000
+const recordingHandoffLongestMs = 15000
 
 // RecordingHandoffPublication says how a piece was stitched to the piece before
 // it: its audio was sent again from HandoffStartMS, through HandoffEndMS, as the
@@ -433,7 +433,7 @@ func (self *transaction) PublishRecordingTranscriptRun(userId, runId string, cla
 		if err != nil {
 			return err
 		}
-		if source.RecordingOrigin != models.RecordingOriginCapture || handoff.HandoffStartMS < 0 || handoff.HandoffStartMS >= media.TimelineStartMS || media.TimelineStartMS-handoff.HandoffStartMS > recordingHandoffLongestMS || handoff.HandoffEndMS <= media.TimelineStartMS {
+		if source.RecordingOrigin != models.RecordingOriginCapture || handoff.HandoffStartMS < 0 || handoff.HandoffStartMS >= media.TimelineStartMS || media.TimelineStartMS-handoff.HandoffStartMS > recordingHandoffLongestMs || handoff.HandoffEndMS <= media.TimelineStartMS {
 			return ErrInvalidArguments
 		}
 		var attempt recordingAttemptModel
@@ -556,7 +556,7 @@ func (self *transaction) WakeRecordingTranscriptionJobs(userId, recordingId stri
 	return dueCount, err
 }
 
-func (self *transaction) UpdateRecordingTranscriptProgress(userId, runId string, claim RecordingWorkerClaim, processingState models.RecordingProcessingState, errorMessage string, derivedDurationMS int64) error {
+func (self *transaction) UpdateRecordingTranscriptProgress(userId, runId string, claim RecordingWorkerClaim, processingState models.RecordingProcessingState, errorMessage string, derivedDurationMs int64) error {
 	transcriptRun, err := self.lockRecordingWorker(userId, runId, claim)
 	if err != nil {
 		return err
@@ -564,7 +564,7 @@ func (self *transaction) UpdateRecordingTranscriptProgress(userId, runId string,
 	if transcriptRun.RecordingProcessingState == models.RecordingProcessingComplete || transcriptRun.RecordingProcessingState == models.RecordingProcessingFailed || transcriptRun.RecordingProcessingState == models.RecordingProcessingCanceled {
 		return ErrAlreadyExists
 	}
-	if derivedDurationMS < transcriptRun.DerivedDurationMS || len(errorMessage) > 4096 {
+	if derivedDurationMs < transcriptRun.DerivedDurationMS || len(errorMessage) > 4096 {
 		return ErrInvalidArguments
 	}
 	switch processingState {
@@ -577,7 +577,7 @@ func (self *transaction) UpdateRecordingTranscriptProgress(userId, runId string,
 		if err := self.tx.Model(&recordingChunkModel{}).Where("recording_transcript_run_id = ?", runId).Count(&chunkCount).Error; err != nil {
 			return err
 		}
-		if chunkCount == 0 || derivedDurationMS <= 0 {
+		if chunkCount == 0 || derivedDurationMs <= 0 {
 			return ErrInvalidArguments
 		}
 		if err := self.tx.Model(&recordingChunkModel{}).Where("recording_transcript_run_id = ? AND NOT EXISTS (SELECT 1 FROM recording_transcription_attempt WHERE recording_transcription_attempt.recording_audio_chunk_id = recording_audio_chunk.id AND recording_attempt_state = ?)", runId, models.RecordingAttemptComplete).Count(&incompleteCount).Error; err != nil {
@@ -587,7 +587,7 @@ func (self *transaction) UpdateRecordingTranscriptProgress(userId, runId string,
 			return ErrInvalidArguments
 		}
 	}
-	updates := map[string]any{"recording_processing_state": processingState, "processing_error_message": errorMessage, "derived_duration_ms": derivedDurationMS, "updated_at": time.Now().UTC().Truncate(time.Microsecond)}
+	updates := map[string]any{"recording_processing_state": processingState, "processing_error_message": errorMessage, "derived_duration_ms": derivedDurationMs, "updated_at": time.Now().UTC().Truncate(time.Microsecond)}
 	if processingState == models.RecordingProcessingComplete {
 		updates["completed_at"] = time.Now().UTC().Truncate(time.Microsecond)
 	}
@@ -665,16 +665,16 @@ func (self *transaction) CreateRecordingAudioChunk(userId, runId string, claim R
 		if err != nil {
 			return nil, err
 		}
-		if source.RecordingOrigin != models.RecordingOriginCapture || len(chunks) == 0 || chunk.TimelineStartMS >= media.TimelineStartMS || media.TimelineStartMS-chunk.TimelineStartMS > recordingHandoffLongestMS || chunks[len(chunks)-1].TimelineStartMS < media.TimelineStartMS {
+		if source.RecordingOrigin != models.RecordingOriginCapture || len(chunks) == 0 || chunk.TimelineStartMS >= media.TimelineStartMS || media.TimelineStartMS-chunk.TimelineStartMS > recordingHandoffLongestMs || chunks[len(chunks)-1].TimelineStartMS < media.TimelineStartMS {
 			return nil, ErrInvalidArguments
 		}
 	} else {
-		expectedStartMS := media.TimelineStartMS
+		expectedStartMs := media.TimelineStartMS
 		if len(chunks) > 0 {
 			previousChunk := chunks[len(chunks)-1]
-			expectedStartMS = previousChunk.TimelineStartMS + previousChunk.AudioDurationMS
+			expectedStartMs = previousChunk.TimelineStartMS + previousChunk.AudioDurationMS
 		}
-		if chunk.TimelineStartMS != expectedStartMS {
+		if chunk.TimelineStartMS != expectedStartMs {
 			return nil, ErrInvalidArguments
 		}
 	}

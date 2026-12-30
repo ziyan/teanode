@@ -204,8 +204,8 @@ func TestAnUtteranceIsToldWhereItWasHeard(t *testing.T) {
 		told[2].UtteranceStartMS != 1200 || told[2].UtteranceEndMS != 3400 || told[3].UtteranceStartMS != 0 || told[3].UtteranceEndMS != 0 {
 		t.Fatalf("told %+v", told)
 	}
-	if len(order.startedMS) != 0 || len(order.stoppedMS) != 0 {
-		t.Fatalf("the times of released utterances are forgotten: %v %v", order.startedMS, order.stoppedMS)
+	if len(order.startedMs) != 0 || len(order.stoppedMs) != 0 {
+		t.Fatalf("the times of released utterances are forgotten: %v %v", order.startedMs, order.stoppedMs)
 	}
 }
 

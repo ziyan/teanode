@@ -64,7 +64,7 @@ func newContactFixtureOfOrigin(test *testing.T, recordingOrigin models.Recording
 
 // name confirms the passage as the name, optionally tied to a contact, and
 // returns the correction and the identity it is for.
-func (self *contactFixture) name(test *testing.T, confirmedName string, passageStartMS, passageEndMS int64, addressBookId, contactId string) (*models.RecordingSpeakerCorrection, error) {
+func (self *contactFixture) name(test *testing.T, confirmedName string, passageStartMs, passageEndMs int64, addressBookId, contactId string) (*models.RecordingSpeakerCorrection, error) {
 	test.Helper()
 	self.nextCorrectionIndex++
 	var corrected []*models.RecordingSpeakerCorrection
@@ -76,7 +76,7 @@ func (self *contactFixture) name(test *testing.T, confirmedName string, passageS
 		corrected, err = transaction.CorrectRecordingSpeaker(self.userId, db.RecordingSpeakerCorrectionInput{
 			RecordingID: source.ID, RecordingTranscriptionAttemptID: self.attemptId, LocalSpeakerID: "speaker-one",
 			ConfirmedName: confirmedName, ClientCorrectionID: "contact-naming-" + string(rune('a'+self.nextCorrectionIndex)),
-			PassageStartMS: passageStartMS, PassageEndMS: passageEndMS, ExpectedSourceGeneration: source.SourceGeneration,
+			PassageStartMS: passageStartMs, PassageEndMS: passageEndMs, ExpectedSourceGeneration: source.SourceGeneration,
 			ContactAddressBookID: addressBookId, ContactID: contactId,
 		})
 		return err

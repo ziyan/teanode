@@ -162,12 +162,12 @@ func TestAnswersThatAreNotOneEarlierLabelDoNotMerge(test *testing.T) {
 			return []fakeTranscriptionSegment{{SpeakerLabel: "A", StartMS: 100, EndMS: request.AudioDurationMS - 100, Text: "A voice."}}
 		}},
 		{description: "two labels", answer: func(unsent []string, request fakeTranscriptionRequest) []fakeTranscriptionSegment {
-			middleMS := request.AudioDurationMS / 2
-			return []fakeTranscriptionSegment{{SpeakerLabel: unsent[0], StartMS: 100, EndMS: middleMS, Text: "A voice."}, {SpeakerLabel: unsent[1], StartMS: middleMS, EndMS: request.AudioDurationMS - 100, Text: "Another."}}
+			middleMs := request.AudioDurationMS / 2
+			return []fakeTranscriptionSegment{{SpeakerLabel: unsent[0], StartMS: 100, EndMS: middleMs, Text: "A voice."}, {SpeakerLabel: unsent[1], StartMS: middleMs, EndMS: request.AudioDurationMS - 100, Text: "Another."}}
 		}},
 		{description: "one label and a letter", answer: func(unsent []string, request fakeTranscriptionRequest) []fakeTranscriptionSegment {
-			middleMS := request.AudioDurationMS / 2
-			return []fakeTranscriptionSegment{{SpeakerLabel: unsent[0], StartMS: 100, EndMS: middleMS, Text: "A voice."}, {SpeakerLabel: "A", StartMS: middleMS, EndMS: request.AudioDurationMS - 100, Text: "Another."}}
+			middleMs := request.AudioDurationMS / 2
+			return []fakeTranscriptionSegment{{SpeakerLabel: unsent[0], StartMS: 100, EndMS: middleMs, Text: "A voice."}, {SpeakerLabel: "A", StartMS: middleMs, EndMS: request.AudioDurationMS - 100, Text: "Another."}}
 		}},
 		{description: "no passages", answer: func(unsent []string, request fakeTranscriptionRequest) []fakeTranscriptionSegment { return nil }},
 		{description: "an error", status: 500},

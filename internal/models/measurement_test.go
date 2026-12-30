@@ -7,7 +7,7 @@ import "testing"
 func TestUsesUSUnits(t *testing.T) {
 	for _, scenario := range []struct {
 		measurementSystem, locale string
-		isUS                      bool
+		isUs                      bool
 	}{
 		{"metric", "en-US", false},
 		{"us", "ja-JP", true},
@@ -24,8 +24,8 @@ func TestUsesUSUnits(t *testing.T) {
 		{"", "", false},
 		{"", "not a locale", false},
 	} {
-		if got := UsesUSUnits(scenario.measurementSystem, scenario.locale); got != scenario.isUS {
-			t.Errorf("UsesUSUnits(%q, %q) = %v, expected %v", scenario.measurementSystem, scenario.locale, got, scenario.isUS)
+		if got := UsesUSUnits(scenario.measurementSystem, scenario.locale); got != scenario.isUs {
+			t.Errorf("UsesUSUnits(%q, %q) = %v, expected %v", scenario.measurementSystem, scenario.locale, got, scenario.isUs)
 		}
 	}
 }

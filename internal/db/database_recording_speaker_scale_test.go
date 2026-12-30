@@ -19,7 +19,7 @@ const (
 	// two slices, for the tests that are not about how long it takes.
 	scaleSlicedPieceCount      = 30
 	scalePassagesPerPiece      = 20
-	scalePieceDurationMS       = 20000
+	scalePieceDurationMs       = 20000
 	scaleSpeakerCallLimit      = 2 * time.Second
 	scaleTimelineFirstPageSize = 250
 )
@@ -50,7 +50,7 @@ func newScaleFixture(test *testing.T, pieceCount int) *scaleFixture {
 	dbtest.RunTransactionOn(test, fixture.database, func(transaction db.Transaction) {
 		for pieceIndex := 0; pieceIndex < pieceCount; pieceIndex++ {
 			var err error
-			chunks[pieceIndex], err = transaction.CreateRecordingAudioChunk(fixture.userId, fixture.transcriptRun.ID, fixture.claim, &models.RecordingAudioChunk{ChunkIndex: pieceIndex, TimelineStartMS: int64(2000 + pieceIndex*scalePieceDurationMS), AudioDurationMS: scalePieceDurationMS}, blobs[pieceIndex], 1<<30)
+			chunks[pieceIndex], err = transaction.CreateRecordingAudioChunk(fixture.userId, fixture.transcriptRun.ID, fixture.claim, &models.RecordingAudioChunk{ChunkIndex: pieceIndex, TimelineStartMS: int64(2000 + pieceIndex*scalePieceDurationMs), AudioDurationMS: scalePieceDurationMs}, blobs[pieceIndex], 1<<30)
 			if err != nil {
 				test.Fatal(err)
 			}
@@ -60,7 +60,7 @@ func newScaleFixture(test *testing.T, pieceCount int) *scaleFixture {
 				test.Fatal(err)
 			}
 		}
-		if err := transaction.UpdateRecordingTranscriptProgress(fixture.userId, fixture.transcriptRun.ID, fixture.claim, models.RecordingProcessingTranscribing, "", int64(pieceCount*scalePieceDurationMS)); err != nil {
+		if err := transaction.UpdateRecordingTranscriptProgress(fixture.userId, fixture.transcriptRun.ID, fixture.claim, models.RecordingProcessingTranscribing, "", int64(pieceCount*scalePieceDurationMs)); err != nil {
 			test.Fatal(err)
 		}
 	})
@@ -78,8 +78,8 @@ func newScaleFixture(test *testing.T, pieceCount int) *scaleFixture {
 			if passageIndex%2 == 1 {
 				localSpeakerId = otherLabel
 			}
-			startMS := int64(2000 + pieceIndex*scalePieceDurationMS + passageIndex*1000)
-			segments = append(segments, &models.RecordingTranscriptSegment{LocalSpeakerID: localSpeakerId, SegmentStartMS: startMS, SegmentEndMS: startMS + 1000, TranscriptText: fmt.Sprintf("Passage %d of piece %d.", passageIndex, pieceIndex)})
+			startMs := int64(2000 + pieceIndex*scalePieceDurationMs + passageIndex*1000)
+			segments = append(segments, &models.RecordingTranscriptSegment{LocalSpeakerID: localSpeakerId, SegmentStartMS: startMs, SegmentEndMS: startMs + 1000, TranscriptText: fmt.Sprintf("Passage %d of piece %d.", passageIndex, pieceIndex)})
 		}
 		if _, err := transaction.FinishRecordingTranscriptionAttempt(fixture.userId, attempt.ID, fixture.claim, &models.RecordingTranscriptionAttempt{RecordingAttemptState: models.RecordingAttemptComplete}, segments); err != nil {
 			test.Fatal(err)
@@ -97,7 +97,7 @@ func newScaleFixture(test *testing.T, pieceCount int) *scaleFixture {
 			scale.attemptIds = append(scale.attemptIds, attempt.ID)
 		}
 		scale.firstAttempt = &models.RecordingTranscriptionAttempt{ID: scale.attemptIds[0]}
-		if err := transaction.UpdateRecordingTranscriptProgress(fixture.userId, fixture.transcriptRun.ID, fixture.claim, models.RecordingProcessingComplete, "", int64(pieceCount*scalePieceDurationMS)); err != nil {
+		if err := transaction.UpdateRecordingTranscriptProgress(fixture.userId, fixture.transcriptRun.ID, fixture.claim, models.RecordingProcessingComplete, "", int64(pieceCount*scalePieceDurationMs)); err != nil {
 			test.Fatal(err)
 		}
 		var err error

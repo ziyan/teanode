@@ -80,9 +80,9 @@ func captureSchemaSnapshot(t *testing.T, schema graphql.Schema) schemaSnapshot {
 	t.Helper()
 	// The library exposes each named type once through __schema. Follow every
 	// wrapper far enough to include nested list and non-null combinations.
-	typeRef := "kind name"
+	typeReference := "kind name"
 	for range 8 {
-		typeRef = "kind name ofType { " + typeRef + " }"
+		typeReference = "kind name ofType { " + typeReference + " }"
 	}
 	query := fmt.Sprintf(`query SchemaSnapshot {
 		__schema {
@@ -106,7 +106,7 @@ func captureSchemaSnapshot(t *testing.T, schema graphql.Schema) schemaSnapshot {
 				args { name description defaultValue type { %s } }
 			}
 		}
-	}`, typeRef, typeRef, typeRef, typeRef)
+	}`, typeReference, typeReference, typeReference, typeReference)
 	result := graphql.Do(graphql.Params{Schema: schema, RequestString: query})
 	if len(result.Errors) != 0 {
 		t.Fatalf("cannot introspect the schema: %v", result.Errors)

@@ -124,12 +124,12 @@ func TestNoHandoffWhenTheLastPassageEndedBeforeTheCut(test *testing.T) {
 func TestNoHandoffAcrossAPauseOrFromALongPassage(test *testing.T) {
 	test.Parallel()
 	for name, scenario := range map[string]struct {
-		firstPieceMS int64
-		gapMS        int64
+		firstPieceMs int64
+		gapMs        int64
 		firstAnswer  fakeTranscriptionSegment
 	}{
-		"pause":        {firstPieceMS: 10000, gapMS: 5000, firstAnswer: fakeTranscriptionSegment{SpeakerLabel: "A", StartMS: 8000, EndMS: 10000, Text: "Cut off by a pause."}},
-		"long passage": {firstPieceMS: 30000, gapMS: 0, firstAnswer: fakeTranscriptionSegment{SpeakerLabel: "A", StartMS: 2000, EndMS: 30000, Text: "A very long turn."}},
+		"pause":        {firstPieceMs: 10000, gapMs: 5000, firstAnswer: fakeTranscriptionSegment{SpeakerLabel: "A", StartMS: 8000, EndMS: 10000, Text: "Cut off by a pause."}},
+		"long passage": {firstPieceMs: 30000, gapMs: 0, firstAnswer: fakeTranscriptionSegment{SpeakerLabel: "A", StartMS: 2000, EndMS: 30000, Text: "A very long turn."}},
 	} {
 		test.Run(name, func(test *testing.T) {
 			fixture := newLiveRecordingFixture(test)
@@ -139,8 +139,8 @@ func TestNoHandoffAcrossAPauseOrFromALongPassage(test *testing.T) {
 				}
 				return []fakeTranscriptionSegment{{SpeakerLabel: "A", StartMS: 1000, EndMS: 4000, Text: "Next sentence."}}
 			}
-			fixture.transcribe(fixture.addPiece(scenario.firstPieceMS, 0))
-			secondRun := fixture.transcribe(fixture.addPiece(10000, scenario.gapMS))
+			fixture.transcribe(fixture.addPiece(scenario.firstPieceMs, 0))
+			secondRun := fixture.transcribe(fixture.addPiece(10000, scenario.gapMs))
 			if secondRun.HandoffStartMS != nil || fixture.provider.requestAt(1).AudioDurationMS != 10000 {
 				test.Fatal("a piece was handed off where it should not have been", secondRun.HandoffStartMS)
 			}

@@ -2,7 +2,6 @@ package memoryjobs
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"sync"
 
@@ -10,6 +9,7 @@ import (
 	"github.com/ziyan/teanode/internal/llm"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/util/deferutil"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // DecidersAtOnce is how many decisions are in flight together.
@@ -80,7 +80,7 @@ func decideWorthOpening(ctx context.Context, decider llm.Decider, items []decide
 	gate := make(chan struct{}, DecidersAtOnce)
 	var waiting sync.WaitGroup
 	for index, item := range items {
-		verdicts[index] = verdict{id: item.id, err: errors.New("agent: the decision was not made")}
+		verdicts[index] = verdict{id: item.id, err: errorprefix.New("memoryjobs: the decision was not made")}
 		waiting.Add(1)
 		go func(index int, item decideItem) {
 			defer deferutil.Recover()

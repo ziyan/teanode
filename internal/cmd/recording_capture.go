@@ -89,11 +89,11 @@ func runRecordingRecord(ctx context.Context, command *cli.Command) error {
 	say("Recording. Press Ctrl-C to stop.")
 	recording, captureError := connection.CaptureRecording(ctx, pcm, client.RecordingCaptureOptions{
 		IsLiveTranscriptionWanted: !command.Bool("no-live"),
-		OnUtterance: func(transcriptText string, utteranceStartMS, _ int64) {
-			say("[%s] %s", recordingClock(utteranceStartMS), forTerminal(strings.TrimSpace(transcriptText)))
+		OnUtterance: func(transcriptText string, utteranceStartMs, _ int64) {
+			say("[%s] %s", recordingClock(utteranceStartMs), forTerminal(strings.TrimSpace(transcriptText)))
 		},
-		OnPieceUploaded: func(pieceIndex int, timelineStartMS, durationMS int64) {
-			say("Uploaded piece %d (%s to %s).", pieceIndex+1, recordingClock(timelineStartMS), recordingClock(timelineStartMS+durationMS))
+		OnPieceUploaded: func(pieceIndex int, timelineStartMs, durationMs int64) {
+			say("Uploaded piece %d (%s to %s).", pieceIndex+1, recordingClock(timelineStartMs), recordingClock(timelineStartMs+durationMs))
 		},
 		OnProblem: func(problemText string) { say("%s", problemText) },
 	})
@@ -113,8 +113,8 @@ func runRecordingRecord(ctx context.Context, command *cli.Command) error {
 }
 
 // recordingClock is a timeline position as minutes and seconds.
-func recordingClock(timelineMS int64) string {
-	seconds := max(timelineMS, 0) / 1000
+func recordingClock(timelineMs int64) string {
+	seconds := max(timelineMs, 0) / 1000
 	if seconds >= 3600 {
 		return fmt.Sprintf("%d:%02d:%02d", seconds/3600, seconds/60%60, seconds%60)
 	}

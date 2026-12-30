@@ -32,31 +32,31 @@ const VoiceMessageWaveformLevelCount = 48
 
 // VoiceMessageSeconds is the length of a recording in whole seconds, rounded
 // to the nearest and never below one for a recording that has any length.
-func VoiceMessageSeconds(durationMS int64) int64 {
-	if durationMS <= 0 {
+func VoiceMessageSeconds(durationMs int64) int64 {
+	if durationMs <= 0 {
 		return 0
 	}
-	return max(1, (durationMS+500)/1000)
+	return max(1, (durationMs+500)/1000)
 }
 
 // VoiceMessageClock is the length of a recording as a clock, "0:12".
-func VoiceMessageClock(durationMS int64) string {
-	seconds := VoiceMessageSeconds(durationMS)
+func VoiceMessageClock(durationMs int64) string {
+	seconds := VoiceMessageSeconds(durationMs)
 	return fmt.Sprintf("%d:%02d", seconds/60, seconds%60)
 }
 
 // voiceMessageWords is what a model reads in place of a recording: its length
 // and its words, or the plain fact that there are none.
-func voiceMessageWords(durationMS int64, transcriptState, transcriptText string) string {
+func voiceMessageWords(durationMs int64, transcriptState, transcriptText string) string {
 	transcriptText = strings.TrimSpace(transcriptText)
 	if transcriptState != VoiceTranscriptDone || transcriptText == "" {
-		return fmt.Sprintf("[voice message, %s, no transcript]", VoiceMessageClock(durationMS))
+		return fmt.Sprintf("[voice message, %s, no transcript]", VoiceMessageClock(durationMs))
 	}
-	return fmt.Sprintf("[voice message, %s] %s", VoiceMessageClock(durationMS), transcriptText)
+	return fmt.Sprintf("[voice message, %s] %s", VoiceMessageClock(durationMs), transcriptText)
 }
 
 // voiceMessageDurationMS is the length of the recording a message carries.
-func voiceMessageDurationMS(attachments []AgentAttachment) int64 {
+func voiceMessageDurationMs(attachments []AgentAttachment) int64 {
 	for _, attachment := range attachments {
 		if attachment.AudioDurationMS > 0 {
 			return attachment.AudioDurationMS
@@ -71,7 +71,7 @@ func (self *ChatMessage) VoiceMessageDurationMS() int64 {
 	if self == nil || !self.IsVoiceMessage {
 		return 0
 	}
-	return voiceMessageDurationMS(self.Attachments)
+	return voiceMessageDurationMs(self.Attachments)
 }
 
 // WordsForReading is what a model or a quote shows for the message: its
@@ -87,7 +87,7 @@ func (self *ChatMessage) WordsForReading() string {
 	if !self.IsVoiceMessage {
 		return self.Body
 	}
-	return voiceMessageWords(voiceMessageDurationMS(self.Attachments), self.TranscriptState, self.TranscriptText)
+	return voiceMessageWords(voiceMessageDurationMs(self.Attachments), self.TranscriptState, self.TranscriptText)
 }
 
 // VoiceMessageDurationMS is the length of the recording the message carries,
@@ -96,7 +96,7 @@ func (self *AgentMessage) VoiceMessageDurationMS() int64 {
 	if self == nil || !self.IsVoiceMessage {
 		return 0
 	}
-	return voiceMessageDurationMS(self.Attachments)
+	return voiceMessageDurationMs(self.Attachments)
 }
 
 // WordsForReading is what a model reads for the message: its content, or for
@@ -111,5 +111,5 @@ func (self *AgentMessage) WordsForReading() string {
 	if !self.IsVoiceMessage {
 		return self.Content
 	}
-	return voiceMessageWords(voiceMessageDurationMS(self.Attachments), self.TranscriptState, self.TranscriptText)
+	return voiceMessageWords(voiceMessageDurationMs(self.Attachments), self.TranscriptState, self.TranscriptText)
 }
