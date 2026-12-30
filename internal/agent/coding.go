@@ -310,7 +310,14 @@ func (self *Agent) CodingPromptRecall(ctx context.Context, found *models.Agent, 
 	isWanted := func(pagePath string) bool {
 		return !shown[pagePath] && (isInScope == nil || isInScope(pagePath))
 	}
-	pages, err := self.recallForQuestion(ctx, found, owner, prompt, nil, nil, isWanted)
+	run := &AskRun{
+		ctx:             ctx,
+		agent:           self,
+		settings:        &AskSettings{Agent: found, Owner: owner, Message: prompt},
+		promptMemories:  map[string]bool{},
+		isInRecallScope: isWanted,
+	}
+	pages, err := run.recalledPages(ctx, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -321,7 +328,7 @@ func (self *Agent) CodingPromptRecall(ctx context.Context, found *models.Agent, 
 		result.Pages = append(result.Pages, page)
 		result.ShownPaths = append(result.ShownPaths, page.Path)
 	}
-	result.Lessons = self.codingLessons(ctx, found, owner, prompt, request.ShownPaths)
+	result.Lessons = run.codingLessons(ctx, request.ShownPaths)
 	result.ShownPaths = append(result.ShownPaths, pathsOfLessons(result.Lessons)...)
 	result.Text = renderCodingRecall(result)
 	return result, nil
@@ -753,11 +760,9 @@ func codingScope(tx db.Transaction, agentId string, projects []*models.AgentNode
 
 // codingLessons is the lessons a question recalls that are close to it,
 // less those on pages already shown.
-func (self *Agent) codingLessons(ctx context.Context, found *models.Agent, owner *models.User, question string, shownPaths []string) []string {
-	run := &AskRun{agent: self, settings: &AskSettings{Agent: found, Owner: owner, Message: question}, promptMemories: map[string]bool{}}
-	run.ctx = ctx
+func (self *AskRun) codingLessons(ctx context.Context, shownPaths []string) []string {
 	lessons := []string{}
-	for _, line := range run.lessonLinesAbove(ctx, question, codingLessonFloor) {
+	for _, line := range self.lessonLinesAbove(ctx, self.settings.Message, codingLessonFloor) {
 		if !slices.Contains(shownPaths, lessonPathOf(line)) {
 			lessons = append(lessons, line)
 		}

@@ -570,8 +570,9 @@ type AskRun struct {
 	// embedding is an HTTP call to another service made before the model
 	// has said anything. Under its own lock because a round's tools run
 	// together.
-	meaningsMutex sync.Mutex
-	meanings      map[string]*meaning
+	meaningsMutex   sync.Mutex
+	meanings        map[string]*meaning
+	pendingMeanings map[string]*pendingMeaning
 
 	// browser is the turn's headless browser, once it opened one.
 	browser *browserRunner

@@ -1028,14 +1028,14 @@ type RecalledPage struct {
 // changed importance and decay as it ran would be measuring its own last
 // pass.
 func (self *Agent) RecallForQuestion(ctx context.Context, found *models.Agent, owner *models.User, question string) ([]*RecalledPage, error) {
-	return self.recallForQuestion(ctx, found, owner, question, nil, nil, nil)
+	return self.recallForQuestion(ctx, found, owner, question, nil, nil)
 }
 
 // RecallForQuestionPlanned is RecallForQuestion following a retrieval plan,
 // as a live turn follows its depth judgement's, without asking any model
 // for one.
 func (self *Agent) RecallForQuestionPlanned(ctx context.Context, found *models.Agent, owner *models.User, question string, plan *RetrievalPlan) ([]*RecalledPage, error) {
-	return self.recallForQuestion(ctx, found, owner, question, plan, nil, nil)
+	return self.recallForQuestion(ctx, found, owner, question, plan, nil)
 }
 
 // scopedRecallCandidates is how many rows each search offers when recall
@@ -1051,10 +1051,7 @@ func (self *AskRun) recallCandidateCount() int {
 	return recallCandidates
 }
 
-// recallForQuestion is RecallForQuestion, recording why into the
-// explanation where one is given, and kept to the pages isInScope
-// accepts where it is set.
-func (self *Agent) recallForQuestion(ctx context.Context, found *models.Agent, owner *models.User, question string, plan *RetrievalPlan, explanation *RecallExplanation, isInScope func(path string) bool) ([]*RecalledPage, error) {
+func (self *Agent) recallForQuestion(ctx context.Context, found *models.Agent, owner *models.User, question string, plan *RetrievalPlan, explanation *RecallExplanation) ([]*RecalledPage, error) {
 	if self == nil || found == nil || owner == nil {
 		return nil, ErrUnavailable
 	}
@@ -1063,13 +1060,16 @@ func (self *Agent) recallForQuestion(ctx context.Context, found *models.Agent, o
 		return []*RecalledPage{}, nil
 	}
 	run := &AskRun{
-		agent:           self,
-		settings:        &AskSettings{Agent: found, Owner: owner, Message: words},
-		promptMemories:  map[string]bool{},
-		explanation:     explanation,
-		isInRecallScope: isInScope,
+		agent:          self,
+		settings:       &AskSettings{Agent: found, Owner: owner, Message: words},
+		promptMemories: map[string]bool{},
+		explanation:    explanation,
+		ctx:            ctx,
 	}
-	run.ctx = ctx
+	return run.recalledPages(ctx, plan)
+}
+
+func (self *AskRun) recalledPages(ctx context.Context, plan *RetrievalPlan) ([]*RecalledPage, error) {
 	// The index a turn would have carried, built and thrown away.
 	//
 	// Only the record of which pages went into it is wanted: recall skips
@@ -1086,13 +1086,13 @@ func (self *Agent) recallForQuestion(ctx context.Context, found *models.Agent, o
 	//
 	// A scoped recall is for a reader with no index in front of it (a
 	// coding tool's session), so it carries every page's opening.
-	if isInScope == nil {
-		_ = run.carryIndex(ctx, indexTokens)
+	if self.isInRecallScope == nil {
+		_ = self.carryIndex(ctx, indexTokens)
 	}
-	nodes, facts, sections := run.retrieveFromGraph(ctx, words, plan)
+	nodes, facts, sections := self.retrieveFromGraph(ctx, self.settings.Message, plan)
 	var blocks []*recalledBlock
-	if err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
-		blocks, err = run.chooseRecalled(tx, nodes, facts, sections)
+	if err := self.agent.settings.Database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
+		blocks, err = self.chooseRecalled(tx, nodes, facts, sections)
 		return err
 	}); err != nil {
 		return nil, err

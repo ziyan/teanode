@@ -7,6 +7,7 @@ import (
 	"github.com/ziyan/teanode/internal/llm"
 	"github.com/ziyan/teanode/internal/memoryjobs"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/deferutil"
 )
 
 // embedderFor is the embedding model as this deployment has it, the width
@@ -47,7 +48,7 @@ func (self *Agent) meaningOf(ctx context.Context, agentId, kind, text string) *m
 		return nil
 	}
 	vectors, modelName, ok := self.embed(ctx, agentId, kind, []string{text})
-	if !ok {
+	if !ok || len(vectors[0]) == 0 {
 		return nil
 	}
 	return &meaning{ModelName: modelName, Vector: vectors[0]}
@@ -84,44 +85,74 @@ func (self *Agent) embedOrError(ctx context.Context, agentId, kind string, texts
 	return vectors, modelName, nil
 }
 
-// meaningOfQuestion is some words as a vector, worked out at most once a
-// turn.
-//
-// The two halves of recall ask the graph and the documents the same
-// question, and a turn embedded it once for each: two calls to another
-// service, before the model had been asked anything, for one question.
-// The answer is kept by the words it came from, so a tool searching for
-// the same thing later in the turn is free as well. The kind the call is
-// booked under is whoever asked first, which is what the usage rows say.
-func (self *AskRun) meaningOfQuestion(ctx context.Context, kind, words string) *meaning {
-	text := cutRunes(strings.TrimSpace(words), graphEmbedCharacters)
-	if text == "" {
-		return nil
-	}
-	remembered, asked := self.rememberedMeaning(text)
-	if asked {
-		// Including a nil: a deployment with no embedder, or a call that
-		// failed, is not worth asking again this turn.
-		return remembered
-	}
-	found := self.agent.meaningOf(ctx, self.settings.Agent.ID, kind, text)
-	self.meaningsMutex.Lock()
-	defer self.meaningsMutex.Unlock()
-	if self.meanings == nil {
-		self.meanings = make(map[string]*meaning, turnMeaningsKept)
-	}
-	if len(self.meanings) < turnMeaningsKept {
-		self.meanings[text] = found
-	}
-	return found
+type pendingMeaning struct {
+	ready chan struct{}
+	found *meaning
 }
 
-// rememberedMeaning is what this turn already got for some words.
-func (self *AskRun) rememberedMeaning(text string) (*meaning, bool) {
+func (self *pendingMeaning) wait(ctx context.Context) *meaning {
+	if self.ready == nil {
+		return self.found
+	}
+	select {
+	case <-ctx.Done():
+		return nil
+	case <-self.ready:
+		return self.found
+	}
+}
+
+// The knowledge search may time out while the graph still needs the same vector.
+func (self *AskRun) meaningOfQuestion(ctx context.Context, kind, words string) *meaning {
+	text := cutRunes(strings.TrimSpace(words), graphEmbedCharacters)
+	if text == "" || ctx.Err() != nil {
+		return nil
+	}
+	pending, start := self.reserveMeaning(text)
+	if start {
+		runContext := self.ctx
+		if runContext == nil {
+			runContext = context.WithoutCancel(ctx)
+		}
+		self.agent.waitGroup.Add(1)
+		go func() {
+			defer self.agent.waitGroup.Done()
+			defer self.finishMeaning(text, pending)
+			defer deferutil.Recover()
+			pending.found = self.agent.meaningOf(runContext, self.settings.Agent.ID, kind, text)
+		}()
+	}
+	return pending.wait(ctx)
+}
+
+func (self *AskRun) reserveMeaning(text string) (*pendingMeaning, bool) {
 	self.meaningsMutex.Lock()
 	defer self.meaningsMutex.Unlock()
-	remembered, asked := self.meanings[text]
-	return remembered, asked
+	if found := self.meanings[text]; found != nil {
+		return &pendingMeaning{found: found}, false
+	}
+	if pending := self.pendingMeanings[text]; pending != nil {
+		return pending, false
+	}
+	if self.pendingMeanings == nil {
+		self.pendingMeanings = make(map[string]*pendingMeaning)
+	}
+	pending := &pendingMeaning{ready: make(chan struct{})}
+	self.pendingMeanings[text] = pending
+	return pending, true
+}
+
+func (self *AskRun) finishMeaning(text string, pending *pendingMeaning) {
+	self.meaningsMutex.Lock()
+	defer self.meaningsMutex.Unlock()
+	delete(self.pendingMeanings, text)
+	if pending.found != nil && len(self.meanings) < turnMeaningsKept {
+		if self.meanings == nil {
+			self.meanings = make(map[string]*meaning, turnMeaningsKept)
+		}
+		self.meanings[text] = pending.found
+	}
+	close(pending.ready)
 }
 
 // factText is what is embedded of a fact: the sentence and the page it is
