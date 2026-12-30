@@ -6,6 +6,12 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.264.4] - 2026-12-30
+
+### Changed
+
+- Find relevant memories faster in long questions by giving informative words priority. (#1067)
+
 ## [0.264.3] - 2026-12-30
 
 ### Changed
