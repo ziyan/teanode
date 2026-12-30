@@ -1061,7 +1061,7 @@ categories and transfer detection.
 
 A finance transaction's spending category is the person's, from their own
 list, and is assigned in order: the person, a spending rule, the provider
-category mapping (`internal/finance/spending_categories.go`: Plaid's
+category mapping (`internal/models/finance/spending_categories.go`: Plaid's
 categories and merchant category codes), then the categorize model. The
 categorize model is `agent.models.categorize`: a decision model such as Jev
 answers one decision per transaction, kept when its confidence is at least

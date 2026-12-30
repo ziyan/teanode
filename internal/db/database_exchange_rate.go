@@ -8,8 +8,8 @@ import (
 	"github.com/lib/pq"
 	"gorm.io/gorm/clause"
 
-	"github.com/ziyan/teanode/internal/finance"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/models/finance"
 )
 
 // ExchangeRateOperation is the stored euro reference rates, server-wide:

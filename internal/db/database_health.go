@@ -10,9 +10,9 @@ import (
 
 	"gorm.io/gorm/clause"
 
-	"github.com/ziyan/teanode/internal/health"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/util/errorprefix"
+	"github.com/ziyan/teanode/internal/util/health"
 )
 
 // HealthOperation is a person's Apple Health data: the readings their phone

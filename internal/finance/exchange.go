@@ -10,11 +10,9 @@ import (
 	"net/http"
 	"strings"
 	"time"
-)
 
-// EuroCurrencyCode is the currency the ECB's rates are quoted against. It
-// has no row of its own: its rate is one, always.
-const EuroCurrencyCode = "EUR"
+	financemodel "github.com/ziyan/teanode/internal/models/finance"
+)
 
 // ExchangeRateSpan is which of the ECB's files to fetch.
 type ExchangeRateSpan string
@@ -173,35 +171,6 @@ func isCurrencyCode(text string) bool {
 	return true
 }
 
-// ErrNoExchangeRate is a currency with no rate: the ECB does not publish
-// it (most currencies, and every cryptocurrency), or not for the day
-// asked. An amount in it is reported unconverted rather than guessed.
-type ErrNoExchangeRate struct {
-	CurrencyCode string
-}
-
-func (self *ErrNoExchangeRate) Error() string {
-	return "finance: no exchange rate for " + self.CurrencyCode
-}
-
-// CrossRate is what one unit of the from currency buys in the to currency,
-// given what one euro buys in each: the ratio of the two, written with
-// RateDecimalPlaces places, halves rounded away from zero.
-func CrossRate(fromEuroRate, toEuroRate string) (string, error) {
-	fromValue, err := parseDecimal(fromEuroRate)
-	if err != nil {
-		return "", err
-	}
-	toValue, err := parseDecimal(toEuroRate)
-	if err != nil {
-		return "", err
-	}
-	if fromValue.Sign() <= 0 || toValue.Sign() <= 0 {
-		return "", errors.New("finance: an exchange rate must be positive")
-	}
-	return formatDecimal(new(big.Rat).Quo(toValue, fromValue), RateDecimalPlaces), nil
-}
-
 // CrossRateFromEuroRates is CrossRate between two currencies by code, from
 // one day's euro rates by currency code. The euro needs no entry.
 func CrossRateFromEuroRates(fromCurrencyCode, toCurrencyCode string, euroRateByCurrencyCode map[string]string) (string, error) {
@@ -213,7 +182,7 @@ func CrossRateFromEuroRates(fromCurrencyCode, toCurrencyCode string, euroRateByC
 	if err != nil {
 		return "", err
 	}
-	return CrossRate(fromEuroRate, toEuroRate)
+	return financemodel.CrossRate(fromEuroRate, toEuroRate)
 }
 
 func euroRateOf(currencyCode string, euroRateByCurrencyCode map[string]string) (string, error) {
@@ -242,5 +211,5 @@ func ConvertAmount(amount, rate string) (string, error) {
 	if rateValue.Sign() <= 0 {
 		return "", errors.New("finance: an exchange rate must be positive")
 	}
-	return formatDecimal(new(big.Rat).Mul(amountValue, rateValue), AmountDecimalPlaces), nil
+	return financemodel.FormatDecimal(new(big.Rat).Mul(amountValue, rateValue), AmountDecimalPlaces), nil
 }

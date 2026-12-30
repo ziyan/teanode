@@ -7,8 +7,8 @@ import (
 	"time"
 
 	"github.com/ziyan/teanode/internal/db"
-	"github.com/ziyan/teanode/internal/health"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/health"
 )
 
 // The kinds a journal day links to besides the original eight. They are

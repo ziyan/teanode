@@ -16,8 +16,6 @@ package calendar
 
 import (
 	"bytes"
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"sort"
@@ -25,6 +23,8 @@ import (
 	"time"
 
 	"github.com/emersion/go-ical"
+
+	"github.com/ziyan/teanode/internal/models/calendarfile"
 )
 
 // MaximumObject is how large one event may be. An event is text and a few
@@ -245,12 +245,12 @@ func Parse(data []byte) (*Parsed, error) {
 	if status, err := event.Status(); err == nil {
 		parsed.Status = strings.ToUpper(string(status))
 	}
-	if marked := event.Props.Get(BusyOnlyProperty); marked != nil {
+	if marked := event.Props.Get(calendarfile.BusyOnlyProperty); marked != nil {
 		parsed.IsBusyOnly = strings.EqualFold(strings.TrimSpace(marked.Value), "TRUE")
 	}
 	if class, err := event.Props.Text(ical.PropClass); err == nil {
 		parsed.Class = strings.ToUpper(strings.TrimSpace(class))
-		parsed.IsPrivate = IsPrivateClass(parsed.Class)
+		parsed.IsPrivate = calendarfile.IsPrivateClass(parsed.Class)
 	}
 	if transparency, err := event.Props.Text(ical.PropTransparency); err == nil {
 		parsed.Transparent = strings.EqualFold(strings.TrimSpace(transparency), "TRANSPARENT")
@@ -551,10 +551,7 @@ const maximumSteps = 10 * MaximumOccurrences
 const maximumLength = 14 * 24 * time.Hour
 
 // ETag names a version of an event.
-func ETag(data []byte) string {
-	sum := sha256.Sum256(data)
-	return hex.EncodeToString(sum[:16])
-}
+func ETag(data []byte) string { return calendarfile.ETag(data) }
 
 // firstEvent is the VEVENT a file is about.
 //

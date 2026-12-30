@@ -30,13 +30,13 @@ COPY --from=dashboard /src/internal/frontend/static ./internal/frontend/static
 RUN CGO_ENABLED=0 go generate -mod=vendor ./internal/util/commentparse \
  && CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build -mod=vendor \
     -ldflags "-s -w -extldflags \"-static\" \
-      -X github.com/ziyan/teanode/internal/version.version=${VERSION} \
-      -X github.com/ziyan/teanode/internal/version.commit=${COMMIT}" \
+      -X github.com/ziyan/teanode/internal/util/buildinfo.version=${VERSION} \
+      -X github.com/ziyan/teanode/internal/util/buildinfo.commit=${COMMIT}" \
     -o /teanode-server ./cmd/teanode-server \
  && CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build -mod=vendor \
     -ldflags "-s -w -extldflags \"-static\" \
-      -X github.com/ziyan/teanode/internal/version.version=${VERSION} \
-      -X github.com/ziyan/teanode/internal/version.commit=${COMMIT}" \
+      -X github.com/ziyan/teanode/internal/util/buildinfo.version=${VERSION} \
+      -X github.com/ziyan/teanode/internal/util/buildinfo.commit=${COMMIT}" \
     -o /teanode ./cmd/teanode
 
 # poppler reads the text out of an uploaded PDF and renders a scanned one

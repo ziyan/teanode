@@ -17,6 +17,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // Executor runs what a type says: a command on the computer the source
@@ -148,7 +150,7 @@ func isBusy(err error) bool {
 		return status.code == 429 || status.code == 502 || status.code == 503 || status.code == 504
 	}
 	// A request the network dropped on the way.
-	return err != nil && busyAnswer.MatchString(err.Error())
+	return err != nil && busyAnswer.MatchString(errorprefix.ForPerson(err))
 }
 
 // Record is one record, in the shape the records reader files.
@@ -391,13 +393,13 @@ func (self *Runner) walk(ctx context.Context, listing Listing, scope Scope, add 
 	visited := map[string]bool{}
 	for len(queue) > 0 {
 		if len(visited) >= walkLimit {
-			return fmt.Errorf("the walk passed %d places and stopped; a tree that large wants a narrower start", walkLimit)
+			return errorprefix.Errorf("sources: the walk passed %d places and stopped; a tree that large wants a narrower start", walkLimit)
 		}
 		folder := queue[0]
 		queue = queue[1:]
 		identity := text(folder["id"])
 		if identity == "" {
-			return fmt.Errorf("the walk came to a place with no id, so it cannot tell it from the others")
+			return errorprefix.Errorf("sources: the walk came to a place with no id, so it cannot tell it from the others")
 		}
 		if visited[identity] {
 			continue
@@ -561,7 +563,7 @@ func (self *Runner) eachOf(each any, scope Scope) ([]any, error) {
 		}
 		return asList(values), nil
 	}
-	return nil, fmt.Errorf("each is a list or a path to one")
+	return nil, errorprefix.Errorf("sources: each is a list or a path to one")
 }
 
 // readOnce is one reading of one member of a container, with one each.
@@ -589,7 +591,7 @@ func (self *Runner) readOnce(ctx context.Context, container Container, readingIn
 			return nil, err
 		}
 		if since, ok = asTime(first); !ok {
-			return nil, fmt.Errorf("the reading starts from %q, which is not a time", first)
+			return nil, errorprefix.Errorf("sources: the reading starts from %q, which is not a time", first)
 		}
 	}
 	passScope := scope.with("pass", map[string]any{"since": since})
@@ -1063,7 +1065,7 @@ func (self *Runner) attachments(ctx context.Context, container Container, readin
 					err = writeFile(written, printed)
 				}
 				if err == nil && !tookWritten(written) {
-					err = fmt.Errorf("%s wrote nothing", words[0])
+					err = errorprefix.Errorf("sources: %s wrote nothing", words[0])
 				}
 				if err == nil {
 					err = os.Rename(written, path)
@@ -1238,7 +1240,7 @@ func (self *Runner) fetchItems(ctx context.Context, command []string, request *R
 	previous := ""
 	for page := 0; ; page++ {
 		if page >= pagesLimit {
-			return nil, fmt.Errorf("the listing passed %d pages and stopped", pagesLimit)
+			return nil, errorprefix.Errorf("sources: the listing passed %d pages and stopped", pagesLimit)
 		}
 		output, err := self.call(ctx, command, request, paging, token, scope)
 		// A tool that ignores where it was asked to start answers the
@@ -1247,7 +1249,7 @@ func (self *Runner) fetchItems(ctx context.Context, command []string, request *R
 		if err == nil && page > 0 {
 			sum := sha256.Sum256(output)
 			if hex.EncodeToString(sum[:]) == previous {
-				return nil, fmt.Errorf("the tool answered the same page again when asked for the next one, so it cannot be paged")
+				return nil, errorprefix.Errorf("sources: the tool answered the same page again when asked for the next one, so it cannot be paged")
 			}
 		}
 		if err == nil {
@@ -1265,7 +1267,7 @@ func (self *Runner) fetchItems(ctx context.Context, command []string, request *R
 			return nil, err
 		}
 		if strict && result.isItemsMissing {
-			return nil, fmt.Errorf("the answer has nothing at %q, so it is not a listing this type understands: %s", shape.Items, abbreviated(output))
+			return nil, errorprefix.Errorf("sources: the answer has nothing at %q, so it is not a listing this type understands: %s", shape.Items, abbreviated(output))
 		}
 		for _, item := range result.items {
 			all = append(all, fetchedItem{item: item, response: result.response})
@@ -1279,7 +1281,7 @@ func (self *Runner) fetchItems(ctx context.Context, command []string, request *R
 			}
 		case "limit":
 			if paging.Size > 0 && len(result.items) >= paging.Size {
-				return nil, fmt.Errorf("the answer came back full (%d), so it may have been cut; read a smaller window", paging.Size)
+				return nil, errorprefix.Errorf("sources: the answer came back full (%d), so it may have been cut; read a smaller window", paging.Size)
 			}
 			return all, nil
 		case "link":
@@ -1349,7 +1351,7 @@ func (self *Runner) call(ctx context.Context, command []string, request *Request
 		// A wait that would outlast the page is not waited: the reading
 		// stops, says it is unfinished, and the next pass asks again.
 		if !self.Deadline.IsZero() && self.now().Add(retryPauses[attempt]).After(self.Deadline) {
-			return nil, fmt.Errorf("%w: %s", ErrUnfinished, err)
+			return nil, fmt.Errorf("%w: %s", ErrUnfinished, errorprefix.ForPerson(err))
 		}
 		self.sleep(retryPauses[attempt])
 	}
@@ -1374,7 +1376,7 @@ func (self *Runner) callOnce(ctx context.Context, command []string, request *Req
 				return nil, err
 			}
 			if next.Scheme != first.Scheme || next.Host != first.Host {
-				return nil, fmt.Errorf("the answer gave its next page on %s, not %s, so it is not followed", next.Host, first.Host)
+				return nil, errorprefix.Errorf("sources: the answer gave its next page on %s, not %s, so it is not followed", next.Host, first.Host)
 			}
 			prepared.URL = next.String()
 		} else if token != "" {
@@ -1435,7 +1437,7 @@ func (self *Runner) words(command []string, scope Scope) ([]string, error) {
 		words = append(words, rendered)
 	}
 	if len(words) == 0 {
-		return nil, fmt.Errorf("the command came to nothing")
+		return nil, errorprefix.Errorf("sources: the command came to nothing")
 	}
 	return words, nil
 }
@@ -1463,7 +1465,7 @@ func (self *Runner) prepare(request *Request, scope Scope) (*PreparedRequest, er
 	}
 	profile, ok := self.Type.AuthenticationProfiles[request.Auth]
 	if !ok {
-		return nil, fmt.Errorf("there is no authentication profile %q", request.Auth)
+		return nil, errorprefix.Errorf("sources: there is no authentication profile %q", request.Auth)
 	}
 	fill := func(template string) (string, error) { return self.render(template, scope) }
 	switch profile.Type {
@@ -1514,7 +1516,7 @@ func parseDuration(text string) (time.Duration, error) {
 	if days, isDays := strings.CutSuffix(strings.TrimSpace(text), "d"); isDays {
 		count, err := strconv.Atoi(days)
 		if err != nil {
-			return 0, fmt.Errorf("%q is not a length of time", text)
+			return 0, errorprefix.Errorf("sources: %q is not a length of time", text)
 		}
 		return time.Duration(count) * 24 * time.Hour, nil
 	}
@@ -1533,7 +1535,7 @@ func (self *Runner) loadSince() (map[string]any, error) {
 		return nil, err
 	}
 	if err := json.Unmarshal(content, &state); err != nil {
-		return nil, fmt.Errorf("the state of what was last read is not readable: %w", err)
+		return nil, errorprefix.Errorf("sources: the state of what was last read is not readable: %w", err)
 	}
 	return state, nil
 }

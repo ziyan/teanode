@@ -185,6 +185,13 @@ server is deployed and looked at, since a move breaks what no test covers.
     `recordingPCMBytesPerMS`, which waits for the unit rule. The other two
     names added after the inventory are corrected here.
 - [ ] Milestone 3.
+  - [x] `internal/imports_test.go` checks the allowed imports, rejects new
+    exceptions and reports obsolete ones.
+  - [x] Step 1. Move build information, Health types and periods, and calendar
+    redaction into packages shared with `db`.
+  - [x] Step 1. The database shares finance records, errors, calculations
+    and provider rules through `internal/models/finance`. It now imports only
+    models, utilities and its migrations within the project.
 - [ ] Milestone 4.
 - [ ] Milestone 5.
 

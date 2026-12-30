@@ -33,8 +33,8 @@ GOPACKAGES ?= ./cmd/... ./internal/...
 VERSION ?= $(shell git describe --tags 2>/dev/null || echo 0.1.0)
 COMMIT ?= $(shell git describe --match=NeVeRmAtCh --always --abbrev=40 --dirty)
 LDFLAGS := -s -w -extldflags "-static" \
-	-X github.com/ziyan/teanode/internal/version.version=$(VERSION) \
-	-X github.com/ziyan/teanode/internal/version.commit=$(COMMIT)
+	-X github.com/ziyan/teanode/internal/util/buildinfo.version=$(VERSION) \
+	-X github.com/ziyan/teanode/internal/util/buildinfo.commit=$(COMMIT)
 
 # Hidden directories are excluded wholesale rather than one at a time: .git
 # was already, and a git worktree left under .claude has its own vendor
@@ -109,6 +109,7 @@ check-error-text-clean: ## Keep error text clean at package output boundaries
 		echo "$$output" | grep -q 'error becomes text without errorprefix.ForPerson'
 	@$(GO) run scripts/audit-error-text.go -check-clean ./internal/api/v1api/apigraph ./internal/finance ./internal/agent/tools/finance ./internal/photo
 	@$(GO) run scripts/audit-error-text.go -check-clean ./internal/agent
+	@$(GO) run scripts/audit-error-text.go -check-clean ./internal/sources
 
 # The naming, receiver and error-prefix conventions this project writes down,
 # checked mechanically. Configured by .gogolint.yaml.

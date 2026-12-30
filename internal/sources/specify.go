@@ -2,10 +2,10 @@ package sources
 
 import (
 	"encoding/json"
-	"fmt"
 	"strings"
 
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // Specify makes a source one of this type: its settings checked, and its
@@ -81,15 +81,15 @@ func (self *Type) Specify(source *models.AgentKnowledgeSource, values map[string
 		specification.Start, specification.Allow, specification.Depth = text("start"), list("allow"), number("depth")
 	case "":
 		if !self.RunsOn(RunsComputer) {
-			return fmt.Errorf("%s runs only on the server, which does not read source types yet", self.Name)
+			return errorprefix.Errorf("sources: %s runs only on the server, which does not read source types yet", self.Name)
 		}
 		source.Kind = models.SourceComputer
 		specification.Format, specification.Path = models.FormatTyped, ""
 		if strings.TrimSpace(specification.Computer) == "" {
-			return fmt.Errorf("%s runs on a computer; say which", self.Name)
+			return errorprefix.Errorf("sources: %s runs on a computer; say which", self.Name)
 		}
 	default:
-		return fmt.Errorf("%s names the reader %q, which this server does not have", self.Name, self.Reader)
+		return errorprefix.Errorf("sources: %s names the reader %q, which this server does not have", self.Name, self.Reader)
 	}
 	return nil
 }
@@ -105,7 +105,7 @@ func DecodeSettings(raw json.RawMessage) (map[string]any, error) {
 	decoder := json.NewDecoder(strings.NewReader(trimmed))
 	decoder.UseNumber()
 	if err := decoder.Decode(&values); err != nil {
-		return nil, fmt.Errorf("settings are a JSON object: %w", err)
+		return nil, errorprefix.Errorf("sources: settings are a JSON object: %w", err)
 	}
 	return values, nil
 }

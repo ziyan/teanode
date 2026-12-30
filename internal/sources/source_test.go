@@ -6,7 +6,24 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
+
+func TestSourceErrorsKeepTheirDisplayText(t *testing.T) {
+	for _, testCase := range []struct {
+		content string
+		want    string
+	}{
+		{"---\nname: Bad\ndescription: example\n---\n", `sources: Bad: the name "Bad" is not lowercase letters, digits and hyphens`},
+		{"not a source type", "sources: the file does not begin with a --- header"},
+	} {
+		_, err := Parse([]byte(testCase.content))
+		if err == nil || errorprefix.ForPerson(err) != testCase.want {
+			t.Errorf("source error: got %v, want %q", err, testCase.want)
+		}
+	}
+}
 
 // Every type in the registry parses and passes the checks, so a type
 // that is published is one TeaNode can install.

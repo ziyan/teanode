@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"github.com/ziyan/teanode/internal/models"
-	"github.com/ziyan/teanode/internal/version"
+	"github.com/ziyan/teanode/internal/util/buildinfo"
 )
 
 // The history of a page.
@@ -80,7 +80,7 @@ func (self *transaction) RecordAgentRevision(revision *models.AgentRevision) (*m
 	created := *revision
 	created.ID = newId()
 	created.Revision = numbers[0]
-	created.Version = version.Version()
+	created.Version = buildinfo.Version()
 	created.CreatedAt = time.Now().Truncate(time.Microsecond)
 	row := &agentRevisionModel{
 		ID: created.ID, AgentID: created.AgentID, NodeID: created.NodeID,
