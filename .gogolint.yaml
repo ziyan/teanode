@@ -91,6 +91,8 @@ errorPrefix:
     - internal/cmd/
     # This test proves an older unmarked wrapper keeps its visible prefix.
     - internal/util/errorprefix/errorprefix_test.go
+    # This test keeps an older server's GraphQL error text verbatim.
+    - internal/client/agent_team_test.go
 
 packageLog:
   # It makes a package that logs nothing declare a logger.

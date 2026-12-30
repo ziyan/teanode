@@ -460,12 +460,18 @@ func (self *AskRun) searchGraph(ctx context.Context, words string, limit int) *g
 	agentId := self.settings.Agent.ID
 
 	found := &graphSearch{}
-	if err := self.agent.settings.Database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
-		found.wordNodes, found.wordFacts, err = tx.SearchAgentGraph(agentId, words, limit)
-		return err
-	}); err != nil {
-		log.Warningf("cannot search the graph of %q: %s", self.settings.Owner.Username, err)
-	}
+	var wordSearch sync.WaitGroup
+	wordSearch.Add(1)
+	go func() {
+		defer wordSearch.Done()
+		defer deferutil.Recover()
+		if err := self.agent.settings.Database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
+			found.wordNodes, found.wordFacts, err = tx.SearchAgentGraph(agentId, words, limit)
+			return err
+		}); err != nil {
+			log.Warningf("cannot search the graph of %q: %s", self.settings.Owner.Username, err)
+		}
+	}()
 	// A turn goes on with whatever it has: the words found what they
 	// found, and half a search is better than none in front of somebody
 	// waiting. Rehearsal is the caller that cannot do this; see
@@ -478,6 +484,7 @@ func (self *AskRun) searchGraph(ctx context.Context, words string, limit int) *g
 		log.Warningf("cannot rank the graph of %q by meaning: %s", self.settings.Owner.Username, err)
 	}
 	found.sectionNodes, found.sections = self.pagesOfNearestSections(ctx, question, limit)
+	wordSearch.Wait()
 	found.nodes = fuseNodes(limit, found.meaningNodes, found.wordNodes, found.sectionNodes)
 	found.facts = fuseFacts(limit, found.meaningFacts, found.wordFacts)
 	return found
