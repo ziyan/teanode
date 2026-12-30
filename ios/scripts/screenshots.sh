@@ -1,10 +1,20 @@
 # Sourced by the iOS workflow. Keep the phone list in feature order but
 # change the simulator's appearance and text size only once per group.
 simctl=$(xcrun --find simctl)
-shot_index=0
 shown_appearance="" shown_size=""
 phone_screens=()
 unconfirmed_screens=()
+
+screen_selected() {
+  grep -Fxq -- "$1" "$SCREENSHOT_LIST"
+}
+
+screen_known() {
+  if ! grep -Fxq -- "$1" "$SCREENSHOT_CATALOG"; then
+    echo "Screenshot $1 has no catalog entry."
+    exit 1
+  fi
+}
 
 note_unconfirmed() {
   local screen=$1 reason=$2 index
@@ -26,6 +36,16 @@ check_unconfirmed_screens() {
   if [ "${#unconfirmed_screens[@]}" -le 3 ]; then return 0; fi
   printf '::error::%s screenshots not confirmed: %s\n' "${#unconfirmed_screens[@]}" "${unconfirmed_screens[*]}"
   return 1
+}
+
+check_selected_screens() {
+  local screen
+  while IFS= read -r screen; do
+    if [ ! -s "screenshots/$screen.png" ]; then
+      echo "Selected screenshot $screen is missing."
+      return 1
+    fi
+  done < "$SCREENSHOT_LIST"
 }
 
 wait_for_quiet_simulator() {
@@ -60,12 +80,16 @@ warm_simulator() {
 }
 
 shoot() {
-  local index=$shot_index row
-  shot_index=$((shot_index + 1))
-  if [ $((index % SHARD_COUNT)) = "$SHARD" ]; then
-    printf -v row '%s\t' "$@"
-    phone_screens+=("$row")
-  fi
+  local row
+  screen_known "$1"
+  if ! screen_selected "$1"; then return; fi
+  printf -v row '%s\t' "$@"
+  phone_screens+=("$row")
+}
+
+capture_selected() {
+  screen_known "$1"
+  if screen_selected "$1"; then capture "$@"; fi
 }
 
 capture_phone_screens() {
