@@ -1477,18 +1477,62 @@ func (self *transaction) SearchAgentGraphFrom(agentId, query string, offset, lim
 	var nodeIds []string
 	var factIds []string
 	if err := self.withoutJit(func() error {
-		if err := self.tx.Raw(
-			`SELECT "id" FROM "agent_node"
-			 WHERE "agent_id" = ? AND "search" @@ `+AnyWord+`
-			 ORDER BY ts_rank("search", `+AnyWord+`) DESC, "importance" DESC, "id" ASC LIMIT ? OFFSET ?`,
-			agentId, query, query, limit, offset).Scan(&nodeIds).Error; err != nil {
+		nodeWords, err := self.graphKeptWords("agent_node", agentId, query)
+		if err != nil {
 			return err
+		}
+		if nodeWords != "" {
+			hasMatches, err := self.graphKeptWordsMatch("agent_node", agentId, nodeWords)
+			if err != nil {
+				return err
+			}
+			if !hasMatches {
+				nodeWords = ""
+			}
+		}
+		if nodeWords == "" {
+			err = self.tx.Raw(
+				`SELECT "id" FROM "agent_node"
+				 WHERE "agent_id" = ? AND "search" @@ `+AnyWord+`
+				 ORDER BY ts_rank("search", `+AnyWord+`) DESC, "importance" DESC, "id" ASC LIMIT ? OFFSET ?`,
+				agentId, query, query, limit, offset).Scan(&nodeIds).Error
+		} else {
+			err = self.tx.Raw(
+				`SELECT "id" FROM "agent_node"
+				 WHERE "agent_id" = ? AND "search" @@ ?::tsquery
+				 ORDER BY ts_rank("search", ?::tsquery) DESC,
+				 ts_rank("search", `+AnyWord+`) DESC, "importance" DESC, "id" ASC LIMIT ? OFFSET ?`,
+				agentId, nodeWords, nodeWords, query, limit, offset).Scan(&nodeIds).Error
+		}
+		if err != nil {
+			return err
+		}
+		factWords, err := self.graphKeptWords("agent_fact", agentId, query)
+		if err != nil {
+			return err
+		}
+		if factWords != "" {
+			hasMatches, err := self.graphKeptWordsMatch("agent_fact", agentId, factWords)
+			if err != nil {
+				return err
+			}
+			if !hasMatches {
+				factWords = ""
+			}
+		}
+		if factWords == "" {
+			return self.tx.Raw(
+				`SELECT "id" FROM "agent_fact"
+				 WHERE "agent_id" = ? AND NOT "dormant" AND "superseded_by" IS NULL AND "search" @@ `+AnyWord+`
+				 ORDER BY ts_rank("search", `+AnyWord+`) DESC, "modified_at" DESC, "id" ASC LIMIT ? OFFSET ?`,
+				agentId, query, query, limit, offset).Scan(&factIds).Error
 		}
 		return self.tx.Raw(
 			`SELECT "id" FROM "agent_fact"
-			 WHERE "agent_id" = ? AND NOT "dormant" AND "superseded_by" IS NULL AND "search" @@ `+AnyWord+`
-			 ORDER BY ts_rank("search", `+AnyWord+`) DESC, "modified_at" DESC, "id" ASC LIMIT ? OFFSET ?`,
-			agentId, query, query, limit, offset).Scan(&factIds).Error
+			 WHERE "agent_id" = ? AND NOT "dormant" AND "superseded_by" IS NULL AND "search" @@ ?::tsquery
+			 ORDER BY ts_rank("search", ?::tsquery) DESC,
+			 ts_rank("search", `+AnyWord+`) DESC, "modified_at" DESC, "id" ASC LIMIT ? OFFSET ?`,
+			agentId, factWords, factWords, query, limit, offset).Scan(&factIds).Error
 	}); err != nil {
 		return nil, nil, err
 	}
