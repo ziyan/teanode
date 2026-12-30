@@ -111,7 +111,7 @@ func TestPasswordsForgedAccessRecordReachesNobody(test *testing.T) {
 			otherKey, _ := passwords.NewKey()
 			access["recordVersion"] = 99
 			forged, _ := passwords.SignAccess(otherKey, "item", passwords.ItemKindLogin, &passwords.PasswordAccess{IsUsableByAgent: true}, 98)
-			access["recordMac"] = base64.StdEncoding.EncodeToString(forged.RecordMac)
+			access["recordMac"] = base64.StdEncoding.EncodeToString(forged.RecordMAC)
 			return access
 		},
 		"grantee added to a signed record": func(access map[string]any) map[string]any {
@@ -446,7 +446,7 @@ func TestPasswordsRemembersTheHighestRecordVersion(test *testing.T) {
 		test.Fatalf("after add: %+v", got)
 	}
 	fake.mustRun(testToken, "", "share", "example.com", "ben")
-	if got := remembered(); got.HighestRecordVersion != 2 || !slices.Equal(got.SealedForUserIDs, []string{"user-ben"}) || got.HighestRecordMac == "" {
+	if got := remembered(); got.HighestRecordVersion != 2 || !slices.Equal(got.SealedForUserIDs, []string{"user-ben"}) || got.HighestRecordMAC == "" {
 		test.Fatalf("after share: %+v", got)
 	}
 	fake.mustRun(testToken, "", "agent", "on", "example.com", "--force")

@@ -130,7 +130,7 @@ func FolderOfKind(view *MailboxView, kind models.MailboxFolderKind) *models.Mail
 	return nil
 }
 
-func FolderById(views []*MailboxView, folderId string) (*MailboxView, *models.MailboxFolder) {
+func FolderByID(views []*MailboxView, folderId string) (*MailboxView, *models.MailboxFolder) {
 	for _, view := range views {
 		for _, folder := range view.Folders {
 			if folder.ID == folderId {
@@ -345,7 +345,7 @@ func MailboxOfItemOrThread(ctx context.Context, operations tools.Operations, vie
 		return nil, nil, err
 	}
 	for _, entry := range thread.Items {
-		if view, _ := FolderById(views, entry.FolderID); view != nil {
+		if view, _ := FolderByID(views, entry.FolderID); view != nil {
 			return view, thread, nil
 		}
 	}

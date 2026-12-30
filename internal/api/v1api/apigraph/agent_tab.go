@@ -208,16 +208,16 @@ func (self *graph) tabView(response http.ResponseWriter, request *http.Request) 
 			return
 		}
 		var message struct {
-			Type     string          `json:"type"`
-			Protocol int             `json:"protocol"`
-			Token    string          `json:"token"`
-			ID       int64           `json:"id"`
-			Title    string          `json:"title"`
-			URL      string          `json:"url"`
-			HasTab   *bool           `json:"hasTab"`
-			OK       bool            `json:"ok"`
-			Data     json.RawMessage `json:"data"`
-			Error    string          `json:"error"`
+			Type         string          `json:"type"`
+			Protocol     int             `json:"protocol"`
+			Token        string          `json:"token"`
+			ID           int64           `json:"id"`
+			Title        string          `json:"title"`
+			URL          string          `json:"url"`
+			HasTab       *bool           `json:"hasTab"`
+			IsSuccessful bool            `json:"ok"`
+			Data         json.RawMessage `json:"data"`
+			Error        string          `json:"error"`
 			// What protocol 4 adds: the tabs with an update, and a
 			// picture of a streamed tab with the page's size.
 			Tabs *[]extensionTabListing `json:"tabs"`
@@ -326,7 +326,7 @@ func (self *graph) tabView(response http.ResponseWriter, request *http.Request) 
 			_ = socket.Send(pong)
 		case "result":
 			if attached {
-				worker.TabAnswered(found.ID, socket, message.ID, message.OK, message.Data, message.Error)
+				worker.TabAnswered(found.ID, socket, message.ID, message.IsSuccessful, message.Data, message.Error)
 			}
 		case "bye":
 			return

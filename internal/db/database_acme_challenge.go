@@ -8,31 +8,31 @@ import (
 )
 
 // AcmeChallengeOperation is the challenges a certificate authority is about to check (acme_challenge).
-type AcmeChallengeOperation interface {
+type ACMEChallengeOperation interface {
 	// PutAcmeChallenge stores the answer to a challenge, replacing one under
 	// the same key, so that whichever instance the certificate authority's
 	// check reaches can give it. The challengeKey is the token for http-01
 	// and the lower case domain name for tls-alpn-01. Answers that expired
 	// before now are removed on the way, so that one that is never cleaned
 	// up (an instance that stopped mid-order) does not stay.
-	PutAcmeChallenge(challengeKey, challengeKind, keyAuthorization string, expiresAt, now time.Time) error
+	PutACMEChallenge(challengeKey, challengeKind, keyAuthorization string, expiresAt, now time.Time) error
 
 	// DeleteAcmeChallenge removes the answer to a challenge. Not an error
 	// when there is none.
-	DeleteAcmeChallenge(challengeKey string) error
+	DeleteACMEChallenge(challengeKey string) error
 
 	// FindAcmeChallenge returns the key authorization stored for a challenge
 	// of that kind that has not expired at now. ErrNotFound when there is
 	// none.
-	FindAcmeChallenge(challengeKey, challengeKind string, now time.Time) (string, error)
+	FindACMEChallenge(challengeKey, challengeKind string, now time.Time) (string, error)
 
 	// ListAcmeChallenges is every challenge that has not expired at now, by
 	// kind and key: usually none, and never more than an order has names.
-	ListAcmeChallenges(now time.Time) (map[AcmeChallengeKey]string, error)
+	ListACMEChallenges(now time.Time) (map[ACMEChallengeKey]string, error)
 }
 
 // AcmeChallengeKey names one challenge: its kind and its key.
-type AcmeChallengeKey struct {
+type ACMEChallengeKey struct {
 	ChallengeKind string
 	ChallengeKey  string
 }
@@ -48,7 +48,7 @@ type acmeChallengeModel struct {
 
 func (acmeChallengeModel) TableName() string { return "acme_challenge" }
 
-func (self *transaction) PutAcmeChallenge(challengeKey, challengeKind, keyAuthorization string, expiresAt, now time.Time) error {
+func (self *transaction) PutACMEChallenge(challengeKey, challengeKind, keyAuthorization string, expiresAt, now time.Time) error {
 	if err := self.tx.Where(`"expires_at" < ?`, now).Delete(&acmeChallengeModel{}).Error; err != nil {
 		return err
 	}
@@ -58,11 +58,11 @@ func (self *transaction) PutAcmeChallenge(challengeKey, challengeKind, keyAuthor
 		challengeKey, challengeKind, keyAuthorization, expiresAt).Error
 }
 
-func (self *transaction) DeleteAcmeChallenge(challengeKey string) error {
+func (self *transaction) DeleteACMEChallenge(challengeKey string) error {
 	return self.tx.Where(`"challenge_key" = ?`, challengeKey).Delete(&acmeChallengeModel{}).Error
 }
 
-func (self *transaction) FindAcmeChallenge(challengeKey, challengeKind string, now time.Time) (string, error) {
+func (self *transaction) FindACMEChallenge(challengeKey, challengeKind string, now time.Time) (string, error) {
 	var model acmeChallengeModel
 	err := self.tx.Where(`"challenge_key" = ? AND "challenge_kind" = ? AND "expires_at" > ?`, challengeKey, challengeKind, now).First(&model).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -74,14 +74,14 @@ func (self *transaction) FindAcmeChallenge(challengeKey, challengeKind string, n
 	return model.KeyAuthorization, nil
 }
 
-func (self *transaction) ListAcmeChallenges(now time.Time) (map[AcmeChallengeKey]string, error) {
+func (self *transaction) ListACMEChallenges(now time.Time) (map[ACMEChallengeKey]string, error) {
 	var models []acmeChallengeModel
 	if err := self.tx.Where(`"expires_at" > ?`, now).Find(&models).Error; err != nil {
 		return nil, err
 	}
-	challenges := make(map[AcmeChallengeKey]string, len(models))
+	challenges := make(map[ACMEChallengeKey]string, len(models))
 	for _, model := range models {
-		challenges[AcmeChallengeKey{ChallengeKind: model.ChallengeKind, ChallengeKey: model.ChallengeKey}] = model.KeyAuthorization
+		challenges[ACMEChallengeKey{ChallengeKind: model.ChallengeKind, ChallengeKey: model.ChallengeKey}] = model.KeyAuthorization
 	}
 	return challenges, nil
 }

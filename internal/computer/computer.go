@@ -156,15 +156,15 @@ type message struct {
 	Home     string `json:"home,omitempty"`
 	// Description is optional, and a server that predates it ignores it,
 	// so it needs no new protocol version.
-	Description string          `json:"description,omitempty"`
-	Reason      string          `json:"reason,omitempty"`
-	Username    string          `json:"username,omitempty"`
-	ID          int64           `json:"id,omitempty"`
-	Action      string          `json:"action,omitempty"`
-	Arguments   json.RawMessage `json:"args,omitempty"`
-	OK          bool            `json:"ok,omitempty"`
-	Data        json.RawMessage `json:"data,omitempty"`
-	Error       string          `json:"error,omitempty"`
+	Description  string          `json:"description,omitempty"`
+	Reason       string          `json:"reason,omitempty"`
+	Username     string          `json:"username,omitempty"`
+	ID           int64           `json:"id,omitempty"`
+	Action       string          `json:"action,omitempty"`
+	Arguments    json.RawMessage `json:"args,omitempty"`
+	IsSuccessful bool            `json:"ok,omitempty"`
+	Data         json.RawMessage `json:"data,omitempty"`
+	Error        string          `json:"error,omitempty"`
 
 	// A session says what it did without being asked, so these carry no
 	// request number: the session's own identifier is what names it.
@@ -335,7 +335,7 @@ func Serve(ctx context.Context, connection Connection, options *Options) error {
 				// other request is.
 				if strings.HasPrefix(request.Action, "background_") || isQuietHerdrAction[request.Action] {
 					data, err := handleSafely(requestContext, options, request.Action, request.Arguments, held, background, output, ended)
-					answer := message{Type: "result", ID: request.ID, OK: err == nil, Data: data}
+					answer := message{Type: "result", ID: request.ID, IsSuccessful: err == nil, Data: data}
 					if err != nil {
 						answer.Error = errorprefix.ForPerson(err)
 					}
@@ -346,7 +346,7 @@ func Serve(ctx context.Context, connection Connection, options *Options) error {
 				what := request.Action + whatWasAsked(request.Arguments)
 				options.Notice("asked to " + what)
 				data, err := handleSafely(requestContext, options, request.Action, request.Arguments, held, background, output, ended)
-				answer := message{Type: "result", ID: request.ID, OK: err == nil, Data: data}
+				answer := message{Type: "result", ID: request.ID, IsSuccessful: err == nil, Data: data}
 				if err != nil {
 					answer.Error = errorprefix.ForPerson(err)
 				}

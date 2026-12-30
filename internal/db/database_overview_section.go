@@ -13,7 +13,7 @@ type OverviewSectionOperation interface {
 	// ListAgentOverviewSectionVectorPageIds is every section id holding
 	// a vector of the model, with the id of the page it is a section of,
 	// so the embedding pass can tell what is missing and what is gone.
-	ListAgentOverviewSectionVectorPageIds(agentId, model string) (map[string]string, error)
+	ListAgentOverviewSectionVectorPageIDs(agentId, model string) (map[string]string, error)
 
 	// PutAgentOverviewSectionVector writes one section's vector.
 	PutAgentOverviewSectionVector(agentId, nodeId, sectionId, model string, vector []float32) error
@@ -23,7 +23,7 @@ type OverviewSectionOperation interface {
 	DeleteAgentOverviewSectionVectors(agentId, model string, sectionIds []string) error
 }
 
-func (self *transaction) ListAgentOverviewSectionVectorPageIds(agentId, model string) (map[string]string, error) {
+func (self *transaction) ListAgentOverviewSectionVectorPageIDs(agentId, model string) (map[string]string, error) {
 	var rows []struct {
 		SectionID string
 		NodeID    string

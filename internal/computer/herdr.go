@@ -556,7 +556,7 @@ func (self *Herdr) acknowledge(ids []string) *SessionResult {
 	if isAppearanceChanged {
 		self.saveAppearancesLocked()
 	}
-	return &SessionResult{OK: true}
+	return &SessionResult{IsSuccessful: true}
 }
 
 // tellLocked queues an event and tells the server, when one is connected.
@@ -1594,7 +1594,7 @@ var herdrResumeArguments = map[string]string{CodingAgentKindClaude: "--resume", 
 
 // resumedSessionIDPattern is a session's id as both coding agents make them,
 // which is what may go on their command line.
-var resumedSessionIDPattern = regexp.MustCompile(`^[0-9a-fA-F][0-9a-fA-F-]{7,63}$`)
+var resumedSessionIdPattern = regexp.MustCompile(`^[0-9a-fA-F][0-9a-fA-F-]{7,63}$`)
 
 // herdrAgentNamePattern is what herdr takes as an agent's name.
 var herdrAgentNamePattern = regexp.MustCompile(`[^a-z0-9_-]+`)
@@ -1729,7 +1729,7 @@ func (self *Herdr) open(ctx context.Context, arguments *HerdrArguments) (*HerdrS
 	start := map[string]any{"name": name, "kind": kind, "pane_id": paneId, "timeout_ms": 60000}
 	var startArguments []string
 	if resumed := strings.TrimSpace(arguments.ResumeCodingSessionID); resumed != "" {
-		if !resumedSessionIDPattern.MatchString(resumed) {
+		if !resumedSessionIdPattern.MatchString(resumed) {
 			return nil, fmt.Errorf("computer: %q is not the id of a session", resumed)
 		}
 		startArguments = append(startArguments, herdrResumeArguments[kind], resumed)
@@ -1995,7 +1995,7 @@ func (self *Herdr) answer(ctx context.Context, arguments *HerdrArguments) (*Herd
 		}
 	}
 	var answeredWith string
-	if question.codexQueuedQuestionID != "" {
+	if question.codexQueuedQuestionId != "" {
 		answeredWith, err = self.answerCodexQueuedQuestion(ctx, session.PaneID, question, arguments.OptionNumbers, arguments.FreeText)
 		if err != nil {
 			return nil, fmt.Errorf("computer: answering %s stopped partway; look at its screen: %w", session.named(), err)
@@ -2044,7 +2044,7 @@ func (self *Herdr) answer(ctx context.Context, arguments *HerdrArguments) (*Herd
 	// on whatever it asks next.
 	if session.CodingAgentKind == CodingAgentKindCodex && after.Question != nil &&
 		after.Question.QuestionFingerprint == question.QuestionFingerprint && !question.IsMultipleChoice &&
-		question.codexQueuedQuestionID == "" && !question.IsFromTranscript && !question.IsNumberless && len(arguments.OptionNumbers) == 1 &&
+		question.codexQueuedQuestionId == "" && !question.IsFromTranscript && !question.IsNumberless && len(arguments.OptionNumbers) == 1 &&
 		after.Question.CursorOptionNumber == arguments.OptionNumbers[0] && strings.TrimSpace(arguments.FreeText) == "" {
 		if err := self.client.sendKeys(ctx, session.PaneID, []string{"enter"}); err == nil {
 			time.Sleep(herdrAnswerSettle)
@@ -2054,7 +2054,7 @@ func (self *Herdr) answer(ctx context.Context, arguments *HerdrArguments) (*Herd
 		}
 	}
 	isAccepted := after.Question == nil || after.Question.QuestionFingerprint != question.QuestionFingerprint
-	if question.codexQueuedQuestionID != "" && after.Question == nil && after.isCodexQuestionWaiting {
+	if question.codexQueuedQuestionId != "" && after.Question == nil && after.isCodexQuestionWaiting {
 		// The editor still has a question whose identity is unconfirmed.
 		isAccepted = false
 	}

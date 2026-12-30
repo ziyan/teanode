@@ -303,7 +303,7 @@ func pageNote(answer map[string]any, offset, shown, totalCount int) {
 }
 
 // itemIDsOf is the items a call names, by item_id or item_ids, once each.
-func itemIDsOf(asked *arguments, action string) ([]string, error) {
+func itemIdsOf(asked *arguments, action string) ([]string, error) {
 	seen := map[string]bool{}
 	itemIds := []string{}
 	for _, itemId := range append([]string{asked.ItemID}, asked.ItemIDs...) {
@@ -329,15 +329,15 @@ func requiredText(value, name, action, where string) (string, error) {
 	return value, nil
 }
 
-func listIDOf(asked *arguments, action string) (string, error) {
+func listIdOf(asked *arguments, action string) (string, error) {
 	return requiredText(asked.ListID, "list_id", action, "lists gives them")
 }
 
-func itemIDOf(asked *arguments, action string) (string, error) {
+func itemIdOf(asked *arguments, action string) (string, error) {
 	return requiredText(asked.ItemID, "item_id", action, "list and store give them")
 }
 
-func receiptIDOf(asked *arguments, action string) (string, error) {
+func receiptIdOf(asked *arguments, action string) (string, error) {
 	return requiredText(asked.ReceiptID, "receipt_id", action, "the person's Finance receipts have them")
 }
 
@@ -363,7 +363,7 @@ func runLists(ctx context.Context, here *scope, asked *arguments) (*tools.Result
 }
 
 func runList(ctx context.Context, here *scope, asked *arguments) (*tools.Result, error) {
-	listId, err := listIDOf(asked, "list")
+	listId, err := listIdOf(asked, "list")
 	if err != nil {
 		return nil, err
 	}
@@ -390,7 +390,7 @@ func runList(ctx context.Context, here *scope, asked *arguments) (*tools.Result,
 }
 
 func runItem(ctx context.Context, here *scope, asked *arguments) (*tools.Result, error) {
-	itemId, err := itemIDOf(asked, "item")
+	itemId, err := itemIdOf(asked, "item")
 	if err != nil {
 		return nil, err
 	}
@@ -406,7 +406,7 @@ func runItem(ctx context.Context, here *scope, asked *arguments) (*tools.Result,
 }
 
 func runShares(ctx context.Context, here *scope, asked *arguments) (*tools.Result, error) {
-	listId, err := listIDOf(asked, "shares")
+	listId, err := listIdOf(asked, "shares")
 	if err != nil {
 		return nil, err
 	}
@@ -525,7 +525,7 @@ func runResumableTrip(ctx context.Context, here *scope, asked *arguments) (*tool
 }
 
 func runSimilarItems(ctx context.Context, here *scope, asked *arguments) (*tools.Result, error) {
-	listId, err := listIDOf(asked, "similar_items")
+	listId, err := listIdOf(asked, "similar_items")
 	if err != nil {
 		return nil, err
 	}
@@ -544,7 +544,7 @@ func runSimilarItems(ctx context.Context, here *scope, asked *arguments) (*tools
 }
 
 func runPrices(ctx context.Context, here *scope, asked *arguments) (*tools.Result, error) {
-	itemId, err := itemIDOf(asked, "prices")
+	itemId, err := itemIdOf(asked, "prices")
 	if err != nil {
 		return nil, err
 	}
@@ -578,7 +578,7 @@ func runPrices(ctx context.Context, here *scope, asked *arguments) (*tools.Resul
 }
 
 func runReceipt(ctx context.Context, here *scope, asked *arguments) (*tools.Result, error) {
-	receiptId, err := receiptIDOf(asked, "receipt")
+	receiptId, err := receiptIdOf(asked, "receipt")
 	if err != nil {
 		return nil, err
 	}
@@ -680,7 +680,7 @@ func runCreateList(ctx context.Context, here *scope, asked *arguments) (*tools.R
 }
 
 func runRenameList(ctx context.Context, here *scope, asked *arguments) (*tools.Result, error) {
-	listId, err := listIDOf(asked, "rename_list")
+	listId, err := listIdOf(asked, "rename_list")
 	if err != nil {
 		return nil, err
 	}
@@ -696,7 +696,7 @@ func runRenameList(ctx context.Context, here *scope, asked *arguments) (*tools.R
 }
 
 func runDeleteList(ctx context.Context, here *scope, asked *arguments) (*tools.Result, error) {
-	listId, err := listIDOf(asked, "delete_list")
+	listId, err := listIdOf(asked, "delete_list")
 	if err != nil {
 		return nil, err
 	}
@@ -707,7 +707,7 @@ func runDeleteList(ctx context.Context, here *scope, asked *arguments) (*tools.R
 }
 
 func runShare(ctx context.Context, here *scope, asked *arguments) (*tools.Result, error) {
-	listId, err := listIDOf(asked, "share")
+	listId, err := listIdOf(asked, "share")
 	if err != nil {
 		return nil, err
 	}
@@ -742,7 +742,7 @@ func isRemindedOf(asked *arguments) bool {
 }
 
 func runRemind(ctx context.Context, here *scope, asked *arguments) (*tools.Result, error) {
-	listId, err := listIDOf(asked, "remind")
+	listId, err := listIdOf(asked, "remind")
 	if err != nil {
 		return nil, err
 	}
@@ -766,7 +766,7 @@ func runStoreRemind(ctx context.Context, here *scope, asked *arguments) (*tools.
 }
 
 func runAddItems(ctx context.Context, here *scope, asked *arguments) (*tools.Result, error) {
-	listId, err := listIDOf(asked, "add_items")
+	listId, err := listIdOf(asked, "add_items")
 	if err != nil {
 		return nil, err
 	}
@@ -808,7 +808,7 @@ func runAddItems(ctx context.Context, here *scope, asked *arguments) (*tools.Res
 }
 
 func runUpdateItem(ctx context.Context, here *scope, asked *arguments) (*tools.Result, error) {
-	itemId, err := itemIDOf(asked, "update_item")
+	itemId, err := itemIdOf(asked, "update_item")
 	if err != nil {
 		return nil, err
 	}
@@ -841,7 +841,7 @@ func trimmed(value *string) *string {
 }
 
 func runRemoveItems(ctx context.Context, here *scope, asked *arguments) (*tools.Result, error) {
-	itemIds, err := itemIDsOf(asked, "remove_items")
+	itemIds, err := itemIdsOf(asked, "remove_items")
 	if err != nil {
 		return nil, err
 	}
@@ -856,7 +856,7 @@ func runRemoveItems(ctx context.Context, here *scope, asked *arguments) (*tools.
 // are after it. It stops at the first the server refuses and says which ones
 // were already changed, so that the model does not repeat them.
 func changeEach(ctx context.Context, here *scope, asked *arguments, action string, change func(itemId string) (*models.ShoppingItem, error)) (*tools.Result, error) {
-	itemIds, err := itemIDsOf(asked, action)
+	itemIds, err := itemIdsOf(asked, action)
 	if err != nil {
 		return nil, err
 	}
@@ -923,7 +923,7 @@ func runNotNeeded(ctx context.Context, here *scope, asked *arguments) (*tools.Re
 }
 
 func runOutOfStock(ctx context.Context, here *scope, asked *arguments) (*tools.Result, error) {
-	itemId, err := itemIDOf(asked, "out_of_stock")
+	itemId, err := itemIdOf(asked, "out_of_stock")
 	if err != nil {
 		return nil, err
 	}
@@ -936,7 +936,7 @@ func runOutOfStock(ctx context.Context, here *scope, asked *arguments) (*tools.R
 }
 
 func runPrice(ctx context.Context, here *scope, asked *arguments) (*tools.Result, error) {
-	itemId, err := itemIDOf(asked, "price")
+	itemId, err := itemIdOf(asked, "price")
 	if err != nil {
 		return nil, err
 	}
@@ -957,7 +957,7 @@ func runPrice(ctx context.Context, here *scope, asked *arguments) (*tools.Result
 }
 
 func runFindPicture(ctx context.Context, here *scope, asked *arguments) (*tools.Result, error) {
-	itemId, err := itemIDOf(asked, "find_picture")
+	itemId, err := itemIdOf(asked, "find_picture")
 	if err != nil {
 		return nil, err
 	}
@@ -1008,7 +1008,7 @@ func runResumeShopping(ctx context.Context, here *scope, asked *arguments) (*too
 }
 
 func runMatchReceipt(ctx context.Context, here *scope, asked *arguments) (*tools.Result, error) {
-	receiptId, err := receiptIDOf(asked, "match_receipt")
+	receiptId, err := receiptIdOf(asked, "match_receipt")
 	if err != nil {
 		return nil, err
 	}
@@ -1034,7 +1034,7 @@ func runDecideMatch(ctx context.Context, here *scope, asked *arguments) (*tools.
 }
 
 func runMatchLine(ctx context.Context, here *scope, asked *arguments) (*tools.Result, error) {
-	itemId, err := itemIDOf(asked, "match_line")
+	itemId, err := itemIdOf(asked, "match_line")
 	if err != nil {
 		return nil, err
 	}
@@ -1050,7 +1050,7 @@ func runMatchLine(ctx context.Context, here *scope, asked *arguments) (*tools.Re
 }
 
 func runUndoReceipt(ctx context.Context, here *scope, asked *arguments) (*tools.Result, error) {
-	receiptId, err := receiptIDOf(asked, "undo_receipt")
+	receiptId, err := receiptIdOf(asked, "undo_receipt")
 	if err != nil {
 		return nil, err
 	}
@@ -1065,7 +1065,7 @@ func runAddFromReceipt(ctx context.Context, here *scope, asked *arguments) (*too
 	if err != nil {
 		return nil, err
 	}
-	listId, err := listIDOf(asked, "add_from_receipt")
+	listId, err := listIdOf(asked, "add_from_receipt")
 	if err != nil {
 		return nil, err
 	}

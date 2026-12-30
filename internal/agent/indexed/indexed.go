@@ -81,7 +81,7 @@ type Query struct {
 
 	// SourceIds narrows the search to those sources; empty searches all
 	// of them.
-	SourceIds []string
+	SourceIDs []string
 
 	// Limit is how many passages to answer with; zero is SearchLimit.
 	Limit int
@@ -269,9 +269,9 @@ func Search(ctx context.Context, tx db.Transaction, meaning Meaning, agentId str
 	if err != nil {
 		return nil, err
 	}
-	sourceIds, documentPrefix := query.SourceIds, ""
+	sourceIds, documentPrefix := query.SourceIDs, ""
 	if strings.TrimSpace(query.Directory) != "" {
-		source, prefix := sourceOfDirectory(sources, query.SourceIds, query.Directory, query.ComputerName)
+		source, prefix := sourceOfDirectory(sources, query.SourceIDs, query.Directory, query.ComputerName)
 		if source == nil {
 			return nil, fmt.Errorf("%w: %s", ErrNoSourceHoldsDirectory, query.Directory)
 		}

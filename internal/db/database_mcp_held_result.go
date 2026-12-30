@@ -5,27 +5,27 @@ import (
 )
 
 // McpHeldResultOperation is the long tool results read on with result_more (mcp_held_result).
-type McpHeldResultOperation interface {
+type MCPHeldResultOperation interface {
 	// KeepMcpHeldResult holds a result for its holder and enforces the limits
 	// in the same transaction: what was held longer than limits.HeldFor goes,
 	// then the holder's oldest results until the new one fits in the holder's
 	// count and bytes, then the oldest of everybody's until it fits in the
 	// total bytes. The result is written last, so it is never the one dropped.
-	KeepMcpHeldResult(held *McpHeldResult, limits McpHeldResultLimits, now time.Time) error
+	KeepMCPHeldResult(held *MCPHeldResult, limits MCPHeldResultLimits, now time.Time) error
 
 	// FindMcpHeldResult is the result held under id for holder, nil when there
 	// is none, it was held before notBefore, or it is another holder's: the
 	// same as an id that never existed.
-	FindMcpHeldResult(holder, id string, notBefore time.Time) (*McpHeldResult, error)
+	FindMCPHeldResult(holder, id string, notBefore time.Time) (*MCPHeldResult, error)
 
 	// DeleteMcpHeldResultsStoredBefore forgets the results held since before
 	// a time, which nobody can read on any more.
-	DeleteMcpHeldResultsStoredBefore(before time.Time) (int64, error)
+	DeleteMCPHeldResultsStoredBefore(before time.Time) (int64, error)
 }
 
 // McpHeldResult is one tool's whole text, whose it is, and what kind of
 // answer it was.
-type McpHeldResult struct {
+type MCPHeldResult struct {
 	ID     string `gorm:"column:id;primaryKey"`
 	Holder string `gorm:"column:holder"`
 
@@ -39,11 +39,11 @@ type McpHeldResult struct {
 	StoredAt    time.Time `gorm:"column:stored_at"`
 }
 
-func (McpHeldResult) TableName() string { return "mcp_held_result" }
+func (MCPHeldResult) TableName() string { return "mcp_held_result" }
 
 // McpHeldResultLimits are the bounds of what is held, enforced by
 // KeepMcpHeldResult.
-type McpHeldResultLimits struct {
+type MCPHeldResultLimits struct {
 	// HeldFor is how long a result is held after it was stored.
 	HeldFor time.Duration
 
@@ -53,13 +53,13 @@ type McpHeldResultLimits struct {
 	ByteCount          int
 }
 
-func (self *transaction) KeepMcpHeldResult(held *McpHeldResult, limits McpHeldResultLimits, now time.Time) error {
+func (self *transaction) KeepMCPHeldResult(held *MCPHeldResult, limits MCPHeldResultLimits, now time.Time) error {
 	// Keeps are one at a time: the bounds are counted from what is stored, so
 	// two keeps counting at once would each leave room for the other's result.
 	if err := self.tx.Exec(`SELECT pg_advisory_xact_lock(?)`, LockKey("mcp-held-result")).Error; err != nil {
 		return err
 	}
-	if err := self.tx.Where(`"stored_at" < ?`, now.Add(-limits.HeldFor)).Delete(&McpHeldResult{}).Error; err != nil {
+	if err := self.tx.Where(`"stored_at" < ?`, now.Add(-limits.HeldFor)).Delete(&MCPHeldResult{}).Error; err != nil {
 		return err
 	}
 	newByteCount := len(held.ResultText)
@@ -87,8 +87,8 @@ func (self *transaction) KeepMcpHeldResult(held *McpHeldResult, limits McpHeldRe
 	return self.tx.Create(held).Error
 }
 
-func (self *transaction) FindMcpHeldResult(holder, id string, notBefore time.Time) (*McpHeldResult, error) {
-	var found []McpHeldResult
+func (self *transaction) FindMCPHeldResult(holder, id string, notBefore time.Time) (*MCPHeldResult, error) {
+	var found []MCPHeldResult
 	if err := self.tx.Where(`"id" = ? AND "holder" = ? AND "stored_at" >= ?`, id, holder, notBefore).Limit(1).Find(&found).Error; err != nil {
 		return nil, err
 	}
@@ -98,7 +98,7 @@ func (self *transaction) FindMcpHeldResult(holder, id string, notBefore time.Tim
 	return &found[0], nil
 }
 
-func (self *transaction) DeleteMcpHeldResultsStoredBefore(before time.Time) (int64, error) {
-	result := self.tx.Where(`"stored_at" < ?`, before).Delete(&McpHeldResult{})
+func (self *transaction) DeleteMCPHeldResultsStoredBefore(before time.Time) (int64, error) {
+	result := self.tx.Where(`"stored_at" < ?`, before).Delete(&MCPHeldResult{})
 	return result.RowsAffected, result.Error
 }

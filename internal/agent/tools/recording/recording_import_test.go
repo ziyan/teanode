@@ -38,7 +38,7 @@ func TestImportBringsTheFileIntoTheConversationThenImportsIt(test *testing.T) {
 		test.Fatal(err)
 	}
 	ownerId := dbtest.CreateUser(test, database, "recording-import-owner")
-	operations := &recordingTestOperations{responseJSON: `{"ImportRecordingAttachment":{"recording":{"id":"fixture-recording"}}}`}
+	operations := &recordingTestOperations{responseJson: `{"ImportRecordingAttachment":{"recording":{"id":"fixture-recording"}}}`}
 	run := &importTestRun{recordingTestRun: recordingTestRun{operations: operations}, database: database, store: store}
 	var attachment, elsewhere *models.AgentAttachment
 	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {

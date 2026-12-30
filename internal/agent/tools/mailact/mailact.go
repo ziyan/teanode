@@ -191,7 +191,7 @@ func runMailAct(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 		}
 	}
 	for _, entry := range thread.Items {
-		if candidate, _ := mailbox.FolderById(views, entry.FolderID); candidate != nil {
+		if candidate, _ := mailbox.FolderByID(views, entry.FolderID); candidate != nil {
 			view = candidate
 			break
 		}

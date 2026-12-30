@@ -98,11 +98,11 @@ func (self chattingRun) IsAnsweringInChat() bool { return true }
 
 func runOf(operations tools.Operations) *fakeRun { return &fakeRun{operations: operations} }
 
-type healthMCPTools struct{ run tools.Run }
+type healthMcpTools struct{ run tools.Run }
 
-func (self *healthMCPTools) List(context.Context) ([]mcp.Tool, error) { return nil, nil }
+func (self *healthMcpTools) List(context.Context) ([]mcp.Tool, error) { return nil, nil }
 
-func (self *healthMCPTools) Call(ctx context.Context, name string, arguments json.RawMessage) (mcpserve.Answer, error) {
+func (self *healthMcpTools) Call(ctx context.Context, name string, arguments json.RawMessage) (mcpserve.Answer, error) {
 	result, err := tools.Build().Get(name).Run(tools.WithRun(ctx, self.run), &tools.Call{ID: "call", Arguments: arguments})
 	if err != nil {
 		return mcpserve.Answer{}, err
@@ -112,10 +112,10 @@ func (self *healthMCPTools) Call(ctx context.Context, name string, arguments jso
 
 func TestWrongHealthDayKeepsItsMCPToolText(t *testing.T) {
 	operations := &routing{answers: map[string]string{"ReadHealthSettings": switchOn}}
-	server := mcpserve.New("test", "1", &healthMCPTools{run: runOf(operations)})
-	requestID := int64(1)
+	server := mcpserve.New("test", "1", &healthMcpTools{run: runOf(operations)})
+	requestId := int64(1)
 	response := server.Handle(t.Context(), &mcp.Request{
-		JSONRPC: "2.0", ID: &requestID, Method: "tools/call",
+		JSONRPC: "2.0", ID: &requestId, Method: "tools/call",
 		Parameters: json.RawMessage(`{"name":"health","arguments":{"action":"summary","health_type":"stepCount","from":"bad"}}`),
 	})
 	if response == nil || response.Error != nil {
@@ -153,7 +153,7 @@ func act(t *testing.T, run tools.Run, action, arguments string) (string, *tools.
 }
 
 // actJSON is act for an action that answers an object.
-func actJSON(t *testing.T, run tools.Run, action, arguments string) (map[string]any, *tools.Result) {
+func actJson(t *testing.T, run tools.Run, action, arguments string) (map[string]any, *tools.Result) {
 	t.Helper()
 	content, result, err := act(t, run, action, arguments)
 	if err != nil {
@@ -221,7 +221,7 @@ func TestSetUpWorksWhileTheSwitchIsOff(t *testing.T) {
 	operations := &routing{answers: map[string]string{"ReadHealthSettings": switchOff}}
 	run := runOf(operations)
 	run.canShow = true
-	answer, _ := actJSON(t, run, "set_up", `{}`)
+	answer, _ := actJson(t, run, "set_up", `{}`)
 	if run.shownPath != "/health?tab=settings" || answer["is_shown"] != true || answer["page_path"] != "/health?tab=settings" ||
 		!strings.Contains(answer["setup_instructions"].(string), "phone") {
 		t.Errorf("the dashboard was taken to where the switch is: %v %q", answer, run.shownPath)
@@ -229,12 +229,12 @@ func TestSetUpWorksWhileTheSwitchIsOff(t *testing.T) {
 	operations = &routing{answers: map[string]string{"ReadHealthSettings": switchOn}}
 	run = runOf(operations)
 	run.canShow = true
-	if answer, _ = actJSON(t, run, "set_up", `{}`); run.shownPath != "/health" || answer["page_path"] != "/health" {
+	if answer, _ = actJson(t, run, "set_up", `{}`); run.shownPath != "/health" || answer["page_path"] != "/health" {
 		t.Errorf("with the switch on, the Health page: %v %q", answer, run.shownPath)
 	}
 
 	operations = &routing{answers: map[string]string{"ReadHealthSettings": switchOff}}
-	answer, _ = actJSON(t, runOf(operations), "set_up", `{}`)
+	answer, _ = actJson(t, runOf(operations), "set_up", `{}`)
 	words, _ := answer["setup_instructions"].(string)
 	if answer["is_shown"] != false || !strings.Contains(words, "side menu") || !strings.Contains(words, "Apple's Health permissions screen") ||
 		!strings.Contains(words, "the Settings tab of the Health page on the dashboard, or in Health in the TeaNode phone app's Settings") ||
@@ -259,7 +259,7 @@ func TestTypesListsWhatThePersonHas(t *testing.T) {
 			{"healthType":"sleepAnalysis","healthCategory":"sleep","typeName":"Sleep","valueKind":"category","summaryKind":"duration",
 			 "firstDay":"2026-09-01","lastDay":"2026-10-17","sampleCount":900,"latestDaySummary":{"summaryDay":"2026-10-17","durationSeconds":26100,"sampleCount":12}}]`,
 	}}
-	answer, _ := actJSON(t, runOf(operations), "types", `{}`)
+	answer, _ := actJson(t, runOf(operations), "types", `{}`)
 	rows := answer["types"].([]any)
 	if len(rows) != 2 {
 		t.Fatalf("the types: %v", answer)
@@ -301,7 +301,7 @@ func mustMarshal(t *testing.T, value any) []byte {
 // Nothing kept yet says how to get Health going.
 func TestTypesWithNothingKeptSaysHowToStart(t *testing.T) {
 	operations := &routing{answers: map[string]string{"ReadHealthSettings": switchOn, "ListHealthTypes": `[]`}}
-	answer, _ := actJSON(t, runOf(operations), "types", `{}`)
+	answer, _ := actJson(t, runOf(operations), "types", `{}`)
 	if note, _ := answer["note"].(string); !strings.Contains(note, "phone") {
 		t.Errorf("the note: %v", answer)
 	}
@@ -311,7 +311,7 @@ func TestTypesWithNothingKeptSaysHowToStart(t *testing.T) {
 // a range is given, by day unless a period is.
 func TestSummaryIsOneLinePerPeriodWithUnits(t *testing.T) {
 	operations := &routing{answers: map[string]string{"ReadHealthSettings": switchOn, "ReadHealthSummary": stepsSummary()}}
-	answer, result := actJSON(t, runOf(operations), "summary", `{"health_type":"stepCount"}`)
+	answer, result := actJson(t, runOf(operations), "summary", `{"health_type":"stepCount"}`)
 	periods := answer["periods"].([]any)
 	if len(periods) != 2 || periods[0] != "2026-10-12: total 8,412 steps; 96 readings" || periods[1] != "2026-10-13: total 10,250 steps; 120 readings" {
 		t.Errorf("the periods: %v", periods)
@@ -345,7 +345,7 @@ func TestSummaryLinesForAveragesAndSleep(t *testing.T) {
 		"ReadHealthSummary": `{"healthType":"heartRate","quantityUnit":"count/min","summaryKind":"average","periods":[
 			{"startDay":"2026-10-12","endDay":"2026-10-18","averageValue":71.46,"minimumValue":48,"maximumValue":152,"sampleCount":900}]}`,
 	}}
-	answer, _ := actJSON(t, runOf(operations), "summary", `{"health_type":"heartRate","period":"week"}`)
+	answer, _ := actJson(t, runOf(operations), "summary", `{"health_type":"heartRate","period":"week"}`)
 	if line := answer["periods"].([]any)[0]; line != "2026-10-12 to 2026-10-18: average 71 bpm (lowest 48 bpm, highest 152 bpm); 900 readings" {
 		t.Errorf("the week: %v", line)
 	}
@@ -353,7 +353,7 @@ func TestSummaryLinesForAveragesAndSleep(t *testing.T) {
 	operations.answers["ReadHealthSummary"] = `{"healthType":"sleepAnalysis","quantityUnit":"","summaryKind":"duration","periods":[
 		{"startDay":"2026-10-17","endDay":"2026-10-17","durationSeconds":26100,"sampleCount":14,
 		 "categorySeconds":{"asleepCore":12600,"asleepDeep":3000,"asleepREM":5400,"awake":600,"inBed":27000}}]}`
-	answer, _ = actJSON(t, runOf(operations), "summary", `{"health_type":"sleepAnalysis"}`)
+	answer, _ = actJson(t, runOf(operations), "summary", `{"health_type":"sleepAnalysis"}`)
 	want := "2026-10-17: asleep 7 h 15 min (Deep 50 min, Core 3 h 30 min, REM 1 h 30 min, Awake 10 min, In bed 7 h 30 min); 14 readings"
 	if line := answer["periods"].([]any)[0]; line != want {
 		t.Errorf("sleep: %v", line)
@@ -362,7 +362,7 @@ func TestSummaryLinesForAveragesAndSleep(t *testing.T) {
 	// The server may send the stages as a string holding the object.
 	operations.answers["ReadHealthSummary"] = `{"healthType":"sleepAnalysis","summaryKind":"duration","periods":[
 		{"startDay":"2026-10-17","endDay":"2026-10-17","durationSeconds":3600,"sampleCount":1,"categorySeconds":"{\"asleepCore\":3600}"}]}`
-	answer, _ = actJSON(t, runOf(operations), "summary", `{"health_type":"sleepAnalysis"}`)
+	answer, _ = actJson(t, runOf(operations), "summary", `{"health_type":"sleepAnalysis"}`)
 	if line := answer["periods"].([]any)[0]; line != "2026-10-17: asleep 1 h (Core 1 h); 1 reading" {
 		t.Errorf("stages as a string: %v", line)
 	}
@@ -372,7 +372,7 @@ func TestSummaryLinesForAveragesAndSleep(t *testing.T) {
 	operations.answers["ReadHealthSummary"] = `{"healthType":"sleepAnalysis","summaryKind":"duration","periods":[
 		{"startDay":"2026-10-12","endDay":"2026-10-18","durationSeconds":151200,"sampleCount":80,"dayCount":6,
 		 "categorySeconds":{"asleep":151200,"asleepCore":75600,"asleepDeep":21600,"asleepREM":32400,"awake":7200}}]}`
-	answer, _ = actJSON(t, runOf(operations), "summary", `{"health_type":"sleepAnalysis","period":"week"}`)
+	answer, _ = actJson(t, runOf(operations), "summary", `{"health_type":"sleepAnalysis","period":"week"}`)
 	want = "2026-10-12 to 2026-10-18: asleep average 7 h a night over 6 nights, total 42 h (a night: Deep 1 h, Core 3 h 30 min, REM 1 h 30 min, Awake 20 min); 80 readings"
 	if line := answer["periods"].([]any)[0]; line != want {
 		t.Errorf("a week of sleep:\n got %v\nwant %v", line, want)
@@ -382,7 +382,7 @@ func TestSummaryLinesForAveragesAndSleep(t *testing.T) {
 	// have data.
 	operations.answers["ReadHealthSummary"] = `{"healthType":"stepCount","quantityUnit":"count","summaryKind":"sum","periods":[
 		{"startDay":"2026-09-01","endDay":"2026-09-30","sumValue":240000,"sampleCount":900,"dayCount":24}]}`
-	answer, _ = actJSON(t, runOf(operations), "summary", `{"health_type":"stepCount","period":"month","from":"2026-09-01","to":"2026-09-30"}`)
+	answer, _ = actJson(t, runOf(operations), "summary", `{"health_type":"stepCount","period":"month","from":"2026-09-01","to":"2026-09-30"}`)
 	want = "2026-09-01 to 2026-09-30: total 240,000 steps; average 10,000 steps a day over 24 days; 900 readings"
 	if line := answer["periods"].([]any)[0]; line != want {
 		t.Errorf("a month of steps:\n got %v\nwant %v", line, want)
@@ -396,7 +396,7 @@ func TestSummaryEmptyAndTooLong(t *testing.T) {
 		"ReadHealthSettings": switchOn,
 		"ReadHealthSummary":  `{"healthType":"stepCount","quantityUnit":"count","summaryKind":"sum","periods":[]}`,
 	}}
-	answer, _ := actJSON(t, runOf(operations), "summary", `{"health_type":"stepCount"}`)
+	answer, _ := actJson(t, runOf(operations), "summary", `{"health_type":"stepCount"}`)
 	if note, _ := answer["note"].(string); note != "no readings in this range" {
 		t.Errorf("the note: %v", answer)
 	}
@@ -480,7 +480,7 @@ func TestHealthIsNotReadWhereOthersCouldReadTheAnswer(t *testing.T) {
 	}
 	// The app and the dashboard still read.
 	for _, surface := range []string{"", "drawer", "ios"} {
-		answer, _ := actJSON(t, &fakeRun{operations: operations, surface: surface}, "summary", `{"health_type":"stepCount"}`)
+		answer, _ := actJson(t, &fakeRun{operations: operations, surface: surface}, "summary", `{"health_type":"stepCount"}`)
 		if answer["periods"] == nil {
 			t.Errorf("surface %q should read: %v", surface, answer)
 		}
@@ -499,7 +499,7 @@ func heartRateSamples(nextOffset string) string {
 // last says there is not; the range is whole days; readings are untrusted.
 func TestSamplesPageAndSayWhenThereIsMore(t *testing.T) {
 	operations := &routing{answers: map[string]string{"ReadHealthSettings": switchOn, "ListHealthSamples": heartRateSamples("20")}}
-	answer, result := actJSON(t, runOf(operations), "samples", `{"health_type":"heartRate","from":"2026-10-17","to":"2026-10-17"}`)
+	answer, result := actJson(t, runOf(operations), "samples", `{"health_type":"heartRate","from":"2026-10-17","to":"2026-10-17"}`)
 	if answer["has_more"] != true || answer["next_offset"] != float64(20) || answer["total_sample_count"] != float64(45) {
 		t.Errorf("the first page: %v", answer)
 	}
@@ -524,7 +524,7 @@ func TestSamplesPageAndSayWhenThereIsMore(t *testing.T) {
 	}
 
 	operations.answers["ListHealthSamples"] = heartRateSamples("null")
-	answer, _ = actJSON(t, runOf(operations), "samples", `{"health_type":"heartRate","limit_count":50,"offset":20}`)
+	answer, _ = actJson(t, runOf(operations), "samples", `{"health_type":"heartRate","limit_count":50,"offset":20}`)
 	if answer["has_more"] != false || answer["next_offset"] != nil {
 		t.Errorf("the last page: %v", answer)
 	}
@@ -543,7 +543,7 @@ func TestSamplesNameSleepStagesAndHoldTheLimits(t *testing.T) {
 			{"healthSampleId":"s1","healthType":"sleepAnalysis","startedAt":"2026-10-16T23:10:00Z","endedAt":"2026-10-17T02:40:00Z","categoryValue":3,"sampleMetadataJson":"{}"},
 			{"healthSampleId":"s2","healthType":"sleepAnalysis","startedAt":"2026-10-17T02:40:00Z","endedAt":"2026-10-17T03:30:00Z","categoryValue":4,"sampleMetadataJson":"{}"}]}`,
 	}}
-	answer, _ := actJSON(t, runOf(operations), "samples", `{"health_type":"sleepAnalysis"}`)
+	answer, _ := actJson(t, runOf(operations), "samples", `{"health_type":"sleepAnalysis"}`)
 	rows := answer["samples"].([]any)
 	if rows[0].(map[string]any)["reading_text"] != "Core" || rows[0].(map[string]any)["duration_text"] != "3 h 30 min" || rows[1].(map[string]any)["reading_text"] != "Deep" {
 		t.Errorf("the stages: %v", rows)

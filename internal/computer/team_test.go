@@ -57,7 +57,7 @@ func TestASessionsNameGoalAndWordsAreReadFromItsHistory(t *testing.T) {
 	if report.TaskName != "Hang the door" || report.GoalText != "The door closes." || report.CodingGoalState != CodingGoalStateActive || report.LastAgentText != "The hinges are on." || report.LastWrittenAt == nil {
 		t.Fatalf("read: %+v", report)
 	}
-	if len(report.ChangeURLs) != changeURLsMost || !strings.HasSuffix(report.ChangeURLs[changeURLsMost-1], "/6") {
+	if len(report.ChangeURLs) != changeUrlsMost || !strings.HasSuffix(report.ChangeURLs[changeUrlsMost-1], "/6") {
 		t.Fatalf("the newest pull requests: %q", report.ChangeURLs)
 	}
 

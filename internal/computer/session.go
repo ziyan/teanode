@@ -81,8 +81,8 @@ type SessionCloseArguments struct {
 
 // SessionResult is the answer to writing, signalling or closing.
 type SessionResult struct {
-	Session string `json:"session"`
-	OK      bool   `json:"ok"`
+	Session      string `json:"session"`
+	IsSuccessful bool   `json:"ok"`
 }
 
 // sessionEndWait is how long a closing session is given to stop before it is
@@ -316,7 +316,7 @@ func (self *sessions) write(arguments *SessionWriteArguments) (*SessionResult, e
 	if _, err := writer.Write(decoded); err != nil {
 		return nil, fmt.Errorf("computer: cannot write to the session: %w", err)
 	}
-	return &SessionResult{Session: arguments.Session, OK: true}, nil
+	return &SessionResult{Session: arguments.Session, IsSuccessful: true}, nil
 }
 
 func (self *sessions) signal(arguments *SessionSignalArguments) (*SessionResult, error) {
@@ -343,7 +343,7 @@ func (self *sessions) signal(arguments *SessionSignalArguments) (*SessionResult,
 	if err := held.command.Process.Signal(sent); err != nil {
 		return nil, fmt.Errorf("computer: cannot signal the session: %w", err)
 	}
-	return &SessionResult{Session: arguments.Session, OK: true}, nil
+	return &SessionResult{Session: arguments.Session, IsSuccessful: true}, nil
 }
 
 // close asks the session to stop, and kills it if it will not.
@@ -383,7 +383,7 @@ func (self *sessions) close(arguments *SessionCloseArguments) (*SessionResult, e
 	// Forgotten now: a closed session is not read again, and the name is
 	// free for the next one.
 	self.forget(arguments.Session)
-	return &SessionResult{Session: arguments.Session, OK: true}, nil
+	return &SessionResult{Session: arguments.Session, IsSuccessful: true}, nil
 }
 
 func (self *sessions) forget(id string) {

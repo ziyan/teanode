@@ -573,7 +573,7 @@ func TestACircleCalendarNameIsAmbiguousAmongAllTheCircles(t *testing.T) {
 // When two of the person's circles have one name the agenda gives the id of
 // each beside the name, since the name alone is refused by the tools that
 // write; a circle whose name is its own gives only the name.
-func TestTheAgendaGivesTheIdOfACircleWhoseNameIsShared(t *testing.T) {
+func TestTheAgendaGivesTheIDOfACircleWhoseNameIsShared(t *testing.T) {
 	operations := &routing{answers: map[string]string{
 		"ListCalendars": `[
 			{"id":"own","name":"Calendar","timezone":"UTC","agentGranted":true,"calendarKind":"events","shareLevel":"owner","ownerUserId":"u-ada","ownerUsername":"ada"},

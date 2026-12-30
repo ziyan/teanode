@@ -223,7 +223,7 @@ func searchAction(ctx context.Context, run tools.Run, arguments *knowledgeArgume
 	var found *indexed.Found
 	if err := run.Database().TransactionContext(ctx, func(tx db.Transaction) (err error) {
 		found, err = indexed.Search(ctx, tx, meaning, agentId, indexed.Query{
-			Words: query, SourceIds: sourceIds, Limit: arguments.Limit, Offset: arguments.Offset,
+			Words: query, SourceIDs: sourceIds, Limit: arguments.Limit, Offset: arguments.Offset,
 			Directory: arguments.Directory, ComputerName: arguments.Computer,
 		})
 		return err

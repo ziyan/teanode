@@ -79,7 +79,7 @@ type passwordsKnownItem struct {
 	// needing a new key and not deleted is written here, or one this computer
 	// signed itself.
 	HighestRecordVersion int    `json:"highestRecordVersion,omitempty"`
-	HighestRecordMac     string `json:"highestRecordMac,omitempty"`
+	HighestRecordMAC     string `json:"highestRecordMac,omitempty"`
 
 	// SealedForUserIDs are the people this computer itself gave the item key to,
 	// or shared the item with at the person's command while they had no key yet.

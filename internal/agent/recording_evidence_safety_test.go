@@ -240,7 +240,7 @@ func TestRecordingDreamInitialSnapshotRefusesProviderExecution(test *testing.T) 
 				}
 			})
 			cachedConversation := &models.AgentConversation{ID: "fixture-cached-context"}
-			worker.promptSnapshots.Store(cachedConversation.ID, &promptSnapshot{agentID: run.Agent.ID, knowledge: []string{"unmarked cached context"}, takenAt: time.Now()})
+			worker.promptSnapshots.Store(cachedConversation.ID, &promptSnapshot{agentId: run.Agent.ID, knowledge: []string{"unmarked cached context"}, takenAt: time.Now()})
 			cachedContext := withRecordingEvidenceSafety(test.Context())
 			cachedTurn := &AskRun{agent: worker, settings: &AskSettings{Agent: run.Agent, Owner: run.Owner, Conversation: cachedConversation, recordingEvidenceSafety: recordingEvidenceSafetyOf(cachedContext)}}
 			cachedKnowledge, _ := cachedTurn.personSnapshot(cachedContext)

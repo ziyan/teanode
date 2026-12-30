@@ -413,16 +413,16 @@ func eventsAnswer(session string, events ...string) string {
 	return fmt.Sprintf(`{"kept":%d,"session":%q,"events":[%s]}`, len(events), session, strings.Join(events, ","))
 }
 
-func requestCreated(requestID, address string) string {
-	return fmt.Sprintf(`{"method":"Network.requestWillBeSent","params":{"requestId":%q,"request":{"url":%q}}}`, requestID, address)
+func requestCreated(requestId, address string) string {
+	return fmt.Sprintf(`{"method":"Network.requestWillBeSent","params":{"requestId":%q,"request":{"url":%q}}}`, requestId, address)
 }
 
-func socketCreated(requestID, address string) string {
-	return fmt.Sprintf(`{"method":"Network.webSocketCreated","params":{"requestId":%q,"url":%q}}`, requestID, address)
+func socketCreated(requestId, address string) string {
+	return fmt.Sprintf(`{"method":"Network.webSocketCreated","params":{"requestId":%q,"url":%q}}`, requestId, address)
 }
 
-func frameSent(requestID, text string) string {
-	return fmt.Sprintf(`{"method":"Network.webSocketFrameSent","params":{"requestId":%q,"response":{"opcode":1,"payloadData":%q}}}`, requestID, text)
+func frameSent(requestId, text string) string {
+	return fmt.Sprintf(`{"method":"Network.webSocketFrameSent","params":{"requestId":%q,"response":{"opcode":1,"payloadData":%q}}}`, requestId, text)
 }
 
 // Requests to the server's host, with the Authorization header the panel's
@@ -567,10 +567,10 @@ func TestABodyIsReadOnlyForARequestThatWasShown(t *testing.T) {
 	if _, err := runOnTab(t, run, `{"action":"cdp_events","target":"tab"}`); err != nil {
 		t.Fatal(err)
 	}
-	for _, requestID := range []string{"6.1", "6.9", ""} {
+	for _, requestId := range []string{"6.1", "6.9", ""} {
 		for _, method := range []string{"Network.getResponseBody", "Network.getRequestPostData"} {
-			if _, err := runOnTab(t, run, fmt.Sprintf(`{"action":"cdp","target":"tab","method":%q,"params":{"requestId":%q}}`, method, requestID)); err == nil {
-				t.Errorf("%s of %q is read", method, requestID)
+			if _, err := runOnTab(t, run, fmt.Sprintf(`{"action":"cdp","target":"tab","method":%q,"params":{"requestId":%q}}`, method, requestId)); err == nil {
+				t.Errorf("%s of %q is read", method, requestId)
 			}
 		}
 	}

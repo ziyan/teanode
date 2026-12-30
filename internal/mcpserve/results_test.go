@@ -167,7 +167,7 @@ func TestAShortResultIsNotPaged(t *testing.T) {
 
 // An id that was never handed out, or one held for somebody else, is not
 // found, and the answer says to make the original call again.
-func TestAnUnknownResultIdSaysToCallAgain(t *testing.T) {
+func TestAnUnknownResultIDSaysToCallAgain(t *testing.T) {
 	database, releaseDatabase := dbtest.AcquireDatabase(t)
 	defer releaseDatabase()
 	results := NewResultStore(database)

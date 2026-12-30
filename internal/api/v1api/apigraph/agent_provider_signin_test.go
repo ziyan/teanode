@@ -53,7 +53,7 @@ func TestASignInBegunOnOneInstanceIsFinishedOnAnother(t *testing.T) {
 	defer server.Close()
 	previous := deviceSignInEndpointsFor
 	deviceSignInEndpointsFor = func(string) (*llm.DeviceSignInEndpoints, error) {
-		return &llm.DeviceSignInEndpoints{Issuer: server.URL, ClientId: "a-client", TokenUrl: server.URL + "/oauth/token", Client: server.Client()}, nil
+		return &llm.DeviceSignInEndpoints{Issuer: server.URL, ClientID: "a-client", TokenURL: server.URL + "/oauth/token", Client: server.Client()}, nil
 	}
 	defer func() { deviceSignInEndpointsFor = previous }()
 

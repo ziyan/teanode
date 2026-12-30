@@ -63,8 +63,8 @@ type DeviceSignIn struct {
 // DeviceSignInEndpoints are the service a code is asked of and redeemed at.
 type DeviceSignInEndpoints struct {
 	Issuer   string
-	ClientId string
-	TokenUrl string
+	ClientID string
+	TokenURL string
 
 	// Client is what talks to the service; nil means a plain one.
 	Client *http.Client
@@ -74,7 +74,7 @@ type DeviceSignInEndpoints struct {
 func DeviceSignInEndpointsFor(kind string) (*DeviceSignInEndpoints, error) {
 	switch kind {
 	case config.AgentProviderKindCodex:
-		return &DeviceSignInEndpoints{Issuer: codexIssuer, ClientId: codexClientId, TokenUrl: codexTokenUrl}, nil
+		return &DeviceSignInEndpoints{Issuer: codexIssuer, ClientID: codexClientId, TokenURL: codexTokenUrl}, nil
 	}
 	return nil, fmt.Errorf("llm: %q is not a provider kind that signs in", kind)
 }
@@ -90,7 +90,7 @@ func BeginDeviceSignIn(ctx context.Context, kind string) (*DeviceSignIn, error) 
 
 // BeginDeviceSignInAt asks the service at the endpoints for a one-time code.
 func BeginDeviceSignInAt(ctx context.Context, endpoints *DeviceSignInEndpoints) (*DeviceSignIn, error) {
-	return beginDeviceSignIn(ctx, endpoints.Issuer, endpoints.ClientId, endpoints.TokenUrl, endpoints.Client)
+	return beginDeviceSignIn(ctx, endpoints.Issuer, endpoints.ClientID, endpoints.TokenURL, endpoints.Client)
 }
 
 // DeviceSignInRecord is what a sign-in waiting for its code needs kept so
@@ -133,8 +133,8 @@ func ResumeDeviceSignIn(endpoints *DeviceSignInEndpoints, record DeviceSignInRec
 		VerificationAddress: record.VerificationAddress,
 		ExpiresAt:           record.ExpiresAt,
 		issuer:              endpoints.Issuer,
-		clientId:            endpoints.ClientId,
-		tokenUrl:            endpoints.TokenUrl,
+		clientId:            endpoints.ClientID,
+		tokenUrl:            endpoints.TokenURL,
 		deviceAuthId:        record.DeviceAuthID,
 		interval:            interval,
 		http:                client,
