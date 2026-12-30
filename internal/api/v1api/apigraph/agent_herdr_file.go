@@ -98,14 +98,14 @@ func (self *graph) agentHerdrFileView(response http.ResponseWriter, request *htt
 	}
 	worker := self.agentWorker()
 	if worker == nil {
-		writeJSON(response, http.StatusServiceUnavailable, map[string]string{"error": errorprefix.ForPerson(agent.ErrUnavailable)})
+		writeJson(response, http.StatusServiceUnavailable, map[string]string{"error": errorprefix.ForPerson(agent.ErrUnavailable)})
 		return
 	}
 	query := request.URL.Query()
 	computerName, paneId, reference := query.Get("computer"), query.Get("paneId"), query.Get("reference")
 	isThumbnail := query.Get("thumbnail") == "1"
 	if paneId == "" || reference == "" {
-		writeJSON(response, http.StatusBadRequest, map[string]string{"error": "name the pane and the file"})
+		writeJson(response, http.StatusBadRequest, map[string]string{"error": "name the pane and the file"})
 		return
 	}
 	key := fmt.Sprintf("%s\x00%s\x00%s\x00%s\x00%t", found.ID, computerName, paneId, reference, isThumbnail)
@@ -114,7 +114,7 @@ func (self *graph) agentHerdrFileView(response http.ResponseWriter, request *htt
 	if file == nil {
 		read, err := worker.ReadHerdrFile(request.Context(), found.ID, computerName, paneId, reference, isThumbnail)
 		if err != nil {
-			writeJSON(response, http.StatusNotFound, map[string]string{"error": errorprefix.ForPerson(err)})
+			writeJson(response, http.StatusNotFound, map[string]string{"error": errorprefix.ForPerson(err)})
 			return
 		}
 		file = read

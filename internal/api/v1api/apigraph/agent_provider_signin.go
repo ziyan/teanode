@@ -75,8 +75,8 @@ var deviceSignInEndpointsFor = llm.DeviceSignInEndpointsFor
 // again: a code is redeemed once.
 var finishing = struct {
 	sync.Mutex
-	byID map[string]*finishingSignIn
-}{byID: map[string]*finishingSignIn{}}
+	byId map[string]*finishingSignIn
+}{byId: map[string]*finishingSignIn{}}
 
 type finishingSignIn struct {
 	mutex sync.Mutex
@@ -95,7 +95,7 @@ func lockFinishing(signInId string) func() {
 		defer finishing.Unlock()
 		entry.callerCount--
 		if entry.callerCount == 0 {
-			delete(finishing.byID, signInId)
+			delete(finishing.byId, signInId)
 		}
 	}
 }
@@ -104,10 +104,10 @@ func lockFinishing(signInId string) func() {
 func joinFinishing(signInId string) *finishingSignIn {
 	finishing.Lock()
 	defer finishing.Unlock()
-	entry := finishing.byID[signInId]
+	entry := finishing.byId[signInId]
 	if entry == nil {
 		entry = &finishingSignIn{}
-		finishing.byID[signInId] = entry
+		finishing.byId[signInId] = entry
 	}
 	entry.callerCount++
 	return entry

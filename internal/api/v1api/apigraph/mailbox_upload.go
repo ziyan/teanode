@@ -100,7 +100,7 @@ func (self *graph) draftAttachmentsView(response http.ResponseWriter, request *h
 		if errors.Is(err, errTooLarge) || errors.As(err, &tooLarge) {
 			status = http.StatusRequestEntityTooLarge
 		}
-		writeJSON(response, status, map[string]string{"error": errorprefix.ForPerson(err)})
+		writeJson(response, status, map[string]string{"error": errorprefix.ForPerson(err)})
 		return
 	}
 
@@ -176,7 +176,7 @@ func (self *graph) draftAttachmentsView(response http.ResponseWriter, request *h
 		writeUploadError(response, username, err)
 		return
 	}
-	writeJSON(response, http.StatusOK, result)
+	writeJson(response, http.StatusOK, result)
 }
 
 // multipartOverhead is room, beyond the files themselves, for the
@@ -188,14 +188,14 @@ const multipartOverhead = 64 * 1024
 func writeUploadError(response http.ResponseWriter, username string, err error) {
 	switch {
 	case errors.Is(err, errTooLarge):
-		writeJSON(response, http.StatusRequestEntityTooLarge, map[string]string{"error": errorprefix.ForPerson(err)})
+		writeJson(response, http.StatusRequestEntityTooLarge, map[string]string{"error": errorprefix.ForPerson(err)})
 	case errors.Is(err, api.ErrNotFound):
-		writeJSON(response, http.StatusNotFound, map[string]string{"error": "no such draft or mailbox"})
+		writeJson(response, http.StatusNotFound, map[string]string{"error": "no such draft or mailbox"})
 	case errors.Is(err, api.ErrInvalidArguments):
-		writeJSON(response, http.StatusBadRequest, map[string]string{"error": errorprefix.ForPerson(err)})
+		writeJson(response, http.StatusBadRequest, map[string]string{"error": errorprefix.ForPerson(err)})
 	default:
 		log.Errorf("attaching files to a draft for %q failed: %s", username, err)
-		writeJSON(response, http.StatusInternalServerError, map[string]string{"error": "the files could not be attached"})
+		writeJson(response, http.StatusInternalServerError, map[string]string{"error": "the files could not be attached"})
 	}
 }
 
@@ -256,7 +256,7 @@ func readUploads(request *http.Request, limit uint64) ([]*mailparse.Attachment, 
 	return uploads, nil
 }
 
-func writeJSON(response http.ResponseWriter, status int, value any) {
+func writeJson(response http.ResponseWriter, status int, value any) {
 	response.Header().Set("Content-Type", "application/json")
 	response.Header().Set("Cache-Control", "no-store")
 	response.WriteHeader(status)

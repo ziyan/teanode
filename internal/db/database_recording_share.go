@@ -114,9 +114,9 @@ FROM "recording_share" share
 JOIN "recording" shared ON shared.id = share.recording_id AND shared.deleted_at IS NULL
 JOIN "user" owner_user ON owner_user.id = shared.user_id AND owner_user.disabled_at IS NULL
 WHERE shared.user_id <> @reader
-  AND ` + userHasPermissionSQL("shared.user_id") + `
+  AND ` + userHasPermissionSql("shared.user_id") + `
   AND EXISTS (SELECT 1 FROM "user" reader_user WHERE reader_user.id = @reader AND reader_user.disabled_at IS NULL)
-  AND ` + userHasPermissionSQL("@reader") + `
+  AND ` + userHasPermissionSql("@reader") + `
   AND (@recording = '' OR share.recording_id = @recording)
   AND (@owner = '' OR shared.user_id = @owner)
   AND (
@@ -211,7 +211,7 @@ func (self *transaction) ShareRecording(sharerUserId string, share *models.Recor
 	}
 
 	row := &recordingShareModel{
-		ID:                  newID(),
+		ID:                  newId(),
 		RecordingID:         found.ID,
 		GranteeUserID:       nullableText(share.GranteeUserID),
 		GranteeCircleID:     nullableText(share.GranteeCircleID),

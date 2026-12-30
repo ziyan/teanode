@@ -491,7 +491,7 @@ func errorsAs(err error, target **waitingForDevice) bool {
 // The cursor keys under which a pass remembers the name of its known
 // map and whether the daemon has been sent it.
 const (
-	cursorKnownID   = "knownId"
+	cursorKnownId   = "knownId"
 	cursorKnownSent = "knownSent"
 )
 

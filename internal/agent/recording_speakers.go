@@ -173,7 +173,7 @@ func (self *Agent) CurateRecordingSpeakers(ctx context.Context, userId, recordin
 		}
 		sampleOffsetBytes := 44 + (clipStartMS-audioChunk.TimelineStartMS)*recording.AudioSampleRateHz*2/1000
 		clipSizeBytes := (clipEndMS - clipStartMS) * recording.AudioSampleRateHz * 2 / 1000
-		samples, err := readRecordingPCM(ctx, files, audioBlob, sampleOffsetBytes, clipSizeBytes)
+		samples, err := readRecordingPcm(ctx, files, audioBlob, sampleOffsetBytes, clipSizeBytes)
 		if err != nil {
 			return err
 		}

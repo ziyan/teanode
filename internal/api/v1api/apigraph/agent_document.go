@@ -44,11 +44,11 @@ func (self *graph) agentDocumentFileView(response http.ResponseWriter, request *
 		return err
 	}); err != nil {
 		log.Errorf("cannot read an indexed document: %s", err)
-		writeJSON(response, http.StatusInternalServerError, map[string]string{"error": "failed to read the file"})
+		writeJson(response, http.StatusInternalServerError, map[string]string{"error": "failed to read the file"})
 		return
 	}
 	if document == nil || document.AgentID != found.ID {
-		writeJSON(response, http.StatusNotFound, map[string]string{"error": "no such file"})
+		writeJson(response, http.StatusNotFound, map[string]string{"error": "no such file"})
 		return
 	}
 	// A document whose bytes were never kept -- a file read as text, or
@@ -56,17 +56,17 @@ func (self *graph) agentDocumentFileView(response http.ResponseWriter, request *
 	// nothing to serve. Said plainly rather than as a failure: the next
 	// pass of its source may fill the key in.
 	if document.StorageKey == "" {
-		writeJSON(response, http.StatusNotFound, map[string]string{"error": "that document has no file kept for it"})
+		writeJson(response, http.StatusNotFound, map[string]string{"error": "that document has no file kept for it"})
 		return
 	}
 	content, err := agent.DocumentBytes(request.Context(), self.storage, document)
 	if err != nil {
 		if errors.Is(err, storage.ErrNotFound) {
-			writeJSON(response, http.StatusNotFound, map[string]string{"error": "the file is gone"})
+			writeJson(response, http.StatusNotFound, map[string]string{"error": "the file is gone"})
 			return
 		}
 		log.Errorf("cannot read the file of %s: %s", document.ID, err)
-		writeJSON(response, http.StatusInternalServerError, map[string]string{"error": "failed to read the file"})
+		writeJson(response, http.StatusInternalServerError, map[string]string{"error": "failed to read the file"})
 		return
 	}
 

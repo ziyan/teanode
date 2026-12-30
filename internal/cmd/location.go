@@ -1032,7 +1032,7 @@ func runLocationNearby(ctx context.Context, command *cli.Command) error {
 		fmt.Println("nothing named there")
 		return nil
 	}
-	return printTable([]string{"place", "kind", "distance", "your place"}, foundPlaceRows(found, usesUSUnits(ctx, connection)))
+	return printTable([]string{"place", "kind", "distance", "your place"}, foundPlaceRows(found, usesUsUnits(ctx, connection)))
 }
 
 func runLocationSearch(ctx context.Context, command *cli.Command) error {
@@ -1067,7 +1067,7 @@ func runLocationSearch(ctx context.Context, command *cli.Command) error {
 		fmt.Println("nothing found")
 		return nil
 	}
-	if err := printTable([]string{"place", "kind", "distance", "your place"}, foundPlaceRows(page.FoundPlaces, usesUSUnits(ctx, connection))); err != nil {
+	if err := printTable([]string{"place", "kind", "distance", "your place"}, foundPlaceRows(page.FoundPlaces, usesUsUnits(ctx, connection))); err != nil {
 		return err
 	}
 	noteNextPage(page.NextOffset, first)
@@ -1119,7 +1119,7 @@ func runLocationAddresses(ctx context.Context, command *cli.Command) error {
 		fmt.Println("no address found; try fewer words, or the street and the city")
 		return nil
 	}
-	return printTable([]string{"address", "latitude", "longitude", "distance"}, addressRows(found, usesUSUnits(ctx, connection)))
+	return printTable([]string{"address", "latitude", "longitude", "distance"}, addressRows(found, usesUsUnits(ctx, connection)))
 }
 
 func runLocationSave(ctx context.Context, command *cli.Command) error {
@@ -1196,7 +1196,7 @@ func runLocationSave(ctx context.Context, command *cli.Command) error {
 	if words != "" {
 		if len(otherMatches) > 0 {
 			fmt.Println("if that was the wrong address, rerun with --latitude, --longitude and --address-text from one of these:")
-			return printTable([]string{"address", "latitude", "longitude", "distance"}, addressRows(otherMatches, usesUSUnits(ctx, connection)))
+			return printTable([]string{"address", "latitude", "longitude", "distance"}, addressRows(otherMatches, usesUsUnits(ctx, connection)))
 		}
 	}
 	return nil
@@ -1491,7 +1491,7 @@ func tripLegWords(trip *client.Trip, isUsUnits bool) string {
 
 // tripLegIDWords is the identifiers of the legs of a trip, each with its way,
 // for the command that corrects one.
-func tripLegIDWords(trip *client.Trip) string {
+func tripLegIdWords(trip *client.Trip) string {
 	words := make([]string, 0, len(trip.Legs))
 	for _, leg := range trip.Legs {
 		words = append(words, leg.TravelMode+" "+leg.ID)
@@ -1575,7 +1575,7 @@ func runLocationTrips(ctx context.Context, command *cli.Command) error {
 		fmt.Println("no trips in that range")
 		return nil
 	}
-	isUsUnits := usesUSUnits(ctx, connection)
+	isUsUnits := usesUsUnits(ctx, connection)
 	rows := make([][]string, 0, len(page.Trips))
 	for _, trip := range page.Trips {
 		fromName, toName := "somewhere", "somewhere"
@@ -1587,7 +1587,7 @@ func runLocationTrips(ctx context.Context, command *cli.Command) error {
 		}
 		rows = append(rows, []string{
 			tripSpanWords(trip), fromName + " to " + toName, distanceWords(trip.DistanceMeters, isUsUnits),
-			timeWords(time.Duration(trip.DurationSeconds) * time.Second), tripLegWords(trip, isUsUnits), tripLegIDWords(trip),
+			timeWords(time.Duration(trip.DurationSeconds) * time.Second), tripLegWords(trip, isUsUnits), tripLegIdWords(trip),
 		})
 	}
 	if err := printTable([]string{"time", "route", "distance", "duration", "legs", "leg ids"}, rows); err != nil {
@@ -1689,7 +1689,7 @@ func runLocationTravel(ctx context.Context, command *cli.Command) error {
 		fmt.Println("no travel in that range")
 		return nil
 	}
-	isUsUnits := usesUSUnits(ctx, connection)
+	isUsUnits := usesUsUnits(ctx, connection)
 	// One row per period, one column per way of travel that appears.
 	distances := map[string]map[string]float64{}
 	isModeUsed := map[string]bool{}

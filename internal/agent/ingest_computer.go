@@ -183,7 +183,7 @@ func (self *Agent) readFromComputer(ctx context.Context, run *Run, source *model
 	}
 	release()
 	if err == nil {
-		cursor[cursorKnownID] = knownId
+		cursor[cursorKnownId] = knownId
 		if carry {
 			cursor[cursorKnownSent] = knownId
 		}

@@ -369,7 +369,7 @@ func (self *transaction) ListPasswordSharesReaching(viewerUserId string) ([]*mod
 	var rows []passwordShareCountRow
 	if err := self.tx.Raw(`SELECT reach.owner_user_id AS owner_user_id, share.grantee_user_id AS grantee_user_id,
 		share.grantee_circle_id AS grantee_circle_id, COUNT(DISTINCT reach.item_id) AS item_count, MIN(share.created_at) AS created_at
-		FROM `+passwordReachSQL(false)+`
+		FROM `+passwordReachSql(false)+`
 		JOIN "password_share" share ON share.id = reach.share_id
 		WHERE reach.recipient_user_id = @viewer
 		GROUP BY reach.owner_user_id, share.grantee_user_id, share.grantee_circle_id

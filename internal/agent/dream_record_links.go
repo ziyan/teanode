@@ -481,8 +481,8 @@ func linkRecordingSpeakers(ctx context.Context, run *Run, pass *recordLinkPass) 
 
 // turnOfSegments is a stretch of one confirmed speaker.
 type turnOfSegments struct {
-	identityID      string
-	transcriptRunID string
+	identityId      string
+	transcriptRunId string
 	startMS, endMS  int64
 }
 
@@ -506,14 +506,14 @@ func linkRecordingTurns(tx db.Transaction, pass *recordLinkPass, recording *mode
 				current = nil
 				continue
 			}
-			if current != nil && current.identityID == identityId && current.transcriptRunID == segment.RecordingTranscriptRunID &&
+			if current != nil && current.identityId == identityId && current.transcriptRunId == segment.RecordingTranscriptRunID &&
 				segment.SegmentStartMS-current.endMS <= recordLinksTurnGapMS {
 				if segment.SegmentEndMS > current.endMS {
 					current.endMS = segment.SegmentEndMS
 				}
 				continue
 			}
-			current = &turnOfSegments{identityID: identityId, transcriptRunID: segment.RecordingTranscriptRunID,
+			current = &turnOfSegments{identityId: identityId, transcriptRunId: segment.RecordingTranscriptRunID,
 				startMS: segment.SegmentStartMS, endMS: segment.SegmentEndMS}
 			turns = append(turns, current)
 		}
@@ -523,7 +523,7 @@ func linkRecordingTurns(tx db.Transaction, pass *recordLinkPass, recording *mode
 		}
 	}
 	for _, turn := range turns {
-		page := pageByIdentity[turn.identityID]
+		page := pageByIdentity[turn.identityId]
 		// A turn whose bounds shifted since it was linked (a later naming,
 		// a new transcription) replaces the link it overlaps, so the page
 		// does not collect one link per version of the same passage.
@@ -534,11 +534,11 @@ func linkRecordingTurns(tx db.Transaction, pass *recordLinkPass, recording *mode
 		}
 		written, err := pass.put(tx, &models.AgentRecordLink{
 			NodeID: page.ID, RecordKind: models.RecordRecordingPassage, RecordID: recording.ID,
-			RecordDetail:   models.AgentRecordDetail{TranscriptRunID: turn.transcriptRunID},
+			RecordDetail:   models.AgentRecordDetail{TranscriptRunID: turn.transcriptRunId},
 			PassageStartMS: turn.startMS, PassageEndMS: turn.endMS,
 			RecordRelation: models.RecordRelationSpokeIn, LinkStatus: models.EdgeStated,
 			Evidence: []models.Evidence{{
-				Kind: models.EvidenceRecordingPassage, ID: recording.ID, TranscriptRunID: turn.transcriptRunID,
+				Kind: models.EvidenceRecordingPassage, ID: recording.ID, TranscriptRunID: turn.transcriptRunId,
 				StartMS: turn.startMS, EndMS: turn.endMS, Quote: "the person confirmed this speaker is " + page.Name,
 			}},
 		})

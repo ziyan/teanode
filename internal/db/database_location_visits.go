@@ -412,7 +412,7 @@ func (self *transaction) splitVisitAt(visit *placeVisitModel, at time.Time) (boo
 		laterDepartedAt = keys[0].ArrivedAt
 	}
 	later := placeVisitModel{
-		ID:               newID(),
+		ID:               newId(),
 		UserID:           visit.UserID,
 		PlaceID:          visit.PlaceID,
 		ArrivedAt:        keys[0].ArrivedAt,

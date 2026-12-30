@@ -156,7 +156,7 @@ func (self *transaction) UpsertAgentIdea(idea *models.AgentIdea) (*models.AgentI
 	if err != nil {
 		return nil, err
 	}
-	row.ID, row.CreatedAt, row.ModifiedAt = newID(), now, now
+	row.ID, row.CreatedAt, row.ModifiedAt = newId(), now, now
 	if err := self.tx.Clauses(clause.OnConflict{
 		Columns: []clause.Column{{Name: "agent_id"}, {Name: "idea_key"}},
 		DoUpdates: clause.AssignmentColumns([]string{

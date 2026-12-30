@@ -114,7 +114,7 @@ func (self *transaction) PauseLocation(userId string, endedAt *time.Time, now ti
 		}
 		return inEffect.toModel(), false, nil
 	}
-	started := locationPauseModel{ID: newID(), UserID: userId, StartedAt: now, EndedAt: endedAt, CreatedAt: now, UpdatedAt: now}
+	started := locationPauseModel{ID: newId(), UserID: userId, StartedAt: now, EndedAt: endedAt, CreatedAt: now, UpdatedAt: now}
 	if err := self.tx.Create(&started).Error; err != nil {
 		return nil, false, err
 	}

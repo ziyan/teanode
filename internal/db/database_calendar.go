@@ -162,7 +162,7 @@ func (self *transaction) CreateCalendar(calendar *models.Calendar) (*models.Cale
 	}
 	now := time.Now()
 	row := &calendarModel{
-		ID: newID(), UserID: nullableText(strings.TrimSpace(calendar.UserID)),
+		ID: newId(), UserID: nullableText(strings.TrimSpace(calendar.UserID)),
 		CircleID: nullableText(strings.TrimSpace(calendar.CircleID)), CreatedAt: now, ModifiedAt: now,
 		Name: truncateRunes(strings.TrimSpace(calendar.Name), 200), Description: calendar.Description,
 		Colour: truncateRunes(strings.TrimSpace(calendar.Colour), 16),
@@ -427,7 +427,7 @@ func (self *transaction) calendarObject(calendarId, objectId string, holding boo
 // answers. Two devices adding an event at the same time each choose a file
 // name of their own but agree on the UID.
 func (self *transaction) GetCalendarObjectByUID(calendarId, uid string) (*models.CalendarObject, error) {
-	return self.calendarObjectByUID(calendarId, uid, false)
+	return self.calendarObjectByUid(calendarId, uid, false)
 }
 
 // LockCalendarObjectByUID is the same for a caller about to write what it
@@ -435,10 +435,10 @@ func (self *transaction) GetCalendarObjectByUID(calendarId, uid string) (*models
 // messages about one event -- a change and an answer arriving together --
 // cannot both be applied to the same copy and one of them lost.
 func (self *transaction) LockCalendarObjectByUID(calendarId, uid string) (*models.CalendarObject, error) {
-	return self.calendarObjectByUID(calendarId, uid, true)
+	return self.calendarObjectByUid(calendarId, uid, true)
 }
 
-func (self *transaction) calendarObjectByUID(calendarId, uid string, holding bool) (*models.CalendarObject, error) {
+func (self *transaction) calendarObjectByUid(calendarId, uid string, holding bool) (*models.CalendarObject, error) {
 	query := self.tx
 	if holding {
 		query = query.Clauses(clause.Locking{Strength: "UPDATE"})
@@ -485,7 +485,7 @@ func (self *transaction) PutCalendarObject(object *models.CalendarObject, occurr
 		IndexedUntil: object.IndexedUntil, IndexedAt: object.IndexedAt,
 	}
 	if row.ID == "" {
-		row.ID = newID()
+		row.ID = newId()
 	}
 	if len(row.UID) > 255 {
 		// Not cut short: every later lookup uses the identifier the file

@@ -122,7 +122,7 @@ func (self *transaction) AddAgentGoalActivity(activity *models.AgentGoalActivity
 		return nil, fmt.Errorf("db: a goal's activity needs the agent, the goal and what happened")
 	}
 	model := &agentGoalActivityModel{
-		ID: newID(), AgentID: activity.AgentID, ConversationID: activity.ConversationID, CreatedAt: time.Now(),
+		ID: newId(), AgentID: activity.AgentID, ConversationID: activity.ConversationID, CreatedAt: time.Now(),
 		GoalActivityKind: string(activity.GoalActivityKind),
 		ActivityHeadline: truncateRunes(activity.ActivityHeadline, 300), ActivityDetail: truncateRunes(activity.ActivityDetail, 2000),
 	}
@@ -153,7 +153,7 @@ func (self *transaction) AddAgentGoalArtifact(artifact *models.AgentGoalArtifact
 		return nil, fmt.Errorf("db: a goal's artifact needs the agent, the goal and its kind")
 	}
 	model := &agentGoalArtifactModel{
-		ID: newID(), AgentID: artifact.AgentID, ConversationID: artifact.ConversationID, CreatedAt: time.Now(),
+		ID: newId(), AgentID: artifact.AgentID, ConversationID: artifact.ConversationID, CreatedAt: time.Now(),
 		GoalArtifactKind:  string(artifact.GoalArtifactKind),
 		ArtifactReference: truncateRunes(artifact.ArtifactReference, 300), ArtifactTitle: truncateRunes(artifact.ArtifactTitle, 300),
 	}

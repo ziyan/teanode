@@ -13,7 +13,7 @@ func TestDeviceCursorPreservesLegacyMaps(test *testing.T) {
 	now := time.Date(2030, 1, 2, 0, 0, 0, 0, time.UTC)
 	for _, original := range []map[string]any{
 		nil, {}, {"after": "fixture-page"},
-		{"after": "fixture-page", cursorKnownID: "fixture-pass", cursorKnownSent: "fixture-pass", cursorPassStarted: "2030-01-01T00:00:00Z", cursorPassSeen: 12, cursorPassRefused: 2, "futureField": "preserved"},
+		{"after": "fixture-page", cursorKnownId: "fixture-pass", cursorKnownSent: "fixture-pass", cursorPassStarted: "2030-01-01T00:00:00Z", cursorPassSeen: 12, cursorPassRefused: 2, "futureField": "preserved"},
 	} {
 		expected, err := readDeviceCursor(original, now)
 		if err != nil {
@@ -46,7 +46,7 @@ func TestDeviceCursorRejectsUnsafePersistedValues(test *testing.T) {
 	test.Parallel()
 	now := time.Date(2030, 1, 2, 0, 0, 0, 0, time.UTC)
 	for _, cursor := range []map[string]any{
-		{"after": 12}, {cursorKnownID: []string{"invalid"}}, {cursorKnownSent: true},
+		{"after": 12}, {cursorKnownId: []string{"invalid"}}, {cursorKnownSent: true},
 		{cursorPassStarted: 42}, {cursorPassStarted: "bad-time"}, {cursorPassStarted: "2031-01-01T00:00:00Z"},
 		{cursorPassSeen: -1}, {cursorPassSeen: 1.5}, {cursorPassSeen: math.Inf(1)}, {cursorPassSeen: math.NaN()},
 		{cursorPassSeen: math.Exp2(63)}, {cursorPassRefused: "two"},

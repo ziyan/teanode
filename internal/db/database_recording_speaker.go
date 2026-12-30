@@ -353,7 +353,7 @@ func (self *transaction) correctRecordingSpeakerLocked(userId string, source *mo
 		}
 	}
 	if isNewIdentity {
-		identity = recordingSpeakerIdentityModel{ID: newID(), UserID: userId, ConfirmedName: correction.ConfirmedName, IsAccountOwner: correction.IsAccountOwner, CreatedAt: time.Now().UTC().Truncate(time.Microsecond)}
+		identity = recordingSpeakerIdentityModel{ID: newId(), UserID: userId, ConfirmedName: correction.ConfirmedName, IsAccountOwner: correction.IsAccountOwner, CreatedAt: time.Now().UTC().Truncate(time.Microsecond)}
 		if err := self.tx.Create(&identity).Error; err != nil {
 			return nil, err
 		}
@@ -367,7 +367,7 @@ func (self *transaction) correctRecordingSpeakerLocked(userId string, source *mo
 	intervalStartsMS := make([]int64, 0, len(intervals))
 	intervalEndsMS := make([]int64, 0, len(intervals))
 	for _, interval := range intervals {
-		rows = append(rows, &recordingSpeakerCorrectionModel{ID: newID(), RecordingID: source.ID, RecordingMediaID: transcriptRun.RecordingMediaID, RecordingTranscriptionAttemptID: attempt.ID, SpeakerIdentityID: identity.ID, ClientCorrectionID: correction.ClientCorrectionID, LocalSpeakerID: correction.LocalSpeakerID, PassageStartMS: interval[0], PassageEndMS: interval[1], SourceGeneration: source.SourceGeneration + 1, CreatedAt: createdAt})
+		rows = append(rows, &recordingSpeakerCorrectionModel{ID: newId(), RecordingID: source.ID, RecordingMediaID: transcriptRun.RecordingMediaID, RecordingTranscriptionAttemptID: attempt.ID, SpeakerIdentityID: identity.ID, ClientCorrectionID: correction.ClientCorrectionID, LocalSpeakerID: correction.LocalSpeakerID, PassageStartMS: interval[0], PassageEndMS: interval[1], SourceGeneration: source.SourceGeneration + 1, CreatedAt: createdAt})
 		intervalStartsMS = append(intervalStartsMS, interval[0])
 		intervalEndsMS = append(intervalEndsMS, interval[1])
 	}
@@ -765,7 +765,7 @@ func (self *transaction) RevokeRecordingVoiceReference(userId, recordingId, refe
 
 // CreateRecordingVoiceReference reserves cleanup metadata before writing curated bytes.
 func (self *transaction) CreateRecordingVoiceReference(userId string, reference *models.RecordingVoiceReference, blob *models.RecordingBlob, maximumAccountBytes int64) (*models.RecordingVoiceReference, error) {
-	if reference == nil || blob == nil || reference.PassageStartMS < 0 || reference.PassageEndMS-reference.PassageStartMS < 2000 || reference.PassageEndMS-reference.PassageStartMS > 10000 || blob.BlobSizeBytes <= 0 || blob.BlobSizeBytes > 320044 || !validRecordingSHA256(blob.BlobSHA256) {
+	if reference == nil || blob == nil || reference.PassageStartMS < 0 || reference.PassageEndMS-reference.PassageStartMS < 2000 || reference.PassageEndMS-reference.PassageStartMS > 10000 || blob.BlobSizeBytes <= 0 || blob.BlobSizeBytes > 320044 || !validRecordingSha256(blob.BlobSHA256) {
 		return nil, ErrInvalidArguments
 	}
 	var owner userModel
@@ -852,7 +852,7 @@ func (self *transaction) CreateRecordingVoiceReference(userId string, reference 
 		return nil, ErrTooMuchAsked
 	}
 	created := *reference
-	created.ID = newID()
+	created.ID = newId()
 	created.CreatedAt = time.Now().UTC().Truncate(time.Microsecond)
 	created.RecordingBlobID = "recording-reference-" + created.ID
 	derived := *blob

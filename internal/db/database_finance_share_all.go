@@ -144,7 +144,7 @@ func (self *transaction) ShareAllFinance(ownerUserId string, share *models.AllFi
 
 	now := time.Now()
 	row := &financeShareModel{
-		ID:                newID(),
+		ID:                newId(),
 		OwnerUserID:       ownerUserId,
 		GranteeUserID:     nullableText(share.GranteeUserID),
 		GranteeCircleID:   nullableText(share.GranteeCircleID),
@@ -256,7 +256,7 @@ SELECT share.id AS share_id, share.owner_user_id AS owner_user_id, owner_agent.i
 FROM "finance_share" share
 JOIN "agent" owner_agent ON owner_agent.user_id = share.owner_user_id AND owner_agent.enabled AND owner_agent.operator_disabled_at IS NULL
 JOIN "user" owner_user ON owner_user.id = share.owner_user_id AND owner_user.disabled_at IS NULL
-WHERE ` + financeShareReachesViewerSQL("share.owner_user_id")
+WHERE ` + financeShareReachesViewerSql("share.owner_user_id")
 
 type reachingAllFinanceShareRow struct {
 	ShareID           string `gorm:"column:share_id"`

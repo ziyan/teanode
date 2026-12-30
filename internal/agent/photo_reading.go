@@ -286,7 +286,7 @@ func (self *Agent) runReadStatementPhoto(ctx context.Context, run *Run) error {
 	if unreadableWhy := self.receiptModelReady(run.Configuration()); unreadableWhy != "" {
 		return noteReceiptRun(ctx, run, "the statement", unreadableWhy)
 	}
-	source, err := self.readDocumentSource(ctx, run, run.Job.SubjectID, everyPDFPage)
+	source, err := self.readDocumentSource(ctx, run, run.Job.SubjectID, everyPdfPage)
 	if err != nil {
 		return err
 	}

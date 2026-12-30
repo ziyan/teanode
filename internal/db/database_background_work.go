@@ -127,7 +127,7 @@ func (self *transaction) CreateAgentBackgroundWork(work *models.AgentBackgroundW
 		return nil, err
 	}
 	model := &agentBackgroundWorkModel{
-		ID: newID(), AgentID: work.AgentID, ConversationID: work.ConversationID,
+		ID: newId(), AgentID: work.AgentID, ConversationID: work.ConversationID,
 		WorkKind: string(work.WorkKind), Title: strings.TrimSpace(work.Title), WorkRequest: request,
 		IsPersonPresent: work.IsPersonPresent, WorkStatus: string(models.BackgroundWorkQueued),
 		RunIDs: []byte("[]"), CreatedAt: time.Now(),

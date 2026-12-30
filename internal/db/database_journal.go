@@ -449,7 +449,7 @@ func (self *journalSubject) ensure(tx *gorm.DB, userId string, target models.Jou
 	if target.IsPeriod() {
 		if err := tx.Exec(`INSERT INTO "journal_period" ("id", "user_id", "period_kind", "period_start", "created_at", "modified_at")
 			VALUES (?, ?, ?, ?::date, ?, ?) ON CONFLICT ("user_id", "period_kind", "period_start") DO NOTHING`,
-			newID(), userId, string(target.PeriodKind), target.PeriodStart, at, at).Error; err != nil {
+			newId(), userId, string(target.PeriodKind), target.PeriodStart, at, at).Error; err != nil {
 			return "", err
 		}
 	} else {
@@ -458,7 +458,7 @@ func (self *journalSubject) ensure(tx *gorm.DB, userId string, target models.Jou
 		}
 		if err := tx.Exec(`INSERT INTO "journal_day" ("id", "user_id", "day", "time_zone", "created_at", "modified_at")
 			VALUES (?, ?, ?::date, ?, ?, ?) ON CONFLICT ("user_id", "day") DO NOTHING`,
-			newID(), userId, target.Day, timeZone, at, at).Error; err != nil {
+			newId(), userId, target.Day, timeZone, at, at).Error; err != nil {
 			return "", err
 		}
 	}
@@ -897,7 +897,7 @@ func (self *transaction) PutJournalNarrative(userId string, target models.Journa
 	for rank, choice := range narrative.Choices {
 		if err := self.tx.Exec(`INSERT INTO "journal_link" ("id", "user_id", "`+ownerColumn+`", "record_kind", "record_id", "link_source", "link_reason", "link_rank", "is_hidden", "created_at")
 			VALUES (?, ?, ?, ?, ?, 'agent', ?, ?, false, ?) ON CONFLICT DO NOTHING`,
-			newID(), userId, ownerId, string(choice.RecordKind), choice.RecordID, truncateRunes(choice.LinkReason, journalLinkReasonCharactersMost), rank, at).Error; err != nil {
+			newId(), userId, ownerId, string(choice.RecordKind), choice.RecordID, truncateRunes(choice.LinkReason, journalLinkReasonCharactersMost), rank, at).Error; err != nil {
 			return err
 		}
 	}
@@ -1142,7 +1142,7 @@ func (self *transaction) PinJournalRecord(userId, day, timeZone string, recordKi
 		return nil, err
 	}
 	link := &models.JournalLink{
-		ID: newID(), UserID: userId, JournalDayID: dayId, RecordKind: recordKind, RecordID: recordId,
+		ID: newId(), UserID: userId, JournalDayID: dayId, RecordKind: recordKind, RecordID: recordId,
 		LinkSource: models.JournalLinkFromPerson, LinkReason: linkReason, LinkRank: nextRanks[0], CreatedAt: at,
 	}
 	if err := self.tx.Exec(`INSERT INTO "journal_link" ("id", "user_id", "journal_day_id", "record_kind", "record_id", "link_source", "link_reason", "link_rank", "is_hidden", "created_at")

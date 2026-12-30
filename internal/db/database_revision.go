@@ -78,7 +78,7 @@ func (self *transaction) RecordAgentRevision(revision *models.AgentRevision) (*m
 		return nil, nil
 	}
 	created := *revision
-	created.ID = newID()
+	created.ID = newId()
 	created.Revision = numbers[0]
 	created.Version = version.Version()
 	created.CreatedAt = time.Now().Truncate(time.Microsecond)

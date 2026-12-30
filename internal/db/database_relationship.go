@@ -118,7 +118,7 @@ func (self *transaction) SetPersonRelationship(userId, relatedUserId string, rel
 			"relationship_kind" = EXCLUDED."relationship_kind",
 			"related_user_term_gender" = EXCLUDED."related_user_term_gender"
 		RETURNING *`,
-		newID(), now, now, userId, relatedUserId, string(relationshipKind), string(relatedUserTermGender)).Scan(&row).Error; err != nil {
+		newId(), now, now, userId, relatedUserId, string(relationshipKind), string(relatedUserTermGender)).Scan(&row).Error; err != nil {
 		return nil, err
 	}
 	return personRelationshipFromModel(&row), nil

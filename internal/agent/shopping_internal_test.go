@@ -180,7 +180,7 @@ func TestAShoppingPictureIsKeptOnlyWhenTheModelSeesTheItem(t *testing.T) {
 		t.Fatal(err)
 	}
 	item := &models.ShoppingItem{ItemDescription: "Frozen petite peas", StoreName: "Example Market"}
-	page := shoppingPictureCandidate{pageTitle: "Petite peas", pageURL: "https://shop.example.com/peas"}
+	page := shoppingPictureCandidate{pageTitle: "Petite peas", pageUrl: "https://shop.example.com/peas"}
 	picture := &linkpreview.Image{Content: encoded.Bytes(), WidthPixels: 8, HeightPixels: 8}
 	for attempt, want := range []bool{true, false, false} {
 		isMatch, err := fixture.worker.isShoppingPictureOfItem(t.Context(), fixture.run(), item, page, picture, shoppingPictureOfProduct)

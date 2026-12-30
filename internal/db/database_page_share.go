@@ -213,7 +213,7 @@ func (self *transaction) SharePage(sharerUserId string, share *models.AgentPageS
 	}
 
 	row := &agentPageShareModel{
-		ID:              newID(),
+		ID:              newId(),
 		AgentID:         owner.ID,
 		Path:            node.Path,
 		GranteeUserID:   nullableText(share.GranteeUserID),
@@ -310,11 +310,11 @@ FROM "agent_page_share" share
 JOIN "agent" owner ON owner.id = share.agent_id
 JOIN "user" owner_user ON owner_user.id = owner.user_id AND owner_user.disabled_at IS NULL
 WHERE owner.user_id <> @reader
-  AND ` + userHasNamedPermissionSQL("owner.user_id", "agentPermission") + `
-  AND ` + userHasNamedPermissionSQL("owner.user_id", "circlePermission") + `
+  AND ` + userHasNamedPermissionSql("owner.user_id", "agentPermission") + `
+  AND ` + userHasNamedPermissionSql("owner.user_id", "circlePermission") + `
   AND EXISTS (SELECT 1 FROM "user" reader_user WHERE reader_user.id = @reader AND reader_user.disabled_at IS NULL)
-  AND ` + userHasNamedPermissionSQL("@reader", "agentPermission") + `
-  AND ` + userHasNamedPermissionSQL("@reader", "circlePermission") + `
+  AND ` + userHasNamedPermissionSql("@reader", "agentPermission") + `
+  AND ` + userHasNamedPermissionSql("@reader", "circlePermission") + `
   AND (
     (share.grantee_user_id = @reader AND EXISTS (
         SELECT 1 FROM "circle_member" mine

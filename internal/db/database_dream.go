@@ -232,7 +232,7 @@ func (self *transaction) StartAgentDream(dream *models.AgentDream) (*models.Agen
 		return nil, fmt.Errorf("db: a dream needs an agent")
 	}
 	created := *dream
-	created.ID = newID()
+	created.ID = newId()
 	if created.StartedAt.IsZero() {
 		created.StartedAt = time.Now()
 	}

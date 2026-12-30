@@ -181,7 +181,7 @@ func (self *transaction) CreateGroup(group *models.Group) (*models.Group, error)
 	now := time.Now()
 	created := *group
 	if created.ID == "" {
-		created.ID = newID()
+		created.ID = newId()
 	}
 	created.CreatedAt = now
 	created.ModifiedAt = now
