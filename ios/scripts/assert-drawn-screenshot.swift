@@ -35,6 +35,18 @@ else {
 context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
 let firstPixel = pixels[0]
 guard (1..<(width * height)).contains(where: { pixels[$0] != firstPixel }) else { exit(1) }
+// A jump can leave just the title and bars. Check between them,
+// clear of the side margins and scroll indicator, even on the last capture.
+if screenshotName.hasPrefix("feed-") || screenshotName == "conversation-history-largest-text" {
+    let center = pixels[height / 2 * width + width / 2]
+    let hasContent = (height / 4 ..< 3 * height / 4).contains { row in
+        (width / 8 ..< 7 * width / 8).contains { column in pixels[row * width + column] != center }
+    }
+    guard hasContent else {
+        fputs("No content between the bars in \(screenshotName).\n", stderr)
+        exit(1)
+    }
+}
 if ProcessInfo.processInfo.environment["SCREENSHOT_PIXELS_ONLY"] == "1" { exit(0) }
 
 func containsWordsInOrder(_ expected: [String], in text: String) -> Bool {

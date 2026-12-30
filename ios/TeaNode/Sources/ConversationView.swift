@@ -25,6 +25,7 @@ struct ConversationView: View {
     @AppStorage(TranscriptPreference.showToolCalls) private var isShowingToolCalls = false
     @AppStorage(TranscriptPreference.showUsage) private var isShowingUsage = false
     @AppStorage(TranscriptPreference.showWorkingNotes) private var isShowingWorkingNotes = false
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var isAtEnd = true
     /// Where the transcript is scrolled: jumping to its bottom edge works
     /// however far up it is, where scrolling to the last line needs that
@@ -379,8 +380,19 @@ struct ConversationView: View {
         }
     }
 
+    @ViewBuilder
+    private func messageStack<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+        // At accessibility sizes the estimated heights of offscreen bubbles can
+        // leave the bottom anchor in empty space, even after scrolling to it again.
+        if dynamicTypeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 10, content: content)
+        } else {
+            LazyVStack(alignment: .leading, spacing: 10, content: content)
+        }
+    }
+
     private func messages(_ scroller: ScrollViewProxy) -> some View {
-        LazyVStack(alignment: .leading, spacing: 10) {
+        messageStack {
             if model.isLoaded, !model.transcript.lines.isEmpty {
                 EarlierMessagesRow(
                     situation: earlierRowState, pullDistancePoints: pullDistancePoints, onLoad: { loadEarlier(scroller) })

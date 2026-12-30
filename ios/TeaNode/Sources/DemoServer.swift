@@ -223,6 +223,8 @@
             } else if query.contains("ReadAgentConversation") {
                 if Self.screen?.hasPrefix("conversation-long-message") == true {
                     answer = Self.longMessageConversation
+                } else if Self.screen == "conversation-history" {
+                    answer = Self.conversationHistory
                 } else if Self.screen == "conversation-link" {
                     answer = Self.linkConversation
                 } else {
@@ -1002,7 +1004,7 @@
         /// `conversation-long-message` that open one with a long message.
         static var opensMainChat: Bool {
             guard isRequested, let screen else { return false }
-            return screen == "conversation" || screen == "conversation-link" || screen.hasPrefix("conversation-long-message")
+            return screen == "conversation" || screen == "conversation-history" || screen == "conversation-link" || screen.hasPrefix("conversation-long-message")
         }
 
         /// What the Search tab finds for the words, as the server answers a
@@ -1096,6 +1098,22 @@
               {"id":"taxes","kind":"named","title":"Receipts for the year","summary":null,"lastAt":"2026-10-02T12:00:00Z"}
             ]}}
             """#
+
+        /// Uneven rows much taller than the viewport at the largest text size.
+        private static var conversationHistory: String {
+            let messages = (0..<50).map { index -> String in
+                let role = index.isMultiple(of: 2) ? "user" : "assistant"
+                let words = String(repeating: "The path winds through the trees. ", count: (index + 6) % 11 + 1)
+                let time = String(format: "2032-01-01T10:%02d:00Z", index)
+                return #"{"id":"row-\#(index)","createdAt":"\#(time)","role":"\#(role)","content":"\#(words)Page \#(index + 1)"}"#
+            }
+            return #"""
+                {"data":{"ReadAgentConversation":{
+                    "conversation":{"id":"main","kind":"main","title":null,"summary":null,"lastAt":"2032-01-01T10:49:00Z"},
+                    "todos":[],"messages":[\#(messages.joined(separator: ","))],"total":50
+                },"ListAgentInteractions":[]}}
+                """#
+        }
 
         /// `-TeaNodeScreen conversation-long-message`: a message many screens
         /// tall, opened at its first line, so a screenshot shows the top of it
