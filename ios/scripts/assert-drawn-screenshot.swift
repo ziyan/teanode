@@ -82,7 +82,6 @@ if let bottom = chatBottomPercent[screenshotName] {
         }
     }
 }
-if ProcessInfo.processInfo.environment["SCREENSHOT_PIXELS_ONLY"] == "1" { exit(0) }
 
 func containsWordsInOrder(_ expected: [String], in text: String) -> Bool {
     var next = text.startIndex
@@ -96,21 +95,26 @@ func containsWordsInOrder(_ expected: [String], in text: String) -> Bool {
 // SwiftUI can call onAppear while the simulator still shows the presenting page.
 // Check the actual saved frame, including sheets pushed over another sheet.
 let sheetText = [
+    "ai-consent": ["assistantuses", "continue"],
     "calendar-find-time": ["firstday"],
     "calendar-repeat-custom": ["frequency"],
     "calendar-share-sheet": ["sharedwith"],
     "calendar-sheet": ["personal"],
     "chat-call-choose": ["whotocall"],
     "chat-members": ["members"],
+    "chat-mention": ["yours"],
     "circle-join-offer": ["sharewith"],
     "circle-relationship": ["relationship"],
     "coding-assign": ["assignwork"],
     "coding-handoff": ["handoff"],
     "coding-hooks": ["reportinghooks"],
+    "coding-next": ["whatisnext"],
     "coding-order": ["editprojects"],
     "coding-project-open": ["folder"],
     "coding-project-settings": ["projectsettings"],
     "coding-project-suggested": ["newproject"],
+    "conversation-long-message-read": ["thewholemessage", "thefirstlineofalongmessage"],
+    "conversation-menu": ["copy", "select"],
     "finance-paystub-entry": ["typeinapaystub"],
     // The title and receipt number are already visible halfway through presentation.
     "finance-receipt-entry": ["cardlastdigits"],
@@ -157,15 +161,6 @@ for suffix in ["-largest-text", "-light", "-dark"] where screenName.hasSuffix(su
     screenName.removeLast(suffix.count)
 }
 guard let expectedText = sheetText[screenName] else { exit(0) }
-let checkedInPullRequests: Set<String> = [
-    "calendar-sheet", "coding-project-suggested", "finance-receipt-entry",
-    "location-checkin", "photos-viewer-info",
-]
-if ProcessInfo.processInfo.environment["SCREENSHOT_CHECK_ALL_SHEETS"] != "true",
-    !checkedInPullRequests.contains(screenName)
-{
-    exit(0)
-}
 // Bound each Vision read by the screenshot deadline if it stalls.
 let remainingSeconds = UInt32(ProcessInfo.processInfo.environment["SCREENSHOT_CHECK_SECONDS"] ?? "") ?? 30
 alarm(max(1, min(30, remainingSeconds)))

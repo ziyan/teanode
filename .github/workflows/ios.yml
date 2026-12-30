@@ -234,7 +234,6 @@ jobs:
       SHARD: ${{ matrix.shard }}
       IPAD_SHARD: ${{ needs.select_screenshots.outputs.ipad_shard }}
       HAS_STORE: ${{ needs.select_screenshots.outputs.has_store }}
-      SCREENSHOT_CHECK_ALL_SHEETS: ${{ github.event_name != 'pull_request' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
