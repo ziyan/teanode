@@ -32,6 +32,7 @@ import (
 	"github.com/ziyan/teanode/internal/chat"
 	"github.com/ziyan/teanode/internal/cmd"
 	"github.com/ziyan/teanode/internal/config"
+	"github.com/ziyan/teanode/internal/configstore"
 	"github.com/ziyan/teanode/internal/dav"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/dns"
@@ -152,7 +153,7 @@ func serveUntilStopped(ctx context.Context, command *cli.Command) (string, strin
 	if err != nil {
 		return "", "", err
 	}
-	seeded, err := config.Initialize(database, bootstrapped.SeedConfiguration, secretFile)
+	seeded, err := configstore.Initialize(database, bootstrapped.SeedConfiguration, secretFile)
 	if err != nil {
 		return "", "", err
 	}
@@ -162,7 +163,7 @@ func serveUntilStopped(ctx context.Context, command *cli.Command) (string, strin
 		}
 	}
 
-	store, err := config.OpenStore(database, bootstrapped.Database, secretFile)
+	store, err := configstore.OpenStore(database, bootstrapped.Database, secretFile)
 	if err != nil {
 		return "", "", err
 	}

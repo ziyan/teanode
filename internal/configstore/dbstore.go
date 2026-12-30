@@ -1,4 +1,5 @@
-package config
+// Package configstore keeps the server configuration in the database.
+package configstore
 
 import (
 	"errors"
@@ -7,138 +8,14 @@ import (
 	"sync"
 	"time"
 
-	"gopkg.in/yaml.v3"
+	"github.com/op/go-logging"
 
+	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/util/deferutil"
 )
 
-// The store over the configuration table: one row per section, as YAML.
-//
-// Both directions of the mapping are here, next to each other, because the
-// only thing that can go wrong is the two disagreeing — a section written by
-// one and not read by the other is a setting that silently resets.
-
-// settingSections are the parts of the configuration, each one row.
-const (
-	settingServices  = "services"
-	settingServer    = "server"
-	settingGraphQl   = "graphql"
-	settingListen    = "listen"
-	settingImap      = "imap"
-	settingTls       = "tls"
-	settingSmtp      = "smtp"
-	settingDkim      = "dkim"
-	settingSession   = "session"
-	settingDns       = "dns"
-	settingAntivirus = "antivirus"
-	settingAntispam  = "antispam"
-	settingGeoIp     = "geoip"
-	settingPlaces    = "places"
-	settingStorage   = "storage"
-	settingPhotos    = "photos"
-	settingCalls     = "calls"
-	settingPasskey   = "passkey"
-	settingSso       = "sso"
-	settingUpgrade   = "upgrade"
-	settingAgent     = "agent"
-)
-
-func (self *Configuration) sections() map[string]any {
-	return map[string]any{
-		settingServices:  &self.Services,
-		settingServer:    &self.Server,
-		settingGraphQl:   &self.GraphQL,
-		settingListen:    &self.Listen,
-		settingImap:      &self.IMAP,
-		settingTls:       &self.TLS,
-		settingSmtp:      &self.SMTP,
-		settingDkim:      &self.DKIM,
-		settingSession:   &self.Session,
-		settingDns:       &self.DNS,
-		settingAntivirus: &self.Antivirus,
-		settingAntispam:  &self.Antispam,
-		settingGeoIp:     &self.GeoIP,
-		settingPlaces:    &self.Places,
-		settingStorage:   &self.Storage,
-		settingPhotos:    &self.Photos,
-		settingCalls:     &self.Calls,
-		settingPasskey:   &self.Passkey,
-		settingSso:       &self.SSO,
-		settingUpgrade:   &self.Upgrade,
-		settingAgent:     &self.Agent,
-	}
-}
-
-// FromRows builds a configuration from what the database holds, with the
-// server secret from the file when one was named.
-//
-// Defaults first, then the stored values on top, so a setting added in a new
-// release has its default on a database written by an older one rather than
-// its zero value — which for a timeout or a port is not a default, it is a
-// server that does not work.
-func FromRows(rows *db.ConfigurationRows, secretFile *SecretFile) (*Configuration, error) {
-	configuration, err := decodeRows(rows)
-	if err != nil {
-		return nil, err
-	}
-	if err := applySecretFile(configuration, secretFile); err != nil {
-		return nil, err
-	}
-	// The secrets were sealed with the server secret, which the server
-	// section or the file has just supplied.
-	if err := openSecrets(configuration); err != nil {
-		return nil, err
-	}
-	return configuration, nil
-}
-
-// decodeRows is the stored sections on the defaults, as written: nothing
-// opened, and the server secret only if the database still holds it.
-func decodeRows(rows *db.ConfigurationRows) (*Configuration, error) {
-	configuration := Default()
-	for key, target := range configuration.sections() {
-		stored, ok := rows.Settings[key]
-		if !ok || len(stored) == 0 {
-			continue
-		}
-		if err := yaml.Unmarshal([]byte(stored), target); err != nil {
-			return nil, fmt.Errorf("config: cannot read the %q settings: %w", key, err)
-		}
-	}
-	// Settings an older release stored are converted here too, because the
-	// database is where a server's settings live and a file is only ever
-	// imported.
-	configuration.Agent.migrateProviderModels()
-	return configuration, nil
-}
-
-// ToRows turns a configuration into rows. With a secret file the server
-// secret is left out of them, and only its check is written.
-func ToRows(self *Configuration, version int64, secretFile *SecretFile) (*db.ConfigurationRows, error) {
-	// Sealed on a copy: the configuration in hand stays readable, and only
-	// what is written holds ciphertext.
-	sealed, err := clone(self)
-	if err != nil {
-		return nil, err
-	}
-	if err := sealSecrets(sealed); err != nil {
-		return nil, err
-	}
-	sealed.Server.SecretCheck = secretCheckOf(sealed.Secret())
-	if secretFile != nil {
-		sealed.Server.Secret = ""
-	}
-	rows := &db.ConfigurationRows{Version: version, Settings: map[string]string{}}
-	for key, value := range sealed.sections() {
-		encoded, err := yaml.Marshal(value)
-		if err != nil {
-			return nil, fmt.Errorf("config: cannot write the %q settings: %w", key, err)
-		}
-		rows.Settings[key] = string(encoded)
-	}
-	return rows, nil
-}
+var log = logging.MustGetLogger("config")
 
 // pollInterval is how often an instance checks whether another one changed
 // the settings.
@@ -159,11 +36,11 @@ type dbStore struct {
 	// connection is how this process reached that database. It is not stored
 	// with the rest — it cannot be — so it is put back on every configuration
 	// handed out.
-	connection Database
+	connection config.Database
 
 	// secretFile holds the server secret when it is kept out of the
 	// database; nil while it is kept in it.
-	secretFile *SecretFile
+	secretFile *config.SecretFile
 
 	// reloadMutex makes one Reload at a time, and an Update's store wait for
 	// one in progress, so that a reload that read a version cannot keep it
@@ -172,11 +49,11 @@ type dbStore struct {
 	reloadMutex sync.Mutex
 
 	mutex   sync.RWMutex
-	current *Configuration
+	current *config.Configuration
 	version int64
 
 	subscribersMutex sync.Mutex
-	subscribers      map[int]func(*Configuration)
+	subscribers      map[int]func(*config.Configuration)
 	nextSubscriber   int
 
 	stop chan struct{}
@@ -190,12 +67,12 @@ type dbStore struct {
 // there is one, is where the server secret is kept instead of the database;
 // a database that still holds it has it removed once the file is shown to
 // hold the same secret.
-func OpenStore(database db.Database, connection Database, secretFile *SecretFile) (Store, error) {
+func OpenStore(database db.Database, connection config.Database, secretFile *config.SecretFile) (config.Store, error) {
 	self := &dbStore{
 		database:    database,
 		connection:  connection,
 		secretFile:  secretFile,
-		subscribers: map[int]func(*Configuration){},
+		subscribers: map[int]func(*config.Configuration){},
 		stop:        make(chan struct{}),
 		done:        make(chan struct{}),
 	}
@@ -205,14 +82,10 @@ func OpenStore(database db.Database, connection Database, secretFile *SecretFile
 		if err != nil {
 			return nil, err
 		}
-		stored, err := decodeRows(rows)
+		isSecretStillStored, err = config.PrepareStoredSecret(rows, secretFile)
 		if err != nil {
 			return nil, err
 		}
-		if err := prepareSecretFile(stored, secretFile); err != nil {
-			return nil, err
-		}
-		isSecretStillStored = isSecretStored(stored)
 	}
 	if err := self.Reload(); err != nil {
 		return nil, err
@@ -220,12 +93,12 @@ func OpenStore(database db.Database, connection Database, secretFile *SecretFile
 	if isSecretStillStored {
 		// Rewritten with nothing changed: the rows are written without the
 		// secret now, and with the check that ties them to the file.
-		if err := self.Update(func(*Configuration) error { return nil }); err != nil {
+		if err := self.Update(func(*config.Configuration) error { return nil }); err != nil {
 			return nil, fmt.Errorf("config: cannot remove the server secret from the database: %w", err)
 		}
 		log.Noticef("removed the server secret from the database; it is read from %s from now on, "+
 			"and a backup of the database no longer opens what is sealed in it", secretFile.Path)
-	} else if secretFile == nil && isSecretStored(self.Current()) {
+	} else if secretFile == nil && config.IsSecretStored(self.Current()) {
 		log.Warningf("the server secret is kept in the database, so a copy of the database opens everything sealed in it; " +
 			"see docs/reference/deployment.md for keeping it in a file")
 	}
@@ -239,7 +112,7 @@ func OpenStore(database db.Database, connection Database, secretFile *SecretFile
 // from — which is a different place for the server, for the command line, and
 // for a container that changed its working directory. Two instances would
 // disagree about where the spool is, and neither would say so.
-func validatePaths(configuration *Configuration) error {
+func validatePaths(configuration *config.Configuration) error {
 	directory := configuration.Server.DataDirectory
 	if directory != "" && !filepath.IsAbs(directory) {
 		return fmt.Errorf("config: server.dataDirectory is %q, which is relative; "+
@@ -248,7 +121,7 @@ func validatePaths(configuration *Configuration) error {
 	return nil
 }
 
-func (self *dbStore) Current() *Configuration {
+func (self *dbStore) Current() *config.Configuration {
 	self.mutex.RLock()
 	defer self.mutex.RUnlock()
 	return self.current
@@ -273,7 +146,7 @@ func (self *dbStore) Reload() error {
 	if current, version := self.snapshot(); current != nil && rows.Version == version {
 		return nil
 	}
-	configuration, err := FromRows(rows, self.secretFile)
+	configuration, err := config.FromRows(rows, self.secretFile)
 	if err != nil {
 		return err
 	}
@@ -298,13 +171,13 @@ func (self *dbStore) Reload() error {
 	return nil
 }
 
-func (self *dbStore) snapshot() (*Configuration, int64) {
+func (self *dbStore) snapshot() (*config.Configuration, int64) {
 	self.mutex.RLock()
 	defer self.mutex.RUnlock()
 	return self.current, self.version
 }
 
-func (self *dbStore) store(configuration *Configuration, version int64) {
+func (self *dbStore) store(configuration *config.Configuration, version int64) {
 	self.mutex.Lock()
 	defer self.mutex.Unlock()
 	self.current = configuration
@@ -316,11 +189,11 @@ func (self *dbStore) store(configuration *Configuration, version int64) {
 //
 // The mutation runs again rather than being merged, because a mutation is a
 // function of the configuration it was given.
-func (self *dbStore) Update(mutate func(*Configuration) error) error {
+func (self *dbStore) Update(mutate func(*config.Configuration) error) error {
 	for attempt := 0; ; attempt++ {
 		base, version := self.snapshot()
 
-		changed, err := Clone(base)
+		changed, err := config.Clone(base)
 		if err != nil {
 			return err
 		}
@@ -332,7 +205,7 @@ func (self *dbStore) Update(mutate func(*Configuration) error) error {
 			return err
 		}
 
-		rows, err := ToRows(changed, version, self.secretFile)
+		rows, err := config.ToRows(changed, version, self.secretFile)
 		if err != nil {
 			return err
 		}
@@ -357,13 +230,13 @@ func (self *dbStore) Update(mutate func(*Configuration) error) error {
 
 // storeSaved keeps what was just saved, after any Reload that read the version
 // before the save, so that it cannot put the older copy back over this one.
-func (self *dbStore) storeSaved(configuration *Configuration, version int64) {
+func (self *dbStore) storeSaved(configuration *config.Configuration, version int64) {
 	self.reloadMutex.Lock()
 	defer self.reloadMutex.Unlock()
 	self.store(configuration, version)
 }
 
-func (self *dbStore) Subscribe(subscriber func(*Configuration)) func() {
+func (self *dbStore) Subscribe(subscriber func(*config.Configuration)) func() {
 	self.subscribersMutex.Lock()
 	defer self.subscribersMutex.Unlock()
 	id := self.nextSubscriber
@@ -424,16 +297,16 @@ func (self *dbStore) currentVersion() int64 {
 	return self.version
 }
 
-func (self *dbStore) notify(configuration *Configuration) {
+func (self *dbStore) notify(configuration *config.Configuration) {
 	for _, subscriber := range self.subscriberList() {
 		subscriber(configuration)
 	}
 }
 
-func (self *dbStore) subscriberList() []func(*Configuration) {
+func (self *dbStore) subscriberList() []func(*config.Configuration) {
 	self.subscribersMutex.Lock()
 	defer self.subscribersMutex.Unlock()
-	subscribers := make([]func(*Configuration), 0, len(self.subscribers))
+	subscribers := make([]func(*config.Configuration), 0, len(self.subscribers))
 	for _, subscriber := range self.subscribers {
 		subscribers = append(subscribers, subscriber)
 	}
@@ -442,28 +315,28 @@ func (self *dbStore) subscriberList() []func(*Configuration) {
 
 // LoadStored reads the stored settings without judging them, for the callers
 // that need to know what is there rather than to run on it.
-func LoadStored(database db.Database, secretFile *SecretFile) (*Configuration, error) {
+func LoadStored(database db.Database, secretFile *config.SecretFile) (*config.Configuration, error) {
 	rows, err := database.LoadConfiguration()
 	if err != nil {
 		return nil, err
 	}
-	return FromRows(rows, secretFile)
+	return config.FromRows(rows, secretFile)
 }
 
 // Replace writes whole settings over whatever is stored, and reports what
 // was there before. The one operation that replaces rather than changes, so
 // it has nothing to reload and nobody to notify. The caller is expected to
 // have validated what it is storing.
-func Replace(database db.Database, configuration *Configuration, secretFile *SecretFile) (*Configuration, error) {
+func Replace(database db.Database, configuration *config.Configuration, secretFile *config.SecretFile) (*config.Configuration, error) {
 	rows, err := database.LoadConfiguration()
 	if err != nil {
 		return nil, err
 	}
-	existing, err := FromRows(rows, secretFile)
+	existing, err := config.FromRows(rows, secretFile)
 	if err != nil {
 		return nil, err
 	}
-	replacement, err := ToRows(configuration, rows.Version, secretFile)
+	replacement, err := config.ToRows(configuration, rows.Version, secretFile)
 	if err != nil {
 		return nil, err
 	}
@@ -482,7 +355,7 @@ func Replace(database db.Database, configuration *Configuration, secretFile *Sec
 // resolves itself: the write carries version zero, the stored version is
 // still zero only for the one that gets there first, and the other is told
 // the configuration changed and reports that it did not seed.
-func Initialize(database db.Database, describe func() (*Configuration, error), secretFile *SecretFile) (bool, error) {
+func Initialize(database db.Database, describe func() (*config.Configuration, error), secretFile *config.SecretFile) (bool, error) {
 	version, err := database.ConfigurationVersion()
 	if err != nil {
 		return false, err
@@ -494,7 +367,7 @@ func Initialize(database db.Database, describe func() (*Configuration, error), s
 	if err != nil {
 		return false, err
 	}
-	rows, err := ToRows(seed, 0, secretFile)
+	rows, err := config.ToRows(seed, 0, secretFile)
 	if err != nil {
 		return false, err
 	}
