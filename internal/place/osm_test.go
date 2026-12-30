@@ -54,6 +54,10 @@ func TestNewProviderFollowsTheConfiguration(t *testing.T) {
 	if photon.(*photonProvider).limiter != sharedLimiter || nominatim.(*nominatimProvider).limiter != sharedLimiter {
 		t.Error("the providers do not share one limiter")
 	}
+	testProvider, err := NewProviderForTests(config.Places{ProviderKind: config.PlacesProviderNominatim, ProviderURL: "https://nominatim.example.com"}, "TeaNode/test")
+	if err != nil || testProvider.(*nominatimProvider).limiter == sharedLimiter || testProvider.(*nominatimProvider).limiter.interval != time.Millisecond {
+		t.Errorf("test provider limiter: %T %v", testProvider, err)
+	}
 	for name, places := range map[string]config.Places{
 		"unknown kind": {ProviderKind: "google", ProviderURL: "https://example.com"},
 		"no address":   {ProviderKind: config.PlacesProviderNominatim},

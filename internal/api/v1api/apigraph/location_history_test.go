@@ -26,6 +26,7 @@ type locationWorld struct {
 func newLocationWorld(t *testing.T) *locationWorld {
 	t.Helper()
 	world := &locationWorld{calendarShareWorld: newCalendarShareWorld(t)}
+	world.graph.placeProviderFor = testPlaceProviderFor
 	dbtest.RunTransactionOn(t, world.database, func(tx db.Transaction) {
 		role, err := tx.CreateRole(&models.Role{Name: "location role", Permissions: []models.Permission{models.PermissionLocationUse}})
 		if err != nil {
