@@ -323,7 +323,11 @@ func turnDetails(ctx context.Context, store storage.Storage, blocks []string, te
 	images = append(images, pictures...)
 	message := llm.ChatMessage{Role: llm.RoleUser, Content: strings.Join(blocks, "\n\n")}
 	if len(images) > 0 {
-		message.Parts = append([]llm.ContentPart{{Type: "text", Text: message.Content}}, images...)
+		// A provider refuses a request that holds a text without words.
+		if message.Content != "" {
+			message.Parts = append(message.Parts, llm.ContentPart{Type: "text", Text: message.Content})
+		}
+		message.Parts = append(message.Parts, images...)
 	}
 	return message
 }
