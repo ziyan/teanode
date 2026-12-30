@@ -25,6 +25,7 @@ struct ConversationView: View {
     @AppStorage(TranscriptPreference.showToolCalls) private var isShowingToolCalls = false
     @AppStorage(TranscriptPreference.showUsage) private var isShowingUsage = false
     @AppStorage(TranscriptPreference.showWorkingNotes) private var isShowingWorkingNotes = false
+    @State private var transcriptSplit: TranscriptSplit?
     @State private var isAtEnd = true
     /// Where the transcript is scrolled: jumping to its bottom edge works
     /// however far up it is, where scrolling to the last line needs that
@@ -242,6 +243,11 @@ struct ConversationView: View {
             }
             .onChange(of: model.transcript.lines.last?.id) { _, newestId in
                 if isAtEnd { lastLineIdWhenAtEnd = newestId }
+                // A burst can grow the measured stack faster than the geometry
+                // reports the new end. Keep following until the person scrolls.
+                if newestId != nil, isAtEnd || scrollPosition.edge == .bottom, !isFingerOnList, !isRestoringReadingPlace {
+                    scroller.scrollTo(Self.endId, anchor: .bottom)
+                }
             }
             .overlay(alignment: hasNewMessages ? .bottom : .bottomTrailing) {
                 if !isAtEnd {
@@ -287,6 +293,9 @@ struct ConversationView: View {
             // the newest message is, whatever the lazy list measured first.
             .onChange(of: model.isLoaded) { _, isLoaded in
                 if isLoaded { settleAtEnd(scroller) }
+            }
+            .onChange(of: model.conversationId) { previousId, _ in
+                if previousId != nil, model.isLoaded { settleAtEnd(scroller) }
             }
             .onAppear {
                 if model.isLoaded { settleAtEnd(scroller) }
@@ -364,6 +373,7 @@ struct ConversationView: View {
     /// its id a few times as the layout settles, which draws it, and the edge
     /// after it. Not once the person has scrolled.
     private func settleAtEnd(_ scroller: ScrollViewProxy) {
+        transcriptSplit = TranscriptSplit(openingIds: ConversationItem.items(of: shownLines).map(\.id))
         let openedAt = Date.now
         scrollPosition.scrollTo(edge: .bottom)
         settlingAtEnd?.cancel()
@@ -389,20 +399,23 @@ struct ConversationView: View {
                 .id(item.id)
         }
         return VStack(alignment: .leading, spacing: 10) {
-            if let last = items.last {
-                // Measure the jump target even when earlier heights are still estimates.
+            if !items.isEmpty {
+                let indexed = Array(items.enumerated())
+                let lazyCount = transcriptSplit?.lazyCount(in: items.map(\.id)) ?? items.count - 1
                 LazyVStack(alignment: .leading, spacing: 10) {
                     if model.isLoaded, !model.transcript.lines.isEmpty {
                         EarlierMessagesRow(
                             situation: earlierRowState, pullDistancePoints: pullDistancePoints, onLoad: { loadEarlier(scroller) })
                     }
-                    ForEach(Array(items.enumerated().dropLast()), id: \.element.id) { position, item in
+                    ForEach(indexed.prefix(lazyCount), id: \.element.id) { position, item in
                         row(at: position, item: item)
                     }
                 }
                 // A tall offscreen reply can draw past the lazy stack's estimated end.
                 .clipped()
-                row(at: items.count - 1, item: last)
+                ForEach(indexed.dropFirst(lazyCount), id: \.element.id) { position, item in
+                    row(at: position, item: item)
+                }
             }
             if model.isChat {
                 ChatTypingLine(names: model.typing.names(), agentNames: model.typing.agentSpeakers(ownedWords: ChatWords.agentOf))

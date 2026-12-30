@@ -1114,6 +1114,7 @@ jobs:
           xcodebuild test-without-building -xctestrun build/Build/Products/*.xctestrun \
             -destination "id=$device" -parallel-testing-enabled NO \
             -only-testing:TeaNodeTurn/CodingSessionMenuTests \
+            -only-testing:TeaNodeTurn/ConversationTests \
             -only-testing:TeaNodeTurn/SearchPlaceNavigationTests CODE_SIGNING_ALLOWED=NO
 
   # Signs the app and uploads it to App Store Connect, where it appears in

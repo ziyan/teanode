@@ -220,9 +220,21 @@
                 }
             } else if query.contains("GetServiceCapabilities") {
                 answer = #"{"data":{"GetServiceCapabilities":{"isMailRoutingEnabled":true,"isMailboxEnabled":true,"isCalendarEnabled":true,"isRemindersEnabled":true,"isContactsEnabled":true,"isPhotosEnabled":true,"isAssistantEnabled":true,"hasPendingServiceRestart":false,"hasCompletedSetup":true}}}"#
+            } else if Self.screen == "conversation-tool", query.contains("AskAgent") {
+                answer = #"{"data":{"AskAgent":{"runId":"","conversationId":"main"}}}"#
             } else if query.contains("ReadAgentConversation") {
                 if Self.screen?.hasPrefix("conversation-long-message") == true {
                     answer = Self.longMessageConversation
+                } else if Self.screen == "conversation-tool" {
+                    answer = #"""
+                        {"data":{"ReadAgentConversation":{
+                            "conversation":{"id":"main","kind":"main","title":null,"summary":null,"lastAt":"2032-01-01T10:00:00Z"},
+                            "todos":[],"messages":[
+                                {"id":"call","createdAt":"2032-01-01T10:00:00Z","role":"assistant","content":"","toolCalls":[{"id":"lookup","name":"calendar","arguments":"{}","intention":"Checking the garden schedule"}]},
+                                {"id":"result","createdAt":"2032-01-01T10:00:00Z","role":"tool","content":"Water the seedlings","toolCallId":"lookup"}
+                            ],"total":2
+                        },"ListAgentInteractions":[]}}
+                        """#
                 } else if Self.screen == "conversation-history" {
                     answer = Self.conversationHistory
                 } else if Self.screen == "conversation-link" {
@@ -1004,7 +1016,7 @@
         /// `conversation-long-message` that open one with a long message.
         static var opensMainChat: Bool {
             guard isRequested, let screen else { return false }
-            return screen == "conversation" || screen == "conversation-history" || screen == "conversation-link" || screen.hasPrefix("conversation-long-message")
+            return screen == "conversation" || screen == "conversation-tool" || screen == "conversation-history" || screen == "conversation-link" || screen.hasPrefix("conversation-long-message")
         }
 
         /// What the Search tab finds for the words, as the server answers a
