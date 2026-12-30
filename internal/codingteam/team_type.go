@@ -1,8 +1,7 @@
-package agent
+package codingteam
 
 import (
 	"context"
-	"errors"
 	"regexp"
 	"strings"
 	"unicode"
@@ -28,10 +27,6 @@ func typableText(text string) string {
 // somebody is writing a message in it. isUncertain says
 // that it failed after the text may have been typed: a person then has to look,
 // since typing it again could say it twice.
-func (self *Agent) typeIntoSession(ctx context.Context, agentId, computerName, paneId, text string) (isUncertain bool, err error) {
-	if _, err = self.sendHerdrSession(ctx, agentId, computerName, &computer.HerdrArguments{PaneID: paneId, Text: typableText(text), ShouldKeepDraft: true}, nil); err == nil {
-		return false, nil
-	}
-	var unanswered *unansweredError
-	return errors.As(err, &unanswered) || strings.Contains(err.Error(), "may not have been typed"), err // error-text-audit: raw text decides whether typing may have happened.
+func (self *Team) typeIntoSession(ctx context.Context, agentId, computerName, paneId, text string) (isUncertain bool, err error) {
+	return self.sessions.Send(ctx, agentId, computerName, &computer.HerdrArguments{PaneID: paneId, Text: typableText(text), ShouldKeepDraft: true})
 }

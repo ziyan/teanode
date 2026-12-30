@@ -1,4 +1,4 @@
-package agent
+package codingteam
 
 import (
 	"encoding/json"
@@ -21,17 +21,18 @@ const kitchenRepository = "https://github.com/example/kitchen"
 // teamWorld is a pretend computer with coding sessions on it, which a test
 // changes, and what was typed into each.
 type teamWorld struct {
-	mutex    sync.Mutex
-	sessions []*computer.HerdrSession
-	reports  map[string]*computer.CodingSessionReport
-	turns    map[string][]*computer.HerdrTurn
-	work     computer.RepositoryWork
-	health   *computer.ComputerHealth
-	accounts []*computer.CodingAccount
-	typed    []string
-	opened   []computer.HerdrArguments
-	answered []computer.HerdrArguments
-	isAway   bool
+	acceptFeed bool
+	mutex      sync.Mutex
+	sessions   []*computer.HerdrSession
+	reports    map[string]*computer.CodingSessionReport
+	turns      map[string][]*computer.HerdrTurn
+	work       computer.RepositoryWork
+	health     *computer.ComputerHealth
+	accounts   []*computer.CodingAccount
+	typed      []string
+	opened     []computer.HerdrArguments
+	answered   []computer.HerdrArguments
+	isAway     bool
 	// isHerdrDown is a computer that answers without listing its sessions, and
 	// isTypingUncertain one that cannot say whether a text was typed.
 	isHerdrDown       bool
@@ -130,9 +131,12 @@ func (self *teamWorld) said() []string {
 }
 
 type teamFixture struct {
-	*alertFixture
-	world   *teamWorld
-	project *models.CodingProject
+	database db.Database
+	owner    *models.User
+	agent    *models.Agent
+	worker   *Team
+	world    *teamWorld
+	project  *models.CodingProject
 }
 
 // look is a tick's look at the world as it is now, as of a moment.
@@ -143,7 +147,7 @@ func (self *teamFixture) look(now time.Time) {
 		defer self.worker.teamMutex.Unlock()
 		self.worker.teamWork = nil
 	}()
-	self.worker.tendCodingTeams(self.worker.ctx, now)
+	self.worker.Tick(self.worker.ctx, now)
 	self.worker.waitGroup.Wait()
 }
 
@@ -185,9 +189,7 @@ func newTeamFixture(t *testing.T) *teamFixture {
 		world.sessions = append(world.sessions, listed)
 		world.reports[each[0]] = report
 	}
-	fixture := &teamFixture{alertFixture: newAlertFixtureWith(t, "", "UTC"), world: world}
-	fixture.worker.AttachComputer(fixture.agent.ID, &fakeComputer{agent: fixture.worker, agentId: fixture.agent.ID, answers: world.answer},
-		ComputerIdentity{Name: "laptop", System: "linux", Home: "/srv/robin", Features: []string{computer.FeatureHerdr, computer.FeatureCodingTeam}})
+	fixture := newTeamWorker(t, world)
 	project, err := fixture.worker.SaveCodingProject(t.Context(), fixture.agent.ID, "", &CodingProjectChange{
 		ProjectName: pointerTo("Kitchen"), SessionMatches: &[]string{"github.com/example/kitchen"}, LeadComputerName: pointerTo("laptop"), LeadPaneID: pointerTo("Planner"),
 	}, true)
@@ -655,8 +657,8 @@ func TestACommandPromptIsAnsweredOnlyWhereThePersonSaidSo(t *testing.T) {
 		fixture.worker.forgetTeamReports(fixture.agent.ID)
 		return fixture.world.session("p3")
 	}
-	attached := fixture.worker.herdrComputers(fixture.agent.ID)[0]
-	if fixture.worker.answerCommandPrompt(fixture.agent.ID, attached, prompt("go test ./...")) {
+	attached := fixture.worker.sessions.Computers(fixture.agent.ID)[0].Name
+	if fixture.worker.AnswerCommandPrompt(fixture.agent.ID, attached, prompt("go test ./...")) {
 		t.Fatal("nothing is answered by itself until the person turns it on")
 	}
 	if _, err := fixture.worker.SaveCodingProject(t.Context(), fixture.agent.ID, "KIT", &CodingProjectChange{CommandPromptPolicy: pointerTo(string(models.CodingCommandPromptAlwaysYes))}, false); !errors.Is(err, ErrTeamRefused) {
@@ -674,7 +676,7 @@ func TestACommandPromptIsAnsweredOnlyWhereThePersonSaidSo(t *testing.T) {
 		"go build ./...": true, "rm -rf build": true, "rm -rf ~/elsewhere": false, "rm -rf $HOME": false, "sudo reboot": false, "git push --force origin main": false, "git push origin main": true,
 		"cd && rm -rf Documents": false, "cd - ; rm -rf old": false, `\rm -rf ~/elsewhere`: false, `git push origin "+main"`: false, `git push origin ':old'`: false, `\sudo reboot`: false,
 	} {
-		if fixture.worker.answerCommandPrompt(fixture.agent.ID, attached, prompt(command)) != isAnswered {
+		if fixture.worker.AnswerCommandPrompt(fixture.agent.ID, attached, prompt(command)) != isAnswered {
 			t.Errorf("%q answered by itself: should be %v", command, isAnswered)
 		}
 	}
@@ -697,7 +699,7 @@ func TestACommandPromptIsAnsweredOnlyWhereThePersonSaidSo(t *testing.T) {
 func TestTheLeadIsAskedForItsStatusAndTheCardHasIt(t *testing.T) {
 	t.Parallel()
 	fixture := newTeamFixture(t)
-	fixture.useFeed(t)
+	fixture.world.acceptFeed = true
 	fixture.change(t, &CodingProjectChange{StatusUpdateMinutes: pointerTo(15)})
 	if _, err := fixture.worker.PublishCodingFacts(t.Context(), fixture.agent.ID, "KIT", []models.FeedFactRow{{FactLabel: "Cupboards hung", FactValue: "4 of 9"}}); err != nil {
 		t.Fatal(err)
@@ -844,7 +846,7 @@ func TestASessionIsToldItsPartAsItStarts(t *testing.T) {
 	t.Parallel()
 	fixture := newTeamFixture(t)
 	role := func(paneId string, remotes ...string) string {
-		return fixture.worker.codingTeamRole(t.Context(), fixture.agent.ID, &CodingRequest{ComputerName: "laptop", PaneID: paneId, Directory: "/srv/robin/new", RemoteURLs: remotes})
+		return fixture.worker.Role(t.Context(), fixture.agent.ID, &RoleRequest{ComputerName: "laptop", PaneID: paneId, Directory: "/srv/robin/new", RemoteURLs: remotes})
 	}
 	if said := role("p1"); !strings.HasPrefix(said, "You lead the project Kitchen (KIT)") {
 		t.Fatalf("the lead: %q", said)
@@ -876,7 +878,7 @@ func TestNumbersInWhatIsSaidBecomeLinks(t *testing.T) {
 		{"`#7` and [#7](https://example.com) and https://example.com/#7", kitchenRepository, "`#7` and [#7](https://example.com) and https://example.com/#7"},
 		{"see #7", "", "see #7"}, {"color #123abc", kitchenRepository, "color #123abc"},
 	} {
-		if linked := linkNumbers(each.text, each.repositoryUrl); linked != each.want {
+		if linked := LinkNumbers(each.text, each.repositoryUrl); linked != each.want {
 			t.Errorf("%q became %q, not %q", each.text, linked, each.want)
 		}
 	}

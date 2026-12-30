@@ -9,6 +9,7 @@ import (
 	"github.com/ziyan/teanode/internal/access"
 	"github.com/ziyan/teanode/internal/agent"
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/codingteam"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/util/errorprefix"
@@ -209,7 +210,7 @@ func translateError(err error) error {
 		return nil
 	case errors.Is(err, db.ErrNotFound):
 		return api.ErrNotFound
-	case errors.Is(err, agent.ErrFeedRefused), errors.Is(err, agent.ErrTeamRefused):
+	case errors.Is(err, agent.ErrFeedRefused), errors.Is(err, codingteam.ErrTeamRefused):
 		// What the caller can fix, in the words that say what.
 		return fmt.Errorf("%w: %s", api.ErrInvalidArguments, errorprefix.ForPerson(err))
 	case errors.Is(err, db.ErrAlreadyExists):

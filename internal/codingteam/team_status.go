@@ -1,4 +1,4 @@
-package agent
+package codingteam
 
 import (
 	"encoding/json"
@@ -17,9 +17,9 @@ import (
 // statusFinishedMost is how many finished pieces of work the card names.
 const statusFinishedMost = 5
 
-// feedProjectLayout is the content of a project's status card: the project as
+// ProjectLayout is the content of a project's status card: the project as
 // it stood when the card was posted.
-type feedProjectLayout struct {
+type ProjectLayout struct {
 	ProjectID        string                     `json:"projectId"`
 	ProjectName      string                     `json:"projectName"`
 	ProgressFraction *float64                   `json:"progressFraction,omitempty"`
@@ -63,9 +63,9 @@ type feedProjectQuestion struct {
 
 // projectLayoutOf is the content of a project's status card. workItems are what
 // is known of its pull and merge requests.
-func projectLayoutOf(one *TeamProject, workItems []*TeamWorkItem, activity *ProjectActivity, since time.Time, isReportFresh bool) *feedProjectLayout {
+func projectLayoutOf(one *TeamProject, workItems []*TeamWorkItem, activity *ProjectActivity, since time.Time, isReportFresh bool) *ProjectLayout {
 	project := one.Project
-	layout := &feedProjectLayout{
+	layout := &ProjectLayout{
 		ProjectID: project.ID, ProjectName: project.ProjectName, ProgressFraction: one.ProgressFraction, ProgressChange: one.ProgressChange, ChangeSinceAt: &since,
 		ProjectSteps: append([]models.CodingProjectStep{}, project.ProjectSteps...), WorkingSessionCount: one.WorkingSessionCount, SessionCount: len(one.Sessions),
 		IsPaused: one.IsPaused, PausedUntil: one.PausedUntil, FinishedItems: []feedProjectItem{}, Activity: activity,
@@ -93,7 +93,7 @@ func projectLayoutOf(one *TeamProject, workItems []*TeamWorkItem, activity *Proj
 }
 
 // bodyIn is the card in words: the sentence, the steps and what is next.
-func (self *feedProjectLayout) bodyIn(language string) string {
+func (self *ProjectLayout) bodyIn(language string) string {
 	lines := []string{self.HeadlineText}
 	marks := map[models.CodingStepState]string{models.CodingStepDone: "✓", models.CodingStepInProgress: "◐", models.CodingStepWaitingForPerson: "?", models.CodingStepNotStarted: "○"}
 	var steps []string
@@ -118,7 +118,7 @@ func CurrentProjectLayout(tx db.Transaction, item *models.AgentFeedItem) (string
 	if item.FeedCardLayout != models.FeedLayoutProject {
 		return item.LayoutContent, nil
 	}
-	var layout feedProjectLayout
+	var layout ProjectLayout
 	if err := json.Unmarshal([]byte(item.LayoutContent), &layout); err != nil || layout.Question == nil {
 		return item.LayoutContent, nil
 	}

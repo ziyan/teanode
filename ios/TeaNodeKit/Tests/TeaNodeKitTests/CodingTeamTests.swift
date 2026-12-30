@@ -3,6 +3,21 @@ import XCTest
 @testable import TeaNodeKit
 
 final class CodingTeamTests: XCTestCase {
+    func testReturnFromCodingQuestions() {
+        let waiting = CodingQuestionRoute.waiting
+        let project = CodingQuestionRoute.project("garden")
+        let notification = CodingQuestionRoute.notification("garden")
+        for route in [waiting, project, notification] {
+            XCTAssertEqual(route.pagesToRemove(isCurrent: false, hasMoreQuestions: false, hasAskingSessions: false, laterQuestionCount: 0), 0)
+            XCTAssertEqual(route.pagesToRemove(isCurrent: true, hasMoreQuestions: true, hasAskingSessions: false, laterQuestionCount: 0), 0)
+        }
+        XCTAssertEqual(project.pagesToRemove(isCurrent: true, hasMoreQuestions: false, hasAskingSessions: false, laterQuestionCount: 0), 1)
+        XCTAssertEqual(notification.pagesToRemove(isCurrent: true, hasMoreQuestions: false, hasAskingSessions: true, laterQuestionCount: 2), 2)
+        XCTAssertEqual(waiting.pagesToRemove(isCurrent: true, hasMoreQuestions: false, hasAskingSessions: true, laterQuestionCount: 0), 1)
+        XCTAssertEqual(waiting.pagesToRemove(isCurrent: true, hasMoreQuestions: false, hasAskingSessions: false, laterQuestionCount: 1), 1)
+        XCTAssertEqual(waiting.pagesToRemove(isCurrent: true, hasMoreQuestions: false, hasAskingSessions: false, laterQuestionCount: 0), 2)
+    }
+
     private func connection(answering body: String) throws -> (Connection, FakeServer) {
         let fake = FakeServer { _ in (200, body) }
         let account = Account(

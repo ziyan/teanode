@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/ziyan/teanode/internal/codingteam"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/llm"
 	"github.com/ziyan/teanode/internal/models"
@@ -261,7 +262,7 @@ func (self *Agent) CodingSessionStart(ctx context.Context, found *models.Agent, 
 	}); err != nil {
 		return nil, err
 	}
-	result.TeamText = self.codingTeamRole(ctx, found.ID, request)
+	result.TeamText = self.team.Role(ctx, found.ID, &codingteam.RoleRequest{ComputerName: request.ComputerName, PaneID: request.PaneID, SessionID: request.SessionID, Directory: request.Directory, RemoteURLs: request.RemoteURLs})
 	result.Text = renderCodingStart(result)
 	return result, nil
 }

@@ -1,4 +1,4 @@
-package agent
+package codingteam
 
 import (
 	"context"
@@ -36,7 +36,7 @@ func (self *teamView) addProgress(progress []*models.CodingProgress) {
 
 // ReportCodingProgress keeps how far a session says it is, or with
 // progressFraction nil takes that away.
-func (self *Agent) ReportCodingProgress(ctx context.Context, agentId, computerName, paneId string, progressFraction *float64, progressText string) (*TeamSession, error) {
+func (self *Team) ReportCodingProgress(ctx context.Context, agentId, computerName, paneId string, progressFraction *float64, progressText string) (*TeamSession, error) {
 	if progressFraction != nil && (math.IsNaN(*progressFraction) || *progressFraction < 0 || *progressFraction > 1) {
 		return nil, teamRefusal("progress is a number from 0 to 1: 0.6 when a little over half is done, 1 when all of it is")
 	}
@@ -58,7 +58,7 @@ func (self *Agent) ReportCodingProgress(ctx context.Context, agentId, computerNa
 	}
 	session.ProgressFraction, session.ProgressText, session.ProgressReportedAt = nil, "", nil
 	project := view.projectOf[session]
-	if err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) error {
+	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) error {
 		// What a lead says of its work is said of its project.
 		if session.IsLead && project != nil {
 			if _, err := tx.UpdateCodingProject(agentId, project.ID, func(project *models.CodingProject) error {
@@ -86,10 +86,10 @@ func (self *Agent) ReportCodingProgress(ctx context.Context, agentId, computerNa
 
 // forgetProgress begins a session's progress over, since it was given other
 // work.
-func (self *Agent) forgetProgress(ctx context.Context, agentId, computerName, paneId string) {
+func (self *Team) forgetProgress(ctx context.Context, agentId, computerName, paneId string) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
 	defer cancel()
-	if err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) error {
+	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) error {
 		return tx.DeleteCodingProgress(agentId, computerName, paneId)
 	}); err != nil {
 		log.Warningf("cannot begin the progress of a coding session over: %s", err)
