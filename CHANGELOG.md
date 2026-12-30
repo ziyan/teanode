@@ -6,6 +6,12 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.264.3] - 2026-12-30
+
+### Changed
+
+- Answers spend less time looking up lessons in large memories. Upgrades remove duplicate vector indexes left by older versions. (#1069)
+
 ## [0.264.2] - 2026-12-30
 
 ### Fixed
