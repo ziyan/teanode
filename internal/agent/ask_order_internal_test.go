@@ -122,7 +122,7 @@ func TestStreamedWordsAreKeptWhenPersonStops(t *testing.T) {
 	testStreamedWordsOnStop(t, true)
 }
 
-func TestStreamedWordsAreKeptWithoutANoteWhenServerStops(t *testing.T) {
+func TestStreamedWordsAreDroppedWhenServerStops(t *testing.T) {
 	testStreamedWordsOnStop(t, false)
 }
 
@@ -173,15 +173,15 @@ func testStreamedWordsOnStop(t *testing.T, isPersonStop bool) {
 	for range events {
 	}
 	stored := turnOrderMessages(t, database, conversation.ID)
-	if len(stored) < 2 || stored[0].Role != string(llm.RoleUser) || stored[1].Role != string(llm.RoleAssistant) || stored[1].Content != words {
-		t.Fatalf("the streamed words survive the stop: %+v", stored)
-	}
 	if isPersonStop {
+		if len(stored) < 2 || stored[0].Role != string(llm.RoleUser) || stored[1].Role != string(llm.RoleAssistant) || stored[1].Content != words {
+			t.Fatalf("the streamed words survive the person's stop: %+v", stored)
+		}
 		if len(stored) != 3 || stored[2].Role != models.AgentMessageNote || stored[2].Name != string(models.NoteStopped) {
 			t.Fatalf("the person's stop is recorded after the words: %+v", stored)
 		}
-	} else if len(stored) != 2 {
-		t.Fatalf("the server stop leaves no terminal note: %+v", stored)
+	} else if len(stored) != 1 || stored[0].Role != string(llm.RoleUser) {
+		t.Fatalf("the server stop leaves the person's turn unanswered: %+v", stored)
 	}
 }
 

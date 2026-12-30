@@ -306,12 +306,11 @@ two that start it are.
   `TestAMessageWrittenMidTurnIsReadAtTheNextRound`. Hard compaction precedes
   the next prompt: `TestCompactionKeepsTheRecentTurns` and
   `TestCheckpointThroughsKeepToolCallsWithTheirAnswers`.
-- Words already streamed are stored when either the person or the server
-  stops the turn. The person's stop also leaves a stopped note; the server's
-  leaves no terminal note: `TestStreamedWordsAreKeptWhenPersonStops` and
-  `TestStreamedWordsAreKeptWithoutANoteWhenServerStops`. A restart reads the
-  stored tail (`TestARestartCarriesOnTheTurnItCut`), so a partial assistant
-  message currently looks like a finished answer.
+- A person's stop keeps words already streamed and leaves a stopped note:
+  `TestStreamedWordsAreKeptWhenPersonStops`. A server stop drops those partial
+  words and leaves no terminal note, so a restart can read the unanswered
+  tail: `TestStreamedWordsAreDroppedWhenServerStops` and
+  `TestARestartFinishesAStreamCutByTheServer`.
 
 ## Ending
 
@@ -326,9 +325,8 @@ minutes, so a drawer that reconnects late can still replay it.
 
 `Agent.Stop` waits up to `stopGrace` (5 seconds) for the turns a person is
 reading to finish, then cancels what is left. A turn cancelled that way writes
-no terminal note, although words streamed before cancellation are currently
-stored as an assistant message; only the person pressing Stop gets a `stopped`
-note. At the first
+no partial answer or terminal note; only the person pressing Stop keeps the
+partial words and gets a `stopped` note. At the first
 tick after a start, once the way to act as a person is set (`resume.go`), the
 agent looks at each active agent's 50 newest main and named conversations and
 carries on, at most three per agent and newest first, those that end on the

@@ -1817,9 +1817,9 @@ func (self *AskRun) turn() error {
 			if llm.IsPolicyRefusal(err) {
 				return errorprefix.Errorf("agent: the model refused this request as against its usage policy, twice: %w", err)
 			}
-			if errors.Is(err, context.Canceled) && response != nil && strings.TrimSpace(response.Message.Content) != "" {
-				// Stopped mid-sentence: the words that had come stay in
-				// the conversation, so what was seen is what is kept.
+			if errors.Is(err, context.Canceled) && !self.isCutShortByStop() && response != nil && strings.TrimSpace(response.Message.Content) != "" {
+				// A person's stop keeps the words they saw. A server stop
+				// leaves the turn unfinished for the next start to carry on.
 				_ = self.agent.settings.Database.Transaction(func(tx db.Transaction) error {
 					_, err := tx.AppendAgentMessage(&models.AgentMessage{ConversationID: settings.Conversation.ID, Role: string(llm.RoleAssistant), Content: response.Message.Content})
 					return err
