@@ -159,7 +159,8 @@ func TestFillSecretIsOneScriptThatChecksAndFills(test *testing.T) {
 func TestPrepareToFillLocksThePageUntilItCommitsANewDocument(test *testing.T) {
 	chrome, page, finish := startFake(test)
 	defer finish()
-	page.watchProcessedForTests = make(chan watchedEvent, 32)
+	page.watchProcessedForTests = make(chan watchedEvent, 1)
+	page.watchDoneForTests = make(chan struct{})
 	signIn := "https://shop.example.test/sign-in"
 	chrome.setHistory([]string{"about:blank", signIn}, []int{1, 2}, -1, "loader-1")
 
@@ -235,6 +236,30 @@ func TestPrepareToFillLocksThePageUntilItCommitsANewDocument(test *testing.T) {
 	// What was filled stays hidden.
 	if page.Filled().Scrub("a-password another") != "[hidden] [hidden]" {
 		test.Fatal("values were forgotten")
+	}
+	readHistory := make(chan struct{}, 1)
+	chrome.mutex.Lock()
+	chrome.onHistoryRead = func() {
+		select {
+		case readHistory <- struct{}{}:
+		default:
+		}
+	}
+	chrome.mutex.Unlock()
+	chrome.emit("Page.navigatedWithinDocument", map[string]any{"frameId": "main", "url": signIn + "#again"})
+	chrome.emit("Page.frameNavigated", map[string]any{"frame": map[string]any{"id": "main", "loaderId": "loader-7", "url": signIn}})
+	select {
+	case <-readHistory:
+	case <-time.After(5 * time.Second):
+		test.Fatal("the watcher did not handle the final navigation")
+	}
+	if err := page.Close(); err != nil {
+		test.Fatal(err)
+	}
+	select {
+	case <-page.watchDoneForTests:
+	case <-time.After(5 * time.Second):
+		test.Fatal("closing the page left its watcher blocked")
 	}
 }
 

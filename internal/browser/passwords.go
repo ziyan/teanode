@@ -309,6 +309,9 @@ func (self *Context) PrepareToFill(ctx context.Context) {
 	go func() {
 		defer deferutil.Recover()
 		defer stopListening()
+		if self.watchDoneForTests != nil {
+			defer close(self.watchDoneForTests)
+		}
 		for {
 			select {
 			case <-watch:
@@ -331,7 +334,11 @@ func (self *Context) PrepareToFill(ctx context.Context) {
 					}
 				}
 				if self.watchProcessedForTests != nil {
-					self.watchProcessedForTests <- watchedEvent{event.Method, address}
+					select {
+					case self.watchProcessedForTests <- watchedEvent{event.Method, address}:
+					case <-watch:
+						return
+					}
 				}
 			}
 		}

@@ -169,6 +169,7 @@ type Context struct {
 	historyWait            time.Duration
 	beforeEvaluateForTests func()
 	watchProcessedForTests chan watchedEvent
+	watchDoneForTests      chan struct{}
 
 	// heldPasskey is the virtual authenticator a passkey sign-in put in the
 	// page; nil when there is none.

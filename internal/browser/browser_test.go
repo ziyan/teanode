@@ -151,8 +151,11 @@ func (self *fakeChrome) serve(t *testing.T) *httptest.Server {
 					result = map[string]any{"exceptionDetails": map[string]any{"text": self.failEvaluate, "exception": map[string]any{"description": self.failEvaluate}}}
 				}
 			case "Page.getNavigationHistory":
-				if self.onHistoryRead != nil {
-					self.onHistoryRead()
+				self.mutex.Lock()
+				onHistoryRead := self.onHistoryRead
+				self.mutex.Unlock()
+				if onHistoryRead != nil {
+					onHistoryRead()
 				}
 				if self.takeHistoryFailure() {
 					func() {

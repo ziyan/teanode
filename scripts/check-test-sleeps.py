@@ -22,21 +22,22 @@ def sleep_counts() -> dict[str, int]:
     return counts
 
 
-def previous_counts() -> dict[str, int]:
-    base = "origin/" + os.environ.get("GITHUB_BASE_REF", "main")
+def previous_sleep_count() -> int:
+    base = "origin/" + (os.environ.get("GITHUB_BASE_REF") or "main")
+    if subprocess.run(["git", "rev-parse", "--verify", "--quiet", base + "^{commit}"], capture_output=True).returncode:
+        raise RuntimeError(f"test sleep check: base branch {base} is unavailable; fetch it")
+    merged = subprocess.run(["git", "merge-base", "HEAD", base], capture_output=True, text=True)
+    if merged.returncode:
+        raise RuntimeError(f"test sleep check: no merge base with {base}; fetch its history")
     result = subprocess.run(
-        ["git", "grep", "-oE", r"time[.]Sleep[[:space:]]*[(]", base, "--", "cmd/*_test.go", "internal/*_test.go"],
+        ["git", "grep", "-oE", r"time[.]Sleep[[:space:]]*[(]", merged.stdout.strip(), "--", "cmd/*_test.go", "internal/*_test.go"],
         capture_output=True,
         text=True,
         check=False,
     )
     if result.returncode not in (0, 1):
         raise RuntimeError(result.stderr.strip())
-    counts = {}
-    for line in result.stdout.splitlines():
-        _, path, _ = line.split(":", 2)
-        counts[path] = counts.get(path, 0) + 1
-    return counts
+    return len(result.stdout.splitlines())
 
 
 def main() -> int:
@@ -45,20 +46,22 @@ def main() -> int:
         path, count = line.split("\t")
         recorded[path] = int(count)
     actual = sleep_counts()
-    previous = previous_counts()
     if recorded != actual:
         print("test sleep manifest differs from the test files:", file=sys.stderr)
         for path in sorted(recorded.keys() | actual.keys()):
             if recorded.get(path) != actual.get(path):
                 print(f"  {path}: recorded {recorded.get(path, 0)}, actual {actual.get(path, 0)}", file=sys.stderr)
         return 1
-    grown = {path: count for path, count in actual.items() if count > previous.get(path, 0)}
-    if grown:
-        print("test sleep counts grew compared with the base branch:", file=sys.stderr)
-        for path, count in sorted(grown.items()):
-            print(f"  {path}: {previous.get(path, 0)} -> {count}", file=sys.stderr)
+    try:
+        previous = previous_sleep_count()
+    except RuntimeError as err:
+        print(err, file=sys.stderr)
         return 1
-    print(f"test sleeps: {sum(actual.values())} calls in {len(actual)} files; none grew")
+    total = sum(actual.values())
+    if total > previous:
+        print(f"test sleep count grew from {previous} to {total} compared with the merge base", file=sys.stderr)
+        return 1
+    print(f"test sleeps: {total} calls in {len(actual)} files; none grew")
     return 0
 
 
