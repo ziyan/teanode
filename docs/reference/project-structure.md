@@ -68,6 +68,7 @@ Fixtures, standalone scripts and third-party dependencies have no row.
 | `internal/db/dbtest` | Gives each database test a separate database from a migrated template. |
 | `internal/db/migrations` | Embeds, pairs and orders forward and reverse SQL migrations. |
 | `internal/storage` | Reads and writes blobs on disk or in S3. |
+| `internal/operatorjobs` | Checks model prices against provider bills, samples storage and warns server operators. |
 | `internal/storageusage` | Measures database and blob usage and estimates when a disk will fill. |
 
 ### Mail and calendars

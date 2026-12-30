@@ -24,6 +24,7 @@ var allowedInternalImports = map[string][]string{
 	"ingest":        {"computer", "db", "llm", "models", "sources", "storage", "util"},
 	"journaljobs":   {"config", "db", "journal", "llm", "models", "place", "push", "util"},
 	"memoryjobs":    {"calendar", "config", "db", "decide", "llm", "models", "recordlink", "util", "version"},
+	"operatorjobs":  {"config", "db", "llm", "models", "storageusage", "util"},
 	"recordingjobs": {"calendar", "config", "db", "llm", "models", "recording", "storage", "util"},
 	"models":        {"util"},
 	"db":            {"models", "util"},
