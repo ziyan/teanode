@@ -449,6 +449,27 @@ final class CodingSessionMenuTests: XCTestCase {
     }
 
     @MainActor
+    func testCloseSessionConfirmationPointsAtActions() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US",
+                               "-TeaNodeDemo", "-TeaNodeTab", "coding", "-TeaNodeScreen", "coding-session"]
+        app.launch()
+
+        let actions = app.buttons["Actions"]
+        XCTAssertTrue(actions.waitForExistence(timeout: Self.firstScreenTimeout))
+        actions.tap()
+        let close = app.buttons["Close tab"].firstMatch
+        XCTAssertTrue(close.waitForExistence(timeout: 5))
+        close.tap()
+        XCTAssertTrue(app.staticTexts["Close this coding session?"].waitForExistence(timeout: 5))
+        let picture = XCTAttachment(screenshot: app.screenshot())
+        picture.name = "coding-session-close-confirmation"
+        picture.lifetime = .keepAlways
+        add(picture)
+    }
+
+    @MainActor
     func testMenuActionsReachTheSessionDuringFastReads() {
         continueAfterFailure = false
         let reads = FastDemoReadEvents()

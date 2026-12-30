@@ -249,48 +249,24 @@ struct CodingScreen: View {
 
     private var projects: some View {
         CodingTeamList(model: teamModel, onOpenProject: { path.append(CodingTeamRoute.project($0)) },
-                onOpenSession: { path.append(CodingTarget(computer: $0.computerName, paneId: $0.paneId)) },
-                sheet: $sheet, doneText: $doneText, problemText: $problemText)
-                .background {
-                    CodingActionsMenuObserver(
-                        model: model, teamModel: teamModel,
-                        onOptions: { options in
-                            if codingMenuOptions != options { codingMenuOptions = options }
-                        },
-                        onWaitingCount: { app.noteCodingAsking($0) },
-                        onDemoComputers: {
-                            #if DEBUG
-                                if DemoServer.isRequested, DemoServer.screen == "coding-hooks", tool == nil,
-                                    !codingMenuOptions.computerNames.isEmpty {
-                                    tool = .hooks
-                                }
-                            #endif
-                        },
-                        onDemoTeam: {
-                            #if DEBUG
-                                if DemoServer.isRequested, let team = teamModel.team, sheet == nil {
-                                    sheet = .demo(DemoServer.screen, team: team)
-                                }
-                            #endif
-                        }
-                    )
+            onOpenSession: { path.append(CodingTarget(computer: $0.computerName, paneId: $0.paneId)) },
+            sheet: $sheet, doneText: $doneText, problemText: $problemText)
+            .navigationTitle("Coding")
+            .toolbar {
+                MoreBackButton()
+                ToolbarItem(placement: .topBarTrailing) {
+                    codingMenu
                 }
-                .navigationTitle("Coding")
-                .toolbar {
-                    MoreBackButton()
+                if !codingMenuOptions.computerNames.isEmpty {
                     ToolbarItem(placement: .topBarTrailing) {
-                        codingMenu
-                    }
-                    if !codingMenuOptions.computerNames.isEmpty {
-                        ToolbarItem(placement: .topBarTrailing) {
-                            Button {
-                                isOpening = true
-                            } label: {
-                                Label("Open a session", systemImage: "plus")
-                            }
+                        Button {
+                            isOpening = true
+                        } label: {
+                            Label("Open a session", systemImage: "plus")
                         }
                     }
                 }
+            }
     }
 
     var body: some View {
@@ -432,6 +408,30 @@ struct CodingScreen: View {
                     // A screenshot of the reporting hooks, once the computers
                     // are known (`-TeaNodeScreen coding-hooks`).
                 #endif
+        }
+        .background {
+            CodingActionsMenuObserver(
+                model: model, teamModel: teamModel,
+                onOptions: { options in
+                    if codingMenuOptions != options { codingMenuOptions = options }
+                },
+                onWaitingCount: { app.noteCodingAsking($0) },
+                onDemoComputers: {
+                    #if DEBUG
+                        if DemoServer.isRequested, DemoServer.screen == "coding-hooks", tool == nil,
+                            !codingMenuOptions.computerNames.isEmpty {
+                            tool = .hooks
+                        }
+                    #endif
+                },
+                onDemoTeam: {
+                    #if DEBUG
+                        if DemoServer.isRequested, let team = teamModel.team, sheet == nil {
+                            sheet = .demo(DemoServer.screen, team: team)
+                        }
+                    #endif
+                }
+            )
         }
         .toast(done: $doneText, problem: $problemText)
     }
@@ -879,11 +879,14 @@ private struct CodingPartMenuButton: View, Equatable {
 
 private struct CodingSessionMenuButton: View {
     let options: CodingSessionMenuOptions
+    let closeMessage: String
     let onOpenTab: (String) -> Void
     let onToggleToolCalls: () -> Void
     let onShow: () -> Void
     let onWatch: () -> Void
-    let onClose: () -> Void
+    let onClose: (String) -> Void
+    @State private var closeRequest: (sessionId: String, message: String)?
+    @State private var isConfirmingClose = false
 
     var body: some View {
         Menu {
@@ -911,13 +914,24 @@ private struct CodingSessionMenuButton: View {
                     Label("Tell me when it finishes", systemImage: "bell")
                 }
             }
-            Button(role: .destructive, action: onClose) {
+            Button(role: .destructive) {
+                closeRequest = (options.sessionId, closeMessage)
+                isConfirmingClose = true
+            } label: {
                 Label("Close tab", systemImage: "xmark.circle")
             }
             .tint(.red)
             .disabled(!options.canCloseTab)
         } label: {
             Label("Actions", systemImage: "ellipsis.circle")
+        }
+        // On the menu, not on its item, which goes when the menu closes.
+        .confirmationDialog("Close this coding session?", isPresented: $isConfirmingClose, titleVisibility: .visible) {
+            Button("Close tab", role: .destructive) {
+                if let closeRequest { onClose(closeRequest.sessionId) }
+            }
+        } message: {
+            Text(closeRequest?.message ?? "")
         }
     }
 }
@@ -950,7 +964,6 @@ struct CodingSessionView: View {
     @AppStorage("showCodingToolCalls") private var isShowingToolCalls = true
     @State private var selectedId: String
     @State private var isOpeningTab = false
-    @State private var isConfirmingClose = false
     @State private var isClosed = false
     @State private var toolbarSnapshot: CodingSessionToolbarSnapshot?
 
@@ -984,23 +997,16 @@ struct CodingSessionView: View {
         .toolbar {
             if let snapshot = toolbarSnapshot {
                 ToolbarItem(placement: .topBarTrailing) {
-                    actionsMenu(snapshot.options)
+                    actionsMenu(snapshot)
                 }
             }
         }
-        .confirmationDialog("Close this coding session?", isPresented: $isConfirmingClose, titleVisibility: .visible) {
-            Button("Close tab", role: .destructive) {
-                guard let session = model.session(id: selectedId) else { return }
-                Task { await close(session) }
-            }
-        } message: {
-            Text(toolbarSnapshot?.closeMessage ?? "")
-        }
     }
 
-    private func actionsMenu(_ options: CodingSessionMenuOptions) -> some View {
-        CodingSessionMenuButton(
-            options: options,
+    private func actionsMenu(_ snapshot: CodingSessionToolbarSnapshot) -> some View {
+        let options = snapshot.options
+        return CodingSessionMenuButton(
+            options: options, closeMessage: snapshot.closeMessage,
             onOpenTab: { kind in
                 guard let session = model.session(id: options.sessionId) else { return }
                 Task { await openTab(beside: session, codingAgentKind: kind) }
@@ -1014,7 +1020,10 @@ struct CodingSessionView: View {
                 guard let session = model.session(id: options.sessionId) else { return }
                 Task { await watch(session) }
             },
-            onClose: { isConfirmingClose = true }
+            onClose: { sessionId in
+                guard let session = model.session(id: sessionId) else { return }
+                Task { await close(session) }
+            }
         )
     }
 
@@ -1116,9 +1125,7 @@ private struct CodingSessionContentView: View {
     @State private var isToolDetailWanted = false
     /// The words of the turn opened to select part of them, from its menu.
     @State private var selectingText: String?
-    /// Whether the person closed this session here, and the view is leaving.
-    /// The last failure said, so a read failing again every few seconds is
-    /// not said again each time.
+    /// Keeps a failed read from repeating the same message every few seconds.
     @State private var failureText: String?
     @State private var scrollPosition = ScrollPosition(edge: .bottom)
     @State private var filesScrollPosition = ScrollPosition(edge: .top)
