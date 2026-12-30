@@ -85,6 +85,7 @@ type InsightOperation interface {
 	// made with the given surface the first time it is needed.
 	MainAgentConversation(agentId string, surface string) (*models.AgentConversation, error)
 	GetAgentConversation(conversationId string) (*models.AgentConversation, error)
+	LockAgentConversation(conversationId string) (*models.AgentConversation, error)
 	// MarkAgentConversationSpoken records that a turn in the conversation
 	// was spoken on a call, at the time given.
 	MarkAgentConversationSpoken(conversationId string, at time.Time) error
@@ -757,6 +758,25 @@ func (self *transaction) MarkAgentConversationSpoken(conversationId string, at t
 	return self.tx.Exec(`UPDATE "agent_conversation" SET "last_spoken_at" = ? WHERE "id" = ?`, at, conversationId).Error
 }
 
+// Serialize appends without blocking a reaction's foreign key check.
+func lockConversationRow(tx *gorm.DB, conversationId string) (*agentConversationModel, error) {
+	var model agentConversationModel
+	found, err := findOneRow(tx.Clauses(clause.Locking{Strength: "NO KEY UPDATE"}).Where("id = ?", conversationId), &model)
+	if err != nil || !found {
+		return nil, err
+	}
+	return &model, nil
+}
+
+// LockAgentConversation keeps the tail stable while deciding whether to append a reply.
+func (self *transaction) LockAgentConversation(conversationId string) (*models.AgentConversation, error) {
+	model, err := lockConversationRow(self.tx, conversationId)
+	if err != nil || model == nil {
+		return nil, err
+	}
+	return conversationFromModel(model), nil
+}
+
 func (self *transaction) GetAgentConversation(conversationId string) (*models.AgentConversation, error) {
 	var model agentConversationModel
 	result := self.tx.Where("\"id\" = ?", conversationId).Limit(1).Find(&model)
@@ -1221,6 +1241,16 @@ func (self *transaction) ReplaceAgentMessageContent(conversationId, messageId, c
 func (self *transaction) AppendAgentMessage(message *models.AgentMessage) (*models.AgentMessage, error) {
 	if message.ConversationID == "" || message.Role == "" {
 		return nil, fmt.Errorf("db: a message needs a conversation and a role")
+	}
+	// A question blocked behind a deferred answer must sort after that answer.
+	if message.Role == "user" {
+		conversation, err := lockConversationRow(self.tx.Select("id"), message.ConversationID)
+		if err != nil {
+			return nil, err
+		}
+		if conversation == nil {
+			return nil, ErrNotFound
+		}
 	}
 	// A message is text. A prompt that quotes a file read from disk may
 	// carry bytes that are not, and PostgreSQL refuses the row for one of

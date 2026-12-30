@@ -97,6 +97,9 @@ type JournalOperation interface {
 	// touched-up text.
 	StopJournalTouchUp(userId string, target models.JournalTarget) error
 
+	// FailJournalRequests ends requests covered by the last claim and reports newer ones.
+	FailJournalRequests(userId string, claimedAt, finishedAt time.Time, failure string) (bool, error)
+
 	// ListJournalTouchUpsWaiting is the targets of a person whose touch-up was
 	// asked for and not yet made, or whose touched-up text was made from
 	// words that have changed since.
@@ -798,6 +801,40 @@ func (self *transaction) StopJournalTouchUp(userId string, target models.Journal
 	// What the person last asked for stays, for the next time they turn it on.
 	_, err = subject.update(self.tx, `"`+subject.touchedUpColumn+`" = NULL, "touched_up_from_digest" = '', "touch_up_requested_at" = NULL, "modified_at" = ?`, time.Now())
 	return err
+}
+
+func (self *transaction) FailJournalRequests(userId string, claimedAt, finishedAt time.Time, failure string) (bool, error) {
+	// A touch-up can still be waiting by digest after an older answer cleared its request time.
+	touchUps, err := self.ListJournalTouchUpsWaiting(userId)
+	if err != nil {
+		return false, err
+	}
+	for _, target := range touchUps {
+		subject, err := newJournalSubject(userId, target)
+		if err != nil {
+			return false, err
+		}
+		// As in StopJournalTouchUp, keep the original and the instructions.
+		arguments := append([]any{finishedAt, claimedAt}, subject.keyArguments...)
+		if err := self.tx.Exec(`UPDATE "`+subject.table+`" SET "`+subject.touchedUpColumn+`" = NULL,
+            "touch_up_requested_at" = NULL, "touched_up_from_digest" = '', "modified_at" = ?
+        WHERE COALESCE("touch_up_requested_at", "modified_at") <= ? AND `+subject.keyCondition, arguments...).Error; err != nil {
+			return false, err
+		}
+	}
+	for _, table := range []string{"journal_day", "journal_period"} {
+		if err := self.tx.Exec(`UPDATE "`+table+`" SET "narrative_requested_at" = NULL,
+            "narrative_failure" = ?, "modified_at" = ?
+        WHERE "user_id" = ? AND "narrative_requested_at" <= ?`, failure, finishedAt, userId, claimedAt).Error; err != nil {
+			return false, err
+		}
+	}
+	remaining, err := self.ListJournalTouchUpsWaiting(userId)
+	if err != nil || len(remaining) > 0 {
+		return len(remaining) > 0, err
+	}
+	narratives, err := self.ListJournalNarrativesWaiting(userId)
+	return len(narratives) > 0, err
 }
 
 func (self *transaction) ListJournalTouchUpsWaiting(userId string) ([]models.JournalTarget, error) {
