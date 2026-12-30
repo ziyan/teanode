@@ -70,6 +70,8 @@ func TestDeadAnswerLaterOnlyClosesTheUnansweredQuestion(t *testing.T) {
 					t.Fatal(err)
 				}
 			})
+			events, unsubscribe := fixture.worker.SubscribeConversation(conversation.ID)
+			defer unsubscribe()
 			fixture.exhaustJob(t, models.AgentJobAnswerLater, conversation.ID, func(job *models.AgentJob) {
 				dbtest.RunTransactionOn(t, fixture.database, func(tx db.Transaction) {
 					messages, err := tx.ListLatestAgentMessages(conversation.ID, 10)
@@ -93,6 +95,16 @@ func TestDeadAnswerLaterOnlyClosesTheUnansweredQuestion(t *testing.T) {
 					if last.Role != "assistant" || last.Content != "I couldn’t get back to your question. Please ask again." {
 						t.Fatalf("unexpected answer: %+v", last)
 					}
+					if len(events) != 2 {
+						t.Fatalf("got %d events, want the answer and done", len(events))
+					}
+					answer, done := <-events, <-events
+					if answer.Kind != EventMessage || answer.Text != last.Content || answer.RunID == "" || answer.Sequence != 0 ||
+						done.Kind != EventDone || done.RunID != answer.RunID || done.Sequence != 1 {
+						t.Fatalf("unexpected events: %+v, %+v", answer, done)
+					}
+				} else if len(events) != 0 {
+					t.Fatalf("unexpected event after a later turn: %+v", <-events)
 				} else if last.Role != laterRole || last.Content != "A later turn" {
 					t.Fatal("a newer turn was disturbed")
 				}
@@ -163,6 +175,43 @@ func TestDeadJournalEndsOnlyCoveredRequests(t *testing.T) {
 		jobs, err := tx.ClaimAgentJobs("next", 1, time.Now().Add(8*24*time.Hour))
 		if err != nil || len(jobs) != 1 || jobs[0].Kind != models.AgentJobJournal || jobs[0].FailureCount != 0 {
 			t.Fatalf("new requests lost their job: %v, %v", jobs, err)
+		}
+	})
+}
+
+func TestConversationLocksAllowUncommittedReaction(t *testing.T) {
+	t.Parallel()
+	fixture := newJournalFixture(t, nil)
+	agentId := fixture.run.Agent.ID
+	var original *models.AgentMessage
+	dbtest.RunTransactionOn(t, fixture.database, func(tx db.Transaction) {
+		conversation, err := tx.MainAgentConversation(agentId, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		original, err = tx.AppendAgentMessage(&models.AgentMessage{ConversationID: conversation.ID, Role: "assistant", Content: "Ready."})
+		if err != nil {
+			t.Fatal(err)
+		}
+	})
+	dbtest.RunTransactionOn(t, fixture.database, func(tx db.Transaction) {
+		// Keep the foreign key's key-share lock until both other transactions finish.
+		if changed, err := tx.SetAgentMessageReaction(agentId, original.ConversationID, original.ID, models.ReactorPerson, "👍"); err != nil || !changed {
+			t.Fatalf("reaction: %v, %v", changed, err)
+		}
+		ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
+		defer cancel()
+		if err := fixture.database.TransactionContext(ctx, func(other db.Transaction) error {
+			_, err := other.AppendAgentMessage(&models.AgentMessage{ConversationID: original.ConversationID, Role: "user", Content: "What next?"})
+			return err
+		}); err != nil {
+			t.Fatalf("append while reacting: %v", err)
+		}
+		if err := fixture.database.TransactionContext(ctx, func(other db.Transaction) error {
+			_, err := other.LockAgentConversation(original.ConversationID)
+			return err
+		}); err != nil {
+			t.Fatalf("lock while reacting: %v", err)
 		}
 	})
 }

@@ -2,7 +2,6 @@ package db
 
 import (
 	"encoding/json"
-	"errors"
 	"fmt"
 	"regexp"
 	"strings"
@@ -759,16 +758,23 @@ func (self *transaction) MarkAgentConversationSpoken(conversationId string, at t
 	return self.tx.Exec(`UPDATE "agent_conversation" SET "last_spoken_at" = ? WHERE "id" = ?`, at, conversationId).Error
 }
 
-// LockAgentConversation keeps the tail stable while deciding whether to append a reply.
-func (self *transaction) LockAgentConversation(conversationId string) (*models.AgentConversation, error) {
+// Serialize appends without blocking a reaction's foreign key check.
+func lockConversationRow(tx *gorm.DB, conversationId string) (*agentConversationModel, error) {
 	var model agentConversationModel
-	if err := lockRow(self.tx, &model, conversationId); err != nil {
-		if errors.Is(err, ErrNotFound) {
-			return nil, nil
-		}
+	found, err := findOneRow(tx.Clauses(clause.Locking{Strength: "NO KEY UPDATE"}).Where("id = ?", conversationId), &model)
+	if err != nil || !found {
 		return nil, err
 	}
-	return conversationFromModel(&model), nil
+	return &model, nil
+}
+
+// LockAgentConversation keeps the tail stable while deciding whether to append a reply.
+func (self *transaction) LockAgentConversation(conversationId string) (*models.AgentConversation, error) {
+	model, err := lockConversationRow(self.tx, conversationId)
+	if err != nil || model == nil {
+		return nil, err
+	}
+	return conversationFromModel(model), nil
 }
 
 func (self *transaction) GetAgentConversation(conversationId string) (*models.AgentConversation, error) {
@@ -1238,8 +1244,12 @@ func (self *transaction) AppendAgentMessage(message *models.AgentMessage) (*mode
 	}
 	// A question blocked behind a deferred answer must sort after that answer.
 	if message.Role == "user" {
-		if err := lockRow(self.tx.Select("id"), &agentConversationModel{}, message.ConversationID); err != nil {
+		conversation, err := lockConversationRow(self.tx.Select("id"), message.ConversationID)
+		if err != nil {
 			return nil, err
+		}
+		if conversation == nil {
+			return nil, ErrNotFound
 		}
 	}
 	// A message is text. A prompt that quotes a file read from disk may

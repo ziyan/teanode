@@ -784,19 +784,21 @@ func (self *Agent) execute(job *models.AgentJob, now time.Time) {
 	}
 	completionContext, cancelCompletion := context.WithTimeout(context.WithoutCancel(ctx), jobCompletionTimeout)
 	defer cancelCompletion()
+	var reply *models.AgentMessage
 	if err := self.settings.Database.TransactionContext(completionContext, func(transaction db.Transaction) error {
 		hasFinished, err := transaction.FinishAgentJob(job.ID, job.ClaimID, outcome)
 		if err == nil && !hasFinished {
 			log.Noticef("ignored completion of an expired claim for job %s", job.ID)
 		}
 		if err == nil && hasFinished && outcome.JobStatus == models.AgentJobDead && run != nil && run.Owner != nil {
-			return finishDeadJob(transaction, run, outcome.FinishedAt)
+			reply, err = finishDeadJob(transaction, run, outcome.FinishedAt)
 		}
 		return err
 	}); err != nil {
 		log.Errorf("cannot record how job %s ended: %s", job.ID, err)
+	} else if reply != nil {
+		self.publishDeadAnswerLater(reply)
 	}
-
 }
 
 // handlerFor is what runs a kind of job, or nil.
