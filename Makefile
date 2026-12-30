@@ -99,7 +99,8 @@ lint-ci: check-errorprefix-marked
 check-errorprefix-marked: ## Keep package prefixes on marked errors
 	@output="$$( $(GO) run scripts/check-errorprefix-marked.go scripts/testdata/errorprefix 2>&1 || true )"; \
 		echo "$$output" | grep -q 'errorprefix.New needs literal package prefix' && \
-		echo "$$output" | grep -q 'errorprefix.Errorf needs literal package prefix'
+		echo "$$output" | grep -q 'errorprefix.Errorf needs literal package prefix' && \
+		echo "$$output" | grep -q 'wrong_package_test.go:.*needs literal package prefix "finance_test: "'
 	@$(GO) run scripts/check-errorprefix-marked.go
 
 .PHONY: check-error-text-clean

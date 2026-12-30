@@ -32,7 +32,7 @@ func (self *scriptedDecider) Decide(_ context.Context, state string, _ map[strin
 	}
 	yes, ok := self.answers[state]
 	if !ok {
-		return nil, errorprefix.New("agent: nothing scripted for that state")
+		return nil, errorprefix.New("memoryjobs: nothing scripted for that state")
 	}
 	return decide.Answers{"worth_opening": {Yes: yes}}, nil
 }
@@ -83,7 +83,7 @@ func TestWhatIsWorthOpeningIsDecidedAboveTheMiddle(test *testing.T) {
 func TestOneFailureSendsTheWholeBatchToAModel(test *testing.T) {
 	test.Parallel()
 
-	decider := &scriptedDecider{err: errorprefix.New("agent: the service is down")}
+	decider := &scriptedDecider{err: errorprefix.New("memoryjobs: the service is down")}
 	chosen, answered := decideWith(context.Background(), decider, []string{"a", "b", "c"})
 	if answered {
 		test.Error("a failure was reported as a decision")

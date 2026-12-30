@@ -351,7 +351,7 @@ func TestFinanceSyncSaysARefusedCredentialNeedsLinkingAgain(t *testing.T) {
 
 func TestFinanceSyncStoresTheOldErrorText(t *testing.T) {
 	fixture := newFinanceFixture(t, "")
-	fixture.provider.err = errorprefix.New("finance: temporary outage")
+	fixture.provider.err = errorprefix.New("agent: temporary outage")
 	if source := fixture.sync(t); source.LastError != "temporary outage" {
 		t.Fatalf("stored marked error = %q", source.LastError)
 	}

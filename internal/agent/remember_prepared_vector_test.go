@@ -46,7 +46,7 @@ func TestRememberDoesNotStoreMeaningPreparedForOldPageName(t *testing.T) {
 			renameResult <- world.database.Transaction(func(tx db.Transaction) error {
 				page, err := tx.GetAgentNode(world.agent.ID, "things/boiler")
 				if err != nil || page == nil {
-					return errorprefix.Errorf("agent: opened page: %v %v", page, err)
+					return errorprefix.Errorf("agent_test: opened page: %v %v", page, err)
 				}
 				page.Name = "After"
 				_, err = tx.PutAgentNode(page)

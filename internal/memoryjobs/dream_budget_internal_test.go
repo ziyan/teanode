@@ -164,7 +164,7 @@ func TestALimitedProviderEndsTheNightAndTheRowSaysUntilWhen(t *testing.T) {
 	t.Parallel()
 	budget := &DreamBudget{allowed: 1000000}
 	until := time.Date(2030, 1, 2, 3, 4, 5, 0, time.UTC)
-	budget.RefuseForLimit(&llm.LimitError{Provider: "fixture", Until: until, Err: errorprefix.New("agent: rate limit")})
+	budget.RefuseForLimit(&llm.LimitError{Provider: "fixture", Until: until, Err: errorprefix.New("memoryjobs: rate limit")})
 	if budget.Left() || budget.Reserve() || budget.ReserveBeyondAllowance() {
 		t.Fatal("the night went on asking a provider that is out of allowance")
 	}

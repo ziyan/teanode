@@ -13,7 +13,7 @@ func TestDescribedErrorKeepsVisibleText(t *testing.T) {
 		err  error
 		want string
 	}{
-		{errorprefix.New("client: the server answered no upload address"), "the server answered no upload address"},
+		{errorprefix.New("cmd: the server answered no upload address"), "the server answered no upload address"},
 		{client.ErrNotFound, "client: not found"},
 	} {
 		if got := (&describedError{err: testCase.err}).Error(); got != testCase.want {
