@@ -14,6 +14,7 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // ErrJournalChanged is a save of words or looking back that was based on an
@@ -239,7 +240,7 @@ func decodeJournalCorrections(encoded []byte) ([]models.JournalCorrection, error
 		return corrections, nil
 	}
 	if err := json.Unmarshal(encoded, &corrections); err != nil {
-		return nil, fmt.Errorf("the corrections of a narrative are not a JSON list: %w", err)
+		return nil, errorprefix.Errorf("db: the corrections of a narrative are not a JSON list: %w", err)
 	}
 	if corrections == nil {
 		corrections = []models.JournalCorrection{}
@@ -269,13 +270,13 @@ func (self *journalDayModel) toModel() (*models.JournalDay, error) {
 	if len(self.Weather) > 0 {
 		day.Weather = &models.JournalWeather{}
 		if err := json.Unmarshal(self.Weather, day.Weather); err != nil {
-			return nil, fmt.Errorf("the weather of %s is not a JSON object: %w", self.Day, err)
+			return nil, errorprefix.Errorf("db: the weather of %s is not a JSON object: %w", self.Day, err)
 		}
 		day.Weather.FetchedAt = day.Weather.FetchedAt.In(time.Local)
 	}
 	if len(self.Facts) > 0 {
 		if err := json.Unmarshal(self.Facts, &day.Facts); err != nil {
-			return nil, fmt.Errorf("the facts of %s are not a JSON object: %w", self.Day, err)
+			return nil, errorprefix.Errorf("db: the facts of %s are not a JSON object: %w", self.Day, err)
 		}
 	}
 	var err error
@@ -332,7 +333,7 @@ func (self *journalPeriodModel) toModel() (*models.JournalPeriod, error) {
 	}
 	if len(self.Chapters) > 0 {
 		if err := json.Unmarshal(self.Chapters, &period.Chapters); err != nil {
-			return nil, fmt.Errorf("the chapters of %s %s are not a JSON list: %w", self.PeriodKind, self.PeriodStart, err)
+			return nil, errorprefix.Errorf("db: the chapters of %s %s are not a JSON list: %w", self.PeriodKind, self.PeriodStart, err)
 		}
 		if period.Chapters == nil {
 			period.Chapters = []models.JournalChapter{}
@@ -655,7 +656,7 @@ func (self *transaction) PutJournalFacts(userId, day, timeZone string, facts mod
 	}
 	encoded, err := json.Marshal(facts)
 	if err != nil {
-		return fmt.Errorf("%w: the facts cannot be stored: %s", ErrInvalidArguments, err)
+		return fmt.Errorf("%w: the facts cannot be stored: %s", ErrInvalidArguments, errorprefix.ForPerson(err))
 	}
 	if facts.HasActivity {
 		if _, err := subject.ensure(self.tx, userId, target, timeZone, at); err != nil {
@@ -677,7 +678,7 @@ func (self *transaction) PutJournalWeather(userId, day string, weather *models.J
 	if weather != nil {
 		bytes, err := json.Marshal(weather)
 		if err != nil {
-			return fmt.Errorf("%w: the weather cannot be stored: %s", ErrInvalidArguments, err)
+			return fmt.Errorf("%w: the weather cannot be stored: %s", ErrInvalidArguments, errorprefix.ForPerson(err))
 		}
 		encoded = string(bytes)
 	}

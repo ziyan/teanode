@@ -2053,7 +2053,7 @@ func isUniqueViolation(err error) bool {
 	if errors.Is(err, gorm.ErrDuplicatedKey) {
 		return true
 	}
-	return strings.Contains(err.Error(), "23505")
+	return strings.Contains(err.Error(), "23505") // error-text-audit: matches PostgreSQL unique-violation code
 }
 
 var _ = security.NewULID

@@ -10,6 +10,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/util/buildinfo"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // What the nightly run did, and the two queries it needs to know where it
@@ -292,7 +293,7 @@ func (self *transaction) AdvanceAgentDreamProgress(dream *models.AgentDream, dig
 		return update.Error
 	}
 	if update.RowsAffected != 1 {
-		return fmt.Errorf("the dream no longer exists")
+		return errorprefix.Errorf("db: the dream no longer exists")
 	}
 	return nil
 }
