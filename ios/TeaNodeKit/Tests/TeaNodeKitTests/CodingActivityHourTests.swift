@@ -3,6 +3,17 @@ import XCTest
 @testable import TeaNodeKit
 
 final class CodingActivityHourTests: XCTestCase {
+    func testLatestReadingLooksBackOnlyOneHalfHour() {
+        func reading(_ counts: [Double?]) -> Double? {
+            CodingProjectActivity(activityStartsAt: "2024-01-01T00:00:00Z", activityStepMinutes: 30,
+                                  workingSessionCounts: counts, mergedAts: [], mergedItems: nil).latestReading
+        }
+        XCTAssertEqual(reading([3, nil]), 3)
+        XCTAssertEqual(reading([3, 0]), 0)
+        XCTAssertNil(reading([3, nil, nil]))
+        XCTAssertNil(reading([]))
+    }
+
     func testPartialHoursAndClockBoundaryInHalfHourZone() throws {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "Asia/Kolkata"))

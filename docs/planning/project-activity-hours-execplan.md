@@ -25,6 +25,8 @@ Run the codingteam package tests against a disposable database, the dashboard te
 
 The previous chart put every merge over the session curve, including coincident changes. The server filters to the last 24 hours, then aligns the start down to the half hour. There are 49 sample positions because both ends can be partial. Project reads retain the item details. Feed snapshots omit that list to avoid storing every title and link on every update.
 
-The first iPhone interaction test showed that a SwiftUI drag could take vertical scrolling away from the page. The pan recognizer now declines vertical motion. When the header wraps during a drag, the selected hour follows the distance from the initial position. The tap test exercises both directions.
+The first iPhone interaction test showed that a SwiftUI drag could take vertical scrolling away from the page. The project pan recognizer declines vertical motion. Feed only handles taps on the plot, leaving swipes to the card. When the header wraps during a drag, the selected hour follows the distance from the initial position. The tap test covers scrolling, Feed dismissal, project selection by drag and Back from the screen edge.
+
+A Feed card records the day ending at its posting time. The project shows the most recent reading from the last two half hours so the number can survive the first minutes of a new step. Selection always uses readings from that hour alone.
 
 The server, client, team tool and schema tests passed, as did the dashboard, Android and TeaNodeKit activity tests. The demo shows 45 changes with five in the chosen hour. The iPhone screenshot catalog covers both states on the project and the Feed in light and dark appearance and at the largest text size.

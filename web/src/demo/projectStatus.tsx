@@ -210,7 +210,7 @@ export function ProjectStatusDemo() {
       <Route path="/coding/projects/:projectId" element={<CodingProjectPage />} />
       <Route path="/coding/sessions" element={<CodingPage />} />
       <Route path="/feed" element={<article className="card feed-card"><div className="feed-content">
-        <p className="muted">Coding · Garden</p><FeedLayoutContent layout={feedLayout}
+        <p className="muted">Coding · Garden</p><FeedLayoutContent layout={feedLayout} postedAt={now.toISOString()}
           cardMedia={[{ mediaKey: 'garden-picture', feedMediaKind: 'file', imageUrl: '/assets/demo-garden.svg',
             videoUrl: '', linkUrl: '', siteName: '', mediaCaption: 'How the garden looks now',
             widthPixels: 800, heightPixels: 360, listRowIndex: null,

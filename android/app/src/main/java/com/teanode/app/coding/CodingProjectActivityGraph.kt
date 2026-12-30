@@ -54,6 +54,8 @@ import com.teanode.app.ui.components.openWebPage
 import com.teanode.kit.coding.CodingProjectActivity
 import java.text.NumberFormat
 import java.text.SimpleDateFormat
+import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.util.Date
@@ -63,23 +65,38 @@ import kotlin.math.ceil
 private val scaleWidth = 28.dp
 
 @Composable
-internal fun CodingProjectActivityGraph(activity: CodingProjectActivity, showItems: Boolean = true) {
+internal fun CodingProjectActivityGraph(activity: CodingProjectActivity, postedAt: String? = null) {
     val zone = ZoneId.systemDefault()
     val hours = remember(activity, zone) { activity.hours(zone) }
     if (hours.isEmpty()) return
     val context = LocalContext.current
     val locale = LocalConfiguration.current.locales[0]
     val timeFormat = DateFormat.getTimeFormat(context)
-    val dayFormat = remember(locale) { SimpleDateFormat("EEE", locale) }
+    val isFeed = postedAt != null
+    val today = LocalDate.now(zone)
+    val dayFormat = DateFormat.getMediumDateFormat(context)
+    @Composable fun day(moment: ZonedDateTime) = when (moment.toLocalDate()) {
+        today -> stringResource(R.string.coding_activity_today)
+        today.minusDays(1) -> stringResource(R.string.coding_activity_yesterday)
+        else -> dayFormat.format(Date.from(moment.toInstant()))
+    }
     val numberFormat = remember(locale) { NumberFormat.getNumberInstance(locale).apply { maximumFractionDigits = 1 } }
     fun time(moment: ZonedDateTime): String {
         val label = timeFormat.format(Date.from(moment.toInstant()))
         return if (zone.rules.getValidOffsets(moment.toLocalDateTime()).size > 1) "$label UTC${moment.offset}" else label
     }
-    @Composable fun sessions(average: Double?, isCurrent: Boolean = false) = if (average == null) stringResource(R.string.coding_status_no_readings)
-        else stringResource(if (isCurrent) R.string.coding_activity_now else R.string.coding_activity_average, numberFormat.format(average))
+    @Composable fun sessions(average: Double?, unit: Int = R.string.coding_activity_average) = if (average == null) stringResource(R.string.coding_status_no_readings)
+        else stringResource(unit, numberFormat.format(average))
+    @Composable fun period(): String {
+        if (postedAt == null) return stringResource(R.string.coding_activity_day)
+        val end = runCatching { Instant.parse(postedAt).atZone(zone) }.getOrElse {
+            Instant.parse(activity.activityStartsAt).atZone(zone).plusMinutes(activity.activityStepMinutes.toLong() * activity.workingSessionCounts.size)
+        }
+        return if (end.toLocalDate() == today) stringResource(R.string.coding_activity_until, time(end))
+            else stringResource(R.string.coding_activity_until_day, day(end), time(end))
+    }
     @Composable fun hourLabel(hour: ActivityHour) = stringResource(
-        R.string.coding_activity_hour, dayFormat.format(Date.from(hour.start.toInstant())), time(hour.start), time(hour.start.plusHours(1)),
+        R.string.coding_activity_hour, day(hour.start), time(hour.start), time(hour.start.plusHours(1)),
     )
     var selectedStart by rememberSaveable { mutableStateOf<Long?>(null) }
     val chosen = hours.find { it.start.toEpochSecond() == selectedStart }
@@ -94,12 +111,13 @@ internal fun CodingProjectActivityGraph(activity: CodingProjectActivity, showIte
     val highlight = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
     val sessionColor = ChartPalette.seriesColor(0)
     val mergeColor = ChartPalette.seriesColor(1)
-    Column(Modifier.fillMaxWidth().padding(horizontal = if (showItems) 16.dp else 0.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(if (chosen == null) stringResource(R.string.coding_activity_day) else hourLabel(chosen),
+    Column(Modifier.fillMaxWidth().padding(horizontal = if (!isFeed) 16.dp else 0.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(if (chosen == null) period() else hourLabel(chosen),
             style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Column(Modifier.fillMaxWidth().background(background, RoundedCornerShape(16.dp)).padding(12.dp)) {
             ActivityLegend(sessionColor, sessionTitle,
-                if (chosen == null) sessions(activity.workingSessionCounts.last(), isCurrent = true) else sessions(chosen.averageSessions))
+                if (chosen == null) sessions(activity.latestReading, if (isFeed) R.string.coding_activity_end else R.string.coding_activity_now)
+                else sessions(chosen.averageSessions))
             Box(Modifier.fillMaxWidth()) {
                 Column(Modifier.fillMaxWidth().drawBehind {
                     if (chosen != null) {
@@ -114,7 +132,7 @@ internal fun CodingProjectActivityGraph(activity: CodingProjectActivity, showIte
                         ActivityPlot(activity.workingSessionCounts, hours, chosen, mergeColor, false)
                     }
                 }
-                Row(Modifier.matchParentSize().padding(end = scaleWidth).testTag("project-activity").pointerInput(hours) {
+                Row(Modifier.matchParentSize().padding(end = scaleWidth).testTag("project-activity").pointerInput(hours, isFeed) {
                     awaitEachGesture {
                         val down = awaitFirstDown()
                         down.consume()
@@ -124,8 +142,8 @@ internal fun CodingProjectActivityGraph(activity: CodingProjectActivity, showIte
                             if (change.isConsumed) break
                             val movement = change.position - down.position
                             if (!isDragging && movement.getDistance() > viewConfiguration.touchSlop) {
-                                // Leave a vertical movement to the page.
-                                if (abs(movement.y) >= abs(movement.x)) break
+                                // Feed owns sideways swipes to dismiss a card.
+                                if (isFeed || abs(movement.y) >= abs(movement.x)) break
                                 isDragging = true
                             }
                             if (isDragging || !change.pressed) {
@@ -161,7 +179,7 @@ internal fun CodingProjectActivityGraph(activity: CodingProjectActivity, showIte
                 }
             }
         }
-        if (showItems && chosen != null && chosen.mergedItems.isNotEmpty()) {
+        if (!isFeed && chosen != null && chosen.mergedItems.isNotEmpty()) {
             Text(stringResource(R.string.coding_activity_items, time(chosen.start), time(chosen.start.plusHours(1))),
                 style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             chosen.mergedItems.forEach { item ->

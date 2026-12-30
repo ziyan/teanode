@@ -368,7 +368,7 @@ export function CodingProjectPage() {
         <ProjectSteps steps={project.projectSteps} />
         <ProjectPicture pictureUrl={teamProject.pictureUrl} />
         {project.nextText ? <p>{t('coding.nextText', { text: project.nextText })}</p> : null}
-        <ProjectActivityGraph showItems activity={projectRead.activity} />
+        <ProjectActivityGraph activity={projectRead.activity} />
       </section>
       {screenQuestions.length > 0 || teamProject.shownQuestions.length > 0 || teamProject.laterQuestionCount > 0 ? (
         <section className="card coding-card" aria-label={t('coding.waitingOnYou')}>

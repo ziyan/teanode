@@ -1,6 +1,7 @@
 package com.teanode.app.feed
 
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
@@ -37,11 +38,21 @@ class FeedCardsScreenshotTest {
         drawCard(FeedDemoIDs.PROJECT_STATUS, look, fontScale)
         val plot = composeRule.onNodeWithTag("project-activity")
         composeRule.onNodeWithText("Keep the old gate, or order a new one?").performScrollTo()
+        composeRule.onNodeWithText("24 hours until ", substring = true).assertExists()
+        composeRule.onNodeWithText("6 at the end").assertExists()
         composeRule.photograph("feed-project-activity-$name")
         plot.performTouchInput { click(percentOffset(17.5f / 24, 0.5f)) }
         composeRule.onNodeWithText("5 in this hour").assertExists()
         composeRule.onNodeWithText("Keep the pond filter running at night").assertDoesNotExist()
         composeRule.photograph("feed-project-activity-selected-$name")
+    }
+
+    @Test fun `a long swipe on the graph dismisses the project card`() {
+        drawCard(FeedDemoIDs.PROJECT_STATUS, Look.Light)
+        val plot = composeRule.onNodeWithTag("project-activity")
+        plot.performScrollTo().performTouchInput { swipeLeft() }
+        plot.assertDoesNotExist()
+        composeRule.onNodeWithText("Keep the old gate, or order a new one?").assertDoesNotExist()
     }
 
     @Test fun `project activity light`() = projectActivity(Look.Light, "light")

@@ -11,6 +11,11 @@ public struct CodingActivityHour: Identifiable, Sendable {
 }
 
 extension CodingProjectActivity {
+    /// The current half hour may have just begun. Do not reach across a longer gap.
+    public var latestReading: Double? {
+        workingSessionCounts.suffix(2).compactMap { $0 }.last
+    }
+
     /// Each local hour occupies its share of the plot, including partial hours at either end.
     public func hours(calendar: Calendar = .current) -> [CodingActivityHour] {
         guard let start = ServerTime.date(activityStartsAt), activityStepMinutes > 0, !workingSessionCounts.isEmpty else { return [] }

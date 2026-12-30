@@ -112,12 +112,63 @@ it.each([
   } finally { vi.unstubAllEnvs() }
 })
 
+it.each([
+  [[4, 0], '0 now'],
+  [[4, null], '4 now'],
+  [[4, null, null], 'No reading'],
+] as const)('uses only the most recent two project readings %j', (readings, expected) => {
+  render(<TranslationProvider>
+    <ProjectActivityGraph activity={{ ...activity, workingSessionCounts: [...readings] }} />
+  </TranslationProvider>)
+  expect(screen.getByText('Last 24 hours')).toBeTruthy()
+  expect(screen.getByText(expected)).toBeTruthy()
+})
+
+it('labels Feed by posting time and distinguishes the same hour on two dates', () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  try {
+    const end = new Date(2025, 6, 8, 10, 0)
+    const start = new Date(2025, 6, 7, 10, 0)
+    vi.setSystemTime(end)
+    const card = (postedAt: Date) => <TranslationProvider>
+      <ProjectActivityGraph postedAt={postedAt.toISOString()} activity={{ ...activity,
+        activityStartsAt: start.toISOString(), workingSessionCounts: Array(49).fill(6), mergedAts: [] }} />
+    </TranslationProvider>
+    const { rerender } = render(card(end))
+    expect(screen.getByRole('heading').textContent).toMatch(/^24 hours until 10:00/)
+    expect(screen.getByText('6 at the end')).toBeTruthy()
+    const hours = screen.getAllByRole('button')
+    fireEvent.click(hours[0])
+    expect(screen.getByRole('heading').textContent).toMatch(/^Yesterday, 10:00/)
+    fireEvent.click(hours[24])
+    expect(screen.getByRole('heading').textContent).toMatch(/^Today, 10:00/)
+    fireEvent.click(hours[24])
+    rerender(card(start))
+    expect(screen.getByRole('heading').textContent).toMatch(/^24 hours until Yesterday, 10:00/)
+  } finally { vi.useRealTimers() }
+})
+
+it('leaves a long sideways drag to the Feed card', () => {
+  const onMove = vi.fn()
+  render(<TranslationProvider>
+    <div onPointerMove={onMove}><ProjectActivityGraph postedAt={activity.mergedAts[0]} activity={activity} /></div>
+  </TranslationProvider>)
+  const target = screen.getAllByRole('button')[0]
+  fireEvent.pointerOver(target, { pointerType: 'mouse', buttons: 1 })
+  expect(screen.getByRole('heading').textContent).toMatch(/^24 hours until/)
+  fireEvent.pointerDown(target, { clientX: 260, clientY: 80, pointerType: 'touch' })
+  fireEvent.pointerMove(target, { clientX: 20, clientY: 80, buttons: 1, pointerType: 'touch' })
+  fireEvent.click(target, { detail: 1 })
+  expect(onMove).toHaveBeenCalledOnce()
+  expect(screen.queryByRole('button', { pressed: true })).toBeNull()
+})
+
 it('keeps the chosen hour, lists newest merges first, and moves by keyboard', () => {
   const mergedItems = activity.mergedAts.map((mergedAt, index) => ({
     itemLabel: '#' + index, itemTitle: 'Garden path', itemUrl: 'https://example.org/' + index, mergedAt,
   }))
   const { container } = render(<TranslationProvider>
-    <ProjectActivityGraph showItems activity={{ ...activity, mergedItems }} />
+    <ProjectActivityGraph activity={{ ...activity, mergedItems }} />
   </TranslationProvider>)
   expect(container.querySelectorAll('polyline')).toHaveLength(3)
   expect(container.querySelectorAll('.activity-bar')).toHaveLength(1)
@@ -135,7 +186,7 @@ it('keeps the chosen hour, lists newest merges first, and moves by keyboard', ()
 it('keeps Feed presses in the graph and omits the merge plot with no changes', () => {
   const open = vi.fn()
   const { container } = render(<TranslationProvider>
-    <div onClick={open}><ProjectActivityGraph activity={{ ...activity, mergedAts: [] }} /></div>
+    <div onClick={open}><ProjectActivityGraph postedAt={activity.mergedAts[0]} activity={{ ...activity, mergedAts: [] }} /></div>
   </TranslationProvider>)
   expect(container.querySelector('.activity-bars')).toBeNull()
   fireEvent.click(screen.getAllByRole('button')[0])

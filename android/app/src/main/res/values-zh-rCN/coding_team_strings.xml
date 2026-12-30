@@ -9,6 +9,11 @@
     <string name="coding_status_step_waiting">等待你处理</string>
     <string name="coding_status_step_not_started">未开始</string>
     <string name="coding_activity_day">过去24小时</string>
+    <string name="coding_activity_today">今天</string>
+    <string name="coding_activity_yesterday">昨天</string>
+    <string name="coding_activity_until">截至 %1$s 的24小时</string>
+    <string name="coding_activity_until_day">截至%1$s %2$s 的24小时</string>
+    <string name="coding_activity_end">结束时 %1$s</string>
     <string name="coding_activity_hour">%1$s，%2$s至%3$s</string>
     <string name="coding_activity_now">当前 %1$s</string>
     <string name="coding_activity_average">平均 %1$s</string>

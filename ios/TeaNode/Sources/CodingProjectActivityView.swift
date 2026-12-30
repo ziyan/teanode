@@ -3,7 +3,8 @@ import TeaNodeKit
 
 struct CodingProjectActivityView: View {
     let activity: CodingProjectActivity
-    var isFeed = false
+    var feedPostedAt: String?
+    private var isFeed: Bool { feedPostedAt != nil }
     @Environment(\.calendar) private var calendar
     @State private var selectedStart: Date?
 
@@ -15,7 +16,7 @@ struct CodingProjectActivityView: View {
         let hours = activity.hours(calendar: calendar)
         let selected = hours.first { $0.id == selectedStart }
         if !hours.isEmpty {
-            let title = selected.map(hourTitle) ?? String(localized: "Last 24 hours")
+            let title = selected.map(hourTitle) ?? periodTitle
             if isFeed {
                 Text(verbatim: title).font(.subheadline.weight(.semibold))
                     #if DEBUG
@@ -49,6 +50,15 @@ struct CodingProjectActivityView: View {
         }
     }
 
+    private var periodTitle: String {
+        guard let feedPostedAt, let end = ServerTime.date(feedPostedAt) else {
+            return String(localized: "Last 24 hours")
+        }
+        let time = end.formatted(date: .omitted, time: .shortened)
+        let until = calendar.isDateInToday(end) ? time : String(localized: "\(dayLabel(end)), \(time)")
+        return String(localized: "24 hours until \(until)")
+    }
+
     private func hourRange(_ hour: CodingActivityHour) -> String {
         let clock = Date.FormatStyle().hour().minute()
         let start = hour.id.formatted(clock)
@@ -57,11 +67,14 @@ struct CodingProjectActivityView: View {
         return String(localized: "\(hour.id.formatted(style)) to \(hour.end.formatted(style))")
     }
 
+    private func dayLabel(_ date: Date) -> String {
+        if calendar.isDateInToday(date) { return String(localized: "Today") }
+        if calendar.isDateInYesterday(date) { return String(localized: "Yesterday") }
+        return date.formatted(date: .abbreviated, time: .omitted)
+    }
+
     private func hourTitle(_ hour: CodingActivityHour) -> String {
-        let day = calendar.isDateInToday(hour.id) ? String(localized: "Today")
-            : calendar.isDateInYesterday(hour.id) ? String(localized: "Yesterday")
-            : hour.id.formatted(date: .abbreviated, time: .omitted)
-        return String(localized: "\(day), \(hourRange(hour))")
+        String(localized: "\(dayLabel(hour.id)), \(hourRange(hour))")
     }
 
     private func sessions(_ average: Double?) -> String {
@@ -71,10 +84,10 @@ struct CodingProjectActivityView: View {
     private func plots(_ hours: [CodingActivityHour], selected: CodingActivityHour?) -> some View {
         let maximum = activity.workingSessionCounts.compactMap { $0 }.max() ?? 0
         let mostMerges = hours.map(\.mergedCount).max() ?? 0
-        let reading = selected == nil ? activity.workingSessionCounts.last ?? nil : selected?.average
+        let reading = selected == nil ? activity.latestReading : selected?.average
         return VStack(spacing: 10) {
             heading("Sessions at work", color: blue, number: sessions(reading),
-                    unit: reading == nil ? nil : (selected == nil ? "now" : "on average"))
+                    unit: reading == nil ? nil : (selected == nil ? (isFeed ? "at the end" : "now") : "on average"))
             VStack(spacing: 0) {
                 plot(hours, selected: selected, peak: maximum, isBars: false)
                 if mostMerges > 0 {
@@ -100,14 +113,18 @@ struct CodingProjectActivityView: View {
         .overlay {
             GeometryReader { geometry in
                 let width = max(1, geometry.size.width - scaleWidth)
-                Color.clear.contentShape(Rectangle())
+                let target = Color.clear.contentShape(Rectangle())
                     .onTapGesture(coordinateSpace: .local) { point in
                         let picked = hour(at: point.x, width: width, hours: hours)
                         selectedStart = selectedStart == picked ? nil : picked
                     }
-                    .gesture(ActivityDrag { position in
+                if isFeed {
+                    target
+                } else {
+                    target.gesture(ActivityDrag { position in
                         selectedStart = hour(at: position, width: width, hours: hours)
                     })
+                }
             }
         }
         .accessibilityRepresentation {

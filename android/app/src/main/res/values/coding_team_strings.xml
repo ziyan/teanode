@@ -9,6 +9,11 @@
     <string name="coding_status_step_waiting">Waiting for you</string>
     <string name="coding_status_step_not_started">Not started</string>
     <string name="coding_activity_day">Last 24 hours</string>
+    <string name="coding_activity_today">Today</string>
+    <string name="coding_activity_yesterday">Yesterday</string>
+    <string name="coding_activity_until">24 hours until %1$s</string>
+    <string name="coding_activity_until_day">24 hours until %1$s, %2$s</string>
+    <string name="coding_activity_end">%1$s at the end</string>
     <string name="coding_activity_hour">%1$s, %2$s to %3$s</string>
     <string name="coding_activity_now">%1$s now</string>
     <string name="coding_activity_average">%1$s on average</string>

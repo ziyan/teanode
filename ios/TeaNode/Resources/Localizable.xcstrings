@@ -31,6 +31,18 @@
         "zh-Hans": { "stringUnit": { "state": "translated", "value": "当前" } }
       }
     },
+    "at the end": {
+      "localizations": {
+        "ja": { "stringUnit": { "state": "translated", "value": "終了時" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "结束时" } }
+      }
+    },
+    "24 hours until %@": {
+      "localizations": {
+        "ja": { "stringUnit": { "state": "translated", "value": "%@ までの24時間" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "截至%@的24小时" } }
+      }
+    },
     "on average": {
       "localizations": {
         "ja": { "stringUnit": { "state": "translated", "value": "平均" } },

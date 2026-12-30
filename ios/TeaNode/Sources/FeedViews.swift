@@ -580,7 +580,7 @@ struct FeedList: View {
     #if DEBUG
         private var demoCardId: String? {
             guard DemoServer.isRequested, model.feedStackKey == nil else { return nil }
-            if DemoServer.screen == "feed-project-activity-selected" { return "feed-project-activity-heading" }
+            if DemoServer.screen?.hasPrefix("feed-project-activity") == true { return "feed-project-activity-heading" }
             return DemoServer.cardRuleScreenTargets[DemoServer.screen ?? ""]
         }
     #endif
@@ -664,7 +664,7 @@ struct FeedList: View {
                     } else if DemoServer.screen == "feed-media" {
                         await model.loadFirstIfNeeded()
                         target = DemoServer.demoMediaTopId
-                    } else if DemoServer.screen == "feed-project-status" || DemoServer.screen == "feed-project-activity" {
+                    } else if DemoServer.screen == "feed-project-status" {
                         await model.loadFirstIfNeeded()
                         target = DemoServer.demoProjectStatusId
                     } else {

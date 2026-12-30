@@ -85,21 +85,38 @@ final class CodingSessionMenuTests: XCTestCase {
             XCTAssertTrue(hour.wait(for: \.isSelected, toEqual: true, timeout: 5))
             let latest = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", latestTitle)).firstMatch
             if tab == "coding" {
-                for _ in 0..<3 where !latest.exists { app.swipeUp() }
-                XCTAssertTrue(latest.exists)
-            } else {
-                XCTAssertFalse(latest.exists)
-                hour.tap()
-                XCTAssertTrue(hour.wait(for: \.isSelected, toEqual: false, timeout: 5))
-                XCTAssertTrue(app.staticTexts["Last 24 hours"].exists)
-                let start = hour.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7))
+                let start = hour.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
                 start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: -100, dy: 0)))
                 let other = app.buttons.matching(NSPredicate(format: "label CONTAINS 'merged:' AND selected == YES")).firstMatch
                 XCTAssertTrue(other.waitForExistence(timeout: 5))
                 XCTAssertFalse(hour.isSelected)
+                hour.tap()
+                for _ in 0..<3 where !latest.exists { app.swipeUp() }
+                XCTAssertTrue(latest.exists)
+                // A sliver of the graph can be hittable while its center is offscreen.
+                if !hour.exists || hour.frame.midY < app.frame.height * 0.3 { app.swipeDown() }
+                let graphY = hour.frame.midY
+                XCTAssertTrue(hour.isHittable && graphY > app.frame.height * 0.2 && graphY < app.frame.height * 0.8)
+                let edge = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 1, dy: graphY))
+                edge.press(forDuration: 0.05, thenDragTo: edge.withOffset(CGVector(dx: app.frame.width * 0.85, dy: 0)))
+                XCTAssertTrue(app.navigationBars["Coding"].waitForExistence(timeout: 5))
+            } else {
+                XCTAssertFalse(latest.exists)
+                hour.tap()
+                XCTAssertTrue(hour.wait(for: \.isSelected, toEqual: false, timeout: 5))
+                let title = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH '24 hours until'")).firstMatch
+                XCTAssertTrue(title.exists)
+                let start = hour.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+                start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: -80, dy: 0)),
+                            withVelocity: .slow, thenHoldForDuration: 0.3)
+                XCTAssertTrue(title.exists)
                 let before = hour.frame.midY
-                start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -160)))
+                start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -140)))
                 XCTAssertTrue(!hour.exists || hour.frame.midY < before - 40)
+                if !hour.isHittable { app.swipeDown() }
+                XCTAssertTrue(hour.isHittable)
+                start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: -app.frame.width * 0.55, dy: 0)))
+                XCTAssertTrue(hour.waitForNonExistence(timeout: 5))
                 app.terminate()
             }
         }

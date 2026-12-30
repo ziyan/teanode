@@ -27,6 +27,8 @@ import com.teanode.app.screenshots.PHONE_QUALIFIERS
 import com.teanode.app.screenshots.WithFontScale
 import com.teanode.app.screenshots.photograph
 import com.teanode.app.screenshots.photographScreen
+import com.teanode.kit.coding.CodingProjectActivity
+import java.time.ZonedDateTime
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -195,11 +197,22 @@ class CodingTeamScreenshotTest {
         composeRule.onNodeWithText("45 in 24 hours").assertExists()
     }
 
+    @Test fun `older card identifies yesterday and keeps the last available reading`() {
+        val end = ZonedDateTime.now().minusDays(1).withHour(12).withMinute(0)
+        val activity = CodingProjectActivity(activityStartsAt = end.minusHours(1).toInstant().toString(), workingSessionCounts = listOf(4.0, null))
+        draw(Look.Light) { CodingProjectActivityGraph(activity, postedAt = end.toInstant().toString()) }
+        composeRule.onNodeWithText("24 hours until Yesterday,", substring = true).assertExists()
+        composeRule.onNodeWithText("4 at the end").assertExists()
+        composeRule.onNodeWithTag("project-activity").performTouchInput { click(center) }
+        composeRule.onNodeWithText("Yesterday,", substring = true).assertExists()
+    }
+
     @Test fun `project activity lets the page scroll after a horizontal drag`() {
         draw(Look.Light) { CodingProjectScreen("seedling", {}) }
         composeRule.onNode(hasScrollToNodeAction()).performScrollToKey("activity")
         val plot = composeRule.onNodeWithTag("project-activity")
         composeRule.onAllNodesWithContentDescription("in this hour", substring = true).assertCountEquals(24)
+        composeRule.onAllNodesWithContentDescription("Today,", substring = true).onFirst().assertExists()
         plot.performTouchInput { swipe(percentOffset(0.4f, 0.5f), percentOffset(17.5f / 24, 0.5f)) }
         composeRule.onNodeWithText("5 in this hour").assertExists()
         val top = plot.getUnclippedBoundsInRoot().top

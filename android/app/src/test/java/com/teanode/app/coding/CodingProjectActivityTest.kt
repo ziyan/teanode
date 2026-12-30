@@ -15,6 +15,13 @@ class CodingProjectActivityTest {
         workingSessionCounts = listOf(1.0, null, 2.0, null, null, 3.0, 5.0, 6.0),
     )
 
+    @Test fun newestReadingOnlyLooksBackOneStep() {
+        assertEquals(6.0, day.latestReading)
+        assertEquals(6.0, day.copy(workingSessionCounts = listOf(6.0, null)).latestReading)
+        assertEquals(0.0, day.copy(workingSessionCounts = listOf(6.0, 0.0)).latestReading)
+        assertNull(day.copy(workingSessionCounts = listOf(6.0, null, null)).latestReading)
+    }
+
     @Test fun hourBoundaryBelongsToNewHourAndCoincidentMergesCount() {
         val boundary = "2030-01-01T04:00:00Z"
         val later = "2030-01-01T04:12:00Z"

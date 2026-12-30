@@ -511,7 +511,7 @@ struct FeedProjectLayout: View {
                 if moreCount > 0 { Text("\(moreCount) more").font(.caption).foregroundStyle(.secondary) }
             }
             if let activity = content.activity {
-                CodingProjectActivityView(activity: activity, isFeed: true)
+                CodingProjectActivityView(activity: activity, feedPostedAt: item.postedAt)
             }
             if let question = content.question, !isQuestionDone {
                 questionView(question)

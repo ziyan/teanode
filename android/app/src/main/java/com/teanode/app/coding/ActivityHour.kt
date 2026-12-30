@@ -17,6 +17,10 @@ internal data class ActivityHour(
     val mergedItems: List<TeamWorkItem>,
 )
 
+/** A new half hour starts before its first reading arrives. */
+internal val CodingProjectActivity.latestReading: Double?
+    get() = workingSessionCounts.takeLast(2).lastOrNull { it != null }
+
 /** Keep repeated local hours distinct and clip both end bars to the sampled day. */
 internal fun CodingProjectActivity.hours(zone: ZoneId): List<ActivityHour> {
     // Feed cards carry their own sample count and step. Bound the work to one day plus its partial hours.

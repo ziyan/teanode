@@ -203,22 +203,25 @@ function degrees(value: number, unit?: string): string {
 
 export function FeedLayoutContent({
   layout,
+  postedAt,
   rowMediaByIndex,
   cardMedia,
   body,
 }: {
   layout: FeedLayout
+  postedAt: string
   rowMediaByIndex?: Map<number, FeedMedia>
   cardMedia?: FeedMedia[]
   body?: string
 }) {
   if (layout.kind === 'list') return <FeedListRows rows={layout.listRows} rowMediaByIndex={rowMediaByIndex} />
   if (layout.kind === 'weather') return <FeedWeather weather={layout.weather} />
-  if (layout.kind === 'project') return <FeedProject project={layout.project} cardMedia={cardMedia ?? []} body={body ?? ''} />
+  if (layout.kind === 'project') return <FeedProject project={layout.project} postedAt={postedAt} cardMedia={cardMedia ?? []} body={body ?? ''} />
   return <FeedAgenda entries={layout.agendaEntries} />
 }
 
-function FeedProject({ project, cardMedia, body }: {
+function FeedProject({ project, postedAt, cardMedia, body }: {
+  postedAt: string
   project: Extract<FeedLayout, { kind: 'project' }>['project']; cardMedia: FeedMedia[]; body: string
 }) {
   const { t } = useTranslation()
@@ -230,7 +233,7 @@ function FeedProject({ project, cardMedia, body }: {
     <ProjectSteps steps={project.projectSteps} />
     {cardMedia.length > 0 ? <FeedMediaGallery cardMedia={cardMedia} /> : null}
     <ProjectFinished items={project.finishedItems} finishedCount={project.finishedCount} changeSinceAt={project.changeSinceAt} />
-    <ProjectActivityGraph activity={project.activity} />
+    <ProjectActivityGraph activity={project.activity} postedAt={postedAt} />
     {project.question ? <ProjectQuestion key={project.question.questionId} question={project.question} /> : null}
     <div className="feed-project-foot">
       {project.nextText ? <span>{t('coding.nextText', { text: project.nextText })}</span> : null}
