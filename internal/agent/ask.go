@@ -591,6 +591,7 @@ type AskRun struct {
 
 	// The message search needs no retrieval plan.
 	messageSearch <-chan *graphSearch
+	lessonSearch  <-chan []string
 
 	// firstWordsAt is when the model's first words of this round came,
 	// for the log.

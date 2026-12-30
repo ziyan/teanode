@@ -145,6 +145,11 @@ func (self *AskRun) startMeanings(ctx context.Context, kind string, questions []
 		if !ok || len(vectors) != len(inputs) {
 			return
 		}
+		// Nearest would otherwise probe for pgvector on another connection
+		// inside the first ranking transaction on a newly started server.
+		if database, ok := runContext.Value(recallDatabaseKey{}).(*recallDatabase); ok {
+			database.VectorIndexing()
+		}
 		for index, vector := range vectors {
 			if len(vector) != 0 {
 				requested[index].found = &meaning{ModelName: modelName, Vector: vector}

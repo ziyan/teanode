@@ -416,7 +416,7 @@ func (self *AskRun) chatMembers() []*models.ChatMember {
 		return progress.members
 	}
 	var chat *models.Chat
-	if err := self.agent.settings.Database.TransactionContext(self.agent.ctx, func(tx db.Transaction) (err error) {
+	if err := self.agent.recallDatabase(self.ctx).TransactionContext(self.agent.ctx, func(tx db.Transaction) (err error) {
 		chat, err = tx.GetChat(self.settings.Chat.ChatID)
 		return err
 	}); err != nil || chat == nil {

@@ -20,10 +20,12 @@ import (
 
 type recallTestDatabase struct {
 	db.Database
-	wordsStarted  chan struct{}
-	secondStarted chan struct{}
-	active        atomic.Int32
-	test          *testing.T
+	wordsStarted    chan struct{}
+	secondStarted   chan struct{}
+	sectionsStarted chan struct{}
+	lessonsStarted  chan struct{}
+	active          atomic.Int32
+	test            *testing.T
 }
 
 func (self *recallTestDatabase) Transaction(run func(db.Transaction) error) error {
@@ -61,13 +63,39 @@ func (self *recallTestTransaction) SearchAgentGraph(agentId, words string, limit
 	return self.Transaction.SearchAgentGraph(agentId, words, limit)
 }
 
+func (self *recallTestTransaction) Nearest(table db.VectorTable, scope, model string, query []float32, limit int, narrow db.VectorQuery) ([]db.Scored, error) {
+	if query[0] == 1 {
+		switch table.Table {
+		case db.AgentOverviewSectionTable.Table:
+			close(self.database.sectionsStarted)
+		case db.AgentFactTable.Table:
+			if limit == recallLessons {
+				close(self.database.lessonsStarted)
+			}
+		case db.AgentNodeTable.Table:
+			for _, started := range []chan struct{}{self.database.sectionsStarted, self.database.lessonsStarted} {
+				select {
+				case <-started:
+				case <-time.After(5 * time.Second):
+					self.database.test.Error("sections or lessons waited for the nodes")
+				}
+			}
+		}
+	}
+	return self.Transaction.Nearest(table, scope, model, query, limit, narrow)
+}
+
 // The two planned searches match different sections of the same page.
 // The first search in the plan wins, whichever finishes first.
 func TestParallelRecallKeepsTheSerialPrompt(t *testing.T) {
 	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
-	tracked := &recallTestDatabase{Database: database, test: t, wordsStarted: make(chan struct{}, 1), secondStarted: make(chan struct{})}
+	tracked := &recallTestDatabase{
+		Database: database, test: t,
+		wordsStarted: make(chan struct{}, 1), secondStarted: make(chan struct{}),
+		sectionsStarted: make(chan struct{}), lessonsStarted: make(chan struct{}),
+	}
 	const question = "Outdoor shade?"
 	vectors := map[string][]float32{
 		question: {1, 0, 0}, "pigment": {0, 1, 0}, "primer": {0, 0, 1},

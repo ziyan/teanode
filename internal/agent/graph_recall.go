@@ -42,7 +42,12 @@ func (self *AskRun) recallForTurn(ctx context.Context) {
 	}
 	startedAt := time.Now()
 	nodes, facts, sections := self.retrieveFromGraph(ctx, words, self.plan)
-	lessonLines := self.lessonLines(ctx, words)
+	var lessonLines []string
+	if self.lessonSearch != nil {
+		lessonLines = <-self.lessonSearch
+	} else {
+		lessonLines = self.lessonLines(ctx, words)
+	}
 	retrievedAt := time.Now()
 	self.writeRecalled(ctx, nodes, facts, sections)
 	writtenAt := time.Now()
@@ -73,6 +78,7 @@ func (self *AskRun) startGraphRecall(ctx context.Context) {
 		return
 	}
 	self.messageSearch = self.startGraphSearch(ctx, words, self.recallCandidateCount(), nil)
+	self.lessonSearch = self.startLessonRecall(ctx, words, meaningFloorGraph)
 }
 
 func (self *AskRun) startGraphSearch(ctx context.Context, words string, limit int, pending *pendingMeaning) <-chan *graphSearch {
@@ -456,10 +462,10 @@ func (self *AskRun) searchGraph(ctx context.Context, words string, limit int, pe
 	agentId := self.settings.Agent.ID
 
 	found := &graphSearch{}
-	var wordSearch sync.WaitGroup
-	wordSearch.Add(1)
+	var searches sync.WaitGroup
+	searches.Add(1)
 	go func() {
-		defer wordSearch.Done()
+		defer searches.Done()
 		defer deferutil.Recover()
 		if err := self.agent.recallDatabase(ctx).TransactionContext(ctx, func(tx db.Transaction) (err error) {
 			found.wordNodes, found.wordFacts, err = tx.SearchAgentGraph(agentId, words, limit)
@@ -479,13 +485,18 @@ func (self *AskRun) searchGraph(ctx context.Context, words string, limit int, pe
 	} else {
 		question = pending.wait(ctx)
 	}
+	searches.Add(1)
+	go func() {
+		defer searches.Done()
+		defer deferutil.Recover()
+		found.sectionNodes, found.sections = self.pagesOfNearestSections(ctx, question, limit)
+	}()
 	var err error
 	found.meaningNodes, found.meaningFacts, err = self.agent.nearestInGraphTo(ctx, self.settings.Agent.ID, question, limit)
 	if err != nil {
 		log.Warningf("cannot rank the graph of %q by meaning: %s", self.settings.Owner.Username, err)
 	}
-	found.sectionNodes, found.sections = self.pagesOfNearestSections(ctx, question, limit)
-	wordSearch.Wait()
+	searches.Wait()
 	found.nodes = fuseNodes(limit, found.meaningNodes, found.wordNodes, found.sectionNodes)
 	found.facts = fuseFacts(limit, found.meaningFacts, found.wordFacts)
 	return found
