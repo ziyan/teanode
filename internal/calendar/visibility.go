@@ -241,7 +241,7 @@ func busyFromColumns(object models.CalendarObject) []byte {
 	event.Props.Set(busyMark())
 	kept := ical.NewCalendar()
 	kept.Props.SetText(ical.PropVersion, "2.0")
-	kept.Props.SetText(ical.PropProductID, productID)
+	kept.Props.SetText(ical.PropProductID, productId)
 	kept.Children = append(kept.Children, event.Component)
 	encoded, err := Encode(kept)
 	if err != nil {

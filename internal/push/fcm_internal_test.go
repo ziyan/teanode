@@ -232,7 +232,7 @@ func TestTheServiceAccountIsChecked(test *testing.T) {
 		test.Fatalf("GenerateKey: %s", err)
 	}
 	good := testServiceAccount(test, key, "")
-	if client, err := NewFCM(good); err != nil || client.account.TokenURI != fcmTokenURI {
+	if client, err := NewFCM(good); err != nil || client.account.TokenURI != fcmTokenUri {
 		test.Errorf("a service account with no token_uri: %v", err)
 	}
 	for name, file := range map[string]string{

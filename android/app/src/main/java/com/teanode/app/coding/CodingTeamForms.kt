@@ -205,13 +205,13 @@ private fun ShownStepper(shown: Int, onChange: (Int) -> Unit) {
 
 /** Gives work to a session: new work, or what another session hands off. */
 @Composable
-fun CodingAssignScreen(isHandoffFirst: Boolean, accountKey: String, onBack: () -> Unit) {
+fun CodingAssignScreen(isHandoffFirst: Boolean, accountKey: String, onBack: () -> Unit, initialTargetKey: String = "", initialSourceKey: String = "") {
     val connection = LocalConnection.current
     val model = rememberCodingTeamModel()
     val actions = rememberTeamActions { model.load() }
     var isHandoff by rememberSaveable { mutableStateOf(isHandoffFirst) }
-    var targetKey by rememberSaveable { mutableStateOf("") }
-    var sourceKey by rememberSaveable { mutableStateOf("") }
+    var targetKey by rememberSaveable { mutableStateOf(initialTargetKey) }
+    var sourceKey by rememberSaveable { mutableStateOf(initialSourceKey) }
     var taskName by rememberSaveable { mutableStateOf("") }
     var goalText by rememberSaveable { mutableStateOf("") }
     var instructionText by rememberSaveable { mutableStateOf("") }

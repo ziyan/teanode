@@ -629,6 +629,9 @@ struct FeedList: View {
                     } else if DemoServer.screen == "feed-media" {
                         await model.loadFirstIfNeeded()
                         target = DemoServer.demoMediaTopId
+                    } else if DemoServer.screen == "feed-project-status" {
+                        await model.loadFirstIfNeeded()
+                        target = DemoServer.demoProjectStatusId
                     } else if let cardId = DemoServer.cardRuleScreenTargets[DemoServer.screen ?? ""] {
                         await model.loadFirstIfNeeded()
                         target = cardId
@@ -929,7 +932,7 @@ struct FeedCard: View {
     var body: some View {
         VStack(spacing: 0) {
             if !isFolded {
-                FeedCardMedia(mediaItems: item.pictureMedia)
+                if !isProjectLayout { FeedCardMedia(mediaItems: item.pictureMedia) }
                 ForEach(item.cameraStills) { still in
                     FeedCameraStill(media: still)
                 }
@@ -1080,11 +1083,11 @@ struct FeedCard: View {
             FeedCardHeader(item: item, stackTitle: isStackShown && item.isStack ? item.feedStackTitle : "")
             // A resolved card's words are drawn quieter; its header and footer are not.
             VStack(alignment: .leading, spacing: 10) {
-                titleRow
+                if !isProjectLayout { titleRow }
                 layoutBody
                 // A file sent to the feed sits under the words that say
                 // what it is, not across the top where the pictures go.
-                if !item.fileRows.isEmpty {
+                if !isProjectLayout, !item.fileRows.isEmpty {
                     FeedFileRows(fileItems: item.fileRows)
                 }
                 if !item.resolutionNote.isEmpty {
@@ -1124,7 +1127,15 @@ struct FeedCard: View {
             FeedWeatherLayout(weather: weather)
         case .agenda(let agendaEntries):
             FeedAgendaLayout(agendaEntries: agendaEntries)
+        case .project(let content):
+            FeedProjectLayout(content: content, item: item)
+            if !item.factRows.isEmpty { FeedFacts(factRows: item.factRows) }
         }
+    }
+
+    private var isProjectLayout: Bool {
+        if case .project = item.layout { return true }
+        return false
     }
 
     // MARK: Choices and what came of them

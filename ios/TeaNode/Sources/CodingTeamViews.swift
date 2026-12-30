@@ -19,6 +19,7 @@ enum CodingTeamRoute: Hashable {
     /// named first.
     case questions(projectId: String?, firstId: String?)
     case accounts
+    case computers
     case work(projectId: String, teamWorkState: String)
     case prompts(String)
 }
@@ -32,9 +33,19 @@ final class CodingTeamModel {
     var loadFailureText: String?
     /// The project last read, with the moment the person looked before this
     /// visit, so what is new stays on the page while they read it.
-    var projectRead: CodingProjectRead?
+    var projectReads: [String: CodingProjectRead] = [:]
+    private var projectReadAts: [String: Date] = [:]
+    private struct ProjectVisit {
+        var sinceAt: String?
+        var lastOpenedAt: Date
+        var isOpen: Bool
+        var hasMarkedLooked: Bool
+    }
+    private var projectVisits: [String: ProjectVisit] = [:]
     /// The questions answered here, which the next read may still have.
     var doneQuestionIds: Set<String> = []
+    var questionPostponement = CodingQuestionPostponement()
+    var isWritingAnswer = false
 
     init(connection: Connection) { self.connection = connection }
 
@@ -52,11 +63,76 @@ final class CodingTeamModel {
         team?.projects.first { $0.id == id }
     }
 
+    func keepProjectRead(_ read: CodingProjectRead, for projectId: String) {
+        projectReads[projectId] = read
+        projectReadAts[projectId] = .now
+    }
+
+    func beginProjectVisit(id: String) {
+        if var visit = projectVisits[id], visit.isOpen || Date.now.timeIntervalSince(visit.lastOpenedAt) < 600 {
+            visit.isOpen = true
+            projectVisits[id] = visit
+            return
+        }
+        if projectVisits[id] != nil {
+            projectReads.removeValue(forKey: id)
+            projectReadAts.removeValue(forKey: id)
+        }
+        projectVisits[id] = ProjectVisit(sinceAt: projectReads[id]?.sinceAt, lastOpenedAt: .now,
+            isOpen: true, hasMarkedLooked: false)
+    }
+
+    func endProjectVisit(id: String) {
+        guard var visit = projectVisits[id] else { return }
+        visit.isOpen = false
+        visit.lastOpenedAt = .now
+        projectVisits[id] = visit
+    }
+
+    func projectSinceAt(id: String) -> String? { projectVisits[id]?.sinceAt }
+
+    func keepProjectVisitRead(_ read: CodingProjectRead, for projectId: String) {
+        keepProjectRead(read, for: projectId)
+        guard var visit = projectVisits[projectId] else { return }
+        if visit.sinceAt == nil { visit.sinceAt = read.sinceAt }
+        projectVisits[projectId] = visit
+    }
+
+    func shouldMarkProjectLooked(id: String) -> Bool {
+        guard var visit = projectVisits[id], !visit.hasMarkedLooked else { return false }
+        visit.hasMarkedLooked = true
+        projectVisits[id] = visit
+        return true
+    }
+
+    func readAheadProject(id: String) async {
+        if let visit = projectVisits[id], !visit.isOpen, Date.now.timeIntervalSince(visit.lastOpenedAt) >= 600 {
+            projectVisits.removeValue(forKey: id)
+            projectReads.removeValue(forKey: id)
+            projectReadAts.removeValue(forKey: id)
+        }
+        if let lastRead = projectReadAts[id], Date.now.timeIntervalSince(lastRead) < 60 { return }
+        do {
+            let read = try await connection.codingProject(id: id, since: projectSinceAt(id: id), isKeptWorkEnough: true)
+            guard !Task.isCancelled else { return }
+            keepProjectRead(read, for: id)
+        } catch is CancellationError {
+        } catch {
+            // The project page will try again when opened.
+        }
+    }
+
     /// The questions that show, of the project named or of all, without
     /// those just answered.
     func shownQuestions(projectId: String?) -> [CodingProjectQuestion] {
         let projects = (team?.projects ?? []).filter { projectId == nil || $0.id == projectId }
-        return projects.flatMap(\.shownQuestions).filter { !doneQuestionIds.contains($0.id) }
+        return projects.flatMap(\.shownQuestions).filter {
+            !doneQuestionIds.contains($0.id) && !questionPostponement.isPostponed(id: $0.id)
+        }
+    }
+
+    func postponeQuestion(id: String) {
+        questionPostponement.postpone(id: id)
     }
 }
 
@@ -103,47 +179,40 @@ enum CodingWords {
     }
 }
 
-/// CodingViewPicker chooses between the projects and every session, on top of
-/// either list.
-struct CodingViewPicker: View {
-    @Binding var shownView: CodingSectionView
-    /// A grouped list has margins of its own; a plain one has none.
-    var rowInsets = EdgeInsets()
-
-    var body: some View {
-        Picker("Show", selection: $shownView) {
-            ForEach(CodingSectionView.allCases) { view in
-                Text(view.title).tag(view)
-            }
-        }
-        .pickerStyle(.segmented)
-        .labelsHidden()
-        .listRowBackground(Color.clear)
-        .listRowInsets(rowInsets)
-    }
-}
-
 /// CodingTeamList is the Projects view of the Coding section: what waits on
 /// the person, the accounts running low, and each project with the sessions
 /// worth knowing of.
 struct CodingTeamList: View {
     let model: CodingTeamModel
-    @Binding var shownView: CodingSectionView
+    let onOpenProject: (String) -> Void
+    let onOpenSession: (CodingTeamSession) -> Void
     @Binding var sheet: CodingTeamSheet?
+    @Binding var doneText: String?
+    @Binding var problemText: String?
+    @State private var retired: CodingTeamSession?
     /// This many sessions of a project show here: its lead, and those that
     /// need a look. The rest are on the project's own screen.
-    private static let sessionsShown = 4
+    private static let sessionsShown = 3
 
     var body: some View {
         List {
-            Section {
-                CodingViewPicker(shownView: $shownView)
-            }
             if let team = model.team, !team.computers.isEmpty {
+                if !team.accounts.isEmpty {
+                    Section {
+                        CodingAccountsOverview(team: team)
+                        NavigationLink(value: CodingTeamRoute.accounts) {
+                            Text("coding-all-accounts", comment: "Opens the Claude and Codex accounts")
+                        }
+                    }
+                }
+                Section {
+                    CodingComputersOverview(team: team)
+                    NavigationLink("All computers", value: CodingTeamRoute.computers)
+                }
+                Section { CodingTeamSummary(team: team, waitingCount: model.shownQuestions(projectId: nil).count + team.askingSessions.count) }
                 waitingSection(team)
-                accountsSection(team)
                 ForEach(team.projects) { teamProject in
-                    projectSection(teamProject)
+                    Section { projectCard(teamProject) }
                 }
                 if team.projects.isEmpty {
                     Section {
@@ -179,9 +248,19 @@ struct CodingTeamList: View {
                         }
                     }
                 }
+                Section {
+                    NavigationLink(value: CodingSessionsRoute.all) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("All sessions")
+                            Text(verbatim: CodingWords.counts(team.sessions))
+                                .font(.subheadline).foregroundStyle(.secondary)
+                        }
+                    }
+                }
             }
         }
-        .listStyle(.insetGrouped)
+        .modifier(CodingFullWidthCards())
+        .retiresCodingSession($retired, model: model, doneText: $doneText, problemText: $problemText)
         .refreshable { await model.load() }
         .overlay {
             if let team = model.team {
@@ -219,37 +298,22 @@ struct CodingTeamList: View {
         }
     }
 
-    private func accountsSection(_ team: CodingTeam) -> some View {
-        Section {
-            ForEach(team.accounts.filter { $0.isUsageLow && $0.sessionCount > 0 }) { account in
-                Label {
-                    Text("\(account.name) on \(account.computerNames.joined(separator: ", ")) runs out soon.")
-                } icon: {
-                    Image(systemName: "exclamationmark.triangle")
-                }
-                .foregroundStyle(.orange)
-                Button("Hand off a session", systemImage: "arrow.left.arrow.right") {
-                    sheet = .assign(CodingAssignStart(isHandoff: true, account: account))
-                }
-                .actionColor()
-            }
-            NavigationLink(value: CodingTeamRoute.accounts) {
-                Text("Accounts and computers")
-            }
-        }
+    private func projectCard(_ teamProject: CodingTeamProject) -> some View {
+        CodingProjectCard(teamProject: teamProject, model: model, sheet: $sheet, retired: $retired,
+            problemText: $problemText, sessionsShown: Self.sessionsShown, onOpenProject: onOpenProject, onOpenSession: onOpenSession)
     }
+}
 
-    private func projectSection(_ teamProject: CodingTeamProject) -> some View {
-        let noted = teamProject.sessions.filter { $0.isLead || !$0.teamAttention.isEmpty }.sorted { $0.isLead && !$1.isLead }
-        return Section {
-            NavigationLink(value: CodingTeamRoute.project(teamProject.id)) {
-                CodingCountsRow(
-                    title: teamProject.project.projectName, sessions: teamProject.sessions,
-                    problemText: teamProject.isLeadMissing ? String(localized: "The lead is not running.") : "")
-            }
-            ForEach(noted.prefix(Self.sessionsShown)) { session in
-                CodingTeamSessionLink(session: session, isShort: true)
-            }
+/// CodingFullWidthCards runs the cards from edge to edge on a phone, whose
+/// width they need, and keeps them inset where there is room.
+private struct CodingFullWidthCards: ViewModifier {
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+
+    func body(content: Content) -> some View {
+        if horizontalSizeClass == .compact {
+            content.listStyle(.grouped).listSectionSpacing(12)
+        } else {
+            content.listStyle(.insetGrouped).listSectionSpacing(12)
         }
     }
 }
@@ -311,6 +375,13 @@ struct CodingTeamSessionLink: View {
     let session: CodingTeamSession
     /// On the list of projects: one line of words, and no place.
     var isShort = false
+    /// Opens the session without the chevron of a link, which takes width.
+    var onOpen: (() -> Void)?
+    var onGiveWork: (() -> Void)?
+    var onHandoff: (() -> Void)?
+    var onClearGoal: (() -> Void)?
+    var onRetire: (() -> Void)?
+    var onKeepOpen: (() -> Void)?
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -345,63 +416,98 @@ struct CodingTeamSessionLink: View {
 
     /// The changes its last words, when they are shown, do not link already.
     private var unsaidChanges: [CodingChange] {
-        session.changes.filter { !isSaidShown || !session.lastAgentText.contains($0.changeUrl) }
+        session.changes.filter { !isSaidShown || !session.openingText.contains($0.changeUrl) }
     }
 
-    private var isSaidShown: Bool { !session.lastAgentText.isEmpty && (!isShort || attentionText.isEmpty) }
+    private var isSaidShown: Bool { !session.openingText.isEmpty && (!isShort || attentionText.isEmpty) }
 
     private var placeText: String {
         [session.codingAgentName, session.computerName, session.paneName].filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
     var body: some View {
-        NavigationLink(value: CodingTarget(computer: session.computerName, paneId: session.paneId)) {
-            VStack(alignment: .leading, spacing: 4) {
-                // At the largest text the marks leave the name no room beside them.
-                if dynamicTypeSize.isAccessibilitySize {
-                    nameLine
-                    HStack(alignment: .firstTextBaseline) { marks }
-                } else {
-                    HStack(alignment: .firstTextBaseline) {
-                        nameLine
-                        marks
-                    }
+        HStack(spacing: 4) {
+            if let onOpen {
+                Button(action: onOpen) {
+                    words
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(.rect)
                 }
-                if !attentionText.isEmpty {
-                    Text(verbatim: attentionText)
-                        .font(.subheadline)
-                        .foregroundStyle(.orange)
-                        .lineLimit(isShort ? 2 : nil)
-                }
-                if isSaidShown {
-                    Text(MarkdownView.inline(session.lastAgentText))
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(isShort ? 2 : 3)
-                }
-                if let fraction = session.progressFraction {
-                    CodingProgressBar(fraction: fraction, words: session.progressText ?? "")
-                }
-                if !session.retiringAssignmentId.isEmpty {
-                    Label("Closes once it is done", systemImage: "archivebox")
-                        .labelStyle(.pageRow)
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                }
-                if !unsaidChanges.isEmpty {
-                    CodingChangeLinks(changes: unsaidChanges)
-                }
-                if !runningText.isEmpty {
-                    Text(verbatim: runningText)
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                }
-                if !isShort {
-                    Text(verbatim: placeText)
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
+                .buttonStyle(.plain)
+            } else {
+                NavigationLink(value: CodingTarget(computer: session.computerName, paneId: session.paneId)) { words }
+            }
+            if !session.retiringAssignmentId.isEmpty, let onKeepOpen {
+                Button("Keep it open", action: onKeepOpen).font(.footnote).buttonStyle(.borderless)
+            }
+            if hasActions {
+                Menu { actions } label: {
+                    Label("Session actions", systemImage: "ellipsis.circle")
+                        .labelStyle(.iconOnly)
+                        .frame(minWidth: 44, minHeight: 44)
                 }
             }
+        }
+        .contextMenu { actions }
+    }
+
+    private var words: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            // At the largest text the marks leave the name no room beside them.
+            if dynamicTypeSize.isAccessibilitySize {
+                nameLine
+                HStack(alignment: .firstTextBaseline) { marks }
+            } else {
+                HStack(alignment: .firstTextBaseline) {
+                    nameLine
+                    marks
+                }
+            }
+            if !attentionText.isEmpty {
+                Text(verbatim: attentionText)
+                    .font(.subheadline)
+                    .foregroundStyle(.orange)
+                    .lineLimit(isShort ? 2 : nil)
+            }
+            if isSaidShown {
+                Text(MarkdownView.inline(session.openingText))
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(3)
+            }
+            if let fraction = session.progressFraction {
+                CodingProgressBar(fraction: fraction, words: session.progressText ?? "")
+            }
+            if !session.retiringAssignmentId.isEmpty {
+                Text("Retiring once done").font(.footnote).foregroundStyle(.secondary)
+            }
+            if !unsaidChanges.isEmpty {
+                CodingChangeLinks(changes: unsaidChanges)
+            }
+            if !runningText.isEmpty {
+                Text(verbatim: runningText)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            if !isShort {
+                Text(verbatim: placeText)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private var hasActions: Bool {
+        (session.retiringAssignmentId.isEmpty && (onGiveWork != nil || onHandoff != nil || (!session.isLead && onRetire != nil)))
+            || (!session.goalText.isEmpty && onClearGoal != nil)
+    }
+
+    @ViewBuilder private var actions: some View {
+        if let onGiveWork, session.retiringAssignmentId.isEmpty { Button("Give it work", systemImage: "person.crop.circle.badge.plus", action: onGiveWork) }
+        if let onHandoff, session.retiringAssignmentId.isEmpty { Button("Hand off", systemImage: "arrow.left.arrow.right", action: onHandoff) }
+        if let onClearGoal, !session.goalText.isEmpty { Button("Clear goal", systemImage: "flag.slash", action: onClearGoal) }
+        if let onRetire, !session.isLead, session.retiringAssignmentId.isEmpty {
+            Button("Retire", systemImage: "archivebox", action: onRetire)
         }
     }
 }
@@ -466,13 +572,15 @@ struct CodingTeamDestination: View {
         case .agents(let projectId):
             CodingProjectAgentsScreen(projectId: projectId, model: model)
         case .otherSessions:
-            CodingOtherSessionsScreen(model: model, doneText: $doneText, problemText: $problemText)
+            CodingOtherSessionsScreen(model: model, sheet: $sheet, doneText: $doneText, problemText: $problemText)
         case .waiting:
             CodingWaitingScreen(model: model)
         case .questions(let projectId, let firstId):
             CodingQuestionsScreen(projectId: projectId, firstId: firstId, model: model, doneText: $doneText, problemText: $problemText)
         case .accounts:
             CodingAccountsScreen(model: model)
+        case .computers:
+            CodingComputersScreen(model: model)
         case .work(let projectId, let teamWorkState):
             CodingWorkScreen(projectId: projectId, teamWorkState: teamWorkState, model: model)
         case .prompts(let projectId):
@@ -712,18 +820,17 @@ struct CodingQuestionsScreen: View {
     }
 
     private func postpone(_ shown: CodingProjectQuestion) async {
-        await run(shown) { try await model.connection.postponeCodingQuestion(id: shown.id) }
-        // Not answered: the server shows it again after a while.
-        model.doneQuestionIds.remove(shown.id)
+        await run(shown, isPostponed: true) { try await model.connection.postponeCodingQuestion(id: shown.id) }
     }
 
     /// Runs what deals with the question, then shows the next one.
-    private func run(_ shown: CodingProjectQuestion, _ operation: () async throws -> Void) async {
+    private func run(_ shown: CodingProjectQuestion, isPostponed: Bool = false, _ operation: () async throws -> Void) async {
         isBusy = true
         defer { isBusy = false }
         do {
             try await operation()
-            model.doneQuestionIds.insert(shown.id)
+            if isPostponed { model.postponeQuestion(id: shown.id) }
+            else { model.doneQuestionIds.insert(shown.id) }
             shownId = nil
             await model.load()
             if questions.isEmpty { dismiss() }
@@ -752,17 +859,24 @@ struct CodingAccountsScreen: View {
                     ForEach(team.accounts) { account in
                         CodingAccountRow(account: account)
                     }
-                } header: {
-                    Text("coding-accounts", comment: "Claude and Codex accounts")
-                }
-                Section("Computers") {
-                    ForEach(team.computers) { computer in
-                        CodingComputerRow(computer: computer)
-                    }
                 }
             }
         }
-        .navigationTitle("Accounts and computers")
+        .navigationTitle(Text("coding-accounts", comment: "Claude and Codex accounts"))
+        .refreshable { await model.load() }
+    }
+}
+
+struct CodingComputersScreen: View {
+    let model: CodingTeamModel
+
+    var body: some View {
+        List {
+            if let team = model.team {
+                ForEach(team.computers) { computer in CodingComputerRow(computer: computer) }
+            }
+        }
+        .navigationTitle("Computers")
         .refreshable { await model.load() }
     }
 }

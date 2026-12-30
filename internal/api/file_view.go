@@ -25,10 +25,10 @@ type FileView struct {
 // the dashboard may still frame in its preview.
 const filePolicySandboxed = "default-src 'none'; sandbox; frame-ancestors 'self' chrome-extension:"
 
-// filePolicyPDF only says who may frame the file: the dashboard and the
+// filePolicyPdf only says who may frame the file: the dashboard and the
 // extension's side panel. A sandbox would stop the browser's PDF viewer, which
 // runs nothing of this origin's.
-const filePolicyPDF = "frame-ancestors 'self' chrome-extension:"
+const filePolicyPdf = "frame-ancestors 'self' chrome-extension:"
 
 // ViewOfFile is how a file of this name and type is served to be looked at.
 func ViewOfFile(name, contentType string) FileView {
@@ -39,7 +39,7 @@ func ViewOfFile(name, contentType string) FileView {
 	case strings.HasPrefix(mediaType, "video/"), strings.HasPrefix(mediaType, "audio/"):
 		return FileView{ContentType: mediaType, Disposition: "inline", ContentSecurityPolicy: filePolicySandboxed}
 	case mediaType == "application/pdf":
-		return FileView{ContentType: mediaType, Disposition: "inline", ContentSecurityPolicy: filePolicyPDF}
+		return FileView{ContentType: mediaType, Disposition: "inline", ContentSecurityPolicy: filePolicyPdf}
 	case IsTextFile(name, mediaType):
 		// A page or a script included: shown as its words, never run.
 		return FileView{ContentType: "text/plain; charset=utf-8", Disposition: "inline", ContentSecurityPolicy: filePolicySandboxed}

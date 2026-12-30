@@ -201,7 +201,7 @@ type audioChunkWriter struct {
 	chunkSampleCount    int64
 	acceptedSampleCount int64
 	chunkIndex          int
-	pendingPCM          []byte
+	pendingPcm          []byte
 	acceptChunk         func(*DecodedAudioChunk) error
 	writeError          error
 }
@@ -216,15 +216,15 @@ func (self *audioChunkWriter) Write(content []byte) (int, error) {
 	}
 	originalByteCount := len(content)
 	for len(content) > 0 {
-		pendingCapacityBytes := int(self.chunkSampleCount*audioSampleBytes) - len(self.pendingPCM)
+		pendingCapacityBytes := int(self.chunkSampleCount*audioSampleBytes) - len(self.pendingPcm)
 		takeByteCount := min(pendingCapacityBytes, len(content))
-		self.pendingPCM = append(self.pendingPCM, content[:takeByteCount]...)
+		self.pendingPcm = append(self.pendingPcm, content[:takeByteCount]...)
 		content = content[takeByteCount:]
-		if self.acceptedSampleCount+int64(len(self.pendingPCM))/audioSampleBytes > self.maximumSampleCount {
+		if self.acceptedSampleCount+int64(len(self.pendingPcm))/audioSampleBytes > self.maximumSampleCount {
 			self.writeError = fmt.Errorf("recording: decoded audio exceeds its duration limit")
 			return 0, self.writeError
 		}
-		if int64(len(self.pendingPCM)) == self.chunkSampleCount*audioSampleBytes {
+		if int64(len(self.pendingPcm)) == self.chunkSampleCount*audioSampleBytes {
 			if err := self.flush(); err != nil {
 				self.writeError = err
 				return 0, err
@@ -234,24 +234,24 @@ func (self *audioChunkWriter) Write(content []byte) (int, error) {
 	return originalByteCount, nil
 }
 func (self *audioChunkWriter) flush() error {
-	if len(self.pendingPCM) == 0 {
+	if len(self.pendingPcm) == 0 {
 		return nil
 	}
-	if len(self.pendingPCM)%int(audioSampleBytes) != 0 {
+	if len(self.pendingPcm)%int(audioSampleBytes) != 0 {
 		return io.ErrUnexpectedEOF
 	}
-	waveBytes, err := waveFromPCM(self.pendingPCM)
+	waveBytes, err := waveFromPcm(self.pendingPcm)
 	if err != nil {
 		return err
 	}
-	sampleCount := int64(len(self.pendingPCM)) / audioSampleBytes
+	sampleCount := int64(len(self.pendingPcm)) / audioSampleBytes
 	chunk := &DecodedAudioChunk{ChunkIndex: self.chunkIndex, TimelineStartMS: self.timelineStartMS + self.acceptedSampleCount*1000/AudioSampleRateHz, AudioDurationMS: (sampleCount*1000 + AudioSampleRateHz - 1) / AudioSampleRateHz, WaveBytes: waveBytes}
 	if err := self.acceptChunk(chunk); err != nil {
 		return err
 	}
 	self.acceptedSampleCount += sampleCount
 	self.chunkIndex++
-	self.pendingPCM = self.pendingPCM[:0]
+	self.pendingPcm = self.pendingPcm[:0]
 	return nil
 }
 func (self *audioChunkWriter) finish() error {
@@ -267,7 +267,7 @@ func (self *audioChunkWriter) finish() error {
 	return nil
 }
 
-func waveFromPCM(pcmBytes []byte) ([]byte, error) {
+func waveFromPcm(pcmBytes []byte) ([]byte, error) {
 	// Validate at the allocation boundary as well as the decoder admission.
 	if len(pcmBytes) > int(maximumAudioChunkPcmBytes) || len(pcmBytes)%int(audioSampleBytes) != 0 {
 		return nil, fmt.Errorf("recording: PCM chunk exceeds its bound or has an incomplete sample")

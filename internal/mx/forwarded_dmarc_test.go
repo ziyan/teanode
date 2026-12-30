@@ -57,7 +57,7 @@ func TestATrustedForwardersSealVouchesForDMARC(t *testing.T) {
 		t.Run(testCase.name, func(t *testing.T) {
 			t.Parallel()
 			headers, body, resolver := forwardedThrough(t, testCase.forwarderDomain, testCase.recordedResults)
-			got := forwarderThatPassedDMARC(context.Background(), headers, body, testCase.fromDomain, resolver)
+			got := forwarderThatPassedDmarc(context.Background(), headers, body, testCase.fromDomain, resolver)
 			if got != testCase.passedAtForwarderDomain {
 				t.Errorf("forwarder = %q, want %q", got, testCase.passedAtForwarderDomain)
 			}
@@ -71,7 +71,7 @@ func TestABrokenSealVouchesForNothing(t *testing.T) {
 
 	headers, body, resolver := forwardedThrough(t, "google.com", "mx.example.com; dmarc=pass header.from=example.net")
 	body = append(body, []byte("an added line\r\n")...)
-	if got := forwarderThatPassedDMARC(context.Background(), headers, body, "example.net", resolver); got != "" {
+	if got := forwarderThatPassedDmarc(context.Background(), headers, body, "example.net", resolver); got != "" {
 		t.Errorf("forwarder = %q for an altered message, want none", got)
 	}
 }

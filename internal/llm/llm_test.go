@@ -475,7 +475,7 @@ func TestOpenAIRetriesWithReasoningOffWhenToolsRefused(t *testing.T) {
 		_, _ = writer.Write([]byte(`{"id":"c1","model":"gpt-5.6-terra","choices":[{"message":{"role":"assistant","content":"done"},"finish_reason":"stop"}],"usage":{"prompt_tokens":4,"completion_tokens":2}}`))
 	}))
 	defer server.Close()
-	provider := newOpenAI(server.URL+"/v1", "key-1", server.Client())
+	provider := newOpenAi(server.URL+"/v1", "key-1", server.Client())
 	request := &ChatRequest{Model: "gpt-5.6-terra", Messages: []ChatMessage{{Role: RoleUser, Content: "hi"}}, Tools: []ToolDefinition{{Name: "mail_search", Parameters: map[string]any{"type": "object"}}}}
 	response, err := provider.Chat(context.Background(), request)
 	if err != nil || response.Message.Content != "done" {

@@ -150,9 +150,9 @@ type Session struct {
 	appendedBytes atomic.Int64
 }
 
-// realtimeURL is the provider's realtime address for a transcription
+// realtimeUrl is the provider's realtime address for a transcription
 // session, from its API address.
-func realtimeURL(baseUrl string) (string, error) {
+func realtimeUrl(baseUrl string) (string, error) {
 	if strings.TrimSpace(baseUrl) == "" {
 		baseUrl = "https://api.openai.com/v1"
 	}
@@ -176,7 +176,7 @@ func realtimeURL(baseUrl string) (string, error) {
 // Open dials the provider and configures the session, answering once the
 // provider has accepted the configuration.
 func Open(ctx context.Context, settings *Settings) (*Session, error) {
-	address, err := realtimeURL(settings.BaseURL)
+	address, err := realtimeUrl(settings.BaseURL)
 	if err != nil {
 		return nil, err
 	}

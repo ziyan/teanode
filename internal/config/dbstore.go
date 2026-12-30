@@ -39,7 +39,7 @@ const (
 	settingPhotos    = "photos"
 	settingCalls     = "calls"
 	settingPasskey   = "passkey"
-	settingSSO       = "sso"
+	settingSso       = "sso"
 	settingUpgrade   = "upgrade"
 	settingAgent     = "agent"
 )
@@ -64,7 +64,7 @@ func (self *Configuration) sections() map[string]any {
 		settingPhotos:    &self.Photos,
 		settingCalls:     &self.Calls,
 		settingPasskey:   &self.Passkey,
-		settingSSO:       &self.SSO,
+		settingSso:       &self.SSO,
 		settingUpgrade:   &self.Upgrade,
 		settingAgent:     &self.Agent,
 	}

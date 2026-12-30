@@ -87,7 +87,7 @@ func (self *Configuration) Validate() error {
 	}
 	self.validateSession(validator)
 	self.validateIntegrations(validator)
-	self.validateSSO(validator)
+	self.validateSso(validator)
 
 	if len(validator.errors) == 0 {
 		return nil
@@ -578,7 +578,7 @@ func parseUpgradeWindow(window string) (int, int, error) {
 // a path and into every identity row under it.
 var providerIdPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,31}$`)
 
-func (self *Configuration) validateSSO(validator *validator) {
+func (self *Configuration) validateSso(validator *validator) {
 	seen := map[string]bool{}
 	for index, provider := range self.SSO.Providers {
 		path := fmt.Sprintf("sso.providers[%d]", index)

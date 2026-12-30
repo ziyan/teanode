@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/ziyan/teanode/internal/agent/tools"
+	computertools "github.com/ziyan/teanode/internal/agent/tools/computer"
 	"github.com/ziyan/teanode/internal/computer"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
@@ -449,6 +450,38 @@ func (self *Agent) FocusHerdrSession(ctx context.Context, agentId, computerName,
 		return nil, err
 	}
 	return &HerdrSession{ComputerName: attached.name, HerdrSession: session}, nil
+}
+
+// InterruptHerdrSession stops the turn a session works on, as Escape at its
+// keyboard does; refused when it does not work.
+func (self *Agent) InterruptHerdrSession(ctx context.Context, agentId, computerName, paneId, expectedTurnId string) (*HerdrSession, error) {
+	attached, err := self.herdrComputer(agentId, computerName)
+	if err != nil {
+		return nil, err
+	}
+	asked := &computer.HerdrArguments{PaneID: paneId}
+	if err := computertools.PrepareHerdrInterrupt(ctx, attached, asked, expectedTurnId); err != nil {
+		return nil, err
+	}
+	session, err := askHerdr[computer.HerdrSession](ctx, attached, "herdr_interrupt", asked, herdrActionWait)
+	if err != nil {
+		return nil, err
+	}
+	return &HerdrSession{ComputerName: attached.name, HerdrSession: session}, nil
+}
+
+// PressHerdrKeys presses keys in a session's pane, whatever it is doing, and
+// answers with the screen after them.
+func (self *Agent) PressHerdrKeys(ctx context.Context, agentId, computerName, paneId string, keyNames []string, shouldKeepColor bool) (*HerdrScreen, error) {
+	attached, err := self.herdrComputer(agentId, computerName)
+	if err != nil {
+		return nil, err
+	}
+	result, err := askHerdr[computer.HerdrScreenResult](ctx, attached, "herdr_press", &computer.HerdrArguments{PaneID: paneId, KeyNames: keyNames, ShouldKeepColor: shouldKeepColor}, herdrActionWait)
+	if err != nil {
+		return nil, err
+	}
+	return &HerdrScreen{ComputerName: attached.name, HerdrScreenResult: result}, nil
 }
 
 // HerdrClose says a session's pane was closed.

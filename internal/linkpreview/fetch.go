@@ -42,7 +42,7 @@ const (
 	// (about 64 MB) is more than any page's preview picture needs.
 	ImageMaximumPixels = 16_000_000
 
-	imageJPEGQuality = 82
+	imageJpegQuality = 82
 
 	// concurrentImageDecodes is how many pictures are decoded at once. A
 	// picture of a few megabytes is many times that once decoded, and the
@@ -172,7 +172,7 @@ func KeepImageScaled(ctx context.Context, body []byte, longSidePixels int) (*Ima
 		return nil, fmt.Errorf("%w: %s", ErrNotPicture, err)
 	}
 	scaled := picture.Scale(decoded, longSidePixels)
-	content, err := picture.EncodeJPEG(scaled, imageJPEGQuality)
+	content, err := picture.EncodeJPEG(scaled, imageJpegQuality)
 	if err != nil {
 		return nil, err
 	}

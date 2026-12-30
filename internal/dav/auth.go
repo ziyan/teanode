@@ -20,9 +20,9 @@ const realm = `Basic realm="TeaNode", charset="UTF-8"`
 // session is who is on the other end of a request: the mailbox they signed in
 // as, and the account that owns it, whose address book they will see.
 type session struct {
-	userID         string
+	userId         string
 	mailbox        *models.Mailbox
-	appPasswordID  string
+	appPasswordId  string
 	syncCredential *models.SyncCredential
 }
 
@@ -80,7 +80,7 @@ func (self *component) authenticate(response http.ResponseWriter, request *http.
 	// have. Being strict instead had a cost paid immediately: a server
 	// behind a CDN that had never needed to list its proxies refused every
 	// request with a 403 that said nothing about why.
-	if !isOverTLS(request) {
+	if !isOverTls(request) {
 		http.Error(response, "contacts are served over HTTPS only", http.StatusForbidden)
 		return nil, false
 	}
@@ -133,7 +133,7 @@ func (self *component) authenticate(response http.ResponseWriter, request *http.
 			if err != nil {
 				return err
 			}
-			signedIn = &session{userID: credential.UserID, syncCredential: credential}
+			signedIn = &session{userId: credential.UserID, syncCredential: credential}
 			return nil
 		}
 		mailbox, appPassword, tried, err := access.AuthenticateAppPasswordCounting(tx, username, password)
@@ -146,7 +146,7 @@ func (self *component) authenticate(response http.ResponseWriter, request *http.
 		// AuthenticateAppPasswordWithID has already recorded that this app
 		// password was used, which is what the app-password page shows; a
 		// second write here would be one per request for nothing.
-		signedIn = &session{userID: mailbox.UserID, mailbox: mailbox, appPasswordID: appPassword.ID}
+		signedIn = &session{userId: mailbox.UserID, mailbox: mailbox, appPasswordId: appPassword.ID}
 		return nil
 	}); err != nil {
 		if errors.Is(err, access.ErrInvalidAppPassword) {
@@ -197,7 +197,7 @@ func (self *component) authenticate(response http.ResponseWriter, request *http.
 	}
 	allowed := false
 	if err := self.database.TransactionContext(request.Context(), func(tx db.Transaction) error {
-		permissions, err := tx.EffectivePermissions(signedIn.userID)
+		permissions, err := tx.EffectivePermissions(signedIn.userId)
 		if err != nil {
 			return err
 		}
@@ -238,10 +238,10 @@ func (self *component) askForCredentials(response http.ResponseWriter) {
 	http.Error(response, "sign in with your account username and sync password, or a mail address and app password", http.StatusUnauthorized)
 }
 
-// isOverTLS says whether the password in this request's header reached the
+// isOverTls says whether the password in this request's header reached the
 // server encrypted: over TLS here, over TLS to something in front that said
 // so, or over no network at all.
-func isOverTLS(request *http.Request) bool {
+func isOverTls(request *http.Request) bool {
 	if request.TLS != nil {
 		return true
 	}

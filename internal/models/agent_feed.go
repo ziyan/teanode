@@ -144,12 +144,16 @@ const (
 	FeedLayoutList    FeedCardLayout = "list"
 	FeedLayoutWeather FeedCardLayout = "weather"
 	FeedLayoutAgenda  FeedCardLayout = "agenda"
+
+	// FeedLayoutProject is the status of a coding project. Only TeaNode posts
+	// it, on the schedule the person set for the project.
+	FeedLayoutProject FeedCardLayout = "project"
 )
 
 // IsFeedCardLayout says whether a word is one of the layouts.
 func IsFeedCardLayout(value FeedCardLayout) bool {
 	switch value {
-	case FeedLayoutText, FeedLayoutList, FeedLayoutWeather, FeedLayoutAgenda:
+	case FeedLayoutText, FeedLayoutList, FeedLayoutWeather, FeedLayoutAgenda, FeedLayoutProject:
 		return true
 	}
 	return false

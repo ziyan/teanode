@@ -80,9 +80,9 @@ func (self *component) provider(request *http.Request) *sso.Provider {
 	return nil
 }
 
-// redirectURL is where the provider sends the browser back: this server, as
+// redirectUrl is where the provider sends the browser back: this server, as
 // the browser reached it.
-func (self *component) redirectURL(request *http.Request, providerId string) string {
+func (self *component) redirectUrl(request *http.Request, providerId string) string {
 	scheme := "https"
 	if !self.isSecure(request) {
 		scheme = "http"
@@ -121,7 +121,7 @@ func (self *component) start(response http.ResponseWriter, request *http.Request
 	// Where to land afterwards: a path on this site and nothing else, so
 	// the sign-in cannot be used to send somebody elsewhere.
 	returnTo := safeReturn(request.URL.Query().Get("return"))
-	authUrl, cookie, err := self.service.Begin(request.Context(), *provider, self.redirectURL(request, provider.ID), returnTo)
+	authUrl, cookie, err := self.service.Begin(request.Context(), *provider, self.redirectUrl(request, provider.ID), returnTo)
 	if err != nil {
 		log.Errorf("cannot start single sign-on with %q: %s", provider.ID, err)
 		http.Error(response, "the identity provider could not be reached", http.StatusBadGateway)
@@ -179,7 +179,7 @@ func (self *component) callback(response http.ResponseWriter, request *http.Requ
 		SameSite: http.SameSiteLaxMode,
 	})
 
-	claims, returnTo, err := self.service.Complete(request.Context(), *provider, self.redirectURL(request, provider.ID), cookie.Value, query.Get("state"), query.Get("code"))
+	claims, returnTo, err := self.service.Complete(request.Context(), *provider, self.redirectUrl(request, provider.ID), cookie.Value, query.Get("state"), query.Get("code"))
 	if err != nil {
 		log.Warningf("single sign-on with %q failed: %s", provider.ID, err)
 		if errors.Is(err, sso.ErrBadState) {

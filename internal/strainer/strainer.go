@@ -47,18 +47,18 @@ type check struct {
 }
 
 const (
-	symbolSPFFail               = "SPF_FAIL"
-	symbolSPFSoftFail           = "SPF_SOFTFAIL"
-	symbolDKIMInvalid           = "DKIM_INVALID"
-	symbolDKIMValid             = "DKIM_VALID"
-	symbolDMARCFail             = "DMARC_FAIL"
-	symbolDMARCPass             = "DMARC_PASS"
-	symbolARCPass               = "ARC_PASS"
-	symbolNoConfirmedReverseDNS = "NO_CONFIRMED_REVERSE_DNS"
+	symbolSpfFail               = "SPF_FAIL"
+	symbolSpfSoftFail           = "SPF_SOFTFAIL"
+	symbolDkimInvalid           = "DKIM_INVALID"
+	symbolDkimValid             = "DKIM_VALID"
+	symbolDmarcFail             = "DMARC_FAIL"
+	symbolDmarcPass             = "DMARC_PASS"
+	symbolArcPass               = "ARC_PASS"
+	symbolNoConfirmedReverseDns = "NO_CONFIRMED_REVERSE_DNS"
 	symbolHelloNotQualified     = "HELO_NOT_FQDN"
 	symbolHelloIsOurName        = "HELO_IS_OUR_NAME"
 	symbolHelloNotReverseName   = "HELO_NOT_REVERSE_NAME"
-	symbolNoTLS                 = "NO_TLS"
+	symbolNoTls                 = "NO_TLS"
 )
 
 // What authentication is worth. Small, because it is free: a domain
@@ -194,7 +194,7 @@ func (self *Strainer) signalChecks(message *spamfilter.Message) []check {
 	// and asking for one would mean repeating both lookups.
 	if message.ReverseName == "" {
 		checks = append(checks, check{
-			symbol:      symbolNoConfirmedReverseDNS,
+			symbol:      symbolNoConfirmedReverseDns,
 			score:       1.0,
 			description: "the connecting address has no reverse DNS name that resolves back to it",
 		})
@@ -218,7 +218,7 @@ func (self *Strainer) signalChecks(message *spamfilter.Message) []check {
 
 	if !message.Encrypted {
 		checks = append(checks, check{
-			symbol:      symbolNoTLS,
+			symbol:      symbolNoTls,
 			score:       0.5,
 			description: "delivered without TLS",
 		})
@@ -292,13 +292,13 @@ func spfChecks(authentication *models.AuthenticationResults) []check {
 	switch authres.ResultValue(authentication.SPF.Result) {
 	case authres.ResultFail, authres.ResultHardFail:
 		return []check{{
-			symbol:      symbolSPFFail,
+			symbol:      symbolSpfFail,
 			score:       2.0,
 			description: "the sender domain's published policy says this host may not send for it",
 		}}
 	case authres.ResultSoftFail:
 		return []check{{
-			symbol:      symbolSPFSoftFail,
+			symbol:      symbolSpfSoftFail,
 			score:       1.0,
 			description: "the sender domain's policy discourages mail from this host",
 		}}
@@ -325,13 +325,13 @@ func dkimChecks(authentication *models.AuthenticationResults) []check {
 	switch {
 	case valid:
 		return []check{{
-			symbol:      symbolDKIMValid,
+			symbol:      symbolDkimValid,
 			score:       dkimValidScore,
 			description: "carries a valid DKIM signature",
 		}}
 	case invalid:
 		return []check{{
-			symbol:      symbolDKIMInvalid,
+			symbol:      symbolDkimInvalid,
 			score:       1.5,
 			description: "carries a DKIM signature that did not verify",
 		}}
@@ -358,7 +358,7 @@ func dmarcChecks(authentication *models.AuthenticationResults) []check {
 	}
 	if authentication.DMARC.PassedAtForwarderDomain != "" {
 		return []check{{
-			symbol:      symbolDMARCPass,
+			symbol:      symbolDmarcPass,
 			score:       dmarcPassScore,
 			description: "passed DMARC at the service that forwarded it, as its ARC seal records",
 		}}
@@ -366,13 +366,13 @@ func dmarcChecks(authentication *models.AuthenticationResults) []check {
 	switch authres.ResultValue(authentication.DMARC.Result) {
 	case authres.ResultPass:
 		return []check{{
-			symbol:      symbolDMARCPass,
+			symbol:      symbolDmarcPass,
 			score:       dmarcPassScore,
 			description: "aligned with the sender domain's DMARC policy",
 		}}
 	case authres.ResultFail, authres.ResultHardFail:
 		return []check{{
-			symbol:      symbolDMARCFail,
+			symbol:      symbolDmarcFail,
 			score:       2.5,
 			description: "the sender domain's own DMARC policy considers this message unaligned",
 		}}
@@ -386,7 +386,7 @@ func arcChecks(authentication *models.AuthenticationResults) []check {
 	}
 	if authres.ResultValue(authentication.ARC.Result) == authres.ResultPass {
 		return []check{{
-			symbol:      symbolARCPass,
+			symbol:      symbolArcPass,
 			score:       arcPassScore,
 			description: "an intact chain of custody through a forwarder",
 		}}

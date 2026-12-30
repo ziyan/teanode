@@ -246,7 +246,7 @@ func checked(update *Update) (*Update, error) {
 	if !isVersionShaped(update.Version) || len(update.BuildNumber) > fieldCharactersMost {
 		return nil, fmt.Errorf("appupdate: %q is not a version", update.Version)
 	}
-	if !isInstallURL(update.InstallURL, update.UpdateChannel) {
+	if !isInstallUrl(update.InstallURL, update.UpdateChannel) {
 		return nil, fmt.Errorf("appupdate: %q is not where an update is installed", update.InstallURL)
 	}
 	return update, nil
@@ -260,7 +260,7 @@ func isVersionShaped(version string) bool {
 	return strings.Trim(version, "0123456789.") == ""
 }
 
-func isInstallURL(text, updateChannel string) bool {
+func isInstallUrl(text, updateChannel string) bool {
 	parsed, err := url.Parse(text)
 	if err != nil {
 		return false

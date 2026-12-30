@@ -15726,11 +15726,6 @@ button.idea-history-title {
   min-width: 0;
 }
 
-.herdr-question-done {
-  margin: var(--space-1) 0 0;
-  font-size: var(--text-label);
-}
-
 /* The pane as it stands: kept as drawn, so its forms line up, and scrolled
    sideways in its own box rather than the page's. */
 /* A terminal's ground and text in either theme: the colors a program
@@ -15908,6 +15903,12 @@ button.idea-history-title {
 
 .herdr-send textarea.is-overflowing {
   overflow-y: auto;
+}
+
+.herdr-send textarea::placeholder {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* One line a session, the pane first and how it stands beside it: on a
@@ -16712,6 +16713,22 @@ main.content:has(> .coding-frame) > :not(.coding-frame) {
   flex: 0 0 auto;
   font-size: 12px;
   font-weight: 400;
+}
+
+@media (width <= 400px) {
+  .coding-computer-head {
+    flex-wrap: wrap;
+  }
+
+  .coding-computer-name {
+    flex: 1 1 0;
+  }
+
+  .coding-computer-counts {
+    flex: 0 0 100%;
+    margin-left: 0;
+    padding-left: 36px;
+  }
 }
 
 .coding-workspace h4 {
@@ -26610,18 +26627,7 @@ a.feed-file-row:hover {
    and the projects, each with a table of who does what. */
 .coding-overview {
   display: grid;
-  /* The computers have seven columns to the accounts' four, whose names are
-     the longer ones: the accounts are never narrower than what they hold. */
-  grid-template-columns: minmax(min-content, 2fr) minmax(0, 3fr);
-  gap: var(--space-4);
-  align-items: start;
-}
-
-@media (max-width: 1750px) {
-  .coding-overview {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0;
-  }
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .coding-team .coding-card h3 {
@@ -26874,18 +26880,253 @@ a.feed-file-row:hover {
   gap: var(--space-1) var(--space-3);
 }
 
+/* The accounts and the computers, each a card, beside each other where both
+   have room. The items share the width of their card. */
+.coding-status-overviews {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(560px, 100%), 1fr));
+  column-gap: var(--space-4);
+}
+
+.coding-status-overview {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.coding-status-overview h3 {
+  margin: 0 0 var(--space-2);
+}
+
+/* The last row of the card, from border to border, opens the page. */
+.coding-status-overview-open {
+  display: flex;
+  justify-content: space-between;
+  margin: auto calc(var(--card-padding-inline) * -1) calc(var(--space-4) * -1);
+  padding: var(--space-3) var(--card-padding-inline);
+  border-top: 1px solid var(--border);
+  color: var(--text);
+  text-decoration: none;
+}
+.coding-status-overview-open:hover { background: var(--field); }
+
+.coding-status-overview h3 small { margin-left: var(--space-1); color: var(--muted); font-size: var(--text-label); font-weight: 400; }
+
+.coding-status-overview-items {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(90px, 1fr));
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.coding-status-account,
+.coding-status-computer {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font-size: var(--text-label);
+}
+
+.coding-status-account {
+  align-items: center;
+  text-align: center;
+}
+.coding-status-account > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.coding-status-account > small { max-width: 100%; color: var(--warn); font-size: var(--text-label); white-space: nowrap; }
+
+.coding-status-rings {
+  position: relative;
+  width: 58px;
+  height: 58px;
+}
+
+.coding-status-rings > svg {
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+
+.coding-status-rings circle {
+  fill: none;
+  stroke-width: 5;
+}
+
+.coding-status-rings .track { stroke: var(--field); }
+.coding-status-rings .fill { stroke: var(--leaf); }
+.coding-status-rings .fill.is-low { stroke: var(--warn); }
+.coding-status-rings strong {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: var(--text-body);
+}
+/* About as wide as a number: clear of the inner ring at every size of it. */
+.coding-status-warning { width: 29%; height: 29%; }
+.coding-status-warning path:first-child { fill: var(--warn); }
+.coding-status-warning path:last-child { fill: none; stroke: var(--surface); stroke-width: 2.5; stroke-linecap: round; }
+
+.coding-status-computer-chart {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 35px;
+  margin-top: var(--space-1);
+  color: var(--leaf);
+  background: color-mix(in srgb, var(--leaf) 10%, var(--surface));
+}
+.coding-status-computer-chart svg { width: 100%; height: 100%; }
+.coding-status-computer-chart .muted { color: var(--muted); font-size: var(--text-label); text-align: center; }
+
+@media (width <= 600px) {
+  .coding-status-overview-items { gap: var(--space-2) var(--space-1); grid-template-columns: repeat(auto-fit, minmax(54px, 1fr)); }
+  .coding-status-rings { width: min(48px, 100%); height: auto; aspect-ratio: 1; }
+  .coding-status-computer b { min-height: 2.4em; max-width: 100%; line-height: 1.2; overflow-wrap: anywhere; }
+  .coding-status-account b { display: grid; place-items: end center; min-height: 2.4em; max-width: 100%; line-height: 1.2; }
+}
+
+.coding-status-computer.is-offline { opacity: .5; }
+.coding-status-memory {
+  height: 4px;
+  margin-top: var(--space-1);
+  border-radius: var(--radius-1);
+  background: var(--field);
+}
+.coding-status-memory span {
+  display: block;
+  height: 100%;
+  background: var(--leaf);
+}
+
+.coding-status-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  margin: var(--space-3) 0;
+  font-size: var(--text-title);
+}
+.coding-status-summary span, .coding-project-card-counts span { color: var(--muted); }
+.coding-status-summary strong, .coding-project-card-counts strong { color: var(--text); }
+.coding-project-card-counts .danger, .coding-project-card-counts .danger strong { color: var(--bad); }
+
+.coding-project-card {
+  min-width: 0;
+  margin-bottom: var(--space-3);
+}
+
+/* What goes on, and who works on it beside that where there is room. */
+.coding-project-card-body { display: grid; gap: 0 var(--space-5); }
+.coding-project-card-body > div { min-width: 0; }
+@media (width > 1100px) {
+  .coding-project-card-body { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+  .coding-project-card-body > :only-child { grid-column: 1 / -1; }
+}
+
+.coding-project-card-head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.coding-project-title {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: var(--text-title);
+  font-weight: 700;
+}
+
+.coding-project-card-head .project-status-progress { display: contents; }
+.coding-project-card-head .project-status-numbers { grid-column: 3; }
+.coding-project-card-head .project-status-bar { grid-column: 1 / -1; }
+.coding-paused {
+  justify-self: start;
+  width: max-content;
+  max-width: 100%;
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-round);
+  color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 14%, var(--surface));
+}
+.coding-project-headline { margin: var(--space-3) 0; font-size: var(--text-body); }
+.coding-project-fallback { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.coding-project-fallback p { margin: 0; }
+.project-status-progress { min-width: 120px; }
+.project-status-numbers { display: flex; gap: var(--space-2); align-items: baseline; justify-content: flex-end; }
+.project-status-numbers strong { font-size: var(--text-title); }
+.project-status-progress.is-large .project-status-numbers { justify-content: flex-start; }
+.project-status-progress.is-large .project-status-numbers strong { font-size: 2.5rem; }
+.project-status-positive { color: var(--leaf); font-weight: 600; }
+.project-status-bar { display: flex; width: 100%; height: 8px; overflow: hidden; border-radius: var(--radius-2); background: var(--field); }
+.project-status-before { background: color-mix(in srgb, var(--leaf) 55%, var(--surface)); }
+.project-status-new { background: var(--leaf); }
+.coding-project-card > .project-status-bar,
+.coding-project-detail .project-status-bar { margin-top: var(--space-2); }
+.project-status-steps { display: flex; flex-wrap: nowrap; margin: var(--space-3) 0; padding: 0; list-style: none; overflow-x: auto; }
+.project-status-steps li { position: relative; flex: 1 1 0; min-width: 0; text-align: center; font-size: var(--text-label); color: var(--muted); }
+.project-status-steps li:not(:last-child)::before { position: absolute; top: 10px; left: 50%; width: 100%; height: 3px; background: var(--border-strong); content: ''; }
+.project-status-steps li.has-finished-line::before { background: var(--leaf); }
+.project-status-step-mark { position: relative; display: grid; place-items: center; width: 24px; height: 24px; margin: 0 auto var(--space-1); background: var(--surface); }
+.project-status-step-mark svg { width: 24px; height: 24px; overflow: visible; }
+.project-status-step-mark .step-circle { fill: var(--surface); stroke: var(--border-strong); stroke-width: 2.5; }
+.project-status-step-mark .step-check, .project-status-step-mark .step-question { fill: none; stroke: var(--surface); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.project-status-step-mark .step-dot { fill: var(--leaf); }
+.project-status-steps .is-done .step-circle { fill: var(--leaf); stroke: var(--leaf); }
+.project-status-steps .is-in-progress .step-circle { stroke: var(--leaf); }
+.project-status-steps .is-waiting-for-person .step-circle { fill: var(--warn); stroke: var(--warn); }
+.project-status-steps .is-waiting-for-person .step-dot { fill: var(--surface); }
+.project-status-steps .is-in-progress, .project-status-steps .is-waiting-for-person { color: var(--text); font-weight: 700; }
+.project-status-step-label { display: -webkit-box; padding: 0 2px; overflow: hidden; overflow-wrap: anywhere; hyphens: auto; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+@media (width <= 300px) { .project-status-steps li { min-width: 60px; } }
+.project-status-question { margin: var(--space-3) 0; padding: var(--space-3); border-radius: var(--radius-2); background: color-mix(in srgb, var(--warn) 10%, var(--surface)); }
+.project-status-question-actions { display: flex; flex-wrap: wrap; gap: var(--space-1); margin-top: var(--space-2); }
+.project-status-question form, .coding-project-ask { display: grid; gap: var(--space-2); margin-top: var(--space-2); }
+.project-status-question textarea, .coding-project-ask textarea { width: 100%; box-sizing: border-box; }
+.coding-project-sessions { display: grid; align-content: start; gap: var(--space-1); margin: var(--space-3) 0; }
+.coding-project-sessions button { display: flex; gap: var(--space-2); align-items: baseline; width: 100%; min-width: 0; padding: 0; border: 0; background: none; text-align: left; }
+.coding-project-sessions button > :last-child { margin-left: auto; }
+.coding-project-sessions button strong { flex: 0 0 auto; max-width: 50%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.coding-project-sessions button span { min-width: 0; overflow: hidden; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
+.coding-project-sessions button > :last-child:not(:nth-child(3)) { flex: 0 0 auto; }
+.coding-session-dot { flex: 0 0 8px; width: 8px; height: 8px; border-radius: 50%; background: var(--border-strong); }
+.coding-session-dot.is-working { background: var(--leaf); }
+.coding-project-card-foot { display: flex; gap: var(--space-1); align-items: center; justify-content: space-between; padding-top: var(--space-2); border-top: 1px solid var(--border); }
+.coding-project-card-counts { display: flex; flex-wrap: wrap; gap: var(--space-1); min-width: 0; font-size: var(--text-label); }
+.coding-project-card-foot > button { flex: 0 0 auto; margin-left: auto; }
+.coding-all-sessions { margin: var(--space-3) 0; }
+.coding-all-sessions a { display: block; width: 100%; box-sizing: border-box; text-align: left; }
+.project-status-picture { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: contain; border-radius: var(--radius-2); background: var(--field); }
+.project-status-activity { margin: var(--space-3) 0; }
+.project-status-activity h4 { margin: 0 0 var(--space-2); }
+.project-status-activity-chart { position: relative; height: 90px; }
+.project-status-activity svg { width: 100%; height: 100%; color: var(--leaf); }
+.project-status-activity-fill { fill: color-mix(in srgb, var(--leaf) 18%, transparent); }
+.project-status-merge { position: absolute; bottom: 0; width: 1px; background: color-mix(in srgb, var(--leaf) 45%, transparent); }
+.project-status-merge::before { position: absolute; top: -4px; left: -4px; width: 9px; height: 9px; border-radius: var(--radius-round); background: var(--leaf); content: ''; }
+.project-status-activity-times, .feed-project-foot { display: flex; justify-content: space-between; gap: var(--space-2); }
+.project-status-finished h4 { margin-bottom: var(--space-1); }
+.project-status-finished ul { margin: 0; padding: 0; list-style: none; }
+.project-status-finished li { margin: var(--space-1) 0; }
+.project-status-finished-check { color: var(--leaf); margin-right: var(--space-1); }
+.project-status-finished a { color: var(--leaf); }
+.feed-project-headline { font-size: var(--text-title); font-weight: 600; }
+.feed-project-foot { align-items: center; flex-wrap: wrap; margin-top: var(--space-3); padding-top: var(--space-2); border-top: 1px solid var(--border); }
+.herdr-screen-focus { outline: 2px solid transparent; outline-offset: -2px; cursor: text; }
+.herdr-screen-focus.is-focused { outline-color: var(--leaf); }
+.herdr-key-row { display: flex; gap: var(--space-1); overflow-x: auto; padding: var(--space-2); border-top: 1px solid var(--border); }
+.herdr-key-row button { flex: none; }
+.herdr-key-more { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: end; padding: var(--space-2); }
+.herdr-key-more label:not(.checkbox) { display: grid; }
+.coding-sessions-back { display: inline-flex; align-items: center; gap: var(--space-1); }
+.coding-sessions-back > a:last-child { color: var(--text); text-decoration: underline; }
+
 .coding-card-head > button:last-child {
   margin-left: auto;
 }
 
 .coding-card-foot {
   margin-top: var(--space-3);
-}
-
-/* Six projects are wider than a phone: the row scrolls, the page does not. */
-.coding-question-projects {
-  margin-top: var(--space-3);
-  overflow-x: auto;
 }
 
 /* One question: the words and, beside them where there is room, the answers. */
@@ -27008,12 +27249,6 @@ a.feed-file-row:hover {
   gap: var(--space-1) var(--space-2);
   margin-top: var(--space-1);
   font-size: var(--text-label);
-}
-
-.coding-agents-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
 }
 
 .coding-facts {

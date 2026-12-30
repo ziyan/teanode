@@ -83,7 +83,7 @@ func (self *component) serveCalendarSync(writer http.ResponseWriter, request *ht
 	wantsData, wantsETag, wantsLength := false, false, false
 	for _, name := range asked.Props.Names {
 		switch {
-		case name.Space == calendarNS && name.Local == "calendar-data":
+		case name.Space == calendarNs && name.Local == "calendar-data":
 			wantsData = true
 		case name.Local == "getetag":
 			wantsETag = true

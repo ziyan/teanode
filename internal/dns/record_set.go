@@ -520,7 +520,7 @@ func (self *verifier) checkBimi(ctx context.Context, domain *models.Domain, dmar
 // network. Fetching our own file would then fail with "not a public address"
 // and tell the operator their correct record is wrong.
 func (self *verifier) checkPublishedLogo(ctx context.Context, domain *models.Domain, address, host string) error {
-	if fileId := self.ownLogoID(address, host); fileId != "" {
+	if fileId := self.ownLogoId(address, host); fileId != "" {
 		content, err := self.readOwnLogo(ctx, domain, fileId)
 		if err != nil {
 			return err
@@ -533,9 +533,9 @@ func (self *verifier) checkPublishedLogo(ctx context.Context, domain *models.Dom
 	return self.fetchPublishedLogo(ctx, address)
 }
 
-// ownLogoID is the file this server serves, when the address is one of ours,
+// ownLogoId is the file this server serves, when the address is one of ours,
 // and empty when it names somebody else's server.
-func (self *verifier) ownLogoID(address, host string) string {
+func (self *verifier) ownLogoId(address, host string) string {
 	// Whichever name the record was written with. A domain that published its
 	// mark under one name and later moved to another still has the old
 	// address in DNS, and reading that file from storage is right for the

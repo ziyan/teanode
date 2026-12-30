@@ -383,17 +383,17 @@ func (self *videoWatcher) rewrite(layer string, packet *rtp.Packet, isPictureSta
 func isWholePictureStart(mimeType string, payload []byte) bool {
 	switch {
 	case strings.EqualFold(mimeType, webrtc.MimeTypeVP8):
-		return isVP8KeyFrameStart(payload)
+		return isVp8KeyFrameStart(payload)
 	case strings.EqualFold(mimeType, webrtc.MimeTypeH264):
 		return isH264KeyFrameStart(payload)
 	}
 	return false
 }
 
-// isVP8KeyFrameStart reads the VP8 payload descriptor (RFC 7741): the first
+// isVp8KeyFrameStart reads the VP8 payload descriptor (RFC 7741): the first
 // packet of a frame has S set and partition 0, and the frame header after
 // the descriptor has the inverse key frame bit clear.
-func isVP8KeyFrameStart(payload []byte) bool {
+func isVp8KeyFrameStart(payload []byte) bool {
 	if len(payload) < 1 {
 		return false
 	}
@@ -435,8 +435,8 @@ func isVP8KeyFrameStart(payload []byte) bool {
 
 // H.264 NAL unit types (RFC 6184) that matter here.
 const (
-	h264TypeIDR           = 5
-	h264TypeSPS           = 7
+	h264TypeIdr           = 5
+	h264TypeSps           = 7
 	h264TypeAggregated    = 24
 	h264TypeFragmentation = 28
 )
@@ -449,7 +449,7 @@ func isH264KeyFrameStart(payload []byte) bool {
 		return false
 	}
 	switch payload[0] & 0x1f {
-	case h264TypeIDR, h264TypeSPS:
+	case h264TypeIdr, h264TypeSps:
 		return true
 	case h264TypeAggregated:
 		for index := 1; index+2 < len(payload); {
@@ -459,7 +459,7 @@ func isH264KeyFrameStart(payload []byte) bool {
 				return false
 			}
 			switch payload[index] & 0x1f {
-			case h264TypeIDR, h264TypeSPS:
+			case h264TypeIdr, h264TypeSps:
 				return true
 			}
 			index += size
@@ -470,7 +470,7 @@ func isH264KeyFrameStart(payload []byte) bool {
 		}
 		isFirst := payload[1]&0x80 != 0
 		nalType := payload[1] & 0x1f
-		return isFirst && (nalType == h264TypeIDR || nalType == h264TypeSPS)
+		return isFirst && (nalType == h264TypeIdr || nalType == h264TypeSps)
 	}
 	return false
 }

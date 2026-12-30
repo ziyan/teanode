@@ -257,9 +257,12 @@ func (self *transaction) ListOrphanAgentAttachments(before time.Time) ([]*models
 	// A file a program was to upload and never did is an orphan as well,
 	// as is a file for the feed no card holds any more: the card was
 	// deleted, or changed to show something else.
-	if err := self.tx.Where(`("message_id" IN ('', 'upload', 'upload_feed') OR ("message_id" = 'feed'
+	// The picture of a coding project goes once neither the project nor a card
+	// shows it.
+	if err := self.tx.Where(`("message_id" IN ('', 'upload', 'upload_feed', 'upload_coding_project') OR ("message_id" IN ('feed', 'coding_project')
 			AND NOT EXISTS (SELECT 1 FROM "agent_feed_item" WHERE "agent_id" = "agent_attachment"."agent_id"
-				AND "feed_media" @> jsonb_build_array(jsonb_build_object('fileAttachmentId', "agent_attachment"."id")))))
+				AND "feed_media" @> jsonb_build_array(jsonb_build_object('fileAttachmentId', "agent_attachment"."id")))
+			AND NOT EXISTS (SELECT 1 FROM "coding_project" WHERE "agent_id" = "agent_attachment"."agent_id" AND "picture_attachment_id" = "agent_attachment"."id")))
 		AND "created_at" < ? AND "finance_transaction_id" IS NULL
 		AND (NOT "is_tax_document" OR ("created_at" < ?
 			AND NOT EXISTS (SELECT 1 FROM "agent_finance_paystub" WHERE "agent_attachment_id" = "agent_attachment"."id")
@@ -356,9 +359,10 @@ func (self *transaction) PostedAgentAttachmentToMainChat(attachmentId, conversat
 }
 
 func (self *transaction) FinishAgentAttachmentUpload(attachmentId, contentType string, size int64) (bool, error) {
-	updated := self.tx.Model(&agentAttachmentModel{}).Where(`"id" = ? AND "message_id" IN ?`, attachmentId, []string{models.AttachmentMessageUpload, models.AttachmentMessageUploadFeed}).
+	updated := self.tx.Model(&agentAttachmentModel{}).Where(`"id" = ? AND "message_id" IN ?`, attachmentId, []string{models.AttachmentMessageUpload, models.AttachmentMessageUploadFeed, models.AttachmentMessageUploadCodingProject}).
 		Updates(map[string]any{"content_type": truncateRunes(contentType, 128), "size": size,
-			"message_id": gorm.Expr(`CASE WHEN "message_id" = ? THEN ? ELSE ? END`, models.AttachmentMessageUploadFeed, models.AttachmentMessageFeed, models.AttachmentMessageShared)})
+			"message_id": gorm.Expr(`CASE WHEN "message_id" = ? THEN ? WHEN "message_id" = ? THEN ? ELSE ? END`, models.AttachmentMessageUploadFeed, models.AttachmentMessageFeed,
+				models.AttachmentMessageUploadCodingProject, models.AttachmentMessageCodingProject, models.AttachmentMessageShared)})
 	if updated.Error != nil {
 		return false, updated.Error
 	}

@@ -42,11 +42,44 @@ const (
 	CodingSessionMatchesMost  = 40
 	CodingAnswerOptionsMost   = 6
 	CodingFactRowsMost        = 8
+	CodingProjectStepsMost    = 8
 )
 
 // CodingStatusUpdateMinutes are how often a lead may be asked for its status;
 // 0 is never.
 var CodingStatusUpdateMinutes = []int{0, 15, 30, 60, 120, 240, 480}
+
+// CodingStepState is how far a main step of a project is.
+type CodingStepState string
+
+const (
+	CodingStepDone             CodingStepState = "done"
+	CodingStepInProgress       CodingStepState = "in_progress"
+	CodingStepWaitingForPerson CodingStepState = "waiting_for_person"
+	CodingStepNotStarted       CodingStepState = "not_started"
+)
+
+// IsValid says whether it is one of the four.
+func (self CodingStepState) IsValid() bool {
+	return self == CodingStepDone || self == CodingStepInProgress || self == CodingStepWaitingForPerson || self == CodingStepNotStarted
+}
+
+// CodingProjectStep is one of the main steps of a project, as its lead names
+// them.
+type CodingProjectStep struct {
+	StepLabel string          `json:"stepLabel"`
+	StepState CodingStepState `json:"stepState"`
+}
+
+// CodingProjectSample is how a project stood at a moment.
+type CodingProjectSample struct {
+	ID                  string    `json:"id"`
+	ProjectID           string    `json:"projectId"`
+	SampledAt           time.Time `json:"sampledAt"`
+	SessionCount        int       `json:"sessionCount"`
+	WorkingSessionCount int       `json:"workingSessionCount"`
+	ProgressFraction    *float64  `json:"progressFraction"`
+}
 
 // CodingProject is a name, the sessions that belong to it, and one lead.
 type CodingProject struct {
@@ -87,6 +120,18 @@ type CodingProject struct {
 	// them and knows nothing of what they mean.
 	FactRows         []FeedFactRow `json:"factRows"`
 	FactsPublishedAt *time.Time    `json:"factsPublishedAt" graphapi:"nullable"`
+
+	// What its lead reports of the whole project, for a look at a glance.
+	// ProgressFraction is from 0 to 1, HeadlineText one sentence, NextText what
+	// comes next and PictureAttachmentID a picture of how the work looks now.
+	ProgressFraction    *float64            `json:"progressFraction" graphapi:"nullable"`
+	HeadlineText        string              `json:"headlineText"`
+	ProjectSteps        []CodingProjectStep `json:"projectSteps"`
+	NextText            string              `json:"nextText"`
+	PictureAttachmentID string              `json:"pictureAttachmentId"`
+	// UploadingPictureAttachmentID is the picture whose bytes are to come.
+	UploadingPictureAttachmentID string     `json:"-" graphapi:"-"`
+	ReportedAt                   *time.Time `json:"reportedAt" graphapi:"nullable"`
 
 	LastLookedAt *time.Time `json:"lastLookedAt" graphapi:"nullable"`
 	CreatedAt    time.Time  `json:"createdAt"`

@@ -39,7 +39,7 @@ import (
 // are doing. The library has no answer for that last one at all, so if it
 // were not answered here it would not be answered.
 
-const calendarNS = "urn:ietf:params:xml:ns:caldav"
+const calendarNs = "urn:ietf:params:xml:ns:caldav"
 
 // calendarProperties are the properties a calendar report may be asked for.
 // Separate from the contacts ones so that neither carries the other's
@@ -341,13 +341,13 @@ func (self *component) serveCalendarReport(writer http.ResponseWriter, request *
 		self.serveCalendarSync(writer, request, backing, body)
 		return true
 	}
-	if asked.XMLName.Space != calendarNS {
+	if asked.XMLName.Space != calendarNs {
 		return false
 	}
 	wantsData, wantsETag, wantsLength := false, false, false
 	for _, name := range asked.Props.Names {
 		switch {
-		case name.Space == calendarNS && name.Local == "calendar-data":
+		case name.Space == calendarNs && name.Local == "calendar-data":
 			wantsData = true
 		case name.Local == "getetag":
 			wantsETag = true
@@ -525,7 +525,7 @@ func (self *component) serveFreeBusy(writer http.ResponseWriter, request *http.R
 // whole calendar, which is what a client enumerating asks for.
 func (self *component) eventsMatching(ctx context.Context, backing *calendarBackend,
 	found *reachedCalendar, filter *compFilter) ([]*models.CalendarObject, error) {
-	address := calendarPath(backing.who(ctx).userID, found.ID)
+	address := calendarPath(backing.who(ctx).userId, found.ID)
 	if filter == nil {
 		return backing.storedEvents(ctx, address)
 	}
@@ -649,7 +649,7 @@ func foundEvent(signedIn *session, object *models.CalendarObject, etag, length, 
 		held.CalendarData = object.Data
 	}
 	return calendarResponse{
-		Href:     encodeHref(eventPath(signedIn.userID, object.CalendarID, object.ID)),
+		Href:     encodeHref(eventPath(signedIn.userId, object.CalendarID, object.ID)),
 		PropStat: []calendarPropStat{{Prop: held, Status: statusLine(http.StatusOK)}},
 	}
 }

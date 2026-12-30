@@ -201,10 +201,10 @@ func StatementAccountID(accountKey []byte, statement *ofx.Statement) string {
 	return statementAccountHash(accountKey, string(statement.StatementKind), strings.TrimSpace(statement.BankID), strings.TrimSpace(statement.AccountID))
 }
 
-// legacyStatementAccountID is the provider account id the first version
+// legacyStatementAccountId is the provider account id the first version
 // kept an account under, with the institution as written in the file,
 // FID or else ORG, lower case.
-func legacyStatementAccountID(accountKey []byte, institution string, statement *ofx.Statement) string {
+func legacyStatementAccountId(accountKey []byte, institution string, statement *ofx.Statement) string {
 	return statementAccountHash(accountKey, string(statement.StatementKind), strings.ToLower(strings.TrimSpace(institution)), strings.TrimSpace(statement.BankID), strings.TrimSpace(statement.AccountID))
 }
 
@@ -217,14 +217,14 @@ func statementAccountHash(accountKey []byte, parts ...string) string {
 	return "ofx-" + hex.EncodeToString(mac.Sum(nil))[:32]
 }
 
-// resolveStatementAccountID is the provider account id to import a
+// resolveStatementAccountId is the provider account id to import a
 // statement under, and the institution it is keyed with when that is an
 // account made the earlier way. An account already under the current id
 // is that; otherwise an account made with the institution in its key is
 // found by keying this statement's identifier with the institution the
 // account's metadata names, and keeps its id, so an account made before
 // the change is not split from the one made after it.
-func resolveStatementAccountID(accountKey []byte, statement *ofx.Statement, existingAccounts []ExistingStatementAccount) (string, string) {
+func resolveStatementAccountId(accountKey []byte, statement *ofx.Statement, existingAccounts []ExistingStatementAccount) (string, string) {
 	providerAccountId := StatementAccountID(accountKey, statement)
 	for _, existing := range existingAccounts {
 		if existing.ProviderAccountID == providerAccountId {
@@ -233,7 +233,7 @@ func resolveStatementAccountID(accountKey []byte, statement *ofx.Statement, exis
 	}
 	for _, existing := range existingAccounts {
 		institution := statementAccountKeyInstitution(existing.ProviderMetadata)
-		if institution != "" && legacyStatementAccountID(accountKey, institution, statement) == existing.ProviderAccountID {
+		if institution != "" && legacyStatementAccountId(accountKey, institution, statement) == existing.ProviderAccountID {
 			return existing.ProviderAccountID, institution
 		}
 	}
@@ -310,7 +310,7 @@ func newStatementImport(accountKey []byte, document *ofx.Document, statement *of
 	if len(accountKey) == 0 {
 		return nil, errors.New("finance: a statement needs its finance source's account key")
 	}
-	providerAccountId, keyInstitution := resolveStatementAccountID(accountKey, statement, existingAccounts)
+	providerAccountId, keyInstitution := resolveStatementAccountId(accountKey, statement, existingAccounts)
 	currencyCode := strings.ToUpper(strings.TrimSpace(statement.CurrencyCode))
 	if currencyCode == "" {
 		return nil, errors.New("finance: the statement does not say its currency (CURDEF)")

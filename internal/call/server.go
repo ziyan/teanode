@@ -422,7 +422,7 @@ func (self *room) join(userId, offerSdp string, shouldTellSpeaker bool, signal f
 			self.forwardVideo(joined, remote)
 			return
 		}
-		self.forward(joined, remote, audioLevelID(receiver))
+		self.forward(joined, remote, audioLevelId(receiver))
 	})
 	connection.OnConnectionStateChange(func(state webrtc.PeerConnectionState) {
 		if state == webrtc.PeerConnectionStateFailed || state == webrtc.PeerConnectionStateClosed {
@@ -492,9 +492,9 @@ func (self *room) participantOf(userId string) *participant {
 	return self.participants[userId]
 }
 
-// audioLevelID is the number the device gave the loudness header extension
+// audioLevelId is the number the device gave the loudness header extension
 // on its microphone, or 0 when it sends none.
-func audioLevelID(receiver *webrtc.RTPReceiver) uint8 {
+func audioLevelId(receiver *webrtc.RTPReceiver) uint8 {
 	if receiver == nil {
 		return 0
 	}

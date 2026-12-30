@@ -154,7 +154,11 @@ func normalizeFeedLayout(item *models.AgentFeedItem) error {
 	if item.FeedCardLayout == "" {
 		item.FeedCardLayout = models.FeedLayoutText
 	}
-	if !models.IsFeedCardLayout(item.FeedCardLayout) {
+	// A project's status is TeaNode's own card, whose content it made itself.
+	if item.FeedCardLayout == models.FeedLayoutProject && item.FeedSourceKind == models.FeedSourceCodingProject {
+		return decodeLayoutContent(item.LayoutContent, &feedProjectLayout{})
+	}
+	if !models.IsFeedCardLayout(item.FeedCardLayout) || item.FeedCardLayout == models.FeedLayoutProject {
 		return feedRefusal("%q is not a card_layout; use text, list, weather or agenda", item.FeedCardLayout)
 	}
 	content := strings.TrimSpace(item.LayoutContent)

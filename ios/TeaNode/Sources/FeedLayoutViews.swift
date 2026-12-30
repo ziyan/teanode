@@ -435,3 +435,159 @@ enum FeedClock {
         return "\(format(zone)) \(AgentFeedZone.name(offsetSeconds: offsetSeconds))"
     }
 }
+
+struct FeedProjectLayout: View {
+    let content: CodingFeedProjectContent
+    let item: AgentFeedItem
+    @Environment(AppModel.self) private var app
+    @Environment(\.openURL) private var openURL
+    @State private var isQuestionDone = false
+    @State private var isBusy = false
+    @State private var isWritingAnswer = false
+    @State private var isAskingLead = false
+    @State private var answerText = ""
+    @State private var leadText = ""
+    @State private var problemText: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 13) {
+            if let fraction = content.progressFraction {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text("\(Int((fraction * 100).rounded()))%")
+                        .font(.largeTitle.weight(.bold).monospacedDigit())
+                    if let change = content.progressChange, abs(change) >= 0.005 {
+                        let points = Int((abs(change) * 100).rounded())
+                        let since = CodingWords.moment(content.changeSinceAt)
+                        if change > 0 {
+                            Text("+\(points) since \(since)").font(.subheadline.weight(.semibold)).foregroundStyle(Color.accentColor)
+                        } else {
+                            Text("-\(points) since \(since)").font(.subheadline.weight(.semibold)).foregroundStyle(Color.secondary)
+                        }
+                    }
+                }
+                CodingProjectProgressView(fraction: fraction, change: content.progressChange)
+            }
+            if let headline = content.headlineText, !headline.isEmpty {
+                Text(verbatim: headline).font(.headline)
+            } else if !item.body.isEmpty {
+                MarkdownView(text: item.body, isSelectable: false).font(.subheadline)
+            }
+            if let steps = content.projectSteps, !steps.isEmpty { CodingProjectStepsView(steps: steps) }
+            if let media = item.cardMedia.first(where: { $0.feedMediaKind == "file" && (!$0.imageUrl.isEmpty || !$0.fileUrl.isEmpty) }) {
+                FeedMediaImage(path: media.imageUrl.isEmpty ? media.fileUrl : media.imageUrl)
+                    .aspectRatio(16.0 / 9.0, contentMode: .fit)
+                    .clipShape(.rect(cornerRadius: 12))
+                if !media.mediaCaption.isEmpty { Text(verbatim: media.mediaCaption).font(.caption).foregroundStyle(.secondary) }
+            }
+            if let finished = content.finishedItems, !finished.isEmpty {
+                let since = CodingWords.moment(content.changeSinceAt)
+                Text("Finished since \(since)").font(.subheadline.weight(.semibold))
+                ForEach(finished, id: \.itemUrl) { finishedItem in
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Image(systemName: "checkmark")
+                            .foregroundStyle(Color.accentColor)
+                        Text(verbatim: finishedItem.itemTitle)
+                            .font(.subheadline)
+                        Button {
+                            if let url = URL(string: finishedItem.itemUrl) { openURL(url) }
+                        } label: {
+                            Text(verbatim: finishedItem.itemLabel)
+                                .font(.subheadline)
+                        }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(Color.accentColor)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                let moreCount = max(0, (content.finishedCount ?? finished.count) - finished.count)
+                if moreCount > 0 { Text("\(moreCount) more").font(.caption).foregroundStyle(.secondary) }
+            }
+            if let activity = content.activity {
+                Text(activity.mergedAts.isEmpty ? "Sessions at work" : "Sessions at work, and what was merged")
+                    .font(.subheadline.weight(.semibold))
+                CodingProjectActivityView(activity: activity)
+            }
+            if let question = content.question, !isQuestionDone {
+                questionView(question)
+            }
+            if let next = content.nextText, !next.isEmpty {
+                Text("Next: \(next)").font(.subheadline).foregroundStyle(.secondary)
+            }
+            HStack {
+                Button("Ask the lead") { isAskingLead.toggle() }.buttonStyle(.bordered)
+                Button("Open project") { openProject() }.buttonStyle(.bordered)
+            }
+            if isAskingLead {
+                TextField("Ask the lead", text: $leadText, axis: .vertical).lineLimit(1...4)
+                Button("Send question") { Task { await askLead() } }
+                    .disabled(leadText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isBusy)
+                    .buttonStyle(.borderless)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .toast(done: .constant(nil), problem: $problemText)
+    }
+
+    private func questionView(_ question: CodingFeedQuestion) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(verbatim: question.questionText).font(.headline)
+            if let detail = question.questionDetail, !detail.isEmpty { Text(verbatim: detail).font(.subheadline) }
+            ViewThatFits(in: .horizontal) {
+                HStack { questionActions(question) }
+                VStack(alignment: .leading) { questionActions(question) }
+            }
+            if isWritingAnswer {
+                TextField("Type an answer", text: $answerText, axis: .vertical).lineLimit(1...4)
+                Button("Send answer") { Task { await answer(question, text: answerText) } }
+                    .disabled(answerText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isBusy)
+                    .buttonStyle(.borderless)
+            }
+        }
+        .padding(12)
+        .background(Color.orange.opacity(0.12), in: .rect(cornerRadius: 12))
+    }
+
+    @ViewBuilder private func questionActions(_ question: CodingFeedQuestion) -> some View {
+        ForEach(question.answers, id: \.self) { option in
+            Button { Task { await answer(question, text: option) } } label: { Text(verbatim: option) }.buttonStyle(.bordered)
+        }
+        Button("Later") { Task { await postpone(question) } }.buttonStyle(.bordered)
+        Button("Reply") { isWritingAnswer.toggle() }.buttonStyle(.bordered)
+    }
+
+    private func answer(_ question: CodingFeedQuestion, text: String) async {
+        guard let connection = app.connection, !isBusy else { return }
+        isBusy = true
+        defer { isBusy = false }
+        do {
+            _ = try await connection.answerCodingProjectQuestion(id: question.questionId, answerText: text)
+            isQuestionDone = true
+        } catch { problemText = app.describe(error) }
+    }
+
+    private func postpone(_ question: CodingFeedQuestion) async {
+        guard let connection = app.connection, !isBusy else { return }
+        isBusy = true
+        defer { isBusy = false }
+        do {
+            try await connection.postponeCodingQuestion(id: question.questionId)
+            isQuestionDone = true
+        } catch { problemText = app.describe(error) }
+    }
+
+    private func askLead() async {
+        guard let connection = app.connection, !isBusy else { return }
+        isBusy = true
+        defer { isBusy = false }
+        do {
+            _ = try await connection.askCodingLead(projectId: content.projectId, text: leadText)
+            isAskingLead = false
+            leadText = ""
+        } catch { problemText = app.describe(error) }
+    }
+
+    private func openProject() {
+        app.openedCodingProject = CodingProjectPlace(projectId: content.projectId, questionId: "")
+        app.openedSection = .coding
+    }
+}

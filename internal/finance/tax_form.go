@@ -166,10 +166,10 @@ func CheckTaxForm(taxForm *models.FinanceTaxForm) error {
 		}
 	}
 	var err error
-	if taxForm.PayerTaxID, err = cleanBusinessTaxID("the payer's identification number", taxForm.PayerTaxID); err != nil {
+	if taxForm.PayerTaxID, err = cleanBusinessTaxId("the payer's identification number", taxForm.PayerTaxID); err != nil {
 		return err
 	}
-	if taxForm.RecipientTaxIDMask, err = taxIDMask("the recipient's taxpayer number", taxForm.RecipientTaxIDMask, refuseTaxDocument); err != nil {
+	if taxForm.RecipientTaxIDMask, err = taxIdMask("the recipient's taxpayer number", taxForm.RecipientTaxIDMask, refuseTaxDocument); err != nil {
 		return err
 	}
 	if len(taxForm.TaxFormEntries) == 0 {

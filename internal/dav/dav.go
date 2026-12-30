@@ -206,7 +206,7 @@ func (self *component) serve(response http.ResponseWriter, request *http.Request
 	// accounts exist is not a secret, and answering "not found" sends some
 	// clients into a retry loop looking for a collection they were told
 	// about.
-	if segments[0] != signedIn.userID {
+	if segments[0] != signedIn.userId {
 		http.Error(response, "that is not your address book", http.StatusForbidden)
 		return
 	}
@@ -388,7 +388,7 @@ func (self *component) servePrincipal(response http.ResponseWriter, request *htt
 	// for a collection it has been told about and cannot have.
 	var permissions *models.EffectivePermissions
 	if err := self.database.TransactionContext(request.Context(), func(tx db.Transaction) (err error) {
-		permissions, err = tx.EffectivePermissions(signedIn.userID)
+		permissions, err = tx.EffectivePermissions(signedIn.userId)
 		return err
 	}); err != nil {
 		log.Errorf("cannot read what a DAV caller may do: %s", err)
@@ -398,15 +398,15 @@ func (self *component) servePrincipal(response http.ResponseWriter, request *htt
 	var homeSets []webdav.BackendSuppliedHomeSet
 	var capabilities []webdav.Capability
 	if permissions.Has(models.PermissionContactsUse) && self.allows(signedIn, models.ServiceContacts) {
-		homeSets = append(homeSets, carddav.NewAddressBookHomeSet(homeSetPath(signedIn.userID)))
+		homeSets = append(homeSets, carddav.NewAddressBookHomeSet(homeSetPath(signedIn.userId)))
 		capabilities = append(capabilities, carddav.CapabilityAddressBook)
 	}
 	if permissions.Has(models.PermissionCalendarUse) && (self.allows(signedIn, models.ServiceCalendar) || self.allows(signedIn, models.ServiceReminders)) {
-		homeSets = append(homeSets, caldav.NewCalendarHomeSet(calendarHomeSetPath(signedIn.userID)))
+		homeSets = append(homeSets, caldav.NewCalendarHomeSet(calendarHomeSetPath(signedIn.userId)))
 		capabilities = append(capabilities, caldav.CapabilityCalendar)
 	}
 	webdav.ServePrincipal(response, request, &webdav.ServePrincipalOptions{
-		CurrentUserPrincipalPath: principalPath(signedIn.userID),
+		CurrentUserPrincipalPath: principalPath(signedIn.userId),
 		HomeSets:                 homeSets,
 		Capabilities:             capabilities,
 	})

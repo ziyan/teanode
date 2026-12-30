@@ -48,6 +48,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -83,8 +84,8 @@ enum class CodingView { Team, Sessions }
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun CodingSection(initialView: CodingView = CodingView.Team) {
-    var view by rememberSaveable { mutableStateOf(initialView) }
+fun CodingSection(initialView: CodingView = CodingView.Team, onBack: (() -> Unit)? = null) {
+    val view = initialView
     val connection = LocalConnection.current
     val session = LocalAppSession.current
     val navigator = LocalAppNavigator.current
@@ -115,7 +116,8 @@ fun CodingSection(initialView: CodingView = CodingView.Team) {
     }
 
     TeaNodeScreen(
-        title = stringResource(R.string.coding_title),
+        title = stringResource(if (view == CodingView.Team) R.string.coding_title else R.string.coding_team_view_sessions),
+        onBack = onBack,
         actions = {
             IconButton(onClick = { navigator.navigate(codingOpenRoute()) }, enabled = model.computerNames.isNotEmpty()) {
                 Icon(Icons.Outlined.Add, contentDescription = stringResource(R.string.coding_open_session))
@@ -137,13 +139,6 @@ fun CodingSection(initialView: CodingView = CodingView.Team) {
         },
     ) { contentPadding ->
         Column(Modifier.fillMaxSize().padding(contentPadding)) {
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
-                CodingView.entries.forEachIndexed { index, choice ->
-                    SegmentedButton(selected = view == choice, onClick = { view = choice }, shape = SegmentedButtonDefaults.itemShape(index, CodingView.entries.size)) {
-                        Text(stringResource(if (choice == CodingView.Team) R.string.coding_team_view_team else R.string.coding_team_view_sessions))
-                    }
-                }
-            }
             if (view == CodingView.Team) CodingTeamView() else when {
                 // Coding stays in the menu while the computers are away; this is where that is said.
                 list != null && list.computerNames.isEmpty() -> EmptyState(
@@ -184,6 +179,18 @@ private fun CodingMenu(computerNames: List<String>, onReadNewSessions: (computer
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.coding_what_a_session_sees)) }, leadingIcon = { Icon(Icons.Outlined.TextSnippet, null) },
                 onClick = { isOpen = false; navigator.navigate("coding/preview") },
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.coding_team_assign_work)) },
+                onClick = { isOpen = false; navigator.navigate(codingAssignRoute()) },
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.coding_team_new_project)) },
+                onClick = { isOpen = false; navigator.navigate(codingProjectSettingsRoute("")) },
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.coding_team_edit_projects)) },
+                onClick = { isOpen = false; navigator.navigate(CODING_PROJECTS_ROUTE) },
             )
             // The computers are named, then the coding agent to read: two steps, as the iPhone's nested menus are.
             computerNames.forEach { computer ->
@@ -226,14 +233,16 @@ private fun CodingList(computers: List<CodingComputer>, failedComputerNames: Lis
 /** A computer's heading: its name, and how many of its sessions ask and work. */
 @Composable
 internal fun CodingComputerHeader(computer: CodingComputer) {
+    val isLargeText = LocalDensity.current.fontScale > 1.3f
     val parts = buildList {
         if (computer.askingCount > 0) add(stringResource(R.string.coding_asking_count, computer.askingCount))
         if (computer.workingCount > 0) add(stringResource(R.string.coding_working_count, computer.workingCount))
     }
     Row(Modifier.semantics { heading() }.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(Icons.Outlined.Computer, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
-        Text(computer.name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = 8.dp).weight(1f), maxLines = 1)
-        if (parts.isNotEmpty()) Text(parts.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(computer.name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = 8.dp).weight(1f),
+            maxLines = if (isLargeText) 2 else 1)
+        if (parts.isNotEmpty() && !isLargeText) Text(parts.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

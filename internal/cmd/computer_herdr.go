@@ -143,6 +143,20 @@ func newComputerHerdrCommand() *cli.Command {
 				Action:    runComputerHerdrFocus,
 			},
 			{
+				Name:      "interrupt",
+				Usage:     "stop the turn a session works on, as Escape at its keyboard does; refused when it does not work",
+				ArgsUsage: "<pane>",
+				Flags:     []cli.Flag{computerFlag, &cli.StringFlag{Name: "expected-turn-id", Usage: "currentTurnId from list or read"}, JSONFlag()},
+				Action:    runComputerHerdrInterrupt,
+			},
+			{
+				Name:      "press",
+				Usage:     "press keys in a session's pane, whatever it is doing, and print the screen after them: esc, enter, tab, shift+tab, up, down, ctrl+c, alt+enter, f1, a single character",
+				ArgsUsage: "<pane> <key>...",
+				Flags:     []cli.Flag{computerFlag, JSONFlag()},
+				Action:    runComputerHerdrPress,
+			},
+			{
 				Name:      "close",
 				Usage:     "end a session's coding agent and close its pane; refused while it works",
 				ArgsUsage: "<pane>",
@@ -173,6 +187,9 @@ func herdrPaneWords(session *client.AgentHerdrSession) string {
 // it is watched.
 func herdrStateWords(session *client.AgentHerdrSession) string {
 	words := session.HerdrSessionState
+	if session.CurrentTurnID != "" {
+		words += ", turn " + forTerminal(session.CurrentTurnID)
+	}
 	if session.IsWatched {
 		words += ", watched"
 	}
@@ -794,6 +811,45 @@ func runComputerHerdrFocus(ctx context.Context, command *cli.Command) error {
 		return PrintJSON(session)
 	}
 	_, _ = fmt.Fprintf(command.Writer, "showing %s\n", herdrPaneWords(session))
+	return nil
+}
+
+func runComputerHerdrInterrupt(ctx context.Context, command *cli.Command) error {
+	paneId, err := herdrPane(command, "interrupt <pane>")
+	if err != nil {
+		return err
+	}
+	connection, err := openClient(command)
+	if err != nil {
+		return err
+	}
+	session, err := client.InterruptAgentHerdrSession(ctx, connection, command.String("computer"), paneId, command.String("expected-turn-id"))
+	if err != nil {
+		return describeError(command, err)
+	}
+	if command.Bool("json") {
+		return PrintJSON(session)
+	}
+	_, _ = fmt.Fprintf(command.Writer, "interrupted %s\n", herdrPaneWords(session))
+	return nil
+}
+
+func runComputerHerdrPress(ctx context.Context, command *cli.Command) error {
+	if command.Args().Len() < 2 {
+		return usage("which keys, and where? usage: teanode computer herdr press <pane> <key>...")
+	}
+	connection, err := openClient(command)
+	if err != nil {
+		return err
+	}
+	screen, err := client.PressAgentHerdrKeys(ctx, connection, command.String("computer"), strings.TrimSpace(command.Args().Get(0)), command.Args().Slice()[1:])
+	if err != nil {
+		return describeError(command, err)
+	}
+	if command.Bool("json") {
+		return PrintJSON(screen)
+	}
+	_, _ = fmt.Fprintln(command.Writer, forTerminal(screen.ScreenText))
 	return nil
 }
 

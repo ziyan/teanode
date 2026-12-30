@@ -46,6 +46,8 @@ const (
 	watchStateOpen             = "open"
 	watchStateMerged           = "merged"
 	watchStateClosed           = "closed"
+	watchStateConflict         = "conflict"
+	watchStateConflictOnce     = "conflict once at "
 	watchStateChecksPassedOnce = "checks passed once at "
 )
 
@@ -225,7 +227,7 @@ func changeStateOf(change *computer.RepositoryChange) string {
 	case change.ChangeState != computer.ChangeStateOpen:
 		return ""
 	case change.HasConflict:
-		return "conflict"
+		return watchStateConflict
 	case change.ChangeChecksState != "":
 		return "checks " + change.ChangeChecksState
 	}
@@ -236,7 +238,7 @@ func changeNewsOf(changeUrl, state string) string {
 	switch state {
 	case watchStateMerged, watchStateClosed:
 		return changeUrl + " is " + state
-	case "conflict":
+	case watchStateConflict:
 		return changeUrl + " has a conflict with its target branch"
 	case "checks " + computer.ChangeChecksPassed:
 		return "the checks of " + changeUrl + " passed"
@@ -249,12 +251,12 @@ func changeNewsOf(changeUrl, state string) string {
 // tellCodingWatchers looks once at what is watched and tells who watches it.
 func (self *Agent) tellCodingWatchers(ctx context.Context, now time.Time) {
 	var watches []*models.CodingWatch
-	var ledProjects []*models.CodingProject
+	var owners []db.CodingProjectOwner
 	if err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
 		if watches, err = tx.ListCodingWatches(""); err != nil {
 			return err
 		}
-		ledProjects, err = tx.ListLedCodingProjects()
+		owners, err = tx.ListCodingProjectOwners()
 		return err
 	}); err != nil {
 		log.Warningf("cannot read what coding sessions wait for: %s", err)
@@ -268,9 +270,12 @@ func (self *Agent) tellCodingWatchers(ctx context.Context, now time.Time) {
 		}
 		byAgent[watch.AgentID] = append(byAgent[watch.AgentID], watch)
 	}
-	for _, project := range ledProjects {
-		if !slices.Contains(agentIds, project.AgentID) {
-			agentIds = append(agentIds, project.AgentID)
+	for _, owner := range owners {
+		if !owner.HasLead && now.Sub(self.lastProjectSamples[owner.AgentID]) < projectSampleEvery {
+			continue
+		}
+		if len(byAgent[owner.AgentID]) == 0 {
+			agentIds = append(agentIds, owner.AgentID)
 		}
 	}
 	for _, agentId := range agentIds {
@@ -282,6 +287,7 @@ func (self *Agent) tellCodingWatchers(ctx context.Context, now time.Time) {
 			log.Warningf("cannot look at the coding sessions of agent %q: %s", agentId, err)
 			continue
 		}
+		self.sampleProjects(ctx, agentId, view, now)
 		self.tellWatchersOf(ctx, agentId, view, withGoalWatches(agentId, view, byAgent[agentId]), now)
 	}
 }
@@ -421,7 +427,7 @@ func (self *Agent) lookAtWatch(ctx context.Context, agentId string, view *teamVi
 		return look
 	case models.CodingWatchChange:
 		repositoryUrl, changeNumber := repositoryOfChange(watch.ChangeURL)
-		work, err := self.repositoryWork(ctx, agentId, repositoryUrl, changeNumber, view.sessions, watch.CreatedAt)
+		work, err := self.repositoryWork(ctx, agentId, repositoryUrl, changeNumber, view.sessions, watch.CreatedAt, false)
 		if err != nil {
 			log.Debugf("cannot read how %s stands: %s", watch.ChangeURL, err)
 			return nil
@@ -431,16 +437,23 @@ func (self *Agent) lookAtWatch(ctx context.Context, agentId string, view *teamVi
 			return nil
 		}
 		seenState := watch.SeenStates[watch.ChangeURL]
-		if state == "checks "+computer.ChangeChecksPassed && seenState != "" && seenState != state {
-			// A cached read cannot confirm the first passed report.
-			if firstReadAtText, isPending := strings.CutPrefix(seenState, watchStateChecksPassedOnce); isPending {
+		// Even a new watch can get a conflict cached before the latest push.
+		var pendingPrefix string
+		switch {
+		case state == watchStateConflict:
+			pendingPrefix = watchStateConflictOnce
+		case state == "checks "+computer.ChangeChecksPassed && seenState != "":
+			pendingPrefix = watchStateChecksPassedOnce
+		}
+		if pendingPrefix != "" && seenState != state {
+			if firstReadAtText, isPending := strings.CutPrefix(seenState, pendingPrefix); isPending {
 				firstReadAt, err := time.Parse(time.RFC3339Nano, firstReadAtText)
 				if err != nil || !work.ReadAt.After(firstReadAt) {
 					look.seenStates[watch.ChangeURL] = seenState
 					return look
 				}
 			} else {
-				look.seenStates[watch.ChangeURL] = watchStateChecksPassedOnce + work.ReadAt.UTC().Format(time.RFC3339Nano)
+				look.seenStates[watch.ChangeURL] = pendingPrefix + work.ReadAt.UTC().Format(time.RFC3339Nano)
 				return look
 			}
 		}

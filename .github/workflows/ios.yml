@@ -148,7 +148,7 @@ jobs:
           echo "LARGEST_PHONE=$largest" >> "$GITHUB_ENV"
           echo "IPAD=$ipad" >> "$GITHUB_ENV"
           mkdir -p build
-          for check in recording device-setup knowledge conversation; do
+          for check in recording device-setup knowledge conversation search-page; do
             swiftc "scripts/assert-$check-screenshot.swift" -o "build/assert-$check-screenshot" &
           done
           wait
@@ -206,7 +206,8 @@ jobs:
             xcrun simctl ui "$device" content_size accessibility-extra-extra-extra-large
             xcodebuild test-without-building -project TeaNode.xcodeproj -scheme TeaNodeTurn \
               -destination "id=$device" -derivedDataPath build -parallel-testing-enabled NO \
-              -only-testing:TeaNodeTurn/CodingSessionMenuTests CODE_SIGNING_ALLOWED=NO -quiet
+              -only-testing:TeaNodeTurn/CodingSessionMenuTests \
+              -only-testing:TeaNodeTurn/SearchPlaceNavigationTests CODE_SIGNING_ALLOWED=NO -quiet
           fi
           mkdir -p screenshots
           # A screen is taken once it has stopped changing: two looks a
@@ -251,13 +252,14 @@ jobs:
             xcrun simctl launch "$device" "$bundle" "$@"
             settle "screenshots/$name.png"
             case "$name" in
-              recordings-*|recording-*|device-setup-*|knowledge-records-*|conversation-long-message-*)
+              recordings-*|recording-*|device-setup-*|knowledge-records-*|conversation-long-message-*|search-open-*)
                 # The screen may still be loading its demo answers: look
                 # again a few times before calling it wrong.
                 case "$name" in
                   device-setup-*) assertion=build/assert-device-setup-screenshot ;;
                   knowledge-records-*) assertion=build/assert-knowledge-screenshot ;;
                   conversation-long-message-*) assertion=build/assert-conversation-screenshot ;;
+                  search-open-*) assertion=build/assert-search-page-screenshot ;;
                   *) assertion=build/assert-recording-screenshot ;;
                 esac
                 is_setup_ready=false
@@ -459,7 +461,7 @@ jobs:
             shoot "$recording_screen-largest-text" light accessibility-extra-extra-extra-large -TeaNodeDemo -TeaNodeTab recordings -TeaNodeScreen "$recording_screen"
           done
           shoot coding-light light large -TeaNodeDemo -TeaNodeTab coding -TeaNodeScreen coding
-          for coding_screen in coding-team coding-project coding-project-lead coding-waiting coding-question coding-accounts coding-agents coding-prompts coding-assign coding-handoff coding-project-settings coding-project-suggested coding-project-open coding-order; do
+          for coding_screen in coding-team coding-all-sessions coding-project coding-project-lead coding-waiting coding-question coding-accounts coding-computers coding-agents coding-prompts coding-assign coding-handoff coding-project-settings coding-project-suggested coding-project-open coding-order; do
             shoot "$coding_screen-light" light large -TeaNodeDemo -TeaNodeTab coding -TeaNodeScreen "$coding_screen"
             shoot "$coding_screen-dark" dark large -TeaNodeDemo -TeaNodeTab coding -TeaNodeScreen "$coding_screen"
             shoot "$coding_screen-largest-text" light accessibility-extra-extra-extra-large -TeaNodeDemo -TeaNodeTab coding -TeaNodeScreen "$coding_screen"
@@ -475,6 +477,9 @@ jobs:
           shoot coding-session-files-largest-text light accessibility-extra-extra-extra-large -TeaNodeDemo -TeaNodeTab coding -TeaNodeScreen coding-session-files
           shoot coding-session-working-light light large -TeaNodeDemo -TeaNodeTab coding -TeaNodeScreen coding-session-working
           shoot coding-session-working-dark dark large -TeaNodeDemo -TeaNodeTab coding -TeaNodeScreen coding-session-working
+          shoot coding-session-keys-light light large -TeaNodeDemo -TeaNodeTab coding -TeaNodeScreen coding-session-keys
+          shoot coding-session-keys-dark dark large -TeaNodeDemo -TeaNodeTab coding -TeaNodeScreen coding-session-keys
+          shoot coding-session-keys-largest-text light accessibility-extra-extra-extra-large -TeaNodeDemo -TeaNodeTab coding -TeaNodeScreen coding-session-keys
           shoot coding-session-suggested-light light large -TeaNodeDemo -TeaNodeTab coding -TeaNodeScreen coding-session-suggested
           shoot coding-session-suggested-dark dark large -TeaNodeDemo -TeaNodeTab coding -TeaNodeScreen coding-session-suggested
           shoot coding-session-suggested-largest-text light accessibility-extra-extra-extra-large -TeaNodeDemo -TeaNodeTab coding -TeaNodeScreen coding-session-suggested
@@ -557,6 +562,9 @@ jobs:
           # answer, a coding session's question and a mail tidy-up proposal.
           shoot feed-light light large -TeaNodeDemo -TeaNodeTab feed -TeaNodeScreen feed
           shoot feed-dark dark large -TeaNodeDemo -TeaNodeTab feed -TeaNodeScreen feed
+          shoot feed-project-status-light light large -TeaNodeDemo -TeaNodeTab feed -TeaNodeScreen feed-project-status
+          shoot feed-project-status-dark dark large -TeaNodeDemo -TeaNodeTab feed -TeaNodeScreen feed-project-status
+          shoot feed-project-status-largest-text light accessibility-extra-extra-extra-large -TeaNodeDemo -TeaNodeTab feed -TeaNodeScreen feed-project-status
           shoot feed-stack-light light large -TeaNodeDemo -TeaNodeTab feed -TeaNodeScreen feed-stack
           shoot feed-stack-dark dark large -TeaNodeDemo -TeaNodeTab feed -TeaNodeScreen feed-stack
           shoot feed-stack-open-light light large -TeaNodeDemo -TeaNodeTab feed -TeaNodeScreen feed-stack-open
@@ -943,6 +951,7 @@ jobs:
             "recording-transcript|-TeaNodeTab recordings -TeaNodeScreen recording-transcript"
             "coding|-TeaNodeTab coding -TeaNodeScreen coding"
             "coding-team|-TeaNodeTab coding -TeaNodeScreen coding-team"
+            "coding-team-busy|-TeaNodeTab coding -TeaNodeScreen coding-team-busy"
             "coding-project|-TeaNodeTab coding -TeaNodeScreen coding-project"
             "coding-session|-TeaNodeTab coding -TeaNodeScreen coding-session"
             "knowledge-records|-TeaNodeTab knowledge -TeaNodeScreen knowledge-records"
@@ -967,6 +976,10 @@ jobs:
             "photos-backup-on|-TeaNodeTab settings -TeaNodeScreen photos-backup-on"
             "passwords-settings|-TeaNodeTab passwords -TeaNodeScreen passwords-settings"
             "feed|-TeaNodeTab feed -TeaNodeScreen feed"
+            "coding-team|-TeaNodeTab coding -TeaNodeScreen coding-team"
+            "coding-all-sessions|-TeaNodeTab coding -TeaNodeScreen coding-all-sessions"
+            "coding-project|-TeaNodeTab coding -TeaNodeScreen coding-project"
+            "feed-project-status|-TeaNodeTab feed -TeaNodeScreen feed-project-status"
           )
           shoot ipad-connect-light light large
           shoot ipad-server-setup-light light large -TeaNodeScreen server-setup
@@ -979,6 +992,8 @@ jobs:
           shoot ipad-conversation-dark dark large -TeaNodeDemo -TeaNodeScreen conversation
           shoot ipad-mail-dark dark large -TeaNodeDemo -TeaNodeTab mail -TeaNodeScreen mail-inbox
           shoot ipad-location-dark dark large -TeaNodeDemo -TeaNodeTab location
+          shoot ipad-coding-team-dark dark large -TeaNodeDemo -TeaNodeTab coding -TeaNodeScreen coding-team
+          shoot ipad-feed-project-status-dark dark large -TeaNodeDemo -TeaNodeTab feed -TeaNodeScreen feed-project-status
           shoot ipad-search-results-dark dark large -TeaNodeDemo -TeaNodeTab search -TeaNodeScreen search-results
           shoot ipad-calendar-largest-text light accessibility-extra-extra-extra-large -TeaNodeDemo -TeaNodeTab calendar
           shoot ipad-settings-largest-text light accessibility-extra-extra-extra-large -TeaNodeDemo -TeaNodeTab settings -TeaNodeScreen settings

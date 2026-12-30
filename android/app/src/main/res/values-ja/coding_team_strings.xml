@@ -1,6 +1,31 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The words of the team of coding sessions, the dashboard's own (web/src/i18n, coding.*). -->
 <resources>
+    <string name="coding_status_paused">一時停止中</string>
+    <string name="coding_status_paused_until">%1$s まで一時停止</string>
+    <string name="coding_status_next">次：%1$s</string>
+    <string name="coding_status_step_done">完了</string>
+    <string name="coding_status_step_working">進行中</string>
+    <string name="coding_status_step_waiting">回答待ち</string>
+    <string name="coding_status_step_not_started">未着手</string>
+    <string name="coding_status_activity">作業中のセッションとマージされた変更</string>
+    <string name="coding_status_activity_sessions">作業中のセッション</string>
+    <string name="coding_status_ring_hint">残り：外側は週、内側は5時間</string>
+    <string name="coding_status_computer_hint">処理負荷：直近1時間、下はメモリ</string>
+    <string name="coding_status_all_accounts">すべてのアカウント</string>
+    <string name="coding_status_all_computers">すべてのコンピュータ</string>
+    <string name="coding_status_no_readings">測定値なし</string>
+    <string name="coding_status_merged_today">今日 %1$d 件マージ</string>
+    <string name="coding_status_open">未完了 %1$d 件</string>
+    <string name="coding_status_failing">失敗 %1$d 件</string>
+    <string name="coding_status_summary_working">%1$d 件作業中</string>
+    <string name="coding_status_summary_questions">回答待ちの質問 %1$d 件</string>
+    <string name="coding_status_summary_paused">一時停止 %1$d 件</string>
+    <string name="coding_status_more_sessions">他に %1$d セッション、%2$d 件作業中</string>
+    <string name="coding_status_offline">オフライン</string>
+    <string name="coding_status_back_at">%1$s に再開</string>
+    <string name="coding_status_back">再開</string>
+    <string name="coding_team_ask_lead">リードに尋ねる</string>
     <string name="coding_team_view_team">プロジェクト</string>
     <string name="coding_team_view_sessions">すべてのセッション</string>
     <string name="coding_team_read_failed">コーディングセッションを読み込めませんでした。</string>
@@ -107,6 +132,7 @@
     <string name="coding_team_prompts_title">%1$s で許可したコマンド</string>
     <string name="coding_team_no_prompts">自動で許可したものはまだありません。</string>
     <string name="coding_team_projects">プロジェクト</string>
+    <string name="coding_team_project_placeholder_title">プロジェクト</string>
     <string name="coding_team_edit_projects">プロジェクトを編集</string>
     <string name="coding_team_projects_hint">先頭のプロジェクトの質問から表示します。</string>
     <string name="coding_team_held_back">保留中</string>

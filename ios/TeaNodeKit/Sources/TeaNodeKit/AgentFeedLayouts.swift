@@ -11,6 +11,48 @@ public enum AgentFeedLayout: Equatable, Sendable {
     case list([AgentFeedListRow])
     case weather(AgentFeedWeather)
     case agenda([AgentFeedAgendaEntry])
+    case project(CodingFeedProjectContent)
+}
+
+public struct CodingFeedFinishedItem: Decodable, Hashable, Sendable {
+    public let itemLabel: String
+    public let itemTitle: String
+    public let itemUrl: String
+}
+
+public struct CodingFeedQuestion: Decodable, Hashable, Sendable {
+    public let questionId: String
+    public let questionLabel: String
+    public let questionText: String
+    public let questionDetail: String?
+    public let suggestedAnswer: String?
+    public let answerOptions: [String]?
+    public let isUrgent: Bool?
+
+    public var answers: [String] {
+        let options = answerOptions ?? []
+        guard let suggestedAnswer, !suggestedAnswer.isEmpty, !options.contains(suggestedAnswer) else { return options }
+        return [suggestedAnswer] + options
+    }
+}
+
+public struct CodingFeedProjectContent: Decodable, Hashable, Sendable {
+    public let projectId: String
+    public let projectName: String
+    public let progressFraction: Double?
+    public let progressChange: Double?
+    public let changeSinceAt: String?
+    public let headlineText: String?
+    public let projectSteps: [CodingProjectStep]?
+    public let nextText: String?
+    public let workingSessionCount: Int?
+    public let sessionCount: Int?
+    public let isPaused: Bool?
+    public let pausedUntil: String?
+    public let finishedItems: [CodingFeedFinishedItem]?
+    public let finishedCount: Int?
+    public let activity: CodingProjectActivity?
+    public let question: CodingFeedQuestion?
 }
 
 /// AgentFeedFlexibleText reads a value the server may write as text or as a
@@ -243,6 +285,9 @@ extension AgentFeedItem {
         case "agenda":
             guard let content = try? decoder.decode(AgentFeedAgendaContent.self, from: data), !content.agendaEntries.isEmpty else { return .text }
             return .agenda(content.agendaEntries)
+        case "project":
+            guard let content = try? decoder.decode(CodingFeedProjectContent.self, from: data), !content.projectId.isEmpty else { return .text }
+            return .project(content)
         default:
             return .text
         }

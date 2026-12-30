@@ -25,10 +25,10 @@ const (
 
 	// CredentialIDLength is the length of a credential id TeaNode makes.
 	CredentialIDLength = 16
-	// maximumCredentialIDLength is WebAuthn's limit on a credential id.
-	maximumCredentialIDLength = 1023
-	// coseAlgorithmES256 is ECDSA with P-256 and SHA-256.
-	coseAlgorithmES256 = -7
+	// maximumCredentialIdLength is WebAuthn's limit on a credential id.
+	maximumCredentialIdLength = 1023
+	// coseAlgorithmEs256 is ECDSA with P-256 and SHA-256.
+	coseAlgorithmEs256 = -7
 )
 
 // AAGUID is TeaNode's authenticator id: the ASCII of "TEANODEPASSWORDS", which
@@ -100,17 +100,17 @@ func COSEPublicKey(privateKey []byte) ([]byte, error) {
 		return nil, err
 	}
 	var encoded []byte
-	encoded = appendCBORHead(encoded, cborMap, 5)
-	encoded = appendCBORInteger(encoded, 1) // key type
-	encoded = appendCBORInteger(encoded, 2) // EC2
-	encoded = appendCBORInteger(encoded, 3) // algorithm
-	encoded = appendCBORInteger(encoded, coseAlgorithmES256)
-	encoded = appendCBORInteger(encoded, -1) // curve
-	encoded = appendCBORInteger(encoded, 1)  // P-256
-	encoded = appendCBORInteger(encoded, -2) // X
-	encoded = appendCBORBytes(encoded, xCoordinate)
-	encoded = appendCBORInteger(encoded, -3) // Y
-	encoded = appendCBORBytes(encoded, yCoordinate)
+	encoded = appendCborHead(encoded, cborMap, 5)
+	encoded = appendCborInteger(encoded, 1) // key type
+	encoded = appendCborInteger(encoded, 2) // EC2
+	encoded = appendCborInteger(encoded, 3) // algorithm
+	encoded = appendCborInteger(encoded, coseAlgorithmEs256)
+	encoded = appendCborInteger(encoded, -1) // curve
+	encoded = appendCborInteger(encoded, 1)  // P-256
+	encoded = appendCborInteger(encoded, -2) // X
+	encoded = appendCborBytes(encoded, xCoordinate)
+	encoded = appendCborInteger(encoded, -3) // Y
+	encoded = appendCborBytes(encoded, yCoordinate)
 	return encoded, nil
 }
 
@@ -120,7 +120,7 @@ func COSEPublicKey(privateKey []byte) ([]byte, error) {
 // present, user verified, backup eligible, backup state, attested credential
 // data) when the person was verified, 0x59 when not.
 func RegistrationAuthenticatorData(relyingPartyId string, credentialId, cosePublicKey []byte, isVerified bool) ([]byte, error) {
-	if len(credentialId) == 0 || len(credentialId) > maximumCredentialIDLength {
+	if len(credentialId) == 0 || len(credentialId) > maximumCredentialIdLength {
 		return nil, errors.New("passwords: a credential id is 1 to 1023 bytes")
 	}
 	flags := flagUserPresent | flagBackupEligible | flagBackupState | flagAttestedCredential
@@ -142,13 +142,13 @@ func RegistrationAuthenticatorData(relyingPartyId string, credentialId, cosePubl
 // to the page. TeaNode does not attest.
 func AttestationObject(authenticatorData []byte) []byte {
 	var encoded []byte
-	encoded = appendCBORHead(encoded, cborMap, 3)
-	encoded = appendCBORText(encoded, "fmt")
-	encoded = appendCBORText(encoded, "none")
-	encoded = appendCBORText(encoded, "attStmt")
-	encoded = appendCBORHead(encoded, cborMap, 0)
-	encoded = appendCBORText(encoded, "authData")
-	encoded = appendCBORBytes(encoded, authenticatorData)
+	encoded = appendCborHead(encoded, cborMap, 3)
+	encoded = appendCborText(encoded, "fmt")
+	encoded = appendCborText(encoded, "none")
+	encoded = appendCborText(encoded, "attStmt")
+	encoded = appendCborHead(encoded, cborMap, 0)
+	encoded = appendCborText(encoded, "authData")
+	encoded = appendCborBytes(encoded, authenticatorData)
 	return encoded
 }
 
@@ -193,9 +193,9 @@ const (
 	cborMap        byte = 5
 )
 
-// appendCBORHead writes the first byte or bytes of an item: the major type and
+// appendCborHead writes the first byte or bytes of an item: the major type and
 // the shortest form of the argument.
-func appendCBORHead(encoded []byte, majorType byte, argument uint64) []byte {
+func appendCborHead(encoded []byte, majorType byte, argument uint64) []byte {
 	prefix := majorType << 5
 	switch {
 	case argument < 24:
@@ -209,17 +209,17 @@ func appendCBORHead(encoded []byte, majorType byte, argument uint64) []byte {
 	}
 }
 
-func appendCBORInteger(encoded []byte, number int64) []byte {
+func appendCborInteger(encoded []byte, number int64) []byte {
 	if number >= 0 {
-		return appendCBORHead(encoded, cborUnsigned, uint64(number))
+		return appendCborHead(encoded, cborUnsigned, uint64(number))
 	}
-	return appendCBORHead(encoded, cborNegative, uint64(-1-number))
+	return appendCborHead(encoded, cborNegative, uint64(-1-number))
 }
 
-func appendCBORBytes(encoded, content []byte) []byte {
-	return append(appendCBORHead(encoded, cborByteString, uint64(len(content))), content...)
+func appendCborBytes(encoded, content []byte) []byte {
+	return append(appendCborHead(encoded, cborByteString, uint64(len(content))), content...)
 }
 
-func appendCBORText(encoded []byte, text string) []byte {
-	return append(appendCBORHead(encoded, cborTextString, uint64(len(text))), text...)
+func appendCborText(encoded []byte, text string) []byte {
+	return append(appendCborHead(encoded, cborTextString, uint64(len(text))), text...)
 }

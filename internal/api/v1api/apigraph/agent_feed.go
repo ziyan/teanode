@@ -494,9 +494,9 @@ type AgentFeedItemView struct {
 	FeedStackTitle string `json:"feedStackTitle"`
 	StackPosition  *int   `json:"stackPosition" graphapi:"nullable"`
 
-	// FeedCardLayout is text, list, weather or agenda, and LayoutContent the
-	// layout's content as a JSON object in a string, empty for text. The body
-	// is plain Markdown for every layout.
+	// FeedCardLayout is text, list, weather, agenda or project, and
+	// LayoutContent the layout's content as a JSON object in a string, empty
+	// for text. The body is plain Markdown for every layout.
 	FeedCardLayout string `json:"feedCardLayout"`
 	LayoutContent  string `json:"layoutContent"`
 
@@ -526,6 +526,10 @@ func feedItemView(tx db.Transaction, item *models.AgentFeedItem) (*AgentFeedItem
 			sourceTitle = goalView(goal).GoalTitle
 		}
 	}
+	layoutContent, err := agent.CurrentProjectLayout(tx, item)
+	if err != nil {
+		return nil, err
+	}
 	chosenChoiceKey := item.ChosenChoiceKey
 	return &AgentFeedItemView{
 		FeedItemID: item.ID, FeedItemKind: string(item.FeedItemKind), FeedSourceKind: string(item.FeedSourceKind), FeedSourceID: item.FeedSourceID,
@@ -537,7 +541,7 @@ func feedItemView(tx db.Transaction, item *models.AgentFeedItem) (*AgentFeedItem
 		OutcomeText: item.OutcomeText, IsOutcomePending: agent.IsFeedOutcomePending(item, time.Now()),
 		FeedUrgency: string(item.FeedUrgency), IsLiked: item.IsLiked, IsRead: item.ReadAt != nil, IsDismissed: item.DismissedAt != nil, DismissedAt: item.DismissedAt,
 		FeedStackKey: item.FeedStackKey, StackItemCount: 1, StackUnreadCount: unreadAlone(item),
-		FeedStackTitle: item.FeedStackTitle, StackPosition: item.StackPosition, FeedCardLayout: layoutName(item), LayoutContent: item.LayoutContent,
+		FeedStackTitle: item.FeedStackTitle, StackPosition: item.StackPosition, FeedCardLayout: layoutName(item), LayoutContent: layoutContent,
 		PostedAt: item.CreatedAt, UpdatedAt: item.UpdatedAt,
 	}, nil
 }

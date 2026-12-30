@@ -1,5 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="feed_project_change">%1$s since %2$s</string>
+    <string name="feed_project_finished_since">Finished since %1$s</string>
+    <string name="feed_project_more">%1$d more</string>
+    <string name="feed_project_next">Next: %1$s</string>
+    <string name="feed_project_open">Open project</string>
+    <string name="feed_project_ask_lead">Ask the lead</string>
+    <string name="feed_project_reply">Another answer</string>
+    <string name="feed_project_later">Later</string>
+    <string name="feed_project_send">Send answer</string>
     <string name="feed_title">Feed</string>
     <string name="feed_empty_title">Nothing in your feed yet</string>
     <string name="feed_empty_description">Goals and alerts post here. Ask your agent to keep a feed of what you care about.</string>

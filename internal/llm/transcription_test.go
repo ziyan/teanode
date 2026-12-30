@@ -86,7 +86,7 @@ func TestTranscriptionNeverDowngradesRequiredCapabilities(test *testing.T) {
 	var callCount atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { callCount.Add(1) }))
 	defer server.Close()
-	provider := newOpenAI(server.URL, "", server.Client())
+	provider := newOpenAi(server.URL, "", server.Client())
 	for _, model := range []string{"gpt-transcribe", "whisper-1", "unknown-model"} {
 		request := transcriptionFixture()
 		request.Model = model
@@ -124,7 +124,7 @@ func TestTranscriptionNeverDowngradesRequiredCapabilities(test *testing.T) {
 // keeps them apart: PromptTokens holds only the text.
 func TestTranscriptionSplitsAudioInputFromTextInput(test *testing.T) {
 	request := transcriptionFixture()
-	capabilities := newOpenAI("", "", nil).TranscriptionCapabilities(request.Model)
+	capabilities := newOpenAi("", "", nil).TranscriptionCapabilities(request.Model)
 	transcript := `{"text":"words","segments":[{"speaker":"A","start":0,"end":1,"text":"words"}],"usage":`
 	answer, err := decodeTranscription(request, []byte(transcript+`{"type":"tokens","input_tokens":903,"output_tokens":922,"input_token_details":{"text_tokens":114,"audio_tokens":789}}}`), capabilities)
 	if err != nil {
@@ -154,7 +154,7 @@ func TestTranscriptionSplitsAudioInputFromTextInput(test *testing.T) {
 
 func TestTranscriptionRejectsIncompleteSpeakerSegmentsAndRetainsUnknownUsage(test *testing.T) {
 	request := transcriptionFixture()
-	capabilities := newOpenAI("", "", nil).TranscriptionCapabilities(request.Model)
+	capabilities := newOpenAi("", "", nil).TranscriptionCapabilities(request.Model)
 	for _, responseText := range []string{
 		`{}`,
 		`{"text":"","segments":null}`,
@@ -216,13 +216,13 @@ func TestTranscriptionHonorsCancellationAndProviderErrors(test *testing.T) {
 	}))
 	defer server.Close()
 	defer close(release)
-	provider := newOpenAI(server.URL, "refused", server.Client())
+	provider := newOpenAi(server.URL, "refused", server.Client())
 	_, err := provider.Transcribe(test.Context(), transcriptionFixture())
 	var apiError *APIError
 	if !errors.As(err, &apiError) || apiError.Status != 429 {
 		test.Fatalf("provider error: %v", err)
 	}
-	provider = newOpenAI(server.URL, "", server.Client())
+	provider = newOpenAi(server.URL, "", server.Client())
 	ctx, cancel := context.WithCancel(test.Context())
 	defer cancel()
 	finished := make(chan error, 1)

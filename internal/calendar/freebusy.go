@@ -179,7 +179,7 @@ func WriteFreeBusy(periods []Period, from, until time.Time) []byte {
 	var written strings.Builder
 	written.WriteString("BEGIN:VCALENDAR\r\n")
 	written.WriteString("VERSION:2.0\r\n")
-	written.WriteString("PRODID:" + productID + "\r\n")
+	written.WriteString("PRODID:" + productId + "\r\n")
 	written.WriteString("BEGIN:VFREEBUSY\r\n")
 	written.WriteString("DTSTAMP:" + momentText(time.Now()) + "\r\n")
 	written.WriteString("DTSTART:" + momentText(from) + "\r\n")

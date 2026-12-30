@@ -35,9 +35,9 @@ const FCMMessagesHost = "https://fcm.googleapis.com"
 // fcmScope is the one permission the relay asks Google for.
 const fcmScope = "https://www.googleapis.com/auth/firebase.messaging"
 
-// fcmTokenURI is where a service account's JSON says to trade a signed
+// fcmTokenUri is where a service account's JSON says to trade a signed
 // assertion for an access token, unless the file says otherwise.
-const fcmTokenURI = "https://oauth2.googleapis.com/token"
+const fcmTokenUri = "https://oauth2.googleapis.com/token"
 
 // accessTokenLifetime is how long an access token is asked to be good for,
 // which is the longest Google allows.
@@ -142,7 +142,7 @@ func NewFCM(serviceAccountJson string) (*FCM, error) {
 		return nil, fmt.Errorf("push: the FCM service account's private_key is not an RSA key")
 	}
 	if account.TokenURI == "" {
-		account.TokenURI = fcmTokenURI
+		account.TokenURI = fcmTokenUri
 	}
 	return &FCM{
 		account:      account,
@@ -159,9 +159,9 @@ func (self *FCM) UseHost(client *http.Client, messagesHost string) {
 	self.http, self.messagesHost = client, messagesHost
 }
 
-// keyID is what is written in front of a registration sealed under this
+// keyId is what is written in front of a registration sealed under this
 // service account's key when there is no APNs key to seal with.
-func (self *FCM) keyID() string {
+func (self *FCM) keyId() string {
 	return self.account.PrivateKeyID
 }
 

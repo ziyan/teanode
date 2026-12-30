@@ -182,10 +182,63 @@ func teamProjectHeading(project *TeamProject) string {
 	if project.IsLeadMissing {
 		heading += ". ITS LEAD IS NOT RUNNING"
 	}
+	if project.IsPaused {
+		heading += ". PAUSED, the plan is used up"
+		if project.PausedUntil != nil {
+			heading += " until " + project.PausedUntil.In(time.Local).Format("Mon 15:04")
+		}
+	}
 	for _, row := range project.Project.FactRows {
 		heading += fmt.Sprintf(". %s: %s", row.FactLabel, row.FactValue)
 	}
-	return heading
+	return heading + codingReportText(project)
+}
+
+// codingReportText is what the lead reports of its project, on lines of their
+// own, and how its changes stand.
+func codingReportText(project *TeamProject) string {
+	var text strings.Builder
+	if project.ProgressFraction != nil {
+		fmt.Fprintf(&text, "\n  %.0f%% done", *project.ProgressFraction*100)
+		if project.ProgressChange != nil && project.ChangeSinceAt != nil {
+			if points := math.Round(*project.ProgressChange * 100); points != 0 {
+				fmt.Fprintf(&text, ", %+.0f since %s", points, project.ChangeSinceAt.In(time.Local).Format("Mon 15:04"))
+			}
+		}
+	}
+	if headline := project.Project.HeadlineText; headline != "" {
+		text.WriteString("\n  " + headline)
+	}
+	var steps []string
+	for _, step := range project.Project.ProjectSteps {
+		steps = append(steps, step.StepLabel+" ("+strings.ReplaceAll(step.StepState, "_", " ")+")")
+	}
+	if len(steps) > 0 {
+		text.WriteString("\n  Steps: " + strings.Join(steps, ", "))
+	}
+	if next := project.Project.NextText; next != "" {
+		text.WriteString("\n  Next: " + next)
+	}
+	if counts := project.ChangeCounts; counts != nil {
+		fmt.Fprintf(&text, "\n  %d merged today, %d open, %d failing", counts.MergedTodayCount, counts.OpenCount, counts.FailingCount)
+	}
+	return text.String()
+}
+
+// CodingProjectReportedText is what a project shows after a report.
+func CodingProjectReportedText(reported *CodingProjectReported) string {
+	project := reported.Project
+	parts := []string{}
+	if project.HeadlineText != "" {
+		parts = append(parts, project.HeadlineText)
+	}
+	if len(project.ProjectSteps) > 0 {
+		parts = append(parts, counted(len(project.ProjectSteps), "step"))
+	}
+	if project.NextText != "" {
+		parts = append(parts, "next: "+project.NextText)
+	}
+	return project.ProjectName + " shows now: " + strings.Join(parts, "; ") + "\n"
 }
 
 func writeSessions(text *strings.Builder, sessions []*TeamSession, now time.Time) {
@@ -232,8 +285,8 @@ func TeamSessionText(session *TeamSession, now time.Time) string {
 		text += "\nasks: " + oneLine(session.Question.QuestionText, 2*teamLineCharacters)
 	case cmp.Or(session.TeamAttention, session.LeadAttention) == "goal_failed" && session.GoalReason != "":
 		text += "\nwhy: " + oneLine(session.GoalReason, 2*teamLineCharacters)
-	case session.LastAgentText != "":
-		text += "\n" + oneLine(session.LastAgentText, teamLineCharacters)
+	case session.LastAgentOpeningText != "":
+		text += "\n" + oneLine(session.LastAgentOpeningText, teamLineCharacters)
 	}
 	return text
 }

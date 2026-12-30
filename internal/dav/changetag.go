@@ -88,7 +88,7 @@ func (self *component) changeTagsOf(ctx context.Context, signedIn *session, body
 			continue
 		}
 		href := strings.TrimSpace(string(found[1]))
-		if kind, collectionId, ok := collectionOf(href, signedIn.userID); ok {
+		if kind, collectionId, ok := collectionOf(href, signedIn.userId); ok {
 			named[href] = collection{kind: kind, id: collectionId}
 		}
 	}
@@ -190,8 +190,8 @@ var (
 
 // calendarSupportedReportSet names the reports a calendar answers.
 const calendarSupportedReportSet = `<supported-report-set xmlns="DAV:">` +
-	`<supported-report><report><calendar-multiget xmlns="` + calendarNS + `"/></report></supported-report>` +
-	`<supported-report><report><calendar-query xmlns="` + calendarNS + `"/></report></supported-report>` +
+	`<supported-report><report><calendar-multiget xmlns="` + calendarNs + `"/></report></supported-report>` +
+	`<supported-report><report><calendar-query xmlns="` + calendarNs + `"/></report></supported-report>` +
 	`<supported-report><report><sync-collection/></report></supported-report>` +
 	`</supported-report-set>`
 

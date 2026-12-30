@@ -33,6 +33,7 @@ private fun choice(key: String, label: String, role: String) = AgentFeedChoice(k
 
 /** The identifiers of the demo cards the screenshot tests open one by one. */
 object FeedDemoIDs {
+    const val PROJECT_STATUS = "demo-project-status"
     const val SIGN_IN = "demo-sign-in"
     const val WEATHER = "demo-weather"
     const val NEWS = "demo-news"
@@ -175,8 +176,19 @@ private fun withStack(card: AgentFeedItemView, count: Int, unread: Int, key: Str
 
 private val signInChoices = listOf(choice("me", "That's me", "dismiss"), choice("secure", "Secure my account", "action"))
 
+private val projectActivitySamples = (0..48).map { index -> listOf(0, 1, 2, 2, 1, 2, 3, 2, 3)[index * 8 / 48] }.joinToString(",")
+
 /** A card of every kind and state the feed shows, newest first, invented. A stack is its top card. */
 private val demoPlainCards: List<AgentFeedItemView> = listOf(
+    AgentFeedItemView(
+        feedItemId = FeedDemoIDs.PROJECT_STATUS, feedItemKind = "update", feedSourceKind = "coding_project", feedSourceId = "garden",
+        feedSourceTitle = "Garden", title = "Garden is 60% complete", pictureSymbol = "terminal",
+        body = "Paths are laid. The greenhouse is moving, and the gate waits for you.",
+        feedCardLayout = "project", layoutContent = """{"projectId":"garden","projectName":"Garden","progressFraction":0.6,"progressChange":0.18,"changeSinceAt":"${minutesAgo(60)}","headlineText":"Paths are laid. The greenhouse is moving, and [the gate](https://example.org/garden/gate) waits for you.","projectSteps":[{"stepLabel":"Paths","stepState":"done"},{"stepLabel":"Pond","stepState":"done"},{"stepLabel":"Gate","stepState":"waiting_for_person"},{"stepLabel":"Greenhouse","stepState":"in_progress"},{"stepLabel":"Lights","stepState":"not_started"}],"nextText":"the lights, about 2 h","workingSessionCount":2,"sessionCount":4,"isPaused":false,"finishedItems":[{"itemLabel":"#41","itemTitle":"The paths are laid and open","itemUrl":"https://example.org/garden/41"},{"itemLabel":"#43","itemTitle":"The pond holds water overnight","itemUrl":"https://example.org/garden/43"}],"finishedCount":3,"activity":{"activityStartsAt":"${minutesAgo(60 * 24)}","activityStepMinutes":30,"workingSessionCounts":[$projectActivitySamples],"mergedAts":["${minutesAgo(60 * 12)}","${minutesAgo(60 * 4)}"]},"question":{"questionId":"garden-question","questionLabel":"GAR-1","questionText":"Keep the old gate, or order a new one?","suggestedAnswer":"Order a new one","answerOptions":["Order a new one","Keep it"]}}""",
+        feedMedia = listOf(AgentFeedMediaView(mediaKey = "project-garden", feedMediaKind = "file", imageUrl = "/demo/feed/media/project-garden/1600/900",
+            fileUrl = "/demo/feed/media/project-garden/1600/900", fileName = "garden.png", fileContentType = "image/png", fileAttachmentId = "demo-garden")),
+        factRows = listOf(AgentFeedFactRow("Beds planted", "4")), postedAt = minutesAgo(6), updatedAt = minutesAgo(6),
+    ),
     AgentFeedItemView(
         feedItemId = FeedDemoIDs.SIGN_IN, feedItemKind = "alert", feedSourceKind = "alert", title = "New sign-in from a laptop",
         body = "Someone signed in to your account from a laptop in Lisbon at 08:12. Was this you?", pictureSymbol = "lock.shield",
@@ -364,6 +376,7 @@ private val demoBadLayoutCard = AgentFeedItemView(
 /** The feed's entries, newest first: a stack is its top card with the count of the pile under it. */
 val demoFeedCards: List<AgentFeedItemView> = buildList {
     for (card in demoPlainCards) {
+        if (card.feedItemId == FeedDemoIDs.PROJECT_STATUS) continue
         when (card.feedItemId) {
             FeedDemoIDs.PENDING -> {
                 add(withStack(demoBriefCards.first(), 7, 7, FeedDemoIDs.BRIEF_STACK_KEY, "Morning brief, Wed Nov 19"))
@@ -374,6 +387,7 @@ val demoFeedCards: List<AgentFeedItemView> = buildList {
             else -> add(card)
         }
     }
+    add(demoPlainCards.first { card -> card.feedItemId == FeedDemoIDs.PROJECT_STATUS })
     add(demoBadLayoutCard)
 }
 

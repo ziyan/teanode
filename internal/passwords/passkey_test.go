@@ -143,7 +143,7 @@ func TestAttestationObject(test *testing.T) {
 func TestCBORIntegers(test *testing.T) {
 	cases := map[int64]string{0: "00", 1: "01", 23: "17", 24: "1818", 255: "18ff", 256: "190100", 65536: "1a00010000", -1: "20", -2: "21", -7: "26", -24: "37", -25: "3818"}
 	for number, want := range cases {
-		if got := hex.EncodeToString(appendCBORInteger(nil, number)); got != want {
+		if got := hex.EncodeToString(appendCborInteger(nil, number)); got != want {
 			test.Errorf("%d = %s, want %s", number, got, want)
 		}
 	}

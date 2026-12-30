@@ -655,6 +655,7 @@ struct KnowledgePageView: View {
                                 path.append(KnowledgePlace.page(cited))
                             }
                             .font(.caption.monospaced())
+                            .buttonStyle(.borderless)
                         }
                     }
                 }

@@ -17,9 +17,9 @@ import {
 } from './herdrSessions'
 import { agentDurationText, HerdrSubagentsView } from './herdrSubagents'
 import { IconButton } from './iconButton'
-import { ChevronDownIcon, ChevronRightIcon, HandOffIcon } from './icons'
+import { HandOffIcon, MoreIcon } from './icons'
 import { Markdown } from './markdown'
-import { SegmentedControl } from './segmentedControl'
+import { MenuButton } from './menuButton'
 import { useToast } from './toast'
 import { useVisiblePolling } from './visiblePolling'
 
@@ -45,6 +45,8 @@ export interface TeamAccount {
   usageObservedAt?: string | null
   usageWindows: CodingUsageWindow[]
   isUsageLow: boolean
+  isUsedUp?: boolean
+  usedUpUntil?: string | null
 }
 
 export interface ComputerHealth {
@@ -64,6 +66,7 @@ export interface TeamComputer {
   isProgramTooOld: boolean
   isAnswering: boolean
   computerHealth?: ComputerHealth | null
+  computerSamples?: { sampledAt: string; cpuUsedPercent: number }[]
 }
 
 export interface TeamSession {
@@ -82,6 +85,7 @@ export interface TeamSession {
   goalReason: string
   lastAgentText: string
   lastAgentTextAt?: string | null
+  lastAgentOpeningText?: string
   lastWrittenAt?: string | null
   changes: { changeLabel: string; changeUrl: string }[]
   runningCommandCount: number
@@ -120,6 +124,11 @@ export interface CodingProject {
   factRows: TeamFactRow[]
   factsPublishedAt?: string | null
   lastLookedAt?: string | null
+  headlineText?: string
+  projectSteps?: { stepLabel: string; stepState: string }[]
+  nextText?: string
+  pictureAttachmentId?: string
+  reportedAt?: string | null
 }
 
 export interface TeamQuestion {
@@ -154,6 +163,13 @@ export interface TeamProject {
   attentionCount: number
   shownQuestions: TeamQuestion[]
   laterQuestionCount: number
+  progressFraction?: number | null
+  progressChange?: number | null
+  changeSinceAt?: string | null
+  isPaused?: boolean
+  pausedUntil?: string | null
+  changeCounts?: { mergedTodayCount: number; openCount: number; failingCount: number } | null
+  pictureUrl?: string
 }
 
 export interface CodingAssignment {
@@ -217,6 +233,7 @@ export interface CodingProjectRead {
   isWorkTruncated: boolean
   metGoalSessionNames: string[]
   answeredPromptCount: number
+  activity?: { activityStartsAt: string; activityStepMinutes: number; workingSessionCounts: (number | null)[]; mergedAts: string[] } | null
 }
 
 export interface CodingPrompt {
@@ -229,10 +246,11 @@ export interface CodingPrompt {
 
 const PROJECT_FIELDS = `id projectName projectKey sessionMatches leadComputerName leadPaneId isLeadKeptRunning questionAsker
   questionsShownMost commonQuestions statusUpdateMinutes commandPromptPolicy isAskingBeforeDelete isAskingBeforeSudoOrForcePush
-  factRows { factLabel factValue } factsPublishedAt lastLookedAt`
+  factRows { factLabel factValue } factsPublishedAt lastLookedAt headlineText projectSteps { stepLabel stepState }
+  nextText pictureAttachmentId reportedAt`
 
 const TEAM_SESSION_FIELDS = `computerName paneId paneName codingAgentKind herdrSessionState workingDirectory repositoryUrl accountKey
-  sessionName isLead goalText codingGoalState goalReason lastAgentText lastAgentTextAt lastWrittenAt changes { changeLabel changeUrl }
+  sessionName isLead goalText codingGoalState goalReason lastAgentText lastAgentTextAt lastAgentOpeningText lastWrittenAt changes { changeLabel changeUrl }
   runningCommandCount oldestCommandAt runningSubagentCount teamAttention progressFraction progressText progressReportedAt retiringAssignmentId
   question { questionFingerprint herdrQuestionKind questionText isMultipleChoice isFromTranscript
     options { optionNumber optionLabel optionDescription herdrOptionKind } }`
@@ -242,7 +260,8 @@ const QUESTION_FIELDS = `questionLabel projectName question { id questionText qu
 
 const TEAM_PROJECT_FIELDS = `project { ${PROJECT_FIELDS} } sessions { ${TEAM_SESSION_FIELDS} }
   projectFolders { computerName workingDirectory sessionCount } isLeadMissing workingSessionCount
-  attentionCount shownQuestions { ${QUESTION_FIELDS} } laterQuestionCount`
+  attentionCount shownQuestions { ${QUESTION_FIELDS} } laterQuestionCount progressFraction progressChange
+  changeSinceAt isPaused pausedUntil changeCounts { mergedTodayCount openCount failingCount } pictureUrl`
 
 const ASSIGNMENT_FIELDS = `id computerName paneId paneName taskName goalText instructionText sourcePaneName assignmentStatus
   failureText createdAt`
@@ -252,14 +271,17 @@ const QUESTION_RESULT_FIELDS = `question { ${QUESTION_FIELDS} } nextQuestion { $
 export const CODING_TEAM_DOCUMENTS = {
   GetCodingTeam: `query { GetCodingTeam { observedAt waitingQuestionCount
     accounts { accountKey codingAgentKind accountEmail organizationName planName computerNames sessionCount usageObservedAt
-      usageWindows { windowMinutes usedPercent resetsAt hasReset } isUsageLow }
+      usageWindows { windowMinutes usedPercent resetsAt hasReset } isUsageLow isUsedUp usedUpUntil }
     computers { computerName sessionCount workingSessionCount isProgramTooOld isAnswering computerHealth { loadAverage coreCount
-      cpuUsedPercent memoryUsedBytes memoryTotalBytes temperatureCelsius disks { mountPath freeBytes totalBytes } } }
+      cpuUsedPercent memoryUsedBytes memoryTotalBytes temperatureCelsius disks { mountPath freeBytes totalBytes } }
+      computerSamples { sampledAt cpuUsedPercent } }
     projects { ${TEAM_PROJECT_FIELDS} } otherSessions { ${TEAM_SESSION_FIELDS} }
     suggestedProjects { projectName repositoryMatch sessionCount } assignments { ${ASSIGNMENT_FIELDS} } } }`,
-  GetCodingProject: `query ($project: String!, $since: DateTime) { GetCodingProject(project: $project, since: $since) {
+  GetCodingProject: `query ($project: String!, $since: DateTime, $isKeptWorkEnough: Boolean!) {
+    GetCodingProject(project: $project, since: $since, isKeptWorkEnough: $isKeptWorkEnough) {
     teamProject { ${TEAM_PROJECT_FIELDS} } sinceAt workItems { teamWorkState itemLabel itemTitle itemUrl isChange isDraft hasConflict
-      changeChecksState sessionName computerName } workFailures isWorkTruncated metGoalSessionNames answeredPromptCount } }`,
+      changeChecksState sessionName computerName } workFailures isWorkTruncated metGoalSessionNames answeredPromptCount
+      activity { activityStartsAt activityStepMinutes workingSessionCounts mergedAts } } }`,
   ListCodingPrompts: `query ($project: String!, $limit: Int, $offset: Int) {
     ListCodingPrompts(project: $project, limit: $limit, offset: $offset) { totalCount
       prompts { computerName paneName promptText answeredWith createdAt } } }`,
@@ -312,21 +334,6 @@ export function sessionKeyOf(session: { computerName: string; paneId: string }):
 // allSessionsOf is every session of the team, those of a project first.
 export function allSessionsOf(team: CodingTeam): TeamSession[] {
   return [...team.projects.flatMap((project) => project.sessions), ...team.otherSessions]
-}
-
-// CodingViews switches between the team and the sessions one by one.
-export function CodingViews({ selectedView }: { selectedView: 'team' | 'sessions' }) {
-  const { t } = useTranslation()
-  return (
-    <SegmentedControl
-      label={t('coding.views')}
-      selectedKey={selectedView}
-      options={[
-        { key: 'team', label: t('coding.viewTeam'), to: '/coding' },
-        { key: 'sessions', label: t('coding.viewSessions'), to: '/coding/sessions' },
-      ]}
-    />
-  )
 }
 
 // accountNameOf is what an account is called: its tool and its plan, the plan
@@ -676,7 +683,7 @@ export function ScreenQuestion({ session, onDone }: { session: TeamSession; onDo
   return (
     <article className="coding-question on-screen" aria-label={session.sessionName}>
       <p className="muted coding-question-from">
-        <Link to={codingPagePath({ computer: session.computerName, paneId: session.paneId })}>
+        <Link to={codingPagePath({ computer: session.computerName, paneId: session.paneId })} state={{ hasSessionOrigin: true }}>
           {session.sessionName}
         </Link>
         {` · ${codingAgentName(session.codingAgentKind)} · ${session.computerName}`}
@@ -738,17 +745,19 @@ function SessionRow({
   session,
   observedAt,
   onChanged,
+  onAssign,
+  onRetireAsked,
 }: {
   session: TeamSession
   observedAt: string
   onChanged: () => void
+  onAssign?: (session: TeamSession, isHandoff: boolean) => void
+  onRetireAsked: (session: TeamSession) => void
 }) {
   const { t, plural } = useTranslation()
   const toast = useToast()
   const [areAgentsShown, setAgentsShown] = useState(false)
-  const [isRetireAsked, setRetireAsked] = useState(false)
   const attentionKey = ATTENTION_KEYS[session.teamAttention]
-  const isGoalToClear = ['goal_failed', 'changes_merged'].includes(session.teamAttention)
   const now = new Date(observedAt).getTime()
   const clearGoal = async () => {
     try {
@@ -760,16 +769,6 @@ function SessionRow({
       toast.done(t('coding.goalCleared', { session: session.sessionName }))
     } catch (caught) {
       toast.failure(caught, t('coding.assignFailed'))
-    }
-    onChanged()
-  }
-  const retire = async () => {
-    setRetireAsked(false)
-    try {
-      await runOnTeam('RetireCodingSession', { computer: session.computerName, pane: session.paneId })
-      toast.done(t('coding.retiring', { session: session.sessionName }))
-    } catch (caught) {
-      toast.failure(caught, t('coding.retireFailed'))
     }
     onChanged()
   }
@@ -788,7 +787,7 @@ function SessionRow({
     <>
       <tr className={session.isLead ? 'coding-lead' : undefined}>
         <td>
-          <Link to={codingPagePath({ computer: session.computerName, paneId: session.paneId })}>
+          <Link to={codingPagePath({ computer: session.computerName, paneId: session.paneId })} state={{ hasSessionOrigin: true }}>
             <strong>{session.sessionName}</strong>
           </Link>
           {session.isLead ? <Tag value={t('coding.lead')} /> : null}
@@ -809,9 +808,9 @@ function SessionRow({
           <SessionProgress session={session} />
         </td>
         <td className="coding-now">
-          {session.lastAgentText ? (
+          {session.lastAgentOpeningText || session.lastAgentText ? (
             <div className="coding-now-words">
-              <Markdown text={session.lastAgentText} />
+              <Markdown text={session.lastAgentOpeningText || session.lastAgentText.split(/\n\s*\n/)[0]} />
             </div>
           ) : (
             <span className="muted">{t('coding.nothingSaid')}</span>
@@ -822,11 +821,6 @@ function SessionRow({
                 {t(attentionKey)}
                 {session.teamAttention === 'goal_failed' && session.goalReason ? `: ${session.goalReason}` : ''}
               </span>
-              {isGoalToClear ? (
-                <button type="button" className="compact" onClick={() => void clearGoal()}>
-                  {t('coding.clearGoal')}
-                </button>
-              ) : null}
             </div>
           ) : null}
         </td>
@@ -839,22 +833,6 @@ function SessionRow({
                 {t('coding.keepOpen')}
               </button>
             </div>
-          ) : session.isLead ? null : (
-            <div className="coding-attention">
-              <button type="button" className="compact" onClick={() => setRetireAsked(true)}>
-                {t('coding.retire')}
-              </button>
-            </div>
-          )}
-          {isRetireAsked ? (
-            <ConfirmDialog
-              title={t('coding.retireTitle', { session: session.sessionName })}
-              body={t('coding.retireBody')}
-              confirmLabel={t('coding.retire')}
-              destructive={false}
-              onConfirm={() => void retire()}
-              onClose={() => setRetireAsked(false)}
-            />
           ) : null}
         </td>
         <td>
@@ -864,16 +842,8 @@ function SessionRow({
               {session.oldestCommandAt ? `, ${spanText(now - new Date(session.oldestCommandAt).getTime(), t)}` : null}
             </span>
           ) : null}
-          {session.runningSubagentCount > 0 || areAgentsShown ? (
-            <button
-              type="button"
-              className="compact coding-agents-toggle"
-              aria-expanded={areAgentsShown}
-              onClick={() => setAgentsShown(!areAgentsShown)}
-            >
-              {areAgentsShown ? <ChevronDownIcon size={14} /> : <ChevronRightIcon size={14} />}
-              {plural(session.runningSubagentCount, { one: 'herdr.agents.countOne', other: 'herdr.agents.countOther' })}
-            </button>
+          {session.runningSubagentCount > 0 ? (
+            <span>{plural(session.runningSubagentCount, { one: 'herdr.agents.countOne', other: 'herdr.agents.countOther' })}</span>
           ) : null}
         </td>
         <td>
@@ -881,6 +851,16 @@ function SessionRow({
           <span className="coding-sub muted">
             {[session.computerName, session.paneName].filter(Boolean).join(', ')}
           </span>
+          {(onAssign || session.goalText || !session.isLead || session.runningSubagentCount > 0) && !session.retiringAssignmentId ? (
+            <MenuButton label={t('coding.sessionActions')} icon={<MoreIcon />} className="icon-button"
+              render={(close) => <>
+                {onAssign ? <button type="button" role="menuitem" onClick={() => { close(); onAssign(session, false) }}>{t('coding.giveWork')}</button> : null}
+                {onAssign ? <button type="button" role="menuitem" onClick={() => { close(); onAssign(session, true) }}>{t('coding.handOff')}</button> : null}
+                {session.goalText ? <button type="button" role="menuitem" onClick={() => { close(); void clearGoal() }}>{t('coding.clearGoal')}</button> : null}
+                {!session.isLead ? <button type="button" role="menuitem" onClick={() => { close(); onRetireAsked(session) }}>{t('coding.retire')}</button> : null}
+                {session.runningSubagentCount > 0 ? <button type="button" role="menuitem" onClick={() => { close(); setAgentsShown(!areAgentsShown) }}>{t(areAgentsShown ? 'coding.hideAgents' : 'coding.showAgents')}</button> : null}
+              </>} />
+          ) : null}
         </td>
       </tr>
       {areAgentsShown ? (
@@ -900,14 +880,31 @@ export function SessionsTable({
   sessions,
   observedAt,
   onChanged,
+  onAssign,
 }: {
   sessions: TeamSession[]
   observedAt: string
   onChanged: () => void
+  onAssign?: (session: TeamSession, isHandoff: boolean) => void
 }) {
   const { t } = useTranslation()
+  const toast = useToast()
+  const [retireSession, setRetireSession] = useState<TeamSession | null>(null)
+  const retire = async () => {
+    if (!retireSession) return
+    const session = retireSession
+    setRetireSession(null)
+    try {
+      await runOnTeam('RetireCodingSession', { computer: session.computerName, pane: session.paneId })
+      toast.done(t('coding.retiring', { session: session.sessionName }))
+    } catch (caught) {
+      toast.failure(caught, t('coding.retireFailed'))
+    }
+    onChanged()
+  }
   if (sessions.length === 0) return <p className="muted coding-none">{t('coding.noSessions')}</p>
   return (
+    <>
     <div className="table-wrap">
       <table className="coding-sessions">
         <thead>
@@ -921,11 +918,16 @@ export function SessionsTable({
         </thead>
         <tbody>
           {sessions.map((session) => (
-            <SessionRow key={sessionKeyOf(session)} session={session} observedAt={observedAt} onChanged={onChanged} />
+            <SessionRow key={sessionKeyOf(session)} session={session} observedAt={observedAt}
+              onChanged={onChanged} onAssign={onAssign} onRetireAsked={setRetireSession} />
           ))}
         </tbody>
       </table>
     </div>
+    {retireSession ? <ConfirmDialog title={t('coding.retireTitle', { session: retireSession.sessionName })}
+      body={t('coding.retireBody')} confirmLabel={t('coding.retire')} destructive={false}
+      onConfirm={() => void retire()} onClose={() => setRetireSession(null)} /> : null}
+    </>
   )
 }
 
@@ -978,7 +980,7 @@ export function CodingLoading({ hasOverview }: { hasOverview?: boolean }) {
   return (
     <div role="status" aria-label={t('common.loading')}>
       {hasOverview ? (
-        <div className="coding-overview">
+        <div className="coding-status-overviews">
           {outline(4)}
           {outline(4)}
         </div>
