@@ -1,4 +1,4 @@
-package agent
+package codingteam
 
 import (
 	"context"
@@ -49,8 +49,8 @@ const (
 	pictureWait   = 30 * time.Second
 )
 
-// tendCodingTeams does all of that once, in the background.
-func (self *Agent) tendCodingTeams(ctx context.Context, now time.Time) {
+// Tick does all of that once, in the background.
+func (self *Team) Tick(ctx context.Context, now time.Time) {
 	if !self.tendingTeams.CompareAndSwap(false, true) {
 		return
 	}
@@ -66,7 +66,7 @@ func (self *Agent) tendCodingTeams(ctx context.Context, now time.Time) {
 			self.tellCodingWatchers(ctx, now)
 		}
 		var projects []*models.CodingProject
-		if err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
+		if err := self.database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
 			projects, err = tx.ListCodingProjectsToTend()
 			return err
 		}); err != nil {
@@ -82,7 +82,7 @@ func (self *Agent) tendCodingTeams(ctx context.Context, now time.Time) {
 		for _, project := range projects {
 			isStatusLookDue := project.StatusUpdateMinutes > 0 && (isStatusAsked(project) || isStatusDue(project, now))
 			isLeadLooked := project.IsLeadKeptRunning && isLeadLookDue
-			if len(self.herdrComputers(project.AgentID)) == 0 || (!isStatusLookDue && !isLeadLooked) {
+			if len(self.sessions.Computers(project.AgentID)) == 0 || (!isStatusLookDue && !isLeadLooked) {
 				continue
 			}
 			if views[project.AgentID] == nil {
@@ -113,8 +113,8 @@ func isStatusDue(project *models.CodingProject, now time.Time) bool {
 	return project.StatusAskedAt == nil || now.Sub(*project.StatusAskedAt) >= time.Duration(project.StatusUpdateMinutes)*time.Minute
 }
 
-func (self *Agent) changeProject(ctx context.Context, project *models.CodingProject, modify func(*models.CodingProject)) {
-	if err := self.settings.Database.TransactionContext(context.WithoutCancel(ctx), func(tx db.Transaction) error {
+func (self *Team) changeProject(ctx context.Context, project *models.CodingProject, modify func(*models.CodingProject)) {
+	if err := self.database.TransactionContext(context.WithoutCancel(ctx), func(tx db.Transaction) error {
 		_, err := tx.UpdateCodingProject(project.AgentID, project.ID, func(project *models.CodingProject) error { modify(project); return nil })
 		return err
 	}); err != nil {
@@ -125,7 +125,7 @@ func (self *Agent) changeProject(ctx context.Context, project *models.CodingProj
 // updateStatus asks a lead for its status when it is time, or posts the answer
 // it has given since. A lead that cannot answer gets a card made of what
 // TeaNode sees itself.
-func (self *Agent) updateStatus(ctx context.Context, view *teamView, project *models.CodingProject, lead *TeamSession, now time.Time) {
+func (self *Team) updateStatus(ctx context.Context, view *teamView, project *models.CodingProject, lead *TeamSession, now time.Time) {
 	if isStatusAsked(project) {
 		if project.ReportedAt != nil && project.ReportedAt.After(*project.StatusAskedAt) {
 			if project.UploadingPictureAttachmentID == "" || now.Sub(*project.ReportedAt) > pictureWait {
@@ -201,7 +201,7 @@ var (
 
 // postStatus posts a project's status card, in the place of the last one, and
 // tells the phones: the person asked for it.
-func (self *Agent) postStatus(ctx context.Context, view *teamView, project *models.CodingProject, lead *TeamSession, said string) {
+func (self *Team) postStatus(ctx context.Context, view *teamView, project *models.CodingProject, lead *TeamSession, said string) {
 	project = findProjectIn(view, project)
 	now := time.Now()
 	since := now.Add(-changeSinceMost)
@@ -212,7 +212,7 @@ func (self *Agent) postStatus(ctx context.Context, view *teamView, project *mode
 	var one *TeamProject
 	var activity *ProjectActivity
 	language := push.LanguageEnglish
-	if err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) error {
+	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) error {
 		found, err := tx.GetAgent(project.AgentID)
 		if err != nil || found == nil {
 			return err
@@ -221,7 +221,7 @@ func (self *Agent) postStatus(ctx context.Context, view *teamView, project *mode
 		if err != nil {
 			return err
 		}
-		language = push.PhoneLanguage(Language(found, owner))
+		language = push.PhoneLanguage(self.notices.Language(found, owner))
 		questions, err := tx.ListCodingQuestions(project.AgentID, project.ID, models.CodingQuestionWaiting, 0)
 		if err != nil {
 			return err
@@ -246,13 +246,13 @@ func (self *Agent) postStatus(ctx context.Context, view *teamView, project *mode
 		log.Warningf("cannot make the status card of %q: %s", project.ProjectName, err)
 		return
 	}
-	if _, _, err := self.PostFeedItem(ctx, &FeedPost{AgentID: project.AgentID, Item: item}); err != nil {
+	if err := self.notices.Post(ctx, project.AgentID, item); err != nil {
 		log.Warningf("cannot post the status of %q: %s", project.ProjectName, err)
 	}
 	self.changeProject(ctx, project, func(project *models.CodingProject) { project.StatusPostedAt = &now })
 }
 
-func statusFeedItem(one *TeamProject, lead *TeamSession, layout *feedProjectLayout, said, language string) (*models.AgentFeedItem, error) {
+func statusFeedItem(one *TeamProject, lead *TeamSession, layout *ProjectLayout, said, language string) (*models.AgentFeedItem, error) {
 	project := one.Project
 	body := cutMarked(said, statusCharacters)
 	switch {
@@ -316,7 +316,7 @@ func statusFeedItem(one *TeamProject, lead *TeamSession, layout *feedProjectLayo
 
 // keepLeadRunning follows a lead whose pane or conversation changed, and opens
 // one that is gone again, with its conversation, where it was.
-func (self *Agent) keepLeadRunning(ctx context.Context, view *teamView, project *models.CodingProject, lead *TeamSession, now time.Time) {
+func (self *Team) keepLeadRunning(ctx context.Context, view *teamView, project *models.CodingProject, lead *TeamSession, now time.Time) {
 	if lead != nil {
 		if lead.PaneID != project.LeadPaneID || (lead.CodingSessionID != "" && lead.CodingSessionID != project.LeadCodingSessionID) || project.LeadMissingSince != nil {
 			self.changeProject(ctx, project, func(project *models.CodingProject) {
@@ -339,13 +339,13 @@ func (self *Agent) keepLeadRunning(ctx context.Context, view *teamView, project 
 	if now.Sub(*project.LeadMissingSince) < leadGoneAfter {
 		return
 	}
-	attached, err := self.herdrComputer(project.AgentID, project.LeadComputerName)
+	attached, err := self.sessions.Computer(project.AgentID, project.LeadComputerName)
 	if err != nil || !attached.HasFeature(computer.FeatureCodingTeam) {
 		return
 	}
 	besidePaneId := ""
 	if attached.HasFeature(computer.FeatureHerdrOpenBeside) {
-		besidePaneId = projectNeighbor(view.sessionsOf(project), attached.name, project.LeadWorkingDirectory)
+		besidePaneId = projectNeighbor(view.sessionsOf(project), attached.Name, project.LeadWorkingDirectory)
 	}
 	opened, err := askHerdr[computer.HerdrSession](ctx, attached, "herdr_open", &computer.HerdrArguments{
 		PaneID:    besidePaneId,

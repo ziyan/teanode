@@ -1,4 +1,4 @@
-package agent
+package codingteam
 
 import (
 	"context"
@@ -82,9 +82,9 @@ func isReachingOutside(text, workingDirectory string) bool {
 	return false
 }
 
-// answerCommandPrompt says yes to a session's permission prompt when its
+// AnswerCommandPrompt says yes to a session's permission prompt when its
 // project always does, and says whether it did.
-func (self *Agent) answerCommandPrompt(agentId string, attached *attachedComputer, session *computer.HerdrSession) bool {
+func (self *Team) AnswerCommandPrompt(agentId, computerName string, session *computer.HerdrSession) bool {
 	question := session.Question
 	option, isCommand := oneTimeYes(question)
 	if !isCommand {
@@ -93,7 +93,7 @@ func (self *Agent) answerCommandPrompt(agentId string, attached *attachedCompute
 	ctx, cancel := context.WithTimeout(self.ctx, time.Minute)
 	defer cancel()
 	var projects []*models.CodingProject
-	if err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
+	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
 		projects, err = tx.ListCodingProjects(agentId)
 		return err
 	}); err != nil {
@@ -110,7 +110,7 @@ func (self *Agent) answerCommandPrompt(agentId string, attached *attachedCompute
 	if err != nil {
 		return false
 	}
-	seen := view.session(attached.name, session.PaneID)
+	seen := view.session(computerName, session.PaneID)
 	if seen == nil {
 		return false
 	}
@@ -118,13 +118,13 @@ func (self *Agent) answerCommandPrompt(agentId string, attached *attachedCompute
 	if project == nil || project.CommandPromptPolicy != models.CodingCommandPromptAlwaysYes || isPromptForPerson(project, question.QuestionText, session.WorkingDirectory) {
 		return false
 	}
-	answered, err := self.AnswerHerdrQuestion(ctx, agentId, attached.name, session.PaneID, question.QuestionFingerprint, []int{option.OptionNumber}, []string{option.OptionLabel}, "")
+	answered, err := self.sessions.Answer(ctx, agentId, computerName, session.PaneID, question.QuestionFingerprint, option)
 	if err != nil {
-		log.Warningf("cannot say yes to the command %q on %q asks about: %s", seen.SessionName, attached.name, err)
+		log.Warningf("cannot say yes to the command %q on %q asks about: %s", seen.SessionName, computerName, err)
 		return false
 	}
-	if err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) error {
-		_, err := tx.CreateCodingPrompt(&models.CodingPrompt{AgentID: agentId, ProjectID: project.ID, ComputerName: attached.name, PaneID: session.PaneID, PaneName: seen.SessionName,
+	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) error {
+		_, err := tx.CreateCodingPrompt(&models.CodingPrompt{AgentID: agentId, ProjectID: project.ID, ComputerName: computerName, PaneID: session.PaneID, PaneName: seen.SessionName,
 			PromptText: question.QuestionText, AnsweredWith: answered.AnsweredWith})
 		return err
 	}); err != nil {
@@ -135,7 +135,7 @@ func (self *Agent) answerCommandPrompt(agentId string, attached *attachedCompute
 
 // answerWaitingPrompts looks at the prompts that wait already in a project
 // that has just begun to say yes.
-func (self *Agent) answerWaitingPrompts(agentId, projectId string) {
+func (self *Team) answerWaitingPrompts(agentId, projectId string) {
 	self.waitGroup.Add(1)
 	go func() {
 		defer deferutil.Recover()
@@ -149,12 +149,12 @@ func (self *Agent) answerWaitingPrompts(agentId, projectId string) {
 			if project == nil || project.ID != projectId || session.Question == nil {
 				continue
 			}
-			attached, err := self.herdrComputer(agentId, session.ComputerName)
+			attached, err := self.sessions.Computer(agentId, session.ComputerName)
 			if err != nil {
 				continue
 			}
-			if self.answerCommandPrompt(agentId, attached, &computer.HerdrSession{PaneID: session.PaneID, WorkingDirectory: session.WorkingDirectory, Question: session.Question}) {
-				if err := self.SettleFeedItemsOfSession(self.ctx, agentId, session.ComputerName, session.PaneID, "Yes"); err != nil {
+			if self.AnswerCommandPrompt(agentId, attached.Name, &computer.HerdrSession{PaneID: session.PaneID, WorkingDirectory: session.WorkingDirectory, Question: session.Question}) {
+				if err := self.notices.Settle(self.ctx, agentId, session.ComputerName, session.PaneID, "Yes"); err != nil {
 					log.Warningf("cannot settle the card of a prompt answered for %q: %s", session.SessionName, err)
 				}
 			}

@@ -189,6 +189,8 @@ server is deployed and looked at, since a move breaks what no test covers.
     and provider rules through `internal/models/finance`. It now imports only
     models, utilities and its migrations within the project.
 - [ ] Milestone 4.
+  - [x] Move the coding team and its tests to `internal/codingteam`. The agent
+    supplies the computers, feed, notifications and shutdown lifetime.
 - [ ] Milestone 5.
 
 ## Surprises & Discoveries
@@ -234,6 +236,13 @@ server is deployed and looked at, since a move breaks what no test covers.
 
 ## Decision Log
 
+- Do the Milestone 4 package moves before Milestone 3 steps 3 and 4, then
+  give each step its own pull request. Moving work out of the agent first
+  reduces the number of tool dependencies to untangle. At the decision,
+  27 production files in 18 tool packages imported `internal/client` and
+  16 of those files referenced 55 client types. Recount after the moves.
+  The client program still opens the database for local sign-in, hook
+  installation and offline `dkim show`.
 - A test stays serial when it, or a helper it calls, sets the environment, the
   working folder or a package variable, or bounds the time something takes.
   The 457 that do run first, by themselves.

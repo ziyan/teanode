@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/ziyan/teanode/internal/codingteam"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/push"
@@ -37,8 +38,8 @@ func feedRefusal(format string, arguments ...any) error {
 // The lengths a card's short fields are kept to. Its title and body are kept
 // whole: the screens wrap them, and a cut headline reads as a broken one.
 const (
-	feedLabelCharacters = 80
-	feedFactCharacters  = 200
+	feedLabelCharacters = codingteam.FeedLabelCharacters
+	feedFactCharacters  = codingteam.FeedFactCharacters
 	feedLinksMost       = 12
 )
 

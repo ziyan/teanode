@@ -14,6 +14,7 @@ import (
 	"github.com/ziyan/teanode/internal/agent/tools"
 	_ "github.com/ziyan/teanode/internal/agent/tools/all"
 	"github.com/ziyan/teanode/internal/call"
+	"github.com/ziyan/teanode/internal/codingteam"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -271,27 +272,7 @@ type Agent struct {
 	computersMutex sync.Mutex
 	computers      map[string]map[string]*attachedComputer
 
-	// teamReports is what each computer last said of its coding sessions,
-	// teamWork the open work of each repository, both by agent, and
-	// tendingTeams says the tick's look at them is under way.
-	teamMutex     sync.Mutex
-	teamReports   map[string]*keptTeamReport
-	teamWork      map[string]*keptTeamWork
-	tendingTeams  atomic.Bool
-	lastLeadLook  time.Time
-	lastWatchLook time.Time
-	// computerSamples is the last hour of each computer's processor, by the
-	// keys of teamReports, teamWorkRefreshedAt when the work of an agent's
-	// projects was last read behind a page, both under teamMutex, and
-	// lastProjectSamples when an agent's projects were last noted, which only
-	// the tick touches.
-	computerSamples     map[string][]*ComputerSample
-	teamWorkRefreshedAt map[string]time.Time
-	lastProjectSamples  map[string]time.Time
-
-	// assignMutex is held while work is typed into sessions, so that no line is
-	// typed twice.
-	assignMutex sync.Mutex
+	team *codingteam.Team
 
 	// The background commands and work that ended and have a turn still
 	// to come, by id, and what each conversation has waiting to wake it.
@@ -389,6 +370,8 @@ func New(settings *Settings) *Agent {
 		self.presence = NewPresence()
 	}
 	self.ctx, self.cancel = context.WithCancel(context.Background())
+	bridge := teamBridge{worker: self}
+	self.team = codingteam.New(self.ctx, &self.waitGroup, settings.Database, bridge, bridge)
 	if self.phones = settings.Phones; self.phones == nil {
 		self.phones = NewPhoneNotifier(&PhoneNotifierSettings{
 			Database:      settings.Database,
@@ -646,7 +629,7 @@ func (self *Agent) tickAt(ctx context.Context, now time.Time) error {
 	self.queuePhotoDocumentBackfills(ctx, now)
 	self.refreshJournals(ctx, now)
 	self.askJournalEveningQuestions(ctx, now)
-	self.tendCodingTeams(ctx, now)
+	self.team.Tick(ctx, now)
 	self.queueEvaluating(ctx, now)
 	self.sweepBackgroundWork(ctx, now)
 	self.sweepSkillShareCalls(ctx, now)

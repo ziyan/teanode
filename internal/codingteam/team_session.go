@@ -1,4 +1,4 @@
-package agent
+package codingteam
 
 import (
 	"cmp"
@@ -94,7 +94,7 @@ func projectNeighbor(sessions []*TeamSession, computerName, directory string) st
 }
 
 // OpenCodingSession opens a tab beside the project's sessions and tells its lead.
-func (self *Agent) OpenCodingSession(ctx context.Context, agentId string, open *CodingOpen) (*HerdrSession, error) {
+func (self *Team) OpenCodingSession(ctx context.Context, agentId string, open *CodingOpen) (*HerdrSession, error) {
 	view, err := self.viewTeam(ctx, agentId)
 	if err != nil {
 		return nil, err
@@ -121,27 +121,27 @@ func (self *Agent) OpenCodingSession(ctx context.Context, agentId string, open *
 	if computerName == "" {
 		computerName = project.LeadComputerName
 	}
-	attached, err := self.herdrComputer(agentId, computerName)
+	attached, err := self.sessions.Computer(agentId, computerName)
 	if err != nil {
 		return nil, err
 	}
 	besidePaneId := ""
 	if attached.HasFeature(computer.FeatureHerdrOpenBeside) {
-		besidePaneId = projectNeighbor(sessions, attached.name, directory)
+		besidePaneId = projectNeighbor(sessions, attached.Name, directory)
 	}
-	opened, err := self.OpenHerdrSession(ctx, agentId, attached.name, directory, kind, strings.TrimSpace(open.AgentName), open.ShouldSkipPermissions, besidePaneId)
+	opened, err := self.sessions.Open(ctx, agentId, attached.Name, directory, kind, strings.TrimSpace(open.AgentName), open.ShouldSkipPermissions, besidePaneId)
 	if err != nil {
 		return nil, err
 	}
 	self.forgetTeamReports(agentId)
 	self.noteToLead(ctx, view, project, open.SenderPaneID, fmt.Sprintf("a new %s session was opened for %s: %s, pane %s, in %s. Unless the person gives it work themselves, it is free for yours",
-		codingAgentName(kind), project.ProjectName, opened.ComputerName, opened.PaneID, directory))
+		CodingAgentName(kind), project.ProjectName, opened.ComputerName, opened.PaneID, directory))
 	return opened, nil
 }
 
 // noteToLead has the lead of a project told something, as soon as it can be:
 // kept until then, since a lead that waits for an answer cannot be typed into.
-func (self *Agent) noteToLead(ctx context.Context, view *teamView, project *models.CodingProject, senderPaneId, note string) {
+func (self *Team) noteToLead(ctx context.Context, view *teamView, project *models.CodingProject, senderPaneId, note string) {
 	if project == nil {
 		return
 	}
@@ -154,7 +154,7 @@ func (self *Agent) noteToLead(ctx context.Context, view *teamView, project *mode
 			return
 		}
 	}
-	if err := self.settings.Database.TransactionContext(context.WithoutCancel(ctx), func(tx db.Transaction) error {
+	if err := self.database.TransactionContext(context.WithoutCancel(ctx), func(tx db.Transaction) error {
 		_, err := tx.CreateCodingWatch(&models.CodingWatch{AgentID: project.AgentID, WatcherComputerName: lead.ComputerName, WatcherPaneID: lead.PaneID, WatcherCodingSessionID: lead.CodingSessionID,
 			WatcherName: lead.SessionName, WatchKind: models.CodingWatchNote, ProjectID: project.ID, TargetName: note, SeenStates: map[string]string{}})
 		return err
@@ -165,7 +165,7 @@ func (self *Agent) noteToLead(ctx context.Context, view *teamView, project *mode
 
 // RetireCodingSession closes a session once it is done with what it does. Until
 // then that can be taken back like any work on its way.
-func (self *Agent) RetireCodingSession(ctx context.Context, agentId, computerName, paneId, senderPaneId string) (*models.CodingAssignment, error) {
+func (self *Team) RetireCodingSession(ctx context.Context, agentId, computerName, paneId, senderPaneId string) (*models.CodingAssignment, error) {
 	view, err := self.viewTeam(ctx, agentId)
 	if err != nil {
 		return nil, err
@@ -185,7 +185,7 @@ func (self *Agent) RetireCodingSession(ctx context.Context, agentId, computerNam
 	isNew := false
 	var open []*models.CodingAssignment
 	var questions []*models.CodingQuestion
-	if err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
+	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
 		if open, err = tx.ListOpenCodingAssignments(); err != nil {
 			return err
 		}
@@ -251,7 +251,7 @@ func isSessionDone(agentId string, session *TeamSession, open []*models.CodingAs
 
 // retireSession closes a session that retires once it is done, and tells its
 // lead.
-func (self *Agent) retireSession(ctx context.Context, view *teamView, assignment *models.CodingAssignment, open []*models.CodingAssignment, now time.Time) {
+func (self *Team) retireSession(ctx context.Context, view *teamView, assignment *models.CodingAssignment, open []*models.CodingAssignment, now time.Time) {
 	session := view.session(assignment.ComputerName, assignment.PaneID)
 	if session == nil {
 		// Closed by hand meanwhile, which is what was wanted.
@@ -261,7 +261,7 @@ func (self *Agent) retireSession(ctx context.Context, view *teamView, assignment
 		return
 	}
 	var questions []*models.CodingQuestion
-	if err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
+	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
 		questions, err = tx.ListCodingQuestions(assignment.AgentID, "", models.CodingQuestionWaiting, 0)
 		return err
 	}); err != nil {
@@ -285,7 +285,7 @@ func (self *Agent) retireSession(ctx context.Context, view *teamView, assignment
 		self.finishRetiring(ctx, assignment, models.CodingAssignmentRetireFailed, fmt.Sprintf("it leads %s now", project.ProjectName))
 		return
 	}
-	if _, err := self.CloseHerdrSession(ctx, assignment.AgentID, session.ComputerName, session.PaneID); err != nil {
+	if err := self.sessions.Close(ctx, assignment.AgentID, session.ComputerName, session.PaneID); err != nil {
 		self.finishRetiring(ctx, assignment, models.CodingAssignmentRetireFailed, errorprefix.ForPerson(err))
 		return
 	}
@@ -299,7 +299,7 @@ func (self *Agent) retireSession(ctx context.Context, view *teamView, assignment
 	self.noteToLead(ctx, again, project, "", note)
 }
 
-func (self *Agent) finishRetiring(ctx context.Context, assignment *models.CodingAssignment, status models.CodingAssignmentStatus, failureText string) {
+func (self *Team) finishRetiring(ctx context.Context, assignment *models.CodingAssignment, status models.CodingAssignmentStatus, failureText string) {
 	self.updateAssignment(ctx, assignment, func(assignment *models.CodingAssignment) {
 		assignment.AssignmentStatus, assignment.FailureText = status, failureText
 	})

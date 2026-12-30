@@ -9,6 +9,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/agent"
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/codingteam"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/util/deferutil"
@@ -526,7 +527,7 @@ func feedItemView(tx db.Transaction, item *models.AgentFeedItem) (*AgentFeedItem
 			sourceTitle = goalView(goal).GoalTitle
 		}
 	}
-	layoutContent, err := agent.CurrentProjectLayout(tx, item)
+	layoutContent, err := codingteam.CurrentProjectLayout(tx, item)
 	if err != nil {
 		return nil, err
 	}

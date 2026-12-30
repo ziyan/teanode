@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/ziyan/teanode/internal/agent"
+	"github.com/ziyan/teanode/internal/codingteam"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
 	"github.com/ziyan/teanode/internal/models"
@@ -204,7 +205,7 @@ func TestAProjectsPictureIsShownOnceItArrives(test *testing.T) {
 				test.Fatal(err)
 			}
 		})
-		if _, err := worker.ReportCodingProject(test.Context(), person.ID, &agent.CodingProjectReport{ProjectSaid: "GAR", PictureAttachmentID: &waiting.ID}); err != nil {
+		if _, err := worker.Team().ReportCodingProject(test.Context(), person.ID, &codingteam.CodingProjectReport{ProjectSaid: "GAR", PictureAttachmentID: &waiting.ID}); err != nil {
 			test.Fatal(err)
 		}
 		request, err := http.NewRequest(http.MethodPut, worker.UploadLinkFrom(world.server.URL, waiting.ID), strings.NewReader(names[name]))
