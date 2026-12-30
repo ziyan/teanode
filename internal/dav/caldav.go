@@ -305,7 +305,7 @@ func (self *calendarBackend) PutCalendarObject(ctx context.Context, address stri
 	// afterwards, the ETag included, is taken over those same bytes.
 	written, err := calendar.Encode(sent)
 	if err != nil {
-		return nil, webdav.NewHTTPError(http.StatusBadRequest, err)
+		return nil, webdav.NewHTTPError(http.StatusBadRequest, errors.New(errorprefix.ForPerson(err)))
 	}
 	kept, occurrences, err := storedAs(found.Calendar, objectId, written)
 	if err != nil {

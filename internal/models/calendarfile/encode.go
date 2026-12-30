@@ -4,10 +4,10 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
-	"fmt"
 	"strings"
 
 	"github.com/emersion/go-ical"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // foldAt is the longest line RFC 5545 asks for, in octets, counting neither
@@ -30,11 +30,11 @@ const foldAt = 75
 // gap this server does not have to have.
 func Encode(cal *ical.Calendar) ([]byte, error) {
 	if cal == nil {
-		return nil, fmt.Errorf("calendar: there is nothing to write")
+		return nil, errorprefix.New("calendarfile: calendar: there is nothing to write")
 	}
 	var written bytes.Buffer
 	if err := ical.NewEncoder(&written).Encode(cal); err != nil {
-		return nil, fmt.Errorf("calendar: that event cannot be written: %w", err)
+		return nil, errorprefix.Errorf("calendarfile: calendar: that event cannot be written: %w", err)
 	}
 	return Fold(written.Bytes()), nil
 }
