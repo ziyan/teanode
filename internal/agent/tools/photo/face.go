@@ -2,13 +2,13 @@ package photo
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"strings"
 
 	"github.com/ziyan/teanode/internal/agent/tools"
 	"github.com/ziyan/teanode/internal/client"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // People are the faces found in the library, grouped by person. A group is
@@ -146,7 +146,7 @@ func people(ctx context.Context, current tools.Run, asked *arguments) (*tools.Re
 func personRead(ctx context.Context, executor client.Executor, asked *arguments) (*tools.Result, error) {
 	faceGroupId := strings.TrimSpace(asked.FaceGroupID)
 	if faceGroupId == "" {
-		return nil, errors.New("person-read needs face_group_id; people gives them")
+		return nil, errorprefix.New("photo: person-read needs face_group_id; people gives them")
 	}
 	group, err := client.ReadPhotoFaceGroup(ctx, executor, faceGroupId)
 	if err != nil {
@@ -170,7 +170,7 @@ func personRead(ctx context.Context, executor client.Executor, asked *arguments)
 func personPhotos(ctx context.Context, current tools.Run, asked *arguments) (*tools.Result, error) {
 	faceGroupId, contactId := strings.TrimSpace(asked.FaceGroupID), strings.TrimSpace(asked.ContactID)
 	if faceGroupId == "" && contactId == "" && strings.TrimSpace(asked.Person) == "" {
-		return nil, errors.New("person-photos needs face_group_id or contact_id (or person, the username of somebody in the circles); people gives them")
+		return nil, errorprefix.New("photo: person-photos needs face_group_id or contact_id (or person, the username of somebody in the circles); people gives them")
 	}
 	return list(ctx, current, asked)
 }
@@ -178,7 +178,7 @@ func personPhotos(ctx context.Context, current tools.Run, asked *arguments) (*to
 func personName(ctx context.Context, executor client.Executor, asked *arguments) (*tools.Result, error) {
 	faceGroupId, contactId := strings.TrimSpace(asked.FaceGroupID), strings.TrimSpace(asked.ContactID)
 	if faceGroupId == "" || contactId == "" {
-		return nil, errors.New("person-name needs face_group_id and contact_id: the contact the person chose or confirmed. Do not guess a name from a face; ask the person who it is")
+		return nil, errorprefix.New("photo: person-name needs face_group_id and contact_id: the contact the person chose or confirmed. Do not guess a name from a face; ask the person who it is")
 	}
 	named, err := client.NamePhotoFaceGroup(ctx, executor, faceGroupId, contactId)
 	if err != nil {
@@ -226,10 +226,10 @@ func personMerge(ctx context.Context, executor client.Executor, asked *arguments
 		}
 	}
 	if len(groupIds) < 2 {
-		return nil, errors.New("person-merge needs face_group_ids, at least two groups; the first is the one that stays")
+		return nil, errorprefix.New("photo: person-merge needs face_group_ids, at least two groups; the first is the one that stays")
 	}
 	if len(groupIds) > maximumMergedGroupCount {
-		return nil, fmt.Errorf("person-merge takes at most %d groups at once, not %d", maximumMergedGroupCount, len(groupIds))
+		return nil, errorprefix.Errorf("photo: person-merge takes at most %d groups at once, not %d", maximumMergedGroupCount, len(groupIds))
 	}
 	group, err := client.MergePhotoFaceGroups(ctx, executor, groupIds)
 	if err != nil {
@@ -246,7 +246,7 @@ func personMerge(ctx context.Context, executor client.Executor, asked *arguments
 func personUnname(ctx context.Context, executor client.Executor, asked *arguments) (*tools.Result, error) {
 	faceGroupId := strings.TrimSpace(asked.FaceGroupID)
 	if faceGroupId == "" {
-		return nil, errors.New("person-unname needs face_group_id; people gives them")
+		return nil, errorprefix.New("photo: person-unname needs face_group_id; people gives them")
 	}
 	group, err := client.UnnamePhotoFaceGroup(ctx, executor, faceGroupId)
 	if err != nil {
@@ -265,7 +265,7 @@ func personUnname(ctx context.Context, executor client.Executor, asked *argument
 func personHide(ctx context.Context, executor client.Executor, asked *arguments) (*tools.Result, error) {
 	faceGroupId := strings.TrimSpace(asked.FaceGroupID)
 	if faceGroupId == "" {
-		return nil, errors.New("person-hide needs face_group_id; people gives them, and people with is_hidden_included gives the hidden ones")
+		return nil, errorprefix.New("photo: person-hide needs face_group_id; people gives them, and people with is_hidden_included gives the hidden ones")
 	}
 	isHidden := asked.IsHidden == nil || *asked.IsHidden
 	group, err := client.HidePhotoFaceGroup(ctx, executor, faceGroupId, isHidden)
@@ -290,7 +290,7 @@ func personHide(ctx context.Context, executor client.Executor, asked *arguments)
 func personRemoveFace(ctx context.Context, executor client.Executor, asked *arguments) (*tools.Result, error) {
 	photoFaceId := strings.TrimSpace(asked.PhotoFaceID)
 	if photoFaceId == "" {
-		return nil, errors.New("person-remove-face needs photo_face_id, the face's id as read gives it for a photo")
+		return nil, errorprefix.New("photo: person-remove-face needs photo_face_id, the face's id as read gives it for a photo")
 	}
 	group, err := client.RemovePhotoFaceFromGroup(ctx, executor, photoFaceId)
 	if err != nil {
