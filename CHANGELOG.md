@@ -6,6 +6,13 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.263.11] - 2026-12-30
+
+### Fixed
+
+- If a deferred answer runs out of retries, the agent now asks you to ask again in the conversation. (#1042)
+- You can retry a failed journal request without losing your original writing. (#1042)
+
 ## [0.263.10] - 2026-12-30
 
 ### Fixed
