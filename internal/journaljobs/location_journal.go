@@ -1,4 +1,4 @@
-package agent
+package journaljobs
 
 import (
 	"context"
@@ -9,6 +9,7 @@ import (
 	"unicode"
 
 	"github.com/ziyan/teanode/internal/db"
+	"github.com/ziyan/teanode/internal/journal"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/place"
 )
@@ -23,20 +24,20 @@ import (
 // documents are put in directly (db.PutLocationDayDocument); the location
 // source has no schedule and nothing reads it from anywhere.
 
-// locationDayExternalIdPrefix begins the external ID of every day document
+// LocationDayExternalIDPrefix begins the external ID of every day document
 // (location:2026-03-04), so that anything reading documents can tell them
 // from the rest.
-const locationDayExternalIdPrefix = "location:"
+const LocationDayExternalIDPrefix = "location:"
 
 const (
 	// locationJournalEvery is how often the worker looks for days to write.
 	// A day ends once, so an hour is soon enough.
 	locationJournalEvery = time.Hour
 
-	// locationJournalVisitsMost is how many visits one day lists. A day with
+	// LocationJournalVisitsMost is how many visits one day lists. A day with
 	// more is a position flickering between two places, and the rest add
 	// nothing to what the reading can learn.
-	locationJournalVisitsMost = 60
+	LocationJournalVisitsMost = 60
 )
 
 // locationCategoryWords says in plain words what an OpenStreetMap category
@@ -73,9 +74,9 @@ func locationCategoryWordsOf(osmCategory string) string {
 	return locationCategoryWords[osmCategory]
 }
 
-// locationDurationText is a length of time as "1 h 50 min", "2 h" or
+// LocationDurationText is a length of time as "1 h 50 min", "2 h" or
 // "45 min", rounded down to the minute.
-func locationDurationText(duration time.Duration) string {
+func LocationDurationText(duration time.Duration) string {
 	totalMinutes := int(duration / time.Minute)
 	hours, minutes := totalMinutes/60, totalMinutes%60
 	switch {
@@ -87,19 +88,19 @@ func locationDurationText(duration time.Duration) string {
 	return fmt.Sprintf("%d h %d min", hours, minutes)
 }
 
-// placeTextRunesMost is how long a place's name or address may be when it is
+// PlaceTextRunesMost is how long a place's name or address may be when it is
 // put in front of the model.
-const placeTextRunesMost = 80
+const PlaceTextRunesMost = 80
 
-// placeTextForModel is a place's name or address made safe to put in text the
+// PlaceTextForModel is a place's name or address made safe to put in text the
 // model reads. The text comes from OpenStreetMap, where anybody writes a name,
 // or from the person, and it ends up in the middle of a line the model reads
 // as the person's own record: line breaks and other control characters would
 // forge a line, angle brackets would close a tag the prompt reads, and length
 // would crowd out the rest. Whitespace runs become one space, control and
 // invisible formatting characters and angle brackets are dropped, and the text
-// is cut to placeTextRunesMost.
-func placeTextForModel(text string) string {
+// is cut to PlaceTextRunesMost.
+func PlaceTextForModel(text string) string {
 	cleaned := strings.Map(func(character rune) rune {
 		switch {
 		case unicode.IsSpace(character):
@@ -109,32 +110,32 @@ func placeTextForModel(text string) string {
 		}
 		return character
 	}, text)
-	return strings.TrimSpace(cutRunes(strings.Join(strings.Fields(cleaned), " "), placeTextRunesMost))
+	return strings.TrimSpace(cutRunes(strings.Join(strings.Fields(cleaned), " "), PlaceTextRunesMost))
 }
 
-// locationPresence is what the person's phone has reported, for deciding how
+// LocationPresence is what the person's phone has reported, for deciding how
 // long a visit with no departure lasted.
-type locationPresence struct {
+type LocationPresence struct {
 	// latestPoint is the latest position, or nil when there is none.
-	latestPoint *models.LocationPoint
+	LatestPoint *models.LocationPoint
 	// latestReportAt is the latest of a position's measured time and a
 	// visit's arrival or departure, or the zero time when there is none.
-	latestReportAt time.Time
+	LatestReportAt time.Time
 	// pauses are the times the person stopped their location being recorded
 	// that touch the days being written, in any order. Nothing was reported
 	// in them on purpose, so a day says that where they were is not known.
-	pauses []*models.LocationPause
-	now    time.Time
+	Pauses []*models.LocationPause
+	Now    time.Time
 }
 
-// openVisitSilenceMost is how long after the person's last report of any
+// OpenVisitSilenceMost is how long after the person's last report of any
 // kind a visit with no departure is still taken to be going on. The app sends
 // no positions while the person stays put (only visits, and moves of about
 // 500 m), so a long quiet is normal at home, but a phone silent for days is
 // not taken as a person still there.
-const openVisitSilenceMost = 72 * time.Hour
+const OpenVisitSilenceMost = 72 * time.Hour
 
-// openVisitEnds says when each visit with an arrival and no departure was
+// OpenVisitEnds says when each visit with an arrival and no departure was
 // over. A phone that never delivered a departure would otherwise leave the
 // person at the first place for ever, in the day documents and in the
 // digest's hours, next to the places they really went on to, so it ends at
@@ -142,11 +143,11 @@ const openVisitSilenceMost = 72 * time.Hour
 //   - the moment the next visit began;
 //   - the time of the latest position, when that was measured after the
 //     arrival and is outside the place (place.IsStillThere);
-//   - now, but at most openVisitSilenceMost after the latest report of any
+//   - now, but at most OpenVisitSilenceMost after the latest report of any
 //     kind, and never before the arrival.
 //
 // The key is the visit's ID.
-func openVisitEnds(visits []*models.PlaceVisit, presence locationPresence) map[string]time.Time {
+func OpenVisitEnds(visits []*models.PlaceVisit, presence LocationPresence) map[string]time.Time {
 	starts := make([]time.Time, 0, len(visits))
 	for _, visit := range visits {
 		switch {
@@ -167,12 +168,12 @@ func openVisitEnds(visits []*models.PlaceVisit, presence locationPresence) map[s
 			ends[visit.ID] = starts[next]
 			continue
 		}
-		if presence.latestPoint != nil && presence.latestPoint.MeasuredAt.After(*visit.ArrivedAt) && !place.IsStillThere(visit, presence.latestPoint) {
-			ends[visit.ID] = presence.latestPoint.MeasuredAt
+		if presence.LatestPoint != nil && presence.LatestPoint.MeasuredAt.After(*visit.ArrivedAt) && !place.IsStillThere(visit, presence.LatestPoint) {
+			ends[visit.ID] = presence.LatestPoint.MeasuredAt
 			continue
 		}
-		endedAt := presence.now
-		if silentSince := presence.latestReportAt.Add(openVisitSilenceMost); silentSince.Before(endedAt) {
+		endedAt := presence.Now
+		if silentSince := presence.LatestReportAt.Add(OpenVisitSilenceMost); silentSince.Before(endedAt) {
 			endedAt = silentSince
 		}
 		if endedAt.Before(*visit.ArrivedAt) {
@@ -185,7 +186,7 @@ func openVisitEnds(visits []*models.PlaceVisit, presence locationPresence) map[s
 
 // locationVisitSpan is when a visit began and ended within one day, cut to the
 // day. A visit with no departure lasts until a later visit began, or until the
-// latest position the person reported (openVisitEnds).
+// latest position the person reported (OpenVisitEnds).
 // A visit with no arrival (iOS reported only the departure) is a moment.
 type locationVisitSpan struct {
 	visit               *models.PlaceVisit
@@ -197,9 +198,9 @@ type locationVisitSpan struct {
 
 // locationVisitSpans cuts the visits to the day [dayStart, dayEnd), in order
 // of when they began, leaving out those that do not touch it.
-func locationVisitSpans(visits []*models.PlaceVisit, dayStart, dayEnd time.Time, presence locationPresence) []locationVisitSpan {
+func locationVisitSpans(visits []*models.PlaceVisit, dayStart, dayEnd time.Time, presence LocationPresence) []locationVisitSpan {
 	spans := []locationVisitSpan{}
-	laterVisitStarts := openVisitEnds(visits, presence)
+	laterVisitStarts := OpenVisitEnds(visits, presence)
 	for _, visit := range visits {
 		span := locationVisitSpan{visit: visit}
 		switch {
@@ -249,17 +250,17 @@ func locationClock(moment, dayEnd time.Time) string {
 	return moment.Format("15:04")
 }
 
-// locationDayText is the document for one day: the places they were, in
+// LocationDayText is the document for one day: the places they were, in
 // order, and, when they have a place labeled home, how long they were at
 // places other than home. dayStart is the first moment of the day in the
 // person's zone. It is empty when no visit and no pause touches the day. A day
 // with pauses and no visits still has its pause lines: where the person was is
 // not known, which is not the same as nothing happening.
-func locationDayText(visits []*models.PlaceVisit, dayStart time.Time, presence locationPresence, hasHomePlace bool) string {
+func LocationDayText(fenced func(string) string, visits []*models.PlaceVisit, dayStart time.Time, presence LocationPresence, hasHomePlace bool) string {
 	dayEnd := dayStart.AddDate(0, 0, 1)
 	spans := locationVisitSpans(visits, dayStart, dayEnd, presence)
 	var pauseEntries []locationEntry
-	for _, pause := range presence.pauses {
+	for _, pause := range presence.Pauses {
 		if entry, isInDay := locationPauseEntry(pause, dayStart, dayEnd); isInDay {
 			pauseEntries = append(pauseEntries, entry)
 		}
@@ -280,7 +281,7 @@ func locationDayText(visits []*models.PlaceVisit, dayStart time.Time, presence l
 	entries := make([]locationEntry, 0, len(spans))
 	moreText := ""
 	for index, span := range spans {
-		if index == locationJournalVisitsMost {
+		if index == LocationJournalVisitsMost {
 			moreText = fmt.Sprintf("and %d more", len(spans)-index)
 			break
 		}
@@ -298,7 +299,7 @@ func locationDayText(visits []*models.PlaceVisit, dayStart time.Time, presence l
 	var builder strings.Builder
 	fmt.Fprintf(&builder, "Places: %d", len(placeIds))
 	if hasHomePlace && len(spans) > 0 {
-		fmt.Fprintf(&builder, ", time away from home: %s", locationDurationText(awayFromHome))
+		fmt.Fprintf(&builder, ", time away from home: %s", LocationDurationText(awayFromHome))
 	}
 	// The lines carry names that strangers wrote, so they are fenced as other
 	// record text is.
@@ -356,12 +357,12 @@ func locationVisitLine(span locationVisitSpan, dayEnd time.Time) string {
 	case span.isArrivalUnreported:
 		line = span.start.Format("15:04") + " (left)"
 	default:
-		line = fmt.Sprintf("%s to %s (%s)", locationClock(span.start, dayEnd), locationClock(span.end, dayEnd), locationDurationText(span.end.Sub(span.start)))
+		line = fmt.Sprintf("%s to %s (%s)", locationClock(span.start, dayEnd), locationClock(span.end, dayEnd), LocationDurationText(span.end.Sub(span.start)))
 	}
 	name := "an unnamed place"
 	place := span.visit.Place
-	if place != nil && placeTextForModel(place.PlaceName) != "" {
-		name = placeTextForModel(place.PlaceName)
+	if place != nil && PlaceTextForModel(place.PlaceName) != "" {
+		name = PlaceTextForModel(place.PlaceName)
 	}
 	line += ": " + name
 	if place != nil {
@@ -383,18 +384,15 @@ func locationVisitLine(span locationVisitSpan, dayEnd time.Time) string {
 	return line
 }
 
-// writeLocationJournal files the days that have ended since the last one
-// written, for one agent, and answers how many it wrote or rewrote. now picks
-// the end of the last day: the start of today in the owner's zone.
-// readLocationPresence reads the person's latest position and latest report
-// of any kind, in the two queries openVisitEnds needs.
-func readLocationPresence(tx db.Transaction, userId string, now time.Time) (locationPresence, error) {
-	presence := locationPresence{now: now}
+// ReadLocationPresence reads the person's latest position and latest report
+// of any kind, in the two queries OpenVisitEnds needs.
+func ReadLocationPresence(tx db.Transaction, userId string, now time.Time) (LocationPresence, error) {
+	presence := LocationPresence{Now: now}
 	var err error
-	if presence.latestPoint, err = tx.GetLatestLocationPoint(userId); err != nil {
+	if presence.LatestPoint, err = tx.GetLatestLocationPoint(userId); err != nil {
 		return presence, err
 	}
-	presence.latestReportAt, err = tx.GetLatestLocationReportAt(userId)
+	presence.LatestReportAt, err = tx.GetLatestLocationReportAt(userId)
 	return presence, err
 }
 
@@ -409,12 +407,15 @@ func earlierDay(from, moment time.Time, zone *time.Location) time.Time {
 	return from
 }
 
-func (self *Agent) writeLocationJournal(ctx context.Context, agent *models.Agent, owner *models.User, now time.Time) (int, error) {
-	zone := Location(owner)
+// WriteLocationJournal files the days that have ended since the last one
+// written, for one agent, and answers how many it wrote or rewrote. now picks
+// the end of the last day: the start of today in the owner's zone.
+func (self *Worker) WriteLocationJournal(ctx context.Context, agent *models.Agent, owner *models.User, now time.Time) (int, error) {
+	zone := journal.Zone(owner)
 	local := now.In(zone)
 	today := time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, zone)
 	writtenCount := 0
-	err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) error {
+	err := self.database.TransactionContext(ctx, func(tx db.Transaction) error {
 		// A person who has no visit has nothing to write about, whether or not
 		// a phone reported positions: a person who only checks in from the
 		// dashboard has visits and no positions.
@@ -476,13 +477,13 @@ func (self *Agent) writeLocationJournal(ctx context.Context, agent *models.Agent
 		if err != nil {
 			return err
 		}
-		presence, err := readLocationPresence(tx, owner.ID, now)
+		presence, err := ReadLocationPresence(tx, owner.ID, now)
 		if err != nil {
 			return err
 		}
-		presence.pauses = pauses
+		presence.Pauses = pauses
 		for dayStart := from; dayStart.Before(today); dayStart = dayStart.AddDate(0, 0, 1) {
-			text := locationDayText(visits, dayStart, presence, len(homes) > 0)
+			text := LocationDayText(self.prompts.Fence, visits, dayStart, presence, len(homes) > 0)
 			if text == "" {
 				// A day filed before its visits were erased or its places
 				// forgotten has nothing left to say.
@@ -511,17 +512,17 @@ func (self *Agent) writeLocationJournal(ctx context.Context, agent *models.Agent
 	return writtenCount, err
 }
 
-// queueLocationJournals writes the location journal of every active agent
+// QueueLocationJournals writes the location journal of every active agent
 // whose person has reported a position. It makes no model call and takes the
 // time of a few queries for each person, so it runs in the worker's tick like
 // the follow-up backfill, at most once an hour.
-func (self *Agent) queueLocationJournals(ctx context.Context, now time.Time) {
+func (self *Worker) QueueLocationJournals(ctx context.Context, now time.Time) {
 	if now.Sub(self.lastLocationJournal) < locationJournalEvery {
 		return
 	}
 	self.lastLocationJournal = now
 	var agents []*models.Agent
-	if err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
+	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
 		agents, err = tx.ListAgents(nil)
 		return err
 	}); err != nil {
@@ -532,15 +533,15 @@ func (self *Agent) queueLocationJournals(ctx context.Context, now time.Time) {
 		if !agent.Active() {
 			continue
 		}
-		owner := self.ownerOf(ctx, agent)
+		owner := self.jobs.OwnerOf(ctx, agent)
 		if owner == nil {
 			continue
 		}
 		// Once an hour for the whole server: every instance looks at the same
 		// days and would read the same visits and write the same texts.
 		var isFree bool
-		if err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
-			isFree, err = takeSweep(tx, "location-journal:"+agent.ID, locationJournalEvery, now)
+		if err := self.database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
+			isFree, err = self.jobs.TakeSweep(tx, "location-journal:"+agent.ID, locationJournalEvery, now)
 			return err
 		}); err != nil {
 			log.Warningf("cannot say whether another instance writes the location journal for agent %q: %s", agent.ID, err)
@@ -549,10 +550,10 @@ func (self *Agent) queueLocationJournals(ctx context.Context, now time.Time) {
 		if !isFree {
 			// Another instance wrote it lately: look again soon rather than
 			// in an hour.
-			self.lastLocationJournal = now.Add(-locationJournalEvery + sweepRetry)
+			self.lastLocationJournal = now.Add(-locationJournalEvery + self.jobs.SweepRetry)
 			continue
 		}
-		writtenCount, err := self.writeLocationJournal(ctx, agent, owner, now)
+		writtenCount, err := self.WriteLocationJournal(ctx, agent, owner, now)
 		if err != nil {
 			log.Warningf("cannot write the location journal for agent %q: %s", agent.ID, err)
 			continue

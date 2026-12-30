@@ -213,6 +213,8 @@ server is deployed and looked at, since a move breaks what no test covers.
     `Execute`-only `client.Executor`. An import guard rejects concrete client
     construction and types; shared documents and result types stay in client.
 - [ ] Milestone 4.
+  - [x] Move requested and nightly journal writing, refresh, evening questions
+    and location journals to `internal/journaljobs`.
   - [x] Move conversation filing and its sweep to `internal/memoryjobs`.
   - [x] Move dream scheduling, budgets, reading and graph maintenance to
     the same package. The agent handles model permissions and domain callbacks.
@@ -228,7 +230,6 @@ server is deployed and looked at, since a move breaks what no test covers.
     The agent schedules jobs, assigns computer turns and supplies model calls.
   - [x] Move provider price checks and storage samples to `internal/operatorjobs`.
     The agent delivers operator messages and waits for work at shutdown.
-  - [ ] Move journal work to `internal/journaljobs`.
 - [x] Milestone 5. `TestProjectStructure` checks the Go package list in both
   directions. The table in `CONTRIBUTING.md` names the check for each rule
   and says which parts need review.

@@ -1,4 +1,4 @@
-package agent
+package journaljobs
 
 import (
 	"context"
@@ -13,8 +13,8 @@ import (
 
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/journal"
+	"github.com/ziyan/teanode/internal/llm"
 	"github.com/ziyan/teanode/internal/models"
-	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // Writing a journal day: the narrative and the headline the agent makes for
@@ -57,21 +57,21 @@ const (
 	journalReasonCharacters = 200
 )
 
-// journalReferencePattern is a mention of a record in a narrative, the same
+// ReferencePattern is a mention of a record in a narrative, the same
 // one the API, the command line, the dashboard and the iPhone read:
 // [[kind:id|the words the sentence shows for it]], or [[kind:id]], which
 // shows the record's title.
-var journalReferencePattern = regexp.MustCompile(`\[\[([a-z_]+):([^\[\]|]+)(?:\|([^\[\]]*))?\]\]`)
+var ReferencePattern = regexp.MustCompile(`\[\[([a-z_]+):([^\[\]|]+)(?:\|([^\[\]]*))?\]\]`)
 
 // journalMentionWordsCharacters is the most a mention's words may be: a
 // name or a short phrase in a sentence, not a sentence of their own.
 const journalMentionWordsCharacters = 80
 
-// journalCounts is what a writing pass did, for the dream's record.
-type journalCounts struct {
-	daysWritten    int
-	periodsWritten int
-	refusedCount   int
+// Counts is what a writing pass did, for the dream's record.
+type Counts struct {
+	DaysWritten    int
+	PeriodsWritten int
+	RefusedCount   int
 }
 
 // journalAccess is what the agent may read of the person's journal day: the
@@ -154,18 +154,18 @@ func journalWeatherWords(weather *models.JournalWeather, isUsUnits bool) string 
 	if weather.PrecipitationMM >= 0.5 {
 		words += fmt.Sprintf(", %.1f mm of rain or snow", weather.PrecipitationMM)
 	}
-	if place := oneLineForModel(weather.PlaceName, 80); place != "" {
+	if place := OneLineForModel(weather.PlaceName, 80); place != "" {
 		words += ", near " + place
 	}
 	return words
 }
 
-// oneLineForModel is text from outside made safe to put in the middle of a
+// OneLineForModel is text from outside made safe to put in the middle of a
 // line the model reads as the record: whitespace runs become one space,
 // control and invisible formatting characters and angle brackets are dropped,
 // a double square bracket (how a narrative mentions a record) is made single,
 // and it is cut to characters.
-func oneLineForModel(text string, characters int) string {
+func OneLineForModel(text string, characters int) string {
 	cleaned := strings.Map(func(character rune) rune {
 		switch {
 		case unicode.IsSpace(character):
@@ -223,7 +223,7 @@ func (self *journalDayInput) add(recordKind models.AgentRecordKind, recordId str
 	if recordKind == models.RecordPhoto {
 		self.photos[recordId] = true
 	}
-	self.Records = append(self.Records, journalRecordLine{Reference: reference, At: at, Text: oneLineForModel(text, journalLineCharacters), IsCandidate: isCandidate})
+	self.Records = append(self.Records, journalRecordLine{Reference: reference, At: at, Text: OneLineForModel(text, journalLineCharacters), IsCandidate: isCandidate})
 }
 
 // described is a sentence fragment of two parts, either of which may be
@@ -239,9 +239,9 @@ func described(first, second string) string {
 	return first + ", " + second
 }
 
-// newJournalDayInput makes a day's records into lines. Photos are the first
+// NewDayInput makes a day's records into lines. Photos are the first
 // photo of each stretch of them, and the photos offered to stand for the day.
-func newJournalDayInput(day *journal.Day) *journalDayInput {
+func NewDayInput(day *journal.Day) *journalDayInput {
 	input := &journalDayInput{
 		Day: day, allowed: map[string]bool{}, candidates: map[string]bool{}, projects: map[string]bool{}, photos: map[string]bool{},
 		Zone: time.UTC,
@@ -468,14 +468,14 @@ func (self *journalDayInput) totals() string {
 
 // prompt renders the day for the model. The person's original words are used,
 // never the touched-up version, and the corrections are given as facts.
-func (self *journalDayInput) prompt(owner *models.User, agent *models.Agent, options journal.ReadOptions) (string, error) {
+func (self *journalDayInput) Prompt(prompts Prompts, owner *models.User, agent *models.Agent, options journal.ReadOptions) (string, error) {
 	day := self.Day
 	data := map[string]any{
-		"PersonName":   personName(owner),
-		"Language":     languageName(KnowledgeLanguage(agent, owner)),
+		"PersonName":   prompts.PersonName(owner),
+		"Language":     prompts.Language(agent, owner),
 		"Day":          day.Day,
 		"Instructions": "",
-		"Records":      fenced(self.lines(false)),
+		"Records":      prompts.Fence(self.lines(false)),
 		"Totals":       self.totals(),
 		"Health":       "",
 		"Words":        "",
@@ -485,7 +485,7 @@ func (self *journalDayInput) prompt(owner *models.User, agent *models.Agent, opt
 		"WorkTalk":     "",
 	}
 	if strings.TrimSpace(self.WorkTalk) != "" {
-		data["WorkTalk"] = fenced(self.WorkTalk)
+		data["WorkTalk"] = prompts.Fence(self.WorkTalk)
 	}
 	if agent != nil {
 		data["Instructions"] = strings.TrimSpace(agent.Instructions)
@@ -497,25 +497,25 @@ func (self *journalDayInput) prompt(owner *models.User, agent *models.Agent, opt
 	data["Weekday"] = strings.ToUpper(weekday[:1]) + weekday[1:]
 	data["IsSoFar"] = day.Day == journal.Today(owner, time.Now())
 	if candidates := self.lines(true); candidates != "" {
-		data["Candidates"] = fenced(candidates)
+		data["Candidates"] = prompts.Fence(candidates)
 	}
 	if self.lines(false) == "" {
 		data["Records"] = "(none)"
 	}
 	isUsUnits := owner.UsesUSUnits()
 	if health := journalHealthLines(day, isUsUnits); health != "" {
-		data["Health"] = fenced(health)
+		data["Health"] = prompts.Fence(health)
 	}
 	if row := day.Row; row != nil {
 		if words := strings.TrimSpace(row.Words); words != "" {
-			data["Words"] = fenced(words)
+			data["Words"] = prompts.Fence(words)
 		}
 		// The stored row keeps copies of Health (a mood from Apple Health);
 		// what the model may see of it is what journal.ShownDay lets through.
 		shown := journal.ShownDay(row, options)
 		if shown.MoodLevel != nil {
 			mood := journalMoodNames[*shown.MoodLevel]
-			if moodWords := oneLineForModel(shown.MoodWords, 200); moodWords != "" {
+			if moodWords := OneLineForModel(shown.MoodWords, 200); moodWords != "" {
 				mood += `, in their words "` + moodWords + `"`
 			}
 			data["Mood"] = mood
@@ -526,26 +526,26 @@ func (self *journalDayInput) prompt(owner *models.User, agent *models.Agent, opt
 			for _, correction := range row.NarrativeCorrections {
 				corrections = append(corrections, "- "+strings.TrimSpace(correction.CorrectionText))
 			}
-			data["Corrections"] = fenced(strings.Join(corrections, "\n"))
+			data["Corrections"] = prompts.Fence(strings.Join(corrections, "\n"))
 		}
 	}
-	return render("journal_day.txt", data)
+	return prompts.Render("journal_day.txt", data)
 }
 
-// journalDayAnswer is what the model is asked to answer for a day.
-type journalDayAnswer struct {
-	Headline  string                `json:"headline"`
-	Narrative string                `json:"narrative"`
-	Choices   []journalChoiceAnswer `json:"choices"`
+// DayAnswer is what the model is asked to answer for a day.
+type DayAnswer struct {
+	Headline  string         `json:"headline"`
+	Narrative string         `json:"narrative"`
+	Choices   []ChoiceAnswer `json:"choices"`
 
 	// Projects say what was done in each project of the day's work, the
 	// reason being the summary; they are kept as choices of the project.
-	Projects     []journalChoiceAnswer `json:"projects"`
-	CoverPhotoID string                `json:"coverPhotoId"`
+	Projects     []ChoiceAnswer `json:"projects"`
+	CoverPhotoID string         `json:"coverPhotoId"`
 }
 
-// journalChoiceAnswer is one record the model chose, and why.
-type journalChoiceAnswer struct {
+// ChoiceAnswer is one record the model chose, and why.
+type ChoiceAnswer struct {
 	Reference string `json:"reference"`
 	Reason    string `json:"reason"`
 }
@@ -556,14 +556,14 @@ type journalRefusal struct {
 	reason string
 }
 
-func (self *journalRefusal) Error() string { return self.reason }
+func (self *journalRefusal) Error() string { return "journaljobs: " + self.reason }
 
 // journalMentions are the references a narrative mentions, in order, once
 // each.
 func journalMentions(narrative string) []string {
 	var mentions []string
 	seen := map[string]bool{}
-	for _, match := range journalReferencePattern.FindAllStringSubmatch(narrative, -1) {
+	for _, match := range ReferencePattern.FindAllStringSubmatch(narrative, -1) {
 		reference := match[1] + ":" + match[2]
 		if !seen[reference] {
 			seen[reference] = true
@@ -582,7 +582,7 @@ var journalCitation = regexp.MustCompile(`\]\]\s*\[\[|(?m)(^|[.!?]\s+)\[\[[^\]]+
 // checkJournalMentions refuses a narrative that mentions a record that is not
 // in allowed, or puts its mentions after its sentences as citations.
 func checkJournalMentions(narrative string, allowed map[string]bool) error {
-	for _, match := range journalReferencePattern.FindAllStringSubmatch(narrative, -1) {
+	for _, match := range ReferencePattern.FindAllStringSubmatch(narrative, -1) {
 		if words := match[3]; utf8.RuneCountInString(words) > journalMentionWordsCharacters || strings.ContainsAny(words, "\n|") {
 			return &journalRefusal{reason: fmt.Sprintf("the words of the mention %q are not a short phrase on one line: write at most %d characters after the |", match[0], journalMentionWordsCharacters)}
 		}
@@ -612,7 +612,7 @@ func pluralWord(count int, one, many string) string {
 // checkJournalChoices turns the model's choices into links, refusing one that
 // is not in allowed, or has no reason. The same record named twice is kept
 // once, and no more than most are kept.
-func checkJournalChoices(choices []journalChoiceAnswer, allowed map[string]bool, most int) ([]*models.JournalLink, error) {
+func checkJournalChoices(choices []ChoiceAnswer, allowed map[string]bool, most int) ([]*models.JournalLink, error) {
 	var links []*models.JournalLink
 	seen := map[string]bool{}
 	for _, choice := range choices {
@@ -621,7 +621,7 @@ func checkJournalChoices(choices []journalChoiceAnswer, allowed map[string]bool,
 		if !allowed[reference] {
 			return nil, &journalRefusal{reason: fmt.Sprintf("the choice %q is not one of the records you may choose from", reference)}
 		}
-		reason := oneLineForModel(choice.Reason, journalReasonCharacters)
+		reason := OneLineForModel(choice.Reason, journalReasonCharacters)
 		if reason == "" {
 			return nil, &journalRefusal{reason: fmt.Sprintf("the choice %s has no reason", reference)}
 		}
@@ -638,16 +638,16 @@ func checkJournalChoices(choices []journalChoiceAnswer, allowed map[string]bool,
 // checkJournalHeadline keeps a headline to one line, and refuses an empty
 // headline or narrative.
 func checkJournalHeadline(headline, narrative string) (string, error) {
-	headline = oneLineForModel(headline, journalHeadlineCharacters)
+	headline = OneLineForModel(headline, journalHeadlineCharacters)
 	if headline == "" || strings.TrimSpace(narrative) == "" {
 		return "", &journalRefusal{reason: "the headline and the narrative must not be empty"}
 	}
 	return headline, nil
 }
 
-// checkJournalDayAnswer accepts an answer for a day or refuses it with a
+// CheckDayAnswer accepts an answer for a day or refuses it with a
 // reason. The writing it returns has no digest yet.
-func checkJournalDayAnswer(answer *journalDayAnswer, input *journalDayInput) (*models.JournalNarrativeWriting, error) {
+func CheckDayAnswer(answer *DayAnswer, input *journalDayInput) (*models.JournalNarrativeWriting, error) {
 	headline, err := checkJournalHeadline(answer.Headline, answer.Narrative)
 	if err != nil {
 		return nil, err
@@ -685,16 +685,15 @@ func askJournalAnswer[Answer any, Result any](ctx context.Context, ask journalAs
 		if err != nil {
 			return none, refusedCount, err
 		}
-		var refusal error
-		answer := readModelAnswer[Answer](said, required...)
+		var refusal *journalRefusal
+		answer := llm.ReadModelAnswer[Answer](said, required...)
 		if answer.IsValid {
-			result, refusal = check(&answer.Value)
-			if refusal == nil {
+			result, err = check(&answer.Value)
+			if err == nil {
 				return result, refusedCount, nil
 			}
-			var isRefusal *journalRefusal
-			if !errors.As(refusal, &isRefusal) {
-				return none, refusedCount, refusal
+			if !errors.As(err, &refusal) {
+				return none, refusedCount, err
 			}
 		} else {
 			refusal = &journalRefusal{reason: "the answer is not a JSON object that can be read (" + answer.Problem + ")"}
@@ -703,16 +702,16 @@ func askJournalAnswer[Answer any, Result any](ctx context.Context, ask journalAs
 		if attempt == 1 {
 			return none, refusedCount, refusal
 		}
-		prompt += "\n\nYour earlier answer was refused: " + errorprefix.ForPerson(refusal) + ". Answer again with the whole JSON object, and mention or choose only what the lists above give."
+		prompt += "\n\nYour earlier answer was refused: " + refusal.reason + ". Answer again with the whole JSON object, and mention or choose only what the lists above give."
 	}
 }
 
-// writeJournalDay writes the narrative of one day. It reads the day, asks,
+// WriteDay writes the narrative of one day. It reads the day, asks,
 // checks, and stores the narrative with the digest of what it was read from,
 // and the day's numbers again, so that late data updates them. A day with
 // nothing on it, and no words, is not written about; when the person asked for
 // it (isRequested) the reason is stored, which also ends the wait.
-func (self *Agent) writeJournalDay(ctx context.Context, run *Run, day string, isRequested bool, ask journalAsk, counts *journalCounts) error {
+func (self *Worker) WriteDay(ctx context.Context, run *Run, day string, isRequested bool, ask journalAsk, counts *Counts) error {
 	var read *journal.Day
 	var access *journalAccess
 	if err := run.Database().TransactionContext(ctx, func(transaction db.Transaction) (err error) {
@@ -727,8 +726,8 @@ func (self *Agent) writeJournalDay(ctx context.Context, run *Run, day string, is
 	return self.writeReadJournalDay(ctx, run, read, access, isRequested, ask, counts)
 }
 
-// writeReadJournalDay is writeJournalDay for a day already read.
-func (self *Agent) writeReadJournalDay(ctx context.Context, run *Run, read *journal.Day, access *journalAccess, isRequested bool, ask journalAsk, counts *journalCounts) error {
+// writeReadJournalDay is WriteDay for a day already read.
+func (self *Worker) writeReadJournalDay(ctx context.Context, run *Run, read *journal.Day, access *journalAccess, isRequested bool, ask journalAsk, counts *Counts) error {
 	target := models.JournalTarget{Day: read.Day}
 	hasWords := read.Row != nil && strings.TrimSpace(read.Row.Words) != ""
 	if read.RecordCount() == 0 && !hasWords {
@@ -737,22 +736,22 @@ func (self *Agent) writeReadJournalDay(ctx context.Context, run *Run, read *jour
 		}
 		return self.storeJournalFailure(ctx, run, target, read.TimeZone, "there is nothing on this day to write about yet")
 	}
-	input := newJournalDayInput(read)
+	input := NewDayInput(read)
 	if err := run.Database().TransactionContext(ctx, func(transaction db.Transaction) (err error) {
-		input.WorkTalk, err = readJournalWorkTalk(transaction, run.Owner, run.Agent, read)
+		input.WorkTalk, err = self.readJournalWorkTalk(transaction, run.Owner, run.Agent, read)
 		return err
 	}); err != nil {
 		return err
 	}
-	prompt, err := input.prompt(run.Owner, run.Agent, access.options())
+	prompt, err := input.Prompt(self.prompts, run.Owner, run.Agent, access.options())
 	if err != nil {
 		return err
 	}
 	writing, refusedCount, err := askJournalAnswer(ctx, ask, "Wrote the journal of "+read.Day, prompt, []string{"headline", "narrative"},
-		func(answer *journalDayAnswer) (*models.JournalNarrativeWriting, error) {
-			return checkJournalDayAnswer(answer, input)
+		func(answer *DayAnswer) (*models.JournalNarrativeWriting, error) {
+			return CheckDayAnswer(answer, input)
 		})
-	counts.refusedCount += refusedCount
+	counts.RefusedCount += refusedCount
 	var refusal *journalRefusal
 	if errors.As(err, &refusal) {
 		return self.storeJournalFailure(ctx, run, target, read.TimeZone, "the writing was refused twice: "+refusal.reason)
@@ -782,13 +781,13 @@ func (self *Agent) writeReadJournalDay(ctx context.Context, run *Run, read *jour
 	}); err != nil {
 		return err
 	}
-	counts.daysWritten++
+	counts.DaysWritten++
 	return nil
 }
 
 // storeJournalFailure keeps why a writing was refused, which also clears the
 // wait for it.
-func (self *Agent) storeJournalFailure(ctx context.Context, run *Run, target models.JournalTarget, timeZone, failure string) error {
+func (self *Worker) storeJournalFailure(ctx context.Context, run *Run, target models.JournalTarget, timeZone, failure string) error {
 	return run.Database().TransactionContext(ctx, func(transaction db.Transaction) error {
 		return transaction.PutJournalNarrativeFailure(run.Owner.ID, target, timeZone, failure, time.Now())
 	})

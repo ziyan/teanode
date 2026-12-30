@@ -674,7 +674,7 @@ then lists exactly the photos counted.
   `location_map.go` (the map proxy), `location_naming.go` (naming right after a
   report), `location_pause.go` (pausing, and dropping what a pause hides from a
   report).
-- `internal/agent/place_job.go`, `location_journal.go`, `location_notify.go`,
+- `internal/agent/place_job.go`, `internal/journaljobs/location_journal.go`, `location_notify.go`,
   `digest_places.go`, `nearby.go`: the agent's side.
 - `internal/agent/tools/location` and `internal/cmd/location.go`: the tool and the
   command line, held to the API by `TestLocationParity`.

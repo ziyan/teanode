@@ -35,6 +35,7 @@ import (
 	"github.com/ziyan/teanode/internal/storage"
 	"github.com/ziyan/teanode/internal/util/periodic"
 
+	"github.com/ziyan/teanode/internal/journaljobs"
 	"github.com/ziyan/teanode/internal/memoryjobs"
 	"github.com/ziyan/teanode/internal/util/deferutil"
 	"github.com/ziyan/teanode/internal/util/errorprefix"
@@ -148,34 +149,29 @@ type Agent struct {
 
 	// operations makes the API as a person, for runs nobody started from
 	// a request; lastScavenge is when old rows were last swept.
-	operations                 OperationsFactory
-	lastScavenge               time.Time
-	recordings                 *recordingjobs.Worker
-	lastDescribe               time.Time
-	lastQuietCompaction        time.Time
-	operatorJobs               *operatorjobs.Worker
-	lastPlaceNaming            time.Time
-	memory                     *memoryjobs.Worker
-	lastIngest                 time.Time
-	lastSpeak                  time.Time
-	tripLooks                  map[string]*tripLook
-	tripLooksMutex             sync.Mutex
-	lastWatch                  time.Time
-	lastFollowUpSweep          time.Time
-	lastFollowUpBackfill       time.Time
-	lastLocationJournal        time.Time
-	lastPhotoReading           time.Time
-	lastPhotoDocumentBackfill  time.Time
-	photoDocumentBackfills     map[string]*photoDocumentBackfillProgress
-	lastJournalRefresh         time.Time
-	lastJournalEveningQuestion time.Time
-	lastVoiceMessageSweep      time.Time
-	lastVoiceMessageHold       time.Time
-	lastCatchUpSweep           time.Time
+	operations                OperationsFactory
+	lastScavenge              time.Time
+	recordings                *recordingjobs.Worker
+	lastDescribe              time.Time
+	lastQuietCompaction       time.Time
+	operatorJobs              *operatorjobs.Worker
+	lastPlaceNaming           time.Time
+	memory                    *memoryjobs.Worker
+	lastIngest                time.Time
+	lastSpeak                 time.Time
+	tripLooks                 map[string]*tripLook
+	tripLooksMutex            sync.Mutex
+	lastWatch                 time.Time
+	lastFollowUpSweep         time.Time
+	lastFollowUpBackfill      time.Time
+	lastPhotoReading          time.Time
+	lastPhotoDocumentBackfill time.Time
+	photoDocumentBackfills    map[string]*photoDocumentBackfillProgress
+	lastVoiceMessageSweep     time.Time
+	lastVoiceMessageHold      time.Time
+	lastCatchUpSweep          time.Time
 
-	// journalWeather asks the weather service for a day's weather: Open-Meteo,
-	// through the server's safe outbound client. A test hands in its own.
-	journalWeather journal.WeatherFetcher
+	journals *journaljobs.Worker
 
 	// watchesQueuedAt is when a look was last queued for each person's
 	// watch, by agent and skill/watch; see queueWatching.
@@ -206,10 +202,6 @@ type Agent struct {
 	// fillingPhotoVectors is set while photo vectors are being made beside
 	// the tick.
 	fillingPhotoVectors atomic.Bool
-
-	// refreshingJournals is set while the journals' numbers are brought up
-	// to date in the background.
-	refreshingJournals atomic.Bool
 
 	// presence is who has a dashboard open; see presence.go.
 	presence *Presence
@@ -362,7 +354,7 @@ func New(settings *Settings) *Agent {
 		settings.JobClaimRenewedEvery = time.Minute
 	}
 	self := &Agent{settings: settings, handlers: map[models.AgentJobKind]Handler{}, presence: settings.Presence, wakeGather: backgroundWakeGather}
-	self.journalWeather = journal.NewWeatherFetcher(nil, journal.DefaultWeatherURLs)
+	self.journals = self.newJournalJobs(journal.NewWeatherFetcher(nil, journal.DefaultWeatherURLs))
 	if self.presence == nil {
 		self.presence = NewPresence()
 	}
@@ -619,12 +611,12 @@ func (self *Agent) tickAt(ctx context.Context, now time.Time) error {
 	self.queueWatching(ctx, now)
 	self.queueFollowUpSweeps(ctx, now)
 	self.queueFollowUpBackfills(ctx, now)
-	self.queueLocationJournals(ctx, now)
+	self.journals.QueueLocationJournals(ctx, now)
 	self.queuePhotoReading(ctx, now)
 	self.queueCatchUp(ctx, now)
 	self.queuePhotoDocumentBackfills(ctx, now)
-	self.refreshJournals(ctx, now)
-	self.askJournalEveningQuestions(ctx, now)
+	self.journals.Refresh(ctx, now)
+	self.journals.AskEveningQuestions(ctx, now)
 	self.team.Tick(ctx, now)
 	self.queueEvaluating(ctx, now)
 	self.sweepBackgroundWork(ctx, now)
