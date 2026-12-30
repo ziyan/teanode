@@ -25,6 +25,26 @@ type knowledgeSearchWord struct {
 	Position  int     `gorm:"column:position"`
 }
 
+// searchWordStatistics reads the frequencies PostgreSQL collected for a search column.
+func (self *transaction) searchWordStatistics(tableName, query string) ([]knowledgeSearchWord, error) {
+	var words []knowledgeSearchWord
+	err := self.tx.Raw(`
+		WITH frequency AS (
+			SELECT lower(element.word) AS word, element.share
+			FROM pg_stats AS stats
+			CROSS JOIN LATERAL unnest(stats.most_common_elems::text::text[],
+				stats.most_common_elem_freqs::text::real[]) AS element(word, share)
+			WHERE stats.schemaname = current_schema() AND stats.tablename = ? AND stats.attname = 'search'
+		), floor AS (SELECT coalesce(min(share), 0.008) AS share FROM frequency),
+		input AS (SELECT word, position FROM unnest(?::text[]) WITH ORDINALITY AS input(word, position))
+		SELECT input.word, plainto_tsquery('simple', input.word)::text AS term,
+			coalesce(frequency.share, floor.share) AS frequency,
+			frequency.word IS NOT NULL AS is_common, input.position
+		FROM input CROSS JOIN floor LEFT JOIN frequency ON frequency.word = lower(input.word)
+		ORDER BY input.position`, tableName, pq.Array(strings.Fields(query))).Scan(&words).Error
+	return words, err
+}
+
 type knowledgeSearchScope struct {
 	agentId        string
 	sourceIds      []string
@@ -96,29 +116,33 @@ func (self *knowledgeSearchBudget) ginProbe(query *gorm.DB, result any) error {
 	if err := self.before(); err != nil {
 		return err
 	}
+	return self.transaction.ginProbe(query, result)
+}
+
+func (self *transaction) ginProbe(query *gorm.DB, result any) error {
 	var oldSequential, oldIndex, oldParallel string
-	if err := self.transaction.tx.Raw(`SELECT current_setting('enable_seqscan')`).Scan(&oldSequential).Error; err != nil {
+	if err := self.tx.Raw(`SELECT current_setting('enable_seqscan')`).Scan(&oldSequential).Error; err != nil {
 		return err
 	}
-	if err := self.transaction.tx.Raw(`SELECT current_setting('enable_indexscan')`).Scan(&oldIndex).Error; err != nil {
+	if err := self.tx.Raw(`SELECT current_setting('enable_indexscan')`).Scan(&oldIndex).Error; err != nil {
 		return err
 	}
-	if err := self.transaction.tx.Raw(`SELECT current_setting('max_parallel_workers_per_gather')`).Scan(&oldParallel).Error; err != nil {
+	if err := self.tx.Raw(`SELECT current_setting('max_parallel_workers_per_gather')`).Scan(&oldParallel).Error; err != nil {
 		return err
 	}
-	if err := self.transaction.tx.Exec(`SAVEPOINT teanode_knowledge_probe`).Error; err != nil {
+	if err := self.tx.Exec(`SAVEPOINT teanode_search_probe`).Error; err != nil {
 		return err
 	}
 	rollback := func(err error) error {
-		_ = self.transaction.tx.Exec(`ROLLBACK TO SAVEPOINT teanode_knowledge_probe`).Error
-		_ = self.transaction.tx.Exec(`RELEASE SAVEPOINT teanode_knowledge_probe`).Error
+		_ = self.tx.Exec(`ROLLBACK TO SAVEPOINT teanode_search_probe`).Error
+		_ = self.tx.Exec(`RELEASE SAVEPOINT teanode_search_probe`).Error
 		return err
 	}
 	for _, setting := range []struct{ name, value string }{
 		{"enable_seqscan", "off"}, {"enable_indexscan", "off"}, {"max_parallel_workers_per_gather", "0"},
 	} {
 		var changed string
-		if err := self.transaction.tx.Raw(`SELECT set_config(?, ?, true)`, setting.name, setting.value).Scan(&changed).Error; err != nil {
+		if err := self.tx.Raw(`SELECT set_config(?, ?, true)`, setting.name, setting.value).Scan(&changed).Error; err != nil {
 			return rollback(err)
 		}
 	}
@@ -130,11 +154,11 @@ func (self *knowledgeSearchBudget) ginProbe(query *gorm.DB, result any) error {
 		{"enable_seqscan", oldSequential}, {"enable_indexscan", oldIndex}, {"max_parallel_workers_per_gather", oldParallel},
 	} {
 		var changed string
-		if err := self.transaction.tx.Raw(`SELECT set_config(?, ?, true)`, setting.name, setting.value).Scan(&changed).Error; err != nil {
+		if err := self.tx.Raw(`SELECT set_config(?, ?, true)`, setting.name, setting.value).Scan(&changed).Error; err != nil {
 			return rollback(err)
 		}
 	}
-	return self.transaction.tx.Exec(`RELEASE SAVEPOINT teanode_knowledge_probe`).Error
+	return self.tx.Exec(`RELEASE SAVEPOINT teanode_search_probe`).Error
 }
 
 // SearchAgentChunks ranks the exact all-words matches first, then a bounded
@@ -258,24 +282,10 @@ func knowledgeSearchPickedCount(wordCount int) int {
 }
 
 func (self *transaction) knowledgeSearchWords(budget *knowledgeSearchBudget, agentId, query string) ([]knowledgeSearchWord, error) {
-	var words []knowledgeSearchWord
 	if err := budget.before(); err != nil {
 		return nil, err
 	}
-	err := self.tx.Raw(`
-		WITH frequency AS (
-			SELECT lower(element.word) AS word, element.share
-			FROM pg_stats AS stats
-			CROSS JOIN LATERAL unnest(stats.most_common_elems::text::text[],
-				stats.most_common_elem_freqs::text::real[]) AS element(word, share)
-			WHERE stats.schemaname = current_schema() AND stats.tablename = 'agent_chunk' AND stats.attname = 'search'
-		), floor AS (SELECT coalesce(min(share), 0.008) AS share FROM frequency),
-		input AS (SELECT word, position FROM unnest(?::text[]) WITH ORDINALITY AS input(word, position))
-		SELECT input.word, plainto_tsquery('simple', input.word)::text AS term,
-			coalesce(frequency.share, floor.share) AS frequency,
-			frequency.word IS NOT NULL AS is_common, input.position
-		FROM input CROSS JOIN floor LEFT JOIN frequency ON frequency.word = lower(input.word)
-		ORDER BY input.position`, pq.Array(strings.Fields(query))).Scan(&words).Error
+	words, err := self.searchWordStatistics("agent_chunk", query)
 	if err != nil {
 		return nil, err
 	}
