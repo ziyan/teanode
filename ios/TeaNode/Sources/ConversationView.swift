@@ -396,12 +396,19 @@ struct ConversationView: View {
             ConversationItemView(
                 item: item, previous: position > 0 ? items[position - 1] : nil, readers: readers, model: model,
                 isShowingUsage: isShowingUsage, isShowingToolCalls: isShowingToolCalls || model.conversation?.jobKind == "mcp")
+                #if DEBUG
+                    .background {
+                        if DemoServer.isRequested, ProcessInfo.processInfo.arguments.contains("-TeaNodeRowFrames") {
+                            Color.clear.accessibilityElement().accessibilityIdentifier("row-\(item.id)")
+                        }
+                    }
+                #endif
                 .id(item.id)
         }
         return VStack(alignment: .leading, spacing: 10) {
             if !items.isEmpty {
                 let indexed = Array(items.enumerated())
-                let lazyCount = transcriptSplit?.lazyCount(in: items.map(\.id)) ?? items.count - 1
+                let lazyCount = transcriptSplit?.lazyCount(in: items.map(\.id)) ?? max(0, items.count - TranscriptSplit.measuredRowCount)
                 LazyVStack(alignment: .leading, spacing: 10) {
                     if model.isLoaded, !model.transcript.lines.isEmpty {
                         EarlierMessagesRow(

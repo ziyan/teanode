@@ -47,6 +47,27 @@ if screenshotName.hasPrefix("feed-") || screenshotName == "conversation-history-
         exit(1)
     }
 }
+// In these phone shots the last bubbles fill the area between the bars.
+// Leave the mention picker out of the scan. The phone renders at 3x.
+let chatBottomPercent = [
+    "chat-group-largest-text": 76, "chat-mention-largest-text": 57,
+    "chat-link-light": 76, "chat-link-dark": 76,
+]
+if let bottom = chatBottomPercent[screenshotName] {
+    let inset = width / 32
+    let clippedTop = image.height - height
+    var gapPixels = 0
+    for row in (image.height * 18 / 100 - clippedTop)..<(image.height * bottom / 100 - clippedTop) {
+        let start = row * width
+        let background = pixels[start + inset]
+        let isEmpty = (inset..<(width - inset)).allSatisfy { pixels[start + $0] == background }
+        gapPixels = isEmpty ? gapPixels + 1 : 0
+        if gapPixels > (10 + 1) * 3 {
+            fputs("Gap larger than the row spacing in \(screenshotName).\n", stderr)
+            exit(1)
+        }
+    }
+}
 if ProcessInfo.processInfo.environment["SCREENSHOT_PIXELS_ONLY"] == "1" { exit(0) }
 
 func containsWordsInOrder(_ expected: [String], in text: String) -> Bool {
