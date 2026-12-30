@@ -9,6 +9,7 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/recordlink"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // A page's links to the person's own records, as the agent reads and makes
@@ -249,7 +250,7 @@ func recordLinkAction(ctx context.Context, run tools.Run, arguments *memoryArgum
 		return nil, fmt.Errorf("what is the page to the record? relation is one of %s", relationNamesFor(recordKind))
 	}
 	if err := link.Validate(); err != nil {
-		return nil, fmt.Errorf("%s; for a %s the relation is one of %s", err, recordKind, relationNamesFor(recordKind))
+		return nil, fmt.Errorf("%s; for a %s the relation is one of %s", errorprefix.ForPerson(err), recordKind, relationNamesFor(recordKind))
 	}
 	switch strings.ToLower(strings.TrimSpace(arguments.LinkStatus)) {
 	case "", string(models.EdgeProposed):

@@ -11,6 +11,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // fakeProgram puts a script named teanode-faces on the path and the two model
@@ -230,7 +232,7 @@ func TestReadFacesRefusesAnEmptyPicture(t *testing.T) {
 func TestNewReaderSaysWhyFacesAreUnavailable(t *testing.T) {
 	// No program.
 	t.Setenv("PATH", t.TempDir())
-	if _, err := NewReader(); err == nil || !strings.HasPrefix(err.Error(), "faces are unavailable: ") {
+	if _, err := NewReader(); err == nil || errorprefix.ForPerson(err) != "faces are unavailable: teanode-faces was not found on the path" {
 		t.Errorf("no program: err = %v", err)
 	}
 
@@ -242,7 +244,7 @@ func TestNewReaderSaysWhyFacesAreUnavailable(t *testing.T) {
 			t.Fatal(err)
 		}
 		_, err := NewReader()
-		if err == nil || !strings.HasPrefix(err.Error(), "faces are unavailable: ") || !strings.Contains(err.Error(), name) {
+		if err == nil || !strings.HasPrefix(errorprefix.ForPerson(err), "faces are unavailable: ") || !strings.Contains(errorprefix.ForPerson(err), name) {
 			t.Errorf("without %s: err = %v", name, err)
 		}
 		if err := os.WriteFile(path, []byte("model"), 0o600); err != nil {

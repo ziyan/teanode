@@ -7,6 +7,7 @@ import (
 	"github.com/urfave/cli/v3"
 
 	"github.com/ziyan/teanode/internal/client"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // Exit codes, so that a script can tell what kind of thing went wrong
@@ -60,7 +61,7 @@ func ExitCode(err error) int {
 	// A value in the environment the library could not read as a flag —
 	// TEANODE_FORCE=yes — is refused before any handler of this program
 	// runs, and the error has no type. Its text is the one signal.
-	if strings.Contains(err.Error(), "from environment variable") {
+	if strings.Contains(errorprefix.ForPerson(err), "from environment variable") {
 		return ExitUsage
 	}
 	var usageErr *usageError

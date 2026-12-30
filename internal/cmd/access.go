@@ -10,6 +10,7 @@ import (
 	"github.com/urfave/cli/v3"
 
 	"github.com/ziyan/teanode/internal/client"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // NewGroupCommand builds "teanode group": who may do what, and where. A
@@ -741,11 +742,11 @@ func runAuditList(ctx context.Context, command *cli.Command) error {
 	}
 	since, err := parseWhen("since", command.String("since"))
 	if err != nil {
-		return usage(err.Error())
+		return usage(errorprefix.ForPerson(err))
 	}
 	until, err := parseWhen("until", command.String("until"))
 	if err != nil {
-		return usage(err.Error())
+		return usage(errorprefix.ForPerson(err))
 	}
 	filter := &client.AuditFilter{
 		ResourceType: command.String("type"),

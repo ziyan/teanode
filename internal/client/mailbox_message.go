@@ -2,8 +2,9 @@ package client
 
 import (
 	"context"
-	"fmt"
 	"time"
+
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // The person's own messages in a mailbox, and the invitations some of them
@@ -264,7 +265,7 @@ func SendMailboxMessage(ctx context.Context, connection *Client, mailboxId, subm
 		return nil, err
 	}
 	if result.SendMailboxMessage == nil {
-		return nil, fmt.Errorf("server returned no sent message")
+		return nil, errorprefix.Errorf("client: server returned no sent message")
 	}
 	return result.SendMailboxMessage, nil
 }

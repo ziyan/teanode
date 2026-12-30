@@ -13,6 +13,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/api"
 	"github.com/ziyan/teanode/internal/client"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // The protocol on a terminal's standard input and output, for a harness
@@ -80,7 +81,7 @@ func pipeMcp(ctx context.Context, connection *client.Client, in io.Reader, out i
 			// shows it as the tool failing, and the tool is fine. Said on
 			// standard error, and the exchange ends, which is what a
 			// harness treats as the server going away.
-			_, _ = fmt.Fprintf(complaints, "teanode: %s\n", err)
+			_, _ = fmt.Fprintf(complaints, "teanode: %s\n", errorprefix.ForPerson(err))
 			return err
 		}
 		if len(answer) == 0 {

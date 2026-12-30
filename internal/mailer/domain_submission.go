@@ -10,6 +10,7 @@ import (
 	"github.com/ziyan/teanode/internal/access"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 	"github.com/ziyan/teanode/internal/util/mailparse"
 	"github.com/ziyan/teanode/internal/util/security"
 )
@@ -78,7 +79,7 @@ func (self *SubmissionCoordinator) SubmitDomain(ctx context.Context, principal *
 			return err
 		}
 		if mail == nil || mail.ID == "" {
-			return fmt.Errorf("submission acceptor returned no stored mail")
+			return errorprefix.Errorf("mailer: submission acceptor returned no stored mail")
 		}
 		stored = &models.DomainSubmission{PrincipalID: principalId, SubmissionID: request.SubmissionID, DomainID: domain.ID, RequestDigest: requestDigest, MailID: mail.ID, AcceptedAt: time.Now().Truncate(time.Microsecond)}
 		if err := transaction.CreateDomainSubmission(stored); err != nil {

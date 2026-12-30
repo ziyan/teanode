@@ -8,6 +8,8 @@ import (
 	"strings"
 
 	"gopkg.in/yaml.v3"
+
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // Skill is what one file declares. Only the header is read; the prose
@@ -762,7 +764,7 @@ func (self *Skill) settledEnough(step *Step) error {
 	}
 	for _, key := range secretsIn(step.URL) {
 		if mine[key] && anyOperator {
-			return fmt.Errorf("a host each person names for themselves, %q, while carrying a credential of the operator's; scope them the same way", "{{secret:"+key+"}}")
+			return errorprefix.Errorf("skills: a host each person names for themselves, %q, while carrying a credential of the operator's; scope them the same way", "{{secret:"+key+"}}")
 		}
 	}
 	return settledHost(step.URL)
@@ -806,14 +808,14 @@ func settledHost(address string) error {
 		rest, scheme = address, ""
 	}
 	if unsettled(scheme) {
-		return fmt.Errorf("an address it is given rather than one it knows")
+		return errorprefix.Errorf("skills: an address it is given rather than one it knows")
 	}
 	authority := rest
 	if cut := strings.IndexAny(rest, "/?#"); cut >= 0 {
 		authority = rest[:cut]
 	}
 	if unsettled(authority) {
-		return fmt.Errorf("a host chosen by whoever calls it, %q; write the host into the skill, or take it from a secret the operator sets", authority)
+		return errorprefix.Errorf("skills: a host chosen by whoever calls it, %q; write the host into the skill, or take it from a secret the operator sets", authority)
 	}
 	return nil
 }
@@ -838,15 +840,15 @@ func encodable(value any) error {
 	case map[string]any:
 		for name, inner := range typed {
 			if err := encodable(inner); err != nil {
-				return fmt.Errorf("%s: %w", name, err)
+				return errorprefix.Errorf("skills: %s: %w", name, err)
 			}
 		}
 	case map[any]any:
-		return fmt.Errorf("a name in it is not written as text")
+		return errorprefix.Errorf("skills: a name in it is not written as text")
 	case []any:
 		for index, inner := range typed {
 			if err := encodable(inner); err != nil {
-				return fmt.Errorf("[%d]: %w", index, err)
+				return errorprefix.Errorf("skills: [%d]: %w", index, err)
 			}
 		}
 	}

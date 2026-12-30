@@ -10,6 +10,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/client"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // Sharing a skill's tools with someone in a circle you share, and the calls
@@ -101,7 +102,7 @@ func limitMinor(command *cli.Command, flag, currencyCode string) (*int64, error)
 	}
 	minor, err := models.ParseMinor(typed, currencyCode)
 	if err != nil {
-		return nil, usage("--" + flag + ": " + err.Error())
+		return nil, usage("--" + flag + ": " + errorprefix.ForPerson(err))
 	}
 	return &minor, nil
 }

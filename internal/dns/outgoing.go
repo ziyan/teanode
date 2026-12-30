@@ -10,6 +10,8 @@ import (
 
 	"github.com/miekg/dns"
 	"golang.org/x/net/proxy"
+
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // OutgoingIdentity is how this server's mail introduces itself to the servers
@@ -102,7 +104,7 @@ func (self *verifier) checkOutgoingIdentity(ctx context.Context) *OutgoingIdenti
 		if err != nil {
 			identity.Unknown = fmt.Sprintf(
 				"could not determine the address outgoing mail leaves from: the proxy at %s did not answer (%s)",
-				proxyAddress, err)
+				proxyAddress, errorprefix.ForPerson(err))
 			return identity
 		}
 		identity.Address = address

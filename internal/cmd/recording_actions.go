@@ -6,7 +6,9 @@ import (
 	"strings"
 
 	"github.com/urfave/cli/v3"
+
 	"github.com/ziyan/teanode/internal/client"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 func recordingActionCommands() []*cli.Command {
@@ -114,7 +116,7 @@ func runRecordingAction(ctx context.Context, command *cli.Command) error {
 	}
 	operationName, variables, err := client.RecordingAction(arguments)
 	if err != nil {
-		return usage(err.Error())
+		return usage(errorprefix.ForPerson(err))
 	}
 	if command.Name == "reprocess" {
 		if err := confirm(command, "A new paid transcription version will be requested. Configured prices are estimates; actual billing requires provider evidence."); err != nil {

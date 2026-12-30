@@ -19,6 +19,8 @@ import (
 	"image/png"
 	"math"
 	"time"
+
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 const (
@@ -43,7 +45,7 @@ const (
 // ErrUnusable is every reason a picture is refused. One message for all of
 // them: a person who sent a WebP, a 40 megapixel photograph or a file that is
 // not a picture needs the same instruction.
-var ErrUnusable = errors.New("the picture must be a PNG or JPEG of at most 20 megapixels")
+var ErrUnusable = errorprefix.New("avatar: the picture must be a PNG or JPEG of at most 20 megapixels")
 
 // ConcurrentNormalizations is how many pictures are decoded at once. A
 // picture of 20 megapixels is 80 MB of pixels once decoded, and again for the

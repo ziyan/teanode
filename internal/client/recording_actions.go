@@ -1,9 +1,10 @@
 package client
 
 import (
-	"fmt"
 	"strings"
 	"time"
+
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // RecordingActionArguments are explicit user edits or account-owned evidence IDs.
@@ -68,7 +69,7 @@ func RecordingAction(arguments RecordingActionArguments) (string, map[string]any
 	variables := map[string]any{}
 	require := func(fieldName, fieldValue string) error {
 		if strings.TrimSpace(fieldValue) == "" {
-			return fmt.Errorf("give %s explicitly", fieldName)
+			return errorprefix.Errorf("client: give %s explicitly", fieldName)
 		}
 		return nil
 	}
@@ -78,7 +79,7 @@ func RecordingAction(arguments RecordingActionArguments) (string, map[string]any
 	operationName := ""
 	// A contact is named by its address book and its own ID together.
 	if (strings.TrimSpace(arguments.AddressBookID) == "") != (strings.TrimSpace(arguments.ContactID) == "") {
-		return "", nil, fmt.Errorf("give address_book_id and contact_id together, as contact_book lists them")
+		return "", nil, errorprefix.Errorf("client: give address_book_id and contact_id together, as contact_book lists them")
 	}
 	switch arguments.Operation {
 	case "read-playback", "prepare-playback":
@@ -96,7 +97,7 @@ func RecordingAction(arguments RecordingActionArguments) (string, map[string]any
 			return "", nil, err
 		}
 		if arguments.PassageStartMS == nil || arguments.PassageEndMS == nil || *arguments.PassageStartMS < 0 || *arguments.PassageEndMS <= *arguments.PassageStartMS {
-			return "", nil, fmt.Errorf("give nonnegative passage_start_ms and a later passage_end_ms explicitly")
+			return "", nil, errorprefix.Errorf("client: give nonnegative passage_start_ms and a later passage_end_ms explicitly")
 		}
 		variables["recordingTranscriptRunId"], variables["passageStartMS"], variables["passageEndMS"] = arguments.RecordingTranscriptRunID, *arguments.PassageStartMS, *arguments.PassageEndMS
 	case "source-schedule":
@@ -105,7 +106,7 @@ func RecordingAction(arguments RecordingActionArguments) (string, map[string]any
 			return "", nil, err
 		}
 		if arguments.SourceCron == nil {
-			return "", nil, fmt.Errorf("give source_cron explicitly; empty disables periodic reading")
+			return "", nil, errorprefix.Errorf("client: give source_cron explicitly; empty disables periodic reading")
 		}
 		variables["sourceId"], variables["cron"] = arguments.KnowledgeSourceID, strings.TrimSpace(*arguments.SourceCron)
 	case "resume-learning":
@@ -140,7 +141,7 @@ func RecordingAction(arguments RecordingActionArguments) (string, map[string]any
 			pageSize = 50
 		}
 		if arguments.SegmentOffset < 0 || pageSize < 1 || pageSize > 100 {
-			return "", nil, fmt.Errorf("segment_offset must be nonnegative and page_size must be 1 to 100")
+			return "", nil, errorprefix.Errorf("client: segment_offset must be nonnegative and page_size must be 1 to 100")
 		}
 		variables["recordingId"], variables["segmentOffset"], variables["pageSize"] = arguments.RecordingID, arguments.SegmentOffset, pageSize
 		if arguments.IsUnnamedOnly {
@@ -156,7 +157,7 @@ func RecordingAction(arguments RecordingActionArguments) (string, map[string]any
 			pageSize = 50
 		}
 		if arguments.SegmentOffset < 0 || pageSize < 1 || pageSize > 100 {
-			return "", nil, fmt.Errorf("segment_offset must be nonnegative and page_size must be 1 to 100")
+			return "", nil, errorprefix.Errorf("client: segment_offset must be nonnegative and page_size must be 1 to 100")
 		}
 		variables["recordingTranscriptRunId"] = arguments.RecordingTranscriptRunID
 		variables["segmentOffset"], variables["pageSize"] = arguments.SegmentOffset, pageSize
@@ -182,7 +183,7 @@ func RecordingAction(arguments RecordingActionArguments) (string, map[string]any
 			return "", nil, err
 		}
 		if arguments.Operation == "reprocess" && clientRunId == "initial" {
-			return "", nil, fmt.Errorf("paid reprocessing requires a new client_run_id")
+			return "", nil, errorprefix.Errorf("client: paid reprocessing requires a new client_run_id")
 		}
 		variables["recordingMediaId"], variables["clientRunId"], variables["isReprocessingRequested"] = arguments.RecordingMediaID, clientRunId, arguments.Operation == "reprocess"
 	case "import-attachment":
@@ -210,12 +211,12 @@ func RecordingAction(arguments RecordingActionArguments) (string, map[string]any
 		}
 		variables["recordedAt"] = nil
 		if arguments.RecordedAt == nil {
-			return "", nil, fmt.Errorf("give recorded_at explicitly; empty means unknown occurrence date")
+			return "", nil, errorprefix.Errorf("client: give recorded_at explicitly; empty means unknown occurrence date")
 		}
 		if *arguments.RecordedAt != "" {
 			occurrence, err := time.Parse(time.RFC3339, *arguments.RecordedAt)
 			if err != nil {
-				return "", nil, fmt.Errorf("recorded_at must be RFC3339: %w", err)
+				return "", nil, errorprefix.Errorf("client: recorded_at must be RFC3339: %w", err)
 			}
 			variables["recordedAt"] = occurrence
 		}
@@ -237,10 +238,10 @@ func RecordingAction(arguments RecordingActionArguments) (string, map[string]any
 			return "", nil, err
 		}
 		if arguments.PassageStartMS == nil || arguments.PassageEndMS == nil {
-			return "", nil, fmt.Errorf("give both passage bounds; -1/-1 confirms the request-local group")
+			return "", nil, errorprefix.Errorf("client: give both passage bounds; -1/-1 confirms the request-local group")
 		}
 		if (*arguments.PassageStartMS != -1 || *arguments.PassageEndMS != -1) && (*arguments.PassageStartMS < 0 || *arguments.PassageEndMS <= *arguments.PassageStartMS) {
-			return "", nil, fmt.Errorf("passage bounds must be -1/-1 or a positive interval")
+			return "", nil, errorprefix.Errorf("client: passage bounds must be -1/-1 or a positive interval")
 		}
 		variables["isAccountOwner"] = arguments.IsAccountOwner
 		setContact(variables, arguments)
@@ -280,7 +281,7 @@ func RecordingAction(arguments RecordingActionArguments) (string, map[string]any
 			return "", nil, err
 		}
 		if arguments.ShouldUntieContact == (strings.TrimSpace(arguments.ContactID) != "") {
-			return "", nil, fmt.Errorf("give address_book_id and contact_id to tie the speaker to that contact, or should_untie_contact to take it off its contact")
+			return "", nil, errorprefix.Errorf("client: give address_book_id and contact_id to tie the speaker to that contact, or should_untie_contact to take it off its contact")
 		}
 		variables["speakerIdentityId"] = arguments.SpeakerIdentityID
 		setContact(variables, arguments)
@@ -321,7 +322,7 @@ func RecordingAction(arguments RecordingActionArguments) (string, map[string]any
 		}
 		variables["recordingTranscriptTextCorrectionId"] = arguments.RecordingTranscriptTextCorrectionID
 	default:
-		return "", nil, fmt.Errorf("unknown recording operation %q", arguments.Operation)
+		return "", nil, errorprefix.Errorf("client: unknown recording operation %q", arguments.Operation)
 	}
 	switch arguments.Operation {
 	case "versions", "speakers", "learning", "reference-invalidations", "text-corrections", "metadata", "speaker-confirm", "temporary-speaker-name", "speaker-separate", "speaker-rename", "speaker-contact", "speaker-reset", "speaker-undo", "reference-delete", "text-edit", "text-reset", "resume-learning":
@@ -333,7 +334,7 @@ func RecordingAction(arguments RecordingActionArguments) (string, map[string]any
 	switch arguments.Operation {
 	case "metadata", "speaker-confirm", "speaker-rename", "speaker-contact", "speaker-reset", "speaker-undo", "reference-delete", "text-edit", "text-reset", "resume-learning":
 		if arguments.ExpectedSourceGeneration == nil || *arguments.ExpectedSourceGeneration < 0 {
-			return "", nil, fmt.Errorf("give expected_source_generation from the current recording view")
+			return "", nil, errorprefix.Errorf("client: give expected_source_generation from the current recording view")
 		}
 		variables["expectedSourceGeneration"] = *arguments.ExpectedSourceGeneration
 	}

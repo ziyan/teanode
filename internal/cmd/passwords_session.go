@@ -23,6 +23,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/client"
 	"github.com/ziyan/teanode/internal/passwords"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // derivePassphraseKey is passwords.DerivePassphraseKey. The tests remember its
@@ -758,7 +759,7 @@ func (self *passwordsSession) loadItems(includeDeleted bool) ([]*passwordsItem, 
 		item, err := self.openItem(view)
 		if err != nil {
 			failedCount++
-			fmt.Fprintf(os.Stderr, "note: %s\n", forTerminal(err.Error()))
+			fmt.Fprintf(os.Stderr, "note: %s\n", forTerminal(errorprefix.ForPerson(err)))
 			continue
 		}
 		items = append(items, item)

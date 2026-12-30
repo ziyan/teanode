@@ -20,6 +20,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/api"
 	"github.com/ziyan/teanode/internal/passwords"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // Client is a connection to one server's API.
@@ -89,7 +90,7 @@ const SkillSharingPagePath = "/settings/agent/connections"
 // IsTapRequired says the server refused a request because only a person's tap
 // on the dashboard or in the iPhone app may make it.
 func IsTapRequired(err error) bool {
-	return err != nil && strings.Contains(err.Error(), api.TapRequiredPhrase)
+	return err != nil && strings.Contains(errorprefix.ForPerson(err), api.TapRequiredPhrase)
 }
 
 // NormalizeURL is how a server is named everywhere the client remembers one:

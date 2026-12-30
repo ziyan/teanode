@@ -20,6 +20,7 @@ import (
 	"github.com/urfave/cli/v3"
 
 	"github.com/ziyan/teanode/internal/passwords"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // Import and export of Passwords: the pass password store, CSV exports of other
@@ -115,7 +116,7 @@ func importItems(session *passwordsSession, imported []passwords.ImportedItem, i
 		}
 		if _, err := session.saveNewItem(each.ItemKind, fields); err != nil {
 			counts.FailedCount++
-			fmt.Fprintf(os.Stderr, "note: could not save an item: %s\n", forTerminal(err.Error()))
+			fmt.Fprintf(os.Stderr, "note: could not save an item: %s\n", forTerminal(errorprefix.ForPerson(err)))
 			continue
 		}
 		counts.ImportedCount++
@@ -210,13 +211,13 @@ func readPassStore(ctx context.Context, store string, counts *passwordsImportCou
 		text, err := decryptWithGpg(ctx, path)
 		if err != nil {
 			counts.FailedCount++
-			fmt.Fprintf(os.Stderr, "note: %s: %s\n", forTerminal(entryPath), err)
+			fmt.Fprintf(os.Stderr, "note: %s: %s\n", forTerminal(entryPath), errorprefix.ForPerson(err))
 			return nil
 		}
 		item, err := passwords.ParsePassEntry(entryPath, text)
 		if err != nil {
 			counts.FailedCount++
-			fmt.Fprintf(os.Stderr, "note: %s: %s\n", forTerminal(entryPath), err)
+			fmt.Fprintf(os.Stderr, "note: %s: %s\n", forTerminal(entryPath), errorprefix.ForPerson(err))
 			return nil
 		}
 		imported = append(imported, *item)
@@ -276,7 +277,7 @@ func runPasswordsImportCsv(ctx context.Context, command *cli.Command) error {
 	}
 	parsed, err := passwords.ParseCSV(reader)
 	if err != nil {
-		return usage(err.Error())
+		return usage(errorprefix.ForPerson(err))
 	}
 	counts := &passwordsImportCounts{IsDryRun: command.Bool("dry-run"), FoundCount: len(parsed.Items) + len(parsed.SkippedItemNames), LeftOutNames: parsed.SkippedItemNames}
 	if err := importItems(session, parsed.Items, counts.IsDryRun, counts); err != nil {

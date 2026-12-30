@@ -2,17 +2,17 @@ package mx
 
 import (
 	"context"
-	"fmt"
 	"time"
 
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 	"github.com/ziyan/teanode/internal/util/mailparse"
 )
 
 func (self *exchange) AcceptSubmission(ctx context.Context, transaction db.Transaction, envelope *mailparse.Envelope) (*models.Mail, error) {
 	if envelope == nil || (envelope.MailboxID == "" && envelope.DomainID == "") || envelope.SpecialPrefix != "" {
-		return nil, fmt.Errorf("submission must name a mailbox or domain")
+		return nil, errorprefix.Errorf("mx: submission must name a mailbox or domain")
 	}
 	var accepted *models.Mail
 	err := transaction.TransactionContext(ctx, func(command db.Transaction) error {
@@ -25,13 +25,13 @@ func (self *exchange) AcceptSubmission(ctx context.Context, transaction db.Trans
 		}
 		mails := distinctMails(deliveries)
 		if len(mails) != 1 {
-			return fmt.Errorf("submission did not produce one stored message")
+			return errorprefix.Errorf("mx: submission did not produce one stored message")
 		}
 		mail := mails[0]
 		// Storage must succeed before SQL acceptance can commit. A later SQL
 		// failure can leave an unreferenced object for the retention sweep.
 		if err := self.storage.Put(ctx, mail.ID, mail.Headers, mail.Body); err != nil {
-			return fmt.Errorf("store submitted message: %w", err)
+			return errorprefix.Errorf("mx: store submitted message: %w", err)
 		}
 		retryAt := time.Now()
 		for _, delivery := range pendingDeliveries(deliveries) {
