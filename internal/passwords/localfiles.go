@@ -30,7 +30,7 @@ const (
 	knownKeysFilePrefix = "passwords-keys-"
 	exportFilePrefix    = "passwords-export-"
 	localFileSuffix     = ".json"
-	exportCSVSuffix     = ".csv"
+	exportCsvSuffix     = ".csv"
 )
 
 // UnlockFileName is the name of the file `teanode passwords unlock` keeps the
@@ -51,7 +51,7 @@ func KnownKeysFileName(profile string) string {
 // already made safe to use in a file name, and the format is "json" or "csv".
 func ExportFileName(stamp, format string) string {
 	if format == "csv" {
-		return exportFilePrefix + stamp + exportCSVSuffix
+		return exportFilePrefix + stamp + exportCsvSuffix
 	}
 	return exportFilePrefix + stamp + localFileSuffix
 }
@@ -62,7 +62,7 @@ func ExportFileName(stamp, format string) string {
 func IsLocalFileName(name string) bool {
 	name = strings.ToLower(name)
 	if strings.HasPrefix(name, exportFilePrefix) {
-		return strings.HasSuffix(name, localFileSuffix) || strings.HasSuffix(name, exportCSVSuffix)
+		return strings.HasSuffix(name, localFileSuffix) || strings.HasSuffix(name, exportCsvSuffix)
 	}
 	return strings.HasSuffix(name, localFileSuffix) &&
 		(strings.HasPrefix(name, unlockFilePrefix) || strings.HasPrefix(name, knownKeysFilePrefix))
@@ -98,7 +98,7 @@ func HasExportHeader(head []byte) bool {
 		return exportItemKindPattern.MatchString(text) ||
 			(exportVersionPattern.MatchString(text) && exportTimePattern.MatchString(text))
 	}
-	return hasPasswordsCSVHeader(text)
+	return hasPasswordsCsvHeader(text)
 }
 
 // exportHeadText is the start of a file as text. A file a shell wrote as
@@ -119,9 +119,9 @@ func exportHeadText(head []byte) string {
 	return string(head)
 }
 
-// hasPasswordsCSVHeader says the first line of the text is the header row of a
+// hasPasswordsCsvHeader says the first line of the text is the header row of a
 // CSV file that `import csv` reads.
-func hasPasswordsCSVHeader(text string) bool {
+func hasPasswordsCsvHeader(text string) bool {
 	line, _, _ := strings.Cut(text, "\n")
 	header, err := csv.NewReader(strings.NewReader(strings.TrimRight(line, "\r"))).Read()
 	if err != nil {

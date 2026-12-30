@@ -4,7 +4,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { graphql } from '../api'
 import { Loading, Tag, formatBytes } from './common'
 import { isSendKey } from './composerKeys'
-import { ArrowUpIcon, CheckIcon, CloseIcon, DocumentIcon, MicrophoneIcon, PaperclipIcon, PictureIcon } from './icons'
+import { ArrowUpIcon, CheckIcon, CloseIcon, DocumentIcon, MicrophoneIcon, PaperclipIcon, PictureIcon, StopIcon } from './icons'
 import { fileTypeLabelOf } from './feedMediaLayout'
 import { FilePreviewLink } from './filePreview'
 import { ConfirmDialog, FormDialog } from './dialog'
@@ -55,6 +55,7 @@ export interface HerdrSession {
   paneName: string
   codingAgentKind: string
   codingSessionId: string
+  currentTurnId?: string
   herdrSessionState: HerdrSessionState
   herdrAgentStatus: string
   paneTitle: string
@@ -151,7 +152,7 @@ export interface HerdrSubagentsRead {
 
 // The fields of a session, the same as the command line's
 // client.HerdrSessionFields.
-const SESSION_FIELDS = `computer paneId paneName codingAgentKind codingSessionId herdrSessionState herdrAgentStatus paneTitle workingDirectory transcriptPath isWatched suggestedText workspaceId workspaceLabel workspaceNumber tabId tabLabel tabNumber isTabFocused
+const SESSION_FIELDS = `computer paneId paneName codingAgentKind codingSessionId currentTurnId herdrSessionState herdrAgentStatus paneTitle workingDirectory transcriptPath isWatched suggestedText workspaceId workspaceLabel workspaceNumber tabId tabLabel tabNumber isTabFocused
   question { questionFingerprint herdrQuestionKind questionText isMultipleChoice isFromTranscript options { optionNumber optionLabel optionDescription herdrOptionKind } }`
 
 // The Files view asks for filesystem dates independently of ordinary turns.
@@ -207,6 +208,12 @@ export const HERDR_DOCUMENTS = {
   }`,
   FocusAgentHerdrSession: `mutation ($computer: String, $paneId: String!) {
     FocusAgentHerdrSession(computer: $computer, paneId: $paneId) { ${SESSION_FIELDS} }
+  }`,
+  InterruptAgentHerdrSession: `mutation ($computer: String, $paneId: String!, $expectedTurnId: String) {
+    InterruptAgentHerdrSession(computer: $computer, paneId: $paneId, expectedTurnId: $expectedTurnId) { ${SESSION_FIELDS} }
+  }`,
+  PressAgentHerdrKeys: `mutation ($computer: String, $paneId: String!, $keyNames: [String!]!, $shouldKeepColor: Boolean) {
+    PressAgentHerdrKeys(computer: $computer, paneId: $paneId, keyNames: $keyNames, shouldKeepColor: $shouldKeepColor) { herdrSession { ${SESSION_FIELDS} } screenText }
   }`,
   CloseAgentHerdrSession: `mutation ($computer: String, $paneId: String!) {
     CloseAgentHerdrSession(computer: $computer, paneId: $paneId) { ${SESSION_FIELDS} }
@@ -709,6 +716,7 @@ export function HerdrSendForm({
   const filePicker = useRef<HTMLInputElement>(null)
   const box = useRef<HTMLTextAreaElement>(null)
   const [isSending, setSending] = useState(false)
+  const [isInterrupting, setInterrupting] = useState(false)
   // Anything but a session that asks, which is answered first.
   const isSendable = session.herdrSessionState !== 'asking'
   const isSendReady = text.trim() !== '' || pending.length > 0
@@ -766,6 +774,22 @@ export function HerdrSendForm({
       toast.failure(caught, t('herdr.sendFailed'))
     } finally {
       setSending(false)
+    }
+  }
+
+  const interrupt = async () => {
+    setInterrupting(true)
+    try {
+      const response = await graphql<{ InterruptAgentHerdrSession: HerdrSession }>(
+        HERDR_DOCUMENTS.InterruptAgentHerdrSession,
+        { computer: session.computer, paneId: session.paneId, expectedTurnId: session.currentTurnId },
+      )
+      forgetHerdrSessions()
+      onSent(response.InterruptAgentHerdrSession)
+    } catch (caught) {
+      toast.failure(caught, t('herdr.interruptFailed'))
+    } finally {
+      setInterrupting(false)
     }
   }
 
@@ -884,6 +908,15 @@ export function HerdrSendForm({
             onClick={dictation.toggle}
           />
         )}
+        {session.herdrSessionState === 'working' ? (
+          <IconButton
+            className="agent-send herdr-interrupt"
+            label={t('herdr.interrupt')}
+            icon={isInterrupting ? <span className="agent-spinner" aria-hidden="true" /> : <StopIcon />}
+            disabled={isInterrupting}
+            onClick={() => void interrupt()}
+          />
+        ) : null}
         <IconButton
           type="submit"
           className="agent-send"
@@ -1175,7 +1208,7 @@ export function HerdrSessionsCard() {
                 {data.sessions.map((session) => (
                   <tr key={`${session.computer}/${session.paneId}`}>
                     <td>
-                      <Link to={codingPagePath(session)} title={session.paneId}>
+                      <Link to={codingPagePath(session)} state={{ hasSessionOrigin: true }} title={session.paneId}>
                         {paneNameOf(session)}
                       </Link>
                     </td>
@@ -1200,7 +1233,7 @@ export function HerdrSessionsCard() {
           onOpened={(session) => {
             setOpening(false)
             void reload(true)
-            navigate(codingPagePath(session))
+            navigate(codingPagePath(session), { state: { hasSessionOrigin: true } })
           }}
           onClose={() => setOpening(false)}
         />

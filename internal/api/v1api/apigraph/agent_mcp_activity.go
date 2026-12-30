@@ -8,6 +8,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // What a program did over MCP, filed where the person reads what their agent
@@ -95,7 +96,7 @@ func keptOf(arguments json.RawMessage, answer string, failure error, isSecret bo
 func mcpTranscript(caller, name string, arguments json.RawMessage, answer string, failure error) (string, []*models.AgentMessage) {
 	outcome := answer
 	if failure != nil {
-		outcome = "It failed: " + failure.Error()
+		outcome = "It failed: " + errorprefix.ForPerson(failure)
 	}
 	outcome = cutForRecord(outcome)
 

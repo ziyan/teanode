@@ -152,10 +152,10 @@ func readRecordVersion(raw json.RawMessage) (int, error) {
 	return int(version), nil
 }
 
-// readGranteeID reads one id of a grantee. It returns "" when the key is
+// readGranteeId reads one id of a grantee. It returns "" when the key is
 // missing. A key that is there must be a non-empty JSON string, so null beside
 // the other id is refused as it is in the dashboard and on the iPhone.
-func readGranteeID(raw json.RawMessage) (string, error) {
+func readGranteeId(raw json.RawMessage) (string, error) {
 	if raw == nil {
 		return "", nil
 	}
@@ -185,16 +185,16 @@ func (self *PasswordGrantee) UnmarshalJSON(data []byte) error {
 	if (raw.UserID == nil) == (raw.CircleID == nil) {
 		return errors.New("passwords: a grantee needs exactly one of userId and circleId")
 	}
-	userID, err := readGranteeID(raw.UserID)
+	userId, err := readGranteeId(raw.UserID)
 	if err != nil {
 		return err
 	}
-	circleID, err := readGranteeID(raw.CircleID)
+	circleId, err := readGranteeId(raw.CircleID)
 	if err != nil {
 		return err
 	}
-	self.UserID = userID
-	self.CircleID = circleID
+	self.UserID = userId
+	self.CircleID = circleId
 	return nil
 }
 
@@ -258,11 +258,11 @@ func AccessWithAgentUse(access *PasswordAccess, isUsableByAgent bool) *PasswordA
 // ParseAccessOfFields reads the access record out of an item's fields JSON, of
 // any kind. It returns nil when the fields carry none, and an error when they
 // carry one of the wrong shape.
-func ParseAccessOfFields(fieldsJSON []byte) (*PasswordAccess, error) {
+func ParseAccessOfFields(fieldsJson []byte) (*PasswordAccess, error) {
 	var parsed struct {
 		Access *PasswordAccess `json:"access"`
 	}
-	if err := json.Unmarshal(fieldsJSON, &parsed); err != nil {
+	if err := json.Unmarshal(fieldsJson, &parsed); err != nil {
 		return nil, fmt.Errorf("passwords: read the access record: %w", err)
 	}
 	return parsed.Access, nil
@@ -374,13 +374,13 @@ func SignAccess(accountKey []byte, itemId string, itemKind ItemKind, access *Pas
 // signed (see SignAccess) in place of the one it had. Every other key is kept as
 // it was, including keys this code does not know, though the order of keys may
 // change.
-func WithSignedAccess(accountKey []byte, itemId string, itemKind ItemKind, fieldsJSON []byte, access *PasswordAccess, highestVersionSeen int) ([]byte, error) {
+func WithSignedAccess(accountKey []byte, itemId string, itemKind ItemKind, fieldsJson []byte, access *PasswordAccess, highestVersionSeen int) ([]byte, error) {
 	signed, err := SignAccess(accountKey, itemId, itemKind, access, highestVersionSeen)
 	if err != nil {
 		return nil, err
 	}
 	var fields map[string]json.RawMessage
-	if err := json.Unmarshal(fieldsJSON, &fields); err != nil || fields == nil {
+	if err := json.Unmarshal(fieldsJson, &fields); err != nil || fields == nil {
 		return nil, errors.New("passwords: the fields are not a JSON object")
 	}
 	encoded, err := json.Marshal(signed)
@@ -417,8 +417,8 @@ func CheckAccess(accountKey []byte, itemId string, itemKind ItemKind, access *Pa
 // error when the fields carry a record of the wrong shape; a device treats
 // either as a record that reaches nobody. The server cannot call this: it has
 // no account key.
-func VerifyAccess(accountKey []byte, itemId string, itemKind ItemKind, fieldsJSON []byte) (*PasswordAccess, error) {
-	access, err := ParseAccessOfFields(fieldsJSON)
+func VerifyAccess(accountKey []byte, itemId string, itemKind ItemKind, fieldsJson []byte) (*PasswordAccess, error) {
+	access, err := ParseAccessOfFields(fieldsJson)
 	if err != nil {
 		return nil, err
 	}

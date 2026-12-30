@@ -14,6 +14,7 @@ import (
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/search"
 	"github.com/ziyan/teanode/internal/util/deferutil"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // A person's card: who somebody is to the caller, and everything of theirs
@@ -431,7 +432,7 @@ func readPersonCardSection[Section any](ctx context.Context, timeout time.Durati
 	go func() {
 		defer func() {
 			if recovered := recover(); recovered != nil {
-				answered <- outcome{err: fmt.Errorf("it panicked: %v", recovered)}
+				answered <- outcome{err: errorprefix.Errorf("apigraph: it panicked: %v", recovered)}
 			}
 		}()
 		section, err := read(sectionContext)
@@ -447,7 +448,7 @@ func readPersonCardSection[Section any](ctx context.Context, timeout time.Durati
 			return found.section, found.err
 		default:
 		}
-		return nil, fmt.Errorf("it did not answer in time: %w", sectionContext.Err())
+		return nil, errorprefix.Errorf("apigraph: it did not answer in time: %w", sectionContext.Err())
 	}
 }
 

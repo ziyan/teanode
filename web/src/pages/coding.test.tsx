@@ -62,6 +62,7 @@ const sessions: HerdrSession[] = [
     computer: 'laptop',
     paneId: 'w1:p1',
     herdrSessionState: 'working',
+    currentTurnId: 'mixing',
     workspaceId: 'w1',
     workspaceLabel: 'website',
     workspaceNumber: 1,
@@ -163,6 +164,8 @@ beforeEach(() => {
         return { FocusAgentHerdrSession: { ...target, isTabFocused: true } }
       case HERDR_DOCUMENTS.OpenAgentHerdrSession:
         return { OpenAgentHerdrSession: { ...target, paneId: 'w1:p9', tabLabel: 'scratch' } }
+      case HERDR_DOCUMENTS.InterruptAgentHerdrSession:
+        return { InterruptAgentHerdrSession: { ...target, herdrSessionState: 'idle', currentTurnId: '' } }
       case HERDR_DOCUMENTS.CloseAgentHerdrSession:
         return { CloseAgentHerdrSession: target }
       default:
@@ -496,6 +499,17 @@ it('asks before closing a tab, then closes it', async () => {
   )
   // Its sibling is shown next.
   await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('?computer=laptop&pane=w1%3Ap1'))
+})
+
+it('stops only the turn displayed on the session', async () => {
+  renderAt('/coding/sessions?computer=laptop&pane=w1%3Ap1')
+  await screen.findByText('hello w1:p1')
+  fireEvent.click(screen.getByRole('button', { name: 'Stop this session' }))
+  await waitFor(() => expect(execute).toHaveBeenCalledWith(HERDR_DOCUMENTS.InterruptAgentHerdrSession, {
+    computer: 'laptop',
+    paneId: 'w1:p1',
+    expectedTurnId: 'mixing',
+  }))
 })
 
 it('does not close a session that is working', async () => {

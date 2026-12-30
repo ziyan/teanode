@@ -11,6 +11,7 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 func calendarProposalFixture(test *testing.T) (db.Database, *graph, *api.Principal, SaveCalendarEventArguments) {
@@ -54,7 +55,7 @@ func TestCalendarProposalAcceptanceAndReceiptAreAtomic(test *testing.T) {
 			if failurePoint == "receipt" {
 				dbtest.Exec(test, database, `ALTER TABLE calendar_request ADD CONSTRAINT refuse_proposal_receipt CHECK (request_id <> 'proposal-request')`)
 			}
-			parentError := errors.New("parent rollback")
+			parentError := errorprefix.New("apigraph: parent rollback")
 			err := database.TransactionContext(test.Context(), func(transaction db.Transaction) error {
 				ctx := api.ContextWithTransaction(api.ContextWithPrincipal(test.Context(), principal), transaction)
 				event, err := resolver.SaveCalendarEvent(ctx, arguments)

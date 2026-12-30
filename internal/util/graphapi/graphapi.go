@@ -124,7 +124,7 @@ var (
 	timeType      = reflect.TypeOf(time.Time{})
 	contextType   = reflect.TypeOf((*context.Context)(nil)).Elem()
 	byteSliceType = reflect.TypeOf([]byte{})
-	rawJSONType   = reflect.TypeOf(json.RawMessage{})
+	rawJsonType   = reflect.TypeOf(json.RawMessage{})
 )
 
 var Void = graphql.NewScalar(graphql.ScalarConfig{
@@ -535,7 +535,7 @@ func (self *graphApi) translateOutputType(modelType reflect.Type) graphql.Type {
 	if modelType.Kind() == reflect.Interface {
 		nullable = true
 	}
-	if modelType == rawJSONType {
+	if modelType == rawJsonType {
 		// Always nullable: a nil json.RawMessage is a field with no value,
 		// which is what null is. An audit event's "before" is nil on a
 		// create and its "after" is nil on a delete.
@@ -604,7 +604,7 @@ func (self *graphApi) translateInputType(modelType reflect.Type, defaultNullable
 	if modelType.Kind() == reflect.Interface {
 		nullable = true
 	}
-	if modelType == rawJSONType {
+	if modelType == rawJsonType {
 		return JSON
 	}
 	if modelType == byteSliceType {
@@ -675,7 +675,7 @@ func (self *graphApi) coerceInputValue(raw interface{}, modelType reflect.Type) 
 		value.Elem().Set(self.coerceInputValue(raw, modelType.Elem()))
 		return value
 	}
-	if modelType == rawJSONType || modelType == byteSliceType {
+	if modelType == rawJsonType || modelType == byteSliceType {
 		return reflect.ValueOf(raw).Convert(modelType)
 	}
 	if modelType.Kind() == reflect.Slice {

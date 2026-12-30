@@ -28,6 +28,16 @@ type CodingTeamOperation interface {
 	UpdateCodingProject(agentId, projectId string, modify func(*models.CodingProject) error) (*models.CodingProject, error)
 	DeleteCodingProject(agentId, projectId string) error
 
+	// CreateCodingProjectSample keeps how a project stands, and forgets what is
+	// older than a project may be looked back at.
+	CreateCodingProjectSample(sample *models.CodingProjectSample) error
+	// ListCodingProjectSamples is a project's samples since a moment, the
+	// oldest first.
+	ListCodingProjectSamples(projectId string, since time.Time) ([]*models.CodingProjectSample, error)
+	// GetCodingProjectSampleAt is how a project stood at a moment: the last
+	// sample until then or else the first after it, nil when there is none.
+	GetCodingProjectSampleAt(projectId string, at time.Time) (*models.CodingProjectSample, error)
+
 	// CreateCodingQuestion keeps a question under the project's next number.
 	CreateCodingQuestion(question *models.CodingQuestion) (*models.CodingQuestion, error)
 	GetCodingQuestion(agentId, questionId string) (*models.CodingQuestion, error)
@@ -56,8 +66,7 @@ type CodingTeamOperation interface {
 	// it was taken away meanwhile.
 	UpdateCodingWatch(agentId, watchId string, modify func(*models.CodingWatch) error) (*models.CodingWatch, error)
 	DeleteCodingWatch(agentId, watchId string) error
-	// ListLedCodingProjects is every project, of any agent, that has a lead.
-	ListLedCodingProjects() ([]*models.CodingProject, error)
+	ListCodingProjectOwners() ([]CodingProjectOwner, error)
 	// ListCodingWatches is the agent's watches, or with agentId empty every
 	// one there is, the oldest first.
 	ListCodingWatches(agentId string) ([]*models.CodingWatch, error)
@@ -101,6 +110,13 @@ type codingProjectModel struct {
 	IsAskingBeforeSudoOrForcePush bool           `gorm:"column:is_asking_before_sudo_or_force_push"`
 	FactRows                      []byte         `gorm:"column:fact_rows;type:jsonb"`
 	FactsPublishedAt              *time.Time     `gorm:"column:facts_published_at"`
+	ProgressFraction              *float64       `gorm:"column:progress_fraction"`
+	HeadlineText                  string         `gorm:"column:headline_text"`
+	ProjectSteps                  []byte         `gorm:"column:project_steps;type:jsonb"`
+	NextText                      string         `gorm:"column:next_text"`
+	PictureAttachmentID           string         `gorm:"column:picture_attachment_id"`
+	UploadingPictureAttachmentID  string         `gorm:"column:uploading_picture_attachment_id"`
+	ReportedAt                    *time.Time     `gorm:"column:reported_at"`
 	LastLookedAt                  *time.Time     `gorm:"column:last_looked_at"`
 	CreatedAt                     time.Time      `gorm:"column:created_at"`
 	ModifiedAt                    time.Time      `gorm:"column:modified_at"`
@@ -135,6 +151,13 @@ func (self *codingProjectModel) toModel() *models.CodingProject {
 		IsAskingBeforeSudoOrForcePush: self.IsAskingBeforeSudoOrForcePush,
 		FactRows:                      factRowsOf(self.FactRows),
 		FactsPublishedAt:              inLocal(self.FactsPublishedAt),
+		ProgressFraction:              self.ProgressFraction,
+		HeadlineText:                  self.HeadlineText,
+		ProjectSteps:                  projectStepsOf(self.ProjectSteps),
+		NextText:                      self.NextText,
+		PictureAttachmentID:           self.PictureAttachmentID,
+		UploadingPictureAttachmentID:  self.UploadingPictureAttachmentID,
+		ReportedAt:                    inLocal(self.ReportedAt),
 		LastLookedAt:                  inLocal(self.LastLookedAt),
 		CreatedAt:                     self.CreatedAt.In(time.Local),
 		ModifiedAt:                    self.ModifiedAt.In(time.Local),
@@ -168,6 +191,13 @@ func codingProjectModelOf(value *models.CodingProject) *codingProjectModel {
 		IsAskingBeforeSudoOrForcePush: value.IsAskingBeforeSudoOrForcePush,
 		FactRows:                      factRowsJson(value.FactRows),
 		FactsPublishedAt:              value.FactsPublishedAt,
+		ProgressFraction:              value.ProgressFraction,
+		HeadlineText:                  value.HeadlineText,
+		ProjectSteps:                  projectStepsJSON(value.ProjectSteps),
+		NextText:                      value.NextText,
+		PictureAttachmentID:           value.PictureAttachmentID,
+		UploadingPictureAttachmentID:  value.UploadingPictureAttachmentID,
+		ReportedAt:                    value.ReportedAt,
 		LastLookedAt:                  value.LastLookedAt,
 		CreatedAt:                     value.CreatedAt,
 		ModifiedAt:                    value.ModifiedAt,
@@ -386,6 +416,20 @@ func factRowsJson(rows []models.FeedFactRow) []byte {
 	return encoded
 }
 
+func projectStepsOf(stored []byte) []models.CodingProjectStep {
+	steps := []models.CodingProjectStep{}
+	_ = json.Unmarshal(stored, &steps)
+	return steps
+}
+
+func projectStepsJSON(steps []models.CodingProjectStep) []byte {
+	if len(steps) == 0 {
+		return []byte("[]")
+	}
+	encoded, _ := json.Marshal(steps)
+	return encoded
+}
+
 // validCodingProject refuses a project no page could show.
 func validCodingProject(project *models.CodingProject) error {
 	refuse := func(format string, arguments ...any) error {
@@ -433,12 +477,18 @@ func (self *transaction) ListCodingProjectsToTend() ([]*models.CodingProject, er
 	return codingRows(found, (*codingProjectModel).toModel), nil
 }
 
-func (self *transaction) ListLedCodingProjects() ([]*models.CodingProject, error) {
-	var found []codingProjectModel
-	if err := self.tx.Where(`"lead_pane_id" <> ''`).Order(`"id" ASC`).Find(&found).Error; err != nil {
-		return nil, err
-	}
-	return codingRows(found, (*codingProjectModel).toModel), nil
+// CodingProjectOwner is an agent whose projects are sampled, and whether a
+// lead needs to hear about changes between samples.
+type CodingProjectOwner struct {
+	AgentID string
+	HasLead bool
+}
+
+func (self *transaction) ListCodingProjectOwners() ([]CodingProjectOwner, error) {
+	var owners []CodingProjectOwner
+	err := self.tx.Model(&codingProjectModel{}).Select(`"agent_id", BOOL_OR("lead_pane_id" <> '') AS "has_lead"`).
+		Group("agent_id").Order("agent_id").Scan(&owners).Error
+	return owners, err
 }
 
 // codingRows is rows as the models the rest of the program uses.
@@ -826,4 +876,56 @@ func (self *transaction) ListCodingProgress(agentId string) ([]*models.CodingPro
 		return nil, err
 	}
 	return codingRows(found, (*codingProgressModel).toModel), nil
+}
+
+// codingProjectSampleKept is how long the samples of a project are kept: a
+// little longer than a project page looks back.
+const codingProjectSampleKept = 8 * 24 * time.Hour
+
+type codingProjectSampleModel struct {
+	ID                  string    `gorm:"column:id;primaryKey"`
+	ProjectID           string    `gorm:"column:project_id"`
+	SampledAt           time.Time `gorm:"column:sampled_at"`
+	SessionCount        int       `gorm:"column:session_count"`
+	WorkingSessionCount int       `gorm:"column:working_session_count"`
+	ProgressFraction    *float64  `gorm:"column:progress_fraction"`
+}
+
+func (codingProjectSampleModel) TableName() string { return "coding_project_sample" }
+
+func (self *codingProjectSampleModel) toModel() *models.CodingProjectSample {
+	return &models.CodingProjectSample{ID: self.ID, ProjectID: self.ProjectID, SampledAt: self.SampledAt.In(time.Local), SessionCount: self.SessionCount,
+		WorkingSessionCount: self.WorkingSessionCount, ProgressFraction: self.ProgressFraction}
+}
+
+func (self *transaction) CreateCodingProjectSample(sample *models.CodingProjectSample) error {
+	if err := self.tx.Where(`"project_id" = ? AND "sampled_at" < ?`, sample.ProjectID, sample.SampledAt.Add(-codingProjectSampleKept)).Delete(&codingProjectSampleModel{}).Error; err != nil {
+		return err
+	}
+	return self.tx.Create(&codingProjectSampleModel{ID: security.NewULID(), ProjectID: sample.ProjectID, SampledAt: sample.SampledAt, SessionCount: sample.SessionCount,
+		WorkingSessionCount: sample.WorkingSessionCount, ProgressFraction: sample.ProgressFraction}).Error
+}
+
+func (self *transaction) ListCodingProjectSamples(projectId string, since time.Time) ([]*models.CodingProjectSample, error) {
+	var found []codingProjectSampleModel
+	if err := self.tx.Where(`"project_id" = ? AND "sampled_at" >= ?`, projectId, since).Order(`"sampled_at" ASC, "id" ASC`).Find(&found).Error; err != nil {
+		return nil, err
+	}
+	return codingRows(found, (*codingProjectSampleModel).toModel), nil
+}
+
+func (self *transaction) GetCodingProjectSampleAt(projectId string, at time.Time) (*models.CodingProjectSample, error) {
+	for _, each := range []struct{ condition, order string }{
+		{`"project_id" = ? AND "sampled_at" <= ?`, `"sampled_at" DESC, "id" DESC`},
+		{`"project_id" = ? AND "sampled_at" > ?`, `"sampled_at" ASC, "id" ASC`},
+	} {
+		var found []codingProjectSampleModel
+		if err := self.tx.Where(each.condition, projectId, at).Order(each.order).Limit(1).Find(&found).Error; err != nil {
+			return nil, err
+		}
+		if len(found) > 0 {
+			return found[0].toModel(), nil
+		}
+	}
+	return nil, nil
 }

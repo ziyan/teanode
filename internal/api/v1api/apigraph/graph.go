@@ -44,7 +44,7 @@ const maximumSignedInRequestSize = 12 << 20
 // transactions in one request.
 const maximumAnonymousRootFieldCount = 8
 
-// readableAsJSON refuses a request that is not declared as JSON, when the
+// readableAsJson refuses a request that is not declared as JSON, when the
 // thing authorizing it is a cookie.
 //
 // A form on another site can post to this address with the person's cookie
@@ -70,7 +70,7 @@ func readableAsJson(request *http.Request) error {
 	}
 	kind, _, err := mime.ParseMediaType(request.Header.Get("Content-Type"))
 	if err != nil || !strings.EqualFold(kind, "application/json") {
-		return fmt.Errorf("this address takes application/json")
+		return errorprefix.Errorf("apigraph: this address takes application/json")
 	}
 	return nil
 }
@@ -87,7 +87,7 @@ func (self *graph) graphView(response http.ResponseWriter, request *http.Request
 	}
 	request.Body = http.MaxBytesReader(response, request.Body, bodyLimit)
 	if err := json.NewDecoder(request.Body).Decode(&data); err != nil {
-		http.Error(response, fmt.Sprintf("failed to decode request: %s", err), http.StatusBadRequest)
+		http.Error(response, fmt.Sprintf("failed to decode request: %s", errorprefix.ForPerson(err)), http.StatusBadRequest)
 		return
 	}
 
@@ -154,7 +154,7 @@ func (self *graph) graphView(response http.ResponseWriter, request *http.Request
 	// one request.
 	if err == nil && username == "" && countRootFields(prepared.AST, operation) > maximumAnonymousRootFieldCount {
 		writeGraphResult(response, &graphql.Result{Errors: gqlerrors.FormatErrors(
-			fmt.Errorf("sign in to ask for more than %d things in one request", maximumAnonymousRootFieldCount))}, nil)
+			errorprefix.Errorf("apigraph: sign in to ask for more than %d things in one request", maximumAnonymousRootFieldCount))}, nil)
 		return
 	}
 	if err == nil && (operation.Operation == "query" || hasOnlyTransactionFreeMutations(operation)) {
@@ -183,7 +183,7 @@ func (self *graph) graphView(response http.ResponseWriter, request *http.Request
 		return nil
 	}); err != nil {
 		log.Errorf("failed to execute request: %s", err)
-		http.Error(response, fmt.Sprintf("failed to execute request: %s", err), http.StatusInternalServerError)
+		http.Error(response, fmt.Sprintf("failed to execute request: %s", errorprefix.ForPerson(err)), http.StatusInternalServerError)
 		return
 	}
 	writeGraphResult(response, result, afterResponse)
@@ -221,7 +221,7 @@ func personGraphErrors(result *graphql.Result) {
 		if located, isLocated := original.(*gqlerrors.Error); isLocated {
 			original = located.OriginalError
 		}
-		if original != nil && formatted.Message == original.Error() {
+		if original != nil && formatted.Message == original.Error() { // error-text-audit: compare raw text before stripping its prefix.
 			formatted.Message = errorprefix.ForPerson(original)
 		}
 	}

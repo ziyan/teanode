@@ -57,13 +57,13 @@ type relayComponent struct {
 	registrationsOverall *ratelimit.Registry
 	notificationsOverall *ratelimit.Registry
 
-	// buildAPNs makes the client that reaches Apple; a test points it at a
+	// buildApns makes the client that reaches Apple; a test points it at a
 	// server of its own.
-	buildAPNs func(keyID, teamID, topic, keyPEM string) (*push.APNs, error)
+	buildApns func(keyId, teamId, topic, keyPem string) (*push.APNs, error)
 
-	// buildFCM makes the client that reaches Firebase from the service
+	// buildFcm makes the client that reaches Firebase from the service
 	// account's JSON; a test points it at a server of its own.
-	buildFCM func(serviceAccountJSON string) (*push.FCM, error)
+	buildFcm func(serviceAccountJson string) (*push.FCM, error)
 
 	mutex sync.Mutex
 	// relay is built from the configuration it was built for, and rebuilt
@@ -82,8 +82,8 @@ func New(configuration config.Store) (web.Component, error) {
 		notificationsByPhone:   ratelimit.NewRegistry(60.0/60, 120, 500000, 10*time.Minute),
 		registrationsOverall:   ratelimit.NewRegistry(20, 200, 1, 10*time.Minute),
 		notificationsOverall:   ratelimit.NewRegistry(200, 2000, 1, 10*time.Minute),
-		buildAPNs:              push.NewAPNs,
-		buildFCM:               push.NewFCM,
+		buildApns:              push.NewAPNs,
+		buildFcm:               push.NewFCM,
 	}, nil
 }
 
@@ -112,14 +112,14 @@ func (self *relayComponent) currentRelay() (*push.Relay, error) {
 	var apns *push.APNs
 	if settings.HasAPNSKey() {
 		var err error
-		if apns, err = self.buildAPNs(settings.APNSKeyID, settings.APNSTeamID, settings.ResolvedTopic(), settings.APNSKey); err != nil {
+		if apns, err = self.buildApns(settings.APNSKeyID, settings.APNSTeamID, settings.ResolvedTopic(), settings.APNSKey); err != nil {
 			return nil, err
 		}
 	}
 	var fcm *push.FCM
 	if settings.HasFCMServiceAccount() {
 		var err error
-		if fcm, err = self.buildFCM(settings.FCMServiceAccount); err != nil {
+		if fcm, err = self.buildFcm(settings.FCMServiceAccount); err != nil {
 			return nil, err
 		}
 	}
@@ -154,7 +154,7 @@ func (self *relayComponent) registerView(response http.ResponseWriter, request *
 		writeError(response, http.StatusBadRequest, push.ErrorCodeRefused, err.Error())
 		return
 	}
-	writeJSON(response, http.StatusOK, &push.RegisterResponse{PushRegistration: sealed})
+	writeJson(response, http.StatusOK, &push.RegisterResponse{PushRegistration: sealed})
 }
 
 func (self *relayComponent) deliverView(response http.ResponseWriter, request *http.Request) {
@@ -187,7 +187,7 @@ func (self *relayComponent) deliverView(response http.ResponseWriter, request *h
 	}
 	switch {
 	case err == nil:
-		writeJSON(response, http.StatusOK, struct{}{})
+		writeJson(response, http.StatusOK, struct{}{})
 	case errors.Is(err, push.ErrGone):
 		writeError(response, http.StatusGone, push.ErrorCodeGone, "the phone is no longer registered for notifications; it registers again when the app next starts")
 	case errors.Is(err, push.ErrTooLarge):
@@ -223,7 +223,7 @@ func (self *relayComponent) relayOrRefuse(response http.ResponseWriter) (*push.R
 	return relay, true
 }
 
-func writeJSON(response http.ResponseWriter, status int, value any) {
+func writeJson(response http.ResponseWriter, status int, value any) {
 	response.Header().Set("Content-Type", "application/json; charset=utf-8")
 	response.Header().Set("Cache-Control", "no-store")
 	response.WriteHeader(status)
@@ -233,5 +233,5 @@ func writeJSON(response http.ResponseWriter, status int, value any) {
 }
 
 func writeError(response http.ResponseWriter, status int, errorCode, errorMessage string) {
-	writeJSON(response, status, &push.ErrorResponse{ErrorCode: errorCode, ErrorMessage: errorMessage})
+	writeJson(response, status, &push.ErrorResponse{ErrorCode: errorCode, ErrorMessage: errorMessage})
 }

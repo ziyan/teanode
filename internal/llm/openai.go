@@ -14,11 +14,11 @@ import (
 	"github.com/ziyan/teanode/internal/util/deferutil"
 )
 
-// openAI speaks the chat completion API. It is what OpenAI serves and what
+// openAi speaks the chat completion API. It is what OpenAI serves and what
 // Ollama, vLLM, llama.cpp, OpenRouter, xAI and Mistral serve too, which is
 // why an operator running a local model configures a provider of this
 // kind and points it at their own base URL.
-type openAI struct {
+type openAi struct {
 	baseUrl string
 	apiKey  string
 	client  *http.Client
@@ -43,18 +43,18 @@ type openAI struct {
 // OpenAIDefaultBaseURL is the API root of an openai provider that names none.
 const OpenAIDefaultBaseURL = "https://api.openai.com/v1"
 
-func newOpenAI(baseUrl, apiKey string, client *http.Client) *openAI {
+func newOpenAi(baseUrl, apiKey string, client *http.Client) *openAi {
 	if baseUrl == "" {
 		baseUrl = OpenAIDefaultBaseURL
 	}
-	made := &openAI{baseUrl: strings.TrimRight(baseUrl, "/"), apiKey: apiKey, client: client}
+	made := &openAi{baseUrl: strings.TrimRight(baseUrl, "/"), apiKey: apiKey, client: client}
 	made.speaksResponses = made.official()
 	return made
 }
 
-func (self *openAI) Kind() string { return "openai" }
+func (self *openAi) Kind() string { return "openai" }
 
-func (self *openAI) headers() map[string]string {
+func (self *openAi) headers() map[string]string {
 	headers := map[string]string{}
 	if self.apiKey != "" {
 		headers["Authorization"] = "Bearer " + self.apiKey
@@ -66,19 +66,19 @@ func (self *openAI) headers() map[string]string {
 // server. The two differ in one request field: OpenAI's newer models
 // reject max_tokens and want max_completion_tokens, and older compatible
 // servers know only max_tokens.
-func (self *openAI) official() bool {
+func (self *openAi) official() bool {
 	return strings.HasPrefix(self.baseUrl, "https://api.openai.com")
 }
 
-type openAIMessage struct {
+type openAiMessage struct {
 	Role       string           `json:"role"`
 	Content    any              `json:"content"`
-	ToolCalls  []openAIToolCall `json:"tool_calls,omitempty"`
+	ToolCalls  []openAiToolCall `json:"tool_calls,omitempty"`
 	ToolCallID string           `json:"tool_call_id,omitempty"`
 	Name       string           `json:"name,omitempty"`
 }
 
-type openAIToolCall struct {
+type openAiToolCall struct {
 	ID       string `json:"id"`
 	Type     string `json:"type"`
 	Function struct {
@@ -87,9 +87,9 @@ type openAIToolCall struct {
 	} `json:"function"`
 }
 
-type openAIRequest struct {
+type openAiRequest struct {
 	Model               string          `json:"model"`
-	Messages            []openAIMessage `json:"messages"`
+	Messages            []openAiMessage `json:"messages"`
 	Tools               []any           `json:"tools,omitempty"`
 	ToolChoice          string          `json:"tool_choice,omitempty"`
 	MaxTokens           int             `json:"max_tokens,omitempty"`
@@ -119,7 +119,7 @@ func noReasoningRefused(err error) bool {
 	return err != nil && strings.Contains(err.Error(), "does not support 'none'")
 }
 
-func (self *openAI) refusesReasoning(model string) bool {
+func (self *openAi) refusesReasoning(model string) bool {
 	self.mutex.Lock()
 	defer self.mutex.Unlock()
 	return self.noReasoning[model]
@@ -131,13 +131,13 @@ func systemRefused(err error) bool {
 	return err != nil && strings.Contains(err.Error(), "System message must be at the beginning")
 }
 
-func (self *openAI) wantsSystemFirst(model string) bool {
+func (self *openAi) wantsSystemFirst(model string) bool {
 	self.mutex.Lock()
 	defer self.mutex.Unlock()
 	return self.systemFirst[model]
 }
 
-func (self *openAI) rememberSystemFirst(model string) {
+func (self *openAi) rememberSystemFirst(model string) {
 	self.mutex.Lock()
 	defer self.mutex.Unlock()
 	if self.systemFirst == nil {
@@ -169,7 +169,7 @@ func systemsMerged(request *ChatRequest) *ChatRequest {
 	return &merged
 }
 
-func (self *openAI) rememberMustReason(model string) {
+func (self *openAi) rememberMustReason(model string) {
 	self.mutex.Lock()
 	defer self.mutex.Unlock()
 	if self.mustReason == nil {
@@ -178,13 +178,13 @@ func (self *openAI) rememberMustReason(model string) {
 	self.mustReason[model] = true
 }
 
-func (self *openAI) isMustReason(model string) bool {
+func (self *openAi) isMustReason(model string) bool {
 	self.mutex.Lock()
 	defer self.mutex.Unlock()
 	return self.mustReason[model]
 }
 
-func (self *openAI) rememberRefusal(model string) {
+func (self *openAi) rememberRefusal(model string) {
 	self.mutex.Lock()
 	defer self.mutex.Unlock()
 	if self.noReasoning == nil {
@@ -193,10 +193,10 @@ func (self *openAI) rememberRefusal(model string) {
 	self.noReasoning[model] = true
 }
 
-func (self *openAI) encode(request *ChatRequest, stream bool) *openAIRequest {
-	body := &openAIRequest{Model: request.Model, Temperature: request.Temperature, ToolChoice: request.ToolChoice}
+func (self *openAi) encode(request *ChatRequest, stream bool) *openAiRequest {
+	body := &openAiRequest{Model: request.Model, Temperature: request.Temperature, ToolChoice: request.ToolChoice}
 	for _, message := range request.Messages {
-		encoded := openAIMessage{Role: string(message.Role), ToolCallID: message.ToolCallID, Name: message.Name}
+		encoded := openAiMessage{Role: string(message.Role), ToolCallID: message.ToolCallID, Name: message.Name}
 		if len(message.Parts) > 0 {
 			var parts []any
 			for _, part := range message.Parts {
@@ -217,7 +217,7 @@ func (self *openAI) encode(request *ChatRequest, stream bool) *openAIRequest {
 			encoded.Content = message.Content
 		}
 		for _, call := range message.ToolCalls {
-			var toolCall openAIToolCall
+			var toolCall openAiToolCall
 			toolCall.ID = call.ID
 			toolCall.Type = "function"
 			toolCall.Function.Name = call.Name
@@ -262,7 +262,7 @@ func (self *openAI) encode(request *ChatRequest, stream bool) *openAIRequest {
 	return body
 }
 
-type openAIUsage struct {
+type openAiUsage struct {
 	PromptTokens        int `json:"prompt_tokens"`
 	CompletionTokens    int `json:"completion_tokens"`
 	PromptTokensDetails *struct {
@@ -270,7 +270,7 @@ type openAIUsage struct {
 	} `json:"prompt_tokens_details"`
 }
 
-func (self *openAIUsage) usage() Usage {
+func (self *openAiUsage) usage() Usage {
 	usage := Usage{PromptTokens: self.PromptTokens, CompletionTokens: self.CompletionTokens}
 	if self.PromptTokensDetails != nil {
 		// OpenAI counts cached tokens inside prompt_tokens; keep the
@@ -281,17 +281,17 @@ func (self *openAIUsage) usage() Usage {
 	return usage
 }
 
-type openAIResponse struct {
+type openAiResponse struct {
 	ID      string `json:"id"`
 	Model   string `json:"model"`
 	Choices []struct {
-		Message      openAIMessage `json:"message"`
+		Message      openAiMessage `json:"message"`
 		FinishReason string        `json:"finish_reason"`
 	} `json:"choices"`
-	Usage *openAIUsage `json:"usage"`
+	Usage *openAiUsage `json:"usage"`
 }
 
-func (self *openAI) Chat(ctx context.Context, request *ChatRequest) (*ChatResponse, error) {
+func (self *openAi) Chat(ctx context.Context, request *ChatRequest) (*ChatResponse, error) {
 	if self.reasonsThroughResponses(request) {
 		events, err := self.responses(ctx, request)
 		if err != nil {
@@ -307,7 +307,7 @@ func (self *openAI) Chat(ctx context.Context, request *ChatRequest) (*ChatRespon
 		}
 		return nil, errors.New("llm: the model answered nothing")
 	}
-	var response openAIResponse
+	var response openAiResponse
 	if self.wantsSystemFirst(request.Model) {
 		request = systemsMerged(request)
 	}
@@ -315,11 +315,11 @@ func (self *openAI) Chat(ctx context.Context, request *ChatRequest) (*ChatRespon
 	if len(body.Tools) > 0 && self.refusesReasoning(request.Model) {
 		body.ReasoningEffort = "none"
 	}
-	err := doJSON(ctx, self.client, http.MethodPost, self.baseUrl+"/chat/completions", self.headers(), body, &response)
+	err := doJson(ctx, self.client, http.MethodPost, self.baseUrl+"/chat/completions", self.headers(), body, &response)
 	if err != nil && len(body.Tools) > 0 && body.ReasoningEffort == "" && reasoningRefused(err) {
 		self.rememberRefusal(request.Model)
 		body.ReasoningEffort = "none"
-		err = doJSON(ctx, self.client, http.MethodPost, self.baseUrl+"/chat/completions", self.headers(), body, &response)
+		err = doJson(ctx, self.client, http.MethodPost, self.baseUrl+"/chat/completions", self.headers(), body, &response)
 	}
 	if len(body.Tools) > 0 && self.speaksResponses && noReasoningRefused(err) {
 		self.rememberMustReason(request.Model)
@@ -331,7 +331,7 @@ func (self *openAI) Chat(ctx context.Context, request *ChatRequest) (*ChatRespon
 		if len(body.Tools) > 0 && self.refusesReasoning(request.Model) {
 			body.ReasoningEffort = "none"
 		}
-		err = doJSON(ctx, self.client, http.MethodPost, self.baseUrl+"/chat/completions", self.headers(), body, &response)
+		err = doJson(ctx, self.client, http.MethodPost, self.baseUrl+"/chat/completions", self.headers(), body, &response)
 	}
 	if err != nil {
 		return nil, err
@@ -376,7 +376,7 @@ func normalizeFinish(reason string) string {
 	return reason
 }
 
-type openAIChunk struct {
+type openAiChunk struct {
 	// Error is what a gateway sends inside a 200 stream when the model
 	// fails midway: no choices, and a stream that must not end as "stop".
 	Error *struct {
@@ -402,10 +402,10 @@ type openAIChunk struct {
 		} `json:"delta"`
 		FinishReason string `json:"finish_reason"`
 	} `json:"choices"`
-	Usage *openAIUsage `json:"usage"`
+	Usage *openAiUsage `json:"usage"`
 }
 
-func (self *openAI) ChatStream(ctx context.Context, request *ChatRequest) (<-chan StreamEvent, error) {
+func (self *openAi) ChatStream(ctx context.Context, request *ChatRequest) (<-chan StreamEvent, error) {
 	if self.reasonsThroughResponses(request) {
 		return self.responses(ctx, request)
 	}
@@ -451,7 +451,7 @@ func (self *openAI) ChatStream(ctx context.Context, request *ChatRequest) (<-cha
 			if data == "[DONE]" {
 				return false
 			}
-			var chunk openAIChunk
+			var chunk openAiChunk
 			if err := json.Unmarshal([]byte(data), &chunk); err != nil {
 				log.Debugf("skipping a chunk that is not JSON: %s", err)
 				return true
@@ -548,7 +548,7 @@ func (self *openAI) ChatStream(ctx context.Context, request *ChatRequest) (<-cha
 	return events, nil
 }
 
-func (self *openAI) ListModels(ctx context.Context) ([]ModelInformation, error) {
+func (self *openAi) ListModels(ctx context.Context) ([]ModelInformation, error) {
 	var response struct {
 		Data []struct {
 			ID      string `json:"id"`
@@ -559,7 +559,7 @@ func (self *openAI) ListModels(ctx context.Context) ([]ModelInformation, error) 
 			ContextWindow int `json:"context_window"`
 		} `json:"data"`
 	}
-	if err := doJSON(ctx, self.client, http.MethodGet, self.baseUrl+"/models", self.headers(), nil, &response); err != nil {
+	if err := doJson(ctx, self.client, http.MethodGet, self.baseUrl+"/models", self.headers(), nil, &response); err != nil {
 		return nil, err
 	}
 	models := make([]ModelInformation, 0, len(response.Data))
@@ -574,19 +574,19 @@ func (self *openAI) ListModels(ctx context.Context) ([]ModelInformation, error) 
 	return models, nil
 }
 
-func (self *openAI) Embed(ctx context.Context, request EmbedRequest) ([][]float32, Usage, error) {
+func (self *openAi) Embed(ctx context.Context, request EmbedRequest) ([][]float32, Usage, error) {
 	var response struct {
 		Data []struct {
 			Index     int       `json:"index"`
 			Embedding []float32 `json:"embedding"`
 		} `json:"data"`
-		Usage *openAIUsage `json:"usage"`
+		Usage *openAiUsage `json:"usage"`
 	}
 	body := map[string]any{"model": request.Model, "input": request.Inputs}
 	if request.Dimensions > 0 {
 		body["dimensions"] = request.Dimensions
 	}
-	if err := doJSON(ctx, self.client, http.MethodPost, self.baseUrl+"/embeddings", self.headers(), body, &response); err != nil {
+	if err := doJson(ctx, self.client, http.MethodPost, self.baseUrl+"/embeddings", self.headers(), body, &response); err != nil {
 		return nil, Usage{}, err
 	}
 	vectors := make([][]float32, len(request.Inputs))
@@ -609,7 +609,7 @@ func (self *openAI) Embed(ctx context.Context, request EmbedRequest) ([][]float3
 // and the agent answered from the first thing a search turned up. The
 // Responses endpoint takes both. A model that refuses "none" as well goes
 // there with tools even when no reasoning was asked for.
-func (self *openAI) reasonsThroughResponses(request *ChatRequest) bool {
+func (self *openAi) reasonsThroughResponses(request *ChatRequest) bool {
 	if !self.speaksResponses {
 		return false
 	}
@@ -618,7 +618,7 @@ func (self *openAI) reasonsThroughResponses(request *ChatRequest) bool {
 
 // responses sends a request to the Responses endpoint, in the same shape
 // the ChatGPT sign-in speaks, and reads the answer as it streams.
-func (self *openAI) responses(ctx context.Context, request *ChatRequest) (<-chan StreamEvent, error) {
+func (self *openAi) responses(ctx context.Context, request *ChatRequest) (<-chan StreamEvent, error) {
 	if request.ReasoningEffort == "" {
 		// Here only for a model that will not take tools without reasoning:
 		// the least it takes, as close as it allows to the none asked for.

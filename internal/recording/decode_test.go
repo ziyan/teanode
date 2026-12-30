@@ -31,7 +31,7 @@ func syntheticWave(test *testing.T, durationMS int64) []byte {
 		sampleValue := int16(math.Sin(float64(sampleIndex)*2*math.Pi*440/float64(AudioSampleRateHz)) * 8000)
 		binary.LittleEndian.PutUint16(pcmBytes[sampleIndex*audioSampleBytes:], uint16(sampleValue))
 	}
-	waveBytes, err := waveFromPCM(pcmBytes)
+	waveBytes, err := waveFromPcm(pcmBytes)
 	if err != nil {
 		test.Fatal(err)
 	}
@@ -185,13 +185,13 @@ func TestAudioDecodeCancellationStopsAReader(test *testing.T) {
 }
 
 func TestWaveEncodingRejectsOversizedOrIncompletePCM(test *testing.T) {
-	if _, err := waveFromPCM(make([]byte, maximumAudioChunkPcmBytes+2)); err == nil {
+	if _, err := waveFromPcm(make([]byte, maximumAudioChunkPcmBytes+2)); err == nil {
 		test.Fatal("oversized PCM reached WAV size arithmetic")
 	}
-	if _, err := waveFromPCM([]byte{1}); err == nil {
+	if _, err := waveFromPcm([]byte{1}); err == nil {
 		test.Fatal("incomplete PCM sample reached encoding")
 	}
-	waveBytes, err := waveFromPCM([]byte{1, 2})
+	waveBytes, err := waveFromPcm([]byte{1, 2})
 	if err != nil || len(waveBytes) != 46 || binary.LittleEndian.Uint32(waveBytes[4:8]) != 38 || binary.LittleEndian.Uint32(waveBytes[40:44]) != 2 {
 		test.Fatal("valid WAV size/header changed", err)
 	}

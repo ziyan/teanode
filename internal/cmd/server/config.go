@@ -144,11 +144,11 @@ func runConfigEnv(ctx context.Context, command *cli.Command) error {
 	// Only when the operator did not bring their own connection string: if
 	// they did, they said what the password is, and a second one here would
 	// be a line in the file that means nothing.
-	databaseURL := command.String("database-url")
+	databaseUrl := command.String("database-url")
 	postgresPassword := ""
 	if !command.IsSet("database-url") {
 		postgresPassword = security.GenerateRandomString(32, security.AlphaNumeric)
-		databaseURL = strings.Replace(databaseURL, "postgres://teanode:teanode@", "postgres://teanode:"+postgresPassword+"@", 1)
+		databaseUrl = strings.Replace(databaseUrl, "postgres://teanode:teanode@", "postgres://teanode:"+postgresPassword+"@", 1)
 	}
 
 	content := fmt.Sprintf(`# TeaNode.
@@ -222,7 +222,7 @@ func runConfigEnv(ctx context.Context, command *cli.Command) error {
 # is TEANODE_DATABASE_URL, TEANODE_INSTANCE_ID if you set one, and anything
 # the compose file reads for a service other than the server.
 `,
-		bootstrap.Prefix, databaseURL, postgresLine(postgresPassword),
+		bootstrap.Prefix, databaseUrl, postgresLine(postgresPassword),
 		bootstrap.Prefix,
 		bootstrap.Prefix, hostname,
 		bootstrap.Prefix, domain,

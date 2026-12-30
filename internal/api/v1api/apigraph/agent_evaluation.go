@@ -10,6 +10,7 @@ import (
 	"github.com/ziyan/teanode/internal/api"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // AgentEvaluationQuery reads the caller's memory check.
@@ -128,7 +129,7 @@ func (self *graph) UpdateAgentEvaluationQuestion(ctx context.Context, arguments 
 		return nil, api.ErrNotFound
 	}
 	if err != nil {
-		return nil, fmt.Errorf("%w: %s", api.ErrInvalidArguments, err)
+		return nil, fmt.Errorf("%w: %s", api.ErrInvalidArguments, errorprefix.ForPerson(err))
 	}
 	return updated, nil
 }
@@ -159,7 +160,7 @@ func (self *graph) ImportAgentEvaluationQuestions(ctx context.Context, arguments
 			QuestionText: imported.QuestionText, ExpectedAnswer: imported.ExpectedAnswer, OutdatedAnswer: imported.OutdatedAnswer,
 			QuestionState: models.EvaluationQuestionConfirmed, SourceFactIDs: []string{}, AnsweredAt: &now,
 		}); err != nil {
-			return 0, fmt.Errorf("%w: %q: %s", api.ErrInvalidArguments, imported.QuestionText, err)
+			return 0, fmt.Errorf("%w: %q: %s", api.ErrInvalidArguments, imported.QuestionText, errorprefix.ForPerson(err))
 		}
 		known[key] = true
 		addedCount++

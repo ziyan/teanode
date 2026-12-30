@@ -1,5 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="coding_interrupt">停止本轮操作</string>
+    <string name="coding_key_esc">Esc</string>
+    <string name="coding_key_tab">Tab</string>
+    <string name="coding_key_shift_tab">Shift+Tab</string>
+    <string name="coding_key_up">上</string>
+    <string name="coding_key_down">下</string>
+    <string name="coding_key_left">左</string>
+    <string name="coding_key_right">右</string>
+    <string name="coding_key_enter">回车</string>
+    <string name="coding_key_backspace">退格</string>
+    <string name="coding_key_ctrl_c">Ctrl+C</string>
+    <string name="coding_key_more">更多按键</string>
+    <string name="coding_key_idle_warning">再次按 Ctrl+C 将结束编程助手。</string>
+    <string name="coding_key_ctrl">Ctrl</string>
+    <string name="coding_key_alt">Alt</string>
+    <string name="coding_key_shift">Shift</string>
+    <string name="coding_key_character">一个字符</string>
+    <string name="coding_key_special">功能键或空格</string>
+    <string name="coding_key_press">按键</string>
+    <string name="coding_key_cancel">取消</string>
     <string name="coding_title">编程</string>
     <string name="coding_empty_title">没有编程会话</string>
     <string name="coding_empty_description">点击加号打开一个，或在电脑的 herdr 中启动 Claude Code 或 Codex。</string>

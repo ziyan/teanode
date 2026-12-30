@@ -71,7 +71,7 @@ func (self *oauth) exchangeCode(response http.ResponseWriter, request *http.Requ
 	code := request.PostForm.Get("code")
 	verifier := request.PostForm.Get("code_verifier")
 	clientId := clientIdOf(request)
-	redirectURI := request.PostForm.Get("redirect_uri")
+	redirectUri := request.PostForm.Get("redirect_uri")
 
 	// The approval is an identifier and a secret, joined. The identifier
 	// finds the row and the secret proves this is the program it was issued
@@ -104,7 +104,7 @@ func (self *oauth) exchangeCode(response http.ResponseWriter, request *http.Requ
 	// approval always recorded one, and RFC 6749 requires it back whenever
 	// it did: leaving it out would otherwise skip the one check tying the
 	// approval to the place it was sent.
-	if authorization.ClientID != clientId || authorization.RedirectURI != redirectURI {
+	if authorization.ClientID != clientId || authorization.RedirectURI != redirectUri {
 		writeOAuthError(response, http.StatusBadRequest, "invalid_grant",
 			"that authorization was issued to a different program, or for a different address")
 		return

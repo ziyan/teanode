@@ -13,6 +13,7 @@ import (
 	"github.com/ziyan/teanode/internal/agent"
 	"github.com/ziyan/teanode/internal/computer"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // The computer relay: `teanode computer` attaches the person's own computer
@@ -166,7 +167,7 @@ func (self *graph) computerView(response http.ResponseWriter, request *http.Requ
 			}
 			found, err = self.agentOfPerson(username)
 			if err != nil {
-				refuse(err.Error())
+				refuse(errorprefix.ForPerson(err))
 				return
 			}
 			name = message.Name

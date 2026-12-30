@@ -4,19 +4,21 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/ziyan/teanode/internal/config"
 	"io"
 	"mime"
 	"net/http"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/gorilla/mux"
 
 	"github.com/ziyan/teanode/internal/agent"
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
+	photopicture "github.com/ziyan/teanode/internal/picture"
 )
 
 // A program sending the person a file for their main chat uploads its bytes
@@ -44,7 +46,8 @@ func (self *graph) agentAttachmentUploadView(response http.ResponseWriter, reque
 		return
 	}
 	isForFeed := attachment.MessageID == models.AttachmentMessageUploadFeed
-	if attachment.MessageID != models.AttachmentMessageUpload && !isForFeed {
+	isForCodingProject := attachment.MessageID == models.AttachmentMessageUploadCodingProject
+	if !models.IsAttachmentWaitingForUpload(attachment.MessageID) {
 		writeJson(response, http.StatusConflict, map[string]string{"error": "the file was uploaded already"})
 		return
 	}
@@ -71,6 +74,14 @@ func (self *graph) agentAttachmentUploadView(response http.ResponseWriter, reque
 		declared = request.Header.Get("Content-Type")
 	}
 	contentType := contentTypeOf(attachment.Name, declared, content)
+	if isForCodingProject {
+		// A report gives only a filename. Verify the bytes before replacing the previous picture.
+		contentType = http.DetectContentType(content)
+		if _, err := photopicture.Decode(content); err != nil || !isShownPicture(contentType) {
+			writeJson(response, http.StatusUnsupportedMediaType, map[string]string{"error": "the picture of a project is a PNG, JPEG, WebP or GIF"})
+			return
+		}
+	}
 	ctx := request.Context()
 	// The bytes go before the row says they are there: a row that says so
 	// without them is a file nobody can open.
@@ -82,6 +93,9 @@ func (self *graph) agentAttachmentUploadView(response http.ResponseWriter, reque
 	var isFinished bool
 	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
 		isFinished, err = tx.FinishAgentAttachmentUpload(attachment.ID, contentType, int64(len(content)))
+		if err == nil && isFinished && isForCodingProject {
+			err = agent.FinishCodingProjectPicture(tx, attachment.AgentID, attachment.ID)
+		}
 		return err
 	}); err != nil {
 		writeJson(response, http.StatusInternalServerError, map[string]string{"error": "the file could not be stored"})
@@ -89,6 +103,12 @@ func (self *graph) agentAttachmentUploadView(response http.ResponseWriter, reque
 	}
 	if !isFinished {
 		writeJson(response, http.StatusConflict, map[string]string{"error": "the file was uploaded already"})
+		return
+	}
+	if isForCodingProject {
+		writeJson(response, http.StatusOK, map[string]any{
+			"attachmentId": attachment.ID, "name": attachment.Name, "contentType": contentType, "size": len(content), "sentTo": "the coding project",
+		})
 		return
 	}
 	if isForFeed {
@@ -165,18 +185,37 @@ func (self *graph) SendAgentFileToFeed(ctx context.Context, arguments SendAgentF
 // sendAgentFile makes the waiting upload for a caller each resolver has
 // already authorized as the agent's person.
 func (self *graph) sendAgentFile(ctx context.Context, found *models.Agent, arguments SendAgentFileArguments, isForFeed bool) (*AgentFileUpload, error) {
+	waiting := &models.AgentAttachment{MessageID: models.AttachmentMessageUpload, Name: arguments.Name, ContentType: arguments.ContentType}
+	if isForFeed {
+		waiting.MessageID, waiting.Caption, waiting.SentBy = models.AttachmentMessageUploadFeed, strings.TrimSpace(arguments.Caption), SendAgentFileToMainChatSentBy
+	}
+	upload, err := self.makeAgentUpload(ctx, found, waiting)
+	if err != nil {
+		return nil, err
+	}
+	if !isForFeed {
+		if err := self.agentWorker().SendFileToMainChat(ctx, found.ID, upload.AttachmentID, arguments.Caption, SendAgentFileToMainChatSentBy); err != nil {
+			return nil, err
+		}
+	}
+	return upload, nil
+}
+
+// makeAgentUpload keeps a file that waits for its bytes, and says where they
+// go.
+func (self *graph) makeAgentUpload(ctx context.Context, found *models.Agent, waiting *models.AgentAttachment) (*AgentFileUpload, error) {
 	worker := self.agentWorker()
 	if worker == nil {
 		return nil, agent.ErrUnavailable
 	}
-	name := strings.TrimSpace(arguments.Name)
+	name := strings.TrimSpace(waiting.Name)
 	if at := strings.LastIndexAny(name, `/\`); at >= 0 {
 		name = name[at+1:]
 	}
 	if name == "" || name == "." || name == ".." {
 		return nil, fmt.Errorf("%w: the file's name is needed", api.ErrInvalidArguments)
 	}
-	contentType := strings.TrimSpace(arguments.ContentType)
+	contentType := strings.TrimSpace(waiting.ContentType)
 	if contentType == "" {
 		contentType = mime.TypeByExtension(strings.ToLower(filepath.Ext(name)))
 	}
@@ -187,12 +226,9 @@ func (self *graph) sendAgentFile(ctx context.Context, found *models.Agent, argum
 	if request := api.ContextRequest(ctx); request != nil {
 		origin = self.originOf(request)
 	}
+	waiting.AgentID, waiting.Name, waiting.ContentType = found.ID, name, contentType
 	var attachment *models.AgentAttachment
 	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
-		waiting := &models.AgentAttachment{AgentID: found.ID, MessageID: models.AttachmentMessageUpload, Name: name, ContentType: contentType}
-		if isForFeed {
-			waiting.MessageID, waiting.Caption, waiting.SentBy = models.AttachmentMessageUploadFeed, strings.TrimSpace(arguments.Caption), SendAgentFileToMainChatSentBy
-		}
 		attachment, err = tx.CreateAgentAttachment(waiting)
 		return err
 	}); err != nil {
@@ -202,13 +238,14 @@ func (self *graph) sendAgentFile(ctx context.Context, found *models.Agent, argum
 	if link == "" {
 		return nil, agent.ErrUnavailable
 	}
-	if !isForFeed {
-		if err := worker.SendFileToMainChat(ctx, found.ID, attachment.ID, arguments.Caption, SendAgentFileToMainChatSentBy); err != nil {
-			return nil, err
-		}
-	}
 	return &AgentFileUpload{
 		AttachmentID: attachment.ID, Name: attachment.Name, UploadURL: link,
 		MaxBytes: int64(config.MaxSentFileBytes),
 	}, nil
+}
+
+// isShownPicture says whether a file is a picture every app can draw.
+func isShownPicture(contentType string) bool {
+	mediaType, _, _ := mime.ParseMediaType(contentType)
+	return slices.Contains([]string{"image/png", "image/jpeg", "image/webp", "image/gif"}, mediaType)
 }

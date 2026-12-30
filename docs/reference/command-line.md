@@ -1027,6 +1027,8 @@ program answers every request as it comes, however many are running.
 | `teanode computer herdr watch <pane> --conversation ID` | wake that conversation when the session next finishes its turn |
 | `teanode computer herdr open [claude|codex] [directory] [--pane PANE] [--computer NAME] [--name NAME] [--skip-permissions]` | start Claude Code or Codex in a new herdr pane in that directory; both are needed unless `--pane` is given, which opens beside that pane (a new tab in its workspace, in its directory and with its coding agent unless you name others) (`--skip-permissions` starts Claude Code with `--dangerously-skip-permissions` and Codex with `--yolo`): a new tab of the workspace named after the directory, or a new workspace. One that stops at a question as it starts (whether to trust the folder) is open and asking it |
 | `teanode computer herdr focus <pane> [--computer NAME]` | bring the session's tab forward in herdr on its computer, so whoever sits there sees it |
+| `teanode computer herdr interrupt <pane> [--computer NAME]` | stop the turn the session works on, as Escape at its keyboard does. It keeps its conversation and takes a new message. Refused when it does not work |
+| `teanode computer herdr press <pane> <key>... [--computer NAME]` | press keys in the session's pane, whatever it is doing, and print the screen after them: `esc`, `enter`, `tab`, `shift+tab`, `up`, `down`, `ctrl+c`, `alt+enter`, `f1`, a single character |
 | `teanode computer herdr close <pane> [--computer NAME]` | end the session's coding agent and close its pane; refused while it works. What it said stays in its history |
 | `teanode computer herdr setup [--computer NAME] [--remove]` | put TeaNode's reporting hooks into Claude Code's settings on that computer, beside the ones there, or take them out |
 
@@ -1053,6 +1055,7 @@ one they run in, or `--session`. Every command that prints takes `--json`.
 | `teanode team cancel <id>` | take back work not typed in yet, or a session's retiring |
 | `teanode team watch [session or page of a pull request] [--stop]` | be told in this session when what you wait for happens; without an argument, of every session of the project it leads |
 | `teanode team progress <0 to 1> <status> [--session SESSION] [--clear]` | say how far the session this runs in is with its work, shown as a bar with the status under it, such as "implemented, waiting for the tests" |
+| `teanode team report [sentence] [--project P] [--progress 0..1] [--step STATE=NAME]... [--next TEXT] [--picture FILE] [--session SESSION]` | say how a whole project stands, from its lead: one sentence, how far it is, its main steps (`done`, `in_progress`, `waiting_for_person`, `not_started`), what is next and a picture. What is left out stays as it was |
 | `teanode team publish <project> [label=value]...` | show a project's own figures, which replace those shown |
 | `teanode team save [project] [...]` | make a project, or change the settings given; `--help` lists them. "Always say yes" to permission prompts can only be turned off here |
 | `teanode team order <project>...`, `teanode team delete <project>` | put the most important first; delete a project and its questions, while its sessions run on |

@@ -2,12 +2,12 @@ package apigraph
 
 import (
 	"context"
-	"fmt"
 	"strings"
 
 	"github.com/ziyan/teanode/internal/api"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // The calendar and the address book as sources.
@@ -79,7 +79,7 @@ func (self *graph) GrantAgentSource(ctx context.Context, arguments GrantAgentSou
 		return nil, err
 	}
 	if found == nil || found.IsPlaceholder() {
-		return nil, fmt.Errorf("turn the agent on before giving it anything to read")
+		return nil, errorprefix.Errorf("apigraph: turn the agent on before giving it anything to read")
 	}
 	id := strings.TrimSpace(arguments.ID)
 	switch strings.TrimSpace(arguments.Kind) {
@@ -116,7 +116,7 @@ func (self *graph) GrantAgentSource(ctx context.Context, arguments GrantAgentSou
 		}
 		log.Noticef("%s %s their agent the address book %q", operatorName(ctx), granting(arguments.Granted), book.Name)
 	default:
-		return nil, fmt.Errorf("a source is a calendar or an addressBook")
+		return nil, errorprefix.Errorf("apigraph: a source is a calendar or an addressBook")
 	}
 	return self.agentView(ctx, tx, user)
 }

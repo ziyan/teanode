@@ -14,6 +14,7 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/mailer"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 	"github.com/ziyan/teanode/internal/util/mailparse"
 	"github.com/ziyan/teanode/internal/util/templating"
 )
@@ -237,7 +238,7 @@ func (self *graph) prepareDomainSubmission(ctx context.Context, transaction db.T
 		}
 		rendered, err := mailer.Render(template, layout, parameters.Locale, parameters.Variables)
 		if err != nil {
-			return nil, nil, fmt.Errorf("%w: %s", api.ErrInvalidArguments, err)
+			return nil, nil, fmt.Errorf("%w: %s", api.ErrInvalidArguments, errorprefix.ForPerson(err))
 		}
 		if message.Subject == "" {
 			message.Subject = rendered.Subject

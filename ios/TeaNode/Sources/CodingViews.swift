@@ -139,36 +139,23 @@ struct CodingComputer: Identifiable {
     var workingCount: Int { sessions.filter(\.isWorking).count }
 }
 
-/// CodingSectionView is which of its two views the Coding section shows.
-enum CodingSectionView: String, CaseIterable, Identifiable {
-    case team, sessions
-
-    var id: String { rawValue }
-
-    var title: String {
-        switch self {
-        case .team: String(localized: "Projects")
-        case .sessions: String(localized: "All sessions")
-        }
-    }
-}
-
 /// CodingScreen is the Coding section: the person's projects with what waits
-/// on them, or the coding sessions on their computers, by computer and
-/// workspace, each opening to read and type into.
+/// on them. Every session is a page under the projects.
 struct CodingScreen: View {
     let connection: Connection
     @Environment(AppModel.self) private var app
     @Environment(\.scenePhase) private var scenePhase
     @State private var model: CodingModel
     @State private var teamModel: CodingTeamModel
-    @AppStorage("codingSectionView") private var shownView = CodingSectionView.team
     @State private var path = NavigationPath()
     @State private var sheet: CodingTeamSheet?
     @State private var isOpening = false
     @State private var tool: CodingTool?
     @State private var doneText: String?
     @State private var problemText: String?
+    #if DEBUG
+        @State private var hasOpenedProjectReturnDemo = false
+    #endif
 
     init(connection: Connection) {
         self.connection = connection
@@ -178,7 +165,9 @@ struct CodingScreen: View {
 
     var body: some View {
         NavigationStack(path: $path) {
-            shownList
+            CodingTeamList(model: teamModel, onOpenProject: { path.append(CodingTeamRoute.project($0)) },
+                onOpenSession: { path.append(CodingTarget(computer: $0.computerName, paneId: $0.paneId)) },
+                sheet: $sheet, doneText: $doneText, problemText: $problemText)
                 .navigationTitle("Coding")
                 .navigationDestination(for: CodingTarget.self) { target in
                     CodingSessionView(model: model, initialId: target.id, doneText: $doneText, problemText: $problemText)
@@ -188,28 +177,45 @@ struct CodingScreen: View {
                     ToolbarItem(placement: .topBarTrailing) {
                         codingMenu
                     }
-                    ToolbarItem(placement: .topBarTrailing) {
+                    if model.list?.computerNames.isEmpty == false {
+                        ToolbarItem(placement: .topBarTrailing) {
                         Button {
                             isOpening = true
                         } label: {
                             Label("Open a session", systemImage: "plus")
                         }
-                        .disabled(model.list?.computerNames.isEmpty ?? true)
+                        }
                     }
                 }
                 .navigationDestination(for: CodingTeamRoute.self) { route in
                     CodingTeamDestination(route: route, model: teamModel, sheet: $sheet, doneText: $doneText, problemText: $problemText)
                 }
+                .navigationDestination(for: CodingSessionsRoute.self) { _ in
+                    sessionList
+                        .navigationTitle("All sessions")
+                }
                 // Read while this list is what is on screen, and not while a
                 // screen is open over it, which reads what it shows itself.
-                .task(id: "\(path.isEmpty)-\(scenePhase == .active)-\(shownView)") {
+                .task(id: "\(path.isEmpty)-\(scenePhase == .active)") {
                     guard path.isEmpty, scenePhase == .active else { return }
                     while !Task.isCancelled {
-                        if shownView == .team { await teamModel.load() }
-                        // Opening a session needs the computers in either view.
-                        if shownView == .sessions || model.list?.computerNames.isEmpty != false { await model.load() }
+                        if !teamModel.isWritingAnswer {
+                            await teamModel.load()
+                            for teamProject in teamModel.team?.projects ?? [] {
+                                guard !Task.isCancelled, scenePhase == .active, path.isEmpty else { return }
+                                await teamModel.readAheadProject(id: teamProject.id)
+                            }
+                            #if DEBUG
+                                if DemoServer.isRequested, DemoServer.screen == "coding-project-cached",
+                                   teamModel.projectReads["garden"] != nil {
+                                    path.append(CodingTeamRoute.project("garden"))
+                                    return
+                                }
+                            #endif
+                        }
+                        if model.list?.computerNames.isEmpty != false { await model.load() }
                         if model.list?.computerNames.isEmpty == false { app.noteCodingComputers() }
-                        do { try await Task.sleep(for: .seconds(shownView == .team ? 5 : 10)) } catch { return }
+                        do { try await Task.sleep(for: .seconds(5)) } catch { return }
                     }
                 }
                 // A pressed notification of a session's question opens it here, on
@@ -260,11 +266,15 @@ struct CodingScreen: View {
                     // (`-TeaNodeScreen coding-session-working`), its agents, or its files.
                     .task {
                         guard DemoServer.isRequested, path.isEmpty else { return }
-                        shownView = DemoServer.screen == "coding" ? .sessions : .team
+                        if DemoServer.screen == "coding-project-return" {
+                            guard !hasOpenedProjectReturnDemo else { return }
+                            hasOpenedProjectReturnDemo = true
+                        }
+                        if DemoServer.screen == "coding-all-sessions" { path.append(CodingSessionsRoute.all) }
                         if let route = CodingTeamRoute.demo(DemoServer.screen) { path.append(route) }
                         if DemoServer.screen == "coding-session" {
                             path.append(CodingTarget(computer: "laptop", paneId: "p2"))
-                        } else if ["coding-session-working", "coding-session-agents", "coding-session-files"].contains(DemoServer.screen ?? "") {
+                        } else if ["coding-session-working", "coding-session-agents", "coding-session-files", "coding-session-keys"].contains(DemoServer.screen ?? "") {
                             path.append(CodingTarget(computer: "laptop", paneId: "p1"))
                         } else if DemoServer.screen == "coding-session-suggested" {
                             path.append(CodingTarget(computer: "desk", paneId: "p4"))
@@ -285,21 +295,9 @@ struct CodingScreen: View {
         .toast(done: $doneText, problem: $problemText)
     }
 
-    @ViewBuilder
-    private var shownList: some View {
-        switch shownView {
-        case .team:
-            CodingTeamList(model: teamModel, shownView: $shownView, sheet: $sheet)
-        case .sessions:
-            sessionList
-        }
-    }
-
     /// Every coding session, by computer and workspace.
     private var sessionList: some View {
         List {
-            CodingViewPicker(shownView: $shownView, rowInsets: EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
-                .listRowSeparator(.hidden)
             if let list = model.list {
                 // A section for each computer, and in it each workspace's
                 // name above its tabs, laid out as the knowledge list is:
@@ -338,6 +336,12 @@ struct CodingScreen: View {
         // A workspace's name is one short line, not a 44 point row.
         .environment(\.defaultMinListRowHeight, 24)
         .refreshable { await model.load() }
+        .task {
+            while !Task.isCancelled {
+                await model.load()
+                do { try await Task.sleep(for: .seconds(10)) } catch { return }
+            }
+        }
         .overlay {
             if let list = model.list {
                 // Coding stays in the menu while the computers are away;
@@ -366,9 +370,10 @@ extension CodingScreen {
     fileprivate var codingMenu: some View {
         let computerNames = model.list?.computerNames ?? []
         return Menu {
-            if shownView == .team, let team = teamModel.team {
-                Button("Assign work", systemImage: "person.crop.circle.badge.plus") { sheet = .assign(CodingAssignStart()) }
-                    .disabled(team.sessions.isEmpty)
+            if let team = teamModel.team {
+                if !team.sessions.isEmpty {
+                    Button("Assign work", systemImage: "person.crop.circle.badge.plus") { sheet = .assign(CodingAssignStart()) }
+                }
                 Button("New project", systemImage: "folder.badge.plus") { sheet = .project(nil) }
                 if !team.projects.isEmpty {
                     Button("Edit projects", systemImage: "arrow.up.arrow.down") { sheet = .order }
@@ -417,29 +422,93 @@ extension CodingScreen {
     }
 }
 
+enum CodingSessionsRoute: Hashable { case all }
+
+struct CodingMoreKeysSheet: View {
+    let onPress: (String) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var isControl = false
+    @State private var isAlt = false
+    @State private var isShift = false
+    @State private var selectedKey = "character"
+    @State private var character = ""
+
+    private var keyName: String {
+        let base = selectedKey == "character" ? character.lowercased() : selectedKey
+        return (isControl ? "ctrl+" : "") + (isAlt ? "alt+" : "") + (isShift ? "shift+" : "") + base
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    Toggle("Ctrl", isOn: $isControl)
+                    Toggle("Alt", isOn: $isAlt)
+                    Toggle("Shift", isOn: $isShift)
+                }
+                Section {
+                    Picker("Key", selection: $selectedKey) {
+                        Text("Character").tag("character")
+                        Text("Space").tag("space")
+                        ForEach(1...12, id: \.self) { number in
+                            Text("F\(number)").tag("f\(number)")
+                        }
+                    }
+                    if selectedKey == "character" {
+                        TextField("One character", text: $character)
+                            .onChange(of: character) { _, text in character = String(text.prefix(1)) }
+                    }
+                }
+                Section {
+                    Button("Press key") {
+                        onPress(keyName)
+                        dismiss()
+                    }
+                    .disabled(selectedKey == "character" && character.isEmpty)
+                }
+            }
+            .navigationTitle("More keys")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Done") { dismiss() } } }
+        }
+    }
+}
+
 /// CodingComputerHeader heads a computer's section, as the lists head
 /// their periods: its name, and how many of its sessions ask and work.
 struct CodingComputerHeader: View {
     let computer: CodingComputer
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         // The symbol close to the name, as the knowledge rows have theirs;
         // a Label sets it in a column of its own, far from the words.
+        Group {
+            if dynamicTypeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 4) {
+                    name
+                    Text(countsText).font(.subheadline).foregroundStyle(.secondary)
+                }
+            } else {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    name
+                    Spacer(minLength: 8)
+                    Text(countsText).font(.subheadline).foregroundStyle(.secondary)
+                }
+            }
+        }
+        .textCase(nil)
+        .accessibilityElement(children: .combine)
+    }
+
+    private var name: some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
             Image(systemName: "desktopcomputer")
                 .foregroundStyle(.secondary)
             Text(verbatim: computer.name)
                 .font(.title3.weight(.semibold))
-                // A list's section header greys what is in it; the
-                // computer is the heading here, in the text's own color.
                 .foregroundStyle(Color(.label))
-            Spacer(minLength: 8)
-            Text(countsText)
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
         }
-        .textCase(nil)
-        .accessibilityElement(children: .combine)
     }
 
     private var countsText: String {
@@ -677,6 +746,10 @@ struct CodingSessionView: View {
     @State private var drafts: [String: String] = [:]
     @State private var pendingFilesBySession: [String: [PendingFile]] = [:]
     @State private var isSending = false
+    @State private var isInterrupting = false
+    @State private var keyPressTask: Task<Void, Never>?
+    @State private var isShowingMoreKeys = false
+    @State private var idleControlCCount = 0
     @State private var sentCount = 0
     @State private var isOpeningTab = false
     @State private var isConfirmingClose = false
@@ -709,6 +782,8 @@ struct CodingSessionView: View {
                 _part = State(initialValue: .agents)
             } else if DemoServer.isRequested, DemoServer.screen == "coding-session-files" {
                 _part = State(initialValue: .files)
+            } else if DemoServer.isRequested, DemoServer.screen == "coding-session-keys" {
+                _part = State(initialValue: .screen)
             }
         #endif
     }
@@ -772,6 +847,11 @@ struct CodingSessionView: View {
             }
         }
         .messagePresentations()
+        .sheet(isPresented: $isShowingMoreKeys) {
+            CodingMoreKeysSheet { keyName in
+                if let session { pressKeys([keyName], in: session) }
+            }
+        }
         .sensoryFeedback(.success, trigger: sentCount)
     }
 
@@ -1003,21 +1083,70 @@ struct CodingSessionView: View {
     }
 
     private func screen(_ session: HerdrSession) -> some View {
-        ScrollView([.vertical, .horizontal]) {
-            VStack(alignment: .leading, spacing: 12) {
-                Text(coloredScreen)
-                    .font(.caption.monospaced())
-                    .textSelection(.enabled)
-                    .fixedSize()
-                    .padding(10)
-                    .background(Color.terminalBackground, in: .rect(cornerRadius: 8))
-                questionCard(session)
+        VStack(spacing: 0) {
+            ScrollView([.vertical, .horizontal]) {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text(coloredScreen)
+                        .font(.caption.monospaced())
+                        .textSelection(.enabled)
+                        .fixedSize()
+                        .padding(10)
+                        .background(Color.terminalBackground, in: .rect(cornerRadius: 8))
+                    questionCard(session)
+                }
+                .padding()
             }
-            .padding()
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    screenKey("Esc", name: "esc", session: session)
+                    screenKey("Tab", name: "tab", session: session)
+                    screenKey("Shift+Tab", name: "shift+tab", session: session)
+                    screenKey("↑", name: "up", session: session)
+                    screenKey("↓", name: "down", session: session)
+                    screenKey("←", name: "left", session: session)
+                    screenKey("→", name: "right", session: session)
+                    screenKey("Enter", name: "enter", session: session)
+                    screenKey("Backspace", name: "backspace", session: session)
+                    screenKey("Ctrl+C", name: "ctrl+c", session: session)
+                    Button("More") { isShowingMoreKeys = true }
+                        .buttonStyle(.bordered)
+                }
+                .padding(.horizontal)
+                .padding(.vertical, 8)
+            }
+            if !session.isWorking, idleControlCCount == 1 {
+                Text("Another Ctrl+C ends this coding agent.")
+                    .font(.footnote)
+                    .foregroundStyle(.orange)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal)
+            }
         }
         .overlay {
             if !isRead {
                 ProgressView()
+            }
+        }
+    }
+
+    private func screenKey(_ title: LocalizedStringKey, name: String, session: HerdrSession) -> some View {
+        Button(title) { pressKeys([name], in: session) }
+            .buttonStyle(.bordered)
+            .accessibilityLabel(Text(title))
+    }
+
+    private func pressKeys(_ keyNames: [String], in session: HerdrSession) {
+        let previous = keyPressTask
+        keyPressTask = Task {
+            await previous?.value
+            do {
+                let response = try await connection.pressHerdrKeys(computer: session.computer, paneId: session.paneId, keyNames: keyNames)
+                model.upsert(response.herdrSession)
+                if selectedId == session.id { screenText = response.screenText }
+                if keyNames == ["ctrl+c"], !session.isWorking { idleControlCCount += 1 }
+                else { idleControlCCount = 0 }
+            } catch {
+                problemText = app.describe(error)
             }
         }
     }
@@ -1091,9 +1220,12 @@ struct CodingSessionView: View {
         return CodingComposer(
             draft: Binding(get: { drafts[sessionId] ?? "" }, set: { drafts[sessionId] = $0 }),
             pendingFiles: Binding(get: { pendingFilesBySession[sessionId] ?? [] }, set: { pendingFilesBySession[sessionId] = $0 }),
-            isSending: isSending, isDisabled: session.isAsking, connection: connection, suggestedText: session.suggestedText ?? ""
+            isSending: isSending, isDisabled: session.isAsking, isWorking: session.isWorking,
+            isInterrupting: isInterrupting, connection: connection, suggestedText: session.suggestedText ?? ""
         ) {
             Task { await send(session) }
+        } onInterrupt: {
+            Task { await interrupt(session) }
         }
         // As wide as the transcript above it, not the whole window.
         .readableWidth()
@@ -1257,6 +1389,19 @@ struct CodingSessionView: View {
             // Files added while these were sent stay for the next message.
             pendingFilesBySession[sessionId]?.removeAll { sendingIds.contains($0.id) }
             sentCount += 1
+            await refresh()
+        } catch {
+            problemText = app.describe(error)
+        }
+    }
+
+    private func interrupt(_ session: HerdrSession) async {
+        guard session.isWorking, !isInterrupting else { return }
+        isInterrupting = true
+        defer { isInterrupting = false }
+        do {
+            model.upsert(try await connection.interruptHerdrSession(
+                computer: session.computer, paneId: session.paneId, expectedTurnId: session.currentTurnId))
             await refresh()
         } catch {
             problemText = app.describe(error)
@@ -1701,10 +1846,13 @@ struct CodingComposer: View {
     @Binding var pendingFiles: [PendingFile]
     let isSending: Bool
     let isDisabled: Bool
+    let isWorking: Bool
+    let isInterrupting: Bool
     let connection: Connection
     /// What the coding agent suggests to say next; tapped, it stands in the field, to be changed or sent.
     var suggestedText = ""
     let onSend: () -> Void
+    let onInterrupt: () -> Void
     @State private var dictation = Dictation()
     /// The rate the server's voice takes; nil while it is not known to offer voice, which hides the microphone.
     @State private var dictationSampleRate: Int?
@@ -1820,6 +1968,20 @@ struct CodingComposer: View {
                         DictationButton(dictation: dictation) {
                             dictation.toggle(into: $draft, place: .coding, connection: connection, sampleRate: dictationSampleRate)
                         }
+                    }
+                    if isWorking {
+                        Button(action: onInterrupt) {
+                            Group {
+                                if isInterrupting { ProgressView().tint(.red) }
+                                else { Image(systemName: "stop.fill").foregroundStyle(.red) }
+                            }
+                            .frame(width: 36, height: 36)
+                            .background(Color.red.opacity(0.12), in: .circle)
+                            .frame(minWidth: 44, minHeight: 44)
+                        }
+                        .disabled(isInterrupting)
+                        .accessibilityLabel(isInterrupting ? Text("Stopping session…") : Text("Stop session"))
+                        .help("Stop session")
                     }
                     Button(action: onSend) {
                         Group {

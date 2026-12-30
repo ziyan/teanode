@@ -16,6 +16,7 @@ import (
 	"github.com/ziyan/teanode/internal/browser"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // The tab relay: the browser extension attaches the person's own tab here,
@@ -262,7 +263,7 @@ func (self *graph) tabView(response http.ResponseWriter, request *http.Request) 
 			var err error
 			found, err = self.agentOfPerson(username)
 			if err != nil {
-				refuse(err.Error())
+				refuse(errorprefix.ForPerson(err))
 				return
 			}
 			// Protocol 2 connects only with a tab attached.
@@ -400,11 +401,11 @@ func (self *graph) usernameOfToken(request *http.Request, token string) string {
 // be allowed to use an agent, and have one that is on.
 func (self *graph) agentOfPerson(username string) (*models.Agent, error) {
 	if username == "" || username == localUsername {
-		return nil, fmt.Errorf("sign in first")
+		return nil, errorprefix.Errorf("apigraph: sign in first")
 	}
 	user, err := self.database.GetUserByUsername(username)
 	if err != nil || user == nil || user.Disabled() {
-		return nil, fmt.Errorf("sign in first")
+		return nil, errorprefix.Errorf("apigraph: sign in first")
 	}
 	var found *models.Agent
 	if err := self.database.Transaction(func(tx db.Transaction) error {
@@ -413,12 +414,12 @@ func (self *graph) agentOfPerson(username string) (*models.Agent, error) {
 			return err
 		}
 		if !permissions.Has(models.PermissionAgentUse) {
-			return fmt.Errorf("no agent")
+			return errorprefix.Errorf("apigraph: no agent")
 		}
 		found, err = tx.GetAgentByUser(user.ID)
 		return err
 	}); err != nil || found == nil || !found.Active() {
-		return nil, fmt.Errorf("you have no agent to attach to")
+		return nil, errorprefix.Errorf("apigraph: you have no agent to attach to")
 	}
 	return found, nil
 }

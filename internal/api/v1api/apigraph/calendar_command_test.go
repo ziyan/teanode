@@ -8,6 +8,7 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 func TestCalendarMetadataPreservesAgentGrantAndCallerRollback(test *testing.T) {
@@ -29,7 +30,7 @@ func TestCalendarMetadataPreservesAgentGrantAndCallerRollback(test *testing.T) {
 		}
 	})
 	resolver := &graph{database: database}
-	interrupted := errors.New("caller rolled back")
+	interrupted := errorprefix.New("apigraph: caller rolled back")
 	if err := database.TransactionContext(test.Context(), func(transaction db.Transaction) error {
 		ctx := api.ContextWithTransaction(api.ContextWithPrincipal(test.Context(), principal), transaction)
 		updated, err := resolver.SaveCalendar(ctx, SaveCalendarArguments{ID: storedCalendar.ID, Name: "Renamed", Description: "Changed description"})

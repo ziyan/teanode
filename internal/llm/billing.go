@@ -125,11 +125,11 @@ type billingPage struct {
 }
 
 // ReadBilling reads the organization's daily costs and daily completions
-// usage from since until now. baseURL is the provider's API root (the part
+// usage from since until now. baseUrl is the provider's API root (the part
 // before /organization), and billingKey an organization admin key: project
 // and service account keys are refused by these reports.
-func ReadBilling(ctx context.Context, client *http.Client, baseURL, billingKey string, since time.Time) (*Billing, error) {
-	baseURL = strings.TrimRight(baseURL, "/")
+func ReadBilling(ctx context.Context, client *http.Client, baseUrl, billingKey string, since time.Time) (*Billing, error) {
+	baseUrl = strings.TrimRight(baseUrl, "/")
 	billing := &Billing{
 		amounts: map[int64]map[string]float64{},
 		tokens:  map[int64]map[string]billedTokenCounts{},
@@ -152,7 +152,7 @@ func ReadBilling(ctx context.Context, client *http.Client, baseURL, billingKey s
 				query.Set("page", nextPage)
 			}
 			var page billingPage
-			if err := getBillingPage(ctx, client, baseURL+report.path+"?"+query.Encode(), billingKey, &page); err != nil {
+			if err := getBillingPage(ctx, client, baseUrl+report.path+"?"+query.Encode(), billingKey, &page); err != nil {
 				return nil, err
 			}
 			billing.add(report.path == "/organization/costs", &page)
@@ -165,11 +165,11 @@ func ReadBilling(ctx context.Context, client *http.Client, baseURL, billingKey s
 	return billing, nil
 }
 
-func getBillingPage(ctx context.Context, client *http.Client, pageURL, billingKey string, page *billingPage) error {
+func getBillingPage(ctx context.Context, client *http.Client, pageUrl, billingKey string, page *billingPage) error {
 	ctx, cancel := context.WithTimeout(ctx, billingRequestTimeout)
 	defer cancel()
 	headers := map[string]string{"Authorization": "Bearer " + billingKey}
-	err := doJSON(ctx, client, http.MethodGet, pageURL, headers, nil, page)
+	err := doJson(ctx, client, http.MethodGet, pageUrl, headers, nil, page)
 	var apiErr *APIError
 	if errors.As(err, &apiErr) {
 		if apiErr.Status == http.StatusUnauthorized || apiErr.Status == http.StatusForbidden {

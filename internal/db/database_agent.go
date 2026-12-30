@@ -413,7 +413,7 @@ func agentToModel(agent *models.Agent) (*agentModel, error) {
 	return model, nil
 }
 
-// decodeJSON reads an optional JSON column; empty and "null" leave the
+// decodeJson reads an optional JSON column; empty and "null" leave the
 // target as it is.
 func decodeJson(data []byte, target any) error {
 	if len(data) == 0 || string(data) == "null" {

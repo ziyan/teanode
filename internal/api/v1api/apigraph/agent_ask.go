@@ -19,6 +19,7 @@ import (
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/travel/rebuild"
 	"github.com/ziyan/teanode/internal/util/deferutil"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // Ask: the person talking to their agent. A turn is started here, runs in
@@ -344,11 +345,11 @@ func asJsonValues(variables map[string]any) (map[string]any, error) {
 	}
 	written, err := json.Marshal(variables)
 	if err != nil {
-		return nil, fmt.Errorf("those arguments cannot be sent: %w", err)
+		return nil, errorprefix.Errorf("apigraph: those arguments cannot be sent: %w", err)
 	}
 	var asked map[string]any
 	if err := json.Unmarshal(written, &asked); err != nil {
-		return nil, fmt.Errorf("those arguments cannot be sent: %w", err)
+		return nil, errorprefix.Errorf("apigraph: those arguments cannot be sent: %w", err)
 	}
 	return asked, nil
 }
@@ -404,6 +405,7 @@ func (self *agentOperations) Execute(ctx context.Context, document string, varia
 	}
 	prepared, rejected := self.graph.prepareGraphRequest(&graphRequest{Query: document, Variables: variables})
 	if rejected != nil {
+		personGraphErrors(rejected)
 		return errors.New(rejected.Errors[0].Message)
 	}
 	ctx = api.ContextWithAuthenticatedUsername(ctx, self.user.Username)
@@ -1581,7 +1583,7 @@ func (self *graph) ReactToAgentMessage(ctx context.Context, arguments ReactToAge
 	reactionEmoji := strings.TrimSpace(arguments.Emoji)
 	if reactionEmoji != "" {
 		if err := models.ValidateReactionEmoji(reactionEmoji); err != nil {
-			return false, fmt.Errorf("%w: %s", api.ErrInvalidArguments, err)
+			return false, fmt.Errorf("%w: %s", api.ErrInvalidArguments, errorprefix.ForPerson(err))
 		}
 	}
 	tx := self.transaction(ctx)
@@ -1692,7 +1694,7 @@ func (self *graph) RegisterAgentLiveActivity(ctx context.Context, arguments Regi
 			return false, api.ErrNotFound
 		}
 		if err := run.RegisterLiveActivity(pushRegistration); err != nil {
-			return false, fmt.Errorf("%w: %s", api.ErrInvalidArguments, err)
+			return false, fmt.Errorf("%w: %s", api.ErrInvalidArguments, errorprefix.ForPerson(err))
 		}
 		return true, nil
 	}

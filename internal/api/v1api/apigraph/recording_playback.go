@@ -13,6 +13,7 @@ import (
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/recording"
 	"github.com/ziyan/teanode/internal/storage"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // RecordingPlaybackQuery reads prepared owned audio without processing it.
@@ -44,7 +45,7 @@ func (self *graph) ReadRecordingPlayback(ctx context.Context, arguments Recordin
 	}
 	files, isStreaming := self.storage.(storage.StreamFiles)
 	if !isStreaming {
-		return nil, fmt.Errorf("recording storage is unavailable")
+		return nil, errorprefix.Errorf("apigraph: recording storage is unavailable")
 	}
 	playback, err := recording.New(self.database, files).ReadPlayback(ctx, owner.ID, arguments.RecordingMediaID)
 	return recordingPlaybackPath(playback), translateError(err)
@@ -57,7 +58,7 @@ func (self *graph) PrepareRecordingPlayback(ctx context.Context, arguments Recor
 	}
 	files, isStreaming := self.storage.(storage.StreamFiles)
 	if !isStreaming {
-		return nil, fmt.Errorf("recording storage is unavailable")
+		return nil, errorprefix.Errorf("apigraph: recording storage is unavailable")
 	}
 	limits, err := self.recordingLimits()
 	if err != nil {

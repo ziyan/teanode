@@ -81,10 +81,10 @@ func Resolve(transaction db.Transaction, reader Reader, link *models.AgentRecord
 	return ResolveRecord(transaction, reader, link.RecordKind, link.RecordID, link.RecordDetail, link.PassageStartMS, link.PassageEndMS)
 }
 
-// maximumTranscriptRunIDLength is the longest transcript run identifier a
+// maximumTranscriptRunIdLength is the longest transcript run identifier a
 // link keeps. The ones the server makes are far shorter; the bound is what
 // stops a client storing, and the dashboard echoing, an arbitrary string.
-const maximumTranscriptRunIDLength = 64
+const maximumTranscriptRunIdLength = 64
 
 // ValidateTranscriptRun says whether a link to a recording may name this
 // transcript run: none, or one of that recording. Somebody else's run is
@@ -93,8 +93,8 @@ func ValidateTranscriptRun(transaction db.Transaction, userId, recordingId, tran
 	if transcriptRunId == "" {
 		return nil
 	}
-	if len(transcriptRunId) > maximumTranscriptRunIDLength {
-		return fmt.Errorf("recordlink: a transcript run identifier is at most %d characters", maximumTranscriptRunIDLength)
+	if len(transcriptRunId) > maximumTranscriptRunIdLength {
+		return fmt.Errorf("recordlink: a transcript run identifier is at most %d characters", maximumTranscriptRunIdLength)
 	}
 	run, err := transaction.GetRecordingTranscriptRun(userId, transcriptRunId)
 	if errors.Is(err, db.ErrNotFound) || (err == nil && run.RecordingID != recordingId) {

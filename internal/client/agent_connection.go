@@ -84,11 +84,11 @@ func DisconnectAgentServer(ctx context.Context, connection *Client, server strin
 }
 
 // BeginAgentServerOAuth is the address to send the person to.
-func BeginAgentServerOAuth(ctx context.Context, connection *Client, server, redirectURL string) (string, error) {
+func BeginAgentServerOAuth(ctx context.Context, connection *Client, server, redirectUrl string) (string, error) {
 	var result struct {
 		BeginAgentServerOAuth string `json:"BeginAgentServerOAuth"`
 	}
-	if err := connection.Execute(ctx, DocumentBeginAgentServerOAuth, map[string]any{"server": server, "redirectUrl": redirectURL}, &result); err != nil {
+	if err := connection.Execute(ctx, DocumentBeginAgentServerOAuth, map[string]any{"server": server, "redirectUrl": redirectUrl}, &result); err != nil {
 		return "", err
 	}
 	return result.BeginAgentServerOAuth, nil

@@ -22,7 +22,7 @@ const maximumTranscriptionAudioBytes = 25000000
 const maximumTranscriptionResponseBytes = 32 << 20
 
 // TranscriptionCapabilities advertises only models whose file-transcription contract is documented.
-func (self *openAI) TranscriptionCapabilities(model string) TranscriptionCapabilities {
+func (self *openAi) TranscriptionCapabilities(model string) TranscriptionCapabilities {
 	capabilities := TranscriptionCapabilities{MaximumAudioBytes: maximumTranscriptionAudioBytes}
 	switch model {
 	case "gpt-4o-transcribe-diarize":
@@ -40,7 +40,7 @@ func (self *openAI) TranscriptionCapabilities(model string) TranscriptionCapabil
 	return capabilities
 }
 
-func (self *openAI) Transcribe(ctx context.Context, request *TranscriptionRequest) (*TranscriptionResponse, error) {
+func (self *openAi) Transcribe(ctx context.Context, request *TranscriptionRequest) (*TranscriptionResponse, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}

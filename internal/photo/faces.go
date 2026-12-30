@@ -65,7 +65,7 @@ func FaceRecognitionUnavailableMessage(configuration *config.Configuration) stri
 		return "Finding faces in photos is switched off on this server."
 	}
 	if _, err := faces.NewReader(); err != nil {
-		return err.Error()
+		return errorprefix.ForPerson(err)
 	}
 	return ""
 }

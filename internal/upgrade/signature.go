@@ -18,7 +18,7 @@ import (
 const signatureAsset = checksumsAsset + ".sig"
 
 //go:embed keys/teanode-releases-ed25519-public.pem
-var releaseKeyPEM []byte
+var releaseKeyPem []byte
 
 // signedText is what a release's signature covers: the checksums, and which
 // version they are of, so that an older release cannot be passed off as a newer.
@@ -30,7 +30,7 @@ func signedText(version string, checksums []byte) []byte {
 func (self *manager) verifySignature(version string, checksums, signature []byte) error {
 	key := self.releaseKey
 	if key == nil {
-		builtin, err := signingkey.Parse(releaseKeyPEM)
+		builtin, err := signingkey.Parse(releaseKeyPem)
 		if err != nil {
 			return fmt.Errorf("upgrade: the built-in key: %w", err)
 		}

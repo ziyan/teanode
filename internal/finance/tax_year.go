@@ -513,17 +513,17 @@ func newTaxYearIdentities() *taxYearIdentities {
 	return &taxYearIdentities{employeeDigitsByName: map[string]string{}, employerDigitsByName: map[string]string{}}
 }
 
-func (self *taxYearIdentities) learn(employeeName, employeeTaxIDMask, employerName, employerTaxID string) {
-	if digits := lastFourDigits(employeeTaxIDMask); digits != "" {
+func (self *taxYearIdentities) learn(employeeName, employeeTaxIdMask, employerName, employerTaxId string) {
+	if digits := lastFourDigits(employeeTaxIdMask); digits != "" {
 		self.employeeDigitsByName[taxYearNameKey(employeeName, false)] = digits
 	}
-	if digits := lastFourDigits(employerTaxID); digits != "" {
+	if digits := lastFourDigits(employerTaxId); digits != "" {
 		self.employerDigitsByName[taxYearNameKey(employerName, true)] = digits
 	}
 }
 
-func (self *taxYearIdentities) employeeKey(name, taxIDMask string) string {
-	if digits := lastFourDigits(taxIDMask); digits != "" {
+func (self *taxYearIdentities) employeeKey(name, taxIdMask string) string {
+	if digits := lastFourDigits(taxIdMask); digits != "" {
 		return "number:" + digits
 	}
 	if digits := self.employeeDigitsByName[taxYearNameKey(name, false)]; digits != "" {
@@ -532,8 +532,8 @@ func (self *taxYearIdentities) employeeKey(name, taxIDMask string) string {
 	return "name:" + taxYearNameKey(name, false)
 }
 
-func (self *taxYearIdentities) employerKey(name, taxID string) string {
-	if digits := lastFourDigits(taxID); digits != "" {
+func (self *taxYearIdentities) employerKey(name, taxId string) string {
+	if digits := lastFourDigits(taxId); digits != "" {
 		return "number:" + digits
 	}
 	if digits := self.employerDigitsByName[taxYearNameKey(name, true)]; digits != "" {
@@ -593,19 +593,19 @@ func SummarizeTaxYear(taxYear int, paystubs []*models.FinancePaystub, taxForms [
 			identities.learn(taxForm.RecipientName, taxForm.RecipientTaxIDMask, taxForm.PayerName, taxForm.PayerTaxID)
 		}
 	}
-	groupOf := func(employeeName, employeeTaxIDMask, employerName, employerTaxID string) *employmentGroup {
-		employeeKey := identities.employeeKey(employeeName, employeeTaxIDMask)
-		key := employeeKey + "\x00" + identities.employerKey(employerName, employerTaxID)
+	groupOf := func(employeeName, employeeTaxIdMask, employerName, employerTaxId string) *employmentGroup {
+		employeeKey := identities.employeeKey(employeeName, employeeTaxIdMask)
+		key := employeeKey + "\x00" + identities.employerKey(employerName, employerTaxId)
 		group := groups[key]
 		if group == nil {
 			group = &employmentGroup{key: key, employeeKey: employeeKey, employment: &TaxYearEmployment{
-				EmployeeName: employeeName, EmployerName: employerName, EmployerTaxID: employerTaxID, TaxYearComparisons: []*TaxYearComparison{},
+				EmployeeName: employeeName, EmployerName: employerName, EmployerTaxID: employerTaxId, TaxYearComparisons: []*TaxYearComparison{},
 			}}
 			groups[key] = group
 			order = append(order, key)
 		}
 		if group.employment.EmployerTaxID == "" {
-			group.employment.EmployerTaxID = employerTaxID
+			group.employment.EmployerTaxID = employerTaxId
 		}
 		return group
 	}
@@ -865,8 +865,8 @@ func SummarizeTaxYear(taxYear int, paystubs []*models.FinancePaystub, taxForms [
 	if filingStatus != TaxFilingStatusMarriedFilingJointly {
 		for _, sums := range assumedRecipients {
 			recipient := strings.TrimSpace(sums.recipientName)
-			if recipient == "" && sums.recipientTaxIDMask != "" {
-				recipient = "the taxpayer whose number ends in " + sums.recipientTaxIDMask
+			if recipient == "" && sums.recipientTaxIdMask != "" {
+				recipient = "the taxpayer whose number ends in " + sums.recipientTaxIdMask
 			} else if recipient == "" {
 				recipient = "nobody by name"
 			}

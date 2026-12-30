@@ -90,14 +90,14 @@ func newRelayWorld(test *testing.T, isRelayOn bool) *relayWorld {
 	}
 	component, _ := New(world.store)
 	relay := component.(*relayComponent)
-	relay.buildAPNs = func(keyId, teamId, topic, keyPem string) (*push.APNs, error) {
+	relay.buildApns = func(keyId, teamId, topic, keyPem string) (*push.APNs, error) {
 		client, err := push.NewAPNs(keyId, teamId, topic, keyPem)
 		if err == nil {
 			client.UseHosts(apple.Client(), apple.URL, apple.URL)
 		}
 		return client, err
 	}
-	relay.buildFCM = func(serviceAccountJson string) (*push.FCM, error) {
+	relay.buildFcm = func(serviceAccountJson string) (*push.FCM, error) {
 		client, err := push.NewFCM(serviceAccountJson)
 		if err == nil {
 			client.UseHost(world.firebase.Client(), world.firebase.URL)

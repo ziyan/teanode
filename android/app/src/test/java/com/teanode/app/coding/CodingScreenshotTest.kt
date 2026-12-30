@@ -42,14 +42,14 @@ class CodingScreenshotTest {
         composeRule.waitForIdle()
     }
 
-    @Test fun `list light`() { draw(Look.Light) { CodingSection(CodingView.Sessions) }; composeRule.photograph("coding-list-light") }
+    @Test fun `list light`() { draw(Look.Light) { CodingSection(CodingView.Sessions, onBack = {}) }; composeRule.photograph("coding-list-light") }
 
-    @Test fun `list dark`() { draw(Look.Dark) { CodingSection(CodingView.Sessions) }; composeRule.photograph("coding-list-dark") }
+    @Test fun `list dark`() { draw(Look.Dark) { CodingSection(CodingView.Sessions, onBack = {}) }; composeRule.photograph("coding-list-dark") }
 
-    @Test fun `list at the largest text`() { draw(Look.Light, 2f) { CodingSection(CodingView.Sessions) }; composeRule.photograph("coding-list-largest-text-light") }
+    @Test fun `list at the largest text`() { draw(Look.Light, 2f) { CodingSection(CodingView.Sessions, onBack = {}) }; composeRule.photograph("coding-list-largest-text-light") }
 
     @Test fun `list menu`() {
-        draw(Look.Light) { CodingSection(CodingView.Sessions) }
+        draw(Look.Light) { CodingSection(CodingView.Sessions, onBack = {}) }
         composeRule.onNodeWithContentDescription("Coding actions").performClick()
         composeRule.waitForIdle()
         composeRule.photograph("coding-list-menu-light")
@@ -84,6 +84,12 @@ class CodingScreenshotTest {
     @Test fun `session working light`() { draw(Look.Light) { CodingSessionScreen("laptop/p1", {}) }; composeRule.photograph("coding-session-working-light") }
 
     @Test fun `session working dark`() { draw(Look.Dark) { CodingSessionScreen("laptop/p1", {}) }; composeRule.photograph("coding-session-working-dark") }
+
+    @Test fun `screen keys light`() { draw(Look.Light) { CodingSessionScreen("laptop/p1", {}, CodingPart.Screen) }; composeRule.photograph("coding-screen-keys-light") }
+
+    @Test fun `screen keys dark`() { draw(Look.Dark) { CodingSessionScreen("laptop/p1", {}, CodingPart.Screen) }; composeRule.photograph("coding-screen-keys-dark") }
+
+    @Test fun `screen keys at the largest text`() { draw(Look.Light, 2f) { CodingSessionScreen("laptop/p1", {}, CodingPart.Screen) }; composeRule.photograph("coding-screen-keys-largest-text-light") }
 
     @Test fun `session idle light`() { draw(Look.Light) { CodingSessionScreen("desk/p4", {}) }; composeRule.photograph("coding-session-idle-light") }
 

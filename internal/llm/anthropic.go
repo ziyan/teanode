@@ -27,7 +27,7 @@ type anthropic struct {
 }
 
 const (
-	anthropicDefaultBaseURL = "https://api.anthropic.com"
+	anthropicDefaultBaseUrl = "https://api.anthropic.com"
 	anthropicVersion        = "2023-06-01"
 
 	// anthropicLargestMaxTokens is sent as max_tokens when the caller left
@@ -44,7 +44,7 @@ const (
 
 func newAnthropic(baseUrl, apiKey string, client *http.Client) *anthropic {
 	if baseUrl == "" {
-		baseUrl = anthropicDefaultBaseURL
+		baseUrl = anthropicDefaultBaseUrl
 	}
 	return &anthropic{baseUrl: strings.TrimRight(baseUrl, "/"), apiKey: apiKey, client: client}
 }
@@ -199,7 +199,7 @@ type anthropicResponse struct {
 
 func (self *anthropic) Chat(ctx context.Context, request *ChatRequest) (*ChatResponse, error) {
 	var response anthropicResponse
-	if err := doJSON(ctx, self.client, http.MethodPost, self.baseUrl+"/v1/messages", self.headers(), self.encode(ctx, request, false), &response); err != nil {
+	if err := doJson(ctx, self.client, http.MethodPost, self.baseUrl+"/v1/messages", self.headers(), self.encode(ctx, request, false), &response); err != nil {
 		return nil, err
 	}
 	result := &ChatResponse{ID: response.ID, Model: response.Model, FinishReason: normalizeFinish(response.StopReason)}
@@ -363,11 +363,11 @@ func (self *anthropic) modelMaxTokens(ctx context.Context, model string) int {
 // says there are no more.
 func (self *anthropic) ListModels(ctx context.Context) ([]ModelInformation, error) {
 	var models []ModelInformation
-	afterID := ""
+	afterId := ""
 	for {
 		address := fmt.Sprintf("%s/v1/models?limit=%d", self.baseUrl, anthropicModelPageSize)
-		if afterID != "" {
-			address += "&after_id=" + url.QueryEscape(afterID)
+		if afterId != "" {
+			address += "&after_id=" + url.QueryEscape(afterId)
 		}
 		var response struct {
 			Data []struct {
@@ -378,16 +378,16 @@ func (self *anthropic) ListModels(ctx context.Context) ([]ModelInformation, erro
 			HasMore bool   `json:"has_more"`
 			LastID  string `json:"last_id"`
 		}
-		if err := doJSON(ctx, self.client, http.MethodGet, address, self.headers(), nil, &response); err != nil {
+		if err := doJson(ctx, self.client, http.MethodGet, address, self.headers(), nil, &response); err != nil {
 			return nil, err
 		}
 		for _, model := range response.Data {
 			models = append(models, ModelInformation{ID: model.ID, ContextLength: model.MaxInputTokens, MaxOutputTokens: model.MaxTokens})
 		}
-		if !response.HasMore || response.LastID == "" || response.LastID == afterID {
+		if !response.HasMore || response.LastID == "" || response.LastID == afterId {
 			break
 		}
-		afterID = response.LastID
+		afterId = response.LastID
 	}
 	sort.Slice(models, func(left, right int) bool { return models[left].ID < models[right].ID })
 	return models, nil

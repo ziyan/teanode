@@ -15,6 +15,7 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/util/deferutil"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 	"github.com/ziyan/teanode/internal/web"
 )
 
@@ -800,11 +801,11 @@ func (self *graph) JoinChatCallMedia(ctx context.Context, arguments JoinChatCall
 	}
 	box := self.chatCallSignals.box(chatCall.ID, session.User.ID)
 	box.drain()
-	answerSDP, err := server.Join(chatCall.ID, session.User.ID, arguments.OfferSDP, arguments.ShouldTellSpeaker, box.send)
+	answerSdp, err := server.Join(chatCall.ID, session.User.ID, arguments.OfferSDP, arguments.ShouldTellSpeaker, box.send)
 	if err != nil {
-		return nil, fmt.Errorf("%w: %s", api.ErrInvalidArguments, err)
+		return nil, fmt.Errorf("%w: %s", api.ErrInvalidArguments, errorprefix.ForPerson(err))
 	}
-	return &ChatCallMediaView{AnswerSDP: answerSDP}, nil
+	return &ChatCallMediaView{AnswerSDP: answerSdp}, nil
 }
 
 // chatCallDescriptionMostBytes bounds an offer or an answer a device sends.
@@ -827,7 +828,7 @@ func (self *graph) SetChatCallFeatured(ctx context.Context, arguments SetChatCal
 		return false, fmt.Errorf("%w: this call is held by another instance of the server", api.ErrInvalidArguments)
 	}
 	if err := server.Feature(chatCall.ID, session.User.ID, featured); err != nil {
-		return false, fmt.Errorf("%w: %s", api.ErrInvalidArguments, err)
+		return false, fmt.Errorf("%w: %s", api.ErrInvalidArguments, errorprefix.ForPerson(err))
 	}
 	return true, nil
 }
@@ -855,7 +856,7 @@ func (self *graph) AnswerChatCallMedia(ctx context.Context, arguments AnswerChat
 		return false, fmt.Errorf("%w: that is not an answer", api.ErrInvalidArguments)
 	}
 	if err := server.Answer(chatCall.ID, session.User.ID, arguments.AnswerSDP); err != nil {
-		return false, fmt.Errorf("%w: %s", api.ErrInvalidArguments, err)
+		return false, fmt.Errorf("%w: %s", api.ErrInvalidArguments, errorprefix.ForPerson(err))
 	}
 	return true, nil
 }

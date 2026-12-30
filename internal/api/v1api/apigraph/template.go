@@ -8,6 +8,7 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/mailer"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 	"github.com/ziyan/teanode/internal/util/templating"
 )
 
@@ -466,7 +467,7 @@ func (self *graph) RenderTemplate(ctx context.Context, arguments RenderTemplateA
 
 	rendered, err := mailer.Render(template, layout, arguments.Locale, arguments.Variables)
 	if err != nil {
-		return nil, fmt.Errorf("%w: %s", api.ErrInvalidArguments, err)
+		return nil, fmt.Errorf("%w: %s", api.ErrInvalidArguments, errorprefix.ForPerson(err))
 	}
 	return rendered, nil
 }

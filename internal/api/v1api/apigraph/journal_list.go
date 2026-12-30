@@ -10,6 +10,7 @@ import (
 	"github.com/ziyan/teanode/internal/api"
 	"github.com/ziyan/teanode/internal/journal"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 const (
@@ -63,7 +64,7 @@ func journalDayBound(name, day string) error {
 		return nil
 	}
 	if _, err := journal.ParseDay(day); err != nil {
-		return fmt.Errorf("%w: %s: %s", api.ErrInvalidArguments, name, err)
+		return fmt.Errorf("%w: %s: %s", api.ErrInvalidArguments, name, errorprefix.ForPerson(err))
 	}
 	return nil
 }

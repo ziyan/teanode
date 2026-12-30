@@ -62,14 +62,14 @@ const (
 
 // RelayClient sends notifications to a relay over HTTP.
 type RelayClient struct {
-	baseURL string
+	baseUrl string
 	http    *http.Client
 }
 
-// NewRelayClient sends to the relay at baseURL, such as
+// NewRelayClient sends to the relay at baseUrl, such as
 // https://mail.teanode.com.
-func NewRelayClient(baseURL string) *RelayClient {
-	return &RelayClient{baseURL: baseURL, http: &http.Client{Timeout: 30 * time.Second}}
+func NewRelayClient(baseUrl string) *RelayClient {
+	return &RelayClient{baseUrl: baseUrl, http: &http.Client{Timeout: 30 * time.Second}}
 }
 
 // Send asks the relay to deliver a notification.
@@ -78,14 +78,14 @@ func (self *RelayClient) Send(ctx context.Context, pushRegistration string, deli
 	if err != nil {
 		return err
 	}
-	request, err := http.NewRequestWithContext(ctx, http.MethodPost, self.baseURL+PathNotifications, bytes.NewReader(body))
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost, self.baseUrl+PathNotifications, bytes.NewReader(body))
 	if err != nil {
 		return err
 	}
 	request.Header.Set("Content-Type", "application/json")
 	response, err := self.http.Do(request)
 	if err != nil {
-		return fmt.Errorf("push: the relay at %s could not be reached: %w", self.baseURL, err)
+		return fmt.Errorf("push: the relay at %s could not be reached: %w", self.baseUrl, err)
 	}
 	defer func() { _ = response.Body.Close() }()
 	if response.StatusCode == http.StatusOK {

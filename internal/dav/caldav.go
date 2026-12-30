@@ -44,12 +44,12 @@ func (self *calendarBackend) who(ctx context.Context) *session {
 
 // CurrentUserPrincipal is the person, as a URL.
 func (self *calendarBackend) CurrentUserPrincipal(ctx context.Context) (string, error) {
-	return principalPath(self.who(ctx).userID), nil
+	return principalPath(self.who(ctx).userId), nil
 }
 
 // CalendarHomeSetPath is where their calendars live.
 func (self *calendarBackend) CalendarHomeSetPath(ctx context.Context) (string, error) {
-	return calendarHomeSetPath(self.who(ctx).userID), nil
+	return calendarHomeSetPath(self.who(ctx).userId), nil
 }
 
 // ListCalendars is every calendar this person keeps: their calendar and
@@ -73,11 +73,11 @@ func (self *calendarBackend) ListCalendars(ctx context.Context) ([]caldav.Calend
 			if !self.component.allows(signedIn, calendarService(kind)) {
 				continue
 			}
-			if _, err := tx.EnsureCalendar(signedIn.userID, kind, nil); err != nil {
+			if _, err := tx.EnsureCalendar(signedIn.userId, kind, nil); err != nil {
 				return unexpectedCalendar(err)
 			}
 		}
-		found, err := tx.ListReachableCalendars(signedIn.userID)
+		found, err := tx.ListReachableCalendars(signedIn.userId)
 		reachable = found
 		return unexpectedCalendar(err)
 	}); err != nil {
@@ -128,7 +128,7 @@ func (self *calendarBackend) describe(signedIn *session, found *reachedCalendar)
 		name = found.Name
 	}
 	return caldav.Calendar{
-		Path:        calendarPath(signedIn.userID, found.ID),
+		Path:        calendarPath(signedIn.userId, found.ID),
 		Name:        name,
 		Description: found.Description,
 		// So that a client knows not to try to send something enormous,
@@ -493,7 +493,7 @@ func (self *calendarBackend) object(signedIn *session, object *models.CalendarOb
 	// does not fold, and what is stored is folded, so it would read short
 	// by two octets for every line this server broke.
 	return &caldav.CalendarObject{
-		Path:          eventPath(signedIn.userID, object.CalendarID, object.ID),
+		Path:          eventPath(signedIn.userId, object.CalendarID, object.ID),
 		ModTime:       object.ModifiedAt,
 		ContentLength: int64(len(object.Data)),
 		ETag:          object.ETag,
@@ -524,7 +524,7 @@ func (self *calendarBackend) calendarAt(ctx context.Context, signedIn *session, 
 		if found == nil {
 			return nil
 		}
-		shareLevel, _, err := tx.CalendarAccess(signedIn.userID, found)
+		shareLevel, _, err := tx.CalendarAccess(signedIn.userId, found)
 		if err != nil {
 			return unexpectedCalendar(err)
 		}

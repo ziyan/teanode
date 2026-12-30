@@ -48,7 +48,7 @@ module.exports = {
   mode: production ? 'production' : 'development',
   devtool: production ? false : 'inline-source-map',
   entry: {
-    teanode: './src/index.tsx',
+    teanode: production ? './src/index.tsx' : './src/index.demo.tsx',
     // What a page the agent makes may link: the helper and the look, at
     // fixed unhashed names, since the page is written by the model from
     // those addresses. The chart library is copied below.
@@ -138,6 +138,7 @@ module.exports = {
     new CopyWebpackPlugin({
       patterns: [
         { from: 'public/.gitkeep', to: '.gitkeep', toType: 'file', noErrorOnMissing: true },
+        ...(!production ? [{ from: 'public/demo-garden.svg', to: 'assets/demo-garden.svg' }] : []),
         { from: 'node_modules/echarts/dist/echarts.min.js', to: 'assets/echarts.min.js' },
         // The microphone's AudioWorklet runs as a file of its own on the
         // audio thread; the content policy takes it only from the server.

@@ -178,8 +178,7 @@ func resolveFeedFiles(tx db.Transaction, agentId string, item *models.AgentFeedI
 		if err != nil && !errors.Is(err, db.ErrNotFound) {
 			return err
 		}
-		if attachment == nil || attachment.AgentID != agentId ||
-			attachment.MessageID == models.AttachmentMessageUpload || attachment.MessageID == models.AttachmentMessageUploadFeed {
+		if attachment == nil || attachment.AgentID != agentId || models.IsAttachmentWaitingForUpload(attachment.MessageID) {
 			return feedRefusal("media[%d]: %q is not a file of the agent's", index, entry.FileAttachmentID)
 		}
 		entry.FileName, entry.FileContentType, entry.FileSize = attachment.Name, attachment.ContentType, attachment.Size

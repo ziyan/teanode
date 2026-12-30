@@ -57,7 +57,17 @@ func (self *Agent) ReportCodingProgress(ctx context.Context, agentId, computerNa
 		return nil, err
 	}
 	session.ProgressFraction, session.ProgressText, session.ProgressReportedAt = nil, "", nil
+	project := view.projectOf[session]
 	if err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) error {
+		// What a lead says of its work is said of its project.
+		if session.IsLead && project != nil {
+			if _, err := tx.UpdateCodingProject(agentId, project.ID, func(project *models.CodingProject) error {
+				project.ProgressFraction = progressFraction
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
 		if progressFraction == nil {
 			return tx.DeleteCodingProgress(agentId, session.ComputerName, session.PaneID)
 		}

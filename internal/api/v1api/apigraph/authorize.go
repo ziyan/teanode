@@ -11,6 +11,7 @@ import (
 	"github.com/ziyan/teanode/internal/api"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // Every resolver authorizes itself, because the GraphQL endpoint is reachable
@@ -210,22 +211,22 @@ func translateError(err error) error {
 		return api.ErrNotFound
 	case errors.Is(err, agent.ErrFeedRefused), errors.Is(err, agent.ErrTeamRefused):
 		// What the caller can fix, in the words that say what.
-		return fmt.Errorf("%w: %s", api.ErrInvalidArguments, err)
+		return fmt.Errorf("%w: %s", api.ErrInvalidArguments, errorprefix.ForPerson(err))
 	case errors.Is(err, db.ErrAlreadyExists):
 		return api.ErrAlreadyExists
 	case errors.Is(err, db.ErrInvalidArguments):
 		return api.ErrInvalidArguments
 	case errors.Is(err, db.ErrLimitReached):
 		// A bound on what one person makes, with the words that say which.
-		return fmt.Errorf("%w: %s", api.ErrInvalidArguments, err)
+		return fmt.Errorf("%w: %s", api.ErrInvalidArguments, errorprefix.ForPerson(err))
 	case errors.Is(err, db.ErrTooMuchAsked):
 		// The caller's to narrow, so the caller is told rather than shown
 		// a server that looks broken.
-		return fmt.Errorf("%w: %s", api.ErrInvalidArguments, err)
+		return fmt.Errorf("%w: %s", api.ErrInvalidArguments, errorprefix.ForPerson(err))
 	}
 	var validation models.ValidationErrors
 	if errors.As(err, &validation) {
-		return fmt.Errorf("%w: %s", api.ErrInvalidArguments, validation.Error())
+		return fmt.Errorf("%w: %s", api.ErrInvalidArguments, errorprefix.ForPerson(validation))
 	}
 	return err
 }

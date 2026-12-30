@@ -17,6 +17,7 @@ import (
 	"github.com/ziyan/teanode/internal/db/dbtest"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/storage"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 	"github.com/ziyan/teanode/internal/util/graphapi"
 )
 
@@ -321,7 +322,7 @@ func TestDeletingAnAccountDeletesItsPreviewsAndUploadParts(test *testing.T) {
 
 	// The objects are deleted after the account is, and not before: an account
 	// whose deletion fails or is rolled back keeps its previews.
-	rolledBack := errors.New("the deletion was rolled back")
+	rolledBack := errorprefix.New("apigraph: the deletion was rolled back")
 	if err := world.database.TransactionContext(test.Context(), func(transaction db.Transaction) error {
 		admin, err := transaction.GetUser(adminId)
 		if err != nil {

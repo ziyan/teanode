@@ -800,10 +800,10 @@ func financeError(err error) error {
 	}
 	var noRate *finance.ErrNoExchangeRate
 	if errors.As(err, &noRate) {
-		return fmt.Errorf("%w: %s", api.ErrInvalidArguments, noRate.Error())
+		return fmt.Errorf("%w: %s", api.ErrInvalidArguments, errorprefix.ForPerson(noRate))
 	}
 	if errors.Is(err, db.ErrInvalidArguments) {
-		reason := strings.TrimPrefix(errorprefix.ForPerson(err), db.ErrInvalidArguments.Error())
+		reason := strings.TrimPrefix(errorprefix.ForPerson(err), errorprefix.ForPerson(db.ErrInvalidArguments))
 		reason = strings.TrimPrefix(reason, ": ")
 		if reason == "" {
 			return api.ErrInvalidArguments
@@ -1193,7 +1193,7 @@ func (self *graph) LinkSimpleFIN(ctx context.Context, arguments LinkSimpleFINArg
 		defer cancel()
 		_ = claimer.Remove(removeContext, credential)
 		// A setup token is claimed once: the one given is used up.
-		return nil, fmt.Errorf("the finance source could not be made, and the setup token is used up; make a new one on the SimpleFIN Bridge: %w", err)
+		return nil, errorprefix.Errorf("apigraph: the finance source could not be made, and the setup token is used up; make a new one on the SimpleFIN Bridge: %w", err)
 	}
 	return financeSourceView(self.transaction(ctx), found, source)
 }
@@ -1316,7 +1316,7 @@ func (self *graph) createFinanceSource(tx db.Transaction, worker *agent.Agent, f
 		for _, existingSource := range existingSources {
 			existingSettings, _ := existingSource.FinanceSourceSettings()
 			if existingSource.Specification.Type == providerKind && existingSettings.ProviderReference == settings.ProviderReference {
-				return nil, fmt.Errorf("%w (%s)", errFinanceSourceExists, existingSource.Name)
+				return nil, errorprefix.Errorf("apigraph: %w (%s)", errFinanceSourceExists, existingSource.Name)
 			}
 		}
 	}
@@ -1622,7 +1622,7 @@ func (self *graph) FinanceTransactions(ctx context.Context, arguments FinanceTra
 // of the rows but the id when the id is all that is selected of them, as
 // Select all reads them. A query whose fields cannot be followed gets
 // everything.
-func financeTransactionsSelection(ctx context.Context) (shouldCountTotal bool, shouldReadIDsOnly bool) {
+func financeTransactionsSelection(ctx context.Context) (shouldCountTotal bool, shouldReadIdsOnly bool) {
 	fieldNames, isKnown := graphapi.SelectedFieldNames(ctx)
 	if !isKnown {
 		return true, false
@@ -1632,10 +1632,10 @@ func financeTransactionsSelection(ctx context.Context) (shouldCountTotal bool, s
 	if !isKnown {
 		return shouldCountTotal, false
 	}
-	shouldReadIDsOnly = !slices.ContainsFunc(rowFieldNames, func(fieldName string) bool {
+	shouldReadIdsOnly = !slices.ContainsFunc(rowFieldNames, func(fieldName string) bool {
 		return fieldName != "id" && fieldName != "__typename"
 	})
-	return shouldCountTotal, shouldReadIDsOnly
+	return shouldCountTotal, shouldReadIdsOnly
 }
 
 func (self *graph) FinanceTrades(ctx context.Context, arguments FinanceTradesArguments) (*FinanceTradePageView, error) {

@@ -86,18 +86,18 @@ func MergeOccurrence(stored, arriving *Parsed) ([]byte, error) {
 // ExcludeOccurrence takes one occurrence out of a series: any version of it
 // kept separately goes, and the date is written into the series as an
 // exception, which is what the format has for "this one is not happening".
-func ExcludeOccurrence(stored *Parsed, recurrenceID *ical.Prop) ([]byte, error) {
+func ExcludeOccurrence(stored *Parsed, recurrenceId *ical.Prop) ([]byte, error) {
 	if stored == nil || stored.calendar == nil {
 		return nil, fmt.Errorf("calendar: there is nothing to change")
 	}
-	if recurrenceID == nil {
+	if recurrenceId == nil {
 		return nil, fmt.Errorf("calendar: that file does not say which occurrence")
 	}
 	series := firstEvent(stored.calendar)
 	if series == nil || series.Props.Get(ical.PropRecurrenceID) != nil {
 		return nil, fmt.Errorf("calendar: there is no series here for that occurrence")
 	}
-	wanted := occurrenceKey(recurrenceID)
+	wanted := occurrenceKey(recurrenceId)
 	kept := make([]*ical.Component, 0, len(stored.calendar.Children))
 	for _, child := range stored.calendar.Children {
 		if child == nil {
@@ -109,11 +109,11 @@ func ExcludeOccurrence(stored *Parsed, recurrenceID *ical.Prop) ([]byte, error) 
 		}
 		kept = append(kept, child)
 	}
-	excluded := *recurrenceID
+	excluded := *recurrenceId
 	excluded.Name = ical.PropExceptionDates
 	// RANGE says "this one and every one after it", which is a different
 	// request and not one carried by an exception date.
-	excluded.Params = cloneParameters(recurrenceID.Params)
+	excluded.Params = cloneParameters(recurrenceId.Params)
 	excluded.Params.Del("RANGE")
 	for _, already := range series.Props[ical.PropExceptionDates] {
 		if occurrenceKey(&already) == wanted {
@@ -136,12 +136,12 @@ func ExcludeOccurrence(stored *Parsed, recurrenceID *ical.Prop) ([]byte, error) 
 // Only where that occurrence is already kept apart. An answer about an
 // occurrence nobody has moved has nowhere of its own to go, and writing it on
 // the series would say the person had answered for every week.
-func AnswerOccurrence(previous []byte, recurrenceID string, answers []Attendee) (*Parsed, error) {
+func AnswerOccurrence(previous []byte, recurrenceId string, answers []Attendee) (*Parsed, error) {
 	decoded, err := ical.NewDecoder(strings.NewReader(string(previous))).Decode()
 	if err != nil {
 		return nil, fmt.Errorf("calendar: what is already kept cannot be read: %w", err)
 	}
-	wanted := strings.TrimSpace(recurrenceID)
+	wanted := strings.TrimSpace(recurrenceId)
 	var found *ical.Component
 	for _, child := range decoded.Children {
 		if child == nil || child.Name != ical.CompEvent {

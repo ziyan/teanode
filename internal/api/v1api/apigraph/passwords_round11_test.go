@@ -16,6 +16,7 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 const (
@@ -192,7 +193,7 @@ func TestAChangeThatTimedOutOnTheLocksIsToldToTryAgain(test *testing.T) {
 	test.Parallel()
 	for name, cause := range map[string]error{
 		"the locks of a change": db.ErrPasswordsBusy,
-		"a row lock after them": fmt.Errorf("lock a row: %w", &pgconn.PgError{Code: "55P03", Message: "canceling statement due to lock timeout"}),
+		"a row lock after them": errorprefix.Errorf("apigraph: lock a row: %w", &pgconn.PgError{Code: "55P03", Message: "canceling statement due to lock timeout"}),
 	} {
 		failure := passwordsFailure(cause)
 		if !errors.Is(failure, api.ErrTooManyRequests) || !strings.Contains(failure.Error(), "Passwords is busy") {

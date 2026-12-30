@@ -102,7 +102,7 @@ type processingFailure struct {
 	IsFileAtFault bool
 }
 
-func (self *processingFailure) Error() string { return self.Cause.Error() }
+func (self *processingFailure) Error() string { return self.Cause.Error() } // error-text-audit: preserve the cause's raw error text.
 func (self *processingFailure) Unwrap() error { return self.Cause }
 
 // readFailure is a failure to read the file, which is the file's fault unless
@@ -921,14 +921,14 @@ func (self *Store) processPicture(ctx context.Context, processed *processedPhoto
 		}
 		if errors.Is(err, picture.ErrTooLarge) {
 			return &processingFailure{
-				Cause:         fmt.Errorf("%w: %s", errPictureTooLarge, err),
+				Cause:         fmt.Errorf("%w: %s", errPictureTooLarge, errorprefix.ForPerson(err)),
 				Message:       tooLargeFailureMessage,
 				IsFileAtFault: true,
 			}
 		}
 		if !isHeif && !isGoDecodableContentType(contentType) {
 			return &processingFailure{
-				Cause:         fmt.Errorf("%w: %s files cannot be made into previews (%s)", errUnsupportedFile, contentType, err),
+				Cause:         fmt.Errorf("%w: %s files cannot be made into previews (%s)", errUnsupportedFile, contentType, errorprefix.ForPerson(err)),
 				Message:       unsupportedFailureMessage,
 				IsFileAtFault: true,
 			}
@@ -968,7 +968,7 @@ func (self *Store) decodeHeif(ctx context.Context, content []byte) ([]byte, erro
 	if err != nil {
 		if errors.Is(err, picture.ErrTooLarge) {
 			return nil, &processingFailure{
-				Cause:         fmt.Errorf("%w: %s", errPictureTooLarge, err),
+				Cause:         fmt.Errorf("%w: %s", errPictureTooLarge, errorprefix.ForPerson(err)),
 				Message:       tooLargeFailureMessage,
 				IsFileAtFault: true,
 			}
@@ -977,7 +977,7 @@ func (self *Store) decodeHeif(ctx context.Context, content []byte) ([]byte, erro
 	}
 	weight := min(totalPixels, maximumPixelsInFlight)
 	if err := self.pixelBudget.Acquire(ctx, weight); err != nil {
-		return nil, fmt.Errorf("%w: %s", errPixelBudget, err)
+		return nil, fmt.Errorf("%w: %s", errPixelBudget, errorprefix.ForPerson(err))
 	}
 	defer self.pixelBudget.Release(weight)
 	workDirectory, err := self.prepareWorkDirectory()
@@ -1006,7 +1006,7 @@ func (self *Store) decodeWithinBudget(ctx context.Context, content []byte) (imag
 	}
 	weight := min(int64(widthPixels)*int64(heightPixels), maximumPixelsInFlight)
 	if err := self.pixelBudget.Acquire(ctx, weight); err != nil {
-		return nil, nil, fmt.Errorf("%w: %s", errPixelBudget, err)
+		return nil, nil, fmt.Errorf("%w: %s", errPixelBudget, errorprefix.ForPerson(err))
 	}
 	var once sync.Once
 	release := func() { once.Do(func() { self.pixelBudget.Release(weight) }) }
