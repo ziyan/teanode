@@ -6,6 +6,12 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.263.12] - 2026-12-30
+
+### Fixed
+
+- An answer cut off by a server restart is carried on and finished. (#1046)
+
 ## [0.263.11] - 2026-12-30
 
 ### Fixed
