@@ -33,6 +33,8 @@ block as it came.
 
 ## How it was checked
 
+<!-- For an iPhone change, add: Screens: finance-accounts, coding-* (or Screens: all). -->
+
 <!-- What you ran, and what you saw. "The tests pass" is worth less here than
      the one thing you looked at to be sure. -->
 
