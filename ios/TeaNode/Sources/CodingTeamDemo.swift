@@ -187,9 +187,9 @@
                 "progressFraction": 0.72, "progressChange": NSNull(), "changeSinceAt": NSNull(), "isPaused": true, "pausedUntil": ago(-55),
                 "changeCounts": ["mergedTodayCount": 0, "openCount": 2, "failingCount": 0], "pictureUrl": "",
             ]
-            if screen == "coding-last-question" {
+            let route = ProcessInfo.processInfo.environment["QUESTION_ROUTE"]
+            if screen == "coding-last-question" || route != nil {
                 var project = garden
-                let route = ProcessInfo.processInfo.environment["QUESTION_ROUTE"]
                 if ["remaining", "project", "notification"].contains(route) {
                     project["shownQuestions"] = questions + [teamQuestion(
                         "question-3", label: "GAR-14", project: "Garden", "Plant more bulbs?",

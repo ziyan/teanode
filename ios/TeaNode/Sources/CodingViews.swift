@@ -305,7 +305,7 @@ struct CodingScreen: View {
                             hasOpenedProjectReturnDemo = true
                             app.openedCodingProject = CodingProjectPlace(projectId: "garden", questionId: "question-1")
                         }
-                        if DemoServer.screen == "coding-project-return" {
+                        if DemoServer.screen == "coding-project-return" || DemoServer.screen == "coding-waiting" {
                             guard !hasOpenedProjectReturnDemo else { return }
                             hasOpenedProjectReturnDemo = true
                         }
