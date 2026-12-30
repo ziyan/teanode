@@ -48,6 +48,26 @@ final class CodingSessionMenuTests: XCTestCase {
         XCTAssertTrue(merged.exists)
     }
 
+    @MainActor
+    func testReopenedSessionShowsItsQuestionAtTheEnd() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US",
+                               "-TeaNodeDemo", "-TeaNodeTab", "coding", "-TeaNodeScreen", "coding-waiting"]
+        app.launch()
+        let session = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Footer links")).firstMatch
+        XCTAssertTrue(session.waitForExistence(timeout: Self.firstScreenTimeout))
+        let lastChoice = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Underlined link")).firstMatch
+        for visit in 1...2 {
+            scroll(to: session, in: app)
+            session.tap()
+            // The question alone can appear before there are any turns above it.
+            XCTAssertTrue(app.staticTexts["Add it to the header too."].waitForExistence(timeout: 15))
+            XCTAssertTrue(lastChoice.wait(for: \.isHittable, toEqual: true, timeout: 3), "Visit \(visit)")
+            app.navigationBars.buttons["BackButton"].firstMatch.tap()
+            XCTAssertTrue(session.waitForExistence(timeout: 10))
+        }
+    }
+
     /// A press on a list row fires every link in it, so a card that is one row
     /// opened the project and each session on top of one another.
     @MainActor

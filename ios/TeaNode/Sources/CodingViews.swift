@@ -974,6 +974,12 @@ struct CodingSessionView: View {
         } action: { _, isNearEnd in
             isAtEnd = isNearEnd
         }
+        // The bars take their space after a cached transcript has already opened at its end.
+        .onScrollGeometryChange(for: EdgeInsets.self) { geometry in
+            geometry.contentInsets
+        } action: { _, _ in
+            if isRead, scrollPosition.edge == .bottom { scrollPosition.scrollTo(edge: .bottom) }
+        }
         .defaultScrollAnchor(.bottom)
         .scrollDismissesKeyboard(.immediately)
         // On the scroll view, not on a turn: a sheet on a row of a lazy
