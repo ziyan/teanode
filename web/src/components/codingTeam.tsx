@@ -375,7 +375,7 @@ function UsageMeter({ percent, isLow, label }: { percent: number; isLow?: boolea
 }
 
 // A plan has a long window, the week, and a short one, of hours.
-const LONG_WINDOW_MINUTES = 2 * 24 * 60
+export const LONG_WINDOW_MINUTES = 2 * 24 * 60
 
 function UsageCell({ window: usage, isLow }: { window: CodingUsageWindow | undefined; isLow: boolean }) {
   const { t, language } = useTranslation()

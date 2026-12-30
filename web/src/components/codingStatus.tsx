@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 
 import { useTranslation } from '../i18n/i18n'
-import { codingProjectPath, FactRows, runOnTeam, type TeamAccount, type TeamComputer, type TeamProject } from './codingTeam'
+import { codingProjectPath, FactRows, LONG_WINDOW_MINUTES, runOnTeam, type CodingUsageWindow, type TeamAccount, type TeamComputer, type TeamProject } from './codingTeam'
 import { fileAddressOf, webAddressOf } from './feedMediaLayout'
 import { codingAgentName, codingPagePath } from './herdrSessions'
 import { Markdown } from './markdown'
@@ -44,13 +44,34 @@ export function CountPhrase({ count, words, isDanger = false }: { count: number;
   return <span className={isDanger ? 'danger' : undefined}>{words.slice(0, position)}<strong>{numberText}</strong>{words.slice(position + numberText.length)}</span>
 }
 
+function recoveryAt(account: TeamAccount, short?: CodingUsageWindow, week?: CodingUsageWindow) {
+  if (account.isUsedUp && account.usedUpUntil) return account.usedUpUntil
+  const shortUsed = short && !short.hasReset ? short.usedPercent : 0
+  const weekUsed = week && !week.hasReset ? week.usedPercent : 0
+  if (shortUsed >= 100 && weekUsed >= 100) {
+    if (!short?.resetsAt || !week?.resetsAt) return week?.resetsAt ?? short?.resetsAt
+    return Date.parse(week.resetsAt) >= Date.parse(short.resetsAt) ? week.resetsAt : short.resetsAt
+  }
+  if (weekUsed >= 80 && weekUsed > shortUsed) return week?.resetsAt
+  if (shortUsed >= 80) return short?.resetsAt
+  return account.usedUpUntil ?? short?.resetsAt ?? week?.resetsAt
+}
+
+function recoveryDay(reset: Date): Intl.DateTimeFormatOptions {
+  const now = new Date()
+  if (reset.toDateString() === now.toDateString()) return {}
+  return Math.abs(reset.getTime() - now.getTime()) < 6 * 86_400_000
+    ? { weekday: 'short' }
+    : { month: 'short', day: 'numeric' }
+}
+
 export function CodingAccountsOverview({ accounts }: { accounts: TeamAccount[] }) {
   const { t, language } = useTranslation()
   return <section className="coding-status-overview card">
       <h3>{t('coding.accounts')} <small>{t('coding.accountRingsHelp')}</small></h3>
       <div className="coding-status-overview-items">{accounts.map((account) => {
-        const week = account.usageWindows?.find((window) => window.windowMinutes >= 10080)
-        const short = account.usageWindows?.find((window) => window.windowMinutes < 10080)
+        const week = account.usageWindows?.find((window) => window.windowMinutes >= LONG_WINDOW_MINUTES)
+        const short = account.usageWindows?.find((window) => window.windowMinutes < LONG_WINDOW_MINUTES)
         const left = (window: typeof week) => window ? (window.hasReset ? 100 : Math.max(0, 100 - window.usedPercent)) : null
         const weekLeft = left(week)
         const shortLeft = left(short)
@@ -59,14 +80,15 @@ export function CodingAccountsOverview({ accounts }: { accounts: TeamAccount[] }
         const low = account.isUsageLow || account.isUsedUp
         const lowWeek = low && weekLeft !== null && weekLeft <= (shortLeft ?? 100)
         const lowShort = low && shortLeft !== null && shortLeft <= (weekLeft ?? 100)
-        const until = account.usedUpUntil ?? (lowShort ? short?.resetsAt : week?.resetsAt)
+        const until = recoveryAt(account, short, week)
         const others = accounts.filter((other) => other !== account && other.codingAgentKind === account.codingAgentKind)
         const accountLabel = (['planName', 'organizationName'] as const)
           .find((field) => account[field] && others.every((other) => other[field] !== account[field]))
         const accountText = (accountLabel && account[accountLabel]) || account.accountEmail || account.organizationName || account.planName
         const backAt = low && until ? new Date(until) : null
-        const backText = backAt ? t('coding.backAt', { time: backAt.toLocaleTimeString(language, { hour: 'numeric', minute: '2-digit' }) }) : ''
-        const backShortText = backAt ? t('coding.backAt', { time: backAt.toLocaleTimeString(language, { hour: 'numeric' }) }) : ''
+        const day = backAt ? recoveryDay(backAt) : {}
+        const backText = backAt ? t('coding.backAt', { time: backAt.toLocaleTimeString(language, { ...day, hour: 'numeric', minute: '2-digit' }) }) : ''
+        const backShortText = backAt ? t('coding.backAt', { time: backAt.toLocaleTimeString(language, { ...day, hour: 'numeric' }) }) : ''
         return <div key={account.accountKey} className="coding-status-account">
           <div className="coding-status-rings" role="img"
             aria-label={low ? t('coding.runsOut') : t('coding.percentLeft', { percent: remainder ?? 0 })}>

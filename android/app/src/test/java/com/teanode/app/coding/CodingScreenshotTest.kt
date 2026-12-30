@@ -81,6 +81,26 @@ class CodingScreenshotTest {
         composeRule.photograph("coding-composer-dictating-dark")
     }
 
+    @Test fun `a working session shows send only for a draft or a file`() {
+        val draft = androidx.compose.runtime.mutableStateOf(" ")
+        val files = androidx.compose.runtime.mutableStateOf(emptyList<PendingFile>())
+        draw(Look.Light) {
+            CodingComposer(draft.value, {}, files.value, {}, {}, isSending = false, isDisabled = false, onSend = {}, isWorking = true)
+        }
+        val send = composeRule.onNodeWithContentDescription("Send")
+        composeRule.onNodeWithContentDescription("Stop this turn").assertExists()
+        send.assertDoesNotExist()
+        composeRule.runOnIdle { draft.value = "Continue" }
+        send.assertExists()
+        composeRule.runOnIdle {
+            draft.value = ""
+            files.value = listOf(PendingFile(1, "draft.txt", "text/plain", byteArrayOf(1)))
+        }
+        send.assertExists()
+        composeRule.runOnIdle { files.value = emptyList() }
+        send.assertDoesNotExist()
+    }
+
     @Test fun `session working light`() { draw(Look.Light) { CodingSessionScreen("laptop/p1", {}) }; composeRule.photograph("coding-session-working-light") }
 
     @Test fun `session working dark`() { draw(Look.Dark) { CodingSessionScreen("laptop/p1", {}) }; composeRule.photograph("coding-session-working-dark") }
