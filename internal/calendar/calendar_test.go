@@ -130,7 +130,7 @@ func TestALongLineIsFolded(t *testing.T) {
 		"DTSTART:20260914T100000Z", "DTEND:20260914T110000Z",
 		"SUMMARY:Long", "DESCRIPTION:"+long))
 	for _, line := range strings.Split(string(parsed.Data), "\r\n") {
-		if len(line) > foldAt {
+		if len(line) > 75 {
 			t.Fatalf("a line of %d octets was written: %q", len(line), line)
 		}
 	}
@@ -150,7 +150,7 @@ func TestFoldingDoesNotCutACharacterInHalf(t *testing.T) {
 		t.Fatalf("the faces did not survive:\n%s", Unfold(parsed.Data))
 	}
 	for _, line := range strings.Split(string(parsed.Data), "\r\n") {
-		if len(line) > foldAt {
+		if len(line) > 75 {
 			t.Fatalf("a line of %d octets: %q", len(line), line)
 		}
 	}

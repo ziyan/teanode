@@ -8,8 +8,8 @@ import (
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
-	"github.com/ziyan/teanode/internal/calendar"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/models/calendarfile"
 )
 
 // CalendarShareOperation is who may read and write which calendar: a person's
@@ -71,7 +71,7 @@ type CalendarShareOperation interface {
 
 	// ReadCalendarObject is GetCalendarObject for a reader at a level: the
 	// owner's and an editor's get the event as it is, and anybody else's what
-	// calendar.Redact leaves. This and ReadCalendarObjects are the only places
+	// calendarfile.Redact leaves. This and ReadCalendarObjects are the only places
 	// a reader's view of an event is made.
 	ReadCalendarObject(calendarId, objectId string, shareLevel models.ShareLevel) (*models.CalendarObject, error)
 
@@ -554,7 +554,7 @@ func redactedFor(object *models.CalendarObject, shareLevel models.ShareLevel) *m
 	if object == nil {
 		return nil
 	}
-	redacted := calendar.Redact(*object, shareLevel)
+	redacted := calendarfile.Redact(*object, shareLevel)
 	return &redacted
 }
 
@@ -597,7 +597,7 @@ func (self *transaction) ReadCalendarObjects(calendarId string, shareLevel model
 
 // isCircleCalendar reports whether a calendar belongs to a circle. Its events
 // are every member's to read and write, so there is no owner to keep a private
-// event from: calendar.Redact would otherwise make an event marked private
+// event from: calendarfile.Redact would otherwise make an event marked private
 // busy to every member, the one who wrote it included.
 func (self *transaction) isCircleCalendar(calendarId string) (bool, error) {
 	var count int64

@@ -492,7 +492,7 @@ exactly one of them). The dashboard's API (`reachCalendar`), CalDAV
 (`calendarAt`), the commands that write (`writableCalendar`) and the agent
 (through the API) all ask it.
 
-**Redaction happens in one place too.** `calendar.Redact` takes an event and a
+**Redaction happens in one place too.** `calendarfile.Redact` takes an event and a
 level and returns what that reader may see; `ReadCalendarObject` and
 `ReadCalendarObjects` on the transaction are the only functions that call it,
 and every door that reads an event for somebody who is not its owner reads it
