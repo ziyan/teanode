@@ -1,4 +1,4 @@
-package agent
+package ingest
 
 import (
 	"reflect"
@@ -22,7 +22,7 @@ func TestPassCompletionRollsBackSweepWhenProgressFails(test *testing.T) {
 	started := time.Now().Add(-time.Minute)
 	cursor := map[string]any{"after": "final-page", cursorPassSeen: 1, cursorPassStarted: started.Format(time.RFC3339), cursorKnownId: "fixture-pass", "futureField": "retained"}
 	counts := db.SourceCounts{Documents: 2, Chunks: 2}
-	if err := worker.markSource(test.Context(), source, cursor, counts, true, "", time.Time{}); err != nil {
+	if err := worker.MarkSource(test.Context(), source, cursor, counts, true, "", time.Time{}); err != nil {
 		test.Fatal(err)
 	}
 	dbtest.Exec(test, database, `ALTER TABLE agent_source ADD CONSTRAINT fixture_hold_cursor CHECK (cursor ? 'after')`)

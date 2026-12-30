@@ -1,8 +1,9 @@
-package agent
+package ingest
 
 import (
 	"context"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/ziyan/teanode/internal/computer"
@@ -12,10 +13,14 @@ import (
 	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
-func ingestionPageFixture(test *testing.T) (db.Database, *Agent, *Run, *models.AgentKnowledgeSource) {
+func ingestionPageFixture(test *testing.T) (db.Database, *Service, *Run, *models.AgentKnowledgeSource) {
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	test.Cleanup(closeDatabase)
-	settings := &Settings{Database: database, Storage: &fakeFiles{files: map[string][]byte{}}}
+	worker := New(database, nil, nil, nil, Helpers{
+		OwnAddresses:   func(context.Context, *models.User) map[string]bool { return nil },
+		MemoryLines:    func(db.Transaction, string) ([]string, error) { return nil, nil },
+		DescribedHeads: &sync.Map{},
+	})
 	var source *models.AgentKnowledgeSource
 	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
 		owner, err := transaction.CreateUser(&models.User{Username: "fixture-owner"})
@@ -31,18 +36,18 @@ func ingestionPageFixture(test *testing.T) (db.Database, *Agent, *Run, *models.A
 			test.Fatal(err)
 		}
 	})
-	return database, &Agent{settings: settings}, &Run{settings: settings}, source
+	return database, worker, &Run{PersonName: "the person"}, source
 }
 
 func TestIngestionPageFailureRetainsContinuationForReplay(test *testing.T) {
 	test.Parallel()
 	database, worker, run, source := ingestionPageFixture(test)
-	page := ingestPage{NextCursor: "next-page", Entries: []computer.ScanEntry{
+	page := Page{NextCursor: "next-page", Entries: []computer.ScanEntry{
 		{ExternalID: "first", Kind: "file", Hash: "first-hash", Text: "First searchable document."},
 		{ExternalID: "second", Kind: "file", Hash: "second-hash", Text: "Second searchable document."},
 	}}
 	dbtest.Exec(test, database, `ALTER TABLE agent_document ADD CONSTRAINT fixture_refusal CHECK (external_id <> 'second')`)
-	next, _, err := worker.fileComputerPage(test.Context(), run, source, page, nil)
+	next, _, err := worker.FileComputerPage(test.Context(), run, source, page, nil)
 	if err == nil || next != "" {
 		test.Fatalf("failed page advanced: %q, %v", next, err)
 	}
@@ -50,7 +55,7 @@ func TestIngestionPageFailureRetainsContinuationForReplay(test *testing.T) {
 		test.Fatalf("partial documents=%s", count)
 	}
 	dbtest.Exec(test, database, `ALTER TABLE agent_document DROP CONSTRAINT fixture_refusal`)
-	next, _, err = worker.fileComputerPage(test.Context(), run, source, page, nil)
+	next, _, err = worker.FileComputerPage(test.Context(), run, source, page, nil)
 	if err != nil || next != page.NextCursor {
 		test.Fatalf("replayed page=%q, %v", next, err)
 	}
@@ -66,9 +71,9 @@ func TestIngestionAttachmentMetadataFailureDoesNotCompletePage(test *testing.T) 
 	test.Parallel()
 	database, worker, run, source := ingestionPageFixture(test)
 	dbtest.Exec(test, database, `ALTER TABLE agent_document ADD CONSTRAINT fixture_attachment_refusal CHECK (external_id <> 'attachment')`)
-	failure := errorprefix.New("agent: fixture attachment unavailable")
-	page := ingestPage{NextCursor: "next-page", Entries: []computer.ScanEntry{{ExternalID: "attachment", Kind: computer.KindAttachment, Hash: strings.Repeat("a", 64), Size: 10}}}
-	next, _, err := worker.fileComputerPage(test.Context(), run, source, page, func(computer.ScanEntry) blobFetcher {
+	failure := errorprefix.New("ingest: fixture attachment unavailable")
+	page := Page{NextCursor: "next-page", Entries: []computer.ScanEntry{{ExternalID: "attachment", Kind: computer.KindAttachment, Hash: strings.Repeat("a", 64), Size: 10}}}
+	next, _, err := worker.FileComputerPage(test.Context(), run, source, page, func(computer.ScanEntry) BlobFetcher {
 		return func(context.Context) ([]byte, error) { return nil, failure }
 	})
 	if err == nil || !strings.Contains(err.Error(), "fixture_attachment_refusal") || next != "" {
@@ -113,4 +118,23 @@ func TestDocumentReplacementClearsSymbolsAtomically(test *testing.T) {
 	if documentCount := dbtest.QueryString(test, database, `SELECT count(*)::text FROM agent_document`); documentCount != "1" {
 		test.Fatalf("replay documents: %s", documentCount)
 	}
+}
+
+func TestIngestionCountsAndSkipsRefusedEntries(t *testing.T) {
+	t.Parallel()
+	database, reader, run, source := ingestionPageFixture(t)
+	page := Page{IsComplete: true, Entries: []computer.ScanEntry{
+		{ExternalID: "blocked", Kind: "file", Text: "skip this", Refused: "reader declined"},
+		{ExternalID: "kept", Kind: "file", Hash: "ok", Text: "keep this"},
+	}}
+	_, counts, err := reader.FileComputerPage(t.Context(), run, source, page, nil)
+	if err != nil || counts.Seen != 2 || counts.Refused != 1 || counts.Documents != 1 || counts.Chunks != 1 {
+		t.Fatalf("counts=%+v, err=%v", counts, err)
+	}
+	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
+		document, err := tx.GetAgentDocumentByExternal(source.ID, "blocked")
+		if err != nil || document != nil {
+			t.Fatalf("refused entry should be absent: %v", err)
+		}
+	})
 }

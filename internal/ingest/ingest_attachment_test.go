@@ -1,4 +1,4 @@
-package agent
+package ingest
 
 import (
 	"context"
@@ -141,8 +141,8 @@ func TestFilingAnAttachmentWritesTheKeyOnTheDocument(t *testing.T) {
 	defer closeDatabase()
 
 	store := &fakeFiles{files: map[string][]byte{}}
-	settings := &Settings{Database: database, Storage: store}
-	worker, run := &Agent{settings: settings}, &Run{settings: settings}
+
+	worker, run := New(database, store, nil, nil, Helpers{}), &Run{}
 	ctx := context.Background()
 
 	var source *models.AgentKnowledgeSource
@@ -270,8 +270,8 @@ func TestAnAttachmentWhoseBytesCannotBeFetchedIsStillFiled(t *testing.T) {
 	defer closeDatabase()
 
 	store := &fakeFiles{files: map[string][]byte{}}
-	settings := &Settings{Database: database, Storage: store}
-	worker, run := &Agent{settings: settings}, &Run{settings: settings}
+
+	worker, run := New(database, store, nil, nil, Helpers{}), &Run{}
 	ctx := context.Background()
 
 	var source *models.AgentKnowledgeSource
@@ -304,7 +304,7 @@ func TestAnAttachmentWhoseBytesCannotBeFetchedIsStillFiled(t *testing.T) {
 		Metadata: map[string]any{"path": "~/records/files/shot.png"},
 	}
 	filed, err := worker.fileAttachment(ctx, run, source, entry, func(context.Context) ([]byte, error) {
-		return nil, errorprefix.New("agent: the computer went away")
+		return nil, errorprefix.New("ingest: the computer went away")
 	})
 	if err != nil || !filed {
 		t.Fatalf("a file whose bytes did not arrive: filed %v, %v", filed, err)
@@ -322,4 +322,24 @@ func TestAnAttachmentWhoseBytesCannotBeFetchedIsStillFiled(t *testing.T) {
 	if len(store.files) != 0 {
 		t.Fatalf("something was put in the store: %v", store.files)
 	}
+}
+
+type fakeFiles struct {
+	files map[string][]byte
+}
+
+func (self *fakeFiles) PutFile(_ context.Context, id string, content []byte) error {
+	self.files[id] = content
+	return nil
+}
+func (self *fakeFiles) GetFile(_ context.Context, id string) ([]byte, error) {
+	content, ok := self.files[id]
+	if !ok {
+		return nil, storage.ErrNotFound
+	}
+	return content, nil
+}
+func (self *fakeFiles) DeleteFile(_ context.Context, id string) error {
+	delete(self.files, id)
+	return nil
 }

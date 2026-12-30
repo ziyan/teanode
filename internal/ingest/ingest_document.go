@@ -1,4 +1,4 @@
-package agent
+package ingest
 
 import (
 	"context"
@@ -63,11 +63,11 @@ func withoutNullsIn(value any) any {
 	return value
 }
 
-func (self *Agent) fileDocument(ctx context.Context, run *Run, source *models.AgentKnowledgeSource, entry computer.ScanEntry, storageKey string) (int, error) {
-	chunks := chunkText(entry.Text)
+func (self *Service) fileDocument(ctx context.Context, run *Run, source *models.AgentKnowledgeSource, entry computer.ScanEntry, storageKey string) (int, error) {
+	chunks := ChunkText(entry.Text)
 	written := 0
-	err := run.Database().TransactionContext(ctx, func(tx db.Transaction) error {
-		if err := lockIngestSource(tx, source); err != nil {
+	err := self.database.TransactionContext(ctx, func(tx db.Transaction) error {
+		if err := LockSource(tx, source); err != nil {
 			return err
 		}
 		metadata := entry.Metadata
@@ -134,13 +134,13 @@ func documentKindOf(kind string) models.AgentDocumentKind {
 	return models.DocumentFile
 }
 
-// chunkText cuts a document into slices small enough to rank.
+// ChunkText cuts a document into slices small enough to rank.
 //
 // Cut at a blank line where there is one within reach, otherwise at a
 // line ending, otherwise at the bound: a slice that begins mid-sentence
 // still matches, and one that begins mid-word does not. Each carries the
 // tail of the one before it, so a sentence cut in half is whole somewhere.
-func chunkText(text string) []*models.AgentChunk {
+func ChunkText(text string) []*models.AgentChunk {
 	text = strings.TrimSpace(text)
 	if text == "" {
 		return nil

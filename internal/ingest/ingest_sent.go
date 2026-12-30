@@ -1,4 +1,4 @@
-package agent
+package ingest
 
 import (
 	"context"
@@ -11,17 +11,17 @@ import (
 	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
-// readSentMail files the person's own sent messages, which is what lets
+// ReadSentMail files the person's own sent messages, which is what lets
 // the agent write the way they do.
 //
 // Their own words to real people, with the quoting stripped: not a style
 // guide somebody wrote about them, but two thousand examples of how they
 // actually open, how long they make it and how they sign off.
-func (self *Agent) readSentMail(ctx context.Context, run *Run, source *models.AgentKnowledgeSource, cursor map[string]any) (string, db.SourceCounts, error) {
+func (self *Service) ReadSentMail(ctx context.Context, run *Run, source *models.AgentKnowledgeSource, cursor map[string]any) (string, db.SourceCounts, error) {
 	counts := db.SourceCounts{}
 	mailboxId := source.Specification.MailboxID
 	if mailboxId == "" {
-		return "", counts, errorprefix.Errorf("agent: which mailbox?")
+		return "", counts, errorprefix.Errorf("ingest: which mailbox?")
 	}
 	position, err := readSentCursor(cursor, time.Now())
 	if err != nil {
@@ -31,7 +31,7 @@ func (self *Agent) readSentMail(ctx context.Context, run *Run, source *models.Ag
 	var folder *models.MailboxFolder
 	var items []*models.MailboxItem
 	var known map[string]string
-	if err := run.Database().TransactionContext(ctx, func(tx db.Transaction) (err error) {
+	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
 		if folder, err = tx.GetFolderByKind(mailboxId, models.MailboxFolderKindSent); err != nil || folder == nil {
 			return err
 		}
@@ -39,14 +39,14 @@ func (self *Agent) readSentMail(ctx context.Context, run *Run, source *models.Ag
 			return err
 		}
 		items, err = tx.ListItems(folder.ID, &db.ItemOptions{
-			Before: position.ReceivedAt, BeforeItemID: position.ItemID, Limit: ingestEntries, ByReceived: true,
+			Before: position.ReceivedAt, BeforeItemID: position.ItemID, Limit: Entries, ByReceived: true,
 		})
 		return err
 	}); err != nil {
 		return "", counts, err
 	}
 	if folder == nil {
-		return "", counts, errorprefix.Errorf("agent: that mailbox has no sent folder")
+		return "", counts, errorprefix.Errorf("ingest: that mailbox has no sent folder")
 	}
 	if len(items) == 0 {
 		return "", counts, nil
@@ -54,14 +54,14 @@ func (self *Agent) readSentMail(ctx context.Context, run *Run, source *models.Ag
 
 	var last *sentIngestCursor
 	for _, item := range items {
-		if err := self.checkSourceRead(ctx, source); err != nil {
+		if err := self.CheckSourceRead(ctx, source); err != nil {
 			return "", counts, err
 		}
 		if ctx.Err() != nil {
 			return "", counts, ctx.Err()
 		}
 		var mail *models.Mail
-		if err := run.Database().TransactionContext(ctx, func(tx db.Transaction) error {
+		if err := self.database.TransactionContext(ctx, func(tx db.Transaction) error {
 			found, err := tx.GetMails([]string{item.MailID}, nil)
 			if err != nil || len(found) == 0 {
 				return err
@@ -82,7 +82,7 @@ func (self *Agent) readSentMail(ctx context.Context, run *Run, source *models.Ag
 		// example, and the message they were answering is not.
 		// The whole message, however long: what is kept is stored, and a
 		// message cut where it is stored has lost its end for every reader.
-		message, err := buildMessageContext(ctx, run.Storage(), mail, 0, false, false)
+		message, err := self.helpers.SentMessage(ctx, mail)
 		if err != nil {
 			return "", counts, err
 		}

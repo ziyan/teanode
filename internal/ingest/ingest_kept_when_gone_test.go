@@ -1,4 +1,4 @@
-package agent
+package ingest
 
 import (
 	"testing"
@@ -14,7 +14,7 @@ import (
 // coding assistant's source (each from its own session file, kept when
 // gone), a third whose session will be excluded, and a memory note (not
 // kept when gone), all last seen long ago.
-func keptWhenGoneFixture(test *testing.T) (db.Database, *Agent, *Run, *models.AgentKnowledgeSource) {
+func keptWhenGoneFixture(test *testing.T) (db.Database, *Service, *Run, *models.AgentKnowledgeSource) {
 	database, worker, run, source := ingestionPageFixture(test)
 	for _, entry := range []computer.ScanEntry{
 		{ExternalID: "projects/demo/first.jsonl#turn-1", Kind: "chat", IsKeptWhenGone: true},
@@ -33,10 +33,10 @@ func keptWhenGoneFixture(test *testing.T) (db.Database, *Agent, *Run, *models.Ag
 
 // passWith files one page that both begins and ends a pass, then completes
 // the pass, and answers the documents left.
-func passWith(test *testing.T, database db.Database, worker *Agent, run *Run, source *models.AgentKnowledgeSource, page ingestPage) string {
+func passWith(test *testing.T, database db.Database, worker *Service, run *Run, source *models.AgentKnowledgeSource, page Page) string {
 	started := time.Now().Add(-time.Minute)
 	page.IsComplete, page.IsFirstOfPass = true, true
-	if _, _, err := worker.fileComputerPage(test.Context(), run, source, page, nil); err != nil {
+	if _, _, err := worker.FileComputerPage(test.Context(), run, source, page, nil); err != nil {
 		test.Fatal(err)
 	}
 	cursor := map[string]any{cursorPassSeen: len(page.Entries), cursorPassStarted: started.Format(time.RFC3339), cursorPassMarksGone: true}
@@ -53,7 +53,7 @@ func passWith(test *testing.T, database db.Database, worker *Agent, run *Run, so
 func TestAConversationOutlivesItsDeletedFile(test *testing.T) {
 	test.Parallel()
 	database, worker, run, source := keptWhenGoneFixture(test)
-	left := passWith(test, database, worker, run, source, ingestPage{
+	left := passWith(test, database, worker, run, source, Page{
 		// The second session and the note were deleted; the third is
 		// listed and excluded, so it has no entries.
 		KeptContainers: []string{"projects/demo/first.jsonl", "projects/other/third.jsonl"},
@@ -71,7 +71,7 @@ func TestAConversationOutlivesItsDeletedFile(test *testing.T) {
 func TestAPassThatListsNoConversationKeepsThemAll(test *testing.T) {
 	test.Parallel()
 	database, worker, run, source := keptWhenGoneFixture(test)
-	left := passWith(test, database, worker, run, source, ingestPage{Entries: []computer.ScanEntry{
+	left := passWith(test, database, worker, run, source, Page{Entries: []computer.ScanEntry{
 		{ExternalID: "projects/elsewhere/new.jsonl#turn-1", Kind: "chat", Hash: "new", Text: "A conversation on the new computer.", IsKeptWhenGone: true},
 	}})
 	if left != "projects/demo/first.jsonl#turn-1 projects/demo/second.jsonl#turn-1 projects/elsewhere/new.jsonl#turn-1 projects/other/third.jsonl#turn-1" {
@@ -85,7 +85,7 @@ func TestAPassThatListsNoConversationKeepsThemAll(test *testing.T) {
 func TestAnOlderComputerTakesNoMarkBack(test *testing.T) {
 	test.Parallel()
 	database, worker, run, source := keptWhenGoneFixture(test)
-	left := passWith(test, database, worker, run, source, ingestPage{Entries: []computer.ScanEntry{
+	left := passWith(test, database, worker, run, source, Page{Entries: []computer.ScanEntry{
 		{ExternalID: "projects/demo/first.jsonl#turn-1", Kind: "chat", Hash: "changed", Text: "A conversation that went on."},
 	}})
 	if left != "projects/demo/first.jsonl#turn-1 projects/demo/second.jsonl#turn-1 projects/other/third.jsonl#turn-1" {
@@ -101,10 +101,10 @@ func TestAnOlderComputerTakesNoMarkBack(test *testing.T) {
 func TestOnlyThePageThatBeginsAPassKeepsWhatIsGone(test *testing.T) {
 	test.Parallel()
 	database, worker, run, source := keptWhenGoneFixture(test)
-	page := ingestPage{NextCursor: "", IsComplete: true, Entries: []computer.ScanEntry{
+	page := Page{NextCursor: "", IsComplete: true, Entries: []computer.ScanEntry{
 		{ExternalID: "projects/demo/first.jsonl#turn-1", Kind: "chat", Hash: "projects/demo/first.jsonl#turn-1", Unchanged: true, IsKeptWhenGone: true},
 	}}
-	if _, _, err := worker.fileComputerPage(test.Context(), run, source, page, nil); err != nil {
+	if _, _, err := worker.FileComputerPage(test.Context(), run, source, page, nil); err != nil {
 		test.Fatal(err)
 	}
 	if kept := dbtest.QueryString(test, database, `SELECT count(*)::text FROM agent_document WHERE seen_at > now() - interval '1 hour'`); kept != "1" {
@@ -119,10 +119,10 @@ func TestAPassBegunBeforeTheUpgradeSparesWhatIsKeptWhenGone(test *testing.T) {
 	test.Parallel()
 	database, worker, run, source := keptWhenGoneFixture(test)
 	started := time.Now().Add(-time.Hour)
-	page := ingestPage{IsComplete: true, Entries: []computer.ScanEntry{
+	page := Page{IsComplete: true, Entries: []computer.ScanEntry{
 		{ExternalID: "projects/demo/first.jsonl#turn-1", Kind: "chat", Hash: "projects/demo/first.jsonl#turn-1", Unchanged: true, IsKeptWhenGone: true},
 	}}
-	if _, _, err := worker.fileComputerPage(test.Context(), run, source, page, nil); err != nil {
+	if _, _, err := worker.FileComputerPage(test.Context(), run, source, page, nil); err != nil {
 		test.Fatal(err)
 	}
 	cursor := map[string]any{"after": "projects/demo/", cursorPassSeen: 40, cursorPassStarted: started.Format(time.RFC3339)}
@@ -159,10 +159,10 @@ func TestAnUnchangedEntryIsMarkedKeptWhenGone(test *testing.T) {
 	if _, err := worker.fileDocument(test.Context(), run, source, computer.ScanEntry{ExternalID: "projects/demo/first.jsonl#turn-1", Kind: "chat", Hash: "same", Text: "A conversation."}, ""); err != nil {
 		test.Fatal(err)
 	}
-	page := ingestPage{NextCursor: "later", Entries: []computer.ScanEntry{
+	page := Page{NextCursor: "later", Entries: []computer.ScanEntry{
 		{ExternalID: "projects/demo/first.jsonl#turn-1", Kind: "chat", Hash: "same", Unchanged: true, IsKeptWhenGone: true},
 	}}
-	if _, _, err := worker.fileComputerPage(test.Context(), run, source, page, nil); err != nil {
+	if _, _, err := worker.FileComputerPage(test.Context(), run, source, page, nil); err != nil {
 		test.Fatal(err)
 	}
 	if marked := dbtest.QueryString(test, database, `SELECT is_kept_when_gone::text FROM agent_document`); marked != "true" {

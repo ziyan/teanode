@@ -1,4 +1,4 @@
-package agent
+package ingest
 
 import (
 	"context"
@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/ziyan/teanode/internal/computer"
-	"github.com/ziyan/teanode/internal/config"
+
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/llm"
 	"github.com/ziyan/teanode/internal/models"
@@ -24,8 +24,8 @@ import (
 //
 // checkouts is every checkout the same pass profiled, which is what a
 // build file's dependencies are resolved against.
-func (self *Agent) fileRepository(ctx context.Context, run *Run, source *models.AgentKnowledgeSource, entry computer.ScanEntry, checkouts *checkoutIndex) {
-	if err := self.checkSourceRead(ctx, source); err != nil {
+func (self *Service) fileRepository(ctx context.Context, run *Run, source *models.AgentKnowledgeSource, entry computer.ScanEntry, checkouts *checkoutIndex) {
+	if err := self.CheckSourceRead(ctx, source); err != nil {
 		return
 	}
 	profile := entry.Repository
@@ -40,7 +40,7 @@ func (self *Agent) fileRepository(ctx context.Context, run *Run, source *models.
 	// Which of the authors are people this person actually worked with.
 	// Everyone who has ever committed to a mirrored upstream is not:
 	// on the maintainer's own machine that list is three thousand names.
-	theirs := self.ownAddresses(ctx, run.Owner)
+	theirs := self.helpers.OwnAddresses(ctx, run.Owner)
 	var own *computer.ScanAuthor
 	ownAddresses := 0
 	for index := range profile.Authors {
@@ -83,8 +83,8 @@ func (self *Agent) fileRepository(ctx context.Context, run *Run, source *models.
 		projectPosts = self.projectPostsOf(ctx, source.AgentID, checkouts)
 	}
 
-	if err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) error {
-		if err := lockIngestSource(tx, source); err != nil {
+	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) error {
+		if err := LockSource(tx, source); err != nil {
 			return err
 		}
 		// Marked as the source's, so a page's history can say a sentence
@@ -135,7 +135,7 @@ func (self *Agent) fileRepository(ctx context.Context, run *Run, source *models.
 			facts = append(facts, line{"description", "Its readme says: " + description})
 		}
 		if where != "" {
-			facts = append(facts, line{checkoutFactKey, checkoutLine(where, source.Specification.Computer)})
+			facts = append(facts, line{CheckoutFactKey, CheckoutLine(where, source.Specification.Computer)})
 		}
 		if len(profile.Remotes) > 0 {
 			facts = append(facts, line{"remote", "Lives at " + profile.Remotes[0] + "."})
@@ -161,7 +161,7 @@ func (self *Agent) fileRepository(ctx context.Context, run *Run, source *models.
 		}
 		if own != nil && own.Commits > 0 && own.First != nil && own.Last != nil {
 			facts = append(facts, line{"own", fmt.Sprintf("%s wrote %d of the commits, %s.",
-				personName(run.Owner), own.Commits, monthSpan(own.First, own.Last))})
+				run.PersonName, own.Commits, monthSpan(own.First, own.Last))})
 		}
 		// What it needs that is a checkout here is a link, written once
 		// every checkout of the pass has its page; what it needs that is
@@ -372,34 +372,6 @@ func (self *Agent) fileRepository(ctx context.Context, run *Run, source *models.
 	}
 }
 
-// ownAddresses is every address that is the person: the card that is them
-// says so, and their account's own address besides.
-func (self *Agent) ownAddresses(ctx context.Context, owner *models.User) map[string]bool {
-	addresses := map[string]bool{}
-	if owner == nil {
-		return addresses
-	}
-	if owner.Email != "" {
-		addresses[strings.ToLower(owner.Email)] = true
-	}
-	if owner.ContactID == "" {
-		return addresses
-	}
-	if err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) error {
-		contact, err := self.contactOf(tx, owner)
-		if err != nil || contact == nil {
-			return err
-		}
-		for _, address := range contact.Emails {
-			addresses[strings.ToLower(strings.TrimSpace(address))] = true
-		}
-		return nil
-	}); err != nil {
-		log.Debugf("cannot read the addresses of %q: %s", owner.Username, err)
-	}
-	return addresses
-}
-
 // addressList is those addresses in a fixed order, for a request that is
 // built again for every page and should not differ between them.
 func addressList(addresses map[string]bool) []string {
@@ -487,14 +459,14 @@ type describedLink struct {
 	Note     string `json:"note"`
 }
 
-func (self *Agent) describeCheckout(ctx context.Context, run *Run, source *models.AgentKnowledgeSource, entry computer.ScanEntry, path string) (string, []string, []describedLink) {
+func (self *Service) describeCheckout(ctx context.Context, run *Run, source *models.AgentKnowledgeSource, entry computer.ScanEntry, path string) (string, []string, []describedLink) {
 	profile := entry.Repository
 	if profile == nil || profile.Head == "" {
 		return "", nil, nil
 	}
 	// The head this process already asked about, whatever the model said:
 	// the page keeps what it has, and the profile still files.
-	_, askedBefore := self.describedHeads.LoadOrStore(source.ID+"@"+profile.Head, true)
+	_, askedBefore := self.helpers.DescribedHeads.LoadOrStore(source.ID+"@"+profile.Head, true)
 	// Already said, for this head: what the page has stays. Said for an
 	// older head, it stays too unless a fresh one is written: a call that
 	// failed used to leave the page with nothing, since the pass that
@@ -503,7 +475,7 @@ func (self *Agent) describeCheckout(ctx context.Context, run *Run, source *model
 	var existing, fallback []string
 	var readme string
 	var index []string
-	if err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) error {
+	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) error {
 		node, err := tx.GetAgentNode(source.AgentID, path)
 		if err != nil {
 			return err
@@ -547,7 +519,7 @@ func (self *Agent) describeCheckout(ctx context.Context, run *Run, source *model
 				return nil
 			}
 		}
-		if lines, err := memoryLines(tx, source.AgentID, models.AudienceAsk, 10, false); err == nil {
+		if lines, err := self.helpers.MemoryLines(tx, source.AgentID); err == nil {
 			index = lines
 		}
 		prefix := strings.Trim(entry.ExternalID, "./")
@@ -597,8 +569,8 @@ func (self *Agent) describeCheckout(ctx context.Context, run *Run, source *model
 	if profile.First != nil && profile.Last != nil {
 		history = fmt.Sprintf("%d commits, %s.", profile.Commits, monthSpan(profile.First, profile.Last))
 	}
-	prompt, err := render("describe_project.txt", map[string]any{
-		"PersonName":  personName(run.Owner),
+	answerText, err := run.Describe(ctx, path, map[string]any{
+		"PersonName":  run.PersonName,
 		"Path":        path,
 		"Name":        models.LastSegment(path),
 		"Languages":   languagesOf(profile.Languages),
@@ -608,19 +580,10 @@ func (self *Agent) describeCheckout(ctx context.Context, run *Run, source *model
 		"Index":       index,
 	})
 	if err != nil {
-		return existingOpening, fallback, nil
-	}
-	// A run of the loop, like every call: it may look the graph up for
-	// the pages a link could point at before it answers, and nothing
-	// else. Describing a checkout is not the night, and was never given
-	// the night's reach.
-	thinking, err := self.think(ctx, run, "Described the checkout "+path, prompt, lookupTools,
-		0, models.AgentJobIngest, config.AgentWorkScan)
-	if err != nil {
 		log.Debugf("cannot ask what %q is: %s", path, err)
 		return existingOpening, fallback, nil
 	}
-	extracted, err := llm.ExtractJSON(thinking.Text)
+	extracted, err := llm.ExtractJSON(answerText)
 	if err != nil {
 		return existingOpening, fallback, nil
 	}
@@ -680,20 +643,20 @@ const (
 // rest is in the indexed document, which the prompt says how to read.
 const readmeShown = 8000
 
-// checkoutFactKey is the key of the line on a checkout's page that says
+// CheckoutFactKey is the key of the line on a checkout's page that says
 // where it is. The overview of the page reads it back to find the
 // checkout's files among what its source indexed.
-const checkoutFactKey = "checkout"
+const CheckoutFactKey = "checkout"
 
-// checkoutLine is the line that says where a checkout is: a directory on
+// CheckoutLine is the line that says where a checkout is: a directory on
 // a computer.
-func checkoutLine(where, computerName string) string {
+func CheckoutLine(where, computerName string) string {
 	return "The checkout is at " + where + " on " + computerName + "."
 }
 
-// checkoutLocationOf reads checkoutLine back, and false for any other
+// CheckoutLocationOf reads CheckoutLine back, and false for any other
 // words.
-func checkoutLocationOf(text string) (string, string, bool) {
+func CheckoutLocationOf(text string) (string, string, bool) {
 	rest, hasPrefix := strings.CutPrefix(text, "The checkout is at ")
 	if !hasPrefix {
 		return "", "", false

@@ -1,4 +1,4 @@
-package agent
+package ingest
 
 import (
 	"fmt"
@@ -9,11 +9,11 @@ import (
 	"github.com/ziyan/teanode/internal/models"
 )
 
-// componentFactKey is the key of the line on a component's page that says
+// ComponentFactKey is the key of the line on a component's page that says
 // where in its checkout it is. It is also what marks a page under a
 // checkout as one this code made: a page the person filed there has no
 // such line, and is never made dormant here.
-const componentFactKey = "component"
+const ComponentFactKey = "component"
 
 // componentPage is one component of a checkout and the page it is kept on.
 type componentPage struct {
@@ -67,19 +67,19 @@ func componentOpening(checkoutName string, component computer.RepositoryComponen
 	return fmt.Sprintf("%s, %s in %s of %s.", component.Name, noun, component.Path, checkoutName)
 }
 
-// componentLine is the keyed line on a component's page: where it is and
+// ComponentLine is the keyed line on a component's page: where it is and
 // what builds it.
-func componentLine(checkoutName string, component computer.RepositoryComponent) string {
+func ComponentLine(checkoutName string, component computer.RepositoryComponent) string {
 	if component.Path == "" {
 		return fmt.Sprintf("A module of %s, built by %s.", checkoutName, component.File)
 	}
 	return fmt.Sprintf("A part of %s, in %s, built by %s.", checkoutName, component.Path, component.File)
 }
 
-// componentLocationOf reads componentLine back: the component's
+// ComponentLocationOf reads ComponentLine back: the component's
 // directory in its checkout, empty for a module built from the whole
 // checkout, and the build file that makes it; false for any other words.
-func componentLocationOf(text string) (string, string, bool) {
+func ComponentLocationOf(text string) (string, string, bool) {
 	text = strings.TrimSuffix(text, ".")
 	builtBy := strings.LastIndex(text, ", built by ")
 	if builtBy <= 0 {
@@ -153,8 +153,8 @@ func fileCheckoutComponents(tx db.Transaction, agentId, checkoutName string, che
 		if err != nil {
 			return nil, err
 		}
-		if err := putKeyedRepositoryFact(tx, agentId, node.ID, componentFactKey,
-			componentLine(checkoutName, page.component), profile.Head); err != nil {
+		if err := PutKeyedRepositoryFact(tx, agentId, node.ID, ComponentFactKey,
+			ComponentLine(checkoutName, page.component), profile.Head); err != nil {
 			return nil, err
 		}
 	}
@@ -204,16 +204,16 @@ func componentLineOn(tx db.Transaction, agentId string, node *models.AgentNode) 
 		return false, 0, err
 	}
 	for _, fact := range facts {
-		if key, isKeyed := repositoryKeyOf(fact); isKeyed && key == componentFactKey {
+		if key, isKeyed := RepositoryKeyOf(fact); isKeyed && key == ComponentFactKey {
 			return true, len(facts), nil
 		}
 	}
 	return false, len(facts), nil
 }
 
-// repositoryKeyOf is the key a fact computed from a profile carries as the
+// RepositoryKeyOf is the key a fact computed from a profile carries as the
 // quote of its repository evidence, and false for a fact that has none.
-func repositoryKeyOf(fact *models.AgentFact) (string, bool) {
+func RepositoryKeyOf(fact *models.AgentFact) (string, bool) {
 	for _, evidence := range fact.Evidence {
 		if evidence.Kind == models.EvidenceRepository && evidence.Quote != "" {
 			return evidence.Quote, true
@@ -222,10 +222,10 @@ func repositoryKeyOf(fact *models.AgentFact) (string, bool) {
 	return "", false
 }
 
-// putKeyedRepositoryFact writes one computed line on a page under its key,
+// PutKeyedRepositoryFact writes one computed line on a page under its key,
 // changing the words of the fact that already carries the key rather than
 // adding another, as fileRepository does for a checkout's own lines.
-func putKeyedRepositoryFact(tx db.Transaction, agentId, nodeId, key, text, head string) error {
+func PutKeyedRepositoryFact(tx db.Transaction, agentId, nodeId, key, text, head string) error {
 	facts, err := tx.ListAgentFacts(agentId, nodeId, true, 100)
 	if err != nil {
 		return err
@@ -233,7 +233,7 @@ func putKeyedRepositoryFact(tx db.Transaction, agentId, nodeId, key, text, head 
 	evidence := []models.Evidence{{Kind: models.EvidenceRepository, ID: head, Quote: key}}
 	var kept *models.AgentFact
 	for _, fact := range facts {
-		if factKey, found := repositoryKeyOf(fact); !found || factKey != key {
+		if factKey, found := RepositoryKeyOf(fact); !found || factKey != key {
 			continue
 		}
 		if kept != nil {

@@ -1,4 +1,4 @@
-package agent
+package ingest
 
 import (
 	"context"
@@ -12,14 +12,14 @@ import (
 	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
-// fileComputerPage returns continuation only after every entry was recorded.
+// FileComputerPage returns continuation only after every entry was recorded.
 // Already committed entries can be replayed by their source and external ID.
-func (self *Agent) fileComputerPage(ctx context.Context, run *Run, source *models.AgentKnowledgeSource, result ingestPage, fetchAttachment func(computer.ScanEntry) blobFetcher) (string, db.SourceCounts, error) {
+func (self *Service) FileComputerPage(ctx context.Context, run *Run, source *models.AgentKnowledgeSource, result Page, fetchAttachment func(computer.ScanEntry) BlobFetcher) (string, db.SourceCounts, error) {
 	counts := db.SourceCounts{}
 	if result.IsComplete != (result.NextCursor == "") {
-		return "", counts, errorprefix.Errorf("agent: source page completion disagrees with its cursor")
+		return "", counts, errorprefix.Errorf("ingest: source page completion disagrees with its cursor")
 	}
-	if err := self.checkSourceRead(ctx, source); err != nil {
+	if err := self.CheckSourceRead(ctx, source); err != nil {
 		return "", counts, err
 	}
 	for index := range result.Entries {
@@ -49,7 +49,7 @@ func (self *Agent) fileComputerPage(ctx context.Context, run *Run, source *model
 	}
 	var renamed []*models.AgentDocument
 	var checkouts *checkoutIndex
-	if err := run.Database().TransactionContext(ctx, func(tx db.Transaction) error {
+	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) error {
 		checkouts = newCheckoutIndex(tx, source, result.Entries)
 		return nil
 	}); err != nil {
@@ -84,7 +84,7 @@ func (self *Agent) fileComputerPage(ctx context.Context, run *Run, source *model
 			filed, err := self.fileAttachment(ctx, run, source, entry,
 				fetchAttachment(entry))
 			if err != nil {
-				return "", counts, errorprefix.Errorf("agent: filing source entry %q: %w", entry.ExternalID, err)
+				return "", counts, errorprefix.Errorf("ingest: filing source entry %q: %w", entry.ExternalID, err)
 			}
 			if filed {
 				counts.Documents++
@@ -109,7 +109,7 @@ func (self *Agent) fileComputerPage(ctx context.Context, run *Run, source *model
 		}
 		chunks, err := self.fileDocument(ctx, run, source, entry, "")
 		if err != nil {
-			return "", counts, errorprefix.Errorf("agent: filing source entry %q: %w", entry.ExternalID, err)
+			return "", counts, errorprefix.Errorf("ingest: filing source entry %q: %w", entry.ExternalID, err)
 		}
 		counts.Documents++
 		counts.Chunks += chunks
@@ -126,8 +126,8 @@ func (self *Agent) fileComputerPage(ctx context.Context, run *Run, source *model
 	// pass that forgot a page of names and then reached the end of the
 	// tree would take that page's documents for gone.
 	if len(named) > 0 || isKeepingGone {
-		if err := run.Database().TransactionContext(ctx, func(tx db.Transaction) error {
-			if err := lockIngestSource(tx, source); err != nil {
+		if err := self.database.TransactionContext(ctx, func(tx db.Transaction) error {
+			if err := LockSource(tx, source); err != nil {
 				return err
 			}
 			now := time.Now()
@@ -145,7 +145,7 @@ func (self *Agent) fileComputerPage(ctx context.Context, run *Run, source *model
 			_, err := tx.RetitleAgentDocuments(source.ID, renamed)
 			return err
 		}); err != nil {
-			return "", counts, errorprefix.Errorf("agent: recording what %s still has of %s: %w", source.Specification.Computer, source.Specification.Path, err)
+			return "", counts, errorprefix.Errorf("ingest: recording what %s still has of %s: %w", source.Specification.Computer, source.Specification.Path, err)
 		}
 	}
 	return result.NextCursor, counts, nil

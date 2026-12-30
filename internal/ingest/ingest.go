@@ -1,9 +1,8 @@
-package agent
+package ingest
 
 import (
 	"context"
 	"errors"
-	"strings"
 	"time"
 
 	"github.com/ziyan/teanode/internal/db"
@@ -14,14 +13,14 @@ import (
 
 // The bounds.
 const (
-	// ingestEntries is how many things one pass asks a device for, and
-	// ingestRecordEntries how many units of a records folder. A page is
+	// Entries is how many things one pass asks a device for, and
+	// RecordEntries how many units of a records folder. A page is
 	// bounded by bytes as well, and a chat unit is a few hundred bytes:
 	// 256 of them was a page of 150 kilobytes against a bound of three
 	// megabytes, and an archive of four hundred thousand units read at a
 	// twentieth of what the socket allowed.
-	ingestEntries       = 256
-	ingestRecordEntries = 2048
+	Entries       = 256
+	RecordEntries = 2048
 
 	// ingestPasses is how many pages one job reads before handing the
 	// queue back, so that one source cannot hold a slot for ever. The
@@ -47,9 +46,6 @@ const (
 	// only the bound for one that has nothing waiting.
 	ingestSoon = 15 * time.Second
 
-	// ingestEvery is how often the sweep looks for sources that are due.
-	ingestEvery = 15 * time.Second
-
 	// ingestAgain is how long a source with more to read waits before its
 	// next slot.
 	//
@@ -61,20 +57,20 @@ const (
 	// this is what keeps it from crawling.
 	ingestAgain = 20 * time.Second
 
-	// ingestDeviceWait is how long a scan may take on the device. A first
+	// DeviceWait is how long a scan may take on the device. A first
 	// pass over a large repository walks the whole tree.
-	ingestDeviceWait = 10 * time.Minute
+	DeviceWait = 10 * time.Minute
 
-	// ingestRefreshWait is the same for the first page of a records
+	// RefreshWait is the same for the first page of a records
 	// source, which runs the folder's refresh script before it reads
 	// anything: a script asking a wiki or a drive for everything that
 	// changed can take half an hour, and the daemon gives it thirty
 	// minutes, so waiting ten here would abandon a scan that was working.
 	// Only the first page runs the script, so the pages after it wait the
 	// ordinary time.
-	ingestRefreshWait = 35 * time.Minute
+	RefreshWait = 35 * time.Minute
 
-	// ingestLongest is how long one ingest job may run, which has to
+	// Longest is how long one ingest job may run, which has to
 	// cover that wait and leave room to file what the scan came back
 	// with. The job's deadline is the context the device wait selects on,
 	// so a job bounded at ten minutes made the thirty-five above a number
@@ -83,7 +79,7 @@ const (
 	// It is the ceiling for a job that is waiting, not what one costs: a
 	// pass with pages to read writes down where it got to and comes back
 	// in twenty seconds.
-	ingestLongest = ingestRefreshWait + 5*time.Minute
+	Longest = RefreshWait + 5*time.Minute
 
 	// cursorPassStarted is where a pass writes down when it began, and
 	// cursorPassSeen how many things it has been shown since. Both live
@@ -115,100 +111,8 @@ const (
 	cursorPassMarksGone = "passMarksGone"
 )
 
-// queueIngestion queues the sources whose time has come.
-func (self *Agent) queueIngestion(ctx context.Context, now time.Time) {
-	if now.Sub(self.lastIngest) < ingestEvery {
-		return
-	}
-	configuration := self.settings.Configuration()
-	self.lastIngest = now
-
-	// Finance sources are listed on their own: they do not wait on the
-	// knowledge feature, and a backlog of document sources with more to
-	// read, which the listing puts first, must not keep a sync from
-	// starting.
-	var due []*models.AgentKnowledgeSource
-	if err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
-		if FeatureAllowed(configuration, "knowledge") {
-			if due, err = tx.ListDueAgentSources(now, 20); err != nil {
-				return err
-			}
-		}
-		financeSources, err := tx.ListDueAgentSourcesOfKinds(now, []models.AgentKnowledgeKind{models.SourceFinance}, 20)
-		if err != nil {
-			return err
-		}
-		for _, source := range financeSources {
-			isListed := false
-			for _, listed := range due {
-				isListed = isListed || listed.ID == source.ID
-			}
-			if !isListed {
-				due = append(due, source)
-			}
-		}
-		return nil
-	}); err != nil {
-		log.Warningf("cannot list the sources that are due: %s", err)
-		return
-	}
-	for _, source := range due {
-		if source.Specification.MailboxID != "" && !configuration.Services.IsEnabled(models.ServiceMailboxes) {
-			continue
-		}
-		// A source that reads a device is claimed only on the instance
-		// holding that device's socket. Any instance may claim any job,
-		// but only one of them can reach the computer.
-		if source.Instance != "" && source.Instance != self.settings.Instance {
-			continue
-		}
-		if err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) error {
-			_, err := self.Enqueue(tx, models.AgentJobIngest, source.AgentID, "", source.ID)
-			return err
-		}); err != nil {
-			log.Warningf("cannot queue the reading of source %q: %s", source.ID, err)
-		}
-	}
-}
-
-// runIngest is the handler for an ingest job; its subject is the source.
-func (self *Agent) runIngest(ctx context.Context, run *Run) error {
-	configuration := run.Configuration()
-	var source *models.AgentKnowledgeSource
-	if err := run.Database().TransactionContext(ctx, func(tx db.Transaction) (err error) {
-		source, err = tx.GetAgentSource(run.Agent.ID, run.Job.SubjectID)
-		return err
-	}); err != nil {
-		return err
-	}
-	if source == nil || !source.Enabled {
-		return nil
-	}
-	if source.Specification.MailboxID != "" && !configuration.Services.IsEnabled(models.ServiceMailboxes) {
-		return &Deferral{Until: time.Now().Add(time.Minute), Reason: "mailbox knowledge sources are disabled"}
-	}
-	// A finance source is synced, not read: no passes, no sweep, nothing
-	// to embed, and no wait on the knowledge feature (ingest_finance.go).
-	if source.Kind == models.SourceFinance {
-		return self.runFinanceSync(ctx, run, source)
-	}
-	if !FeatureAllowed(configuration, "knowledge") {
-		return nil
-	}
-	if source.Kind == models.SourceRecording {
-		return self.runRecordingIngest(ctx, run, source)
-	}
-	// A computer attached to another instance is that instance's to read,
-	// which claims the job when it next asks. The source is not marked as
-	// waiting for a computer that is there.
-	if source.Kind == models.SourceComputer || source.Kind == models.SourceArchive {
-		if self.computerNamed(source.AgentID, source.Specification.Computer) == nil {
-			if instance := self.computerElsewhere(ctx, source.AgentID, source.Specification.Computer); instance != "" {
-				return elsewhereDeferral(instance)
-			}
-		}
-	}
-
+// Read files a pass of a source that the agent has authorized.
+func (self *Service) Read(ctx context.Context, run *Run, source *models.AgentKnowledgeSource) error {
 	counts := db.SourceCounts{
 		Documents: source.DocumentCount,
 		Chunks:    source.ChunkCount,
@@ -240,8 +144,8 @@ func (self *Agent) runIngest(ctx context.Context, run *Run) error {
 		// sweep at the end compares against is older than anything the
 		// pass can possibly have been shown.
 		startedPass := markPassStart(source, cursor, time.Now())
-		next, passCounts, err := self.readOnePass(ctx, run, source, cursor)
-		if errors.Is(err, errIngestSourceChanged) {
+		next, passCounts, err := self.ReadPage(ctx, run, source, cursor)
+		if errors.Is(err, ErrSourceChanged) {
 			return nil
 		}
 		counts.Documents += passCounts.Documents
@@ -275,9 +179,9 @@ func (self *Agent) runIngest(ctx context.Context, run *Run) error {
 				// pass before its pause, lost the computer on its first
 				// page, and sat until its hour with the cursor halfway.
 				midway := partWayThroughTree(cursor)
-				isAttached := self.computerNamed(source.AgentID, waiting.name) != nil
-				when := waitedUntil(waiting, isAttached, source.More || midway, self.nextRunOf(source, run.Owner), time.Now())
-				return self.markSource(ctx, source, cursor, counts, source.More || midway, errorprefix.ForPerson(waiting), when)
+				isAttached := self.devices.Find(source.AgentID, waiting.name) != nil
+				when := waitedUntil(waiting, isAttached, source.More || midway, self.helpers.NextRun(source, run.Owner), time.Now())
+				return self.MarkSource(ctx, source, cursor, counts, source.More || midway, errorprefix.ForPerson(waiting), when)
 			}
 			failure = errorprefix.ForPerson(err)
 			more = true
@@ -291,7 +195,7 @@ func (self *Agent) runIngest(ctx context.Context, run *Run) error {
 				more = true
 			}
 			completion, err := self.completeIngestPass(ctx, source, cursor, startedPass, counts)
-			if errors.Is(err, errIngestSourceChanged) {
+			if errors.Is(err, ErrSourceChanged) {
 				return nil
 			}
 			if err != nil {
@@ -302,7 +206,7 @@ func (self *Agent) runIngest(ctx context.Context, run *Run) error {
 			cursor, counts = completion.Cursor, completion.Counts
 			// The pass that has just read the whole tree answers every
 			// request made before it began; one made since stands, and
-			// markSource runs the source again for it. Cleared at the end
+			// MarkSource runs the source again for it. Cleared at the end
 			// rather than the start, so that the request keeps the pass
 			// at the front of its computer's queue page after page.
 			// A pass with a page that ran out of time keeps the request for
@@ -311,7 +215,7 @@ func (self *Agent) runIngest(ctx context.Context, run *Run) error {
 			// at the front of the computer's queue for ever. So it answers
 			// the requests made before the unfinished pass before it.
 			if clearedBefore := requestsAnsweredBefore(cursor, startedPass, isUnfinished); !clearedBefore.IsZero() {
-				if err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) error {
+				if err := self.database.TransactionContext(ctx, func(tx db.Transaction) error {
 					// The pass's start is rounded down to the second, so a
 					// request made in that second, perhaps after the pass
 					// had read the transcript, stands: it costs at most one
@@ -335,7 +239,7 @@ func (self *Agent) runIngest(ctx context.Context, run *Run) error {
 		// Written down after every page, not only at the end of the run:
 		// a run the deadline ends between pages used to lose all of them,
 		// and read the same pages again next time.
-		if err := self.markSource(ctx, source, cursor, counts, true, "", time.Now().Add(ingestAgain)); err != nil {
+		if err := self.MarkSource(ctx, source, cursor, counts, true, "", time.Now().Add(ingestAgain)); err != nil {
 			log.Warningf("cannot record where source %q got to: %s", source.ID, err)
 		}
 		if pass == ingestPasses-1 {
@@ -348,7 +252,7 @@ func (self *Agent) runIngest(ctx context.Context, run *Run) error {
 	hasUnreadPages := more
 
 	// Embed what is waiting, bounded.
-	embedded, left, err := self.embedChunks(ctx, run.Agent, ingestChunksPerRun)
+	embedded, left, err := self.EmbedChunks(ctx, run.Agent, ChunksPerRun)
 	limit, isLimit := llm.LimitOf(err)
 	if err != nil && !isLimit {
 		log.Warningf("cannot embed what source %q found: %s", source.ID, err)
@@ -360,7 +264,7 @@ func (self *Agent) runIngest(ctx context.Context, run *Run) error {
 		log.Debugf("embedded %d chunk(s) of source %s, %d left", embedded, source.ID, left)
 	}
 
-	nextRun := self.nextRunOf(source, run.Owner)
+	nextRun := self.helpers.NextRun(source, run.Owner)
 	if more && failure == "" {
 		nextRun = time.Now().Add(ingestAgain)
 	}
@@ -378,8 +282,8 @@ func (self *Agent) runIngest(ctx context.Context, run *Run) error {
 	// the deadline's victim.
 	completionContext, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
 	defer cancel()
-	err = self.markSource(completionContext, source, cursor, counts, more, failure, nextRun)
-	if errors.Is(err, errIngestSourceChanged) {
+	err = self.MarkSource(completionContext, source, cursor, counts, more, failure, nextRun)
+	if errors.Is(err, ErrSourceChanged) {
 		return nil
 	}
 	return err
@@ -495,20 +399,20 @@ const (
 	cursorKnownSent = "knownSent"
 )
 
-// readOnePass asks the source for one page and files it.
-func (self *Agent) readOnePass(ctx context.Context, run *Run, source *models.AgentKnowledgeSource, cursor map[string]any) (string, db.SourceCounts, error) {
-	if err := self.checkSourceRead(ctx, source); err != nil {
+// ReadPage asks the source for one page and files it.
+func (self *Service) ReadPage(ctx context.Context, run *Run, source *models.AgentKnowledgeSource, cursor map[string]any) (string, db.SourceCounts, error) {
+	if err := self.CheckSourceRead(ctx, source); err != nil {
 		return "", db.SourceCounts{}, err
 	}
 	switch source.Kind {
 	case models.SourceComputer, models.SourceArchive:
 		return self.readFromComputer(ctx, run, source, cursor)
 	case models.SourceSent:
-		return self.readSentMail(ctx, run, source, cursor)
+		return self.ReadSentMail(ctx, run, source, cursor)
 	case models.SourceChat:
-		return self.readChat(ctx, run, source, cursor)
+		return self.ReadChat(ctx, run, source, cursor)
 	}
-	return "", db.SourceCounts{}, errorprefix.Errorf("agent: reading a %q source is not built yet", source.Kind)
+	return "", db.SourceCounts{}, errorprefix.Errorf("ingest: reading a %q source is not built yet", source.Kind)
 }
 
 // languageNames is the language a file extension means, for the ones
@@ -529,13 +433,13 @@ var languageNames = map[string]string{
 	"ipynb": "Jupyter", "cmake": "CMake", "make": "Make",
 }
 
-// markSource records what a pass did.
-func (self *Agent) markSource(ctx context.Context, source *models.AgentKnowledgeSource, cursor map[string]any, counts db.SourceCounts, more bool, failure string, nextRun time.Time) error {
+// MarkSource records what a pass did.
+func (self *Service) MarkSource(ctx context.Context, source *models.AgentKnowledgeSource, cursor map[string]any, counts db.SourceCounts, more bool, failure string, nextRun time.Time) error {
 	var next *time.Time
 	if !nextRun.IsZero() {
 		next = &nextRun
 	}
-	return self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) error {
+	return self.database.TransactionContext(ctx, func(tx db.Transaction) error {
 		current, err := tx.LockAgentSource(source.AgentID, source.ID)
 		if err != nil {
 			return err
@@ -557,17 +461,4 @@ func (self *Agent) markSource(ctx context.Context, source *models.AgentKnowledge
 		}
 		return tx.MarkAgentSourceRun(source.ID, cursor, counts, more, failure, next)
 	})
-}
-
-// nextRunOf is when a source is due again, from its own cron line.
-func (self *Agent) nextRunOf(source *models.AgentKnowledgeSource, owner *models.User) time.Time {
-	if strings.TrimSpace(source.Cron) == "" {
-		return time.Time{}
-	}
-	next, err := nextCron(source.Cron, time.Now(), Location(owner))
-	if err != nil {
-		log.Warningf("source %q has a schedule that cannot be read: %s", source.ID, err)
-		return time.Time{}
-	}
-	return next
 }

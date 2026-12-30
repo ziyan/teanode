@@ -19,6 +19,7 @@ const remainingImportDirectionExceptionCount = 0
 
 // Each row lists the other internal package families this foundation may use.
 var allowedInternalImports = map[string][]string{
+	"ingest":        {"computer", "db", "llm", "models", "sources", "storage", "util"},
 	"recordingjobs": {"calendar", "config", "db", "llm", "models", "recording", "storage", "util"},
 	"models":        {"util"},
 	"db":            {"models", "util"},

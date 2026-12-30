@@ -1,4 +1,4 @@
-package agent
+package ingest
 
 import (
 	"testing"
@@ -91,8 +91,8 @@ func TestActivityWithinItsRangesLeavesTheOverviewAlone(test *testing.T) {
 		page.Entries[0].Repository.Activity = &computer.RepositoryActivity{
 			CommitCountLast90Days: commitCount, CommitCountLast365Days: 3 * commitCount, AuthorCountLast365Days: 2,
 		}
-		if _, _, err := worker.fileComputerPage(test.Context(), run, source, page, nil); err != nil {
-			test.Fatalf("fileComputerPage: %s", err)
+		if _, _, err := worker.FileComputerPage(test.Context(), run, source, page, nil); err != nil {
+			test.Fatalf("FileComputerPage: %s", err)
 		}
 		var inputs string
 		dbtest.RunTransactionOn(test, database, func(tx db.Transaction) {
