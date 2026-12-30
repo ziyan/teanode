@@ -125,9 +125,11 @@ Out of `internal/agent`, one at a time, each with its state and its tests, by
 script and with no change in behavior: the background memory runs, ingest,
 recordings, the coding team, finance, budget. The agent keeps the turn. A
 package takes exactly what it needs in its constructor, returns its own type,
-and never the whole agent. `apigraph` follows the same areas, and `db` after
-it. The turn itself is then cut into the steps it has: context, model call,
-tools, end.
+and never the whole agent. `apigraph` and `db` stay together unless a split
+reduces work or reader load. The turn stays in `internal/agent/ask.go`: its
+budget, compaction, steering, model, tool and restart paths share state and
+save order across the proposed steps. Revisit it when a tested boundary
+reduces that shared state or measured work, not to shorten the file.
 
 Before each move, the open pull requests that touch the same files are merged.
 
@@ -225,6 +227,9 @@ server is deployed and looked at, since a move breaks what no test covers.
     dream evidence checks, tool restrictions and the original job lifecycle.
   - [x] Move knowledge source readers and page checkpoints to `internal/ingest`.
     The agent schedules jobs, assigns computer turns and supplies model calls.
+  - [x] Keep the turn in `ask.go`. Its steps cross the budget, compaction,
+    steering and restart boundaries; moving methods into step files would
+    leave the same state and ordering to understand across more files.
 - [x] Milestone 5. `TestProjectStructure` checks the Go package list in both
   directions. The table in `CONTRIBUTING.md` names the check for each rule
   and says which parts need review.

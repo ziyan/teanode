@@ -293,9 +293,29 @@ and it says what it would have done for the woken turn to take to them. The
 `background_work` tool lists, reads and stops the work, offered wherever the
 two that start it are.
 
+## Saved order
+
+- The initial budget check precedes the person's message and any model request.
+  A refused start currently leaves only a failed note:
+  `TestSpentBudgetLeavesNoPersonMessageAndMakesNoModelCall`.
+- The assistant's call, its usage note, and the hourly usage row are stored
+  before its tool runs: `TestAssistantCallAndUsageAreStoredBeforeItsToolRuns`.
+  Tool results are stored in model order before the next round:
+  `TestAskRunsARoundsReadsTogether` and `TestAskRunsAChangeBetweenReadsAlone`.
+- Steering enters at the next round after those results:
+  `TestAMessageWrittenMidTurnIsReadAtTheNextRound`. Hard compaction precedes
+  the next prompt: `TestCompactionKeepsTheRecentTurns` and
+  `TestCheckpointThroughsKeepToolCallsWithTheirAnswers`.
+- Words already streamed are stored when either the person or the server
+  stops the turn. The person's stop also leaves a stopped note; the server's
+  leaves no terminal note: `TestStreamedWordsAreKeptWhenPersonStops` and
+  `TestStreamedWordsAreKeptWithoutANoteWhenServerStops`. A restart reads the
+  stored tail (`TestARestartCarriesOnTheTurnItCut`), so a partial assistant
+  message currently looks like a finished answer.
+
 ## Ending
 
-Every path emits `done` last. A stop writes `stopped` into the transcript so a
+Every path emits `done` last. A person's stop writes `stopped` into the transcript so a
 reload reads as cut short, and a partial answer that was streaming is stored
 rather than thrown away. `finish()` closes the run's browser context first, so
 watchers see the turn end with the context already gone, then closes every
@@ -306,7 +326,9 @@ minutes, so a drawer that reconnects late can still replay it.
 
 `Agent.Stop` waits up to `stopGrace` (5 seconds) for the turns a person is
 reading to finish, then cancels what is left. A turn cancelled that way writes
-nothing, not even `stopped`; only the person pressing Stop does. At the first
+no terminal note, although words streamed before cancellation are currently
+stored as an assistant message; only the person pressing Stop gets a `stopped`
+note. At the first
 tick after a start, once the way to act as a person is set (`resume.go`), the
 agent looks at each active agent's 50 newest main and named conversations and
 carries on, at most three per agent and newest first, those that end on the
