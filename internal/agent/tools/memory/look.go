@@ -11,6 +11,7 @@ import (
 	"github.com/ziyan/teanode/internal/llm"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/storage"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // Looking at a picture again.
@@ -83,17 +84,17 @@ func lookedAt(ctx context.Context, run tools.Run, arguments *memoryArguments) ([
 			return nil, "", err
 		}
 		if document == nil || document.AgentID != agentId {
-			return nil, "", fmt.Errorf("there is no file %q of yours", documentId)
+			return nil, "", errorprefix.Errorf("memory: there is no file %q of yours", documentId)
 		}
 		return []*models.AgentDocument{document}, document.Cite(), nil
 	}
 
 	path := ownPath(run, arguments.Path)
 	if path == "" {
-		return nil, "", fmt.Errorf("look at what? give a page and the fact's number, like people/alice-chen and 3, or document for a file knowledge named")
+		return nil, "", errorprefix.Errorf("memory: look at what? give a page and the fact's number, like people/alice-chen and 3, or document for a file knowledge named")
 	}
 	if arguments.Number <= 0 {
-		return nil, "", fmt.Errorf("which fact of %s? give its number, as in %s#3", path, path)
+		return nil, "", errorprefix.Errorf("memory: which fact of %s? give its number, as in %s#3", path, path)
 	}
 	reference := path + "#" + strconv.Itoa(arguments.Number)
 	var documents []*models.AgentDocument
@@ -103,14 +104,14 @@ func lookedAt(ctx context.Context, run tools.Run, arguments *memoryArguments) ([
 			return err
 		}
 		if node == nil {
-			return fmt.Errorf("there is no page at %s", path)
+			return errorprefix.Errorf("memory: there is no page at %s", path)
 		}
 		fact, err := tx.GetAgentFact(agentId, node.ID, arguments.Number)
 		if err != nil {
 			return err
 		}
 		if fact == nil {
-			return fmt.Errorf("there is no %s", reference)
+			return errorprefix.Errorf("memory: there is no %s", reference)
 		}
 		documentIds := citedDocumentIds(fact)
 		if len(documentIds) == 0 {

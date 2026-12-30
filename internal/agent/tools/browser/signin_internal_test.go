@@ -21,6 +21,7 @@ import (
 	"github.com/ziyan/teanode/internal/db/dbtest"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/passwords"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 	"github.com/ziyan/teanode/internal/util/secretbox"
 )
 
@@ -223,7 +224,7 @@ func (self *fakeTab) Ask(_ context.Context, action string, arguments any) (json.
 		self.asked = append(self.asked, askedOfTab{action: action, arguments: string(encoded)})
 	}()
 	if self.failure != "" {
-		return nil, fmt.Errorf("the person's browser refused: %s", self.failure)
+		return nil, errorprefix.Errorf("browser: the person's browser refused: %s", self.failure)
 	}
 	if self.answer != "" && action != "fill_login" && action != "fill_one_time_code" {
 		return json.RawMessage(self.answer), nil
@@ -292,7 +293,7 @@ func (self *signInRun) Configuration() *config.Configuration {
 }
 func (self *signInRun) BrowserPage(context.Context) (*devtools.Context, error) {
 	if self.page == nil {
-		return nil, fmt.Errorf("no headless browser in this test")
+		return nil, errorprefix.Errorf("browser: no headless browser in this test")
 	}
 	return self.page, nil
 }

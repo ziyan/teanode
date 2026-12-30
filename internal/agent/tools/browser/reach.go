@@ -10,6 +10,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/agent/tools"
 	"github.com/ziyan/teanode/internal/config"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // What the agent may reach through the person's own browser.
@@ -551,13 +552,13 @@ func requestBodyRefusal(tab tools.Tab, method string, parameters map[string]any,
 func showForeignRequests(ledger *tools.RequestLedger, answer json.RawMessage, ownHosts map[string]bool, methodPrefix string, limit, offset int) (json.RawMessage, error) {
 	var decoded map[string]json.RawMessage
 	if err := json.Unmarshal(answer, &decoded); err != nil {
-		return nil, fmt.Errorf("the network events the browser sent could not be read, so none are shown: %w", err)
+		return nil, errorprefix.Errorf("browser: the network events the browser sent could not be read, so none are shown: %w", err)
 	}
 	// An answer with no events shows none.
 	var events []map[string]any
 	if encoded, isGiven := decoded["events"]; isGiven {
 		if err := json.Unmarshal(encoded, &events); err != nil {
-			return nil, fmt.Errorf("the network events the browser sent could not be read, so none are shown: %w", err)
+			return nil, errorprefix.Errorf("browser: the network events the browser sent could not be read, so none are shown: %w", err)
 		}
 	}
 	var sessionKey string
@@ -606,7 +607,7 @@ func showForeignRequests(ledger *tools.RequestLedger, answer json.RawMessage, ow
 	}
 	shown, err := json.Marshal(kept)
 	if err != nil {
-		return nil, fmt.Errorf("the network events the browser sent could not be read, so none are shown: %w", err)
+		return nil, errorprefix.Errorf("browser: the network events the browser sent could not be read, so none are shown: %w", err)
 	}
 	decoded["events"] = shown
 	if earlierCount > 0 {
@@ -615,7 +616,7 @@ func showForeignRequests(ledger *tools.RequestLedger, answer json.RawMessage, ow
 	}
 	filtered, err := json.Marshal(decoded)
 	if err != nil {
-		return nil, fmt.Errorf("the network events the browser sent could not be read, so none are shown: %w", err)
+		return nil, errorprefix.Errorf("browser: the network events the browser sent could not be read, so none are shown: %w", err)
 	}
 	return filtered, nil
 }

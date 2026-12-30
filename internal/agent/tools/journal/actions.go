@@ -2,8 +2,6 @@ package journal
 
 import (
 	"context"
-	"errors"
-	"fmt"
 	"strconv"
 	"strings"
 	"time"
@@ -12,6 +10,7 @@ import (
 	"github.com/ziyan/teanode/internal/agent/tools"
 	"github.com/ziyan/teanode/internal/client"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 const (
@@ -89,7 +88,7 @@ func (self *scope) day(name, value string, fallbackDaysAgo int) (string, error) 
 	}
 	parsed, err := time.Parse(time.DateOnly, value)
 	if err != nil {
-		return "", fmt.Errorf("%s %q is not a day: write YYYY-MM-DD, yesterday or today", name, value)
+		return "", errorprefix.Errorf("journal: %s %q is not a day: write YYYY-MM-DD, yesterday or today", name, value)
 	}
 	return parsed.Format(time.DateOnly), nil
 }
@@ -148,10 +147,10 @@ func paging(offset, limitCount *int) (int, int, error) {
 		size = *limitCount
 	}
 	if start < 0 {
-		return 0, 0, errors.New("offset is 0 or more")
+		return 0, 0, errorprefix.New("journal: offset is 0 or more")
 	}
 	if size < 1 || size > largestLimitCount {
-		return 0, 0, fmt.Errorf("limit_count is between 1 and %d", largestLimitCount)
+		return 0, 0, errorprefix.Errorf("journal: limit_count is between 1 and %d", largestLimitCount)
 	}
 	return start, size, nil
 }
@@ -376,7 +375,7 @@ func runDay(ctx context.Context, call *tools.Call, here *scope) (*tools.Result, 
 	}
 	view := result.ReadJournalDay
 	if view == nil {
-		return nil, errors.New("the journal has no such day")
+		return nil, errorprefix.New("journal: the journal has no such day")
 	}
 	canReadHealth, err := here.isHealthAllowed(ctx)
 	if err != nil {
@@ -451,7 +450,7 @@ func runPeriod(ctx context.Context, call *tools.Call, here *scope) (*tools.Resul
 	}
 	periodKind := strings.ToLower(strings.TrimSpace(arguments.PeriodKind))
 	if !models.JournalPeriodKind(periodKind).IsValid() {
-		return nil, errors.New("period_kind is week, month or year")
+		return nil, errorprefix.New("journal: period_kind is week, month or year")
 	}
 	day, err := here.day("day", arguments.Day, 1)
 	if err != nil {
@@ -465,7 +464,7 @@ func runPeriod(ctx context.Context, call *tools.Call, here *scope) (*tools.Resul
 	}
 	view := result.ReadJournalPeriod
 	if view == nil {
-		return nil, errors.New("the journal has no such period")
+		return nil, errorprefix.New("journal: the journal has no such period")
 	}
 	canReadHealth, err := here.isHealthAllowed(ctx)
 	if err != nil {
@@ -554,7 +553,7 @@ func runDays(ctx context.Context, call *tools.Call, here *scope) (*tools.Result,
 		return nil, err
 	}
 	if lastDay < firstDay {
-		return nil, errors.New("to is before from")
+		return nil, errorprefix.New("journal: to is before from")
 	}
 	offset, limitCount, err := paging(arguments.Offset, arguments.LimitCount)
 	if err != nil {
@@ -569,7 +568,7 @@ func runDays(ctx context.Context, call *tools.Call, here *scope) (*tools.Result,
 	}
 	page := result.ListJournalDays
 	if page == nil {
-		return nil, errors.New("the journal answered nothing")
+		return nil, errorprefix.New("journal: the journal answered nothing")
 	}
 	canReadHealth, err := here.isHealthAllowed(ctx)
 	if err != nil {
@@ -602,7 +601,7 @@ func runSearch(ctx context.Context, call *tools.Call, here *scope) (*tools.Resul
 	}
 	query := strings.TrimSpace(arguments.Query)
 	if query == "" {
-		return nil, errors.New("query is required")
+		return nil, errorprefix.New("journal: query is required")
 	}
 	offset, limitCount, err := paging(arguments.Offset, arguments.LimitCount)
 	if err != nil {
@@ -616,7 +615,7 @@ func runSearch(ctx context.Context, call *tools.Call, here *scope) (*tools.Resul
 	}
 	page := result.SearchJournal
 	if page == nil {
-		return nil, errors.New("the journal answered nothing")
+		return nil, errorprefix.New("journal: the journal answered nothing")
 	}
 	hits := make([]map[string]any, 0, len(page.Hits))
 	for _, hit := range page.Hits {
@@ -637,7 +636,7 @@ func runSearch(ctx context.Context, call *tools.Call, here *scope) (*tools.Resul
 func periodKindOf(value string) (string, error) {
 	value = strings.ToLower(strings.TrimSpace(value))
 	if value != "" && !models.JournalPeriodKind(value).IsValid() {
-		return "", errors.New("period_kind is week, month or year")
+		return "", errorprefix.New("journal: period_kind is week, month or year")
 	}
 	return value, nil
 }
@@ -654,7 +653,7 @@ type addWordsArguments struct {
 func appended(words, text string) (string, error) {
 	text = strings.TrimSpace(text)
 	if text == "" {
-		return "", errors.New("text is required: the words to add")
+		return "", errorprefix.New("journal: text is required: the words to add")
 	}
 	separator := ""
 	if strings.TrimSpace(words) != "" {
@@ -670,7 +669,7 @@ func appended(words, text string) (string, error) {
 	// The one rule of this action: what was written is still all there, at
 	// the start, and something was added.
 	if !strings.HasPrefix(combined, words) || len(combined) <= len(words) {
-		return "", errors.New("the words would lose something, so nothing was added")
+		return "", errorprefix.New("journal: the words would lose something, so nothing was added")
 	}
 	return combined, nil
 }
@@ -759,7 +758,7 @@ func moodLevelOf(value string) (int, error) {
 			return level, nil
 		}
 	}
-	return 0, fmt.Errorf("mood is awful, low, okay, good or great (or 1 to 5), not %q", value)
+	return 0, errorprefix.Errorf("journal: mood is awful, low, okay, good or great (or 1 to 5), not %q", value)
 }
 
 func runSetMood(ctx context.Context, call *tools.Call, here *scope) (*tools.Result, error) {
@@ -848,7 +847,7 @@ func runCorrect(ctx context.Context, call *tools.Call, here *scope) (*tools.Resu
 	}
 	correction := strings.TrimSpace(arguments.CorrectionText)
 	if correction == "" {
-		return nil, errors.New("correction_text is required: what is wrong, as the person said it")
+		return nil, errorprefix.New("journal: correction_text is required: what is wrong, as the person said it")
 	}
 	variables := map[string]any{"day": day, "correctionText": correction}
 	if periodKind != "" {
@@ -862,7 +861,7 @@ func runCorrect(ctx context.Context, call *tools.Call, here *scope) (*tools.Resu
 	}
 	narrative := result.CorrectJournalNarrative
 	if narrative == nil {
-		return nil, errors.New("the server did not answer the correction")
+		return nil, errorprefix.New("journal: the server did not answer the correction")
 	}
 	corrections := make([]string, 0, len(narrative.Corrections))
 	for _, correction := range narrative.Corrections {
@@ -899,7 +898,7 @@ func runPin(ctx context.Context, call *tools.Call, here *scope) (*tools.Result, 
 	}
 	recordKind, recordId, hasColon := strings.Cut(strings.TrimSpace(arguments.Record), ":")
 	if !hasColon || recordKind == "" || recordId == "" {
-		return nil, errors.New("record is kind:id, as the journal gives it, for example mail:<id> or photo:<id>")
+		return nil, errorprefix.New("journal: record is kind:id, as the journal gives it, for example mail:<id> or photo:<id>")
 	}
 	variables := map[string]any{"day": day, "recordKind": recordKind, "recordId": recordId}
 	if reason := strings.TrimSpace(arguments.Reason); reason != "" {
