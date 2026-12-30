@@ -14,17 +14,17 @@ import (
 	"github.com/ziyan/teanode/internal/api"
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
-	"github.com/ziyan/teanode/internal/health"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/util/errorprefix"
 	"github.com/ziyan/teanode/internal/util/graphapi"
+	"github.com/ziyan/teanode/internal/util/health"
 )
 
 // A person's Apple Health data, copied from their phone to their own server:
 // the readings (samples), each day's summary of a kind of reading, the paths
 // of workouts, and the facts about the person that HealthKit keeps once. What
 // each kind of data is called and which group of the Health app it is in is
-// internal/health.
+// internal/util/health.
 //
 // Every operation here is about one person's own records, except that
 // ListHealthTypes and ReadHealthSummary can read what somebody shared with

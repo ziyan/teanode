@@ -9,7 +9,7 @@ import (
 	"github.com/lib/pq"
 
 	"github.com/ziyan/teanode/internal/models"
-	"github.com/ziyan/teanode/internal/version"
+	"github.com/ziyan/teanode/internal/util/buildinfo"
 )
 
 // What the nightly run did, and the two queries it needs to know where it
@@ -928,7 +928,7 @@ func (self *transaction) MarkAgentFactsSeen(agentId string, factIds []string) er
 	}
 	return self.tx.Exec(
 		`UPDATE "agent_fact" SET "version" = ? WHERE "agent_id" = ? AND "id" = ANY(?)`,
-		version.Version(), agentId, pq.Array(factIds)).Error
+		buildinfo.Version(), agentId, pq.Array(factIds)).Error
 }
 
 func (self *transaction) ListAgentNodesEmpty(agentId string, before time.Time, limit int) ([]*models.AgentNode, error) {

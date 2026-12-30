@@ -172,6 +172,12 @@ server is deployed and looked at, since a move breaks what no test covers.
     Its relay, scan and command output keeps the same text, including
     the missing-hashes reply understood by older servers.
 - [ ] Milestone 3.
+  - [x] `internal/imports_test.go` checks the allowed imports, rejects new
+    exceptions and reports obsolete ones.
+  - [x] Step 1. Move build information, Health types and periods, and calendar
+    redaction into packages shared with `db`.
+  - [ ] Step 1 remaining. Separate the finance sync and receipt types, exchange
+    rate errors and provider rules that `db` uses along with the arithmetic.
 - [ ] Milestone 4.
 - [ ] Milestone 5.
 

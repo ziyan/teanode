@@ -14,7 +14,7 @@ import (
 	"gorm.io/gorm/clause"
 
 	"github.com/ziyan/teanode/internal/models"
-	"github.com/ziyan/teanode/internal/version"
+	"github.com/ziyan/teanode/internal/util/buildinfo"
 )
 
 // The graph's store: pages addressed by path, facts on them, edges
@@ -364,7 +364,7 @@ func nodeToModel(node *models.AgentNode) (*agentNodeModel, error) {
 		// The build doing the writing, always this one: a row's version
 		// answers "what wrote what is there now", not "what wrote it
 		// first". See migration 0073.
-		Version:   version.Version(),
+		Version:   buildinfo.Version(),
 		CreatedAt: node.CreatedAt, ModifiedAt: node.ModifiedAt,
 	}
 	if node.ParentID != "" {
@@ -429,7 +429,7 @@ func factToModel(fact *models.AgentFact) (*agentFactModel, error) {
 		HappenedPrecision: fact.HappenedPrecision,
 		Confidence:        fact.Confidence, Inferred: fact.Inferred,
 		Evidence: encodedEvidence, Audiences: encodedAudiences,
-		Dormant: fact.Dormant, UsedAt: fact.UsedAt, Version: version.Version(),
+		Dormant: fact.Dormant, UsedAt: fact.UsedAt, Version: buildinfo.Version(),
 		CreatedAt: fact.CreatedAt, ModifiedAt: fact.ModifiedAt,
 	}
 	if fact.SupersededBy != "" {

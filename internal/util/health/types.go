@@ -450,7 +450,7 @@ func TypeOf(identifier string) Type {
 		return known
 	}
 	return Type{
-		Identifier: identifier, Category: CategoryOther, Name: nameFromIdentifier(identifier),
+		Identifier: identifier, Category: CategoryOther, Name: NameFromIdentifier(identifier),
 		ValueKind: ValueKindQuantity, SummaryKind: SummaryKindAverage,
 	}
 }
@@ -479,11 +479,11 @@ func IsValidIdentifier(identifier string) bool {
 	return true
 }
 
-// nameFromIdentifier writes an identifier as words in sentence case: a capital
+// NameFromIdentifier writes an identifier as words in sentence case: a capital
 // letter starts a word unless it continues a run of capitals, and a word is
 // lowercase unless it is a run of capitals or the first, so
 // "heartRateVariabilitySDNN" is "Heart rate variability SDNN".
-func nameFromIdentifier(identifier string) string {
+func NameFromIdentifier(identifier string) string {
 	letters := []rune(identifier)
 	if len(letters) == 0 {
 		return ""
