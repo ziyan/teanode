@@ -1227,7 +1227,7 @@ func (self *transaction) AppendAgentMessage(message *models.AgentMessage) (*mode
 	// them; the replacement character keeps the row and marks the spot.
 	model := &agentMessageModel{
 		ID:             newId(),
-		CreatedAt:      time.Now(),
+		CreatedAt:      self.messageTime(),
 		ConversationID: message.ConversationID,
 		Role:           message.Role,
 		Content:        strings.ToValidUTF8(message.Content, "\uFFFD"),

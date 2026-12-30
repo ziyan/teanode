@@ -38,6 +38,7 @@ type fakeChrome struct {
 	// historyFailures is how many reads of the history are answered "Not
 	// attached to an active page" before it answers.
 	historyFailures int
+	onHistoryRead   func()
 
 	// socket and writeMutex are the connection a test pushes events down.
 	socket     *websocket.Conn
@@ -150,6 +151,12 @@ func (self *fakeChrome) serve(t *testing.T) *httptest.Server {
 					result = map[string]any{"exceptionDetails": map[string]any{"text": self.failEvaluate, "exception": map[string]any{"description": self.failEvaluate}}}
 				}
 			case "Page.getNavigationHistory":
+				self.mutex.Lock()
+				onHistoryRead := self.onHistoryRead
+				self.mutex.Unlock()
+				if onHistoryRead != nil {
+					onHistoryRead()
+				}
 				if self.takeHistoryFailure() {
 					func() {
 						self.writeMutex.Lock()

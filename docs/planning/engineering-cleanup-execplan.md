@@ -33,7 +33,7 @@ Four rules hold for every step:
 - The server job of CI takes about 25 minutes, most of it one `go test -race`
   over everything on one runner. `apigraph`, `agent`, `db` and `cmd` take
   almost all of it. About 5 percent of the tests in `agent` and `db` run in
-  parallel. 95 test files sleep.
+  parallel. At the first count, 95 test files slept.
 - The "Vector database" job runs all of `db` and `agent` a second time.
 - `.gogolint.yaml` has 159 lines, among them struct tags nothing uses, two
   rules that are switched on with nothing to do or off, and a target that does
@@ -143,7 +143,11 @@ server is deployed and looked at, since a move breaks what no test covers.
     cheap password hash in tests, and the slowest tests do less. `agent`,
     `db`, `apigraph` and `cmd` took 2,611 seconds one after another on one
     8 processor machine, and take 817 with the same 3,348 tests.
-  - [ ] Step 6: sleeps.
+  - [ ] Step 6: sleeps. The check now records exact call counts and refuses
+    increases against the base branch. The first three files are free of sleeps:
+    `internal/db/database_chat_test.go`, `internal/browser/passwords_test.go`,
+    and `internal/browser/scripted_site_test.go`. The list is 127 calls in 83
+    files, down from 151 calls in 86 files at the recount.
 - [ ] Milestone 2.
   - [x] Both linter configurations hold only what has an effect, `make
     check-naming` first proves that each rule can fail, and the exceptions for
