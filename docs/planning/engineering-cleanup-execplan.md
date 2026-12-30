@@ -206,7 +206,8 @@ server is deployed and looked at, since a move breaks what no test covers.
     `internal/client`.
 - [ ] Milestone 4.
   - [x] Move conversation filing and its sweep to `internal/memoryjobs`.
-  - [ ] Move dreams into the same package after remembering.
+  - [x] Move dream scheduling, budgets, reading and graph maintenance to
+    the same package. The agent handles model permissions and domain callbacks.
   - [x] Move budget projections, savings, candidate rules and their tests to
     `internal/budget`. The agent handles rate updates, mutes and queueing.
   - [x] Move the coding team and its tests to `internal/codingteam`. The agent

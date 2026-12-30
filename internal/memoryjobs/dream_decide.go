@@ -1,4 +1,4 @@
-package agent
+package memoryjobs
 
 import (
 	"context"
@@ -12,13 +12,13 @@ import (
 	"github.com/ziyan/teanode/internal/util/deferutil"
 )
 
-// decidersAtOnce is how many decisions are in flight together.
+// DecidersAtOnce is how many decisions are in flight together.
 //
 // One call answers in well under a second, and a batch is tens of files,
 // so asking them one after another would spend most of a minute waiting on
 // the network. Eight is enough to make the batch take about as long as its
 // slowest call and few enough not to look like an attack on the service.
-const decidersAtOnce = 8
+const DecidersAtOnce = 8
 
 // worthOpeningFloor is how strongly a file must read as worth opening
 // before the night spends a picture call on it.
@@ -31,25 +31,6 @@ const decidersAtOnce = 8
 // now.
 const worthOpeningFloor = 0.6
 
-// deciderFor is the decision model, and whether there is one at all.
-//
-// Beside embedderFor, and for the same reason: it is a capability some
-// providers have and most do not, so it is asked for by name. Empty
-// configuration is the whole of "off" and every caller has a path that asks
-// a language model instead.
-func (self *Agent) deciderFor() (llm.Decider, bool) {
-	configuration := self.settings.Configuration()
-	if self.settings.Registry == nil || configuration.Agent.Models.Decide == "" {
-		return nil, false
-	}
-	found, _, err := self.settings.Registry.Deciding()
-	if err != nil {
-		log.Warningf("no decision model: %s", err)
-		return nil, false
-	}
-	return found, true
-}
-
 // decideAttachments asks a decision model which of a batch are worth
 // opening, and says whether it answered for all of them.
 //
@@ -59,14 +40,14 @@ func (self *Agent) deciderFor() (llm.Decider, bool) {
 // night, never a wrong decision about what to keep. That matters more here
 // than it looks, because a declined file is passed over by every night
 // afterwards.
-func (self *Agent) decideAttachments(ctx context.Context, documents []*models.AgentDocument) (map[string]string, bool) {
-	decider, ok := self.deciderFor()
+func (self *Worker) decideAttachments(ctx context.Context, documents []*models.AgentDocument) (map[string]string, bool) {
+	decider, ok := self.calls.DeciderFor()
 	if !ok || len(documents) == 0 {
 		return nil, false
 	}
 	asking := make([]decideItem, 0, len(documents))
 	for _, document := range documents {
-		asking = append(asking, decideItem{id: document.ID, state: attachmentLine(document)})
+		asking = append(asking, decideItem{id: document.ID, state: self.calls.AttachmentLine(document)})
 	}
 	return decideWorthOpening(ctx, decider, asking)
 }
@@ -96,7 +77,7 @@ func decideWorthOpening(ctx context.Context, decider llm.Decider, items []decide
 		err    error
 	}
 	verdicts := make([]verdict, len(items))
-	gate := make(chan struct{}, decidersAtOnce)
+	gate := make(chan struct{}, DecidersAtOnce)
 	var waiting sync.WaitGroup
 	for index, item := range items {
 		verdicts[index] = verdict{id: item.id, err: errors.New("agent: the decision was not made")}

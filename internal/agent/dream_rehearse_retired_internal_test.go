@@ -14,6 +14,7 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
 	"github.com/ziyan/teanode/internal/llm"
+	"github.com/ziyan/teanode/internal/memoryjobs"
 	"github.com/ziyan/teanode/internal/models"
 )
 
@@ -154,7 +155,7 @@ func TestRehearsalDoesNotAnswerFromARetiredFact(test *testing.T) {
 	// state is unknown rather than answered -- so the harm as a person
 	// would meet it, being told of an answer that is not there, is one
 	// step past what this harness shows.
-	if got != rehearsalGap {
+	if got != memoryjobs.RehearsalGap {
 		test.Fatalf("the retired fact was taken into account: verdict %d", got)
 	}
 }

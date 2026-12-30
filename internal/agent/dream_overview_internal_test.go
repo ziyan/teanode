@@ -204,7 +204,7 @@ func TestTheNightWritesOverviewsChildrenFirstAndOnlyWhenDue(t *testing.T) {
 	})
 	promptCount = len(sentPrompts())
 	spent := &models.AgentDream{}
-	worker.dreamOverviews(t.Context(), run, spent, &dreamBudget{exhausted: true})
+	worker.dreamOverviews(t.Context(), run, spent, spentDreamBudget())
 	if spent.OverviewsWritten != 0 || len(sentPrompts()) != promptCount {
 		t.Errorf("a night with no share left wrote %d overviews", spent.OverviewsWritten)
 	}

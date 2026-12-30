@@ -9,6 +9,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/agent/reading"
 	"github.com/ziyan/teanode/internal/db"
+	"github.com/ziyan/teanode/internal/memoryjobs"
 	"github.com/ziyan/teanode/internal/models"
 )
 
@@ -16,15 +17,6 @@ type digestDocument struct {
 	DocumentID string
 	Heading    string
 	Text       string
-}
-
-// digestPart is one stretch of a document too long for one reading call,
-// read in a call of its own: the text of that stretch, and where it
-// falls.
-type digestPart struct {
-	Text   string
-	Number int
-	Count  int
 }
 
 type digestMaterial struct {
@@ -247,3 +239,5 @@ const (
 func chatNamesOf(owner *models.User) []string {
 	return reading.ChatNamesOf(owner)
 }
+
+type digestPart = memoryjobs.DigestPart

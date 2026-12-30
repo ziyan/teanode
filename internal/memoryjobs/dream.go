@@ -1,4 +1,4 @@
-package agent
+package memoryjobs
 
 import (
 	"context"
@@ -26,13 +26,13 @@ const (
 	// Bootstrapping -- a first ingest read as fast as the machine allows
 	// -- shortens the wait after the person's last word.
 	//
-	// dreamSilences is how many batches in a row the model may leave
+	// DreamSilences is how many batches in a row the model may leave
 	// unanswered before the night's reading stops.
-	dreamSilences       = 3
+	DreamSilences       = 3
 	dreamQuietBootstrap = 5 * time.Minute
 
-	// dreamLongest is how long one night may run.
-	dreamLongest = 45 * time.Minute
+	// DreamLongest is how long one night may run.
+	DreamLongest = 45 * time.Minute
 
 	// dreamBatch is how many items go into one call of the digest phase.
 	dreamBatch = 20
@@ -51,22 +51,21 @@ const (
 	dormantAfter = 180 * 24 * time.Hour
 )
 
-// dreamDigestPage is how many waiting documents the reading lists at a time,
+// DreamDigestPage is how many waiting documents the reading lists at a time,
 // so that the list of a large archive is never held whole. The reading asks
 // for the next page until nothing is waiting. A variable so that a test can
 // make it small.
-var dreamDigestPage = 2000
+var DreamDigestPage = 2000
 
-// runDream is the handler for a dream job.
-func (self *Agent) runDream(ctx context.Context, run *Run) error {
-	ctx = withRecordingEvidenceSafety(ctx)
-	configuration := run.Configuration()
-	if !FeatureAllowed(configuration, "dreaming") {
+// Dream is the handler for a dream job.
+func (self *Worker) Dream(ctx context.Context, run *DreamRun) error {
+
+	configuration := self.configuration()
+	if !self.jobs.FeatureAllowed(configuration, "dreaming") {
 		return nil
 	}
-	registry := run.Registry()
-	if registry == nil {
-		return errorprefix.Errorf("agent: no model registry")
+	if !self.jobs.HasRegistry() {
+		return errorprefix.Errorf("memoryjobs: no model registry")
 	}
 
 	// One dream at a time, at the moment of running as well as of
@@ -114,14 +113,14 @@ func (self *Agent) runDream(ctx context.Context, run *Run) error {
 	// still counts.
 	var spentToday int64
 	if err := run.Database().TransactionContext(ctx, func(tx db.Transaction) (err error) {
-		spentToday, _, err = SumSpend(tx, configuration, run.Agent.ID, DayStart(run.Owner, time.Now()))
+		spentToday, _, err = self.calls.SumSpend(tx, configuration, run.Agent.ID, self.calls.DayStart(run.Owner, time.Now()))
 		return err
 	}); err != nil {
 		// The night goes ahead on the daily limit its calls check one by
 		// one.
 		log.Warningf("cannot read what today has spent for agent %q: %s", run.Agent.ID, err)
 	}
-	budget := newDreamBudget(configuration, run.Agent, spentToday)
+	budget := NewDreamBudget(configuration, run.Agent, spentToday)
 
 	// A night in order. Read what arrived, write it up, tidy the pages it
 	// touched, then the two halves proper: the arithmetic one that
@@ -144,20 +143,20 @@ func (self *Agent) runDream(ctx context.Context, run *Run) error {
 	// Ideas before the reading, at most once a day, and past the night's
 	// share: after it, a night working through a backlog had spent
 	// everything on the reading and never looked (see dreamIdeas).
-	self.dreamIdeas(ctx, run, budget)
+	run.Ideas(ctx, budget)
 	// The journal's narratives before the reading too, for the same reason:
 	// the reading goes on until nothing is waiting, a backlog of thousands
 	// of documents takes the whole night, and every night after the reading
 	// ended before a day was written. The days are written from the
 	// person's records, not from what the reading files, so nothing is lost
 	// by writing them first.
-	self.dreamJournal(ctx, run, record, budget)
+	run.Journal(ctx, record, budget)
 	// The reading has half of what is left of the night, and the rest at
 	// its end. It goes on until nothing is waiting, so with a backlog of
 	// thousands it took the whole night and the phases after it (the
 	// timeline, the overviews, the themes, the reflections) never ran.
 	reading, stopReading := shareOfNight(ctx, dreamReadingShare)
-	self.dreamDigest(reading, run, record, budget)
+	self.DreamDigest(reading, run, record, budget)
 	stopReading()
 	// The other phases share the time the reading left, each an equal part
 	// of what is left when it starts, so one that finishes early leaves its
@@ -170,25 +169,25 @@ func (self *Agent) runDream(ctx context.Context, run *Run) error {
 		// The pictures after the words: what is decided here is not what
 		// to read but what is worth opening at all. What it opens gets its
 		// passages tonight and is read like anything else tomorrow.
-		{run: func(ctx context.Context) { self.dreamAttachments(ctx, run, budget) }},
+		{run: func(ctx context.Context) { self.DreamAttachments(ctx, run, budget) }},
 		// The timeline's month pages are written from the journal's
 		// months, written above (see dreamTimeline).
-		{run: func(ctx context.Context) { self.dreamTimeline(ctx, run, record, budget) }},
-		{run: func(ctx context.Context) { self.dreamConsolidate(ctx, run, record, budget) }},
+		{run: func(ctx context.Context) { run.Timeline(ctx, record, budget) }},
+		{run: func(ctx context.Context) { self.DreamConsolidate(ctx, run, record, budget) }},
 		{run: func(ctx context.Context) { self.dreamOrganize(ctx, run, record, budget) }},
-		{run: func(ctx context.Context) { self.dreamSplit(ctx, run, record, budget) }},
+		{run: func(ctx context.Context) { self.DreamSplit(ctx, run, record, budget) }},
 		// Pages exist now, the new ones included, so the links from them
-		// to the person's own records are made here (see dreamRecordLinks).
-		{isWithoutModel: true, run: func(ctx context.Context) { self.dreamRecordLinks(ctx, run) }},
+		// to the person's own records are made here (see DreamRecordLinks).
+		{isWithoutModel: true, run: func(ctx context.Context) { self.DreamRecordLinks(ctx, run) }},
 		// Overviews after the openings are rewritten and the crowded pages
 		// divided, since both are what an overview is written from.
-		{run: func(ctx context.Context) { self.dreamOverviews(ctx, run, record, budget) }},
+		{run: func(ctx context.Context) { run.Overviews(ctx, record, budget) }},
 		// Themes after the overviews, so a theme made tonight is written
 		// up tomorrow from members whose overviews are as new as they get;
 		// and reflections after the themes, over the overviews they have.
-		{run: func(ctx context.Context) { self.dreamThemes(ctx, run, record, budget) }},
-		{run: func(ctx context.Context) { self.dreamReflect(ctx, run, record, budget) }},
-		{isWithoutModel: true, run: func(ctx context.Context) { self.dreamQuietHalf(ctx, run, record, time.Now()) }},
+		{run: func(ctx context.Context) { run.Themes(ctx, record, budget) }},
+		{run: func(ctx context.Context) { run.Reflect(ctx, record, budget) }},
+		{isWithoutModel: true, run: func(ctx context.Context) { self.DreamQuietHalf(ctx, run, record, time.Now()) }},
 		{run: func(ctx context.Context) { self.dreamAssociate(ctx, run, record, budget) }},
 		// Vectors before rehearsal, because rehearsal asks the graph by
 		// meaning and everything filed tonight has no vector until this
@@ -217,7 +216,7 @@ func (self *Agent) runDream(ctx context.Context, run *Run) error {
 	if strings.HasSuffix(firstStop, "the reading stops here") {
 		record.LastError = ""
 	}
-	self.dreamDigest(reading, run, record, budget)
+	self.DreamDigest(reading, run, record, budget)
 	stopReading()
 	if record.LastError == "" && record.Digested == digestedBefore {
 		record.LastError = firstStop
@@ -277,7 +276,7 @@ func (self *Agent) runDream(ctx context.Context, run *Run) error {
 	}
 	// Once the night's row is written, whether this and the nights before
 	// it stopped reading is told in the feed (dream_stall.go).
-	self.noteDreamStall(finishing, run)
+	run.NoteStall(finishing)
 	// The job waits for the reset and the reading goes on from the
 	// documents not yet marked read. The person's window is only looked at
 	// when a night is queued (dreamDue), not when it runs, so a job put back
@@ -371,37 +370,24 @@ func caughtUp(record *models.AgentDream) bool {
 	return record.Backlog-record.Digested <= 0 || record.Digested == 0
 }
 
-const (
-	// timelineLeast is how much of the person's own record a month needs
-	// before it is worth a page.
-	timelineLeast = 5
-
-	// guessedPattern is a PostgreSQL regular expression for a page that
-	// guesses: the words a model reaches for when the record is a count
-	// and the page is meant to be a story. A month page that matches is
-	// written again from its record, which costs a model call and loses
-	// nothing -- the record it was written from is still there.
-	guessedPattern = `\m(suggests?|suggesting|likely|indicates?|indicating|probably|presumably|must have|seems? to)\M`
-)
-
 // dreamOverviewSections is how many overview sections a dream embeds at
 // most: a graph whose every overview was rewritten is caught up in a few
 // dreams rather than one long call.
 const dreamOverviewSections = 1000
 
 // dreamEmbed gives vectors to what has none.
-func (self *Agent) dreamEmbed(ctx context.Context, run *Run, record *models.AgentDream) {
-	written, err := self.EmbedGraph(ctx, run.Agent, 200)
+func (self *Worker) dreamEmbed(ctx context.Context, run *DreamRun, record *models.AgentDream) {
+	written, err := self.graph.EmbedGraph(ctx, run.Agent, 200)
 	if err != nil {
 		log.Debugf("cannot embed the graph: %s", err)
 	}
 	record.Embedded += written
-	sections, err := self.EmbedOverviewSections(ctx, run.Agent, dreamOverviewSections)
+	sections, err := self.graph.EmbedOverviewSections(ctx, run.Agent, dreamOverviewSections)
 	if err != nil {
 		log.Debugf("cannot embed the overview sections: %s", err)
 	}
 	record.Embedded += sections
-	chunks, _, err := self.embedChunks(ctx, run.Agent, 0)
+	chunks, _, err := self.graph.EmbedChunks(ctx, run.Agent, 0)
 	if err != nil {
 		log.Debugf("cannot embed what was indexed: %s", err)
 	}

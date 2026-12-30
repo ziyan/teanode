@@ -10,6 +10,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
+	"github.com/ziyan/teanode/internal/memoryjobs"
 	"github.com/ziyan/teanode/internal/models"
 )
 
@@ -42,10 +43,10 @@ func TestAReadingCutByItsDeadlineRecordsNoSilence(t *testing.T) {
 	record := &models.AgentDream{}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	// The deadline passes only once at least dreamSilences batches are
+	// The deadline passes only once at least memoryjobs.DreamSilences batches are
 	// waiting on the model, so the cut-off path is the one exercised.
 	go func() {
-		for range dreamSilences {
+		for range memoryjobs.DreamSilences {
 			select {
 			case <-arrived:
 			case <-time.After(30 * time.Second):
@@ -78,7 +79,7 @@ func TestAReadingThatCannotStartSaysWhy(t *testing.T) {
 	fileTinyDocuments(t, database, run, []tinyDocument{{name: "a file", kind: models.DocumentFile, text: "A few lines that say something worth reading."}})
 
 	record := &models.AgentDream{}
-	worker.dreamDigest(context.Background(), run, record, &dreamBudget{exhausted: true})
+	worker.dreamDigest(context.Background(), run, record, spentDreamBudget())
 
 	if made := prompts(); len(made) > 0 {
 		t.Fatalf("an exhausted allowance still made %d calls", len(made))
@@ -100,7 +101,7 @@ func TestAReadingThatCannotStartSaysWhy(t *testing.T) {
 }
 
 // A reading that answered nothing from a small queue still says so: fewer
-// batches than dreamSilences never reach the count of silences.
+// batches than memoryjobs.DreamSilences never reach the count of silences.
 func TestASmallQueueThatIsNeverAnsweredRecordsAFault(t *testing.T) {
 	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
@@ -135,7 +136,7 @@ func TestAnAllowanceSpentAfterReadingRecordsNoFault(t *testing.T) {
 	fileTinyDocuments(t, database, run, []tinyDocument{{name: "a file", kind: models.DocumentFile, text: "A few lines that say something worth reading."}})
 
 	record := &models.AgentDream{Digested: 5}
-	worker.dreamDigest(context.Background(), run, record, &dreamBudget{exhausted: true})
+	worker.dreamDigest(context.Background(), run, record, spentDreamBudget())
 	if record.LastError != "" {
 		t.Errorf("a night that had read recorded %q", record.LastError)
 	}

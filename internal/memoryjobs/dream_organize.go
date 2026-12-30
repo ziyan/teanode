@@ -1,4 +1,4 @@
-package agent
+package memoryjobs
 
 import (
 	"context"
@@ -23,8 +23,8 @@ type Proposal struct {
 // A move to a path that exists is made; anything else is a proposal in
 // the log with a button. The night does not invent a hierarchy while
 // nobody is watching.
-func (self *Agent) dreamOrganize(ctx context.Context, run *Run, record *models.AgentDream, budget *dreamBudget) {
-	if !budget.left() {
+func (self *Worker) dreamOrganize(ctx context.Context, run *DreamRun, record *models.AgentDream, budget *DreamBudget) {
+	if !budget.Left() {
 		return
 	}
 	var orphans []*models.AgentNode
@@ -55,16 +55,16 @@ func (self *Agent) dreamOrganize(ctx context.Context, run *Run, record *models.A
 	for _, orphan := range orphans {
 		lines = append(lines, orphan.IndexLine(140))
 	}
-	prompt, err := render("organize.txt", map[string]any{
-		"KnowledgeLanguage": languageName(KnowledgeLanguage(run.Agent, run.Owner)),
-		"PersonName":        personName(run.Owner),
+	prompt, err := self.calls.Render("organize.txt", map[string]any{
+		"KnowledgeLanguage": self.calls.KnowledgeLanguage(run.Agent, run.Owner),
+		"PersonName":        self.calls.PersonName(run.Owner),
 		"Index":             index,
 		"Orphans":           lines,
 	})
 	if err != nil {
 		return
 	}
-	said, err := self.dreamThink(ctx, run, budget, fmt.Sprintf("Offered homes to %d orphan pages", len(orphans)), prompt, true)
+	said, err := run.Think(ctx, budget, fmt.Sprintf("Offered homes to %d orphan pages", len(orphans)), prompt, true)
 	if err != nil {
 		return
 	}
