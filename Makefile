@@ -113,8 +113,9 @@ check-error-text-clean: ## Keep error text clean at package output boundaries
 	@$(GO) run scripts/audit-error-text.go -check-clean ./internal/cmd/...
 	@$(GO) run scripts/audit-error-text.go -check-clean ./internal/agent/tools/...
 	@$(GO) run scripts/audit-error-text.go -check-clean ./internal/agent
-	@$(GO) run scripts/audit-error-text.go -check-clean ./internal/sources
 	@$(GO) run scripts/audit-error-text.go -check-clean ./internal/db
+	@$(GO) run scripts/audit-error-text.go -check-clean ./internal/llm
+	@$(GO) run scripts/audit-error-text.go -check-clean ./internal/sources
 
 # The naming, receiver and error-prefix conventions this project writes down,
 # checked mechanically. Configured by .gogolint.yaml.
