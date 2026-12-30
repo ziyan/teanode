@@ -113,7 +113,7 @@ private fun account(key: String, kind: String, plan: String, computers: String, 
     """{"accountKey":"$key","codingAgentKind":"$kind","accountEmail":"$accountEmail","organizationName":"","planName":"$plan","computerNames":$computers,"sessionCount":$sessionCount,"usageObservedAt":"${secondsAgo(120)}","usageWindows":[{"windowMinutes":10080,"usedPercent":$week,"resetsAt":"${secondsAhead(3 * 86_400)}","hasReset":false},{"windowMinutes":300,"usedPercent":$hours,"resetsAt":"${secondsAhead(7_200)}","hasReset":false}],"isUsageLow":$isLow}"""
 
 private fun assignments() =
-    """[{"id":"assignment-1","computerName":"laptop","paneId":"p3","paneName":"Frost dates","taskName":"Harvest calendar","goalText":"","instructionText":"","sourcePaneName":"","assignmentStatus":"waiting_for_idle","failureText":"","createdAt":"${secondsAgo(300)}"}]"""
+    """[{"id":"assignment-1","computerName":"laptop","paneId":"p3","paneName":"Frost dates","taskName":"Harvest calendar","goalText":"Show when each bed can be harvested, week by week.","instructionText":"Start with the beans, then the squash.","sourcePaneName":"","assignmentStatus":"waiting_for_idle","failureText":"","createdAt":"${secondsAgo(300)}"}]"""
 
 private fun demoTeam(): String {
     val accounts = listOf(

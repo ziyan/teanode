@@ -12,7 +12,6 @@ import {
   SessionsTable,
   TEAM_EVERY_MS,
   TeamQuestionRow,
-  type CodingAssignment,
   type CodingProject,
   type CodingProjectRead,
   type CodingTeam,
@@ -258,58 +257,6 @@ function AskTheLead({
   )
 }
 
-const ASSIGNMENT_KEYS: Record<string, Key> = {
-  waiting_for_handoff: 'coding.assignment.waitingForHandoff',
-  waiting_for_idle: 'coding.assignment.waitingForIdle',
-  failed: 'coding.assignment.failed',
-  retire_failed: 'coding.assignment.retireFailed',
-}
-
-// AssignmentsCard is the work that is not typed in yet, or could not be.
-function isFailed(assignment: CodingAssignment): boolean {
-  return assignment.assignmentStatus === 'failed' || assignment.assignmentStatus === 'retire_failed'
-}
-
-function AssignmentsCard({ assignments, onChanged }: { assignments: CodingAssignment[]; onChanged: () => void }) {
-  const { t } = useTranslation()
-  const toast = useToast()
-  const open = assignments.filter((assignment) => ASSIGNMENT_KEYS[assignment.assignmentStatus])
-  if (open.length === 0) return null
-  return (
-    <section className="card coding-card" aria-label={t('coding.onItsWay')}>
-      <h3>{t('coding.onItsWay')}</h3>
-      {open.map((assignment) => (
-        <div key={assignment.id} className="coding-notice">
-          <span>
-            <strong>
-              {assignment.taskName || assignment.goalText || assignment.instructionText || assignment.paneName}
-            </strong>
-            <span className={isFailed(assignment) ? 'warn coding-sub' : 'muted coding-sub'}>
-              {t(ASSIGNMENT_KEYS[assignment.assignmentStatus], {
-                session: assignment.paneName,
-                source: assignment.sourcePaneName,
-              })}
-              {assignment.failureText ? ` ${assignment.failureText}` : ''}
-            </span>
-          </span>
-          {isFailed(assignment) ? null : (
-            <button
-              type="button"
-              onClick={() =>
-                void runOnTeam('CancelCodingAssignment', { assignmentId: assignment.id })
-                  .catch((caught) => toast.failure(caught, t('coding.cancelFailed')))
-                  .finally(onChanged)
-              }
-            >
-              {t('common.cancel')}
-            </button>
-          )}
-        </div>
-      ))}
-    </section>
-  )
-}
-
 export function CodingProjectPage() {
   const { t, plural } = useTranslation()
   const toast = useToast()
@@ -380,7 +327,6 @@ export function CodingProjectPage() {
   const { project, sessions } = teamProject
   const { countsText, attentionText } = projectCountsText(sessions, { t, plural })
   const merged = projectRead.workItems.filter((item) => item.teamWorkState === 'merged')
-  const sessionKeys = new Set(sessions.map(sessionKeyOf))
   const newsTexts = [
     projectRead.metGoalSessionNames.length > 0
       ? t('coding.goalsMet', { sessions: projectRead.metGoalSessionNames.join(', ') })
@@ -447,15 +393,11 @@ export function CodingProjectPage() {
 
       <section className="card coding-card" aria-label={t('coding.sessions')}>
         <h3>{t('coding.sessions')}</h3>
-        <SessionsTable sessions={sessions} observedAt={team.observedAt} onChanged={reload}
+        <SessionsTable sessions={sessions} assignments={team.assignments} observedAt={team.observedAt} onChanged={reload}
           onAssign={(session, isHandoff) => setAssignStart(isHandoff
             ? { isHandoff: true, sourceKey: sessionKeyOf(session) }
             : { targetKey: sessionKeyOf(session) })} />
       </section>
-      <AssignmentsCard
-        assignments={team.assignments.filter((assignment) => sessionKeys.has(sessionKeyOf(assignment)))}
-        onChanged={reload}
-      />
       <AskTheLead project={project} lead={sessions.find((session) => session.isLead)} onAsked={reload} />
       <section className="card coding-card" aria-label={t('coding.sinceYouLooked')}>
         <div className="coding-card-head">

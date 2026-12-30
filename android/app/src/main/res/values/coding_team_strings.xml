@@ -175,10 +175,11 @@
     <string name="coding_team_last_said">Last said, %1$s</string>
     <string name="coding_team_lead_asks">The lead waits for an answer on its screen first.</string>
     <string name="coding_team_ask_else">Ask something else</string>
-    <string name="coding_team_assignment_waiting_for_handoff">Waits for a note from %1$s, then goes to %2$s.</string>
-    <string name="coding_team_assignment_waiting_for_idle">Goes to %1$s once it is idle.</string>
-    <string name="coding_team_assignment_failed">Could not be given to %1$s.</string>
-    <string name="coding_team_on_its_way">On its way</string>
+    <string name="coding_team_next_after_note">Next, after a note from %1$s: %2$s</string>
+    <string name="coding_team_next_work">Next: %1$s</string>
+    <string name="coding_team_assignment_failed">Could not be given: %1$s</string>
+    <string name="coding_team_what_is_next">What is next</string>
+    <string name="coding_team_take_back">Take it back</string>
     <string name="coding_team_cancel_failed">It could not be taken back.</string>
     <string name="coding_team_project_gone">This project could not be read.</string>
     <string name="coding_team_goals_met">goals met: %1$s</string>

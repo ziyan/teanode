@@ -59,6 +59,7 @@ another open pull request is based on keeps its branch when it merges, or
 GitHub closes the one stacked on it.
 
 For an `ios/` change, add one pull request line such as `Screens: finance-accounts, coding-*` or `Screens: all` to name extra screenshot pages.
+A new `shoot` line in the iOS workflow also needs a row in `ios/scripts/screenshot-durations.csv`; leave its times empty until measured.
 
 Run `make lint-ci` to reproduce the server lint job. `make lint` also runs
 Stylelint and the local naming check, which skips if gogolint is absent.

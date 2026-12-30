@@ -19,8 +19,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.AddTask
-import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
@@ -63,7 +61,6 @@ import com.teanode.app.session.LocalAppSession
 import com.teanode.app.session.LocalConnection
 import com.teanode.app.shell.LocalAppNavigator
 import com.teanode.app.ui.components.ErrorState
-import com.teanode.app.ui.components.LoadingState
 import com.teanode.app.ui.components.LocalSnackbar
 import com.teanode.app.ui.components.PullToRefresh
 import com.teanode.app.ui.components.TeaNodeScreen
@@ -73,7 +70,6 @@ import com.teanode.kit.coding.CodingProjectRead
 import com.teanode.kit.coding.TeamSession
 import com.teanode.kit.coding.TeamWorkItem
 import com.teanode.kit.coding.askCodingLead
-import com.teanode.kit.coding.cancelCodingAssignment
 import com.teanode.kit.coding.codingProject
 import com.teanode.kit.coding.markCodingProjectLooked
 import kotlinx.coroutines.CancellationException
@@ -176,8 +172,6 @@ internal fun CodingProjectPlaceholder() {
 private fun ProjectContent(read: CodingProjectRead, assignments: List<CodingAssignment>, observedAt: String, actions: TeamActions, shouldFocusLead: Boolean) {
     val teamProject = read.teamProject
     val project = teamProject.project
-    val sessionKeys = teamProject.sessions.map { session -> session.sessionKey }.toSet()
-    val open = assignments.filter { assignment -> assignment.isOpen && assignment.sessionKey in sessionKeys }
     // The groups of work opened to all their items.
     var openStates by rememberSaveable { mutableStateOf("") }
     val listState = rememberLazyListState()
@@ -187,7 +181,7 @@ private fun ProjectContent(read: CodingProjectRead, assignments: List<CodingAssi
         if (shouldFocusLead) {
             val questionItems = if (hasQuestions) 1 + teamProject.screenQuestionSessions.size + teamProject.shownQuestions.size +
                 (if (teamProject.laterQuestionCount > 0) 1 else 0) else 0
-            listState.scrollToItem(2 + (if (read.activity != null) 1 else 0) + questionItems + (if (open.isNotEmpty()) 1 else 0))
+            listState.scrollToItem(2 + (if (read.activity != null) 1 else 0) + questionItems)
         }
     }
     LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = 24.dp)) {
@@ -210,9 +204,8 @@ private fun ProjectContent(read: CodingProjectRead, assignments: List<CodingAssi
             }
         }
         item(key = "sessions") {
-            TeamCard(stringResource(R.string.coding_team_sessions)) { TeamSessionRows(teamProject.sessions, observedAt, actions, canRetire = true) }
+            TeamCard(stringResource(R.string.coding_team_sessions)) { TeamSessionRows(teamProject.sessions, observedAt, actions, assignments, canRetire = true) }
         }
-        if (open.isNotEmpty()) item(key = "assignments") { AssignmentsCard(open, actions) }
         item(key = "lead") { AskLeadCard(project.id, project.commonQuestions, project.leadPaneId.isNotEmpty(), teamProject.lead, actions, shouldFocusLead) }
         item(key = "since") { SinceCard(read) }
         if (hasWork) {
@@ -406,35 +399,6 @@ private fun AskLeadCard(projectId: String, commonQuestions: List<String>, isLead
                 placeholder = { Text(stringResource(R.string.coding_team_ask_else)) }, maxLines = 4,
             )
             Button(onClick = { ask(text.trim()) }, enabled = canAsk && text.isNotBlank()) { Text(stringResource(R.string.coding_send)) }
-        }
-    }
-}
-
-/** The work that is not typed in yet, or could not be. */
-@Composable
-private fun AssignmentsCard(assignments: List<CodingAssignment>, actions: TeamActions) {
-    val connection = LocalConnection.current
-    val failedText = stringResource(R.string.coding_team_cancel_failed)
-    val canceledText = stringResource(R.string.coding_team_canceled)
-    TeamCard(stringResource(R.string.coding_team_on_its_way)) {
-        assignments.forEach { assignment ->
-            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(assignment.title, style = MaterialTheme.typography.titleSmall)
-                val words = when (assignment.assignmentStatus) {
-                    "waiting_for_handoff" -> stringResource(R.string.coding_team_assignment_waiting_for_handoff, assignment.sourcePaneName, assignment.paneName)
-                    "waiting_for_idle" -> stringResource(R.string.coding_team_assignment_waiting_for_idle, assignment.paneName)
-                    "retire_failed" -> stringResource(R.string.coding_team_assignment_retire_failed, assignment.paneName)
-                    else -> stringResource(R.string.coding_team_assignment_failed, assignment.paneName)
-                }
-                if (assignment.isFailed) {
-                    WarningText(listOf(words, assignment.failureText).filter { part -> part.isNotEmpty() }.joinToString(" "))
-                } else {
-                    MutedText(words)
-                    OutlinedButton(onClick = { actions.run(failedText) { connection.cancelCodingAssignment(assignment.id); canceledText } }) {
-                        Text(stringResource(R.string.common_cancel))
-                    }
-                }
-            }
         }
     }
 }

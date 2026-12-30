@@ -131,8 +131,8 @@ def read_catalog(path):
     with open(path, newline="") as file:
         rows = list(csv.DictReader(file))
     names = [row["screen"] for row in rows]
-    if len(names) != len(set(names)) or not all(row["quiet_seconds"] for row in rows):
-        raise ValueError("Screenshot durations contain a duplicate or missing time")
+    if len(names) != len(set(names)):
+        raise ValueError("Screenshot catalog contains a duplicate screen")
     known_ids = {screen_id(name) for name in names}
     if not SMOKE <= known_ids or not PHONE_ALL_VARIANTS <= SMOKE or not IPAD_LIGHT <= SMOKE:
         raise ValueError("A smoke screen is missing from the catalog")
@@ -142,13 +142,12 @@ def read_catalog(path):
     return rows, known_ids
 
 
-def select(rows, paths, body, mode):
+def select(rows, paths, body, mode, new_ids=frozenset()):
     known_ids = {screen_id(row["screen"]) for row in rows}
     explicit, is_all = requested_screens(body, known_ids) if mode == "pr" else (set(), True)
     families = {family(path) for path in paths}
     families.discard(None)
-    store_file_changed = any(path.startswith("ios/scripts/store-") or path.startswith("ios/AppStore/")
-                             or path == ".github/workflows/ios.yml" for path in paths)
+    store_file_changed = any(path.startswith("ios/scripts/store-") or path.startswith("ios/AppStore/") for path in paths)
     chosen = []
     family_extra = False
     for row in rows:
@@ -160,9 +159,9 @@ def select(rows, paths, body, mode):
                     (name.endswith("-light") or base in PHONE_ALL_VARIANTS))
         by_smoke |= kind == "ipad" and ((name == f"ipad-{base}-light" and base in IPAD_LIGHT)
                                            or (name == f"ipad-sideways-{base}-light" and base in IPAD_SIDEWAYS))
-        if by_family and not by_smoke:
+        if (by_family or base in new_ids) and not by_smoke:
             family_extra = True
-        if is_all or base in explicit or by_family or by_smoke or (kind == "store" and store_file_changed):
+        if is_all or base in explicit or base in new_ids or by_family or by_smoke or (kind == "store" and store_file_changed):
             chosen.append(row)
     warning = not is_all and not explicit and not store_file_changed and not family_extra and any(
         path.startswith("ios/") and path.endswith(".swift") for path in paths)
@@ -172,7 +171,7 @@ def select(rows, paths, body, mode):
 def seconds(row, column):
     if row[column]:
         return float(row[column])
-    return float(row["quiet_seconds"]) * 1.2
+    return float(row["quiet_seconds"]) * 1.2 if row["quiet_seconds"] else 10.0
 
 
 def assign(chosen):
@@ -198,6 +197,7 @@ def assign(chosen):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--catalog", type=Path, required=True)
+    parser.add_argument("--base-catalog", type=Path)
     parser.add_argument("--paths", type=Path, required=True)
     parser.add_argument("--description", type=Path)
     parser.add_argument("--mode", choices=("pr", "full"), required=True)
@@ -206,9 +206,14 @@ def main():
     if args.mode == "pr" and args.description is None:
         parser.error("pull request selection needs its API description")
     rows, _ = read_catalog(args.catalog)
+    base_names = set()
+    if args.base_catalog and args.base_catalog.is_file():
+        with args.base_catalog.open(newline="") as file:
+            base_names = {row["screen"] for row in csv.DictReader(file)}
+    new_ids = {screen_id(row["screen"]) for row in rows if row["screen"] not in base_names} if args.mode == "pr" and args.base_catalog else set()
     paths = [path.decode() for path in args.paths.read_bytes().split(b"\0") if path]
     body = (json.loads(args.description.read_text()).get("body") or "") if args.description else ""
-    chosen, warning = select(rows, paths, body, args.mode)
+    chosen, warning = select(rows, paths, body, args.mode, new_ids)
     shards, quiet, loaded = assign(chosen)
     args.output.mkdir(parents=True, exist_ok=True)
     for index, shard in enumerate(shards):

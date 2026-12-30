@@ -6,6 +6,22 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.263.14] - 2026-12-30
+
+### Changed
+
+- Coding: work that waits for a session is shown on that session's row, with what the work is, instead of in a list of its own. The row's menu shows all of it and can take it back. (#1023)
+
+### Fixed
+
+- iPhone: a session's row in Coding is no longer cut off at the largest text size. (#1023)
+
+## [0.263.13] - 2026-12-30
+
+### Fixed
+
+- A message you send after the daily budget is spent stays in the conversation. (#1047)
+
 ## [0.263.12] - 2026-12-30
 
 ### Fixed

@@ -295,9 +295,11 @@ two that start it are.
 
 ## Saved order
 
-- The initial budget check precedes the person's message and any model request.
-  A refused start currently leaves only a failed note:
-  `TestSpentBudgetLeavesNoPersonMessageAndMakesNoModelCall`.
+- A person's message and its files are stored before the initial budget check;
+  a refused start then leaves a failed note, without asking the model. Runs
+  with nobody present still check first and store no prompt:
+  `TestSpentBudgetKeepsThePersonMessageAndMakesNoModelCall` and
+  `TestSpentBudgetDoesNotStoreAnUnattendedPrompt`.
 - The assistant's call, its usage note, and the hourly usage row are stored
   before its tool runs: `TestAssistantCallAndUsageAreStoredBeforeItsToolRuns`.
   Tool results are stored in model order before the next round:

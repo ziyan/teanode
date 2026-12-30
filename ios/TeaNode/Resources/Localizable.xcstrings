@@ -102119,18 +102119,34 @@
         }
       }
     },
-    "On its way": {
+    "What is next": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "受け渡し中"
+            "value": "次の作業"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "待交付"
+            "value": "下一项工作"
+          }
+        }
+      }
+    },
+    "Taken back": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "取り消しました"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已撤回"
           }
         }
       }
@@ -102151,50 +102167,34 @@
         }
       }
     },
-    "Waits for a note from %@, then goes to %@.": {
+    "Next, after a note from %@: %@": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ のメモを待ってから %@ に渡します。"
+            "value": "次（%@ のメモを待ってから）: %@"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "等待 %@ 的说明，然后交给 %@。"
+            "value": "下一项（等待 %@ 的说明）：%@"
           }
         }
       }
     },
-    "Goes to %@ once it is idle.": {
+    "Could not be given: %@": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ が空き次第渡します。"
+            "value": "渡せませんでした: %@"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 空闲后交给它。"
-          }
-        }
-      }
-    },
-    "Could not be given to %@.": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ に渡せませんでした。"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "无法交给 %@。"
+            "value": "无法交付：%@"
           }
         }
       }

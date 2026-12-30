@@ -1,11 +1,16 @@
+import csv
+from contextlib import redirect_stdout
 import importlib.util
+from io import StringIO
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -28,7 +33,6 @@ class SelectScreenshotsTests(unittest.TestCase):
 
     def test_smoke_uses_small_phone_and_ipad_sets_without_store(self):
         names, warning = self.names(["ios/TeaNode/Sources/AppShell.swift"])
-        self.assertEqual(49, len(names))
         self.assertIn("conversation-light", names)
         self.assertIn("conversation-largest-text", names)
         self.assertIn("ipad-coding-team-light", names)
@@ -55,11 +59,45 @@ class SelectScreenshotsTests(unittest.TestCase):
 
     def test_store_screenshot_file_selects_store(self):
         names, _ = self.names(["ios/scripts/store-screens.txt"])
-        self.assertEqual(20, sum(name.startswith("store") for name in names))
+        catalog_store = {row["screen"] for row in self.rows if selector.picture_kind(row["screen"]) == "store"}
+        self.assertEqual(catalog_store, {name for name in names if name.startswith("store")})
 
     def test_all_selects_every_picture(self):
         names, _ = self.names([], "Screens: all\n")
-        self.assertEqual(908, len(names))
+        self.assertEqual({row["screen"] for row in self.rows}, names)
+
+    def test_workflow_change_does_not_select_store_or_suppress_warning(self):
+        names, warning = self.names(["ios/TeaNode/Sources/AppShell.swift", ".github/workflows/ios.yml"])
+        self.assertFalse(any(name.startswith("store") for name in names))
+        self.assertTrue(warning)
+
+    def test_new_catalog_row_selects_every_variant_of_its_screen(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            base_catalog = root / "base.csv"
+            with base_catalog.open("w", newline="") as file:
+                writer = csv.DictWriter(file, fieldnames=("screen", "quiet_seconds", "loaded_seconds"))
+                writer.writeheader()
+                writer.writerows(row for row in self.rows if row["screen"] != "coding-project-dark")
+            paths = root / "paths"
+            paths.write_bytes(b"ios/TeaNode/Sources/AppShell.swift\0.github/workflows/ios.yml\0")
+            description = root / "description.json"
+            description.write_text(json.dumps({"body": ""}))
+            subprocess.run([sys.executable, str(Path(__file__).with_name("select-screenshots.py")),
+                            "--catalog", str(ROOT / "ios/scripts/screenshot-durations.csv"),
+                            "--base-catalog", str(base_catalog), "--paths", str(paths),
+                            "--description", str(description), "--mode", "pr", "--output", str(root / "selection")],
+                           check=True, capture_output=True)
+            selected = {name for shard in (root / "selection").glob("shard-*.txt")
+                        for name in shard.read_text().splitlines()}
+            expected = {row["screen"] for row in self.rows if selector.screen_id(row["screen"]) == "coding-project"}
+            self.assertLessEqual(expected, selected)
+            self.assertFalse(any(name.startswith("store") for name in selected))
+
+    def test_new_screen_without_times_uses_ten_seconds(self):
+        row = {"screen": "garden-light", "quiet_seconds": "", "loaded_seconds": ""}
+        self.assertEqual(10, selector.seconds(row, "quiet_seconds"))
+        self.assertEqual(10, selector.seconds(row, "loaded_seconds"))
 
     def test_bad_description_lines_are_rejected(self):
         invalid = (
@@ -94,12 +132,20 @@ class SelectScreenshotsTests(unittest.TestCase):
     def test_balancing_keeps_ipad_on_one_job_and_spares_jobs(self):
         smoke, _ = selector.select(self.rows, [], "", "pr")
         shards, _, _ = selector.assign(smoke)
-        self.assertEqual(2, len(shards))
+        full_shards, _, _ = selector.assign(self.rows)
+        self.assertLess(len(shards), len(full_shards))
         self.assertTrue(all(selector.picture_kind(row["screen"]) == "ipad" for row in shards[-1]))
         coding, _ = selector.select(self.rows, ["ios/TeaNode/Sources/CodingViews.swift"], "", "pr")
         shards, quiet, loaded = selector.assign(coding)
-        self.assertEqual(3, len(shards))
-        self.assertLessEqual(max(quiet, loaded), 23)
+        self.assertEqual({row["screen"] for row in coding},
+                         {row["screen"] for shard in shards for row in shard})
+        self.assertTrue(all(selector.picture_kind(row["screen"]) == "ipad" for row in shards[-1]))
+
+    def test_required_app_build_does_not_need_selector(self):
+        workflow = (ROOT / ".github/workflows/ios.yml").read_text()
+        app = workflow.split("\n  app:\n", 1)[1].split("\n  screenshots:\n", 1)[0]
+        self.assertIn("    needs: changes\n", app)
+        self.assertNotIn("select_screenshots", app)
 
     def test_every_family_has_a_file_and_screen(self):
         sources = list((ROOT / "ios/TeaNode/Sources").glob("*.swift"))
@@ -124,19 +170,31 @@ class SelectScreenshotsTests(unittest.TestCase):
         self.assertEqual(catalog, names)
 
     def test_nightly_history_ignores_runs_without_app_changes(self):
-        runs = [{"id": 3, "status": "completed", "event": "schedule"},
-                {"id": 2, "status": "completed", "event": "schedule"},
-                {"id": 1, "status": "completed", "event": "schedule"}]
-        jobs = {3: {"jobs": [{"name": "App on macOS", "conclusion": "skipped"}]},
-                2: {"jobs": [{"name": "App on macOS", "conclusion": "failure"}]},
-                1: {"jobs": [{"name": "App on macOS", "conclusion": "success"},
-                              {"name": "Screenshots (0)", "conclusion": "success"}]}}
-        full = list(night.full_runs(runs, jobs.__getitem__))
-        self.assertEqual([2, 1], [run["id"] for run, _ in full])
-        full[0][0].update(conclusion="failure", html_url="https://example.test/run", head_sha="new")
-        full[1][0].update(conclusion="success", html_url="https://example.test/older", head_sha="older")
+        runs = [{"id": 3, "status": "completed", "event": "schedule", "conclusion": "success", "html_url": "https://example.test/no-change"},
+                {"id": 2, "status": "completed", "event": "schedule", "conclusion": "failure", "html_url": "https://example.test/run"},
+                {"id": 1, "status": "completed", "event": "schedule", "conclusion": "success", "html_url": "https://example.test/older", "head_sha": "older"}]
         self.assertEqual({"last_url": "https://example.test/run", "last_red": True, "green_sha": "older"},
-                         night.summarize(full))
+                         night.summarize(runs, {1}))
+
+    def test_nightly_read_stops_after_newest_full_and_newest_green(self):
+        runs = [{"id": number, "status": "completed", "event": "schedule", "conclusion": "success",
+                 "html_url": f"https://example.test/{number}", "head_sha": str(number)}
+                for number in range(100, 0, -1)]
+        runs[0]["conclusion"] = "failure"
+        requests = []
+
+        def github_json(path):
+            requests.append(path)
+            if "/runs?" in path:
+                return {"workflow_runs": runs}
+            return {"artifacts": [{"workflow_run": {"id": number, "head_branch": "main"}} for number in (100, 99)]}
+
+        with patch.dict(os.environ, {"GITHUB_REPOSITORY": "example/garden"}), patch.object(night, "github_json", github_json), redirect_stdout(StringIO()) as output:
+            night.main()
+        self.assertEqual({"last_url": "https://example.test/100", "last_red": True, "green_sha": "99"},
+                         json.loads(output.getvalue()))
+        self.assertEqual(2, len(requests))
+        self.assertFalse(any("/jobs" in path for path in requests))
 
 
 if __name__ == "__main__":

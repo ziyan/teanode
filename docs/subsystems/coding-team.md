@@ -140,7 +140,10 @@ of how to use it are left out, and Codex suggests nothing there.
 
 `/rename` and `/goal` are taken only at an idle prompt, so an assignment waits
 until its session is idle and is then typed line by line. A session still at a
-goal is not given another unless that was said. In a handoff the old session is
+goal is not given another unless that was said. Until then the work is a line
+on that session's row, "Next:" and the goal or the message it gets, and "What is
+next" in the row's menu shows all of it and can take it back. Work that could
+not be given stays there too, with the reason. In a handoff the old session is
 asked for a note that begins with `Handoff:`, the new one is given it, and the
 old one's goal is cleared.
 

@@ -6,6 +6,7 @@ import { graphql } from '../api'
 import {
   CODING_TEAM_DOCUMENTS,
   SessionsTable,
+  type CodingAssignment,
   type CodingProject,
   type CodingProjectRead,
   type CodingTeam,
@@ -474,4 +475,48 @@ it('retires a session once asked twice, and keeps it open on second thoughts', a
   await waitFor(() => expect(sent('CancelCodingAssignment')).toEqual([{ assignmentId: 'assignment-1' }]))
   drawn.rerender(table(sessionOf({ isLead: true })))
   expect(drawn.queryByRole('button', { name: 'Retire' })).toBeNull()
+})
+
+it('says on a session what it works on next, and takes it back', async () => {
+  const assignment: CodingAssignment = {
+    id: 'assignment-7',
+    computerName: 'maple',
+    paneId: 'w1:p1',
+    paneName: 'garden · 1',
+    taskName: 'Autumn beds',
+    goalText: 'Plant the garlic before the first frost.',
+    instructionText: 'Start with the bed at the wall.',
+    sourcePaneName: '',
+    assignmentStatus: 'waiting_for_idle',
+    failureText: '',
+    createdAt: NOW,
+  }
+  const table = (assignments: CodingAssignment[]) => (
+    <TranslationProvider>
+      <MemoryRouter>
+        <ToastProvider>
+          <SessionsTable
+            sessions={[sessionOf({ sessionName: 'Hedges' }), sessionOf({ paneId: 'w1:p2', sessionName: 'Pond' })]}
+            assignments={assignments}
+            observedAt={NOW}
+            onChanged={() => undefined}
+          />
+        </ToastProvider>
+      </MemoryRouter>
+    </TranslationProvider>
+  )
+  const drawn = render(table([assignment, { ...assignment, id: 'assignment-8', assignmentStatus: 'sent' }]))
+  const line = await drawn.findByText('Next: Plant the garlic before the first frost.')
+  expect(within(line.closest('tr')!).getByText('Hedges')).toBeTruthy()
+  fireEvent.click(drawn.getAllByRole('button', { name: 'Session actions' })[0])
+  fireEvent.click(screen.getByRole('menuitem', { name: 'What is next' }))
+  const dialog = await screen.findByRole('dialog', { name: 'Autumn beds' })
+  expect(within(dialog).getByText('Start with the bed at the wall.')).toBeTruthy()
+  expect(sent('CancelCodingAssignment')).toEqual([])
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Take it back' }))
+  await waitFor(() => expect(sent('CancelCodingAssignment')).toEqual([{ assignmentId: 'assignment-7' }]))
+
+  drawn.rerender(table([{ ...assignment, assignmentStatus: 'failed', failureText: 'The session is gone.' }]))
+  const failure = drawn.getByText('Could not be given: Plant the garlic before the first frost. · The session is gone.')
+  expect(failure.className).toContain('warn')
 })

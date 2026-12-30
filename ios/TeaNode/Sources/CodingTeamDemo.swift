@@ -28,7 +28,7 @@
         /// The screen a screenshot asks for, nil when it is not one of these.
         static func demo(_ screen: String?) -> CodingTeamRoute? {
             switch screen {
-            case "coding-project", "coding-project-lead", "coding-project-work", "coding-project-loading", "coding-project-return": .project("garden")
+            case "coding-project", "coding-project-lead", "coding-project-work", "coding-project-sessions", "coding-project-loading", "coding-project-return": .project("garden")
             case "coding-agents": .agents("garden")
             case "coding-waiting": .waiting
             case "coding-question": .questions(.waiting, firstId: nil)
@@ -49,6 +49,7 @@
             case "coding-project-settings": .project(team.projects.first?.project)
             case "coding-project-suggested": team.suggestedProjects.first.map(CodingTeamSheet.suggested)
             case "coding-order": .order
+            case "coding-next": .next(team.assignments)
             default: nil
             }
         }
@@ -292,7 +293,8 @@
                 "assignments": [
                     [
                         "id": "assignment-1", "computerName": "laptop", "paneId": "p3", "paneName": "Price table", "taskName": "Search on the shop page",
-                        "goalText": "", "instructionText": "", "sourcePaneName": "", "assignmentStatus": "waiting_for_idle", "failureText": "",
+                        "goalText": "Let a visitor search the shop by name and by price, on the phone too.",
+                        "instructionText": "Start with the search box at the top of the page, then the price range.", "sourcePaneName": "", "assignmentStatus": "waiting_for_idle", "failureText": "",
                     ]
                 ],
             ]

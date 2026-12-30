@@ -74,6 +74,19 @@ const workshop = project('workshop', 'Workshop', 0.72,
     { stepLabel: 'First bench', stepState: 'done' }, { stepLabel: 'Second bench', stepState: 'in_progress' },
     { stepLabel: 'Saw', stepState: 'not_started' },
   ], true)
+const assignment = (paneName: string, assignmentStatus: string, taskName: string, goalText: string, more: object = {}) => ({
+  id: `assignment-${paneName}`, computerName: 'desk', paneId: `workspace:${paneName}`, paneName, taskName, goalText,
+  instructionText: 'Start with the bed at the wall, then the long one. Say what you need before you order it.',
+  sourcePaneName: '', assignmentStatus, failureText: '', createdAt: ago(0.2), ...more,
+})
+const assignments = [
+  assignment('Greenhouse', 'waiting_for_idle', 'Autumn beds',
+    'Plant the garlic and the winter onions before the first frost, and cover the beds that stay empty.'),
+  assignment('Paths', 'waiting_for_handoff', 'Lamps', 'Every path has light after sunset, without a cable across the grass.',
+    { sourcePaneName: 'Pond' }),
+  assignment('Pond', 'failed', 'A quieter pump', 'The pump cannot be heard from the bench.',
+    { failureText: 'The session is gone.' }),
+]
 const team = {
   observedAt: now.toISOString(), waitingQuestionCount: 1,
   accounts: [
@@ -119,7 +132,7 @@ const team = {
     { computerName: 'spare', sessionCount: 0, workingSessionCount: 0, isProgramTooOld: false, isAnswering: false,
       computerHealth: null, computerSamples: [] },
   ],
-  projects: [garden, kitchen, workshop], otherSessions: [], suggestedProjects: [], assignments: [],
+  projects: [garden, kitchen, workshop], otherSessions: [], suggestedProjects: [], assignments,
 }
 const herdrSession = {
   computer: 'desk', paneId: 'workspace:Greenhouse', paneName: 'Garden / Greenhouse', codingAgentKind: 'codex',

@@ -1,42 +1,45 @@
 #!/usr/bin/env python3
-"""Read the last full scheduled iOS run without changing GitHub state."""
+"""Find the latest full iOS screenshot run without reading every run's jobs."""
 
 import json
 import os
 import subprocess
-import sys
 
 
 def github_json(path):
     return json.loads(subprocess.check_output(["gh", "api", path]))
 
 
-def full_runs(runs, read_jobs):
+def summarize(runs, screenshot_run_ids):
+    last = None
+    green = None
     for run in runs:
-        if run["status"] != "completed":
+        if run["status"] != "completed" or run["event"] not in ("schedule", "workflow_dispatch"):
             continue
-        if run["event"] not in ("schedule", "workflow_dispatch"):
-            continue
-        jobs = read_jobs(run["id"])["jobs"]
-        app = next((job for job in jobs if job["name"] == "App on macOS"), None)
-        has_pictures = any(job["name"].startswith("Screenshots (") and job["conclusion"] != "skipped" for job in jobs)
-        if app and app["conclusion"] != "skipped" and (run["event"] == "schedule" or has_pictures):
-            yield run, jobs
-
-
-def summarize(runs):
-    last = runs[0][0] if runs else None
-    green = next((run for run, jobs in runs if run["conclusion"] == "success" and
-                  any(job["name"].startswith("Screenshots (") and job["conclusion"] == "success" for job in jobs)), None)
+        has_screenshots = run["id"] in screenshot_run_ids
+        # A scheduled failure can happen before its screenshot artifact exists.
+        if last is None and (has_screenshots or run["event"] == "schedule" and run["conclusion"] not in ("success", "cancelled")):
+            last = run
+        if green is None and has_screenshots and run["conclusion"] == "success":
+            green = run
+        if last and green:
+            break
     return {"last_url": last["html_url"] if last else "", "last_red": bool(last and last["conclusion"] not in ("success", "cancelled")),
             "green_sha": green["head_sha"] if green else ""}
 
 
 def main():
     repository = os.environ["GITHUB_REPOSITORY"]
-    data = github_json(f"repos/{repository}/actions/workflows/ios.yml/runs?branch=main&per_page=100")
-    runs = list(full_runs(data["workflow_runs"], lambda run_id: github_json(f"repos/{repository}/actions/runs/{run_id}/jobs?per_page=100")))
-    print(json.dumps(summarize(runs)))
+    runs = github_json(f"repos/{repository}/actions/workflows/ios.yml/runs?branch=main&per_page=100")["workflow_runs"]
+    screenshot_run_ids = set()
+    for page in range(1, 6):
+        artifacts = github_json(f"repos/{repository}/actions/artifacts?name=screenshots-0&per_page=100&page={page}")["artifacts"]
+        screenshot_run_ids.update(artifact["workflow_run"]["id"] for artifact in artifacts
+                                  if artifact.get("workflow_run") and artifact["workflow_run"].get("head_branch") == "main")
+        state = summarize(runs, screenshot_run_ids)
+        if state["green_sha"] or len(artifacts) < 100:
+            break
+    print(json.dumps(state))
 
 
 if __name__ == "__main__":
