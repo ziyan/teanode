@@ -50,6 +50,9 @@ func (self *gemini) encode(request *ChatRequest) map[string]any {
 		contents = append(contents, map[string]any{"role": role, "parts": parts})
 	}
 	for _, message := range request.Messages {
+		if !message.prepareForWire() {
+			continue
+		}
 		switch message.Role {
 		case RoleSystem:
 			system = append(system, map[string]any{"text": message.Text()})

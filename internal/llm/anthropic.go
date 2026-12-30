@@ -93,6 +93,9 @@ func (self *anthropic) encode(ctx context.Context, request *ChatRequest, stream 
 		messages = append(messages, map[string]any{"role": role, "content": blocks})
 	}
 	for _, message := range request.Messages {
+		if !message.prepareForWire() {
+			continue
+		}
 		switch message.Role {
 		case RoleSystem:
 			block := map[string]any{"type": "text", "text": message.Text()}
@@ -101,11 +104,11 @@ func (self *anthropic) encode(ctx context.Context, request *ChatRequest, stream 
 			}
 			system = append(system, block)
 		case RoleTool:
-			appendBlocks("user", []any{map[string]any{
-				"type":        "tool_result",
-				"tool_use_id": message.ToolCallID,
-				"content":     message.Text(),
-			}}, message.CacheBreakpoint)
+			result := map[string]any{"type": "tool_result", "tool_use_id": message.ToolCallID}
+			if text := message.Text(); text != "" {
+				result["content"] = text
+			}
+			appendBlocks("user", []any{result}, message.CacheBreakpoint)
 		case RoleAssistant:
 			var blocks []any
 			if text := message.Text(); text != "" {
