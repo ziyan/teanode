@@ -29,7 +29,7 @@ capture_phone_screens() {
 settle() {
   local target=$1 previous="$RUNNER_TEMP/settle-previous.png" look revision
   # Even a single launch interval reached 132 seconds on a busy runner.
-  local deadline=$((SECONDS + 132)) blank_started=""
+  local deadline=$((SECONDS + 132)) retry_started="" retry_reason=""
   while [ "$SECONDS" -lt "$deadline" ]; do
     revision=""
     if [ -f "$ready" ]; then revision=$(<"$ready"); fi
@@ -48,18 +48,24 @@ settle() {
       if [ "$(<"$ready")" != "$revision" ]; then break; fi
       # A continuously animated screen gets its last frame, as before.
       if cmp -s "$previous" "$target" || [ "$look" = 7 ]; then
-        if build/assert-drawn-screenshot "$name" "$target"; then
-          if [ -n "$blank_started" ]; then
-            echo "Retried blank $name for $((SECONDS - blank_started)) s before it drew"
+        if [ "$SECONDS" -ge "$deadline" ]; then break; fi
+        if SCREENSHOT_CHECK_SECONDS=$((deadline - SECONDS)) build/assert-drawn-screenshot "$name" "$target"; then
+          if [ "$(<"$ready")" != "$revision" ]; then break; fi
+          if [ -n "$retry_started" ]; then
+            echo "Retried $retry_reason $name for $((SECONDS - retry_started)) s before it drew"
           fi
           return 0
-        elif [ "$?" != 1 ]; then
-          exit 1
+        else
+          case "$?" in
+            1) retry_reason=blank ;;
+            3) retry_reason="missing sheet" ;;
+            *) echo "Cannot verify screenshot $name"; exit 1 ;;
+          esac
         fi
-        if [ -z "$blank_started" ]; then
-          echo "Blank screenshot $name, retrying"
-          blank_started=$SECONDS
-          deadline=$((blank_started + 30))
+        if [ -z "$retry_started" ]; then
+          echo "Retrying $name ($retry_reason)"
+          retry_started=$SECONDS
+          deadline=$((retry_started + 30))
         fi
         break
       fi
@@ -67,8 +73,8 @@ settle() {
       cp "$target" "$previous"
     done
   done
-  if [ -n "$blank_started" ]; then
-    echo "No drawn, settled screenshot for $name after $((SECONDS - blank_started)) s of blank retries"
+  if [ -n "$retry_started" ]; then
+    echo "No drawn, settled screenshot for $name after $((SECONDS - retry_started)) s of retries ($retry_reason)"
     exit 1
   fi
   echo "App did not settle for $name (first frame $has_frame, last marker $revision)"
@@ -120,6 +126,15 @@ capture() {
       fi
       ;;
   esac
+  if [ "$name" = finance-accounts-dark ]; then
+    if build/assert-drawn-screenshot finance-receipt-entry-light "screenshots/$name.png"; then
+      echo "Receipt sheet assertion accepted the accounts screen."
+      exit 1
+    elif [ "$?" != 3 ]; then
+      echo "Could not check the receipt sheet against $name."
+      exit 1
+    fi
+  fi
   if [ "$name" = conversation-light ] && build/assert-recording-screenshot recordings-light screenshots/conversation-light.png; then
     echo "Recording content assertion accepted the conversation screen."
     exit 1
