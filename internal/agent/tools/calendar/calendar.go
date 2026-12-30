@@ -14,6 +14,7 @@ import (
 	"github.com/ziyan/teanode/internal/calendar"
 	"github.com/ziyan/teanode/internal/client"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 func init() {
@@ -450,7 +451,7 @@ func ownCalendar(ctx context.Context, operations tools.Operations) (*calendarEnt
 		return nil, err
 	}
 	if len(calendars) == 0 {
-		return nil, fmt.Errorf("there is no calendar")
+		return nil, errorprefix.Errorf("calendar: there is no calendar")
 	}
 	for _, calendar := range calendars {
 		// The events calendar: the reminders list is the reminder tool's.
@@ -458,7 +459,7 @@ func ownCalendar(ctx context.Context, operations tools.Operations) (*calendarEnt
 			return calendar, nil
 		}
 	}
-	return nil, fmt.Errorf("they have not given you their calendar; it is a switch on their agent's page, beside the mailboxes")
+	return nil, errorprefix.Errorf("calendar: they have not given you their calendar; it is a switch on their agent's page, beside the mailboxes")
 }
 
 // targetCalendar is the calendar a call works on: the person's own, or when it
@@ -497,16 +498,16 @@ func targetCalendar(ctx context.Context, operations tools.Operations, circle, pe
 		case each.isOwn():
 		case person != "" && !each.IsCircleCalendar && strings.EqualFold(each.OwnerUsername, person):
 			if each.ShareLevel != string(models.ShareLevelEdit) {
-				return "", "", fmt.Errorf("%s has shared their calendar with the person at %s, and it can only be changed when it is shared at edit",
+				return "", "", errorprefix.Errorf("calendar: %s has shared their calendar with the person at %s, and it can only be changed when it is shared at edit",
 					each.whose(), each.ShareLevel)
 			}
 			return each.ID, each.Timezone, nil
 		}
 	}
 	if circle != "" {
-		return "", "", fmt.Errorf("none of the person's circles called %q has a calendar; a circle admin can make one", circle)
+		return "", "", errorprefix.Errorf("calendar: none of the person's circles called %q has a calendar; a circle admin can make one", circle)
 	}
-	return "", "", fmt.Errorf("%s has not shared their calendar with the person", person)
+	return "", "", errorprefix.Errorf("calendar: %s has not shared their calendar with the person", person)
 }
 
 // circleCalendarNamed is the calendar of the circle with this id or name, or
@@ -581,7 +582,7 @@ func window(arguments windowArguments, zone string) (time.Time, time.Time, *time
 	if trimmed := strings.TrimSpace(arguments.From); trimmed != "" {
 		parsed, err := time.ParseInLocation("2006-01-02", trimmed, where)
 		if err != nil {
-			return time.Time{}, time.Time{}, nil, fmt.Errorf("%q is not a date: write it as YYYY-MM-DD", trimmed)
+			return time.Time{}, time.Time{}, nil, errorprefix.Errorf("calendar: %q is not a date: write it as YYYY-MM-DD", trimmed)
 		}
 		from = parsed
 	}
@@ -589,12 +590,12 @@ func window(arguments windowArguments, zone string) (time.Time, time.Time, *time
 	if trimmed := strings.TrimSpace(arguments.Until); trimmed != "" {
 		parsed, err := time.ParseInLocation("2006-01-02", trimmed, where)
 		if err != nil {
-			return time.Time{}, time.Time{}, nil, fmt.Errorf("%q is not a date: write it as YYYY-MM-DD", trimmed)
+			return time.Time{}, time.Time{}, nil, errorprefix.Errorf("calendar: %q is not a date: write it as YYYY-MM-DD", trimmed)
 		}
 		until = parsed
 	}
 	if !until.After(from) {
-		return time.Time{}, time.Time{}, nil, fmt.Errorf("the window ends before it begins")
+		return time.Time{}, time.Time{}, nil, errorprefix.Errorf("calendar: the window ends before it begins")
 	}
 	return from, until, where, nil
 }
@@ -781,7 +782,7 @@ func runFree(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 		return nil, err
 	}
 	if latest <= earliest {
-		return nil, fmt.Errorf("the day ends before it begins")
+		return nil, errorprefix.Errorf("calendar: the day ends before it begins")
 	}
 	found, err := readAgenda(ctx, run, calendarId, from, until)
 	if err != nil {
@@ -829,7 +830,7 @@ func hourOf(value string, fallback int) (time.Duration, error) {
 	}
 	parsed, err := time.Parse("15:04", trimmed)
 	if err != nil {
-		return 0, fmt.Errorf("%q is not a time of day: write it as HH:MM", trimmed)
+		return 0, errorprefix.Errorf("calendar: %q is not a time of day: write it as HH:MM", trimmed)
 	}
 	return time.Duration(parsed.Hour())*time.Hour + time.Duration(parsed.Minute())*time.Minute, nil
 }
@@ -889,7 +890,7 @@ func runAdd(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 		return nil, err
 	}
 	if strings.TrimSpace(arguments.Summary) == "" {
-		return nil, fmt.Errorf("an event needs a title")
+		return nil, errorprefix.Errorf("calendar: an event needs a title")
 	}
 	calendarId, zone, err := targetCalendar(ctx, run.Operations(), arguments.Circle, arguments.Person)
 	if err != nil {
@@ -973,7 +974,7 @@ func runAdd(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 func momentOf(value string, where *time.Location, allDay bool) (time.Time, error) {
 	trimmed := strings.TrimSpace(value)
 	if trimmed == "" {
-		return time.Time{}, fmt.Errorf("an event needs a time: write it as YYYY-MM-DDTHH:MM")
+		return time.Time{}, errorprefix.Errorf("calendar: an event needs a time: write it as YYYY-MM-DDTHH:MM")
 	}
 	for _, shape := range []string{"2006-01-02T15:04", "2006-01-02 15:04", "2006-01-02T15:04:05", "2006-01-02"} {
 		if parsed, err := time.ParseInLocation(shape, trimmed, where); err == nil {
@@ -984,7 +985,7 @@ func momentOf(value string, where *time.Location, allDay bool) (time.Time, error
 	if parsed, err := time.Parse(time.RFC3339, trimmed); err == nil {
 		return parsed, nil
 	}
-	return time.Time{}, fmt.Errorf("%q is not a time: write it as YYYY-MM-DDTHH:MM", trimmed)
+	return time.Time{}, errorprefix.Errorf("calendar: %q is not a time: write it as YYYY-MM-DDTHH:MM", trimmed)
 }
 
 // runEdit changes an event that is already there.
@@ -999,7 +1000,7 @@ func runEdit(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 	}
 	event := strings.TrimSpace(arguments.Event)
 	if event == "" {
-		return nil, fmt.Errorf("say which event, by the identifier the agenda gives")
+		return nil, errorprefix.Errorf("calendar: say which event, by the identifier the agenda gives")
 	}
 	calendarId, zone, err := targetCalendar(ctx, run.Operations(), arguments.Circle, arguments.Person)
 	if err != nil {
@@ -1125,7 +1126,7 @@ func runRemove(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 	}
 	event := strings.TrimSpace(arguments.Event)
 	if event == "" {
-		return nil, fmt.Errorf("say which event, by the identifier the agenda gives")
+		return nil, errorprefix.Errorf("calendar: say which event, by the identifier the agenda gives")
 	}
 	calendarId, _, err := targetCalendar(ctx, run.Operations(), arguments.Circle, arguments.Person)
 	if err != nil {
@@ -1149,7 +1150,7 @@ func runRemove(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 		return nil, err
 	}
 	if !result.DeleteCalendarEvent {
-		return nil, fmt.Errorf("there is no such event in the calendar")
+		return nil, errorprefix.Errorf("calendar: there is no such event in the calendar")
 	}
 	return tools.JSONResult(map[string]any{"removed": held.Summary, "event": event})
 }
@@ -1170,7 +1171,7 @@ func readEvent(ctx context.Context, run tools.Run, calendarId, id string) (*kept
 		return nil, err
 	}
 	if result.GetCalendarEvent == nil {
-		return nil, fmt.Errorf("there is no event with that identifier; the agenda gives the ones there are")
+		return nil, errorprefix.Errorf("calendar: there is no event with that identifier; the agenda gives the ones there are")
 	}
 	return result.GetCalendarEvent, nil
 }
@@ -1197,8 +1198,7 @@ func guestsAreTold(held *keptEvent, told bool, doing string) error {
 	if held == nil || len(held.Attendees) == 0 || told {
 		return nil
 	}
-	return fmt.Errorf("%q has %d people on it, and %s it sends every one of them mail. "+
-		"Ask again with tell_guests set to true if that is what is wanted",
+	return errorprefix.Errorf("calendar: %q has %d people on it, and %s it sends every one of them mail. Ask again with tell_guests set to true if that is what is wanted",
 		held.Summary, len(held.Attendees), doing)
 }
 
@@ -1271,7 +1271,7 @@ func requestOf(call *tools.Call) (string, error) {
 	}
 	requestId := strings.TrimSpace(arguments.RequestID)
 	if requestId == "" {
-		return "", fmt.Errorf("say which request: give request_id, the identifier the command line printed before it changed the calendar")
+		return "", errorprefix.Errorf("calendar: say which request: give request_id, the identifier the command line printed before it changed the calendar")
 	}
 	return requestId, nil
 }
@@ -1393,7 +1393,7 @@ func runSet(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 	}
 	if arguments.Name == nil && arguments.Description == nil && arguments.Color == nil &&
 		arguments.Timezone == nil && arguments.WeekStart == nil {
-		return nil, fmt.Errorf("say what to change: name, description, color, timezone or week_start")
+		return nil, errorprefix.Errorf("calendar: say what to change: name, description, color, timezone or week_start")
 	}
 	kept, err := ownCalendar(ctx, run.Operations())
 	if err != nil {
@@ -1410,7 +1410,7 @@ func runSet(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 			return nil, err
 		}
 		if kept == nil {
-			return nil, fmt.Errorf("none of the person's circles called %q has a calendar; a circle admin can make one", circle)
+			return nil, errorprefix.Errorf("calendar: none of the person's circles called %q has a calendar; a circle admin can make one", circle)
 		}
 	}
 	variables := map[string]any{

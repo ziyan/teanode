@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/ziyan/teanode/internal/agent/tools"
+	_ "github.com/ziyan/teanode/internal/agent/tools/all"
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/mcp"
 	"github.com/ziyan/teanode/internal/mcpserve"
@@ -71,18 +72,21 @@ func (self errorPrefixMcpTools) Call(ctx context.Context, name string, arguments
 
 func TestToolErrorsKeepTheirTextAtTheMCPEdge(t *testing.T) {
 	for _, testCase := range []struct {
-		packageName, toolName, arguments      string
-		withMailbox, withDomain, withoutAgent bool
+		packageName, toolName, arguments, expectedText string
+		withMailbox, withDomain, withoutAgent          bool
 	}{
 		{packageName: "agentprofile", toolName: "agent_profile", arguments: `{}`},
 		{packageName: "askuser", toolName: "ask_user", arguments: `{}`},
 		{packageName: "circle", toolName: "circle", arguments: `{"action":"role","member_role":"bogus"}`},
 		{packageName: "coding", toolName: "codex", arguments: `{}`},
+		{packageName: "computer", toolName: "shell", arguments: `{}`, expectedText: "a command is needed"},
 		{packageName: "connected", toolName: "connected_server", arguments: `{}`},
 		{packageName: "datetime", toolName: "datetime", arguments: `{"action":"bogus"}`},
 		{packageName: "domain", toolName: "domain", arguments: `{"action":"update"}`, withDomain: true},
 		{packageName: "folder", toolName: "folder_manage", arguments: `{"action":"bogus"}`, withMailbox: true},
 		{packageName: "finance", toolName: "finance", arguments: `{"operation":"bogus"}`},
+		{packageName: "calendar", toolName: "calendar", arguments: `{"action":"edit"}`, expectedText: "say which event, by the identifier the agenda gives"},
+		{packageName: "knowledge", toolName: "knowledge", arguments: `{"action":"bogus"}`, expectedText: `"bogus" is not an action of knowledge`},
 		{packageName: "location", toolName: "location", arguments: `{"action":"search"}`},
 		{packageName: "mailact", toolName: "mail_act", arguments: `{}`},
 		{packageName: "mailaudit", toolName: "mail_audit", arguments: `{"action":"content","mail_id":"m1"}`},
@@ -94,6 +98,7 @@ func TestToolErrorsKeepTheirTextAtTheMCPEdge(t *testing.T) {
 		{packageName: "mailsend", toolName: "mail_send", arguments: `{}`},
 		{packageName: "memorycheck", toolName: "memory_check", arguments: `{}`, withoutAgent: true},
 		{packageName: "openpage", toolName: "open_page", arguments: `{}`},
+		{packageName: "photo", toolName: "photo", arguments: `{"operation":"album-create"}`, expectedText: "album-create needs album_title"},
 		{packageName: "operator", toolName: "domain", arguments: `{"action":"update"}`},
 		{packageName: "phone", toolName: "account", arguments: `{"action":"phone_notifications"}`},
 		{packageName: "replyqueue", toolName: "reply_queue", arguments: `{"action":"cancel"}`},
@@ -141,6 +146,9 @@ func TestToolErrorsKeepTheirTextAtTheMCPEdge(t *testing.T) {
 			}
 			if testCase.packageName != "webfetch" && answer != strings.TrimPrefix(toolError.Error(), testCase.packageName+": ") {
 				t.Fatalf("MCP changed the old answer: got %q, raw %q", answer, toolError)
+			}
+			if testCase.expectedText != "" && answer != testCase.expectedText {
+				t.Fatalf("MCP answer = %q, want %q", answer, testCase.expectedText)
 			}
 		})
 	}

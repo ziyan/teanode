@@ -2,8 +2,6 @@ package calendar
 
 import (
 	"context"
-	"errors"
-	"fmt"
 	"slices"
 	"sort"
 	"strings"
@@ -13,6 +11,7 @@ import (
 	"github.com/ziyan/teanode/internal/calendar"
 	"github.com/ziyan/teanode/internal/client"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // Reading and sharing the calendars of other people.
@@ -52,14 +51,13 @@ func personNamed(people []*personEntry, username string) (*personEntry, error) {
 			return person, nil
 		}
 	}
-	return nil, fmt.Errorf("%q is not somebody the person shares a circle with; circle_people says who they can share with", username)
+	return nil, errorprefix.Errorf("calendar: %q is not somebody the person shares a circle with; circle_people says who they can share with", username)
 }
 
 // errOthersInChat is what the agenda answers when it is asked for what other
 // people shared in a chat: the answer would be posted to everybody in the
 // room, and they shared it with the owner of the agent alone.
-var errOthersInChat = errors.New("what other people shared on their calendars is not repeated into a chat, because everybody in it would read it: " +
-	"the person can ask in a private conversation with you instead")
+var errOthersInChat = errorprefix.New("calendar: what other people shared on their calendars is not repeated into a chat, because everybody in it would read it: the person can ask in a private conversation with you instead")
 
 // runSharedAgenda is the agenda of what other people shared with the person,
 // one person's or everybody's, each entry saying whose it is.
@@ -83,7 +81,7 @@ func runSharedAgenda(ctx context.Context, run tools.Run, arguments windowArgumen
 		}
 	}
 	if len(chosen) == 0 && !isEveryone {
-		return nil, fmt.Errorf("%s has not shared a calendar with the person", owner)
+		return nil, errorprefix.Errorf("calendar: %s has not shared a calendar with the person", owner)
 	}
 
 	// Two circles can be called the same, and then the name alone is refused
@@ -181,7 +179,7 @@ func runFreeTogether(ctx context.Context, call *tools.Call) (*tools.Result, erro
 		return nil, err
 	}
 	if len(arguments.With) == 0 {
-		return nil, fmt.Errorf("say whose calendars to compare: give 'with', their usernames")
+		return nil, errorprefix.Errorf("calendar: say whose calendars to compare: give 'with', their usernames")
 	}
 	_, zone, err := theCalendar(ctx, run.Operations())
 	if err != nil {
@@ -200,7 +198,7 @@ func runFreeTogether(ctx context.Context, call *tools.Call) (*tools.Result, erro
 		return nil, err
 	}
 	if latest <= earliest {
-		return nil, fmt.Errorf("the day ends before it begins")
+		return nil, errorprefix.Errorf("calendar: the day ends before it begins")
 	}
 
 	calendars, err := calendarsOf(ctx, run.Operations())
@@ -278,8 +276,7 @@ func runFreeTogether(ctx context.Context, call *tools.Call) (*tools.Result, erro
 		}
 	}
 	if len(missing) > 0 {
-		return nil, fmt.Errorf("%s has not shared their calendar with the person, so when they are free cannot be said; "+
-			"ask them to share it at busy or more", strings.Join(missing, ", "))
+		return nil, errorprefix.Errorf("calendar: %s has not shared their calendar with the person, so when they are free cannot be said; ask them to share it at busy or more", strings.Join(missing, ", "))
 	}
 	return tools.JSONResult(map[string]any{
 		"timezone": where.String(),
@@ -385,7 +382,7 @@ func runUnshare(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 	}
 	shareId := strings.TrimSpace(arguments.ShareID)
 	if shareId == "" {
-		return nil, fmt.Errorf("say which share: give share_id, from shares")
+		return nil, errorprefix.Errorf("calendar: say which share: give share_id, from shares")
 	}
 	if _, _, err := theCalendar(ctx, run.Operations()); err != nil {
 		return nil, err
@@ -403,7 +400,7 @@ func runUnshare(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 func circleNamed(ctx context.Context, operations tools.Operations, circle string) (*models.ShareableCircle, error) {
 	circle = strings.TrimSpace(circle)
 	if circle == "" {
-		return nil, fmt.Errorf("which circle? give 'circle', its name or id, from circle list")
+		return nil, errorprefix.Errorf("calendar: which circle? give 'circle', its name or id, from circle list")
 	}
 	circles, err := tools.ShareableCircles(ctx, operations)
 	if err != nil {
@@ -420,7 +417,7 @@ func circleNamed(ctx context.Context, operations tools.Operations, circle string
 	}
 	switch len(named) {
 	case 0:
-		return nil, fmt.Errorf("%q is neither the name nor the id of a circle the person is in", circle)
+		return nil, errorprefix.Errorf("calendar: %q is neither the name nor the id of a circle the person is in", circle)
 	case 1:
 		return &named[0], nil
 	}

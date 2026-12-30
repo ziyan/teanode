@@ -124,8 +124,7 @@ func numberProperty(description string) map[string]any {
 // photo or an album that is not the person's own in a chat: the answer, and
 // the picture, would be posted to everybody in the room, and the owner shared
 // it with the person alone.
-var errOthersPhotosInChat = errors.New("photos and albums that other people shared are not repeated into a chat, because everybody in it would see them: " +
-	"the person can ask in a private conversation with you instead")
+var errOthersPhotosInChat = errorprefix.New("photo: photos and albums that other people shared are not repeated into a chat, because everybody in it would see them: the person can ask in a private conversation with you instead")
 
 // checkPhotosAllowedHere is nil when every photo given may be read in this
 // run: any photo, when its words do not go to a chat; the person's own, when
@@ -428,7 +427,7 @@ func run(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 	case "reading":
 		return reading(ctx, executor, &asked)
 	default:
-		return nil, fmt.Errorf("%q is not library, list, read, look, describe, show, favorite, set-date, search-places, set-location, remove-location, trash, restore, retry, delete, empty-trash, save, save-shared, album-list, album-read, album-create, album-rename, album-delete, album-add, album-remove, album-cover, album-suggest, album-share, album-share-update, album-unshare, album-shares, people, person-read, person-photos, person-name, person-unname, person-hide, person-remove-face, person-merge, faces or reading", operation)
+		return nil, errorprefix.Errorf("photo: %q is not library, list, read, look, describe, show, favorite, set-date, search-places, set-location, remove-location, trash, restore, retry, delete, empty-trash, save, save-shared, album-list, album-read, album-create, album-rename, album-delete, album-add, album-remove, album-cover, album-suggest, album-share, album-share-update, album-unshare, album-shares, people, person-read, person-photos, person-name, person-unname, person-hide, person-remove-face, person-merge, faces or reading", operation)
 	}
 }
 
@@ -521,15 +520,15 @@ func filterOf(asked *arguments, location *time.Location) (*client.PhotoFilter, e
 		filter.PageSize = defaultPageSize
 	}
 	if filter.PageSize < 1 || filter.PageSize > maximumPageSize {
-		return nil, fmt.Errorf("page_size is from 1 to %d", maximumPageSize)
+		return nil, errorprefix.Errorf("photo: page_size is from 1 to %d", maximumPageSize)
 	}
 	if filter.Offset < 0 || filter.Offset > maximumOffset {
-		return nil, fmt.Errorf("offset is from 0 to %d: the next_offset of the page before", maximumOffset)
+		return nil, errorprefix.Errorf("photo: offset is from 0 to %d: the next_offset of the page before", maximumOffset)
 	}
 	if photoKind := strings.TrimSpace(asked.PhotoKind); photoKind != "" && !strings.EqualFold(photoKind, "any") {
 		filter.PhotoKind = models.PhotoKind(photoKind)
 		if !filter.PhotoKind.IsValid() {
-			return nil, fmt.Errorf("photo_kind is any, picture, video or livePhoto, not %q", asked.PhotoKind)
+			return nil, errorprefix.Errorf("photo: photo_kind is any, picture, video or livePhoto, not %q", asked.PhotoKind)
 		}
 	}
 	var err error
@@ -552,7 +551,7 @@ func takenRangeOf(asked *arguments, location *time.Location) (takenAfter, takenB
 		}
 		moment, err := tools.ParseTime(field.text, location, time.Now())
 		if err != nil {
-			return nil, nil, fmt.Errorf("%s: %w", field.name, err)
+			return nil, nil, errorprefix.Errorf("photo: %s: %w", field.name, err)
 		}
 		*field.taken = &moment
 	}
@@ -667,10 +666,10 @@ func pageOfRows[Row any](rows []Row, asked *arguments, answer map[string]any) ([
 		pageSize = defaultRowPageSize
 	}
 	if pageSize < 1 || pageSize > maximumPageSize {
-		return nil, fmt.Errorf("page_size is from 1 to %d", maximumPageSize)
+		return nil, errorprefix.Errorf("photo: page_size is from 1 to %d", maximumPageSize)
 	}
 	if asked.Offset < 0 {
-		return nil, errors.New("offset is 0 or the next_offset of the page before")
+		return nil, errorprefix.New("photo: offset is 0 or the next_offset of the page before")
 	}
 	answer["total_count"] = len(rows)
 	start := min(asked.Offset, len(rows))
@@ -689,11 +688,11 @@ func pageOfRows[Row any](rows []Row, asked *arguments, answer map[string]any) ([
 func setDate(ctx context.Context, executor client.Executor, asked *arguments) (*tools.Result, error) {
 	photoId := strings.TrimSpace(asked.PhotoID)
 	if photoId == "" {
-		return nil, errors.New("set-date needs photo_id; list gives them")
+		return nil, errorprefix.New("photo: set-date needs photo_id; list gives them")
 	}
 	takenAt, err := client.ParsePhotoTakenAt(asked.TakenAt)
 	if err != nil {
-		return nil, fmt.Errorf("set-date needs taken_at: %w", err)
+		return nil, errorprefix.Errorf("photo: set-date needs taken_at: %w", err)
 	}
 	photo, err := client.SetPhotoTakenAt(ctx, executor, photoId, takenAt)
 	if err != nil {
@@ -709,10 +708,10 @@ const maximumPlaceCount = 10
 func searchPlaces(ctx context.Context, executor client.Executor, asked *arguments) (*tools.Result, error) {
 	query := strings.TrimSpace(asked.Query)
 	if query == "" {
-		return nil, errors.New("search-places needs query, the words of the city to find")
+		return nil, errorprefix.New("photo: search-places needs query, the words of the city to find")
 	}
 	if (asked.NearLatitude == nil) != (asked.NearLongitude == nil) {
-		return nil, errors.New("search-places takes near_latitude and near_longitude together, or neither")
+		return nil, errorprefix.New("photo: search-places takes near_latitude and near_longitude together, or neither")
 	}
 	places, err := client.SearchPhotoPlaces(ctx, executor, query, asked.NearLatitude, asked.NearLongitude, maximumPlaceCount)
 	if err != nil {
@@ -738,17 +737,17 @@ func setLocation(ctx context.Context, executor client.Executor, asked *arguments
 	}
 	place := strings.TrimSpace(asked.Place)
 	if (place == "") == (asked.Latitude == nil && asked.Longitude == nil) {
-		return nil, errors.New("set-location needs place, or latitude and longitude, and not both")
+		return nil, errorprefix.New("photo: set-location needs place, or latitude and longitude, and not both")
 	}
 	if place == "" && (asked.Latitude == nil || asked.Longitude == nil) {
-		return nil, errors.New("set-location needs latitude and longitude together")
+		return nil, errorprefix.New("photo: set-location needs latitude and longitude together")
 	}
 	found, err := client.ResolvePhotoPlace(ctx, executor, place, asked.Latitude, asked.Longitude)
 	if errors.Is(err, client.ErrNoPlaceMatches) && place != "" {
-		return nil, fmt.Errorf("no city matches %q; search-places shows what the table has, or give latitude and longitude", place)
+		return nil, errorprefix.Errorf("photo: no city matches %q; search-places shows what the table has, or give latitude and longitude", place)
 	}
 	if errors.Is(err, client.ErrNoPlaceMatches) {
-		return nil, errors.New("set-location needs a latitude from -90 to 90 and a longitude from -180 to 180")
+		return nil, errorprefix.New("photo: set-location needs a latitude from -90 to 90 and a longitude from -180 to 180")
 	}
 	if err != nil {
 		return nil, err
@@ -799,7 +798,7 @@ func cardPreview(ctx context.Context, callArguments json.RawMessage) string {
 func read(ctx context.Context, current tools.Run, asked *arguments) (*tools.Result, error) {
 	photoId := strings.TrimSpace(asked.PhotoID)
 	if photoId == "" {
-		return nil, errors.New("read needs photo_id; list gives them")
+		return nil, errorprefix.New("photo: read needs photo_id; list gives them")
 	}
 	view, err := client.ReadPhoto(ctx, current.Operations(), photoId)
 	if err != nil {
@@ -887,10 +886,10 @@ func photoIdsOf(asked *arguments, operation string, maximum int) ([]string, erro
 		}
 	}
 	if len(photoIds) == 0 {
-		return nil, fmt.Errorf("%s needs photo_ids; list gives them", operation)
+		return nil, errorprefix.Errorf("photo: %s needs photo_ids; list gives them", operation)
 	}
 	if maximum > 0 && len(photoIds) > maximum {
-		return nil, fmt.Errorf("%s takes at most %d photos at once, not %d", operation, maximum, len(photoIds))
+		return nil, errorprefix.Errorf("photo: %s takes at most %d photos at once, not %d", operation, maximum, len(photoIds))
 	}
 	return photoIds, nil
 }
@@ -1058,7 +1057,7 @@ func show(ctx context.Context, current tools.Run, asked *arguments) (*tools.Resu
 	}
 	conversationId := tools.ConversationIDOf(current)
 	if conversationId == "" || current.Agent() == nil || current.Storage() == nil {
-		return nil, errors.New("there is no conversation to show photos in here")
+		return nil, errorprefix.New("photo: there is no conversation to show photos in here")
 	}
 	files := make([]map[string]any, 0, len(photoIds))
 	notShown := make([]string, 0)
@@ -1136,7 +1135,7 @@ func shownName(photo *models.Photo) string {
 func favorite(ctx context.Context, executor client.Executor, asked *arguments) (*tools.Result, error) {
 	photoId := strings.TrimSpace(asked.PhotoID)
 	if photoId == "" {
-		return nil, errors.New("favorite needs photo_id; list gives them")
+		return nil, errorprefix.New("photo: favorite needs photo_id; list gives them")
 	}
 	isFavorite := asked.IsFavorite == nil || *asked.IsFavorite
 	photo, err := client.SetPhotoFavorite(ctx, executor, photoId, isFavorite)
