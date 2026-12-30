@@ -71,6 +71,65 @@ final class CodingSessionMenuTests: XCTestCase {
     }
 
     @MainActor
+    func testProjectActivityByHour() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        let latestTitle = "Keep the pond filter running at night"
+        for tab in ["feed", "coding"] {
+            app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US",
+                                   "-TeaNodeDemo", "-TeaNodeTab", tab, "-TeaNodeScreen", "\(tab)-project-activity"]
+            app.launch()
+            let hour = app.buttons.matching(NSPredicate(format: "label ENDSWITH %@", "merged: 5")).firstMatch
+            XCTAssertTrue(hour.waitForExistence(timeout: Self.firstScreenTimeout))
+            hour.tap()
+            XCTAssertTrue(hour.wait(for: \.isSelected, toEqual: true, timeout: 5))
+            let latest = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", latestTitle)).firstMatch
+            if tab == "coding" {
+                let start = hour.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+                start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: -100, dy: 0)))
+                let other = app.buttons.matching(NSPredicate(format: "label CONTAINS 'merged:' AND selected == YES")).firstMatch
+                XCTAssertTrue(other.waitForExistence(timeout: 5))
+                XCTAssertFalse(hour.isSelected)
+                hour.tap()
+                for _ in 0..<3 where !latest.exists { app.swipeUp() }
+                XCTAssertTrue(latest.exists)
+                let graphY = visibleHourCenter(hour, in: app).y
+                let edge = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 1, dy: graphY))
+                edge.press(forDuration: 0.05, thenDragTo: edge.withOffset(CGVector(dx: app.frame.width * 0.85, dy: 0)))
+                XCTAssertTrue(app.navigationBars["Coding"].waitForExistence(timeout: 5))
+            } else {
+                XCTAssertFalse(latest.exists)
+                hour.tap()
+                XCTAssertTrue(hour.wait(for: \.isSelected, toEqual: false, timeout: 5))
+                let title = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH '24 hours until'")).firstMatch
+                XCTAssertTrue(title.exists)
+                let start = hour.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+                start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: -80, dy: 0)),
+                            withVelocity: .slow, thenHoldForDuration: 0.3)
+                XCTAssertTrue(title.exists)
+                let before = hour.frame.midY
+                start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -140)))
+                XCTAssertTrue(!hour.exists || hour.frame.midY < before - 40)
+                let center = visibleHourCenter(hour, in: app)
+                let dismissal = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: center.x, dy: center.y))
+                dismissal.press(forDuration: 0.05, thenDragTo: dismissal.withOffset(CGVector(dx: -app.frame.width * 0.55, dy: 0)))
+                XCTAssertTrue(hour.waitForNonExistence(timeout: 5))
+                app.terminate()
+            }
+        }
+    }
+
+    @MainActor
+    private func visibleHourCenter(_ hour: XCUIElement, in app: XCUIApplication) -> CGPoint {
+        // A sliver can be hittable while the center is behind the navigation bar.
+        let height = app.frame.height
+        if !hour.exists || hour.frame.midY < height * 0.3 { app.swipeDown() }
+        let frame = hour.frame
+        XCTAssertTrue(hour.isHittable && frame.midY > height * 0.2 && frame.midY < height * 0.8, "Hour frame \(frame)")
+        return CGPoint(x: frame.midX, y: frame.midY)
+    }
+
+    @MainActor
     func testReturningToProjectKeepsMergedWorkSinceFirstLook() {
         let app = XCUIApplication()
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US",

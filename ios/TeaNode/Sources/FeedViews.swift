@@ -580,6 +580,7 @@ struct FeedList: View {
     #if DEBUG
         private var demoCardId: String? {
             guard DemoServer.isRequested, model.feedStackKey == nil else { return nil }
+            if DemoServer.screen?.hasPrefix("feed-project-activity") == true { return "feed-project-activity-heading" }
             return DemoServer.cardRuleScreenTargets[DemoServer.screen ?? ""]
         }
     #endif

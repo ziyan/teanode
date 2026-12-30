@@ -164,6 +164,12 @@
         /// The invented feed, newest first.
         static let demoProjectStatusId = "feed-project-status"
         private static var projectStatusCard: [String: Any] {
+            if screen?.hasPrefix("feed-project-activity") == true {
+                return feedCard(
+                    demoProjectStatusId, kind: "report", sourceKind: "coding_project", sourceId: "garden", sourceTitle: "Coding · Garden",
+                    title: "Garden", body: "", pictureSymbol: "leaf", hour: 13, minute: 0, layout: "project",
+                    layoutContent: ["projectId": "garden", "projectName": "Garden", "activity": demoProjectActivity] as [String: Any])
+            }
             let picturePath = "/api/v1/feed/items/\(demoProjectStatusId)/media/m1"
             let picture = feedMedia(demoProjectStatusId, "m1", kind: "file", caption: "How it looks now, from Greenhouse",
                 fileName: "garden.png", fileContentType: "image/png", fileUrl: picturePath)
@@ -183,9 +189,7 @@
                     "finishedItems": [["itemLabel": "#41", "itemTitle": "The paths are laid and open", "itemUrl": "https://github.com/example/garden/pull/41"],
                         ["itemLabel": "#43", "itemTitle": "The pond holds water overnight", "itemUrl": "https://github.com/example/garden/pull/43"]],
                     "finishedCount": 2,
-                    "activity": ["activityStartsAt": demoTime(daysAgo: 1, hour: 11, minute: 0), "activityStepMinutes": 30,
-                        "workingSessionCounts": (0..<48).map { Double(($0 / 5) % 5 + 1) },
-                        "mergedAts": [demoTime(daysAgo: 0, hour: 8, minute: 0), demoTime(daysAgo: 0, hour: 10, minute: 0)]],
+                    "activity": demoProjectActivity,
                     "question": ["questionId": "question-1", "questionLabel": "GAR-12", "questionText": "Keep the old gate, or order a new one?",
                         "answerOptions": ["Order a new one", "Keep it"], "isUrgent": true],
                 ] as [String: Any], media: [picture])

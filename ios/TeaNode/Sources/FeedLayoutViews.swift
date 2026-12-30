@@ -452,18 +452,26 @@ struct FeedProjectLayout: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 13) {
             if let fraction = content.progressFraction {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text("\(Int((fraction * 100).rounded()))%")
-                        .font(.largeTitle.weight(.bold).monospacedDigit())
-                    if let change = content.progressChange, abs(change) >= 0.005 {
-                        let points = Int((abs(change) * 100).rounded())
-                        let since = CodingWords.moment(content.changeSinceAt)
-                        if change > 0 {
-                            Text("+\(points) since \(since)").font(.subheadline.weight(.semibold)).foregroundStyle(Color.accentColor)
-                        } else {
-                            Text("-\(points) since \(since)").font(.subheadline.weight(.semibold)).foregroundStyle(Color.secondary)
+                let percentage = Text("\(Int((fraction * 100).rounded()))%")
+                    .font(.largeTitle.weight(.bold).monospacedDigit())
+                if let change = content.progressChange, abs(change) >= 0.005 {
+                    let points = Int((abs(change) * 100).rounded())
+                    let since = CodingWords.moment(content.changeSinceAt)
+                    let delta = (change > 0 ? Text("+\(points) since \(since)") : Text("-\(points) since \(since)"))
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(change > 0 ? Color.accentColor : Color.secondary)
+                    ViewThatFits(in: .horizontal) {
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            percentage
+                            delta
+                        }
+                        VStack(alignment: .leading, spacing: 4) {
+                            percentage
+                            delta
                         }
                     }
+                } else {
+                    percentage
                 }
                 CodingProjectProgressView(fraction: fraction, change: content.progressChange)
             }
@@ -503,9 +511,7 @@ struct FeedProjectLayout: View {
                 if moreCount > 0 { Text("\(moreCount) more").font(.caption).foregroundStyle(.secondary) }
             }
             if let activity = content.activity {
-                Text(activity.mergedAts.isEmpty ? "Sessions at work" : "Sessions at work, and what was merged")
-                    .font(.subheadline.weight(.semibold))
-                CodingProjectActivityView(activity: activity)
+                CodingProjectActivityView(activity: activity, feedPostedAt: item.postedAt)
             }
             if let question = content.question, !isQuestionDone {
                 questionView(question)

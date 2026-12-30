@@ -40,6 +40,8 @@
   --good: #16a34a;
   --bad: #dc2626;
   --warn: #d97706;
+  --chart-blue: #007aff;
+  --chart-orange: #ff9500;
 
   /* How a day felt, from awful to great, in the Journal: a blue for the low
      end, a gray for okay and the leaf's greens for the high end. Never a
@@ -147,6 +149,8 @@
     --good: #4ade80;
     --bad: #f87171;
     --warn: #fbbf24;
+    --chart-blue: #0a84ff;
+    --chart-orange: #ff9f0a;
     --mood-1: #7c9be6;
     --mood-2: #a9bde8;
     --mood-3: #8a8a92;
@@ -186,6 +190,8 @@
   --good: #4ade80;
   --bad: #f87171;
   --warn: #fbbf24;
+  --chart-blue: #0a84ff;
+  --chart-orange: #ff9f0a;
   --mood-1: #7c9be6;
   --mood-2: #a9bde8;
   --mood-3: #8a8a92;

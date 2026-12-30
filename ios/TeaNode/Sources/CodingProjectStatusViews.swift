@@ -1,4 +1,3 @@
-import Charts
 import SwiftUI
 import TeaNodeKit
 
@@ -616,59 +615,5 @@ struct CodingProjectQuestionInline: View {
             model.isWritingAnswer = false
             await model.load()
         } catch { problemText = app.describe(error) }
-    }
-}
-
-struct CodingProjectActivityView: View {
-    let activity: CodingProjectActivity
-
-    private var start: Date { ServerTime.date(activity.activityStartsAt) ?? .now }
-    private var end: Date { start.addingTimeInterval(Double(activity.activityStepMinutes * max(1, activity.workingSessionCounts.count)) * 60) }
-    private var maximum: Double { max(1, activity.workingSessionCounts.compactMap { $0 }.max() ?? 1) }
-
-    private func workingCount(at time: Date) -> Double {
-        guard activity.activityStepMinutes > 0, !activity.workingSessionCounts.isEmpty else { return 0 }
-        let index = Int((time.timeIntervalSince(start) / Double(activity.activityStepMinutes * 60)).rounded())
-        return activity.workingSessionCounts[min(activity.workingSessionCounts.count - 1, max(0, index))] ?? 0
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Chart {
-                ForEach(Array(activity.workingSessionCounts.enumerated()), id: \.offset) { index, sessionCount in
-                    if let sessionCount {
-                        let time = start.addingTimeInterval(Double(index * activity.activityStepMinutes) * 60)
-                        AreaMark(x: .value("Time", time), y: .value("Sessions", sessionCount))
-                            .foregroundStyle(Color.accentColor.opacity(0.15))
-                            .interpolationMethod(.linear)
-                        LineMark(x: .value("Time", time), y: .value("Sessions", sessionCount))
-                            .foregroundStyle(Color.accentColor)
-                            .interpolationMethod(.linear)
-                    }
-                }
-                ForEach(activity.mergedAts, id: \.self) { mergedAt in
-                    if let time = ServerTime.date(mergedAt) {
-                        BarMark(x: .value("Merged", time), y: .value("Sessions", workingCount(at: time)), width: .fixed(1))
-                            .foregroundStyle(Color.accentColor.opacity(0.5))
-                        PointMark(x: .value("Merged", time), y: .value("Sessions", workingCount(at: time)))
-                            .foregroundStyle(Color.accentColor)
-                            .symbolSize(45)
-                    }
-                }
-            }
-            .chartXScale(domain: start...end)
-            .chartYScale(domain: 0...maximum)
-            .chartXAxis(.hidden)
-            .chartYAxis(.hidden)
-            .frame(height: 90)
-            HStack {
-                Text(start, format: .dateTime.weekday(.abbreviated).hour().minute())
-                Spacer()
-                Text("Now")
-            }
-            .font(.caption)
-            .foregroundStyle(.secondary)
-        }
-        .accessibilityLabel(activity.mergedAts.isEmpty ? "Sessions at work" : "Sessions at work, and what was merged")
     }
 }

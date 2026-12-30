@@ -20,13 +20,6 @@ const STEP_CLASSES: Record<string, string> = {
   not_started: 'is-not-started', unknown: 'is-unknown',
 }
 
-export interface ProjectActivity {
-  activityStartsAt: string
-  activityStepMinutes: number
-  workingSessionCounts: (number | null)[]
-  mergedAts: string[]
-}
-
 export interface ProjectQuestionData {
   questionId: string
   questionLabel: string
@@ -196,55 +189,6 @@ export function ProjectSteps({ steps }: { steps?: ProjectStep[] | null }) {
         )
       })}
     </ol>
-  )
-}
-
-export function ProjectActivityGraph({ activity }: { activity?: ProjectActivity | null }) {
-  const { t, language } = useTranslation()
-  if (!activity?.workingSessionCounts?.length) return null
-  const counts = activity.workingSessionCounts
-  const maximum = Math.max(1, ...counts.filter((count): count is number => count !== null))
-  const points = counts.map((count, index) => count === null ? null : {
-    x: (index / Math.max(1, counts.length - 1)) * 100, y: 100 - (count / maximum) * 85,
-  })
-  const segments: { x: number; y: number }[][] = []
-  for (let index = 0; index < points.length; index++) {
-    const point = points[index]
-    if (!point) continue
-    if (!segments.length || !points[index - 1]) segments.push([])
-    segments[segments.length - 1].push(point)
-  }
-  const merged = activity.mergedAts.flatMap((at) => {
-    const x = Math.max(0, Math.min(100, ((new Date(at).getTime() - new Date(activity.activityStartsAt).getTime()) /
-      (activity.activityStepMinutes * 60_000 * counts.length)) * 100))
-    const exact = points.find((point) => point && Math.abs(point.x - x) < 0.001)
-    if (exact) return [{ x, y: exact.y }]
-    const leftIndex = Math.floor(x / 100 * Math.max(1, counts.length - 1))
-    const left = points[leftIndex]
-    const right = points[leftIndex + 1]
-    if (!left || !right) return []
-    return [{ x, y: left.y + (right.y - left.y) * (x - left.x) / (right.x - left.x) }]
-  })
-  return (
-    <div className="project-status-activity">
-      <h4>{t(merged.length ? 'coding.sessionsAtWork' : 'coding.sessionsAtWorkOnly')}</h4>
-      <div className="project-status-activity-chart">
-        <svg viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label={t('coding.sessionsAtWorkOnly')}>
-          {segments.map((segment, index) => <g key={index}>
-            <polygon points={`${segment[0].x},100 ${segment.map((point) => `${point.x},${point.y}`).join(' ')} ${segment[segment.length - 1].x},100`}
-              className="project-status-activity-fill" />
-            <polyline points={segment.map((point) => `${point.x},${point.y}`).join(' ')}
-              fill="none" stroke="currentColor" strokeWidth="2" vectorEffect="non-scaling-stroke" />
-          </g>)}
-        </svg>
-        {merged.map((position, index) => <span key={index} className="project-status-merge"
-          style={{ left: `${position.x}%`, top: `${position.y}%` }} aria-hidden="true" />)}
-      </div>
-      <div className="project-status-activity-times muted">
-        <span>{new Date(activity.activityStartsAt).toLocaleString(language, { month: 'short', day: 'numeric', hour: 'numeric' })}</span>
-        <span>{t('coding.now')}</span>
-      </div>
-    </div>
   )
 }
 
