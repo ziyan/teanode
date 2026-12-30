@@ -195,7 +195,9 @@ server is deployed and looked at, since a move breaks what no test covers.
     `internal/budget`. The agent handles rate updates, mutes and queueing.
   - [x] Move the coding team and its tests to `internal/codingteam`. The agent
     supplies the computers, feed, notifications and shutdown lifetime.
-- [ ] Milestone 5.
+- [x] Milestone 5. `TestProjectStructure` checks the Go package list in both
+  directions. The table in `CONTRIBUTING.md` names the check for each rule
+  and says which parts need review.
 
 ## Surprises & Discoveries
 

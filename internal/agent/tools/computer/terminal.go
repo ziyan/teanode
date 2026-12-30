@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/ziyan/teanode/internal/agent/tools"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // A terminal the agent drives.
@@ -164,14 +165,14 @@ func runTerminal(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 	}
 	holder, ok := attached.(tools.SessionHolder)
 	if !ok {
-		return nil, fmt.Errorf("%s cannot hold a terminal open", attached.Name())
+		return nil, errorprefix.Errorf("computer: %s cannot hold a terminal open", attached.Name())
 	}
 
 	action := strings.ToLower(strings.TrimSpace(arguments.Action))
 	if action == "attached" {
 		id := holder.AttachedTerminal()
 		if id == "" {
-			return nil, fmt.Errorf("%s has no terminal attached; the person attaches one with `teanode terminal`", attached.Name())
+			return nil, errorprefix.Errorf("computer: %s has no terminal attached; the person attaches one with `teanode terminal`", attached.Name())
 		}
 		screen, err := holder.ReadScreen(ctx, id)
 		if err != nil {
@@ -180,7 +181,7 @@ func runTerminal(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 		return screenResult(id, screen, "the terminal "+attached.Name()+" is sitting in")
 	}
 	if action != "start" && strings.TrimSpace(arguments.Session) == "" {
-		return nil, fmt.Errorf("%s needs the session id that start answered with", action)
+		return nil, errorprefix.Errorf("computer: %s needs the session id that start answered with", action)
 	}
 	id := strings.TrimSpace(arguments.Session)
 
@@ -190,7 +191,7 @@ func runTerminal(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 		if command == "" {
 			command = "/bin/sh"
 			if strings.HasPrefix(strings.ToLower(attached.System()), "windows") {
-				return nil, fmt.Errorf("a terminal cannot be opened on a Windows computer yet")
+				return nil, errorprefix.Errorf("computer: a terminal cannot be opened on a Windows computer yet")
 			}
 		}
 		id, err = holder.StartSession(ctx, "pty", command, arguments.Arguments, arguments.Directory, nil, arguments.Columns, arguments.Rows)
@@ -205,7 +206,7 @@ func runTerminal(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 
 	case "type":
 		if arguments.Text == "" {
-			return nil, fmt.Errorf("type needs text")
+			return nil, errorprefix.Errorf("computer: type needs text")
 		}
 		if err := holder.WriteSession(ctx, id, []byte(arguments.Text)); err != nil {
 			return nil, err
@@ -218,13 +219,13 @@ func runTerminal(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 
 	case "keys":
 		if len(arguments.Keys) == 0 {
-			return nil, fmt.Errorf("keys needs at least one key")
+			return nil, errorprefix.Errorf("computer: keys needs at least one key")
 		}
 		var pressed []byte
 		for _, name := range arguments.Keys {
 			bytes, known := keyBytes(name)
 			if !known {
-				return nil, fmt.Errorf("%q is not a key this sends; the names are enter, tab, escape, up, down, left, right, backspace, delete, home, end, pageup, pagedown, space, ctrl-a through ctrl-z, f1 through f12", name)
+				return nil, errorprefix.Errorf("computer: %q is not a key this sends; the names are enter, tab, escape, up, down, left, right, backspace, delete, home, end, pageup, pagedown, space, ctrl-a through ctrl-z, f1 through f12", name)
 			}
 			pressed = append(pressed, bytes...)
 		}
@@ -257,7 +258,7 @@ func runTerminal(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 
 	case "resize":
 		if arguments.Columns <= 0 || arguments.Rows <= 0 {
-			return nil, fmt.Errorf("resize needs columns and rows")
+			return nil, errorprefix.Errorf("computer: resize needs columns and rows")
 		}
 		if err := holder.ResizeSession(ctx, id, arguments.Columns, arguments.Rows); err != nil {
 			return nil, err
@@ -283,7 +284,7 @@ func runTerminal(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 			// Theirs, not the agent's: they are sitting in it, and leaving
 			// the shell is how they end it. The prompt says as much; this
 			// is for the round where the prompt was not enough.
-			return nil, fmt.Errorf("that is the terminal the person is sitting in; it is theirs to leave, not yours to close")
+			return nil, errorprefix.Errorf("computer: that is the terminal the person is sitting in; it is theirs to leave, not yours to close")
 		}
 		if err := holder.CloseSession(ctx, id); err != nil {
 			return nil, err
@@ -295,7 +296,7 @@ func runTerminal(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 		result.Note = "closed the terminal"
 		return result, nil
 	}
-	return nil, fmt.Errorf("%q is not start, attached, type, keys, read, wait, resize, signal or close", arguments.Action)
+	return nil, errorprefix.Errorf("computer: %q is not start, attached, type, keys, read, wait, resize, signal or close", arguments.Action)
 }
 
 // settle reads the screen until it has stopped changing for a while, the

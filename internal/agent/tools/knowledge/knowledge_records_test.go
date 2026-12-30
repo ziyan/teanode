@@ -3,7 +3,6 @@ package knowledge
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -11,6 +10,7 @@ import (
 	"github.com/ziyan/teanode/internal/agent/tools"
 	"github.com/ziyan/teanode/internal/computer"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // A records folder is one with a script to print its records, a refresh
@@ -69,7 +69,7 @@ func (self *listingComputer) Ask(ctx context.Context, action string, arguments a
 			Entries []computer.Entry `json:"entries"`
 		}{Entries: self.entries})
 	}
-	return nil, fmt.Errorf("no action %q here", action)
+	return nil, errorprefix.Errorf("knowledge: no action %q here", action)
 }
 
 // The check before a source is made accepts a folder holding only the
