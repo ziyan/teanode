@@ -29,20 +29,22 @@ func callsRound(calls ...[2]string) string {
 
 // callTimes is when each call of a test's tools started and ended, by id.
 type callTimes struct {
-	mutex    sync.Mutex
-	started  map[string]time.Time
-	ended    map[string]time.Time
-	canceled map[string]bool
+	mutex        sync.Mutex
+	started      map[string]time.Time
+	ended        map[string]time.Time
+	canceled     map[string]bool
+	startedCalls chan string
 }
 
 func newCallTimes() *callTimes {
-	return &callTimes{started: map[string]time.Time{}, ended: map[string]time.Time{}, canceled: map[string]bool{}}
+	return &callTimes{started: map[string]time.Time{}, ended: map[string]time.Time{}, canceled: map[string]bool{}, startedCalls: make(chan string, 16)}
 }
 
 func (self *callTimes) start(id string) {
 	self.mutex.Lock()
 	defer self.mutex.Unlock()
 	self.started[id] = time.Now()
+	self.startedCalls <- id
 }
 
 func (self *callTimes) end(id string, isCanceled bool) {
@@ -221,12 +223,12 @@ func TestStopCancelsTheWholeBatch(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Ask: %s", err)
 	}
-	deadline := time.Now().Add(10 * time.Second)
-	for times.startedCount() < 3 {
-		if time.Now().After(deadline) {
+	for range 3 {
+		select {
+		case <-times.startedCalls:
+		case <-time.After(10 * time.Second):
 			t.Fatalf("the three calls started together: %d did", times.startedCount())
 		}
-		time.Sleep(10 * time.Millisecond)
 	}
 	stoppedAt := time.Now()
 	turn.StopByPerson()

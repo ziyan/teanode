@@ -17,6 +17,12 @@ import (
 	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
+func advanceMessageClock(tx db.Transaction) func() {
+	now := time.Now().Add(time.Millisecond)
+	tx.(interface{ SetMessageClockForTesting(func() time.Time) }).SetMessageClockForTesting(func() time.Time { return now })
+	return func() { now = now.Add(time.Millisecond) }
+}
+
 type fakeRun struct {
 	tools.Run
 	database     db.Database
@@ -479,6 +485,7 @@ func TestConversationListsReadsAndSendsInAChat(t *testing.T) {
 		if chatConversation, err = tx.EnsureChatConversation(run.agent.ID, chat.ID); err != nil {
 			t.Fatal(err)
 		}
+		advance := advanceMessageClock(tx)
 		for _, said := range []struct {
 			author *models.User
 			body   string
@@ -486,7 +493,7 @@ func TestConversationListsReadsAndSendsInAChat(t *testing.T) {
 			if _, err := tx.AppendChatMessage(&models.ChatMessage{ChatID: chat.ID, AuthorUserID: said.author.ID, AuthorName: said.author.DisplayName(), Body: said.body}); err != nil {
 				t.Fatal(err)
 			}
-			time.Sleep(3 * time.Millisecond)
+			advance()
 		}
 	})
 	ctx := tools.WithRun(context.Background(), run)
@@ -628,6 +635,7 @@ func TestAHeldRunReadsOnlyTheChatItIsIn(t *testing.T) {
 			t.Fatalf("EnsureChatConversation: %s", err)
 		}
 		run.conversation = thread
+		advance := advanceMessageClock(tx)
 		// Said before a third person joined, which she could not read.
 		if _, err := tx.AppendChatMessage(&models.ChatMessage{ChatID: chat.ID, AuthorUserID: friend.ID, AuthorName: "Bob Example", Body: "the surprise is a boat"}); err != nil {
 			t.Fatalf("AppendChatMessage: %s", err)
@@ -636,11 +644,11 @@ func TestAHeldRunReadsOnlyTheChatItIsIn(t *testing.T) {
 		if err != nil {
 			t.Fatalf("CreateUser: %s", err)
 		}
-		time.Sleep(5 * time.Millisecond)
+		advance()
 		if _, err := tx.AddChatMembers(chat.ID, []string{late.ID}); err != nil {
 			t.Fatalf("AddChatMembers: %s", err)
 		}
-		time.Sleep(5 * time.Millisecond)
+		advance()
 		if _, err := tx.AppendChatMessage(&models.ChatMessage{ChatID: chat.ID, AuthorUserID: friend.ID, AuthorName: "Bob Example", Body: "who is bringing the boat?"}); err != nil {
 			t.Fatalf("AppendChatMessage: %s", err)
 		}
@@ -1020,10 +1028,11 @@ func TestChatActionsRunTheOperationsAndAskInPlainWords(t *testing.T) {
 		if weekend, err = tx.EnsureChatConversation(run.agent.ID, chat.ID); err != nil {
 			t.Fatal(err)
 		}
+		advance := advanceMessageClock(tx)
 		if friendsMessage, err = tx.AppendChatMessage(&models.ChatMessage{ChatID: chat.ID, AuthorUserID: friend.ID, AuthorName: "Example Friend", Body: "the moorings are booked"}); err != nil {
 			t.Fatal(err)
 		}
-		time.Sleep(3 * time.Millisecond)
+		advance()
 		// The agent's own row in the chat's conversation is newer than the
 		// last thing anybody said, and is not a message of the chat.
 		if _, err := tx.AppendAgentMessage(&models.AgentMessage{ConversationID: weekend.ID, Role: "assistant", Content: "noted"}); err != nil {
@@ -1376,6 +1385,7 @@ func TestConversationReadsAVoiceMessageAsItsLengthAndWords(t *testing.T) {
 		if chatConversation, err = tx.EnsureChatConversation(run.agent.ID, chat.ID); err != nil {
 			t.Fatal(err)
 		}
+		advance := advanceMessageClock(tx)
 		for _, transcriptState := range []string{models.VoiceTranscriptDone, models.VoiceTranscriptWaiting} {
 			stored, err := tx.AppendChatMessage(&models.ChatMessage{
 				ChatID: chat.ID, AuthorUserID: friend.ID, AuthorName: friend.DisplayName(), IsVoiceMessage: true,
@@ -1390,7 +1400,7 @@ func TestConversationReadsAVoiceMessageAsItsLengthAndWords(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			time.Sleep(3 * time.Millisecond)
+			advance()
 		}
 	})
 	result, err := find(t, "conversation").Run(tools.WithRun(context.Background(), run), &tools.Call{ID: "c1", Arguments: json.RawMessage(`{"action":"read","conversation_id":"` + chatConversation.ID + `"}`)})

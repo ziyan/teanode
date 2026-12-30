@@ -1,6 +1,6 @@
 internal/agent/acknowledge_test.go	1
 internal/agent/agent_feed_test.go	1
-internal/agent/ask_batch_internal_test.go	3
+internal/agent/ask_batch_internal_test.go	2
 internal/agent/compact_test.go	1
 internal/agent/dream_consolidate_parallel_internal_test.go	1
 internal/agent/dream_share_internal_test.go	1
@@ -22,8 +22,7 @@ internal/agent/speak_first_feed_internal_test.go	1
 internal/agent/speak_first_test.go	1
 internal/agent/survey_internal_test.go	1
 internal/agent/tab_viewer_test.go	2
-internal/agent/tools/browser/signin_internal_test.go	3
-internal/agent/tools/conversation/conversation_test.go	5
+internal/agent/tools/browser/signin_internal_test.go	2
 internal/agent/turn_record_test.go	4
 internal/agent/voice_message_test.go	1
 internal/api/v1api/apigraph/agent_tab_hand_back_test.go	1
@@ -31,7 +30,7 @@ internal/api/v1api/apigraph/agent_voice_test.go	2
 internal/api/v1api/apigraph/chat_test.go	2
 internal/api/v1api/apigraph/chat_without_worker_test.go	2
 internal/api/v1api/apigraph/health_report_test.go	1
-internal/api/v1api/apigraph/location_history_test.go	6
+internal/api/v1api/apigraph/location_history_test.go	5
 internal/api/v1api/apigraph/location_pause_test.go	2
 internal/api/v1api/apigraph/oversight_test.go	1
 internal/api/v1api/apigraph/passwords_response_test.go	1
@@ -50,7 +49,7 @@ internal/client/recording_capture_test.go	1
 internal/cmd/passwords_signal_test.go	1
 internal/cmd/passwords_test.go	1
 internal/computer/authorization_test.go	1
-internal/computer/session_test.go	3
+internal/computer/session_test.go	2
 internal/db/database_budget_test.go	1
 internal/db/database_finance_receipt_test.go	2
 internal/db/database_graph_metadata_vectors_test.go	1
@@ -72,7 +71,7 @@ internal/llm/timing_internal_test.go	5
 internal/mx/exchange_delivery_queue_test.go	1
 internal/photo/blob_and_quota_test.go	1
 internal/photo/process_claim_test.go	2
-internal/photo/process_pool_test.go	4
+internal/photo/process_pool_test.go	3
 internal/photo/upload_test.go	2
 internal/place/osm_test.go	1
 internal/search/search_test.go	1
