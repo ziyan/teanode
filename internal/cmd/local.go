@@ -5,6 +5,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/bootstrap"
 	"github.com/ziyan/teanode/internal/config"
+	"github.com/ziyan/teanode/internal/configstore"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
 )
@@ -40,7 +41,7 @@ func OpenLocalStore() (config.Store, func(), error) {
 	// the schema of a database a server is running against is a way to be
 	// surprised; "teanode run" and "teanode config init" do it, at a moment
 	// when the operator is expecting a deployment.
-	store, err := config.OpenStore(database, bootstrapped.Database, secretFile)
+	store, err := configstore.OpenStore(database, bootstrapped.Database, secretFile)
 	if err != nil {
 		closeDatabase()
 		return nil, nil, fmt.Errorf("cannot read the configuration from the database: %w", err)

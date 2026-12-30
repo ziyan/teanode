@@ -198,6 +198,11 @@ work; `Extract`, which turns a model's answer into a typed value after
 repairing the JSON. Nothing is constructed when agents are off: `Open`
 returns nil.
 
+**`internal/budget`** computes monthly and yearly spending, income and
+savings for the API and records budget alert candidates after a sync.
+The agent refreshes rates before opening the transaction and queues the
+alert job when a candidate was written.
+
 **`internal/agent`** — the personal agent. A queue of jobs in the database
 claimed with `SKIP LOCKED` and a worker that runs them: triage (`triage.go`),
 summaries, drafts, the reply that answers on the person's behalf and the

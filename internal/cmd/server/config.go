@@ -12,6 +12,7 @@ import (
 	"github.com/ziyan/teanode/internal/bootstrap"
 	"github.com/ziyan/teanode/internal/cmd"
 	"github.com/ziyan/teanode/internal/config"
+	"github.com/ziyan/teanode/internal/configstore"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/upgrade"
@@ -326,14 +327,14 @@ func runConfigInit(ctx context.Context, command *cli.Command) error {
 	if err != nil {
 		return err
 	}
-	seeded, err := config.Initialize(database, bootstrapped.SeedConfiguration, secretFile)
+	seeded, err := configstore.Initialize(database, bootstrapped.SeedConfiguration, secretFile)
 	if err != nil {
 		return err
 	}
 	if !seeded {
 		fmt.Printf("this database is already configured; nothing was changed\n")
 
-		store, err := config.OpenStore(database, bootstrapped.Database, secretFile)
+		store, err := configstore.OpenStore(database, bootstrapped.Database, secretFile)
 		if err != nil {
 			return err
 		}

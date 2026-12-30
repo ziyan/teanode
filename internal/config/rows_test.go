@@ -65,9 +65,9 @@ func TestSectionsPointAtTheirOwnField(t *testing.T) {
 // drifting: every settingX constant should appear in sections().
 func TestSectionNamesAreDeclaredOnce(t *testing.T) {
 	fileSet := token.NewFileSet()
-	file, err := parser.ParseFile(fileSet, "dbstore.go", nil, 0)
+	file, err := parser.ParseFile(fileSet, "rows.go", nil, 0)
 	if err != nil {
-		t.Fatalf("cannot read dbstore.go: %s", err)
+		t.Fatalf("cannot read rows.go: %s", err)
 	}
 	stored := (&Configuration{}).sections()
 

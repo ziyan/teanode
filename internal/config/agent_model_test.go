@@ -7,7 +7,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"github.com/ziyan/teanode/internal/db"
+	"github.com/ziyan/teanode/internal/models"
 )
 
 // oldAgentSettings is an agent section as an older release stored it, with
@@ -94,7 +94,7 @@ func entryModels(provider *AgentProvider) []string {
 func TestOldProviderModelsConvertToEntriesOnLoad(test *testing.T) {
 	test.Parallel()
 
-	rows := &db.ConfigurationRows{Settings: map[string]string{settingAgent: oldAgentSettings}}
+	rows := &models.ConfigurationRows{Settings: map[string]string{settingAgent: oldAgentSettings}}
 	configuration, err := FromRows(rows, nil)
 	if err != nil {
 		test.Fatal(err)
@@ -170,7 +170,7 @@ func TestOldProviderModelsConvertToEntriesOnLoad(test *testing.T) {
 func TestConvertedProvidersAreSavedInTheNewShape(test *testing.T) {
 	test.Parallel()
 
-	configuration, err := FromRows(&db.ConfigurationRows{Settings: map[string]string{settingAgent: oldAgentSettings}}, nil)
+	configuration, err := FromRows(&models.ConfigurationRows{Settings: map[string]string{settingAgent: oldAgentSettings}}, nil)
 	if err != nil {
 		test.Fatal(err)
 	}
@@ -468,7 +468,7 @@ models:
   default: edge:@cf/meta/llama-3-8b
   fast: edge:model@rev
 `
-	rows := &db.ConfigurationRows{Settings: map[string]string{settingAgent: settings}}
+	rows := &models.ConfigurationRows{Settings: map[string]string{settingAgent: settings}}
 	configuration, err := FromRows(rows, nil)
 	if err != nil {
 		test.Fatal(err)
@@ -513,7 +513,7 @@ models:
   fast: alpha:alpha-priced
   quick: alpha:alpha-plain
 `
-	configuration, err := FromRows(&db.ConfigurationRows{Settings: map[string]string{settingAgent: settings}}, nil)
+	configuration, err := FromRows(&models.ConfigurationRows{Settings: map[string]string{settingAgent: settings}}, nil)
 	if err != nil {
 		test.Fatal(err)
 	}

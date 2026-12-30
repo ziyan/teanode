@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/ziyan/teanode/internal/budget"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/util/errorprefix"
@@ -72,7 +73,7 @@ func budgetCandidateFacts(candidate *models.AgentAlertCandidate) *alertFacts {
 	return &alertFacts{
 		subjectKeys:        []string{candidate.BudgetKey},
 		kinds:              []string{models.AlertKindBudget},
-		spendingCategoryId: spendingCategoryOfBudgetKey(candidate.BudgetKey),
+		spendingCategoryId: budget.SpendingCategoryOfBudgetKey(candidate.BudgetKey),
 	}
 }
 
@@ -426,7 +427,7 @@ func alertMuteChoices(alert *models.AgentAlert, terms *coveredTerms) []*AlertMut
 // target every budget alert, since nothing narrower names it.
 func defaultAlertMuteScopeOf(alert *models.AgentAlert, terms *coveredTerms) models.AlertMuteScope {
 	if isBudgetAlert(alert) {
-		if spendingCategoryOfBudgetKey(alert.SubjectKey) != "" {
+		if budget.SpendingCategoryOfBudgetKey(alert.SubjectKey) != "" {
 			return models.AlertMuteSpendingCategory
 		}
 		return models.AlertMuteKind
@@ -451,7 +452,7 @@ func muteTargetsOf(alert *models.AgentAlert, terms *coveredTerms, muteScope mode
 		case models.AlertMuteKind:
 			return []string{models.AlertKindBudget}
 		case models.AlertMuteSpendingCategory:
-			if spendingCategoryId := spendingCategoryOfBudgetKey(alert.SubjectKey); spendingCategoryId != "" {
+			if spendingCategoryId := budget.SpendingCategoryOfBudgetKey(alert.SubjectKey); spendingCategoryId != "" {
 				return []string{spendingCategoryId}
 			}
 		}
