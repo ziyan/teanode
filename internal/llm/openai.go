@@ -196,6 +196,9 @@ func (self *openAi) rememberRefusal(model string) {
 func (self *openAi) encode(request *ChatRequest, stream bool) *openAiRequest {
 	body := &openAiRequest{Model: request.Model, Temperature: request.Temperature, ToolChoice: request.ToolChoice}
 	for _, message := range request.Messages {
+		if !message.prepareForWire() {
+			continue
+		}
 		encoded := openAiMessage{Role: string(message.Role), ToolCallID: message.ToolCallID, Name: message.Name}
 		if len(message.Parts) > 0 {
 			var parts []any

@@ -172,34 +172,39 @@ func encodeMessages(request *ChatRequest, messages []ChatMessage, doesTakeOutput
 	body.PromptCacheKey = request.CacheKey
 
 	for _, message := range messages {
+		if !message.prepareForWire() {
+			continue
+		}
 		switch message.Role {
 		case RoleSystem:
+			text := message.Text()
 			// Join leading instructions. The changing context stays last.
 			if len(body.Input) > 0 {
 				body.Input = append(body.Input, codexItem{
 					Type: "message", Role: "developer",
-					Content: []codexContent{{Type: "input_text", Text: message.Content}},
+					Content: []codexContent{{Type: "input_text", Text: text}},
 				})
 				continue
 			}
 			if body.Instructions != "" {
 				body.Instructions += "\n\n"
 			}
-			body.Instructions += message.Content
+			body.Instructions += text
 
 		case RoleTool:
+			text := message.Text()
 			body.Input = append(body.Input, codexItem{
-				Type: "function_call_output", CallID: message.ToolCallID, Output: &message.Content,
+				Type: "function_call_output", CallID: message.ToolCallID, Output: &text,
 			})
 
 		case RoleAssistant:
 			// What it said, then what it called. A round that only called
 			// something adds no message at all: an assistant item with no
 			// content is refused.
-			if said := strings.TrimSpace(message.Content); said != "" {
+			if text := message.Text(); text != "" {
 				body.Input = append(body.Input, codexItem{
 					Type: "message", Role: "assistant",
-					Content: []codexContent{{Type: "output_text", Text: message.Content}},
+					Content: []codexContent{{Type: "output_text", Text: text}},
 				})
 			}
 			for _, call := range message.ToolCalls {
@@ -253,9 +258,7 @@ func codexContentOf(message *ChatMessage) ([]codexContent, error) {
 				ImageURL: "data:" + part.MediaType + ";base64," + base64.StdEncoding.EncodeToString(part.Data),
 			})
 		default:
-			if part.Text != "" {
-				content = append(content, codexContent{Type: "input_text", Text: part.Text})
-			}
+			content = append(content, codexContent{Type: "input_text", Text: part.Text})
 		}
 	}
 	return content, nil
