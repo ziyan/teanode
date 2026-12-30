@@ -96,11 +96,14 @@ func (self *knowledgeSearchBudget) ginProbe(query *gorm.DB, result any) error {
 	if err := self.before(); err != nil {
 		return err
 	}
-	var oldSequential, oldIndex string
+	var oldSequential, oldIndex, oldParallel string
 	if err := self.transaction.tx.Raw(`SELECT current_setting('enable_seqscan')`).Scan(&oldSequential).Error; err != nil {
 		return err
 	}
 	if err := self.transaction.tx.Raw(`SELECT current_setting('enable_indexscan')`).Scan(&oldIndex).Error; err != nil {
+		return err
+	}
+	if err := self.transaction.tx.Raw(`SELECT current_setting('max_parallel_workers_per_gather')`).Scan(&oldParallel).Error; err != nil {
 		return err
 	}
 	if err := self.transaction.tx.Exec(`SAVEPOINT teanode_knowledge_probe`).Error; err != nil {
@@ -111,9 +114,11 @@ func (self *knowledgeSearchBudget) ginProbe(query *gorm.DB, result any) error {
 		_ = self.transaction.tx.Exec(`RELEASE SAVEPOINT teanode_knowledge_probe`).Error
 		return err
 	}
-	for _, setting := range []string{"enable_seqscan", "enable_indexscan"} {
+	for _, setting := range []struct{ name, value string }{
+		{"enable_seqscan", "off"}, {"enable_indexscan", "off"}, {"max_parallel_workers_per_gather", "0"},
+	} {
 		var changed string
-		if err := self.transaction.tx.Raw(`SELECT set_config(?, 'off', true)`, setting).Scan(&changed).Error; err != nil {
+		if err := self.transaction.tx.Raw(`SELECT set_config(?, ?, true)`, setting.name, setting.value).Scan(&changed).Error; err != nil {
 			return rollback(err)
 		}
 	}
@@ -121,7 +126,9 @@ func (self *knowledgeSearchBudget) ginProbe(query *gorm.DB, result any) error {
 	if err != nil {
 		return rollback(err)
 	}
-	for _, setting := range []struct{ name, value string }{{"enable_seqscan", oldSequential}, {"enable_indexscan", oldIndex}} {
+	for _, setting := range []struct{ name, value string }{
+		{"enable_seqscan", oldSequential}, {"enable_indexscan", oldIndex}, {"max_parallel_workers_per_gather", oldParallel},
+	} {
 		var changed string
 		if err := self.transaction.tx.Raw(`SELECT set_config(?, ?, true)`, setting.name, setting.value).Scan(&changed).Error; err != nil {
 			return rollback(err)
@@ -159,7 +166,8 @@ func (self *transaction) SearchAgentChunks(agentId string, sourceIds []string, d
 		return nil, false, err
 	}
 	if len(allWordIds) > knowledgeSearchCandidateLimit {
-		allWordIds = nil
+		chunks, err = self.knowledgeSearchRankIds(budget, agentId, query, allWordIds[:knowledgeSearchCandidateLimit], limit)
+		return chunks, true, err
 	}
 	selected := append([]knowledgeSearchWord(nil), words...)
 	sort.SliceStable(selected, func(left, right int) bool {
@@ -213,7 +221,6 @@ func knowledgeSearchCollectCandidates(selected []knowledgeSearchWord, allWordIds
 	for _, id := range allWordIds {
 		seen[id] = true
 	}
-	var cappedIds []string
 	for minimum := min(3, len(selected)); minimum >= 1 && len(seen) < knowledgeSearchCandidatesWanted; minimum-- {
 		for chosen := len(selected); chosen >= minimum; chosen = max(minimum, chosen-2) {
 			ids, err := fetch(knowledgeSearchAtLeast(selected[:chosen], minimum))
@@ -221,26 +228,20 @@ func knowledgeSearchCollectCandidates(selected []knowledgeSearchWord, allWordIds
 				return nil, false, err
 			}
 			if len(ids) <= knowledgeSearchCandidateLimit {
-				cappedIds = nil
 				for _, id := range ids {
 					seen[id] = true
 				}
 				break
 			}
-			cappedIds = ids[:knowledgeSearchCandidateLimit]
 			if chosen == minimum {
-				break
+				for _, id := range ids[:knowledgeSearchCandidateLimit] {
+					seen[id] = true
+				}
+				return seen, true, nil
 			}
 		}
 	}
-	isPartial := false
-	if len(seen) < knowledgeSearchCandidatesWanted && len(cappedIds) > 0 {
-		for _, id := range cappedIds {
-			seen[id] = true
-		}
-		isPartial = true
-	}
-	return seen, isPartial, nil
+	return seen, false, nil
 }
 
 func knowledgeSearchPickedCount(wordCount int) int {

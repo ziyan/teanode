@@ -106,6 +106,24 @@ func TestKnowledgeSearchCapsCandidatesAndMarksTheAnswerPartial(test *testing.T) 
 	})
 }
 
+func TestKnowledgeSearchKeepsCappedTwoWordMatchesAheadOfOneWordMatches(test *testing.T) {
+	database, agentId, sourceId, documentId := searchDocument(test)
+	insertSearchPassages(test, database, agentId, sourceId, documentId, 1, 2101, strings.Repeat("copper ", 50))
+	insertSearchPassages(test, database, agentId, sourceId, documentId, 3000, 2101, "copper silver")
+	dbtest.Exec(test, database, `ANALYZE "agent_chunk"`)
+	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
+		chunks, isPartial, err := transaction.SearchAgentChunks(agentId, nil, "", "copper silver", 40, time.Now().Add(time.Minute))
+		if err != nil || !isPartial || len(chunks) != 40 {
+			test.Fatalf("the capped search returned %d passages, partial %v, error %v", len(chunks), isPartial, err)
+		}
+		for _, chunk := range chunks {
+			if chunk.Text != "copper silver" {
+				test.Fatalf("a capped two-word search returned a one-word passage: %q", chunk.Text)
+			}
+		}
+	})
+}
+
 func TestKnowledgeSearchCountsCandidatesInsideTheRequestedScope(test *testing.T) {
 	for _, scope := range []string{"source", "document prefix"} {
 		test.Run(scope, func(test *testing.T) {

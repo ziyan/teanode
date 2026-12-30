@@ -62,29 +62,35 @@ func TestFailedKnowledgeProbeRestoresPlannerForTheNextRead(test *testing.T) {
 		if err != nil {
 			return err
 		}
-		var oldSequential, oldIndex string
+		var oldSequential, oldIndex, oldParallel string
 		if err := transaction.tx.Raw(`SELECT current_setting('enable_seqscan')`).Scan(&oldSequential).Error; err != nil {
 			return err
 		}
 		if err := transaction.tx.Raw(`SELECT current_setting('enable_indexscan')`).Scan(&oldIndex).Error; err != nil {
 			return err
 		}
+		if err := transaction.tx.Raw(`SELECT current_setting('max_parallel_workers_per_gather')`).Scan(&oldParallel).Error; err != nil {
+			return err
+		}
 		var ignored int
 		if err := budget.ginProbe(transaction.tx.Raw(`SELECT 1 / 0`), &ignored); err == nil {
 			test.Fatal("the probe unexpectedly succeeded")
 		}
-		var sequential, index, one string
+		var sequential, index, parallel, one string
 		if err := transaction.tx.Raw(`SELECT current_setting('enable_seqscan')`).Scan(&sequential).Error; err != nil {
 			return err
 		}
 		if err := transaction.tx.Raw(`SELECT current_setting('enable_indexscan')`).Scan(&index).Error; err != nil {
 			return err
 		}
+		if err := transaction.tx.Raw(`SELECT current_setting('max_parallel_workers_per_gather')`).Scan(&parallel).Error; err != nil {
+			return err
+		}
 		if err := transaction.tx.Raw(`SELECT 1::text`).Scan(&one).Error; err != nil {
 			return err
 		}
-		if sequential != oldSequential || index != oldIndex || one != "1" {
-			test.Fatalf("the next read saw planner settings %q, %q and value %q", sequential, index, one)
+		if sequential != oldSequential || index != oldIndex || parallel != oldParallel || one != "1" {
+			test.Fatalf("the next read saw planner settings %q, %q, %q and value %q", sequential, index, parallel, one)
 		}
 		return budget.finish(nil)
 	})
@@ -105,6 +111,9 @@ func TestKnowledgeSearchWidensThroughEveryCandidateStep(test *testing.T) {
 	}
 	fetch := func(candidate string) ([]string, error) {
 		calls = append(calls, candidate)
+		if candidate == knowledgeSearchAtLeast(words[:3], 3) {
+			return nil, nil
+		}
 		if candidate == knowledgeSearchAtLeast(words, 2) {
 			ids := make([]string, 100)
 			for position := range ids {
@@ -133,10 +142,15 @@ func TestKnowledgeSearchWidensThroughEveryCandidateStep(test *testing.T) {
 	if !slices.Equal(calls, expected) {
 		test.Fatalf("the ladder took %d steps, wanted %d", len(calls), len(expected))
 	}
+	calls = nil
 	seen, isPartial, err = knowledgeSearchCollectCandidates(words, nil, func(candidate string) ([]string, error) {
+		calls = append(calls, candidate)
 		return capped, nil
 	})
 	if err != nil || !isPartial || len(seen) != knowledgeSearchCandidateLimit {
 		test.Fatalf("a capped final step has %d passages, partial %v, error %v", len(seen), isPartial, err)
+	}
+	if !slices.Equal(calls, expected[:5]) {
+		test.Fatalf("the capped three-word step made %d calls, wanted five", len(calls))
 	}
 }
