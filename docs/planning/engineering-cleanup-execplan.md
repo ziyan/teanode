@@ -149,20 +149,19 @@ server is deployed and looked at, since a move breaks what no test covers.
 ## Progress
 
 - [x] Studied and measured.
-- [ ] Milestone 1.
+- [x] Milestone 1.
   - [x] Steps 1 to 3: groups side by side, and a test database that skips the
     disk.
   - [x] Steps 4 and 5: every test that shares nothing runs beside others, a
     cheap password hash in tests, and the slowest tests do less. `agent`,
     `db`, `apigraph` and `cmd` took 2,611 seconds one after another on one
     8 processor machine, and take 817 with the same 3,348 tests.
-  - [ ] Step 6: sleeps. The check now records exact call counts and refuses
-    increases against the base branch. The first four files are free of sleeps:
-    `internal/db/database_chat_test.go`, `internal/browser/passwords_test.go`,
-    `internal/browser/scripted_site_test.go`, and
-    `internal/agent/tools/conversation/conversation_test.go`. The next six test
-    files replace ten waits with a message clock or events. The list is 117
-    calls in 82 files, down from 151 calls in 86 files at the recount.
+  - [x] Step 6: sleeps. The check records exact call counts, refuses increases
+    against the base branch, and requires a reason for every remaining file.
+    Event waits and database lock observation replace the waits that cost time
+    or depended on machine speed. Real-time assertions and short polls with
+    deadlines remain. The list is 105 calls in 74 files, down from 151 calls
+    in 86 files at the recount.
 - [x] Milestone 2.
   - [x] Both linter configurations hold only what has an effect, `make
     check-naming` first proves that each rule can fail, and the exceptions for

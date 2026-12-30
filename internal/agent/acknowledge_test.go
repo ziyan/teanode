@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -23,14 +24,17 @@ import (
 // still working, whatever the turn's own model does, and tells whoever has
 // the conversation open, in the dashboard and not in the terminal. The
 // model that picks the emoji answers at once here and the turn's model
-// takes a moment, as it does when it is working, so the reaction lands
-// before the turn ends and is not cut off with it.
+// waits until the reaction arrives, so the reaction lands before the turn
+// ends and is not cut off with it.
 func TestTheServerReactsToThePersonsMessage(t *testing.T) {
 	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
 	var choosingCalls atomic.Int32
+	releaseDrawer := make(chan struct{})
+	release := sync.OnceFunc(func() { close(releaseDrawer) })
+	defer release()
 	model := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		raw, _ := io.ReadAll(request.Body)
 		writer.Header().Set("Content-Type", "text/event-stream")
@@ -42,7 +46,9 @@ func TestTheServerReactsToThePersonsMessage(t *testing.T) {
 			writeEmojiChoice(writer, raw, "❤️")
 			return
 		}
-		time.Sleep(800 * time.Millisecond)
+		if strings.Contains(string(raw), "thank you for the invoice") {
+			<-releaseDrawer
+		}
 		for _, line := range strings.Split(declinedRound, "\n") {
 			_, _ = writer.Write([]byte("data: " + line + "\n\n"))
 		}
@@ -131,6 +137,7 @@ func TestTheServerReactsToThePersonsMessage(t *testing.T) {
 	if told.Emoji != "❤️" || told.ReactorKind != string(models.ReactorAgent) {
 		t.Fatalf("the event: %+v", told)
 	}
+	release()
 	collect(drawerRun)
 	reactions := reactionsOnPersonMessages()["thank you for the invoice"]
 	if len(reactions) != 1 || reactions[0].Emoji != "❤️" || reactions[0].ReactorKind != models.ReactorAgent {

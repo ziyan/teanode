@@ -1,82 +1,74 @@
-internal/agent/acknowledge_test.go	1
-internal/agent/agent_feed_test.go	1
-internal/agent/ask_batch_internal_test.go	2
-internal/agent/compact_test.go	1
-internal/agent/dream_consolidate_parallel_internal_test.go	1
-internal/agent/feed_test.go	1
-internal/agent/finance_receipt_internal_test.go	1
-internal/agent/goal_background_test.go	1
-internal/agent/goal_mail_test.go	1
-internal/agent/goal_test.go	3
-internal/agent/job_worker_test.go	1
-internal/agent/judge_beside_internal_test.go	1
-internal/agent/mcp_test.go	1
-internal/agent/multi_instance_sweeps_internal_test.go	1
-internal/agent/phone_ring_internal_test.go	1
-internal/agent/reaction_test.go	1
-internal/agent/recording_concurrent_test.go	2
-internal/agent/resume_test.go	1
-internal/agent/skill_share_internal_test.go	1
-internal/agent/speak_first_feed_internal_test.go	1
-internal/agent/speak_first_test.go	1
-internal/agent/survey_internal_test.go	1
-internal/agent/tab_viewer_test.go	2
-internal/agent/tools/browser/signin_internal_test.go	2
-internal/agent/turn_record_test.go	4
-internal/agent/voice_message_test.go	1
-internal/api/v1api/apigraph/agent_tab_hand_back_test.go	1
-internal/api/v1api/apigraph/agent_voice_test.go	2
-internal/api/v1api/apigraph/chat_test.go	2
-internal/api/v1api/apigraph/chat_without_worker_test.go	2
-internal/api/v1api/apigraph/health_report_test.go	1
-internal/api/v1api/apigraph/location_history_test.go	5
-internal/api/v1api/apigraph/location_pause_test.go	2
-internal/api/v1api/apigraph/oversight_test.go	1
-internal/api/v1api/apigraph/passwords_response_test.go	1
-internal/api/v1api/apigraph/passwords_round3_test.go	1
-internal/api/v1api/apigraph/passwords_round5_test.go	3
-internal/api/v1api/apigraph/passwords_round7_test.go	1
-internal/api/v1api/apigraph/person_card_test.go	2
-internal/api/v1api/apigraph/recording_live_test.go	1
-internal/api/v1api/apigraph/socket_credential_test.go	1
-internal/avatar/avatar_test.go	1
-internal/browser/passwords_script_test.go	1
-internal/call/server_test.go	1
-internal/call/video_test.go	1
-internal/chat/notify_test.go	2
-internal/client/recording_capture_test.go	1
-internal/cmd/passwords_signal_test.go	1
-internal/cmd/passwords_test.go	1
-internal/computer/authorization_test.go	1
-internal/computer/session_test.go	2
-internal/db/database_budget_test.go	1
-internal/db/database_finance_receipt_test.go	2
-internal/db/database_graph_metadata_vectors_test.go	1
-internal/db/database_graph_race_test.go	2
-internal/db/database_interaction_test.go	1
-internal/db/database_location_test.go	2
-internal/db/database_location_visit_notice_test.go	1
-internal/db/database_mirrored_test.go	1
-internal/db/database_oversight_test.go	1
-internal/db/database_passwords_round15_test.go	1
-internal/db/database_passwords_round3_test.go	1
-internal/db/database_passwords_round5_test.go	2
-internal/db/database_passwords_round7_test.go	1
-internal/db/database_recording_test.go	1
-internal/db/database_row_locks_test.go	1
-internal/llm/limit_test.go	2
-internal/llm/signin_internal_test.go	1
-internal/llm/timing_internal_test.go	5
-internal/memoryjobs/dream_share_internal_test.go	1
-internal/mx/exchange_delivery_queue_test.go	1
-internal/photo/blob_and_quota_test.go	1
-internal/photo/process_claim_test.go	2
-internal/photo/process_pool_test.go	3
-internal/photo/upload_test.go	2
-internal/place/osm_test.go	1
-internal/search/search_test.go	1
-internal/storage/storage_test.go	1
-internal/util/ratelimit/registry_test.go	1
-internal/voice/voice_test.go	1
-internal/web/refresh_test.go	1
-internal/web/session_test.go	1
+internal/agent/agent_feed_test.go	1	wait for action choice to appear in conversation
+internal/agent/ask_batch_internal_test.go	2	let one card hold its turn while the next waits
+internal/agent/compact_test.go	1	wait for compaction after the turn
+internal/agent/dream_consolidate_parallel_internal_test.go	1	keep rewrite requests overlapping to test concurrency
+internal/agent/feed_test.go	1	allow feed updates to cross instances
+internal/agent/finance_receipt_internal_test.go	1	poll for competing receipt match
+internal/agent/goal_background_test.go	1	poll for goal jobs with a deadline
+internal/agent/goal_mail_test.go	1	wait for mail-triggered goal turn
+internal/agent/goal_test.go	3	wait for goal turns and a competing turn
+internal/agent/job_worker_test.go	1	poll while a dream holds its claim
+internal/agent/judge_beside_internal_test.go	1	keep model request open for parallel judge
+internal/agent/mcp_test.go	1	wait for research note to be written
+internal/agent/multi_instance_sweeps_internal_test.go	1	keep two token refreshes overlapping
+internal/agent/phone_ring_internal_test.go	1	poll for phone response event
+internal/agent/reaction_test.go	1	allow reaction event to cross instances
+internal/agent/recording_concurrent_test.go	2	poll for transcription and handoff with a deadline
+internal/agent/resume_test.go	1	poll for resumed answer with a deadline
+internal/agent/skill_share_internal_test.go	1	poll for shared-call wake with a deadline
+internal/agent/speak_first_feed_internal_test.go	1	poll for organized mail feed update
+internal/agent/speak_first_test.go	1	advance the background tick while waiting for speech
+internal/agent/tab_viewer_test.go	2	poll for tab event and wait for viewer handoff
+internal/agent/tools/browser/signin_internal_test.go	2	let navigation settle before inspecting secrets
+internal/agent/turn_record_test.go	4	poll for turn record and keep instances overlapping
+internal/agent/voice_message_test.go	1	simulate transcription provider delay
+internal/api/v1api/apigraph/agent_tab_hand_back_test.go	1	poll for hand-back event
+internal/api/v1api/apigraph/agent_voice_test.go	2	poll for voice socket transcription
+internal/api/v1api/apigraph/chat_test.go	2	poll for chat reply ordering
+internal/api/v1api/apigraph/health_report_test.go	1	cross the one-second erase boundary
+internal/api/v1api/apigraph/location_history_test.go	5	allow place naming and geocoding to finish
+internal/api/v1api/apigraph/location_pause_test.go	2	keep position report waiting behind a lock
+internal/api/v1api/apigraph/oversight_test.go	1	order failure notes by distinct timestamps
+internal/api/v1api/apigraph/passwords_response_test.go	1	keep response writer busy for concurrency check
+internal/api/v1api/apigraph/passwords_round3_test.go	1	poll for password and circle lock ordering
+internal/api/v1api/apigraph/passwords_round5_test.go	2	poll for a database lock and slow reader deadline
+internal/api/v1api/apigraph/passwords_round7_test.go	1	keep token reader behind slow listing
+internal/api/v1api/apigraph/person_card_test.go	2	poll for shared album and memory page updates
+internal/api/v1api/apigraph/recording_live_test.go	1	poll for live recording transcription
+internal/api/v1api/apigraph/socket_credential_test.go	1	poll for socket credential refusal with a deadline
+internal/avatar/avatar_test.go	1	poll for concurrent picture decoders
+internal/call/server_test.go	1	poll for RTP media to reach peers with a deadline
+internal/call/video_test.go	1	allow video frames to arrive on real media connection
+internal/client/recording_capture_test.go	1	poll for a broken stream with a deadline
+internal/cmd/passwords_signal_test.go	1	poll for clipboard cleanup after termination
+internal/cmd/passwords_test.go	1	poll for clipboard cleanup after copy
+internal/computer/authorization_test.go	1	poll for authorization response
+internal/computer/session_test.go	2	poll for real terminal output and quiet screen
+internal/db/database_budget_test.go	1	keep budget syncs overlapping
+internal/db/database_finance_receipt_test.go	2	poll for transaction lock wait with a deadline
+internal/db/database_graph_metadata_vectors_test.go	1	poll for graph row lock with a deadline
+internal/db/database_graph_race_test.go	2	keep concurrent graph edits overlapping
+internal/db/database_interaction_test.go	1	order cards by distinct timestamps
+internal/db/database_location_test.go	2	poll for place claim and naming
+internal/db/database_location_visit_notice_test.go	1	keep concurrent claimers overlapping
+internal/db/database_mirrored_test.go	1	poll for PostgreSQL lock wait with a deadline
+internal/db/database_oversight_test.go	1	order failed turns by distinct timestamps
+internal/db/database_passwords_round15_test.go	1	exercise the real five-second lock budget
+internal/db/database_recording_test.go	1	separate recording search timestamps
+internal/db/database_row_locks_test.go	1	keep delivery writers overlapping
+internal/llm/limit_test.go	2	keep stream open while cancellation ends it
+internal/llm/signin_internal_test.go	1	keep concurrent sign-in callers overlapping
+internal/llm/timing_internal_test.go	5	exercise real stream idle and request deadlines
+internal/memoryjobs/dream_share_internal_test.go	1	separate dream phase timestamps
+internal/mx/exchange_delivery_queue_test.go	1	poll for bounded delivery drain
+internal/photo/blob_and_quota_test.go	1	let upload reach cleanup while blob lock is held
+internal/photo/process_claim_test.go	2	poll for claim renewal outcome
+internal/photo/process_pool_test.go	3	poll for worker and hold pixel budget during decode
+internal/photo/upload_test.go	2	poll for upload part boundary
+internal/place/osm_test.go	1	exercise the real rate limiter deadline
+internal/search/search_test.go	1	keep search areas overlapping
+internal/storage/storage_test.go	1	poll for retention cleanup
+internal/util/ratelimit/registry_test.go	1	exercise bucket expiry
+internal/voice/voice_test.go	1	simulate voice provider delay
+internal/web/refresh_test.go	1	cross token expiry boundary
+internal/web/session_test.go	1	exercise real session expiry
