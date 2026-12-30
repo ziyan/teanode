@@ -56,7 +56,7 @@ measure covers it, and where it is on another machine nothing is said of it.
 
 `storage_usage_sample` holds one measure per day (UTC): the database, each area,
 each kind of file and each measured disk with its total and free bytes. The
-agent's tick (`internal/agent/storage_usage.go`) takes today's sample when none
+agent's tick (`internal/operatorjobs/storage_usage.go`) takes today's sample when none
 exists, whether or not the agent is on, so the page is not empty after an
 upgrade. Two servers sharing a database take it under one advisory lock. Samples
 older than 400 days are deleted.

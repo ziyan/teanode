@@ -69,7 +69,8 @@ func buildSchemaForValidation(t *testing.T) graphql.Schema {
 	graphApi := graphapi.New()
 	var query Query = self
 	var mutation Mutation = self
-	if err := graphApi.Register(&query, &mutation, nil); err != nil {
+	var subscription Subscription = self
+	if err := graphApi.Register(&query, &mutation, &subscription); err != nil {
 		t.Fatalf("cannot register the schema: %s", err)
 	}
 	schema, err := graphApi.Build()

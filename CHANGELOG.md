@@ -6,6 +6,12 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.263.9] - 2026-12-30
+
+### Fixed
+
+- Photos without captions can be described without sending an empty text block to the model. (#1037)
+
 ## [0.263.8] - 2026-12-30
 
 ### Fixed

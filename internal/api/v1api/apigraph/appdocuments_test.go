@@ -9,8 +9,6 @@ import (
 
 	"github.com/graphql-go/graphql"
 	gqlparser "github.com/graphql-go/graphql/language/parser"
-
-	"github.com/ziyan/teanode/internal/util/graphapi"
 )
 
 // The phone app's GraphQL is written in Swift (ios/TeaNodeKit), and an app
@@ -54,18 +52,7 @@ func TestTheAppDocumentsMatchTheSchema(t *testing.T) {
 		t.Fatalf("read only %d documents", len(found))
 	}
 
-	self := &graph{}
-	graphApi := graphapi.New()
-	var query Query = self
-	var mutation Mutation = self
-	var subscription Subscription = self
-	if err := graphApi.Register(&query, &mutation, &subscription); err != nil {
-		t.Fatalf("cannot register the schema: %s", err)
-	}
-	schema, err := graphApi.Build()
-	if err != nil {
-		t.Fatalf("cannot build the schema: %s", err)
-	}
+	schema := buildSchemaForValidation(t)
 
 	// A string that is not an operation is a list of fields the documents
 	// share, written into them as \(name).
