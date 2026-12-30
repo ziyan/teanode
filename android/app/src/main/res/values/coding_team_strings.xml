@@ -159,6 +159,10 @@
     <string name="coding_team_checks_passed">checks passed</string>
     <string name="coding_team_checks_failed">checks failed</string>
     <string name="coding_team_checks_running">checks run</string>
+    <string name="coding_team_work_number">Number</string>
+    <string name="coding_team_work_title">Title</string>
+    <string name="coding_team_work_merged_at">Merged</string>
+    <string name="coding_team_work_updated_at">Updated</string>
     <string name="coding_team_what_is_left">What is left</string>
     <string name="coding_team_show_fewer">Show fewer</string>
     <string name="coding_team_show_all">Show all %1$d</string>

@@ -627,7 +627,7 @@ fun CodingPromptsScreen(projectId: String, onBack: () -> Unit) {
                             LaunchedEffect(prompts.size) { wantedCount = prompts.size + PROMPTS_PER_PAGE }
                         }
                         Column(Modifier.fillMaxWidth().padding(16.dp, 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            MutedText(listOf(shortMomentText(prompt.createdAt), prompt.paneName, prompt.computerName).filter { part -> part.isNotEmpty() }.joinToString(" · "))
+                            MutedText(listOf(agoText(prompt.createdAt), prompt.paneName, prompt.computerName).filter { part -> part.isNotEmpty() }.joinToString(" · "))
                             SelectionContainer { Text(prompt.promptText, style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace)) }
                         }
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)

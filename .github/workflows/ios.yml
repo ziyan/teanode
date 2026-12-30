@@ -466,6 +466,9 @@ jobs:
             shoot "$coding_screen-dark" dark large -TeaNodeDemo -TeaNodeTab coding -TeaNodeScreen "$coding_screen"
             shoot "$coding_screen-largest-text" light accessibility-extra-extra-extra-large -TeaNodeDemo -TeaNodeTab coding -TeaNodeScreen "$coding_screen"
           done
+          shoot coding-project-work-light light large -TeaNodeDemo -TeaNodeTab coding -TeaNodeScreen coding-project-work
+          shoot coding-project-work-dark dark large -TeaNodeDemo -TeaNodeTab coding -TeaNodeScreen coding-project-work
+          shoot coding-project-work-largest-text light accessibility-extra-extra-extra-large -TeaNodeDemo -TeaNodeTab coding -TeaNodeScreen coding-project-work
           shoot coding-session-light light large -TeaNodeDemo -TeaNodeTab coding -TeaNodeScreen coding-session
           shoot coding-session-dark dark large -TeaNodeDemo -TeaNodeTab coding -TeaNodeScreen coding-session
           shoot coding-session-largest-text light accessibility-extra-extra-extra-large -TeaNodeDemo -TeaNodeTab coding -TeaNodeScreen coding-session

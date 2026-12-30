@@ -159,6 +159,10 @@
     <string name="coding_team_checks_passed">チェック成功</string>
     <string name="coding_team_checks_failed">チェック失敗</string>
     <string name="coding_team_checks_running">チェック実行中</string>
+    <string name="coding_team_work_number">番号</string>
+    <string name="coding_team_work_title">タイトル</string>
+    <string name="coding_team_work_merged_at">マージ日時</string>
+    <string name="coding_team_work_updated_at">更新日時</string>
     <string name="coding_team_what_is_left">残りの作業</string>
     <string name="coding_team_show_fewer">少なく表示</string>
     <string name="coding_team_show_all">%1$d 件すべて表示</string>

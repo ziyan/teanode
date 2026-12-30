@@ -333,7 +333,7 @@ it('keeps the merged list and its since moment on a return to the project', asyn
   const mergedItem: TeamWorkItem = {
     teamWorkState: 'merged', itemLabel: '#33', itemTitle: 'Finish the gate',
     itemUrl: 'https://git.example.com/garden/33', isChange: true, isDraft: false,
-    hasConflict: false, changeChecksState: '', sessionName: '', computerName: '',
+    hasConflict: false, changeChecksState: '', updatedAt: NOW, mergedAt: NOW, sessionName: '', computerName: '', paneId: '',
   }
   const projectRead: CodingProjectRead = {
     teamProject, sinceAt: NOW, workItems: [mergedItem], workFailures: [],
@@ -356,6 +356,44 @@ it('keeps the merged list and its since moment on a return to the project', asyn
   expect(sent('GetCodingProject')[0]).toEqual({ project: 'return-visit', since: NOW, isKeptWorkEnough: true })
   expect(screen.getByRole('link', { name: '#33' })).toBeTruthy()
   expect(sent('MarkCodingProjectLooked')).toHaveLength(0)
+})
+
+it('lists the project page in the order it is read, with what is merged and left in tables', async () => {
+  const item: TeamWorkItem = {
+    teamWorkState: 'open', itemLabel: '#34', itemTitle: 'Water the beds', itemUrl: 'https://git.example.com/garden/34',
+    isChange: true, isDraft: true, hasConflict: false, changeChecksState: 'failed', updatedAt: NOW, mergedAt: null,
+    sessionName: 'Hedges', computerName: 'maple', paneId: 'w1:p2',
+  }
+  const workItems: TeamWorkItem[] = [
+    { ...item, teamWorkState: 'merged', itemLabel: '#33', itemTitle: 'Finish the gate',
+      itemUrl: 'https://git.example.com/garden/33', isDraft: false, changeChecksState: '', mergedAt: NOW },
+    item,
+    ...Array.from({ length: 9 }, (_, index): TeamWorkItem => ({ ...item, teamWorkState: 'not_started',
+      itemLabel: `#${50 + index}`, itemUrl: `https://git.example.com/garden/${50 + index}`, isDraft: false, changeChecksState: '' })),
+  ]
+  const projectRead: CodingProjectRead = {
+    teamProject, sinceAt: NOW, workItems, workFailures: [], isWorkTruncated: false, metGoalSessionNames: [], answeredPromptCount: 0,
+  }
+  rememberCodingProject('in-order', projectRead, team, true, NOW)
+  execute.mockImplementation(async (document) => {
+    if (document === CODING_TEAM_DOCUMENTS.GetCodingProject) return { GetCodingProject: projectRead } as never
+    if (document === CODING_TEAM_DOCUMENTS.GetCodingTeam) return { GetCodingTeam: team } as never
+    return { MarkCodingProjectLooked: true } as never
+  })
+  open('/coding/projects/in-order')
+  const headings = screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent)
+  const order = ['Sessions', 'Ask the lead', 'Since you last looked', 'What is left']
+  expect(headings.filter((heading) => order.includes(heading ?? ''))).toEqual(order)
+  const merged = screen.getByRole('table', { name: 'Since you last looked' })
+  expect(within(merged).getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual(['Number', 'Title', 'Session', 'Merged'])
+  const left = screen.getByRole('table', { name: 'What is left' })
+  const row = within(left).getByRole('link', { name: '#34' }).closest('tr') as HTMLElement
+  expect(within(row).getByText('Water the beds')).toBeTruthy()
+  expect(within(row).getByRole('link', { name: 'Hedges' })).toBeTruthy()
+  expect(row.querySelector('time')?.getAttribute('dateTime')).toBe(new Date(NOW).toISOString())
+  expect(within(left).queryByRole('link', { name: '#58' })).toBeNull()
+  fireEvent.click(within(left).getByRole('button', { name: 'Show all 9' }))
+  expect(within(left).getByRole('link', { name: '#58' })).toBeTruthy()
 })
 
 it('draws a bar for a session that says how far it is, and none for one that does not', async () => {
