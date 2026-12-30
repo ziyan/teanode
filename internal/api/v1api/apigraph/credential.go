@@ -8,6 +8,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/api"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 	"github.com/ziyan/teanode/internal/util/security"
 )
 
@@ -249,7 +250,7 @@ func generateCredentialKey() string {
 	if _, err := rand.Read(buffer); err != nil {
 		// crypto/rand does not fail on any platform this runs on. Continuing
 		// with a weak credential would be worse than stopping.
-		panic("api: cannot generate a credential key: " + err.Error())
+		panic("api: cannot generate a credential key: " + errorprefix.ForPerson(err))
 	}
 	return strings.ToLower(base32.StdEncoding.EncodeToString(buffer))[:credentialKeyLength]
 }

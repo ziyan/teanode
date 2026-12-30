@@ -800,10 +800,10 @@ func financeError(err error) error {
 	}
 	var noRate *finance.ErrNoExchangeRate
 	if errors.As(err, &noRate) {
-		return fmt.Errorf("%w: %s", api.ErrInvalidArguments, noRate.Error())
+		return fmt.Errorf("%w: %s", api.ErrInvalidArguments, errorprefix.ForPerson(noRate))
 	}
 	if errors.Is(err, db.ErrInvalidArguments) {
-		reason := strings.TrimPrefix(errorprefix.ForPerson(err), db.ErrInvalidArguments.Error())
+		reason := strings.TrimPrefix(errorprefix.ForPerson(err), errorprefix.ForPerson(db.ErrInvalidArguments))
 		reason = strings.TrimPrefix(reason, ": ")
 		if reason == "" {
 			return api.ErrInvalidArguments

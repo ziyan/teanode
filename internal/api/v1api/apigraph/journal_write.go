@@ -14,6 +14,7 @@ import (
 	"github.com/ziyan/teanode/internal/journal"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/recordlink"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // journalWordsCharactersMost is the longest a day's words or a period's
@@ -31,7 +32,7 @@ const journalChangedSentence = "these words were saved elsewhere since they were
 // day after today is refused, because a journal is not written ahead.
 func journalTargetOf(tx db.Transaction, user *models.User, day, periodKind string, now time.Time) (models.JournalTarget, error) {
 	if _, err := journal.ParseDay(day); err != nil {
-		return models.JournalTarget{}, fmt.Errorf("%w: day: %s", api.ErrInvalidArguments, err)
+		return models.JournalTarget{}, fmt.Errorf("%w: day: %s", api.ErrInvalidArguments, errorprefix.ForPerson(err))
 	}
 	if day > journal.Today(user, now) {
 		return models.JournalTarget{}, fmt.Errorf("%w: %s is after today, and a journal is not written ahead", api.ErrInvalidArguments, day)
@@ -52,7 +53,7 @@ func journalTargetOf(tx db.Transaction, user *models.User, day, periodKind strin
 	}
 	first, _, err := journal.PeriodContaining(kind, day, weekStart)
 	if err != nil {
-		return models.JournalTarget{}, fmt.Errorf("%w: %s", api.ErrInvalidArguments, err)
+		return models.JournalTarget{}, fmt.Errorf("%w: %s", api.ErrInvalidArguments, errorprefix.ForPerson(err))
 	}
 	return models.JournalTarget{PeriodKind: kind, PeriodStart: first}, nil
 }

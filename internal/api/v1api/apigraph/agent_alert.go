@@ -9,6 +9,7 @@ import (
 	"github.com/ziyan/teanode/internal/agent"
 	"github.com/ziyan/teanode/internal/api"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // Alerts: what the agent told the caller unasked, and what they asked not
@@ -152,7 +153,7 @@ func (self *graph) MuteAgentAlert(ctx context.Context, arguments MuteAgentAlertA
 	}
 	mute, err := agent.MuteAlert(self.writing(ctx), found, arguments.AlertID, models.AlertMuteScope(strings.TrimSpace(arguments.MuteScope)), arguments.MuteTarget)
 	if err != nil {
-		return nil, fmt.Errorf("%w: %s", api.ErrInvalidArguments, err)
+		return nil, fmt.Errorf("%w: %s", api.ErrInvalidArguments, errorprefix.ForPerson(err))
 	}
 	log.Noticef("%s muted alerts about %s %q", operatorName(ctx), mute.MuteScope, mute.MuteTarget)
 	return mute, nil
@@ -208,7 +209,7 @@ func (self *graph) AddAgentFollowUp(ctx context.Context, arguments AddAgentFollo
 		Carrier: arguments.Carrier, TrackingNumber: arguments.TrackingNumber, Place: arguments.Place,
 	})
 	if err != nil {
-		return nil, fmt.Errorf("%w: %s", api.ErrInvalidArguments, err)
+		return nil, fmt.Errorf("%w: %s", api.ErrInvalidArguments, errorprefix.ForPerson(err))
 	}
 	log.Noticef("%s follows %s %q", operatorName(ctx), followUp.FollowUpKind, followUp.FollowUpTitle)
 	return followUp, nil

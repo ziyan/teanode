@@ -347,7 +347,7 @@ func (self *graph) LinkAgentRecord(ctx context.Context, arguments LinkAgentRecor
 		Evidence: []models.Evidence{{Kind: models.EvidencePerson}},
 	}
 	if err := link.Validate(); err != nil {
-		return nil, fmt.Errorf("%w: %s", api.ErrInvalidArguments, err)
+		return nil, fmt.Errorf("%w: %s", api.ErrInvalidArguments, errorprefix.ForPerson(err))
 	}
 	tx := self.writing(ctx)
 	node, err := tx.GetAgentNode(found.ID, path)
@@ -362,7 +362,7 @@ func (self *graph) LinkAgentRecord(ctx context.Context, arguments LinkAgentRecor
 	}
 	if link.RecordKind == models.RecordRecordingPassage {
 		if err := recordlink.ValidateTranscriptRun(tx, found.UserID, link.RecordID, link.RecordDetail.TranscriptRunID); err != nil {
-			return nil, fmt.Errorf("%w: %s", api.ErrInvalidArguments, err)
+			return nil, fmt.Errorf("%w: %s", api.ErrInvalidArguments, errorprefix.ForPerson(err))
 		}
 	}
 	link.NodeID = node.ID

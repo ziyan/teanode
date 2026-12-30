@@ -38,7 +38,7 @@ func TestAFailedCallSaysSoInItsTitle(test *testing.T) {
 	if !strings.HasSuffix(title, "(failed)") {
 		test.Errorf("the title %q does not say it failed", title)
 	}
-	if !strings.Contains(messages[2].Content, "no list here") {
+	if messages[2].Content != "It failed: no list here" {
 		test.Errorf("the answer does not carry the failure: %q", messages[2].Content)
 	}
 }

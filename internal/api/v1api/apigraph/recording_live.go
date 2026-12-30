@@ -181,7 +181,7 @@ func (self *graph) recordingLiveView(response http.ResponseWriter, request *http
 	})
 	if err != nil {
 		log.Warningf("%s's live transcription of a recording could not start: %s", username, err)
-		refuse("the transcription could not start: " + err.Error())
+		refuse("the transcription could not start: " + errorprefix.ForPerson(err))
 		return
 	}
 	defer func() { _ = session.Close() }()
@@ -231,7 +231,7 @@ func (self *graph) recordingLiveView(response http.ResponseWriter, request *http
 		select {
 		case err := <-read:
 			if err != nil {
-				_ = socket.say(&voice.Event{VoiceEvent: voice.EventError, ErrorMessage: "the transcription stopped: " + err.Error()})
+				_ = socket.say(&voice.Event{VoiceEvent: voice.EventError, ErrorMessage: "the transcription stopped: " + errorprefix.ForPerson(err)})
 			}
 		case <-ctx.Done():
 			_ = socket.say(&voice.Event{VoiceEvent: voice.EventError, ErrorMessage: "the session reached its end; stream again"})
@@ -256,7 +256,7 @@ func (self *graph) recordingLiveView(response http.ResponseWriter, request *http
 				}
 			}
 			if err := session.Append(messageBytes); err != nil {
-				_ = socket.say(&voice.Event{VoiceEvent: voice.EventError, ErrorMessage: err.Error()})
+				_ = socket.say(&voice.Event{VoiceEvent: voice.EventError, ErrorMessage: errorprefix.ForPerson(err)})
 				return
 			}
 			continue

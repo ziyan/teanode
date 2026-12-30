@@ -1155,7 +1155,7 @@ func (self *graph) SavePhotoFromAttachment(ctx context.Context, arguments SavePh
 		var tooLarge *photo.FileTooLargeError
 		var overQuota *photo.QuotaError
 		if errors.As(err, &tooLarge) || errors.As(err, &overQuota) || errors.Is(err, photo.ErrNotAPhoto) || errors.Is(err, photo.ErrEmptyFile) {
-			return nil, fmt.Errorf("%w: %s", api.ErrInvalidArguments, err)
+			return nil, fmt.Errorf("%w: %s", api.ErrInvalidArguments, errorprefix.ForPerson(err))
 		}
 		// What went wrong inside (the store, the database, a path) is the
 		// server's to log, not the caller's to read.

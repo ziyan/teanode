@@ -192,7 +192,7 @@ func writeUploadError(response http.ResponseWriter, username string, err error) 
 	case errors.Is(err, api.ErrNotFound):
 		writeJSON(response, http.StatusNotFound, map[string]string{"error": "no such draft or mailbox"})
 	case errors.Is(err, api.ErrInvalidArguments):
-		writeJSON(response, http.StatusBadRequest, map[string]string{"error": err.Error()})
+		writeJSON(response, http.StatusBadRequest, map[string]string{"error": errorprefix.ForPerson(err)})
 	default:
 		log.Errorf("attaching files to a draft for %q failed: %s", username, err)
 		writeJSON(response, http.StatusInternalServerError, map[string]string{"error": "the files could not be attached"})

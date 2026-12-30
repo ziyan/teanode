@@ -1737,7 +1737,7 @@ func (self *graph) SearchAgentDocuments(ctx context.Context, arguments SearchAge
 		Directory: arguments.Directory, ComputerName: arguments.ComputerName,
 	})
 	if errors.Is(err, indexed.ErrNoSourceHoldsDirectory) {
-		return nil, fmt.Errorf("%w: %s", api.ErrInvalidArguments, err)
+		return nil, fmt.Errorf("%w: %s", api.ErrInvalidArguments, errorprefix.ForPerson(err))
 	}
 	return result, err
 }
@@ -2271,7 +2271,7 @@ func (self *graph) SaveAgentKnowledgeSource(ctx context.Context, arguments SaveA
 		} else if source.Kind == models.SourceRecording {
 			nextRun, err := tools.NextCron(source.Cron, time.Now(), agent.Location(principal.User))
 			if err != nil {
-				return nil, fmt.Errorf("%w: %s", api.ErrInvalidArguments, err)
+				return nil, fmt.Errorf("%w: %s", api.ErrInvalidArguments, errorprefix.ForPerson(err))
 			}
 			source.NextRunAt = &nextRun
 		}

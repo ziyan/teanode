@@ -87,7 +87,7 @@ func (self *graph) graphView(response http.ResponseWriter, request *http.Request
 	}
 	request.Body = http.MaxBytesReader(response, request.Body, bodyLimit)
 	if err := json.NewDecoder(request.Body).Decode(&data); err != nil {
-		http.Error(response, fmt.Sprintf("failed to decode request: %s", err), http.StatusBadRequest)
+		http.Error(response, fmt.Sprintf("failed to decode request: %s", errorprefix.ForPerson(err)), http.StatusBadRequest)
 		return
 	}
 
@@ -183,7 +183,7 @@ func (self *graph) graphView(response http.ResponseWriter, request *http.Request
 		return nil
 	}); err != nil {
 		log.Errorf("failed to execute request: %s", err)
-		http.Error(response, fmt.Sprintf("failed to execute request: %s", err), http.StatusInternalServerError)
+		http.Error(response, fmt.Sprintf("failed to execute request: %s", errorprefix.ForPerson(err)), http.StatusInternalServerError)
 		return
 	}
 	writeGraphResult(response, result, afterResponse)
@@ -221,7 +221,7 @@ func personGraphErrors(result *graphql.Result) {
 		if located, isLocated := original.(*gqlerrors.Error); isLocated {
 			original = located.OriginalError
 		}
-		if original != nil && formatted.Message == original.Error() {
+		if original != nil && formatted.Message == original.Error() { // error-text-audit: compare raw text before stripping its prefix.
 			formatted.Message = errorprefix.ForPerson(original)
 		}
 	}

@@ -17,6 +17,7 @@ import (
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/recording"
 	"github.com/ziyan/teanode/internal/storage"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // A recording remains playable when its agent is paused or unconfigured.
@@ -146,7 +147,7 @@ func (self *graph) recordingCompleteView(response http.ResponseWriter, request *
 		return
 	}
 	if err := readableAsJSON(request); err != nil {
-		http.Error(response, err.Error(), http.StatusUnsupportedMediaType)
+		http.Error(response, errorprefix.ForPerson(err), http.StatusUnsupportedMediaType)
 		return
 	}
 	store, isAvailable := self.recordingStore(response)

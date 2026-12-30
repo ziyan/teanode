@@ -16,6 +16,7 @@ import (
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/notes"
 	"github.com/ziyan/teanode/internal/storage"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 	"github.com/ziyan/teanode/internal/util/mailparse"
 )
 
@@ -241,7 +242,7 @@ func (self *graph) prepareNote(ctx context.Context, transaction db.Transaction, 
 	}
 	composed, err := self.mailer.ComposeInTransaction(api.ContextWithTransaction(ctx, transaction), transaction, message)
 	if err != nil {
-		return nil, fmt.Errorf("%w: %s", api.ErrInvalidArguments, err)
+		return nil, fmt.Errorf("%w: %s", api.ErrInvalidArguments, errorprefix.ForPerson(err))
 	}
 	// A note is addressed to nobody, and the phone writes no To at all.
 	//

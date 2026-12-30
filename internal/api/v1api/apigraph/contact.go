@@ -11,6 +11,7 @@ import (
 	"github.com/ziyan/teanode/internal/contacts"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // The address book: a person's own contacts, which they edit here and their
@@ -551,9 +552,9 @@ func (self *graph) SetContactAccount(ctx context.Context, arguments SetContactAc
 	if err := self.transaction(ctx).SetContactAccount(book.ID, contactId, strings.TrimSpace(arguments.AccountUserID)); err != nil {
 		switch {
 		case errors.Is(err, db.ErrInvalidArguments):
-			return nil, fmt.Errorf("%w: %s", api.ErrInvalidArguments, err)
+			return nil, fmt.Errorf("%w: %s", api.ErrInvalidArguments, errorprefix.ForPerson(err))
 		case errors.Is(err, db.ErrAlreadyExists):
-			return nil, fmt.Errorf("%w: %s", api.ErrAlreadyExists, err)
+			return nil, fmt.Errorf("%w: %s", api.ErrAlreadyExists, errorprefix.ForPerson(err))
 		}
 		return nil, translateError(err)
 	}
@@ -662,7 +663,7 @@ func (self *graph) SaveContact(ctx context.Context, arguments SaveContactArgumen
 	}
 	kept, err := addressbook.New(self.transaction(ctx)).Save(ctx, principal, addressbook.SaveRequest{AddressBookID: arguments.AddressBookID, ID: arguments.ID, Card: arguments.Card, Fields: *fields})
 	if errors.Is(err, db.ErrInvalidArguments) {
-		return nil, fmt.Errorf("%w: %s", api.ErrInvalidArguments, err)
+		return nil, fmt.Errorf("%w: %s", api.ErrInvalidArguments, errorprefix.ForPerson(err))
 	}
 	if err != nil {
 		return nil, translateError(err)

@@ -5,6 +5,7 @@
 package main
 
 import (
+	"flag"
 	"fmt"
 	"go/ast"
 	"go/constant"
@@ -26,7 +27,9 @@ type finding struct {
 }
 
 func main() {
-	patterns := os.Args[1:]
+	checkClean := flag.Bool("check-clean", false, "fail when a package copies an error into text")
+	flag.Parse()
+	patterns := flag.Args()
 	if len(patterns) == 0 {
 		patterns = []string{"./internal/agent/...", "./internal/api/v1api/apigraph", "./internal/cmd/..."}
 	}
@@ -38,15 +41,28 @@ func main() {
 	}
 	errorType := types.Universe.Lookup("error").Type().Underlying().(*types.Interface)
 	var findings []finding
+	exceptions := map[string]map[int]bool{}
 	candidateCount := 0
 	for _, pkg := range loaded {
 		for _, file := range pkg.Syntax {
+			for _, group := range file.Comments {
+				for _, comment := range group.List {
+					if !strings.HasPrefix(comment.Text, "// error-text-audit: ") || len(comment.Text) <= len("// error-text-audit: ") {
+						continue
+					}
+					position := pkg.Fset.Position(comment.Pos())
+					if exceptions[position.Filename] == nil {
+						exceptions[position.Filename] = map[int]bool{}
+					}
+					exceptions[position.Filename][position.Line] = true
+				}
+			}
 			ast.Inspect(file, func(node ast.Node) bool {
 				call, ok := node.(*ast.CallExpr)
 				if !ok {
 					return true
 				}
-				if isLogCall(call.Fun) {
+				if isLogCall(call.Fun) || isPanicCall(call.Fun) {
 					return false
 				}
 				if selector, ok := call.Fun.(*ast.SelectorExpr); ok && selector.Sel.Name == "Error" && len(call.Args) == 0 {
@@ -101,14 +117,34 @@ func main() {
 		}
 		return left.kind < right.kind
 	})
+	failed := false
+	reportedCount := 0
+	exceptionCount := 0
 	for _, found := range findings {
+		if exceptions[found.position.Filename][found.position.Line] {
+			exceptionCount++
+			continue
+		}
+		reportedCount++
+		if *checkClean {
+			failed = true
+			fmt.Fprintf(os.Stderr, "%s: error becomes text without errorprefix.ForPerson: %s\n", found.position, found.expression)
+			continue
+		}
 		fmt.Printf("%s %s %s", found.position, found.kind, found.expression)
 		if found.call != "" {
 			fmt.Printf(" in %s", found.call)
 		}
 		fmt.Println()
 	}
-	fmt.Fprintf(os.Stderr, "typed sites: %d; untyped candidates: %d\n", len(findings), candidateCount)
+	if *checkClean {
+		if failed {
+			os.Exit(1)
+		}
+		fmt.Fprintf(os.Stderr, "error text checked in %d packages\n", len(loaded))
+		return
+	}
+	fmt.Fprintf(os.Stderr, "typed sites: %d; exceptions: %d; untyped candidates: %d\n", reportedCount, exceptionCount, candidateCount)
 }
 
 func implementsError(value types.Type, errorType *types.Interface) bool {
@@ -166,6 +202,11 @@ func isLogCall(function ast.Expr) bool {
 		}
 	}
 	return false
+}
+
+func isPanicCall(function ast.Expr) bool {
+	named, ok := function.(*ast.Ident)
+	return ok && named.Name == "panic"
 }
 
 func textArgumentPositions(format string, argumentCount int) []int {

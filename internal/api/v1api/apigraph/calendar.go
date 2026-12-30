@@ -372,7 +372,7 @@ func (self *graph) reachCalendar(ctx context.Context, principal *api.Principal, 
 // guests is the owner's to change.
 func translateCalendarError(err error) error {
 	if errors.Is(err, calendarcommands.ErrRefused) {
-		return fmt.Errorf("%w: %s", api.ErrInvalidArguments, strings.TrimPrefix(err.Error(), calendarcommands.ErrRefused.Error()+": "))
+		return fmt.Errorf("%w: %s", api.ErrInvalidArguments, strings.TrimPrefix(errorprefix.ForPerson(err), errorprefix.ForPerson(calendarcommands.ErrRefused)+": "))
 	}
 	return translateError(err)
 }
@@ -620,12 +620,12 @@ func window(from, until string) (time.Time, time.Time, error) {
 	opened, err := time.Parse(time.RFC3339, strings.TrimSpace(from))
 	if err != nil {
 		return time.Time{}, time.Time{}, fmt.Errorf("%w: the start of the window is not a moment: %s",
-			api.ErrInvalidArguments, err)
+			api.ErrInvalidArguments, errorprefix.ForPerson(err))
 	}
 	closed, err := time.Parse(time.RFC3339, strings.TrimSpace(until))
 	if err != nil {
 		return time.Time{}, time.Time{}, fmt.Errorf("%w: the end of the window is not a moment: %s",
-			api.ErrInvalidArguments, err)
+			api.ErrInvalidArguments, errorprefix.ForPerson(err))
 	}
 	if !closed.After(opened) {
 		return time.Time{}, time.Time{}, fmt.Errorf("%w: the window ends before it begins",
@@ -777,7 +777,7 @@ func (self *graph) saveCalendarEvent(ctx context.Context, arguments SaveCalendar
 	kept, err := calendarcommands.New(self.transaction(ctx)).SaveEvent(ctx, principal, calendarcommands.EventRequest{CalendarID: arguments.CalendarID, ID: arguments.ID}, func(ctx context.Context, transaction db.Transaction, existing *models.CalendarObject) (*calendar.Parsed, error) {
 		parsed, err := buildSaved(&arguments, existing, organizer)
 		if err != nil {
-			return nil, fmt.Errorf("%w: %s", db.ErrInvalidArguments, err)
+			return nil, fmt.Errorf("%w: %s", db.ErrInvalidArguments, errorprefix.ForPerson(err))
 		}
 		if len(parsed.Attendees) > 0 && !self.isServiceEnabled(models.ServiceMailboxes) {
 			return nil, &models.ServiceUnavailableError{Service: models.ServiceMailboxes}
@@ -789,7 +789,7 @@ func (self *graph) saveCalendarEvent(ctx context.Context, arguments SaveCalendar
 		return err
 	})
 	if errors.Is(err, db.ErrInvalidArguments) {
-		return nil, false, fmt.Errorf("%w: %s", api.ErrInvalidArguments, err)
+		return nil, false, fmt.Errorf("%w: %s", api.ErrInvalidArguments, errorprefix.ForPerson(err))
 	}
 	if err != nil {
 		return nil, false, translateCalendarError(err)
@@ -966,7 +966,7 @@ func moment(value *string, which string) (*time.Time, error) {
 	}
 	at, err := time.Parse(time.RFC3339, trimmed)
 	if err != nil {
-		return nil, errorprefix.Errorf("apigraph: the %s is not a moment: %s", which, err)
+		return nil, errorprefix.Errorf("apigraph: the %s is not a moment: %s", which, errorprefix.ForPerson(err))
 	}
 	return &at, nil
 }
@@ -1053,7 +1053,7 @@ func (self *graph) SaveCalendar(ctx context.Context, arguments SaveCalendarArgum
 	}
 	outcome, err := calendarcommands.New(self.transaction(ctx)).Update(ctx, principal, calendarcommands.UpdateRequest{ID: arguments.ID, Name: arguments.Name, Description: arguments.Description, Colour: arguments.Colour, Timezone: arguments.Timezone, WeekStart: arguments.WeekStart})
 	if errors.Is(err, db.ErrInvalidArguments) {
-		return nil, fmt.Errorf("%w: %s", api.ErrInvalidArguments, err)
+		return nil, fmt.Errorf("%w: %s", api.ErrInvalidArguments, errorprefix.ForPerson(err))
 	}
 	if err != nil {
 		return nil, translateCalendarError(err)

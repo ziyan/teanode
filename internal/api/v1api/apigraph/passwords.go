@@ -643,7 +643,7 @@ func passwordsFailure(err error) error {
 		return fmt.Errorf("%w: %s", api.ErrInvalidArguments, passwordsKeptFullSentence)
 	case errors.Is(err, db.ErrPasswordRecipientFull):
 		// The error is the sentence itself, naming the person.
-		return fmt.Errorf("%w: %s", api.ErrInvalidArguments, err.Error())
+		return fmt.Errorf("%w: %s", api.ErrInvalidArguments, errorprefix.ForPerson(err))
 	case errors.Is(err, db.ErrPasswordSharesFull):
 		return fmt.Errorf("%w: %s", api.ErrInvalidArguments, passwordsSharesFullSentence)
 	case errors.Is(err, db.ErrPasswordsBusy), isLockTimeout(err):

@@ -14,6 +14,7 @@ import (
 	"github.com/ziyan/teanode/internal/avatar"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 	"github.com/ziyan/teanode/internal/util/ratelimit"
 )
 
@@ -958,7 +959,7 @@ func (self *graph) ReactInChatAsAgent(ctx context.Context, arguments ReactInChat
 	reactionEmoji := strings.TrimSpace(arguments.Emoji)
 	if reactionEmoji != "" {
 		if err := models.ValidateReactionEmoji(reactionEmoji); err != nil {
-			return false, fmt.Errorf("%w: %s", api.ErrInvalidArguments, err)
+			return false, fmt.Errorf("%w: %s", api.ErrInvalidArguments, errorprefix.ForPerson(err))
 		}
 		if message.AuthorAgentID == session.Agent.ID {
 			return false, fmt.Errorf("%w: an agent does not react to its own messages", api.ErrInvalidArguments)
@@ -1047,7 +1048,7 @@ func (self *graph) TranscribeChatVoiceMessage(ctx context.Context, arguments Tra
 	// writes is the worker's own to commit.
 	written, err := worker.TranscribeVoiceMessageFor(ctx, message.ID, session.User)
 	if errors.Is(err, agent.ErrVoiceMessageNotPayable) {
-		return nil, fmt.Errorf("%w: %s", api.ErrInvalidArguments, strings.TrimPrefix(err.Error(), "agent: "))
+		return nil, fmt.Errorf("%w: %s", api.ErrInvalidArguments, strings.TrimPrefix(errorprefix.ForPerson(err), "agent: "))
 	}
 	if err != nil {
 		return nil, translateError(err)

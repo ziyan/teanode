@@ -751,7 +751,7 @@ func (self *graph) reachLocation(ctx context.Context, principal *api.Principal, 
 // for refusals nobody can fix, drops.
 func locationFailure(err error) error {
 	if errors.Is(err, db.ErrInvalidArguments) {
-		detail := strings.TrimPrefix(err.Error(), db.ErrInvalidArguments.Error())
+		detail := strings.TrimPrefix(errorprefix.ForPerson(err), errorprefix.ForPerson(db.ErrInvalidArguments))
 		detail = strings.TrimPrefix(detail, ": ")
 		if detail == "" {
 			return api.ErrInvalidArguments
@@ -777,7 +777,7 @@ func placeProviderFailure(err error) error {
 func (self *graph) optionalPlaceProvider() (place.Provider, error) {
 	provider, err := place.ProviderFor(self.config.Current())
 	if err != nil {
-		return nil, fmt.Errorf("%w: the place provider is not set up properly: %s", api.ErrInvalidArguments, err)
+		return nil, fmt.Errorf("%w: the place provider is not set up properly: %s", api.ErrInvalidArguments, errorprefix.ForPerson(err))
 	}
 	return provider, nil
 }

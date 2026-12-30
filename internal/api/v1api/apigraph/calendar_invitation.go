@@ -234,7 +234,7 @@ func (self *graph) AnswerMailInvitation(ctx context.Context, arguments AnswerMai
 			}
 			updated, err := calendar.Answer([]byte(object.Data), answering)
 			if err != nil {
-				return nil, fmt.Errorf("%w: %s", api.ErrInvalidArguments, err)
+				return nil, fmt.Errorf("%w: %s", api.ErrInvalidArguments, errorprefix.ForPerson(err))
 			}
 			return updated, nil
 		}, func(ctx context.Context, transaction db.Transaction, stored, _ *models.CalendarObject) error {

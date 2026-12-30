@@ -3,7 +3,9 @@ package apigraph
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
+	"time"
 
 	"github.com/ziyan/teanode/internal/api"
 	"github.com/ziyan/teanode/internal/db"
@@ -52,6 +54,25 @@ func calendarEventFixture(test *testing.T) (db.Database, *graph, *api.Principal,
 	sender := &eventAcceptanceMailer{}
 	resolver.mailer = sender
 	return database, resolver, principal, arguments, sender
+}
+
+func TestWrongCalendarMomentKeepsItsGraphQLText(test *testing.T) {
+	test.Parallel()
+	database, resolver, principal, arguments, _ := calendarEventFixture(test)
+	arguments.StartsAt = new("bad")
+	var answer error
+	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
+		ctx := api.ContextWithTransaction(api.ContextWithPrincipal(test.Context(), principal), transaction)
+		_, answer = resolver.SaveCalendarEvent(ctx, arguments)
+	})
+	_, parseError := time.Parse(time.RFC3339, "bad")
+	want := fmt.Sprintf("api: invalid arguments: db: invalid arguments: the start is not a moment: %s", parseError)
+	if answer == nil {
+		test.Fatal("wrong moment was accepted")
+	}
+	if errorprefix.ForPerson(answer) != want {
+		test.Fatalf("wrong moment: got %q, want %q", errorprefix.ForPerson(answer), want)
+	}
 }
 
 func TestCalendarEventAndInvitationAcceptanceRollBackTogether(test *testing.T) {

@@ -7,6 +7,7 @@ import (
 	"github.com/ziyan/teanode/internal/api"
 	"github.com/ziyan/teanode/internal/mailer"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 	"github.com/ziyan/teanode/internal/util/templating"
 )
 
@@ -280,7 +281,7 @@ func (self *graph) RenderLayout(ctx context.Context, arguments RenderLayoutArgum
 
 	rendered, err := mailer.Render(&models.Template{DomainID: domain.ID}, layout, arguments.Locale, arguments.Variables)
 	if err != nil {
-		return nil, fmt.Errorf("%w: %s", api.ErrInvalidArguments, err)
+		return nil, fmt.Errorf("%w: %s", api.ErrInvalidArguments, errorprefix.ForPerson(err))
 	}
 
 	// The locale reported is the layout's choice: the template here is

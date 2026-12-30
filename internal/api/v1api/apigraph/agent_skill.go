@@ -156,7 +156,7 @@ func (self *graph) skillView(row *models.AgentSkill) *AgentSkillView {
 	}
 	parsed, err := skills.Parse([]byte(row.Content))
 	if err != nil {
-		view.Problem = err.Error()
+		view.Problem = errorprefix.ForPerson(err)
 		return view
 	}
 	view.Readable = true
@@ -402,7 +402,7 @@ func (self *graph) SetAgentSkillScope(ctx context.Context, arguments SetAgentSki
 	}
 	settled, err := skills.SettledScope(arguments.Scope)
 	if err != nil {
-		return nil, fmt.Errorf("%w: %s", api.ErrInvalidArguments, err)
+		return nil, fmt.Errorf("%w: %s", api.ErrInvalidArguments, errorprefix.ForPerson(err))
 	}
 	var stored *models.AgentSkill
 	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) error {

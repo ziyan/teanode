@@ -14,6 +14,7 @@ import (
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/llm"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // The one step from a new server to a working assistant: a model service and
@@ -98,7 +99,7 @@ func (self *graph) SetUpAssistant(ctx context.Context, arguments SetUpAssistantA
 		if errors.As(err, &refusal) && (refusal.Status == http.StatusUnauthorized || refusal.Status == http.StatusForbidden) {
 			return nil, fmt.Errorf("%w: %s", api.ErrInvalidArguments, AssistantKeyRefused)
 		}
-		return nil, fmt.Errorf("%w: cannot reach %s: %s", api.ErrInvalidArguments, name, err)
+		return nil, fmt.Errorf("%w: cannot reach %s: %s", api.ErrInvalidArguments, name, errorprefix.ForPerson(err))
 	}
 	names := make([]string, 0, len(listed))
 	for _, model := range listed {

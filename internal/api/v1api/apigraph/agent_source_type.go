@@ -146,7 +146,7 @@ func sourceTypeView(row *models.AgentSourceType) *AgentSourceTypeView {
 	}
 	parsed, err := sources.Parse([]byte(row.Content))
 	if err != nil {
-		view.Problem = err.Error()
+		view.Problem = errorprefix.ForPerson(err)
 		return view
 	}
 	view.Readable = true
@@ -311,7 +311,7 @@ func (self *graph) sourcesFitType(ctx context.Context, parsed *sources.Type) err
 			}
 		}
 		if _, err := parsed.CheckSettings(settings); err != nil {
-			return fmt.Errorf("%w: %s is a local type here, and the registry's does not fit the source %q (%s); change or remove that source first", api.ErrInvalidArguments, parsed.Name, source.Name, err)
+			return fmt.Errorf("%w: %s is a local type here, and the registry's does not fit the source %q (%s); change or remove that source first", api.ErrInvalidArguments, parsed.Name, source.Name, errorprefix.ForPerson(err))
 		}
 	}
 	return nil
@@ -326,7 +326,7 @@ func (self *graph) AddLocalAgentSourceType(ctx context.Context, arguments AddLoc
 	}
 	parsed, err := sources.Parse([]byte(arguments.Content))
 	if err != nil {
-		return nil, fmt.Errorf("%w: %s", api.ErrInvalidArguments, err)
+		return nil, fmt.Errorf("%w: %s", api.ErrInvalidArguments, errorprefix.ForPerson(err))
 	}
 	var existing *models.AgentSourceType
 	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) (err error) {

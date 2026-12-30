@@ -176,7 +176,7 @@ func (self *graph) agentAttachmentsView(response http.ResponseWriter, request *h
 				return
 			}
 			if errors.Is(err, voicemessage.ErrRefused) {
-				writeJSON(response, http.StatusUnprocessableEntity, map[string]string{"error": err.Error()})
+				writeJSON(response, http.StatusUnprocessableEntity, map[string]string{"error": errorprefix.ForPerson(err)})
 				return
 			}
 			if err != nil {

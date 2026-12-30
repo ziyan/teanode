@@ -1583,7 +1583,7 @@ func (self *graph) ReactToAgentMessage(ctx context.Context, arguments ReactToAge
 	reactionEmoji := strings.TrimSpace(arguments.Emoji)
 	if reactionEmoji != "" {
 		if err := models.ValidateReactionEmoji(reactionEmoji); err != nil {
-			return false, fmt.Errorf("%w: %s", api.ErrInvalidArguments, err)
+			return false, fmt.Errorf("%w: %s", api.ErrInvalidArguments, errorprefix.ForPerson(err))
 		}
 	}
 	tx := self.transaction(ctx)
@@ -1694,7 +1694,7 @@ func (self *graph) RegisterAgentLiveActivity(ctx context.Context, arguments Regi
 			return false, api.ErrNotFound
 		}
 		if err := run.RegisterLiveActivity(pushRegistration); err != nil {
-			return false, fmt.Errorf("%w: %s", api.ErrInvalidArguments, err)
+			return false, fmt.Errorf("%w: %s", api.ErrInvalidArguments, errorprefix.ForPerson(err))
 		}
 		return true, nil
 	}

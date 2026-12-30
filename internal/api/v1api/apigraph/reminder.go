@@ -11,6 +11,7 @@ import (
 	"github.com/ziyan/teanode/internal/calendar"
 	calendarcommands "github.com/ziyan/teanode/internal/calendar/commands"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // Reminders: the person's reminders list beside their calendar, which a
@@ -188,7 +189,7 @@ func (self *graph) SaveReminder(ctx context.Context, arguments SaveReminderArgum
 	if arguments.DueAt != nil && strings.TrimSpace(*arguments.DueAt) != "" {
 		at, err := time.Parse(time.RFC3339, strings.TrimSpace(*arguments.DueAt))
 		if err != nil {
-			return nil, fmt.Errorf("%w: dueAt is a time, as RFC 3339: %s", api.ErrInvalidArguments, err)
+			return nil, fmt.Errorf("%w: dueAt is a time, as RFC 3339: %s", api.ErrInvalidArguments, errorprefix.ForPerson(err))
 		}
 		fields.DueAt = &at
 	}

@@ -133,8 +133,8 @@ func TestRecordingHTTPUploadReceiptsPlaybackAndCookieProtection(test *testing.T)
 	cookieRequest.Header.Set("Content-Type", "text/plain")
 	response = httptest.NewRecorder()
 	resolver.recordingCompleteView(response, cookieRequest)
-	if response.Code != http.StatusUnsupportedMediaType {
-		test.Fatal("a simple cross-origin cookie request could publish media", response.Code)
+	if response.Code != http.StatusUnsupportedMediaType || response.Body.String() != "this address takes application/json\n" {
+		test.Fatalf("cross-origin cookie answer: status %d, text %q", response.Code, response.Body.String())
 	}
 	complete := requestAs("recording-owner", http.MethodPost, nil)
 	complete.Header.Set("Content-Type", "application/json")

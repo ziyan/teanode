@@ -10,6 +10,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/agent"
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // A picture or a file of a coding session's turns, for the person to look
@@ -97,7 +98,7 @@ func (self *graph) agentHerdrFileView(response http.ResponseWriter, request *htt
 	}
 	worker := self.agentWorker()
 	if worker == nil {
-		writeJSON(response, http.StatusServiceUnavailable, map[string]string{"error": agent.ErrUnavailable.Error()})
+		writeJSON(response, http.StatusServiceUnavailable, map[string]string{"error": errorprefix.ForPerson(agent.ErrUnavailable)})
 		return
 	}
 	query := request.URL.Query()
@@ -113,7 +114,7 @@ func (self *graph) agentHerdrFileView(response http.ResponseWriter, request *htt
 	if file == nil {
 		read, err := worker.ReadHerdrFile(request.Context(), found.ID, computerName, paneId, reference, isThumbnail)
 		if err != nil {
-			writeJSON(response, http.StatusNotFound, map[string]string{"error": err.Error()})
+			writeJSON(response, http.StatusNotFound, map[string]string{"error": errorprefix.ForPerson(err)})
 			return
 		}
 		file = read
