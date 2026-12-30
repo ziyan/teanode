@@ -212,7 +212,7 @@ func (self *Server) call(ctx context.Context, request *mcp.Request) *mcp.Respons
 	}
 	content := []mcp.Content{{Type: "text", Text: text}}
 	for _, image := range images {
-		content = append(content, mcp.Content{Type: "image", MimeType: image.MediaType, Data: base64.StdEncoding.EncodeToString(image.Data)})
+		content = append(content, mcp.Content{Type: "image", MIMEType: image.MediaType, Data: base64.StdEncoding.EncodeToString(image.Data)})
 	}
 	return self.success(request, &mcp.CallResult{
 		Content: content,

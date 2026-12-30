@@ -18,32 +18,32 @@ func TestACMEChallengePutFindDelete(t *testing.T) {
 	now := time.Now()
 
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
-		if err := tx.PutAcmeChallenge("token-one", "http-01", "token-one.thumbprint", now.Add(time.Minute), now); err != nil {
+		if err := tx.PutACMEChallenge("token-one", "http-01", "token-one.thumbprint", now.Add(time.Minute), now); err != nil {
 			t.Fatalf("PutAcmeChallenge: %s", err)
 		}
 		// Putting again under the same key replaces the answer.
-		if err := tx.PutAcmeChallenge("token-one", "http-01", "token-one.other", now.Add(time.Minute), now); err != nil {
+		if err := tx.PutACMEChallenge("token-one", "http-01", "token-one.other", now.Add(time.Minute), now); err != nil {
 			t.Fatalf("PutAcmeChallenge again: %s", err)
 		}
 	})
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
-		keyAuthorization, err := tx.FindAcmeChallenge("token-one", "http-01", now)
+		keyAuthorization, err := tx.FindACMEChallenge("token-one", "http-01", now)
 		if err != nil || keyAuthorization != "token-one.other" {
 			t.Errorf("FindAcmeChallenge: %q %v", keyAuthorization, err)
 		}
-		if _, err := tx.FindAcmeChallenge("token-one", "tls-alpn-01", now); !errors.Is(err, db.ErrNotFound) {
+		if _, err := tx.FindACMEChallenge("token-one", "tls-alpn-01", now); !errors.Is(err, db.ErrNotFound) {
 			t.Errorf("a different kind is not found, got %v", err)
 		}
-		if _, err := tx.FindAcmeChallenge("token-one", "http-01", now.Add(2*time.Minute)); !errors.Is(err, db.ErrNotFound) {
+		if _, err := tx.FindACMEChallenge("token-one", "http-01", now.Add(2*time.Minute)); !errors.Is(err, db.ErrNotFound) {
 			t.Errorf("an expired answer is not found, got %v", err)
 		}
-		if err := tx.DeleteAcmeChallenge("token-one"); err != nil {
+		if err := tx.DeleteACMEChallenge("token-one"); err != nil {
 			t.Fatalf("DeleteAcmeChallenge: %s", err)
 		}
-		if err := tx.DeleteAcmeChallenge("token-one"); err != nil {
+		if err := tx.DeleteACMEChallenge("token-one"); err != nil {
 			t.Errorf("deleting a missing answer is not an error: %s", err)
 		}
-		if _, err := tx.FindAcmeChallenge("token-one", "http-01", now); !errors.Is(err, db.ErrNotFound) {
+		if _, err := tx.FindACMEChallenge("token-one", "http-01", now); !errors.Is(err, db.ErrNotFound) {
 			t.Errorf("a deleted answer is not found, got %v", err)
 		}
 	})
@@ -58,10 +58,10 @@ func TestACMEChallengePutRemovesExpired(t *testing.T) {
 	now := time.Now()
 
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
-		if err := tx.PutAcmeChallenge("mail.example.test", "tls-alpn-01", "stale", now.Add(-time.Minute), now.Add(-2*time.Minute)); err != nil {
+		if err := tx.PutACMEChallenge("mail.example.test", "tls-alpn-01", "stale", now.Add(-time.Minute), now.Add(-2*time.Minute)); err != nil {
 			t.Fatalf("PutAcmeChallenge: %s", err)
 		}
-		if err := tx.PutAcmeChallenge("token-two", "http-01", "fresh", now.Add(time.Minute), now); err != nil {
+		if err := tx.PutACMEChallenge("token-two", "http-01", "fresh", now.Add(time.Minute), now); err != nil {
 			t.Fatalf("PutAcmeChallenge: %s", err)
 		}
 	})

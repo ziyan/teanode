@@ -277,7 +277,7 @@ func (self *sessions) resizeTerminal(arguments *SessionResizeArguments) (*Sessio
 	if err := held.screen.resize(held.pty, arguments.Columns, arguments.Rows); err != nil {
 		return nil, err
 	}
-	return &SessionResult{Session: arguments.Session, OK: true}, nil
+	return &SessionResult{Session: arguments.Session, IsSuccessful: true}, nil
 }
 
 // attachTerminal opens the person's own shell in a pty as the attached

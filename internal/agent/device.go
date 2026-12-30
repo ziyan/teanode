@@ -26,24 +26,24 @@ type DeviceConnection interface {
 
 // deviceMessage is what goes over the relay, either way.
 type deviceMessage struct {
-	Type      string          `json:"type"`
-	ID        int64           `json:"id,omitempty"`
-	Action    string          `json:"action,omitempty"`
-	Arguments json.RawMessage `json:"args,omitempty"`
-	Title     string          `json:"title,omitempty"`
-	URL       string          `json:"url,omitempty"`
-	Name      string          `json:"name,omitempty"`
-	System    string          `json:"system,omitempty"`
-	Home      string          `json:"home,omitempty"`
-	OK        bool            `json:"ok,omitempty"`
-	Data      json.RawMessage `json:"data,omitempty"`
-	Error     string          `json:"error,omitempty"`
+	Type         string          `json:"type"`
+	ID           int64           `json:"id,omitempty"`
+	Action       string          `json:"action,omitempty"`
+	Arguments    json.RawMessage `json:"args,omitempty"`
+	Title        string          `json:"title,omitempty"`
+	URL          string          `json:"url,omitempty"`
+	Name         string          `json:"name,omitempty"`
+	System       string          `json:"system,omitempty"`
+	Home         string          `json:"home,omitempty"`
+	IsSuccessful bool            `json:"ok,omitempty"`
+	Data         json.RawMessage `json:"data,omitempty"`
+	Error        string          `json:"error,omitempty"`
 }
 
 type deviceAnswer struct {
-	OK    bool            `json:"ok"`
-	Data  json.RawMessage `json:"data,omitempty"`
-	Error string          `json:"error,omitempty"`
+	IsSuccessful bool            `json:"ok"`
+	Data         json.RawMessage `json:"data,omitempty"`
+	Error        string          `json:"error,omitempty"`
 }
 
 // deviceAnswerWait is how long a request waits for the device.
@@ -118,7 +118,7 @@ func (self *deviceLink) AskFor(ctx context.Context, action string, arguments any
 		if !ok {
 			return nil, &unansweredError{errorprefix.Errorf("agent: %s: %w", self.what, ErrDeviceDetached)}
 		}
-		if !answer.OK {
+		if !answer.IsSuccessful {
 			return nil, errorprefix.Errorf("agent: %s refused: %s", self.what, answer.Error)
 		}
 		return answer.Data, nil
@@ -150,7 +150,7 @@ func (self *unansweredError) Unwrap() error { return self.error }
 func (self *deviceLink) answered(id int64, ok bool, data json.RawMessage, failure string) {
 	channel, found := self.takePending(id)
 	if found {
-		channel <- deviceAnswer{OK: ok, Data: data, Error: failure}
+		channel <- deviceAnswer{IsSuccessful: ok, Data: data, Error: failure}
 	}
 }
 

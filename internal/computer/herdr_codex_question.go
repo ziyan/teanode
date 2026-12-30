@@ -26,7 +26,7 @@ func (self codexQueuedQuestion) herdrQuestion(messageId string, questionIndex in
 	questionId, _ := json.Marshal([]any{"request_user_input_async", messageId, questionIndex})
 	question := &HerdrQuestion{
 		HerdrQuestionKind: HerdrQuestionKindQuestion, QuestionText: self.Title,
-		codexQueuedQuestionID: string(questionId),
+		codexQueuedQuestionId: string(questionId),
 	}
 	for _, option := range self.Options[:min(len(self.Options), 32)] {
 		if len(option) > 512 {
@@ -39,7 +39,7 @@ func (self codexQueuedQuestion) herdrQuestion(messageId string, questionIndex in
 	question.Options = append(question.Options, HerdrQuestionOption{
 		OptionNumber: len(question.Options) + 1, OptionLabel: "Type something", HerdrOptionKind: HerdrOptionKindFreeText,
 	})
-	question.QuestionFingerprint = questionFingerprint(question) + ":" + question.codexQueuedQuestionID
+	question.QuestionFingerprint = questionFingerprint(question) + ":" + question.codexQueuedQuestionId
 	return question
 }
 
@@ -74,13 +74,13 @@ func codexQuestionReplies(text string) []codexQuestionReply {
 
 func (self *codexLifecycle) removeQueuedQuestion(questionId string) {
 	self.queuedQuestions = slices.DeleteFunc(self.queuedQuestions, func(question *HerdrQuestion) bool {
-		if question.codexQueuedQuestionID == questionId {
+		if question.codexQueuedQuestionId == questionId {
 			return true
 		}
 		// Early desktop clients identified the entire source message.
 		var identity []json.RawMessage
 		var messageId string
-		return json.Unmarshal([]byte(question.codexQueuedQuestionID), &identity) == nil && len(identity) == 3 &&
+		return json.Unmarshal([]byte(question.codexQueuedQuestionId), &identity) == nil && len(identity) == 3 &&
 			json.Unmarshal(identity[1], &messageId) == nil && messageId == questionId
 	})
 }

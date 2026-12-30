@@ -56,7 +56,7 @@ func TestALargeFileStaysThroughCompactionOnlyWhileTheTurnRuns(t *testing.T) {
 		{Role: llm.RoleUser, SourceID: "start", Content: "Read the attachment."},
 		{Role: llm.RoleUser, SourceID: "steered", Content: "Check it twice."},
 	}
-	turn := &AskRun{turnStartID: "start"}
+	turn := &AskRun{turnStartId: "start"}
 	turn.keepTurnFiles("start", llm.ChatMessage{Role: llm.RoleUser, Content: strings.Repeat("red box ", askSoftHistoryTokens)})
 	if llm.EstimateTokens(renderHistory(turn.withTurnFiles(history))) <= softHistoryLimit(0) {
 		t.Fatal("fixture below the soft limit")

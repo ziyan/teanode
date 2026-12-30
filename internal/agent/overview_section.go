@@ -240,7 +240,7 @@ func (self *Agent) embedOverviewSections(ctx context.Context, agent *models.Agen
 		if nodes, err = tx.ListAgentNodesWithOverviews(agent.ID, pageCount); err != nil {
 			return err
 		}
-		pageIdBySectionId, err = tx.ListAgentOverviewSectionVectorPageIds(agent.ID, modelName)
+		pageIdBySectionId, err = tx.ListAgentOverviewSectionVectorPageIDs(agent.ID, modelName)
 		return err
 	}); err != nil {
 		return 0, err

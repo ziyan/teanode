@@ -78,13 +78,13 @@ func (self *RequestLedger) Reset() {
 
 // PlacesOf are the places named by the events of a request in any session,
 // and whether the request is known in any of them.
-func (self *RequestLedger) PlacesOf(requestID string) ([]string, bool) {
+func (self *RequestLedger) PlacesOf(requestId string) ([]string, bool) {
 	self.mutex.Lock()
 	defer self.mutex.Unlock()
 	var places []string
 	isKnown := false
 	for _, session := range self.sessions {
-		if known, ok := session.places[requestID]; ok {
+		if known, ok := session.places[requestId]; ok {
 			isKnown = true
 			places = append(places, known...)
 		}
@@ -94,37 +94,37 @@ func (self *RequestLedger) PlacesOf(requestID string) ([]string, bool) {
 
 // Create remembers a request whose creation was seen, with the place it was
 // created for. A request already known only gains the place.
-func (self *RequestSession) Create(requestID, place string) {
-	if _, ok := self.places[requestID]; !ok {
-		self.order = append(self.order, requestID)
+func (self *RequestSession) Create(requestId, place string) {
+	if _, ok := self.places[requestId]; !ok {
+		self.order = append(self.order, requestId)
 		for len(self.order) > ledgerRequestsKept {
 			delete(self.places, self.order[0])
 			self.order = self.order[1:]
 		}
 	}
-	self.addPlace(requestID, place)
+	self.addPlace(requestId, place)
 }
 
 // Add gives a request that is known one more place, and does nothing for a
 // request whose creation was not seen.
-func (self *RequestSession) Add(requestID, place string) {
-	if _, ok := self.places[requestID]; ok {
-		self.addPlace(requestID, place)
+func (self *RequestSession) Add(requestId, place string) {
+	if _, ok := self.places[requestId]; ok {
+		self.addPlace(requestId, place)
 	}
 }
 
 // addPlace notes a place once: the same events are read again on every poll.
-func (self *RequestSession) addPlace(requestID, place string) {
-	for _, known := range self.places[requestID] {
+func (self *RequestSession) addPlace(requestId, place string) {
+	for _, known := range self.places[requestId] {
 		if known == place {
 			return
 		}
 	}
-	self.places[requestID] = append(self.places[requestID], place)
+	self.places[requestId] = append(self.places[requestId], place)
 }
 
 // Places are the places a request's events named, and whether it is known.
-func (self *RequestSession) Places(requestID string) ([]string, bool) {
-	places, ok := self.places[requestID]
+func (self *RequestSession) Places(requestId string) ([]string, bool) {
+	places, ok := self.places[requestId]
 	return places, ok
 }

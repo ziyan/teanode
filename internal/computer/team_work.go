@@ -143,7 +143,7 @@ func (self *teamReader) lookupWork(key string) *keptWork {
 }
 
 // runJSON runs a program that prints JSON and decodes it.
-func (self *Herdr) runJSON(ctx context.Context, result any, name string, arguments ...string) error {
+func (self *Herdr) runJson(ctx context.Context, result any, name string, arguments ...string) error {
 	program := findProgram(self.home, name)
 	if program == "" {
 		return fmt.Errorf("computer: %s is not installed on this computer", name)
@@ -192,7 +192,7 @@ const gitHubOpenFields = "number,title,url,headRefName,isDraft,mergeable,autoMer
 // gitHubChange is one pull request, whoever wrote it.
 func (self *Herdr) gitHubChange(ctx context.Context, repository string, number int) (*RepositoryWork, error) {
 	var found gitHubPullRequest
-	if err := self.runJSON(ctx, &found, "gh", "pr", "view", fmt.Sprint(number), "--repo", repository, "--json", gitHubOpenFields+",state,mergedAt"); err != nil {
+	if err := self.runJson(ctx, &found, "gh", "pr", "view", fmt.Sprint(number), "--repo", repository, "--json", gitHubOpenFields+",state,mergedAt"); err != nil {
 		return nil, err
 	}
 	change := found.describe()
@@ -213,7 +213,7 @@ func (self *Herdr) gitHubWork(ctx context.Context, repository string, since time
 	var login struct {
 		Login string `json:"login"`
 	}
-	if err := self.runJSON(ctx, &login, "gh", "api", "user"); err != nil {
+	if err := self.runJson(ctx, &login, "gh", "api", "user"); err != nil {
 		return nil, err
 	}
 	// In a repository of their own every ticket is theirs; in somebody
@@ -235,15 +235,15 @@ func (self *Herdr) gitHubWork(ctx context.Context, repository string, since time
 	}
 	if err := together(
 		func() error {
-			return self.runJSON(ctx, &open, "gh", "pr", "list", "--repo", repository, "--author", "@me", "--state", "open", "--limit", fmt.Sprint(workPageCount),
+			return self.runJson(ctx, &open, "gh", "pr", "list", "--repo", repository, "--author", "@me", "--state", "open", "--limit", fmt.Sprint(workPageCount),
 				"--json", gitHubOpenFields)
 		},
 		func() error {
-			return self.runJSON(ctx, &merged, "gh", "pr", "list", "--repo", repository, "--author", "@me", "--state", "merged", "--limit", fmt.Sprint(workMergedCount),
+			return self.runJson(ctx, &merged, "gh", "pr", "list", "--repo", repository, "--author", "@me", "--state", "merged", "--limit", fmt.Sprint(workMergedCount),
 				"--search", "merged:>="+since.UTC().Format("2006-01-02T15:04:05Z"), "--json", "number,title,url,headRefName,mergedAt")
 		},
 		func() error {
-			err := self.runJSON(ctx, &issues, "gh", issueArguments...)
+			err := self.runJson(ctx, &issues, "gh", issueArguments...)
 			if err != nil && strings.Contains(err.Error(), "disabled issues") {
 				return nil
 			}
@@ -344,7 +344,7 @@ func (self *gitLabMergeRequest) describe() *RepositoryChange {
 // gitLabChange is one merge request, whoever wrote it.
 func (self *Herdr) gitLabChange(ctx context.Context, host, project string, number int) (*RepositoryWork, error) {
 	var found gitLabMergeRequest
-	if err := self.runJSON(ctx, &found, "glab", "api", "--hostname", host, fmt.Sprintf("projects/%s/merge_requests/%d", url.PathEscape(project), number)); err != nil {
+	if err := self.runJson(ctx, &found, "glab", "api", "--hostname", host, fmt.Sprintf("projects/%s/merge_requests/%d", url.PathEscape(project), number)); err != nil {
 		return nil, err
 	}
 	change := found.describe()
@@ -374,13 +374,13 @@ func (self *Herdr) gitLabWork(ctx context.Context, host, project string, since t
 	}
 	if err := together(
 		func() error {
-			return self.runJSON(ctx, &open, "glab", "api", "--hostname", host, prefix+"merge_requests?state=opened&scope=created_by_me"+perPage)
+			return self.runJson(ctx, &open, "glab", "api", "--hostname", host, prefix+"merge_requests?state=opened&scope=created_by_me"+perPage)
 		},
 		func() error {
-			return self.runJSON(ctx, &merged, "glab", "api", "--hostname", host, prefix+"merge_requests?state=merged&scope=created_by_me&updated_after="+since.UTC().Format("2006-01-02T15:04:05Z")+perPage)
+			return self.runJson(ctx, &merged, "glab", "api", "--hostname", host, prefix+"merge_requests?state=merged&scope=created_by_me&updated_after="+since.UTC().Format("2006-01-02T15:04:05Z")+perPage)
 		},
 		func() error {
-			return self.runJSON(ctx, &issues, "glab", "api", "--hostname", host, prefix+"issues?state=opened&scope=assigned_to_me"+perPage)
+			return self.runJson(ctx, &issues, "glab", "api", "--hostname", host, prefix+"issues?state=opened&scope=assigned_to_me"+perPage)
 		},
 	); err != nil {
 		return nil, err

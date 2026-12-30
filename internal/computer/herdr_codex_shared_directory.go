@@ -24,7 +24,7 @@ const codexSessionStartWait = 15 * time.Second
 
 // codexSharedPane is a pane that shares its directory with another.
 type codexSharedPane struct {
-	paneID        string
+	paneId        string
 	terminalTitle string
 	process       *herdrProcess
 	directories   []string
@@ -39,7 +39,7 @@ func findSharedDirectoryCodexSessions(home string, panes []*codexSharedPane, isE
 	startedAts := map[string]time.Time{}
 	for _, pane := range panes {
 		if startedAt, err := processStartedAt(pane.process.ProcessID); err == nil {
-			startedAts[pane.paneID] = startedAt
+			startedAts[pane.paneId] = startedAt
 		} else {
 			isEveryPaneRead = false
 		}
@@ -52,7 +52,7 @@ func findSharedDirectoryCodexSessions(home string, panes []*codexSharedPane, isE
 			codingSessionId = codexSessionStartedWith(home, pane, startedAts, sessionNames, heldIds)
 		}
 		if codingSessionId != "" {
-			foundIds[pane.paneID] = codingSessionId
+			foundIds[pane.paneId] = codingSessionId
 			foundCounts[codingSessionId]++
 		}
 	}
@@ -98,9 +98,9 @@ func codexSessionStartedWith(home string, pane *codexSharedPane, startedAts map[
 	if slices.Contains(pane.process.Argv, "resume") {
 		return ""
 	}
-	startedAt := startedAts[pane.paneID]
+	startedAt := startedAts[pane.paneId]
 	for paneId, otherStartedAt := range startedAts {
-		if paneId != pane.paneID && otherStartedAt.Sub(startedAt).Abs() <= codexSessionStartWait+codexSessionStartSlack {
+		if paneId != pane.paneId && otherStartedAt.Sub(startedAt).Abs() <= codexSessionStartWait+codexSessionStartSlack {
 			return ""
 		}
 	}
@@ -184,7 +184,7 @@ func readCodexSessionNames(home string) map[string]string {
 			ID         string `json:"id"`
 			ThreadName string `json:"thread_name"`
 		}
-		if json.Unmarshal(scanner.Bytes(), &line) == nil && codingSessionIDPattern.MatchString(line.ID) {
+		if json.Unmarshal(scanner.Bytes(), &line) == nil && codingSessionIdPattern.MatchString(line.ID) {
 			sessionNames[line.ID] = strings.TrimSpace(line.ThreadName)
 		}
 	}

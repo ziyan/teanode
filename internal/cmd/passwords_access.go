@@ -271,7 +271,7 @@ func isOlderRecord(record *passwords.PasswordAccess, remembered passwordsKnownIt
 	if record.RecordVersion != remembered.HighestRecordVersion {
 		return record.RecordVersion < remembered.HighestRecordVersion
 	}
-	return remembered.HighestRecordMac != "" && remembered.HighestRecordMac != base64.StdEncoding.EncodeToString(record.RecordMac)
+	return remembered.HighestRecordMAC != "" && remembered.HighestRecordMAC != base64.StdEncoding.EncodeToString(record.RecordMAC)
 }
 
 // tellKnownKeysCannotBeUsed says once that the file this computer remembers
@@ -301,9 +301,9 @@ func (self *passwordsSession) updateRemembered(itemId string, change func(rememb
 // record, if it is newer than what is written down.
 func (self *passwordsSession) rememberRecord(itemId string, record *passwords.PasswordAccess) {
 	self.updateRemembered(itemId, func(remembered *passwordsKnownItem) {
-		if record.RecordVersion > remembered.HighestRecordVersion || remembered.HighestRecordMac == "" && record.RecordVersion == remembered.HighestRecordVersion {
+		if record.RecordVersion > remembered.HighestRecordVersion || remembered.HighestRecordMAC == "" && record.RecordVersion == remembered.HighestRecordVersion {
 			remembered.HighestRecordVersion = record.RecordVersion
-			remembered.HighestRecordMac = base64.StdEncoding.EncodeToString(record.RecordMac)
+			remembered.HighestRecordMAC = base64.StdEncoding.EncodeToString(record.RecordMAC)
 		}
 	})
 }

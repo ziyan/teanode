@@ -104,10 +104,10 @@ func (self *ResultStore) keep(ctx context.Context, result *heldResult) string {
 	}
 	id := newResultId()
 	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) error {
-		return tx.KeepMcpHeldResult(&db.McpHeldResult{
+		return tx.KeepMCPHeldResult(&db.MCPHeldResult{
 			ID: id, Holder: result.holder, ResultText: result.text,
 			IsUntrusted: result.isUntrusted, IsError: result.isError,
-		}, db.McpHeldResultLimits{
+		}, db.MCPHeldResultLimits{
 			HeldFor:            resultHeldFor,
 			ByteCountPerHolder: heldBytesPerHolder,
 			ByteCount:          heldBytes,
@@ -126,9 +126,9 @@ func (self *ResultStore) find(ctx context.Context, holder, id string) (*heldResu
 	if self == nil || self.database == nil {
 		return nil, false, nil
 	}
-	var found *db.McpHeldResult
+	var found *db.MCPHeldResult
 	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
-		found, err = tx.FindMcpHeldResult(holder, id, self.now().Add(-resultHeldFor))
+		found, err = tx.FindMCPHeldResult(holder, id, self.now().Add(-resultHeldFor))
 		return err
 	}); err != nil {
 		return nil, false, err

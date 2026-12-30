@@ -31,7 +31,7 @@ func TestAPageListsItsMediaAsWholeAddresses(t *testing.T) {
 <a href="/about">About</a>
 </body></html>`
 	base, _ := url.Parse("https://www.example.org/start/")
-	read := readHTML(page, base)
+	read := readHtml(page, base)
 	want := []pageMedia{
 		{Kind: "video", URL: "https://cdn.example.org/walkthrough.mp4", Description: "the page's preview video"},
 		{Kind: "picture", URL: "https://www.example.org/static/cover.png", Description: "the page's preview picture"},
@@ -50,9 +50,9 @@ func TestAPageListsItsMediaAsWholeAddresses(t *testing.T) {
 // A page that is scripts and a title is run in a browser; one whose text
 // arrived with it is not, unless asked.
 func TestOnlyAPageItsScriptsBuildIsRendered(t *testing.T) {
-	shell := readHTML(`<html><head><title>A blog</title><script type="module" src="/static/blog.js"></script></head><body><div id="root"></div></body></html>`, nil)
-	written := readHTML(`<html><head><title>A blog</title><script src="/static/blog.js"></script></head><body><p>`+strings.Repeat("A paragraph that was written into the page. ", 10)+`</p></body></html>`, nil)
-	plain := readHTML(`<html><body><p>Short and without scripts.</p></body></html>`, nil)
+	shell := readHtml(`<html><head><title>A blog</title><script type="module" src="/static/blog.js"></script></head><body><div id="root"></div></body></html>`, nil)
+	written := readHtml(`<html><head><title>A blog</title><script src="/static/blog.js"></script></head><body><p>`+strings.Repeat("A paragraph that was written into the page. ", 10)+`</p></body></html>`, nil)
+	plain := readHtml(`<html><body><p>Short and without scripts.</p></body></html>`, nil)
 	cases := []struct {
 		name   string
 		render string
@@ -92,8 +92,8 @@ func TestALongPageComesAPartAtATime(t *testing.T) {
 // they add is asked for rather than missed; one without scripts, or asked
 // not to run them, says nothing.
 func TestAPageReadAsSentSaysItsScriptsMayAddMore(t *testing.T) {
-	withScripts := readHTML(`<html><head><script type="module" src="/start.js"></script></head><body><p>Every step is written here.</p></body></html>`, nil)
-	without := readHTML(`<html><body><p>Every step is written here.</p></body></html>`, nil)
+	withScripts := readHtml(`<html><head><script type="module" src="/start.js"></script></head><body><p>Every step is written here.</p></body></html>`, nil)
+	without := readHtml(`<html><body><p>Every step is written here.</p></body></html>`, nil)
 	if note := asSentNote("auto", withScripts); !strings.Contains(note, "render always") {
 		t.Errorf("with scripts: %q", note)
 	}
@@ -140,7 +140,7 @@ func TestAPageCountsTheMediaItLeavesOut(t *testing.T) {
 	}
 	builder.WriteString("</body></html>")
 	base, _ := url.Parse("https://www.example.org/")
-	read := readHTML(builder.String(), base)
+	read := readHtml(builder.String(), base)
 	if len(read.media) != mostMedia || read.mediaLeftOut != 5 {
 		t.Errorf("listed %d, left out %d", len(read.media), read.mediaLeftOut)
 	}

@@ -526,7 +526,7 @@ type AskRun struct {
 	judgementUsage models.AgentUsageNote
 
 	// Files stay beside their source for the duration of this turn.
-	turnStartID     string
+	turnStartId     string
 	filesAfter      map[string]llm.ChatMessage
 	turnContext     []llm.ChatMessage
 	reactionChanges map[string]string
@@ -1402,7 +1402,7 @@ func (self *AskRun) turn() error {
 		history = append(history, self.savedUserTurn(ctx, settings, savedTurn))
 	}
 
-	self.turnStartID = history[len(history)-1].SourceID
+	self.turnStartId = history[len(history)-1].SourceID
 
 	// The catalog as this person sees it, and what the connected servers
 	// offer them.
@@ -2904,7 +2904,7 @@ const promptSnapshotLasts = 30 * time.Minute
 
 // promptSnapshot is what a conversation's prompt read of the person.
 type promptSnapshot struct {
-	agentID   string
+	agentId   string
 	knowledge []string
 	self      []string
 	takenAt   time.Time
@@ -2914,19 +2914,19 @@ type promptSnapshot struct {
 // conversation's snapshot while it lasts, read afresh otherwise.
 func (self *AskRun) personSnapshot(ctx context.Context) (knowledge, selfLines []string) {
 	settings := self.settings
-	conversationID := ""
+	conversationId := ""
 	if settings.Conversation != nil {
-		conversationID = settings.Conversation.ID
+		conversationId = settings.Conversation.ID
 	}
 	now := time.Now()
 	// A cached conversation snapshot does not retain its citations. A dream
 	// reads the owned graph afresh so provenance is checked before that text
 	// reaches the model; the ordinary conversation cache stays unchanged.
-	canCacheSnapshot := conversationID != "" && !self.GuardRecordingEvidence()
+	canCacheSnapshot := conversationId != "" && !self.GuardRecordingEvidence()
 	if canCacheSnapshot {
-		if found, isFound := self.agent.promptSnapshots.Load(conversationID); isFound {
+		if found, isFound := self.agent.promptSnapshots.Load(conversationId); isFound {
 			snapshot := found.(*promptSnapshot)
-			if snapshot.agentID == settings.Agent.ID && now.Sub(snapshot.takenAt) < promptSnapshotLasts {
+			if snapshot.agentId == settings.Agent.ID && now.Sub(snapshot.takenAt) < promptSnapshotLasts {
 				return snapshot.knowledge, snapshot.self
 			}
 		}
@@ -2937,7 +2937,7 @@ func (self *AskRun) personSnapshot(ctx context.Context) (knowledge, selfLines []
 	// in the overlay after the history (sharedIndexOverlay).
 	selfLines = self.agent.selfLines(ctx, settings.Agent, settings.Owner)
 	if canCacheSnapshot {
-		self.agent.promptSnapshots.Store(conversationID, &promptSnapshot{agentID: settings.Agent.ID, knowledge: knowledge, self: selfLines, takenAt: now})
+		self.agent.promptSnapshots.Store(conversationId, &promptSnapshot{agentId: settings.Agent.ID, knowledge: knowledge, self: selfLines, takenAt: now})
 		// The ones run out are let go here, so that the map holds only
 		// the conversations of the last half hour.
 		self.agent.promptSnapshots.Range(func(key, value any) bool {

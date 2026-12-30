@@ -116,7 +116,7 @@ type teamReader struct {
 }
 
 type keptRepository struct {
-	repositoryURL string
+	repositoryUrl string
 	readAt        time.Time
 }
 
@@ -209,14 +209,14 @@ func (self *teamReader) repositoryOf(ctx context.Context, directory string, now 
 		return ""
 	}
 	if kept := self.repositories[directory]; kept != nil && now.Sub(kept.readAt) < repositoryKept {
-		return kept.repositoryURL
+		return kept.repositoryUrl
 	}
-	repositoryURL := ""
+	repositoryUrl := ""
 	if remote, err := git(ctx, directory, "remote", "get-url", "origin"); err == nil {
-		repositoryURL = RepositoryPageURL(strings.TrimSpace(remote))
+		repositoryUrl = RepositoryPageURL(strings.TrimSpace(remote))
 	}
-	self.repositories[directory] = &keptRepository{repositoryURL: repositoryURL, readAt: now}
-	return repositoryURL
+	self.repositories[directory] = &keptRepository{repositoryUrl: repositoryUrl, readAt: now}
+	return repositoryUrl
 }
 
 // RepositoryPageURL is the web page of a repository from the address git

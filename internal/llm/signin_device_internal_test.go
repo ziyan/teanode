@@ -129,7 +129,7 @@ func TestASignInIsResumedFromItsRecord(test *testing.T) {
 	}))
 	defer server.Close()
 
-	endpoints := &DeviceSignInEndpoints{Issuer: server.URL, ClientId: "a-client", TokenUrl: server.URL + "/oauth/token", Client: server.Client()}
+	endpoints := &DeviceSignInEndpoints{Issuer: server.URL, ClientID: "a-client", TokenURL: server.URL + "/oauth/token", Client: server.Client()}
 	started, err := BeginDeviceSignInAt(context.Background(), endpoints)
 	if err != nil {
 		test.Fatal(err)

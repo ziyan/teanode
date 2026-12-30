@@ -24,7 +24,7 @@ func (self *recordingTestRun) Operations() tools.Operations { return self.operat
 type recordingTestOperations struct {
 	operationName string
 	variables     map[string]any
-	responseJSON  string
+	responseJson  string
 	err           error
 }
 
@@ -36,8 +36,8 @@ func (self *recordingTestOperations) Execute(ctx context.Context, document strin
 	if self.err != nil {
 		return self.err
 	}
-	if self.responseJSON != "" {
-		return json.Unmarshal([]byte(self.responseJSON), answered)
+	if self.responseJson != "" {
+		return json.Unmarshal([]byte(self.responseJson), answered)
 	}
 	response := `{"ListRecordings":[]}`
 	if strings.Contains(document, "ReadRecording(") {
@@ -57,11 +57,11 @@ func TestSuccessfulOwnedEvidenceReadsNotifyTheTrustedObserver(test *testing.T) {
 		{"models", "ListAgentModels"}, {"passage-offset", "ReadRecordingTranscriptPassageOffset"},
 	} {
 		test.Run(testCase.operation, func(test *testing.T) {
-			responseJSON, err := json.Marshal(map[string]any{testCase.operationName: map[string]any{}})
+			responseJson, err := json.Marshal(map[string]any{testCase.operationName: map[string]any{}})
 			if err != nil {
 				test.Fatal(err)
 			}
-			operations := &recordingTestOperations{responseJSON: string(responseJSON)}
+			operations := &recordingTestOperations{responseJson: string(responseJson)}
 			run := &recordingTestRun{operations: operations}
 			arguments, err := json.Marshal(map[string]any{"operation": testCase.operation, "recording_id": "fixture-recording", "media_id": "fixture-media", "transcript_run_id": "fixture-run", "passage_start_ms": 200, "passage_end_ms": 500})
 			if err != nil {
@@ -121,7 +121,7 @@ func TestPlaybackPreparationIsAWriteAndReadyPlaybackIsARead(test *testing.T) {
 
 // The tool shows the generated summary and who wrote the title, and only sets the owner flag when asked.
 func TestRecordingToolReadsTheSummaryAndOffersTheOwnerFlag(test *testing.T) {
-	operations := &recordingTestOperations{responseJSON: `{"ReadRecording":{"recording":{"id":"fixture-recording","recordingTitle":"Launch plan","recordingTitleSource":"generated","recordingSummary":"They moved the launch."},"mediaFiles":[]}}`}
+	operations := &recordingTestOperations{responseJson: `{"ReadRecording":{"recording":{"id":"fixture-recording","recordingTitle":"Launch plan","recordingTitleSource":"generated","recordingSummary":"They moved the launch."},"mediaFiles":[]}}`}
 	run := &recordingTestRun{operations: operations}
 	result, err := runRecording(tools.WithRun(test.Context(), run), &tools.Call{Arguments: json.RawMessage(`{"operation":"read","recording_id":"fixture-recording"}`)})
 	if err != nil || !strings.Contains(result.Content, "recordingSummary") || !strings.Contains(result.Content, "recordingTitleSource") {
@@ -132,26 +132,26 @@ func TestRecordingToolReadsTheSummaryAndOffersTheOwnerFlag(test *testing.T) {
 	if !isPresent || !strings.Contains(property["description"].(string), "only when the person says") {
 		test.Fatal("is_account_owner is missing or does not say when to set it")
 	}
-	operations.responseJSON = `{"CorrectRecordingSpeaker":{}}`
+	operations.responseJson = `{"CorrectRecordingSpeaker":{}}`
 	arguments := `{"operation":"speaker-confirm","recording_id":"fixture-recording","expected_source_generation":2,"client_correction_id":"stable","attempt_id":"fixture-attempt","local_speaker_id":"local","passage_start_ms":-1,"passage_end_ms":-1,"is_account_owner":true}`
 	if _, err := runRecording(tools.WithRun(test.Context(), run), &tools.Call{Arguments: json.RawMessage(arguments)}); err != nil || operations.variables["isAccountOwner"] != true {
 		test.Fatal("the owner flag did not reach the mutation", err)
 	}
-	operations.responseJSON = `{"NameRecordingTemporarySpeaker":true}`
+	operations.responseJson = `{"NameRecordingTemporarySpeaker":true}`
 	if _, err := runRecording(tools.WithRun(test.Context(), run), &tools.Call{Arguments: json.RawMessage(`{"operation":"temporary-speaker-name","recording_id":"fixture-recording","speaker_label":"Speaker 2","confirmed_name":"Participant Two"}`)}); err != nil || operations.variables["speakerLabel"] != "Speaker 2" || operations.variables["confirmedName"] != "Participant Two" {
 		test.Fatal("naming a temporary speaker did not reach the mutation", err, operations.variables)
 	}
 	if tools.Build().Get("recording").RiskOf(json.RawMessage(`{"operation":"temporary-speaker-name"}`)) != tools.RiskWrite {
 		test.Fatal("naming a speaker is not a write")
 	}
-	operations.responseJSON = `{"SeparateRecordingTemporarySpeaker":true}`
+	operations.responseJson = `{"SeparateRecordingTemporarySpeaker":true}`
 	if _, err := runRecording(tools.WithRun(test.Context(), run), &tools.Call{Arguments: json.RawMessage(`{"operation":"speaker-separate","recording_id":"fixture-recording","speaker_label":"Speaker 9"}`)}); err != nil || operations.variables["speakerLabel"] != "Speaker 9" || operations.variables["recordingId"] != "fixture-recording" {
 		test.Fatal("separating a merged speaker did not reach the mutation", err, operations.variables)
 	}
 	if tools.Build().Get("recording").RiskOf(json.RawMessage(`{"operation":"speaker-separate"}`)) != tools.RiskWrite {
 		test.Fatal("separating a speaker is not a write")
 	}
-	operations.responseJSON = `{"UpdateRecordingMetadata":{}}`
+	operations.responseJson = `{"UpdateRecordingMetadata":{}}`
 	if _, err := runRecording(tools.WithRun(test.Context(), run), &tools.Call{Arguments: json.RawMessage(`{"operation":"metadata","recording_id":"fixture-recording","expected_source_generation":2,"recorded_at":"2031-03-04T05:06:00Z"}`)}); err != nil {
 		test.Fatal("the tool requires a title to change the date", err)
 	}

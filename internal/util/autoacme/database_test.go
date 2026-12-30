@@ -20,13 +20,13 @@ type databaseChallengeStore struct {
 
 func (self *databaseChallengeStore) Put(ctx context.Context, challengeKind, challengeKey, keyAuthorization string, expiresAt time.Time) error {
 	return self.database.Transaction(func(tx db.Transaction) error {
-		return tx.PutAcmeChallenge(challengeKey, challengeKind, keyAuthorization, expiresAt, time.Now())
+		return tx.PutACMEChallenge(challengeKey, challengeKind, keyAuthorization, expiresAt, time.Now())
 	})
 }
 
 func (self *databaseChallengeStore) Delete(ctx context.Context, challengeKey string) error {
 	return self.database.Transaction(func(tx db.Transaction) error {
-		return tx.DeleteAcmeChallenge(challengeKey)
+		return tx.DeleteACMEChallenge(challengeKey)
 	})
 }
 
@@ -34,7 +34,7 @@ func (self *databaseChallengeStore) Find(ctx context.Context, challengeKind, cha
 	var keyAuthorization string
 	err := self.database.Transaction(func(tx db.Transaction) error {
 		var err error
-		keyAuthorization, err = tx.FindAcmeChallenge(challengeKey, challengeKind, time.Now())
+		keyAuthorization, err = tx.FindACMEChallenge(challengeKey, challengeKind, time.Now())
 		return err
 	})
 	if errors.Is(err, db.ErrNotFound) {

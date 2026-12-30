@@ -51,8 +51,8 @@ var processLaunchDirectory = launchDirectoryOfProcess
 
 // herdrFoundSession is the session found for one pane, and when.
 type herdrFoundSession struct {
-	processID       int
-	codingSessionID string
+	processId       int
+	codingSessionId string
 	lookedAt        time.Time
 }
 
@@ -122,16 +122,16 @@ func (self *Herdr) findCodexSessions(ctx context.Context, agents []*herdrAgent) 
 				continue
 			}
 		} else if process := paneProcesses[agent.PaneID]; found == nil ||
-			(process != nil && process.ProcessID != found.processID) || time.Since(found.lookedAt) >= codexSessionLookEvery {
+			(process != nil && process.ProcessID != found.processId) || time.Since(found.lookedAt) >= codexSessionLookEvery {
 			if len(unreportedAgents) == 1 {
 				process = self.codexPaneProcess(ctx, agent.PaneID)
 			}
 			found = self.findLoneCodexSession(agent, process, found, heldIds)
 			self.foundSessions[agent.PaneID] = found
 		}
-		if found.codingSessionID != "" && !heldIds[found.codingSessionID] {
-			agent.AgentSession = &herdrAgentSession{Value: found.codingSessionID}
-			heldIds[found.codingSessionID] = true
+		if found.codingSessionId != "" && !heldIds[found.codingSessionId] {
+			agent.AgentSession = &herdrAgentSession{Value: found.codingSessionId}
+			heldIds[found.codingSessionId] = true
 		}
 	}
 	for paneId := range self.foundSessions {
@@ -158,14 +158,14 @@ func (self *Herdr) findAmbiguousCodexSessions(agents []*herdrAgent, ambiguousPan
 			continue
 		}
 		found := self.foundSessions[agent.PaneID]
-		if found != nil && found.processID != process.ProcessID {
+		if found != nil && found.processId != process.ProcessID {
 			delete(self.foundSessions, agent.PaneID)
 			found = nil
 		}
 		if found == nil || time.Since(found.lookedAt) >= codexSessionLookEvery {
 			isLookDue = true
 		}
-		panes = append(panes, &codexSharedPane{paneID: agent.PaneID, terminalTitle: agent.TerminalTitleStripped,
+		panes = append(panes, &codexSharedPane{paneId: agent.PaneID, terminalTitle: agent.TerminalTitleStripped,
 			process: process, directories: codexPaneDirectories(agent, process)})
 	}
 	if !isLookDue {
@@ -173,11 +173,11 @@ func (self *Herdr) findAmbiguousCodexSessions(agents []*herdrAgent, ambiguousPan
 	}
 	codingSessionIds, shownIds := findSharedDirectoryCodexSessions(self.home, panes, isEveryPaneRead, heldIds)
 	for _, pane := range panes {
-		codingSessionId := codingSessionIds[pane.paneID]
-		if found := self.foundSessions[pane.paneID]; codingSessionId == "" && found != nil && !shownIds[found.codingSessionID] {
-			codingSessionId = found.codingSessionID
+		codingSessionId := codingSessionIds[pane.paneId]
+		if found := self.foundSessions[pane.paneId]; codingSessionId == "" && found != nil && !shownIds[found.codingSessionId] {
+			codingSessionId = found.codingSessionId
 		}
-		self.foundSessions[pane.paneID] = &herdrFoundSession{processID: pane.process.ProcessID, codingSessionID: codingSessionId, lookedAt: time.Now()}
+		self.foundSessions[pane.paneId] = &herdrFoundSession{processId: pane.process.ProcessID, codingSessionId: codingSessionId, lookedAt: time.Now()}
 	}
 }
 
@@ -190,13 +190,13 @@ func (self *Herdr) findLoneCodexSession(agent *herdrAgent, process *herdrProcess
 	if process == nil || resumedCodexSession(process.Argv) != "" {
 		return found
 	}
-	pane := &codexSharedPane{paneID: agent.PaneID, terminalTitle: agent.TerminalTitleStripped, process: process, directories: codexPaneDirectories(agent, process)}
+	pane := &codexSharedPane{paneId: agent.PaneID, terminalTitle: agent.TerminalTitleStripped, process: process, directories: codexPaneDirectories(agent, process)}
 	sessionNames := readCodexSessionNames(self.home)
 	if codingSessionId := codexSessionNamedInTitle(self.home, pane, sessionNames, heldIds); codingSessionId != "" {
-		found.codingSessionID = codingSessionId
-	} else if sessionName := sessionNames[found.codingSessionID]; sessionName != "" && !isCodexSessionNameInTitle(pane, sessionName) &&
-		previous != nil && previous.processID == process.ProcessID && previous.codingSessionID != "" {
-		found.codingSessionID = previous.codingSessionID
+		found.codingSessionId = codingSessionId
+	} else if sessionName := sessionNames[found.codingSessionId]; sessionName != "" && !isCodexSessionNameInTitle(pane, sessionName) &&
+		previous != nil && previous.processId == process.ProcessID && previous.codingSessionId != "" {
+		found.codingSessionId = previous.codingSessionId
 	}
 	return found
 }
@@ -295,9 +295,9 @@ func (self *Herdr) findCodexSession(codex *herdrProcess, heldIds map[string]bool
 	if codex == nil {
 		return found
 	}
-	found.processID = codex.ProcessID
+	found.processId = codex.ProcessID
 	if codingSessionId := resumedCodexSession(codex.Argv); codingSessionId != "" {
-		found.codingSessionID = codingSessionId
+		found.codingSessionId = codingSessionId
 		return found
 	}
 	startedAt, err := processStartedAt(codex.ProcessID)
@@ -311,11 +311,11 @@ func (self *Herdr) findCodexSession(codex *herdrProcess, heldIds map[string]bool
 	// in is looked in first: the one it started in is only a hint for a
 	// renamed directory, and another session may have started there since.
 	for _, directories := range codexSearchDirectories(codex) {
-		found.codingSessionID = newestCodexSessionSince(self.home, directories, since, heldIds)
-		if found.codingSessionID == "" && slices.Contains(codex.Argv, "resume") {
-			found.codingSessionID = newestCodexSessionWrittenSince(self.home, directories, since, heldIds)
+		found.codingSessionId = newestCodexSessionSince(self.home, directories, since, heldIds)
+		if found.codingSessionId == "" && slices.Contains(codex.Argv, "resume") {
+			found.codingSessionId = newestCodexSessionWrittenSince(self.home, directories, since, heldIds)
 		}
-		if found.codingSessionID != "" {
+		if found.codingSessionId != "" {
 			break
 		}
 	}
@@ -352,7 +352,7 @@ func resumedCodexSession(argv []string) string {
 			continue
 		}
 		next := argv[index+1]
-		if !strings.HasPrefix(next, "-") && codingSessionIDPattern.MatchString(next) {
+		if !strings.HasPrefix(next, "-") && codingSessionIdPattern.MatchString(next) {
 			return next
 		}
 	}
@@ -395,7 +395,7 @@ func readCodexSessionHeader(path string) *codexSessionHeader {
 	}
 	defer func() { _ = file.Close() }()
 	var header codexSessionHeader
-	if json.NewDecoder(file).Decode(&header) != nil || header.Type != "session_meta" || !codingSessionIDPattern.MatchString(header.Payload.ID) {
+	if json.NewDecoder(file).Decode(&header) != nil || header.Type != "session_meta" || !codingSessionIdPattern.MatchString(header.Payload.ID) {
 		return nil
 	}
 	return &header
@@ -428,7 +428,7 @@ var codexTerminalOriginators = []string{"codex-tui", "codex_cli_rs"}
 // of "no evidence against it" is looked at again every codexSessionLookEvery,
 // for the other pane may start later.
 type herdrCheckedSession struct {
-	codingSessionID string
+	codingSessionId string
 	isPanes         bool
 	isFinal         bool
 	checkedAt       time.Time
@@ -460,9 +460,9 @@ func (self *Herdr) dropMisreportedCodexSessions(ctx context.Context, agents []*h
 		seen[agent.PaneID] = true
 		codingSessionId := agent.AgentSession.Value
 		checked := self.checkedSessions[agent.PaneID]
-		if checked == nil || checked.codingSessionID != codingSessionId || (!checked.isFinal && time.Since(checked.checkedAt) >= codexSessionLookEvery) {
+		if checked == nil || checked.codingSessionId != codingSessionId || (!checked.isFinal && time.Since(checked.checkedAt) >= codexSessionLookEvery) {
 			isPanes, isFinal, isConclusive := self.isPanesCodexSession(ctx, agents, agent, codingSessionId)
-			checked = &herdrCheckedSession{codingSessionID: codingSessionId, isPanes: isPanes, isFinal: isFinal, checkedAt: time.Now()}
+			checked = &herdrCheckedSession{codingSessionId: codingSessionId, isPanes: isPanes, isFinal: isFinal, checkedAt: time.Now()}
 			if isConclusive {
 				self.checkedSessions[agent.PaneID] = checked
 			} else {

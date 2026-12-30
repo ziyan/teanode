@@ -167,8 +167,8 @@ func renderMessages(history []llm.ChatMessage) string {
 // turn still needs and the rows they follow, even after steering.
 func (self *AskRun) turnCut(history []llm.ChatMessage, tailMessages int) int {
 	cut := compactCut(history, tailMessages, self.isQuietCompaction)
-	if !self.isQuietCompaction && len(self.filesAfter) > 0 && self.turnStartID != "" {
-		if start := positionOfSource(history, self.turnStartID); start >= 0 {
+	if !self.isQuietCompaction && len(self.filesAfter) > 0 && self.turnStartId != "" {
+		if start := positionOfSource(history, self.turnStartId); start >= 0 {
 			cut = min(cut, start)
 		}
 	}

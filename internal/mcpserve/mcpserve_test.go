@@ -212,7 +212,7 @@ func TestAPictureAToolGaveIsSentAsAnImage(t *testing.T) {
 	if len(result.Content) != 2 || result.Content[0].Type != "text" || result.Content[1].Type != "image" {
 		t.Fatalf("the answer came back as %+v", result.Content)
 	}
-	if picture := result.Content[1]; picture.MimeType != "image/png" || picture.Data != base64.StdEncoding.EncodeToString([]byte("not really a png")) {
+	if picture := result.Content[1]; picture.MIMEType != "image/png" || picture.Data != base64.StdEncoding.EncodeToString([]byte("not really a png")) {
 		t.Fatalf("the picture came back as %+v", picture)
 	}
 }

@@ -59,7 +59,7 @@ type PasswordAccess struct {
 	RecordVersion int `json:"recordVersion,omitempty"`
 	// RecordMac is the 32 byte signature, or nil for a record that has none.
 	// It is standard base64 with padding in the JSON.
-	RecordMac []byte `json:"recordMac,omitempty"`
+	RecordMAC []byte `json:"recordMac,omitempty"`
 }
 
 // PasswordGrantee is one person or one circle that may have an item. Exactly
@@ -89,7 +89,7 @@ func (self *PasswordAccess) UnmarshalJSON(data []byte) error {
 		IsUsableByAgent *bool              `json:"isUsableByAgent"`
 		Grantees        *[]PasswordGrantee `json:"grantees"`
 		RecordVersion   json.RawMessage    `json:"recordVersion"`
-		RecordMac       json.RawMessage    `json:"recordMac"`
+		RecordMAC       json.RawMessage    `json:"recordMac"`
 	}
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	decoder.DisallowUnknownFields()
@@ -108,9 +108,9 @@ func (self *PasswordAccess) UnmarshalJSON(data []byte) error {
 		recordVersion = version
 	}
 	var recordMac []byte
-	if raw.RecordMac != nil {
+	if raw.RecordMAC != nil {
 		var text string
-		if err := json.Unmarshal(raw.RecordMac, &text); err != nil {
+		if err := json.Unmarshal(raw.RecordMAC, &text); err != nil {
 			return errors.New("passwords: the access record's recordMac is not text")
 		}
 		decoded, err := DecodeCanonicalBase64(text)
@@ -122,7 +122,7 @@ func (self *PasswordAccess) UnmarshalJSON(data []byte) error {
 	self.IsUsableByAgent = *raw.IsUsableByAgent
 	self.Grantees = *raw.Grantees
 	self.RecordVersion = recordVersion
-	self.RecordMac = recordMac
+	self.RecordMAC = recordMac
 	return nil
 }
 
@@ -363,7 +363,7 @@ func SignAccess(accountKey []byte, itemId string, itemKind ItemKind, access *Pas
 	if err != nil {
 		return nil, err
 	}
-	signed.RecordMac, err = DecodeCanonicalBase64(text)
+	signed.RecordMAC, err = DecodeCanonicalBase64(text)
 	if err != nil {
 		return nil, err
 	}
@@ -397,7 +397,7 @@ func WithSignedAccess(accountKey []byte, itemId string, itemKind ItemKind, field
 // signature, are all ErrAccessNotVerified. The comparison takes the same time
 // whatever the bytes.
 func CheckAccess(accountKey []byte, itemId string, itemKind ItemKind, access *PasswordAccess) error {
-	if access == nil || access.RecordVersion == 0 || len(access.RecordMac) != KeyLength {
+	if access == nil || access.RecordVersion == 0 || len(access.RecordMAC) != KeyLength {
 		return ErrAccessNotVerified
 	}
 	text, err := MACOfAccess(accountKey, itemId, itemKind, access)
@@ -405,7 +405,7 @@ func CheckAccess(accountKey []byte, itemId string, itemKind ItemKind, access *Pa
 		return ErrAccessNotVerified
 	}
 	expected, err := DecodeCanonicalBase64(text)
-	if err != nil || !hmac.Equal(expected, access.RecordMac) {
+	if err != nil || !hmac.Equal(expected, access.RecordMAC) {
 		return ErrAccessNotVerified
 	}
 	return nil

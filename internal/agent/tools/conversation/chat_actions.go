@@ -219,7 +219,7 @@ func peopleNamed(ctx context.Context, usernames []string) ([]person, error) {
 	return found, nil
 }
 
-func userIDsOf(people []person) []string {
+func userIdsOf(people []person) []string {
 	userIds := make([]string, 0, len(people))
 	for _, listedPerson := range people {
 		userIds = append(userIds, listedPerson.UserID)
@@ -282,7 +282,7 @@ func runChatAction(ctx context.Context, run tools.Run, arguments conversationArg
 		if len(people) == 0 {
 			return nil, fmt.Errorf("a group chat needs the usernames of the people to put in it, besides the person")
 		}
-		result, err := operator.Execute(ctx, documentCreateGroupChat, map[string]any{"title": strings.TrimSpace(arguments.Title), "userIds": userIDsOf(people)})
+		result, err := operator.Execute(ctx, documentCreateGroupChat, map[string]any{"title": strings.TrimSpace(arguments.Title), "userIds": userIdsOf(people)})
 		if err != nil {
 			return nil, err
 		}
@@ -328,7 +328,7 @@ func runChatAction(ctx context.Context, run tools.Run, arguments conversationArg
 			result.Untrusted = true
 			return result, nil
 		}
-		result, err := operator.Execute(ctx, documentAddChatMembers, map[string]any{"conversationId": conversationId, "userIds": userIDsOf(newPeople)})
+		result, err := operator.Execute(ctx, documentAddChatMembers, map[string]any{"conversationId": conversationId, "userIds": userIdsOf(newPeople)})
 		if err != nil {
 			return nil, err
 		}
@@ -388,7 +388,7 @@ func runChatAction(ctx context.Context, run tools.Run, arguments conversationArg
 		}
 		throughMessageId := strings.TrimSpace(arguments.ChatMessageID)
 		if throughMessageId == "" {
-			if throughMessageId, err = newestChatMessageID(ctx, run, conversation); err != nil {
+			if throughMessageId, err = newestChatMessageId(ctx, run, conversation); err != nil {
 				return nil, err
 			}
 			if throughMessageId == "" {
@@ -516,7 +516,7 @@ func memberNamed(conversation *models.AgentConversation, text string) (*models.C
 // newestChatMessageID is the newest message of a chat that people said, as
 // the command line marks a chat read through. The conversation of a chat
 // also holds the agent's own rows, which are not messages of the chat.
-func newestChatMessageID(ctx context.Context, run tools.Run, conversation *models.AgentConversation) (string, error) {
+func newestChatMessageId(ctx context.Context, run tools.Run, conversation *models.AgentConversation) (string, error) {
 	var messages []*models.AgentMessage
 	if err := run.Database().TransactionContext(ctx, func(tx db.Transaction) (err error) {
 		messages, _, err = tx.ListChatConversationMessages(conversation, 50, 0)

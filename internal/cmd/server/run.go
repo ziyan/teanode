@@ -1023,7 +1023,7 @@ func (self *server) openWeb(configuration *config.Configuration) error {
 			if _, err := tx.DeleteRateLimitBucketsRefilledBefore(now.Add(-24 * time.Hour)); err != nil {
 				return err
 			}
-			_, err := tx.DeleteMcpHeldResultsStoredBefore(now.Add(-time.Hour))
+			_, err := tx.DeleteMCPHeldResultsStoredBefore(now.Add(-time.Hour))
 			return err
 		}); err != nil {
 			return err
