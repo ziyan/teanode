@@ -128,7 +128,9 @@ writing. The agent keeps the turn. A
 package takes exactly what it needs in its constructor, returns its own type,
 and never the whole agent. `apigraph` and `db` stay in their current packages;
 a move needs evidence that it reduces work or reader load. The turn itself is
-examined for cuts along its actual steps: context, model call, tools, end.
+kept in `internal/agent/ask.go`: its budget, compaction, steering, model,
+tool and restart paths share state and save order across the proposed steps.
+Revisit it when a tested boundary reduces that shared state or measured work.
 
 Before each move, the open pull requests that touch the same files are merged.
 
@@ -239,6 +241,9 @@ server is deployed and looked at, since a move breaks what no test covers.
     area owns its route tests without forwarding through the parent and a
     repeatable whole-package benefit outweighs that wiring. Keep `db` together
     under the same test: its size alone does not justify a split.
+  - [x] Keep the turn in `ask.go`. Its steps cross the budget, compaction,
+    steering and restart boundaries; moving methods into step files would
+    leave the same state and ordering to understand across more files.
   - [x] Move provider price checks and storage samples to `internal/operatorjobs`.
     The agent delivers operator messages and waits for work at shutdown.
 - [x] Milestone 5. `TestProjectStructure` checks the Go package list in both
