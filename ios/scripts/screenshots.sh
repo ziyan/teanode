@@ -7,18 +7,25 @@ phone_screens=()
 unconfirmed_screens=()
 
 note_unconfirmed() {
-  local screen=$1 reason=$2 previous
-  for previous in "${unconfirmed_screens[@]}"; do
-    if [ "$previous" = "$screen" ]; then return; fi
+  local screen=$1 reason=$2 index
+  for ((index=0; index<${#unconfirmed_screens[@]}; index++)); do
+    if [ "${unconfirmed_screens[$index]}" = "$screen" ]; then return; fi
   done
   unconfirmed_screens+=("$screen")
   echo "$screen not confirmed: $reason"
+  printf '::warning::%s not confirmed: %s\n' "$screen" "$reason"
   if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
     if [ "${#unconfirmed_screens[@]}" = 1 ]; then
       printf '### Screenshots not confirmed\n\n' >> "$GITHUB_STEP_SUMMARY"
     fi
     printf -- '- `%s`: not confirmed (%s)\n' "$screen" "$reason" >> "$GITHUB_STEP_SUMMARY"
   fi
+}
+
+check_unconfirmed_screens() {
+  if [ "${#unconfirmed_screens[@]}" -le 3 ]; then return 0; fi
+  printf '::error::%s screenshots not confirmed: %s\n' "${#unconfirmed_screens[@]}" "${unconfirmed_screens[*]}"
+  return 1
 }
 
 wait_for_quiet_simulator() {
@@ -187,16 +194,19 @@ capture() {
   esac
   if [ "$name" = finance-accounts-dark ]; then
     if build/assert-drawn-screenshot finance-receipt-entry-light "screenshots/$name.png"; then
-      note_unconfirmed "$name" "receipt marker also matched"
+      echo "Receipt sheet assertion accepted the accounts screen."
+      exit 1
     elif [ "$?" != 3 ]; then
       note_unconfirmed "$name" "receipt marker unreadable"
     fi
   fi
   if [ "$name" = conversation-light ] && build/assert-recording-screenshot recordings-light screenshots/conversation-light.png; then
-    note_unconfirmed "$name" "recording marker also matched"
+    echo "Recording content assertion accepted the conversation screen."
+    exit 1
   fi
   if [ "$name" = conversation-light ] && build/assert-device-setup-screenshot device-setup-light screenshots/conversation-light.png; then
-    note_unconfirmed "$name" "device setup marker also matched"
+    echo "Device setup assertion accepted the conversation screen."
+    exit 1
   fi
   echo "Captured $name in $((SECONDS - started)) s"
 }

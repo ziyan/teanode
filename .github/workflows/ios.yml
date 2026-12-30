@@ -801,6 +801,7 @@ jobs:
           # with the status bar Apple's own screenshots show. The fourth
           # machine's, every screen of it.
           if [ "$SHARD" != 3 ]; then
+            check_unconfirmed_screens
             exit 0
           fi
           shoot() { capture "$@"; }
@@ -967,6 +968,7 @@ jobs:
           shoot_sideways ipad-sideways-location-dark dark large -TeaNodeDemo -TeaNodeTab location
           shoot_sideways ipad-sideways-calendar-dark dark large -TeaNodeDemo -TeaNodeTab calendar
           shoot_sideways ipad-sideways-calendar-largest-text light accessibility-extra-extra-extra-large -TeaNodeDemo -TeaNodeTab calendar
+          check_unconfirmed_screens
 
       - name: Keep the screenshots
         if: always()
