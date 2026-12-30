@@ -933,7 +933,7 @@ func TestAnAttachmentCarriesTheTextARecordGaveIt(t *testing.T) {
 // installed on the person's own machine, and costs nothing. Before this
 // it went up with no text at all and waited for a night to decide it was
 // not a picture.
-func TestAPDFThatCameWithARecordIsReadHere(t *testing.T) {
+func TestPDFThatCameWithARecordIsReadHere(t *testing.T) {
 	if !installedExtractor("pdftotext") {
 		t.Skip("pdftotext is not installed here, and it is what reads a PDF")
 	}

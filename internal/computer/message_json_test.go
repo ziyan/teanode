@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-func TestComputerOKWireName(test *testing.T) {
+func TestComputerSuccessWireName(test *testing.T) {
 	encoded := []byte(`{"type":"result","id":7,"ok":true}`)
 	var message message
 	if err := json.Unmarshal(encoded, &message); err != nil {

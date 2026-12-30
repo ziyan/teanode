@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-func TestDeviceOKWireName(test *testing.T) {
+func TestDeviceSuccessWireName(test *testing.T) {
 	for _, example := range []struct {
 		name    string
 		encoded string

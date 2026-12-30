@@ -7,7 +7,7 @@ import (
 	"gorm.io/gorm"
 )
 
-// AcmeChallengeOperation is the challenges a certificate authority is about to check (acme_challenge).
+// ACMEChallengeOperation is the challenges a certificate authority is about to check (acme_challenge).
 type ACMEChallengeOperation interface {
 	// PutAcmeChallenge stores the answer to a challenge, replacing one under
 	// the same key, so that whichever instance the certificate authority's
@@ -31,7 +31,7 @@ type ACMEChallengeOperation interface {
 	ListACMEChallenges(now time.Time) (map[ACMEChallengeKey]string, error)
 }
 
-// AcmeChallengeKey names one challenge: its kind and its key.
+// ACMEChallengeKey names one challenge: its kind and its key.
 type ACMEChallengeKey struct {
 	ChallengeKind string
 	ChallengeKey  string

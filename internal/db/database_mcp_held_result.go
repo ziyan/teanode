@@ -4,7 +4,7 @@ import (
 	"time"
 )
 
-// McpHeldResultOperation is the long tool results read on with result_more (mcp_held_result).
+// MCPHeldResultOperation is the long tool results read on with result_more (mcp_held_result).
 type MCPHeldResultOperation interface {
 	// KeepMcpHeldResult holds a result for its holder and enforces the limits
 	// in the same transaction: what was held longer than limits.HeldFor goes,
@@ -23,7 +23,7 @@ type MCPHeldResultOperation interface {
 	DeleteMCPHeldResultsStoredBefore(before time.Time) (int64, error)
 }
 
-// McpHeldResult is one tool's whole text, whose it is, and what kind of
+// MCPHeldResult is one tool's whole text, whose it is, and what kind of
 // answer it was.
 type MCPHeldResult struct {
 	ID     string `gorm:"column:id;primaryKey"`
@@ -41,7 +41,7 @@ type MCPHeldResult struct {
 
 func (MCPHeldResult) TableName() string { return "mcp_held_result" }
 
-// McpHeldResultLimits are the bounds of what is held, enforced by
+// MCPHeldResultLimits are the bounds of what is held, enforced by
 // KeepMcpHeldResult.
 type MCPHeldResultLimits struct {
 	// HeldFor is how long a result is held after it was stored.
