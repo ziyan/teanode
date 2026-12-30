@@ -5,6 +5,52 @@ final class CodingSessionMenuTests: XCTestCase {
     private static let firstScreenTimeout: TimeInterval = 60
 
     @MainActor
+    func testLastAnswerFromWaiting() {
+        answerLastQuestion(from: .waiting)
+    }
+
+    @MainActor
+    func testLastAnswerFromProject() {
+        answerLastQuestion(from: .project)
+    }
+
+    @MainActor
+    func testLastAnswerFromNotification() {
+        answerLastQuestion(from: .notification)
+    }
+
+    private enum QuestionOrigin { case waiting, project, notification }
+
+    @MainActor
+    private func answerLastQuestion(from origin: QuestionOrigin) {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US",
+                               "-TeaNodeDemo", "-TeaNodeTab", "coding", "-TeaNodeScreen", "coding-last-question"]
+        if origin == .notification { app.launchArguments.append("-TeaNodeQuestionNotification") }
+        app.launch()
+        if origin != .notification {
+            let label = origin == .waiting ? "1 waiting on you" : "Garden"
+            let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", label)).firstMatch
+            XCTAssertTrue(app.navigationBars["Coding"].waitForExistence(timeout: Self.firstScreenTimeout))
+            scroll(to: row, in: app)
+            row.tap()
+            let question = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Keep the old gate")).firstMatch
+            XCTAssertTrue(app.navigationBars[origin == .waiting ? "Waiting on you" : "Garden"].waitForExistence(timeout: 10))
+            scroll(to: question, in: app)
+            question.tap()
+        }
+        let answer = app.buttons["Keep it"]
+        XCTAssertTrue(app.navigationBars["1 to answer"].waitForExistence(timeout: Self.firstScreenTimeout))
+        scroll(to: answer, in: app)
+        answer.tap()
+        let destination = app.navigationBars[origin == .project ? "Garden" : "Coding"]
+        XCTAssertTrue(destination.waitForExistence(timeout: 1) && destination.isHittable)
+        if origin == .project { destination.buttons["BackButton"].tap() }
+        XCTAssertTrue(app.navigationBars["Coding"].waitForExistence(timeout: 1) && app.navigationBars["Coding"].isHittable)
+    }
+
+    @MainActor
     func testProjectPageWaitsForFirstReadAndUsesKeptRead() {
         let app = XCUIApplication()
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US",

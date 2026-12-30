@@ -56,6 +56,9 @@
                 return (picture, HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
             }
             let query = String(decoding: request.httpBody ?? Data(), as: UTF8.self)
+            if query.contains("GetCodingTeam"), Self.screen == "coding-last-question" {
+                try await Task.sleep(for: .seconds(3))
+            }
             if query.contains("GetCodingProject"), Self.screen == "coding-project-loading" {
                 try await Task.sleep(for: .seconds(8))
             } else if query.contains("GetCodingProject"), Self.screen == "coding-project-cached" {

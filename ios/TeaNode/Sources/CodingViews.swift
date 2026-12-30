@@ -188,7 +188,7 @@ struct CodingScreen: View {
                     }
                 }
                 .navigationDestination(for: CodingTeamRoute.self) { route in
-                    CodingTeamDestination(route: route, model: teamModel, sheet: $sheet, doneText: $doneText, problemText: $problemText)
+                    CodingTeamDestination(route: route, path: $path, model: teamModel, sheet: $sheet, doneText: $doneText, problemText: $problemText)
                 }
                 .navigationDestination(for: CodingSessionsRoute.self) { _ in
                     sessionList
@@ -239,7 +239,7 @@ struct CodingScreen: View {
                     guard let opened else { return }
                     app.openedCodingProject = nil
                     path = NavigationPath([CodingTeamRoute.project(opened.projectId)])
-                    if !opened.questionId.isEmpty { path.append(CodingTeamRoute.questions(projectId: opened.projectId, firstId: opened.questionId)) }
+                    if !opened.questionId.isEmpty { path.append(CodingTeamRoute.questions(.notification(opened.projectId), firstId: opened.questionId)) }
                 }
                 .sheet(item: $sheet) { sheet in
                     CodingTeamSheetView(sheet: sheet, model: teamModel, doneText: $doneText) { session in
@@ -266,6 +266,12 @@ struct CodingScreen: View {
                     // (`-TeaNodeScreen coding-session-working`), its agents, or its files.
                     .task {
                         guard DemoServer.isRequested, path.isEmpty else { return }
+                        if DemoServer.screen == "coding-last-question", ProcessInfo.processInfo.arguments.contains("-TeaNodeQuestionNotification"),
+                            !hasOpenedProjectReturnDemo
+                        {
+                            hasOpenedProjectReturnDemo = true
+                            app.openedCodingProject = CodingProjectPlace(projectId: "garden", questionId: "question-1")
+                        }
                         if DemoServer.screen == "coding-project-return" {
                             guard !hasOpenedProjectReturnDemo else { return }
                             hasOpenedProjectReturnDemo = true
