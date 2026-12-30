@@ -577,10 +577,44 @@ struct FeedList: View {
     /// the screen, not from a card: the cards are rebuilt as the feed changes.
     @State private var informedItem: AgentFeedItem?
 
+    #if DEBUG
+        private var demoCardId: String? {
+            guard DemoServer.isRequested, model.feedStackKey == nil else { return nil }
+            return DemoServer.cardRuleScreenTargets[DemoServer.screen ?? ""]
+        }
+    #endif
+
+    @ViewBuilder
+    private func cardEntry(for item: AgentFeedItem) -> some View {
+        #if DEBUG
+            if demoCardId != nil {
+                entry(for: item).frame(minWidth: 0, maxWidth: .infinity)
+            } else {
+                entry(for: item)
+            }
+        #else
+            entry(for: item)
+        #endif
+    }
+
+    @ViewBuilder
+    private func cardStack<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+        #if DEBUG
+            // Measure the finite demo feed before jumping to a card near its end.
+            if demoCardId != nil {
+                VStack(spacing: 12, content: content)
+            } else {
+                LazyVStack(spacing: 12, content: content)
+            }
+        #else
+            LazyVStack(spacing: 12, content: content)
+        #endif
+    }
+
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                LazyVStack(spacing: 12) {
+                cardStack {
                     // A newer app stays above every card of the feed until it
                     // is installed or put off; an open stack does not show it.
                     if model.feedStackKey == nil, let update = app.appUpdates.updateToOffer {
@@ -588,7 +622,7 @@ struct FeedList: View {
                             .transition(.opacity.combined(with: .scale(scale: 0.96)))
                     }
                     ForEach(model.items) { item in
-                        entry(for: item)
+                        cardEntry(for: item)
                             .id(item.feedItemId)
                             .onAppear {
                                 model.noteAppeared(item)
@@ -611,9 +645,9 @@ struct FeedList: View {
             // Cards sit on the grouped page, so in light mode they are white on grey.
             .background(Color(.systemGroupedBackground))
             #if DEBUG
-                // `-TeaNodeScreen feed-stack-open`: the morning brief opened in place, scrolled to;
-                // `feed-media`: the feed scrolled to its first card with a picture; `feed-resolved`, `feed-answered`,
-                // `feed-series`, `feed-bars` and `feed-camera`: the card of that name.
+                .onChange(of: model.hasLoaded, initial: true) { _, hasLoaded in
+                    if hasLoaded, let demoCardId { proxy.scrollTo(demoCardId, anchor: .top) }
+                }
                 .task {
                     guard DemoServer.isRequested, model.feedStackKey == nil else { return }
                     let target: String
@@ -632,9 +666,6 @@ struct FeedList: View {
                     } else if DemoServer.screen == "feed-project-status" {
                         await model.loadFirstIfNeeded()
                         target = DemoServer.demoProjectStatusId
-                    } else if let cardId = DemoServer.cardRuleScreenTargets[DemoServer.screen ?? ""] {
-                        await model.loadFirstIfNeeded()
-                        target = cardId
                     } else {
                         return
                     }

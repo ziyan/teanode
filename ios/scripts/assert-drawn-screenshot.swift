@@ -35,6 +35,39 @@ else {
 context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
 let firstPixel = pixels[0]
 guard (1..<(width * height)).contains(where: { pixels[$0] != firstPixel }) else { exit(1) }
+// A jump can leave just the title and bars. Check between them,
+// clear of the side margins and scroll indicator, even on the last capture.
+if screenshotName.hasPrefix("feed-") || screenshotName == "conversation-history-largest-text" {
+    let center = pixels[height / 2 * width + width / 2]
+    let hasContent = (height / 4 ..< 3 * height / 4).contains { row in
+        (width / 8 ..< 7 * width / 8).contains { column in pixels[row * width + column] != center }
+    }
+    guard hasContent else {
+        fputs("No content between the bars in \(screenshotName).\n", stderr)
+        exit(1)
+    }
+}
+// In these phone shots the last bubbles fill the area between the bars.
+// Leave the mention picker out of the scan. The phone renders at 3x.
+let chatBottomPercent = [
+    "chat-group-largest-text": 76, "chat-mention-largest-text": 57,
+    "chat-link-light": 76, "chat-link-dark": 76,
+]
+if let bottom = chatBottomPercent[screenshotName] {
+    let inset = width / 32
+    let clippedTop = image.height - height
+    var gapPixels = 0
+    for row in (image.height * 18 / 100 - clippedTop)..<(image.height * bottom / 100 - clippedTop) {
+        let start = row * width
+        let background = pixels[start + inset]
+        let isEmpty = (inset..<(width - inset)).allSatisfy { pixels[start + $0] == background }
+        gapPixels = isEmpty ? gapPixels + 1 : 0
+        if gapPixels > (10 + 1) * 3 {
+            fputs("Gap larger than the row spacing in \(screenshotName).\n", stderr)
+            exit(1)
+        }
+    }
+}
 if ProcessInfo.processInfo.environment["SCREENSHOT_PIXELS_ONLY"] == "1" { exit(0) }
 
 func containsWordsInOrder(_ expected: [String], in text: String) -> Bool {
