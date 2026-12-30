@@ -99,6 +99,7 @@ Fixtures, standalone scripts and third-party dependencies have no row.
 | `internal/voice` | Streams speech between a person and their agent. |
 | `internal/voicemessage` | Converts a voice message to playable audio and measures its waveform. |
 | `internal/recording` | Stores recordings, transcripts and related evidence separately from chat commands. |
+| `internal/recordingjobs` | Transcribes recordings, curates speakers and prepares summaries and knowledge for the agent. |
 | `internal/linkpreview` | Reads page metadata and prepares the image for a link card. |
 | `internal/avatar` | Crops uploaded profile pictures and removes metadata. |
 | `internal/picture` | Decodes, orients, resizes and encodes images. |

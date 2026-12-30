@@ -12,6 +12,12 @@ import (
 	"github.com/ziyan/teanode/internal/models"
 )
 
+func advanceMessageClock(tx db.Transaction) func() {
+	now := time.Now().Add(-time.Hour)
+	tx.(interface{ SetMessageClockForTesting(func() time.Time) }).SetMessageClockForTesting(func() time.Time { return now })
+	return func() { now = now.Add(time.Millisecond) }
+}
+
 // say stores a message by a person in a chat and fails the test when it is
 // refused.
 func say(t *testing.T, tx db.Transaction, chatId string, author *models.User, body string) *models.ChatMessage {
@@ -180,6 +186,7 @@ func TestAGroupChatShowsAMemberOnlyWhatWasSaidWhileTheyWereIn(t *testing.T) {
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
+		advance := advanceMessageClock(tx)
 		alice := newCircleTestUser(t, tx, "group-alice")
 		bob := newCircleTestUser(t, tx, "group-bob")
 		carol := newCircleTestUser(t, tx, "group-carol")
@@ -188,11 +195,11 @@ func TestAGroupChatShowsAMemberOnlyWhatWasSaidWhileTheyWereIn(t *testing.T) {
 			t.Fatalf("CreateGroupChat: %v %+v", err, chat)
 		}
 		say(t, tx, chat.ID, alice, "before carol")
-		time.Sleep(5 * time.Millisecond)
+		advance()
 		if chat, err = tx.AddChatMembers(chat.ID, []string{carol.ID}); err != nil || len(chat.ActiveMembers()) != 3 {
 			t.Fatalf("AddChatMembers: %v %+v", err, chat)
 		}
-		time.Sleep(5 * time.Millisecond)
+		advance()
 		say(t, tx, chat.ID, alice, "with carol")
 		carolConversation := conversationOf(t, tx, carol, chat.ID)
 		messages, total, err := tx.ListChatConversationMessages(carolConversation, 100, 0)
@@ -201,11 +208,11 @@ func TestAGroupChatShowsAMemberOnlyWhatWasSaidWhileTheyWereIn(t *testing.T) {
 		}
 
 		// Carol leaves; what is said later is not hers, and she cannot say more.
-		time.Sleep(5 * time.Millisecond)
+		advance()
 		if chat, err = tx.RemoveChatMember(chat.ID, carol.ID); err != nil || len(chat.ActiveMembers()) != 2 || !chat.Member(carol.ID).IsRemoved {
 			t.Fatalf("RemoveChatMember: %v %+v", err, chat)
 		}
-		time.Sleep(5 * time.Millisecond)
+		advance()
 		say(t, tx, chat.ID, bob, "after carol")
 		if _, err := tx.AppendChatMessage(&models.ChatMessage{ChatID: chat.ID, AuthorUserID: carol.ID, AuthorName: "Carol", Body: "hello?"}); !errors.Is(err, db.ErrNotFound) {
 			t.Errorf("a member who left wrote: %v", err)
@@ -216,11 +223,11 @@ func TestAGroupChatShowsAMemberOnlyWhatWasSaidWhileTheyWereIn(t *testing.T) {
 		}
 
 		// Back again, she reads from now.
-		time.Sleep(5 * time.Millisecond)
+		advance()
 		if chat, err = tx.AddChatMembers(chat.ID, []string{carol.ID}); err != nil || chat.Member(carol.ID).IsRemoved {
 			t.Fatalf("AddChatMembers again: %v %+v", err, chat)
 		}
-		time.Sleep(5 * time.Millisecond)
+		advance()
 		say(t, tx, chat.ID, bob, "welcome back")
 		messages, total, err = tx.ListChatConversationMessages(carolConversation, 100, 0)
 		if err != nil || total != 1 || messages[0].Content != "welcome back" {
@@ -875,6 +882,7 @@ func TestAMemberTurnReadsOnlyWhatEveryCurrentMemberCouldRead(t *testing.T) {
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
+		advance := advanceMessageClock(tx)
 		alice := newCircleTestUser(t, tx, "window-alice")
 		bob := newCircleTestUser(t, tx, "window-bob")
 		carol := newCircleTestUser(t, tx, "window-carol")
@@ -883,17 +891,17 @@ func TestAMemberTurnReadsOnlyWhatEveryCurrentMemberCouldRead(t *testing.T) {
 			t.Fatal(err)
 		}
 		aliceConversation := conversationOf(t, tx, alice, chat.ID)
-		time.Sleep(5 * time.Millisecond)
+		advance()
 		say(t, tx, chat.ID, alice, "before carol, about the surprise")
-		time.Sleep(5 * time.Millisecond)
+		advance()
 		if _, err := tx.AppendAgentMessage(&models.AgentMessage{ConversationID: aliceConversation.ID, Role: "tool", Content: "a private tool result"}); err != nil {
 			t.Fatal(err)
 		}
-		time.Sleep(5 * time.Millisecond)
+		advance()
 		if chat, err = tx.AddChatMembers(chat.ID, []string{carol.ID}); err != nil {
 			t.Fatal(err)
 		}
-		time.Sleep(5 * time.Millisecond)
+		advance()
 		say(t, tx, chat.ID, bob, "with carol")
 		carolConversation := conversationOf(t, tx, carol, chat.ID)
 
@@ -925,7 +933,7 @@ func TestAMemberTurnReadsOnlyWhatEveryCurrentMemberCouldRead(t *testing.T) {
 		}
 
 		// Carol leaves; the room is Alice and Bob again.
-		time.Sleep(5 * time.Millisecond)
+		advance()
 		if _, err := tx.RemoveChatMember(chat.ID, carol.ID); err != nil {
 			t.Fatal(err)
 		}

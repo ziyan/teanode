@@ -93,7 +93,7 @@ func (self *graph) RequestRecordingTranscription(ctx context.Context, arguments 
 	if worker == nil {
 		return nil, agent.ErrUnavailable
 	}
-	transcriptRun, err := worker.QueueRecordingTranscription(self.transaction(ctx), owner.ID, arguments.RecordingMediaID, arguments.ClientRunID, arguments.IsReprocessingRequested)
+	transcriptRun, err := worker.Recordings().QueueRecordingTranscription(self.transaction(ctx), owner.ID, arguments.RecordingMediaID, arguments.ClientRunID, arguments.IsReprocessingRequested)
 	return transcriptRun, translateError(err)
 }
 func (self *graph) CancelRecordingTranscription(ctx context.Context, arguments RecordingTranscriptArguments) (*models.RecordingTranscriptRun, error) {
@@ -103,7 +103,7 @@ func (self *graph) CancelRecordingTranscription(ctx context.Context, arguments R
 	}
 	transaction := self.transaction(ctx)
 	if worker := self.agentWorker(); worker != nil {
-		transcriptRun, err := worker.CancelRecordingTranscription(transaction, owner.ID, arguments.RecordingTranscriptRunID)
+		transcriptRun, err := worker.Recordings().CancelRecordingTranscription(transaction, owner.ID, arguments.RecordingTranscriptRunID)
 		return transcriptRun, translateError(err)
 	}
 	transcriptRun, err := transaction.CancelRecordingTranscriptRun(owner.ID, arguments.RecordingTranscriptRunID)
@@ -119,6 +119,6 @@ func (self *graph) RetryRecordingTranscription(ctx context.Context, arguments Re
 	if worker == nil {
 		return nil, agent.ErrUnavailable
 	}
-	transcriptRun, err := worker.RetryRecordingTranscription(self.transaction(ctx), owner.ID, arguments.RecordingTranscriptRunID)
+	transcriptRun, err := worker.Recordings().RetryRecordingTranscription(self.transaction(ctx), owner.ID, arguments.RecordingTranscriptRunID)
 	return transcriptRun, translateError(err)
 }

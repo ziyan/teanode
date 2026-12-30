@@ -6,6 +6,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/ziyan/teanode/internal/mcpserve"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // ResultMoreName is the tool that reads on in a result that was too long for
@@ -48,13 +49,13 @@ func PageResult(ctx context.Context, run Run, text string, isUntrusted, isError 
 func ReadResultMore(ctx context.Context, run Run, id string, offset int) (page string, isUntrusted bool, err error) {
 	text, isUntrusted, _, ok, err := mcpserve.NewResultStore(run.Database()).Find(ctx, holderOf(run), id)
 	if err != nil {
-		return "", false, fmt.Errorf("cannot read result %q just now: try the call again", id)
+		return "", false, errorprefix.Errorf("tools: cannot read result %q just now: try the call again", id)
 	}
 	if !ok {
-		return "", false, fmt.Errorf("no result %q is held: results are held for 30 minutes, a few at a time; make the original call again", id)
+		return "", false, errorprefix.Errorf("tools: no result %q is held: results are held for 30 minutes, a few at a time; make the original call again", id)
 	}
 	if offset < 0 || offset > len(text) {
-		return "", false, fmt.Errorf("offset %d is outside the result, whose offsets run from 0 to %d; pass the offset the result named", offset, len(text))
+		return "", false, errorprefix.Errorf("tools: offset %d is outside the result, whose offsets run from 0 to %d; pass the offset the result named", offset, len(text))
 	}
 	if offset == len(text) {
 		return "nothing more: that offset is the end of the result", isUntrusted, nil

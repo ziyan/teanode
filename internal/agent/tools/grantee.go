@@ -3,10 +3,10 @@ package tools
 import (
 	"context"
 	"errors"
-	"fmt"
 	"strings"
 
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // Grantee is who a share is for: one person, or every member of one circle.
@@ -31,7 +31,7 @@ type Grantee struct {
 func ResolveGrantee(ctx context.Context, operations Operations, with string) (*Grantee, error) {
 	with = strings.TrimSpace(with)
 	if with == "" {
-		return nil, fmt.Errorf("with whom? give 'with': the username of somebody the person shares a circle with (circle_people lists them), or a circle they are in by its name or id (circle list gives them)")
+		return nil, errorprefix.Errorf("tools: with whom? give 'with': the username of somebody the person shares a circle with (circle_people lists them), or a circle they are in by its name or id (circle list gives them)")
 	}
 	var people struct {
 		ListCirclePeople []struct {
@@ -52,7 +52,7 @@ func ResolveGrantee(ctx context.Context, operations Operations, with string) (*G
 	}
 	target, err := models.ResolveShareTarget(with, shareablePeople, shareableCircles)
 	if errors.Is(err, models.ErrNoShareTarget) {
-		return nil, fmt.Errorf("%q is neither the username of somebody the person shares a circle with nor the name or id of a circle they are in", with)
+		return nil, errorprefix.Errorf("tools: %q is neither the username of somebody the person shares a circle with nor the name or id of a circle they are in", with)
 	}
 	if err != nil {
 		return nil, err

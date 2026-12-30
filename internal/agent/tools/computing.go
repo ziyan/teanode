@@ -3,7 +3,6 @@ package tools
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"strings"
 	"time"
 
@@ -11,6 +10,7 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/storage"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // Computing is what a run offers the shell and filesystem tools: the
@@ -139,11 +139,11 @@ func HerdrFilesOf(ctx context.Context, database db.Database, files storage.Stora
 		}
 		if attachment == nil || attachment.AgentID != agentId ||
 			(conversationId != "" && attachment.ConversationID != "" && attachment.ConversationID != conversationId) {
-			return nil, fmt.Errorf("there is no file %q in this conversation", attachmentId)
+			return nil, errorprefix.Errorf("tools: there is no file %q in this conversation", attachmentId)
 		}
 		totalBytes += attachment.Size
 		if totalBytes > HerdrFileBytes {
-			return nil, fmt.Errorf("the files come to more than %d bytes; send fewer, or put them on the computer with the filesystem tool and name their paths", HerdrFileBytes)
+			return nil, errorprefix.Errorf("tools: the files come to more than %d bytes; send fewer, or put them on the computer with the filesystem tool and name their paths", HerdrFileBytes)
 		}
 		content, err := files.GetFile(ctx, attachment.ID)
 		if err != nil {

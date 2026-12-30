@@ -118,7 +118,7 @@ on and tied to the call (`recording.chat_call_id`). Such an original is
 transcribed with the voice settings' model and no speaker separation, its
 passages are labelled with the speaker's name and confirmed at once, and it
 gets no voice samples and no accurate-words pass
-(`internal/agent/recording.go`, `ConfirmRecordingKnownSpeaker`). How the call
+(`internal/recordingjobs/recording.go`, `ConfirmRecordingKnownSpeaker`). How the call
 gets there is in `docs/subsystems/chat-calls.md`.
 
 ## Things that will catch you

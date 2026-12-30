@@ -1,4 +1,4 @@
-package agent
+package recordingjobs
 
 import (
 	"bytes"
@@ -16,17 +16,16 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/recording"
-	"github.com/ziyan/teanode/internal/storage"
 	"github.com/ziyan/teanode/internal/util/deferutil"
 	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // CurateRecordingSpeakers derives clean references only from explicit confirmed intervals.
 // Lack of suitable audio is a successful result with no new references.
-func (self *Agent) CurateRecordingSpeakers(ctx context.Context, userId, recordingId string) error {
-	files, hasStreaming := self.settings.Storage.(storage.StreamFiles)
-	if !hasStreaming {
-		return errorprefix.Errorf("agent: recording reference storage does not support streaming")
+func (self *Worker) CurateRecordingSpeakers(ctx context.Context, userId, recordingId string) error {
+	files := self.files
+	if files == nil {
+		return errorprefix.Errorf("recordingjobs: recording reference storage does not support streaming")
 	}
 	if err := self.curateRecordingTemporarySpeakers(ctx, userId, recordingId, files); err != nil {
 		return err
@@ -35,7 +34,7 @@ func (self *Agent) CurateRecordingSpeakers(ctx context.Context, userId, recordin
 	var corrections []*models.RecordingSpeakerCorrection
 	var references []*models.RecordingVoiceReference
 	var temporarySpeakers []*models.RecordingTemporarySpeaker
-	if err := self.settings.Database.TransactionContext(ctx, func(transaction db.Transaction) (err error) {
+	if err := self.database.TransactionContext(ctx, func(transaction db.Transaction) (err error) {
 		source, err = transaction.GetRecording(userId, recordingId)
 		if err != nil {
 			return err
@@ -58,7 +57,7 @@ func (self *Agent) CurateRecordingSpeakers(ctx context.Context, userId, recordin
 		if !reference.IsRevoked || reference.RecordingBlobID == "" {
 			continue
 		}
-		if err := self.settings.Database.TransactionContext(ctx, func(transaction db.Transaction) error {
+		if err := self.database.TransactionContext(ctx, func(transaction db.Transaction) error {
 			lockedReference, err := transaction.LockRevokedRecordingVoiceReferenceForCleanup(userId, recordingId, reference.ID)
 			if errors.Is(err, db.ErrNotFound) {
 				return nil
@@ -103,7 +102,7 @@ func (self *Agent) CurateRecordingSpeakers(ctx context.Context, userId, recordin
 		}
 		var selectedRun *models.RecordingTranscriptRun
 		var selectedAttempt *models.RecordingTranscriptionAttempt
-		if err := self.settings.Database.TransactionContext(ctx, func(transaction db.Transaction) (err error) {
+		if err := self.database.TransactionContext(ctx, func(transaction db.Transaction) (err error) {
 			selectedRun, selectedAttempt, err = transaction.GetRecordingSpeakerEvidence(userId, recordingId, correction.RecordingTranscriptionAttemptID)
 			return err
 		}); err != nil {
@@ -119,7 +118,7 @@ func (self *Agent) CurateRecordingSpeakers(ctx context.Context, userId, recordin
 			if existingReference.IsRevoked || existingReference.RecordingBlobID == "" || existingReference.RecordingSpeakerCorrectionID != correction.ID || existingReference.PassageStartMS != clipStartMS || existingReference.PassageEndMS != clipEndMS {
 				continue
 			}
-			if err := self.settings.Database.TransactionContext(ctx, func(transaction db.Transaction) error {
+			if err := self.database.TransactionContext(ctx, func(transaction db.Transaction) error {
 				blob, err := transaction.GetRecordingBlob(userId, existingReference.RecordingBlobID)
 				if err != nil {
 					return err
@@ -138,7 +137,7 @@ func (self *Agent) CurateRecordingSpeakers(ctx context.Context, userId, recordin
 		}
 		var chunks []*models.RecordingAudioChunk
 		hasOverlap := false
-		if err := self.settings.Database.TransactionContext(ctx, func(transaction db.Transaction) (err error) {
+		if err := self.database.TransactionContext(ctx, func(transaction db.Transaction) (err error) {
 			hasOverlap, err = transaction.HasRecordingSpeakerOverlap(userId, selectedRun.ID, selectedAttempt.ID, correction.LocalSpeakerID, clipStartMS-200, clipEndMS+200)
 			if err != nil {
 				return err
@@ -162,7 +161,7 @@ func (self *Agent) CurateRecordingSpeakers(ctx context.Context, userId, recordin
 			continue
 		}
 		var audioBlob *models.RecordingBlob
-		if err := self.settings.Database.TransactionContext(ctx, func(transaction db.Transaction) (err error) {
+		if err := self.database.TransactionContext(ctx, func(transaction db.Transaction) (err error) {
 			audioBlob, err = transaction.GetRecordingBlob(userId, audioChunk.RecordingBlobID)
 			return err
 		}); err != nil {
@@ -180,10 +179,10 @@ func (self *Agent) CurateRecordingSpeakers(ctx context.Context, userId, recordin
 		if !isCleanRecordingVoice(samples) {
 			continue
 		}
-		waveBytes := recordingReferenceWave(samples)
+		waveBytes := ReferenceWave(samples)
 		digest := sha256.Sum256(waveBytes)
 		reference := &models.RecordingVoiceReference{RecordingID: recordingId, RecordingMediaID: correction.RecordingMediaID, RecordingTranscriptRunID: selectedRun.ID, RecordingSpeakerCorrectionID: correction.ID, SpeakerIdentityID: correction.SpeakerIdentityID, PassageStartMS: clipStartMS, PassageEndMS: clipEndMS, SourceGeneration: source.SourceGeneration}
-		if err := self.settings.Database.TransactionContext(ctx, func(transaction db.Transaction) (err error) {
+		if err := self.database.TransactionContext(ctx, func(transaction db.Transaction) (err error) {
 			reference, err = transaction.CreateRecordingVoiceReference(userId, reference, &models.RecordingBlob{BlobSHA256: hex.EncodeToString(digest[:]), BlobSizeBytes: int64(len(waveBytes))}, int64(maximumAccountBytes))
 			return err
 		}); err != nil {
@@ -198,7 +197,7 @@ func (self *Agent) CurateRecordingSpeakers(ctx context.Context, userId, recordin
 		}
 		referenceCountByIdentity[correction.SpeakerIdentityID]++
 		// Reservation commits before bytes; a failed storage write retains a cleanup reference.
-		if err := self.settings.Database.TransactionContext(ctx, func(transaction db.Transaction) error {
+		if err := self.database.TransactionContext(ctx, func(transaction db.Transaction) error {
 			// Revalidate the reservation with the same owner-before-source order as
 			// paid admission and user reference mutations before locking blob rows.
 			verificationReference := *reference
@@ -218,7 +217,7 @@ func (self *Agent) CurateRecordingSpeakers(ctx context.Context, userId, recordin
 			return err
 		}
 	}
-	return self.settings.Database.TransactionContext(ctx, func(transaction db.Transaction) error {
+	return self.database.TransactionContext(ctx, func(transaction db.Transaction) error {
 		return transaction.MarkRecordingSpeakerCuration(userId, recordingId, source.SourceGeneration)
 	})
 }
@@ -285,7 +284,7 @@ func isCleanRecordingVoice(samples []byte) bool {
 	// Speech at least 12 dB above its floor: four times the amplitude.
 	return voicedFrames*100 >= len(frameLevels)*30 && loudLevel >= floorLevel*4
 }
-func recordingReferenceWave(samples []byte) []byte {
+func ReferenceWave(samples []byte) []byte {
 	waveBytes := make([]byte, 44+len(samples))
 	copy(waveBytes, "RIFF")
 	binary.LittleEndian.PutUint32(waveBytes[4:], uint32(len(waveBytes)-8))
@@ -304,7 +303,7 @@ func recordingReferenceWave(samples []byte) []byte {
 }
 
 type recordingCurationKey struct {
-	Worker      *Agent
+	Worker      *Worker
 	RecordingID string
 }
 
@@ -312,7 +311,7 @@ var recordingCurationInFlight sync.Map
 
 // WakeRecordingSpeakerCuration coalesces bounded local work after a committed confirmation.
 // Persistent generation markers let the periodic worker recover missed wakeups.
-func (self *Agent) WakeRecordingSpeakerCuration(userId, recordingId string) {
+func (self *Worker) WakeRecordingSpeakerCuration(userId, recordingId string) {
 	if self.ctx == nil || self.ctx.Err() != nil {
 		return
 	}

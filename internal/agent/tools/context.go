@@ -2,13 +2,13 @@ package tools
 
 import (
 	"context"
-	"errors"
 	"fmt"
 
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/storage"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // Operations is the API as the person, for a tool: every call runs in its
@@ -190,7 +190,7 @@ func WithRun(ctx context.Context, run Run) context.Context {
 // ErrLeftOpen is what Run.Ask answers when the person did not answer
 // while the turn waited: the question card stays open for them, and a
 // late answer starts a new turn with it.
-var ErrLeftOpen = errors.New("the person has not answered yet; the card stays open")
+var ErrLeftOpen = errorprefix.New("tools: the person has not answered yet; the card stays open")
 
 // RunFrom is the run a tool was called in. A tool called with none is a
 // programming error, said plainly rather than dereferenced.

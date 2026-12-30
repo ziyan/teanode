@@ -4,12 +4,12 @@ package recording
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 
 	"github.com/ziyan/teanode/internal/agent/tools"
 	"github.com/ziyan/teanode/internal/agent/tools/share"
 	"github.com/ziyan/teanode/internal/client"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 func init() {
@@ -82,7 +82,7 @@ func runRecording(ctx context.Context, call *tools.Call) (*tools.Result, error) 
 		variables["searchText"] = arguments.SearchText
 	case "read", "delete":
 		if arguments.RecordingID == "" {
-			return nil, fmt.Errorf("give recording_id from list")
+			return nil, errorprefix.Errorf("recording: give recording_id from list")
 		}
 		variables["recordingId"] = arguments.RecordingID
 		operationName = "ReadRecording"

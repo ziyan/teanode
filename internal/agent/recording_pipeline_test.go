@@ -15,6 +15,7 @@ import (
 	"github.com/ziyan/teanode/internal/llm"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/recording"
+	"github.com/ziyan/teanode/internal/recordingjobs"
 	"github.com/ziyan/teanode/internal/storage"
 )
 
@@ -49,7 +50,7 @@ func TestRecordingUploadDecodeAndWorkerEvidencePipeline(test *testing.T) {
 	for sampleIndex := 0; sampleIndex < len(samples)/2; sampleIndex++ {
 		binary.LittleEndian.PutUint16(samples[sampleIndex*2:], uint16(1000))
 	}
-	originalBytes := recordingReferenceWave(samples)
+	originalBytes := recordingjobs.ReferenceWave(samples)
 	digest := sha256.Sum256(originalBytes)
 	digestText := hex.EncodeToString(digest[:])
 	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
@@ -107,7 +108,7 @@ func TestRecordingUploadDecodeAndWorkerEvidencePipeline(test *testing.T) {
 	capabilities := provider.TranscriptionCapabilities("speaker-model")
 	capabilities.MaximumAudioBytes = 32044
 	selection := &llm.TranscriptionSelection{Transcriber: provider, Name: "fixture:speaker-model", Model: "speaker-model", Capabilities: capabilities}
-	if err := worker.prepareRecordingAudio(test.Context(), run, transcriptRun, selection, files); err != nil {
+	if err := worker.Recordings().PrepareAudio(test.Context(), worker.recordingRun(run), transcriptRun, selection, files); err != nil {
 		test.Fatal(err)
 	}
 	var chunks []*models.RecordingAudioChunk
@@ -120,7 +121,7 @@ func TestRecordingUploadDecodeAndWorkerEvidencePipeline(test *testing.T) {
 	})
 	for _, chunk := range chunks {
 		for retryIndex := 0; retryIndex < 2; retryIndex++ {
-			if shouldContinue, err := worker.transcribeRecordingChunk(test.Context(), run, transcriptRun, selection, files, chunk, "", &models.RecordingMedia{}); err != nil || !shouldContinue {
+			if shouldContinue, err := worker.Recordings().TranscribeChunk(test.Context(), worker.recordingRun(run), transcriptRun, selection, files, chunk, "", &models.RecordingMedia{}); err != nil || !shouldContinue {
 				test.Fatal("worker could not publish or reuse decoded evidence", err)
 			}
 		}

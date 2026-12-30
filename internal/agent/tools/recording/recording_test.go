@@ -3,12 +3,12 @@ package recording
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"strings"
 	"testing"
 
 	"github.com/ziyan/teanode/internal/agent/tools"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 type recordingTestRun struct {
@@ -79,7 +79,7 @@ func TestSuccessfulOwnedEvidenceReadsNotifyTheTrustedObserver(test *testing.T) {
 			if run.observedEvidenceCount != expectedEvidenceCount || !result.Untrusted {
 				test.Fatal("incorrect evidence observer notification")
 			}
-			operations.err = errors.New("owned read refused")
+			operations.err = errorprefix.New("recording: owned read refused")
 			if _, err := runRecording(tools.WithRun(test.Context(), run), &tools.Call{Arguments: arguments}); err == nil || run.observedEvidenceCount != expectedEvidenceCount {
 				test.Fatal("failed read notified the observer")
 			}

@@ -3,7 +3,6 @@ package passwords
 import (
 	"context"
 	"errors"
-	"fmt"
 	"strings"
 	"time"
 
@@ -11,6 +10,7 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/passwords"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // What the browser tool needs of Passwords to sign in with a login: open one
@@ -37,7 +37,7 @@ func CheckSignInHere(run tools.Run) error {
 
 // answerError is a sentence for the model as an error.
 func answerError(words string) error {
-	return errors.New(words)
+	return errorprefix.Errorf("passwords: %s", words)
 }
 
 // OpenLoginToSignIn opens a login of the person's own that they let the agent
@@ -47,7 +47,7 @@ func answerError(words string) error {
 func OpenLoginToSignIn(ctx context.Context, run tools.Run, itemId string) (*passwords.LoginFields, error) {
 	itemId = strings.ToLower(strings.TrimSpace(itemId))
 	if itemId == "" {
-		return nil, errors.New("say which login: the item_id that passwords list gives")
+		return nil, errorprefix.New("passwords: say which login: the item_id that passwords list gives")
 	}
 	var login *passwords.LoginFields
 	var refusal string
@@ -88,7 +88,7 @@ func OpenLoginToSignIn(ctx context.Context, run tools.Run, itemId string) (*pass
 			return err
 		}
 		if opener == nil {
-			return errors.New("the server has no agent key, so no login can be opened")
+			return errorprefix.New("passwords: the server has no agent key, so no login can be opened")
 		}
 		ownerPublicKey, err := ownerKeyOf(tx, run.Owner().ID)
 		if err != nil {
@@ -99,7 +99,7 @@ func OpenLoginToSignIn(ctx context.Context, run tools.Run, itemId string) (*pass
 			refusal = notUsableWords
 			return nil
 		} else if err != nil {
-			return fmt.Errorf("the login cannot be opened: %w", err)
+			return errorprefix.Errorf("passwords: the login cannot be opened: %w", err)
 		}
 		return nil
 	})
@@ -107,7 +107,7 @@ func OpenLoginToSignIn(ctx context.Context, run tools.Run, itemId string) (*pass
 		return nil, err
 	}
 	if refusal != "" {
-		return nil, errors.New(refusal)
+		return nil, errorprefix.Errorf("passwords: %s", refusal)
 	}
 	return login, nil
 }

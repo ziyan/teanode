@@ -18,6 +18,7 @@ import (
 	"github.com/ziyan/teanode/internal/client"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // DefaultInterval is how long a goal waits when it never said. It is a
@@ -126,12 +127,12 @@ func run(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 			goalId = here.ID
 		}
 		if goalId == "" {
-			return nil, fmt.Errorf("which goal? give goal_id, from list")
+			return nil, errorprefix.Errorf("goal: which goal? give goal_id, from list")
 		}
 		return operate(ctx, client.DocumentGetAgentGoal, map[string]any{"conversationId": goalId}, "GetAgentGoal", "")
 	case "start":
 		if text == "" {
-			return nil, fmt.Errorf("say what the goal is for and what done looks like, in text")
+			return nil, errorprefix.Errorf("goal: say what the goal is for and what done looks like, in text")
 		}
 		variables := goalVariables(&asked)
 		variables["goalDescription"] = text
@@ -148,7 +149,7 @@ func run(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 			goalId = here.ID
 		}
 		if goalId == "" {
-			return nil, fmt.Errorf("which goal? give goal_id, from list")
+			return nil, errorprefix.Errorf("goal: which goal? give goal_id, from list")
 		}
 		switch action {
 		case "set":
@@ -163,7 +164,7 @@ func run(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 		}
 		if action == "tell" {
 			if text == "" {
-				return nil, fmt.Errorf("say what the person said, in text")
+				return nil, errorprefix.Errorf("goal: say what the person said, in text")
 			}
 			return operate(ctx, client.DocumentTellAgentGoal, map[string]any{"conversationId": goalId, "text": text}, "TellAgentGoal", "told; the goal goes on in a minute")
 		}
@@ -173,7 +174,7 @@ func run(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 	// Note, wait and met are a goal's own turn saying where it stands, in
 	// the goal's conversation; anywhere else there is no goal to say it of.
 	if !here.IsGoal() {
-		return nil, fmt.Errorf("%s is said in a goal's own turn; this is not a goal's conversation. To start a goal, use start", action)
+		return nil, errorprefix.Errorf("goal: %s is said in a goal's own turn; this is not a goal's conversation. To start a goal, use start", action)
 	}
 	activity := strings.TrimSpace(asked.Activity)
 
@@ -183,18 +184,18 @@ func run(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 			switch action {
 			case "note", "wait", "met":
 				if conversation.Goal == "" {
-					return fmt.Errorf("there is no goal on this conversation; start one with action start")
+					return errorprefix.Errorf("goal: there is no goal on this conversation; start one with action start")
 				}
 				if conversation.GoalState == models.GoalDropped {
-					return fmt.Errorf("the person dropped this goal; it takes no more turns")
+					return errorprefix.Errorf("goal: the person dropped this goal; it takes no more turns")
 				}
 				if conversation.GoalState == models.GoalPaused && current.Headless() {
-					return fmt.Errorf("the person paused this goal; only they take it up again")
+					return errorprefix.Errorf("goal: the person paused this goal; only they take it up again")
 				}
 				// A goal that is done stays done: only the person takes it
 				// up again.
 				if conversation.GoalState == models.GoalMet && current.Headless() {
-					return fmt.Errorf("this goal is done; only the person takes it up again")
+					return errorprefix.Errorf("goal: this goal is done; only the person takes it up again")
 				}
 				conversation.GoalNote = text
 				if action == "note" {
@@ -228,7 +229,7 @@ func run(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 				}
 				return nil
 			}
-			return fmt.Errorf("%q is not start, list, show, tell, set, run, done, drop, pause, resume, note, wait or met", action)
+			return errorprefix.Errorf("goal: %q is not start, list, show, tell, set, run, done, drop, pause, resume, note, wait or met", action)
 		})
 		if err != nil {
 			return err

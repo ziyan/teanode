@@ -9,6 +9,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/agent/tools"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // The address book: the people the person chose to keep, which their phone
@@ -224,7 +225,7 @@ func runContactBook(ctx context.Context, call *tools.Call) (*tools.Result, error
 		return nil, err
 	}
 	if len(books.ListAddressBooks) == 0 {
-		return nil, fmt.Errorf("this person has no address book")
+		return nil, errorprefix.Errorf("contact: this person has no address book")
 	}
 	// Granted, not merely owned: an address book is a source like a
 	// mailbox, and what the person has not handed over is not the agent's
@@ -239,7 +240,7 @@ func runContactBook(ctx context.Context, call *tools.Call) (*tools.Result, error
 		}
 	}
 	if book == nil {
-		return nil, fmt.Errorf("they have not given you their address book; it is a switch on their agent's page, beside the mailboxes")
+		return nil, errorprefix.Errorf("contact: they have not given you their address book; it is a switch on their agent's page, beside the mailboxes")
 	}
 	// Every book they gave you, for the actions that name only a contact.
 	givenBookIds := map[string]bool{}
@@ -251,7 +252,7 @@ func runContactBook(ctx context.Context, call *tools.Call) (*tools.Result, error
 	// A named book that is not one they gave you is an error, never the first
 	// book instead: a contact id from another book must not be acted on here.
 	if arguments.AddressBookID != "" && book.ID != arguments.AddressBookID {
-		return nil, fmt.Errorf("address_book_id %q is not an address book they have given you; list gives the ids", arguments.AddressBookID)
+		return nil, errorprefix.Errorf("contact: address_book_id %q is not an address book they have given you; list gives the ids", arguments.AddressBookID)
 	}
 
 	switch arguments.Action {
@@ -322,7 +323,7 @@ func runContactBook(ctx context.Context, call *tools.Call) (*tools.Result, error
 
 	case "get":
 		if strings.TrimSpace(arguments.ID) == "" {
-			return nil, fmt.Errorf("which contact: list gives their ids")
+			return nil, errorprefix.Errorf("contact: which contact: list gives their ids")
 		}
 		var answer struct {
 			GetContact *contactView `json:"GetContact"`
@@ -338,7 +339,7 @@ func runContactBook(ctx context.Context, call *tools.Call) (*tools.Result, error
 	case "save":
 		if strings.TrimSpace(arguments.ID) == "" &&
 			strings.TrimSpace(arguments.Name) == "" && len(arguments.Emails) == 0 {
-			return nil, fmt.Errorf("a new contact needs at least a name or an email address")
+			return nil, errorprefix.Errorf("contact: a new contact needs at least a name or an email address")
 		}
 		// Only what was given. A field left out is left as it is, so that
 		// correcting a name does not throw away the rest of the card.
@@ -381,13 +382,13 @@ func runContactBook(ctx context.Context, call *tools.Call) (*tools.Result, error
 	case "link-account":
 		contactId := strings.TrimSpace(firstNonEmpty(arguments.ContactID, arguments.ID))
 		if contactId == "" {
-			return nil, fmt.Errorf("which contact: list gives their ids")
+			return nil, errorprefix.Errorf("contact: which contact: list gives their ids")
 		}
 		accountUserId := strings.TrimSpace(arguments.AccountUserID)
 		if accountUserId == "" {
 			username := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(arguments.Person), "@"))
 			if username == "" {
-				return nil, fmt.Errorf("which person: give the username of somebody in their circles")
+				return nil, errorprefix.Errorf("contact: which person: give the username of somebody in their circles")
 			}
 			var people struct {
 				ListCirclePeople []accountView `json:"ListCirclePeople"`
@@ -401,7 +402,7 @@ func runContactBook(ctx context.Context, call *tools.Call) (*tools.Result, error
 				}
 			}
 			if accountUserId == "" {
-				return nil, fmt.Errorf("nobody in their circles has the username %q", username)
+				return nil, errorprefix.Errorf("contact: nobody in their circles has the username %q", username)
 			}
 		}
 		var answer struct {
@@ -422,7 +423,7 @@ func runContactBook(ctx context.Context, call *tools.Call) (*tools.Result, error
 	case "unlink-account":
 		contactId := strings.TrimSpace(firstNonEmpty(arguments.ContactID, arguments.ID))
 		if contactId == "" {
-			return nil, fmt.Errorf("which contact: list gives their ids")
+			return nil, errorprefix.Errorf("contact: which contact: list gives their ids")
 		}
 		var answer struct {
 			SetContactAccount *contactView `json:"SetContactAccount"`
@@ -438,7 +439,7 @@ func runContactBook(ctx context.Context, call *tools.Call) (*tools.Result, error
 
 	case "remove":
 		if strings.TrimSpace(arguments.ID) == "" {
-			return nil, fmt.Errorf("which contact: list gives their ids")
+			return nil, errorprefix.Errorf("contact: which contact: list gives their ids")
 		}
 		contactBookId, err := requireContactInBook(ctx, operations, givenBookIds, arguments.AddressBookID, arguments.ID)
 		if err != nil {
@@ -456,7 +457,7 @@ func runContactBook(ctx context.Context, call *tools.Call) (*tools.Result, error
 
 	case "remove-picture":
 		if strings.TrimSpace(arguments.ID) == "" {
-			return nil, fmt.Errorf("which contact: list gives their ids")
+			return nil, errorprefix.Errorf("contact: which contact: list gives their ids")
 		}
 		contactBookId, err := requireContactInBook(ctx, operations, givenBookIds, arguments.AddressBookID, arguments.ID)
 		if err != nil {
@@ -472,10 +473,10 @@ func runContactBook(ctx context.Context, call *tools.Call) (*tools.Result, error
 		result.Note = "removed a contact's picture"
 		return result, nil
 	}
-	return nil, fmt.Errorf("%q is not an action of contact_book", arguments.Action)
+	return nil, errorprefix.Errorf("contact: %q is not an action of contact_book", arguments.Action)
 }
 
-var errNotInGivenBook = fmt.Errorf("that contact is not in an address book they have given you; list gives the ids")
+var errNotInGivenBook = errorprefix.Errorf("contact: that contact is not in an address book they have given you; list gives the ids")
 
 // requireContactInBook refuses an action that names only a contact unless the
 // contact is in a book they gave you. A contact is named within its book, so
