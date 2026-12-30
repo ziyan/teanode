@@ -13,6 +13,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/agent"
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/budget"
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/finance"
@@ -852,8 +853,8 @@ func monthArgument(name, value, fallback string) (string, error) {
 	}
 	// Year 0 parses but is no date PostgreSQL holds, so a month that early
 	// would fail as an internal error rather than as a bad argument.
-	if month.Year() < agent.FirstBudgetYear {
-		return "", fmt.Errorf("%w: %s %q is before %d", api.ErrInvalidArguments, name, value, agent.FirstBudgetYear)
+	if month.Year() < budget.FirstBudgetYear {
+		return "", fmt.Errorf("%w: %s %q is before %d", api.ErrInvalidArguments, name, value, budget.FirstBudgetYear)
 	}
 	return month.Format("2006-01"), nil
 }
@@ -873,8 +874,8 @@ func yearArgument(name, value, month, today string) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("%w: %s %q is not a year written 2006", api.ErrInvalidArguments, name, value)
 	}
-	if !agent.IsBudgetYear(year.Format("2006"), today) {
-		return "", fmt.Errorf("%w: %s %q is not a year from %d to ten years from now", api.ErrInvalidArguments, name, value, agent.FirstBudgetYear)
+	if !budget.IsBudgetYear(year.Format("2006"), today) {
+		return "", fmt.Errorf("%w: %s %q is not a year from %d to ten years from now", api.ErrInvalidArguments, name, value, budget.FirstBudgetYear)
 	}
 	return year.Format("2006"), nil
 }

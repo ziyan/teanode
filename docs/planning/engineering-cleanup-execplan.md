@@ -189,6 +189,8 @@ server is deployed and looked at, since a move breaks what no test covers.
     and provider rules through `internal/models/finance`. It now imports only
     models, utilities and its migrations within the project.
 - [ ] Milestone 4.
+  - [x] Move budget projections, savings, candidate rules and their tests to
+    `internal/budget`. The agent handles rate updates, mutes and queueing.
 - [ ] Milestone 5.
 
 ## Surprises & Discoveries

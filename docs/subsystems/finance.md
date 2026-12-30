@@ -1280,7 +1280,7 @@ one, or a restart after a budget was ended, is kept. Changes to one
 category's budget are serialized by a lock on the category. The Budgets
 list names the month a budget's current amount began (a scheduled change
 names its own month), and changing a budget opens at that month, saying
-when that month is already past that every month since changes. `BudgetStatus` (`internal/agent/budget_status.go`)
+when that month is already past that every month since changes. `BudgetStatus` (`internal/budget/budget_status.go`)
 converts spending into the budget's currency, projects the month's end
 (`budget_pace.go`), and names the budget pace. The projection is a sum of
 three amounts: the spending so far, plus the repeat charges still to come,
@@ -1316,7 +1316,7 @@ repeat charges are detected, so a salary paid late in the month reads
 `behind` in the days before it lands. Budget alerts read only the spending
 budgets.
 
-The saving summary (`SavingSummary`, `internal/agent/saving_summary.go`)
+The saving summary (`SavingSummary`, `internal/budget/saving_summary.go`)
 is one month in the reporting currency: the expected saving (every income
 budget less every spending budget, converted at the day's rate), the
 actual saving (income less spending as cash flow counts them, budgeted or
@@ -1331,7 +1331,7 @@ A month that is over uses its own figures.
 (`year: "2026"`, `teanode finance budget-status --year 2026`, the tool's
 `budget_status` and `saving_summary` with `year`) instead of a month, and
 refuse both at once. A year is built from its months
-(`internal/agent/budget_year.go`): each month that has begun is that
+(`internal/budget/budget_year.go`): each month that has begun is that
 month's own `BudgetStatus` or `SavingSummary`, so the year never says
 another number for a month than the month does, and each month still to
 come is the budgets in force for it as they stand today. A budget counts
