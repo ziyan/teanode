@@ -6,6 +6,12 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.263.7] - 2026-12-30
+
+### Fixed
+
+- A photo whose description failed can be asked about again at once. It said for a day that a description was on its way. (#1034)
+
 ## [0.263.6] - 2026-12-30
 
 ### Fixed
