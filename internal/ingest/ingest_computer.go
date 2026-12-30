@@ -6,6 +6,7 @@ import (
 	"errors"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/ziyan/teanode/internal/computer"
 	"github.com/ziyan/teanode/internal/db"
@@ -197,7 +198,9 @@ func (self *Service) readFromComputer(ctx context.Context, run *Run, source *mod
 	if err != nil {
 		return "", counts, scanError(errorprefix.Errorf("ingest: the computer's answer is not readable: %w", err), secrets)
 	}
-	if containsCredential(result.NextCursor, secrets) {
+	// Short account names and numbers can match ordinary filenames and stall every retry.
+	const minimumCursorCredentialCharacters = 8
+	if containsCredential(result.NextCursor, secrets, minimumCursorCredentialCharacters) {
 		return "", counts, errorprefix.New("ingest: the computer returned a source credential in its cursor")
 	}
 	if result.IsUnfinished {
@@ -354,15 +357,21 @@ func (self *Service) sourceName(ctx context.Context, run *Run, agentId, sourceId
 // A device failure and its continuation are saved on the source.
 // Decoding errors can quote the input, including a credential echoed by the computer.
 func scanError(err error, secrets map[string]string) error {
-	if err != nil && len(secrets) != 0 && (containsCredential(err.Error(), secrets) || containsCredential(errorprefix.ForPerson(err), secrets)) { // error-text-audit: check both the logged and displayed text for echoed credentials.
+	if err != nil && len(secrets) != 0 && (containsCredential(err.Error(), secrets, 1) || containsCredential(errorprefix.ForPerson(err), secrets, 1)) { // error-text-audit: check both the logged and displayed text for echoed credentials.
+		// Discard the wrapper but keep the reason the caller stops the scan.
+		for _, sentinel := range []error{ErrSourceChanged, context.Canceled, context.DeadlineExceeded} {
+			if errors.Is(err, sentinel) {
+				return sentinel
+			}
+		}
 		return errorprefix.New("ingest: the computer returned a source credential in its error")
 	}
 	return err
 }
 
-func containsCredential(text string, secrets map[string]string) bool {
+func containsCredential(text string, secrets map[string]string, minimumCharacters int) bool {
 	for _, secret := range secrets {
-		if secret != "" && strings.Contains(text, secret) {
+		if utf8.RuneCountInString(secret) >= minimumCharacters && strings.Contains(text, secret) {
 			return true
 		}
 	}

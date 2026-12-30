@@ -39,6 +39,7 @@ name: invented-api
 description: an invented web API
 secrets:
   - {key: token, description: an API token, scope: person}
+  - {key: account, description: an account number, scope: person, optional: true}
 authenticationProfiles:
   api: {type: bearer, token: "{{secret:token}}"}
 containers:
@@ -59,30 +60,39 @@ records:
 		}
 	})
 
-	replies := make(chan string, 4)
-	replies <- "ok"
+	const longToken = "invented-token-value"
+	const shortAccount = "123"
+	replies := make(chan string, 5)
+	replies <- "short cursor"
+	replies <- "short error"
 	replies <- "error"
 	replies <- "cursor"
 	replies <- "malformed"
 	device := &fakeComputer{agent: worker, agentId: source.AgentID, answers: func(action string, arguments json.RawMessage) (bool, string) {
 		var request struct {
+			After   string            `json:"after"`
 			Secrets map[string]string `json:"secrets"`
 		}
-		if action != "scan" || json.Unmarshal(arguments, &request) != nil || len(request.Secrets) != 1 || request.Secrets["token"] != "the-token" {
-			t.Error("expected only the declared credential on the scan")
+		if action != "scan" || json.Unmarshal(arguments, &request) != nil || len(request.Secrets) != 2 || request.Secrets["token"] != longToken || request.Secrets["account"] != shortAccount {
+			t.Error("expected only the declared credentials on the scan")
 			return false, "invalid scan"
 		}
 		select {
 		case reply := <-replies:
 			switch reply {
-			case "ok":
-				return true, `{"entries":[]}`
+			case "short cursor":
+				return true, `{"next":"page-123.jsonl","entries":[]}`
+			case "short error":
+				if request.After != "page-123.jsonl" {
+					t.Error("expected the next page to continue from the short match")
+				}
+				return false, "failed to read " + request.Secrets["account"]
 			case "error":
 				return false, "failed to read " + request.Secrets["token"]
 			case "malformed":
-				return true, `{"entries":[{"modifiedAt":"the-token"}]}`
+				return true, `{"entries":[{"modifiedAt":"` + longToken + `"}]}`
 			case "cursor":
-				return true, `{"next":"cursor-the-token","entries":[]}`
+				return true, `{"next":"cursor-` + longToken + `","entries":[]}`
 			}
 		default:
 			t.Error("unexpected scan")
@@ -95,24 +105,30 @@ records:
 	if _, _, err := reader.ReadPage(t.Context(), run, source, cursor); err == nil || !strings.Contains(err.Error(), `knowledge secret set "items" token`) {
 		t.Fatal("missing token must explain how to set it")
 	}
-	sealed, err := worker.SealSecret("the-token")
+	sealed, err := worker.SealSecret(longToken)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sealedAccount, err := worker.SealSecret(shortAccount)
 	if err != nil {
 		t.Fatal(err)
 	}
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
-		for key, value := range map[string]string{"token": sealed, "undeclared": "invalid ciphertext"} {
+		for key, value := range map[string]string{"token": sealed, "account": sealedAccount, "undeclared": "invalid ciphertext"} {
 			if err := tx.PutAgentSourceSecret(source.AgentID, &models.AgentSourceSecret{SourceID: source.ID, Key: key, Value: value}); err != nil {
 				t.Fatal(err)
 			}
 		}
 	})
-	if _, _, err := reader.ReadPage(t.Context(), run, source, cursor); err != nil {
-		t.Fatal("could not send the declared credential")
+	next, _, err := reader.ReadPage(t.Context(), run, source, cursor)
+	if err != nil || next != "page-123.jsonl" {
+		t.Fatal("a short credential inside an ordinary cursor must allow the next page")
 	}
-	for range 3 {
+	cursor["after"] = next
+	for range 4 {
 		next, _, err := reader.ReadPage(t.Context(), run, source, cursor)
 		encoded, marshalErr := json.Marshal(cursor)
-		if err == nil || marshalErr != nil || next != "" || strings.Contains(err.Error(), "the-token") || strings.Contains(string(encoded), "the-token") {
+		if err == nil || marshalErr != nil || next != "" || strings.Contains(err.Error(), shortAccount) || strings.Contains(err.Error(), longToken) || strings.Contains(string(encoded), longToken) {
 			t.Fatal("a credential echoed in an error or continuation must not escape the scan")
 		}
 	}
