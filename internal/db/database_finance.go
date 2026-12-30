@@ -14,8 +14,8 @@ import (
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
-	"github.com/ziyan/teanode/internal/finance"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/models/finance"
 )
 
 // FinanceOperation is a person's finance accounts and finance
