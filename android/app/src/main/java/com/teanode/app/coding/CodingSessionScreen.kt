@@ -1197,7 +1197,8 @@ internal fun CodingComposer(
         }
     }
     val latestDraft by rememberUpdatedState(draft)
-    val canSend = !isDisabled && !isSending && (draft.trim().isNotEmpty() || pendingFiles.isNotEmpty())
+    val hasMessage = draft.isNotBlank() || pendingFiles.isNotEmpty()
+    val canSend = !isDisabled && !isSending && hasMessage
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { addresses ->
         onFilesAdded(addresses.mapNotNull { address -> readPendingFile(context, address, pendingFiles.size + addresses.indexOf(address)) })
     }
@@ -1291,8 +1292,10 @@ internal fun CodingComposer(
                     }
                 }
             }
-            FilledTonalIconButton(onClick = onSend, enabled = canSend) {
-                if (isSending) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) else Icon(Icons.AutoMirrored.Outlined.Send, contentDescription = stringResource(R.string.coding_send))
+            if (!isWorking || hasMessage) {
+                FilledTonalIconButton(onClick = onSend, enabled = canSend) {
+                    if (isSending) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) else Icon(Icons.AutoMirrored.Outlined.Send, contentDescription = stringResource(R.string.coding_send))
+                }
             }
         }
     }

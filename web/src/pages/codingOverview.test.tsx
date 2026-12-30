@@ -18,9 +18,17 @@ vi.mock('../api', async (importOriginal) => ({
 
 afterEach(cleanup)
 
-it('shows when the last exhausted window resets', () => {
-  const shortReset = new Date(0)
-  const weekReset = new Date(6 * 3_600_000)
+it.each([
+  ['week low', 25, 91, false, true, 'week'],
+  ['five hours low', 94, 40, false, true, 'short'],
+  ['both exhausted', 100, 100, true, false, 'week'],
+  ['used up until', 100, 100, true, true, 'until'],
+  ['nearly equal', 90.1, 90.2, false, false, 'week'],
+] as const)('shows the local recovery day and time for %s', (_, shortUsed, weekUsed, isUsedUp, hasUntil, expected) => {
+  const today = new Date()
+  const short = new Date(today.getFullYear(), today.getMonth(), today.getDate(), 18, 15)
+  const week = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 3, 12, 30)
+  const until = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 7, 9, 45)
   render(
     <TranslationProvider>
       <MemoryRouter>
@@ -35,11 +43,11 @@ it('shows when the last exhausted window resets', () => {
               computerNames: [],
               sessionCount: 0,
               isUsageLow: true,
-              isUsedUp: true,
-              usedUpUntil: weekReset.toISOString(),
+              isUsedUp,
+              usedUpUntil: hasUntil ? until.toISOString() : null,
               usageWindows: [
-                { windowMinutes: 300, usedPercent: 100, resetsAt: shortReset.toISOString(), hasReset: false },
-                { windowMinutes: 10080, usedPercent: 100, resetsAt: weekReset.toISOString(), hasReset: false },
+                { windowMinutes: 300, usedPercent: shortUsed, resetsAt: short.toISOString(), hasReset: false },
+                { windowMinutes: 10080, usedPercent: weekUsed, resetsAt: week.toISOString(), hasReset: false },
               ],
             },
           ]}
@@ -47,9 +55,12 @@ it('shows when the last exhausted window resets', () => {
       </MemoryRouter>
     </TranslationProvider>,
   )
-  expect(screen.getByTitle(/^back /).title).toBe(
-    'back ' + weekReset.toLocaleTimeString('en', { hour: 'numeric', minute: '2-digit' }),
-  )
+  const recovery = { short, week, until }[expected]
+  const day: Intl.DateTimeFormatOptions =
+    expected === 'short' ? {} : expected === 'week' ? { weekday: 'short' } : { month: 'short', day: 'numeric' }
+  const label = screen.getByTitle(/^back /)
+  expect(label.title).toBe('back ' + recovery.toLocaleTimeString('en', { ...day, hour: 'numeric', minute: '2-digit' }))
+  expect(label.textContent).toBe('back ' + recovery.toLocaleTimeString('en', { ...day, hour: 'numeric' }))
 })
 
 it('places two merges in the final half hour at their respective times', () => {
