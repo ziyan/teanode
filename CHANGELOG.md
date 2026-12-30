@@ -6,6 +6,19 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.263.0] - 2026-12-30
+
+### Added
+
+- The Coding page shows each project's progress, steps, open question and pull requests at a glance, with the accounts and computers above them. (#963)
+- A coding session can be stopped, and sent keys such as Esc, Tab and Ctrl+C, from the dashboard, the phone apps and `teanode computer herdr`. (#963)
+- The lead of a project can report its headline, steps, next step and a picture with `teanode team report`. (#963)
+
+### Fixed
+
+- Opening a project no longer waits for its pull requests to be read again. (#963)
+- iPhone: a tap in a row with several buttons or links no longer sets off more than one of them, in message links, knowledge reflections and dismissed feed cards. (#963)
+
 ## [0.262.4] - 2026-12-29
 
 ### Fixed
