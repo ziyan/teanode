@@ -2,12 +2,15 @@ package db
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
 
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/lib/pq"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
@@ -1217,7 +1220,7 @@ func (self *transaction) SearchAgentChunks(agentId string, sourceIds []string, d
 		  AND (? = '' OR "document_id" IN (SELECT "id" FROM "agent_document" WHERE "agent_id" = ? AND (? OR "source_id" = ANY(?)) AND "external_id" LIKE ?))
 		ORDER BY ts_rank("search", `+AnyWord+`) DESC, "id" ASC LIMIT ?`,
 		agentId, query, len(sourceIds) == 0, pq.Array(sourceIds), documentPrefix, agentId, len(sourceIds) == 0, pq.Array(sourceIds), LikePrefix(documentPrefix), query, limit)
-	return self.chunksFrom(statement)
+	return self.searchChunksWithTimeout(statement)
 }
 
 // LikePrefix is a LIKE pattern matching what starts with prefix, its own
@@ -1253,11 +1256,48 @@ func (self *transaction) SearchAgentChunksMostWords(agentId string, query string
 		arguments = append(arguments, alternative)
 	}
 	arguments = append(arguments, query, query, limit)
-	return self.chunksFrom(self.tx.Raw(`
+	return self.searchChunksWithTimeout(self.tx.Raw(`
 		SELECT * FROM "agent_chunk"
 		WHERE "agent_id" = ? AND "search" @@ (`+matches+`)
 		ORDER BY "search" @@ plainto_tsquery('simple', ?) DESC, ts_rank("search", `+AnyWord+`) DESC, "id" ASC LIMIT ?`,
 		arguments...))
+}
+
+const knowledgeSearchTimeoutMs int64 = 60000
+
+func (self *transaction) searchChunksWithTimeout(query *gorm.DB) ([]*models.AgentChunk, error) {
+	var previousMs int64
+	if err := self.tx.Raw(`SELECT setting::bigint FROM pg_settings WHERE name = 'statement_timeout'`).Scan(&previousMs).Error; err != nil {
+		return nil, err
+	}
+	changed := previousMs == 0 || previousMs > knowledgeSearchTimeoutMs
+	if changed {
+		if err := self.setStatementTimeout(knowledgeSearchTimeoutMs); err != nil {
+			return nil, err
+		}
+	}
+	chunks, err := self.chunksFrom(query)
+	if err != nil {
+		if self.ctx.Err() != nil {
+			return nil, self.ctx.Err()
+		}
+		var postgresError *pgconn.PgError
+		if errors.As(err, &postgresError) && postgresError.Code == "57014" && strings.Contains(postgresError.Message, "statement timeout") {
+			return nil, errorprefix.New("db: knowledge search took too long; use fewer words or narrow it to one source")
+		}
+		return nil, err
+	}
+	if changed {
+		if err := self.setStatementTimeout(previousMs); err != nil {
+			return nil, err
+		}
+	}
+	return chunks, nil
+}
+
+func (self *transaction) setStatementTimeout(milliseconds int64) error {
+	var configured string
+	return self.tx.Raw(`SELECT set_config('statement_timeout', ?, true)`, strconv.FormatInt(milliseconds, 10)+"ms").Scan(&configured).Error
 }
 
 // chunksWithoutVectorQuery and chunksWithoutVectorCountQuery ask for the
