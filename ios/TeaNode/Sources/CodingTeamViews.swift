@@ -412,7 +412,7 @@ struct CodingTeamSessionLink: View {
     private var nameLine: some View {
         Text(verbatim: session.sessionName)
             .font(.headline)
-            .lineLimit(isShort && !dynamicTypeSize.isAccessibilitySize ? 1 : 2)
+            .lineLimit(dynamicTypeSize.isAccessibilitySize ? 5 : isShort ? 1 : 2)
     }
 
     @ViewBuilder private var marks: some View {
@@ -498,7 +498,7 @@ struct CodingTeamSessionLink: View {
                 Text(MarkdownView.inline(session.openingText))
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
-                    .lineLimit(3)
+                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? 6 : 3)
             }
             if let fraction = session.progressFraction {
                 CodingProgressBar(fraction: fraction, words: session.progressText ?? "")
@@ -507,7 +507,7 @@ struct CodingTeamSessionLink: View {
                 Text(verbatim: CodingWords.next(assignment))
                     .font(.footnote)
                     .foregroundStyle(assignment.isFailed ? .orange : .primary)
-                    .lineLimit(assignment.isFailed ? nil : 2)
+                    .lineLimit(assignment.isFailed ? nil : dynamicTypeSize.isAccessibilitySize ? 6 : 2)
             }
             if !session.retiringAssignmentId.isEmpty {
                 Text("Retiring once done").font(.footnote).foregroundStyle(.secondary)
