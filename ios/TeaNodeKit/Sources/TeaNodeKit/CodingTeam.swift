@@ -237,12 +237,15 @@ public enum CodingQuestionRoute: Hashable, Sendable {
         }
     }
 
-    public func pagesToRemove(isCurrent: Bool, hasMoreQuestions: Bool, hasAskingSessions: Bool, laterQuestionCount: Int) -> Int {
-        guard isCurrent, !hasMoreQuestions else { return 0 }
+    public enum AfterAnswer: Sendable {
+        case stay, skipParent, close, returnToCoding
+    }
+
+    public func afterAnswer(isCurrent: Bool, hasMoreQuestions: Bool) -> AfterAnswer {
+        guard isCurrent else { return .stay }
         switch self {
-        case .project: return 1
-        case .notification: return 2
-        case .waiting: return hasAskingSessions || laterQuestionCount > 0 ? 1 : 2
+        case .project: return hasMoreQuestions ? .stay : .close
+        case .waiting, .notification: return hasMoreQuestions ? .skipParent : .returnToCoding
         }
     }
 }

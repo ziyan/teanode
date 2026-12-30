@@ -8,14 +8,15 @@ final class CodingTeamTests: XCTestCase {
         let project = CodingQuestionRoute.project("garden")
         let notification = CodingQuestionRoute.notification("garden")
         for route in [waiting, project, notification] {
-            XCTAssertEqual(route.pagesToRemove(isCurrent: false, hasMoreQuestions: false, hasAskingSessions: false, laterQuestionCount: 0), 0)
-            XCTAssertEqual(route.pagesToRemove(isCurrent: true, hasMoreQuestions: true, hasAskingSessions: false, laterQuestionCount: 0), 0)
+            XCTAssertEqual(route.afterAnswer(isCurrent: false, hasMoreQuestions: false), .stay)
+            XCTAssertEqual(route.afterAnswer(isCurrent: false, hasMoreQuestions: true), .stay)
         }
-        XCTAssertEqual(project.pagesToRemove(isCurrent: true, hasMoreQuestions: false, hasAskingSessions: false, laterQuestionCount: 0), 1)
-        XCTAssertEqual(notification.pagesToRemove(isCurrent: true, hasMoreQuestions: false, hasAskingSessions: true, laterQuestionCount: 2), 2)
-        XCTAssertEqual(waiting.pagesToRemove(isCurrent: true, hasMoreQuestions: false, hasAskingSessions: true, laterQuestionCount: 0), 1)
-        XCTAssertEqual(waiting.pagesToRemove(isCurrent: true, hasMoreQuestions: false, hasAskingSessions: false, laterQuestionCount: 1), 1)
-        XCTAssertEqual(waiting.pagesToRemove(isCurrent: true, hasMoreQuestions: false, hasAskingSessions: false, laterQuestionCount: 0), 2)
+        XCTAssertEqual(project.afterAnswer(isCurrent: true, hasMoreQuestions: true), .stay)
+        XCTAssertEqual(project.afterAnswer(isCurrent: true, hasMoreQuestions: false), .close)
+        for route in [waiting, notification] {
+            XCTAssertEqual(route.afterAnswer(isCurrent: true, hasMoreQuestions: true), .skipParent)
+            XCTAssertEqual(route.afterAnswer(isCurrent: true, hasMoreQuestions: false), .returnToCoding)
+        }
     }
 
     private func connection(answering body: String) throws -> (Connection, FakeServer) {
