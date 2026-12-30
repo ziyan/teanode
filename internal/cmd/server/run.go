@@ -254,7 +254,7 @@ func serveUntilStopped(ctx context.Context, command *cli.Command) (string, strin
 // openDatabase connects and migrates, before there is any configuration to
 // read, because the configuration is in there.
 func openDatabase(bootstrapped *bootstrap.Bootstrap) (db.Database, func(), error) {
-	database, closeDatabase, err := cmd.OpenBootstrapDatabase(bootstrapped)
+	database, closeDatabase, err := configstore.OpenBootstrapDatabase(bootstrapped)
 	if err != nil {
 		return nil, nil, err
 	}

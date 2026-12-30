@@ -39,11 +39,18 @@ type importDirection struct {
 // Remove an exception when its import moves to a caller or a shared package.
 var importDirectionExceptions = map[importDirection]string{}
 
+var databaseImportExceptions = map[string]string{
+	"cmd/server":  "the server program starts and administers its database",
+	"localserver": "the client console reads local settings for first-run sign-in, offline DKIM, and hook installation",
+}
+
+var databaseImportRoots = []string{"bootstrap", "configstore", "db"}
+
 func TestImportDirections(test *testing.T) {
 	if len(importDirectionExceptions) != remainingImportDirectionExceptionCount {
 		test.Fatalf("update the exception count only when removing an import; see %s", importRulesDocument)
 	}
-	importFindings, observedImportExceptions, err := inspectImportDirections(".")
+	importFindings, observedImportExceptions, observedDatabaseExceptions, err := inspectImportDirections(".")
 	if err != nil {
 		test.Fatal(err)
 	}
@@ -58,11 +65,19 @@ func TestImportDirections(test *testing.T) {
 			test.Errorf("remove unused exception internal/%s -> internal/%s; see %s", exceptionDirection.sourcePackage, exceptionDirection.targetPackage, importRulesDocument)
 		}
 	}
+	for sourcePackage, reason := range databaseImportExceptions {
+		if reason == "" {
+			test.Errorf("internal/%s needs a database import exception reason; see %s", sourcePackage, importRulesDocument)
+		}
+		if !observedDatabaseExceptions[sourcePackage] {
+			test.Errorf("remove unused database import exception for internal/%s; see %s", sourcePackage, importRulesDocument)
+		}
+	}
 }
 
 func TestImportDirectionsRejectForbiddenImport(test *testing.T) {
 	internalDirectory := test.TempDir()
-	for sourcePackageRoot := range allowedInternalImports {
+	for _, sourcePackageRoot := range importSourceRoots() {
 		if err := os.Mkdir(filepath.Join(internalDirectory, sourcePackageRoot), 0o700); err != nil {
 			test.Fatal(err)
 		}
@@ -71,7 +86,7 @@ func TestImportDirectionsRejectForbiddenImport(test *testing.T) {
 	if err := os.WriteFile(filepath.Join(modelsDirectory, "forbidden.go"), []byte("package models\nimport \""+internalImportPrefix+"agent\"\n"), 0o600); err != nil {
 		test.Fatal(err)
 	}
-	importFindings, _, err := inspectImportDirections(internalDirectory)
+	importFindings, _, _, err := inspectImportDirections(internalDirectory)
 	if err != nil {
 		test.Fatal(err)
 	}
@@ -80,11 +95,49 @@ func TestImportDirectionsRejectForbiddenImport(test *testing.T) {
 	}
 }
 
-func inspectImportDirections(internalDirectory string) ([]string, map[importDirection]bool, error) {
+func TestImportDirectionsRejectClientDatabaseImport(test *testing.T) {
+	internalDirectory := test.TempDir()
+	for _, sourcePackageRoot := range importSourceRoots() {
+		if err := os.Mkdir(filepath.Join(internalDirectory, sourcePackageRoot), 0o700); err != nil {
+			test.Fatal(err)
+		}
+	}
+	clientDirectory := filepath.Join(internalDirectory, "cmd")
+	if err := os.WriteFile(filepath.Join(clientDirectory, "forbidden.go"), []byte("package cmd\nimport \""+internalImportPrefix+"db\"\n"), 0o600); err != nil {
+		test.Fatal(err)
+	}
+	clientDirectory = filepath.Join(internalDirectory, "client")
+	if err := os.WriteFile(filepath.Join(clientDirectory, "forbidden.go"), []byte("package client\nimport \""+internalImportPrefix+"configstore\"\n"), 0o600); err != nil {
+		test.Fatal(err)
+	}
+	importFindings, _, _, err := inspectImportDirections(internalDirectory)
+	if err != nil {
+		test.Fatal(err)
+	}
+	joinedFindings := strings.Join(importFindings, "\n")
+	if len(importFindings) != 2 || !strings.Contains(joinedFindings, "internal/cmd may not import internal/db") ||
+		!strings.Contains(joinedFindings, "internal/client may not import internal/configstore") ||
+		!strings.Contains(joinedFindings, importRulesDocument) {
+		test.Fatalf("forbidden client import did not name its rule: %v", importFindings)
+	}
+}
+
+func importSourceRoots() []string {
+	roots := []string{"cmd", "client", "localserver"}
+	for sourcePackageRoot := range allowedInternalImports {
+		roots = append(roots, sourcePackageRoot)
+	}
+	slices.Sort(roots)
+	return roots
+}
+
+func inspectImportDirections(internalDirectory string) ([]string, map[importDirection]bool, map[string]bool, error) {
 	var importFindings []string
 	observedImportExceptions := make(map[importDirection]bool)
+	observedDatabaseExceptions := make(map[string]bool)
 	sourceFileSet := token.NewFileSet()
-	for sourcePackageRoot, allowedTargetRoots := range allowedInternalImports {
+	for _, sourcePackageRoot := range importSourceRoots() {
+		allowedTargetRoots, hasAllowList := allowedInternalImports[sourcePackageRoot]
 		err := filepath.WalkDir(filepath.Join(internalDirectory, sourcePackageRoot), func(filePath string, directoryEntry fs.DirEntry, walkError error) error {
 			if walkError != nil {
 				return walkError
@@ -117,7 +170,18 @@ func inspectImportDirections(internalDirectory string) ([]string, map[importDire
 				}
 				targetPackage := strings.TrimPrefix(importPath, internalImportPrefix)
 				targetPackageRoot, _, _ := strings.Cut(targetPackage, "/")
-				if sourcePackageRoot == targetPackageRoot || slices.Contains(allowedTargetRoots, targetPackageRoot) {
+				if sourcePackageRoot == targetPackageRoot {
+					continue
+				}
+				if (sourcePackageRoot == "cmd" || sourcePackageRoot == "client" || sourcePackageRoot == "localserver") && slices.Contains(databaseImportRoots, targetPackageRoot) {
+					if _, isException := databaseImportExceptions[sourcePackage]; isException {
+						observedDatabaseExceptions[sourcePackage] = true
+						continue
+					}
+					importFindings = append(importFindings, fmt.Sprintf("%s: internal/%s may not import internal/%s; see %s", sourceFileSet.Position(importSpec.Pos()), sourcePackage, targetPackage, importRulesDocument))
+					continue
+				}
+				if !hasAllowList || slices.Contains(allowedTargetRoots, targetPackageRoot) {
 					continue
 				}
 				importedDirection := importDirection{sourcePackage: sourcePackage, targetPackage: targetPackage}
@@ -130,9 +194,9 @@ func inspectImportDirections(internalDirectory string) ([]string, map[importDire
 			return nil
 		})
 		if err != nil {
-			return nil, nil, err
+			return nil, nil, nil, err
 		}
 	}
 	slices.Sort(importFindings)
-	return importFindings, observedImportExceptions, nil
+	return importFindings, observedImportExceptions, observedDatabaseExceptions, nil
 }
