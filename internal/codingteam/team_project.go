@@ -1,4 +1,4 @@
-package agent
+package codingteam
 
 import (
 	"context"
@@ -18,7 +18,7 @@ import (
 
 // ErrTeamRefused is wrapped by every refusal about the coding team that the
 // caller can do something about; its words say what.
-var ErrTeamRefused = errorprefix.New("agent: the coding team refuses this")
+var ErrTeamRefused = errorprefix.New("codingteam: the coding team refuses this")
 
 type teamRefused struct{ message string }
 
@@ -113,7 +113,7 @@ const (
 // since the person last looked. A screen that asks again by itself takes the
 // work as it was read last, isKeptWorkEnough, and gets the new one next time:
 // reading it takes seconds.
-func (self *Agent) CodingProjectPage(ctx context.Context, agentId, projectId string, since *time.Time, isKeptWorkEnough bool) (*CodingProjectPage, error) {
+func (self *Team) CodingProjectPage(ctx context.Context, agentId, projectId string, since *time.Time, isKeptWorkEnough bool) (*CodingProjectPage, error) {
 	view, err := self.viewTeam(ctx, agentId)
 	if err != nil {
 		return nil, err
@@ -141,7 +141,7 @@ func (self *Agent) CodingProjectPage(ctx context.Context, agentId, projectId str
 		workSince = activityStart
 	}
 	page.WorkItems, page.WorkFailures, page.IsWorkTruncated = self.projectWork(ctx, agentId, project, sessions, workSince, isKeptWorkEnough)
-	if err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) error {
+	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) error {
 		questions, err := tx.ListCodingQuestions(agentId, project.ID, models.CodingQuestionWaiting, 0)
 		if err != nil {
 			return err
@@ -216,7 +216,7 @@ func repositoriesOf(project *models.CodingProject, sessions []*TeamSession) []st
 
 // projectWork reads the work of a project's repositories, each on a computer
 // with a session in it, and says who works on what.
-func (self *Agent) projectWork(ctx context.Context, agentId string, project *models.CodingProject, sessions []*TeamSession, since time.Time, isKeptWorkEnough bool) ([]*TeamWorkItem, []string, bool) {
+func (self *Team) projectWork(ctx context.Context, agentId string, project *models.CodingProject, sessions []*TeamSession, since time.Time, isKeptWorkEnough bool) ([]*TeamWorkItem, []string, bool) {
 	repositories := repositoriesOf(project, sessions)
 	works := make([]*computer.RepositoryWork, len(repositories))
 	failures := make([]error, len(repositories))
@@ -252,7 +252,7 @@ func (self *Agent) projectWork(ctx context.Context, agentId string, project *mod
 	return items, said, isTruncated
 }
 
-func (self *Agent) keptRepositoryWork(key string) *keptTeamWork {
+func (self *Team) keptRepositoryWork(key string) *keptTeamWork {
 	self.teamMutex.Lock()
 	defer self.teamMutex.Unlock()
 	if self.teamWork == nil {
@@ -263,7 +263,7 @@ func (self *Agent) keptRepositoryWork(key string) *keptTeamWork {
 
 // repositoryWork asks the computers with a session in a repository for its
 // work, one after another until one that is signed in answers.
-func (self *Agent) repositoryWork(ctx context.Context, agentId, repositoryUrl string, changeNumber int, sessions []*TeamSession, since time.Time, isKeptWorkEnough bool) (*computer.RepositoryWork, error) {
+func (self *Team) repositoryWork(ctx context.Context, agentId, repositoryUrl string, changeNumber int, sessions []*TeamSession, since time.Time, isKeptWorkEnough bool) (*computer.RepositoryWork, error) {
 	key := agentId + "\x00" + repositoryUrl
 	if changeNumber > 0 {
 		key += fmt.Sprintf("\x00%d", changeNumber)
@@ -281,19 +281,19 @@ func (self *Agent) repositoryWork(ctx context.Context, agentId, repositoryUrl st
 			return kept.work, nil
 		}
 	}
-	var asked []*attachedComputer
-	all := self.herdrComputers(agentId)
+	var asked []*Computer
+	all := self.sessions.Computers(agentId)
 	for _, isInRepository := range []bool{true, false} {
 		for _, one := range all {
 			hasSession := slices.ContainsFunc(sessions, func(session *TeamSession) bool {
-				return session.ComputerName == one.name && strings.EqualFold(session.RepositoryURL, repositoryUrl)
+				return session.ComputerName == one.Name && strings.EqualFold(session.RepositoryURL, repositoryUrl)
 			})
 			if hasSession == isInRepository && one.HasFeature(computer.FeatureCodingTeam) {
 				asked = append(asked, one)
 			}
 		}
 	}
-	read := &keptTeamWork{err: errorprefix.New("agent: no computer that answers can read it"), since: since}
+	read := &keptTeamWork{err: errorprefix.New("codingteam: no computer that answers can read it"), since: since}
 	for _, one := range asked {
 		work, err := askHerdr[computer.RepositoryWork](ctx, one, "herdr_work", &computer.HerdrArguments{RepositoryURL: repositoryUrl, ChangeNumber: changeNumber, MergedSince: &since}, 50*time.Second)
 		if err == nil {
@@ -318,7 +318,7 @@ func (self *Agent) repositoryWork(ctx context.Context, agentId, repositoryUrl st
 }
 
 // readWorkAgain reads kept work once more behind the screen that is shown it.
-func (self *Agent) readWorkAgain(kept *keptTeamWork, read func(ctx context.Context)) {
+func (self *Team) readWorkAgain(kept *keptTeamWork, read func(ctx context.Context)) {
 	self.teamMutex.Lock()
 	defer self.teamMutex.Unlock()
 	if kept.isReadAgain {
@@ -340,7 +340,7 @@ func (self *Agent) readWorkAgain(kept *keptTeamWork, read func(ctx context.Conte
 
 // areChangesMerged says every change a session worked on is known to be
 // merged, from the work read last.
-func (self *Agent) areChangesMerged(agentId string, session *TeamSession) bool {
+func (self *Team) areChangesMerged(agentId string, session *TeamSession) bool {
 	self.teamMutex.Lock()
 	defer self.teamMutex.Unlock()
 	kept := self.teamWork[agentId+"\x00"+session.RepositoryURL]
@@ -459,11 +459,11 @@ func (self *CodingProjectChange) changesLead(project *models.CodingProject) bool
 // isPersonsTap says the person did it on a screen of their own, which letting
 // commands run without a question needs: a coding session holds the person's
 // command line token, and must not loosen its own checks with it.
-func (self *Agent) SaveCodingProject(ctx context.Context, agentId, projectId string, change *CodingProjectChange, isPersonsTap bool) (*models.CodingProject, error) {
+func (self *Team) SaveCodingProject(ctx context.Context, agentId, projectId string, change *CodingProjectChange, isPersonsTap bool) (*models.CodingProject, error) {
 	project := &models.CodingProject{AgentID: agentId, SessionMatches: []string{}, QuestionAsker: models.CodingQuestionAskerSession, QuestionsShownMost: 3,
 		CommonQuestions: slices.Clone(defaultCommonQuestions), CommandPromptPolicy: models.CodingCommandPromptAsk, IsAskingBeforeDelete: true, IsAskingBeforeSudoOrForcePush: true}
 	var projects []*models.CodingProject
-	if err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
+	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
 		projects, err = tx.ListCodingProjects(agentId)
 		return err
 	}); err != nil {
@@ -546,7 +546,7 @@ func (self *Agent) SaveCodingProject(ctx context.Context, agentId, projectId str
 		return nil
 	}
 	var saved *models.CodingProject
-	if err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
+	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
 		if projectId != "" {
 			saved, err = tx.UpdateCodingProject(agentId, projectId, modify)
 			return err
@@ -610,8 +610,8 @@ func projectKeyOf(name string, taken []*models.CodingProject) string {
 
 // DeleteCodingProject takes a project away with its questions. The sessions
 // stay as they are.
-func (self *Agent) DeleteCodingProject(ctx context.Context, agentId, projectId string) error {
-	return self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) error {
+func (self *Team) DeleteCodingProject(ctx context.Context, agentId, projectId string) error {
+	return self.database.TransactionContext(ctx, func(tx db.Transaction) error {
 		projects, err := tx.ListCodingProjects(agentId)
 		if err != nil {
 			return err
@@ -626,9 +626,9 @@ func (self *Agent) DeleteCodingProject(ctx context.Context, agentId, projectId s
 
 // OrderCodingProjects puts the projects in the order given; those left out
 // follow in the order they had.
-func (self *Agent) OrderCodingProjects(ctx context.Context, agentId string, projectIds []string) ([]*models.CodingProject, error) {
+func (self *Team) OrderCodingProjects(ctx context.Context, agentId string, projectIds []string) ([]*models.CodingProject, error) {
 	var ordered []*models.CodingProject
-	if err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) error {
+	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) error {
 		projects, err := tx.ListCodingProjects(agentId)
 		if err != nil {
 			return err
@@ -668,8 +668,8 @@ func (self *Agent) OrderCodingProjects(ctx context.Context, agentId string, proj
 }
 
 // MarkCodingProjectLooked notes that the person looked at a project now.
-func (self *Agent) MarkCodingProjectLooked(ctx context.Context, agentId, projectId string) error {
-	return self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) error {
+func (self *Team) MarkCodingProjectLooked(ctx context.Context, agentId, projectId string) error {
+	return self.database.TransactionContext(ctx, func(tx db.Transaction) error {
 		_, err := tx.UpdateCodingProject(agentId, projectId, func(project *models.CodingProject) error {
 			now := time.Now()
 			project.LastLookedAt = &now
@@ -681,20 +681,20 @@ func (self *Agent) MarkCodingProjectLooked(ctx context.Context, agentId, project
 
 // PublishCodingFacts replaces the figures a project shows with those its
 // sessions give: a label and a value each, whatever matters to that project.
-func (self *Agent) PublishCodingFacts(ctx context.Context, agentId, projectSaid string, factRows []models.FeedFactRow) (*models.CodingProject, error) {
+func (self *Team) PublishCodingFacts(ctx context.Context, agentId, projectSaid string, factRows []models.FeedFactRow) (*models.CodingProject, error) {
 	rows := []models.FeedFactRow{}
 	for _, row := range factRows {
 		row.FactLabel, row.FactValue = strings.TrimSpace(row.FactLabel), strings.TrimSpace(row.FactValue)
 		if row.FactLabel == "" || row.FactValue == "" {
 			return nil, teamRefusal("each figure needs a label and a value")
 		}
-		if len([]rune(row.FactLabel)) > feedLabelCharacters || len([]rune(row.FactValue)) > feedFactCharacters {
-			return nil, teamRefusal("a label is at most %d characters and a value at most %d", feedLabelCharacters, feedFactCharacters)
+		if len([]rune(row.FactLabel)) > FeedLabelCharacters || len([]rune(row.FactValue)) > FeedFactCharacters {
+			return nil, teamRefusal("a label is at most %d characters and a value at most %d", FeedLabelCharacters, FeedFactCharacters)
 		}
 		rows = append(rows, row)
 	}
 	var published *models.CodingProject
-	if err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) error {
+	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) error {
 		projects, err := tx.ListCodingProjects(agentId)
 		if err != nil {
 			return err
@@ -717,7 +717,7 @@ func (self *Agent) PublishCodingFacts(ctx context.Context, agentId, projectSaid 
 
 // AskCodingLead types a question or an instruction into a project's lead. A
 // lead at work reads it in its turn.
-func (self *Agent) AskCodingLead(ctx context.Context, agentId, projectId, text string) (*TeamSession, error) {
+func (self *Team) AskCodingLead(ctx context.Context, agentId, projectId, text string) (*TeamSession, error) {
 	view, err := self.viewTeam(ctx, agentId)
 	if err != nil {
 		return nil, err
@@ -733,7 +733,7 @@ func (self *Agent) AskCodingLead(ctx context.Context, agentId, projectId, text s
 	if lead == nil {
 		return nil, teamRefusal("the lead of %s is not running on %s now", project.ProjectName, project.LeadComputerName)
 	}
-	if _, err := self.SendHerdrSession(ctx, agentId, lead.ComputerName, lead.PaneID, typableText(text), nil); err != nil {
+	if _, err := self.sessions.Send(ctx, agentId, lead.ComputerName, &computer.HerdrArguments{PaneID: lead.PaneID, Text: typableText(text)}); err != nil {
 		return nil, teamRefusal("%s", errorprefix.ForPerson(err))
 	}
 	self.forgetTeamReports(agentId)

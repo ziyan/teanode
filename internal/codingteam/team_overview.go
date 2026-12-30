@@ -1,4 +1,4 @@
-package agent
+package codingteam
 
 import (
 	"context"
@@ -138,7 +138,7 @@ func (self *CodingProjectReport) check() (err error) {
 }
 
 // ReportCodingProject keeps what a lead says of its project.
-func (self *Agent) ReportCodingProject(ctx context.Context, agentId string, report *CodingProjectReport) (*models.CodingProject, error) {
+func (self *Team) ReportCodingProject(ctx context.Context, agentId string, report *CodingProjectReport) (*models.CodingProject, error) {
 	if err := report.check(); err != nil {
 		return nil, err
 	}
@@ -161,7 +161,7 @@ func (self *Agent) ReportCodingProject(ctx context.Context, agentId string, repo
 		projectSaid = view.projectOf[session].ID
 	}
 	var reported *models.CodingProject
-	if err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) error {
+	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) error {
 		projects, err := tx.ListCodingProjects(agentId)
 		if err != nil {
 			return err
@@ -224,7 +224,7 @@ func FinishCodingProjectPicture(tx db.Transaction, agentId, attachmentId string)
 }
 
 // sampleProjects notes how each project of the view stands, every few minutes.
-func (self *Agent) sampleProjects(ctx context.Context, agentId string, view *teamView, now time.Time) {
+func (self *Team) sampleProjects(ctx context.Context, agentId string, view *teamView, now time.Time) {
 	if now.Sub(self.lastProjectSamples[agentId]) < projectSampleEvery || !slices.ContainsFunc(view.computers, func(one *TeamComputer) bool { return one.IsAnswering && one.areSessionsKnown }) {
 		return
 	}
@@ -232,7 +232,7 @@ func (self *Agent) sampleProjects(ctx context.Context, agentId string, view *tea
 		self.lastProjectSamples = map[string]time.Time{}
 	}
 	self.lastProjectSamples[agentId] = now
-	if err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) error {
+	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) error {
 		for _, project := range view.projects {
 			sample := &models.CodingProjectSample{ProjectID: project.ID, SampledAt: now, ProgressFraction: view.progressOf(project)}
 			for _, session := range view.sessionsOf(project) {
@@ -320,7 +320,7 @@ func (self *teamView) pausedUntil(project *models.CodingProject) (bool, *time.Ti
 
 // changeCountsOf counts a project's changes from the work read last, nil while
 // none was.
-func (self *Agent) changeCountsOf(agentId string, project *models.CodingProject, sessions []*TeamSession, midnight time.Time) *TeamChangeCounts {
+func (self *Team) changeCountsOf(agentId string, project *models.CodingProject, sessions []*TeamSession, midnight time.Time) *TeamChangeCounts {
 	self.teamMutex.Lock()
 	defer self.teamMutex.Unlock()
 	var counts *TeamChangeCounts
@@ -358,7 +358,7 @@ func ownerOf(tx db.Transaction, agentId string) (*models.User, error) {
 
 // knownProjectWork is what was read last of a project's pull and merge requests,
 // without asking for them again.
-func (self *Agent) knownProjectWork(agentId string, project *models.CodingProject, sessions []*TeamSession, since time.Time) []*TeamWorkItem {
+func (self *Team) knownProjectWork(agentId string, project *models.CodingProject, sessions []*TeamSession, since time.Time) []*TeamWorkItem {
 	repositoryWorks := self.knownRepositoryWorks(agentId, repositoriesOf(project, sessions))
 	var items []*TeamWorkItem
 	for _, work := range repositoryWorks {
@@ -367,7 +367,7 @@ func (self *Agent) knownProjectWork(agentId string, project *models.CodingProjec
 	return items
 }
 
-func (self *Agent) knownRepositoryWorks(agentId string, repositoryUrls []string) []*computer.RepositoryWork {
+func (self *Team) knownRepositoryWorks(agentId string, repositoryUrls []string) []*computer.RepositoryWork {
 	self.teamMutex.Lock()
 	defer self.teamMutex.Unlock()
 	var repositoryWorks []*computer.RepositoryWork
@@ -394,7 +394,7 @@ func midnightOf(owner *models.User, now time.Time) time.Time {
 // refreshProjectWork reads the pull and merge requests of every project again
 // behind the page that is being looked at, when what is known of them is old:
 // asking for them takes longer than a page may.
-func (self *Agent) refreshProjectWork(agentId string, view *teamView) {
+func (self *Team) refreshProjectWork(agentId string, view *teamView) {
 	self.teamMutex.Lock()
 	defer self.teamMutex.Unlock()
 	if self.teamWorkRefreshedAt == nil {
@@ -418,7 +418,7 @@ func (self *Agent) refreshProjectWork(agentId string, view *teamView) {
 
 // noteComputerLoad adds what a computer just said of its processor to its
 // graph. The caller holds teamMutex.
-func (self *Agent) noteComputerLoad(key string, health *computer.ComputerHealth, now time.Time) {
+func (self *Team) noteComputerLoad(key string, health *computer.ComputerHealth, now time.Time) {
 	if health == nil || health.CPUUsedPercent == nil {
 		return
 	}
@@ -440,7 +440,7 @@ func (self *Agent) noteComputerLoad(key string, health *computer.ComputerHealth,
 }
 
 // computerSamplesOf is a computer's graph, empty when it was never looked at.
-func (self *Agent) computerSamplesOf(key string) []*ComputerSample {
+func (self *Team) computerSamplesOf(key string) []*ComputerSample {
 	self.teamMutex.Lock()
 	defer self.teamMutex.Unlock()
 	return append([]*ComputerSample{}, self.computerSamples[key]...)

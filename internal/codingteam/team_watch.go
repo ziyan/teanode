@@ -1,4 +1,4 @@
-package agent
+package codingteam
 
 import (
 	"context"
@@ -66,7 +66,7 @@ type CodingWatchAsk struct {
 
 // WatchCodingTeam keeps or takes away a watch, and answers with those the
 // session has then.
-func (self *Agent) WatchCodingTeam(ctx context.Context, agentId string, ask *CodingWatchAsk) ([]*models.CodingWatch, error) {
+func (self *Team) WatchCodingTeam(ctx context.Context, agentId string, ask *CodingWatchAsk) ([]*models.CodingWatch, error) {
 	view, err := self.viewTeam(ctx, agentId)
 	if err != nil {
 		return nil, err
@@ -108,7 +108,7 @@ func (self *Agent) WatchCodingTeam(ctx context.Context, agentId string, ask *Cod
 		}
 	}
 	var kept []*models.CodingWatch
-	if err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) error {
+	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) error {
 		all, err := tx.ListCodingWatches(agentId)
 		if err != nil {
 			return err
@@ -249,10 +249,10 @@ func changeNewsOf(changeUrl, state string) string {
 }
 
 // tellCodingWatchers looks once at what is watched and tells who watches it.
-func (self *Agent) tellCodingWatchers(ctx context.Context, now time.Time) {
+func (self *Team) tellCodingWatchers(ctx context.Context, now time.Time) {
 	var watches []*models.CodingWatch
 	var owners []db.CodingProjectOwner
-	if err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
+	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
 		if watches, err = tx.ListCodingWatches(""); err != nil {
 			return err
 		}
@@ -279,7 +279,7 @@ func (self *Agent) tellCodingWatchers(ctx context.Context, now time.Time) {
 		}
 	}
 	for _, agentId := range agentIds {
-		if len(self.herdrComputers(agentId)) == 0 {
+		if len(self.sessions.Computers(agentId)) == 0 {
 			continue
 		}
 		view, err := self.viewTeam(ctx, agentId)
@@ -320,7 +320,7 @@ type watchLook struct {
 	isOver     bool
 }
 
-func (self *Agent) tellWatchersOf(ctx context.Context, agentId string, view *teamView, watches []*models.CodingWatch, now time.Time) {
+func (self *Team) tellWatchersOf(ctx context.Context, agentId string, view *teamView, watches []*models.CodingWatch, now time.Time) {
 	var watchers []*TeamSession
 	looksOf := map[*TeamSession][]*watchLook{}
 	for _, watch := range watches {
@@ -394,8 +394,8 @@ func (self *Agent) tellWatchersOf(ctx context.Context, agentId string, view *tea
 }
 
 // keepWatchLook notes how things stood, or takes a watch away that is over.
-func (self *Agent) keepWatchLook(ctx context.Context, agentId string, look *watchLook, now time.Time) {
-	if err := self.settings.Database.TransactionContext(context.WithoutCancel(ctx), func(tx db.Transaction) error {
+func (self *Team) keepWatchLook(ctx context.Context, agentId string, look *watchLook, now time.Time) {
+	if err := self.database.TransactionContext(context.WithoutCancel(ctx), func(tx db.Transaction) error {
 		if look.watch.ID == "" {
 			if look.isOver {
 				return nil
@@ -419,7 +419,7 @@ func (self *Agent) keepWatchLook(ctx context.Context, agentId string, look *watc
 
 // lookAtWatch compares how things stand with the last look; nil when that
 // cannot be said now.
-func (self *Agent) lookAtWatch(ctx context.Context, agentId string, view *teamView, watcher *TeamSession, watch *models.CodingWatch, now time.Time) *watchLook {
+func (self *Team) lookAtWatch(ctx context.Context, agentId string, view *teamView, watcher *TeamSession, watch *models.CodingWatch, now time.Time) *watchLook {
 	look := &watchLook{watch: watch, seenStates: map[string]string{}}
 	switch watch.WatchKind {
 	case models.CodingWatchNote:
@@ -519,7 +519,7 @@ func (self *Agent) lookAtWatch(ctx context.Context, agentId string, view *teamVi
 }
 
 // lookAtSession notes how a session stands, and tells when it stopped since.
-func (self *Agent) lookAtSession(look *watchLook, session *TeamSession) {
+func (self *Team) lookAtSession(look *watchLook, session *TeamSession) {
 	key, state := watchKeyOf(session), watchStateOf(session)
 	look.seenStates[key] = state
 	seen, isSeen := look.watch.SeenStates[key]
@@ -552,7 +552,7 @@ func lookAtGoal(look *watchLook, session *TeamSession) {
 
 // lookAtGone tells that a session is gone once it has been for a while: herdr
 // loses a pane for a moment as it restarts.
-func (self *Agent) lookAtGone(look *watchLook, key, name string, now time.Time) {
+func (self *Team) lookAtGone(look *watchLook, key, name string, now time.Time) {
 	since, isGone := strings.CutPrefix(look.seenStates[key], watchStateGone+" ")
 	goneAt, err := time.Parse(time.RFC3339, since)
 	if !isGone || err != nil {

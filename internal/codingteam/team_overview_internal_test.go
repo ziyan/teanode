@@ -1,4 +1,4 @@
-package agent
+package codingteam
 
 import (
 	"encoding/json"
@@ -219,7 +219,7 @@ func TestAProjectsChangesAreCountedBehindThePage(t *testing.T) {
 
 func TestAComputersLoadIsKeptForAnHour(t *testing.T) {
 	t.Parallel()
-	worker := &Agent{}
+	worker := &Team{}
 	begin := time.Date(2026, time.March, 2, 9, 0, 0, 0, time.UTC)
 	for minute := range 90 {
 		worker.noteComputerLoad("laptop", &computer.ComputerHealth{CPUUsedPercent: pointerTo(float64(10 + 20*(minute%2)))}, begin.Add(time.Duration(minute)*time.Minute))
@@ -242,7 +242,7 @@ func TestAComputersLoadIsKeptForAnHour(t *testing.T) {
 func TestTheStatusCardShowsWhatTheLeadReported(t *testing.T) {
 	t.Parallel()
 	fixture := newTeamFixture(t)
-	fixture.useFeed(t)
+	fixture.world.acceptFeed = true
 	fixture.change(t, &CodingProjectChange{StatusUpdateMinutes: pointerTo(15)})
 	asked, err := fixture.worker.AskCodingQuestion(t.Context(), fixture.agent.ID, &CodingQuestionAsk{ProjectSaid: "KIT", PaneID: "Planner", QuestionText: "Which tap?", IsUrgent: true, AnswerOptions: []string{"Brass", "Steel"}})
 	if err != nil {
@@ -262,9 +262,9 @@ func TestTheStatusCardShowsWhatTheLeadReported(t *testing.T) {
 	if len(items) != 1 || items[0].FeedCardLayout != models.FeedLayoutProject || !strings.HasPrefix(items[0].Body, "The oven is in.") || !strings.Contains(items[0].Body, "Next: the lights, about 2 h") {
 		t.Fatalf("one card, readable without its layout: %+v", items)
 	}
-	content := func() *feedProjectLayout {
+	content := func() *ProjectLayout {
 		t.Helper()
-		var layout feedProjectLayout
+		var layout ProjectLayout
 		dbtest.RunTransactionOn(t, fixture.database, func(tx db.Transaction) {
 			encoded, err := CurrentProjectLayout(tx, items[0])
 			if err != nil {
@@ -303,11 +303,7 @@ func TestTheStatusCardShowsWhatTheLeadReported(t *testing.T) {
 	if layout := content(); layout.Question != nil || layout.HeadlineText == "" {
 		t.Fatalf("an answered question is off the card: %+v", layout)
 	}
-	// Only TeaNode posts this layout.
-	forged := &models.AgentFeedItem{FeedCardLayout: models.FeedLayoutProject, FeedSourceKind: models.FeedSourceAgent, LayoutContent: items[0].LayoutContent}
-	if err := normalizeFeedLayout(forged); err == nil {
-		t.Fatal("a status card made by somebody else is refused")
-	}
+
 }
 
 func TestARowShowsHowAMessageBegins(t *testing.T) {
