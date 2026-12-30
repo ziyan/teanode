@@ -61,16 +61,16 @@ func FindMailbox(views []*MailboxView, nameOrId string) (*MailboxView, error) {
 			return views[0], nil
 		}
 		if len(views) == 0 {
-			return nil, fmt.Errorf("the person has not given you any mailbox")
+			return nil, errorprefix.Errorf("mailbox: the person has not given you any mailbox")
 		}
-		return nil, fmt.Errorf("which mailbox? the person has %d: %s", len(views), MailboxNames(views))
+		return nil, errorprefix.Errorf("mailbox: which mailbox? the person has %d: %s", len(views), MailboxNames(views))
 	}
 	for _, view := range views {
 		if view.Mailbox.ID == nameOrId || strings.EqualFold(view.Mailbox.Name, nameOrId) {
 			return view, nil
 		}
 	}
-	return nil, fmt.Errorf("no granted mailbox is called %q; the person has %s", nameOrId, MailboxNames(views))
+	return nil, errorprefix.Errorf("mailbox: no granted mailbox is called %q; the person has %s", nameOrId, MailboxNames(views))
 }
 
 func MailboxNames(views []*MailboxView) string {
@@ -88,7 +88,7 @@ func MailboxNames(views []*MailboxView) string {
 func FindFolder(view *MailboxView, nameOrId string) (*models.MailboxFolder, error) {
 	nameOrId = strings.TrimSpace(nameOrId)
 	if nameOrId == "" {
-		return nil, fmt.Errorf("which folder?")
+		return nil, errorprefix.Errorf("mailbox: which folder?")
 	}
 	for _, folder := range view.Folders {
 		if folder.ID == nameOrId {
@@ -117,9 +117,9 @@ func FindFolder(view *MailboxView, nameOrId string) (*models.MailboxFolder, erro
 		return named[0], nil
 	}
 	if len(named) > 1 {
-		return nil, fmt.Errorf("mailbox %q has %d folders called %q: %s; say which by its path", view.Mailbox.Name, len(named), nameOrId, strings.Join(paths, ", "))
+		return nil, errorprefix.Errorf("mailbox: mailbox %q has %d folders called %q: %s; say which by its path", view.Mailbox.Name, len(named), nameOrId, strings.Join(paths, ", "))
 	}
-	return nil, fmt.Errorf("mailbox %q has no folder %q; it has %s", view.Mailbox.Name, nameOrId, FolderNames(view))
+	return nil, errorprefix.Errorf("mailbox: mailbox %q has no folder %q; it has %s", view.Mailbox.Name, nameOrId, FolderNames(view))
 }
 
 func FolderOfKind(view *MailboxView, kind models.MailboxFolderKind) *models.MailboxFolder {
@@ -234,12 +234,12 @@ func GetThreadOrByID(ctx context.Context, operations tools.Operations, itemId, t
 	}
 	if err := operations.Execute(ctx, DocumentGetThread, variables, &result); err != nil {
 		if strings.Contains(errorprefix.ForPerson(err), "not found") {
-			return nil, fmt.Errorf("there is no message %q; item ids change when a message is moved, so search again", name)
+			return nil, errorprefix.Errorf("mailbox: there is no message %q; item ids change when a message is moved, so search again", name)
 		}
 		return nil, err
 	}
 	if result.GetMailboxThread == nil {
-		return nil, fmt.Errorf("there is no message %q; item ids change when a message is moved, so search again", name)
+		return nil, errorprefix.Errorf("mailbox: there is no message %q; item ids change when a message is moved, so search again", name)
 	}
 	return result.GetMailboxThread, nil
 }
@@ -350,7 +350,7 @@ func MailboxOfItemOrThread(ctx context.Context, operations tools.Operations, vie
 			return view, thread, nil
 		}
 	}
-	return nil, thread, fmt.Errorf("the message is not in a mailbox the agent may reach")
+	return nil, thread, errorprefix.Errorf("mailbox: the message is not in a mailbox the agent may reach")
 }
 
 // MailboxProperty is the mailbox parameter every tool of the family takes.
@@ -385,7 +385,7 @@ type DraftView struct {
 func FindDraft(ctx context.Context, operations tools.Operations, view *MailboxView, name string) (*DraftView, error) {
 	name = strings.TrimSpace(name)
 	if name == "" {
-		return nil, fmt.Errorf("which draft? give draft_id")
+		return nil, errorprefix.Errorf("mailbox: which draft? give draft_id")
 	}
 	var byKey struct {
 		FindMailboxDraft *DraftView `json:"FindMailboxDraft"`
@@ -399,10 +399,10 @@ func FindDraft(ctx context.Context, operations tools.Operations, view *MailboxVi
 	}
 	if err := operations.Execute(ctx, `query ($itemId: String!) { GetMailboxDraft(itemId: $itemId) { mailboxId itemId key subject from to cc bcc } }`,
 		map[string]any{"itemId": name}, &byItem); err != nil {
-		return nil, fmt.Errorf("there is no draft %q; it may have been sent or thrown away", name)
+		return nil, errorprefix.Errorf("mailbox: there is no draft %q; it may have been sent or thrown away", name)
 	}
 	if byItem.GetMailboxDraft == nil || byItem.GetMailboxDraft.MailboxID != view.Mailbox.ID {
-		return nil, fmt.Errorf("there is no draft %q; it may have been sent or thrown away", name)
+		return nil, errorprefix.Errorf("mailbox: there is no draft %q; it may have been sent or thrown away", name)
 	}
 	return byItem.GetMailboxDraft, nil
 }

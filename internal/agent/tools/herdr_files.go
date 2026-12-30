@@ -2,13 +2,13 @@ package tools
 
 import (
 	"context"
-	"fmt"
 	"slices"
 
 	"github.com/ziyan/teanode/internal/computer"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/storage"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // ResolveHerdrArtifacts checks the ownership and metadata of hosted files
@@ -68,7 +68,7 @@ func ReadHerdrArtifact(ctx context.Context, database db.Database, store storage.
 		return nil, err
 	}
 	if !isOwnedHerdrArtifact(attachment, agentId) || store == nil {
-		return nil, fmt.Errorf("no such coding artifact")
+		return nil, errorprefix.Errorf("tools: no such coding artifact")
 	}
 	content, err := store.GetFile(ctx, attachment.ID)
 	if err != nil {

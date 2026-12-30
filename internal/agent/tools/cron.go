@@ -1,11 +1,12 @@
 package tools
 
 import (
-	"fmt"
 	"regexp"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // When a schedule comes round: a cron line of five fields in the person's
@@ -28,7 +29,7 @@ func parseCron(expression string) ([5]cronField, error) {
 	var fields [5]cronField
 	parts := strings.Fields(strings.TrimSpace(expression))
 	if len(parts) != 5 {
-		return fields, fmt.Errorf("a time is five fields: minute hour day month weekday")
+		return fields, errorprefix.Errorf("tools: a time is five fields: minute hour day month weekday")
 	}
 	bounds := [5][2]int{{0, 59}, {0, 23}, {1, 31}, {1, 12}, {0, 7}}
 	for index, part := range parts {
@@ -38,7 +39,7 @@ func parseCron(expression string) ([5]cronField, error) {
 			if slash := strings.Index(piece, "/"); slash >= 0 {
 				parsed, err := strconv.Atoi(piece[slash+1:])
 				if err != nil || parsed <= 0 {
-					return fields, fmt.Errorf("%q is not a step", piece)
+					return fields, errorprefix.Errorf("tools: %q is not a step", piece)
 				}
 				step = parsed
 				piece = piece[:slash]
@@ -53,20 +54,20 @@ func parseCron(expression string) ([5]cronField, error) {
 				ends := strings.SplitN(piece, "-", 2)
 				var err error
 				if low, err = strconv.Atoi(ends[0]); err != nil {
-					return fields, fmt.Errorf("%q is not a range", piece)
+					return fields, errorprefix.Errorf("tools: %q is not a range", piece)
 				}
 				if high, err = strconv.Atoi(ends[1]); err != nil {
-					return fields, fmt.Errorf("%q is not a range", piece)
+					return fields, errorprefix.Errorf("tools: %q is not a range", piece)
 				}
 			default:
 				value, err := strconv.Atoi(piece)
 				if err != nil {
-					return fields, fmt.Errorf("%q is not a number", piece)
+					return fields, errorprefix.Errorf("tools: %q is not a number", piece)
 				}
 				low, high = value, value
 			}
 			if low < bounds[index][0] || high > bounds[index][1] || low > high {
-				return fields, fmt.Errorf("%q is out of range", piece)
+				return fields, errorprefix.Errorf("tools: %q is out of range", piece)
 			}
 			for value := low; value <= high; value += step {
 				field.values[value] = true
@@ -94,7 +95,7 @@ func NextCron(expression string, after time.Time, location *time.Location) (time
 			return time.Time{}, err
 		}
 		if !at.After(after) {
-			return time.Time{}, fmt.Errorf("the moment has passed")
+			return time.Time{}, errorprefix.Errorf("tools: the moment has passed")
 		}
 		return at, nil
 	}
@@ -123,7 +124,7 @@ func NextCron(expression string, after time.Time, location *time.Location) (time
 		}
 		return candidate, nil
 	}
-	return time.Time{}, fmt.Errorf("the time never comes round")
+	return time.Time{}, errorprefix.Errorf("tools: the time never comes round")
 }
 
 // relativePattern is "@in 5m", "@in 2 hours", "@in 1 day": a moment said
@@ -158,10 +159,10 @@ func ResolveRelative(expression string, now time.Time, location *time.Location) 
 	} else if parsed, err := time.ParseDuration(strings.TrimSpace(strings.TrimPrefix(trimmed, "@in "))); err == nil {
 		distance = parsed
 	} else {
-		return "", fmt.Errorf("a distance from now is written @in 5m, @in 2h or @in 1 day")
+		return "", errorprefix.Errorf("tools: a distance from now is written @in 5m, @in 2h or @in 1 day")
 	}
 	if distance < time.Minute {
-		return "", fmt.Errorf("the soonest is @in 1m")
+		return "", errorprefix.Errorf("tools: the soonest is @in 1m")
 	}
 	return "@at " + now.Add(distance).In(location).Format("2006-01-02 15:04"), nil
 }
@@ -177,5 +178,5 @@ func ParseMoment(text string, location *time.Location) (time.Time, error) {
 			return at, nil
 		}
 	}
-	return time.Time{}, fmt.Errorf("a moment is written 2026-09-12 09:00")
+	return time.Time{}, errorprefix.Errorf("tools: a moment is written 2026-09-12 09:00")
 }
