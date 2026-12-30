@@ -163,17 +163,17 @@ server is deployed and looked at, since a move breaks what no test covers.
     `internal/agent/tools/conversation/conversation_test.go`. The next six test
     files replace ten waits with a message clock or events. The list is 117
     calls in 82 files, down from 151 calls in 86 files at the recount.
-- [ ] Milestone 2.
+- [x] Milestone 2.
   - [x] Both linter configurations hold only what has an effect, `make
     check-naming` first proves that each rule can fail, and the exceptions for
     linters that never ran are gone.
   - [x] Every goroutine has a panic guard (`recover`, 111), and the loops that
     run as long as the server guard each step.
-  - [ ] The other findings, a rule at a time. The initial 4,470 were: `errorprefix` 1,926,
+  - [x] The other findings, a rule at a time. The initial 4,470 were: `errorprefix` 1,926,
     `naming` 1,482, `deferunlock` 599, `abbreviation` 241, `recover` 111,
     `singleletter` 110, `receiver` 1.
   - [x] (2026-12-29) The `receiver` finding is gone: `tokenKindAndCount` names its
-    receiver `self`. The other rules remain for separate pull requests. The
+    receiver `self`. The other rules were handled in later pull requests. The
     generated GraphQL schema is unchanged, `make lint-ci` reports 0 issues,
     and all 6,282 declared Go tests remain in place. The merged tree's test
     runs report 0 failures.
@@ -196,9 +196,11 @@ server is deployed and looked at, since a move breaks what no test covers.
     [The remaining locking batch](https://github.com/ziyan/teanode/pull/978)
     cleared 264 findings in its trial. Two later `internal/agent` sites now
     release by defer in helpers, leaving work after the release outside the lock.
-  - [ ] The naming batches leave 262 unit findings and
-    `recordingPCMBytesPerMS`, which waits for the unit rule. The other two
-    names added after the inventory are corrected here.
+  - [x] The final unit-name batch cleared 268 naming findings, including
+    `recordingPCMBytesPerMS`, with Go-aware renames. The five findings added
+    after the inventory are also fixed. [The final batch](https://github.com/ziyan/teanode/pull/1054)
+    leaves zero gogolint findings; `make lint` passes, and the generated
+    GraphQL schema and all 75 tool definitions are unchanged.
 - [x] Milestone 3.
   - [x] `internal/imports_test.go` checks the allowed imports, rejects new
     exceptions and reports obsolete ones.
@@ -216,7 +218,7 @@ server is deployed and looked at, since a move breaks what no test covers.
   - [x] Step 4. Tool packages already call through `tools.Operations` or the
     `Execute`-only `client.Executor`. An import guard rejects concrete client
     construction and types; shared documents and result types stay in client.
-- [ ] Milestone 4.
+- [x] Milestone 4.
   - [x] Move requested and nightly journal writing, refresh, evening questions
     and location journals to `internal/journaljobs`.
   - [x] Move conversation filing and its sweep to `internal/memoryjobs`.
