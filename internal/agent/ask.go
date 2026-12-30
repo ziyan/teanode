@@ -1350,9 +1350,13 @@ func (self *AskRun) turn() error {
 	// The person's turn, kept before anything is asked.
 	var history []llm.ChatMessage
 	var savedTurn *models.AgentMessage
+	var budgetDeferral *Deferral
 	if err := self.agent.settings.Database.TransactionContext(ctx, func(tx db.Transaction) error {
-		if err := RequireBudget(tx, configuration, settings.Agent, settings.Owner, time.Now()); err != nil {
-			return err
+		isPersonTurn := !settings.Headless && !settings.isUnattended && !settings.isAnsweringChatMessage()
+		if !isPersonTurn {
+			if err := RequireBudget(tx, configuration, settings.Agent, settings.Owner, time.Now()); err != nil {
+				return err
+			}
 		}
 		if history, err = self.loadHistory(tx); err != nil {
 			return err
@@ -1366,6 +1370,14 @@ func (self *AskRun) turn() error {
 				return err
 			}
 			savedTurn = saved
+		}
+		if isPersonTurn {
+			if err := RequireBudget(tx, configuration, settings.Agent, settings.Owner, time.Now()); err != nil {
+				if !errors.As(err, &budgetDeferral) {
+					return err
+				}
+				return nil
+			}
 		}
 		if err := self.sayDepth(tx); err != nil {
 			return err
@@ -1383,6 +1395,9 @@ func (self *AskRun) turn() error {
 		return err
 	}); err != nil {
 		return err
+	}
+	if budgetDeferral != nil {
+		return budgetDeferral
 	}
 	// What the agent said last, for the reaction to be chosen against.
 	previousAnswer := ""
