@@ -6,6 +6,12 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.263.18] - 2026-12-30
+
+### Fixed
+
+- At accessibility text sizes on iPhone, resolved Feed cards and Mail rows could extend beyond the screen, and reactions could cover message text. (#1052)
+
 ## [0.263.17] - 2026-12-30
 
 ### Fixed
