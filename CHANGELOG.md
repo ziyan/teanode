@@ -6,6 +6,12 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.264.0] - 2026-12-30
+
+### Added
+
+- Phone apps show when a document search looked at only part of the matching passages. (#1062)
+
 ## [0.263.21] - 2026-12-30
 
 ### Changed
