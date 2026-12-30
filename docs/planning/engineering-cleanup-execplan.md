@@ -189,7 +189,9 @@ server is deployed and looked at, since a move breaks what no test covers.
     and provider rules through `internal/models/finance`. It now imports only
     models, utilities and its migrations within the project.
 - [ ] Milestone 4.
-- [ ] Milestone 5.
+- [x] Milestone 5. `TestProjectStructure` checks the Go package list in both
+  directions. The table in `CONTRIBUTING.md` names the check for each rule
+  and says which parts need review.
 
 ## Surprises & Discoveries
 
