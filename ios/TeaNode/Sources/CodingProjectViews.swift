@@ -11,7 +11,6 @@ struct CodingProjectScreen: View {
     @Binding var doneText: String?
     @Binding var problemText: String?
     @Environment(AppModel.self) private var app
-    @State private var sinceAt: String?
     @State private var askText = ""
     @State private var isAsking = false
     @State private var askedCount = 0
@@ -20,18 +19,46 @@ struct CodingProjectScreen: View {
     /// This many items of a kind are listed; the rest have a screen.
     private static let itemsShown = 5
 
-    private var teamProject: CodingTeamProject? { model.project(id: projectId) }
-    private var read: CodingProjectRead? { model.projectRead?.teamProject.id == projectId ? model.projectRead : nil }
+    private var read: CodingProjectRead? { model.projectReads[projectId] }
+    private var teamProject: CodingTeamProject? { model.project(id: projectId) ?? read?.teamProject }
 
     var body: some View {
         List {
             if let teamProject {
-                sinceSection(teamProject)
-                waitingSection(teamProject)
-                workSections
-                leadSection(teamProject)
-                assignmentsSection(teamProject)
-                sessionsSection(teamProject)
+                if read == nil {
+                    Section {
+                        CodingProjectOverview(teamProject: teamProject, isDetailed: true)
+                            .redacted(reason: .placeholder)
+                            .accessibilityIdentifier("coding-project-placeholder")
+                        ProgressView().frame(maxWidth: .infinity)
+                    }
+                } else {
+                    Section {
+                        CodingProjectOverview(teamProject: teamProject, isDetailed: true)
+                            .accessibilityIdentifier("coding-project-content")
+                    }
+                    if let activity = read?.activity {
+                        Section(activity.mergedAts.isEmpty ? "Sessions at work" : "Sessions at work, and what was merged") {
+                            CodingProjectActivityView(activity: activity)
+                        }
+                    }
+                    sinceSection(teamProject)
+                    waitingSection(teamProject)
+                    workSections
+                    leadSection(teamProject)
+                    assignmentsSection(teamProject)
+                    sessionsSection(teamProject)
+                }
+            } else {
+                Section {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Project status").font(.title3.weight(.bold))
+                        Text("Project progress").font(.subheadline)
+                    }
+                    .redacted(reason: .placeholder)
+                    .accessibilityIdentifier("coding-project-placeholder")
+                    ProgressView().frame(maxWidth: .infinity)
+                }
             }
         }
         .navigationTitle(Text(verbatim: teamProject?.project.projectName ?? ""))
@@ -48,6 +75,9 @@ struct CodingProjectScreen: View {
                     Menu {
                         Button("Assign work", systemImage: "person.crop.circle.badge.plus") { sheet = .assign(CodingAssignStart()) }
                         Button("Project settings", systemImage: "gearshape") { sheet = .project(teamProject.project) }
+                        if (read?.answeredPromptCount ?? 0) > 0 {
+                            NavigationLink("Permission prompts", value: CodingTeamRoute.prompts(projectId))
+                        }
                     } label: {
                         Label("Project actions", systemImage: "ellipsis.circle")
                     }
@@ -61,21 +91,30 @@ struct CodingProjectScreen: View {
         }
         .sensoryFeedback(.success, trigger: askedCount)
         .retiresCodingSession($retired, model: model, doneText: $doneText, problemText: $problemText)
-        // What a project's repositories hold is read with the team, each
-        // time a new one is.
-        .task(id: model.team?.observedAt) {
-            if model.team != nil { await readProject() }
+        .task {
+            model.beginProjectVisit(id: projectId)
+            var observedAt = model.team?.observedAt
+            await readProject()
+            while !Task.isCancelled {
+                let currentObservedAt = model.team?.observedAt
+                if currentObservedAt != observedAt {
+                    observedAt = currentObservedAt
+                    await readProject()
+                } else {
+                    try? await Task.sleep(for: .seconds(1))
+                }
+            }
         }
+        .onDisappear { model.endProjectVisit(id: projectId) }
     }
 
     /// Reads the project again. The first read says when the person looked
     /// before this visit; the later ones ask for the same moment.
     private func readProject() async {
         do {
-            let read = try await model.connection.codingProject(id: projectId, since: sinceAt)
-            model.projectRead = read
-            if sinceAt == nil {
-                sinceAt = read.sinceAt
+            let read = try await model.connection.codingProject(id: projectId, since: model.projectSinceAt(id: projectId), isKeptWorkEnough: true)
+            model.keepProjectVisitRead(read, for: projectId)
+            if model.shouldMarkProjectLooked(id: projectId) {
                 // Not being able to note it is nothing to tell the person of.
                 try? await model.connection.markCodingProjectLooked(id: projectId)
             }
@@ -116,13 +155,8 @@ struct CodingProjectScreen: View {
                     Text(verbatim: fact.factLabel)
                 }
             }
-            if let answeredPromptCount = read?.answeredPromptCount, answeredPromptCount > 0 {
-                NavigationLink(value: CodingTeamRoute.prompts(projectId)) {
-                    Text("\(answeredPromptCount) commands allowed by themselves")
-                }
-            }
         } header: {
-            if let sinceAt {
+            if let sinceAt = read?.sinceAt {
                 Text("Since you last looked, \(CodingWords.moment(sinceAt))")
             } else {
                 Text("Since you last looked")
@@ -318,7 +352,8 @@ struct CodingProjectScreen: View {
             if teamProject.sessions.isEmpty {
                 Text("No session belongs to it now.").foregroundStyle(.secondary)
             } else {
-                CodingSessionLinks(sessions: teamProject.sessions, model: model, retired: $retired, doneText: $doneText, problemText: $problemText)
+                CodingSessionLinks(sessions: teamProject.sessions, model: model, sheet: $sheet, retired: $retired,
+                    doneText: $doneText, problemText: $problemText)
                 NavigationLink(value: CodingTeamRoute.agents(projectId)) {
                     Text("Sessions and their agents")
                 }
@@ -409,7 +444,7 @@ struct CodingWorkScreen: View {
     let teamWorkState: String
     let model: CodingTeamModel
 
-    private var read: CodingProjectRead? { model.projectRead?.teamProject.id == projectId ? model.projectRead : nil }
+    private var read: CodingProjectRead? { model.projectReads[projectId] }
 
     var body: some View {
         List {
@@ -425,11 +460,11 @@ struct CodingWorkScreen: View {
     }
 }
 
-/// CodingSessionLinks are the sessions of a project, each opening itself. A
-/// goal that is over is cleared with a swipe or from the row's menu.
+/// CodingSessionLinks are the sessions of a project, each opening itself.
 struct CodingSessionLinks: View {
     let sessions: [CodingTeamSession]
     let model: CodingTeamModel
+    @Binding var sheet: CodingTeamSheet?
     /// The one to retire, asked about by the list these are in.
     @Binding var retired: CodingTeamSession?
     @Binding var doneText: String?
@@ -438,40 +473,12 @@ struct CodingSessionLinks: View {
 
     var body: some View {
         ForEach(sessions) { session in
-            CodingTeamSessionLink(session: session)
-                .swipeActions(edge: .trailing) {
-                    if session.isGoalToClear {
-                        Button("Clear goal", systemImage: "flag.slash") { Task { await clearGoal(session) } }
-                            .tint(.orange)
-                    }
-                    retireButton(session)
-                }
-                .contextMenu {
-                    retireButton(session)
-                    if !session.goalText.isEmpty {
-                        Button("Clear goal", systemImage: "flag.slash") { Task { await clearGoal(session) } }
-                    }
-                    ForEach(session.changes, id: \.changeUrl) { change in
-                        if let url = URL(string: change.changeUrl) {
-                            Link(destination: url) {
-                                Label {
-                                    Text(verbatim: change.changeLabel)
-                                } icon: {
-                                    Image(systemName: "arrow.triangle.pull")
-                                }
-                            }
-                        }
-                    }
-                }
-        }
-    }
-
-    @ViewBuilder
-    private func retireButton(_ session: CodingTeamSession) -> some View {
-        if !session.retiringAssignmentId.isEmpty {
-            Button("Keep open", systemImage: "arrow.uturn.backward") { Task { await keepOpen(session) } }
-        } else if !session.isLead {
-            Button("Retire", systemImage: "archivebox") { retired = session }
+            CodingTeamSessionLink(session: session,
+                onGiveWork: { sheet = .assign(CodingAssignStart(targetSessionId: session.id)) },
+                onHandoff: { sheet = .assign(CodingAssignStart(isHandoff: true, sourceSessionId: session.id)) },
+                onClearGoal: { Task { await clearGoal(session) } },
+                onRetire: { retired = session },
+                onKeepOpen: { Task { await keepOpen(session) } })
         }
     }
 
@@ -530,7 +537,7 @@ private struct CodingRetireAlert: ViewModifier {
 }
 
 extension View {
-    fileprivate func retiresCodingSession(
+    func retiresCodingSession(
         _ retired: Binding<CodingTeamSession?>, model: CodingTeamModel, doneText: Binding<String?>, problemText: Binding<String?>
     ) -> some View {
         modifier(CodingRetireAlert(retired: retired, model: model, doneText: doneText, problemText: problemText))
@@ -540,6 +547,7 @@ extension View {
 /// CodingOtherSessionsScreen is the sessions no project has.
 struct CodingOtherSessionsScreen: View {
     let model: CodingTeamModel
+    @Binding var sheet: CodingTeamSheet?
     @Binding var doneText: String?
     @Binding var problemText: String?
     @State private var retired: CodingTeamSession?
@@ -547,7 +555,8 @@ struct CodingOtherSessionsScreen: View {
     var body: some View {
         List {
             if let team = model.team {
-                CodingSessionLinks(sessions: team.otherSessions, model: model, retired: $retired, doneText: $doneText, problemText: $problemText)
+                CodingSessionLinks(sessions: team.otherSessions, model: model, sheet: $sheet, retired: $retired,
+                    doneText: $doneText, problemText: $problemText)
             }
         }
         .navigationTitle(model.team?.projects.isEmpty == true ? Text("Sessions") : Text("Everything else"))

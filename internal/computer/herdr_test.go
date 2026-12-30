@@ -1150,6 +1150,67 @@ func TestASessionIsOpenedInItsDirectoryAndClosedWhenIdle(t *testing.T) {
 	}
 }
 
+func TestASessionAtWorkIsInterruptedOnce(t *testing.T) {
+	home := t.TempDir()
+	fake := startFakeHerdr(t, home)
+	fake.agents = []map[string]any{{"pane_id": "w1:p1", "agent": "claude", "agent_status": "idle", "terminal_title_stripped": "Oven", "state_change_seq": 1, "agent_session": map[string]any{"value": "session-1"}}}
+	fake.screens["w1:p1"] = "Baking (12s, esc to interrupt)\n> "
+	events := filepath.Join(home, hookEventsPath)
+	if err := os.MkdirAll(filepath.Dir(events), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(events, fmt.Appendf(nil, `{"hookEventName":"PreToolUse","sessionId":"session-1","reportedAt":%d}`+"\n", time.Now().Unix()), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	herdr := NewHerdr(home)
+	fake.afterKeys = func(paneId string, _ []string) { fake.screens[paneId] = "Interrupted. What next?\n> " }
+	seen, err := herdr.session(t.Context(), "w1:p1")
+	if err != nil || seen.CurrentTurnID == "" {
+		t.Fatalf("missing turn: %+v, %v", seen, err)
+	}
+	stopped, err := RunHerdr(t.Context(), herdr, "herdr_interrupt", &HerdrArguments{PaneID: "w1:p1", ExpectedTurnID: seen.CurrentTurnID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if session := stopped.(*HerdrSession); session.HerdrSessionState != HerdrSessionStateIdle {
+		t.Errorf("it stopped, whatever the hook said before: %+v", session)
+	}
+	if _, err := RunHerdr(t.Context(), herdr, "herdr_interrupt", &HerdrArguments{PaneID: "w1:p1"}); err == nil {
+		t.Error("an idle session was interrupted")
+	}
+	fake.mutex.Lock()
+	defer fake.mutex.Unlock()
+	if !slices.Equal(fake.pressed, []string{"esc"}) {
+		t.Errorf("pressed %q", fake.pressed)
+	}
+}
+
+func TestKeysArePressedWhateverTheSessionDoes(t *testing.T) {
+	home := t.TempDir()
+	fake := startFakeHerdr(t, home)
+	fake.agents = []map[string]any{{"pane_id": "w1:p1", "agent": "claude", "agent_status": "idle", "terminal_title_stripped": "Oven"}}
+	fake.screens["w1:p1"] = "Pick a tray"
+	fake.afterKeys = func(paneId string, _ []string) { fake.screens[paneId] = "Tray two" }
+	herdr := NewHerdr(home)
+	pressed, err := RunHerdr(t.Context(), herdr, "herdr_press", &HerdrArguments{PaneID: "w1:p1", KeyNames: []string{"Down", " Shift-Tab", "Ctrl+C", "A", "-"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if screen := pressed.(*HerdrScreenResult); screen.ScreenText != "Tray two" {
+		t.Errorf("the screen after them: %q", screen.ScreenText)
+	}
+	for _, refused := range [][]string{nil, slices.Repeat([]string{"up"}, herdrMostKeys+1)} {
+		if _, err := RunHerdr(t.Context(), herdr, "herdr_press", &HerdrArguments{PaneID: "w1:p1", KeyNames: refused}); err == nil {
+			t.Errorf("%d keys were pressed", len(refused))
+		}
+	}
+	fake.mutex.Lock()
+	defer fake.mutex.Unlock()
+	if !slices.Equal(fake.pressed, []string{"down shift+tab ctrl+c A -"}) {
+		t.Errorf("pressed %q", fake.pressed)
+	}
+}
+
 func TestAPaneIsStartedOnceItsShellIsUpAndClosedWhenItNeverIs(t *testing.T) {
 	home := t.TempDir()
 	fake := startFakeHerdr(t, home)
@@ -1879,4 +1940,51 @@ func TestOpenPrefersFolderThenWorkspaceNameThenAnotherClone(t *testing.T) {
 	}()
 	check(agents[:1], "clone")
 	check(nil, "")
+}
+
+func TestInterruptRefusesTheNextTurn(t *testing.T) {
+	home := t.TempDir()
+	fake := startFakeHerdr(t, home)
+	fake.setAgent("w1:p1", "claude", "working", "session-1", "Baking (esc to interrupt)")
+	herdr := NewHerdr(home)
+	before, err := herdr.session(t.Context(), "w1:p1")
+	if err != nil || before.CurrentTurnID == "" {
+		t.Fatalf("missing turn: %+v, %v", before, err)
+	}
+	fake.setAgent("w1:p1", "claude", "idle", "session-1", "> ")
+	fake.setAgent("w1:p1", "claude", "working", "session-1", "Mixing (esc to interrupt)")
+	arguments := HerdrArguments{PaneID: before.PaneID, ExpectedTurnID: before.CurrentTurnID}
+	if _, err := RunHerdr(t.Context(), herdr, "herdr_interrupt", &arguments); err == nil {
+		t.Error("interrupted a later turn")
+	}
+	fake.mutex.Lock()
+	defer fake.mutex.Unlock()
+	if len(fake.pressed) != 0 {
+		t.Fatalf("pressed %q", fake.pressed)
+	}
+}
+
+func TestInterruptChecksTheCodexTurnInTheSamePane(t *testing.T) {
+	home := t.TempDir()
+	fake := startFakeHerdr(t, home)
+	fake.setAgent("w1:p1", CodingAgentKindCodex, "working", "0000-aaaa", "Working (esc to interrupt)")
+	first := `{"type":"event_msg","payload":{"type":"task_started","turn_id":"first"}}` + "\n"
+	writeCodexHistory(t, home, "0000-aaaa", first)
+	herdr := NewHerdr(home)
+	seen := listForTest(t, herdr)[0]
+	if seen.CurrentTurnID == "" {
+		t.Fatal("no turn to interrupt")
+	}
+	writeCodexHistory(t, home, "0000-aaaa", first+`{"type":"event_msg","payload":{"type":"task_complete","turn_id":"first"}}
+{"type":"event_msg","payload":{"type":"task_started","turn_id":"second"}}
+`)
+	if err := herdr.checkInterrupt(t.Context(), seen, seen.CurrentTurnID); err == nil {
+		t.Fatal("accepted another turn during the final check")
+	}
+	if _, err := RunHerdr(t.Context(), herdr, "herdr_interrupt", &HerdrArguments{PaneID: seen.PaneID, ExpectedTurnID: seen.CurrentTurnID}); err == nil {
+		t.Fatal("interrupted the next turn")
+	}
+	if pressed, _, _ := fake.recorded(); len(pressed) > 0 {
+		t.Fatalf("pressed %q", pressed)
+	}
 }

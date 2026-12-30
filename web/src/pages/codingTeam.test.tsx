@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 
@@ -7,11 +7,14 @@ import {
   CODING_TEAM_DOCUMENTS,
   SessionsTable,
   type CodingProject,
+  type CodingProjectRead,
   type CodingTeam,
   type TeamProject,
   type TeamSession,
+  type TeamWorkItem,
 } from '../components/codingTeam'
 import { OPEN_CODING_SESSION_DOCUMENT } from '../components/herdrSessions'
+import { forgetCodingProjectCache, rememberCodingProject } from '../components/codingProjectCache'
 import { ToastProvider } from '../components/toast'
 import { TranslationProvider } from '../i18n/i18n'
 import { CodingProjectPage } from './codingProject'
@@ -41,6 +44,7 @@ function sessionOf(fields: Partial<TeamSession>): TeamSession {
     codingGoalState: '',
     goalReason: '',
     lastAgentText: '',
+    lastAgentOpeningText: '',
     changes: [],
     runningCommandCount: 0,
     runningSubagentCount: 0,
@@ -73,6 +77,7 @@ const teamProject: TeamProject = {
     sessionOf({
       isLead: true,
       lastAgentText: 'Two beds are left.',
+      lastAgentOpeningText: 'Two beds are left.',
       progressFraction: 0.6,
       progressText: 'Raking the third bed',
     }),
@@ -133,6 +138,7 @@ const answered: { document: string; variables: Record<string, unknown> }[] = []
 let teamAnswered: CodingTeam
 
 beforeEach(() => {
+  forgetCodingProjectCache()
   answered.length = 0
   teamAnswered = team
   execute.mockReset()
@@ -175,7 +181,10 @@ beforeEach(() => {
     return { [operation]: answers[operation] } as never
   })
 })
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  vi.restoreAllMocks()
+})
 
 function open(path: string) {
   render(
@@ -207,24 +216,43 @@ it('answers a waiting question with one press and reads the team again', async (
 
 it('says which account runs out, with the plan as its tool names it', async () => {
   open('/coding')
-  expect(await screen.findByText('Claude Code max')).toBeTruthy()
-  expect(screen.getByText('6% left')).toBeTruthy()
-  fireEvent.click(screen.getByRole('button', { name: 'Claude Code max: Runs out soon. Hand off a session' }))
-  expect(await screen.findByRole('dialog')).toBeTruthy()
+  expect(await screen.findByText('Claude Code')).toBeTruthy()
+  expect(screen.getByRole('img', { name: 'Runs out soon. Hand off a session' })).toBeTruthy()
+  expect(screen.getByRole('link', { name: 'All accounts' }).getAttribute('href')).toBe('/coding/accounts')
+  expect(screen.getByRole('link', { name: 'All computers' }).getAttribute('href')).toBe('/coding/computers')
 })
 
 it('leads to the project, to each session, and to all sessions one by one', async () => {
   open('/coding')
-  const href = async (name: string) => (await screen.findByRole('link', { name })).getAttribute('href')
-  expect(await href('Garden')).toBe('/coding/projects/project-1')
-  expect(await href('Garden lead')).toContain('/coding/sessions?')
-  expect(await href('All sessions')).toBe('/coding/sessions')
+  expect(await screen.findByRole('button', { name: 'Garden' })).toBeTruthy()
+  expect(screen.getByRole('link', { name: /All sessions/ }).getAttribute('href')).toBe('/coding/sessions')
+})
+
+it('shows only working sessions in a project card and counts those left over', async () => {
+  teamAnswered = { ...team, projects: [{ ...teamProject, sessions: [
+    teamProject.sessions[0],
+    sessionOf({ paneId: 'idle-1', sessionName: 'Idle one', herdrSessionState: 'idle' }),
+    sessionOf({ paneId: 'working-1', sessionName: 'Working one' }),
+    sessionOf({ paneId: 'idle-2', sessionName: 'Idle two', herdrSessionState: 'idle' }),
+    sessionOf({ paneId: 'working-2', sessionName: 'Working two' }),
+    sessionOf({ paneId: 'working-3', sessionName: 'Working three' }),
+    sessionOf({ paneId: 'working-4', sessionName: 'Working four' }),
+  ] }] }
+  open('/coding')
+  const card = await screen.findByRole('region', { name: 'Garden' })
+  expect(within(card).getByRole('button', { name: /Working one/ })).toBeTruthy()
+  expect(within(card).getByRole('button', { name: /Working two/ })).toBeTruthy()
+  expect(within(card).getByRole('button', { name: /Working three/ })).toBeTruthy()
+  expect(within(card).queryByRole('button', { name: /Working four/ })).toBeNull()
+  expect(within(card).queryByRole('button', { name: /Idle one/ })).toBeNull()
+  expect(within(card).getByText('3 more sessions, 1 working')).toBeTruthy()
 })
 
 it('offers a first project where there is none', async () => {
   teamAnswered = { ...team, projects: [], otherSessions: teamProject.sessions }
   open('/coding')
-  expect(await screen.findByRole('button', { name: 'New project' })).toBeTruthy()
+  fireEvent.click(await screen.findByRole('button', { name: 'Page actions' }))
+  expect(screen.getByRole('menuitem', { name: 'New project' })).toBeTruthy()
   expect(screen.getByRole('link', { name: 'Garden lead' })).toBeTruthy()
 })
 
@@ -252,15 +280,82 @@ it('shows what is left and asks the lead', async () => {
   )
   expect(screen.getByText('checks failed')).toBeTruthy()
   // The first read asks for what is new since the last visit, which then ends.
-  expect(sent('GetCodingProject')[0]).toEqual({ project: 'project-1', since: null })
+  expect(sent('GetCodingProject')[0]).toEqual({ project: 'project-1', since: null, isKeptWorkEnough: true })
   await waitFor(() => expect(sent('MarkCodingProjectLooked')).toHaveLength(1))
   fireEvent.click(screen.getByRole('button', { name: "What's left?" }))
   await waitFor(() => expect(sent('AskCodingLead')).toEqual([{ project: 'project-1', text: "What's left?" }]))
   // Read again after asking, for the same visit.
   await waitFor(() =>
-    expect(sent('GetCodingProject')).toContainEqual({ project: 'project-1', since: '2026-05-04T08:00:00Z' }),
+    expect(sent('GetCodingProject')).toContainEqual({ project: 'project-1', since: '2026-05-04T08:00:00Z', isKeptWorkEnough: true }),
   )
   expect(sent('MarkCodingProjectLooked')).toHaveLength(1)
+})
+
+it('holds the project page until its first read, then opens immediately from a kept read', () => {
+  open('/coding/projects/first-visit')
+  expect(screen.getAllByRole('status', { name: 'loading…' }).length).toBeGreaterThan(0)
+  expect(screen.queryByText('Since you last looked')).toBeNull()
+  cleanup()
+
+  rememberCodingProject('kept-visit', {
+    teamProject, sinceAt: NOW, workItems: [], workFailures: [], isWorkTruncated: false,
+    metGoalSessionNames: [], answeredPromptCount: 0,
+  }, team)
+  open('/coding/projects/kept-visit')
+  expect(screen.getByText('Since you last looked')).toBeTruthy()
+})
+
+it('keeps an unread preview visible while read-ahead is due again', async () => {
+  const fetchedAt = Date.now()
+  rememberCodingProject('stale-preview', {
+    teamProject, sinceAt: NOW, workItems: [], workFailures: [], isWorkTruncated: false,
+    metGoalSessionNames: [], answeredPromptCount: 0,
+  }, team)
+  vi.spyOn(Date, 'now').mockReturnValue(fetchedAt + 61_000)
+  open('/coding/projects/stale-preview')
+  expect(screen.getByText('Since you last looked')).toBeTruthy()
+  expect(await screen.findByRole('link', { name: '#12' })).toBeTruthy()
+})
+
+it('waits for a fresh read after an unread preview is ten minutes old', () => {
+  const fetchedAt = Date.now()
+  rememberCodingProject('expired-preview', {
+    teamProject, sinceAt: NOW, workItems: [], workFailures: [], isWorkTruncated: false,
+    metGoalSessionNames: [], answeredPromptCount: 0,
+  }, team)
+  vi.spyOn(Date, 'now').mockReturnValue(fetchedAt + 10 * 60_000 + 1)
+  open('/coding/projects/expired-preview')
+  expect(screen.getAllByRole('status', { name: 'loading…' }).length).toBeGreaterThan(0)
+  expect(screen.queryByText('Since you last looked')).toBeNull()
+})
+
+it('keeps the merged list and its since moment on a return to the project', async () => {
+  const mergedItem: TeamWorkItem = {
+    teamWorkState: 'merged', itemLabel: '#33', itemTitle: 'Finish the gate',
+    itemUrl: 'https://git.example.com/garden/33', isChange: true, isDraft: false,
+    hasConflict: false, changeChecksState: '', sessionName: '', computerName: '',
+  }
+  const projectRead: CodingProjectRead = {
+    teamProject, sinceAt: NOW, workItems: [mergedItem], workFailures: [],
+    isWorkTruncated: false, metGoalSessionNames: [], answeredPromptCount: 0,
+  }
+  const openedAt = Date.now()
+  rememberCodingProject('return-visit', projectRead, team, true, NOW)
+  vi.spyOn(Date, 'now').mockReturnValue(openedAt + 9 * 60_000)
+  execute.mockImplementation(async (document, variables = {}) => {
+    answered.push({ document, variables })
+    if (document === CODING_TEAM_DOCUMENTS.GetCodingProject) return { GetCodingProject: {
+      ...projectRead, workItems: variables.since === NOW ? [mergedItem] : [],
+    } } as never
+    if (document === CODING_TEAM_DOCUMENTS.GetCodingTeam) return { GetCodingTeam: team } as never
+    return { MarkCodingProjectLooked: true } as never
+  })
+  open('/coding/projects/return-visit')
+  expect(screen.getByRole('link', { name: '#33' })).toBeTruthy()
+  await act(async () => { await Promise.resolve() })
+  expect(sent('GetCodingProject')[0]).toEqual({ project: 'return-visit', since: NOW, isKeptWorkEnough: true })
+  expect(screen.getByRole('link', { name: '#33' })).toBeTruthy()
+  expect(sent('MarkCodingProjectLooked')).toHaveLength(0)
 })
 
 it('draws a bar for a session that says how far it is, and none for one that does not', async () => {
@@ -330,7 +425,8 @@ it('retires a session once asked twice, and keeps it open on second thoughts', a
     </TranslationProvider>
   )
   const drawn = render(table(sessionOf({ sessionName: 'Hedges' })))
-  fireEvent.click(await drawn.findByRole('button', { name: 'Retire' }))
+  fireEvent.click(await drawn.findByRole('button', { name: 'Session actions' }))
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Retire' }))
   const dialog = await screen.findByRole('alertdialog')
   expect(sent('RetireCodingSession')).toEqual([])
   fireEvent.click(within(dialog).getByRole('button', { name: 'Retire' }))

@@ -73,8 +73,17 @@ func sendAgentFile(ctx context.Context, connection *Client, isForFeed bool, name
 	if upload == nil {
 		return nil, errors.New("the server answered no upload address")
 	}
+	if err := sendUpload(ctx, connection, upload, name, contentType, content); err != nil {
+		return nil, err
+	}
+	return upload, nil
+}
+
+// sendUpload sends the bytes of a file to the address the server answered for
+// it.
+func sendUpload(ctx context.Context, connection *Client, upload *AgentFileUpload, name, contentType string, content []byte) error {
 	if upload.MaxBytes > 0 && int64(len(content)) > upload.MaxBytes {
-		return nil, fmt.Errorf("%s is %d bytes, more than the %d a file sent to you may be", name, len(content), upload.MaxBytes)
+		return fmt.Errorf("%s is %d bytes, more than the %d a file sent to you may be", name, len(content), upload.MaxBytes)
 	}
 	// The path and the signature of the address the server made, sent to
 	// the server this command reaches: the address names the server as the
@@ -82,11 +91,11 @@ func sendAgentFile(ctx context.Context, connection *Client, isForFeed bool, name
 	// reaches it.
 	address, err := url.Parse(upload.UploadURL)
 	if err != nil {
-		return nil, fmt.Errorf("the server answered an upload address that cannot be read: %w", err)
+		return fmt.Errorf("the server answered an upload address that cannot be read: %w", err)
 	}
 	request, err := http.NewRequestWithContext(ctx, http.MethodPut, connection.url+address.RequestURI(), bytes.NewReader(content))
 	if err != nil {
-		return nil, err
+		return err
 	}
 	if contentType != "" {
 		request.Header.Set("Content-Type", contentType)
@@ -95,7 +104,7 @@ func sendAgentFile(ctx context.Context, connection *Client, isForFeed bool, name
 	uploadClient.Timeout = sendFileUploadTimeout
 	response, err := uploadClient.Do(request)
 	if err != nil {
-		return nil, &ConnectionError{URL: connection.url, Cause: err}
+		return &ConnectionError{URL: connection.url, Cause: err}
 	}
 	defer func() { _ = response.Body.Close() }()
 	if response.StatusCode != http.StatusOK {
@@ -103,9 +112,9 @@ func sendAgentFile(ctx context.Context, connection *Client, isForFeed bool, name
 			Error string `json:"error"`
 		}
 		if json.NewDecoder(response.Body).Decode(&answer) == nil && answer.Error != "" {
-			return nil, errors.New(answer.Error)
+			return errors.New(answer.Error)
 		}
-		return nil, fmt.Errorf("%s answered HTTP %d", connection.url, response.StatusCode)
+		return fmt.Errorf("%s answered HTTP %d", connection.url, response.StatusCode)
 	}
-	return upload, nil
+	return nil
 }

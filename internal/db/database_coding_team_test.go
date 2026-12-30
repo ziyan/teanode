@@ -186,3 +186,70 @@ func TestTheLastProgressOfASessionIsKept(t *testing.T) {
 		}
 	})
 }
+
+func TestHowAProjectStoodIsLookedBackAt(t *testing.T) {
+	t.Parallel()
+	database, closeDatabase := dbtest.AcquireDatabase(t)
+	defer closeDatabase()
+	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
+		agent := newCodingAgent(t, tx, "alice")
+		project, err := tx.CreateCodingProject(&models.CodingProject{AgentID: agent.ID, ProjectName: "Garden", ProjectKey: "GAR", QuestionAsker: models.CodingQuestionAskerLead,
+			CommandPromptPolicy: models.CodingCommandPromptAsk, HeadlineText: "The beds are dug.", ProjectSteps: []models.CodingProjectStep{{StepLabel: "Beds", StepState: models.CodingStepDone}}})
+		if err != nil || project.HeadlineText != "The beds are dug." || len(project.ProjectSteps) != 1 || project.ProjectSteps[0].StepState != models.CodingStepDone || project.ProgressFraction != nil {
+			t.Fatalf("what the lead reports is kept: %+v %v", project, err)
+		}
+		now := time.Now()
+		if sample, err := tx.GetCodingProjectSampleAt(project.ID, now); err != nil || sample != nil {
+			t.Fatalf("nothing noted yet: %+v %v", sample, err)
+		}
+		for _, each := range []struct {
+			before   time.Duration
+			fraction float64
+		}{{9 * 24 * time.Hour, 0.1}, {3 * time.Hour, 0.3}, {time.Hour, 0.5}} {
+			if err := tx.CreateCodingProjectSample(&models.CodingProjectSample{ProjectID: project.ID, SampledAt: now.Add(-each.before), WorkingSessionCount: 2, ProgressFraction: &each.fraction}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		for before, fraction := range map[time.Duration]float64{0: 0.5, 2 * time.Hour: 0.3, 5 * time.Hour: 0.3} {
+			sample, err := tx.GetCodingProjectSampleAt(project.ID, now.Add(-before))
+			if err != nil || sample == nil || sample.ProgressFraction == nil || *sample.ProgressFraction != fraction {
+				t.Fatalf("%s ago it was at %v: %+v %v", before, fraction, sample, err)
+			}
+		}
+		if samples, err := tx.ListCodingProjectSamples(project.ID, now.Add(-30*24*time.Hour)); err != nil || len(samples) != 2 || !samples[0].SampledAt.Before(samples[1].SampledAt) {
+			t.Fatalf("the oldest first, and none from last week: %+v %v", samples, err)
+		}
+	})
+}
+
+func TestAProjectsPictureIsKeptWhileItIsShown(t *testing.T) {
+	t.Parallel()
+	database, closeDatabase := dbtest.AcquireDatabase(t)
+	defer closeDatabase()
+	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
+		agent := newCodingAgent(t, tx, "alice")
+		project, err := tx.CreateCodingProject(&models.CodingProject{AgentID: agent.ID, ProjectName: "Garden", ProjectKey: "GAR", QuestionAsker: models.CodingQuestionAskerLead, CommandPromptPolicy: models.CodingCommandPromptAsk})
+		if err != nil {
+			t.Fatal(err)
+		}
+		picture, err := tx.CreateAgentAttachment(&models.AgentAttachment{AgentID: agent.ID, MessageID: models.AttachmentMessageUploadCodingProject, Name: "beds.png", ContentType: "image/png"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if isFinished, err := tx.FinishAgentAttachmentUpload(picture.ID, "image/png", 12); err != nil || !isFinished {
+			t.Fatalf("the bytes arrived: %t %v", isFinished, err)
+		}
+		if kept, err := tx.GetAgentAttachment(picture.ID); err != nil || kept.MessageID != models.AttachmentMessageCodingProject {
+			t.Fatalf("it is the picture of a project: %+v %v", kept, err)
+		}
+		for _, shownId := range []string{picture.ID, ""} {
+			if _, err := tx.UpdateCodingProject(agent.ID, project.ID, func(project *models.CodingProject) error { project.PictureAttachmentID = shownId; return nil }); err != nil {
+				t.Fatal(err)
+			}
+			orphans, err := tx.ListOrphanAgentAttachments(time.Now().Add(time.Hour))
+			if err != nil || (len(orphans) == 0) != (shownId != "") {
+				t.Fatalf("cleaned up only once it is not shown (%q): %+v %v", shownId, orphans, err)
+			}
+		}
+	})
+}

@@ -44,6 +44,8 @@ data class TeamAccount(
     val usageObservedAt: String? = null,
     val usageWindows: List<CodingUsageWindow> = emptyList(),
     val isUsageLow: Boolean = false,
+    val isUsedUp: Boolean = false,
+    val usedUpUntil: String? = null,
 ) {
     val accountName: String get() = listOf(codingAgentNameOf(codingAgentKind), planName).filter { part -> part.isNotEmpty() }.joinToString(" ")
 
@@ -76,6 +78,9 @@ data class ComputerHealth(
 )
 
 @Serializable
+data class ComputerSample(val sampledAt: String = "", val cpuUsedPercent: Double = 0.0)
+
+@Serializable
 data class TeamComputer(
     val computerName: String = "",
     val sessionCount: Int = 0,
@@ -83,6 +88,7 @@ data class TeamComputer(
     val isProgramTooOld: Boolean = false,
     val isAnswering: Boolean = true,
     val computerHealth: ComputerHealth? = null,
+    val computerSamples: List<ComputerSample> = emptyList(),
 )
 
 @Serializable
@@ -104,6 +110,7 @@ data class TeamSession(
     val codingGoalState: String = "",
     val goalReason: String = "",
     val lastAgentText: String = "",
+    val lastAgentOpeningText: String = "",
     val lastAgentTextAt: String? = null,
     val lastWrittenAt: String? = null,
     val changes: List<TeamChange> = emptyList(),
@@ -122,6 +129,7 @@ data class TeamSession(
     val question: HerdrQuestion? = null,
 ) {
     val sessionKey: String get() = "$computerName/$paneId"
+    val openingText: String get() = lastAgentOpeningText.ifEmpty { lastAgentText.trim().substringBefore("\n\n") }
     val codingAgentName: String get() = codingAgentNameOf(codingAgentKind)
 
     /** Its goal is over one way or the other and still set. */
@@ -146,6 +154,9 @@ data class TeamSession(
 data class TeamFactRow(val factLabel: String = "", val factValue: String = "")
 
 @Serializable
+data class CodingProjectStep(val stepLabel: String = "", val stepState: String = "not_started")
+
+@Serializable
 data class CodingProject(
     val id: String = "",
     val projectName: String = "",
@@ -166,6 +177,12 @@ data class CodingProject(
     val factRows: List<TeamFactRow> = emptyList(),
     val factsPublishedAt: String? = null,
     val lastLookedAt: String? = null,
+    val progressFraction: Float? = null,
+    val headlineText: String = "",
+    val projectSteps: List<CodingProjectStep> = emptyList(),
+    val nextText: String = "",
+    val pictureAttachmentId: String = "",
+    val reportedAt: String? = null,
 ) {
     val leadKey: String get() = if (leadPaneId.isEmpty()) "" else "$leadComputerName/$leadPaneId"
 }
@@ -185,7 +202,7 @@ data class CodingProjectQuestion(
 ) {
     /** The answers offered as buttons: the options, or else the suggestion alone. */
     val answerButtons: List<String>
-        get() = answerOptions.ifEmpty { listOf(suggestedAnswer).filter { answer -> answer.isNotEmpty() } }
+        get() = (listOf(suggestedAnswer).filter { answer -> answer.isNotEmpty() } + answerOptions).distinct()
 }
 
 @Serializable
@@ -198,6 +215,9 @@ data class TeamQuestion(
 }
 
 @Serializable
+data class TeamChangeCounts(val mergedTodayCount: Int = 0, val openCount: Int = 0, val failingCount: Int = 0)
+
+@Serializable
 data class TeamProject(
     val project: CodingProject = CodingProject(),
     val sessions: List<TeamSession> = emptyList(),
@@ -207,6 +227,13 @@ data class TeamProject(
     val attentionCount: Int = 0,
     val shownQuestions: List<TeamQuestion> = emptyList(),
     val laterQuestionCount: Int = 0,
+    val progressFraction: Float? = null,
+    val progressChange: Float? = null,
+    val changeSinceAt: String? = null,
+    val isPaused: Boolean = false,
+    val pausedUntil: String? = null,
+    val changeCounts: TeamChangeCounts? = null,
+    val pictureUrl: String = "",
 ) {
     val id: String get() = project.id
     val screenQuestionSessions: List<TeamSession> get() = sessions.filter { session -> session.question != null }
@@ -305,6 +332,14 @@ data class TeamWorkItem(
 )
 
 @Serializable
+data class CodingProjectActivity(
+    val activityStartsAt: String = "",
+    val activityStepMinutes: Int = 30,
+    val workingSessionCounts: List<Double?> = emptyList(),
+    val mergedAts: List<String> = emptyList(),
+)
+
+@Serializable
 data class CodingProjectRead(
     val teamProject: TeamProject = TeamProject(),
     val sinceAt: String = "",
@@ -313,6 +348,7 @@ data class CodingProjectRead(
     val isWorkTruncated: Boolean = false,
     val metGoalSessionNames: List<String> = emptyList(),
     val answeredPromptCount: Int = 0,
+    val activity: CodingProjectActivity? = null,
 ) {
     val mergedItems: List<TeamWorkItem> get() = workItems.filter { item -> item.teamWorkState == "merged" }
     fun items(teamWorkState: String): List<TeamWorkItem> = workItems.filter { item -> item.teamWorkState == teamWorkState }
@@ -460,35 +496,38 @@ object CodingTeamDocuments {
     const val GET_CODING_TEAM =
         "query { GetCodingTeam { observedAt waitingQuestionCount\n" +
             "    accounts { accountKey codingAgentKind accountEmail organizationName planName computerNames sessionCount usageObservedAt\n" +
-            "      usageWindows { windowMinutes usedPercent resetsAt hasReset } isUsageLow }\n" +
+            "      usageWindows { windowMinutes usedPercent resetsAt hasReset } isUsageLow isUsedUp usedUpUntil }\n" +
             "    computers { computerName sessionCount workingSessionCount isProgramTooOld isAnswering computerHealth { loadAverage coreCount\n" +
-            "      cpuUsedPercent memoryUsedBytes memoryTotalBytes temperatureCelsius disks { mountPath freeBytes totalBytes } } }\n" +
+            "      cpuUsedPercent memoryUsedBytes memoryTotalBytes temperatureCelsius disks { mountPath freeBytes totalBytes } } computerSamples { sampledAt cpuUsedPercent } }\n" +
             "    projects { project { id projectName projectKey sessionMatches leadComputerName leadPaneId isLeadKeptRunning questionAsker\n" +
             "  questionsShownMost commonQuestions statusUpdateMinutes commandPromptPolicy isAskingBeforeDelete isAskingBeforeSudoOrForcePush\n" +
-            "  factRows { factLabel factValue } factsPublishedAt lastLookedAt } sessions { computerName paneId paneName codingAgentKind herdrSessionState workingDirectory repositoryUrl accountKey\n" +
-            "  sessionName isLead goalText codingGoalState goalReason lastAgentText lastAgentTextAt lastWrittenAt changes { changeLabel changeUrl }\n" +
+            "  factRows { factLabel factValue } factsPublishedAt lastLookedAt progressFraction headlineText projectSteps { stepLabel stepState } nextText pictureAttachmentId reportedAt }\n" +
+            "  progressFraction progressChange changeSinceAt isPaused pausedUntil changeCounts { mergedTodayCount openCount failingCount } pictureUrl sessions { computerName paneId paneName codingAgentKind herdrSessionState workingDirectory repositoryUrl accountKey\n" +
+            "  sessionName isLead goalText codingGoalState goalReason lastAgentText lastAgentOpeningText lastAgentTextAt lastWrittenAt changes { changeLabel changeUrl }\n" +
             "  runningCommandCount oldestCommandAt runningSubagentCount teamAttention progressFraction progressText progressReportedAt retiringAssignmentId\n" +
             "  question { questionFingerprint herdrQuestionKind questionText isMultipleChoice isFromTranscript\n" +
             "    options { optionNumber optionLabel optionDescription herdrOptionKind } } } projectFolders { computerName workingDirectory sessionCount } isLeadMissing workingSessionCount\n" +
             "  attentionCount shownQuestions { questionLabel projectName question { id questionText questionDetail suggestedAnswer answerOptions isUrgent\n" +
             "  askerName askerComputerName createdAt } } laterQuestionCount } otherSessions { computerName paneId paneName codingAgentKind herdrSessionState workingDirectory repositoryUrl accountKey\n" +
-            "  sessionName isLead goalText codingGoalState goalReason lastAgentText lastAgentTextAt lastWrittenAt changes { changeLabel changeUrl }\n" +
+            "  sessionName isLead goalText codingGoalState goalReason lastAgentText lastAgentOpeningText lastAgentTextAt lastWrittenAt changes { changeLabel changeUrl }\n" +
             "  runningCommandCount oldestCommandAt runningSubagentCount teamAttention progressFraction progressText progressReportedAt retiringAssignmentId\n" +
             "  question { questionFingerprint herdrQuestionKind questionText isMultipleChoice isFromTranscript\n" +
             "    options { optionNumber optionLabel optionDescription herdrOptionKind } } } suggestedProjects { projectName repositoryMatch sessionCount } assignments { id computerName paneId paneName taskName goalText instructionText sourcePaneName assignmentStatus\n" +
             "  failureText createdAt } } }"
     const val GET_CODING_PROJECT =
-        "query (\$project: String!, \$since: DateTime) { GetCodingProject(project: \$project, since: \$since) {\n" +
+        "query (\$project: String!, \$since: DateTime, \$isKeptWorkEnough: Boolean) { GetCodingProject(project: \$project, since: \$since, isKeptWorkEnough: \$isKeptWorkEnough) {\n" +
             "    teamProject { project { id projectName projectKey sessionMatches leadComputerName leadPaneId isLeadKeptRunning questionAsker\n" +
             "  questionsShownMost commonQuestions statusUpdateMinutes commandPromptPolicy isAskingBeforeDelete isAskingBeforeSudoOrForcePush\n" +
-            "  factRows { factLabel factValue } factsPublishedAt lastLookedAt } sessions { computerName paneId paneName codingAgentKind herdrSessionState workingDirectory repositoryUrl accountKey\n" +
-            "  sessionName isLead goalText codingGoalState goalReason lastAgentText lastAgentTextAt lastWrittenAt changes { changeLabel changeUrl }\n" +
+            "  factRows { factLabel factValue } factsPublishedAt lastLookedAt progressFraction headlineText projectSteps { stepLabel stepState } nextText pictureAttachmentId reportedAt }\n" +
+            "  progressFraction progressChange changeSinceAt isPaused pausedUntil changeCounts { mergedTodayCount openCount failingCount } pictureUrl sessions { computerName paneId paneName codingAgentKind herdrSessionState workingDirectory repositoryUrl accountKey\n" +
+            "  sessionName isLead goalText codingGoalState goalReason lastAgentText lastAgentOpeningText lastAgentTextAt lastWrittenAt changes { changeLabel changeUrl }\n" +
             "  runningCommandCount oldestCommandAt runningSubagentCount teamAttention progressFraction progressText progressReportedAt retiringAssignmentId\n" +
             "  question { questionFingerprint herdrQuestionKind questionText isMultipleChoice isFromTranscript\n" +
             "    options { optionNumber optionLabel optionDescription herdrOptionKind } } } projectFolders { computerName workingDirectory sessionCount } isLeadMissing workingSessionCount\n" +
             "  attentionCount shownQuestions { questionLabel projectName question { id questionText questionDetail suggestedAnswer answerOptions isUrgent\n" +
             "  askerName askerComputerName createdAt } } laterQuestionCount } sinceAt workItems { teamWorkState itemLabel itemTitle itemUrl isChange isDraft hasConflict\n" +
-            "      changeChecksState sessionName computerName } workFailures isWorkTruncated metGoalSessionNames answeredPromptCount } }"
+            "      changeChecksState sessionName computerName } workFailures isWorkTruncated metGoalSessionNames answeredPromptCount\n" +
+            "      activity { activityStartsAt activityStepMinutes workingSessionCounts mergedAts } } }"
     const val LIST_CODING_PROMPTS =
         "query (\$project: String!, \$limit: Int, \$offset: Int) {\n" +
             "    ListCodingPrompts(project: \$project, limit: \$limit, offset: \$offset) { totalCount\n" +
@@ -550,16 +589,40 @@ private suspend fun <Answer> Connection.teamField(document: String, field: Strin
 
 private fun variablesOf(vararg pairs: Pair<String, String>): Map<String, JsonElement> = pairs.associate { (name, value) -> name to JsonPrimitive(value) }
 
-suspend fun Connection.codingTeam(): CodingTeam = teamField(CodingTeamDocuments.GET_CODING_TEAM, "GetCodingTeam", serializer())
+private fun legacyCodingDocument(document: String): String = document
+    .replace(", \$isKeptWorkEnough: Boolean", "")
+    .replace(", isKeptWorkEnough: \$isKeptWorkEnough", "")
+    .replace(" isUsedUp usedUpUntil", "")
+    .replace(" computerSamples { sampledAt cpuUsedPercent }", "")
+    .replace(" progressFraction headlineText projectSteps { stepLabel stepState } nextText pictureAttachmentId reportedAt", "")
+    .replace(" progressFraction progressChange changeSinceAt isPaused pausedUntil changeCounts { mergedTodayCount openCount failingCount } pictureUrl", "")
+    .replace(" lastAgentOpeningText", "")
+    .replace(" activity { activityStartsAt activityStepMinutes workingSessionCounts mergedAts }", "")
+
+private fun Throwable.isMissingCodingField(): Boolean = this is TeaNodeError.Refused &&
+    (reason.contains("field", ignoreCase = true) || reason.contains("argument", ignoreCase = true))
+
+suspend fun Connection.codingTeam(): CodingTeam = try {
+    teamField(CodingTeamDocuments.GET_CODING_TEAM, "GetCodingTeam", serializer())
+} catch (error: Throwable) {
+    if (!error.isMissingCodingField()) throw error
+    teamField(legacyCodingDocument(CodingTeamDocuments.GET_CODING_TEAM), "GetCodingTeam", serializer())
+}
 
 /** One project whole. [since] is null on the first read of a visit, then that answer's sinceAt. */
-suspend fun Connection.codingProject(projectId: String, since: String?): CodingProjectRead = teamField(
-    CodingTeamDocuments.GET_CODING_PROJECT, "GetCodingProject", serializer(),
-    buildMap {
+suspend fun Connection.codingProject(projectId: String, since: String?, isKeptWorkEnough: Boolean = false): CodingProjectRead {
+    val variables = buildMap<String, JsonElement> {
         put("project", JsonPrimitive(projectId))
         since?.let { moment -> put("since", JsonPrimitive(moment)) }
-    },
-)
+        if (isKeptWorkEnough) put("isKeptWorkEnough", JsonPrimitive(true))
+    }
+    return try {
+        teamField(CodingTeamDocuments.GET_CODING_PROJECT, "GetCodingProject", serializer(), variables)
+    } catch (error: Throwable) {
+        if (!error.isMissingCodingField()) throw error
+        teamField(legacyCodingDocument(CodingTeamDocuments.GET_CODING_PROJECT), "GetCodingProject", serializer(), variables - "isKeptWorkEnough")
+    }
+}
 
 suspend fun Connection.markCodingProjectLooked(projectId: String) {
     execute<JsonObject>(CodingTeamDocuments.MARK_CODING_PROJECT_LOOKED, variablesOf("project" to projectId))

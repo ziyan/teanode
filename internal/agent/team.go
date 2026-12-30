@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/ziyan/teanode/internal/api"
 	"github.com/ziyan/teanode/internal/computer"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
@@ -97,6 +98,10 @@ type TeamAccount struct {
 	UsageWindows     []*computer.CodingUsageWindow `json:"usageWindows"`
 	// IsUsageLow says a limit of its plan is nearly used up.
 	IsUsageLow bool `json:"isUsageLow"`
+	// IsUsedUp says a limit is used up, and UsedUpUntil when it begins again,
+	// nil when that is not known.
+	IsUsedUp    bool       `json:"isUsedUp"`
+	UsedUpUntil *time.Time `json:"usedUpUntil"`
 }
 
 // TeamComputer is one computer and how loaded it is.
@@ -109,6 +114,9 @@ type TeamComputer struct {
 	IsProgramTooOld bool                     `json:"isProgramTooOld"`
 	IsAnswering     bool                     `json:"isAnswering"`
 	ComputerHealth  *computer.ComputerHealth `json:"computerHealth"`
+	// ComputerSamples are how busy its processor was in the last hour, the
+	// oldest first, as far as it was looked at.
+	ComputerSamples []*ComputerSample `json:"computerSamples"`
 	// areSessionsKnown says it listed its sessions just now: herdr may be down
 	// on a computer that answers, and then none of them is gone.
 	areSessionsKnown bool
@@ -137,8 +145,12 @@ type TeamSession struct {
 	CodingGoalState      string `json:"codingGoalState"`
 	GoalReason           string `json:"goalReason"`
 	// LastAgentText is the last thing it said, in Markdown.
-	LastAgentText        string        `json:"lastAgentText"`
-	LastAgentTextAt      *time.Time    `json:"lastAgentTextAt"`
+	LastAgentText   string     `json:"lastAgentText"`
+	LastAgentTextAt *time.Time `json:"lastAgentTextAt"`
+	// LastAgentOpeningText is how that begins, for a row of a list: a
+	// paragraph in words, with links and emphasis but never a table, a list or
+	// a heading.
+	LastAgentOpeningText string        `json:"lastAgentOpeningText"`
 	LastWrittenAt        *time.Time    `json:"lastWrittenAt"`
 	Changes              []*TeamChange `json:"changes"`
 	RunningCommandCount  int           `json:"runningCommandCount"`
@@ -182,6 +194,23 @@ type TeamProject struct {
 	// how many are held back until one of them is answered.
 	ShownQuestions     []*TeamQuestion `json:"shownQuestions"`
 	LaterQuestionCount int             `json:"laterQuestionCount"`
+
+	// ProgressFraction is how far the whole project is, from 0 to 1, by what its
+	// lead says, nil when it has not; ProgressChange how much further than at
+	// ChangeSinceAt, which is when the person last looked or a day ago. It is
+	// below zero when more work was found.
+	ProgressFraction *float64   `json:"progressFraction"`
+	ProgressChange   *float64   `json:"progressChange"`
+	ChangeSinceAt    *time.Time `json:"changeSinceAt"`
+	// IsPaused says nobody works on it since a plan is used up, and PausedUntil
+	// when that begins again, nil when that is not known.
+	IsPaused    bool       `json:"isPaused"`
+	PausedUntil *time.Time `json:"pausedUntil"`
+	// ChangeCounts is nil until its pull and merge requests were read, which
+	// goes on behind the page.
+	ChangeCounts *TeamChangeCounts `json:"changeCounts"`
+	// PictureURL is where to load the picture its lead shared, empty without one.
+	PictureURL string `json:"pictureUrl"`
 }
 
 // TeamQuestion is a question with the words to call it by.
@@ -248,6 +277,9 @@ func (self *Agent) teamReportOf(ctx context.Context, agentId string, attached *a
 	fresh.observedAt = time.Now()
 	self.teamMutex.Lock()
 	defer self.teamMutex.Unlock()
+	if fresh.report != nil {
+		self.noteComputerLoad(key, fresh.report.Health, fresh.observedAt)
+	}
 	self.teamReports[key] = fresh
 	return fresh, true
 }
@@ -309,6 +341,7 @@ func (self *Agent) viewTeam(ctx context.Context, agentId string) (*teamView, err
 	waitGroup.Wait()
 	for index, one := range attached {
 		view.add(one.name, reports[index], isAnswering[index])
+		view.computers[len(view.computers)-1].ComputerSamples = self.computerSamplesOf(agentId + "\x00" + one.name)
 	}
 	view.addProgress(progress)
 	for _, assignment := range open {
@@ -324,7 +357,7 @@ func (self *Agent) viewTeam(ctx context.Context, agentId string) (*teamView, err
 
 // add puts one computer's report into the view.
 func (self *teamView) add(computerName string, kept *keptTeamReport, isAnswering bool) {
-	one := &TeamComputer{ComputerName: computerName, IsAnswering: isAnswering}
+	one := &TeamComputer{ComputerName: computerName, IsAnswering: isAnswering, ComputerSamples: []*ComputerSample{}}
 	self.computers = append(self.computers, one)
 	if kept == nil {
 		return
@@ -352,6 +385,7 @@ func (self *teamView) add(computerName string, kept *keptTeamReport, isAnswering
 			session.RepositoryURL, session.AccountKey = report.RepositoryURL, report.AccountKey
 			session.GoalText, session.CodingGoalState, session.GoalReason = report.GoalText, report.CodingGoalState, report.GoalReason
 			session.LastAgentText, session.LastAgentTextAt = linkNumbers(report.LastAgentText, report.RepositoryURL), report.LastAgentTextAt
+			session.LastAgentOpeningText = linkNumbers(messageOpeningOf(report.LastAgentText), report.RepositoryURL)
 			session.LastWrittenAt = report.LastWrittenAt
 			session.RunningCommandCount, session.OldestCommandAt = report.RunningCommandCount, report.OldestCommandAt
 			session.RunningSubagentCount = report.RunningSubagentCount
@@ -390,11 +424,19 @@ func (self *teamView) addAccount(computerName string, reported *computer.CodingA
 		return
 	}
 	account.UsageObservedAt, account.UsageWindows, account.IsUsageLow = reported.UsageObservedAt, []*computer.CodingUsageWindow{}, false
+	account.IsUsedUp, account.UsedUpUntil = false, nil
 	for _, window := range reported.UsageWindows {
 		one := *window
 		one.HasReset = one.ResetsAt != nil && one.ResetsAt.Before(self.observedAt)
 		account.UsageWindows = append(account.UsageWindows, &one)
 		account.IsUsageLow = account.IsUsageLow || (!one.HasReset && one.UsedPercent >= teamLowPercent)
+		if !one.HasReset && one.UsedPercent >= 100 {
+			account.IsUsedUp = true
+			// Work goes on once the last of the limits begins again.
+			if one.ResetsAt != nil && (account.UsedUpUntil == nil || one.ResetsAt.After(*account.UsedUpUntil)) {
+				account.UsedUpUntil = one.ResetsAt
+			}
+		}
 	}
 }
 
@@ -627,21 +669,34 @@ func (self *Agent) CodingTeam(ctx context.Context, agentId string) (*CodingTeam,
 	}
 	var questions []*models.CodingQuestion
 	var assignments []*models.CodingAssignment
+	projects := make([]*TeamProject, 0, len(view.projects))
 	if err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
 		if questions, err = tx.ListCodingQuestions(agentId, "", models.CodingQuestionWaiting, 0); err != nil {
 			return err
 		}
-		assignments, err = tx.ListCodingAssignments(agentId, view.observedAt.Add(-time.Hour))
-		return err
+		if assignments, err = tx.ListCodingAssignments(agentId, view.observedAt.Add(-time.Hour)); err != nil {
+			return err
+		}
+		owner, err := ownerOf(tx, agentId)
+		if err != nil {
+			return err
+		}
+		projects = projects[:0]
+		for _, project := range view.projects {
+			one := self.teamProjectOf(view, project, questions, midnightOf(owner, view.observedAt))
+			if err := fillProgressChange(tx, one, changeSince(project, view.observedAt)); err != nil {
+				return err
+			}
+			projects = append(projects, one)
+		}
+		return nil
 	}); err != nil {
 		return nil, err
 	}
+	self.refreshProjectWork(agentId, view)
 	team := &CodingTeam{ObservedAt: view.observedAt, Accounts: append([]*TeamAccount{}, view.accounts...), Computers: append([]*TeamComputer{}, view.computers...),
-		Projects: []*TeamProject{}, OtherSessions: view.sessionsOf(nil), Assignments: assignments, WaitingQuestionCount: len(questions)}
+		Projects: projects, OtherSessions: view.sessionsOf(nil), Assignments: assignments, WaitingQuestionCount: len(questions)}
 	team.SuggestedProjects = suggestedProjects(team.OtherSessions)
-	for _, project := range view.projects {
-		team.Projects = append(team.Projects, self.teamProjectOf(view, project, questions))
-	}
 	return team, nil
 }
 
@@ -673,8 +728,8 @@ func suggestedProjects(sessions []*TeamSession) []*SuggestedProject {
 }
 
 // teamProjectOf is one project of the view, with the questions that wait in
-// it.
-func (self *Agent) teamProjectOf(view *teamView, project *models.CodingProject, questions []*models.CodingQuestion) *TeamProject {
+// it. The person's day began at midnight.
+func (self *Agent) teamProjectOf(view *teamView, project *models.CodingProject, questions []*models.CodingQuestion, midnight time.Time) *TeamProject {
 	one := &TeamProject{Project: project, Sessions: view.sessionsOf(project), ShownQuestions: []*TeamQuestion{}}
 	one.ProjectFolders = projectFoldersOf(one.Sessions)
 	hasLead := false
@@ -698,7 +753,17 @@ func (self *Agent) teamProjectOf(view *teamView, project *models.CodingProject, 
 		one.ShownQuestions = append(one.ShownQuestions, teamQuestionOf(project, question))
 	}
 	one.LaterQuestionCount = laterCount
+	one.ProgressFraction = view.progressOf(project)
+	one.IsPaused, one.PausedUntil = view.pausedUntil(project)
+	one.ChangeCounts = self.changeCountsOf(project.AgentID, project, one.Sessions, midnight)
+	if project.PictureAttachmentID != "" {
+		one.PictureURL = api.AgentAttachmentPath(project.PictureAttachmentID)
+	}
 	return one
+}
+
+func isCodingQuestionPostponed(question *models.CodingQuestion, now time.Time) bool {
+	return question.PostponedAt != nil && now.Sub(*question.PostponedAt) < codingQuestionPutOff
 }
 
 // shownCodingQuestions are the project's questions to answer now, out of the
@@ -713,7 +778,7 @@ func shownCodingQuestions(project *models.CodingProject, waiting []*models.Codin
 		case question.ProjectID != project.ID:
 		case question.IsUrgent:
 			shown = append(shown, question)
-		case question.PostponedAt != nil && now.Sub(*question.PostponedAt) < codingQuestionPutOff:
+		case isCodingQuestionPostponed(question, now):
 			laterCount++
 		case shownCount < project.QuestionsShownMost:
 			shown = append(shown, question)

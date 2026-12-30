@@ -52,6 +52,10 @@ class FeedActions(
         if (place != null) navigator.openInSection(AppSection.Coding, codingSessionRoute(place.first, place.second)) else navigator.openSection(AppSection.Coding)
     }
 
+    fun openProject(projectId: String) = navigator.openInSection(AppSection.Coding, codingProjectRoute(projectId))
+
+    fun askProjectLead(projectId: String) = navigator.openInSection(AppSection.Coding, codingProjectRoute(projectId, shouldFocusLead = true))
+
     fun openGoals() = navigator.openSection(AppSection.Goals)
 
     fun followLink(address: String) = linkOpener.followLink(address)
