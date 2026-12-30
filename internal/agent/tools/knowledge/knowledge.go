@@ -26,6 +26,7 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/sources"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // readReserve is the room a read keeps, in bytes, for the lines around the
@@ -614,7 +615,7 @@ func specifyType(ctx context.Context, run tools.Run, source *models.AgentKnowled
 		return err
 	}
 	if err := parsed.Specify(source, values); err != nil {
-		return fmt.Errorf("%s; nothing was added", err)
+		return fmt.Errorf("%s; nothing was added", errorprefix.ForPerson(err))
 	}
 	if parsed.Reader == sources.ReaderSent {
 		mailboxId, err := grantedMailbox(ctx, run, source.Specification.MailboxID)

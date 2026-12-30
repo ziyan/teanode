@@ -1,10 +1,11 @@
 package sources
 
 import (
-	"fmt"
 	"regexp"
 	"strconv"
 	"strings"
+
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // A condition decides whether an item is skipped, a listing runs, a
@@ -26,10 +27,10 @@ func compileCondition(text string) (condition, error) {
 	parser := &conditionParser{tokens: tokens}
 	parsed, err := parser.or()
 	if err != nil {
-		return nil, fmt.Errorf("%q: %w", text, err)
+		return nil, errorprefix.Errorf("sources: %q: %w", text, err)
 	}
 	if parser.position != len(tokens) {
-		return nil, fmt.Errorf("%q: %q is left over", text, tokens[parser.position].text)
+		return nil, errorprefix.Errorf("sources: %q: %q is left over", text, tokens[parser.position].text)
 	}
 	return parsed, nil
 }
@@ -65,7 +66,7 @@ func conditionTokens(text string) ([]token, error) {
 		case strings.HasPrefix(rest, "{{"):
 			end := strings.Index(rest, "}}")
 			if end < 0 {
-				return nil, fmt.Errorf("a {{ never closes")
+				return nil, errorprefix.Errorf("sources: a {{ never closes")
 			}
 			tokens = append(tokens, token{kind: tokenOperand, text: rest[:end+2]})
 			position += end + 2
@@ -73,7 +74,7 @@ func conditionTokens(text string) ([]token, error) {
 		case rest[0] == '[':
 			end := strings.IndexByte(rest, ']')
 			if end < 0 {
-				return nil, fmt.Errorf("a [ never closes")
+				return nil, errorprefix.Errorf("sources: a [ never closes")
 			}
 			tokens = append(tokens, token{kind: tokenOperand, text: rest[:end+1]})
 			position += end + 1
@@ -91,7 +92,7 @@ func conditionTokens(text string) ([]token, error) {
 		case rest[0] == '"' || rest[0] == '\'':
 			end := strings.IndexByte(rest[1:], rest[0])
 			if end < 0 {
-				return nil, fmt.Errorf("a quoted string never closes")
+				return nil, errorprefix.Errorf("sources: a quoted string never closes")
 			}
 			tokens = append(tokens, token{kind: tokenOperand, text: rest[:end+2]})
 			position += end + 2
@@ -184,7 +185,7 @@ func (self *conditionParser) and() (condition, error) {
 func (self *conditionParser) unary() (condition, error) {
 	next := self.peek()
 	if next == nil {
-		return nil, fmt.Errorf("it ends where something was expected")
+		return nil, errorprefix.Errorf("sources: it ends where something was expected")
 	}
 	switch next.kind {
 	case tokenNot:
@@ -201,14 +202,14 @@ func (self *conditionParser) unary() (condition, error) {
 			return nil, err
 		}
 		if closing := self.peek(); closing == nil || closing.kind != tokenClose {
-			return nil, fmt.Errorf("a ( never closes")
+			return nil, errorprefix.Errorf("sources: a ( never closes")
 		}
 		self.position++
 		return inner, nil
 	case tokenOperand:
 		return self.comparison()
 	}
-	return nil, fmt.Errorf("%q is not where it can be", next.text)
+	return nil, errorprefix.Errorf("sources: %q is not where it can be", next.text)
 }
 
 func (self *conditionParser) comparison() (condition, error) {
@@ -224,7 +225,7 @@ func (self *conditionParser) comparison() (condition, error) {
 	operator := next.text
 	self.position++
 	if right := self.peek(); right == nil || right.kind != tokenOperand {
-		return nil, fmt.Errorf("%s has nothing on its right", operator)
+		return nil, errorprefix.Errorf("sources: %s has nothing on its right", operator)
 	}
 	rightText := self.tokens[self.position].text
 	self.position++
@@ -369,7 +370,7 @@ func (self comparing) holds(scope Scope) (bool, error) {
 	case ">=":
 		return order >= 0, nil
 	}
-	return false, fmt.Errorf("%q is not a comparison", self.operator)
+	return false, errorprefix.Errorf("sources: %q is not a comparison", self.operator)
 }
 
 // compare orders two values as times where both are times, as numbers
