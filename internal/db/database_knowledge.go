@@ -1263,9 +1263,16 @@ func (self *transaction) searchChunksWithTimeout(query *gorm.DB) ([]*models.Agen
 	return chunks, nil
 }
 
+// setStatementTimeout also has PostgreSQL look every second whether the
+// connection is still there: it ignores a cancel that arrives between two
+// statements, and the next one would run on to its timeout for nobody. The
+// driver hangs up 15 seconds after its cancel. A server older than 14 has no
+// such setting.
 func (self *transaction) setStatementTimeout(milliseconds int64) error {
-	var configured string
-	return self.tx.Raw(`SELECT set_config('statement_timeout', ?, true)`, strconv.FormatInt(milliseconds, 10)+"ms").Scan(&configured).Error
+	var configured int64
+	return self.tx.Raw(`SELECT count(set_config("name", CASE "name" WHEN 'statement_timeout' THEN ? ELSE '1s' END, true))
+		FROM pg_settings WHERE "name" IN ('statement_timeout', 'client_connection_check_interval')`,
+		strconv.FormatInt(milliseconds, 10)+"ms").Scan(&configured).Error
 }
 
 // chunksWithoutVectorQuery and chunksWithoutVectorCountQuery ask for the
