@@ -35,6 +35,20 @@ else {
 context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
 let firstPixel = pixels[0]
 guard (1..<(width * height)).contains(where: { pixels[$0] != firstPixel }) else { exit(1) }
+// The resolved card fills the middle of the picture. Its surface should
+// start inside both page margins, even when the resolution time wraps.
+if screenshotName == "feed-resolved-largest-text" {
+    let rows = (height / 3)..<(2 * height / 3)
+    let outside = width / 50
+    let inside = width / 16
+    for (margin, card) in [(outside, inside), (width - 1 - outside, width - 1 - inside)] {
+        let distinctRows = rows.filter { pixels[$0 * width + margin] != pixels[$0 * width + card] }
+        if distinctRows.count < rows.count / 2 {
+            fputs("Resolved card extends to the screen edge in \(screenshotName).\n", stderr)
+            exit(1)
+        }
+    }
+}
 // A jump can leave just the title and bars. Check between them,
 // clear of the side margins and scroll indicator, even on the last capture.
 if screenshotName.hasPrefix("feed-") || screenshotName == "conversation-history-largest-text" {

@@ -739,14 +739,18 @@ struct ThreadList: View {
     }
 }
 
-/// ThreadRow is a conversation in a list: who, the agent's marks, the
-/// subject, the agent's summary, the shield and when. Every row is the same
-/// height, as Mail draws them: the summary always takes two lines, empty or
-/// not, and the marks are symbols on the first line rather than a line of
-/// their own.
+/// ThreadRow reserves two lines for the summary, even when empty.
 struct ThreadRow: View {
     let thread: MailThread
     let folderName: String?
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    // At accessibility sizes the marks and time can crowd the sender offscreen.
+    private var senderLayout: AnyLayout {
+        dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 6))
+    }
 
     var body: some View {
         let item = thread.item
@@ -762,16 +766,16 @@ struct ThreadRow: View {
                 .accessibilityLabel(isUnread ? Text("Unread") : Text(verbatim: ""))
             SenderLogo(domain: message?.logoDomain ?? "", name: message?.shownSender ?? "", size: 40)
             VStack(alignment: .leading, spacing: 2) {
-                // Who, in bold, with when on the right: the time today and
+                // Who, in bold, and when: the time today and
                 // yesterday, else the weekday or the date.
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                senderLayout {
                     // The name keeps its room ahead of the marks, so a row
                     // with several of them still says who it is from.
                     Text(senders)
                         .font(.headline)
                         .lineLimit(1)
                         .layoutPriority(1)
-                    Spacer(minLength: 4)
+                    if !dynamicTypeSize.isAccessibilitySize { Spacer(minLength: 4) }
                     // Only what asks for attention: high priority, a reply
                     // owed, and a sender whose checks failed. One stop for
                     // VoiceOver, which reads their words together.
@@ -802,7 +806,7 @@ struct ThreadRow: View {
                     Text(ListTime.label(of: MailTime.date(message?.receivedAt ?? item?.addedAt ?? "")))
                         .font(.footnote)
                         .foregroundStyle(.secondary)
-                        .fixedSize()
+                        .fixedSize(horizontal: !dynamicTypeSize.isAccessibilitySize, vertical: true)
                 }
                 // The subject, with whether it carries attachments and how
                 // many messages the conversation holds.

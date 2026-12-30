@@ -1594,11 +1594,7 @@ struct PersonBubble: View {
                     isOthers ? AnyShapeStyle(Color(.secondarySystemBackground)) : AnyShapeStyle(Color.accentColor.opacity(0.2)),
                     in: .rect(cornerRadius: 20, style: .continuous)
                 )
-                .overlay(alignment: isOthers ? .bottomTrailing : .bottomLeading) {
-                    ReactionBadges(reactions: line.reactions)
-                        .offset(x: isOthers ? 10 : -10, y: 18)
-                }
-                .padding(.bottom, line.reactions.isEmpty ? 0 : 18)
+                .modifier(BubbleReactions(reactions: line.reactions, isOthers: isOthers))
             }
             if line.editedAt != nil {
                 Text("Edited")
@@ -1631,12 +1627,31 @@ struct AgentBubble<Content: View>: View {
                 .padding(.horizontal, 14)
                 .padding(.vertical, 10)
                 .background(Color(.secondarySystemBackground), in: .rect(cornerRadius: 20, style: .continuous))
-                .overlay(alignment: .bottomTrailing) {
+                .modifier(BubbleReactions(reactions: reactions, isOthers: true))
+            Spacer(minLength: 40)
+        }
+    }
+}
+
+struct BubbleReactions: ViewModifier {
+    let reactions: [AgentMessageReaction]
+    let isOthers: Bool
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    func body(content: Content) -> some View {
+        if dynamicTypeSize.isAccessibilitySize {
+            // The emoji grow with the text and can cover the last line.
+            VStack(alignment: isOthers ? .trailing : .leading, spacing: 2) {
+                content
+                ReactionBadges(reactions: reactions)
+            }
+        } else {
+            content
+                .overlay(alignment: isOthers ? .bottomTrailing : .bottomLeading) {
                     ReactionBadges(reactions: reactions)
-                        .offset(x: 10, y: 18)
+                        .offset(x: isOthers ? 10 : -10, y: 18)
                 }
                 .padding(.bottom, reactions.isEmpty ? 0 : 18)
-            Spacer(minLength: 40)
         }
     }
 }
