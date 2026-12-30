@@ -381,7 +381,7 @@ func NewPasswordsCommand() *cli.Command {
 							JSONFlag(), passphraseFlag(),
 							&cli.BoolFlag{Name: "dry-run", Usage: "say what would be imported, and save nothing"},
 						},
-						Action: runPasswordsImportCSV,
+						Action: runPasswordsImportCsv,
 					},
 				},
 			},
@@ -1708,7 +1708,7 @@ func runPasswordsShare(ctx context.Context, command *cli.Command) error {
 	}
 	// Who is a member of which circle is the server's word, here for the
 	// circle being shared with too.
-	circleIds := circleIDsOfRecipients(item.View.Shares)
+	circleIds := circleIdsOfRecipients(item.View.Shares)
 	circleNames := circleNamesOfShares(item.View.Shares)
 	targetUserIds := map[string]bool{}
 	for _, recipient := range newRecipients {
@@ -2025,7 +2025,7 @@ func runPasswordsShareWaiting(ctx context.Context, command *cli.Command) error {
 			}
 			continue
 		}
-		if !item.isReachedBySealedAccess(each.Recipient, circleIDsOfRecipients(item.View.Shares)) {
+		if !item.isReachedBySealedAccess(each.Recipient, circleIdsOfRecipients(item.View.Shares)) {
 			fmt.Fprintf(os.Stderr, "note: the server lists %s as waiting for %s, but you did not share it with them, so no key is sealed for them\n",
 				forTerminal(textFromServer(each.Recipient.Username)), forTerminal(item.Name()))
 			continue

@@ -260,7 +260,7 @@ func (self *Agent) recordingTurnAudio(ctx context.Context, userId string, files 
 		return nil, errors.New("recording: derived audio is not verified")
 	}
 	lengthBytes := (turn.endMS() - turn.startMS()) * recordingPCMBytesPerMS
-	samples, err := readRecordingPCM(ctx, files, blob, 44+(turn.startMS()-turn.Chunk.TimelineStartMS)*recordingPCMBytesPerMS, lengthBytes)
+	samples, err := readRecordingPcm(ctx, files, blob, 44+(turn.startMS()-turn.Chunk.TimelineStartMS)*recordingPCMBytesPerMS, lengthBytes)
 	if err != nil {
 		return nil, err
 	}

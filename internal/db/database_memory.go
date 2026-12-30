@@ -269,7 +269,7 @@ func (self *transaction) CreateAgentMemory(memory *models.AgentMemory) (*models.
 		return nil, fmt.Errorf("db: a memory needs an agent")
 	}
 	created := *memory
-	created.ID = newID()
+	created.ID = newId()
 	created.CreatedAt = time.Now()
 	created.ModifiedAt = created.CreatedAt
 	model, err := memoryToModel(&created)
@@ -469,7 +469,7 @@ func (self *transaction) CreateAgentFeedback(feedback *models.AgentFeedback) (*m
 		return nil, fmt.Errorf("db: a correction needs an agent, a kind and words")
 	}
 	created := *feedback
-	created.ID = newID()
+	created.ID = newId()
 	created.CreatedAt = time.Now()
 	model := &agentFeedbackModel{ID: created.ID, CreatedAt: created.CreatedAt, AgentID: created.AgentID, MailboxID: created.MailboxID, Kind: string(created.Kind), MailID: created.MailID, Said: created.Said}
 	if err := self.tx.Create(model).Error; err != nil {
@@ -525,7 +525,7 @@ func (self *transaction) CreateAgentTodo(todo *models.AgentTodo) (*models.AgentT
 		return nil, fmt.Errorf("db: a todo needs a conversation and words")
 	}
 	created := *todo
-	created.ID = newID()
+	created.ID = newId()
 	created.CreatedAt = time.Now()
 	if err := self.tx.Create(&agentTodoModel{ID: created.ID, CreatedAt: created.CreatedAt, ConversationID: created.ConversationID, Text: created.Text, DoneAt: created.DoneAt}).Error; err != nil {
 		return nil, err

@@ -547,7 +547,7 @@ func (self *transaction) AddShoppingItems(userId, shoppingListId string, items [
 			nextAisleRank++
 		}
 		row := &shoppingItemModel{
-			ID: newID(), ShoppingListID: shoppingListId, ItemDescription: item.ItemDescription, ItemDetails: item.ItemDetails,
+			ID: newId(), ShoppingListID: shoppingListId, ItemDescription: item.ItemDescription, ItemDetails: item.ItemDetails,
 			StoreName: item.StoreName, StoreKey: item.StoreKey, IsStoreBrand: item.IsStoreBrand && item.StoreKey != "",
 			AisleName: item.AisleName, AisleRank: aisleRank, ItemRank: nextItemRank, NeededQuantity: item.NeededQuantity,
 			QuantityUnit: item.QuantityUnit, UnitPriceAmount: nullableText(item.UnitPriceAmount), CurrencyCode: item.CurrencyCode,
@@ -948,7 +948,7 @@ func (self *transaction) recordShoppingItemPrice(row *shoppingItemModel, price *
 		source = models.ShoppingPriceSourcePerson
 	}
 	model := &shoppingItemPriceModel{
-		ID: newID(), ShoppingItemID: row.ID, StoreName: storeName, StoreKey: storeKey, UnitPriceAmount: amount, CurrencyCode: currencyCode,
+		ID: newId(), ShoppingItemID: row.ID, StoreName: storeName, StoreKey: storeKey, UnitPriceAmount: amount, CurrencyCode: currencyCode,
 		Quantity: quantity, QuantityUnit: strings.TrimSpace(price.QuantityUnit), ObservedOn: observedOn, PriceSource: string(source),
 		FinanceReceiptID: nullableText(price.FinanceReceiptID), CreatedByUserID: nullableText(price.CreatedByUserID), CreatedAt: time.Now(),
 	}

@@ -166,7 +166,7 @@ func codingProjectModelOf(value *models.CodingProject) *codingProjectModel {
 		CommandPromptPolicy:           string(value.CommandPromptPolicy),
 		IsAskingBeforeDelete:          value.IsAskingBeforeDelete,
 		IsAskingBeforeSudoOrForcePush: value.IsAskingBeforeSudoOrForcePush,
-		FactRows:                      factRowsJSON(value.FactRows),
+		FactRows:                      factRowsJson(value.FactRows),
 		FactsPublishedAt:              value.FactsPublishedAt,
 		LastLookedAt:                  value.LastLookedAt,
 		CreatedAt:                     value.CreatedAt,
@@ -378,7 +378,7 @@ func factRowsOf(stored []byte) []models.FeedFactRow {
 	return rows
 }
 
-func factRowsJSON(rows []models.FeedFactRow) []byte {
+func factRowsJson(rows []models.FeedFactRow) []byte {
 	if len(rows) == 0 {
 		return []byte("[]")
 	}

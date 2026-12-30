@@ -411,7 +411,7 @@ type passwordsSession struct {
 	command    *cli.Command
 	connection *client.Client
 	keys       *passwordsKeys
-	userID     string
+	userId     string
 
 	// known are the public keys of the people this computer has shared with or
 	// received from, read when first needed.
@@ -467,9 +467,9 @@ func openPasswords(ctx context.Context, command *cli.Command, connection *client
 }
 
 // currentUserID is the person's own user id, asked once.
-func (self *passwordsSession) currentUserID() (string, error) {
-	if self.userID != "" {
-		return self.userID, nil
+func (self *passwordsSession) currentUserId() (string, error) {
+	if self.userId != "" {
+		return self.userId, nil
 	}
 	user, err := client.GetCurrentUser(self.ctx, self.connection)
 	if err != nil {
@@ -478,8 +478,8 @@ func (self *passwordsSession) currentUserID() (string, error) {
 	if user == nil {
 		return "", errors.New("the server does not say who you are")
 	}
-	self.userID = user.ID
-	return self.userID, nil
+	self.userId = user.ID
+	return self.userId, nil
 }
 
 // passwordsItem is an item opened: the fields in the clear and the item key.
@@ -682,7 +682,7 @@ func (self *passwordsSession) openItem(view *client.PasswordItemView) (*password
 	}
 	var itemKey []byte
 	if view.IsSharedWithMe {
-		userId, err := self.currentUserID()
+		userId, err := self.currentUserId()
 		if err != nil {
 			return nil, err
 		}
@@ -843,7 +843,7 @@ func sealFields(itemId string, kind passwords.ItemKind, fields any, itemKey []by
 
 // newItemID is a random version 4 UUID, which the device chooses for a new item
 // because the encryption names it.
-func newItemID() (string, error) {
+func newItemId() (string, error) {
 	identifier := make([]byte, 16)
 	if _, err := rand.Read(identifier); err != nil {
 		return "", err
@@ -855,7 +855,7 @@ func newItemID() (string, error) {
 
 // saveNewItem seals a new item with a new item key and saves it.
 func (self *passwordsSession) saveNewItem(kind passwords.ItemKind, fields any) (*client.PasswordItemView, error) {
-	itemId, err := newItemID()
+	itemId, err := newItemId()
 	if err != nil {
 		return nil, err
 	}

@@ -212,7 +212,7 @@ func (self *agentSpendingCategoryModel) toModel() *models.SpendingCategory {
 func spendingCategoryToModel(spendingCategory *models.SpendingCategory) *agentSpendingCategoryModel {
 	return &agentSpendingCategoryModel{
 		ID: spendingCategory.ID, AgentID: spendingCategory.AgentID, SpendingCategoryName: spendingCategory.SpendingCategoryName,
-		ParentSpendingCategoryID: optionalID(spendingCategory.ParentSpendingCategoryID),
+		ParentSpendingCategoryID: optionalId(spendingCategory.ParentSpendingCategoryID),
 		IsIncome:                 spendingCategory.IsIncome, IsHidden: spendingCategory.IsHidden, IsTransfer: spendingCategory.IsTransfer,
 		IsOther:   spendingCategory.IsOther,
 		CreatedAt: spendingCategory.CreatedAt, ModifiedAt: spendingCategory.ModifiedAt,
@@ -323,7 +323,7 @@ func (self *transaction) CreateSpendingCategory(spendingCategory *models.Spendin
 	if err := self.validateSpendingCategory(&created); err != nil {
 		return nil, err
 	}
-	created.ID = newID()
+	created.ID = newId()
 	created.CreatedAt = time.Now()
 	created.ModifiedAt = created.CreatedAt
 	if err := self.applyMutation(models.AuditResourceSpendingCategory, created.ID, models.AuditActionCreate, nil, &created, func(tx *gorm.DB) error {
@@ -450,7 +450,7 @@ func (self *transaction) EnsureTransferSpendingCategory(agentId string) (*models
 		name = finance.SpendingCategoryTransferFallback
 	}
 	now := time.Now()
-	created := &models.SpendingCategory{ID: newID(), AgentID: agentId, SpendingCategoryName: name, IsTransfer: true, CreatedAt: now, ModifiedAt: now}
+	created := &models.SpendingCategory{ID: newId(), AgentID: agentId, SpendingCategoryName: name, IsTransfer: true, CreatedAt: now, ModifiedAt: now}
 	if err := self.applyMutation(models.AuditResourceSpendingCategory, created.ID, models.AuditActionCreate, nil, created, func(tx *gorm.DB) error {
 		return tx.Create(spendingCategoryToModel(created)).Error
 	}); err != nil {
@@ -487,7 +487,7 @@ func (self *transaction) EnsureOtherSpendingCategory(agentId string) (*models.Sp
 		return nil, err
 	}
 	now := time.Now()
-	created := &models.SpendingCategory{ID: newID(), AgentID: agentId, SpendingCategoryName: name, IsOther: true, CreatedAt: now, ModifiedAt: now}
+	created := &models.SpendingCategory{ID: newId(), AgentID: agentId, SpendingCategoryName: name, IsOther: true, CreatedAt: now, ModifiedAt: now}
 	if err := self.applyMutation(models.AuditResourceSpendingCategory, created.ID, models.AuditActionCreate, nil, created, func(tx *gorm.DB) error {
 		return tx.Create(spendingCategoryToModel(created)).Error
 	}); err != nil {
@@ -511,7 +511,7 @@ func (self *transaction) freeSpendingCategoryName(agentId string, names ...strin
 			return name, nil
 		}
 	}
-	return names[len(names)-1] + " " + newID()[:6], nil
+	return names[len(names)-1] + " " + newId()[:6], nil
 }
 
 // otherSpendingCategory is the agent's other category, or nil.
@@ -618,7 +618,7 @@ func (self *transaction) validateSpendingRule(spendingRule *models.SpendingRule)
 	}
 	return &agentSpendingRuleModel{
 		ID: spendingRule.ID, AgentID: spendingRule.AgentID, MatchText: spendingRule.MatchText,
-		FinanceAccountID: optionalID(spendingRule.FinanceAccountID), MinimumAmount: minimumAmount, MaximumAmount: maximumAmount,
+		FinanceAccountID: optionalId(spendingRule.FinanceAccountID), MinimumAmount: minimumAmount, MaximumAmount: maximumAmount,
 		SpendingCategoryID: spendingRule.SpendingCategoryID,
 		RulePriority:       spendingRule.RulePriority, CreatedAt: spendingRule.CreatedAt, ModifiedAt: spendingRule.ModifiedAt,
 	}, nil
@@ -660,7 +660,7 @@ func (self *transaction) CreateSpendingRules(spendingRules []*models.SpendingRul
 	agentIds := []string{}
 	for _, spendingRule := range spendingRules {
 		created := *spendingRule
-		created.ID = newID()
+		created.ID = newId()
 		created.CreatedAt = time.Now()
 		created.ModifiedAt = created.CreatedAt
 		model, err := self.validateSpendingRule(&created)
@@ -1053,7 +1053,7 @@ func (self *transaction) SetBudget(budget *models.Budget) (*models.Budget, error
 	}
 	now := time.Now()
 	written := &models.Budget{
-		ID: newID(), AgentID: budget.AgentID, SpendingCategoryID: budget.SpendingCategoryID, MonthlyAmount: monthlyAmount,
+		ID: newId(), AgentID: budget.AgentID, SpendingCategoryID: budget.SpendingCategoryID, MonthlyAmount: monthlyAmount,
 		CurrencyCode: strings.TrimSpace(budget.CurrencyCode), EffectiveFrom: effectiveFrom.Format(time.DateOnly),
 		CreatedAt: now, ModifiedAt: now,
 	}
@@ -1296,7 +1296,7 @@ func (self *transaction) validateSavingsTarget(savingsTarget *models.SavingsTarg
 func writeSavingsTarget(tx *gorm.DB, savingsTarget *models.SavingsTarget, isCreate bool) error {
 	arguments := []any{
 		savingsTarget.SavingsTargetName, savingsTarget.TargetAmount, savingsTarget.CurrencyCode, savingsTarget.TargetOn,
-		string(savingsTarget.TargetMeasure), optionalID(savingsTarget.StartingAmount), savingsTarget.StartedOn,
+		string(savingsTarget.TargetMeasure), optionalId(savingsTarget.StartingAmount), savingsTarget.StartedOn,
 		optionalDay(savingsTarget.ClosedOn), savingsTarget.ModifiedAt,
 	}
 	if isCreate {
@@ -1429,7 +1429,7 @@ func (self *transaction) CreateSavingsTarget(savingsTarget *models.SavingsTarget
 	if err := self.validateSavingsTarget(&created); err != nil {
 		return nil, err
 	}
-	created.ID = newID()
+	created.ID = newId()
 	created.CreatedAt = time.Now()
 	created.ModifiedAt = created.CreatedAt
 	if err := self.applyMutation(models.AuditResourceSavingsTarget, created.ID, models.AuditActionCreate, nil, &created, func(tx *gorm.DB) error {

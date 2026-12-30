@@ -234,8 +234,8 @@ func feedItemToModel(item *models.AgentFeedItem) (*agentFeedItemModel, error) {
 		FeedItemKind: string(item.FeedItemKind), FeedSourceKind: string(item.FeedSourceKind), FeedSourceID: item.FeedSourceID,
 		RunConversationID: item.RunConversationID,
 		Title:             item.Title, Body: item.Body, PictureSymbol: item.PictureSymbol,
-		CoalesceKey: optionalID(item.CoalesceKey), InteractionID: optionalID(item.InteractionID),
-		ChosenChoiceKey: optionalID(item.ChosenChoiceKey), ChosenAt: item.ChosenAt, ChosenConversationID: item.ChosenConversationID,
+		CoalesceKey: optionalId(item.CoalesceKey), InteractionID: optionalId(item.InteractionID),
+		ChosenChoiceKey: optionalId(item.ChosenChoiceKey), ChosenAt: item.ChosenAt, ChosenConversationID: item.ChosenConversationID,
 		OutcomeText: item.OutcomeText, IsOutcomePending: item.IsOutcomePending,
 		FeedUrgency: string(item.FeedUrgency), FeedStackKey: item.FeedStackKey, FeedCardLayout: string(item.FeedCardLayout), StackPosition: item.StackPosition, FeedStackTitle: item.FeedStackTitle, IsLiked: item.IsLiked,
 		ResolvedAt: item.ResolvedAt, ResolutionNote: item.ResolutionNote, ResolvedByKind: string(item.ResolvedByKind), ResolvedByID: item.ResolvedByID,
@@ -288,7 +288,7 @@ func (self *agentFeedItemModel) toModel() (*models.AgentFeedItem, error) {
 		data   []byte
 		target any
 	}{{self.FactRows, &item.FactRows}, {self.SourceLinks, &item.SourceLinks}, {self.RecordReferences, &item.RecordReferences}, {self.Choices, &item.Choices}, {self.FeedMedia, &item.FeedMedia}, {self.ChartBlocks, &item.ChartBlocks}} {
-		if err := decodeJSON(column.data, column.target); err != nil {
+		if err := decodeJson(column.data, column.target); err != nil {
 			return nil, err
 		}
 	}
@@ -350,7 +350,7 @@ func (self *transaction) UpsertAgentFeedItem(item *models.AgentFeedItem, now tim
 			return stored, models.FeedChangeReplaced, err
 		}
 	}
-	posted.ID = newID()
+	posted.ID = newId()
 	model, err := feedItemToModel(&posted)
 	if err != nil {
 		return nil, "", err
@@ -694,7 +694,7 @@ func (self *transaction) RestoreAgentFeedItems(userId string, feedItemIds []stri
 			continue
 		}
 		var choices []models.FeedChoice
-		if err := decodeJSON(candidate.Choices, &choices); err != nil {
+		if err := decodeJson(candidate.Choices, &choices); err != nil {
 			return nil, err
 		}
 		for _, choice := range choices {
@@ -724,7 +724,7 @@ func (self *transaction) RestoreAgentFeedItems(userId string, feedItemIds []stri
 // restoreAgentFeedItem brings back one card, and says whether it did: a
 // coalesce key taken by an open card meanwhile (SQLSTATE 23505) leaves it out.
 func (self *transaction) restoreAgentFeedItem(feedItemId string, isAnswerCleared bool, now time.Time) ([]*models.AgentFeedItem, bool, error) {
-	savepointName := "restore_" + newID()
+	savepointName := "restore_" + newId()
 	if err := self.tx.Exec("SAVEPOINT " + savepointName).Error; err != nil {
 		return nil, false, err
 	}

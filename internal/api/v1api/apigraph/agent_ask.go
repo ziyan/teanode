@@ -338,7 +338,7 @@ type UpdateAgentConversationArguments struct {
 // asJSONValues is what a map of variables looks like once it has been through
 // JSON: objects as maps, numbers as float64, and nothing that only a Go value
 // could be.
-func asJSONValues(variables map[string]any) (map[string]any, error) {
+func asJsonValues(variables map[string]any) (map[string]any, error) {
 	if len(variables) == 0 {
 		return variables, nil
 	}
@@ -398,7 +398,7 @@ func (self *agentOperations) Execute(ctx context.Context, document string, varia
 	// JSON and are maps already, so this is the one door where it matters:
 	// every rule the agent tried to write failed on it, with an error about
 	// element numbers that named neither the tool nor the reason.
-	variables, err := asJSONValues(variables)
+	variables, err := asJsonValues(variables)
 	if err != nil {
 		return err
 	}

@@ -58,7 +58,7 @@ const maximumAnonymousRootFieldCount = 8
 // Only for a cookie, because that is the only credential a browser attaches
 // by itself. A request carrying a token is one somebody wrote on purpose, and
 // a script posting with no content type at all should keep working.
-func readableAsJSON(request *http.Request) error {
+func readableAsJson(request *http.Request) error {
 	if request.Method != http.MethodPost {
 		return nil
 	}
@@ -76,7 +76,7 @@ func readableAsJSON(request *http.Request) error {
 }
 
 func (self *graph) graphView(response http.ResponseWriter, request *http.Request) {
-	if err := readableAsJSON(request); err != nil {
+	if err := readableAsJson(request); err != nil {
 		http.Error(response, errorprefix.ForPerson(err), http.StatusUnsupportedMediaType)
 		return
 	}

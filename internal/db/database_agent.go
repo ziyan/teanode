@@ -318,19 +318,19 @@ func agentFromModel(model *agentModel) (*models.Agent, error) {
 		at := model.OperatorDisabledAt.In(time.Local)
 		agent.OperatorDisabledAt = &at
 	}
-	if err := decodeJSON(model.Voice, &agent.Voice); err != nil {
+	if err := decodeJson(model.Voice, &agent.Voice); err != nil {
 		return nil, fmt.Errorf("db: cannot read the voice of agent %q: %w", model.ID, err)
 	}
-	if err := decodeJSON(model.Categories, &agent.Categories); err != nil {
+	if err := decodeJson(model.Categories, &agent.Categories); err != nil {
 		return nil, fmt.Errorf("db: cannot read the categories of agent %q: %w", model.ID, err)
 	}
-	if err := decodeJSON(model.Notifications, &agent.Notifications); err != nil {
+	if err := decodeJson(model.Notifications, &agent.Notifications); err != nil {
 		return nil, fmt.Errorf("db: cannot read the notifications of agent %q: %w", model.ID, err)
 	}
-	if err := decodeJSON(model.Confirm, &agent.Confirm); err != nil {
+	if err := decodeJson(model.Confirm, &agent.Confirm); err != nil {
 		return nil, fmt.Errorf("db: cannot read the confirm list of agent %q: %w", model.ID, err)
 	}
-	if err := decodeJSON(model.UnattendedAllowedRisks, &agent.UnattendedAllowedRisks); err != nil {
+	if err := decodeJson(model.UnattendedAllowedRisks, &agent.UnattendedAllowedRisks); err != nil {
 		return nil, fmt.Errorf("db: cannot read what agent %q may do unattended: %w", model.ID, err)
 	}
 	if agent.Categories == nil {
@@ -383,7 +383,7 @@ func agentToModel(agent *models.Agent) (*agentModel, error) {
 		TaxDocumentToken:       agent.TaxDocumentToken,
 	}
 	var err error
-	if model.Voice, err = encodeJSON(agent.Voice); err != nil {
+	if model.Voice, err = encodeJson(agent.Voice); err != nil {
 		return nil, err
 	}
 	categories := agent.Categories
@@ -393,7 +393,7 @@ func agentToModel(agent *models.Agent) (*agentModel, error) {
 	if model.Categories, err = json.Marshal(categories); err != nil {
 		return nil, err
 	}
-	if model.Notifications, err = encodeJSON(agent.Notifications); err != nil {
+	if model.Notifications, err = encodeJson(agent.Notifications); err != nil {
 		return nil, err
 	}
 	confirm := agent.Confirm
@@ -415,7 +415,7 @@ func agentToModel(agent *models.Agent) (*agentModel, error) {
 
 // decodeJSON reads an optional JSON column; empty and "null" leave the
 // target as it is.
-func decodeJSON(data []byte, target any) error {
+func decodeJson(data []byte, target any) error {
 	if len(data) == 0 || string(data) == "null" {
 		return nil
 	}
@@ -423,7 +423,7 @@ func decodeJSON(data []byte, target any) error {
 }
 
 // encodeJSON writes an optional value; a nil pointer becomes SQL NULL.
-func encodeJSON(value any) ([]byte, error) {
+func encodeJson(value any) ([]byte, error) {
 	if value == nil {
 		return nil, nil
 	}
@@ -497,7 +497,7 @@ func (self *transaction) CreateAgent(agent *models.Agent) (*models.Agent, error)
 		return nil, ErrAlreadyExists
 	}
 	created := *agent
-	created.ID = newID()
+	created.ID = newId()
 	created.CreatedAt = time.Now()
 	created.ModifiedAt = created.CreatedAt
 	// On, as the columns default: a new agent introduces itself, checks
@@ -700,7 +700,7 @@ func (self *transaction) EnqueueAgentJob(job *models.AgentJob) (*models.AgentJob
 		return agentJobFromModel(existing), nil
 	}
 	model := &agentJobModel{
-		ID:        newID(),
+		ID:        newId(),
 		CreatedAt: time.Now(),
 		AgentID:   job.AgentID,
 		MailboxID: job.MailboxID,
@@ -811,7 +811,7 @@ func (self *transaction) ClaimAgentJobsKeepingRoom(instance string, limit, backg
 	due = kept
 	jobs := make([]*models.AgentJob, 0, len(due))
 	for index := range due {
-		due[index].ClaimID = newID()
+		due[index].ClaimID = newId()
 		if err := self.tx.Model(&agentJobModel{}).Where("\"id\" = ?", due[index].ID).Updates(map[string]any{
 			"status": string(models.AgentJobRunning), "claimed_at": now, "claimed_by": instance, "claim_id": due[index].ClaimID, "finished_at": nil, "attempts": gorm.Expr("\"attempts\" + 1"),
 		}).Error; err != nil {

@@ -59,7 +59,7 @@ func (self *graph) recordingPerson(response http.ResponseWriter, request *http.R
 	return user, ctx, true
 }
 
-func recordingHTTPError(response http.ResponseWriter, err error) {
+func recordingHttpError(response http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, db.ErrNotFound), errors.Is(err, storage.ErrNotFound):
 		http.Error(response, "no such recording media", http.StatusNotFound)
@@ -96,7 +96,7 @@ func (self *graph) recordingPartView(response http.ResponseWriter, request *http
 	mediaId := mux.Vars(request)["mediaId"]
 	partIndex, err := strconv.Atoi(mux.Vars(request)["partIndex"])
 	if err != nil || partIndex < 0 {
-		recordingHTTPError(response, db.ErrInvalidArguments)
+		recordingHttpError(response, db.ErrInvalidArguments)
 		return
 	}
 	var media *models.RecordingMedia
@@ -106,14 +106,14 @@ func (self *graph) recordingPartView(response http.ResponseWriter, request *http
 		return err
 	})
 	if err != nil {
-		recordingHTTPError(response, err)
+		recordingHttpError(response, err)
 		return
 	}
 	expectedPartBytes := media.PartSizeBytes(partIndex)
 	partSHA256 := request.Header.Get("X-Recording-Part-SHA256")
 	contentType, _, err := mime.ParseMediaType(request.Header.Get("Content-Type"))
 	if expectedPartBytes <= 0 || len(partSHA256) != 64 || err != nil || contentType != "application/octet-stream" {
-		recordingHTTPError(response, db.ErrInvalidArguments)
+		recordingHttpError(response, db.ErrInvalidArguments)
 		return
 	}
 	request.Body = http.MaxBytesReader(response, request.Body, expectedPartBytes)
@@ -124,20 +124,20 @@ func (self *graph) recordingPartView(response http.ResponseWriter, request *http
 			http.Error(response, "upload part exceeds its declared size", http.StatusRequestEntityTooLarge)
 			return
 		}
-		recordingHTTPError(response, db.ErrInvalidArguments)
+		recordingHttpError(response, db.ErrInvalidArguments)
 		return
 	}
 	if int64(len(content)) != expectedPartBytes {
-		recordingHTTPError(response, db.ErrInvalidArguments)
+		recordingHttpError(response, db.ErrInvalidArguments)
 		return
 	}
 	receipt, err := store.PutPart(ctx, user.ID, mediaId, partIndex, partSHA256, content)
 	if err != nil {
-		recordingHTTPError(response, err)
+		recordingHttpError(response, err)
 		return
 	}
 	response.Header().Set("Cache-Control", "no-store")
-	writeJSON(response, http.StatusOK, receipt)
+	writeJson(response, http.StatusOK, receipt)
 }
 
 func (self *graph) recordingCompleteView(response http.ResponseWriter, request *http.Request) {
@@ -145,7 +145,7 @@ func (self *graph) recordingCompleteView(response http.ResponseWriter, request *
 	if !isAuthorized {
 		return
 	}
-	if err := readableAsJSON(request); err != nil {
+	if err := readableAsJson(request); err != nil {
 		http.Error(response, err.Error(), http.StatusUnsupportedMediaType)
 		return
 	}
@@ -155,11 +155,11 @@ func (self *graph) recordingCompleteView(response http.ResponseWriter, request *
 	}
 	media, _, err := store.Complete(ctx, user.ID, mux.Vars(request)["mediaId"])
 	if err != nil {
-		recordingHTTPError(response, err)
+		recordingHttpError(response, err)
 		return
 	}
 	response.Header().Set("Cache-Control", "no-store")
-	writeJSON(response, http.StatusOK, media)
+	writeJson(response, http.StatusOK, media)
 }
 
 func (self *graph) recordingMediaView(response http.ResponseWriter, request *http.Request) {
@@ -178,7 +178,7 @@ func (self *graph) recordingMediaView(response http.ResponseWriter, request *htt
 		return err
 	})
 	if err != nil {
-		recordingHTTPError(response, err)
+		recordingHttpError(response, err)
 		return
 	}
 	if media.RecordingUploadState != models.RecordingUploadComplete {

@@ -152,7 +152,7 @@ func (self *transaction) SetHealthShare(sharerUserId string, share *models.Healt
 	}
 
 	row := &healthShareModel{
-		ID:               newID(),
+		ID:               newId(),
 		UserID:           sharerUserId,
 		GranteeUserID:    nullableText(share.GranteeUserID),
 		GranteeCircleID:  nullableText(share.GranteeCircleID),
@@ -245,10 +245,10 @@ SELECT share.id AS id
 FROM "health_share" share
 JOIN "user" owner_user ON owner_user.id = share.user_id AND owner_user.disabled_at IS NULL
 WHERE share.user_id <> @viewer
-  AND ` + userHasPermissionSQL("share.user_id") + `
+  AND ` + userHasPermissionSql("share.user_id") + `
   AND (@owner = '' OR share.user_id = @owner)
   AND EXISTS (SELECT 1 FROM "user" viewer_user WHERE viewer_user.id = @viewer AND viewer_user.disabled_at IS NULL)
-  AND ` + userHasPermissionSQL("@viewer") + `
+  AND ` + userHasPermissionSql("@viewer") + `
   AND (
     (share.grantee_user_id = @viewer AND EXISTS (
         SELECT 1 FROM "circle_member" mine

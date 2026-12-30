@@ -76,8 +76,8 @@ func IsTextAttachment(name, contentType string) bool {
 func ExtractAttachmentText(ctx context.Context, name, contentType string, content []byte) string {
 	var text string
 	switch {
-	case isPDFContent(content):
-		read, err := readPDFText(ctx, content)
+	case isPdfContent(content):
+		read, err := readPdfText(ctx, content)
 		if err != nil {
 			// Not fatal to the upload: the file is kept, and named to the
 			// model as one it cannot open.

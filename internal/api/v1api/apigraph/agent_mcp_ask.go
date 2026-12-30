@@ -89,7 +89,7 @@ func (self *mcpCatalog) ask(ctx context.Context, arguments json.RawMessage) (str
 
 	var conversation *models.AgentConversation
 	if err := self.graph.database.Transaction(func(tx db.Transaction) (err error) {
-		if strings.TrimSpace(call.Conversation) == "" && self.caller.programID != "" {
+		if strings.TrimSpace(call.Conversation) == "" && self.caller.programId != "" {
 			conversation, err = programConversation(tx, self.person, self.caller)
 			return err
 		}
@@ -238,7 +238,7 @@ const programTitledBy = "program"
 // keeps it out of the one the person is using. It is an ordinary conversation,
 // listed with the others, titled with the program's name.
 func programConversation(tx db.Transaction, person *models.Agent, caller mcpCaller) (*models.AgentConversation, error) {
-	found, err := tx.FindAgentConversationBySubject(person.ID, models.AgentConversationNamed, caller.programID)
+	found, err := tx.FindAgentConversationBySubject(person.ID, models.AgentConversationNamed, caller.programId)
 	if err != nil || found != nil {
 		return found, err
 	}
@@ -247,7 +247,7 @@ func programConversation(tx db.Transaction, person *models.Agent, caller mcpCall
 		Kind:      models.AgentConversationNamed,
 		Title:     caller.name,
 		TitledBy:  programTitledBy,
-		SubjectID: caller.programID,
+		SubjectID: caller.programId,
 		Surface:   mcpSurface,
 		LastAt:    time.Now(),
 	})

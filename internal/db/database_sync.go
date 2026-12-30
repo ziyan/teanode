@@ -67,7 +67,7 @@ func (self *transaction) CreateSyncCredential(credential *models.SyncCredential)
 		return nil, ErrInvalidArguments
 	}
 	created := *credential
-	created.ID = newID()
+	created.ID = newId()
 	created.CreatedAt = time.Now()
 	row := syncCredentialModel(created)
 	if err := self.applyMutation(models.AuditResourceSyncCredential, created.ID, models.AuditActionCreate, nil, &created, func(transaction *gorm.DB) error { return transaction.Create(&row).Error }); err != nil {

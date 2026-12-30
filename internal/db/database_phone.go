@@ -100,7 +100,7 @@ func (self *transaction) PutAgentPhone(phone *models.AgentPhone) (*models.AgentP
 	}
 	now := time.Now()
 	model := &agentPhoneModel{
-		ID: newID(), CreatedAt: now, ModifiedAt: now, AgentID: phone.AgentID, ClientID: phone.ClientID,
+		ID: newId(), CreatedAt: now, ModifiedAt: now, AgentID: phone.AgentID, ClientID: phone.ClientID,
 		PhoneName: phone.PhoneName, PhoneModel: phone.PhoneModel, PhonePlatform: phone.PhonePlatform, PushRegistration: phone.PushRegistration,
 		VoIPPushRegistration: phone.VoIPPushRegistration, PayloadKey: phone.PayloadKey, LastSeenAt: &now,
 	}
@@ -117,12 +117,12 @@ func (self *transaction) PutAgentPhone(phone *models.AgentPhone) (*models.AgentP
 			model.PhoneName = existing.PhoneName
 		}
 	} else {
-		through, err := self.newestMainAgentMessageID(phone.AgentID)
+		through, err := self.newestMainAgentMessageId(phone.AgentID)
 		if err != nil {
 			return nil, err
 		}
 		if through == "" {
-			through = newID()
+			through = newId()
 		}
 		model.PushedThrough = through
 	}
@@ -218,7 +218,7 @@ func (self *transaction) AdvanceAgentPhonePush(phoneId, fromMessageId, throughMe
 // newestMainAgentMessageID is the newest message of the agent's main
 // conversations, or empty. Message ids are ULIDs, so the greatest is the
 // newest.
-func (self *transaction) newestMainAgentMessageID(agentId string) (string, error) {
+func (self *transaction) newestMainAgentMessageId(agentId string) (string, error) {
 	var ids []string
 	if err := self.tx.Raw(`SELECT "agent_message"."id" FROM "agent_message"
 		JOIN "agent_conversation" ON "agent_conversation"."id" = "agent_message"."conversation_id"

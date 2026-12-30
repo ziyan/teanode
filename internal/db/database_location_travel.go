@@ -283,7 +283,7 @@ func (self *transaction) PutMotionActivities(userId string, activities []*models
 		arguments := make([]any, 0, 6*len(batch))
 		for _, activity := range batch {
 			placeholders = append(placeholders, "(?, ?, ?, ?, ?, ?)")
-			arguments = append(arguments, newID(), userId, activity.StartedAt.Truncate(time.Microsecond),
+			arguments = append(arguments, newId(), userId, activity.StartedAt.Truncate(time.Microsecond),
 				activity.ActivityKind, activity.ActivityConfidence, now)
 		}
 		result := self.tx.Exec(`INSERT INTO "motion_activity" ("id", "user_id", "started_at", "activity_kind", "activity_confidence", "created_at")
@@ -376,7 +376,7 @@ func (self *transaction) ReplaceTrips(userId string, windowStart, windowEnd time
 		}
 		stored := storedByStart[row.StartedAt.UnixMicro()]
 		if stored == nil {
-			row.ID = newID()
+			row.ID = newId()
 			if err := self.tx.Create(&row).Error; err != nil {
 				return err
 			}
@@ -444,7 +444,7 @@ func (self *transaction) ReplaceTrips(userId string, windowStart, windowEnd time
 
 func newTripLegRow(userId, tripId string, leg *models.TripLeg) *tripLegModel {
 	return &tripLegModel{
-		ID:                 newID(),
+		ID:                 newId(),
 		TripID:             tripId,
 		UserID:             userId,
 		StartedAt:          leg.StartedAt.Truncate(time.Microsecond),
@@ -572,7 +572,7 @@ func (self *transaction) SetTravelModeCorrection(userId string, startedAt, ended
 				return err
 			}
 			if err := self.tx.Create(&travelModeCorrectionModel{
-				ID: newID(), UserID: userId, StartedAt: endedAt, EndedAt: older.EndedAt, TravelMode: older.TravelMode, CreatedAt: now, UpdatedAt: now,
+				ID: newId(), UserID: userId, StartedAt: endedAt, EndedAt: older.EndedAt, TravelMode: older.TravelMode, CreatedAt: now, UpdatedAt: now,
 			}).Error; err != nil {
 				return err
 			}
@@ -594,7 +594,7 @@ func (self *transaction) SetTravelModeCorrection(userId string, startedAt, ended
 		return nil
 	}
 	return self.tx.Create(&travelModeCorrectionModel{
-		ID: newID(), UserID: userId, StartedAt: startedAt, EndedAt: endedAt, TravelMode: *travelMode, CreatedAt: now, UpdatedAt: now,
+		ID: newId(), UserID: userId, StartedAt: startedAt, EndedAt: endedAt, TravelMode: *travelMode, CreatedAt: now, UpdatedAt: now,
 	}).Error
 }
 

@@ -118,7 +118,7 @@ func (self *transaction) CreateChatCall(chatId, startedByUserId, instance string
 	}
 	now := time.Now()
 	model := &chatCallModel{
-		ID: newID(), ChatID: chatId, StartedByUserID: stringPointer(startedByUserId), StartedAt: now, Instance: instance,
+		ID: newId(), ChatID: chatId, StartedByUserID: stringPointer(startedByUserId), StartedAt: now, Instance: instance,
 	}
 	// One call goes in a chat at a time (the partial unique index
 	// chat_call_going): a second is not made, without failing the

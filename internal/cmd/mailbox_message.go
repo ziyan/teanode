@@ -142,7 +142,7 @@ func messageFlags(isSend bool) []cli.Flag {
 }
 
 // requireItemIDs is the messages a command acts on, from its arguments.
-func requireItemIDs(command *cli.Command, usageLine string) ([]string, error) {
+func requireItemIds(command *cli.Command, usageLine string) ([]string, error) {
 	itemIds := command.Args().Slice()
 	if len(itemIds) == 0 {
 		return nil, usage("which messages? usage: " + usageLine)
@@ -453,7 +453,7 @@ func createAttachmentFile(directory, name string) (*os.File, string, error) {
 }
 
 func runMessageMove(ctx context.Context, command *cli.Command) error {
-	itemIds, err := requireItemIDs(command, "teanode mailbox message move <id>... --folder <name>")
+	itemIds, err := requireItemIds(command, "teanode mailbox message move <id>... --folder <name>")
 	if err != nil {
 		return err
 	}
@@ -484,7 +484,7 @@ func runMessageMove(ctx context.Context, command *cli.Command) error {
 }
 
 func runMessageFlag(ctx context.Context, command *cli.Command) error {
-	itemIds, err := requireItemIDs(command, "teanode mailbox message flag <id>... [--read|--unread] [--flag|--unflag]")
+	itemIds, err := requireItemIds(command, "teanode mailbox message flag <id>... [--read|--unread] [--flag|--unflag]")
 	if err != nil {
 		return err
 	}
@@ -527,7 +527,7 @@ func runMessageFlag(ctx context.Context, command *cli.Command) error {
 }
 
 func runMessageJunk(ctx context.Context, command *cli.Command) error {
-	itemIds, err := requireItemIDs(command, "teanode mailbox message junk <id>... [--not-junk]")
+	itemIds, err := requireItemIds(command, "teanode mailbox message junk <id>... [--not-junk]")
 	if err != nil {
 		return err
 	}

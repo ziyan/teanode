@@ -538,7 +538,7 @@ func (self *passwordsSession) sealItemKeyFor(itemId string, itemKey []byte, seal
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", recipient.Username, err)
 	}
-	ownerId, err := self.currentUserID()
+	ownerId, err := self.currentUserId()
 	if err != nil {
 		return nil, err
 	}

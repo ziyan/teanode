@@ -24,7 +24,7 @@ import (
 
 // circleIDsOfRecipients are the circles the server lists each person as a
 // member of, by user id, read from the recipients of the item's circle shares.
-func circleIDsOfRecipients(shares []*client.PasswordShareView) map[string][]string {
+func circleIdsOfRecipients(shares []*client.PasswordShareView) map[string][]string {
 	circleIds := map[string][]string{}
 	for _, share := range shares {
 		if share.GranteeCircleID == nil {

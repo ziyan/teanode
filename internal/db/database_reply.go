@@ -112,7 +112,7 @@ func (self *transaction) CreateAgentReply(reply *models.AgentReply) (*models.Age
 		return nil, fmt.Errorf("db: a reply needs an agent, a mailbox, a message and a status")
 	}
 	created := *reply
-	created.ID = newID()
+	created.ID = newId()
 	created.CreatedAt = time.Now()
 	created.ModifiedAt = created.CreatedAt
 	if err := self.applyMutation(models.AuditResourceAgent, created.AgentID, models.AuditActionUpdate, nil, &created, func(tx *gorm.DB) error {

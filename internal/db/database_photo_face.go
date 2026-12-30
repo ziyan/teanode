@@ -386,7 +386,7 @@ func (self *transaction) StorePhotoFaces(userId, photoId string, found []*models
 	createdAt := photoNow()
 	for _, face := range found {
 		row := photoFaceModel{
-			ID: newID(), PhotoID: photoId, UserID: userId,
+			ID: newId(), PhotoID: photoId, UserID: userId,
 			BoxLeftFraction: face.BoxLeftFraction, BoxTopFraction: face.BoxTopFraction,
 			BoxWidthFraction: face.BoxWidthFraction, BoxHeightFraction: face.BoxHeightFraction,
 			DetectionScore: face.DetectionScore, FaceVector: pq.Float32Array(face.FaceVector), CreatedAt: createdAt,
@@ -508,7 +508,7 @@ func (self *transaction) StartPhotoFaceGroup(userId, photoFaceId string) (string
 	}
 	created := photoNow()
 	row := photoFaceGroupModel{
-		ID: newID(), UserID: userId, CoverPhotoFaceID: &face.ID, GroupVectorSum: face.FaceVector, FaceGroupVectorCount: 1,
+		ID: newId(), UserID: userId, CoverPhotoFaceID: &face.ID, GroupVectorSum: face.FaceVector, FaceGroupVectorCount: 1,
 		CreatedAt: created, UpdatedAt: created,
 	}
 	if err := self.tx.Create(&row).Error; err != nil {
@@ -943,7 +943,7 @@ func (self *transaction) RemovePhotoFaceFromGroup(userId, photoFaceId string) (*
 	face.PhotoFaceGroupID = nil
 	created := photoNow()
 	row := photoFaceGroupModel{
-		ID: newID(), UserID: userId, CoverPhotoFaceID: &face.ID, GroupVectorSum: face.FaceVector, FaceGroupVectorCount: 1,
+		ID: newId(), UserID: userId, CoverPhotoFaceID: &face.ID, GroupVectorSum: face.FaceVector, FaceGroupVectorCount: 1,
 		CreatedAt: created, UpdatedAt: created,
 	}
 	if err := self.tx.Create(&row).Error; err != nil {

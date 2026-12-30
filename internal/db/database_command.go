@@ -14,7 +14,7 @@ func (self *transaction) TransactionContext(ctx context.Context, function func(T
 		return self.rollbackErr
 	}
 	// The identifier is generated locally, never interpolated from a request.
-	savepointName := "command_" + newID()
+	savepointName := "command_" + newId()
 	if err := self.tx.WithContext(ctx).Exec("SAVEPOINT " + savepointName).Error; err != nil {
 		return err
 	}

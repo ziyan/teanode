@@ -176,7 +176,7 @@ func (self *Agent) meaningSearch(ctx context.Context, agent *models.Agent, mailb
 			return nil, err
 		}
 	}
-	return mailIDsOf(scores, limit), nil
+	return mailIdsOf(scores, limit), nil
 }
 
 // mailScore is how close one message is to a query.
@@ -230,7 +230,7 @@ func bestScores(scores []mailScore, limit int) []mailScore {
 }
 
 // mailIDsOf is the messages of scores that are already the best, in order.
-func mailIDsOf(scores []mailScore, limit int) []string {
+func mailIdsOf(scores []mailScore, limit int) []string {
 	ids := make([]string, 0, min(len(scores), searchLimit(limit)))
 	for _, entry := range scores {
 		if len(ids) >= searchLimit(limit) {

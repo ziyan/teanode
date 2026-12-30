@@ -327,7 +327,7 @@ func (self *transaction) CreateCircle(circle *models.Circle, creatorUserId strin
 	}
 	now := time.Now()
 	model := &circleModel{
-		ID:              newID(),
+		ID:              newId(),
 		CreatedAt:       now,
 		ModifiedAt:      now,
 		Name:            models.PlainCircleName(circle.Name),
@@ -869,7 +869,7 @@ func (self *transaction) CreateCircleInvitation(invitation *models.CircleInvitat
 	invitationId := waiting.ID
 	isNew := result.RowsAffected == 0
 	if isNew {
-		invitationId = newID()
+		invitationId = newId()
 		if err := self.tx.Create(&circleInvitationModel{
 			ID:              invitationId,
 			CircleID:        invitation.CircleID,

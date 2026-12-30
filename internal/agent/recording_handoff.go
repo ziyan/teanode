@@ -319,7 +319,7 @@ func (self *Agent) recordingHandoffAudio(ctx context.Context, userId string, med
 		return nil, nil
 	}
 	headBytes := headMS * recordingPCMBytesPerMS
-	head, err := readRecordingPCM(ctx, files, blob, 44, headBytes)
+	head, err := readRecordingPcm(ctx, files, blob, 44, headBytes)
 	if errors.Is(err, storage.ErrNotFound) {
 		return nil, nil
 	}
@@ -398,7 +398,7 @@ func (self *Agent) recordingHandoffBefore(ctx context.Context, userId string, me
 			return nil, nil
 		}
 		lengthBytes := (overlapEndMS - overlapStartMS) * recordingPCMBytesPerMS
-		overlap, err := readRecordingPCM(ctx, files, blob, 44+(overlapStartMS-chunk.TimelineStartMS)*recordingPCMBytesPerMS, lengthBytes)
+		overlap, err := readRecordingPcm(ctx, files, blob, 44+(overlapStartMS-chunk.TimelineStartMS)*recordingPCMBytesPerMS, lengthBytes)
 		if errors.Is(err, storage.ErrNotFound) {
 			return nil, nil
 		}

@@ -225,7 +225,7 @@ func (self *Agent) readReceiptSource(ctx context.Context, run *Run, sourceId str
 	case strings.TrimSpace(attachment.Text) != "":
 		source.receiptText = attachment.Text
 	case IsPDFAttachment(attachment):
-		return source, readReceiptPDF(ctx, run, attachment, source)
+		return source, readReceiptPdf(ctx, run, attachment, source)
 	default:
 		source.unreadableWhy = "no text could be read out of it here; upload a photo, a screenshot or a PDF of it"
 	}
@@ -235,12 +235,12 @@ func (self *Agent) readReceiptSource(ctx context.Context, run *Run, sourceId str
 // receiptPDFPageCount is the most pages of a scanned PDF receipt shown to
 // the model: a receipt is a page or two, and every page is a picture's
 // worth of tokens.
-const receiptPDFPageCount = 3
+const receiptPdfPageCount = 3
 
 // readReceiptPDF reads a PDF receipt with no text kept on its row: its
 // text when it has a text layer (an upload from before the server could
 // read one), else its first pages as pictures, as a scan is.
-func readReceiptPDF(ctx context.Context, run *Run, attachment *models.AgentAttachment, source *receiptSource) error {
+func readReceiptPdf(ctx context.Context, run *Run, attachment *models.AgentAttachment, source *receiptSource) error {
 	if run.Storage() == nil {
 		return fmt.Errorf("there is no storage to read the PDF of the receipt from")
 	}
@@ -248,11 +248,11 @@ func readReceiptPDF(ctx context.Context, run *Run, attachment *models.AgentAttac
 	if err != nil {
 		return fmt.Errorf("the PDF of the receipt cannot be read yet: %w", err)
 	}
-	if !isPDFContent(content) {
+	if !isPdfContent(content) {
 		source.unreadableWhy = "it is named a PDF but is not one"
 		return nil
 	}
-	text, err := readPDFText(ctx, content)
+	text, err := readPdfText(ctx, content)
 	if errors.Is(err, ErrPDFReaderMissing) {
 		source.unreadableWhy = "this server cannot read PDFs, so upload a photo or a screenshot of it"
 		return nil
@@ -265,7 +265,7 @@ func readReceiptPDF(ctx context.Context, run *Run, attachment *models.AgentAttac
 		source.receiptText = finance.MaskTaxpayerNumbersInFile(text)
 		return nil
 	}
-	pages, err := renderPDFPages(ctx, content, receiptPDFPageCount)
+	pages, err := renderPdfPages(ctx, content, receiptPdfPageCount)
 	if errors.Is(err, ErrPDFReaderMissing) {
 		source.unreadableWhy = "the PDF has no text and this server cannot render PDFs, so upload a photo or a screenshot of it"
 		return nil

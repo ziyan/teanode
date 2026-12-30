@@ -13,7 +13,7 @@ import (
 // can say a millisecond more than its file holds, and the object store
 // refuses a range past the end of a file: what lies past the end is left
 // silent rather than asked for.
-func readRecordingPCM(ctx context.Context, files storage.StreamFiles, blob *models.RecordingBlob, offsetBytes, lengthBytes int64) ([]byte, error) {
+func readRecordingPcm(ctx context.Context, files storage.StreamFiles, blob *models.RecordingBlob, offsetBytes, lengthBytes int64) ([]byte, error) {
 	samples := make([]byte, lengthBytes)
 	availableBytes := min(lengthBytes, blob.BlobSizeBytes-offsetBytes)
 	if availableBytes <= 0 {

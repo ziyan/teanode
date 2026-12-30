@@ -168,7 +168,7 @@ func (self *transaction) ShareFinanceAccount(sharerUserId string, share *models.
 	}
 
 	row := &financeAccountShareModel{
-		ID:                newID(),
+		ID:                newId(),
 		FinanceAccountID:  share.FinanceAccountID,
 		GranteeUserID:     nullableText(share.GranteeUserID),
 		GranteeCircleID:   nullableText(share.GranteeCircleID),
@@ -314,7 +314,7 @@ JOIN "agent_finance_account" account ON account.id = share.finance_account_id
 JOIN "agent" owner_agent ON owner_agent.id = account.agent_id AND owner_agent.enabled AND owner_agent.operator_disabled_at IS NULL
 JOIN "user" owner_user ON owner_user.id = owner_agent.user_id AND owner_user.disabled_at IS NULL
 WHERE (@account = '' OR share.finance_account_id = @account)
-  AND ` + financeShareReachesViewerSQL("owner_agent.user_id")
+  AND ` + financeShareReachesViewerSql("owner_agent.user_id")
 
 // financeShareReachesViewerSQL are the conditions, on a row of a share named
 // share whose owner is the user the expression gives, that make the share reach
@@ -326,12 +326,12 @@ WHERE (@account = '' OR share.finance_account_id = @account)
 // role has switched finance off for those people and what they hold is no longer
 // read by others; and the share is to the viewer while the two still share a
 // circle, or to a circle both are still in.
-func financeShareReachesViewerSQL(ownerExpression string) string {
+func financeShareReachesViewerSql(ownerExpression string) string {
 	return ownerExpression + ` <> @viewer
-  AND ` + userHasPermissionSQL(ownerExpression) + `
+  AND ` + userHasPermissionSql(ownerExpression) + `
   AND (@owner = '' OR ` + ownerExpression + ` = @owner)
   AND EXISTS (SELECT 1 FROM "user" viewer_user WHERE viewer_user.id = @viewer AND viewer_user.disabled_at IS NULL)
-  AND ` + userHasPermissionSQL("@viewer") + `
+  AND ` + userHasPermissionSql("@viewer") + `
   AND (
     (share.grantee_user_id = @viewer AND EXISTS (
         SELECT 1 FROM "circle_member" mine

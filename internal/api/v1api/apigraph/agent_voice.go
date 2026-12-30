@@ -204,7 +204,7 @@ func (self *graph) voiceSampleView(response http.ResponseWriter, request *http.R
 	configuration := self.config.Current()
 	provider := configuration.Agent.VoiceProvider()
 	if !configuration.Agent.Voice.Enabled || provider == nil {
-		writeJSON(response, http.StatusForbidden, map[string]string{"error": "voice is off on this server"})
+		writeJson(response, http.StatusForbidden, map[string]string{"error": "voice is off on this server"})
 		return
 	}
 	speechVoice := strings.ToLower(strings.TrimSpace(request.URL.Query().Get("speechVoice")))
@@ -212,10 +212,10 @@ func (self *graph) voiceSampleView(response http.ResponseWriter, request *http.R
 		speechVoice = speechVoiceOf(configuration, found)
 	}
 	if !slices.Contains(config.VoiceSpeechVoices, speechVoice) && speechVoice != configuration.Agent.Voice.EffectiveSpeechVoice() {
-		writeJSON(response, http.StatusBadRequest, map[string]string{"error": "not a voice"})
+		writeJson(response, http.StatusBadRequest, map[string]string{"error": "not a voice"})
 		return
 	}
-	self.speakAsWAV(response, request, found, speechVoice, voiceSampleText(found), "private, max-age=3600")
+	self.speakAsWav(response, request, found, speechVoice, voiceSampleText(found), "private, max-age=3600")
 }
 
 // readPieceBytesMost bounds what one request asks to have said, which is
@@ -232,27 +232,27 @@ func (self *graph) voiceReadView(response http.ResponseWriter, request *http.Req
 	}
 	configuration := self.config.Current()
 	if !configuration.Agent.Voice.Enabled || configuration.Agent.VoiceProvider() == nil {
-		writeJSON(response, http.StatusForbidden, map[string]string{"error": "voice is off on this server"})
+		writeJson(response, http.StatusForbidden, map[string]string{"error": "voice is off on this server"})
 		return
 	}
 	var asked struct {
 		AnswerText string `json:"answerText"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(response, request.Body, 4*readPieceBytesMost)).Decode(&asked); err != nil {
-		writeJSON(response, http.StatusBadRequest, map[string]string{"error": "not a piece of a message"})
+		writeJson(response, http.StatusBadRequest, map[string]string{"error": "not a piece of a message"})
 		return
 	}
 	answerText := strings.TrimSpace(asked.AnswerText)
 	if answerText == "" || len(answerText) > readPieceBytesMost {
-		writeJSON(response, http.StatusBadRequest, map[string]string{"error": "a piece of a message is a few sentences"})
+		writeJson(response, http.StatusBadRequest, map[string]string{"error": "a piece of a message is a few sentences"})
 		return
 	}
-	self.speakAsWAV(response, request, found, speechVoiceOf(configuration, found), answerText, "no-store")
+	self.speakAsWav(response, request, found, speechVoiceOf(configuration, found), answerText, "no-store")
 }
 
 // speakAsWAV answers with words said in a voice, held to the person's budget
 // and counted against it.
-func (self *graph) speakAsWAV(response http.ResponseWriter, request *http.Request, found *models.Agent, speechVoice, answerText, cacheControl string) {
+func (self *graph) speakAsWav(response http.ResponseWriter, request *http.Request, found *models.Agent, speechVoice, answerText, cacheControl string) {
 	configuration := self.config.Current()
 	provider := configuration.Agent.VoiceProvider()
 	var owner *models.User
@@ -262,7 +262,7 @@ func (self *graph) speakAsWAV(response http.ResponseWriter, request *http.Reques
 		}
 		return agent.RequireBudget(tx, configuration, found, owner, time.Now())
 	}); err != nil {
-		writeJSON(response, http.StatusForbidden, map[string]string{"error": err.Error()})
+		writeJson(response, http.StatusForbidden, map[string]string{"error": err.Error()})
 		return
 	}
 	settings := &voice.SpeechSettings{
@@ -279,7 +279,7 @@ func (self *graph) speakAsWAV(response http.ResponseWriter, request *http.Reques
 		agent.RecordUsage(self.database, found.ID, "", provider.Name+":"+settings.SpeechModel, "voice", llm.Usage{PromptTokens: usage.InputTokens, CompletionTokens: usage.OutputTokens})
 	}
 	if err != nil {
-		writeJSON(response, http.StatusBadGateway, map[string]string{"error": err.Error()})
+		writeJson(response, http.StatusBadGateway, map[string]string{"error": err.Error()})
 		return
 	}
 	response.Header().Set("Content-Type", "audio/wav")

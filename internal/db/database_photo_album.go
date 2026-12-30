@@ -149,7 +149,7 @@ var photoAlbumsQuery = `
 		FROM photo_album_item
 		JOIN photo ON photo.id = photo_album_item.photo_id
 		WHERE photo_album_item.photo_album_id = photo_album.id AND photo.trashed_at IS NULL
-		  AND ` + photoIsOpenToSQL("photo.user_id", "@reader") + `
+		  AND ` + photoIsOpenToSql("photo.user_id", "@reader") + `
 	) counts ON true
 	LEFT JOIN LATERAL (
 		SELECT photo.id, photo.updated_at
@@ -157,7 +157,7 @@ var photoAlbumsQuery = `
 		JOIN photo ON photo.id = photo_album_item.photo_id
 		JOIN photo_preview ON photo_preview.photo_id = photo.id AND photo_preview.photo_preview_size = 'small'
 		WHERE photo_album_item.photo_album_id = photo_album.id AND photo.trashed_at IS NULL
-		  AND ` + photoIsOpenToSQL("photo.user_id", "@reader") + `
+		  AND ` + photoIsOpenToSql("photo.user_id", "@reader") + `
 		ORDER BY COALESCE(photo.id = photo_album.cover_photo_id, false) DESC, ` + photoTimelineExpression + ` DESC, photo.id DESC
 		LIMIT 1
 	) cover ON true
@@ -420,7 +420,7 @@ func (self *transaction) createPhotoAlbum(userId, circleId, albumTitle string, p
 		return nil, err
 	}
 	created := photoNow()
-	row := photoAlbumModel{ID: newID(), AlbumTitle: albumTitle, CreatedAt: created, UpdatedAt: created}
+	row := photoAlbumModel{ID: newId(), AlbumTitle: albumTitle, CreatedAt: created, UpdatedAt: created}
 	if circleId == "" {
 		row.UserID = &userId
 	} else {

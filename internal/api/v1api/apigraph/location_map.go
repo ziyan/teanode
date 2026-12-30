@@ -235,7 +235,7 @@ func (self *graph) mapView(response http.ResponseWriter, request *http.Request) 
 	}
 
 	if mediaType == "application/json" {
-		self.writeRewrittenMapJSON(response, request, reader, styleAddress)
+		self.writeRewrittenMapJson(response, request, reader, styleAddress)
 		return
 	}
 
@@ -259,7 +259,7 @@ func (self *graph) mapView(response http.ResponseWriter, request *http.Request) 
 // writeRewrittenMapJSON answers a style or a TileJSON with every address on
 // the style host changed to this server's map path, so that the browser asks
 // here for the tiles, fonts and icons it names.
-func (self *graph) writeRewrittenMapJSON(response http.ResponseWriter, request *http.Request, reader io.Reader, styleAddress *url.URL) {
+func (self *graph) writeRewrittenMapJson(response http.ResponseWriter, request *http.Request, reader io.Reader, styleAddress *url.URL) {
 	body, err := io.ReadAll(io.LimitReader(reader, mapResponseMostBytes+1))
 	if err != nil || len(body) > mapResponseMostBytes {
 		http.Error(response, "the map server's answer could not be read", http.StatusBadGateway)

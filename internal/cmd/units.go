@@ -11,7 +11,7 @@ import (
 // usesUSUnits says whether this person reads Fahrenheit and miles: as their
 // account says, else as the region of the language this shell speaks says,
 // else metric. A token that is no account has no choice to read.
-func usesUSUnits(ctx context.Context, connection *client.Client) bool {
+func usesUsUnits(ctx context.Context, connection *client.Client) bool {
 	measurementSystem := models.MeasurementSystemAutomatic
 	if user, err := client.GetCurrentUser(ctx, connection); err == nil && user != nil {
 		measurementSystem = user.MeasurementSystem

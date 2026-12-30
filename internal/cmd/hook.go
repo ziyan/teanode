@@ -130,15 +130,15 @@ type hookEvent struct {
 	Source         string `json:"source"`
 
 	// paneID names the session to the server, empty outside herdr.
-	paneID string
+	paneId string
 }
 
 // namePane says which session the event is of. Codex runs the hooks of all its
 // sessions in one process, whose pane is not theirs, so its session's own name is
 // taken.
 func (self *hookEvent) namePane(tool string) {
-	if self.paneID = os.Getenv(paneVariable); self.paneID != "" && tool == "codex" {
-		self.paneID = self.SessionID
+	if self.paneId = os.Getenv(paneVariable); self.paneId != "" && tool == "codex" {
+		self.paneId = self.SessionID
 	}
 }
 
@@ -211,7 +211,7 @@ func hookTarget(command *cli.Command) (*target, error) {
 
 func codingPlaceOf(ctx context.Context, command *cli.Command, event *hookEvent) *client.AgentCodingPlace {
 	place := codingPlaceAt(ctx, command, event.Directory, event.SessionID)
-	place.PaneID = event.paneID
+	place.PaneID = event.paneId
 	return place
 }
 

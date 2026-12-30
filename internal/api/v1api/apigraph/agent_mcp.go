@@ -61,7 +61,7 @@ func (self *graph) mcpView(response http.ResponseWriter, request *http.Request) 
 	}
 	worker := self.agentWorker()
 	if worker == nil {
-		writeJSON(response, http.StatusServiceUnavailable, map[string]string{"error": "this server has no agent running"})
+		writeJson(response, http.StatusServiceUnavailable, map[string]string{"error": "this server has no agent running"})
 		return
 	}
 	// The API as this person, which is what every tool reaches through:
@@ -71,7 +71,7 @@ func (self *graph) mcpView(response http.ResponseWriter, request *http.Request) 
 	// is for the operator speaking as somebody else.
 	impersonator, err := self.impersonatorOf(request, owner)
 	if err != nil {
-		writeJSON(response, http.StatusUnauthorized, map[string]string{"error": "not signed in"})
+		writeJson(response, http.StatusUnauthorized, map[string]string{"error": "not signed in"})
 		return
 	}
 	var operations agenttools.Operations = &agentOperations{graph: self, user: owner, permissions: permissions, impersonator: impersonator}
@@ -79,14 +79,14 @@ func (self *graph) mcpView(response http.ResponseWriter, request *http.Request) 
 	request.Body = http.MaxBytesReader(response, request.Body, mcpRequestBytes)
 	var message mcp.Request
 	if err := json.NewDecoder(request.Body).Decode(&message); err != nil {
-		writeJSON(response, http.StatusBadRequest, &mcp.Response{
+		writeJson(response, http.StatusBadRequest, &mcp.Response{
 			JSONRPC: "2.0",
 			Error:   &mcp.Error{Code: -32700, Message: "the body is not a JSON-RPC message"},
 		})
 		return
 	}
 	if refusal := mcpLoop(&message); refusal != nil {
-		writeJSON(response, http.StatusOK, refusal)
+		writeJson(response, http.StatusOK, refusal)
 		return
 	}
 
@@ -97,14 +97,14 @@ func (self *graph) mcpView(response http.ResponseWriter, request *http.Request) 
 	server := mcpserve.New("teanode", version.Version(), &mcpCatalog{
 		graph: self, worker: worker, owner: owner, person: person, operations: operations,
 		caller: caller, origin: self.originOf(request),
-	}).WithResults(self.mcpResults, owner.ID+"/"+caller.programID)
+	}).WithResults(self.mcpResults, owner.ID+"/"+caller.programId)
 	answer := server.Handle(request.Context(), &message)
 	if answer == nil {
 		// A notification. Accepted, with nothing to say back.
 		response.WriteHeader(http.StatusAccepted)
 		return
 	}
-	writeJSON(response, http.StatusOK, answer)
+	writeJson(response, http.StatusOK, answer)
 }
 
 // mcpLoop refuses this server's own client.
@@ -149,7 +149,7 @@ func mcpLoop(message *mcp.Request) *mcp.Response {
 func (self *graph) mcpPerson(response http.ResponseWriter, request *http.Request) (*models.User, *models.Agent, *models.EffectivePermissions, bool) {
 	username := api.UsernameFromRequest(request)
 	if username == "" || username == config.LocalUsername {
-		writeJSON(response, http.StatusUnauthorized, map[string]string{
+		writeJson(response, http.StatusUnauthorized, map[string]string{
 			"error": "this endpoint needs an API token belonging to an account",
 		})
 		return nil, nil, nil, false
@@ -157,11 +157,11 @@ func (self *graph) mcpPerson(response http.ResponseWriter, request *http.Request
 	user, err := self.database.GetUserByUsername(username)
 	if err != nil {
 		log.Errorf("reading the account %q failed: %s", username, err)
-		writeJSON(response, http.StatusInternalServerError, map[string]string{"error": "the account could not be read"})
+		writeJson(response, http.StatusInternalServerError, map[string]string{"error": "the account could not be read"})
 		return nil, nil, nil, false
 	}
 	if user == nil || user.Disabled() {
-		writeJSON(response, http.StatusUnauthorized, map[string]string{"error": "not signed in"})
+		writeJson(response, http.StatusUnauthorized, map[string]string{"error": "not signed in"})
 		return nil, nil, nil, false
 	}
 	var person *models.Agent
@@ -178,7 +178,7 @@ func (self *graph) mcpPerson(response http.ResponseWriter, request *http.Request
 		person, err = tx.GetAgentByUser(user.ID)
 		return err
 	}); err != nil || person == nil || !person.Active() {
-		writeJSON(response, http.StatusForbidden, map[string]string{
+		writeJson(response, http.StatusForbidden, map[string]string{
 			"error": "you have no agent for a harness to use",
 		})
 		return nil, nil, nil, false
@@ -236,7 +236,7 @@ type mcpCaller struct {
 	// registration when it was approved, which outlives each token it is
 	// given, or the token when somebody minted one by hand for it. Empty for
 	// a caller that is not a program: a signed-in browser, the console.
-	programID string
+	programId string
 }
 
 // callerOf is who the credential on a request belongs to.
@@ -269,7 +269,7 @@ func (self *graph) callerOf(request *http.Request) mcpCaller {
 	if token.ClientID != "" {
 		programID = token.ClientID
 	}
-	return mcpCaller{name: name, isProgramHeld: token.ClientID != "", programID: programID}
+	return mcpCaller{name: name, isProgramHeld: token.ClientID != "", programId: programID}
 }
 
 // originOf is the address a request reached this server by: https behind a

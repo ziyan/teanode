@@ -62,11 +62,11 @@ func requirePoppler(t *testing.T) {
 // A PDF is known by its first bytes, not by its name or declared type.
 func TestIsPDFContentReadsTheFirstBytes(t *testing.T) {
 	t.Parallel()
-	if !isPDFContent(inventedPdf("hello")) {
+	if !isPdfContent(inventedPdf("hello")) {
 		t.Fatalf("a PDF is a PDF")
 	}
 	for _, content := range [][]byte{nil, []byte("%PD"), []byte("hello %PDF-1.4"), {0xff, 0xd8, 0xff}} {
-		if isPDFContent(content) {
+		if isPdfContent(content) {
 			t.Fatalf("%q is not a PDF", content)
 		}
 	}
@@ -96,7 +96,7 @@ func TestAttachmentContentTypeCorrectsAGenericPDF(t *testing.T) {
 func TestReadPDFTextAndRenderPDFPages(t *testing.T) {
 	t.Parallel()
 	requirePoppler(t)
-	text, err := readPDFText(t.Context(), inventedPdf("CORNER BAKERY", "TOTAL 7.25"))
+	text, err := readPdfText(t.Context(), inventedPdf("CORNER BAKERY", "TOTAL 7.25"))
 	if err != nil {
 		t.Fatalf("readPDFText: %s", err)
 	}
@@ -104,10 +104,10 @@ func TestReadPDFTextAndRenderPDFPages(t *testing.T) {
 		t.Fatalf("the text is read, form feeds trimmed: %q", text)
 	}
 	blank := inventedPdf()
-	if text, err := readPDFText(t.Context(), blank); err != nil || text != "" {
+	if text, err := readPdfText(t.Context(), blank); err != nil || text != "" {
 		t.Fatalf("a blank page reads empty: %q %v", text, err)
 	}
-	pages, err := renderPDFPages(t.Context(), blank, 3)
+	pages, err := renderPdfPages(t.Context(), blank, 3)
 	if err != nil || len(pages) != 1 || !bytes.HasPrefix(pages[0], []byte("\x89PNG")) {
 		t.Fatalf("one page renders to one PNG: %d pages, %v", len(pages), err)
 	}
@@ -132,10 +132,10 @@ func TestReadPDFTextWithoutPoppler(t *testing.T) {
 	if _, err := exec.LookPath("pdftotext"); err == nil {
 		t.Skip("pdftotext is still found")
 	}
-	if _, err := readPDFText(t.Context(), inventedPdf("hello")); err != ErrPDFReaderMissing {
+	if _, err := readPdfText(t.Context(), inventedPdf("hello")); err != ErrPDFReaderMissing {
 		t.Fatalf("readPDFText: %v", err)
 	}
-	if _, err := renderPDFPages(t.Context(), inventedPdf(), 1); err != ErrPDFReaderMissing {
+	if _, err := renderPdfPages(t.Context(), inventedPdf(), 1); err != ErrPDFReaderMissing {
 		t.Fatalf("renderPDFPages: %v", err)
 	}
 }
@@ -211,7 +211,7 @@ func TestPDFReadingIsBounded(t *testing.T) {
 		t.Fatalf("past the limit: %v %q", err, output.buffer.String())
 	}
 	tooLarge := append([]byte("%PDF-1.4\n"), make([]byte, pdfMaximumFileBytes)...)
-	if _, err := readPDFText(t.Context(), tooLarge); !errors.Is(err, errPDFTooLarge) && !errors.Is(err, ErrPDFReaderMissing) {
+	if _, err := readPdfText(t.Context(), tooLarge); !errors.Is(err, errPdfTooLarge) && !errors.Is(err, ErrPDFReaderMissing) {
 		t.Fatalf("a PDF too large is refused: %v", err)
 	}
 }

@@ -139,8 +139,8 @@ WHERE shared.user_id IS NOT NULL
   AND shared.user_id <> @reader
   AND shared.calendar_kind = 'events'
   AND (@calendar = '' OR share.calendar_id = @calendar)
-  AND ` + userHasPermissionSQL("shared.user_id") + `
-  AND ` + userHasPermissionSQL("@reader") + `
+  AND ` + userHasPermissionSql("shared.user_id") + `
+  AND ` + userHasPermissionSql("@reader") + `
   AND (
     (share.grantee_user_id = @reader AND EXISTS (
         SELECT 1 FROM "circle_member" mine
@@ -418,7 +418,7 @@ func (self *transaction) ShareCalendar(sharerUserId string, share *models.Calend
 	}
 
 	row := &calendarShareModel{
-		ID:              newID(),
+		ID:              newId(),
 		CalendarID:      found.ID,
 		GranteeUserID:   nullableText(share.GranteeUserID),
 		GranteeCircleID: nullableText(share.GranteeCircleID),

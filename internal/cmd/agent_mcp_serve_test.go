@@ -50,7 +50,7 @@ func TestThePipeCarriesAMessageEachWay(test *testing.T) {
 
 	out := &strings.Builder{}
 	in := strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}` + "\n")
-	if err := pipeMCP(context.Background(), connection, in, out, io.Discard); err != nil {
+	if err := pipeMcp(context.Background(), connection, in, out, io.Discard); err != nil {
 		test.Fatalf("the pipe stopped: %s", err)
 	}
 
@@ -79,7 +79,7 @@ func TestANotificationPutsNothingOnThePipe(test *testing.T) {
 
 	out := &strings.Builder{}
 	in := strings.NewReader(`{"jsonrpc":"2.0","method":"notifications/initialized"}` + "\n")
-	if err := pipeMCP(context.Background(), connection, in, out, io.Discard); err != nil {
+	if err := pipeMcp(context.Background(), connection, in, out, io.Discard); err != nil {
 		test.Fatalf("the pipe stopped: %s", err)
 	}
 
@@ -114,7 +114,7 @@ func TestMessagesKeepTheirOrderAndTheirLines(test *testing.T) {
 		`{"jsonrpc":"2.0","id":1,"method":"tools/list"}` + "\n" +
 			`{"jsonrpc":"2.0","method":"notifications/cancelled"}` + "\n" +
 			`{"jsonrpc":"2.0","id":2,"method":"tools/list"}` + "\n")
-	if err := pipeMCP(context.Background(), connection, in, out, io.Discard); err != nil {
+	if err := pipeMcp(context.Background(), connection, in, out, io.Discard); err != nil {
 		test.Fatalf("the pipe stopped: %s", err)
 	}
 
@@ -140,7 +140,7 @@ func TestAnAnswerThatIsNotAMessageIsNotWrittenOnThePipe(test *testing.T) {
 	complaints := &strings.Builder{}
 	in := strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"tools/list"}` + "\n")
 
-	err := pipeMCP(context.Background(), connection, in, out, complaints)
+	err := pipeMcp(context.Background(), connection, in, out, complaints)
 	if err == nil {
 		test.Fatal("a page in place of a message was taken as an answer")
 	}
@@ -161,7 +161,7 @@ func TestBlankLinesArePassedOver(test *testing.T) {
 
 	out := &strings.Builder{}
 	in := strings.NewReader("\n\n" + `{"jsonrpc":"2.0","id":1,"method":"tools/list"}` + "\n\n")
-	if err := pipeMCP(context.Background(), connection, in, out, io.Discard); err != nil {
+	if err := pipeMcp(context.Background(), connection, in, out, io.Discard); err != nil {
 		test.Fatalf("the pipe stopped: %s", err)
 	}
 	if len(*sent) != 1 {
