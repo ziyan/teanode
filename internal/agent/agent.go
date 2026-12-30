@@ -798,6 +798,10 @@ func (self *Agent) execute(job *models.AgentJob, now time.Time) {
 		if err == nil && !hasFinished {
 			log.Noticef("ignored completion of an expired claim for job %s", job.ID)
 		}
+		if err == nil && hasFinished && run != nil && run.Owner != nil && job.Kind == models.AgentJobDescribePhoto && outcome.JobStatus == models.AgentJobDead {
+			// No description is on its way, so the photo can be asked about again.
+			return transaction.ClearPhotoDescriptionRequest(run.Owner.ID, job.SubjectID)
+		}
 		return err
 	}); err != nil {
 		log.Errorf("cannot record how job %s ended: %s", job.ID, err)
