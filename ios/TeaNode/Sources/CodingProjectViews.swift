@@ -61,6 +61,10 @@ struct CodingProjectScreen: View {
                 }
             }
         }
+        #if DEBUG
+            // The tables of its work are at the end of a long page: a screenshot opens there.
+            .defaultScrollAnchor(DemoServer.screen == "coding-project-work" ? .bottom : nil)
+        #endif
         .navigationTitle(Text(verbatim: teamProject?.project.projectName ?? ""))
         .refreshable {
             await model.load()
