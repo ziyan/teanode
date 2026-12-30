@@ -3713,6 +3713,7 @@ export const zh: Catalog = {
   'knowledge.documents.blank': '这份文档收录时没有正文。',
   'knowledge.documents.gone': '这份文档已不在索引里了。请重新搜索现有的内容。',
   'knowledge.documents.wordsOnly': '仅凭词语找到：本服务器没有可按含义搜索的模型。',
+  'knowledge.documents.partial': '这次搜索只查看了部分匹配的段落。请缩小来源范围或使用更具体的词语。',
   'knowledge.explore.title': '图谱',
   'knowledge.explore.record': '你的记录',
   'knowledge.explore.openRecord': '打开记录',

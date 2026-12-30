@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/lib/pq"
 	"github.com/ziyan/teanode/internal/agent/tools"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
@@ -98,5 +99,43 @@ func TestASearchSaysHowManyMorePassagesAndPagesThroughThem(t *testing.T) {
 	past := call(`{"action":"search","query":"kestrel","offset":40}`)
 	if !strings.Contains(past, "no passages past the first 40") {
 		t.Fatalf("a page past the end says so: %q", past)
+	}
+}
+
+func TestACappedSearchTellsTheAssistantItLookedAtPartOfTheMatches(test *testing.T) {
+	run, database, closeDatabase := world(test, "capped-search")
+	defer closeDatabase()
+	var sourceId, documentId string
+	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
+		source, err := transaction.PutAgentSource(&models.AgentKnowledgeSource{
+			AgentID: run.agent.ID, Kind: models.SourceArchive, Name: "invented notes", Enabled: true,
+			Specification: models.AgentKnowledgeSpecification{Computer: "fixture-computer", Path: "~/invented-notes", Format: models.FormatRecords},
+		})
+		if err != nil {
+			test.Fatal(err)
+		}
+		sourceId = source.ID
+		document, err := transaction.PutAgentDocument(&models.AgentDocument{
+			AgentID: run.agent.ID, SourceID: sourceId, ExternalID: "invented/note.txt",
+			Kind: models.DocumentFile, Title: "Invented note",
+		})
+		if err != nil {
+			test.Fatal(err)
+		}
+		documentId = document.ID
+	})
+	dbtest.Exec(test, database, fmt.Sprintf(`INSERT INTO "agent_chunk"
+		("id", "agent_id", "source_id", "document_id", "number", "text", "segmented", "created_at", "search")
+		SELECT lpad(number::text, 32, '0'), %s, %s, %s, number, 'fixtureterm', true, now(), to_tsvector('simple', 'fixtureterm')
+		FROM generate_series(1, 2101) AS number`, pq.QuoteLiteral(run.agent.ID), pq.QuoteLiteral(sourceId), pq.QuoteLiteral(documentId)))
+	dbtest.Exec(test, database, `ANALYZE "agent_chunk"`)
+
+	ctx := tools.WithRun(context.Background(), run)
+	result, err := find(test, "knowledge").Run(ctx, &tools.Call{ID: "fixture-call", Arguments: []byte(`{"action":"search","query":"fixtureterm"}`)})
+	if err != nil {
+		test.Fatal(err)
+	}
+	if !strings.Contains(result.Content, "this search looked at part of the matching passages") {
+		test.Fatalf("the capped search hid that it was partial: %q", result.Content)
 	}
 }

@@ -288,6 +288,9 @@ func searchAction(ctx context.Context, run tools.Run, arguments *knowledgeArgume
 	if more != "" {
 		builder.WriteString(more + "\n")
 	}
+	if found.IsSearchPartial {
+		builder.WriteString("(this search looked at part of the matching passages; narrow it to one source or use more specific words)\n")
+	}
 	documentIds := make([]string, 0, shown)
 	for _, passage := range found.Passages[:shown] {
 		documentIds = append(documentIds, passage.DocumentID)

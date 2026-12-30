@@ -1389,10 +1389,12 @@ because a second implementation of a ranked search drifts from the first
 without anybody noticing which one is wrong.
 
 The request context cancels a search when its HTTP client disconnects.
-Each full-text statement also has a 60-second limit, or the database's
-shorter limit. A timed-out search asks the person to use fewer words or
-narrow the source, and the limit does not apply to writes in that
-transaction.
+The full-text search has a 60-second limit shared by its index probes and
+ranking, or the database's shorter limit. It ranks exact all-word matches
+first, then passages selected by less strict word groups. When a broad
+match exceeds the candidate limit, the answer says it searched part of
+the matches. A timed-out search asks the person to use fewer words or
+narrow the source. The limit does not apply to writes in that transaction.
 
 The half that knows what a question *means* is the agent's, since it
 takes an embedding call: in a turn it is the run, which embeds the
