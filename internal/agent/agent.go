@@ -31,6 +31,7 @@ import (
 	"github.com/ziyan/teanode/internal/mailer"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/mx"
+	"github.com/ziyan/teanode/internal/operatorjobs"
 	"github.com/ziyan/teanode/internal/storage"
 	"github.com/ziyan/teanode/internal/util/periodic"
 
@@ -152,8 +153,7 @@ type Agent struct {
 	recordings                 *recordingjobs.Worker
 	lastDescribe               time.Time
 	lastQuietCompaction        time.Time
-	lastPriceCheck             time.Time
-	lastStorageSample          time.Time
+	operatorJobs               *operatorjobs.Worker
 	lastPlaceNaming            time.Time
 	memory                     *memoryjobs.Worker
 	lastIngest                 time.Time
@@ -187,8 +187,6 @@ type Agent struct {
 	watchJudgements map[string]string
 	lastEvaluate    time.Time
 	describing      atomic.Bool
-	checkingPrices  atomic.Bool
-	samplingStorage atomic.Bool
 	namingPlaces    atomic.Bool
 
 	// compactingQuietly is set while the sweep of quiet conversations
@@ -369,6 +367,7 @@ func New(settings *Settings) *Agent {
 		self.presence = NewPresence()
 	}
 	self.ctx, self.cancel = context.WithCancel(context.Background())
+	self.operatorJobs = operatorjobs.New(settings.Database, settings.Configuration, settings.UpdateConfiguration, &self.waitGroup, self.tellAgent, errTurnRunning)
 	bridge := teamBridge{worker: self}
 	self.team = codingteam.New(self.ctx, &self.waitGroup, settings.Database, bridge, bridge)
 	if self.phones = settings.Phones; self.phones == nil {
@@ -587,7 +586,7 @@ func (self *Agent) tickAt(ctx context.Context, now time.Time) error {
 	self.namePlacesInBackground(ctx, now)
 	self.sweepVoiceMessages(ctx, now)
 	// The storage sample and its warning are the operator's, and need no model.
-	self.sampleStorageInBackground(ctx, now)
+	self.operatorJobs.SampleStorageInBackground(ctx, now)
 	if !configuration.Agent.Enabled {
 		return nil
 	}
@@ -608,7 +607,7 @@ func (self *Agent) tickAt(ctx context.Context, now time.Time) error {
 	self.scavenge(ctx, now)
 	self.describeInBackground(ctx, now)
 	self.compactQuietConversationsInBackground(ctx, now)
-	self.checkPricesInBackground(ctx, now)
+	self.operatorJobs.CheckPricesInBackground(ctx, now)
 	self.memory.QueueRemembering(ctx, now)
 	self.queueIngestion(ctx, now)
 	self.recordings.QueueTranscriptions(ctx)

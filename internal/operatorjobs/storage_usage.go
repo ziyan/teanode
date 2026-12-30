@@ -26,12 +26,12 @@ const (
 	storageSampleLockKey int64 = 0x73746f7261676575
 )
 
-// sampleStorageInBackground takes the day's storage sample without holding
+// SampleStorageInBackground takes the day's storage sample without holding
 // the tick: sizing the database is a few catalog reads, but they are the
 // database's. One at a time; a tick that finds the last still going leaves
 // it. It runs whether or not the agent is on, because the page and the
 // warning are the operator's and do not need a model.
-func (self *Agent) sampleStorageInBackground(ctx context.Context, now time.Time) {
+func (self *Worker) SampleStorageInBackground(ctx context.Context, now time.Time) {
 	if now.Sub(self.lastStorageSample) < storageSampleEvery || !self.samplingStorage.CompareAndSwap(false, true) {
 		return
 	}
@@ -51,11 +51,11 @@ func (self *Agent) sampleStorageInBackground(ctx context.Context, now time.Time)
 // instance or another, then warns the operators of a disk that is projected
 // to fill. A server that has never sampled takes its first sample here, so
 // the page is not empty after an upgrade.
-func (self *Agent) SampleStorage(ctx context.Context, now time.Time) error {
-	configuration := self.settings.Configuration()
+func (self *Worker) SampleStorage(ctx context.Context, now time.Time) error {
+	configuration := self.configuration()
 	disks := storageusage.Disks(configuration)
 	var due []storageusage.Warning
-	err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) error {
+	err := self.database.TransactionContext(ctx, func(tx db.Transaction) error {
 		isLocked, err := tx.TryAdvisoryLock(storageSampleLockKey)
 		if err != nil {
 			return err
@@ -140,7 +140,7 @@ func storageDiskWords(diskLabel string) string {
 // warning is remembered only once somebody was told, or when there is nobody
 // to tell, so a turn that was running in every conversation does not lose
 // it: the next sample says it again.
-func (self *Agent) tellOperatorsOfFullDisk(ctx context.Context, warning storageusage.Warning, disks []storageusage.Disk) {
+func (self *Worker) tellOperatorsOfFullDisk(ctx context.Context, warning storageusage.Warning, disks []storageusage.Disk) {
 	var disk storageusage.Disk
 	for _, candidate := range disks {
 		if candidate.DiskLabel == warning.DiskLabel {
@@ -148,7 +148,7 @@ func (self *Agent) tellOperatorsOfFullDisk(ctx context.Context, warning storageu
 		}
 	}
 	var agentIds []string
-	if err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) error {
+	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) error {
 		var err error
 		agentIds, err = operatorAgentIds(tx)
 		return err
@@ -160,8 +160,8 @@ func (self *Agent) tellOperatorsOfFullDisk(ctx context.Context, warning storageu
 	checkIn := models.AlertMarker + " The server projects that one of its disks will fill soon; you told the operator. This is not the person speaking. What you said follows."
 	isTold := len(agentIds) == 0
 	for _, agentId := range agentIds {
-		if err := self.tellAgent(ctx, self.settings.Database, agentId, checkIn, summary); err != nil {
-			if errors.Is(err, errTurnRunning) {
+		if err := self.tellAgent(ctx, self.database, agentId, checkIn, summary); err != nil {
+			if errors.Is(err, self.turnRunning) {
 				log.Warningf("the %s disk warning was not told to agent %s: a turn was running in its conversation", warning.DiskLabel, agentId)
 				continue
 			}
@@ -173,7 +173,7 @@ func (self *Agent) tellOperatorsOfFullDisk(ctx context.Context, warning storageu
 	if !isTold {
 		return
 	}
-	if err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) error {
+	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) error {
 		return tx.PutStorageDiskWarning(&models.StorageDiskWarning{
 			DiskLabel: warning.DiskLabel, WarningDays: warning.WarningDays, ProjectedFullOn: warning.FullOn, SentAt: time.Now(),
 		})

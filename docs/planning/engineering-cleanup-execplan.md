@@ -123,7 +123,8 @@ exceptions; the list may only get shorter.
 
 Out of `internal/agent`, one at a time, each with its state and its tests, by
 script and with no change in behavior: the background memory runs, ingest,
-recordings, the coding team, finance, budget. The agent keeps the turn. A
+recordings, the coding team, finance, budget, operator checks and journal
+writing. The agent keeps the turn. A
 package takes exactly what it needs in its constructor, returns its own type,
 and never the whole agent. `apigraph` follows the same areas, and `db` after
 it. The turn itself is then cut into the steps it has: context, model call,
@@ -225,6 +226,9 @@ server is deployed and looked at, since a move breaks what no test covers.
     dream evidence checks, tool restrictions and the original job lifecycle.
   - [x] Move knowledge source readers and page checkpoints to `internal/ingest`.
     The agent schedules jobs, assigns computer turns and supplies model calls.
+  - [x] Move provider price checks and storage samples to `internal/operatorjobs`.
+    The agent delivers operator messages and waits for work at shutdown.
+  - [ ] Move journal work to `internal/journaljobs`.
 - [x] Milestone 5. `TestProjectStructure` checks the Go package list in both
   directions. The table in `CONTRIBUTING.md` names the check for each rule
   and says which parts need review.

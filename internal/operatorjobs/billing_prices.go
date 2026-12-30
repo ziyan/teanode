@@ -55,10 +55,10 @@ const (
 // "chat-model-2026-03-17". TeaNode names the model without it.
 var snapshotDateSuffix = regexp.MustCompile(`-\d{4}-\d{2}-\d{2}$`)
 
-// checkPricesInBackground runs the daily check without holding the tick: it
+// CheckPricesInBackground runs the daily check without holding the tick: it
 // reads the bill over the network. One at a time; a tick that finds the last
 // still going leaves it.
-func (self *Agent) checkPricesInBackground(ctx context.Context, now time.Time) {
+func (self *Worker) CheckPricesInBackground(ctx context.Context, now time.Time) {
 	if now.Sub(self.lastPriceCheck) < priceCheckEvery || !self.checkingPrices.CompareAndSwap(false, true) {
 		return
 	}
@@ -78,18 +78,18 @@ func (self *Agent) checkPricesInBackground(ctx context.Context, now time.Time) {
 // that differ, and tells the operators. Unless isForced it does nothing
 // when a check ran within the day, here or on another server. It answers
 // the checks it made, one per provider.
-func (self *Agent) CheckProviderPrices(ctx context.Context, isForced bool) ([]*models.AgentBillingCheck, error) {
+func (self *Worker) CheckProviderPrices(ctx context.Context, isForced bool) ([]*models.AgentBillingCheck, error) {
 	return self.checkProviderPricesAt(ctx, time.Now(), isForced)
 }
 
-func (self *Agent) checkProviderPricesAt(ctx context.Context, now time.Time, isForced bool) ([]*models.AgentBillingCheck, error) {
+func (self *Worker) checkProviderPricesAt(ctx context.Context, now time.Time, isForced bool) ([]*models.AgentBillingCheck, error) {
 	if !isForced && now.Sub(self.lastPriceCheck) < priceCheckEvery {
 		return nil, nil
 	}
 	self.lastPriceCheck = now
 
 	var providerNames []string
-	for _, provider := range self.settings.Configuration().Agent.Providers {
+	for _, provider := range self.configuration().Agent.Providers {
 		if provider.Kind == config.AgentProviderKindOpenAI && provider.BillingAPIKey != "" {
 			providerNames = append(providerNames, provider.Name)
 		}
@@ -99,7 +99,7 @@ func (self *Agent) checkProviderPricesAt(ctx context.Context, now time.Time, isF
 	}
 
 	var checks []*models.AgentBillingCheck
-	err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) error {
+	err := self.database.TransactionContext(ctx, func(tx db.Transaction) error {
 		isLocked, err := tx.TryAdvisoryLock(priceCheckLockKey)
 		if err != nil {
 			return err
@@ -137,14 +137,14 @@ func (self *Agent) checkProviderPricesAt(ctx context.Context, now time.Time, isF
 // the transaction that holds the check's lock. A bill that cannot be read is
 // the check's answer, not an error: it is stored with the reason and no price
 // changes.
-func (self *Agent) checkProviderPrices(ctx context.Context, tx db.Transaction, now time.Time, providerName string) (*models.AgentBillingCheck, error) {
+func (self *Worker) checkProviderPrices(ctx context.Context, tx db.Transaction, now time.Time, providerName string) (*models.AgentBillingCheck, error) {
 	check := &models.AgentBillingCheck{
 		ProviderName: providerName,
 		CheckedAt:    now,
 		Compared:     []models.AgentBilledPrice{},
 		Changed:      []models.AgentPriceChange{},
 	}
-	provider := findProvider(self.settings.Configuration(), providerName)
+	provider := findProvider(self.configuration(), providerName)
 	if provider == nil || provider.BillingAPIKey == "" {
 		return check, nil
 	}
@@ -179,12 +179,12 @@ func (self *Agent) checkProviderPrices(ctx context.Context, tx db.Transaction, n
 	}
 
 	if len(check.Changed) > 0 {
-		if self.settings.UpdateConfiguration == nil {
+		if self.updateConfiguration == nil {
 			check.ErrorMessage = "the server has no way to change its configuration here"
 			check.Changed = []models.AgentPriceChange{}
 			return check, tx.PutAgentBillingCheck(check)
 		}
-		if err := self.settings.UpdateConfiguration(func(configuration *config.Configuration) error {
+		if err := self.updateConfiguration(func(configuration *config.Configuration) error {
 			// Applied to the provider as it is now: this function may be
 			// run again against a newer configuration.
 			if current := findProvider(configuration, providerName); current != nil {
@@ -192,7 +192,7 @@ func (self *Agent) checkProviderPrices(ctx context.Context, tx db.Transaction, n
 			}
 			return nil
 		}); err != nil {
-			return nil, errorprefix.Errorf("agent: cannot save the prices of the %s provider: %w", providerName, err)
+			return nil, errorprefix.Errorf("operatorjobs: cannot save the prices of the %s provider: %w", providerName, err)
 		}
 		for _, model := range changedModelsOf(check.Changed) {
 			before, after := map[string]float64{}, map[string]float64{}
@@ -428,7 +428,7 @@ func priceChangeSummary(checks []*models.AgentBillingCheck, currency string) str
 // holds server:manage and has an agent, in their main conversation. Nothing
 // is said when nothing changed. One operator who cannot be told, because a
 // turn is running in their conversation, does not stop the others.
-func (self *Agent) tellOperatorsOfPriceChanges(ctx context.Context, checks []*models.AgentBillingCheck) {
+func (self *Worker) tellOperatorsOfPriceChanges(ctx context.Context, checks []*models.AgentBillingCheck) {
 	isChanged := false
 	for _, check := range checks {
 		isChanged = isChanged || len(check.Changed) > 0
@@ -437,7 +437,7 @@ func (self *Agent) tellOperatorsOfPriceChanges(ctx context.Context, checks []*mo
 		return
 	}
 	var agentIds []string
-	if err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) error {
+	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) error {
 		var err error
 		agentIds, err = operatorAgentIds(tx)
 		return err
@@ -445,11 +445,11 @@ func (self *Agent) tellOperatorsOfPriceChanges(ctx context.Context, checks []*mo
 		log.Warningf("cannot find the operators to tell of the price changes: %s", err)
 		return
 	}
-	summary := priceChangeSummary(checks, self.settings.Configuration().Agent.CurrencyOf())
+	summary := priceChangeSummary(checks, self.configuration().Agent.CurrencyOf())
 	checkIn := models.AlertMarker + " The server compared the model prices with the provider's bill and changed some; you told the operator. This is not the person speaking. What you said follows."
 	for _, agentId := range agentIds {
-		if err := self.tellAgent(ctx, self.settings.Database, agentId, checkIn, summary); err != nil {
-			if errors.Is(err, errTurnRunning) {
+		if err := self.tellAgent(ctx, self.database, agentId, checkIn, summary); err != nil {
+			if errors.Is(err, self.turnRunning) {
 				log.Warningf("the price changes were not told to agent %s: a turn was running in its conversation", agentId)
 				continue
 			}
