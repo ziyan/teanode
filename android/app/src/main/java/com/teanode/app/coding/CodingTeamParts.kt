@@ -11,11 +11,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.AccountTree
 import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -31,6 +34,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -60,6 +64,7 @@ import com.teanode.app.shell.LocalAppNavigator
 import com.teanode.app.ui.components.ConfirmationDialog
 import com.teanode.app.ui.components.openWebPage
 import com.teanode.app.ui.components.relativeTimeText
+import com.teanode.kit.coding.CodingAssignment
 import com.teanode.kit.coding.TeamFactRow
 import com.teanode.kit.coding.TeamQuestion
 import com.teanode.kit.coding.TeamSession
@@ -176,10 +181,54 @@ private fun SessionProgress(fraction: Float, progressText: String) {
     }
 }
 
+/** What a session gets next, or why it could not be given. */
+@Composable
+private fun NextWork(assignment: CodingAssignment) {
+    val words = when (assignment.assignmentStatus) {
+        "waiting_for_idle" -> stringResource(R.string.coding_team_next_work, assignment.workText)
+        "waiting_for_handoff" -> stringResource(R.string.coding_team_next_after_note, assignment.sourcePaneName, assignment.workText)
+        "retire_failed" -> stringResource(R.string.coding_team_assignment_retire_failed, assignment.paneName)
+        else -> stringResource(R.string.coding_team_assignment_failed, assignment.workText)
+    }
+    if (assignment.isFailed) {
+        WarningText(listOf(words, assignment.failureText).filter { part -> part.isNotEmpty() }.joinToString(" · "))
+    } else {
+        Text(words, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** All of what a session is given next, and the way to take it back. */
+@Composable
+private fun NextWorkDialog(assignments: List<CodingAssignment>, actions: TeamActions, onDismiss: () -> Unit) {
+    val connection = LocalConnection.current
+    val failedText = stringResource(R.string.coding_team_cancel_failed)
+    val canceledText = stringResource(R.string.coding_team_canceled)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.coding_team_what_is_next)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                assignments.forEach { assignment ->
+                    if (assignment.taskName.isNotEmpty()) Text(assignment.taskName, style = MaterialTheme.typography.titleSmall)
+                    listOf(assignment.goalText, assignment.instructionText).filter { part -> part.isNotEmpty() }.forEach { part -> Text(part) }
+                    OutlinedButton(onClick = { onDismiss(); actions.run(failedText) { connection.cancelCodingAssignment(assignment.id); canceledText } }) {
+                        Text(stringResource(R.string.coding_team_take_back), color = MaterialTheme.colorScheme.error)
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_done)) } },
+    )
+}
+
 /** One session of the team: its task, what it says, why it needs a look, and what it runs. It opens the session. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun TeamSessionRow(session: TeamSession, observedAt: String, actions: TeamActions, canRetire: Boolean = false) {
+internal fun TeamSessionRow(
+    session: TeamSession, observedAt: String, actions: TeamActions, assignments: List<CodingAssignment> = emptyList(), canRetire: Boolean = false,
+) {
+    val waitingWork = assignments.filter { assignment -> !assignment.isFailed }
+    var isNextShown by remember { mutableStateOf(false) }
     var isRetireAsked by remember { mutableStateOf(false) }
     var isMenuOpen by remember { mutableStateOf(false) }
     val navigator = LocalAppNavigator.current
@@ -198,6 +247,9 @@ internal fun TeamSessionRow(session: TeamSession, observedAt: String, actions: T
                 Icon(Icons.Outlined.MoreVert, stringResource(R.string.coding_actions))
             }
             DropdownMenu(isMenuOpen, onDismissRequest = { isMenuOpen = false }) {
+                if (waitingWork.isNotEmpty()) {
+                    DropdownMenuItem(text = { Text(stringResource(R.string.coding_team_what_is_next)) }, onClick = { isMenuOpen = false; isNextShown = true })
+                }
                 DropdownMenuItem(text = { Text(stringResource(R.string.coding_team_assign_work)) }, onClick = { isMenuOpen = false; navigator.navigate(codingAssignRoute(targetKey = session.sessionKey)) })
                 DropdownMenuItem(text = { Text(stringResource(R.string.coding_team_hand_off)) }, onClick = { isMenuOpen = false; navigator.navigate(codingAssignRoute(isHandoff = true, accountKey = session.accountKey, sourceKey = session.sessionKey)) })
                 if (session.goalText.isNotEmpty()) DropdownMenuItem(text = { Text(stringResource(R.string.coding_team_clear_goal)) },
@@ -217,6 +269,7 @@ internal fun TeamSessionRow(session: TeamSession, observedAt: String, actions: T
             MutedText(stringResource(R.string.coding_team_nothing_said))
         }
         session.progressFraction?.let { fraction -> SessionProgress(fraction.coerceIn(0f, 1f), session.progressText) }
+        assignments.forEach { assignment -> NextWork(assignment) }
         attentionWords[session.teamAttention]?.let { words ->
             val reason = if (session.teamAttention == "goal_failed" && session.goalReason.isNotEmpty()) ": " + session.goalReason else ""
             WarningText(stringResource(words) + reason)
@@ -245,6 +298,7 @@ internal fun TeamSessionRow(session: TeamSession, observedAt: String, actions: T
             }
         }
     }
+    if (isNextShown && waitingWork.isNotEmpty()) NextWorkDialog(waitingWork, actions, onDismiss = { isNextShown = false })
     if (isRetireAsked) {
         val retiringText = stringResource(R.string.coding_team_retiring, session.sessionName)
         val retireFailedText = stringResource(R.string.coding_team_retire_failed)
@@ -259,13 +313,17 @@ internal fun TeamSessionRow(session: TeamSession, observedAt: String, actions: T
 
 /** The sessions of a card, a line between each. */
 @Composable
-internal fun TeamSessionRows(sessions: List<TeamSession>, observedAt: String, actions: TeamActions, canRetire: Boolean = false) {
+internal fun TeamSessionRows(
+    sessions: List<TeamSession>, observedAt: String, actions: TeamActions, assignments: List<CodingAssignment>, canRetire: Boolean = false,
+) {
     if (sessions.isEmpty()) {
         MutedText(stringResource(R.string.coding_team_no_sessions), Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
     }
     sessions.forEachIndexed { index, session ->
         if (index > 0) HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
-        androidx.compose.runtime.key(session.sessionKey) { TeamSessionRow(session, observedAt, actions, canRetire) }
+        androidx.compose.runtime.key(session.sessionKey) {
+            TeamSessionRow(session, observedAt, actions, assignments.filter { assignment -> assignment.isOpen && assignment.sessionKey == session.sessionKey }, canRetire)
+        }
     }
 }
 

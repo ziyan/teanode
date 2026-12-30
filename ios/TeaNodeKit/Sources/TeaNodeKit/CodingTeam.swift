@@ -323,7 +323,8 @@ public struct CodingAssignment: Decodable, Hashable, Sendable, Identifiable {
     /// Whether it is not typed in yet, or could not be.
     public var isOpen: Bool { ["waiting_for_handoff", "waiting_for_idle", "failed", "retire_failed"].contains(assignmentStatus) }
     public var isFailed: Bool { ["failed", "retire_failed"].contains(assignmentStatus) }
-    public var title: String { [taskName, goalText, instructionText].first { !$0.isEmpty } ?? paneName }
+    /// What the work is. A name alone does not say it.
+    public var workText: String { [goalText, instructionText, taskName].first { !$0.isEmpty } ?? paneName }
 }
 
 /// CodingSuggestedProject is a repository several sessions of no project work on.

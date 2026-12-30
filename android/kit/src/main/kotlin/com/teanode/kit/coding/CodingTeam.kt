@@ -264,7 +264,8 @@ data class CodingAssignment(
     val createdAt: String = "",
 ) {
     val sessionKey: String get() = "$computerName/$paneId"
-    val title: String get() = taskName.ifEmpty { goalText.ifEmpty { instructionText.ifEmpty { paneName } } }
+    /** What the work is. A name alone does not say it. */
+    val workText: String get() = goalText.ifEmpty { instructionText.ifEmpty { taskName.ifEmpty { paneName } } }
 
     /** Not typed in yet, or could not be. */
     val isOpen: Boolean get() = assignmentStatus == "waiting_for_handoff" || assignmentStatus == "waiting_for_idle" || isFailed

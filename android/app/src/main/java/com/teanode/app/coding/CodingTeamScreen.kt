@@ -76,6 +76,7 @@ import com.teanode.app.ui.components.LoadingState
 import com.teanode.app.ui.components.LocalSnackbar
 import com.teanode.app.ui.components.PullToRefresh
 import com.teanode.app.ui.components.TeaNodeScreen
+import com.teanode.kit.coding.CodingAssignment
 import com.teanode.kit.coding.CodingTeam
 import com.teanode.kit.coding.CodingUsageWindow
 import com.teanode.kit.coding.TeamAccount
@@ -166,7 +167,7 @@ private fun CodingTeamList(team: CodingTeam, actions: TeamActions) {
             item(key = "no-projects", span = StaggeredGridItemSpan.FullLine) { MutedText(stringResource(R.string.coding_team_no_projects), Modifier.padding(16.dp)) }
         }
         items(team.projects, key = { project -> "project-${project.id}" }) { project ->
-            ProjectCard(project, team.observedAt, actions)
+            ProjectCard(project, team.assignments, team.observedAt, actions)
         }
         if (team.screenQuestionSessions.isNotEmpty() || team.projects.any { project -> project.shownQuestions.size > 1 || project.laterQuestionCount > 0 }) {
             item(key = "waiting", span = StaggeredGridItemSpan.FullLine) {
@@ -220,7 +221,7 @@ private fun CodingTeamList(team: CodingTeam, actions: TeamActions) {
                             }
                         }
                     }
-                    if (isOpen) TeamSessionRows(team.otherSessions, team.observedAt, actions, canRetire = true)
+                    if (isOpen) TeamSessionRows(team.otherSessions, team.observedAt, actions, team.assignments, canRetire = true)
                 }
             }
         }
@@ -256,7 +257,7 @@ private fun CardCounts(countsText: String, attentionText: String?) {
 }
 
 @Composable
-private fun ProjectCard(teamProject: TeamProject, observedAt: String, actions: TeamActions) {
+private fun ProjectCard(teamProject: TeamProject, assignments: List<CodingAssignment>, observedAt: String, actions: TeamActions) {
     val navigator = LocalAppNavigator.current
     val connection = LocalConnection.current
     var isMenuOpen by remember { mutableStateOf(false) }
@@ -292,7 +293,7 @@ private fun ProjectCard(teamProject: TeamProject, observedAt: String, actions: T
         teamProject.shownQuestions.firstOrNull()?.let { question -> TeamQuestionCard(question, false, actions) }
         val active = teamProject.sessions.filter { session -> !session.isLead && session.herdrSessionState == "working" }
         val shownSessions = active.take(3)
-        if (shownSessions.isNotEmpty()) TeamSessionRows(shownSessions, observedAt, actions, canRetire = true)
+        if (shownSessions.isNotEmpty()) TeamSessionRows(shownSessions, observedAt, actions, assignments, canRetire = true)
         val shownSessionKeys = shownSessions.map { session -> session.sessionKey }.toSet()
         val otherSessions = teamProject.sessions.filter { session -> !session.isLead && session.sessionKey !in shownSessionKeys }
         if (otherSessions.isNotEmpty()) {

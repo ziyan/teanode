@@ -32,7 +32,9 @@ struct CodingProjectScreen: View {
                             .accessibilityIdentifier("coding-project-placeholder")
                         ProgressView().frame(maxWidth: .infinity)
                     }
-                } else if Self.isWorkShownAlone {
+                } else if Self.isShownAlone("coding-project-sessions") {
+                    sessionsSection(teamProject)
+                } else if Self.isShownAlone("coding-project-work") {
                     sinceSection(teamProject)
                     workSections
                 } else {
@@ -47,7 +49,6 @@ struct CodingProjectScreen: View {
                     }
                     waitingSection(teamProject)
                     sessionsSection(teamProject)
-                    assignmentsSection(teamProject)
                     leadSection(teamProject)
                     sinceSection(teamProject)
                     workSections
@@ -127,11 +128,11 @@ struct CodingProjectScreen: View {
         }
     }
 
-    /// The tables of its work are at the end of a long page, which a
-    /// screenshot does not reach: one screen of the demo shows them alone.
-    private static var isWorkShownAlone: Bool {
+    /// The sessions and the tables of its work are further down a long page,
+    /// which a screenshot does not reach: a screen of the demo shows each alone.
+    private static func isShownAlone(_ screen: String) -> Bool {
         #if DEBUG
-            DemoServer.screen == "coding-project-work"
+            DemoServer.screen == screen
         #else
             false
         #endif
@@ -319,54 +320,6 @@ struct CodingProjectScreen: View {
     }
 
     // MARK: Who does what
-
-    @ViewBuilder
-    private func assignmentsSection(_ teamProject: CodingTeamProject) -> some View {
-        let sessionIds = Set(teamProject.sessions.map(\.id))
-        let open = (model.team?.assignments ?? []).filter { $0.isOpen && sessionIds.contains($0.sessionId) }
-        if !open.isEmpty {
-            Section("On its way") {
-                ForEach(open) { assignment in
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(verbatim: assignment.title).font(.headline).lineLimit(2)
-                        Text(verbatim: Self.words(of: assignment))
-                            .font(.subheadline)
-                            .foregroundStyle(assignment.isFailed ? .orange : .secondary)
-                    }
-                    if !assignment.isFailed {
-                        Button("Take it back", systemImage: "arrow.uturn.backward", role: .destructive) {
-                            Task { await cancel(assignment) }
-                        }
-                        .tint(.red)
-                        .actionColor(isDestructive: true)
-                        .actionColor(isDestructive: true)
-                    }
-                }
-            }
-        }
-    }
-
-    private static func words(of assignment: CodingAssignment) -> String {
-        switch assignment.assignmentStatus {
-        case "waiting_for_handoff":
-            String(localized: "Waits for a note from \(assignment.sourcePaneName), then goes to \(assignment.paneName).")
-        case "retire_failed":
-            [String(localized: "\(assignment.paneName) could not be closed."), assignment.failureText].filter { !$0.isEmpty }.joined(separator: " ")
-        case "waiting_for_idle": String(localized: "Goes to \(assignment.paneName) once it is idle.")
-        default:
-            [String(localized: "Could not be given to \(assignment.paneName)."), assignment.failureText].filter { !$0.isEmpty }
-                .joined(separator: " ")
-        }
-    }
-
-    private func cancel(_ assignment: CodingAssignment) async {
-        do {
-            try await model.connection.cancelCodingAssignment(id: assignment.id)
-        } catch {
-            problemText = app.describe(error)
-        }
-        await model.load()
-    }
 
     private func sessionsSection(_ teamProject: CodingTeamProject) -> some View {
         Section {
@@ -561,7 +514,9 @@ struct CodingSessionLinks: View {
 
     var body: some View {
         ForEach(sessions) { session in
-            CodingTeamSessionLink(session: session,
+            let assignments = (model.team?.assignments ?? []).filter { $0.isOpen && $0.sessionId == session.id }
+            CodingTeamSessionLink(session: session, assignments: assignments,
+                onNext: { sheet = .next(assignments.filter { !$0.isFailed }) },
                 onGiveWork: { sheet = .assign(CodingAssignStart(targetSessionId: session.id)) },
                 onHandoff: { sheet = .assign(CodingAssignStart(isHandoff: true, sourceSessionId: session.id)) },
                 onClearGoal: { Task { await clearGoal(session) } },
