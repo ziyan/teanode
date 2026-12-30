@@ -140,7 +140,7 @@ func (self *Service) EnsureStatementSource(ctx context.Context, agentRow *models
 		if err != nil {
 			return err
 		}
-		created, err := tx.PutAgentSource(&models.AgentKnowledgeSource{
+		created, err := tx.PutGeneratedAgentSource(&models.AgentKnowledgeSource{
 			AgentID: agentRow.ID, Kind: models.SourceFinance, Name: statementSourceName, Enabled: true,
 			Specification: models.AgentKnowledgeSpecification{Type: string(finance.ProviderKindStatement), Settings: json.RawMessage(`{}`)},
 		})

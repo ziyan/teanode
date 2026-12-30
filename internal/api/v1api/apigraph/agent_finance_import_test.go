@@ -212,3 +212,22 @@ func TestImportFinanceCredentialNeedsTheProviderOffered(test *testing.T) {
 		test.Errorf("a refused import made %d finance sources", len(sources))
 	}
 }
+
+func TestImportedFinanceInstitutionNameKeepsTheSourceNamesDistinct(test *testing.T) {
+	fixture := newFinanceFixture(test, true)
+	first, err := fixture.importCredential(test, ImportFinanceCredentialArguments{
+		ProviderKind: "plaid", Credential: importedPlaidCredential, InstitutionName: "My Bank",
+	})
+	if err != nil || first == nil || first.Name != "My Bank" {
+		test.Fatalf("first import: %v, %v", first, err)
+	}
+	second, err := fixture.importCredential(test, ImportFinanceCredentialArguments{
+		ProviderKind: "simplefin", Credential: inventedSimpleFinAddress, InstitutionName: "my bank",
+	})
+	if err != nil || second == nil || second.Name != "my bank (2)" || second.InstitutionName != "my bank" {
+		test.Fatalf("second import: %v, %v", second, err)
+	}
+	if sources := fixture.ownerFinanceSources(test); len(sources) != 2 {
+		test.Fatalf("the imports made %d finance sources, want two", len(sources))
+	}
+}

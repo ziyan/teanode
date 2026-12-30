@@ -10,6 +10,8 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/ziyan/teanode/internal/util/errorprefix"
+
 	"github.com/ziyan/teanode/internal/agent/tools"
 	"github.com/ziyan/teanode/internal/config"
 )
@@ -138,7 +140,7 @@ func runConnected(ctx context.Context, call *tools.Call) (*tools.Result, error) 
 			return nil, err
 		}
 		if found.Auth == "oauth" {
-			address, err := beginOAuth(ctx, name)
+			address, err := beginOAuth(ctx, found.Name)
 			if err != nil {
 				return nil, err
 			}
@@ -153,7 +155,7 @@ func runConnected(ctx context.Context, call *tools.Call) (*tools.Result, error) 
 			result.Note = "began authorizing " + name
 			return result, nil
 		}
-		connected, err := connect(ctx, name, arguments.Credential)
+		connected, err := connect(ctx, found.Name, arguments.Credential)
 		if err != nil {
 			return nil, err
 		}
@@ -197,10 +199,22 @@ func serverNamed(ctx context.Context, name string) (*serverView, error) {
 	if err != nil {
 		return nil, err
 	}
+	var exact, folded []*serverView
 	for _, server := range servers {
-		if strings.EqualFold(server.Name, name) {
-			return server, nil
+		if server.Name == name {
+			exact = append(exact, server)
+		} else if strings.EqualFold(server.Name, name) {
+			folded = append(folded, server)
 		}
+	}
+	if len(exact) == 1 {
+		return exact[0], nil
+	}
+	if len(exact) == 0 && len(folded) == 1 {
+		return folded[0], nil
+	}
+	if len(exact) > 1 || len(folded) > 1 {
+		return nil, errorprefix.Errorf("connected: %q matches several connected servers; use an exact name", name)
 	}
 	names := make([]string, 0, len(servers))
 	for _, server := range servers {
@@ -221,7 +235,7 @@ func carriedOver(configuration *config.Configuration, except string) []map[strin
 	servers := []map[string]any{}
 	for index := range configuration.Agent.MCP.Servers {
 		existing := &configuration.Agent.MCP.Servers[index]
-		if strings.EqualFold(existing.Name, except) {
+		if existing.Name == except {
 			continue
 		}
 		environment := make([]string, 0, len(existing.Env))
@@ -246,6 +260,19 @@ func carriedOver(configuration *config.Configuration, except string) []map[strin
 // declare adds the server to the agent settings, keeping every other one.
 func declare(ctx context.Context, arguments *request, name, address string) (map[string]any, error) {
 	run := tools.MustRun(ctx)
+	hasExactName := false
+	for _, server := range run.Configuration().Agent.MCP.Servers {
+		if server.Name == name {
+			hasExactName = true
+		}
+	}
+	if !hasExactName {
+		for _, server := range run.Configuration().Agent.MCP.Servers {
+			if strings.EqualFold(server.Name, name) {
+				return nil, errorprefix.Errorf("connected: %q differs only in case from %q; use the existing name exactly", name, server.Name)
+			}
+		}
+	}
 	servers := carriedOver(run.Configuration(), name)
 	auth := strings.TrimSpace(arguments.Auth)
 	if auth == "" {

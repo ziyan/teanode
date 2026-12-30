@@ -2,16 +2,21 @@ package db
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/lib/pq"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // The store for knowledge: sources, the documents read from them, the
@@ -27,10 +32,13 @@ type KnowledgeOperation interface {
 	// PutAgentSource advances the generation. Existing rows must be read under
 	// LockAgentSource so concurrent ingestion progress is preserved.
 	PutAgentSource(source *models.AgentKnowledgeSource) (*models.AgentKnowledgeSource, error)
+	PutGeneratedAgentSource(source *models.AgentKnowledgeSource) (*models.AgentKnowledgeSource, error)
 	SetAgentSourceUnknownAuthors(sourceId string, addresses []string) error
 	GetAgentSource(agentId, sourceId string) (*models.AgentKnowledgeSource, error)
 	LockAgentSource(agentId, sourceId string) (*models.AgentKnowledgeSource, error)
 	GetAgentSourceByName(agentId, name string) (*models.AgentKnowledgeSource, error)
+	GetAgentSourceByIDOrName(agentId, wanted string) (*models.AgentKnowledgeSource, error)
+	GetAgentSourceByExactName(agentId, name string) (*models.AgentKnowledgeSource, error)
 
 	// ListAgentSourceCheckouts is the checkouts a source's commits were
 	// read from, as directories relative to the source: where each of its
@@ -325,11 +333,63 @@ func (agentSymbolModel) TableName() string { return "agent_symbol" }
 // --- sources ----------------------------------------------------------
 
 func (self *transaction) PutAgentSource(source *models.AgentKnowledgeSource) (*models.AgentKnowledgeSource, error) {
+	return self.putAgentSource(source, false)
+}
+
+// PutGeneratedAgentSource finds a distinct name for a source named by the server.
+func (self *transaction) PutGeneratedAgentSource(source *models.AgentKnowledgeSource) (*models.AgentKnowledgeSource, error) {
+	if source.ID != "" {
+		return nil, ErrInvalidArguments
+	}
+	return self.putAgentSource(source, true)
+}
+
+func (self *transaction) putAgentSource(source *models.AgentKnowledgeSource, isGenerated bool) (*models.AgentKnowledgeSource, error) {
 	if source.AgentID == "" {
 		return nil, fmt.Errorf("db: a source needs an agent")
 	}
 	if err := source.Validate(); err != nil {
 		return nil, err
+	}
+	checkName := source.ID == ""
+	if !checkName {
+		var storedName string
+		if err := self.tx.Model(&agentSourceModel{}).Where(`"id" = ? AND "agent_id" = ?`, source.ID, source.AgentID).Pluck("name", &storedName).Error; err != nil {
+			return nil, err
+		}
+		checkName = storedName != source.Name
+	}
+	if checkName {
+		if err := self.tx.Exec("SELECT pg_advisory_xact_lock(?)", LockKey("agent-source-name:"+source.AgentID)).Error; err != nil {
+			return nil, err
+		}
+		baseName := source.Name
+		for number := 1; ; number++ {
+			candidate := baseName
+			if number > 1 {
+				suffix := fmt.Sprintf(" (%d)", number)
+				for len(candidate)+len(suffix) > 200 {
+					_, size := utf8.DecodeLastRuneInString(candidate)
+					candidate = candidate[:len(candidate)-size]
+				}
+				candidate += suffix
+			}
+			var matching int64
+			if err := self.tx.Model(&agentSourceModel{}).Where(`"agent_id" = ? AND LOWER("name") = LOWER(?) AND "id" <> ?`, source.AgentID, candidate, source.ID).Count(&matching).Error; err != nil {
+				return nil, err
+			}
+			if matching == 0 {
+				if isGenerated {
+					copied := *source
+					copied.Name = candidate
+					source = &copied
+				}
+				break
+			}
+			if !isGenerated {
+				return nil, errorprefix.Errorf("db: a source named %q already exists", source.Name)
+			}
+		}
 	}
 	specification, err := json.Marshal(source.Specification)
 	if err != nil {
@@ -487,11 +547,51 @@ func (self *transaction) ClearAgentSourceRunRequest(sourceId string, passStarted
 }
 
 func (self *transaction) GetAgentSourceByName(agentId, name string) (*models.AgentKnowledgeSource, error) {
-	sources, err := self.sourcesFrom(self.tx.Where(`"agent_id" = ? AND LOWER("name") = ?`, agentId, strings.ToLower(name)).Limit(1))
-	if err != nil || len(sources) == 0 {
+	sources, err := self.sourcesFrom(self.tx.Where(`"agent_id" = ? AND LOWER("name") = LOWER(?)`, agentId, name))
+	if err != nil {
 		return nil, err
 	}
-	return sources[0], nil
+	var exact []*models.AgentKnowledgeSource
+	for _, source := range sources {
+		if source.Name == name {
+			exact = append(exact, source)
+		}
+	}
+	if len(exact) > 0 {
+		return uniqueAgentSource(name, exact)
+	}
+	return uniqueAgentSource(name, sources)
+}
+
+func (self *transaction) GetAgentSourceByExactName(agentId, name string) (*models.AgentKnowledgeSource, error) {
+	sources, err := self.sourcesFrom(self.tx.Where(`"agent_id" = ? AND "name" = ?`, agentId, name))
+	if err != nil {
+		return nil, err
+	}
+	return uniqueAgentSource(name, sources)
+}
+
+func (self *transaction) GetAgentSourceByIDOrName(agentId, wanted string) (*models.AgentKnowledgeSource, error) {
+	source, err := self.GetAgentSource(agentId, wanted)
+	if err != nil || source != nil {
+		return source, err
+	}
+	return self.GetAgentSourceByName(agentId, wanted)
+}
+
+func uniqueAgentSource(name string, sources []*models.AgentKnowledgeSource) (*models.AgentKnowledgeSource, error) {
+	if len(sources) == 0 {
+		return nil, nil
+	}
+	if len(sources) == 1 {
+		return sources[0], nil
+	}
+	sort.Slice(sources, func(left, right int) bool { return sources[left].ID < sources[right].ID })
+	matches := make([]string, 0, len(sources))
+	for _, source := range sources {
+		matches = append(matches, fmt.Sprintf("%q (%s, %s)", source.Name, source.Kind, source.ID))
+	}
+	return nil, errorprefix.Errorf("db: source name %q is ambiguous: %s; use an id", name, strings.Join(matches, ", "))
 }
 
 func (self *transaction) ListAgentSources(agentId string) ([]*models.AgentKnowledgeSource, error) {
@@ -1120,7 +1220,7 @@ func (self *transaction) SearchAgentChunks(agentId string, sourceIds []string, d
 		  AND (? = '' OR "document_id" IN (SELECT "id" FROM "agent_document" WHERE "agent_id" = ? AND (? OR "source_id" = ANY(?)) AND "external_id" LIKE ?))
 		ORDER BY ts_rank("search", `+AnyWord+`) DESC, "id" ASC LIMIT ?`,
 		agentId, query, len(sourceIds) == 0, pq.Array(sourceIds), documentPrefix, agentId, len(sourceIds) == 0, pq.Array(sourceIds), LikePrefix(documentPrefix), query, limit)
-	return self.chunksFrom(statement)
+	return self.searchChunksWithTimeout(statement)
 }
 
 // LikePrefix is a LIKE pattern matching what starts with prefix, its own
@@ -1156,11 +1256,48 @@ func (self *transaction) SearchAgentChunksMostWords(agentId string, query string
 		arguments = append(arguments, alternative)
 	}
 	arguments = append(arguments, query, query, limit)
-	return self.chunksFrom(self.tx.Raw(`
+	return self.searchChunksWithTimeout(self.tx.Raw(`
 		SELECT * FROM "agent_chunk"
 		WHERE "agent_id" = ? AND "search" @@ (`+matches+`)
 		ORDER BY "search" @@ plainto_tsquery('simple', ?) DESC, ts_rank("search", `+AnyWord+`) DESC, "id" ASC LIMIT ?`,
 		arguments...))
+}
+
+const knowledgeSearchTimeoutMs int64 = 60000
+
+func (self *transaction) searchChunksWithTimeout(query *gorm.DB) ([]*models.AgentChunk, error) {
+	var previousMs int64
+	if err := self.tx.Raw(`SELECT setting::bigint FROM pg_settings WHERE name = 'statement_timeout'`).Scan(&previousMs).Error; err != nil {
+		return nil, err
+	}
+	changed := previousMs == 0 || previousMs > knowledgeSearchTimeoutMs
+	if changed {
+		if err := self.setStatementTimeout(knowledgeSearchTimeoutMs); err != nil {
+			return nil, err
+		}
+	}
+	chunks, err := self.chunksFrom(query)
+	if err != nil {
+		if self.ctx.Err() != nil {
+			return nil, self.ctx.Err()
+		}
+		var postgresError *pgconn.PgError
+		if errors.As(err, &postgresError) && postgresError.Code == "57014" && strings.Contains(postgresError.Message, "statement timeout") {
+			return nil, errorprefix.New("db: knowledge search took too long; use fewer words or narrow it to one source")
+		}
+		return nil, err
+	}
+	if changed {
+		if err := self.setStatementTimeout(previousMs); err != nil {
+			return nil, err
+		}
+	}
+	return chunks, nil
+}
+
+func (self *transaction) setStatementTimeout(milliseconds int64) error {
+	var configured string
+	return self.tx.Raw(`SELECT set_config('statement_timeout', ?, true)`, strconv.FormatInt(milliseconds, 10)+"ms").Scan(&configured).Error
 }
 
 // chunksWithoutVectorQuery and chunksWithoutVectorCountQuery ask for the

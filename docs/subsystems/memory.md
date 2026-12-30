@@ -320,6 +320,15 @@ pass over a checkout or a chat archive is hours of reading and the
 embeddings that went with it, and there is no way to get them back except
 to pay for them again.
 
+The API, command line and knowledge tool select a source by identifier or
+name. An exact name wins; a spelling that matches only without case is used
+when it names one source. When several sources match that way, the answer
+lists their names, kinds and identifiers and changes nothing. A name given
+by a person or the assistant cannot duplicate another source, even with
+different case. Sources named by the server take the next free name, such
+as `Riverbank (2)`, when their ordinary name is already used. Existing
+sources with duplicate names can still be updated without a rename.
+
 ## A chat with other people as a source
 
 A member of a chat (`conversations.md`, Chats) can let their agent remember it:
@@ -1378,6 +1387,12 @@ through those. It is one package rather than three copies because the
 tool cannot import the agent and the API cannot import the tool, and
 because a second implementation of a ranked search drifts from the first
 without anybody noticing which one is wrong.
+
+The request context cancels a search when its HTTP client disconnects.
+Each full-text statement also has a 60-second limit, or the database's
+shorter limit. A timed-out search asks the person to use fewer words or
+narrow the source, and the limit does not apply to writes in that
+transaction.
 
 The half that knows what a question *means* is the agent's, since it
 takes an embedding call: in a turn it is the run, which embeds the
