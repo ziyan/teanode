@@ -300,7 +300,7 @@ class CodingTeamScreenshotTest {
     @Test fun `retiring asks first`() {
         draw(Look.Light) { CodingProjectScreen("seedling", {}) }
         scrollTo("Sessions")
-        composeRule.onNodeWithTag("coding-session-actions-laptop/p2").performClick()
+        composeRule.onNodeWithTag("coding-session-actions-laptop/p2").performScrollTo().performClick()
         composeRule.onNodeWithText("Retire").performClick()
         composeRule.waitForIdle()
         composeRule.photographScreen("coding-project-retire-light")
