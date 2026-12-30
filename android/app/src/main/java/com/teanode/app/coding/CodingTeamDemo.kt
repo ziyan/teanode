@@ -4,6 +4,8 @@ import com.teanode.app.demo.DemoAnswerer
 import com.teanode.app.demo.graphQLField
 import kotlinx.serialization.json.JsonPrimitive
 import java.time.Instant
+import java.time.ZonedDateTime
+import java.time.temporal.ChronoUnit
 
 // The demo's team: an invented garden planner and recipe box, run by the sessions of the demo's two computers.
 
@@ -152,9 +154,27 @@ private fun demoProject(projectId: String): String {
         workItem("not_started", "#15", "Print a sowing plan for the shed", changedSecondsAgo = 400_000),
     )
     val metGoals = if (projectId == "pantry") "[]" else """["Frost dates"]"""
-    val samples = (0..48).map { index -> listOf(0, 1, 2, 2, 1, 2, 3, 2, 3)[index * 8 / 48] }.joinToString(",")
-    val activity = """{"activityStartsAt":"${secondsAgo(86_400)}","activityStepMinutes":30,"workingSessionCounts":[$samples],"mergedAts":["${secondsAgo(60_000)}","${secondsAgo(25_000)}"]}"""
+    val activity = demoProjectActivity()
     return """{"teamProject":$teamProject,"sinceAt":"${secondsAgo(7_200)}","workItems":[${workItems.joinToString(",")}],"workFailures":[],"isWorkTruncated":false,"metGoalSessionNames":$metGoals,"answeredPromptCount":${if (projectId == "pantry") 0 else 3},"activity":$activity}"""
+}
+
+internal fun demoProjectActivity(): String {
+    val start = ZonedDateTime.now().truncatedTo(ChronoUnit.HOURS).minusHours(23).toInstant()
+    val samples = listOf(
+        1, 1, 2, 2, 3, 4, 4, 3, 4, 6, 5, 4, null, null, 2, 2, 3, 4, 3, 2, 1, 1, 2, 3,
+        3, 4, 3, 3, 4, 5, 6, 7, 6, 5, 6, 6, 7, 6, 4, 4, 5, 5, 6, 7, 6, 5, 6, 6,
+    )
+    val titles = listOf("Quieter pump", "Label the greenhouse beds", "Fix the gate latch", "Seed list for spring", "Keep the pond filter running at night")
+    val mergeCounts = listOf(2, 3, 1, 2, 4, 1, 0, 2, 3, 1, 0, 1, 2, 0, 3, 4, 2, 5, 2, 1, 3, 2, 1, 0)
+    val merges = mergeCounts.flatMapIndexed { hour, mergeCount ->
+        List(mergeCount) { index -> start.plusSeconds(hour * 3600L + index * 600L) to titles[index] }
+    }
+    val items = merges.mapIndexed { index, (mergedAt, title) ->
+        val number = index + 20
+        """{"itemLabel":"#$number","itemTitle":"$title","itemUrl":"https://example.org/garden/$number","mergedAt":"$mergedAt"}"""
+    }
+    val times = merges.joinToString(",") { (mergedAt, _) -> "\"$mergedAt\"" }
+    return """{"activityStartsAt":"$start","activityStepMinutes":30,"workingSessionCounts":$samples,"mergedAts":[$times],"mergedItems":[${items.joinToString(",")}]}"""
 }
 
 private fun demoPrompts() =

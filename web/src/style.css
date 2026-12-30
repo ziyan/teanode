@@ -27113,19 +27113,81 @@ span.warn.coding-next {
 .project-status-picture { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: contain; border-radius: var(--radius-2); background: var(--field); }
 .project-status-activity { margin: var(--space-3) 0; }
 .project-status-activity h4 { margin: 0 0 var(--space-2); }
-.project-status-activity-chart { position: relative; height: 90px; }
-.project-status-activity svg { width: 100%; height: 100%; color: var(--leaf); }
-.project-status-activity-fill { fill: color-mix(in srgb, var(--leaf) 18%, transparent); }
-.project-status-merge { position: absolute; bottom: 0; width: 1px; background: color-mix(in srgb, var(--leaf) 45%, transparent); }
-.project-status-merge::before { position: absolute; top: -4px; left: -4px; width: 9px; height: 9px; border-radius: var(--radius-round); background: var(--leaf); content: ''; }
-.project-status-activity-times, .feed-project-foot { display: flex; justify-content: space-between; gap: var(--space-2); }
+.activity-heading, .activity-item {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.activity-heading {
+  flex-wrap: wrap;
+  margin-bottom: var(--space-3);
+  color: var(--muted);
+  font-size: var(--text-label);
+}
+.activity-heading strong { color: var(--text); }
+.activity-heading span::before {
+  display: inline-block;
+  content: '';
+  width: 9px;
+  height: 9px;
+  margin-right: var(--space-1);
+  border-radius: 2px;
+  background: var(--chart-blue);
+}
+.activity-merged { margin-top: var(--space-4); }
+.activity-merged span::before, .activity-bar { background: var(--chart-orange); }
+.activity-plots, .activity-bars, .activity-line, .activity-times { position: relative; }
+.activity-line { height: 92px; }
+.activity-line svg { position: relative; width: 100%; height: 100%; color: var(--chart-blue); overflow: visible; }
+.activity-dot {
+  position: absolute;
+  transform: translate(-50%, 50%);
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--surface);
+  background: var(--chart-blue);
+  border-radius: var(--radius-round);
+}
+.activity-bars { height: 58px; }
+.activity-bar { position: absolute; bottom: 0; border-radius: 3px 3px 0 0; }
+.activity-scale, .activity-hours { position: absolute; inset: 0; }
+.activity-scale { display: flex; flex-direction: column; justify-content: space-between; }
+.activity-scale span {
+  height: 0;
+  border-top: 1px solid var(--border);
+  text-indent: calc(100% + var(--space-2));
+  line-height: 0;
+  font-size: var(--text-label);
+}
+.activity-hours { touch-action: pan-y pinch-zoom; user-select: none; }
+.activity-hours button {
+  position: absolute;
+  inset-block: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+}
+.activity-hours button.is-selected { background: color-mix(in srgb, var(--text) 8%, transparent); }
+.activity-times {
+  display: grid;
+  grid-template-columns: 100%;
+  margin-top: var(--space-2);
+  padding-bottom: var(--space-1);
+  font-size: var(--text-label);
+}
+.activity-times span { grid-area: 1 / 1; justify-self: start; white-space: nowrap; }
+.activity-times:has(:nth-child(5)) { display: flex; justify-content: space-between; }
+.activity-item { padding: var(--space-2) 0; border-top: 1px solid var(--border); }
+.activity-item a { flex: none; }
 .project-status-finished h4 { margin-bottom: var(--space-1); }
 .project-status-finished ul { margin: 0; padding: 0; list-style: none; }
 .project-status-finished li { margin: var(--space-1) 0; }
 .project-status-finished-check { color: var(--leaf); margin-right: var(--space-1); }
 .project-status-finished a { color: var(--leaf); }
 .feed-project-headline { font-size: var(--text-title); font-weight: 600; }
-.feed-project-foot { align-items: center; flex-wrap: wrap; margin-top: var(--space-3); padding-top: var(--space-2); border-top: 1px solid var(--border); }
+.feed-project-foot { display: flex; justify-content: space-between; gap: var(--space-2); align-items: center; flex-wrap: wrap; margin-top: var(--space-3); padding-top: var(--space-2); border-top: 1px solid var(--border); }
 .herdr-screen-focus { outline: 2px solid transparent; outline-offset: -2px; cursor: text; }
 .herdr-screen-focus.is-focused { outline-color: var(--leaf); }
 .herdr-key-row { display: flex; gap: var(--space-1); overflow-x: auto; padding: var(--space-2); border-top: 1px solid var(--border); }

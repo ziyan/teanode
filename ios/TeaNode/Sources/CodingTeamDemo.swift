@@ -28,7 +28,7 @@
         /// The screen a screenshot asks for, nil when it is not one of these.
         static func demo(_ screen: String?) -> CodingTeamRoute? {
             switch screen {
-            case "coding-project", "coding-project-lead", "coding-project-work", "coding-project-sessions", "coding-project-loading", "coding-project-return": .project("garden")
+            case "coding-project", "coding-project-activity", "coding-project-activity-selected", "coding-project-lead", "coding-project-work", "coding-project-sessions", "coding-project-loading", "coding-project-return": .project("garden")
             case "coding-agents": .agents("garden")
             case "coding-waiting": .waiting
             case "coding-question": .questions(.waiting, firstId: nil)
@@ -315,6 +315,24 @@
         /// A project with little above its lead, so a screenshot reaches it.
         private static var isLeadShot: Bool { screen == "coding-project-lead" }
 
+        static var demoProjectActivity: [String: Any] {
+            let observations = [5, 5.5, 6, 6, 4.5, 4, 4, 4.5, 5, 5.5, 3, 2, 2, 3, 4, 5, 5.5, 5, 4.5, 4, 3, 1.5, 1, 1,
+                                1.5, 3, 4.5, 5, 6, 6.5, 7, 6.5, 5.5, 5, 4.5, 5, 5.5, 6.5, 6, 5, 4, 4.5, 5.5, 6, 6.5, 6, 5.5, 6]
+            let titles = ["Quieter pump", "Label the greenhouse beds", "Fix the gate latch", "Seed list for spring", "Keep the pond filter running at night"]
+            let counts = [2, 3, 1, 2, 4, 1, 0, 2, 3, 1, 0, 0, 1, 2, 0, 3, 4, 2, 5, 2, 1, 3, 2, 1]
+            var items: [[String: String]] = []
+            for (hour, count) in counts.enumerated() {
+                for index in 0..<count {
+                    let number = items.count + 22
+                    let time = demoTime(daysAgo: 1, hour: hour + 13, minute: 5 + 10 * index)
+                    items.append(["itemLabel": "#\(number)", "itemTitle": titles[index],
+                                  "itemUrl": "https://github.com/example/garden/pull/\(number)", "mergedAt": time])
+                }
+            }
+            return ["activityStartsAt": demoTime(daysAgo: 1, hour: 13, minute: 0), "activityStepMinutes": 30,
+                    "workingSessionCounts": observations, "mergedAts": items.compactMap { $0["mergedAt"] }, "mergedItems": items]
+        }
+
         private static var teamProjectAnswer: [String: Any] {
             [
                 "teamProject": teamProjects[0], "sinceAt": ago(190),
@@ -326,8 +344,7 @@
                     workItem("not_started", 205, "Let visitors filter the shop by color", changedMinutesAgo: 7200),
                 ],
                 "workFailures": [], "isWorkTruncated": false, "metGoalSessionNames": ["Opening hours"], "answeredPromptCount": isLeadShot ? 0 : 7,
-                "activity": ["activityStartsAt": ago(1440), "activityStepMinutes": 30,
-                    "workingSessionCounts": (0..<48).map { Double(($0 / 4) % 5 + 1) }, "mergedAts": [ago(360), ago(120)]],
+                "activity": demoProjectActivity,
             ]
         }
 

@@ -6,6 +6,16 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.263.21] - 2026-12-30
+
+### Changed
+
+- Project pages and Feed cards show working sessions and hourly merges on separate scales. Select an hour on the project page to see the changes merged then. (#1060)
+
+### Fixed
+
+- On iPhone at large text sizes, the progress change moves below the percentage so the time stays together. (#1060)
+
 ## [0.263.20] - 2026-12-30
 
 ### Fixed
