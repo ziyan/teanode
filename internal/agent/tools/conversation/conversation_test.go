@@ -786,7 +786,7 @@ func TestConversationSearchesChatsAndReactsInThem(t *testing.T) {
 type notFoundOperations struct{}
 
 func (self *notFoundOperations) Execute(context.Context, string, map[string]any, any) error {
-	return errorprefix.Errorf("conversation: api: not found")
+	return errorprefix.Errorf("conversation_test: api: not found")
 }
 
 func (self *notFoundOperations) Permissions() *models.EffectivePermissions { return nil }

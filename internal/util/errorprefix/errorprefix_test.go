@@ -40,6 +40,11 @@ func TestForPersonFollowsWrappedCauses(t *testing.T) {
 			personText: "cannot save: the time is missing",
 		},
 		{
+			name:       "unmarked DNS response inside a marked error",
+			sourceErr:  Errorf("errorprefix: lookup failed: %w", fixedError("dns: bad response")),
+			personText: "lookup failed: dns: bad response",
+		},
+		{
 			name:       "existing API prefix",
 			sourceErr:  fixedError("api: not found"),
 			personText: "api: not found",
@@ -65,22 +70,22 @@ func TestForPersonFollowsWrappedCauses(t *testing.T) {
 }
 
 func TestMarkedErrorsKeepTheirTextAndWrapping(t *testing.T) {
-	old := fixedError("finance: no such account")
-	marked := New("finance: no such account")
+	old := fixedError("errorprefix: no such account")
+	marked := New("errorprefix: no such account")
 	if marked.Error() != old.Error() || ForPerson(marked) != "no such account" || ForPerson(old) != old.Error() {
 		t.Fatalf("marked and old errors changed: %q, %q, %q", marked, ForPerson(marked), ForPerson(old))
 	}
 	if errors.Unwrap(marked) != nil {
 		t.Fatal("New unexpectedly wraps an error")
 	}
-	if errors.Is(marked, New("finance: no such account")) {
+	if errors.Is(marked, New("errorprefix: no such account")) {
 		t.Fatal("two separately created errors share an identity")
 	}
 
 	first := &typedError{"first"}
 	second := &typedError{"second"}
-	wrapper := Errorf("finance: cannot read %q: %w", "finance: notes.txt", first)
-	if wrapper.Error() != "finance: cannot read \"finance: notes.txt\": first" || ForPerson(wrapper) != "cannot read \"finance: notes.txt\": first" {
+	wrapper := Errorf("errorprefix: cannot read %q: %w", "errorprefix: notes.txt", first)
+	if wrapper.Error() != "errorprefix: cannot read \"errorprefix: notes.txt\": first" || ForPerson(wrapper) != "cannot read \"errorprefix: notes.txt\": first" {
 		t.Fatalf("marked wrapper changed: %q, %q", wrapper, ForPerson(wrapper))
 	}
 	if !errors.Is(wrapper, first) || errors.Unwrap(wrapper) != first {
@@ -91,19 +96,19 @@ func TestMarkedErrorsKeepTheirTextAndWrapping(t *testing.T) {
 		t.Fatal("typed cause was lost")
 	}
 
-	joined := Errorf("finance: %w and %w", first, second)
-	if joined.Error() != "finance: first and second" || ForPerson(joined) != "first and second" {
+	joined := Errorf("errorprefix: %w and %w", first, second)
+	if joined.Error() != "errorprefix: first and second" || ForPerson(joined) != "first and second" {
 		t.Fatalf("multiple wrapped causes changed: %q, %q", joined, ForPerson(joined))
 	}
 	if !errors.Is(joined, first) || !errors.Is(joined, second) {
 		t.Fatal("one of the wrapped causes was lost")
 	}
-	withOldCause := Errorf("finance: cannot read: %w", old)
-	if got := ForPerson(withOldCause); got != "cannot read: finance: no such account" {
+	withOldCause := Errorf("errorprefix: cannot read: %w", old)
+	if got := ForPerson(withOldCause); got != "cannot read: errorprefix: no such account" {
 		t.Fatalf("an older prefix was lost: %q", got)
 	}
-	withOldWrapper := fmt.Errorf("finance: cannot read: %w", marked)
-	if got := ForPerson(withOldWrapper); got != "finance: cannot read: no such account" {
+	withOldWrapper := fmt.Errorf("errorprefix: cannot read: %w", marked)
+	if got := ForPerson(withOldWrapper); got != "errorprefix: cannot read: no such account" {
 		t.Fatalf("an older wrapper prefix was lost: %q", got)
 	}
 	if causes, ok := joined.(interface{ Unwrap() []error }); !ok || len(causes.Unwrap()) != 2 || causes.Unwrap()[0] != first || causes.Unwrap()[1] != second {

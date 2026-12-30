@@ -246,7 +246,7 @@ type failingTransaction struct {
 
 // errConnectionWentAway is the shape of failure this is standing in for:
 // not a rejected write, but the database going away in the middle of one.
-var errConnectionWentAway = errorprefix.New("agent: the connection went away")
+var errConnectionWentAway = errorprefix.New("agent_test: the connection went away")
 
 func (self *failingTransaction) AddAgentFact(fact *models.AgentFact) (*models.AgentFact, error) {
 	if self.failing == "AddAgentFact" {
