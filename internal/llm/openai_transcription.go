@@ -198,19 +198,19 @@ func decodeTranscription(request *TranscriptionRequest, responseBytes []byte, ca
 		if math.IsNaN(segmentStart) || math.IsNaN(segmentEnd) || math.IsInf(segmentStart, 0) || math.IsInf(segmentEnd, 0) || segmentStart < 0 || segmentEnd < segmentStart || segmentEnd >= float64(math.MaxInt64)/1000 || (capabilities.HasSpeakerDiarization && strings.TrimSpace(segment.Speaker) == "") {
 			return nil, fmt.Errorf("llm: transcription returned an invalid segment")
 		}
-		startMS, endMS := int64(math.Round(segmentStart*1000)), int64(math.Round(segmentEnd*1000))
-		if request.MediaDurationMS > 0 && endMS > request.MediaDurationMS+1000 {
+		startMilliseconds, endMilliseconds := int64(math.Round(segmentStart*1000)), int64(math.Round(segmentEnd*1000))
+		if request.MediaDurationMS > 0 && endMilliseconds > request.MediaDurationMS+1000 {
 			return nil, fmt.Errorf("llm: transcription segment exceeds the source timeline")
 		}
 		// A provider's last segment may end a little past the audio it was
 		// sent. Within the second allowed, it is cut to the audio's end: the
 		// transcript keeps no time the source does not have, and a paid
 		// answer is not thrown away over a rounding at its last word.
-		if request.MediaDurationMS > 0 && endMS > request.MediaDurationMS {
-			endMS = request.MediaDurationMS
-			startMS = min(startMS, endMS)
+		if request.MediaDurationMS > 0 && endMilliseconds > request.MediaDurationMS {
+			endMilliseconds = request.MediaDurationMS
+			startMilliseconds = min(startMilliseconds, endMilliseconds)
 		}
-		normalized.Segments = append(normalized.Segments, TranscriptSegment{SegmentID: fmt.Sprintf("segment-%d", segmentIndex), SpeakerID: segment.Speaker, StartMS: startMS, EndMS: endMS, TranscriptText: joinSpelledLetters(segment.Text)})
+		normalized.Segments = append(normalized.Segments, TranscriptSegment{SegmentID: fmt.Sprintf("segment-%d", segmentIndex), SpeakerID: segment.Speaker, StartMS: startMilliseconds, EndMS: endMilliseconds, TranscriptText: joinSpelledLetters(segment.Text)})
 	}
 	if len(decoded.Usage) > 0 && string(decoded.Usage) != "null" {
 		var reported struct {
