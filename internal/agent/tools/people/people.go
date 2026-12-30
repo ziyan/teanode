@@ -12,6 +12,7 @@ import (
 	"github.com/ziyan/teanode/internal/agent/tools"
 	"github.com/ziyan/teanode/internal/agent/tools/operator"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 func init() {
@@ -296,7 +297,7 @@ func init() {
 					switch arguments.Action {
 					case "create":
 						if arguments.Name == nil {
-							return nil, fmt.Errorf("a group needs a name")
+							return nil, errorprefix.Errorf("people: a group needs a name")
 						}
 						result, err := operator.Execute(ctx, `mutation ($name: String!, $description: String, $userIds: [String!], $roleIds: [String!], $domainIds: [String!]) { CreateGroup(name: $name, description: $description, userIds: $userIds, roleIds: $roleIds, domainIds: $domainIds) { id name } }`, variables)
 						if err != nil {
@@ -315,7 +316,7 @@ func init() {
 						}
 						return tools.TextResult("deleted the group"), nil
 					}
-					return nil, fmt.Errorf("%q is not an action of group_manage", arguments.Action)
+					return nil, errorprefix.Errorf("people: %q is not an action of group_manage", arguments.Action)
 				},
 			},
 			{
@@ -395,7 +396,7 @@ func init() {
 					switch arguments.Action {
 					case "create":
 						if arguments.Name == nil {
-							return nil, fmt.Errorf("a role needs a name")
+							return nil, errorprefix.Errorf("people: a role needs a name")
 						}
 						if variables["permissions"] == nil {
 							variables["permissions"] = []string{}
@@ -417,7 +418,7 @@ func init() {
 						}
 						return tools.TextResult("deleted the role"), nil
 					}
-					return nil, fmt.Errorf("%q is not an action of role_manage", arguments.Action)
+					return nil, errorprefix.Errorf("people: %q is not an action of role_manage", arguments.Action)
 				},
 			},
 			{
