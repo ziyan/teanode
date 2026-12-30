@@ -453,7 +453,8 @@ struct CodingProjectCard: View {
             .buttonStyle(.plain)
             .accessibilityHint("Open project")
             if let question = model.shownQuestions(projectId: teamProject.id).first {
-                CodingProjectQuestionInline(question: question, model: model)
+                CodingProjectQuestionInline(question: question, model: model, draft: model.drafts[.project(question.id)])
+                    .id(question.id)
             }
             ForEach(activeSessions.prefix(sessionsShown)) { session in
                 CodingTeamSessionLink(session: session, isShort: true,
@@ -541,9 +542,7 @@ struct CodingProjectQuestionInline: View {
     let question: CodingProjectQuestion
     let model: CodingTeamModel
     @Environment(AppModel.self) private var app
-    @State private var isBusy = false
-    @State private var isWriting = false
-    @State private var replyDraft = CodingQuestionReplyDraft()
+    @Bindable var draft: CodingQuestionReplyDraft
     @State private var problemText: String?
 
     var body: some View {
@@ -556,25 +555,23 @@ struct CodingProjectQuestionInline: View {
                 HStack { actions }
                 VStack(alignment: .leading) { actions }
             }
-            if isWriting {
-                TextField("Type an answer", text: Binding(
-                    get: { replyDraft.answerText(for: question.id) },
-                    set: { replyDraft.setAnswerText($0, for: question.id) }
-                ), axis: .vertical).lineLimit(1...4)
+            if draft.isWriting {
+                TextField("Type an answer", text: $draft.text, axis: .vertical).lineLimit(1...4)
                 Button("Send answer") {
                     let questionId = question.id
-                    let answerText = replyDraft.answerText(for: questionId)
+                    let answerText = draft.text
                     Task { await answer(answerText, questionId: questionId) }
                 }
-                .disabled(replyDraft.answerText(for: question.id).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isBusy)
+                .disabled(draft.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || draft.isBusy)
                 .buttonStyle(.borderless)
             }
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color.orange.opacity(0.12), in: .rect(cornerRadius: 12))
-        .disabled(isBusy)
+        .disabled(draft.isBusy)
         .toast(done: .constant(nil), problem: $problemText)
+        .onAppear { model.isWritingAnswer = draft.isWriting }
         .onDisappear { model.isWritingAnswer = false }
     }
 
@@ -591,16 +588,17 @@ struct CodingProjectQuestionInline: View {
             Task { await postpone(questionId: questionId) }
         }.buttonStyle(.bordered)
         Button("Reply") {
-            isWriting.toggle()
-            model.isWritingAnswer = isWriting
+            draft.isWriting.toggle()
+            model.isWritingAnswer = draft.isWriting
         }.buttonStyle(.bordered)
     }
 
     private func answer(_ text: String, questionId: String) async {
-        isBusy = true
-        defer { isBusy = false }
+        draft.isBusy = true
+        defer { draft.isBusy = false }
         do {
             _ = try await model.connection.answerCodingProjectQuestion(id: questionId, answerText: text)
+            draft.answered()
             model.doneQuestionIds.insert(questionId)
             model.isWritingAnswer = false
             await model.load()
@@ -608,8 +606,8 @@ struct CodingProjectQuestionInline: View {
     }
 
     private func postpone(questionId: String) async {
-        isBusy = true
-        defer { isBusy = false }
+        draft.isBusy = true
+        defer { draft.isBusy = false }
         do {
             try await model.connection.postponeCodingQuestion(id: questionId)
             model.postponeQuestion(id: questionId)

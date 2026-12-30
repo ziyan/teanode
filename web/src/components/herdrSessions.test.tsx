@@ -3,6 +3,9 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 import { uploadFiles } from '../upload'
 import type { DictationCallbacks } from '../voice/dictation'
+import { forgetCodingProjectCache } from './codingProjectCache'
+import { ProjectQuestion } from './codingStatus'
+import { TeamQuestionRow } from './codingTeam'
 import {
   HERDR_DOCUMENTS,
   HerdrQuestionAnswer,
@@ -56,6 +59,7 @@ vi.mock('../upload', () => ({ uploadFiles: vi.fn() }))
 const upload = vi.mocked(uploadFiles)
 
 beforeEach(() => {
+  forgetCodingProjectCache()
   voice.isVoiceAvailable = false
   dictations.length = 0
   execute.mockReset()
@@ -431,4 +435,65 @@ it('shows no microphone when the server has no voice', async () => {
   await screen.findByLabelText('herdr.sendPlaceholder')
   await act(async () => undefined)
   expect(screen.queryByRole('button', { name: 'dictation.start' })).toBeNull()
+})
+
+it('keeps a postponed project reply when the next question mounts', async () => {
+  const row = (id: string) => <TeamQuestionRow key={id} teamQuestion={{
+    projectName: 'Garden', questionLabel: id,
+    question: { id, questionText: id, questionDetail: '', suggestedAnswer: '', answerOptions: [], isUrgent: false,
+      askerName: '', askerComputerName: '', createdAt: new Date().toISOString() },
+  }} isProjectNamed onDone={finished} />
+  const finished = vi.fn()
+  execute.mockResolvedValue({ PostponeCodingQuestion: { deliveryText: '' } })
+  const view = render(row('gate'))
+  fireEvent.click(screen.getByText('coding.reply'))
+  fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Repair it' } })
+  fireEvent.click(screen.getByText('coding.later'))
+  await waitFor(() => expect(finished).toHaveBeenCalledWith(true))
+  view.rerender(row('fence'))
+  expect(screen.queryByRole('textbox')).toBeNull()
+  fireEvent.click(screen.getByText('coding.reply'))
+  fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Paint it' } })
+  view.rerender(row('gate'))
+  expect(screen.getByDisplayValue('Repair it')).toBeTruthy()
+  view.rerender(<ProjectQuestion question={{ questionId: 'gate', questionLabel: 'Gate', questionText: 'Gate', answerOptions: [] }} />)
+  expect(screen.getByDisplayValue('Repair it')).toBeTruthy()
+  act(() => forgetCodingProjectCache())
+  expect(screen.queryByDisplayValue('Repair it')).toBeNull()
+})
+
+it('restores a failed session reply only for the original pane and fingerprint', async () => {
+  const renderQuestion = (paneId: string, fingerprint: string) =>
+    <HerdrQuestionAnswer session={{ ...session, paneId }} question={{ ...question, questionFingerprint: fingerprint }} />
+  const view = render(renderQuestion('left', 'fruit'))
+  fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Plum' } })
+  execute.mockRejectedValue(new Error('offline'))
+  fireEvent.click(screen.getByText('herdr.sendAnswer'))
+  await waitFor(() => expect(notices.failure).toHaveBeenCalled())
+  view.rerender(renderQuestion('left', 'color'))
+  expect(screen.queryByDisplayValue('Plum')).toBeNull()
+  view.rerender(renderQuestion('right', 'fruit'))
+  expect(screen.queryByDisplayValue('Plum')).toBeNull()
+  view.rerender(renderQuestion('left', 'fruit'))
+  expect(screen.getByDisplayValue('Plum')).toBeTruthy()
+})
+
+it('keeps choices and a pending send with the original session question', async () => {
+  const card = (fingerprint: string) => <HerdrQuestionAnswer key={fingerprint} session={session}
+    question={{ ...question, isMultipleChoice: true, questionFingerprint: fingerprint }} />
+  let rejectAnswer: (error: Error) => void = () => {}
+  execute.mockReturnValue(new Promise((_, reject) => { rejectAnswer = reject }))
+  const view = render(card('fruit'))
+  fireEvent.click(screen.getAllByRole('checkbox')[0])
+  fireEvent.click(screen.getByText('herdr.submitChoices'))
+  view.rerender(card('color'))
+  const first = () => screen.getAllByRole('checkbox')[0] as HTMLInputElement
+  expect(first().checked).toBe(false)
+  expect(first().disabled).toBe(false)
+  view.rerender(card('fruit'))
+  expect(first().checked).toBe(true)
+  expect(first().disabled).toBe(true)
+  await act(async () => rejectAnswer(new Error('Offline')))
+  expect(first().checked).toBe(true)
+  expect(first().disabled).toBe(false)
 })

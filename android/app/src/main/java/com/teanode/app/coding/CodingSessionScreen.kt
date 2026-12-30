@@ -425,7 +425,7 @@ internal fun CodingSessionScreen(initialId: String, onBack: () -> Unit, initialP
 
     suspend fun answer(question: CodingQuestion, options: List<CodingQuestion.Option>, freeText: String?) {
         try {
-            connection.answerCodingQuestion(question, options, freeText)
+            CodingTeamModel.of(connection).draft(question).send { connection.answerCodingQuestion(question, options, freeText) }
             refresh()
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
             throw cancelled
@@ -1084,20 +1084,12 @@ internal fun coloredScreen(text: String): AnnotatedString = buildAnnotatedString
  * chosen ones are sent together. An option that takes typed text has a field.
  */
 @Composable
-internal fun CodingAnswerCard(question: CodingQuestion, onAnswer: suspend (List<CodingQuestion.Option>, String?) -> Unit) {
-    var chosen by remember { mutableStateOf(setOf<Int>()) }
-    var typed by remember { mutableStateOf("") }
-    var isAnswering by remember { mutableStateOf(false) }
-    var isShowingDetails by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
-
-    fun submit(options: List<CodingQuestion.Option>, freeText: String?) {
-        isAnswering = true
-        scope.launch {
-            onAnswer(options, freeText)
-            isAnswering = false
-        }
-    }
+internal fun CodingAnswerCard(question: CodingQuestion, onAnswer: (List<CodingQuestion.Option>, String?) -> Unit) {
+    val draft = CodingTeamModel.of(LocalConnection.current).draft(question)
+    val chosen = draft.chosen
+    val typed = draft.text
+    val isAnswering = draft.isBusy
+    val isShowingDetails = draft.isShowingDetails
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1107,7 +1099,7 @@ internal fun CodingAnswerCard(question: CodingQuestion, onAnswer: suspend (List<
                 style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2,
                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.padding(start = 6.dp).weight(1f),
             )
-            TextButton(onClick = { isShowingDetails = !isShowingDetails }) {
+            TextButton(onClick = { draft.isShowingDetails = !isShowingDetails }) {
                 Text(stringResource(if (isShowingDetails) R.string.coding_hide_details else R.string.coding_details))
             }
         }
@@ -1123,9 +1115,9 @@ internal fun CodingAnswerCard(question: CodingQuestion, onAnswer: suspend (List<
                 Row(
                     Modifier.fillMaxWidth().clickable(role = Role.Button, enabled = !isAnswering) {
                         if (question.isMultipleChoice) {
-                            chosen = if (chosen.contains(option.optionNumber)) chosen - option.optionNumber else chosen + option.optionNumber
+                            draft.chosen = if (chosen.contains(option.optionNumber)) chosen - option.optionNumber else chosen + option.optionNumber
                         } else {
-                            submit(listOf(option), null)
+                            onAnswer(listOf(option), null)
                         }
                     }.padding(vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -1140,13 +1132,13 @@ internal fun CodingAnswerCard(question: CodingQuestion, onAnswer: suspend (List<
         }
         if (question.isMultipleChoice) {
             Button(
-                onClick = { submit(question.choices.filter { option -> chosen.contains(option.optionNumber) }, null) },
+                onClick = { onAnswer(question.choices.filter { option -> chosen.contains(option.optionNumber) }, null) },
                 enabled = chosen.isNotEmpty() && !isAnswering, modifier = Modifier.fillMaxWidth(),
             ) { Text(stringResource(R.string.coding_answer_with_these)) }
         }
         if (question.options.any { option -> option.herdrOptionKind == "freeText" }) {
-            OutlinedTextField(typed, { typed = it }, Modifier.fillMaxWidth(), placeholder = { Text(stringResource(R.string.coding_type_an_answer)) }, minLines = 1, maxLines = 4)
-            OutlinedButton(onClick = { submit(emptyList(), typed.trim()) }, enabled = typed.trim().isNotEmpty() && !isAnswering, modifier = Modifier.fillMaxWidth()) {
+            OutlinedTextField(typed, { draft.text = it }, Modifier.fillMaxWidth(), enabled = !isAnswering, placeholder = { Text(stringResource(R.string.coding_type_an_answer)) }, minLines = 1, maxLines = 4)
+            OutlinedButton(onClick = { onAnswer(emptyList(), typed.trim()) }, enabled = typed.trim().isNotEmpty() && !isAnswering, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.coding_answer))
             }
         }

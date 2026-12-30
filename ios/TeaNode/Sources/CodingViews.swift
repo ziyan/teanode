@@ -1173,12 +1173,14 @@ struct CodingSessionView: View {
     @ViewBuilder
     private func questionCard(_ session: HerdrSession) -> some View {
         if session.isAsking, let question = session.codingQuestion {
+            let key = CodingQuestionDrafts.Key.session(computer: question.computer, paneId: question.paneId, fingerprint: question.questionFingerprint)
+            let draft = app.questionDrafts(for: connection.accountKey)[key]
             CardSurface {
-                CodingAnswerCard(question: question) { options, freeText in
-                    await answer(question, options: options, freeText: freeText)
+                CodingAnswerCard(question: question, draft: draft) { options, freeText in
+                    await answer(question, options: options, freeText: freeText, draft: draft)
                 }
             }
-            .id(question.questionFingerprint)
+            .id(key)
         }
     }
 
@@ -1427,11 +1429,13 @@ struct CodingSessionView: View {
         }
     }
 
-    private func answer(_ question: CodingQuestion, options: [CodingQuestion.Option], freeText: String?) async {
+    private func answer(_ question: CodingQuestion, options: [CodingQuestion.Option], freeText: String?, draft: CodingQuestionReplyDraft) async {
         do {
             _ = try await connection.answerCodingQuestion(question, options: options, freeText: freeText)
             sentCount += 1
             await refresh()
+            if freeText != nil { draft.text = "" }
+            draft.chosen = []
         } catch {
             problemText = app.describe(error)
             await refresh()
@@ -1772,12 +1776,8 @@ struct CodingThumbnail: View {
 /// are sent together. An option that takes typed text has a field.
 struct CodingAnswerCard: View {
     let question: CodingQuestion
+    @Bindable var draft: CodingQuestionReplyDraft
     let onAnswer: ([CodingQuestion.Option], String?) async -> Void
-    @State private var chosen: Set<Int> = []
-    @State private var typed = ""
-    @State private var isAnswering = false
-    @State private var isShowingDetails = false
-
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
@@ -1785,29 +1785,29 @@ struct CodingAnswerCard: View {
                     .lineLimit(1)
                     .truncationMode(.middle)
                 Spacer(minLength: 4)
-                Button(isShowingDetails ? "Hide details" : "Details") {
-                    withAnimation { isShowingDetails.toggle() }
+                Button(draft.isShowingDetails ? "Hide details" : "Details") {
+                    withAnimation { draft.isShowingDetails.toggle() }
                 }
                 .font(.footnote)
                 .buttonStyle(.borderless)
             }
             Text(verbatim: question.headline)
-                .lineLimit(isShowingDetails ? 3 : nil)
-            if isShowingDetails {
+                .lineLimit(draft.isShowingDetails ? 3 : nil)
+            if draft.isShowingDetails {
                 CodingQuestionDetails(text: question.shownText)
             }
             VStack(spacing: 0) {
                 ForEach(Array(question.choices.enumerated()), id: \.element.optionNumber) { index, option in
                     if index > 0 { Divider() }
                     ChoiceRow(
-                        title: option.optionLabel, detail: option.optionDescription, isChosen: chosen.contains(option.optionNumber),
+                        title: option.optionLabel, detail: option.optionDescription, isChosen: draft.chosen.contains(option.optionNumber),
                         isMultiple: question.isMultipleChoice
                     ) {
                         if question.isMultipleChoice {
-                            if chosen.contains(option.optionNumber) {
-                                chosen.remove(option.optionNumber)
+                            if draft.chosen.contains(option.optionNumber) {
+                                draft.chosen.remove(option.optionNumber)
                             } else {
-                                chosen.insert(option.optionNumber)
+                                draft.chosen.insert(option.optionNumber)
                             }
                         } else {
                             submit(options: [option], freeText: nil)
@@ -1815,41 +1815,42 @@ struct CodingAnswerCard: View {
                     }
                 }
             }
-            .disabled(isAnswering)
+            .disabled(draft.isBusy)
             if question.isMultipleChoice {
                 Button {
-                    submit(options: question.choices.filter { chosen.contains($0.optionNumber) }, freeText: nil)
+                    submit(options: question.choices.filter { draft.chosen.contains($0.optionNumber) }, freeText: nil)
                 } label: {
                     Text("Answer with these").frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent)
                 .buttonBorderShape(.capsule)
                 .controlSize(.large)
-                .disabled(chosen.isEmpty || isAnswering)
+                .disabled(draft.chosen.isEmpty || draft.isBusy)
             }
             if question.options.contains(where: { $0.herdrOptionKind == "freeText" }) {
-                TextField("Type an answer", text: $typed, axis: .vertical)
+                TextField("Type an answer", text: $draft.text, axis: .vertical)
                     .lineLimit(1...4)
+                    .disabled(draft.isBusy)
                     .padding(12)
                     .background(Color(.tertiarySystemFill), in: .rect(cornerRadius: 12, style: .continuous))
                 Button {
-                    submit(options: [], freeText: typed.trimmed)
+                    submit(options: [], freeText: draft.text.trimmed)
                 } label: {
                     Text("Answer").frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.bordered)
                 .buttonBorderShape(.capsule)
                 .controlSize(.large)
-                .disabled(typed.trimmed.isEmpty || isAnswering)
+                .disabled(draft.text.trimmed.isEmpty || draft.isBusy)
             }
         }
     }
 
     private func submit(options: [CodingQuestion.Option], freeText: String?) {
-        isAnswering = true
+        draft.isBusy = true
         Task {
             await onAnswer(options, freeText)
-            isAnswering = false
+            draft.isBusy = false
         }
     }
 }
@@ -2231,14 +2232,14 @@ struct CodingOpenSheet: View {
 
     #Preview("Asking, light") {
         if let asking = CodingPreviewData.sessions.first(where: \.isAsking), let question = asking.codingQuestion {
-            CardSurface { CodingAnswerCard(question: question) { _, _ in } }
+            CardSurface { CodingAnswerCard(question: question, draft: CodingQuestionReplyDraft()) { _, _ in } }
                 .padding()
         }
     }
 
     #Preview("Asking, dark") {
         if let asking = CodingPreviewData.sessions.first(where: \.isAsking), let question = asking.codingQuestion {
-            CardSurface { CodingAnswerCard(question: question) { _, _ in } }
+            CardSurface { CodingAnswerCard(question: question, draft: CodingQuestionReplyDraft()) { _, _ in } }
                 .padding()
                 .preferredColorScheme(.dark)
         }

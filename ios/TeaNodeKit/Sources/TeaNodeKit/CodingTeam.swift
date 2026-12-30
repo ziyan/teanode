@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 
 /// The person's coding sessions as a team: the accounts they run on, the
 /// computers, the projects with a lead, and the questions that wait. The same
@@ -244,19 +245,41 @@ public enum CodingQuestionRoute: Hashable, Sendable {
     }
 }
 
-public struct CodingQuestionReplyDraft: Sendable {
-    private var questionId: String?
-    private var answerText = ""
+@MainActor
+@Observable
+public final class CodingQuestionReplyDraft {
+    public var text = ""
+    public var chosen: Set<Int> = []
+    public var isShowingDetails = false
+    public var isWriting = false
+    public var isBusy = false
 
     public init() {}
 
-    public func answerText(for questionId: String) -> String {
-        self.questionId == questionId ? answerText : ""
+    public func answered() {
+        text = ""
+        chosen = []
+        isShowingDetails = false
+        isWriting = false
+    }
+}
+
+@MainActor
+public final class CodingQuestionDrafts {
+    public enum Key: Hashable {
+        case project(String)
+        case session(computer: String, paneId: String, fingerprint: String)
     }
 
-    public mutating func setAnswerText(_ answerText: String, for questionId: String) {
-        self.questionId = questionId
-        self.answerText = answerText
+    private var drafts: [Key: CodingQuestionReplyDraft] = [:]
+
+    public init() {}
+
+    public subscript(key: Key) -> CodingQuestionReplyDraft {
+        if let draft = drafts[key] { return draft }
+        let draft = CodingQuestionReplyDraft()
+        drafts[key] = draft
+        return draft
     }
 }
 

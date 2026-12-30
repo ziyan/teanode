@@ -8,6 +8,7 @@ import { codingAgentName, codingPagePath } from './herdrSessions'
 import { Markdown } from './markdown'
 import { MenuButton } from './menuButton'
 import { MoreIcon } from './icons'
+import { useQuestionDraft } from './codingQuestionDrafts'
 import { useToast } from './toast'
 
 export interface ProjectStep {
@@ -251,22 +252,21 @@ export function ProjectActivityGraph({ activity }: { activity?: ProjectActivity 
 export function ProjectQuestion({ question, onAnswered }: { question: ProjectQuestionData; onAnswered?: () => void }) {
   const { t } = useTranslation()
   const toast = useToast()
-  const [isBusy, setBusy] = useState(false)
-  const [isWriting, setWriting] = useState(false)
-  const [answerText, setAnswerText] = useState('')
+  const { draft: { isBusy, isReplying: isWriting, text: answerText }, update, clear } = useQuestionDraft(question.questionId)
   const [isDone, setDone] = useState(false)
   if (isDone) return null
   const answer = async (text: string | null) => {
-    setBusy(true)
+    update({ isBusy: true })
     try {
       if (text === null) await runOnTeam('PostponeCodingQuestion', { question: question.questionId })
       else await runOnTeam('AnswerCodingQuestion', { question: question.questionId, answerText: text })
+      if (text !== null) clear()
+      else update({ isBusy: false })
       setDone(true)
       onAnswered?.()
     } catch (caught) {
       toast.failure(caught, t('coding.answerFailed'))
-    } finally {
-      setBusy(false)
+      update({ isBusy: false })
     }
   }
   const options = question.suggestedAnswer
@@ -282,10 +282,10 @@ export function ProjectQuestion({ question, onAnswered }: { question: ProjectQue
             disabled={isBusy} onClick={() => void answer(option)}>{option}</button>
         ))}
         <button type="button" disabled={isBusy} onClick={() => void answer(null)}>{t('coding.later')}</button>
-        <button type="button" disabled={isBusy} onClick={() => setWriting(!isWriting)}>{t('coding.reply')}</button>
+        <button type="button" disabled={isBusy} onClick={() => update({ isReplying: !isWriting })}>{t('coding.reply')}</button>
       </div>
       {isWriting ? <form onSubmit={(event) => { event.preventDefault(); if (answerText.trim()) void answer(answerText.trim()) }}>
-        <textarea value={answerText} onChange={(event) => setAnswerText(event.target.value)} aria-label={t('coding.reply')} />
+        <textarea disabled={isBusy} value={answerText} onChange={(event) => update({ text: event.target.value })} aria-label={t('coding.reply')} />
         <button type="submit" disabled={isBusy || !answerText.trim()}>{t('coding.reply')}</button>
       </form> : null}
     </article>

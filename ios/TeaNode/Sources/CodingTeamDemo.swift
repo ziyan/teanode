@@ -31,7 +31,7 @@
             case "coding-project", "coding-project-lead", "coding-project-work", "coding-project-sessions", "coding-project-loading", "coding-project-return": .project("garden")
             case "coding-agents": .agents("garden")
             case "coding-waiting": .waiting
-            case "coding-question": .questions(.waiting, firstId: nil)
+            case "coding-question", "coding-draft": .questions(.waiting, firstId: nil)
             case "coding-accounts": .accounts
             case "coding-computers": .computers
             case "coding-prompts": .prompts("garden")
@@ -187,6 +187,7 @@
                 "progressFraction": 0.72, "progressChange": NSNull(), "changeSinceAt": NSNull(), "isPaused": true, "pausedUntil": ago(-55),
                 "changeCounts": ["mergedTodayCount": 0, "openCount": 2, "failingCount": 0], "pictureUrl": "",
             ]
+            if screen == "coding-draft" { return [garden] }
             if screen == "coding-last-question" {
                 var project = garden
                 project["shownQuestions"] = [questions[0]]
@@ -333,6 +334,12 @@
 
         /// The team and the changes to it; nil for any other query.
         static func codingTeamAnswer(query: String, body: Data?) -> String? {
+            if screen == "coding-draft", query.contains("AnswerCodingQuestion(") {
+                let variables = requestVariables(body)
+                guard variables["question"] as? String == "question-2", variables["answerText"] as? String == "Paint it blue" else {
+                    return #"{"errors":[{"message":"Wrong question or answer"}]}"#
+                }
+            }
             if screen == "coding-project-return" {
                 if query.contains("MarkCodingProjectLooked(") { CodingProjectLookState.shared.markLooked() }
                 if query.contains("GetCodingProject("), CodingProjectLookState.shared.isLooked,

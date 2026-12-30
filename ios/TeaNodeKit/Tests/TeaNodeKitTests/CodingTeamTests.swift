@@ -92,14 +92,33 @@ final class CodingTeamTests: XCTestCase {
         XCTAssertFalse(Documents.getCodingTeamBeforeStatus.contains(" organizationName"))
     }
 
+    @MainActor
     func testReplyDraftBelongsToItsQuestion() {
-        var draft = CodingQuestionReplyDraft()
-        draft.setAnswerText("First reply", for: "first")
-        XCTAssertEqual(draft.answerText(for: "first"), "First reply")
-        XCTAssertEqual(draft.answerText(for: "second"), "")
-        draft.setAnswerText("Second reply", for: "second")
-        XCTAssertEqual(draft.answerText(for: "second"), "Second reply")
-        XCTAssertEqual(draft.answerText(for: "first"), "")
+        let drafts = CodingQuestionDrafts()
+        let first = drafts[.project("first")]
+        first.text = "First reply"
+        first.isBusy = true
+        let second = drafts[.project("second")]
+        XCTAssertEqual(second.text, "")
+        XCTAssertFalse(second.isBusy)
+        second.text = "Second reply"
+        first.isBusy = false
+        XCTAssertEqual(drafts[.project("first")].text, "First reply")
+        second.answered()
+        XCTAssertEqual(drafts[.project("second")].text, "")
+        XCTAssertEqual(first.text, "First reply")
+    }
+
+    @MainActor
+    func testSessionQuestionStateBelongsToPaneAndFingerprint() {
+        let drafts = CodingQuestionDrafts()
+        let key = CodingQuestionDrafts.Key.session(computer: "desktop", paneId: "left", fingerprint: "fruit")
+        drafts[key].chosen = [1]
+        drafts[key].isShowingDetails = true
+        XCTAssertTrue(drafts[.session(computer: "desktop", paneId: "right", fingerprint: "fruit")].chosen.isEmpty)
+        XCTAssertFalse(drafts[.session(computer: "desktop", paneId: "left", fingerprint: "color")].isShowingDetails)
+        XCTAssertEqual(drafts[key].chosen, [1])
+        XCTAssertTrue(drafts[key].isShowingDetails)
     }
 
     func testPostponedQuestionReturnsAfterFourHours() {

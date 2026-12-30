@@ -40,7 +40,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -333,12 +332,13 @@ internal fun ScreenQuestionCard(session: TeamSession, actions: TeamActions) {
     val question = session.screenQuestion ?: return
     val connection = LocalConnection.current
     val navigator = LocalAppNavigator.current
+    val draft = CodingTeamModel.of(connection).draft(question)
     val failedText = stringResource(R.string.coding_team_answer_failed)
     TeamCard {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             androidx.compose.runtime.key(question.questionFingerprint) {
                 CodingAnswerCard(question) { options, freeText ->
-                    actions.run(failedText) { connection.answerCodingQuestion(question, options, freeText) }
+                    actions.run(failedText) { draft.send { connection.answerCodingQuestion(question, options, freeText) } }
                 }
             }
             OutlinedButton(onClick = { navigator.navigate(codingSessionRoute(session.computerName, session.paneId)) }) {
@@ -355,13 +355,12 @@ internal fun ScreenQuestionCard(session: TeamSession, actions: TeamActions) {
 internal fun TeamQuestionCard(teamQuestion: TeamQuestion, isProjectNamed: Boolean, actions: TeamActions, onAnswered: () -> Unit = {}) {
     val connection = LocalConnection.current
     val question = teamQuestion.question
-    var isReplying by rememberSaveable(question.id) { mutableStateOf(false) }
-    var replyText by rememberSaveable(question.id) { mutableStateOf("") }
+    val draft = CodingTeamModel.of(connection).draft(question.id)
     val failedText = stringResource(R.string.coding_team_answer_failed)
     val answeredText = stringResource(R.string.coding_team_answered)
     val postponedText = stringResource(R.string.coding_team_postponed)
     fun answer(answerText: String) = actions.run(failedText, onAnswered) {
-        connection.answerProjectQuestion(question.id, answerText).deliveryText.ifEmpty { answeredText }
+        draft.send { connection.answerProjectQuestion(question.id, answerText).deliveryText.ifEmpty { answeredText } }
     }
     TeamCard {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -387,24 +386,24 @@ internal fun TeamQuestionCard(teamQuestion: TeamQuestion, isProjectNamed: Boolea
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 question.answerButtons.forEach { option ->
                     if (option == question.suggestedAnswer) {
-                        Button(onClick = { answer(option) }) { Text(option) }
+                        Button(enabled = !draft.isBusy, onClick = { answer(option) }) { Text(option) }
                     } else {
-                        OutlinedButton(onClick = { answer(option) }) { Text(option) }
+                        OutlinedButton(enabled = !draft.isBusy, onClick = { answer(option) }) { Text(option) }
                     }
                 }
-                OutlinedButton(onClick = { isReplying = !isReplying }) { Text(stringResource(R.string.coding_team_reply)) }
-                OutlinedButton(onClick = {
+                OutlinedButton(enabled = !draft.isBusy, onClick = { draft.isReplying = !draft.isReplying }) { Text(stringResource(R.string.coding_team_reply)) }
+                OutlinedButton(enabled = !draft.isBusy, onClick = {
                     actions.run(failedText, onAnswered) {
-                        connection.postponeProjectQuestion(question.id).deliveryText.ifEmpty { postponedText }
+                        draft.send(isPostponing = true) { connection.postponeProjectQuestion(question.id).deliveryText.ifEmpty { postponedText } }
                     }
                 }) { Text(stringResource(R.string.coding_team_later)) }
             }
-            if (isReplying) {
+            if (draft.isReplying) {
                 OutlinedTextField(
-                    replyText, { replyText = it }, Modifier.fillMaxWidth(),
-                    placeholder = { Text(stringResource(R.string.coding_type_an_answer)) }, minLines = 2, maxLines = 6,
+                    draft.text, { draft.text = it }, Modifier.fillMaxWidth(),
+                    enabled = !draft.isBusy, placeholder = { Text(stringResource(R.string.coding_type_an_answer)) }, minLines = 2, maxLines = 6,
                 )
-                Button(onClick = { answer(replyText.trim()) }, enabled = replyText.isNotBlank()) { Text(stringResource(R.string.coding_team_send_answer)) }
+                Button(onClick = { answer(draft.text.trim()) }, enabled = !draft.isBusy && draft.text.isNotBlank()) { Text(stringResource(R.string.coding_team_send_answer)) }
             }
         }
     }

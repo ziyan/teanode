@@ -10,6 +10,7 @@ import { FilePreviewLink } from './filePreview'
 import { ConfirmDialog, FormDialog } from './dialog'
 import { Markdown } from './markdown'
 import { SettingsEmpty, SettingsSection } from './settingsList'
+import { useQuestionDraft } from './codingQuestionDrafts'
 import { useToast } from './toast'
 import { useQuery } from './useQuery'
 import { useTranslation } from '../i18n/i18n'
@@ -301,9 +302,9 @@ export function HerdrQuestionAnswer({
   const toast = useToast()
   const isFrozen = answeredWith !== undefined
   const { chosenNumbers, typedAnswer } = chosenOf(question, answeredWith ?? '')
-  const [ticked, setTicked] = useState<number[]>([])
-  const [freeText, setFreeText] = useState('')
-  const [isBusy, setBusy] = useState(false)
+  const { draft: { choices: ticked, text: freeText, isBusy }, update, clear } = useQuestionDraft(
+    JSON.stringify([session.computer, session.paneId, question.questionFingerprint]),
+  )
   const freeTextOption = question.options.find((option) => option.herdrOptionKind === 'freeText')
   // A question that takes several answers takes only its choices: the way
   // out into a conversation is one answer on its own.
@@ -312,7 +313,7 @@ export function HerdrQuestionAnswer({
   )
 
   const answer = async (optionNumbers: number[], text: string) => {
-    setBusy(true)
+    update({ isBusy: true })
     try {
       const response = await graphql<{
         AnswerAgentHerdrQuestion: { herdrSession: HerdrSession; isAnswerAccepted: boolean; answeredWith: string }
@@ -330,8 +331,10 @@ export function HerdrQuestionAnswer({
       })
       const answered = response.AnswerAgentHerdrQuestion
       if (answered.isAnswerAccepted) {
+        clear()
         toast.done(t('herdr.answered', { answer: answered.answeredWith, pane: paneNameOf(session) }))
       } else {
+        update({ isBusy: false })
         toast.failure(null, t('herdr.answerStillThere', { pane: paneNameOf(session) }))
       }
       sharedList = null
@@ -340,8 +343,7 @@ export function HerdrQuestionAnswer({
       toast.failure(caught, t('herdr.answerFailed'))
       sharedList = null
       onAnswered?.(null)
-    } finally {
-      setBusy(false)
+      update({ isBusy: false })
     }
   }
 
@@ -371,11 +373,11 @@ export function HerdrQuestionAnswer({
                 checked={isFrozen ? chosenNumbers.includes(option.optionNumber) : ticked.includes(option.optionNumber)}
                 disabled={isBusy || isFrozen}
                 onChange={(event) =>
-                  setTicked((before) =>
-                    event.target.checked
-                      ? [...before, option.optionNumber]
-                      : before.filter((number) => number !== option.optionNumber),
-                  )
+                  update({
+                    choices: event.target.checked
+                      ? [...ticked, option.optionNumber]
+                      : ticked.filter((number) => number !== option.optionNumber),
+                  })
                 }
               />
               <span>
@@ -434,7 +436,7 @@ export function HerdrQuestionAnswer({
             disabled={isBusy}
             placeholder={t('herdr.typeAnswer')}
             aria-label={t('herdr.typeAnswer')}
-            onChange={(event) => setFreeText(event.target.value)}
+            onChange={(event) => update({ text: event.target.value })}
           />
           <button type="submit" disabled={isBusy || !freeText.trim()}>
             {t('herdr.sendAnswer')}
