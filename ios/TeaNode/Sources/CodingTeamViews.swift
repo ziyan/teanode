@@ -478,7 +478,10 @@ struct CodingTeamSessionLink: View {
             // At the largest text the marks leave the name no room beside them.
             if dynamicTypeSize.isAccessibilitySize {
                 nameLine
-                HStack(alignment: .firstTextBaseline) { marks }
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .firstTextBaseline) { marks }
+                    VStack(alignment: .leading, spacing: 4) { marks }
+                }
             } else {
                 HStack(alignment: .firstTextBaseline) {
                     nameLine
