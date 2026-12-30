@@ -72,10 +72,10 @@ func (self *AskRun) startGraphRecall(ctx context.Context) {
 	if words == "" {
 		return
 	}
-	self.messageSearch = self.startGraphSearch(ctx, words, self.recallCandidateCount())
+	self.messageSearch = self.startGraphSearch(ctx, words, self.recallCandidateCount(), nil)
 }
 
-func (self *AskRun) startGraphSearch(ctx context.Context, words string, limit int) <-chan *graphSearch {
+func (self *AskRun) startGraphSearch(ctx context.Context, words string, limit int, pending *pendingMeaning) <-chan *graphSearch {
 	result := make(chan *graphSearch, 1)
 	self.agent.waitGroup.Add(1)
 	go func() {
@@ -83,7 +83,7 @@ func (self *AskRun) startGraphSearch(ctx context.Context, words string, limit in
 		defer deferutil.Recover()
 		found := &graphSearch{sections: map[string]string{}}
 		defer func() { result <- found }()
-		found = self.searchGraph(ctx, words, limit)
+		found = self.searchGraph(ctx, words, limit, pending)
 	}()
 	return result
 }
@@ -191,12 +191,19 @@ const recallLinkedPages = 5
 func (self *AskRun) retrieveFromGraph(ctx context.Context, words string, plan *RetrievalPlan) ([]*models.AgentNode, []*models.AgentFact, map[string]string) {
 	explanation := self.explanation
 	candidates := self.recallCandidateCount()
-	var message *graphSearch
-	if self.messageSearch != nil {
-		message = <-self.messageSearch
-	} else {
-		message = self.searchGraph(ctx, words, candidates)
+	messageSearch := self.messageSearch
+	if messageSearch == nil {
+		messageSearch = self.startGraphSearch(ctx, words, candidates, nil)
 	}
+	var plannedSearches []<-chan *graphSearch
+	if plan != nil && len(plan.Searches) > 0 {
+		pending := self.startMeanings(ctx, "recall", plan.Searches)
+		for index, search := range plan.Searches {
+			plannedSearches = append(plannedSearches, self.startGraphSearch(ctx, search, candidates, pending[index]))
+		}
+	}
+	// Combine in plan order. The first section match and the first hop win.
+	message := <-messageSearch
 	pageLists, factLists := message.lists(RecallQueryMessage)
 	explanation.explainQuery(&RecallQuery{QueryID: RecallQueryMessage, QueryKind: RecallQueryMessage, QueryText: words}, pageLists, factLists)
 	if plan.isEmpty() {
@@ -217,7 +224,7 @@ func (self *AskRun) retrieveFromGraph(ctx context.Context, words string, plan *R
 	var hopFrom *models.AgentNode
 	for index, search := range plan.Searches {
 		queryId := RecallQueryPlanned + "-" + strconv.Itoa(index+1)
-		planned := self.searchGraph(ctx, search, candidates)
+		planned := <-plannedSearches[index]
 		if hopFrom == nil && len(planned.nodes) > 0 {
 			hopFrom = planned.nodes[0]
 		}
@@ -445,7 +452,7 @@ func (self *graphSearch) lists(queryId string) ([]rankedPageList, []rankedFactLi
 // pages and facts it says which overview section of a page the words'
 // meaning matched best, by page id: a page found by that section is ranked
 // as one found by meaning, and recall carries that section of it.
-func (self *AskRun) searchGraph(ctx context.Context, words string, limit int) *graphSearch {
+func (self *AskRun) searchGraph(ctx context.Context, words string, limit int, pending *pendingMeaning) *graphSearch {
 	agentId := self.settings.Agent.ID
 
 	found := &graphSearch{}
@@ -466,7 +473,12 @@ func (self *AskRun) searchGraph(ctx context.Context, words string, limit int) *g
 	// waiting. Rehearsal is the caller that cannot do this; see
 	// canAnswerFromMemory. The question is embedded once a turn and put
 	// to both stores.
-	question := self.meaningOfQuestion(ctx, "recall", words)
+	var question *meaning
+	if pending == nil {
+		question = self.meaningOfQuestion(ctx, "recall", words)
+	} else {
+		question = pending.wait(ctx)
+	}
 	var err error
 	found.meaningNodes, found.meaningFacts, err = self.agent.nearestInGraphTo(ctx, self.settings.Agent.ID, question, limit)
 	if err != nil {

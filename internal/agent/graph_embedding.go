@@ -104,25 +104,54 @@ func (self *pendingMeaning) wait(ctx context.Context) *meaning {
 
 // The knowledge search may time out while the graph still needs the same vector.
 func (self *AskRun) meaningOfQuestion(ctx context.Context, kind, words string) *meaning {
-	text := cutRunes(strings.TrimSpace(words), graphEmbedCharacters)
-	if text == "" || ctx.Err() != nil {
-		return nil
-	}
-	pending, start := self.reserveMeaning(text)
-	if start {
-		runContext := self.ctx
-		if runContext == nil {
-			runContext = context.WithoutCancel(ctx)
+	return self.startMeanings(ctx, kind, []string{words})[0].wait(ctx)
+}
+
+// Reserve the whole plan before its searches start so that only missing texts go on the wire.
+func (self *AskRun) startMeanings(ctx context.Context, kind string, questions []string) []*pendingMeaning {
+	pending := make([]*pendingMeaning, len(questions))
+	var inputs []string
+	var requested []*pendingMeaning
+	for index, words := range questions {
+		text := cutRunes(strings.TrimSpace(words), graphEmbedCharacters)
+		if text == "" || ctx.Err() != nil {
+			pending[index] = &pendingMeaning{}
+			continue
 		}
-		self.agent.waitGroup.Add(1)
-		go func() {
-			defer self.agent.waitGroup.Done()
-			defer self.finishMeaning(text, pending)
-			defer deferutil.Recover()
-			pending.found = self.agent.meaningOf(runContext, self.settings.Agent.ID, kind, text)
-		}()
+		entry, start := self.reserveMeaning(text)
+		pending[index] = entry
+		if start {
+			inputs = append(inputs, text)
+			requested = append(requested, entry)
+		}
 	}
-	return pending.wait(ctx)
+	if len(inputs) == 0 {
+		return pending
+	}
+	runContext := self.ctx
+	if runContext == nil {
+		runContext = context.WithoutCancel(ctx)
+	}
+	self.agent.waitGroup.Add(1)
+	go func() {
+		defer self.agent.waitGroup.Done()
+		defer func() {
+			for index, text := range inputs {
+				self.finishMeaning(text, requested[index])
+			}
+		}()
+		defer deferutil.Recover()
+		vectors, modelName, ok := self.agent.embed(runContext, self.settings.Agent.ID, kind, inputs)
+		if !ok || len(vectors) != len(inputs) {
+			return
+		}
+		for index, vector := range vectors {
+			if len(vector) != 0 {
+				requested[index].found = &meaning{ModelName: modelName, Vector: vector}
+			}
+		}
+	}()
+	return pending
 }
 
 func (self *AskRun) reserveMeaning(text string) (*pendingMeaning, bool) {
@@ -146,9 +175,9 @@ func (self *AskRun) finishMeaning(text string, pending *pendingMeaning) {
 	self.meaningsMutex.Lock()
 	defer self.meaningsMutex.Unlock()
 	delete(self.pendingMeanings, text)
-	if pending.found != nil && len(self.meanings) < turnMeaningsKept {
+	if pending.found != nil {
 		if self.meanings == nil {
-			self.meanings = make(map[string]*meaning, turnMeaningsKept)
+			self.meanings = make(map[string]*meaning)
 		}
 		self.meanings[text] = pending.found
 	}

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -19,9 +20,10 @@ import (
 
 type recallTestDatabase struct {
 	db.Database
-	wordsStarted chan struct{}
-	active       atomic.Int32
-	test         *testing.T
+	wordsStarted  chan struct{}
+	secondStarted chan struct{}
+	active        atomic.Int32
+	test          *testing.T
 }
 
 func (self *recallTestDatabase) Transaction(run func(db.Transaction) error) error {
@@ -44,9 +46,17 @@ type recallTestTransaction struct {
 }
 
 func (self *recallTestTransaction) SearchAgentGraph(agentId, words string, limit int) ([]*models.AgentNode, []*models.AgentFact, error) {
-	select {
-	case self.database.wordsStarted <- struct{}{}:
+	switch words {
+	case "pigment":
+		select {
+		case <-self.database.secondStarted:
+		case <-time.After(5 * time.Second):
+			self.database.test.Error("planned searches ran serially")
+		}
+	case "primer":
+		close(self.database.secondStarted)
 	default:
+		self.database.wordsStarted <- struct{}{}
 	}
 	return self.Transaction.SearchAgentGraph(agentId, words, limit)
 }
@@ -57,7 +67,7 @@ func TestParallelRecallKeepsTheSerialPrompt(t *testing.T) {
 	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
-	tracked := &recallTestDatabase{Database: database, test: t, wordsStarted: make(chan struct{}, 1)}
+	tracked := &recallTestDatabase{Database: database, test: t, wordsStarted: make(chan struct{}, 1), secondStarted: make(chan struct{})}
 	const question = "Outdoor shade?"
 	vectors := map[string][]float32{
 		question: {1, 0, 0}, "pigment": {0, 1, 0}, "primer": {0, 0, 1},
@@ -75,6 +85,9 @@ func TestParallelRecallKeepsTheSerialPrompt(t *testing.T) {
 			return
 		}
 		if len(body.Input) > 0 {
+			if body.Input[0] != question && !slices.Equal(body.Input, []string{"pigment", "primer"}) {
+				t.Errorf("unexpected embedding batch %q", body.Input)
+			}
 			var embeddings []map[string]any
 			for index, text := range body.Input {
 				embeddings = append(embeddings, map[string]any{"index": index, "embedding": vectors[text]})

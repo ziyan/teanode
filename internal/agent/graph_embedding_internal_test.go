@@ -2,9 +2,11 @@ package agent
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -14,6 +16,21 @@ import (
 	"github.com/ziyan/teanode/internal/llm"
 	"github.com/ziyan/teanode/internal/models"
 )
+
+func newEmbeddingRun(t *testing.T, providerUrl string) *AskRun {
+	t.Helper()
+	configuration := config.Default()
+	configuration.Agent.Enabled = true
+	configuration.Agent.Models.Default = "fixture:writer"
+	configuration.Agent.Providers = []config.AgentProvider{{Name: "fixture", Kind: "openai", BaseURL: providerUrl, APIKey: "fixture"}}
+	configuration.Agent.Models.Embedding = "fixture:meaning"
+	registry, err := llm.Open(&configuration.Agent)
+	if err != nil {
+		t.Fatal(err)
+	}
+	worker := &Agent{settings: &Settings{Registry: registry}}
+	return &AskRun{agent: worker, ctx: t.Context(), settings: &AskSettings{Agent: &models.Agent{}}}
+}
 
 func TestTurnSharesAnEmbeddingEvenWhenTheFirstSearchStops(t *testing.T) {
 	t.Parallel()
@@ -35,19 +52,10 @@ func TestTurnSharesAnEmbeddingEvenWhenTheFirstSearchStops(t *testing.T) {
 		_, _ = fmt.Fprint(writer, `{"data":[{"index":0,"embedding":[1,0,0]}]}`)
 	}))
 	defer provider.Close()
-	configuration := config.Default()
-	configuration.Agent.Enabled = true
-	configuration.Agent.Models.Default = "fixture:writer"
-	configuration.Agent.Providers = []config.AgentProvider{{Name: "fixture", Kind: "openai", BaseURL: provider.URL, APIKey: "fixture"}}
-	configuration.Agent.Models.Embedding = "fixture:meaning"
-	registry, err := llm.Open(&configuration.Agent)
-	if err != nil {
-		t.Fatal(err)
-	}
 	ctx, stop := context.WithTimeout(t.Context(), 5*time.Second)
 	defer stop()
-	worker := &Agent{settings: &Settings{Registry: registry}}
-	run := &AskRun{agent: worker, ctx: ctx, settings: &AskSettings{Agent: &models.Agent{}}}
+	run := newEmbeddingRun(t, provider.URL)
+	run.ctx = ctx
 	first, cancel := context.WithCancel(ctx)
 	defer cancel()
 	result := make(chan *meaning, 1)
@@ -100,5 +108,28 @@ func TestCodingPromptSharesItsEmbeddingWithLessons(t *testing.T) {
 	}
 	if calls.Load() != 1 {
 		t.Fatalf("got %d embedding calls, want one", calls.Load())
+	}
+}
+
+func TestPlannedEmbeddingsKeepInputOrderAndReuseTheMessage(t *testing.T) {
+	t.Parallel()
+	var calls atomic.Int32
+	provider := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		calls.Add(1)
+		var body struct{ Input []string }
+		if err := json.NewDecoder(request.Body).Decode(&body); err != nil || !slices.Equal(body.Input, []string{"gate", "paint"}) {
+			t.Errorf("embedding inputs %q, error %v", body.Input, err)
+		}
+		_, _ = fmt.Fprint(writer, `{"data":[{"index":1,"embedding":[0,1]},{"index":0,"embedding":[1,0]}]}`)
+	}))
+	defer provider.Close()
+	run := newEmbeddingRun(t, provider.URL)
+	previous := &meaning{ModelName: "fixture:meaning", Vector: []float32{1, 1}}
+	run.meanings = map[string]*meaning{"garden": previous}
+	ctx := t.Context()
+	pending := run.startMeanings(ctx, "recall", []string{"garden", "gate", "paint", " gate "})
+	garden, gate, paint, repeated := pending[0].wait(ctx), pending[1].wait(ctx), pending[2].wait(ctx), pending[3].wait(ctx)
+	if calls.Load() != 1 || garden != previous || gate == nil || paint == nil || gate != repeated || !slices.Equal(gate.Vector, []float32{1, 0}) || !slices.Equal(paint.Vector, []float32{0, 1}) {
+		t.Fatalf("got %d provider calls for %v %v %v %v", calls.Load(), garden, gate, paint, repeated)
 	}
 }
