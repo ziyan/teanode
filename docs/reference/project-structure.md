@@ -112,6 +112,7 @@ Fixtures, standalone scripts and third-party dependencies have no row.
 | `internal/finance` | Talks to financial data providers and downloads exchange rates. |
 | `internal/finance/ofx` | Reads bank and card statements in OFX, QFX and QBO files. |
 | `internal/finance/rates` | Updates stored exchange rates and converts amounts between currencies. |
+| `internal/financejobs` | Syncs bank accounts, categorizes spending and processes statements, receipts and tax documents. |
 | `internal/budget` | Projects spending, income and savings and records candidates for budget alerts. |
 | `internal/passwords` | Implements the shared password vault format, passkeys, one-time codes and imports. |
 | `internal/search` | Searches across the records a person may read. |

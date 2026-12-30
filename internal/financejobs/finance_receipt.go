@@ -1,4 +1,4 @@
-package agent
+package financejobs
 
 import (
 	"context"
@@ -22,11 +22,11 @@ import (
 
 // ErrAnnotationIsThePersons refuses the agent changing what the person
 // wrote on a finance transaction.
-var ErrAnnotationIsThePersons = errorprefix.New("agent: the person wrote this annotation, and the agent changes or removes it only when the person asks in a conversation they are there for")
+var ErrAnnotationIsThePersons = errorprefix.New("financejobs: the person wrote this annotation, and the agent changes or removes it only when the person asks in a conversation they are there for")
 
 // ErrReceiptUnbalanced refuses recording a receipt whose lines do not add
 // up to its printed totals, unless the person says to record it anyway.
-var ErrReceiptUnbalanced = errorprefix.New("agent: its lines do not add up to its printed totals")
+var ErrReceiptUnbalanced = errorprefix.New("financejobs: its lines do not add up to its printed totals")
 
 // AnnotateTransaction writes what the person or their agent says about a
 // finance transaction, empty to take it away, and answers the finance
@@ -35,9 +35,9 @@ var ErrReceiptUnbalanced = errorprefix.New("agent: its lines do not add up to it
 // in a conversation they are there for; never in a run with nobody
 // present (ErrAnnotationIsThePersons). The person always may. What the
 // agent writes is the agent's either way.
-func (self *Agent) AnnotateTransaction(ctx context.Context, agentRow *models.Agent, financeTransactionId, annotation string, annotatedBy models.AnnotatedBy, canReplacePersonAnnotation bool) (*models.FinanceTransaction, error) {
+func (self *Service) AnnotateTransaction(ctx context.Context, agentRow *models.Agent, financeTransactionId, annotation string, annotatedBy models.AnnotatedBy, canReplacePersonAnnotation bool) (*models.FinanceTransaction, error) {
 	var annotated *models.FinanceTransaction
-	err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) error {
+	err := self.database.TransactionContext(ctx, func(tx db.Transaction) error {
 		isWritten, err := tx.SetFinanceTransactionAnnotation(agentRow.ID, strings.TrimSpace(financeTransactionId), annotation, annotatedBy, canReplacePersonAnnotation)
 		if err != nil {
 			return err
@@ -129,13 +129,13 @@ func receiptSourceIdOf(receipt *models.FinanceReceipt) string {
 
 // PreviewReceipt checks a receipt and finds the charges it could explain,
 // writing nothing: what RecordReceipt would do with it.
-func (self *Agent) PreviewReceipt(ctx context.Context, agentRow *models.Agent, receipt *models.FinanceReceipt) (*ReceiptPreview, error) {
+func (self *Service) PreviewReceipt(ctx context.Context, agentRow *models.Agent, receipt *models.FinanceReceipt) (*ReceiptPreview, error) {
 	receiptCheckState, checkDifferenceAmount, err := finance.CheckReceipt(receipt)
 	if err != nil {
 		return nil, err
 	}
 	preview := &ReceiptPreview{ReceiptCheckState: receiptCheckState, CheckDifferenceAmount: checkDifferenceAmount}
-	err = self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) error {
+	err = self.database.TransactionContext(ctx, func(tx db.Transaction) error {
 		if receipt.ReceiptSourceKind.IsValid() {
 			existing, err := tx.FindFinanceReceiptBySource(agentRow.ID, receipt.ReceiptSourceKind, receiptSourceIdOf(receipt))
 			if err != nil {
@@ -157,7 +157,7 @@ func (self *Agent) PreviewReceipt(ctx context.Context, agentRow *models.Agent, r
 // read now, and the ones that do not are taken off and said in
 // DroppedReceiptMatchReasons. A receipt that does not balance is refused
 // unless the recording accepts it.
-func (self *Agent) RecordReceipt(ctx context.Context, agentRow *models.Agent, receipt *models.FinanceReceipt, recording ReceiptRecording) (*RecordedReceipt, error) {
+func (self *Service) RecordReceipt(ctx context.Context, agentRow *models.Agent, receipt *models.FinanceReceipt, recording ReceiptRecording) (*RecordedReceipt, error) {
 	receiptCheckState, checkDifferenceAmount, err := finance.CheckReceipt(receipt)
 	if err != nil {
 		return nil, err
@@ -168,7 +168,7 @@ func (self *Agent) RecordReceipt(ctx context.Context, agentRow *models.Agent, re
 	receipt.AgentID, receipt.AgentJobID = agentRow.ID, recording.AgentJobID
 	receipt.ReceiptCheckState, receipt.CheckDifferenceAmount = receiptCheckState, checkDifferenceAmount
 	recorded := &RecordedReceipt{ReceiptMatchCandidates: []finance.ReceiptMatchCandidate{}, DroppedReceiptMatchReasons: []string{}}
-	err = self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) error {
+	err = self.database.TransactionContext(ctx, func(tx db.Transaction) error {
 		existing, err := tx.FindFinanceReceiptBySource(agentRow.ID, receipt.ReceiptSourceKind, receiptSourceIdOf(receipt))
 		if err != nil {
 			return err
@@ -276,8 +276,8 @@ func (self *Agent) RecordReceipt(ctx context.Context, agentRow *models.Agent, re
 	// the receipt is kept, in a transaction of its own, so a failure is said
 	// and never costs the receipt.
 	if recorded.FinanceReceipt != nil {
-		if err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) error {
-			return self.QueueShoppingReceiptMatch(tx, agentRow, recorded.FinanceReceipt)
+		if err := self.database.TransactionContext(ctx, func(tx db.Transaction) error {
+			return self.jobs.QueueShoppingReceiptMatch(tx, agentRow, recorded.FinanceReceipt)
 		}); err != nil {
 			log.Warningf("cannot queue the shopping match of a receipt: %s", err)
 		}
@@ -511,9 +511,9 @@ func matchWaitingReceipts(tx db.Transaction, agentId string, insertedFinanceTran
 
 // ProposeReceiptMatches is the charges a stored receipt could explain, the
 // likeliest first, writing nothing.
-func (self *Agent) ProposeReceiptMatches(ctx context.Context, agentRow *models.Agent, receiptId string) ([]finance.ReceiptMatchCandidate, error) {
+func (self *Service) ProposeReceiptMatches(ctx context.Context, agentRow *models.Agent, receiptId string) ([]finance.ReceiptMatchCandidate, error) {
 	var candidates []finance.ReceiptMatchCandidate
-	err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) error {
+	err := self.database.TransactionContext(ctx, func(tx db.Transaction) error {
 		receipt, err := tx.GetFinanceReceipt(agentRow.ID, strings.TrimSpace(receiptId))
 		if err != nil {
 			return err
@@ -533,9 +533,9 @@ func (self *Agent) ProposeReceiptMatches(ctx context.Context, agentRow *models.A
 // or the receipt's total, whichever is less. Matching it again changes
 // the amount. One receipt may be matched to several charges (an order
 // shipped in parts) and one charge to several receipts.
-func (self *Agent) MatchReceipt(ctx context.Context, agentRow *models.Agent, receiptId, financeTransactionId, matchedAmount string) (*models.FinanceReceipt, error) {
+func (self *Service) MatchReceipt(ctx context.Context, agentRow *models.Agent, receiptId, financeTransactionId, matchedAmount string) (*models.FinanceReceipt, error) {
 	var matched *models.FinanceReceipt
-	err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) error {
+	err := self.database.TransactionContext(ctx, func(tx db.Transaction) error {
 		receipt, err := tx.GetFinanceReceipt(agentRow.ID, strings.TrimSpace(receiptId))
 		if err != nil {
 			return err
@@ -561,9 +561,9 @@ func (self *Agent) MatchReceipt(ctx context.Context, agentRow *models.Agent, rec
 // UnmatchReceipt takes a receipt off a finance transaction, whoever matched
 // them, and leaves the receipt to the person: a later sync never matches
 // it on its own again. db.ErrNotFound when they were not matched.
-func (self *Agent) UnmatchReceipt(ctx context.Context, agentRow *models.Agent, receiptId, financeTransactionId string) (*models.FinanceReceipt, error) {
+func (self *Service) UnmatchReceipt(ctx context.Context, agentRow *models.Agent, receiptId, financeTransactionId string) (*models.FinanceReceipt, error) {
 	var unmatched *models.FinanceReceipt
-	err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) error {
+	err := self.database.TransactionContext(ctx, func(tx db.Transaction) error {
 		isRemoved, err := tx.DeleteFinanceReceiptMatch(agentRow.ID, strings.TrimSpace(receiptId), strings.TrimSpace(financeTransactionId), "")
 		if err != nil {
 			return err
@@ -580,9 +580,9 @@ func (self *Agent) UnmatchReceipt(ctx context.Context, agentRow *models.Agent, r
 // DeleteReceipt deletes a receipt with its lines and matches, and the
 // photo or PDF it was read from unless a conversation holds the same file.
 // It answers the receipt as it was.
-func (self *Agent) DeleteReceipt(ctx context.Context, agentRow *models.Agent, receiptId string) (*models.FinanceReceipt, error) {
+func (self *Service) DeleteReceipt(ctx context.Context, agentRow *models.Agent, receiptId string) (*models.FinanceReceipt, error) {
 	var deleted *db.FinanceReceiptDeleted
-	if err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
+	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
 		deleted, err = tx.DeleteFinanceReceipt(agentRow.ID, strings.TrimSpace(receiptId))
 		return err
 	}); err != nil {
@@ -591,8 +591,8 @@ func (self *Agent) DeleteReceipt(ctx context.Context, agentRow *models.Agent, re
 	// The bytes after the row is gone and committed: bytes left behind by
 	// a failure here are reclaimed by retention, while a row whose bytes
 	// went first would be a file nobody can open.
-	if deleted.DeletedAgentAttachmentID != "" && self.settings.Storage != nil {
-		if err := self.settings.Storage.DeleteFile(ctx, deleted.DeletedAgentAttachmentID); err != nil {
+	if deleted.DeletedAgentAttachmentID != "" && self.files != nil {
+		if err := self.files.DeleteFile(ctx, deleted.DeletedAgentAttachmentID); err != nil {
 			log.Warningf("cannot remove the bytes of receipt file %q: %s", deleted.DeletedAgentAttachmentID, err)
 		}
 	}

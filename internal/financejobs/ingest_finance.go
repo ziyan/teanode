@@ -1,9 +1,10 @@
-package agent
+package financejobs
 
 import (
 	"context"
 	"errors"
 	"fmt"
+	"net/url"
 	"strings"
 	"time"
 
@@ -51,11 +52,20 @@ const (
 	financeCredentialRefusedError = "the institution's access was revoked at the provider; delete this finance source and link the institution again"
 )
 
-// newFinanceProvider builds the provider a finance source syncs through,
-// from the operator's current settings, reading days that are moments
-// rather than dates in the person's time zone (location, nil for UTC). A
-// variable so a test can hand in a provider that answers to order.
-var newFinanceProvider = func(configuration *config.Configuration, providerKind string, location *time.Location) (finance.Provider, error) {
+// SyncHooks keeps scheduling, source invalidation, bills and alerts with the agent.
+type SyncHooks interface {
+	Provider(*config.Configuration, string, *time.Location) (finance.Provider, error)
+	NextRunOf(*models.AgentKnowledgeSource, *models.User) time.Time
+	MarkSource(context.Context, *models.AgentKnowledgeSource, map[string]any, string, time.Time) error
+	CheckSourceRead(context.Context, *models.AgentKnowledgeSource) error
+	LockSource(db.Transaction, *models.AgentKnowledgeSource) error
+	IsSourceChanged(error) bool
+	MatchFollowUpPayments(db.Transaction, string, time.Time) (int, error)
+	NoteBudgetCandidates(context.Context, *models.Agent, *models.User, time.Time) error
+}
+
+// NewProvider uses the person's time zone for days given as moments.
+func NewProvider(configuration *config.Configuration, providerKind string, location *time.Location) (finance.Provider, error) {
 	settings := &configuration.Agent.Finance
 	switch providerKind {
 	case config.AgentFinanceProviderPlaid:
@@ -64,25 +74,25 @@ var newFinanceProvider = func(configuration *config.Configuration, providerKind 
 	case config.AgentFinanceProviderSimpleFIN:
 		return finance.NewSimpleFIN().InLocation(location), nil
 	}
-	return nil, errorprefix.Errorf("agent: there is no provider called %q", providerKind)
+	return nil, errorprefix.Errorf("financejobs: there is no provider called %q", providerKind)
 }
 
-// runFinanceSync is the ingest job for a finance source: one sync, then
+// Sync is the ingest job for a finance source: one sync, then
 // what follows from the rows it wrote.
-func (self *Agent) runFinanceSync(ctx context.Context, run *Run, source *models.AgentKnowledgeSource) error {
-	configuration := run.Configuration()
+func (self *Service) Sync(ctx context.Context, run *Run, source *models.AgentKnowledgeSource) error {
+	configuration := self.configuration()
 	cursor := map[string]any{}
 	for key, value := range source.Cursor {
 		cursor[key] = value
 	}
-	nextRun := self.nextRunOf(source, run.Owner)
+	nextRun := self.syncHooks.NextRunOf(source, run.Owner)
 	mark := func(failure string) error {
 		// With a context that outlives the deadline, as runIngest does:
 		// this is the write that says the sync happened.
 		markContext, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
 		defer cancel()
-		err := self.markSource(markContext, source, cursor, db.SourceCounts{}, false, failure, nextRun)
-		if errors.Is(err, errIngestSourceChanged) {
+		err := self.syncHooks.MarkSource(markContext, source, cursor, failure, nextRun)
+		if self.syncHooks.IsSourceChanged(err) {
 			return nil
 		}
 		return err
@@ -115,16 +125,26 @@ func (self *Agent) runFinanceSync(ctx context.Context, run *Run, source *models.
 		return mark(financeCredentialRefusedError)
 	}
 
-	credential, err := self.financeCredential(ctx, source)
-	if err != nil {
+	var sealed string
+	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
+		sealed, err = sealedCredential(tx, source.ID)
+		return err
+	}); err != nil {
 		return mark(errorprefix.ForPerson(err))
 	}
-	provider, err := newFinanceProvider(configuration, providerKind, Location(run.Owner))
-	if err != nil {
-		return mark(errorprefix.ForPerson(err))
+	if sealed == "" {
+		return mark("the finance source has no credential; delete it and link the institution again")
 	}
-	if err := self.checkSourceRead(ctx, source); err != nil {
-		if errors.Is(err, errIngestSourceChanged) {
+	credential, err := self.secrets.OpenSecret(sealed)
+	if err != nil {
+		return mark("the finance source's credential cannot be opened: " + errorprefix.ForPerson(err))
+	}
+	provider, err := self.syncHooks.Provider(configuration, providerKind, self.jobs.Location(run.Owner))
+	if err != nil {
+		return mark(providerText(errorprefix.ForPerson(err), credential))
+	}
+	if err := self.syncHooks.CheckSourceRead(ctx, source); err != nil {
+		if self.syncHooks.IsSourceChanged(err) {
 			return nil
 		}
 		return err
@@ -139,7 +159,7 @@ func (self *Agent) runFinanceSync(ctx context.Context, run *Run, source *models.
 		cursor[models.FinanceCursorIsCredentialRefused] = true
 		return mark(financeCredentialRefusedError)
 	case err != nil:
-		return mark(errorprefix.ForPerson(err))
+		return mark(providerText(errorprefix.ForPerson(err), credential))
 	}
 
 	// A provider's warnings (SimpleFIN's "errors" list: a capped date
@@ -147,25 +167,29 @@ func (self *Agent) runFinanceSync(ctx context.Context, run *Run, source *models.
 	// not shown as the source's error: the sync worked, and a row that
 	// reads as failed after every sync teaches the person to ignore it.
 	for _, warning := range syncResult.ProviderWarnings {
-		log.Infof("finance source %q: the provider warned: %s", source.ID, warning)
+		log.Infof("finance source %q: the provider warned: %s", source.ID, providerText(warning, credential))
 	}
 
-	syncedOn := time.Now().In(Location(run.Owner)).Format(time.DateOnly)
+	// A short password can also be a digit in a SimpleFIN timestamp.
+	if credential != "" && strings.Contains(syncResult.NextCursor, credential) {
+		return mark("the provider returned a credential in its cursor")
+	}
+	syncedOn := time.Now().In(self.jobs.Location(run.Owner)).Format(time.DateOnly)
 	var applied *db.FinanceSyncApplied
-	if err := run.Database().TransactionContext(ctx, func(tx db.Transaction) (err error) {
+	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
 		// Under the source's row lock, and only if it is still the source
 		// the sync began with: a finance source deleted or switched off
 		// while its provider answered writes nothing.
-		if err := lockIngestSource(tx, source); err != nil {
+		if err := self.syncHooks.LockSource(tx, source); err != nil {
 			return err
 		}
 		applied, err = tx.ApplyFinanceSync(source.AgentID, source.ID, syncResult, syncedOn)
 		return err
 	}); err != nil {
-		if errors.Is(err, errIngestSourceChanged) {
+		if self.syncHooks.IsSourceChanged(err) {
 			return nil
 		}
-		return mark(errorprefix.ForPerson(err))
+		return mark(providerText(errorprefix.ForPerson(err), credential))
 	}
 	cursor[models.FinanceCursorProviderCursor] = syncResult.NextCursor
 	delete(cursor, models.FinanceCursorIsSignInRequired)
@@ -184,11 +208,11 @@ func (self *Agent) runFinanceSync(ctx context.Context, run *Run, source *models.
 	// judges again what the older one categorized.
 	mappingVersion, _ := cursor[models.FinanceCursorProviderCategoryMappingVersion].(float64)
 	isRemappingDue := int(mappingVersion) < finance.ProviderCategoryMappingVersion
-	if err := self.afterFinanceSync(ctx, run, source, applied, syncedOn, !isTransferHistoryDetected, isRemappingDue); err != nil {
+	if err := self.AfterFinanceSync(ctx, run, source, applied, syncedOn, !isTransferHistoryDetected, isRemappingDue); err != nil {
 		// The rows are written and the cursor moves on: what follows a
 		// sync is repeated after the next one, so it is logged here rather
 		// than making the sync look failed.
-		log.Warningf("finance source %q synced, but what follows a sync failed: %s", source.ID, err)
+		log.Warningf("finance source %q synced, but what follows a sync failed: %s", source.ID, providerText(err.Error(), credential))
 	} else {
 		if !syncResult.IsHistoryIncomplete {
 			cursor[models.FinanceCursorIsTransferHistoryDetected] = true
@@ -203,41 +227,78 @@ func (self *Agent) runFinanceSync(ctx context.Context, run *Run, source *models.
 	return mark("")
 }
 
-// financeCredential opens a finance source's credential.
-func (self *Agent) financeCredential(ctx context.Context, source *models.AgentKnowledgeSource) (string, error) {
-	var sealed string
-	if err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) error {
-		secrets, err := tx.ListAgentSourceSecrets(source.ID)
-		if err != nil {
-			return err
+// A provider can repeat a credential in a warning as well as in an error.
+func providerText(text, credential string) string {
+	if credential == "" {
+		return text
+	}
+	text = strings.ReplaceAll(text, credential, "the credential")
+	if address, err := url.Parse(credential); err == nil && address.User != nil {
+		if password, _ := address.User.Password(); password != "" {
+			text = strings.ReplaceAll(text, password, "the password")
 		}
-		for _, secret := range secrets {
-			if secret.Key == models.FinanceCredentialSecretKey {
-				sealed = secret.Value
-			}
+	}
+	return text
+}
+
+func sealedCredential(tx db.Transaction, sourceId string) (string, error) {
+	secrets, err := tx.ListAgentSourceSecrets(sourceId)
+	if err != nil {
+		return "", err
+	}
+	for _, secret := range secrets {
+		if secret.Key == models.FinanceCredentialSecretKey {
+			return secret.Value, nil
 		}
-		return nil
-	}); err != nil {
+	}
+	return "", nil
+}
+
+type Linker interface {
+	CreateLinkToken(ctx context.Context, personReference, credentialForRepair string) (string, error)
+}
+
+var ErrMissingCredential = errorprefix.New("financejobs: this finance source has no credential; delete it and link the institution again")
+
+// RepairLinkToken gives the caller only the short-lived link token.
+func (self *Service) RepairLinkToken(ctx context.Context, tx db.Transaction, source *models.AgentKnowledgeSource, newLinker func() (Linker, error)) (string, error) {
+	sealed, err := sealedCredential(tx, source.ID)
+	if err != nil {
 		return "", err
 	}
 	if sealed == "" {
-		return "", errorprefix.New("agent: the finance source has no credential; delete it and link the institution again")
+		return "", ErrMissingCredential
 	}
-	credential, err := self.OpenSecret(sealed)
+	credential, err := self.secrets.OpenSecret(sealed)
 	if err != nil {
-		return "", errorprefix.Errorf("agent: the finance source's credential cannot be opened: %w", err)
+		return "", err
 	}
-	return credential, nil
+	linker, err := newLinker()
+	if err != nil {
+		return "", err
+	}
+	token, err := linker.CreateLinkToken(ctx, source.AgentID, credential)
+	if err != nil {
+		providerMessage := errorprefix.ForPerson(err)
+		if safeMessage := providerText(providerMessage, credential); safeMessage != providerMessage {
+			return "", errors.New(safeMessage)
+		}
+		return "", err
+	}
+	if providerText(token, credential) != token {
+		return "", errorprefix.New("financejobs: the provider returned a credential instead of a link token")
+	}
+	return token, nil
 }
 
-// afterFinanceSync is what follows a sync that wrote rows: the default
+// AfterFinanceSync is what follows a sync that wrote rows: the default
 // spending categories for an agent that has none, transfer detection over
 // the last week (or the whole history when isWholeHistory), the person's
 // spending rules, the provider category mapping for what is still
 // uncategorized, a categorize job for what is left, the receipts that
 // were waiting for a charge the sync brought, the bills a payment
 // closes, and budget alert candidates.
-func (self *Agent) afterFinanceSync(ctx context.Context, run *Run, source *models.AgentKnowledgeSource, applied *db.FinanceSyncApplied, syncedOn string, isWholeHistory, isRemappingDue bool) error {
+func (self *Service) AfterFinanceSync(ctx context.Context, run *Run, source *models.AgentKnowledgeSource, applied *db.FinanceSyncApplied, syncedOn string, isWholeHistory, isRemappingDue bool) error {
 	agentId := source.AgentID
 	today, err := time.Parse(time.DateOnly, syncedOn)
 	if err != nil {
@@ -247,7 +308,7 @@ func (self *Agent) afterFinanceSync(ctx context.Context, run *Run, source *model
 	if isWholeHistory {
 		transferSinceDay = financeTransferHistoryStart
 	}
-	if err := run.Database().TransactionContext(ctx, func(tx db.Transaction) error {
+	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) error {
 		if _, err := tx.EnsureDefaultSpendingCategories(agentId); err != nil {
 			return err
 		}
@@ -270,7 +331,7 @@ func (self *Agent) afterFinanceSync(ctx context.Context, run *Run, source *model
 			return err
 		}
 		if len(uncategorized) > 0 {
-			if _, err := self.Enqueue(tx, models.AgentJobCategorize, agentId, "", agentId); err != nil {
+			if _, err := self.jobs.Enqueue(tx, models.AgentJobCategorize, agentId, "", agentId); err != nil {
 				return err
 			}
 		}
@@ -281,7 +342,7 @@ func (self *Agent) afterFinanceSync(ctx context.Context, run *Run, source *model
 	// In a transaction of its own: a receipt left unmatched is no reason
 	// to undo what the sync categorized, and the next sync tries again
 	// only for the charges it brings.
-	if err := run.Database().TransactionContext(ctx, func(tx db.Transaction) error {
+	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) error {
 		matchedCount, err := matchWaitingReceipts(tx, agentId, applied.InsertedFinanceTransactionIDs)
 		if matchedCount > 0 {
 			log.Infof("matched %d waiting receipts to charges a sync brought for agent %q", matchedCount, agentId)
@@ -293,8 +354,8 @@ func (self *Agent) afterFinanceSync(ctx context.Context, run *Run, source *model
 	// Also in a transaction of its own, and also after the receipts: a
 	// payment that could not be matched leaves the bill open, which the
 	// sweep then says is overdue, and the next sync looks again.
-	if err := run.Database().TransactionContext(ctx, func(tx db.Transaction) error {
-		closedCount, err := matchFollowUpPayments(tx, agentId, today)
+	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) error {
+		closedCount, err := self.syncHooks.MatchFollowUpPayments(tx, agentId, today)
 		if closedCount > 0 {
 			log.Infof("closed %d bills the transactions of a sync paid for agent %q", closedCount, agentId)
 		}
@@ -302,7 +363,7 @@ func (self *Agent) afterFinanceSync(ctx context.Context, run *Run, source *model
 	}); err != nil {
 		log.Warningf("cannot match bills to payments for agent %q: %s", agentId, err)
 	}
-	return self.noteBudgetCandidates(ctx, run, time.Now())
+	return self.syncHooks.NoteBudgetCandidates(ctx, run.Agent, run.Owner, time.Now())
 }
 
 // mappedSpendingCategoryIds is the agent's spending category id for each
@@ -421,7 +482,7 @@ func remapProviderCategories(tx db.Transaction, agentId string) error {
 // on closedOn, so their history outlives the source and net worth stops
 // counting them. Any other kind of source needs nothing. The API calls it
 // before DeleteAgentSource.
-func (self *Agent) BeforeDeletingSource(ctx context.Context, tx db.Transaction, source *models.AgentKnowledgeSource, closedOn string) error {
+func (self *Service) BeforeDeletingSource(ctx context.Context, tx db.Transaction, source *models.AgentKnowledgeSource, closedOn string) error {
 	if source == nil || source.Kind != models.SourceFinance {
 		return nil
 	}
@@ -433,7 +494,7 @@ func (self *Agent) BeforeDeletingSource(ctx context.Context, tx db.Transaction, 
 // BeforeDeletingAgent ends each of an agent's finance sources at its
 // provider, best effort, before the agent and everything it has are
 // deleted. The API calls it before DeleteAgent.
-func (self *Agent) BeforeDeletingAgent(ctx context.Context, tx db.Transaction, agentId string) error {
+func (self *Service) BeforeDeletingAgent(ctx context.Context, tx db.Transaction, agentId string) error {
 	sources, err := tx.ListAgentSources(agentId)
 	if err != nil {
 		return err
@@ -449,35 +510,29 @@ func (self *Agent) BeforeDeletingAgent(ctx context.Context, tx db.Transaction, a
 // removeFinanceSourceAtProvider calls the provider's Remove with the
 // finance source's credential, logging rather than failing: a deletion the
 // person asked for goes ahead whatever the provider says.
-func (self *Agent) removeFinanceSourceAtProvider(ctx context.Context, tx db.Transaction, source *models.AgentKnowledgeSource) {
-	secrets, err := tx.ListAgentSourceSecrets(source.ID)
+func (self *Service) removeFinanceSourceAtProvider(ctx context.Context, tx db.Transaction, source *models.AgentKnowledgeSource) {
+	sealed, err := sealedCredential(tx, source.ID)
 	if err != nil {
 		log.Warningf("cannot read the credential of finance source %q to end it at its provider: %s", source.ID, err)
 		return
 	}
-	sealed := ""
-	for _, secret := range secrets {
-		if secret.Key == models.FinanceCredentialSecretKey {
-			sealed = secret.Value
-		}
-	}
 	if sealed == "" {
 		return
 	}
-	credential, err := self.OpenSecret(sealed)
+	credential, err := self.secrets.OpenSecret(sealed)
 	if err != nil {
 		log.Warningf("cannot open the credential of finance source %q to end it at its provider: %s", source.ID, err)
 		return
 	}
-	provider, err := newFinanceProvider(self.settings.Configuration(), source.Specification.Type, nil)
+	provider, err := self.syncHooks.Provider(self.configuration(), source.Specification.Type, nil)
 	if err != nil {
-		log.Warningf("cannot end finance source %q at its provider: %s", source.ID, err)
+		log.Warningf("cannot end finance source %q at its provider: %s", source.ID, providerText(err.Error(), credential))
 		return
 	}
 	removeContext, cancel := context.WithTimeout(ctx, financeRemoveTimeout)
 	defer cancel()
 	if err := provider.Remove(removeContext, credential); err != nil {
-		log.Warningf("the provider did not end finance source %q: %s", source.ID, err)
+		log.Warningf("the provider did not end finance source %q: %s", source.ID, providerText(err.Error(), credential))
 		return
 	}
 	log.Noticef("ended finance source %q at %s", source.ID, source.Specification.Type)

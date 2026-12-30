@@ -112,7 +112,7 @@ check-error-text-clean: ## Keep error text clean at package output boundaries
 	@$(GO) run scripts/audit-error-text.go -check-clean ./internal/avatar ./internal/bimi ./internal/decide ./internal/faces ./internal/imap ./internal/mailbox ./internal/mailer ./internal/mcp ./internal/passwords ./internal/push ./internal/skills
 	@$(GO) run scripts/audit-error-text.go -check-clean ./internal/cmd/...
 	@$(GO) run scripts/audit-error-text.go -check-clean ./internal/agent/tools/...
-	@$(GO) run scripts/audit-error-text.go -check-clean ./internal/agent
+	@$(GO) run scripts/audit-error-text.go -check-clean ./internal/agent ./internal/financejobs
 	@$(GO) run scripts/audit-error-text.go -check-clean ./internal/db
 	@$(GO) run scripts/audit-error-text.go -check-clean ./internal/llm
 	@$(GO) run scripts/audit-error-text.go -check-clean ./internal/sources
