@@ -2,6 +2,7 @@ package db
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"regexp"
 	"strings"
@@ -85,6 +86,7 @@ type InsightOperation interface {
 	// made with the given surface the first time it is needed.
 	MainAgentConversation(agentId string, surface string) (*models.AgentConversation, error)
 	GetAgentConversation(conversationId string) (*models.AgentConversation, error)
+	LockAgentConversation(conversationId string) (*models.AgentConversation, error)
 	// MarkAgentConversationSpoken records that a turn in the conversation
 	// was spoken on a call, at the time given.
 	MarkAgentConversationSpoken(conversationId string, at time.Time) error
@@ -757,6 +759,18 @@ func (self *transaction) MarkAgentConversationSpoken(conversationId string, at t
 	return self.tx.Exec(`UPDATE "agent_conversation" SET "last_spoken_at" = ? WHERE "id" = ?`, at, conversationId).Error
 }
 
+// LockAgentConversation keeps the tail stable while deciding whether to append a reply.
+func (self *transaction) LockAgentConversation(conversationId string) (*models.AgentConversation, error) {
+	var model agentConversationModel
+	if err := lockRow(self.tx, &model, conversationId); err != nil {
+		if errors.Is(err, ErrNotFound) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	return conversationFromModel(&model), nil
+}
+
 func (self *transaction) GetAgentConversation(conversationId string) (*models.AgentConversation, error) {
 	var model agentConversationModel
 	result := self.tx.Where("\"id\" = ?", conversationId).Limit(1).Find(&model)
@@ -1221,6 +1235,12 @@ func (self *transaction) ReplaceAgentMessageContent(conversationId, messageId, c
 func (self *transaction) AppendAgentMessage(message *models.AgentMessage) (*models.AgentMessage, error) {
 	if message.ConversationID == "" || message.Role == "" {
 		return nil, fmt.Errorf("db: a message needs a conversation and a role")
+	}
+	// A question blocked behind a deferred answer must sort after that answer.
+	if message.Role == "user" {
+		if err := lockRow(self.tx.Select("id"), &agentConversationModel{}, message.ConversationID); err != nil {
+			return nil, err
+		}
 	}
 	// A message is text. A prompt that quotes a file read from disk may
 	// carry bytes that are not, and PostgreSQL refuses the row for one of
