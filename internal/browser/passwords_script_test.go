@@ -133,7 +133,7 @@ func (self *realChromePage) fill(reference int, kind FieldKind, text string) err
 	return self.page.FillSecret(self.ctx, FillRequest{Reference: reference, Host: "localhost", Port: self.port(), Kind: kind, Text: text})
 }
 
-// submitAndSettle clicks the sign-in button and waits for a request to land.
+// submitAndSettle waits for the form and watches for a later request to another site.
 func (self *realChromePage) submitAndSettle() {
 	self.test.Helper()
 	select {
@@ -148,6 +148,7 @@ func (self *realChromePage) submitAndSettle() {
 	case <-self.ctx.Done():
 		self.test.Fatalf("the form was not submitted: %s", self.ctx.Err())
 	}
+	time.Sleep(1500 * time.Millisecond)
 }
 
 const scriptTestForm = `<html><body><form action="/login" method="post">

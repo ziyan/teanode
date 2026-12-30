@@ -37,6 +37,7 @@ internal/api/v1api/apigraph/person_card_test.go	2	poll for shared album and memo
 internal/api/v1api/apigraph/recording_live_test.go	1	poll for live recording transcription
 internal/api/v1api/apigraph/socket_credential_test.go	1	poll for socket credential refusal with a deadline
 internal/avatar/avatar_test.go	1	poll for concurrent picture decoders
+internal/browser/passwords_script_test.go	1	watch for a late leak to another site
 internal/call/server_test.go	1	poll for RTP media to reach peers with a deadline
 internal/call/video_test.go	1	allow video frames to arrive on real media connection
 internal/client/recording_capture_test.go	1	poll for a broken stream with a deadline
