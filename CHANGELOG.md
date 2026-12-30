@@ -6,6 +6,13 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.263.5] - 2026-12-30
+
+### Changed
+
+- A project's page in Coding shows its sessions right after its status, then ask the lead, what was merged and what is left. The last two are tables, on the web, iPhone and Android. (#1003)
+- Times on that page are relative ("2 hours ago"), with the full date and time in a tooltip on the web. (#1003)
+
 ## [0.263.4] - 2026-12-30
 
 ### Fixed

@@ -1,4 +1,4 @@
-package agent
+package memoryjobs
 
 import (
 	"context"
@@ -95,27 +95,27 @@ type recordLinkPass struct {
 	reader        recordlink.Reader
 }
 
-// recordLinkCount is what a pass did.
-type recordLinkCount struct {
+// RecordLinkCount is what a pass did.
+type RecordLinkCount struct {
 	StatedCount   int
 	ProposedCount int
 }
 
-// dreamRecordLinks makes the links, one source at a time. A source that fails
+// DreamRecordLinks makes the links, one source at a time. A source that fails
 // is logged and the rest go on: a calendar that cannot be read is no reason
 // for the recordings not to be.
-func (self *Agent) dreamRecordLinks(ctx context.Context, run *Run) recordLinkCount {
+func (self *Worker) DreamRecordLinks(ctx context.Context, run *DreamRun) RecordLinkCount {
 	pass, err := self.newRecordLinkPass(ctx, run)
 	if err != nil {
 		log.Warningf("cannot start linking records for agent %q: %s", run.Agent.ID, err)
-		return recordLinkCount{}
+		return RecordLinkCount{}
 	}
 	if len(pass.people)+len(pass.organizations)+len(pass.projects) == 0 && pass.selfPage == nil {
-		return recordLinkCount{}
+		return RecordLinkCount{}
 	}
 	for _, source := range []struct {
 		name string
-		link func(context.Context, *Run, *recordLinkPass) error
+		link func(context.Context, *DreamRun, *recordLinkPass) error
 	}{
 		{"contacts", linkContactsOfPeople},
 		{"recordings", linkRecordingSpeakers},
@@ -133,10 +133,10 @@ func (self *Agent) dreamRecordLinks(ctx context.Context, run *Run) recordLinkCou
 	if pass.statedCount+pass.proposedCount > 0 {
 		log.Infof("linked records for agent %q: %d stated, %d proposed", run.Agent.ID, pass.statedCount, pass.proposedCount)
 	}
-	return recordLinkCount{StatedCount: pass.statedCount, ProposedCount: pass.proposedCount}
+	return RecordLinkCount{StatedCount: pass.statedCount, ProposedCount: pass.proposedCount}
 }
 
-func (self *Agent) newRecordLinkPass(ctx context.Context, run *Run) (*recordLinkPass, error) {
+func (self *Worker) newRecordLinkPass(ctx context.Context, run *DreamRun) (*recordLinkPass, error) {
 	pass := &recordLinkPass{
 		agent: run.Agent, owner: run.Owner,
 		reader: recordlink.Reader{UserID: run.Owner.ID, AgentID: run.Agent.ID, IsAgent: true},
@@ -307,7 +307,7 @@ func grantedCards(tx db.Transaction, userId string) ([]*models.Contact, error) {
 // card, and on no other page. Proposed: the page's full name is exactly the
 // name of exactly one card and of no other page. A page that already has a
 // card, or a link to one, is left alone.
-func linkContactsOfPeople(ctx context.Context, run *Run, pass *recordLinkPass) error {
+func linkContactsOfPeople(ctx context.Context, run *DreamRun, pass *recordLinkPass) error {
 	return run.Database().TransactionContext(ctx, func(tx db.Transaction) error {
 		tx.AsActor(models.ActorDream)
 		cards, err := grantedCards(tx, pass.owner.ID)
@@ -443,7 +443,7 @@ func (self *recordLinkPass) ensureAddressIndex(tx db.Transaction) error {
 // is chosen only where that name is exactly one page's name or alias. The
 // identity that is the person themselves links to the self page. A passage is
 // a turn: the segments one speaker spoke without a long silence between.
-func linkRecordingSpeakers(ctx context.Context, run *Run, pass *recordLinkPass) error {
+func linkRecordingSpeakers(ctx context.Context, run *DreamRun, pass *recordLinkPass) error {
 	return run.Database().TransactionContext(ctx, func(tx db.Transaction) error {
 		tx.AsActor(models.ActorDream)
 		identities, err := tx.ListRecordingSpeakerIdentities(pass.owner.ID)
@@ -569,7 +569,7 @@ func linkRecordingTurns(tx db.Transaction, pass *recordLinkPass, recording *mode
 // it appears on: the sender of a message in the Inbox or the Archive wrote
 // it, and a recipient of a message in Sent received it. Only mailboxes the
 // agent was given are read, and only the newest messages of each folder.
-func linkMailParticipants(ctx context.Context, run *Run, pass *recordLinkPass) error {
+func linkMailParticipants(ctx context.Context, run *DreamRun, pass *recordLinkPass) error {
 	return run.Database().TransactionContext(ctx, func(tx db.Transaction) error {
 		tx.AsActor(models.ActorDream)
 		if err := pass.ensureAddressIndex(tx); err != nil {
@@ -702,7 +702,7 @@ func titleNamesPage(title string, page *models.AgentNode) bool {
 // linkCalendarParticipants links the page an address belongs to with the
 // events it is asked to or arranges, in the calendars the agent was given,
 // and proposes the project whose name an event or a reminder is titled with.
-func linkCalendarParticipants(ctx context.Context, run *Run, pass *recordLinkPass) error {
+func linkCalendarParticipants(ctx context.Context, run *DreamRun, pass *recordLinkPass) error {
 	return run.Database().TransactionContext(ctx, func(tx db.Transaction) error {
 		tx.AsActor(models.ActorDream)
 		if err := pass.ensureAddressIndex(tx); err != nil {
@@ -828,7 +828,7 @@ func linkCalendarObject(tx db.Transaction, pass *recordLinkPass, owned *models.C
 // transaction, the same page's link to the receipt. It runs only when a
 // finance source of the agent is switched on; a transaction of a source that
 // is switched off fails the resolver's check and is not linked.
-func linkFinanceRecords(ctx context.Context, run *Run, pass *recordLinkPass) error {
+func linkFinanceRecords(ctx context.Context, run *DreamRun, pass *recordLinkPass) error {
 	return run.Database().TransactionContext(ctx, func(tx db.Transaction) error {
 		tx.AsActor(models.ActorDream)
 		sources, err := tx.ListAgentSources(pass.agent.ID)

@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/ziyan/teanode/internal/memoryjobs"
 	"github.com/ziyan/teanode/internal/models"
 )
 
@@ -18,7 +19,7 @@ import (
 func TestAWalkedLinkIsProposedAndNotStated(t *testing.T) {
 	t.Parallel()
 	through := []string{"people/alice-chen — Alice Chen", "projects/portal — Portal", "things/latch — Latch"}
-	link := walkedLink("agent-1", "from-1", "to-1", models.EdgeWorksOn, "  led the controls work  ", through)
+	link := memoryjobs.WalkedLink("agent-1", "from-1", "to-1", models.EdgeWorksOn, "  led the controls work  ", through)
 
 	if link.Status != models.EdgeProposed {
 		t.Fatalf("a walk proposes rather than states: %q", link.Status)

@@ -1,4 +1,4 @@
-package agent
+package memoryjobs
 
 import (
 	"context"
@@ -9,23 +9,16 @@ import (
 	"github.com/ziyan/teanode/internal/models"
 )
 
-// Completed model work may be recorded after cancellation, but a stalled
-// database must not keep a dream worker alive indefinitely during shutdown.
-func dreamBookkeeping(ctx context.Context, run *Run, apply func(db.Transaction) error) error {
-	completionContext, cancelCompletion := context.WithTimeout(context.WithoutCancel(ctx), jobCompletionTimeout)
+// DreamBookkeeping gives completed work a bounded time to be filed after cancellation.
+func DreamBookkeeping(ctx context.Context, run *DreamRun, apply func(db.Transaction) error) error {
+	completionContext, cancelCompletion := context.WithTimeout(context.WithoutCancel(ctx), run.CompletionTimeout)
 	defer cancelCompletion()
 	return run.Database().TransactionContext(completionContext, apply)
 }
 
-func keepDreamPicture(ctx context.Context, run *Run, document *models.AgentDocument, description string) error {
-	return dreamBookkeeping(ctx, run, func(transaction db.Transaction) error {
-		return transaction.ReplaceAgentChunks(document, chunkText(description))
-	})
-}
+type DigestCompletion func(db.Transaction, []*models.AgentDocument, int) error
 
-type digestCompletion func(db.Transaction, []*models.AgentDocument, int) error
-
-func dreamDigestCompletion(record *models.AgentDream, budget *dreamBudget, mutex *sync.Mutex) digestCompletion {
+func DreamDigestCompletion(record *models.AgentDream, budget *DreamBudget, mutex *sync.Mutex) DigestCompletion {
 	return func(transaction db.Transaction, documents []*models.AgentDocument, filedCount int) error {
 		documentIds := make([]string, 0, len(documents))
 		for _, document := range documents {
@@ -48,11 +41,11 @@ func dreamDigestCompletion(record *models.AgentDream, budget *dreamBudget, mutex
 	}
 }
 
-func completeDigestWithoutFacts(ctx context.Context, run *Run, documents []*models.AgentDocument, complete digestCompletion) bool {
+func CompleteDigestWithoutFacts(ctx context.Context, run *DreamRun, documents []*models.AgentDocument, complete DigestCompletion) bool {
 	if complete == nil {
 		return true
 	}
-	if err := dreamBookkeeping(ctx, run, func(transaction db.Transaction) error {
+	if err := DreamBookkeeping(ctx, run, func(transaction db.Transaction) error {
 		return complete(transaction, documents, 0)
 	}); err != nil {
 		log.Warningf("cannot record a completed dream batch: %s", err)

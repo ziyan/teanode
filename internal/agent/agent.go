@@ -34,6 +34,7 @@ import (
 	"github.com/ziyan/teanode/internal/storage"
 	"github.com/ziyan/teanode/internal/util/periodic"
 
+	"github.com/ziyan/teanode/internal/memoryjobs"
 	"github.com/ziyan/teanode/internal/util/deferutil"
 	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
@@ -154,9 +155,8 @@ type Agent struct {
 	lastPriceCheck             time.Time
 	lastStorageSample          time.Time
 	lastPlaceNaming            time.Time
-	lastRemember               time.Time
+	memory                     *memoryjobs.Worker
 	lastIngest                 time.Time
-	lastDream                  time.Time
 	lastSpeak                  time.Time
 	tripLooks                  map[string]*tripLook
 	tripLooksMutex             sync.Mutex
@@ -394,6 +394,7 @@ func New(settings *Settings) *Agent {
 	self.Register(models.AgentJobGoal, self.runGoal)
 	self.Register(models.AgentJobResearch, self.runResearch)
 	self.Register(models.AgentJobExtract, self.runExtract)
+	self.memory = self.newMemoryJobs()
 	self.Register(models.AgentJobRemember, self.runRemember)
 	self.Register(models.AgentJobIngest, self.runIngest)
 	self.registerRecordingJobs()
@@ -608,13 +609,13 @@ func (self *Agent) tickAt(ctx context.Context, now time.Time) error {
 	self.describeInBackground(ctx, now)
 	self.compactQuietConversationsInBackground(ctx, now)
 	self.checkPricesInBackground(ctx, now)
-	self.queueRemembering(ctx, now)
+	self.memory.QueueRemembering(ctx, now)
 	self.queueIngestion(ctx, now)
 	self.recordings.QueueTranscriptions(ctx)
 	self.recordings.QueueSummaries(ctx)
 	self.recordings.QueueSpeakerCuration(ctx)
 	self.recordings.QueueKnowledgeSync(ctx)
-	self.queueDreaming(ctx, now)
+	self.memory.QueueDreaming(ctx, now)
 	self.queueSpeakingFirst(ctx, now)
 	self.queueWatching(ctx, now)
 	self.queueFollowUpSweeps(ctx, now)

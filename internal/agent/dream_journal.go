@@ -52,7 +52,7 @@ func isRecentlyRefused(failure string, modifiedAt time.Time, requestedAt *time.T
 }
 
 func (self *Agent) dreamJournal(ctx context.Context, run *Run, record *models.AgentDream, budget *dreamBudget) {
-	if run.Owner == nil || !budget.left() || ctx.Err() != nil {
+	if run.Owner == nil || !budget.Left() || ctx.Err() != nil {
 		return
 	}
 	var permissions *models.EffectivePermissions
@@ -111,7 +111,7 @@ func (self *Agent) dreamJournalDays(ctx context.Context, run *Run, budget *dream
 			return false
 		}
 		for _, row := range rows {
-			if ctx.Err() != nil || !budget.left() {
+			if ctx.Err() != nil || !budget.Left() {
 				return false
 			}
 			isBeyondDepth := journal.IsBeyondDepth(row.Day, today)
@@ -223,7 +223,7 @@ func (self *Agent) dreamJournalPeriods(ctx context.Context, run *Run, budget *dr
 	for _, kindTargets := range targets {
 		// Newest first within a kind: the rows were read newest first.
 		for _, target := range kindTargets {
-			if ctx.Err() != nil || !budget.left() {
+			if ctx.Err() != nil || !budget.Left() {
 				return
 			}
 			var input *journalPeriodInput

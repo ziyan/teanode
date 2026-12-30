@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/ziyan/teanode/internal/memoryjobs"
 	"github.com/ziyan/teanode/internal/models"
 )
 
@@ -108,7 +109,7 @@ func TestAnInferredContradictionDoesNotSupersedeWhatWasStated(t *testing.T) {
 		Text: "She prefers tea.", Confidence: 1, CreatedAt: yesterday,
 	}
 	inferred := &models.AgentFact{
-		Text: "She no longer prefers tea.", Confidence: evidenceInferredConfidence,
+		Text: "She no longer prefers tea.", Confidence: memoryjobs.EvidenceInferredConfidence,
 		Inferred: true, CreatedAt: time.Now(),
 	}
 	if got := whatToFold(inferred, stated); got != foldKeepBoth {

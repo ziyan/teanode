@@ -133,8 +133,8 @@ private fun demoTeam(): String {
     return """{"observedAt":"${Instant.now()}","waitingQuestionCount":5,"accounts":[${accounts.joinToString(",")}],"computers":[${computers.joinToString(",")}],"projects":[${overviewGardenProject()},${overviewKitchenProject()},${overviewWorkshopProject()},${gardenProject()},${pantryProject()}],"otherSessions":[${otherSessions().joinToString(",")}],"suggestedProjects":[{"projectName":"seed-notes","repositoryMatch":"github.com/example/seed-notes","sessionCount":2}],"assignments":${assignments()}}"""
 }
 
-private fun workItem(state: String, label: String, title: String, checks: String = "", isDraft: Boolean = false, hasConflict: Boolean = false, session: String = "") =
-    """{"teamWorkState":"$state","itemLabel":"$label","itemTitle":"$title","itemUrl":"https://github.com/example/seedling/pull/${label.drop(1)}","isChange":true,"isDraft":$isDraft,"hasConflict":$hasConflict,"changeChecksState":"$checks","sessionName":"$session","computerName":""}"""
+private fun workItem(state: String, label: String, title: String, checks: String = "", isDraft: Boolean = false, hasConflict: Boolean = false, session: String = "", changedSecondsAgo: Long = 25_000) =
+    """{"teamWorkState":"$state","itemLabel":"$label","itemTitle":"$title","itemUrl":"https://github.com/example/seedling/pull/${label.drop(1)}","isChange":true,"isDraft":$isDraft,"hasConflict":$hasConflict,"changeChecksState":"$checks","updatedAt":"${secondsAgo(changedSecondsAgo)}","mergedAt":${if (state == "merged") "\"${secondsAgo(changedSecondsAgo)}\"" else "null"},"sessionName":"$session","computerName":""}"""
 
 private fun demoProject(projectId: String): String {
     val teamProject = when (projectId) {
@@ -146,10 +146,10 @@ private fun demoProject(projectId: String): String {
     }
     val workItems = if (projectId == "pantry") emptyList() else listOf(
         workItem("merged", "#9", "Add the planting calendar", checks = "passed"),
-        workItem("merging", "#12", "Watering reminders", checks = "running", session = "Garden lead"),
+        workItem("merging", "#12", "Watering reminders", checks = "running", session = "Garden lead", changedSecondsAgo = 300),
         workItem("open", "#13", "Raised bed layout", checks = "failed", hasConflict = true, session = "Bed layout"),
         workItem("in_work", "#14", "Frost date table", isDraft = true, session = "Frost dates"),
-        workItem("not_started", "#15", "Print a sowing plan for the shed"),
+        workItem("not_started", "#15", "Print a sowing plan for the shed", changedSecondsAgo = 400_000),
     )
     val metGoals = if (projectId == "pantry") "[]" else """["Frost dates"]"""
     val samples = (0..48).map { index -> listOf(0, 1, 2, 2, 1, 2, 3, 2, 3)[index * 8 / 48] }.joinToString(",")

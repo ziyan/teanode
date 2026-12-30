@@ -560,7 +560,7 @@ func TestANightWithNothingLeftToSpendOpensNothing(t *testing.T) {
 		{name: "clip.mp4", contentType: "video/mp4", bytes: 4 << 20, said: "the recording"},
 	})
 
-	worker.dreamAttachments(context.Background(), run, &dreamBudget{exhausted: true})
+	worker.dreamAttachments(context.Background(), run, spentDreamBudget())
 
 	made := calls()
 	if len(made.offered) != 0 || len(made.pictures) != 0 {

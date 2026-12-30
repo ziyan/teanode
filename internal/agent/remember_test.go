@@ -28,6 +28,7 @@ import (
 // has to cite the message it came from and only the run itself knows what
 // those identifiers are.
 type rememberWorld struct {
+	newWorker    func() *agent.Agent
 	worker       *agent.Agent
 	database     db.Database
 	owner        *models.User
@@ -144,18 +145,22 @@ func rememberWorldFor(t *testing.T, embedding bool, answer func(prompt string) s
 	if err != nil {
 		t.Fatalf("storage.Open: %s", err)
 	}
-	world.worker = agent.New(&agent.Settings{
-		Database: database, Storage: store, Registry: registry,
-		Configuration: func() *config.Configuration { return configuration },
-		Instance:      "test", Tick: time.Hour,
-	})
-	// Every call the filing run makes is a turn of the loop, which acts as
-	// the person and so needs somebody to act as.
-	operations := &fakeOperations{permissions: models.NewEffectivePermissions(nil)}
-	world.worker.SetOperationsFactory(func(context.Context, *models.User) (agent.Operations, error) { return operations, nil })
-	// The filing run is what these tests watch; a sweep compacting the same
-	// long conversation beside it would add a note after the last message.
-	world.worker.PauseQuietCompaction()
+	world.newWorker = func() *agent.Agent {
+		worker := agent.New(&agent.Settings{
+			Database: database, Storage: store, Registry: registry,
+			Configuration: func() *config.Configuration { return configuration },
+			Instance:      "test", Tick: time.Hour,
+		})
+		// Every call the filing run makes is a turn of the loop, which acts as
+		// the person and so needs somebody to act as.
+		operations := &fakeOperations{permissions: models.NewEffectivePermissions(nil)}
+		worker.SetOperationsFactory(func(context.Context, *models.User) (agent.Operations, error) { return operations, nil })
+		// The filing run is what these tests watch; a sweep compacting the same
+		// long conversation beside it would add a note after the last message.
+		worker.PauseQuietCompaction()
+		return worker
+	}
+	world.worker = world.newWorker()
 
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
 		var err error
@@ -709,4 +714,54 @@ func TestSupersedingAFactLeavesARevision(t *testing.T) {
 			t.Fatalf("the page's history says the line was struck: %v", revisions)
 		}
 	})
+}
+
+func TestRememberResumesAfterRestartWithoutRefiling(test *testing.T) {
+	test.Parallel()
+	world := newRememberWorld(test, func(prompt string) string {
+		if strings.Contains(prompt, "What to file") {
+			if match := regexp.MustCompile(`\[([a-zA-Z0-9]+)\] them: The sail is (blue|green)\.`).FindStringSubmatch(prompt); match != nil {
+				return fmt.Sprintf(`{"facts":[{"path":"projects/sail","kind":"fact","text":"The sail is %s.","quote":"The sail is %s.","message_id":%q}]}`, match[2], match[2], match[1])
+			}
+		}
+		return `{"facts":[]}`
+	})
+	world.say(test, "user", "The sail is blue.")
+	for range 57 {
+		world.say(test, "assistant", "Noted.")
+	}
+	world.say(test, "user", "The sail is green.")
+	world.remember(test)
+	world.worker.Stop()
+	dbtest.RunTransactionOn(test, world.database, func(tx db.Transaction) {
+		jobs, err := tx.ClaimAgentJobs("test", 100, time.Now().Add(2*time.Hour))
+		if err != nil {
+			test.Fatal(err)
+		}
+		for _, job := range jobs {
+			if job.Kind == models.AgentJobRemember && job.SubjectID == world.conversation.ID {
+				return
+			}
+		}
+		test.Fatal("the unread window was not claimed")
+	})
+	world.worker = world.newWorker()
+	defer world.worker.Stop()
+	dbtest.RunTransactionOn(test, world.database, func(tx db.Transaction) {
+		if released, err := tx.ReleaseAgentJobsClaimedBy("test"); err != nil || released == 0 {
+			test.Fatalf("release: %d, %v", released, err)
+		}
+	})
+	if err := world.worker.TickAt(test.Context(), time.Now().Add(3*time.Hour)); err != nil {
+		test.Fatal(err)
+	}
+	world.worker.Wait()
+	if world.filingPrompts() != 2 {
+		test.Fatal("expected one filing call per window")
+	}
+	for _, color := range []string{"blue", "green"} {
+		if got := dbtest.QueryString(test, world.database, `SELECT count(*)::text FROM agent_fact WHERE text = 'The sail is `+color+`.'`); got != "1" {
+			test.Fatalf("%s fact count = %s", color, got)
+		}
+	}
 }

@@ -263,16 +263,6 @@ func whatToFold(written, twin *models.AgentFact) foldChoice {
 	return foldKeepBoth
 }
 
-// atLeastAsWellEvidenced says whether one fact stands on ground at least
-// as firm as another's: stated where the other is stated, and no less
-// sure of itself.
-func atLeastAsWellEvidenced(fact, than *models.AgentFact) bool {
-	if fact.Inferred && !than.Inferred {
-		return false
-	}
-	return fact.Confidence >= than.Confidence
-}
-
 // laterThan says whether one fact is the later statement of the two: by
 // when it was true where both say, and by when it was filed otherwise.
 //

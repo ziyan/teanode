@@ -1,4 +1,4 @@
-package agent
+package memoryjobs
 
 import (
 	"context"
@@ -46,8 +46,8 @@ const (
 	// within the interval the pass is accounting for.
 	hebbianRise = 0.25
 
-	// edgeHalfLife is how long an untouched link takes to be worth half
-	// what it was, and edgeDecayFloor the least one pass may leave it.
+	// EdgeHalfLife is how long an untouched link takes to be worth half
+	// what it was, and EdgeDecayFloor the least one pass may leave it.
 	//
 	// This used to be a constant a pass -- four fifths kept each time the
 	// quiet half ran -- which meant what it said only while the quiet
@@ -60,8 +60,8 @@ const (
 	// The floor is per pass and the SQL has the same one on the stored
 	// weight, so a night that was down for a year fades a link once by
 	// this much rather than to nothing.
-	edgeHalfLife   = 30 * 24 * time.Hour
-	edgeDecayFloor = 0.05
+	EdgeHalfLife   = 30 * 24 * time.Hour
+	EdgeDecayFloor = 0.05
 
 	// indexTarget is how many pages the index is meant to hold. The bar
 	// to stay in it rises as the graph grows past this.
@@ -92,16 +92,16 @@ const (
 	emptyPageGrace = 48 * time.Hour
 )
 
-// edgeDecayFactor is what a link keeps over an interval nothing touched
-// it: half after edgeHalfLife, a quarter after twice that, never less
-// than edgeDecayFloor in one pass.
-func edgeDecayFactor(elapsed time.Duration) float64 {
+// EdgeDecayFactor is what a link keeps over an interval nothing touched
+// it: half after EdgeHalfLife, a quarter after twice that, never less
+// than EdgeDecayFloor in one pass.
+func EdgeDecayFactor(elapsed time.Duration) float64 {
 	if elapsed <= 0 {
 		return 1
 	}
-	factor := math.Pow(0.5, elapsed.Seconds()/edgeHalfLife.Seconds())
-	if factor < edgeDecayFloor {
-		return edgeDecayFloor
+	factor := math.Pow(0.5, elapsed.Seconds()/EdgeHalfLife.Seconds())
+	if factor < EdgeDecayFloor {
+		return EdgeDecayFloor
 	}
 	if factor > 1 {
 		return 1
@@ -109,11 +109,11 @@ func edgeDecayFactor(elapsed time.Duration) float64 {
 	return factor
 }
 
-// dreamQuietHalf is the arithmetic half: links strengthened by use,
+// DreamQuietHalf is the arithmetic half: links strengthened by use,
 // weakened by disuse, and the least useful pages taken out of the index.
 //
 // No model runs here at all, which is why it can be thorough.
-func (self *Agent) dreamQuietHalf(ctx context.Context, run *Run, record *models.AgentDream, now time.Time) {
+func (self *Worker) DreamQuietHalf(ctx context.Context, run *DreamRun, record *models.AgentDream, now time.Time) {
 	if err := run.Database().TransactionContext(ctx, func(tx db.Transaction) error {
 		tx.AsActor(models.ActorDream)
 		// What the fade and the rise are accounting for is the stretch
@@ -136,7 +136,7 @@ func (self *Agent) dreamQuietHalf(ctx context.Context, run *Run, record *models.
 		// this ran. The first pass has no interval to account for, so it
 		// writes the watermark and fades nothing.
 		if !since.IsZero() {
-			strengthened, err := tx.StrengthenAgentEdges(run.Agent.ID, since, hebbianRise, edgeDecayFactor(now.Sub(since)))
+			strengthened, err := tx.StrengthenAgentEdges(run.Agent.ID, since, hebbianRise, EdgeDecayFactor(now.Sub(since)))
 			if err != nil {
 				return err
 			}
@@ -176,8 +176,8 @@ func (self *Agent) dreamQuietHalf(ctx context.Context, run *Run, record *models.
 // find two pages with no relation at all most of the time, and a pass
 // that invented one anyway would fill the graph with noise that looks
 // exactly like knowledge.
-func (self *Agent) dreamAssociate(ctx context.Context, run *Run, record *models.AgentDream, budget *dreamBudget) {
-	if !budget.left() {
+func (self *Worker) dreamAssociate(ctx context.Context, run *DreamRun, record *models.AgentDream, budget *DreamBudget) {
+	if !budget.Left() {
 		return
 	}
 	var starts []*models.AgentNode
@@ -188,7 +188,7 @@ func (self *Agent) dreamAssociate(ctx context.Context, run *Run, record *models.
 		return
 	}
 	for _, start := range starts {
-		if ctx.Err() != nil || !budget.left() {
+		if ctx.Err() != nil || !budget.Left() {
 			return
 		}
 		var path []*models.AgentNode
@@ -205,7 +205,7 @@ func (self *Agent) dreamAssociate(ctx context.Context, run *Run, record *models.
 }
 
 // askAboutAWalk puts one path to the model and writes the link it names.
-func (self *Agent) askAboutAWalk(ctx context.Context, run *Run, record *models.AgentDream, budget *dreamBudget, start *models.AgentNode, path []*models.AgentNode) bool {
+func (self *Worker) askAboutAWalk(ctx context.Context, run *DreamRun, record *models.AgentDream, budget *DreamBudget, start *models.AgentNode, path []*models.AgentNode) bool {
 	end := path[len(path)-1]
 	// Already joined directly? Then there is nothing here to find.
 	var joined bool
@@ -231,7 +231,7 @@ func (self *Agent) askAboutAWalk(ctx context.Context, run *Run, record *models.A
 			line += " — " + node.Name
 		}
 		if summary := strings.TrimSpace(node.Summary); summary != "" {
-			line += ": " + cutRunes(summary, 240)
+			line += ": " + self.calls.CutRunes(summary, 240)
 		}
 		through = append(through, line)
 	}
@@ -243,17 +243,17 @@ func (self *Agent) askAboutAWalk(ctx context.Context, run *Run, record *models.A
 			relations = append(relations, string(relation))
 		}
 	}
-	prompt, err := render("associate.txt", map[string]any{
-		"PersonName": personName(run.Owner),
-		"From":       start.Path + " — " + start.Name + ": " + cutRunes(start.Summary, 400),
-		"To":         end.Path + " — " + end.Name + ": " + cutRunes(end.Summary, 400),
+	prompt, err := self.calls.Render("associate.txt", map[string]any{
+		"PersonName": self.calls.PersonName(run.Owner),
+		"From":       start.Path + " — " + start.Name + ": " + self.calls.CutRunes(start.Summary, 400),
+		"To":         end.Path + " — " + end.Name + ": " + self.calls.CutRunes(end.Summary, 400),
 		"Through":    through,
 		"Relations":  strings.Join(relations, ", "),
 	})
 	if err != nil {
 		return false
 	}
-	said, err := self.dreamThink(ctx, run, budget, "Looked for a link between "+start.Path+" and "+end.Path, prompt, false)
+	said, err := run.Think(ctx, budget, "Looked for a link between "+start.Path+" and "+end.Path, prompt, false)
 	if err != nil {
 		return false
 	}
@@ -275,7 +275,7 @@ func (self *Agent) askAboutAWalk(ctx context.Context, run *Run, record *models.A
 	}
 	if err := run.Database().TransactionContext(ctx, func(tx db.Transaction) error {
 		tx.AsActor(models.ActorDream)
-		return tx.PutAgentEdge(walkedLink(run.Agent.ID, start.ID, end.ID, relation, answer.Note, through))
+		return tx.PutAgentEdge(WalkedLink(run.Agent.ID, start.ID, end.ID, relation, answer.Note, through))
 	}); err != nil {
 		log.Debugf("cannot keep a link the dream found: %s", err)
 		return false
@@ -286,7 +286,7 @@ func (self *Agent) askAboutAWalk(ctx context.Context, run *Run, record *models.A
 	return true
 }
 
-// walkedLink is the link a walk suggests.
+// WalkedLink is the link a walk suggests.
 //
 // Proposed, not stated: two pages being two steps apart and a model
 // agreeing that they might be related is a hypothesis, and stored as a
@@ -298,7 +298,7 @@ func (self *Agent) askAboutAWalk(ctx context.Context, run *Run, record *models.A
 // filed as a document, so anything that went looking for the document an
 // id named found nothing and a reader was told the agent had read
 // something it had not.
-func walkedLink(agentId, fromId, toId string, relation models.AgentEdgeRelation, note string, through []string) *models.AgentEdge {
+func WalkedLink(agentId, fromId, toId string, relation models.AgentEdgeRelation, note string, through []string) *models.AgentEdge {
 	return &models.AgentEdge{
 		AgentID: agentId, FromID: fromId, ToID: toId, Relation: relation,
 		Note:     strings.TrimSpace(note),
@@ -320,8 +320,8 @@ func walkedLink(agentId, fromId, toId string, relation models.AgentEdgeRelation,
 // It pays off exactly as far as tomorrow's questions are predictable from
 // what is already known, which for somebody's own life is a good deal
 // further than for a search engine.
-func (self *Agent) dreamRehearse(ctx context.Context, run *Run, record *models.AgentDream, budget *dreamBudget) {
-	if !budget.left() {
+func (self *Worker) dreamRehearse(ctx context.Context, run *DreamRun, record *models.AgentDream, budget *DreamBudget) {
+	if !budget.Left() {
 		return
 	}
 	var index []string
@@ -349,15 +349,15 @@ func (self *Agent) dreamRehearse(ctx context.Context, run *Run, record *models.A
 		return
 	}
 
-	prompt, err := render("rehearse.txt", map[string]any{
-		"PersonName": personName(run.Owner),
+	prompt, err := self.calls.Render("rehearse.txt", map[string]any{
+		"PersonName": self.calls.PersonName(run.Owner),
 		"Index":      index,
 		"Recent":     recent,
 	})
 	if err != nil {
 		return
 	}
-	said, err := self.dreamThink(ctx, run, budget, "Rehearsed what might be asked", prompt, false)
+	said, err := run.Think(ctx, budget, "Rehearsed what might be asked", prompt, false)
 	if err != nil {
 		return
 	}
@@ -386,10 +386,10 @@ func (self *Agent) dreamRehearse(ctx context.Context, run *Run, record *models.A
 			continue
 		}
 		record.Rehearsed++
-		switch self.canAnswerFromMemory(ctx, run, budget, question) {
+		switch self.CanAnswerFromMemory(ctx, run, budget, question) {
 		case rehearsalAnswered:
 			asked = append(asked, "answered: "+question)
-		case rehearsalGap:
+		case RehearsalGap:
 			asked = append(asked, "gap: "+question)
 			gaps = append(gaps, question)
 		default:
@@ -418,7 +418,7 @@ func (self *Agent) dreamRehearse(ctx context.Context, run *Run, record *models.A
 	log.Debugf("rehearsal found %d question(s) the graph cannot answer", len(gaps))
 }
 
-// rehearsalOutcome is what a night made of one question it asked itself.
+// RehearsalOutcome is what a night made of one question it asked itself.
 //
 // Three and not two. The phase used to answer yes or no, and every way of
 // failing -- no budget left, no embedding model, a model that did not
@@ -426,23 +426,23 @@ func (self *Agent) dreamRehearse(ctx context.Context, run *Run, record *models.A
 // reporting every question as a gap would be worse than reporting none.
 // That made a night whose model was unreachable read as a night with
 // nothing missing, which is the opposite of what rehearsal is for.
-type rehearsalOutcome int
+type RehearsalOutcome int
 
 const (
-	// rehearsalUnknown is a question that could not be tried. The zero
+	// RehearsalUnknown is a question that could not be tried. The zero
 	// value, so a path that forgets to say what happened says this.
-	rehearsalUnknown rehearsalOutcome = iota
+	RehearsalUnknown RehearsalOutcome = iota
 
 	// rehearsalAnswered is memory having the answer, said by the model
 	// naming the facts it answered from.
 	rehearsalAnswered
 
-	// rehearsalGap is the graph having been asked and having nothing:
+	// RehearsalGap is the graph having been asked and having nothing:
 	// what the person will hear as "I don't know" tomorrow.
-	rehearsalGap
+	RehearsalGap
 )
 
-// canAnswerFromMemory says whether the graph has anything for a question.
+// CanAnswerFromMemory says whether the graph has anything for a question.
 //
 // By meaning, and deliberately not by words. The word search joins a
 // question's words with OR so that a question phrased as a sentence finds
@@ -456,7 +456,7 @@ const (
 // being asked: is anything in this graph about this. An identifier the
 // person would type verbatim is in the embedded text too, so asking by
 // meaning does not lose the exact-match case.
-func (self *Agent) canAnswerFromMemory(ctx context.Context, run *Run, budget *dreamBudget, question string) rehearsalOutcome {
+func (self *Worker) CanAnswerFromMemory(ctx context.Context, run *DreamRun, budget *DreamBudget, question string) RehearsalOutcome {
 	// A fact answers a question; a page only says the subject exists.
 	// Counting a page as an answer made every question answerable --
 	// "what did I promise the Rivermouth team" matched the Rivermouth project at
@@ -465,7 +465,7 @@ func (self *Agent) canAnswerFromMemory(ctx context.Context, run *Run, budget *dr
 	// my next step for a project" is near "the checkout is at ~/that-project",
 	// which does not say. So the nearest facts are shown to the model
 	// with the question, and it says whether they answer it.
-	_, facts, err := self.nearestInGraph(ctx, run.Agent, question, 5)
+	_, facts, err := self.graph.NearestInGraph(ctx, run.Agent, question, 5)
 	// No embedding model, or one that did not answer, or a database that
 	// did not: the graph was never really asked, and neither verdict
 	// would be true of it. This used to ask instead whether an embedder
@@ -474,7 +474,7 @@ func (self *Agent) canAnswerFromMemory(ctx context.Context, run *Run, budget *dr
 	// gaps and sent the person chasing answers their agent already had.
 	if err != nil {
 		log.Debugf("rehearsal could not ask the graph: %s", err)
-		return rehearsalUnknown
+		return RehearsalUnknown
 	}
 	// And only lines the pages still say, which the search now narrows to
 	// as well. Kept here too because this is the one caller that does not
@@ -484,12 +484,12 @@ func (self *Agent) canAnswerFromMemory(ctx context.Context, run *Run, budget *dr
 	// out of a statement the page had already retired.
 	standing := facts[:0]
 	for _, fact := range facts {
-		if stillStands(fact) {
+		if self.graph.StillStands(fact) {
 			standing = append(standing, fact)
 		}
 	}
 	if len(standing) == 0 {
-		return rehearsalGap
+		return RehearsalGap
 	}
 	return self.factsAnswer(ctx, run, budget, question, standing)
 }
@@ -504,25 +504,25 @@ func (self *Agent) canAnswerFromMemory(ctx context.Context, run *Run, budget *dr
 // the numbers make it point at the line it means -- an answer that can
 // name nothing is one that liked the subject rather than found the
 // answer, and those are the gaps worth knowing about.
-func (self *Agent) factsAnswer(ctx context.Context, run *Run, budget *dreamBudget, question string, facts []*models.AgentFact) rehearsalOutcome {
-	if !budget.left() {
-		return rehearsalUnknown
+func (self *Worker) factsAnswer(ctx context.Context, run *DreamRun, budget *DreamBudget, question string, facts []*models.AgentFact) RehearsalOutcome {
+	if !budget.Left() {
+		return RehearsalUnknown
 	}
 	lines := make([]string, 0, len(facts))
 	for number, fact := range facts {
-		lines = append(lines, fmt.Sprintf("%d. %s", number+1, cutRunes(fact.Text, 400)))
+		lines = append(lines, fmt.Sprintf("%d. %s", number+1, self.calls.CutRunes(fact.Text, 400)))
 	}
-	prompt, err := render("rehearse_check.txt", map[string]any{
-		"PersonName": personName(run.Owner),
+	prompt, err := self.calls.Render("rehearse_check.txt", map[string]any{
+		"PersonName": self.calls.PersonName(run.Owner),
 		"Question":   question,
 		"Facts":      lines,
 	})
 	if err != nil {
-		return rehearsalUnknown
+		return RehearsalUnknown
 	}
-	said, err := self.dreamThink(ctx, run, budget, "Judged whether memory answers: "+cutRunes(question, 80), prompt, false)
+	said, err := run.Think(ctx, budget, "Judged whether memory answers: "+self.calls.CutRunes(question, 80), prompt, false)
 	if err != nil {
-		return rehearsalUnknown
+		return RehearsalUnknown
 	}
 	return rehearsalVerdict(said, len(lines))
 }
@@ -542,30 +542,30 @@ func (self *Agent) factsAnswer(ctx context.Context, run *Run, budget *dreamBudge
 // model having looked and found nothing. That is a gap the graph never
 // had, written down and put in front of the person as something their
 // agent cannot answer.
-func rehearsalVerdict(said string, shown int) rehearsalOutcome {
+func rehearsalVerdict(said string, shown int) RehearsalOutcome {
 	extracted, err := llm.ExtractJSON(said)
 	if err != nil {
-		return rehearsalUnknown
+		return RehearsalUnknown
 	}
 	var answer struct {
 		Answered *bool `json:"answered"`
 		Facts    []int `json:"facts"`
 	}
 	if err := json.Unmarshal([]byte(extracted), &answer); err != nil {
-		return rehearsalUnknown
+		return RehearsalUnknown
 	}
 	if answer.Answered == nil {
-		return rehearsalUnknown
+		return RehearsalUnknown
 	}
 	if !*answer.Answered {
-		return rehearsalGap
+		return RehearsalGap
 	}
 	for _, number := range answer.Facts {
 		if number >= 1 && number <= shown {
 			return rehearsalAnswered
 		}
 	}
-	return rehearsalUnknown
+	return RehearsalUnknown
 }
 
 // dreamRevise goes back over what an older build of this program filed
@@ -587,7 +587,7 @@ func rehearsalVerdict(said string, shown int) rehearsalOutcome {
 // No model runs here either. A rule worth applying to a graph unattended
 // is one that can be stated in code; anything needing judgement belongs
 // in the phase that asks.
-func (self *Agent) dreamRevise(ctx context.Context, run *Run, record *models.AgentDream) {
+func (self *Worker) dreamRevise(ctx context.Context, run *DreamRun, record *models.AgentDream) {
 	build := version.Version()
 	var facts []*models.AgentFact
 	if err := run.Database().TransactionContext(ctx, func(tx db.Transaction) (err error) {
@@ -633,7 +633,7 @@ func (self *Agent) dreamRevise(ctx context.Context, run *Run, record *models.Age
 				record.Revised++
 				return nil
 			}
-			if reworded := reviseWording(fact.Text); reworded != fact.Text {
+			if reworded := ReviseWording(fact.Text); reworded != fact.Text {
 				if _, err := tx.UpdateAgentFact(run.Agent.ID, fact.ID, func(existing *models.AgentFact) error {
 					existing.Text = reworded
 					return nil
@@ -668,7 +668,7 @@ func (self *Agent) dreamRevise(ctx context.Context, run *Run, record *models.Age
 		log.Warningf("cannot record what was gone over: %s", err)
 	}
 	self.dreamMergeThePerson(ctx, run, record)
-	self.dreamForgetSaidTwice(ctx, run, record)
+	self.DreamForgetSaidTwice(ctx, run, record)
 	self.dreamForgetEmptyPages(ctx, run, record)
 }
 
@@ -678,7 +678,7 @@ func (self *Agent) dreamRevise(ctx context.Context, run *Run, record *models.Age
 // a model naming them a little differently, sat beside self as a second
 // person -- and a conversation asked to consolidate the two crowned the
 // duplicate as the canonical one instead.
-func (self *Agent) dreamMergeThePerson(ctx context.Context, run *Run, record *models.AgentDream) {
+func (self *Worker) dreamMergeThePerson(ctx context.Context, run *DreamRun, record *models.AgentDream) {
 	var people []*models.AgentNode
 	var selfPage *models.AgentNode
 	if err := run.Database().TransactionContext(ctx, func(tx db.Transaction) (err error) {
@@ -708,7 +708,7 @@ func (self *Agent) dreamMergeThePerson(ctx context.Context, run *Run, record *mo
 	}
 }
 
-// dreamForgetSaidTwice folds a fact whose page already says the same
+// DreamForgetSaidTwice folds a fact whose page already says the same
 // words on an earlier number into that earlier one. No judgement is
 // involved -- the words are identical -- so no model is asked. Twelve
 // pages carried "wrote 16 of the commits" twice, from a pass that keyed
@@ -718,7 +718,7 @@ func (self *Agent) dreamMergeThePerson(ctx context.Context, run *Run, record *mo
 // A fold and not a deletion, the same as the write-time one: the second
 // copy stays behind the first, so the pair reads as one decision the
 // person can look at rather than as a row that vanished.
-func (self *Agent) dreamForgetSaidTwice(ctx context.Context, run *Run, record *models.AgentDream) {
+func (self *Worker) DreamForgetSaidTwice(ctx context.Context, run *DreamRun, record *models.AgentDream) {
 	var twice []*models.AgentFact
 	if err := run.Database().TransactionContext(ctx, func(tx db.Transaction) (err error) {
 		twice, err = tx.ListAgentFactsSaidTwice(run.Agent.ID, reviseBatch)
@@ -754,7 +754,7 @@ func (self *Agent) dreamForgetSaidTwice(ctx context.Context, run *Run, record *m
 			// What the copy was read in, its date and its standing go to
 			// the fact that stays, as they do when the copy is caught on
 			// the way in.
-			if _, err := takeTheEvidenceOf(tx, kept, fact); err != nil {
+			if _, err := self.graph.TakeEvidence(tx, kept, fact); err != nil {
 				return err
 			}
 			if _, err := tx.FoldAgentFact(run.Agent.ID, fact.ID, kept.ID,
@@ -803,7 +803,7 @@ func (self *Agent) dreamForgetSaidTwice(ctx context.Context, run *Run, record *m
 // them in a graph of two hundred pages -- and a page that has said
 // nothing for two days is not going to. If the name comes up again the
 // page is made again, with something on it this time.
-func (self *Agent) dreamForgetEmptyPages(ctx context.Context, run *Run, record *models.AgentDream) {
+func (self *Worker) dreamForgetEmptyPages(ctx context.Context, run *DreamRun, record *models.AgentDream) {
 	var empty []*models.AgentNode
 	if err := run.Database().TransactionContext(ctx, func(tx db.Transaction) (err error) {
 		empty, err = tx.ListAgentNodesEmpty(run.Agent.ID, time.Now().Add(-emptyPageGrace), reviseBatch)
@@ -828,10 +828,10 @@ func (self *Agent) dreamForgetEmptyPages(ctx context.Context, run *Run, record *
 	}
 }
 
-// reviseWording is the old phrasing of a computed line, said the way the
+// ReviseWording is the old phrasing of a computed line, said the way the
 // current build says it, so that the pages of a paused source read like
 // the rest. It changes nothing it does not recognise.
-func reviseWording(text string) string {
+func ReviseWording(text string) string {
 	if match := oneCommitBy.FindStringSubmatch(text); match != nil {
 		text = match[1] + " commits by 1 person, " + match[2] + "."
 	}
@@ -852,7 +852,7 @@ var (
 
 // documentEvidence corrects a fact whose evidence says conversation but
 // names a document, and says whether it did.
-func (self *Agent) documentEvidence(tx db.Transaction, agentId string, fact *models.AgentFact) bool {
+func (self *Worker) documentEvidence(tx db.Transaction, agentId string, fact *models.AgentFact) bool {
 	changed := false
 	for index := range fact.Evidence {
 		evidence := &fact.Evidence[index]

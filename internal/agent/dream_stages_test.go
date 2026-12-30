@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/ziyan/teanode/internal/memoryjobs"
 	"github.com/ziyan/teanode/internal/models"
 )
 
@@ -147,7 +148,7 @@ func TestReviseWordingSaysTheOldLinesTheNewWay(t *testing.T) {
 		"Its readme says: a test, July 2026 to July 2026 it ran.": "Its readme says: a test, July 2026 to July 2026 it ran.",
 	}
 	for old, want := range cases {
-		if got := reviseWording(old); got != want {
+		if got := memoryjobs.ReviseWording(old); got != want {
 			t.Errorf("%q: got %q, want %q", old, got, want)
 		}
 	}

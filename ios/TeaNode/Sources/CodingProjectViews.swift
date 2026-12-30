@@ -32,6 +32,9 @@ struct CodingProjectScreen: View {
                             .accessibilityIdentifier("coding-project-placeholder")
                         ProgressView().frame(maxWidth: .infinity)
                     }
+                } else if Self.isWorkShownAlone {
+                    sinceSection(teamProject)
+                    workSections
                 } else {
                     Section {
                         CodingProjectOverview(teamProject: teamProject, isDetailed: true)
@@ -42,12 +45,12 @@ struct CodingProjectScreen: View {
                             CodingProjectActivityView(activity: activity)
                         }
                     }
-                    sinceSection(teamProject)
                     waitingSection(teamProject)
-                    workSections
-                    leadSection(teamProject)
-                    assignmentsSection(teamProject)
                     sessionsSection(teamProject)
+                    assignmentsSection(teamProject)
+                    leadSection(teamProject)
+                    sinceSection(teamProject)
+                    workSections
                 }
             } else {
                 Section {
@@ -124,6 +127,16 @@ struct CodingProjectScreen: View {
         }
     }
 
+    /// The tables of its work are at the end of a long page, which a
+    /// screenshot does not reach: one screen of the demo shows them alone.
+    private static var isWorkShownAlone: Bool {
+        #if DEBUG
+            DemoServer.screen == "coding-project-work"
+        #else
+            false
+        #endif
+    }
+
     // MARK: What happened
 
     private func sinceSection(_ teamProject: CodingTeamProject) -> some View {
@@ -142,6 +155,7 @@ struct CodingProjectScreen: View {
                     Text(verbatim: needsLookText).foregroundStyle(.orange)
                 }
             }
+            if !merged.isEmpty { CodingWorkColumnTitles(areMerged: true) }
             ForEach(merged.prefix(Self.itemsShown)) { item in
                 CodingWorkItemRow(item: item)
             }
@@ -157,7 +171,7 @@ struct CodingProjectScreen: View {
             }
         } header: {
             if let sinceAt = read?.sinceAt {
-                Text("Since you last looked, \(CodingWords.moment(sinceAt))")
+                Text("Since you last looked, \(CodingWords.ago(sinceAt))")
             } else {
                 Text("Since you last looked")
             }
@@ -190,19 +204,26 @@ struct CodingProjectScreen: View {
     @ViewBuilder
     private var workSections: some View {
         if let read {
-            ForEach(CodingWorkState.allCases) { state in
-                let items = read.workItems.filter { $0.teamWorkState == state.rawValue }
-                if !items.isEmpty {
-                    Section {
-                        ForEach(items.prefix(Self.itemsShown)) { item in
+            let groups = CodingWorkState.allCases.map { state in
+                (state: state, items: read.workItems.filter { $0.teamWorkState == state.rawValue })
+            }.filter { !$0.items.isEmpty }
+            if !groups.isEmpty {
+                Section {
+                    CodingWorkColumnTitles(areMerged: false)
+                    ForEach(groups, id: \.state) { group in
+                        Text(verbatim: "\(group.state.title)  \(group.items.count)")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                            .accessibilityAddTraits(.isHeader)
+                        ForEach(group.items.prefix(Self.itemsShown)) { item in
                             CodingWorkItemRow(item: item)
                         }
-                        if items.count > Self.itemsShown {
-                            showAllLink(teamWorkState: state.rawValue, count: items.count)
+                        if group.items.count > Self.itemsShown {
+                            showAllLink(teamWorkState: group.state.rawValue, count: group.items.count)
                         }
-                    } header: {
-                        Text(state.title)
                     }
+                } header: {
+                    Text("What is left")
                 }
             }
             if !read.workFailures.isEmpty {
@@ -236,7 +257,7 @@ struct CodingProjectScreen: View {
                 if !lead.lastAgentText.isEmpty {
                     VStack(alignment: .leading, spacing: 6) {
                         MarkdownView(text: lead.lastAgentText)
-                        Text(verbatim: CodingWords.moment(lead.lastAgentTextAt))
+                        Text(verbatim: CodingWords.ago(lead.lastAgentTextAt))
                             .font(.footnote)
                             .foregroundStyle(.secondary)
                     }
@@ -384,6 +405,62 @@ enum CodingWorkState: String, CaseIterable, Identifiable {
     }
 }
 
+/// CodingWorkColumns lays a number, words and a time out as the columns of a
+/// table. At the largest text sizes they stand under each other instead.
+private struct CodingWorkColumns<NumberCell: View, WordsCell: View, TimeCell: View>: View {
+    @ViewBuilder let numberCell: NumberCell
+    @ViewBuilder let wordsCell: WordsCell
+    @ViewBuilder let timeCell: TimeCell
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @ScaledMetric(relativeTo: .subheadline) private var numberWidth = 54.0
+    @ScaledMetric(relativeTo: .footnote) private var timeWidth = 78.0
+
+    var body: some View {
+        if dynamicTypeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 4) {
+                numberCell
+                wordsCell
+                timeCell
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        } else {
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                numberCell.frame(width: numberWidth, alignment: .leading)
+                wordsCell.frame(maxWidth: .infinity, alignment: .leading)
+                timeCell.frame(width: timeWidth, alignment: .trailing).multilineTextAlignment(.trailing)
+            }
+        }
+    }
+}
+
+/// CodingWorkColumnTitles names the columns above the rows of work. Read out
+/// loud a row says all of itself, so only the eyes need them.
+struct CodingWorkColumnTitles: View {
+    let areMerged: Bool
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    var body: some View {
+        if !dynamicTypeSize.isAccessibilitySize {
+            CodingWorkColumns {
+                Text("Number")
+            } wordsCell: {
+                Text("Title")
+            } timeCell: {
+                if areMerged {
+                    Text(verbatim: CodingWorkState.merged.title)
+                } else {
+                    Text("Updated")
+                }
+            }
+            .font(.footnote)
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
+            .accessibilityHidden(true)
+        }
+    }
+}
+
 /// CodingWorkItemRow is one pull request or issue, opening where it is.
 struct CodingWorkItemRow: View {
     let item: CodingWorkItem
@@ -417,14 +494,24 @@ struct CodingWorkItemRow: View {
     var body: some View {
         if let url = URL(string: item.itemUrl) {
             Link(destination: url) {
-                VStack(alignment: .leading, spacing: 2) {
+                CodingWorkColumns {
                     Text(verbatim: item.itemLabel)
+                        .font(.subheadline)
                         .foregroundStyle(Color.accentColor)
-                    Text(verbatim: item.itemTitle)
-                        .foregroundStyle(Color(.label))
-                        .lineLimit(3)
-                    if !stateTexts.isEmpty {
-                        Text(stateWords)
+                } wordsCell: {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(verbatim: item.itemTitle)
+                            .foregroundStyle(Color(.label))
+                            .lineLimit(3)
+                        if !stateTexts.isEmpty {
+                            Text(stateWords)
+                                .font(.footnote)
+                                .foregroundStyle(Color(.secondaryLabel))
+                        }
+                    }
+                } timeCell: {
+                    if let changedAt = ServerTime.date(item.changedAt) {
+                        Text(changedAt, format: .relative(presentation: .named, unitsStyle: .abbreviated))
                             .font(.footnote)
                             .foregroundStyle(Color(.secondaryLabel))
                     }
@@ -449,6 +536,7 @@ struct CodingWorkScreen: View {
     var body: some View {
         List {
             Section {
+                CodingWorkColumnTitles(areMerged: teamWorkState == "merged")
                 ForEach((read?.workItems ?? []).filter { $0.teamWorkState == teamWorkState }) { item in
                     CodingWorkItemRow(item: item)
                 }
@@ -620,7 +708,7 @@ struct CodingPromptsScreen: View {
                     Text(verbatim: prompt.promptText)
                         .font(.callout)
                         .monospaced()
-                    Text(verbatim: [prompt.paneName, prompt.computerName, CodingWords.moment(prompt.createdAt)].filter { !$0.isEmpty }.joined(separator: " · "))
+                    Text(verbatim: [prompt.paneName, prompt.computerName, CodingWords.ago(prompt.createdAt)].filter { !$0.isEmpty }.joined(separator: " · "))
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }

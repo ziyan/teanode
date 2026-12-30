@@ -24,7 +24,7 @@ import (
 // its narrative with no model call, before the budget is looked at.
 func (self *Agent) dreamTimeline(ctx context.Context, run *Run, record *models.AgentDream, budget *dreamBudget) {
 	journalMonths := self.writeMonthsFromJournal(ctx, run, record)
-	if !budget.left() {
+	if !budget.Left() {
 		return
 	}
 	now := time.Now()
@@ -48,7 +48,7 @@ func (self *Agent) dreamTimeline(ctx context.Context, run *Run, record *models.A
 		return
 	}
 	for _, month := range owed {
-		if ctx.Err() != nil || !budget.left() {
+		if ctx.Err() != nil || !budget.Left() {
 			return
 		}
 		if journalMonths[month] {

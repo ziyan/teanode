@@ -1,4 +1,4 @@
-package agent
+package memoryjobs
 
 import (
 	"strings"
@@ -28,14 +28,14 @@ func supersedeWhatWasReplaced(tx db.Transaction, agentId string, supersedes []Su
 		}
 		node, err := tx.GetAgentNode(agentId, path)
 		if err != nil {
-			return errorprefix.Errorf("agent: reading %q: %w", path, err)
+			return errorprefix.Errorf("memoryjobs: reading %q: %w", path, err)
 		}
 		if node == nil {
 			continue
 		}
 		fact, err := tx.GetAgentFact(agentId, node.ID, superseded.Number)
 		if err != nil {
-			return errorprefix.Errorf("agent: reading %s#%d: %w", path, superseded.Number, err)
+			return errorprefix.Errorf("memoryjobs: reading %s#%d: %w", path, superseded.Number, err)
 		}
 		if fact == nil {
 			continue
@@ -54,7 +54,7 @@ func supersedeWhatWasReplaced(tx db.Transaction, agentId string, supersedes []Su
 		//
 		// So a supersession has to be one of two things. Either it names
 		// the fact in this answer that replaces the line, and that fact
-		// can -- see replacementHolds -- or it carries the person's own
+		// can -- see ReplacementHolds -- or it carries the person's own
 		// words saying the line is done with, which is a retraction.
 		// Neither, and the line stays and the run says why: a duplicate
 		// costs a line on a page, a wrong retirement costs the truth.
@@ -62,7 +62,7 @@ func supersedeWhatWasReplaced(tx db.Transaction, agentId string, supersedes []Su
 		if superseded.ReplacedBy != nil {
 			replacement = filed[*superseded.ReplacedBy-1]
 		}
-		if !replacementHolds(fact, replacement) && !retractionHolds(superseded, shown, theirWords) {
+		if !ReplacementHolds(fact, replacement) && !retractionHolds(superseded, shown, theirWords) {
 			log.Noticef("not superseding %s#%d: no replacement that can stand in for it was named, and nothing the person said retracts it",
 				path, superseded.Number)
 			continue
@@ -77,18 +77,18 @@ func supersedeWhatWasReplaced(tx db.Transaction, agentId string, supersedes []Su
 		// trace of having done it, and a judgement the person cannot
 		// see is one they cannot undo.
 		if _, err := tx.StrikeAgentFact(agentId, fact.ID, "a later conversation replaced it"); err != nil {
-			return errorprefix.Errorf("agent: superseding %s#%d: %w", path, superseded.Number, err)
+			return errorprefix.Errorf("memoryjobs: superseding %s#%d: %w", path, superseded.Number, err)
 		}
 	}
 	return nil
 }
 
-// replacementHolds says whether the fact an answer named can stand in
+// ReplacementHolds says whether the fact an answer named can stand in
 // for the line it asked to retire: on the same page, another fact than
 // the line itself, standing on ground at least as firm, of the same kind,
 // and, where both are dated, not about an earlier day. Anything else is
 // an answer naming the wrong fact, and both stay.
-func replacementHolds(retiring, replacement *models.AgentFact) bool {
+func ReplacementHolds(retiring, replacement *models.AgentFact) bool {
 	if replacement == nil || replacement.ID == retiring.ID || replacement.NodeID != retiring.NodeID {
 		return false
 	}
@@ -98,7 +98,7 @@ func replacementHolds(retiring, replacement *models.AgentFact) bool {
 	if replacement.HappenedAt != nil && retiring.HappenedAt != nil && replacement.HappenedAt.Before(*retiring.HappenedAt) {
 		return false
 	}
-	return atLeastAsWellEvidenced(replacement, retiring)
+	return AtLeastAsWellEvidenced(replacement, retiring)
 }
 
 // retractionHolds says whether a retirement that files nothing in its
@@ -125,5 +125,15 @@ func retractionHolds(superseded SupersededFact, shown map[string]string, theirWo
 	if !known || strings.TrimSpace(source) == "" {
 		return false
 	}
-	return quoteOccursIn(quote, source)
+	return QuoteOccursIn(quote, source)
+}
+
+// AtLeastAsWellEvidenced says whether one fact stands on ground at least
+// as firm as another's: stated where the other is stated, and no less
+// sure of itself.
+func AtLeastAsWellEvidenced(fact, than *models.AgentFact) bool {
+	if fact.Inferred && !than.Inferred {
+		return false
+	}
+	return fact.Confidence >= than.Confidence
 }

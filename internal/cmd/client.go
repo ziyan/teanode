@@ -14,6 +14,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/client"
 	"github.com/ziyan/teanode/internal/config"
+	"github.com/ziyan/teanode/internal/localserver"
 	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
@@ -131,7 +132,7 @@ func openTarget(resolved *target) (*client.Client, error) {
 	if !resolved.Local {
 		return client.New(client.Options{URL: resolved.URL, Token: resolved.Token, Insecure: resolved.Insecure, ReadOnly: resolved.ReadOnly})
 	}
-	configuration, err := LoadLocalConfiguration()
+	configuration, err := localserver.LoadConfiguration()
 	if err != nil {
 		return nil, describeNoServer(err)
 	}
@@ -272,7 +273,7 @@ func openClientForRead(ctx context.Context, command *cli.Command) (*client.Clien
 		return connection, nil, nil
 	}
 
-	configuration, err := LoadLocalConfiguration()
+	configuration, err := localserver.LoadConfiguration()
 	if err != nil {
 		return nil, nil, describeNoServer(err)
 	}

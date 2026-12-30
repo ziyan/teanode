@@ -17,6 +17,7 @@ import (
 	"github.com/urfave/cli/v3"
 
 	"github.com/ziyan/teanode/internal/client"
+	"github.com/ziyan/teanode/internal/localserver"
 	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
@@ -552,7 +553,7 @@ func runHookInstall(ctx context.Context, command *cli.Command) error {
 	if resolved.Local {
 		// Only where this computer runs a server: with no profile saved
 		// and none here, every hook would fail, silently.
-		if _, err := LoadLocalConfiguration(); err != nil {
+		if _, err := localserver.LoadConfiguration(); err != nil {
 			return usage("no server is signed in to here: sign in with teanode auth login --url <server> first")
 		}
 		profile = LocalProfileName

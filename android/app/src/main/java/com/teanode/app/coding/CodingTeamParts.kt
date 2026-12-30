@@ -59,6 +59,7 @@ import com.teanode.app.session.LocalConnection
 import com.teanode.app.shell.LocalAppNavigator
 import com.teanode.app.ui.components.ConfirmationDialog
 import com.teanode.app.ui.components.openWebPage
+import com.teanode.app.ui.components.relativeTimeText
 import com.teanode.kit.coding.TeamFactRow
 import com.teanode.kit.coding.TeamQuestion
 import com.teanode.kit.coding.TeamSession
@@ -80,6 +81,10 @@ internal fun shortMomentText(moment: String): String {
     val dayFlags = if (isSoon) DateUtils.FORMAT_SHOW_WEEKDAY else DateUtils.FORMAT_SHOW_DATE
     return DateUtils.formatDateTime(LocalContext.current, epochMS, dayFlags or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_ABBREV_ALL)
 }
+
+/** A moment gone by, as the rest of the app says it: "2 hours ago". */
+@Composable
+internal fun agoText(moment: String?): String = moment?.let { text -> feedEpochMS(text) }?.let { epochMS -> relativeTimeText(epochMS) }.orEmpty()
 
 @Composable
 internal fun mutedColor() = MaterialTheme.colorScheme.onSurfaceVariant
@@ -317,7 +322,7 @@ internal fun TeamQuestionCard(teamQuestion: TeamQuestion, isProjectNamed: Boolea
                     teamQuestion.questionLabel,
                     if (isProjectNamed) teamQuestion.projectName else "",
                     listOf(question.askerName, question.askerComputerName).filter { part -> part.isNotEmpty() }.joinToString(", "),
-                    shortMomentText(question.createdAt),
+                    agoText(question.createdAt),
                     suggested,
                 ).filter { part -> part.isNotEmpty() }.joinToString(" · "),
             )

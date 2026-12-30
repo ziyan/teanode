@@ -52,7 +52,7 @@ const (
 // So none of a night's pages is under another, and they are written a
 // few at once, as the openings are.
 func (self *Agent) dreamOverviews(ctx context.Context, run *Run, record *models.AgentDream, budget *dreamBudget) {
-	if !budget.left() {
+	if !budget.Left() {
 		return
 	}
 	var themes, pages []*models.AgentNode
@@ -70,7 +70,7 @@ func (self *Agent) dreamOverviews(ctx context.Context, run *Run, record *models.
 		slots := make(chan struct{}, dreamRewriteConcurrency)
 		var group sync.WaitGroup
 		for _, page := range batch {
-			if ctx.Err() != nil || !budget.left() {
+			if ctx.Err() != nil || !budget.Left() {
 				break
 			}
 			slots <- struct{}{}
@@ -80,12 +80,12 @@ func (self *Agent) dreamOverviews(ctx context.Context, run *Run, record *models.
 				defer group.Done()
 				defer func() { <-slots }()
 				if self.writeOverview(ctx, run, page, budget) {
-					budget.countOne(&record.OverviewsWritten)
+					budget.CountOne(&record.OverviewsWritten)
 				}
 			}()
 		}
 		group.Wait()
-		if ctx.Err() != nil || !budget.left() {
+		if ctx.Err() != nil || !budget.Left() {
 			return
 		}
 	}

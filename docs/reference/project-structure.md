@@ -30,9 +30,10 @@ Fixtures, standalone scripts and third-party dependencies have no row.
 | `internal/cmd` | Implements client commands, profiles, sign-in and terminal output. |
 | `internal/cmd/server` | Runs the server and the commands that administer its database directly. |
 | `internal/client` | Calls the server's GraphQL API and reads its schema for the command line. |
+| `internal/localserver` | Reads local configuration and domains for console sign-in, offline DKIM output and hook installation. |
 | `internal/bootstrap` | Reads the environment needed to reach the database and initialize a server. |
 | `internal/config` | Defines settings, validates changes and publishes configuration snapshots. |
-| `internal/configstore` | Loads and saves the server configuration in PostgreSQL. |
+| `internal/configstore` | Opens the local database and loads and saves the server configuration in PostgreSQL. |
 | `internal/access` | Resolves permissions, provisions accounts and handles sign-in and recovery. |
 | `internal/sso` | Signs people in through an OpenID Connect identity provider. |
 | `internal/version` | Reports the running program's version and commit. |
@@ -132,6 +133,7 @@ Fixtures, standalone scripts and third-party dependencies have no row.
 | `internal/llm` | Selects models and handles provider requests, streaming, tool calls and structured replies. |
 | `internal/sources` | Interprets source definitions that tell the agent how to read external material. |
 | `internal/skills` | Verifies signed skills and runs the tools they declare. |
+| `internal/memoryjobs` | Files facts from conversations and runs nightly reading, record linking and memory maintenance. |
 | `internal/mcp` | Discovers and calls tools on connected Model Context Protocol servers. |
 | `internal/mcpserve` | Exposes TeaNode tools to Model Context Protocol clients. |
 | `internal/computer` | Connects a person's computer to the server and executes requests there. |
