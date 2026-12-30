@@ -175,10 +175,11 @@
     <string name="coding_team_last_said">最近一次发言，%1$s</string>
     <string name="coding_team_lead_asks">负责会话正在屏幕上等待回答，请先回答。</string>
     <string name="coding_team_ask_else">问点别的</string>
-    <string name="coding_team_assignment_waiting_for_handoff">等待 %1$s 的说明，然后交给 %2$s。</string>
-    <string name="coding_team_assignment_waiting_for_idle">%1$s 空闲后交给它。</string>
-    <string name="coding_team_assignment_failed">无法交给 %1$s。</string>
-    <string name="coding_team_on_its_way">待交付</string>
+    <string name="coding_team_next_after_note">下一项（等待 %1$s 的说明）：%2$s</string>
+    <string name="coding_team_next_work">下一项：%1$s</string>
+    <string name="coding_team_assignment_failed">无法交付：%1$s</string>
+    <string name="coding_team_what_is_next">下一项工作</string>
+    <string name="coding_team_take_back">撤回</string>
     <string name="coding_team_cancel_failed">无法撤回。</string>
     <string name="coding_team_project_gone">无法读取该项目。</string>
     <string name="coding_team_goals_met">目标达成：%1$s</string>

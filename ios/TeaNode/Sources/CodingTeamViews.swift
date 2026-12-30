@@ -147,6 +147,20 @@ enum CodingWords {
             : date.formatted(.dateTime.month(.abbreviated).day().hour().minute())
     }
 
+    /// What a session gets next, or why it could not be given.
+    static func next(_ assignment: CodingAssignment) -> String {
+        switch assignment.assignmentStatus {
+        case "waiting_for_idle": return String(localized: "Next: \(assignment.workText)")
+        case "waiting_for_handoff":
+            return String(localized: "Next, after a note from \(assignment.sourcePaneName): \(assignment.workText)")
+        default:
+            let words = assignment.assignmentStatus == "retire_failed"
+                ? String(localized: "\(assignment.paneName) could not be closed.")
+                : String(localized: "Could not be given: \(assignment.workText)")
+            return [words, assignment.failureText].filter { !$0.isEmpty }.joined(separator: " · ")
+        }
+    }
+
     /// A moment gone by, as the rest of the app says it: "2 hours ago".
     static func ago(_ text: String?) -> String {
         ServerTime.date(text)?.formatted(.relative(presentation: .named)) ?? ""
@@ -378,10 +392,13 @@ struct CodingProgressBar: View {
 /// press opens the session itself.
 struct CodingTeamSessionLink: View {
     let session: CodingTeamSession
+    /// The work it gets next, and what could not be given to it.
+    var assignments: [CodingAssignment] = []
     /// On the list of projects: one line of words, and no place.
     var isShort = false
     /// Opens the session without the chevron of a link, which takes width.
     var onOpen: (() -> Void)?
+    var onNext: (() -> Void)?
     var onGiveWork: (() -> Void)?
     var onHandoff: (() -> Void)?
     var onClearGoal: (() -> Void)?
@@ -483,6 +500,12 @@ struct CodingTeamSessionLink: View {
             if let fraction = session.progressFraction {
                 CodingProgressBar(fraction: fraction, words: session.progressText ?? "")
             }
+            ForEach(assignments) { assignment in
+                Text(verbatim: CodingWords.next(assignment))
+                    .font(.footnote)
+                    .foregroundStyle(assignment.isFailed ? .orange : .primary)
+                    .lineLimit(assignment.isFailed ? nil : 2)
+            }
             if !session.retiringAssignmentId.isEmpty {
                 Text("Retiring once done").font(.footnote).foregroundStyle(.secondary)
             }
@@ -504,10 +527,13 @@ struct CodingTeamSessionLink: View {
 
     private var hasActions: Bool {
         (session.retiringAssignmentId.isEmpty && (onGiveWork != nil || onHandoff != nil || (!session.isLead && onRetire != nil)))
-            || (!session.goalText.isEmpty && onClearGoal != nil)
+            || (!session.goalText.isEmpty && onClearGoal != nil) || hasNext
     }
 
+    private var hasNext: Bool { onNext != nil && assignments.contains { !$0.isFailed } }
+
     @ViewBuilder private var actions: some View {
+        if let onNext, hasNext { Button("What is next", systemImage: "text.line.first.and.arrowtriangle.forward", action: onNext) }
         if let onGiveWork, session.retiringAssignmentId.isEmpty { Button("Give it work", systemImage: "person.crop.circle.badge.plus", action: onGiveWork) }
         if let onHandoff, session.retiringAssignmentId.isEmpty { Button("Hand off", systemImage: "arrow.left.arrow.right", action: onHandoff) }
         if let onClearGoal, !session.goalText.isEmpty { Button("Clear goal", systemImage: "flag.slash", action: onClearGoal) }

@@ -21,6 +21,8 @@ enum CodingTeamSheet: Identifiable, Hashable {
     case suggested(CodingSuggestedProject)
     case order
     case askLead(CodingTeamProject)
+    /// The work a session gets once it is idle.
+    case next([CodingAssignment])
 
     var id: String {
         switch self {
@@ -30,6 +32,7 @@ enum CodingTeamSheet: Identifiable, Hashable {
         case .suggested(let suggested): "suggested-\(suggested.id)"
         case .order: "order"
         case .askLead(let teamProject): "ask-lead-\(teamProject.id)"
+        case .next(let assignments): "next-\(assignments.map(\.id).joined(separator: "-"))"
         }
     }
 }
@@ -50,7 +53,57 @@ struct CodingTeamSheetView: View {
         case .suggested(let suggested): CodingProjectSheet(project: nil, suggested: suggested, model: model, doneText: $doneText)
         case .order: CodingOrderSheet(model: model, doneText: $doneText)
         case .askLead(let teamProject): CodingAskLeadSheet(teamProject: teamProject, model: model, doneText: $doneText)
+        case .next(let assignments): CodingNextSheet(assignments: assignments, model: model, doneText: $doneText)
         }
+    }
+}
+
+/// CodingNextSheet is all of what a session is given next, and the way to take
+/// it back.
+private struct CodingNextSheet: View {
+    let assignments: [CodingAssignment]
+    let model: CodingTeamModel
+    @Binding var doneText: String?
+    @Environment(AppModel.self) private var app
+    @Environment(\.dismiss) private var dismiss
+    @State private var isCanceling = false
+    @State private var problemText: String?
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                ForEach(assignments) { assignment in
+                    Section {
+                        ForEach([assignment.goalText, assignment.instructionText].filter { !$0.isEmpty }, id: \.self) { text in
+                            Text(verbatim: text).textSelection(.enabled)
+                        }
+                        Button("Take it back", systemImage: "arrow.uturn.backward", role: .destructive) {
+                            Task { await cancel(assignment) }
+                        }
+                        .tint(.red)
+                        .actionColor(isDestructive: true)
+                        .disabled(isCanceling)
+                    } header: {
+                        Text(verbatim: assignment.taskName.isEmpty ? assignment.paneName : assignment.taskName)
+                    }
+                }
+            }
+            .navigationTitle(Text("What is next"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Done") { dismiss() } } }
+        }
+        .toast(done: .constant(nil), problem: $problemText)
+    }
+
+    private func cancel(_ assignment: CodingAssignment) async {
+        isCanceling = true
+        defer { isCanceling = false }
+        do {
+            try await model.connection.cancelCodingAssignment(id: assignment.id)
+            doneText = String(localized: "Taken back")
+            dismiss()
+        } catch { problemText = app.describe(error) }
+        await model.load()
     }
 }
 

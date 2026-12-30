@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom'
 import { graphql } from '../api'
 import { useTranslation, type Key, type Translation } from '../i18n/i18n'
 import { Loading, Tag } from './common'
-import { ConfirmDialog } from './dialog'
+import { ConfirmDialog, FormDialog } from './dialog'
 import {
   codingAgentName,
   codingPagePath,
@@ -746,23 +746,61 @@ function SessionProgress({ session }: { session: TeamSession }) {
   )
 }
 
+// The work a session gets next, or could not be given. What it is comes first:
+// a name alone does not say it.
+function nextWorkWords(assignment: CodingAssignment): string {
+  return assignment.goalText || assignment.instructionText || assignment.taskName || assignment.paneName
+}
+
+function isWaitingWork(assignment: CodingAssignment): boolean {
+  return assignment.assignmentStatus === 'waiting_for_handoff' || assignment.assignmentStatus === 'waiting_for_idle'
+}
+
+function isFailedWork(assignment: CodingAssignment): boolean {
+  return assignment.assignmentStatus === 'failed' || assignment.assignmentStatus === 'retire_failed'
+}
+
+function NextWork({ assignment }: { assignment: CodingAssignment }) {
+  const { t } = useTranslation()
+  const text = nextWorkWords(assignment)
+  if (isFailedWork(assignment)) {
+    const failedText =
+      assignment.assignmentStatus === 'retire_failed'
+        ? t('coding.assignment.retireFailed', { session: assignment.paneName })
+        : t('coding.assignment.failed', { text })
+    return <span className="warn coding-sub">{[failedText, assignment.failureText].filter(Boolean).join(' · ')}</span>
+  }
+  return (
+    <span className="coding-goal coding-next" title={text}>
+      {assignment.assignmentStatus === 'waiting_for_handoff'
+        ? t('coding.assignment.nextAfterNote', { source: assignment.sourcePaneName, text })
+        : t('coding.nextText', { text })}
+    </span>
+  )
+}
+
 function SessionRow({
   session,
+  assignments,
   observedAt,
   onChanged,
   onAssign,
   onRetireAsked,
+  onNextAsked,
 }: {
   session: TeamSession
+  assignments: CodingAssignment[]
   observedAt: string
   onChanged: () => void
   onAssign?: (session: TeamSession, isHandoff: boolean) => void
   onRetireAsked: (session: TeamSession) => void
+  onNextAsked: (assignment: CodingAssignment) => void
 }) {
   const { t, plural } = useTranslation()
   const toast = useToast()
   const [areAgentsShown, setAgentsShown] = useState(false)
   const attentionKey = ATTENTION_KEYS[session.teamAttention]
+  const waitingWork = assignments.filter(isWaitingWork)
   const now = new Date(observedAt).getTime()
   const clearGoal = async () => {
     try {
@@ -811,6 +849,9 @@ function SessionRow({
             </span>
           ) : null}
           <SessionProgress session={session} />
+          {assignments.map((assignment) => (
+            <NextWork key={assignment.id} assignment={assignment} />
+          ))}
         </td>
         <td className="coding-now">
           {session.lastAgentOpeningText || session.lastAgentText ? (
@@ -858,9 +899,10 @@ function SessionRow({
           </span>
         </td>
         <td className="shrink">
-          {(onAssign || session.goalText || !session.isLead || session.runningSubagentCount > 0) && !session.retiringAssignmentId ? (
+          {(onAssign || session.goalText || !session.isLead || session.runningSubagentCount > 0 || waitingWork.length > 0) && !session.retiringAssignmentId ? (
             <MenuButton label={t('coding.sessionActions')} icon={<MoreIcon />} className="icon-button"
               render={(close) => <>
+                {waitingWork.map((assignment) => <button key={assignment.id} type="button" role="menuitem" onClick={() => { close(); onNextAsked(assignment) }}>{waitingWork.length > 1 ? t('coding.nextText', { text: assignment.taskName || nextWorkWords(assignment) }) : t('coding.whatIsNext')}</button>)}
                 {onAssign ? <button type="button" role="menuitem" onClick={() => { close(); onAssign(session, false) }}>{t('coding.giveWork')}</button> : null}
                 {onAssign ? <button type="button" role="menuitem" onClick={() => { close(); onAssign(session, true) }}>{t('coding.handOff')}</button> : null}
                 {session.goalText ? <button type="button" role="menuitem" onClick={() => { close(); void clearGoal() }}>{t('coding.clearGoal')}</button> : null}
@@ -885,11 +927,13 @@ function SessionRow({
 // it runs, and where.
 export function SessionsTable({
   sessions,
+  assignments = [],
   observedAt,
   onChanged,
   onAssign,
 }: {
   sessions: TeamSession[]
+  assignments?: CodingAssignment[]
   observedAt: string
   onChanged: () => void
   onAssign?: (session: TeamSession, isHandoff: boolean) => void
@@ -897,6 +941,18 @@ export function SessionsTable({
   const { t } = useTranslation()
   const toast = useToast()
   const [retireSession, setRetireSession] = useState<TeamSession | null>(null)
+  const [nextAssignment, setNextAssignment] = useState<CodingAssignment | null>(null)
+  const openAssignments = assignments.filter((assignment) => isWaitingWork(assignment) || isFailedWork(assignment))
+  const takeBack = async (assignment: CodingAssignment) => {
+    setNextAssignment(null)
+    try {
+      await runOnTeam('CancelCodingAssignment', { assignmentId: assignment.id })
+      toast.done(t('coding.takenBack'))
+    } catch (caught) {
+      toast.failure(caught, t('coding.cancelFailed'))
+    }
+    onChanged()
+  }
   const retire = async () => {
     if (!retireSession) return
     const session = retireSession
@@ -929,7 +985,8 @@ export function SessionsTable({
         <tbody>
           {sessions.map((session) => (
             <SessionRow key={sessionKeyOf(session)} session={session} observedAt={observedAt}
-              onChanged={onChanged} onAssign={onAssign} onRetireAsked={setRetireSession} />
+              assignments={openAssignments.filter((assignment) => sessionKeyOf(assignment) === sessionKeyOf(session))}
+              onChanged={onChanged} onAssign={onAssign} onRetireAsked={setRetireSession} onNextAsked={setNextAssignment} />
           ))}
         </tbody>
       </table>
@@ -937,6 +994,12 @@ export function SessionsTable({
     {retireSession ? <ConfirmDialog title={t('coding.retireTitle', { session: retireSession.sessionName })}
       body={t('coding.retireBody')} confirmLabel={t('coding.retire')} destructive={false}
       onConfirm={() => void retire()} onClose={() => setRetireSession(null)} /> : null}
+    {nextAssignment ? <FormDialog title={nextAssignment.taskName || t('coding.whatIsNext')} submitLabel={t('coding.takeBack')}
+      closeLabel={t('common.close')} onSubmit={() => void takeBack(nextAssignment)} onClose={() => setNextAssignment(null)}>
+      {[nextAssignment.goalText, nextAssignment.instructionText].filter(Boolean).map((text) => (
+        <p key={text} className="coding-next-text">{text}</p>
+      ))}
+    </FormDialog> : null}
     </>
   )
 }

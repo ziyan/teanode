@@ -49,6 +49,7 @@
             case "coding-project-settings": .project(team.projects.first?.project)
             case "coding-project-suggested": team.suggestedProjects.first.map(CodingTeamSheet.suggested)
             case "coding-order": .order
+            case "coding-next": .next(team.assignments)
             default: nil
             }
         }
@@ -285,7 +286,8 @@
                 "assignments": [
                     [
                         "id": "assignment-1", "computerName": "laptop", "paneId": "p3", "paneName": "Price table", "taskName": "Search on the shop page",
-                        "goalText": "", "instructionText": "", "sourcePaneName": "", "assignmentStatus": "waiting_for_idle", "failureText": "",
+                        "goalText": "Let a visitor search the shop by name and by price, on the phone too.",
+                        "instructionText": "Start with the search box at the top of the page, then the price range.", "sourcePaneName": "", "assignmentStatus": "waiting_for_idle", "failureText": "",
                     ]
                 ],
             ]

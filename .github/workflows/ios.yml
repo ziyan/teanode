@@ -461,7 +461,7 @@ jobs:
             shoot "$recording_screen-largest-text" light accessibility-extra-extra-extra-large -TeaNodeDemo -TeaNodeTab recordings -TeaNodeScreen "$recording_screen"
           done
           shoot coding-light light large -TeaNodeDemo -TeaNodeTab coding -TeaNodeScreen coding
-          for coding_screen in coding-team coding-all-sessions coding-project coding-project-lead coding-waiting coding-question coding-accounts coding-computers coding-agents coding-prompts coding-assign coding-handoff coding-project-settings coding-project-suggested coding-project-open coding-order; do
+          for coding_screen in coding-team coding-all-sessions coding-project coding-project-lead coding-waiting coding-question coding-accounts coding-computers coding-agents coding-prompts coding-assign coding-handoff coding-project-settings coding-project-suggested coding-project-open coding-order coding-next; do
             shoot "$coding_screen-light" light large -TeaNodeDemo -TeaNodeTab coding -TeaNodeScreen "$coding_screen"
             shoot "$coding_screen-dark" dark large -TeaNodeDemo -TeaNodeTab coding -TeaNodeScreen "$coding_screen"
             shoot "$coding_screen-largest-text" light accessibility-extra-extra-extra-large -TeaNodeDemo -TeaNodeTab coding -TeaNodeScreen "$coding_screen"

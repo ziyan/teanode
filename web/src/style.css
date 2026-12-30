@@ -26728,6 +26728,15 @@ a.feed-file-row:hover {
   font-size: var(--text-label);
 }
 
+.coding-next {
+  margin-top: 4px;
+}
+
+.coding-next-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 /* A second, quieter line in a cell or under a choice. */
 .coding-sub {
   display: block;
