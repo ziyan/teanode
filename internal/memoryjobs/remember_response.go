@@ -1,4 +1,4 @@
-package agent
+package memoryjobs
 
 // RememberAnswer is what the run answers with.
 type RememberAnswer struct {
