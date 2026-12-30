@@ -68,7 +68,7 @@ func (self *graph) ReadPhotoPlace(ctx context.Context, arguments PhotoArguments)
 // when it is switched off, knows nothing there or cannot be asked. A failure
 // is not the caller's to act on, so it goes to the log only.
 func (self *graph) photoAddressText(ctx context.Context, latitudeDegrees, longitudeDegrees float64) string {
-	provider, err := place.ProviderFor(self.config.Current())
+	provider, err := self.newPlaceProvider()
 	if err != nil {
 		log.Debugf("cannot set up the place provider to name a photo's position: %s", err)
 		return ""

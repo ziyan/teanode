@@ -22,7 +22,7 @@ func (self *graph) namePlacesNow(ctx context.Context, madePlaces []*models.Place
 	if len(madePlaces) == 0 {
 		return
 	}
-	provider, err := place.ProviderFor(self.config.Current())
+	provider, err := self.newPlaceProvider()
 	if err != nil {
 		log.Warningf("cannot set up the place provider to name new places: %s", err)
 		return

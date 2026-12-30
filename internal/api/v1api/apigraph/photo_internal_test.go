@@ -61,6 +61,7 @@ func newPhotoWorld(test *testing.T) *photoWorld {
 	configuration.Server.Secret = "photo-test-signing-secret"
 	self := &photoWorld{test: test, database: database, files: files, config: config.NewMemoryStore(configuration)}
 	self.graph = &graph{database: database, storage: files, config: self.config}
+	self.graph.placeProviderFor = testPlaceProviderFor
 	router := mux.NewRouter()
 	if err := self.graph.AddRoutes(router); err != nil {
 		test.Fatal(err)

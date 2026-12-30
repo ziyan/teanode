@@ -147,6 +147,15 @@ type Position struct {
 // user agent names this server, since the public server's policy asks every
 // application to identify itself.
 func NewProvider(places config.Places, userAgent string) (Provider, error) {
+	return newProvider(places, userAgent, sharedLimiter)
+}
+
+// NewProviderForTests keeps fake HTTP providers out of the process-wide limit.
+func NewProviderForTests(places config.Places, userAgent string) (Provider, error) {
+	return newProvider(places, userAgent, &limiter{interval: time.Millisecond})
+}
+
+func newProvider(places config.Places, userAgent string, requests *limiter) (Provider, error) {
 	if places.ProviderKind == "" {
 		return nil, nil
 	}
@@ -158,7 +167,7 @@ func NewProvider(places config.Places, userAgent string) (Provider, error) {
 		baseUrl:   baseUrl,
 		userAgent: userAgent,
 		client:    &http.Client{Timeout: requestTimeout},
-		limiter:   sharedLimiter,
+		limiter:   requests,
 	}
 	switch places.ProviderKind {
 	case config.PlacesProviderNominatim:

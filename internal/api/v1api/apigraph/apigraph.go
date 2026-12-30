@@ -44,7 +44,8 @@ type graph struct {
 
 	// photoAddresses remembers the street a provider named for a position, so
 	// that opening a photo again does not ask it again; see photo_place.go.
-	photoAddresses place.RememberedAddresses
+	photoAddresses   place.RememberedAddresses
+	placeProviderFor func(*config.Configuration) (place.Provider, error)
 
 	database db.Database
 	config   config.Store

@@ -771,11 +771,19 @@ func placeProviderFailure(err error) error {
 	return errorprefix.Errorf("apigraph: the place provider could not be asked just now: %s", place.FailureSentence(err))
 }
 
+func (self *graph) newPlaceProvider() (place.Provider, error) {
+	configuration := self.config.Current()
+	if self.placeProviderFor != nil {
+		return self.placeProviderFor(configuration)
+	}
+	return place.ProviderFor(configuration)
+}
+
 // optionalPlaceProvider is the provider the server's settings name now, nil
 // while the operator has switched it off, or the refusal to say that it is not
 // set up properly.
 func (self *graph) optionalPlaceProvider() (place.Provider, error) {
-	provider, err := place.ProviderFor(self.config.Current())
+	provider, err := self.newPlaceProvider()
 	if err != nil {
 		return nil, fmt.Errorf("%w: the place provider is not set up properly: %s", api.ErrInvalidArguments, errorprefix.ForPerson(err))
 	}
