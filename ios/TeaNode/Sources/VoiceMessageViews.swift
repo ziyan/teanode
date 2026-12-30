@@ -458,11 +458,7 @@ struct VoiceMessageBubble: View {
             isOthers ? AnyShapeStyle(Color(.secondarySystemBackground)) : AnyShapeStyle(Color.accentColor.opacity(0.2)),
             in: .rect(cornerRadius: 20, style: .continuous)
         )
-        .overlay(alignment: isOthers ? .bottomTrailing : .bottomLeading) {
-            ReactionBadges(reactions: line.reactions)
-                .offset(x: isOthers ? 10 : -10, y: 18)
-        }
-        .padding(.bottom, line.reactions.isEmpty ? 0 : 18)
+        .modifier(BubbleReactions(reactions: line.reactions, isOthers: isOthers))
     }
 }
 

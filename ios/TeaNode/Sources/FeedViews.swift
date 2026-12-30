@@ -1398,13 +1398,14 @@ struct FeedCardHeader: View {
 /// which is kept for what can be pressed (DESIGN.md).
 struct FeedResolvedChip: View {
     let resolvedDate: Date?
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         (Text(Image(systemName: "checkmark.circle.fill")) + Text(verbatim: " \(chipText)"))
             .font(.footnote.weight(.semibold))
             .foregroundStyle(.secondary)
-            .lineLimit(1)
-            .fixedSize()
+            .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
+            .fixedSize(horizontal: !dynamicTypeSize.isAccessibilitySize, vertical: true)
     }
 
     private var chipText: String {
