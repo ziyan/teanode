@@ -6,6 +6,12 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.263.8] - 2026-12-30
+
+### Fixed
+
+- Knowledge scans hide credentials in errors and reject continuation cursors containing a credential of eight or more characters. Short account names and numbers no longer block an ordinary page. (#1035)
+
 ## [0.263.7] - 2026-12-30
 
 ### Fixed
