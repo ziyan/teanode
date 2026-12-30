@@ -6,6 +6,12 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.264.2] - 2026-12-30
+
+### Fixed
+
+- A knowledge search that was given up no longer runs on in the database when its cancel was lost. (#1068)
+
 ## [0.264.1] - 2026-12-30
 
 ### Changed
