@@ -317,10 +317,11 @@ type fakeChrome struct {
 	// evaluated is what a script of the model's evaluates to, when set.
 	evaluated any
 
-	mutex      sync.Mutex
-	commands   []chromeCommand
-	socket     *websocket.Conn
-	writeMutex sync.Mutex
+	mutex        sync.Mutex
+	commands     []chromeCommand
+	commandAdded chan struct{}
+	socket       *websocket.Conn
+	writeMutex   sync.Mutex
 }
 
 type chromeCommand struct {
@@ -432,6 +433,10 @@ func (self *fakeChrome) pageOf(test *testing.T) *devtools.Context {
 				self.mutex.Lock()
 				defer self.mutex.Unlock()
 				self.commands = append(self.commands, chromeCommand{method: incoming.Method, parameters: string(incoming.Parameters)})
+				select {
+				case self.commandAdded <- struct{}{}:
+				default:
+				}
 				address = self.address
 				loader, failFrameTree = self.loader, self.failFrameTree
 				if loader == "" {
@@ -490,7 +495,7 @@ func (self *fakeChrome) pageOf(test *testing.T) *devtools.Context {
 
 func (self *world) headlessRun(test *testing.T, address string) (*signInRun, *fakeChrome) {
 	test.Helper()
-	chrome := &fakeChrome{address: address}
+	chrome := &fakeChrome{address: address, commandAdded: make(chan struct{}, 1)}
 	return &signInRun{database: self.database, owner: self.ada, surface: "web", page: chrome.pageOf(test)}, chrome
 }
 
@@ -912,9 +917,13 @@ func TestPasskeySignInSetsUpAVirtualAuthenticatorForTheRelyingParty(test *testin
 	// page's own does.
 	chrome.emit("Page.frameNavigated", `{"frame":{"id":"inner","parentId":"main"}}`)
 	chrome.emit("Page.frameNavigated", `{"frame":{"id":"main"}}`)
-	deadline := time.Now().Add(5 * time.Second)
-	for len(chrome.sent("WebAuthn.removeVirtualAuthenticator")) == 0 && time.Now().Before(deadline) {
-		time.Sleep(10 * time.Millisecond)
+	deadline := time.After(5 * time.Second)
+	for len(chrome.sent("WebAuthn.removeVirtualAuthenticator")) == 0 {
+		select {
+		case <-chrome.commandAdded:
+		case <-deadline:
+			test.Fatal("the virtual authenticator was not removed")
+		}
 	}
 	removed := chrome.sent("WebAuthn.removeVirtualAuthenticator")
 	if len(removed) != 1 || !strings.Contains(removed[0], "authenticator-1") || run.page.HasPasskey() {

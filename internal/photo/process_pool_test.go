@@ -35,8 +35,6 @@ type gateFaceReader struct {
 	// hold is asked about each call by its number and may return a channel the
 	// call waits to see closed.
 	hold func(callNumber int) <-chan struct{}
-	// pause is how long every call takes.
-	pause time.Duration
 	// panicWhen makes a call panic for the pictures it picks out.
 	panicWhen func(picture image.Image) bool
 }
@@ -75,7 +73,6 @@ func (self *gateFaceReader) ReadFaces(ctx context.Context, picture image.Image) 
 			}
 		}
 	}
-	time.Sleep(self.pause)
 	return nil, nil
 }
 
@@ -169,13 +166,39 @@ func TestAPhotoThatTakesLongDoesNotHoldUpThePhotosThatArriveMeanwhile(test *test
 func TestNoMoreThanTwoPhotosAreWorkedOnAtOnce(test *testing.T) {
 	fixture := newFixture(test)
 	reader := newGateFaceReader()
-	reader.pause = 150 * time.Millisecond
+	release := make(chan struct{})
+	var releaseOnce sync.Once
+	defer releaseOnce.Do(func() { close(release) })
+	reader.hold = func(int) <-chan struct{} { return release }
 	fixture.store.SetFaceReader(reader, nil)
 	for index := range 6 {
 		fixture.uploadPicture(fmt.Sprintf("many-%d", index), uint8(20+index*30))
 	}
-	if err := fixture.store.Process(test.Context(), 100); err != nil {
-		test.Fatal(err)
+	finished := make(chan error, 1)
+	go func() { finished <- fixture.store.Process(test.Context(), 100) }()
+	for range 2 {
+		select {
+		case <-reader.entered:
+		case <-time.After(10 * time.Second):
+			test.Fatal("two photos were not worked on together")
+		}
+	}
+	if peak := reader.peakCount(); peak != 2 {
+		test.Fatalf("at most %d photos were worked on at once, want exactly 2", peak)
+	}
+	select {
+	case callNumber := <-reader.entered:
+		test.Fatalf("photo %d started while two were held", callNumber)
+	case <-time.After(150 * time.Millisecond):
+	}
+	releaseOnce.Do(func() { close(release) })
+	select {
+	case err := <-finished:
+		if err != nil {
+			test.Fatal(err)
+		}
+	case <-time.After(10 * time.Second):
+		test.Fatal("the pass did not end")
 	}
 	for index := range 6 {
 		if state := fixture.stateOf(fmt.Sprintf("many-%d", index)); state != models.PhotoProcessingReady {
