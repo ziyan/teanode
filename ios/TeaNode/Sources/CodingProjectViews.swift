@@ -539,12 +539,15 @@ struct CodingSessionLinks: View {
         ForEach(sessions) { session in
             let assignments = (model.team?.assignments ?? []).filter { $0.isOpen && $0.sessionId == session.id }
             CodingTeamSessionLink(session: session, assignments: assignments,
-                onNext: { sheet = .next(assignments.filter { !$0.isFailed }) },
+                onNext: {
+                    let current = (model.team?.assignments ?? []).filter { $0.isOpen && $0.sessionId == session.id && !$0.isFailed }
+                    sheet = .next(current)
+                },
                 onGiveWork: { sheet = .assign(CodingAssignStart(targetSessionId: session.id)) },
                 onHandoff: { sheet = .assign(CodingAssignStart(isHandoff: true, sourceSessionId: session.id)) },
-                onClearGoal: { Task { await clearGoal(session) } },
-                onRetire: { retired = session },
-                onKeepOpen: { Task { await keepOpen(session) } })
+                onClearGoal: { if let current = model.session(id: session.id) { Task { await clearGoal(current) } } },
+                onRetire: { retired = model.session(id: session.id) },
+                onKeepOpen: { if let current = model.session(id: session.id) { Task { await keepOpen(current) } } })
         }
     }
 

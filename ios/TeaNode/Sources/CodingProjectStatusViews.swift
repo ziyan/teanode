@@ -480,12 +480,12 @@ struct CodingProjectCard: View {
             }
             ForEach(activeSessions.prefix(sessionsShown)) { session in
                 CodingTeamSessionLink(session: session, isShort: true,
-                    onOpen: { onOpenSession(session) },
+                    onOpen: { if let current = model.session(id: session.id) { onOpenSession(current) } },
                     onGiveWork: { sheet = .assign(CodingAssignStart(targetSessionId: session.id)) },
                     onHandoff: { sheet = .assign(CodingAssignStart(isHandoff: true, sourceSessionId: session.id)) },
-                    onClearGoal: { Task { await clearGoal(session) } },
-                    onRetire: { retired = session },
-                    onKeepOpen: { Task { await keepOpen(session) } })
+                    onClearGoal: { if let current = model.session(id: session.id) { Task { await clearGoal(current) } } },
+                    onRetire: { retired = model.session(id: session.id) },
+                    onKeepOpen: { if let current = model.session(id: session.id) { Task { await keepOpen(current) } } })
             }
             if otherSessions.count > activeSessions.prefix(sessionsShown).count {
                 Text("\(otherSessions.count - activeSessions.prefix(sessionsShown).count) more sessions, \(max(0, activeSessions.count - sessionsShown)) working")

@@ -139,6 +139,59 @@ struct CodingComputer: Identifiable {
     var workingCount: Int { sessions.filter(\.isWorking).count }
 }
 
+private struct CodingActionsMenuOptions: Equatable {
+    let hasTeam: Bool
+    let canAssign: Bool
+    let hasProjects: Bool
+    let computerNames: [String]
+}
+
+private struct CodingActionsMenuButton: View, Equatable {
+    let options: CodingActionsMenuOptions
+    let onAssign: () -> Void
+    let onNewProject: () -> Void
+    let onOrder: () -> Void
+    let onHooks: () -> Void
+    let onPreview: () -> Void
+    let onReadSessions: (String, String, String) -> Void
+
+    nonisolated static func == (left: CodingActionsMenuButton, right: CodingActionsMenuButton) -> Bool {
+        left.options == right.options
+    }
+
+    var body: some View {
+        Menu {
+            if options.hasTeam {
+                if options.canAssign {
+                    Button("Assign work", systemImage: "person.crop.circle.badge.plus", action: onAssign)
+                }
+                Button("New project", systemImage: "folder.badge.plus", action: onNewProject)
+                if options.hasProjects {
+                    Button("Edit projects", systemImage: "arrow.up.arrow.down", action: onOrder)
+                }
+                Divider()
+            }
+            Button("Set up hooks", systemImage: "link", action: onHooks)
+            Button("What a session sees", systemImage: "text.viewfinder", action: onPreview)
+            Menu {
+                ForEach(options.computerNames, id: \.self) { computer in
+                    Menu {
+                        Button { onReadSessions(computer, "claude-code", "Claude Code") } label: { Text(verbatim: "Claude Code") }
+                        Button { onReadSessions(computer, "codex", "Codex") } label: { Text(verbatim: "Codex") }
+                    } label: {
+                        Text(verbatim: computer)
+                    }
+                }
+            } label: {
+                Label("Read new sessions", systemImage: "arrow.triangle.2.circlepath")
+            }
+            .disabled(options.computerNames.isEmpty)
+        } label: {
+            Label("Coding actions", systemImage: "ellipsis.circle")
+        }
+    }
+}
+
 /// CodingScreen is the Coding section: the person's projects with what waits
 /// on them. Every session is a page under the projects.
 struct CodingScreen: View {
@@ -377,44 +430,21 @@ extension CodingScreen {
     /// What the list does besides opening a session: set up the hooks, see
     /// what a session is shown, and read new sessions now.
     fileprivate var codingMenu: some View {
-        let computerNames = model.list?.computerNames ?? []
-        return Menu {
-            if let team = teamModel.team {
-                if !team.sessions.isEmpty {
-                    Button("Assign work", systemImage: "person.crop.circle.badge.plus") { sheet = .assign(CodingAssignStart()) }
-                }
-                Button("New project", systemImage: "folder.badge.plus") { sheet = .project(nil) }
-                if !team.projects.isEmpty {
-                    Button("Edit projects", systemImage: "arrow.up.arrow.down") { sheet = .order }
-                }
-                Divider()
+        let team = teamModel.team
+        return CodingActionsMenuButton(
+            options: CodingActionsMenuOptions(
+                hasTeam: team != nil, canAssign: team?.sessions.isEmpty == false,
+                hasProjects: team?.projects.isEmpty == false, computerNames: model.list?.computerNames ?? []),
+            onAssign: { sheet = .assign(CodingAssignStart()) },
+            onNewProject: { sheet = .project(nil) },
+            onOrder: { sheet = .order },
+            onHooks: { tool = .hooks },
+            onPreview: { tool = .preview },
+            onReadSessions: { computer, assistant, assistantName in
+                Task { await readNewSessions(computer: computer, assistant: assistant, assistantName: assistantName) }
             }
-            Button("Set up hooks", systemImage: "link") { tool = .hooks }
-            Button("What a session sees", systemImage: "text.viewfinder") { tool = .preview }
-            Menu {
-                ForEach(computerNames, id: \.self) { computer in
-                    Menu {
-                        Button {
-                            Task { await readNewSessions(computer: computer, assistant: "claude-code", assistantName: "Claude Code") }
-                        } label: {
-                            Text(verbatim: "Claude Code")
-                        }
-                        Button {
-                            Task { await readNewSessions(computer: computer, assistant: "codex", assistantName: "Codex") }
-                        } label: {
-                            Text(verbatim: "Codex")
-                        }
-                    } label: {
-                        Text(verbatim: computer)
-                    }
-                }
-            } label: {
-                Label("Read new sessions", systemImage: "arrow.triangle.2.circlepath")
-            }
-            .disabled(computerNames.isEmpty)
-        } label: {
-            Label("Coding actions", systemImage: "ellipsis.circle")
-        }
+        )
+        .equatable()
     }
 
     fileprivate func readNewSessions(computer: String, assistant: String, assistantName: String) async {
@@ -738,6 +768,38 @@ private struct CodingSessionMenuOptions: Equatable {
     let canCloseTab: Bool
 }
 
+private struct CodingPartMenuButton: View, Equatable {
+    let part: CodingPart
+    let onSelect: (CodingPart) -> Void
+
+    nonisolated static func == (left: CodingPartMenuButton, right: CodingPartMenuButton) -> Bool {
+        left.part == right.part
+    }
+
+    var body: some View {
+        Menu {
+            Picker("View", selection: Binding(get: { part }, set: onSelect)) {
+                ForEach(CodingPart.allCases) { option in
+                    Label(option.title, systemImage: option.systemImage).tag(option)
+                }
+            }
+            .pickerStyle(.inline)
+        } label: {
+            Image(systemName: part.systemImage)
+                .font(.body.weight(.medium))
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                .frame(width: 44, height: 44)
+                .glassEffect(.regular.interactive(), in: .circle)
+                .contentShape(.circle)
+        }
+        .menuIndicator(.hidden)
+        .accessibilityLabel(Text("Choose what to show"))
+        .accessibilityValue(Text(verbatim: part.title))
+        .padding(.trailing)
+        .padding(.top, 4)
+    }
+}
+
 /// The session read changes while this menu is open. Redraw its contents only
 /// when an option changes, so an in-flight tap keeps its action.
 private struct CodingSessionMenuButton: View, Equatable {
@@ -960,28 +1022,7 @@ struct CodingSessionView: View {
 
     /// The round glass button that chooses what the session shows.
     private var partMenu: some View {
-        Menu {
-            Picker("View", selection: $part) {
-                ForEach(CodingPart.allCases) { option in
-                    Label(option.title, systemImage: option.systemImage).tag(option)
-                }
-            }
-            .pickerStyle(.inline)
-        } label: {
-            // The circle stays 44 points, so the symbol stops growing at the
-            // largest sizes rather than spilling out of it.
-            Image(systemName: part.systemImage)
-                .font(.body.weight(.medium))
-                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                .frame(width: 44, height: 44)
-                .glassEffect(.regular.interactive(), in: .circle)
-                .contentShape(.circle)
-        }
-        .menuIndicator(.hidden)
-        .accessibilityLabel(Text("Choose what to show"))
-        .accessibilityValue(Text(verbatim: part.title))
-        .padding(.trailing)
-        .padding(.top, 4)
+        CodingPartMenuButton(part: part, onSelect: { part = $0 }).equatable()
     }
 
     private func transcript(_ session: HerdrSession) -> some View {
@@ -1887,6 +1928,43 @@ struct CodingAnswerCard: View {
     }
 }
 
+private struct CodingAttachmentMenuButton: View, Equatable {
+    let isDisabled: Bool
+    let canUseCamera: Bool
+    let hasPasteImages: Bool
+    let onPhotos: () -> Void
+    let onCamera: () -> Void
+    let onFiles: () -> Void
+    let onPaste: () -> Void
+
+    nonisolated static func == (left: CodingAttachmentMenuButton, right: CodingAttachmentMenuButton) -> Bool {
+        left.isDisabled == right.isDisabled && left.canUseCamera == right.canUseCamera && left.hasPasteImages == right.hasPasteImages
+    }
+
+    var body: some View {
+        Menu {
+            Button(action: onPhotos) { Label("Photo library", systemImage: "photo.on.rectangle") }
+            if canUseCamera {
+                Button(action: onCamera) { Label("Camera", systemImage: "camera") }
+            }
+            Button(action: onFiles) { Label("Files", systemImage: "folder") }
+            if hasPasteImages {
+                Button(action: onPaste) { Label("Paste picture", systemImage: "doc.on.clipboard") }
+            }
+        } label: {
+            Image(systemName: "plus")
+                .font(.body.weight(.medium))
+                .foregroundStyle(.secondary)
+                .frame(width: 36, height: 36)
+                .background(Color(.tertiarySystemFill), in: .circle)
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(.rect)
+        }
+        .disabled(isDisabled)
+        .accessibilityLabel("Add files")
+    }
+}
+
 /// CodingComposer is where the person types into a session: one rounded field
 /// with the words on top, adding files at the bottom left and sending at the
 /// bottom right, as the conversation's is. It is off while the session asks,
@@ -1914,6 +1992,7 @@ struct CodingComposer: View {
     @State private var isPickingPhotos = false
     @State private var isTakingPicture = false
     @State private var isPickingFiles = false
+    @State private var hasPasteImages = UIPasteboard.general.hasImages
     @State private var loadingPictureCount = 0
     @FocusState private var isFocused: Bool
 
@@ -1973,48 +2052,21 @@ struct CodingComposer: View {
                         .padding(.horizontal, 16)
                 }
                 HStack(spacing: 4) {
-                    Menu {
-                        Button {
-                            isPickingPhotos = true
-                        } label: {
-                            Label("Photo library", systemImage: "photo.on.rectangle")
-                        }
-                        if UIImagePickerController.isSourceTypeAvailable(.camera) {
-                            Button {
-                                isTakingPicture = true
-                            } label: {
-                                Label("Camera", systemImage: "camera")
-                            }
-                        }
-                        Button {
-                            isPickingFiles = true
-                        } label: {
-                            Label("Files", systemImage: "folder")
-                        }
-                        // A picture copied elsewhere, a screenshot say,
-                        // attached as the dashboard attaches a pasted one.
-                        if UIPasteboard.general.hasImages {
-                            Button {
-                                for image in UIPasteboard.general.images ?? [] {
-                                    if let file = PendingFile(picture: image, index: pendingFiles.count) {
-                                        pendingFiles.append(file)
-                                    }
+                    CodingAttachmentMenuButton(
+                        isDisabled: isDisabled,
+                        canUseCamera: UIImagePickerController.isSourceTypeAvailable(.camera),
+                        hasPasteImages: hasPasteImages,
+                        onPhotos: { isPickingPhotos = true },
+                        onCamera: { isTakingPicture = true },
+                        onFiles: { isPickingFiles = true },
+                        onPaste: {
+                            for image in UIPasteboard.general.images ?? [] {
+                                if let file = PendingFile(picture: image, index: pendingFiles.count) {
+                                    pendingFiles.append(file)
                                 }
-                            } label: {
-                                Label("Paste picture", systemImage: "doc.on.clipboard")
                             }
-                        }
-                    } label: {
-                        Image(systemName: "plus")
-                            .font(.body.weight(.medium))
-                            .foregroundStyle(.secondary)
-                            .frame(width: 36, height: 36)
-                            .background(Color(.tertiarySystemFill), in: .circle)
-                            .frame(minWidth: 44, minHeight: 44)
-                            .contentShape(.rect)
-                    }
-                    .disabled(isDisabled)
-                    .accessibilityLabel("Add files")
+                        })
+                    .equatable()
                     Spacer()
                     if let dictationSampleRate, !isDisabled {
                         DictationButton(dictation: dictation) {
@@ -2081,6 +2133,10 @@ struct CodingComposer: View {
         .onChange(of: isDisabled) { dictation.stop() }
         .onChange(of: scenePhase) { _, phase in
             if phase != .active { dictation.stop() }
+            else { hasPasteImages = UIPasteboard.general.hasImages }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIPasteboard.changedNotification)) { _ in
+            hasPasteImages = UIPasteboard.general.hasImages
         }
         .onDisappear { dictation.stop() }
         .onChange(of: dictation.problemText) { _, text in

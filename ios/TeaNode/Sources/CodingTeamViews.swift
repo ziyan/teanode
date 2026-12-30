@@ -63,6 +63,10 @@ final class CodingTeamModel {
         team?.projects.first { $0.id == id }
     }
 
+    func session(id: String) -> CodingTeamSession? {
+        team?.sessions.first { $0.id == id }
+    }
+
     func keepProjectRead(_ read: CodingProjectRead, for projectId: String) {
         projectReads[projectId] = read
         projectReadAts[projectId] = .now
@@ -387,6 +391,49 @@ struct CodingProgressBar: View {
     }
 }
 
+private struct CodingTeamSessionActionOptions: Equatable {
+    let sessionId: String
+    let hasNext: Bool
+    let canGiveWork: Bool
+    let canHandoff: Bool
+    let canClearGoal: Bool
+    let canRetire: Bool
+}
+
+private struct CodingTeamSessionActionMenu: View, Equatable {
+    let options: CodingTeamSessionActionOptions
+    let showsButton: Bool
+    let onNext: () -> Void
+    let onGiveWork: () -> Void
+    let onHandoff: () -> Void
+    let onClearGoal: () -> Void
+    let onRetire: () -> Void
+
+    nonisolated static func == (left: CodingTeamSessionActionMenu, right: CodingTeamSessionActionMenu) -> Bool {
+        left.options == right.options && left.showsButton == right.showsButton
+    }
+
+    @ViewBuilder var body: some View {
+        if showsButton {
+            Menu { actions } label: {
+                Label("Session actions", systemImage: "ellipsis.circle")
+                    .labelStyle(.iconOnly)
+                    .frame(minWidth: 44, minHeight: 44)
+            }
+        } else {
+            actions
+        }
+    }
+
+    @ViewBuilder private var actions: some View {
+        if options.hasNext { Button("What is next", systemImage: "text.line.first.and.arrowtriangle.forward", action: onNext) }
+        if options.canGiveWork { Button("Give it work", systemImage: "person.crop.circle.badge.plus", action: onGiveWork) }
+        if options.canHandoff { Button("Hand off", systemImage: "arrow.left.arrow.right", action: onHandoff) }
+        if options.canClearGoal { Button("Clear goal", systemImage: "flag.slash", action: onClearGoal) }
+        if options.canRetire { Button("Retire", systemImage: "archivebox", action: onRetire) }
+    }
+}
+
 /// CodingTeamSessionLink is a session in a project: its task, what it said
 /// last or why it needs a look, its changes as links, and where it runs. A
 /// press opens the session itself.
@@ -463,14 +510,10 @@ struct CodingTeamSessionLink: View {
                 Button("Keep it open", action: onKeepOpen).font(.footnote).buttonStyle(.borderless)
             }
             if hasActions {
-                Menu { actions } label: {
-                    Label("Session actions", systemImage: "ellipsis.circle")
-                        .labelStyle(.iconOnly)
-                        .frame(minWidth: 44, minHeight: 44)
-                }
+                actionMenu(showsButton: true).equatable()
             }
         }
-        .contextMenu { actions }
+        .contextMenu { actionMenu(showsButton: false).equatable() }
     }
 
     private var words: some View {
@@ -528,21 +571,25 @@ struct CodingTeamSessionLink: View {
         }
     }
 
-    private var hasActions: Bool {
-        (session.retiringAssignmentId.isEmpty && (onGiveWork != nil || onHandoff != nil || (!session.isLead && onRetire != nil)))
-            || (!session.goalText.isEmpty && onClearGoal != nil) || hasNext
+    private var actionOptions: CodingTeamSessionActionOptions {
+        CodingTeamSessionActionOptions(
+            sessionId: session.id, hasNext: onNext != nil && assignments.contains { !$0.isFailed },
+            canGiveWork: onGiveWork != nil && session.retiringAssignmentId.isEmpty,
+            canHandoff: onHandoff != nil && session.retiringAssignmentId.isEmpty,
+            canClearGoal: onClearGoal != nil && !session.goalText.isEmpty,
+            canRetire: onRetire != nil && !session.isLead && session.retiringAssignmentId.isEmpty)
     }
 
-    private var hasNext: Bool { onNext != nil && assignments.contains { !$0.isFailed } }
+    private var hasActions: Bool {
+        let options = actionOptions
+        return options.hasNext || options.canGiveWork || options.canHandoff || options.canClearGoal || options.canRetire
+    }
 
-    @ViewBuilder private var actions: some View {
-        if let onNext, hasNext { Button("What is next", systemImage: "text.line.first.and.arrowtriangle.forward", action: onNext) }
-        if let onGiveWork, session.retiringAssignmentId.isEmpty { Button("Give it work", systemImage: "person.crop.circle.badge.plus", action: onGiveWork) }
-        if let onHandoff, session.retiringAssignmentId.isEmpty { Button("Hand off", systemImage: "arrow.left.arrow.right", action: onHandoff) }
-        if let onClearGoal, !session.goalText.isEmpty { Button("Clear goal", systemImage: "flag.slash", action: onClearGoal) }
-        if let onRetire, !session.isLead, session.retiringAssignmentId.isEmpty {
-            Button("Retire", systemImage: "archivebox", action: onRetire)
-        }
+    private func actionMenu(showsButton: Bool) -> CodingTeamSessionActionMenu {
+        CodingTeamSessionActionMenu(
+            options: actionOptions, showsButton: showsButton,
+            onNext: { onNext?() }, onGiveWork: { onGiveWork?() }, onHandoff: { onHandoff?() },
+            onClearGoal: { onClearGoal?() }, onRetire: { onRetire?() })
     }
 }
 

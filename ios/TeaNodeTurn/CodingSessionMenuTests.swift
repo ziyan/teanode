@@ -195,6 +195,10 @@ final class CodingSessionMenuTests: XCTestCase {
         XCTAssertTrue(hide.isEnabled)
         // Hold the menu across one read of the working session.
         Thread.sleep(forTimeInterval: 4)
+        let openMenu = XCTAttachment(screenshot: app.screenshot())
+        openMenu.name = "coding-session-menu-after-read"
+        openMenu.lifetime = .keepAlways
+        add(openMenu)
         hide.tap()
         XCTAssertTrue(toolCall.waitForNonExistence(timeout: 10))
 
