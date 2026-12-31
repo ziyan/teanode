@@ -6,6 +6,12 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.264.11] - 2026-12-31
+
+### Fixed
+
+- Coding menus on iPhone no longer lose taps during a live read. (#1051)
+
 ## [0.264.10] - 2026-12-31
 
 ### Changed
