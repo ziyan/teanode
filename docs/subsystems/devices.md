@@ -270,6 +270,13 @@ merely differs proves nothing, since "codex resume" can pick a session from
 anywhere, and a session whose history is not written yet is kept and checked
 again.
 
+For a Claude Code pane the conversation comes from Claude Code itself
+(`herdr_claude_session.go`): it writes down, for each running process, the
+conversation the process is in (`~/.claude/sessions/<pid>.json`). What it says
+of the pane's process replaces what herdr says, since an older hook of herdr's
+does not report that `/clear` began another conversation, and the pane would
+stay with the one before. Without such a record herdr's word stands.
+
 When a question comes or goes, or a watched session finishes, the program
 says so unasked (`type: herdr`), and says it again after every reconnect until
 the server acknowledges it, as background commands' endings are. A question is
