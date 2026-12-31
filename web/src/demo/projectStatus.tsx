@@ -66,6 +66,8 @@ const garden = project('garden', 'Garden', 0.6,
     { stepLabel: 'Gate', stepState: 'waiting_for_person' }, { stepLabel: 'Greenhouse', stepState: 'in_progress' },
     { stepLabel: 'Lights', stepState: 'not_started' },
   ])
+// It did other work before, so new work asks how it starts.
+garden.sessions[1].lastAgentText = 'The frame stands, and the glass is in.'
 const kitchen = project('kitchen', 'Kitchen', null, '', [])
 kitchen.sessions = []
 kitchen.shownQuestions = []
