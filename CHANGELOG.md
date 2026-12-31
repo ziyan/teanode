@@ -6,6 +6,18 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.264.11] - 2026-12-31
+
+### Fixed
+
+- Coding menus on iPhone no longer lose taps during a live read. (#1051)
+
+## [0.264.10] - 2026-12-31
+
+### Changed
+
+- Files deleted on a computer leave memory up to three days later, or at the next sync you ask for. (#1075)
+
 ## [0.264.9] - 2026-12-31
 
 ### Changed

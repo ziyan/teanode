@@ -85,6 +85,18 @@ struct ConversationView: View {
             .modifier(ConversationFollowing(model: model, status: status))
             .modifier(ConversationAlerts(model: model))
             .onDisappear { model.reader.stop() }
+            #if DEBUG
+                .task {
+                    guard DemoServer.isRequested, ProcessInfo.processInfo.arguments.contains("-TeaNodeFastChatRead") else { return }
+                    while !Task.isCancelled {
+                        do {
+                            try await model.load()
+                            DemoServer.recordFastChatRead()
+                        } catch {}
+                        do { try await Task.sleep(for: .milliseconds(600)) } catch { return }
+                    }
+                }
+            #endif
     }
 
     /// The conversation with its bars, title and status.

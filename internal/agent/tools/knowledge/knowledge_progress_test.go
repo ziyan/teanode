@@ -57,6 +57,9 @@ func TestSourceControlsPreserveConcurrentProgress(test *testing.T) {
 				if current.Cursor["after"] != "completed-page" || current.DocumentCount != 7 || !current.More || current.Generation != source.Generation+1 || current.Enabled != (control != "pause") {
 					test.Fatalf("control overwrote progress or failed to advance generation: %+v", current)
 				}
+				if (current.Cursor["exactScanRequested"] == true) != (control == "sync") {
+					test.Fatalf("control requested the wrong scan mode: %v", current.Cursor)
+				}
 			})
 		})
 	}

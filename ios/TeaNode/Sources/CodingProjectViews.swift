@@ -1,15 +1,102 @@
 import SwiftUI
 import TeaNodeKit
 
-/// CodingProjectScreen is one project: what happened since the person last
-/// looked, what waits on them, what is left, a word with its lead, and who
-/// does what.
+private struct CodingProjectPageMenuButton: View {
+    let projectId: String
+    let hasPermissionPrompts: Bool
+    let onAssign: () -> Void
+    let onSettings: () -> Void
+
+    var body: some View {
+        Menu {
+            Button("Assign work", systemImage: "person.crop.circle.badge.plus", action: onAssign)
+            Button("Project settings", systemImage: "gearshape", action: onSettings)
+            if hasPermissionPrompts {
+                NavigationLink("Permission prompts", value: CodingTeamRoute.prompts(projectId))
+            }
+        } label: {
+            Label("Project actions", systemImage: "ellipsis.circle")
+        }
+    }
+}
+
+private struct CodingProjectToolbarSnapshot: Equatable {
+    let title: String
+    let hasPermissionPrompts: Bool
+
+    init(project: CodingTeamProject, read: CodingProjectRead?) {
+        title = project.project.projectName
+        hasPermissionPrompts = (read?.answeredPromptCount ?? 0) > 0
+    }
+}
+
+/// CodingProjectScreen keeps its toolbar apart from the project's live read.
 struct CodingProjectScreen: View {
     let projectId: String
     let model: CodingTeamModel
     @Binding var sheet: CodingTeamSheet?
     @Binding var doneText: String?
     @Binding var problemText: String?
+    @State private var toolbarSnapshot: CodingProjectToolbarSnapshot?
+
+    init(
+        projectId: String, model: CodingTeamModel, sheet: Binding<CodingTeamSheet?>,
+        doneText: Binding<String?>, problemText: Binding<String?>
+    ) {
+        self.projectId = projectId
+        self.model = model
+        _sheet = sheet
+        _doneText = doneText
+        _problemText = problemText
+        let read = model.projectReads[projectId]
+        if let project = model.project(id: projectId) ?? read?.teamProject {
+            _toolbarSnapshot = State(initialValue: CodingProjectToolbarSnapshot(project: project, read: read))
+        }
+    }
+
+    var body: some View {
+        CodingProjectContentView(
+            projectId: projectId, model: model, sheet: $sheet,
+            doneText: $doneText, problemText: $problemText,
+            onToolbarSnapshot: { snapshot in
+                if toolbarSnapshot != snapshot { toolbarSnapshot = snapshot }
+            }
+        )
+        .navigationTitle(Text(verbatim: toolbarSnapshot?.title ?? ""))
+        .toolbar {
+            if let snapshot = toolbarSnapshot {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Open a session", systemImage: "plus") {
+                        if let project = model.project(id: projectId) ?? model.projectReads[projectId]?.teamProject {
+                            sheet = .open(project)
+                        }
+                    }
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    CodingProjectPageMenuButton(
+                        projectId: projectId, hasPermissionPrompts: snapshot.hasPermissionPrompts,
+                        onAssign: { sheet = .assign(CodingAssignStart()) },
+                        onSettings: {
+                            if let project = model.project(id: projectId) ?? model.projectReads[projectId]?.teamProject {
+                                sheet = .project(project.project)
+                            }
+                        }
+                    )
+                }
+            }
+        }
+    }
+}
+
+/// CodingProjectContentView shows what happened since the last look, what
+/// waits, what is left, and who does what.
+private struct CodingProjectContentView: View {
+    let projectId: String
+    let model: CodingTeamModel
+    @Binding var sheet: CodingTeamSheet?
+    @Binding var doneText: String?
+    @Binding var problemText: String?
+    let onToolbarSnapshot: (CodingProjectToolbarSnapshot?) -> Void
     @Environment(AppModel.self) private var app
     @State private var askText = ""
     @State private var isAsking = false
@@ -21,6 +108,24 @@ struct CodingProjectScreen: View {
 
     private var read: CodingProjectRead? { model.projectReads[projectId] }
     private var teamProject: CodingTeamProject? { model.project(id: projectId) ?? read?.teamProject }
+
+    private var toolbarSnapshot: CodingProjectToolbarSnapshot? {
+        guard let teamProject else { return nil }
+        return CodingProjectToolbarSnapshot(project: teamProject, read: read)
+    }
+
+    init(
+        projectId: String, model: CodingTeamModel, sheet: Binding<CodingTeamSheet?>,
+        doneText: Binding<String?>, problemText: Binding<String?>,
+        onToolbarSnapshot: @escaping (CodingProjectToolbarSnapshot?) -> Void
+    ) {
+        self.projectId = projectId
+        self.model = model
+        _sheet = sheet
+        _doneText = doneText
+        _problemText = problemText
+        self.onToolbarSnapshot = onToolbarSnapshot
+    }
 
     var body: some View {
         List {
@@ -65,28 +170,10 @@ struct CodingProjectScreen: View {
                 }
             }
         }
-        .navigationTitle(Text(verbatim: teamProject?.project.projectName ?? ""))
+        .onChange(of: toolbarSnapshot, initial: true) { _, snapshot in onToolbarSnapshot(snapshot) }
         .refreshable {
             await model.load()
             await readProject()
-        }
-        .toolbar {
-            if let teamProject {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Open a session", systemImage: "plus") { sheet = .open(teamProject) }
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Menu {
-                        Button("Assign work", systemImage: "person.crop.circle.badge.plus") { sheet = .assign(CodingAssignStart()) }
-                        Button("Project settings", systemImage: "gearshape") { sheet = .project(teamProject.project) }
-                        if (read?.answeredPromptCount ?? 0) > 0 {
-                            NavigationLink("Permission prompts", value: CodingTeamRoute.prompts(projectId))
-                        }
-                    } label: {
-                        Label("Project actions", systemImage: "ellipsis.circle")
-                    }
-                }
-            }
         }
         .overlay {
             if model.team != nil, teamProject == nil {
@@ -516,12 +603,15 @@ struct CodingSessionLinks: View {
         ForEach(sessions) { session in
             let assignments = (model.team?.assignments ?? []).filter { $0.isOpen && $0.sessionId == session.id }
             CodingTeamSessionLink(session: session, assignments: assignments,
-                onNext: { sheet = .next(assignments.filter { !$0.isFailed }) },
+                onNext: {
+                    let current = (model.team?.assignments ?? []).filter { $0.isOpen && $0.sessionId == session.id && !$0.isFailed }
+                    sheet = .next(current)
+                },
                 onGiveWork: { sheet = .assign(CodingAssignStart(targetSessionId: session.id)) },
                 onHandoff: { sheet = .assign(CodingAssignStart(isHandoff: true, sourceSessionId: session.id)) },
-                onClearGoal: { Task { await clearGoal(session) } },
-                onRetire: { retired = session },
-                onKeepOpen: { Task { await keepOpen(session) } })
+                onClearGoal: { Task { await clearGoal(model.session(id: session.id) ?? session) } },
+                onRetire: { retired = model.session(id: session.id) ?? session },
+                onKeepOpen: { Task { await keepOpen(model.session(id: session.id) ?? session) } })
         }
     }
 

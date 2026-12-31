@@ -23,6 +23,11 @@ struct TeaNodeApp: App {
 
     init() {
         DisplayLanguage.chosen.apply()
+        #if DEBUG
+            if DemoServer.isRequested, ProcessInfo.processInfo.arguments.contains("-TeaNodeFastHerdrRead") {
+                UserDefaults.standard.set(true, forKey: "showCodingToolCalls")
+            }
+        #endif
         // Files that photo downloads left in the temporary folder before the
         // app was last closed.
         Task.detached(priority: .utility) { PhotoTemporaryFiles.sweep() }
