@@ -264,9 +264,17 @@ final class CodingSessionMenuTests: XCTestCase {
     @MainActor
     private func visibleHourCenter(_ hour: XCUIElement, in app: XCUIApplication) -> CGPoint {
         // A sliver can be hittable while the center is behind the navigation bar.
-        scroll(to: hour, in: app)
+        let height = app.frame.height
+        for _ in 0..<4 {
+            let centerY = hour.frame.midY
+            if hour.exists && centerY > height * 0.2 && centerY < height * 0.8 { break }
+            let ends: (from: CGFloat, to: CGFloat) = centerY < height * 0.2 ? (0.35, 0.6) : (0.65, 0.4)
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: ends.from))
+            let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: ends.to))
+            start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.3)
+        }
         let frame = hour.frame
-        XCTAssertTrue(isInReach(hour, in: app), "Hour frame \(frame)")
+        XCTAssertTrue(hour.isHittable && frame.midY > height * 0.2 && frame.midY < height * 0.8, "Hour frame \(frame)")
         return CGPoint(x: frame.midX, y: frame.midY)
     }
 
