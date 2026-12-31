@@ -384,3 +384,127 @@ func TestAVectorIndexForAnotherDistanceIsNotTaken(test *testing.T) {
 		test.Fatalf("a cosine index of width 32 is built beside the other two, and there are %s", cosine)
 	}
 }
+
+func TestMemoryVectorSearchUsesAndRestoresTableSearchSize(test *testing.T) {
+	database, closeDatabase := dbtest.AcquireDatabase(test)
+	defer closeDatabase()
+	if !database.VectorIndexing() {
+		test.Skip("vector extension is not installed")
+	}
+	if db.AgentNodeTable.HNSWSearchSize != 200 || db.AgentFactTable.HNSWSearchSize != 200 ||
+		db.AgentChunkTable.HNSWSearchSize != 0 || db.AgentOverviewSectionTable.HNSWSearchSize != 0 || db.PhotoVectorTable.HNSWSearchSize != 0 {
+		test.Fatal("only page and fact searches should use the larger HNSW search size")
+	}
+	const dimension = 256
+	const groupCount = 4
+	const rowsPerGroup = 128
+	const model = "fixture:memory@256"
+	type candidate struct {
+		nodeID string
+		factID string
+		vector []float32
+	}
+	groups := make([][]candidate, groupCount)
+	queries := make([][]float32, groupCount)
+	var agentID string
+	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
+		agentID = graphAgent(test, transaction).ID
+		for group := 0; group < groupCount; group++ {
+			generator := rand.New(rand.NewSource(int64(group + 1)))
+			base := make([]float32, dimension)
+			for index := range base {
+				base[index] = float32(generator.NormFloat64())
+			}
+			queries[group] = base
+			for member := 0; member < rowsPerGroup; member++ {
+				vector := make([]float32, dimension)
+				for index := range vector {
+					vector[index] = base[index] + 0.1*float32(generator.NormFloat64())
+				}
+				node, err := transaction.PutAgentNode(&models.AgentNode{
+					AgentID: agentID, Path: fmt.Sprintf("topics/%d-%d", group, member), Kind: models.NodeTopic, Name: "Fixture",
+				})
+				if err != nil {
+					test.Fatal(err)
+				}
+				fact, err := transaction.AddAgentFact(&models.AgentFact{AgentID: agentID, NodeID: node.ID, Kind: models.FactPlain, Text: "Invented fact."})
+				if err != nil {
+					test.Fatal(err)
+				}
+				if err := transaction.PutAgentNodeVector(agentID, node.ID, model, vector); err != nil {
+					test.Fatal(err)
+				}
+				if err := transaction.PutAgentFactVector(agentID, fact.ID, model, vector); err != nil {
+					test.Fatal(err)
+				}
+				groups[group] = append(groups[group], candidate{node.ID, fact.ID, vector})
+			}
+		}
+	})
+	for _, table := range []db.VectorTable{db.AgentNodeTable, db.AgentFactTable} {
+		if err := database.EnsureVectorIndex(table, model, dimension); err != nil {
+			test.Fatal(err)
+		}
+		dbtest.Exec(test, database, `ANALYZE `+table.Table)
+	}
+	for group, query := range queries {
+		test.Run(fmt.Sprintf("group-%d", group), func(test *testing.T) {
+			expected := append([]candidate(nil), groups[group]...)
+			sort.Slice(expected, func(left, right int) bool {
+				return db.CosineSimilarity(query, expected[left].vector) > db.CosineSimilarity(query, expected[right].vector)
+			})
+			bestNodes := make(map[string]bool, 20)
+			bestFacts := make(map[string]bool, 20)
+			for _, row := range expected[:20] {
+				bestNodes[row.nodeID] = true
+				bestFacts[row.factID] = true
+			}
+			dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
+				for _, table := range []struct {
+					vectorTable db.VectorTable
+					best        map[string]bool
+				}{
+					{db.AgentNodeTable, bestNodes},
+					{db.AgentFactTable, bestFacts},
+				} {
+					found, err := transaction.Nearest(table.vectorTable, agentID, model, query, 20,
+						db.VectorQuery{Where: []string{"current_setting('hnsw.ef_search') = '200'"}})
+					if err != nil || len(found) != 20 {
+						test.Fatalf("%s search returned %d rows at size 200: %v", table.vectorTable.Table, len(found), err)
+					}
+					// The index is approximate and its build partly random.
+					matchCount := 0
+					for _, row := range found {
+						if table.best[row.ID] {
+							matchCount++
+						}
+					}
+					if matchCount < 18 {
+						test.Fatalf("%s search found %d of the exact top 20", table.vectorTable.Table, matchCount)
+					}
+					withoutOverride := db.AgentNodeTable
+					if table.vectorTable.Table == db.AgentNodeTable.Table {
+						withoutOverride = db.AgentFactTable
+					}
+					withoutOverride.HNSWSearchSize = 0
+					unchanged, err := transaction.Nearest(withoutOverride, agentID, model, query, 1,
+						db.VectorQuery{Where: []string{"current_setting('hnsw.ef_search') <> '200'"}})
+					if err != nil || len(unchanged) != 1 {
+						test.Fatalf("the next search inherited the larger size: %v, %v", unchanged, err)
+					}
+				}
+			})
+		})
+	}
+}
+
+// A connection that has not used a vector yet does not know the setting.
+func TestMemoryVectorSearchOnANewConnection(test *testing.T) {
+	database, closeDatabase := dbtest.AcquireDatabase(test)
+	defer closeDatabase()
+	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
+		if found, err := transaction.Nearest(db.AgentFactTable, "nobody", "fixture:memory@3", []float32{1, 0, 0}, 20, db.VectorQuery{}); err != nil || len(found) != 0 {
+			test.Fatalf("the first search of a connection returned %d rows: %v", len(found), err)
+		}
+	})
+}
