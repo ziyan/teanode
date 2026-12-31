@@ -7,6 +7,7 @@ import (
 	"math"
 	"net/http"
 	"net/http/httptest"
+	"sort"
 	"testing"
 	"time"
 
@@ -89,13 +90,49 @@ func BenchmarkMailMeaningSearch(benchmark *testing.B) {
 	}
 	worker := agent.New(&agent.Settings{Database: database, Registry: registry, Configuration: func() *config.Configuration { return configuration }, Instance: "fixture", Tick: time.Hour})
 	for _, mailbox := range []struct {
-		name string
-		id   string
+		name        string
+		id          string
+		first, last int
+		step        float64
 	}{
-		{"large", largeMailbox.ID}, {"small", smallMailbox.ID},
+		{"large", largeMailbox.ID, 1, 25000, 0.017},
+		{"small", smallMailbox.ID, 25001, 25200, 0.12},
 	} {
 		for question := 0; question < 5; question++ {
 			benchmark.Run(fmt.Sprintf("%s/question-%d", mailbox.name, question), func(benchmark *testing.B) {
+				angle := float64(question) * 0.7
+				queryVector := []float32{float32(math.Cos(angle)), float32(math.Sin(angle)), 0.01}
+				type rankedMessage struct {
+					id    string
+					score float64
+				}
+				var exact []rankedMessage
+				for number := mailbox.first; number <= mailbox.last; number++ {
+					angle := float64(number) * mailbox.step
+					vector := []float32{float32(math.Cos(angle)), float32(math.Sin(angle)), 0.01}
+					exact = append(exact, rankedMessage{fmt.Sprintf("%032d", number), db.CosineSimilarity(queryVector, vector)})
+				}
+				sort.Slice(exact, func(left, right int) bool {
+					if exact[left].score != exact[right].score {
+						return exact[left].score > exact[right].score
+					}
+					return exact[left].id < exact[right].id
+				})
+				top := make(map[string]bool, 20)
+				for _, message := range exact[:20] {
+					top[message.id] = true
+				}
+				found, err := worker.MeaningSearch(context.Background(), nil, mailbox.id, fmt.Sprintf("question-%d", question), 20)
+				if err != nil || len(found) != 20 {
+					benchmark.Fatalf("comparison found %d messages: %v", len(found), err)
+				}
+				agreed := 0
+				for _, id := range found {
+					if top[id] {
+						agreed++
+					}
+				}
+				benchmark.Logf("exact top 20 agreement: %d/20", agreed)
 				benchmark.ReportAllocs()
 				benchmark.ResetTimer()
 				for range benchmark.N {

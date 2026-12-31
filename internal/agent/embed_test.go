@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -46,11 +47,13 @@ func TestEmbeddingsAndSearchByMeaning(t *testing.T) {
 		}
 		return vector
 	}
+	var embeddingRequests atomic.Int64
 	provider := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		if !strings.HasSuffix(request.URL.Path, "/embeddings") {
 			http.Error(writer, "only embeddings here", 404)
 			return
 		}
+		embeddingRequests.Add(1)
 		var body struct {
 			Input []string `json:"input"`
 		}
@@ -119,31 +122,37 @@ func TestEmbeddingsAndSearchByMeaning(t *testing.T) {
 			worker.OnMailboxDelivery(tx, mailbox, nil, mail)
 			ids = append(ids, mail.ID)
 		}
+		if err := tx.PutMailEmbedding(mailbox.ID, ids[0], "another-model", []float32{1, 0, 0}); err != nil {
+			t.Fatalf("PutMailEmbedding: %s", err)
+		}
 		jobs, _ := tx.ListAgentJobs(&db.AgentJobFilter{AgentID: found.ID, Kinds: []models.AgentJobKind{models.AgentJobEmbed}}, nil)
 		if len(jobs) != 2 {
 			t.Fatalf("two embed jobs were expected, got %d", len(jobs))
 		}
 	})
+	withoutVectors, err := worker.MeaningSearch(context.Background(), found, mailbox.ID, "pipe", 5)
+	if err != nil || len(withoutVectors) != 0 || embeddingRequests.Load() != 0 {
+		t.Fatalf("another model's vectors should not pay for a query: %v, %v, %d requests", withoutVectors, err, embeddingRequests.Load())
+	}
+	if usage := dbtest.QueryString(t, database, `SELECT count(*)::text FROM agent_usage WHERE kind = 'search'`); usage != "0" {
+		t.Fatalf("an empty search recorded %s usage rows", usage)
+	}
 	if err := worker.Tick(context.Background()); err != nil {
 		t.Fatalf("Tick: %s", err)
 	}
 	worker.Wait()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
-		vectors, err := tx.ListMailEmbeddings(mailbox.ID, "fake:embedder", 10)
-		if err != nil || len(vectors) != 2 {
-			t.Fatalf("two vectors were expected: %d %v", len(vectors), err)
+		hasVectors, err := tx.HasMailEmbedding(mailbox.ID, "fake:embedder")
+		if err != nil || !hasVectors {
+			t.Fatalf("current model should have vectors: %t %v", hasVectors, err)
 		}
 		missing, _ := tx.ListMailWithoutEmbedding(mailbox.ID, "fake:embedder", 10)
 		if len(missing) != 0 {
 			t.Fatalf("nothing should be missing a vector: %v", missing)
 		}
 	})
-	// A search reads every vector of the mailbox, a page at a time: with
-	// a page of one, the message on the second page is still found.
-	defer agent.SetEmbedPage(agent.SetEmbedPage(1))
-	paged, err := worker.MeaningSearch(context.Background(), found, mailbox.ID, "the invoice from the plumber", 5)
-	if err != nil || len(paged) != 1 || paged[0] != ids[0] {
-		t.Fatalf("a search over pages of one vector missed the plumbing bill: %v %v", paged, err)
+	if count := dbtest.QueryString(t, database, `SELECT count(*)::text FROM mail_embedding WHERE model = 'fake:embedder'`); count != "2" {
+		t.Fatalf("two current-model vectors were expected: %s", count)
 	}
 	// "the invoice from the plumber" never appears in either message.
 	hits, err := worker.MeaningSearch(context.Background(), found, mailbox.ID, "the invoice from the plumber", 5)
@@ -152,5 +161,8 @@ func TestEmbeddingsAndSearchByMeaning(t *testing.T) {
 	}
 	if len(hits) != 1 || hits[0] != ids[0] {
 		t.Fatalf("the plumbing bill should be found and the regatta not: %v (bill %s)", hits, ids[0])
+	}
+	if usage := dbtest.QueryString(t, database, `SELECT COALESCE(SUM("values"[1]), 0)::text || '/' || COALESCE(SUM("values"[5]), 0)::text FROM agent_usage WHERE kind = 'search'`); usage != "7/1" {
+		t.Fatalf("search usage is %s, want 7 tokens and one call", usage)
 	}
 }

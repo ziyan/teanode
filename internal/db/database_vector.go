@@ -41,15 +41,16 @@ type VectorTable struct {
 	// right for a table small enough to read whole.
 	OrderColumn string
 
-	// Candidates is how many rows the server-side path ranks. Ignored
-	// where the database ranks for us.
+	// Candidates is how many rows the server-side path ranks. A negative
+	// value streams every row, as mail search did before indexed ranking.
+	// Ignored where the database ranks for us.
 	Candidates int
 }
 
 // The tables that hold vectors. Each carries its own scope column so a
 // search is one indexed read rather than a join.
 var (
-	MailEmbeddingTable = VectorTable{Table: "mail_embedding", IDColumn: "mail_id", ScopeColumn: "mailbox_id", OrderColumn: "created_at", Candidates: 3000}
+	MailEmbeddingTable = VectorTable{Table: "mail_embedding", IDColumn: "mail_id", ScopeColumn: "mailbox_id", OrderColumn: "created_at", Candidates: -1}
 	AgentMemoryTable   = VectorTable{Table: "agent_memory", IDColumn: "id", ScopeColumn: "agent_id", OrderColumn: "modified_at", Candidates: 1000}
 	AgentNodeTable     = VectorTable{Table: "agent_node_vector", IDColumn: "node_id", ScopeColumn: "agent_id", OrderColumn: "created_at", Candidates: 2000}
 	AgentFactTable     = VectorTable{Table: "agent_fact_vector", IDColumn: "fact_id", ScopeColumn: "agent_id", OrderColumn: "created_at", Candidates: 3000}
@@ -83,8 +84,8 @@ type VectorQuery struct {
 // VectorOperation ranks stored vectors against a query vector.
 type VectorOperation interface {
 	// Nearest is the rows of a table nearest the query, best first, above
-	// the floor. Where the extension is present this is one indexed query;
-	// where it is not, it is a bounded read and cosine in the server.
+	// the floor. Where the extension is present this is one database query;
+	// where it is not, cosine ranking runs in the server.
 	Nearest(table VectorTable, scope, model string, query []float32, limit int, narrow VectorQuery) ([]Scored, error)
 
 	// NoteVectorModel records the width a model writes, the first time one
@@ -95,8 +96,7 @@ type VectorOperation interface {
 }
 
 // VectorIndexing says whether this database ranks vectors itself. False
-// means every search reads a bounded candidate set and ranks in the
-// server, which is right for a personal mailbox and wrong for a corpus.
+// means searches rank in the server, using each table's candidate rule.
 func (self *database) VectorIndexing() bool {
 	self.vectorOnce.Do(func() {
 		var present []int
@@ -286,10 +286,12 @@ func sortScored(scored []Scored) {
 	})
 }
 
-// nearestInServer reads a bounded set and ranks it here. It is what a
-// database without the extension does, and what every deployment did
-// before there was one.
+// nearestInServer ranks the chosen candidates here, streaming every row
+// for tables whose search must stay exact without the extension.
 func (self *transaction) nearestInServer(table VectorTable, scope, model string, query []float32, limit int, narrow VectorQuery) ([]Scored, error) {
+	if VectorNorm(query) == 0 {
+		return nil, nil
+	}
 	where := []string{
 		pq.QuoteIdentifier(table.ScopeColumn) + " = ?",
 		pq.QuoteIdentifier("model") + " = ?",
@@ -300,41 +302,57 @@ func (self *transaction) nearestInServer(table VectorTable, scope, model string,
 	arguments = append(arguments, narrow.Arguments...)
 
 	candidates := table.Candidates
-	if candidates <= 0 {
+	if candidates == 0 {
 		candidates = 2000
 	}
 	order := ""
 	if table.OrderColumn != "" {
 		order = " ORDER BY " + pq.QuoteIdentifier(table.OrderColumn) + " DESC"
 	}
-	statement := fmt.Sprintf(`SELECT %s AS id, %s AS vector FROM %s WHERE %s%s LIMIT ?`,
+	statement := fmt.Sprintf(`SELECT %s AS id, %s AS vector FROM %s WHERE %s%s`,
 		pq.QuoteIdentifier(table.IDColumn), pq.QuoteIdentifier("vector"),
 		pq.QuoteIdentifier(table.Table), strings.Join(where, " AND "), order)
-	arguments = append(arguments, candidates)
-
-	var rows []scannedVector
-	if err := self.tx.Raw(statement, arguments...).Scan(&rows).Error; err != nil {
+	if candidates > 0 {
+		statement += " LIMIT ?"
+		arguments = append(arguments, candidates)
+	}
+	rows, err := self.tx.Raw(statement, arguments...).Rows()
+	if err != nil {
 		return nil, fmt.Errorf("db: reading %s to rank by meaning: %w", table.Table, err)
 	}
-	queryNorm := VectorNorm(query)
-	if queryNorm == 0 {
-		return nil, nil
-	}
-	scored := make([]Scored, 0, len(rows))
-	for _, row := range rows {
+	defer func() { _ = rows.Close() }()
+	scored := make([]Scored, 0, limit)
+	for rows.Next() {
+		var row scannedVector
+		if err := rows.Scan(&row.ID, &row.Vector); err != nil {
+			return nil, fmt.Errorf("db: reading %s vector: %w", table.Table, err)
+		}
 		vector := []float32(row.Vector)
 		if len(vector) != len(query) {
 			continue
 		}
 		score := CosineSimilarity(query, vector)
 		if score >= narrow.Floor {
-			scored = append(scored, Scored{ID: row.ID, Score: score})
+			candidate := Scored{ID: row.ID, Score: score}
+			if len(scored) < limit {
+				scored = append(scored, candidate)
+				continue
+			}
+			worst := 0
+			for index := 1; index < len(scored); index++ {
+				if scored[index].Score < scored[worst].Score || scored[index].Score == scored[worst].Score && scored[index].ID > scored[worst].ID {
+					worst = index
+				}
+			}
+			if candidate.Score > scored[worst].Score || candidate.Score == scored[worst].Score && candidate.ID < scored[worst].ID {
+				scored[worst] = candidate
+			}
 		}
 	}
-	sortScored(scored)
-	if len(scored) > limit {
-		scored = scored[:limit]
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("db: reading %s vectors: %w", table.Table, err)
 	}
+	sortScored(scored)
 	return scored, nil
 }
 
