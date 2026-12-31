@@ -6,6 +6,12 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.264.19] - 2026-12-31
+
+### Fixed
+
+- iPhone: a chat no longer jumps while it is scrolled, above all right after it was opened, and one with many videos always opens at its newest message. (#1082)
+
 ## [0.264.18] - 2026-12-31
 
 ### Fixed
