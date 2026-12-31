@@ -6,6 +6,12 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.264.16] - 2026-12-31
+
+### Changed
+
+- Nightly memory revision revisits facts only when its rules change, so a deploy no longer rereads the same pages. (#1077)
+
 ## [0.264.15] - 2026-12-31
 
 ### Changed
