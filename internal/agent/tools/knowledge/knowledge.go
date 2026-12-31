@@ -24,6 +24,7 @@ import (
 	"github.com/ziyan/teanode/internal/agent/tools"
 	"github.com/ziyan/teanode/internal/computer"
 	"github.com/ziyan/teanode/internal/db"
+	"github.com/ziyan/teanode/internal/ingest"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/sources"
 	"github.com/ziyan/teanode/internal/util/errorprefix"
@@ -893,6 +894,7 @@ func syncAction(ctx context.Context, run tools.Run, arguments *knowledgeArgument
 		now := time.Now()
 		source.NextRunAt = &now
 		source.Enabled = true
+		ingest.RequestExactScan(source)
 		_, err = tx.PutAgentSource(source)
 		return err
 	}); err != nil {

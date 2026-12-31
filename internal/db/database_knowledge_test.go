@@ -76,7 +76,7 @@ func TestADocumentIsSeenWhenItIsFiledAndWhenItIsNamed(test *testing.T) {
 		later := time.Now().Add(time.Hour).Truncate(time.Microsecond)
 		if err := tx.MarkAgentDocumentsSeen(source.ID, []string{
 			"posts/dev/general.jsonl#1", "posts/dev/general.jsonl#nothing-here",
-		}, later); err != nil {
+		}, later, true); err != nil {
 			test.Fatalf("MarkAgentDocumentsSeen: %s", err)
 		}
 		found, err := tx.GetAgentDocumentByExternal(source.ID, "posts/dev/general.jsonl#1")
@@ -89,7 +89,7 @@ func TestADocumentIsSeenWhenItIsFiledAndWhenItIsNamed(test *testing.T) {
 
 		// Nothing to say, and nothing said: an empty page of a scan is
 		// not an error and is not a reason to write to every row.
-		if err := tx.MarkAgentDocumentsSeen(source.ID, nil, later); err != nil {
+		if err := tx.MarkAgentDocumentsSeen(source.ID, nil, later, true); err != nil {
 			test.Fatalf("MarkAgentDocumentsSeen with no names: %s", err)
 		}
 	})
@@ -204,10 +204,10 @@ func TestAPassRemovesTheDocumentsItHasNotSeen(test *testing.T) {
 
 		// The pass begins after both were filed, and names one of them.
 		startedPass := time.Now().Add(time.Minute)
-		if err := tx.MarkAgentDocumentsSeen(source.ID, []string{kept.ExternalID}, startedPass.Add(time.Minute)); err != nil {
+		if err := tx.MarkAgentDocumentsSeen(source.ID, []string{kept.ExternalID}, startedPass.Add(time.Minute), true); err != nil {
 			test.Fatalf("MarkAgentDocumentsSeen: %s", err)
 		}
-		removed, err := tx.DeleteAgentDocumentsUnseen(source.ID, startedPass, false)
+		removed, err := tx.DeleteAgentDocumentsUnseen(source.ID, startedPass, false, true)
 		if err != nil {
 			test.Fatalf("DeleteAgentDocumentsUnseen: %s", err)
 		}
@@ -242,7 +242,7 @@ func TestAPassRemovesTheDocumentsItHasNotSeen(test *testing.T) {
 		}
 
 		// A second sweep of the same pass finds nothing left to do.
-		again, err := tx.DeleteAgentDocumentsUnseen(source.ID, startedPass, false)
+		again, err := tx.DeleteAgentDocumentsUnseen(source.ID, startedPass, false, true)
 		if err != nil || again != 0 {
 			test.Fatalf("the sweep took something the second time: %d %s", again, err)
 		}
@@ -262,14 +262,14 @@ func TestAnUnseenSweepTakesNothingFiledAfterItBegan(test *testing.T) {
 		knowledgeDocument(test, tx, source, "posts/dev/general.jsonl#1")
 		knowledgeDocument(test, tx, source, "posts/dev/general.jsonl#2")
 
-		removed, err := tx.DeleteAgentDocumentsUnseen(source.ID, time.Now().Add(-time.Hour), false)
+		removed, err := tx.DeleteAgentDocumentsUnseen(source.ID, time.Now().Add(-time.Hour), false, true)
 		if err != nil {
 			test.Fatalf("DeleteAgentDocumentsUnseen: %s", err)
 		}
 		if removed != 0 {
 			test.Fatalf("a pass that began an hour ago took %d document(s) filed since", removed)
 		}
-		if removed, err := tx.DeleteAgentDocumentsUnseen(source.ID, time.Time{}, false); err != nil || removed != 0 {
+		if removed, err := tx.DeleteAgentDocumentsUnseen(source.ID, time.Time{}, false, true); err != nil || removed != 0 {
 			test.Fatalf("a sweep with no time took %d document(s): %s", removed, err)
 		}
 
@@ -878,7 +878,7 @@ func TestAKeptDocumentIsMarkedGoneOnlyWhenItsContainerChanges(test *testing.T) {
 	}
 
 	dbtest.RunTransactionOn(test, database, func(tx db.Transaction) {
-		removed, err := tx.DeleteAgentDocumentsUnseen(source.ID, time.Now().Add(time.Minute), false)
+		removed, err := tx.DeleteAgentDocumentsUnseen(source.ID, time.Now().Add(time.Minute), false, true)
 		if err != nil || removed != 2 {
 			test.Fatalf("the sweep should take the two whose containers are listed, took %d: %v", removed, err)
 		}
