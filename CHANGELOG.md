@@ -6,6 +6,12 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.264.15] - 2026-12-31
+
+### Changed
+
+- Claude Code and Codex sessions are shown each fact TeaNode remembers once until their conversation is compacted, and none on the lines TeaNode types by itself, so long sessions carry much less repeated text. (#1080)
+
 ## [0.264.14] - 2026-12-31
 
 ### Fixed
