@@ -1765,14 +1765,9 @@ func (self *graph) ReadAgentDocument(ctx context.Context, arguments ReadAgentDoc
 // agentSourceNamed is a source by its identifier or by its name, which is
 // what the command line's --source takes.
 func (self *graph) agentSourceNamed(tx db.Transaction, agentId, wanted string) (*models.AgentKnowledgeSource, error) {
-	source, err := tx.GetAgentSource(agentId, wanted)
+	source, err := tx.GetAgentSourceByIDOrName(agentId, wanted)
 	if err != nil {
 		return nil, err
-	}
-	if source == nil {
-		if source, err = tx.GetAgentSourceByName(agentId, wanted); err != nil {
-			return nil, err
-		}
 	}
 	if source == nil {
 		return nil, api.ErrNotFound

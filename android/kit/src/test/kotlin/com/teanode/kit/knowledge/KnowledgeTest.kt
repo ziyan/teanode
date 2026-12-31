@@ -1,12 +1,49 @@
 package com.teanode.kit.knowledge
 
+import com.teanode.kit.Account
+import com.teanode.kit.Connection
+import com.teanode.kit.FakeServer
+import com.teanode.kit.ServerAddress
+import com.teanode.kit.TeaNodeError
 import com.teanode.kit.TeaNodeJson
+import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Assertions.fail
 import org.junit.jupiter.api.Test
 
 class KnowledgeTest {
+    private fun connection(server: FakeServer): Connection = Connection(
+        Account(ServerAddress.parse("assistant.example.com"), "test-client", "tnt_test", "", Long.MAX_VALUE / 4, "test-owner"), server,
+    )
+
+    @Test
+    fun documentSearchReadsPartialAndRetriesWithoutTheFieldOnOlderServers() = runBlocking {
+        val current = FakeServer { _ -> 200 to """{"data":{"SearchAgentDocuments":{"passages":[],"definitions":[],"directories":[],"meaningful":false,"moreCount":0,"isMoreCountLowerBound":false,"isSearchPartial":true,"nextOffset":0}}}""" }
+        assertTrue(connection(current).searchDocuments("seed tray", null, null).isSearchPartial)
+        assertEquals(1, current.sent.size)
+
+        val older = FakeServer { request ->
+            if (request.body!!.toString(Charsets.UTF_8).contains("isSearchPartial")) {
+                200 to """{"errors":[{"message":"Cannot query field \"isSearchPartial\" on type \"AgentDocumentSearch\"."}]}"""
+            } else {
+                200 to """{"data":{"SearchAgentDocuments":{"passages":[],"definitions":[],"directories":[],"meaningful":false,"moreCount":0,"isMoreCountLowerBound":false,"nextOffset":0}}}"""
+            }
+        }
+        assertFalse(connection(older).searchDocuments("seed tray", null, null).isSearchPartial)
+        assertEquals(2, older.sent.size)
+
+        val refused = FakeServer { _ -> 200 to """{"errors":[{"message":"api: not found"}]}""" }
+        try {
+            connection(refused).searchDocuments("seed tray", null, null)
+            fail("the refusal was ignored")
+        } catch (error: TeaNodeError.Refused) {
+            assertEquals("api: not found", error.reason)
+            assertEquals(1, refused.sent.size)
+        }
+    }
+
     private fun row(path: String, kind: String = "topic", pinned: Boolean = false, children: Int = 0): KnowledgeRow = TeaNodeJson.decodeFromString(
         KnowledgeRow.serializer(),
         """{"node":{"id":"$path","path":"$path","kind":"$kind","name":"","summary":"About $path","pinned":$pinned},"hint":"","children":$children}""",

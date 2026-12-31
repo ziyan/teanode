@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 
 import { graphql } from '../api'
 import { useTranslation, type Key, type Translation } from '../i18n/i18n'
+import type { ProjectActivity } from './projectActivity'
 import { Loading, Tag } from './common'
 import { ConfirmDialog, FormDialog } from './dialog'
 import {
@@ -238,7 +239,7 @@ export interface CodingProjectRead {
   isWorkTruncated: boolean
   metGoalSessionNames: string[]
   answeredPromptCount: number
-  activity?: { activityStartsAt: string; activityStepMinutes: number; workingSessionCounts: (number | null)[]; mergedAts: string[] } | null
+  activity?: ProjectActivity
 }
 
 export interface CodingPrompt {
@@ -286,7 +287,7 @@ export const CODING_TEAM_DOCUMENTS = {
     GetCodingProject(project: $project, since: $since, isKeptWorkEnough: $isKeptWorkEnough) {
     teamProject { ${TEAM_PROJECT_FIELDS} } sinceAt workItems { teamWorkState itemLabel itemTitle itemUrl isChange isDraft hasConflict
       changeChecksState updatedAt mergedAt sessionName computerName paneId } workFailures isWorkTruncated metGoalSessionNames answeredPromptCount
-      activity { activityStartsAt activityStepMinutes workingSessionCounts mergedAts } } }`,
+      activity { activityStartsAt activityStepMinutes workingSessionCounts mergedAts mergedItems { itemLabel itemTitle itemUrl mergedAt } } } }`,
   ListCodingPrompts: `query ($project: String!, $limit: Int, $offset: Int) {
     ListCodingPrompts(project: $project, limit: $limit, offset: $offset) { totalCount
       prompts { computerName paneName promptText answeredWith createdAt } } }`,
@@ -321,8 +322,14 @@ export async function runOnTeam<Answer>(
   operation: keyof typeof CODING_TEAM_DOCUMENTS,
   variables: Record<string, unknown> = {},
 ): Promise<Answer> {
-  const answer = await graphql<Record<string, Answer>>(CODING_TEAM_DOCUMENTS[operation], variables)
-  return answer[operation]
+  const document = CODING_TEAM_DOCUMENTS[operation]
+  const read = async (query: string) => (await graphql<Record<string, Answer>>(query, variables))[operation]
+  try {
+    return await read(document)
+  } catch (error) {
+    if (operation !== 'GetCodingProject' || !(error instanceof Error) || !error.message.includes('mergedItems')) throw error
+    return read(document.replace(/mergedItems \{[^}]+\}/, ''))
+  }
 }
 
 // The Coding page is read again this often while it is in view.

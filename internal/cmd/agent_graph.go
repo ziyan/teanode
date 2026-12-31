@@ -1563,6 +1563,9 @@ func runKnowledgeSearch(ctx context.Context, command *cli.Command) error {
 		_, _ = fmt.Fprintf(command.Writer, "… %s; search again with --offset %d\n",
 			countMore(found.MoreCount, found.IsMoreCountLowerBound, "passages"), found.NextOffset)
 	}
+	if found.IsSearchPartial {
+		_, _ = fmt.Fprintln(command.Writer, "This search looked at part of the matching passages. Narrow it to one source or use more specific words.")
+	}
 	return nil
 }
 

@@ -130,6 +130,9 @@ func (self *transaction) putChatSource(chatId, agentId string, isEnabled bool) (
 		source.NextRunAt = &now
 		source.LastError = ""
 	}
+	if source.ID == "" {
+		return self.PutGeneratedAgentSource(source)
+	}
 	return self.PutAgentSource(source)
 }
 

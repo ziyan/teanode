@@ -111,13 +111,14 @@ val knowledgeDemoAnswerers: List<DemoAnswerer> = listOf(
         """{"pages":[{"path":"people/sam-example","facts":[{"number":2,"text":"Prefers tea in the afternoon and coffee only before ten."},{"number":3,"text":"Decided to repaint the kitchen in the spring."}]},
             {"path":"projects/garden-planner","facts":[{"number":1,"text":"The beds by the shed get the afternoon sun."}]}]}"""
     },
-    graphQLField("SearchAgentDocuments") {
+    graphQLField("SearchAgentDocuments") { variables ->
+        val isSearchPartial = (variables["query"] as? JsonPrimitive)?.content == "seed tray"
         """{"passages":[{"documentId":"doc-1","externalId":"notes/garden.md","title":"Garden notes","author":"Alex","source":"Notes","happenedAt":null,"number":1,"text":"The beds by the shed get the afternoon sun; the north bed stays shaded until June."},
                         {"documentId":"doc-1","externalId":"notes/garden.md","title":"Garden notes","author":"Alex","source":"Notes","happenedAt":null,"number":2,"text":"Order the seed potatoes in February."},
                         {"documentId":"doc-2","externalId":"mail/42","title":"Seed order","author":"Sam","source":"Mail","happenedAt":null,"number":1,"text":"Your order of seed potatoes has shipped."}],
           "definitions":[{"symbol":"plantBeds","kind":"function","documentId":"doc-3","title":"planner.py"}],
           "directories":[{"directory":"notes/","sourceId":"source-notes","source":"Notes","passageCount":9}],
-          "meaningful":false,"moreCount":3,"isMoreCountLowerBound":false,"nextOffset":20}"""
+          "meaningful":false,"moreCount":3,"isMoreCountLowerBound":false,"isSearchPartial":$isSearchPartial,"nextOffset":20}"""
     },
     graphQLField("ReadAgentDocument") {
         """{"documentId":"doc-1","title":"Garden notes","author":"Alex","source":"Notes","happenedAt":null,"text":"The beds by the shed get the afternoon sun; the north bed stays shaded until June.\n\nOrder the seed potatoes in February, and the lettuce in March.","total":4200,"next":140}"""

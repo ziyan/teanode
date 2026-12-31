@@ -68,8 +68,17 @@ type ProjectActivity struct {
 	ActivityStepMinutes int       `json:"activityStepMinutes"`
 	// WorkingSessionCounts are the average of each step, nil where nobody
 	// looked.
-	WorkingSessionCounts []*float64  `json:"workingSessionCounts"`
-	MergedAts            []time.Time `json:"mergedAts"`
+	WorkingSessionCounts []*float64           `json:"workingSessionCounts"`
+	MergedAts            []time.Time          `json:"mergedAts"`
+	MergedItems          []*ProjectMergedItem `json:"mergedItems,omitempty"`
+}
+
+// ProjectMergedItem identifies one change on the graph, even before the last visit.
+type ProjectMergedItem struct {
+	ItemLabel string    `json:"itemLabel"`
+	ItemTitle string    `json:"itemTitle"`
+	ItemURL   string    `json:"itemUrl"`
+	MergedAt  time.Time `json:"mergedAt"`
 }
 
 // CodingProjectReport is what a lead says of its project; what is nil stays as
@@ -448,11 +457,18 @@ func (self *Team) computerSamplesOf(key string) []*ComputerSample {
 
 // activityOf draws samples as the day until a moment.
 func activityOf(samples []*models.CodingProjectSample, workItems []*TeamWorkItem, now time.Time) *ProjectActivity {
-	stepCount := int(changeSinceMost / activityStep)
-	activity := &ProjectActivity{ActivityStartsAt: now.Add(-changeSinceMost), ActivityStepMinutes: int(activityStep / time.Minute), WorkingSessionCounts: make([]*float64, stepCount), MergedAts: []time.Time{}}
+	since := now.Add(-changeSinceMost)
+	// The first and last half hours can both be partial.
+	start := since.Truncate(activityStep)
+	stepCount := int(now.Sub(start)/activityStep) + 1
+	activity := &ProjectActivity{
+		ActivityStartsAt: start, ActivityStepMinutes: int(activityStep / time.Minute),
+		WorkingSessionCounts: make([]*float64, stepCount),
+		MergedAts:            []time.Time{}, MergedItems: []*ProjectMergedItem{},
+	}
 	totals, sampleCounts := make([]int, stepCount), make([]int, stepCount)
 	for _, sample := range samples {
-		if step := int(sample.SampledAt.Sub(activity.ActivityStartsAt) / activityStep); !sample.SampledAt.Before(activity.ActivityStartsAt) && step < stepCount {
+		if step := int(sample.SampledAt.Sub(activity.ActivityStartsAt) / activityStep); !sample.SampledAt.Before(since) && !sample.SampledAt.After(now) {
 			totals[step] += sample.WorkingSessionCount
 			sampleCounts[step]++
 		}
@@ -464,11 +480,17 @@ func activityOf(samples []*models.CodingProjectSample, workItems []*TeamWorkItem
 		}
 	}
 	for _, item := range workItems {
-		if item.MergedAt != nil && item.MergedAt.After(activity.ActivityStartsAt) {
+		if item.MergedAt != nil && item.MergedAt.After(since) && !item.MergedAt.After(now) {
+			activity.MergedItems = append(activity.MergedItems, &ProjectMergedItem{
+				ItemLabel: item.ItemLabel, ItemTitle: item.ItemTitle, ItemURL: item.ItemURL, MergedAt: *item.MergedAt,
+			})
 			activity.MergedAts = append(activity.MergedAts, *item.MergedAt)
 		}
 	}
 	slices.SortFunc(activity.MergedAts, time.Time.Compare)
+	slices.SortStableFunc(activity.MergedItems, func(left, right *ProjectMergedItem) int {
+		return right.MergedAt.Compare(left.MergedAt)
+	})
 	return activity
 }
 

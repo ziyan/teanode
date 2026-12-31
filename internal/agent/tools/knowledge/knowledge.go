@@ -51,7 +51,7 @@ func init() {
 				Parameters: tools.Object(map[string]any{
 					"action":    tools.EnumProperty("what to do", "search", "read", "sources", "types", "add", "sync", "pause", "resume", "remove", "shape"),
 					"query":     tools.StringProperty("for search: words, a name, or an identifier out of a log"),
-					"source":    tools.StringProperty("for search: narrow to one source by name. For sync, pause, resume and remove: which one"),
+					"source":    tools.StringProperty("for search, sync, pause, resume and remove: a source name or identifier"),
 					"id":        tools.StringProperty("for read: the document"),
 					"from":      tools.IntegerProperty("for read: where in the document to start, 0 by default"),
 					"limit":     tools.IntegerProperty("for search: how many passages, 12 by default"),
@@ -204,7 +204,7 @@ func searchAction(ctx context.Context, run tools.Run, arguments *knowledgeArgume
 	if named := strings.TrimSpace(arguments.Source); named != "" {
 		var source *models.AgentKnowledgeSource
 		if err := run.Database().TransactionContext(ctx, func(tx db.Transaction) (err error) {
-			source, err = tx.GetAgentSourceByName(agentId, named)
+			source, err = tx.GetAgentSourceByIDOrName(agentId, named)
 			return err
 		}); err != nil {
 			return nil, err
@@ -287,6 +287,9 @@ func searchAction(ctx context.Context, run tools.Run, arguments *knowledgeArgume
 	}
 	if more != "" {
 		builder.WriteString(more + "\n")
+	}
+	if found.IsSearchPartial {
+		builder.WriteString("(this search looked at part of the matching passages; narrow it to one source or use more specific words)\n")
 	}
 	documentIds := make([]string, 0, shown)
 	for _, passage := range found.Passages[:shown] {
@@ -678,14 +681,33 @@ func grantedMailbox(ctx context.Context, run tools.Run, nameOrId string) (string
 		return "", err
 	}
 	names := make([]string, 0, len(mailboxes))
+	var granted []*models.Mailbox
 	for _, mailbox := range mailboxes {
 		if mailbox.Agent == nil || !mailbox.Agent.Granted {
 			continue
 		}
 		names = append(names, mailbox.Name)
-		if mailbox.ID == nameOrId || strings.EqualFold(mailbox.Name, nameOrId) {
+		granted = append(granted, mailbox)
+		if mailbox.ID == nameOrId {
 			return mailbox.ID, nil
 		}
+	}
+	var exact, folded []*models.Mailbox
+	for _, mailbox := range granted {
+		if mailbox.Name == nameOrId {
+			exact = append(exact, mailbox)
+		} else if strings.EqualFold(mailbox.Name, nameOrId) {
+			folded = append(folded, mailbox)
+		}
+	}
+	if len(exact) == 1 {
+		return exact[0].ID, nil
+	}
+	if len(exact) == 0 && len(folded) == 1 {
+		return folded[0].ID, nil
+	}
+	if len(exact) > 1 || len(folded) > 1 {
+		return "", errorprefix.Errorf("knowledge: %q matches several granted mailboxes; use a mailbox identifier", nameOrId)
 	}
 	if len(names) == 0 {
 		return "", errorprefix.Errorf("knowledge: the person has not given you any mailbox, so there is no sent mail to read; nothing was added")
@@ -955,7 +977,7 @@ func sourceNamed(ctx context.Context, run tools.Run, name string) (*models.Agent
 	}
 	var source *models.AgentKnowledgeSource
 	if err := run.Database().TransactionContext(ctx, func(tx db.Transaction) (err error) {
-		source, err = tx.GetAgentSourceByName(run.Agent().ID, name)
+		source, err = tx.GetAgentSourceByIDOrName(run.Agent().ID, name)
 		return err
 	}); err != nil {
 		return nil, err

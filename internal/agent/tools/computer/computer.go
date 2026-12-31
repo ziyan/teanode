@@ -214,10 +214,8 @@ func ForReach(run tools.Run, name string) (tools.Computer, error) {
 	}
 	name = strings.TrimSpace(name)
 	attached := computing.AttachedComputers()
-	for _, computer := range attached {
-		if strings.EqualFold(computer.Name(), name) {
-			return computer, nil
-		}
+	if computer, err := attachedComputerNamed(attached, name); computer != nil || err != nil {
+		return computer, err
 	}
 	if len(attached) == 0 {
 		return nil, errorprefix.Errorf("computer: it goes through the computer %q, and no computer is attached", name)
@@ -254,12 +252,31 @@ func Of(run tools.Run, name string) (tools.Computer, error) {
 		}
 		return nil, errorprefix.Errorf("computer: several computers are attached (%s); say which in computer", names(attached))
 	}
-	for _, computer := range attached {
-		if strings.EqualFold(computer.Name(), name) {
-			return computer, nil
-		}
+	if computer, err := attachedComputerNamed(attached, name); computer != nil || err != nil {
+		return computer, err
 	}
 	return nil, errorprefix.Errorf("computer: no computer called %q is attached; there are %s", name, names(attached))
+}
+
+func attachedComputerNamed(attached []tools.Computer, name string) (tools.Computer, error) {
+	var exact, folded []tools.Computer
+	for _, computer := range attached {
+		if computer.Name() == name {
+			exact = append(exact, computer)
+		} else if strings.EqualFold(computer.Name(), name) {
+			folded = append(folded, computer)
+		}
+	}
+	if len(exact) == 1 {
+		return exact[0], nil
+	}
+	if len(exact) == 0 && len(folded) == 1 {
+		return folded[0], nil
+	}
+	if len(exact) > 1 || len(folded) > 1 {
+		return nil, errorprefix.Errorf("computer: %q matches several attached computers; use their exact names", name)
+	}
+	return nil, nil
 }
 
 func names(computers []tools.Computer) string {

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
@@ -29,7 +30,7 @@ func TestSearchesSendTheirOffsetAndReadWhereTheNextPageStarts(test *testing.T) {
 			return
 		}
 		_, _ = response.Write([]byte(`{"data":{"SearchAgentDocuments":{"passages":[],"definitions":[],"meaningful":true,` +
-			`"moreCount":12,"isMoreCountLowerBound":true,"nextOffset":24}}}`))
+			`"moreCount":12,"isMoreCountLowerBound":true,"isSearchPartial":true,"nextOffset":24}}}`))
 	}))
 	defer server.Close()
 	connection, err := New(Options{URL: server.URL, Token: "fixture-token"})
@@ -55,7 +56,35 @@ func TestSearchesSendTheirOffsetAndReadWhereTheNextPageStarts(test *testing.T) {
 	if sent := <-variables; sent["offset"] != float64(12) {
 		test.Errorf("the knowledge search sends its offset: %v", sent)
 	}
-	if documentsFound.NextOffset != 24 || documentsFound.MoreCount != 12 || !documentsFound.IsMoreCountLowerBound {
+	if documentsFound.NextOffset != 24 || documentsFound.MoreCount != 12 || !documentsFound.IsMoreCountLowerBound || !documentsFound.IsSearchPartial {
 		test.Errorf("the knowledge search reads back what is left: %+v", documentsFound)
+	}
+}
+
+func TestDocumentSearchRetriesWithoutThePartialFieldOnAnOlderServer(test *testing.T) {
+	requests := 0
+	server := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
+		requests++
+		var document struct {
+			Query string `json:"query"`
+		}
+		if err := json.NewDecoder(request.Body).Decode(&document); err != nil {
+			test.Fatal(err)
+		}
+		response.Header().Set("Content-Type", "application/json")
+		if strings.Contains(document.Query, "isSearchPartial") {
+			_, _ = response.Write([]byte(`{"errors":[{"message":"Cannot query field \"isSearchPartial\" on type \"AgentDocumentSearch\"."}]}`))
+			return
+		}
+		_, _ = response.Write([]byte(`{"data":{"SearchAgentDocuments":{"passages":[],"definitions":[],"meaningful":true,"nextOffset":0}}}`))
+	}))
+	defer server.Close()
+	connection, err := New(Options{URL: server.URL})
+	if err != nil {
+		test.Fatal(err)
+	}
+	found, err := SearchAgentDocuments(test.Context(), connection, &AgentDocumentQuery{Words: "invented"})
+	if err != nil || found == nil || found.IsSearchPartial || requests != 2 {
+		test.Fatalf("the older server answered %+v after %d requests, error %v", found, requests, err)
 	}
 }

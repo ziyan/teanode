@@ -1216,3 +1216,39 @@ func TestAddingTheSamePeopleToTwoGroupsInOppositeOrdersDoesNotDeadlock(t *testin
 		}
 	}
 }
+
+func TestTwoUntitledChatsHaveDistinctReadableSourceNames(test *testing.T) {
+	test.Parallel()
+	database, release := dbtest.AcquireDatabase(test)
+	defer release()
+	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
+		owner := newCircleTestUser(test, transaction, "chat-reader")
+		firstPartner := newCircleTestUser(test, transaction, "first-partner")
+		secondPartner := newCircleTestUser(test, transaction, "second-partner")
+		firstChat, err := transaction.OpenDirectChat(owner.ID, firstPartner.ID)
+		if err != nil {
+			test.Fatal(err)
+		}
+		secondChat, err := transaction.OpenDirectChat(owner.ID, secondPartner.ID)
+		if err != nil {
+			test.Fatal(err)
+		}
+		firstSource, err := transaction.SetChatAgentReading(firstChat.ID, owner.ID, true)
+		if err != nil {
+			test.Fatal(err)
+		}
+		secondSource, err := transaction.SetChatAgentReading(secondChat.ID, owner.ID, true)
+		if err != nil {
+			test.Fatal(err)
+		}
+		if firstSource.Name != "Chat" || secondSource.Name != "Chat (2)" {
+			test.Fatalf("chat sources are %q and %q", firstSource.Name, secondSource.Name)
+		}
+		for name, wantedId := range map[string]string{"Chat": firstSource.ID, "Chat (2)": secondSource.ID} {
+			selected, err := transaction.GetAgentSourceByName(firstSource.AgentID, name)
+			if err != nil || selected == nil || selected.ID != wantedId {
+				test.Fatalf("%q selected %v, %v; want %s", name, selected, err, wantedId)
+			}
+		}
+	})
+}

@@ -57,7 +57,7 @@ wait_for_quiet_simulator() {
       return
     fi
     if [ $((SECONDS - started)) -ge 180 ]; then
-      echo "Simulator still busy after $((SECONDS - started)) s (one-minute load $load); warming app"
+      echo "Simulator still busy after $((SECONDS - started)) s (one-minute load $load)"
       return
     fi
     sleep 2
@@ -77,6 +77,7 @@ warm_simulator() {
     sleep 0.05
   done
   echo "Warm launch did not become ready after $((SECONDS - started)) s (last marker $revision)"
+  if [ "${1:-}" = required ]; then return 1; fi
 }
 
 shoot() {

@@ -174,15 +174,18 @@ func TestTheSurveyScopeFollowsTheThemesAndThePages(t *testing.T) {
 	})
 }
 
-// surveyProvider answers a survey's calls: each page's run after a short
-// wait, counting how many are asked at once, and the combining call with
-// a report. The pages named in isNothing answer that nothing bears on the
-// question, and those in isEmpty answer nothing at all.
-func surveyProvider(t *testing.T, isNothing, isEmpty map[string]bool) (*httptest.Server, func() (int, []string)) {
+// surveyProvider answers a survey's calls, counting how many are asked at
+// once, and the combining call with a report. The pages named in isNothing
+// answer that nothing bears on the question, and those in isEmpty answer
+// nothing at all.
+func surveyProvider(t *testing.T, isNothing, isEmpty map[string]bool, holdForOverlap bool) (*httptest.Server, func() (int, []string)) {
 	t.Helper()
 	var mutex sync.Mutex
 	inFlight, mostInFlight := 0, 0
+	var hasFirst bool
 	var bodies []string
+	secondStarted := make(chan struct{})
+	var releaseFirst sync.Once
 	provider := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		read, _ := io.ReadAll(request.Body)
 		body := string(read)
@@ -193,13 +196,25 @@ func surveyProvider(t *testing.T, isNothing, isEmpty map[string]bool) (*httptest
 		}()
 		answer := "## Strengths\n\nEvery orchard is pruned (projects/orchard-1#1)."
 		if !strings.Contains(body, "Combine them into one report") {
+			var isFirst bool
 			func() {
 				mutex.Lock()
 				defer mutex.Unlock()
 				inFlight++
+				isFirst = !hasFirst
+				hasFirst = true
 				mostInFlight = max(mostInFlight, inFlight)
+				if holdForOverlap && inFlight == 2 {
+					releaseFirst.Do(func() { close(secondStarted) })
+				}
 			}()
-			time.Sleep(150 * time.Millisecond)
+			if holdForOverlap && isFirst {
+				select {
+				case <-secondStarted:
+				case <-time.After(10 * time.Second):
+					releaseFirst.Do(func() { close(secondStarted) })
+				}
+			}
 			func() {
 				mutex.Lock()
 				defer mutex.Unlock()
@@ -262,7 +277,7 @@ func TestTheSurveyAsksEachPageAtMostSixAtOnceAndCombinesTheParts(t *testing.T) {
 	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	t.Cleanup(release)
-	provider, asked := surveyProvider(t, map[string]bool{"orchard-2": true}, map[string]bool{"orchard-3": true})
+	provider, asked := surveyProvider(t, map[string]bool{"orchard-2": true}, map[string]bool{"orchard-3": true}, true)
 	worker, run := digestSplitWorldWith(t, database, provider.URL, func(configuration *config.Configuration) {
 		configuration.Agent.Models.Synthesize = "p:judge"
 		configuration.Agent.Models.Research = "p:researcher"
@@ -336,7 +351,7 @@ func TestTheSurveyToolAnswersWithTheReport(t *testing.T) {
 	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	t.Cleanup(release)
-	provider, asked := surveyProvider(t, nil, nil)
+	provider, asked := surveyProvider(t, nil, nil, false)
 	worker, run := digestSplitWorld(t, database, provider.URL)
 	surveyOrchards(t, database, run.Agent.ID)
 

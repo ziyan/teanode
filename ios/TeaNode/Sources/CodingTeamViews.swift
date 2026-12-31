@@ -152,9 +152,11 @@ enum CodingWords {
     static func moment(_ text: String?) -> String {
         guard let date = ServerTime.date(text) else { return "" }
         let isSoon = abs(date.timeIntervalSinceNow) < 6 * 24 * 3600
-        return isSoon
+        let moment = isSoon
             ? date.formatted(.dateTime.weekday(.abbreviated).hour().minute())
             : date.formatted(.dateTime.month(.abbreviated).day().hour().minute())
+        let clock = date.formatted(.dateTime.hour().minute())
+        return moment.replacingOccurrences(of: clock, with: clock.replacingOccurrences(of: " ", with: "\u{00a0}"))
     }
 
     /// What a session gets next, or why it could not be given.

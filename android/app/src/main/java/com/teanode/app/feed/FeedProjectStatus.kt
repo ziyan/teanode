@@ -72,7 +72,7 @@ internal fun FeedProjectStatus(project: FeedProject, item: AgentFeedItemView, ac
             val extra = project.finishedCount - project.finishedItems.size
             if (extra > 0) Text(stringResource(R.string.feed_project_more, extra), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        project.activity?.let { activity -> CodingProjectActivityGraph(activity) }
+        project.activity?.let { activity -> CodingProjectActivityGraph(activity, postedAt = item.postedAt) }
         project.question?.let { question -> FeedProjectQuestionCard(question, actions) }
         if (project.nextText.isNotEmpty()) Text(stringResource(R.string.feed_project_next, project.nextText))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

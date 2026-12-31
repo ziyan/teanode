@@ -1,6 +1,7 @@
 package com.teanode.kit.knowledge
 
 import com.teanode.kit.Connection
+import com.teanode.kit.TeaNodeError
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -74,6 +75,14 @@ children { path name opening }"""
     const val DELETE_NODE = """mutation (${'$'}path: String!) { DeleteAgentNode(path: ${'$'}path) }"""
     const val RECALL = """query (${'$'}question: String!) { RecallAgentMemory(question: ${'$'}question) { pages { path facts { number text } } } }"""
     const val SEARCH_DOCUMENTS = """query (${'$'}query: String!, ${'$'}first: Int, ${'$'}offset: Int, ${'$'}sourceId: String, ${'$'}directory: String) {
+  SearchAgentDocuments(query: ${'$'}query, first: ${'$'}first, offset: ${'$'}offset, sourceId: ${'$'}sourceId, directory: ${'$'}directory) {
+    passages { documentId externalId title author source happenedAt number text }
+    definitions { symbol kind documentId title }
+    directories { directory sourceId source passageCount }
+    meaningful moreCount isMoreCountLowerBound isSearchPartial nextOffset
+  }
+}"""
+    const val SEARCH_DOCUMENTS_BEFORE_PARTIAL = """query (${'$'}query: String!, ${'$'}first: Int, ${'$'}offset: Int, ${'$'}sourceId: String, ${'$'}directory: String) {
   SearchAgentDocuments(query: ${'$'}query, first: ${'$'}first, offset: ${'$'}offset, sourceId: ${'$'}sourceId, directory: ${'$'}directory) {
     passages { documentId externalId title author source happenedAt number text }
     definitions { symbol kind documentId title }
@@ -358,7 +367,12 @@ suspend fun Connection.searchDocuments(words: String, sourceId: String?, directo
     val variables = hashMapOf<String, JsonElement>("query" to JsonPrimitive(words), "first" to number(first), "offset" to number(offset))
     if (!sourceId.isNullOrEmpty()) variables["sourceId"] = JsonPrimitive(sourceId)
     if (!directory.isNullOrEmpty()) variables["directory"] = JsonPrimitive(directory)
-    return execute<SearchDocumentsAnswer>(KnowledgeDocuments.SEARCH_DOCUMENTS, variables).SearchAgentDocuments
+    return try {
+        execute<SearchDocumentsAnswer>(KnowledgeDocuments.SEARCH_DOCUMENTS, variables).SearchAgentDocuments
+    } catch (error: TeaNodeError.Refused) {
+        if (!error.reason.contains("Cannot query field") || !error.reason.contains("isSearchPartial")) throw error
+        execute<SearchDocumentsAnswer>(KnowledgeDocuments.SEARCH_DOCUMENTS_BEFORE_PARTIAL, variables).SearchAgentDocuments
+    }
 }
 
 /** A slice of a document from a character on; null when it is no longer kept. */

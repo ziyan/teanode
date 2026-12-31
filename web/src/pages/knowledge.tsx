@@ -122,7 +122,7 @@ const DOCUMENT_SEARCH = `query ($query: String!, $first: Int, $offset: Int, $sou
     passages { documentId externalId title kind author sourceId source happenedAt number text }
     definitions { symbol kind line documentId externalId title }
     directories { directory sourceId source passageCount }
-    meaningful moreCount isMoreCountLowerBound nextOffset
+    meaningful moreCount isMoreCountLowerBound isSearchPartial nextOffset
   }
 }`
 
@@ -299,6 +299,7 @@ type FoundDocuments = {
   meaningful: boolean
   moreCount: number
   isMoreCountLowerBound: boolean
+  isSearchPartial?: boolean
   nextOffset: number
 }
 
@@ -1886,6 +1887,7 @@ export function DocumentsDialog({ onClose, initialQuery = '' }: { onClose: () =>
             </div>
           ) : null}
           {showing.meaningful ? null : <p className="muted document-section">{t('knowledge.documents.wordsOnly')}</p>}
+          {showing.isSearchPartial ? <p className="muted document-section">{t('knowledge.documents.partial')}</p> : null}
         </>
       )}
     </>

@@ -480,7 +480,7 @@ jobs:
             shoot "$recording_screen-largest-text" light accessibility-extra-extra-extra-large -TeaNodeDemo -TeaNodeTab recordings -TeaNodeScreen "$recording_screen"
           done
           shoot coding-light light large -TeaNodeDemo -TeaNodeTab coding -TeaNodeScreen coding
-          for coding_screen in coding-team coding-team-busy coding-all-sessions coding-project coding-project-lead coding-waiting coding-question coding-accounts coding-computers coding-agents coding-prompts coding-assign coding-handoff coding-project-settings coding-project-suggested coding-project-open coding-order coding-next; do
+          for coding_screen in coding-team coding-team-busy coding-all-sessions coding-project coding-project-activity coding-project-activity-selected coding-project-lead coding-waiting coding-question coding-accounts coding-computers coding-agents coding-prompts coding-assign coding-handoff coding-project-settings coding-project-suggested coding-project-open coding-order coding-next; do
             shoot "$coding_screen-light" light large -TeaNodeDemo -TeaNodeTab coding -TeaNodeScreen "$coding_screen"
             shoot "$coding_screen-dark" dark large -TeaNodeDemo -TeaNodeTab coding -TeaNodeScreen "$coding_screen"
             shoot "$coding_screen-largest-text" light accessibility-extra-extra-extra-large -TeaNodeDemo -TeaNodeTab coding -TeaNodeScreen "$coding_screen"
@@ -587,9 +587,11 @@ jobs:
           # answer, a coding session's question and a mail tidy-up proposal.
           shoot feed-light light large -TeaNodeDemo -TeaNodeTab feed -TeaNodeScreen feed
           shoot feed-dark dark large -TeaNodeDemo -TeaNodeTab feed -TeaNodeScreen feed
-          shoot feed-project-status-light light large -TeaNodeDemo -TeaNodeTab feed -TeaNodeScreen feed-project-status
-          shoot feed-project-status-dark dark large -TeaNodeDemo -TeaNodeTab feed -TeaNodeScreen feed-project-status
-          shoot feed-project-status-largest-text light accessibility-extra-extra-extra-large -TeaNodeDemo -TeaNodeTab feed -TeaNodeScreen feed-project-status
+          for project_screen in feed-project-status feed-project-activity feed-project-activity-selected; do
+            shoot "$project_screen-light" light large -TeaNodeDemo -TeaNodeTab feed -TeaNodeScreen "$project_screen"
+            shoot "$project_screen-dark" dark large -TeaNodeDemo -TeaNodeTab feed -TeaNodeScreen "$project_screen"
+            shoot "$project_screen-largest-text" light accessibility-extra-extra-extra-large -TeaNodeDemo -TeaNodeTab feed -TeaNodeScreen "$project_screen"
+          done
           shoot feed-stack-light light large -TeaNodeDemo -TeaNodeTab feed -TeaNodeScreen feed-stack
           shoot feed-stack-dark dark large -TeaNodeDemo -TeaNodeTab feed -TeaNodeScreen feed-stack
           shoot feed-stack-open-light light large -TeaNodeDemo -TeaNodeTab feed -TeaNodeScreen feed-stack-open
@@ -1110,11 +1112,27 @@ jobs:
           xcrun simctl install "$device" "$app"
           xcrun simctl ui "$device" appearance dark
           xcrun simctl ui "$device" content_size accessibility-extra-extra-extra-large
+          source scripts/screenshots.sh
+          bundle=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")
+          ready="$(xcrun simctl get_app_container "$device" "$bundle" data)/tmp/screenshot-ready"
+          warm_simulator required
+          wait_for_quiet_simulator
+          xcrun simctl terminate "$device" "$bundle"
+          mkdir -p "$RUNNER_TEMP/tap-results"
           xcodebuild test-without-building -xctestrun build/Build/Products/*.xctestrun \
+            -resultBundlePath "$RUNNER_TEMP/tap-results/TeaNodeTurn.xcresult" \
             -destination "id=$device" -parallel-testing-enabled NO \
             -only-testing:TeaNodeTurn/CodingSessionMenuTests \
             -only-testing:TeaNodeTurn/ConversationTests \
             -only-testing:TeaNodeTurn/SearchPlaceNavigationTests CODE_SIGNING_ALLOWED=NO
+
+      - name: Keep failed tap tests
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tap-results-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/tap-results
+          retention-days: 7
 
   # Signs the app and uploads it to App Store Connect, where it appears in
   # TestFlight once Apple has processed it (usually 10 to 30 minutes).

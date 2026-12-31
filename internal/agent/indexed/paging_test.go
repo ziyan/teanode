@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/lib/pq"
 	"github.com/ziyan/teanode/internal/agent/indexed"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
@@ -26,6 +27,52 @@ const meaningCount = 30
 type nearMeaning struct {
 	chunks         []*models.AgentChunk
 	hasVectorIndex bool
+}
+
+func TestLaterDocumentPagesKeepTheCandidateLadderOrder(test *testing.T) {
+	database, agentId, _, release := indexedPassages(test)
+	defer release()
+	dbtest.Exec(test, database, fmt.Sprintf(`UPDATE "agent_chunk" SET
+		"text" = CASE WHEN "number" <= 10 THEN 'amber birch cedar dune elm fir'
+			WHEN "number" <= 50 THEN 'amber birch cedar' ELSE 'amber' END,
+		"search" = to_tsvector('simple', CASE WHEN "number" <= 10 THEN 'amber birch cedar dune elm fir'
+			WHEN "number" <= 50 THEN 'amber birch cedar' ELSE 'amber' END)
+		WHERE "agent_id" = %s`, pq.QuoteLiteral(agentId)))
+	dbtest.Exec(test, database, `ANALYZE "agent_chunk"`)
+	query := "amber birch cedar dune elm fir"
+	var whole, first, second, later *indexed.Found
+	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
+		var err error
+		whole, err = indexed.Search(context.Background(), transaction, nil, agentId, indexed.Query{Words: query, Limit: 100})
+		if err != nil {
+			test.Fatal(err)
+		}
+		first, err = indexed.Search(context.Background(), transaction, nil, agentId, indexed.Query{Words: query, Limit: 12})
+		if err != nil {
+			test.Fatal(err)
+		}
+		second, err = indexed.Search(context.Background(), transaction, nil, agentId, indexed.Query{Words: query, Limit: 12, Offset: 12})
+		if err != nil {
+			test.Fatal(err)
+		}
+		later, err = indexed.Search(context.Background(), transaction, nil, agentId, indexed.Query{Words: query, Limit: 12, Offset: 60})
+		if err != nil {
+			test.Fatal(err)
+		}
+	})
+	if len(whole.Passages) != 100 || len(first.Passages) != 12 || len(second.Passages) != 12 || len(later.Passages) != 12 {
+		test.Fatalf("pages have %d, %d, %d, %d passages", len(whole.Passages), len(first.Passages), len(second.Passages), len(later.Passages))
+	}
+	for _, page := range []struct {
+		found  *indexed.Found
+		offset int
+	}{{first, 0}, {second, 12}, {later, 60}} {
+		for position, passage := range page.found.Passages {
+			if passage.DocumentID != whole.Passages[page.offset+position].DocumentID || passage.Number != whole.Passages[page.offset+position].Number {
+				test.Fatalf("passage %d on page %d changed the ranking", position, page.offset)
+			}
+		}
+	}
 }
 
 func (self *nearMeaning) near() []*models.AgentChunk {
