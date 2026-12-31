@@ -224,6 +224,7 @@ func (self *transaction) Nearest(table VectorTable, scope, model string, query [
 
 // nearestExactInDatabase sorts every scoped vector. Ordering by the computed
 // similarity, rather than the distance operator, cannot use the HNSW index.
+// An empty vector is no distance from anything, which would sort first.
 func (self *transaction) nearestExactInDatabase(table VectorTable, scope, model string, query []float32, limit int, narrow VectorQuery) ([]Scored, error) {
 	if VectorNorm(query) == 0 {
 		return nil, nil
@@ -236,7 +237,7 @@ func (self *transaction) nearestExactInDatabase(table VectorTable, scope, model 
 	}
 	where = append(where, narrow.Where...)
 	statement := fmt.Sprintf(
-		`SELECT %s AS id, 1 - (%s <=> ?::vector(%d)) AS score FROM %s WHERE %s ORDER BY score DESC NULLS LAST, id LIMIT ?`,
+		`SELECT %s AS id, COALESCE(NULLIF(1 - (%s <=> ?::vector(%d)), 'NaN'), 0) AS score FROM %s WHERE %s ORDER BY score DESC, id LIMIT ?`,
 		pq.QuoteIdentifier(table.IDColumn), cast, len(query),
 		pq.QuoteIdentifier(table.Table), strings.Join(where, " AND "))
 	arguments := append([]any{vectorLiteral(query), scope, model}, narrow.Arguments...)

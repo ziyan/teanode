@@ -76,6 +76,39 @@ func TestMailNearestFindsSmallMailboxBesideLargeOne(test *testing.T) {
 	check("with index")
 }
 
+// An empty vector has no direction: its distance is not a number, which
+// PostgreSQL sorts above every score.
+func TestMailNearestPutsEmptyVectorsLast(test *testing.T) {
+	database, closeDatabase := dbtest.AcquireDatabase(test)
+	defer closeDatabase()
+	const model = "fixture:empty@3"
+	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
+		owner, err := transaction.CreateUser(&models.User{Username: "fixture"})
+		if err != nil {
+			test.Fatal(err)
+		}
+		mailbox, err := transaction.CreateMailbox(&models.Mailbox{UserID: owner.ID, Name: "Empty"})
+		if err != nil {
+			test.Fatal(err)
+		}
+		var ids []string
+		for _, vector := range [][]float32{{0, 0, 0}, {1, 0.1, 0}} {
+			mail, err := transaction.CreateMail(&models.Mail{}, nil)
+			if err != nil {
+				test.Fatal(err)
+			}
+			if err := transaction.PutMailEmbedding(mailbox.ID, mail.ID, model, vector); err != nil {
+				test.Fatal(err)
+			}
+			ids = append(ids, mail.ID)
+		}
+		found, err := transaction.Nearest(db.MailEmbeddingTable, mailbox.ID, model, []float32{1, 0, 0}, 1, db.VectorQuery{Floor: 0.25})
+		if err != nil || len(found) != 1 || found[0].ID != ids[1] {
+			test.Fatalf("the closest message was not first: %+v %v", found, err)
+		}
+	})
+}
+
 func TestMailNearestRanksDenseVectorsExactly(test *testing.T) {
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
