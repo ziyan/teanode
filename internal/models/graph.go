@@ -332,9 +332,7 @@ type AgentFact struct {
 	AgentID    string    `json:"agentId"`
 	NodeID     string    `json:"nodeId"`
 
-	// Version is the build that last wrote this. What an old build filed
-	// under rules that have since changed is found by asking for it. See
-	// migration 0073.
+	// Version is the build that last wrote this, kept as provenance.
 	Version string `json:"version,omitempty"`
 
 	// Number is stable within the node: "people/alice-chen#3".

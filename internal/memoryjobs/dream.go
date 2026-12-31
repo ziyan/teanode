@@ -139,7 +139,7 @@ func (self *Worker) Dream(ctx context.Context, run *DreamRun) error {
 	// calls and finishes in seconds, and put after the reading it never
 	// ran -- a night has a deadline, four hundred chat days took all of
 	// it, and the twenty-eight empty pages stood for another day.
-	self.dreamRevise(ctx, run, record)
+	self.dreamRevise(ctx, run, record, db.AgentFactRulesRevision, reviseBatch)
 	// Ideas before the reading, at most once a day, and past the night's
 	// share: after it, a night working through a backlog had spent
 	// everything on the reading and never looked (see dreamIdeas).

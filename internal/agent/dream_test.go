@@ -363,9 +363,8 @@ func TestDreamingRevisesWhatAnOlderBuildWrote(t *testing.T) {
 		}
 	})
 
-	// As an older build would have left them. Nothing above the store can
-	// write a version other than its own, which is the point of it.
-	dbtest.Exec(t, database, `UPDATE "agent_fact" SET "version" = '0.0.1-old'`)
+	// An earlier rules revision left these facts due even across builds.
+	dbtest.Exec(t, database, `UPDATE "agent_fact" SET "version" = '0.0.1-old', "rules_revision" = 0`)
 
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
 		if _, err := worker.Enqueue(tx, models.AgentJobDream, found.ID, "", "tonight"); err != nil {
@@ -389,10 +388,13 @@ func TestDreamingRevisesWhatAnOlderBuildWrote(t *testing.T) {
 				strings.Join(lines, "\n"))
 		}
 		for _, fact := range facts {
-			// Marked as this build's, so tomorrow night looks elsewhere.
-			if fact.Version == "0.0.1-old" || fact.Version == "" {
-				t.Fatalf("what was looked at carries the build that looked, not %q", fact.Version)
+			if fact.Version != "0.0.1-old" {
+				t.Fatalf("a fact left unchanged lost the build that wrote it: %q", fact.Version)
 			}
+		}
+		remaining, err := tx.ListAgentFactsToRevise(found.ID, db.AgentFactRulesRevision, 50)
+		if err != nil || len(remaining) != 0 {
+			t.Fatalf("the revised facts are still due: %+v, %v", remaining, err)
 		}
 		// And the night took nothing off the page while nobody was
 		// watching: a thin line is still a line the person's agent was

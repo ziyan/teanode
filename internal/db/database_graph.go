@@ -1,6 +1,7 @@
 package db
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -325,11 +326,21 @@ type agentFactModel struct {
 	Dormant           bool       `gorm:"column:dormant"`
 	UsedAt            *time.Time `gorm:"column:used_at"`
 	Version           string     `gorm:"column:version"`
+	RulesRevision     int        `gorm:"column:rules_revision"`
+	Search            factSearch `gorm:"column:search;->:false;<-:create,update"`
 	CreatedAt         time.Time  `gorm:"column:created_at"`
 	ModifiedAt        time.Time  `gorm:"column:modified_at"`
 }
 
 func (agentFactModel) TableName() string { return "agent_fact" }
+
+type factSearch string
+
+func (factSearch) GormDataType() string { return "string" }
+
+func (self factSearch) GormValue(context.Context, *gorm.DB) clause.Expr {
+	return gorm.Expr("to_tsvector('simple', ?)", string(self))
+}
 
 type agentEdgeModel struct {
 	AgentID    string     `gorm:"column:agent_id"`
@@ -1094,19 +1105,14 @@ func (self *transaction) AddAgentFact(fact *models.AgentFact) (*models.AgentFact
 	if err != nil {
 		return nil, err
 	}
+	row.RulesRevision = AgentFactRulesRevision
+	row.Search = factSearch(created.Text)
 	if err := self.tx.Create(row).Error; err != nil {
-		return nil, err
-	}
-	if err := self.indexFact(&created); err != nil {
 		return nil, err
 	}
 	self.note(created.AgentID, created.NodeID, models.RevisionFactAdded, nil,
 		map[string]any{"number": created.Number, "text": created.Text, "kind": string(created.Kind)}, "")
 	return &created, nil
-}
-
-func (self *transaction) indexFact(fact *models.AgentFact) error {
-	return self.tx.Exec(`UPDATE "agent_fact" SET "search" = to_tsvector('simple', ?) WHERE "id" = ?`, fact.Text, fact.ID).Error
 }
 
 // factJournal is what a write to a fact leaves in the page's history
@@ -1247,14 +1253,19 @@ func (self *transaction) writeAgentFact(agentId, factId string, modify func(*mod
 	if err != nil {
 		return nil, err
 	}
-	if err := self.tx.Save(row).Error; err != nil {
+	row.RulesRevision = locked.RulesRevision
+	query := self.tx
+	if fact.Text != wasSaying {
+		row.RulesRevision = AgentFactRulesRevision
+		row.Search = factSearch(fact.Text)
+	} else {
+		query = query.Omit("Search")
+	}
+	if err := query.Save(row).Error; err != nil {
 		return nil, err
 	}
 	switch {
 	case fact.Text != wasSaying:
-		if err := self.indexFact(fact); err != nil {
-			return nil, err
-		}
 		if err := self.tx.Exec(`DELETE FROM "agent_fact_vector" WHERE "fact_id" = ?`, factId).Error; err != nil {
 			return nil, err
 		}
@@ -1780,7 +1791,9 @@ func (self *transaction) TouchAgentFacts(factIds []string, at time.Time) error {
 	if len(factIds) == 0 {
 		return nil
 	}
-	return self.tx.Model(&agentFactModel{}).Where(`"id" IN ?`, factIds).Update("used_at", at).Error
+	return self.tx.Model(&agentFactModel{}).
+		Where(`"id" IN ? AND ("used_at" IS NULL OR "used_at" <= ?)`, factIds, at.Add(-TouchInterval)).
+		Update("used_at", at).Error
 }
 
 func (self *transaction) PutAgentNodeVector(agentId, nodeId, model string, vector []float32) error {
