@@ -461,7 +461,6 @@ struct FileCard: View {
     @Environment(AppModel.self) private var app
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.messagePresenter) private var presenter
-    @State private var shareAddress: URL?
     /// The photo made of this file once the person kept it in their library.
     @State private var savedPhotoId: String?
     @State private var isSavingToLibrary = false
@@ -605,13 +604,7 @@ struct FileCard: View {
                 if file.isImage {
                     RemotePicture(path: file.path, name: file.name, onOpen: pictureOpenAction, originalFilePath: file.path)
                 } else if file.isVideo || file.isAudio {
-                    if let shareAddress {
-                        VideoPlayer(player: AVPlayer(url: shareAddress))
-                            .frame(height: file.isVideo ? 220 : 60)
-                            .clipShape(.rect(cornerRadius: 12, style: .continuous))
-                    } else {
-                        ProgressView()
-                    }
+                    AttachmentPlayer(attachmentId: file.attachmentId, name: file.name, isAudio: file.isAudio, startsWhenVisible: true)
                 }
                 if !file.caption.isEmpty {
                     Text(file.caption)
@@ -665,11 +658,6 @@ struct FileCard: View {
             .task(id: file.attachmentId) {
                 if file.isImage {
                     loadedPicture = await app.picture(file.path)
-                }
-                // A player cannot send the app's sign-in, so it is given an
-                // address that opens without one, for a few hours.
-                if file.isVideo || file.isAudio, let connection = app.connection {
-                    shareAddress = try? await connection.shareAddress(attachmentId: file.attachmentId)
                 }
             }
     }

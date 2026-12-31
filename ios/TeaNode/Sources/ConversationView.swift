@@ -25,7 +25,6 @@ struct ConversationView: View {
     @AppStorage(TranscriptPreference.showToolCalls) private var isShowingToolCalls = false
     @AppStorage(TranscriptPreference.showUsage) private var isShowingUsage = false
     @AppStorage(TranscriptPreference.showWorkingNotes) private var isShowingWorkingNotes = false
-    @State private var transcriptSplit: TranscriptSplit?
     @State private var isAtEnd = true
     /// Where the transcript is scrolled: jumping to its bottom edge works
     /// however far up it is, where scrolling to the last line needs that
@@ -385,7 +384,6 @@ struct ConversationView: View {
     /// its id a few times as the layout settles, which draws it, and the edge
     /// after it. Not once the person has scrolled.
     private func settleAtEnd(_ scroller: ScrollViewProxy) {
-        transcriptSplit = TranscriptSplit(openingIds: ConversationItem.items(of: shownLines).map(\.id))
         let openedAt = Date.now
         scrollPosition.scrollTo(edge: .bottom)
         settlingAtEnd?.cancel()
@@ -417,24 +415,15 @@ struct ConversationView: View {
                 #endif
                 .id(item.id)
         }
+        // Not lazy: a lazy stack guesses the heights of the rows it has not drawn and corrects them as it draws
+        // them, which moved the messages under the finger. A page is a hundred messages, and earlier ones come
+        // only when pulled for.
         return VStack(alignment: .leading, spacing: 10) {
-            if !items.isEmpty {
-                let indexed = Array(items.enumerated())
-                let lazyCount = transcriptSplit?.lazyCount(in: items.map(\.id)) ?? max(0, items.count - TranscriptSplit.measuredRowCount)
-                LazyVStack(alignment: .leading, spacing: 10) {
-                    if model.isLoaded, !model.transcript.lines.isEmpty {
-                        EarlierMessagesRow(
-                            situation: earlierRowState, pullDistancePoints: pullDistancePoints, onLoad: { loadEarlier(scroller) })
-                    }
-                    ForEach(indexed.prefix(lazyCount), id: \.element.id) { position, item in
-                        row(at: position, item: item)
-                    }
-                }
-                // A tall offscreen reply can draw past the lazy stack's estimated end.
-                .clipped()
-                ForEach(indexed.dropFirst(lazyCount), id: \.element.id) { position, item in
-                    row(at: position, item: item)
-                }
+            if model.isLoaded, !model.transcript.lines.isEmpty {
+                EarlierMessagesRow(situation: earlierRowState, pullDistancePoints: pullDistancePoints, onLoad: { loadEarlier(scroller) })
+            }
+            ForEach(Array(items.enumerated()), id: \.element.id) { position, item in
+                row(at: position, item: item)
             }
             if model.isChat {
                 ChatTypingLine(names: model.typing.names(), agentNames: model.typing.agentSpeakers(ownedWords: ChatWords.agentOf))
