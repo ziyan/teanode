@@ -1,5 +1,30 @@
 import XCTest
 
+@_silgen_name("notify_register_check")
+private func registerFastReadNotification(_ name: UnsafePointer<CChar>, _ token: UnsafeMutablePointer<Int32>) -> UInt32
+@_silgen_name("notify_get_state")
+private func getFastReadNotificationState(_ token: Int32, _ state: UnsafeMutablePointer<UInt64>) -> UInt32
+@_silgen_name("notify_cancel")
+private func cancelFastReadNotification(_ token: Int32) -> UInt32
+
+final class FastDemoReadEvents: @unchecked Sendable {
+    private var token: Int32 = 0
+
+    init(name: String = "com.teanode.tests.fast-herdr-read") {
+        name.withCString { pointer in
+            _ = registerFastReadNotification(pointer, &token)
+        }
+    }
+
+    deinit { _ = cancelFastReadNotification(token) }
+
+    func count() -> UInt64 {
+        var state: UInt64 = 0
+        _ = getFastReadNotificationState(token, &state)
+        return state
+    }
+}
+
 final class CodingSessionMenuTests: XCTestCase {
     /// The first start of a fresh install takes half a minute on a busy Mac.
     private static let firstScreenTimeout: TimeInterval = 60
@@ -240,7 +265,15 @@ final class CodingSessionMenuTests: XCTestCase {
     private func visibleHourCenter(_ hour: XCUIElement, in app: XCUIApplication) -> CGPoint {
         // A sliver can be hittable while the center is behind the navigation bar.
         let height = app.frame.height
-        if !hour.exists || hour.frame.midY < height * 0.3 { app.swipeDown() }
+        for _ in 0..<4 {
+            let centerY = hour.exists ? hour.frame.midY : -1
+            if centerY > height * 0.2 && centerY < height * 0.8 { break }
+            let ends: (from: CGFloat, to: CGFloat) = centerY < height * 0.2 ? (0.35, 0.6) : (0.65, 0.4)
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: ends.from))
+            let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: ends.to))
+            start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.3)
+        }
+        guard hour.exists else { XCTFail("Hour is not visible after four drags"); return .zero }
         let frame = hour.frame
         XCTAssertTrue(hour.isHittable && frame.midY > height * 0.2 && frame.midY < height * 0.8, "Hour frame \(frame)")
         return CGPoint(x: frame.midX, y: frame.midY)
@@ -315,6 +348,7 @@ final class CodingSessionMenuTests: XCTestCase {
 
     @MainActor
     func testProjectCardMenu() {
+        continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US",
                                "-TeaNodeDemo", "-TeaNodeTab", "coding", "-TeaNodeScreen", "coding-team"]
@@ -324,15 +358,72 @@ final class CodingSessionMenuTests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Coding"].waitForExistence(timeout: Self.firstScreenTimeout))
         scroll(to: projectActions, in: app)
         projectActions.tap()
-        XCTAssertTrue(app.buttons["Open a session"].waitForExistence(timeout: 5))
+        let openSession = app.collectionViews.buttons["Open a session"].firstMatch
+        XCTAssertTrue(openSession.waitForExistence(timeout: 5))
         let screenshot = XCTAttachment(screenshot: app.screenshot())
         screenshot.name = "coding-project-menu"
         screenshot.lifetime = .keepAlways
         add(screenshot)
+        Thread.sleep(forTimeInterval: 6)
+        openSession.tap()
+        XCTAssertTrue(app.navigationBars["Open a coding session"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
+    func testProjectPageMenuOpensSettings() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US",
+                               "-TeaNodeDemo", "-TeaNodeTab", "coding", "-TeaNodeScreen", "coding-project-return"]
+        app.launch()
+        XCTAssertTrue(app.descendants(matching: .any)["coding-project-content"].waitForExistence(timeout: Self.firstScreenTimeout))
+        app.navigationBars["Garden"].buttons["Project actions"].tap()
+        let settings = app.buttons["Project settings"]
+        XCTAssertTrue(settings.waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 6)
+        settings.tap()
+        XCTAssertTrue(app.navigationBars["Project settings"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
+    func testPastePictureFollowsSelectedCodingSession() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US",
+                               "-TeaNodeDemo", "-TeaNodeTab", "coding", "-TeaNodeScreen", "coding-session-paste-switch"]
+        app.launch()
+
+        let actions = app.buttons["Actions"]
+        let stop = app.buttons["Stop session"]
+        let remove = app.buttons["Remove"]
+        XCTAssertTrue(stop.waitForExistence(timeout: Self.firstScreenTimeout))
+
+        func switchTab() {
+            actions.tap()
+            app.buttons["New tab"].tap()
+            app.buttons["Claude Code"].tap()
+        }
+
+        switchTab()
+        XCTAssertTrue(stop.waitForNonExistence(timeout: 10))
+        app.buttons["Add files"].tap()
+        let paste = app.buttons["Paste picture"]
+        XCTAssertTrue(paste.waitForExistence(timeout: 5))
+        paste.tap()
+        XCTAssertTrue(remove.waitForExistence(timeout: 5))
+
+        switchTab()
+        XCTAssertTrue(stop.waitForExistence(timeout: 10))
+        XCTAssertFalse(remove.exists)
+
+        switchTab()
+        XCTAssertTrue(stop.waitForNonExistence(timeout: 10))
+        XCTAssertTrue(remove.waitForExistence(timeout: 5))
     }
 
     @MainActor
     func testHidesAndRestoresToolCallsWhileTheSessionWorks() {
+        continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US",
                                "-TeaNodeDemo", "-TeaNodeTab", "coding", "-TeaNodeScreen", "coding-session-working"]
@@ -348,6 +439,12 @@ final class CodingSessionMenuTests: XCTestCase {
         let hide = app.buttons["Hide tool calls"]
         XCTAssertTrue(hide.waitForExistence(timeout: 5))
         XCTAssertTrue(hide.isEnabled)
+        // Hold the menu across one read of the working session.
+        Thread.sleep(forTimeInterval: 4)
+        let openMenu = XCTAttachment(screenshot: app.screenshot())
+        openMenu.name = "coding-session-menu-after-read"
+        openMenu.lifetime = .keepAlways
+        add(openMenu)
         hide.tap()
         XCTAssertTrue(toolCall.waitForNonExistence(timeout: 10))
 
@@ -356,7 +453,109 @@ final class CodingSessionMenuTests: XCTestCase {
         XCTAssertTrue(show.waitForExistence(timeout: 5))
         XCTAssertTrue(show.isEnabled)
         show.tap()
+        actions.tap()
+        XCTAssertTrue(app.buttons["Hide tool calls"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
+    func testCloseSessionConfirmationPointsAtActions() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US",
+                               "-TeaNodeDemo", "-TeaNodeTab", "coding", "-TeaNodeScreen", "coding-session"]
+        app.launch()
+
+        let actions = app.buttons["Actions"]
+        XCTAssertTrue(actions.waitForExistence(timeout: Self.firstScreenTimeout))
+        actions.tap()
+        let close = app.buttons["Close tab"].firstMatch
+        XCTAssertTrue(close.waitForExistence(timeout: 5))
+        close.tap()
+        XCTAssertTrue(app.staticTexts["Close this coding session?"].waitForExistence(timeout: 5))
+        let picture = XCTAttachment(screenshot: app.screenshot())
+        picture.name = "coding-session-close-confirmation"
+        picture.lifetime = .keepAlways
+        add(picture)
+    }
+
+    @MainActor
+    func testMenuActionsReachTheSessionDuringFastReads() {
+        continueAfterFailure = false
+        let reads = FastDemoReadEvents()
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US",
+                               "-TeaNodeDemo", "-TeaNodeTab", "coding", "-TeaNodeScreen", "coding-session-working",
+                               "-TeaNodeFastHerdrRead"]
+        app.launch()
+
+        let actions = app.buttons["Actions"]
+        let toolCall = app.staticTexts.matching(NSPredicate(
+            format: "label BEGINSWITH %@", "Bash: npm run screenshot -- footer")).firstMatch
+        XCTAssertTrue(actions.waitForExistence(timeout: Self.firstScreenTimeout))
         reveal(toolCall, in: app)
+        XCTAssertTrue(toolCall.waitForExistence(timeout: 10))
+
+        var misses = 0
+        var pressesAcrossReads = 0
+        for attempt in 0..<16 {
+            let wasVisible = toolCall.exists
+            let isMenuOpen = app.buttons["Hide tool calls"].exists || app.buttons["Show tool calls"].exists
+            if !isMenuOpen { actions.tap() }
+            let item = app.buttons[wasVisible ? "Hide tool calls" : "Show tool calls"]
+            guard item.waitForExistence(timeout: 3) else {
+                misses += 1
+                continue
+            }
+            let itemFrame = item.frame
+            guard itemFrame.width.isFinite, itemFrame.height.isFinite,
+                  itemFrame.width > 0, itemFrame.height > 0 else {
+                misses += 1
+                continue
+            }
+            let readsBeforePress = reads.count()
+            item.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            let readsDuringPress = reads.count() - readsBeforePress
+            if readsDuringPress > 0 { pressesAcrossReads += 1 }
+            let changed = wasVisible ? toolCall.waitForNonExistence(timeout: 3)
+                                     : toolCall.waitForExistence(timeout: 3)
+            if !changed { misses += 1 }
+            print("MENU_PRESS attempt=\(attempt) readsDuringPress=\(readsDuringPress) changed=\(changed)")
+        }
+        print("MENU_STRESS misses=\(misses) pressesAcrossReads=\(pressesAcrossReads)")
+        XCTAssertGreaterThanOrEqual(pressesAcrossReads, 12)
+        XCTAssertEqual(misses, 0, "A menu action was missed during fast session reads")
+    }
+
+    @MainActor
+    func testNewTabSubmenuStaysOpenAcrossSessionReads() {
+        continueAfterFailure = false
+        let reads = FastDemoReadEvents()
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US",
+                               "-TeaNodeDemo", "-TeaNodeTab", "coding", "-TeaNodeScreen", "coding-session-working",
+                               "-TeaNodeFastHerdrRead"]
+        app.launch()
+
+        let actions = app.buttons["Actions"]
+        XCTAssertTrue(actions.waitForExistence(timeout: Self.firstScreenTimeout))
+        let toolCall = app.staticTexts.matching(NSPredicate(
+            format: "label BEGINSWITH %@", "Bash: npm run screenshot -- footer")).firstMatch
+        reveal(toolCall, in: app)
+        XCTAssertTrue(toolCall.waitForExistence(timeout: 10))
+        actions.tap()
+        let newTab = app.buttons["New tab"]
+        XCTAssertTrue(newTab.waitForExistence(timeout: 5))
+        newTab.tap()
+        let choice = app.buttons["Claude Code"]
+        XCTAssertTrue(choice.waitForExistence(timeout: 5))
+        let readCountBefore = reads.count()
+        Thread.sleep(forTimeInterval: 10)
+        let screenshot = XCTAttachment(screenshot: app.screenshot())
+        screenshot.name = "coding-new-tab-submenu-after-reads"
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
+        XCTAssertGreaterThanOrEqual(reads.count() - readCountBefore, 5)
+        XCTAssertTrue(choice.exists && choice.isHittable, "A session read closed the open submenu")
     }
 
     /// Whether a press on the middle of the element reaches it: the bars at the

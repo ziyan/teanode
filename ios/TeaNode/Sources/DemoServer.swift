@@ -2,6 +2,13 @@
     import Foundation
     import TeaNodeKit
 
+    @_silgen_name("notify_register_check")
+    private func registerFastReadNotification(_ name: UnsafePointer<CChar>, _ token: UnsafeMutablePointer<Int32>) -> UInt32
+    @_silgen_name("notify_set_state")
+    private func setFastReadNotificationState(_ token: Int32, _ state: UInt64) -> UInt32
+    @_silgen_name("notify_cancel")
+    private func cancelFastReadNotification(_ token: Int32) -> UInt32
+
     #if targetEnvironment(simulator)
         import QuartzCore
     #endif
@@ -94,6 +101,32 @@
     /// answers the app's GraphQL with an invented conversation; its live feed
     /// never connects, which the screens show as they would a slow network.
     struct DemoServer: HTTPTransport {
+        private final class FastReadCounter: @unchecked Sendable {
+            private let lock = NSLock()
+            private var count = 0
+            private var token: Int32 = 0
+
+            init(name: String) {
+                name.withCString { pointer in
+                    _ = registerFastReadNotification(pointer, &token)
+                }
+            }
+
+            deinit { _ = cancelFastReadNotification(token) }
+
+            func record() {
+                lock.withLock {
+                    count += 1
+                    _ = setFastReadNotificationState(token, UInt64(count))
+                }
+            }
+        }
+
+        private static let fastHerdrReadCounter = FastReadCounter(name: "com.teanode.tests.fast-herdr-read")
+        private static let fastChatReadCounter = FastReadCounter(name: "com.teanode.tests.fast-chat-read")
+
+        static func recordFastChatRead() { fastChatReadCounter.record() }
+
         static var isRequested: Bool {
             ProcessInfo.processInfo.arguments.contains("-TeaNodeDemo")
         }
@@ -449,6 +482,14 @@
         }
 
         private static func herdrTurnsAnswer(session: String, variables: [String: Any]) -> String {
+            if ProcessInfo.processInfo.arguments.contains("-TeaNodeFastHerdrRead") {
+                let person = #"{"herdrTurnRole":"person","turnText":"Check the footer.","turnId":"demo-fast-person"}"#
+                fastHerdrReadCounter.record()
+                let tool = #"{"herdrTurnRole":"tool","turnText":"Bash: npm run screenshot -- footer","turnId":"demo-fast-tool"}"#
+                let turns = variables["herdrTurnFilter"] as? String == "conversation" ? [person] : [person, tool]
+                let head = #"{"data":{"ReadAgentHerdrSession":{"herdrSession":"# + session
+                return head + #","turns":[\#(turns.joined(separator: ","))],"isTruncated":false,"nextOffset":0}}}"#
+            }
             let turnRecords = [
                 #"{"herdrTurnRole":"person","turnText":"Can you check the footer links?","turnId":"demo-turn-earliest"}"#,
                 #"{"herdrTurnRole":"agent","turnText":"I found the footer navigation.","turnId":"demo-turn-earlier"}"#,
@@ -517,6 +558,10 @@
             }
             if query.contains("AnswerAgentHerdrQuestion") {
                 return #"{"data":{"AnswerAgentHerdrQuestion":{"herdrSession":"# + named + #","isAnswerAccepted":true,"answeredWith":"Plain text link"}}}"#
+            }
+            if query.contains("OpenAgentHerdrSession"), screen == "coding-session-paste-switch" {
+                let opened = paneId == "p1" ? sessions[2] : sessions[0]
+                return #"{"data":{"OpenAgentHerdrSession":"# + opened + "}}"
             }
             // Send, focus, watch, open and close answer with the session.
             for name in ["SendAgentHerdrSession", "InterruptAgentHerdrSession", "FocusAgentHerdrSession", "WatchAgentHerdrSession", "OpenAgentHerdrSession", "CloseAgentHerdrSession"]
