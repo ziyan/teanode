@@ -310,3 +310,14 @@ func TestAVectorIndexForAnotherDistanceIsNotTaken(test *testing.T) {
 		test.Fatalf("a cosine index of width 32 is built beside the other two, and there are %s", cosine)
 	}
 }
+
+// A connection that has not used a vector yet does not know the setting.
+func TestMemoryVectorSearchOnANewConnection(test *testing.T) {
+	database, closeDatabase := dbtest.AcquireDatabase(test)
+	defer closeDatabase()
+	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
+		if found, err := transaction.Nearest(db.AgentFactTable, "nobody", "fixture:memory@3", []float32{1, 0, 0}, 20, db.VectorQuery{}); err != nil || len(found) != 0 {
+			test.Fatalf("the first search of a connection returned %d rows: %v", len(found), err)
+		}
+	})
+}

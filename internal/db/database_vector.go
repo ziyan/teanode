@@ -236,9 +236,10 @@ func (self *transaction) Nearest(table VectorTable, scope, model string, query [
 func (self *transaction) nearestIndexed(table VectorTable, scope, model string, query []float32, limit int, narrow VectorQuery) (result []Scored, err error) {
 	if table.HNSWSearchSize > 0 {
 		var previous string
-		if err := self.tx.Raw(`SELECT current_setting('hnsw.ef_search', true)`).Scan(&previous).Error; err != nil {
+		if err := self.tx.Raw(`SELECT COALESCE(current_setting('hnsw.ef_search', true), '')`).Scan(&previous).Error; err != nil {
 			return nil, fmt.Errorf("db: reading vector search size: %w", err)
 		}
+		// Unknown until the connection first uses a vector; 40 is pgvector's own.
 		if previous == "" {
 			previous = "40"
 		}
