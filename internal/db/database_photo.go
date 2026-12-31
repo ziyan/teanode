@@ -1957,6 +1957,9 @@ func (self *transaction) requeuePhotosWithoutPreviews(limit int, isLiveVideoIncl
 	if limit < 1 || limit > 100 {
 		return 0, ErrInvalidArguments
 	}
+	if isLiveVideoIncluded && photoId == "" {
+		return self.requeuePhotosWithoutPreviewsAndLiveVideos(limit)
+	}
 	missingPreview := `NOT EXISTS (SELECT 1 FROM photo_preview WHERE photo_preview.photo_id = photo.id AND photo_preview.photo_preview_size = ?)`
 	arguments := []any{models.PhotoProcessingWaiting, photoNow(), models.PhotoProcessingReady, photoMarkedForDeletion, models.PhotoPreviewSmall}
 	if isLiveVideoIncluded {
@@ -1990,5 +1993,33 @@ func (self *transaction) requeuePhotosWithoutPreviews(limit int, isLiveVideoIncl
 				AND (`+missingPreview+`)
 				AND EXISTS (SELECT 1 FROM photo_file WHERE photo_file.photo_id = photo.id AND photo_file.photo_file_role IN ?)
 			ORDER BY created_at, id LIMIT ? FOR UPDATE SKIP LOCKED)`, arguments...)
+	return int(requeued.RowsAffected), requeued.Error
+}
+
+func (self *transaction) requeuePhotosWithoutPreviewsAndLiveVideos(limit int) (int, error) {
+	// Find missing still and video previews separately so the video case does
+	// not probe the previews of every ready photo.
+	requeued := self.tx.Exec(`WITH candidates AS (
+		SELECT photo.id FROM photo
+		WHERE photo.photo_processing_state = ?
+			AND NOT EXISTS (SELECT 1 FROM photo_preview WHERE photo_preview.photo_id = photo.id AND photo_preview.photo_preview_size = ?)
+		UNION
+		SELECT photo_file.photo_id FROM photo_file
+		JOIN photo_preview AS small_preview ON small_preview.photo_id = photo_file.photo_id AND small_preview.photo_preview_size = ?
+		WHERE photo_file.photo_file_role = ? AND photo_file.created_at > small_preview.created_at
+			AND NOT EXISTS (SELECT 1 FROM photo_preview WHERE photo_preview.photo_id = photo_file.photo_id AND photo_preview.photo_preview_size = ?)
+	), selected AS (
+		SELECT photo.id FROM photo JOIN candidates ON candidates.id = photo.id
+		WHERE photo.photo_processing_state = ? AND (photo.trashed_at IS NULL OR photo.trashed_at > ?)
+			AND EXISTS (SELECT 1 FROM photo_file WHERE photo_file.photo_id = photo.id AND photo_file.photo_file_role IN ?)
+		ORDER BY photo.created_at, photo.id LIMIT ? FOR UPDATE OF photo SKIP LOCKED
+	)
+	UPDATE photo SET photo_processing_state = ?, processing_attempt_count = 0, processing_outage_count = 0,
+		processing_error_message = '', processing_claimed_at = NULL, processing_not_before = NULL, updated_at = ?
+	WHERE photo.id IN (SELECT selected.id FROM selected)`,
+		models.PhotoProcessingReady, models.PhotoPreviewSmall, models.PhotoPreviewSmall,
+		models.PhotoFileRoleLiveVideo, models.PhotoPreviewVideo, models.PhotoProcessingReady,
+		photoMarkedForDeletion, []models.PhotoFileRole{models.PhotoFileRoleOriginal, models.PhotoFileRoleEdited},
+		limit, models.PhotoProcessingWaiting, photoNow())
 	return int(requeued.RowsAffected), requeued.Error
 }
