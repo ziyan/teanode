@@ -47,11 +47,6 @@ var hookEvents = []struct {
 }
 
 const (
-	// hookShownPrompts is for how many prompts a page shown to a session
-	// is not shown to it again: it is still in the context the tool
-	// keeps, and showing it again spends the budget on what is there.
-	hookShownPrompts = 5
-
 	// hookPromptWait and hookStartWait are how long a hook waits for the
 	// server before it gives up and shows nothing. A prompt the person is
 	// waiting on is not held up for memory.
@@ -266,7 +261,7 @@ func showSessionStart(ctx context.Context, command *cli.Command, event *hookEven
 	// A new start, a resume or a compaction: in every case what was shown
 	// before is no longer in the context, so nothing is held back, even
 	// when the server cannot be reached this time.
-	state := &hookState{ShownAtPrompt: map[string]int{}}
+	state := &hookState{}
 	saveHookState(event.SessionID, state)
 	pruneHookStates(time.Now())
 	trimHookLog()
@@ -279,25 +274,27 @@ func showSessionStart(ctx context.Context, command *cli.Command, event *hookEven
 	if err != nil {
 		return err
 	}
-	state.remember(shown.ShownPaths)
+	state.remember(shown)
 	saveHookState(event.SessionID, state)
 	return writeHookOutput(output, event.HookEventName, shown.Text)
 }
 
 func showPromptRecall(ctx context.Context, command *cli.Command, event *hookEvent, output io.Writer) error {
 	state := loadHookState(event.SessionID)
-	state.PromptCount++
-	defer saveHookState(event.SessionID, state)
 	connection, err := openHookClient(command)
 	if err != nil {
 		return err
 	}
 	connection.SetTimeout(hookPromptWait)
-	shown, err := client.RecallAgentCodingMemory(ctx, connection, codingPlaceOf(ctx, command, event), event.Prompt, state.recentlyShown(), command.Bool("everywhere"))
+	shown, err := client.RecallAgentCodingMemory(ctx, connection, codingPlaceOf(ctx, command, event), event.Prompt, state.ShownPaths, state.ShownFacts, command.Bool("everywhere"))
 	if err != nil {
 		return err
 	}
-	state.remember(shown.ShownPaths)
+	if shown.Text == "" {
+		return nil
+	}
+	state.remember(shown)
+	saveHookState(event.SessionID, state)
 	return writeHookOutput(output, event.HookEventName, shown.Text)
 }
 
@@ -360,28 +357,21 @@ func runHookCapture(ctx context.Context, command *cli.Command) error {
 	return nil
 }
 
-// hookState is what a session's hooks remember between prompts: how many
-// prompts there have been, and at which one each page was last shown.
+// hookState is what a session's hooks remember between prompts: the pages
+// and the facts it was shown since it started or was last compacted. They
+// are in the context the tool keeps, and every call reads it again.
 type hookState struct {
-	PromptCount   int            `json:"promptCount"`
-	ShownAtPrompt map[string]int `json:"shownAtPrompt"`
+	ShownPaths []string `json:"shownPaths"`
+	ShownFacts []string `json:"shownFacts"`
 }
 
-func (self *hookState) remember(paths []string) {
-	for _, shownPath := range paths {
-		self.ShownAtPrompt[shownPath] = self.PromptCount
+func (self *hookState) remember(shown *client.AgentCodingContext) {
+	add := func(known, added []string) []string {
+		known = append(known, added...)
+		slices.Sort(known)
+		return slices.Compact(known)
 	}
-}
-
-func (self *hookState) recentlyShown() []string {
-	var paths []string
-	for shownPath, prompt := range self.ShownAtPrompt {
-		if self.PromptCount-prompt <= hookShownPrompts {
-			paths = append(paths, shownPath)
-		}
-	}
-	slices.Sort(paths)
-	return paths
+	self.ShownPaths, self.ShownFacts = add(self.ShownPaths, shown.ShownPaths), add(self.ShownFacts, shown.ShownFacts)
 }
 
 // hookStatePath is where a session's state is kept, under the user's
@@ -453,14 +443,11 @@ func forgetHookState(sessionId string) {
 }
 
 func loadHookState(sessionId string) *hookState {
-	state := &hookState{ShownAtPrompt: map[string]int{}}
+	state := &hookState{}
 	if statePath := hookStatePath(sessionId); statePath != "" {
 		if encoded, err := os.ReadFile(statePath); err == nil {
 			_ = json.Unmarshal(encoded, state)
 		}
-	}
-	if state.ShownAtPrompt == nil {
-		state.ShownAtPrompt = map[string]int{}
 	}
 	return state
 }

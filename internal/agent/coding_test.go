@@ -343,17 +343,37 @@ func TestAPromptRecallsOnlyItsProject(t *testing.T) {
 		t.Fatalf("another project, a colleague and a broad topic linked to this one, are not:\n%s", shown.Text)
 	}
 
-	request.ShownPaths = shown.ShownPaths
+	request.ShownPaths, request.ShownFacts = shown.ShownPaths, shown.ShownFacts
 	again, err := world.run.agent.CodingPromptRecall(context.Background(), world.agent, world.run.settings.Owner, request)
 	if err != nil {
 		t.Fatalf("CodingPromptRecall: %s", err)
 	}
-	if strings.Contains(again.Text, "projects/seedling#") {
-		t.Fatalf("a page shown a moment ago is not shown again:\n%s", again.Text)
+	if again.Text != "" {
+		t.Fatalf("what was shown is not shown again:\n%s", again.Text)
 	}
 
-	for _, prompt := range []string{"yes go on", "<task-notification> the database container tests finished </task-notification>"} {
-		request.ShownPaths, request.Prompt = nil, prompt
+	// The page has something new to say: that alone is shown.
+	dbtest.RunTransactionOn(t, world.database, func(tx db.Transaction) {
+		if _, err := tx.AddAgentFact(&models.AgentFact{AgentID: world.agent.ID, NodeID: world.project.ID, Text: "The database container of the tests listens on another port."}); err != nil {
+			t.Fatalf("AddAgentFact: %s", err)
+		}
+	})
+	added, err := world.run.agent.CodingPromptRecall(context.Background(), world.agent, world.run.settings.Owner, request)
+	if err != nil {
+		t.Fatalf("CodingPromptRecall: %s", err)
+	}
+	if len(added.ShownFacts) != 1 || !strings.Contains(added.Text, "listens on another port") || strings.Contains(added.Text, "The tests need a database container running.") {
+		t.Fatalf("only the new fact is shown, got %v:\n%s", added.ShownFacts, added.Text)
+	}
+
+	for _, prompt := range []string{
+		"yes go on",
+		"<task-notification> the database container tests finished </task-notification>",
+		"TeaNode, as you asked: the session that runs the database container tests finished its turn.",
+		"TeaNode, to you as the lead: the goal of the database container tests is met.",
+		"TeaNode asks for the person's status card of SEED. Run this now, then go on with the database container tests.",
+	} {
+		request.ShownPaths, request.ShownFacts, request.Prompt = nil, nil, prompt
 		assent, err := world.run.agent.CodingPromptRecall(context.Background(), world.agent, world.run.settings.Owner, request)
 		if err != nil {
 			t.Fatalf("CodingPromptRecall: %s", err)

@@ -97,9 +97,11 @@ type CodingRequest struct {
 	// Prompt is what the person typed, for a prompt's recall.
 	Prompt string
 
-	// ShownPaths are pages the session was shown in its last few
-	// prompts, which are not shown again.
+	// ShownPaths are the pages, and ShownFacts the facts and lessons as
+	// page#number, the session was shown since it started or was last
+	// compacted. They are still in its context and are not shown again.
 	ShownPaths []string
+	ShownFacts []string
 
 	// IsEverywhere recalls from the whole graph instead of the checkout's
 	// project and what it links to.
@@ -131,8 +133,10 @@ type CodingContext struct {
 	// start only.
 	LastSession *CodingSession
 
-	// ShownPaths is every page shown, for the session to skip next time.
+	// ShownPaths is every page shown and ShownFacts every fact and lesson,
+	// as page#number, for the session to skip next time.
 	ShownPaths []string
+	ShownFacts []string
 
 	// TeamText says which project a session in herdr works for, who leads it
 	// and how to reach them; at session start only.
@@ -204,7 +208,7 @@ func (self *Agent) CodingSessionStart(ctx context.Context, found *models.Agent, 
 		return nil, ErrUnavailable
 	}
 	self.fillHomeDirectory(found, request)
-	result := &CodingContext{Pages: []*RecalledPage{}, Lessons: []string{}, ShownPaths: []string{}}
+	result := newCodingContext()
 	var checkout *codingCheckout
 	if err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
 		if checkout, err = checkoutOfDirectory(tx, found.ID, request); err != nil || checkout == nil {
@@ -238,8 +242,7 @@ func (self *Agent) CodingSessionStart(ctx context.Context, found *models.Agent, 
 				spent += cost
 				page.Facts = append(page.Facts, fact)
 			}
-			result.Pages = append(result.Pages, page)
-			result.ShownPaths = append(result.ShownPaths, page.Path)
+			result.addPage(page)
 		}
 		return nil
 	}); err != nil {
@@ -269,24 +272,17 @@ func (self *Agent) CodingSessionStart(ctx context.Context, found *models.Agent, 
 
 // CodingPromptRecall is what a prompt typed in a coding session recalls:
 // the recall a turn would carry, kept to the checkout's project, the pages
-// under it, the pages it links to and the lessons, less the pages the
-// session was shown in its last few prompts.
+// under it, the pages it links to and the lessons, less what the session
+// was already shown.
 func (self *Agent) CodingPromptRecall(ctx context.Context, found *models.Agent, owner *models.User, request *CodingRequest) (*CodingContext, error) {
 	if self == nil || found == nil || owner == nil {
 		return nil, ErrUnavailable
 	}
 	self.fillHomeDirectory(found, request)
-	result := &CodingContext{Pages: []*RecalledPage{}, Lessons: []string{}, ShownPaths: []string{}}
+	result := newCodingContext()
 	prompt := strings.TrimSpace(request.Prompt)
-	// A command to the tool, or a word of assent, is not a question, and
-	// nor is what the tool itself sends as a prompt (a finished background
-	// task arrives wrapped in a tag of its own).
-	if strings.HasPrefix(prompt, "/") || strings.HasPrefix(prompt, "<") || len(strings.Fields(prompt)) < codingPromptWords {
+	if !isWorthRecalling(prompt) {
 		return result, nil
-	}
-	shown := map[string]bool{}
-	for _, shownPath := range request.ShownPaths {
-		shown[shownPath] = true
 	}
 	var isInScope func(string) bool
 	if err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) error {
@@ -307,16 +303,13 @@ func (self *Agent) CodingPromptRecall(ctx context.Context, found *models.Agent, 
 		// whole graph is not offered in its place.
 		return result, nil
 	}
-	isWanted := func(pagePath string) bool {
-		return !shown[pagePath] && (isInScope == nil || isInScope(pagePath))
-	}
 	ctx = self.withRecallDatabase(ctx)
 	run := &AskRun{
 		ctx:             ctx,
 		agent:           self,
 		settings:        &AskSettings{Agent: found, Owner: owner, Message: prompt},
 		promptMemories:  map[string]bool{},
-		isInRecallScope: isWanted,
+		isInRecallScope: isInScope,
 	}
 	lessonSearch := run.startLessonRecall(ctx, prompt, codingLessonFloor)
 	pages, err := run.recalledPages(ctx, nil)
@@ -325,16 +318,57 @@ func (self *Agent) CodingPromptRecall(ctx context.Context, found *models.Agent, 
 		return nil, err
 	}
 	for _, page := range pages {
-		if len(page.Facts) == 0 && page.Summary == "" && page.Overview == "" {
-			continue
+		if page = unshownOf(page, request); page != nil {
+			result.addPage(page)
 		}
-		result.Pages = append(result.Pages, page)
-		result.ShownPaths = append(result.ShownPaths, page.Path)
 	}
-	result.Lessons = codingLessons(lessonLines, request.ShownPaths)
-	result.ShownPaths = append(result.ShownPaths, pathsOfLessons(result.Lessons)...)
+	result.Lessons = codingLessons(lessonLines, request.ShownFacts)
+	for _, lesson := range result.Lessons {
+		result.ShownFacts = append(result.ShownFacts, lessonReferenceOf(lesson))
+	}
 	result.Text = renderCodingRecall(result)
 	return result, nil
+}
+
+func newCodingContext() *CodingContext {
+	return &CodingContext{Pages: []*RecalledPage{}, Lessons: []string{}, ShownPaths: []string{}, ShownFacts: []string{}}
+}
+
+// addPage adds a page to what the session is shown.
+func (self *CodingContext) addPage(page *RecalledPage) {
+	self.Pages = append(self.Pages, page)
+	self.ShownPaths = append(self.ShownPaths, page.Path)
+	for _, fact := range page.Facts {
+		self.ShownFacts = append(self.ShownFacts, fact.Reference(page.Path))
+	}
+}
+
+// isWorthRecalling says whether a prompt asks for something. A command to the
+// tool or a word of assent does not, nor does what arrives by itself: a
+// finished background task, which the tool wraps in a tag, and a line TeaNode
+// typed. They come many times an hour, and what each recalled
+// would be read again with every call after it.
+func isWorthRecalling(prompt string) bool {
+	if strings.HasPrefix(prompt, "/") || strings.HasPrefix(prompt, "<") || codingteam.IsNotice(prompt) {
+		return false
+	}
+	return len(strings.Fields(prompt)) >= codingPromptWords
+}
+
+// unshownOf is what of a recalled page the session was not shown yet, or nil
+// for nothing: its summary and overview once, and each fact once.
+func unshownOf(page *RecalledPage, request *CodingRequest) *RecalledPage {
+	unshown := *page
+	if slices.Contains(request.ShownPaths, page.Path) {
+		unshown.Summary, unshown.Overview = "", ""
+	}
+	unshown.Facts = slices.DeleteFunc(slices.Clone(page.Facts), func(fact *models.AgentFact) bool {
+		return slices.Contains(request.ShownFacts, fact.Reference(page.Path))
+	})
+	if len(unshown.Facts) == 0 && unshown.Summary == "" && unshown.Overview == "" {
+		return nil
+	}
+	return &unshown
 }
 
 // CaptureCodingSession asks the computer's sources of a coding tool's
@@ -762,34 +796,22 @@ func codingScope(tx db.Transaction, agentId string, projects []*models.AgentNode
 }
 
 // codingLessons is the lessons a question recalls that are close to it,
-// less those on pages already shown.
-func codingLessons(lines, shownPaths []string) []string {
+// less those already shown.
+func codingLessons(lines, shownFacts []string) []string {
 	lessons := []string{}
 	for _, line := range lines {
-		if !slices.Contains(shownPaths, lessonPathOf(line)) {
+		if !slices.Contains(shownFacts, lessonReferenceOf(line)) {
 			lessons = append(lessons, line)
 		}
 	}
 	return lessons
 }
 
-// lessonPathOf is the page a lesson line names: "- lessons/builds#3 ..."
-// is on lessons/builds.
-func lessonPathOf(line string) string {
+// lessonReferenceOf is the fact a lesson line names: "- lessons/builds#3 ..."
+// is lessons/builds#3.
+func lessonReferenceOf(line string) string {
 	reference, _, _ := strings.Cut(strings.TrimPrefix(line, "- "), " ")
-	pagePath, _, _ := strings.Cut(reference, "#")
-	return pagePath
-}
-
-// pathsOfLessons is the pages the lesson lines are on.
-func pathsOfLessons(lines []string) []string {
-	var paths []string
-	for _, line := range lines {
-		if pagePath := lessonPathOf(line); pagePath != "" && !slices.Contains(paths, pagePath) {
-			paths = append(paths, pagePath)
-		}
-	}
-	return paths
+	return reference
 }
 
 // postLine is the first line of a post in a chat unit: "15:04 author: words".

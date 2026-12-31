@@ -367,10 +367,10 @@ func (self *Team) tellWatchersOf(ctx context.Context, agentId string, view *team
 				}
 			}
 		}
-		opening := "TeaNode, as you asked:"
+		opening := watchOpening
 		isGoalNews := func(look *watchLook) bool { return look.watch.WatchKind == models.CodingWatchGoals }
 		if !slices.ContainsFunc(looksOf[watcher], func(look *watchLook) bool { return !isGoalNews(look) && look.watch.WatchKind != models.CodingWatchNote }) {
-			opening = "TeaNode, to you as the lead:"
+			opening = leadOpening
 		}
 		message := opening + " " + strings.Join(news, ". ") + "."
 		if len(news) > 1 {

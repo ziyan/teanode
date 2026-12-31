@@ -11,7 +11,7 @@ import (
 const (
 	agentCodingContextSelection = `projectPath checkoutDirectory readFrom
 			pages { path summary overview facts { number text } }
-			lessons shownPaths text
+			lessons shownPaths shownFacts text
 			lastSession { title assistant lastActiveAt requests lastAnswer }`
 
 	DocumentReadAgentCodingContext = `query ($directory: String!, $computerName: String, $homeDirectory: String, $sessionId: String, $paneId: String, $remoteUrls: [String!], $head: String, $checkoutRoot: String) {
@@ -19,8 +19,8 @@ const (
 			` + agentCodingContextSelection + `
 		}
 	}`
-	DocumentRecallAgentCodingMemory = `query ($prompt: String!, $directory: String!, $computerName: String, $homeDirectory: String, $shownPaths: [String!], $isEverywhere: Boolean, $remoteUrls: [String!], $head: String, $checkoutRoot: String) {
-		RecallAgentCodingMemory(prompt: $prompt, directory: $directory, computerName: $computerName, homeDirectory: $homeDirectory, shownPaths: $shownPaths, isEverywhere: $isEverywhere, remoteUrls: $remoteUrls, head: $head, checkoutRoot: $checkoutRoot) {
+	DocumentRecallAgentCodingMemory = `query ($prompt: String!, $directory: String!, $computerName: String, $homeDirectory: String, $shownPaths: [String!], $shownFacts: [String!], $isEverywhere: Boolean, $remoteUrls: [String!], $head: String, $checkoutRoot: String) {
+		RecallAgentCodingMemory(prompt: $prompt, directory: $directory, computerName: $computerName, homeDirectory: $homeDirectory, shownPaths: $shownPaths, shownFacts: $shownFacts, isEverywhere: $isEverywhere, remoteUrls: $remoteUrls, head: $head, checkoutRoot: $checkoutRoot) {
 			` + agentCodingContextSelection + `
 		}
 	}`
@@ -53,6 +53,7 @@ type AgentCodingContext struct {
 	Pages             []*AgentRecalledPage `json:"pages"`
 	Lessons           []string             `json:"lessons"`
 	ShownPaths        []string             `json:"shownPaths"`
+	ShownFacts        []string             `json:"shownFacts"`
 	Text              string               `json:"text"`
 	LastSession       *AgentCodingSession  `json:"lastSession"`
 }
@@ -106,12 +107,15 @@ func ReadAgentCodingContext(ctx context.Context, connection *Client, place *Agen
 }
 
 // RecallAgentCodingMemory is what a prompt typed in a coding session
-// recalls, less the pages in shownPaths. It changes nothing.
-func RecallAgentCodingMemory(ctx context.Context, connection *Client, place *AgentCodingPlace, prompt string, shownPaths []string, isEverywhere bool) (*AgentCodingContext, error) {
+// recalls, less the pages and facts it was already shown. It changes nothing.
+func RecallAgentCodingMemory(ctx context.Context, connection *Client, place *AgentCodingPlace, prompt string, shownPaths, shownFacts []string, isEverywhere bool) (*AgentCodingContext, error) {
 	variables := codingPlaceVariables(place)
 	variables["prompt"] = prompt
 	if len(shownPaths) > 0 {
 		variables["shownPaths"] = shownPaths
+	}
+	if len(shownFacts) > 0 {
+		variables["shownFacts"] = shownFacts
 	}
 	if isEverywhere {
 		variables["isEverywhere"] = true
