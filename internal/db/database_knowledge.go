@@ -112,8 +112,10 @@ type KnowledgeOperation interface {
 
 	// MarkAgentDocumentsSeen says the source still has these, named the
 	// way the source names them. One statement for a whole page of a
-	// scan, because a page of an archive is two thousand names.
-	MarkAgentDocumentsSeen(sourceId string, externalIds []string, at time.Time) error
+	// scan, because a page of an archive is two thousand names. With a
+	// scheduled scan, a missing document goes at most 72 hours plus one
+	// completed pass later; an exact scan writes every named document.
+	MarkAgentDocumentsSeen(sourceId string, externalIds []string, at time.Time, isExactScan bool) error
 
 	// MarkAgentDocumentsKeptWhenGone says these documents outlive the
 	// container they were read from, named the way the source names them.
@@ -142,8 +144,9 @@ type KnowledgeOperation interface {
 	// time and reached the end of the tree, with their passages and
 	// their symbols. It answers how many went. A pass whose first page
 	// did not say which containers are gone spares every document kept
-	// when gone (isKeptWhenGoneSpared).
-	DeleteAgentDocumentsUnseen(sourceId string, before time.Time, isKeptWhenGoneSpared bool) (int, error)
+	// when gone (isKeptWhenGoneSpared). A scheduled pass can leave a
+	// missing document for at most 72 hours plus one completed pass.
+	DeleteAgentDocumentsUnseen(sourceId string, before time.Time, isKeptWhenGoneSpared, isExactScan bool) (int, error)
 
 	// ListAgentDocumentsBetween is what happened in a stretch of time:
 	// what a period page is written from.
@@ -920,12 +923,16 @@ func (self *transaction) RetitleAgentDocuments(sourceId string, documents []*mod
 	return result.RowsAffected, result.Error
 }
 
+// Frequent scans need no row write while a document was seen recently.
+const agentDocumentSeenWindow = 72 * time.Hour
+
 // MarkAgentDocumentsSeen says the source still has these things.
 //
 // One statement for a whole page of a scan rather than one for each
 // name: a page of an archive is two thousand of them, and almost all of
 // them are unchanged, which is the case this has to be cheap in.
-func (self *transaction) MarkAgentDocumentsSeen(sourceId string, externalIds []string, at time.Time) error {
+// A missing document goes at most 72 hours plus one completed pass later.
+func (self *transaction) MarkAgentDocumentsSeen(sourceId string, externalIds []string, at time.Time, isExactScan bool) error {
 	if sourceId == "" || len(externalIds) == 0 {
 		return nil
 	}
@@ -941,9 +948,13 @@ func (self *transaction) MarkAgentDocumentsSeen(sourceId string, externalIds []s
 	if len(names) == 0 {
 		return nil
 	}
-	return self.tx.Exec(
-		`UPDATE "agent_document" SET "seen_at" = ? WHERE "source_id" = ? AND "external_id" = ANY(?)`,
-		at, sourceId, pq.Array(names)).Error
+	query := `UPDATE "agent_document" SET "seen_at" = ? WHERE "source_id" = ? AND "external_id" = ANY(?)`
+	arguments := []any{at, sourceId, pq.Array(names)}
+	if !isExactScan {
+		query += ` AND "seen_at" < ?`
+		arguments = append(arguments, at.Add(-agentDocumentSeenWindow))
+	}
+	return self.tx.Exec(query, arguments...).Error
 }
 
 func (self *transaction) MarkAgentDocumentsKeptWhenGone(sourceId string, externalIds []string) error {
@@ -1028,10 +1039,14 @@ func isInListedContainer(externalId string, listed map[string]bool) bool {
 //
 // Only ever called with the time a pass over the whole tree began, so
 // that a document the source no longer reports is the only kind of
-// document it can take.
-func (self *transaction) DeleteAgentDocumentsUnseen(sourceId string, before time.Time, isKeptWhenGoneSpared bool) (int, error) {
+// document it can take. A missing document goes at most 72 hours plus
+// one completed pass later unless the person asked for an exact scan.
+func (self *transaction) DeleteAgentDocumentsUnseen(sourceId string, before time.Time, isKeptWhenGoneSpared, isExactScan bool) (int, error) {
 	if sourceId == "" || before.IsZero() {
 		return 0, nil
+	}
+	if !isExactScan {
+		before = before.Add(-agentDocumentSeenWindow)
 	}
 	result := self.tx.Exec(`DELETE FROM "agent_document" WHERE "source_id" = ? AND "seen_at" < ? AND NOT ("is_kept_when_gone" AND ("is_container_gone" OR ?))`, sourceId, before, isKeptWhenGoneSpared)
 	if result.Error != nil {

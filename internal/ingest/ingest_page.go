@@ -131,7 +131,8 @@ func (self *Service) FileComputerPage(ctx context.Context, run *Run, source *mod
 				return err
 			}
 			now := time.Now()
-			if err := tx.MarkAgentDocumentsSeen(source.ID, named, now); err != nil {
+			isExactScan, _ := source.Cursor[cursorPassExact].(bool)
+			if err := tx.MarkAgentDocumentsSeen(source.ID, named, now, isExactScan); err != nil {
 				return err
 			}
 			if err := tx.MarkAgentDocumentsKeptWhenGone(source.ID, namedKeptWhenGone); err != nil {

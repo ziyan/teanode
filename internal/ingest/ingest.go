@@ -104,6 +104,8 @@ const (
 	// way through what it should have read, which it reads next pass; a
 	// pass that did not see everything must not delete what it missed.
 	cursorPassUnfinished = "passUnfinished"
+	cursorPassExact      = "passExact"
+	cursorExactRequested = "exactScanRequested"
 
 	// cursorPassMarksGone says this pass's first page ran on a server that
 	// marks the containers that are gone. A pass begun by an older one
@@ -127,6 +129,7 @@ func (self *Service) Read(ctx context.Context, run *Run, source *models.AgentKno
 	if cursor == nil {
 		cursor = map[string]any{}
 	}
+	source.Cursor = cursor
 	if walksAWholeTree(source) {
 		if _, err := readDeviceCursor(cursor, time.Now()); err != nil {
 			return err
@@ -204,6 +207,7 @@ func (self *Service) Read(ctx context.Context, run *Run, source *models.AgentKno
 				break
 			}
 			cursor, counts = completion.Cursor, completion.Counts
+			source.Cursor = cursor
 			// The pass that has just read the whole tree answers every
 			// request made before it began; one made since stands, and
 			// MarkSource runs the source again for it. Cleared at the end

@@ -20,6 +20,18 @@ func walksAWholeTree(source *models.AgentKnowledgeSource) bool {
 	return source.Kind == models.SourceComputer || source.Kind == models.SourceArchive
 }
 
+// RequestExactScan makes the next whole pass remove missing documents without a delay.
+func RequestExactScan(source *models.AgentKnowledgeSource) {
+	if !walksAWholeTree(source) {
+		return
+	}
+	source.Cursor = maps.Clone(source.Cursor)
+	if source.Cursor == nil {
+		source.Cursor = map[string]any{}
+	}
+	source.Cursor[cursorExactRequested] = true
+}
+
 // markPassStart notes when this pass over the tree began, and answers
 // it; the zero time means this pass may not delete anything.
 //
@@ -50,6 +62,11 @@ func markPassStart(source *models.AgentKnowledgeSource, cursor map[string]any, n
 	// that second is mistaken for something the pass did not see.
 	started := now.Truncate(time.Second)
 	cursor[cursorPassStarted] = started.Format(time.RFC3339)
+	delete(cursor, cursorPassExact)
+	if requested, _ := cursor[cursorExactRequested].(bool); requested {
+		cursor[cursorPassExact] = true
+	}
+	delete(cursor, cursorExactRequested)
 	cursor[cursorPassMarksGone] = true
 	cursor[cursorPassSeen] = 0
 	cursor[cursorPassRefused] = 0
@@ -78,7 +95,8 @@ func (self *Service) completeIngestPass(ctx context.Context, source *models.Agen
 		}
 		if walksAWholeTree(source) && shouldSweepIngestPass(cursor, startedPass, time.Now()) {
 			isMarkingGone, _ := cursor[cursorPassMarksGone].(bool)
-			if _, err := transaction.DeleteAgentDocumentsUnseen(source.ID, startedPass, !isMarkingGone); err != nil {
+			isExactScan, _ := cursor[cursorPassExact].(bool)
+			if _, err := transaction.DeleteAgentDocumentsUnseen(source.ID, startedPass, !isMarkingGone, isExactScan); err != nil {
 				return err
 			}
 		}
@@ -90,7 +108,7 @@ func (self *Service) completeIngestPass(ctx context.Context, source *models.Agen
 			return err
 		}
 		completion.Counts.Documents, completion.Counts.Chunks = documents, chunks
-		for _, key := range []string{"after", "before", cursorKnownId, cursorKnownSent, cursorPassStarted, cursorPassMarksGone, cursorPassSeen, cursorPassRefused, cursorPassUnfinished} {
+		for _, key := range []string{"after", "before", cursorKnownId, cursorKnownSent, cursorPassStarted, cursorPassExact, cursorPassMarksGone, cursorPassSeen, cursorPassRefused, cursorPassUnfinished} {
 			delete(completion.Cursor, key)
 		}
 		// A crash before embedding/final bookkeeping must still leave the source due.
