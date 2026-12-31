@@ -89,7 +89,7 @@
         /// The screen names that scroll the feed to one of those cards.
         static let cardRuleScreenTargets: [String: String] = [
             "feed-resolved": demoResolvedId, "feed-answered": demoAnsweredId, "feed-series": demoSeriesId, "feed-bars": demoBarsId,
-            "feed-camera": demoCameraId, "feed-file": demoFileId,
+            "feed-camera": demoCameraId, "feed-file": demoFileId, "feed-gallery": demoMediaTopId,
         ]
         static let demoBriefTopId = "brief-0"
 
@@ -223,7 +223,9 @@
                     title: "Open-source maps add indoor floors",
                     body: "Stations and malls can now publish floor plans that any map app can show. [Read the report](https://news.example.com/maps)",
                     pictureSymbol: "map", links: [("Maps Daily", "https://news.example.com/maps")], hour: 6, minute: 50,
-                    media: [
+                    media: screen == "feed-gallery" ? (1...7).map { number in
+                        feedMedia(demoMediaTopId, "m\(number)", caption: "Platform \(number)")
+                    } : [
                         feedMedia(
                             "feed-picture", "m1", linkUrl: "https://news.example.com/maps", siteName: "Maps Daily",
                             caption: "A station's floors, drawn from the new data")

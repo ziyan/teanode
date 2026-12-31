@@ -213,6 +213,29 @@ final class CodingSessionMenuTests: XCTestCase {
     }
 
     @MainActor
+    func testFeedPicturesScrollWithoutDismissingTheCard() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US",
+                               "-TeaNodeDemo", "-TeaNodeTab", "feed", "-TeaNodeScreen", "feed-gallery"]
+        app.launch()
+        let first = app.images["Platform 1"]
+        let second = app.images["Platform 2"]
+        XCTAssertTrue(first.waitForExistence(timeout: Self.firstScreenTimeout))
+        XCTAssertTrue(first.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        let startX = first.frame.minX
+        let stripY = first.frame.midY
+        // A full card swipe in either direction must move only the pictures.
+        for (distance, destination) in [(-220.0, second), (220.0, first)] {
+            let start = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: app.frame.midX - distance / 2, dy: stripY))
+            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: distance, dy: 0)),
+                        withVelocity: .slow, thenHoldForDuration: 0.3)
+            XCTAssertTrue(destination.waitForExistence(timeout: 5))
+            XCTAssertEqual(destination.frame.minX, startX, accuracy: 30)
+        }
+    }
+
+    @MainActor
     func testProjectActivityByHour() {
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -245,13 +268,17 @@ final class CodingSessionMenuTests: XCTestCase {
                 XCTAssertTrue(hour.wait(for: \.isSelected, toEqual: false, timeout: 5))
                 let title = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH '24 hours until'")).firstMatch
                 XCTAssertTrue(title.exists)
+                let original = hour.frame
                 let start = hour.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
                 start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: -80, dy: 0)),
                             withVelocity: .slow, thenHoldForDuration: 0.3)
+                XCTAssertTrue(hour.wait(for: \.frame, toEqual: original, timeout: 5))
+                XCTAssertTrue(app.buttons["Open project"].isEnabled)
                 XCTAssertTrue(title.exists)
-                let before = hour.frame.midY
-                start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -140)))
-                XCTAssertTrue(!hour.exists || hour.frame.midY < before - 40)
+                // Cross the card's drag threshold in the first movement, as a busy phone can.
+                start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -140)),
+                            withVelocity: XCUIGestureVelocity(3200), thenHoldForDuration: 0.3)
+                XCTAssertTrue(!hour.exists || hour.frame.midY < original.midY - 40)
                 let center = visibleHourCenter(hour, in: app)
                 let dismissal = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: center.x, dy: center.y))
                 dismissal.press(forDuration: 0.05, thenDragTo: dismissal.withOffset(CGVector(dx: -app.frame.width * 0.55, dy: 0)))
