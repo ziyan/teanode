@@ -9,9 +9,11 @@ import (
 	"github.com/lib/pq"
 
 	"github.com/ziyan/teanode/internal/models"
-	"github.com/ziyan/teanode/internal/util/buildinfo"
 	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
+
+// AgentFactRulesRevision rises when fact wording, document evidence, or page rereading rules change.
+const AgentFactRulesRevision = 1
 
 // What the nightly run did, and the two queries it needs to know where it
 // got to.
@@ -151,14 +153,12 @@ type DreamOperation interface {
 	WalkAgentGraph(agentId, fromId string, steps int) ([]*models.AgentNode, error)
 	ListAgentNodesForWalking(agentId string, limit int) ([]*models.AgentNode, error)
 
-	// ListAgentFactsWrittenBefore is what an older build of this program
-	// filed, oldest first, so a newer one can go back over it under the
-	// rules it has now. See migration 0073.
-	ListAgentFactsWrittenBefore(agentId, version string, limit int) ([]*models.AgentFact, error)
+	// ListAgentFactsToRevise finds live facts not checked under these rules,
+	// oldest first, in a bounded batch.
+	ListAgentFactsToRevise(agentId string, rulesRevision, limit int) ([]*models.AgentFact, error)
 
-	// MarkAgentFactsSeen stamps rows with the build that has looked at
-	// them, so the same pass does not look again.
-	MarkAgentFactsSeen(agentId string, factIds []string) error
+	// MarkAgentFactsRevised records which rules looked at these rows.
+	MarkAgentFactsRevised(agentId string, factIds []string, rulesRevision int) error
 }
 
 // AgentReadingCounts is how far the night has got through what was
@@ -893,43 +893,31 @@ func (self *transaction) ListAgentNodesForWalking(agentId string, limit int) ([]
 		LIMIT ?`, agentId, limitOrAll(limit)))
 }
 
-// ListAgentFactsWrittenBefore is what a build other than this one wrote.
-//
-// "Other than", not "older than": versions do not compare as strings
-// once there are two digits in them, and what matters is only whether a
-// row has been looked at by the build running now. A row this build has
-// already been over carries its version and is skipped; everything else
-// is offered exactly once, and the pass that looks at it stamps it
-// whether or not it changed anything.
-//
-// A superseded fact is left out and so is never stamped, which looks
-// like a row the pass cannot finish with and is not: it has already been
-// merged into another and nothing reads it. Going back over it would
-// change nothing anybody sees.
-func (self *transaction) ListAgentFactsWrittenBefore(agentId, version string, limit int) ([]*models.AgentFact, error) {
+// ListAgentFactsToRevise reads at most one dream's worth of live facts.
+func (self *transaction) ListAgentFactsToRevise(agentId string, rulesRevision, limit int) ([]*models.AgentFact, error) {
 	if limit <= 0 {
 		limit = 200
 	}
 	return self.factsFrom(self.tx.Raw(`
-		SELECT * FROM "agent_fact"
-		WHERE "agent_id" = ? AND "version" <> ? AND "superseded_by" IS NULL
-		ORDER BY "created_at" ASC LIMIT ?`, agentId, version, limit))
+		SELECT fact.* FROM (
+			SELECT "id", "created_at" FROM "agent_fact"
+			WHERE "agent_id" = ? AND "rules_revision" < ?
+			  AND "superseded_by" IS NULL AND NOT "dormant"
+			ORDER BY "created_at" ASC, "id" ASC LIMIT ?
+		) due JOIN "agent_fact" fact ON fact."id" = due."id"
+		ORDER BY due."created_at" ASC, due."id" ASC`, agentId, rulesRevision, limit))
 }
 
-// MarkAgentFactsSeen records that this build has been over these rows.
+// MarkAgentFactsRevised records that these rules have been over these rows.
 //
-// A write of its own rather than a no-op update, for two reasons. An
-// update revalidates the whole row, and a row an older build wrote may
-// not satisfy a rule this one has -- which would leave it unstamped and
-// offered again every night, for ever. And nothing about the fact has
-// changed, so it does not belong in the page's history.
-func (self *transaction) MarkAgentFactsSeen(agentId string, factIds []string) error {
+// Only this column changes: old facts need no revalidation or page history.
+func (self *transaction) MarkAgentFactsRevised(agentId string, factIds []string, rulesRevision int) error {
 	if len(factIds) == 0 {
 		return nil
 	}
 	return self.tx.Exec(
-		`UPDATE "agent_fact" SET "version" = ? WHERE "agent_id" = ? AND "id" = ANY(?)`,
-		buildinfo.Version(), agentId, pq.Array(factIds)).Error
+		`UPDATE "agent_fact" SET "rules_revision" = ? WHERE "agent_id" = ? AND "id" = ANY(?) AND "rules_revision" < ?`,
+		rulesRevision, agentId, pq.Array(factIds), rulesRevision).Error
 }
 
 func (self *transaction) ListAgentNodesEmpty(agentId string, before time.Time, limit int) ([]*models.AgentNode, error) {

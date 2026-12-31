@@ -12,7 +12,6 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/llm"
 	"github.com/ziyan/teanode/internal/models"
-	"github.com/ziyan/teanode/internal/version"
 )
 
 // The two halves of a night.
@@ -78,13 +77,8 @@ const (
 	// enough that they might be.
 	walkSteps = 5
 
-	// reviseBatch is how much of what an older build wrote one night goes
-	// back over. Pacing, as everywhere here: what is not looked at
-	// tonight is looked at tomorrow, and nothing is dropped.
-	// Two thousand rather than five hundred: the pass asks no model, and
-	// every build that ships makes every row an older build's again, so
-	// a batch smaller than the graph never reached the newest rows while
-	// builds were shipping daily.
+	// reviseBatch is how many facts the rules may revisit per night. Each
+	// one also makes its page due for a model reading, so keep the pace.
 	reviseBatch = 2000
 
 	// emptyPageGrace is how long a page may stand with nothing on it
@@ -568,18 +562,14 @@ func rehearsalVerdict(said string, shown int) RehearsalOutcome {
 	return RehearsalUnknown
 }
 
-// dreamRevise goes back over what an older build of this program filed
-// and applies what this one knows.
+// dreamRevise goes back over facts filed before these rules and applies them.
 //
-// A graph outlives the code that fills it. A line an early build worded
-// badly -- "1 commits by 1 people, July 2026 to July 2026" -- is still
-// on the page years later, and there is no way to find it except by
-// knowing which build wrote it. So every row carries the build that
-// wrote it, and this pass offers each one to the rules as they stand.
+// A graph outlives the code that fills it. The build on a row remains
+// provenance; the rules revision decides whether this pass revisits it.
 //
 // Nothing here deletes. A row is reworded or its evidence re-kinded,
-// which the page's history records like any other change, and a row this
-// build has no opinion about is stamped and left alone. A pass that
+// which the page's history records like any other change, and a row these
+// rules have no opinion about is stamped and left alone. A pass that
 // struck what a word list called empty stood here, and took real lines
 // with it, unannounced; judging what a person's agent already filed is
 // not work to do unattended.
@@ -587,40 +577,37 @@ func rehearsalVerdict(said string, shown int) RehearsalOutcome {
 // No model runs here either. A rule worth applying to a graph unattended
 // is one that can be stated in code; anything needing judgement belongs
 // in the phase that asks.
-func (self *Worker) dreamRevise(ctx context.Context, run *DreamRun, record *models.AgentDream) {
-	build := version.Version()
+func (self *Worker) dreamRevise(ctx context.Context, run *DreamRun, record *models.AgentDream, rulesRevision, batchLimit int) {
 	var facts []*models.AgentFact
 	if err := run.Database().TransactionContext(ctx, func(tx db.Transaction) (err error) {
-		facts, err = tx.ListAgentFactsWrittenBefore(run.Agent.ID, build, reviseBatch)
+		facts, err = tx.ListAgentFactsToRevise(run.Agent.ID, rulesRevision, batchLimit)
 		return err
 	}); err != nil {
-		log.Warningf("cannot list what an older build wrote: %s", err)
+		log.Warningf("cannot list facts due for revised rules: %s", err)
 		return
 	}
 	// Every one is stamped whether or not it changed, including the ones
-	// that could not be read: a row left unstamped is offered again
-	// tomorrow and every night after.
+	// that could not be written: enough rows that never pass would be the
+	// oldest due every night, and the pass would never get beyond them.
 	seen := make([]string, 0, len(facts))
 	due := map[string]bool{}
 	for _, fact := range facts {
 		if ctx.Err() != nil {
 			break
 		}
-		seen = append(seen, fact.ID)
+		var dueNodeId string
 		if err := run.Database().TransactionContext(ctx, func(tx db.Transaction) error {
 			tx.AsActor(models.ActorDream)
 			node, err := tx.GetAgentNodeByID(run.Agent.ID, fact.NodeID)
 			if err != nil || node == nil {
 				return err
 			}
-			// Whatever happens to this line, the page it is on was filled
-			// by an older build and is due a fresh reading: its opening
-			// was written under rules that have changed, and the pass
+			// The page is due a fresh reading under changed rules; the pass
 			// that merges facts saying the same thing twice only visits
 			// pages whose facts have moved. Without this, a page that an
 			// old build filled with nine wordings of one sentence keeps
 			// all nine for ever, because nothing ever touches it again.
-			due[node.ID] = true
+			dueNodeId = node.ID
 			// A line an older build worded badly is reworded, not
 			// struck: "1 commits by 1 people, July 2026 to July 2026"
 			// is a true thing said badly, and the page it is on may
@@ -629,7 +616,11 @@ func (self *Worker) dreamRevise(ctx context.Context, run *DreamRun, record *mode
 			// Filed by a digest that borrowed the conversation's evidence
 			// shape: the id names a document, and the page said "from
 			// conversation" over a chat thread.
-			if rekinded := self.documentEvidence(tx, run.Agent.ID, fact); rekinded {
+			rekinded, err := self.documentEvidence(tx, run.Agent.ID, fact)
+			if err != nil {
+				return err
+			}
+			if rekinded {
 				record.Revised++
 				return nil
 			}
@@ -651,11 +642,19 @@ func (self *Worker) dreamRevise(ctx context.Context, run *DreamRun, record *mode
 			// told had gone. What an older build filed stays filed.
 			return nil
 		}); err != nil {
+			// A pass cut short says nothing about the row.
+			if ctx.Err() != nil {
+				break
+			}
 			log.Debugf("cannot go back over %s: %s", fact.ID, err)
+		}
+		seen = append(seen, fact.ID)
+		if dueNodeId != "" {
+			due[dueNodeId] = true
 		}
 	}
 	if err := run.Database().TransactionContext(ctx, func(tx db.Transaction) error {
-		if err := tx.MarkAgentFactsSeen(run.Agent.ID, seen); err != nil {
+		if err := tx.MarkAgentFactsRevised(run.Agent.ID, seen, rulesRevision); err != nil {
 			return err
 		}
 		for nodeId := range due {
@@ -828,9 +827,8 @@ func (self *Worker) dreamForgetEmptyPages(ctx context.Context, run *DreamRun, re
 	}
 }
 
-// ReviseWording is the old phrasing of a computed line, said the way the
-// current build says it, so that the pages of a paused source read like
-// the rest. It changes nothing it does not recognise.
+// ReviseWording changes only recognized old phrasing. Bump
+// db.AgentFactRulesRevision when this rule changes.
 func ReviseWording(text string) string {
 	if match := oneCommitBy.FindStringSubmatch(text); match != nil {
 		text = match[1] + " commits by 1 person, " + match[2] + "."
@@ -850,9 +848,9 @@ var (
 	sameMonthTwice = regexp.MustCompile(`^(.*, )([A-Z][a-z]+ \d{4}) to ([A-Z][a-z]+ \d{4})\.$`)
 )
 
-// documentEvidence corrects a fact whose evidence says conversation but
-// names a document, and says whether it did.
-func (self *Worker) documentEvidence(tx db.Transaction, agentId string, fact *models.AgentFact) bool {
+// documentEvidence corrects conversation evidence that names a document.
+// Bump db.AgentFactRulesRevision when this rule changes.
+func (self *Worker) documentEvidence(tx db.Transaction, agentId string, fact *models.AgentFact) (bool, error) {
 	changed := false
 	for index := range fact.Evidence {
 		evidence := &fact.Evidence[index]
@@ -861,21 +859,23 @@ func (self *Worker) documentEvidence(tx db.Transaction, agentId string, fact *mo
 		}
 		id := strings.Trim(strings.TrimSpace(evidence.ID), "[]")
 		document, err := tx.GetAgentDocument(agentId, id)
-		if err != nil || document == nil {
+		if err != nil {
+			return false, err
+		}
+		if document == nil {
 			continue
 		}
 		evidence.Kind, evidence.ID = models.EvidenceDocument, id
 		changed = true
 	}
 	if !changed {
-		return false
+		return false, nil
 	}
 	if _, err := tx.UpdateAgentFact(agentId, fact.ID, func(existing *models.AgentFact) error {
 		existing.Evidence = fact.Evidence
 		return nil
 	}); err != nil {
-		log.Debugf("cannot correct the evidence of %s: %s", fact.ID, err)
-		return false
+		return false, err
 	}
-	return true
+	return true, nil
 }
