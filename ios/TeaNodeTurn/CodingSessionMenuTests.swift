@@ -188,6 +188,29 @@ final class CodingSessionMenuTests: XCTestCase {
     }
 
     @MainActor
+    func testFeedPicturesScrollWithoutDismissingTheCard() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US",
+                               "-TeaNodeDemo", "-TeaNodeTab", "feed", "-TeaNodeScreen", "feed-gallery"]
+        app.launch()
+        let first = app.images["Platform 1"]
+        let second = app.images["Platform 2"]
+        XCTAssertTrue(first.waitForExistence(timeout: Self.firstScreenTimeout))
+        XCTAssertTrue(first.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        let startX = first.frame.minX
+        let stripY = first.frame.midY
+        // A full card swipe in either direction must move only the pictures.
+        for (distance, destination) in [(-220.0, second), (220.0, first)] {
+            let start = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: app.frame.midX - distance / 2, dy: stripY))
+            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: distance, dy: 0)),
+                        withVelocity: .slow, thenHoldForDuration: 0.3)
+            XCTAssertTrue(destination.waitForExistence(timeout: 5))
+            XCTAssertEqual(destination.frame.minX, startX, accuracy: 30)
+        }
+    }
+
+    @MainActor
     func testProjectActivityByHour() {
         continueAfterFailure = false
         let app = XCUIApplication()

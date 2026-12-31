@@ -59,7 +59,8 @@ struct FeedSwipeToDismiss: ViewModifier {
         case .cancelled, .failed:
             springBack()
         case .ended:
-            let predicted = distance + pan.velocity(in: nil).x * 0.5
+            // DragGesture.Value.velocity is four times the remaining predicted distance.
+            let predicted = distance + pan.velocity(in: nil).x * 0.25
             let isFarEnough = abs(distance) > cardWidth * Self.dismissShare
             guard isFarEnough || abs(predicted) > cardWidth * 0.8 else {
                 springBack()
