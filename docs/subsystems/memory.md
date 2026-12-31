@@ -239,7 +239,8 @@ A pass that reaches the end of a computer's tree deletes the documents it
 did not see (`DeleteAgentDocumentsUnseen`): what is removed on the
 computer leaves the agent's memory after at least 72 hours and the next
 completed pass. Asking to sync a source now makes its next new pass exact,
-so missing documents leave at its end. An incomplete pass deletes nothing.
+so missing documents leave at its end. An unfinished exact pass keeps one
+more exact pass; incomplete passes delete nothing.
 A source type can say otherwise for a listing, with `gone: keep`. Its
 documents are marked (`is_kept_when_gone`). The first page of each pass
 says which containers it listed (`keptContainers`). A marked document

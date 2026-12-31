@@ -86,7 +86,10 @@ const (
 	// in the source's cursor because a pass over a large tree is many
 	// jobs long and the cursor is the one thing written down after every
 	// page; both go when the pass reaches the end of the tree.
-	cursorPassStarted = "passStartedAt"
+	// Older servers do not know the new start key and cannot sweep a pass
+	// whose unchanged documents this version did not rewrite.
+	cursorPassStarted       = "passStartedAtWithWindow"
+	cursorLegacyPassStarted = "passStartedAt"
 
 	// cursorRequestKeptSince is when the last unfinished pass began, which
 	// kept the request to read the source for the pass after it; that
@@ -106,6 +109,8 @@ const (
 	cursorPassUnfinished = "passUnfinished"
 	cursorPassExact      = "passExact"
 	cursorExactRequested = "exactScanRequested"
+	cursorExactRetry     = "exactScanRetry"
+	cursorPassExactRetry = "passExactRetry"
 
 	// cursorPassMarksGone says this pass's first page ran on a server that
 	// marks the containers that are gone. A pass begun by an older one
@@ -459,7 +464,7 @@ func (self *Service) MarkSource(ctx context.Context, source *models.AgentKnowled
 		// Not when the pass failed, or the computer is away: a request
 		// a pass cannot answer would bring the source back every few
 		// seconds instead of when its computer is likely to be there.
-		if !more && failure == "" && current.RunRequestedAt != nil {
+		if !more && failure == "" && (current.RunRequestedAt != nil || cursor[cursorExactRequested] == true) {
 			now := time.Now()
 			next = &now
 		}

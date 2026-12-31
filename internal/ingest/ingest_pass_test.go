@@ -1,6 +1,7 @@
 package ingest
 
 import (
+	"encoding/json"
 	"testing"
 	"time"
 
@@ -54,6 +55,43 @@ func TestAnExactPassStaysExactWhenItsNextPageRunsAfterAStop(test *testing.T) {
 	}
 	if left := dbtest.QueryString(test, database, "SELECT external_id FROM agent_document"); left != "present" {
 		test.Fatalf("exact resumed pass left %q", left)
+	}
+}
+
+func TestPassStartCursorsAreSafeAcrossServerVersions(test *testing.T) {
+	test.Parallel()
+	now := time.Date(2030, 1, 2, 0, 0, 0, 0, time.UTC)
+	source := &models.AgentKnowledgeSource{Kind: models.SourceComputer}
+	current := map[string]any{}
+	if started := markPassStart(source, current, now); started.IsZero() {
+		test.Fatal("the new pass has no start")
+	}
+	current["after"] = "next-page"
+	encoded, err := json.Marshal(current)
+	if err != nil {
+		test.Fatal(err)
+	}
+	var saved map[string]any
+	if err := json.Unmarshal(encoded, &saved); err != nil {
+		test.Fatal(err)
+	}
+	if saved[cursorLegacyPassStarted] != nil || saved["after"] == "" {
+		test.Fatalf("an older server could sweep this mid-tree pass: %v", saved)
+	}
+	if position, err := readDeviceCursor(saved, now.Add(time.Minute)); err != nil || position.PassStartedAt.IsZero() {
+		test.Fatalf("the new server cannot resume its own cursor: %+v, %v", position, err)
+	}
+
+	legacy := map[string]any{cursorLegacyPassStarted: now.Format(time.RFC3339), "after": "next-page", cursorPassSeen: 1}
+	if position, err := readDeviceCursor(legacy, now.Add(time.Minute)); err != nil || position.PassStartedAt.IsZero() {
+		test.Fatalf("the new server cannot read an old cursor: %+v, %v", position, err)
+	}
+	if started := markPassStart(source, legacy, now.Add(time.Minute)); !started.IsZero() || legacy[cursorLegacyPassStarted] != nil {
+		test.Fatalf("the old pass could still sweep: %v, %v", started, legacy)
+	}
+	delete(legacy, "after")
+	if started := markPassStart(source, legacy, now.Add(2*time.Minute)); started.IsZero() || legacy[cursorPassStarted] == nil {
+		test.Fatalf("the following pass did not gain the new key: %v, %v", started, legacy)
 	}
 }
 

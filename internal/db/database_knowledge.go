@@ -144,8 +144,8 @@ type KnowledgeOperation interface {
 	// time and reached the end of the tree, with their passages and
 	// their symbols. It answers how many went. A pass whose first page
 	// did not say which containers are gone spares every document kept
-	// when gone (isKeptWhenGoneSpared). A scheduled pass can leave a
-	// missing document for at most 72 hours plus one completed pass.
+	// when gone (isKeptWhenGoneSpared). Scheduled scans use the same
+	// window as MarkAgentDocumentsSeen.
 	DeleteAgentDocumentsUnseen(sourceId string, before time.Time, isKeptWhenGoneSpared, isExactScan bool) (int, error)
 
 	// ListAgentDocumentsBetween is what happened in a stretch of time:
@@ -923,7 +923,7 @@ func (self *transaction) RetitleAgentDocuments(sourceId string, documents []*mod
 	return result.RowsAffected, result.Error
 }
 
-// Frequent scans need no row write while a document was seen recently.
+// A missing document goes at most 72 hours plus one completed pass later.
 const agentDocumentSeenWindow = 72 * time.Hour
 
 // MarkAgentDocumentsSeen says the source still has these things.
@@ -931,7 +931,6 @@ const agentDocumentSeenWindow = 72 * time.Hour
 // One statement for a whole page of a scan rather than one for each
 // name: a page of an archive is two thousand of them, and almost all of
 // them are unchanged, which is the case this has to be cheap in.
-// A missing document goes at most 72 hours plus one completed pass later.
 func (self *transaction) MarkAgentDocumentsSeen(sourceId string, externalIds []string, at time.Time, isExactScan bool) error {
 	if sourceId == "" || len(externalIds) == 0 {
 		return nil
@@ -1039,8 +1038,7 @@ func isInListedContainer(externalId string, listed map[string]bool) bool {
 //
 // Only ever called with the time a pass over the whole tree began, so
 // that a document the source no longer reports is the only kind of
-// document it can take. A missing document goes at most 72 hours plus
-// one completed pass later unless the person asked for an exact scan.
+// document it can take.
 func (self *transaction) DeleteAgentDocumentsUnseen(sourceId string, before time.Time, isKeptWhenGoneSpared, isExactScan bool) (int, error) {
 	if sourceId == "" || before.IsZero() {
 		return 0, nil

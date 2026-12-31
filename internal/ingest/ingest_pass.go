@@ -30,6 +30,7 @@ func RequestExactScan(source *models.AgentKnowledgeSource) {
 		source.Cursor = map[string]any{}
 	}
 	source.Cursor[cursorExactRequested] = true
+	delete(source.Cursor, cursorExactRetry)
 }
 
 // markPassStart notes when this pass over the tree began, and answers
@@ -43,6 +44,10 @@ func RequestExactScan(source *models.AgentKnowledgeSource) {
 // next pass, which will start at the top.
 func markPassStart(source *models.AgentKnowledgeSource, cursor map[string]any, now time.Time) time.Time {
 	if !walksAWholeTree(source) {
+		return time.Time{}
+	}
+	if _, isLegacy := cursor[cursorLegacyPassStarted]; isLegacy {
+		delete(cursor, cursorLegacyPassStarted)
 		return time.Time{}
 	}
 	if said, ok := cursor[cursorPassStarted].(string); ok && said != "" {
@@ -63,10 +68,15 @@ func markPassStart(source *models.AgentKnowledgeSource, cursor map[string]any, n
 	started := now.Truncate(time.Second)
 	cursor[cursorPassStarted] = started.Format(time.RFC3339)
 	delete(cursor, cursorPassExact)
+	delete(cursor, cursorPassExactRetry)
 	if requested, _ := cursor[cursorExactRequested].(bool); requested {
 		cursor[cursorPassExact] = true
+		if retried, _ := cursor[cursorExactRetry].(bool); retried {
+			cursor[cursorPassExactRetry] = true
+		}
 	}
 	delete(cursor, cursorExactRequested)
+	delete(cursor, cursorExactRetry)
 	cursor[cursorPassMarksGone] = true
 	cursor[cursorPassSeen] = 0
 	cursor[cursorPassRefused] = 0
@@ -108,7 +118,14 @@ func (self *Service) completeIngestPass(ctx context.Context, source *models.Agen
 			return err
 		}
 		completion.Counts.Documents, completion.Counts.Chunks = documents, chunks
-		for _, key := range []string{"after", "before", cursorKnownId, cursorKnownSent, cursorPassStarted, cursorPassExact, cursorPassMarksGone, cursorPassSeen, cursorPassRefused, cursorPassUnfinished} {
+		isUnfinished, _ := cursor[cursorPassUnfinished].(bool)
+		isExact, _ := cursor[cursorPassExact].(bool)
+		isRetry, _ := cursor[cursorPassExactRetry].(bool)
+		if isUnfinished && isExact && !isRetry && completion.Cursor[cursorExactRequested] != true {
+			completion.Cursor[cursorExactRequested] = true
+			completion.Cursor[cursorExactRetry] = true
+		}
+		for _, key := range []string{"after", "before", cursorKnownId, cursorKnownSent, cursorLegacyPassStarted, cursorPassStarted, cursorPassExact, cursorPassExactRetry, cursorPassMarksGone, cursorPassSeen, cursorPassRefused, cursorPassUnfinished} {
 			delete(completion.Cursor, key)
 		}
 		// A crash before embedding/final bookkeeping must still leave the source due.
