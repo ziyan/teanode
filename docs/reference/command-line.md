@@ -923,7 +923,7 @@ hook's own exit status is never passed on: one that fails shows nothing.
 | Event | What the session gets |
 | --- | --- |
 | a session starts, resumes or is compacted | the checkout's page and its liveliest facts, and the last session held there: its title, the person's last requests and the start of its last answer |
-| a prompt is typed | what the prompt recalls, and the lessons it brings up, kept to the checkout's project, the pages under it and linked to it, and lessons (`--everywhere` on install for all of memory); a page shown in the last five prompts is not shown again, and a prompt of fewer than three words, or a slash command, recalls nothing |
+| a prompt is typed | what the prompt recalls, and the lessons it brings up, kept to the checkout's project, the pages under it and linked to it, and lessons (`--everywhere` on install for all of memory); each fact is shown once, and again only after a compaction; a prompt of fewer than three words, a slash command, a finished background task or a line TeaNode typed recalls nothing |
 | an answer ends, the session is compacted or ends | the computer's `claude-code` or `codex` source is asked to read again now, so the session is searchable within a minute and the next one knows where this stopped |
 
 A checkout this computer's sources never profiled is matched by its git

@@ -1,3 +1,4 @@
+import { forgetQuestionDrafts } from './codingQuestionDrafts'
 import type { CodingProjectRead, CodingTeam } from './codingTeam'
 
 export interface CachedCodingProject {
@@ -13,6 +14,7 @@ const VISIT_IDLE_MS = 10 * 60_000
 let lastTeam: CodingTeam | null = null
 
 export function forgetCodingProjectCache() {
+  forgetQuestionDrafts()
   projectReads.clear()
   lastTeam = null
 }

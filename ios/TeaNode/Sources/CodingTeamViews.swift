@@ -45,9 +45,12 @@ final class CodingTeamModel {
     /// The questions answered here, which the next read may still have.
     var doneQuestionIds: Set<String> = []
     var questionPostponement = CodingQuestionPostponement()
-    var isWritingAnswer = false
+    let drafts: CodingQuestionDrafts
 
-    init(connection: Connection) { self.connection = connection }
+    init(connection: Connection) {
+        self.connection = connection
+        drafts = AppModel.shared.questionDrafts(for: connection.accountKey)
+    }
 
     func load() async {
         do {
@@ -130,8 +133,15 @@ final class CodingTeamModel {
     /// those just answered.
     func shownQuestions(projectId: String?) -> [CodingProjectQuestion] {
         let projects = (team?.projects ?? []).filter { projectId == nil || $0.id == projectId }
+        var now = Date.now
+        #if DEBUG
+            // In the tap test the four hours pass while the next question is answered.
+            if DemoServer.isRequested, DemoServer.screen == "coding-draft", doneQuestionIds.contains("question-2") {
+                now = now.addingTimeInterval(4 * 60 * 60)
+            }
+        #endif
         return projects.flatMap(\.shownQuestions).filter {
-            !doneQuestionIds.contains($0.id) && !questionPostponement.isPostponed(id: $0.id)
+            !doneQuestionIds.contains($0.id) && !questionPostponement.isPostponed(id: $0.id, now: now)
         }
     }
 
@@ -810,8 +820,6 @@ struct CodingQuestionsScreen: View {
     @Environment(AppModel.self) private var app
     @State private var isVisible = false
     @State private var shownId: String?
-    @State private var replyText = ""
-    @State private var isBusy = false
     @State private var answeredCount = 0
 
     init(origin: CodingQuestionRoute, firstId: String?, path: Binding<NavigationPath>, skippedParent: Binding<CodingTeamRoute?>, model: CodingTeamModel,
@@ -832,7 +840,8 @@ struct CodingQuestionsScreen: View {
     var body: some View {
         Form {
             if let shown {
-                questionSections(shown)
+                questionSections(shown, draft: model.drafts[.project(shown.id)])
+                    .id(shown.id)
             }
         }
         .navigationTitle(questions.isEmpty ? Text("All answered") : Text("\(questions.count) to answer"))
@@ -847,7 +856,8 @@ struct CodingQuestionsScreen: View {
     }
 
     @ViewBuilder
-    private func questionSections(_ shown: CodingProjectQuestion) -> some View {
+    private func questionSections(_ shown: CodingProjectQuestion, draft: CodingQuestionReplyDraft) -> some View {
+        @Bindable var draft = draft
         let question = shown.question
         Section {
             VStack(alignment: .leading, spacing: 8) {
@@ -888,23 +898,25 @@ struct CodingQuestionsScreen: View {
                     .actionColor()
                 }
             }
-            .disabled(isBusy)
+            .disabled(draft.isBusy)
         }
         Section {
-            TextField("Type an answer", text: $replyText, axis: .vertical)
+            TextField("Type an answer", text: $draft.text, axis: .vertical)
                 .lineLimit(1...6)
+                .disabled(draft.isBusy)
             Button("Send answer", systemImage: "arrow.up") {
-                Task { await answer(shown, with: replyText.trimmed) }
+                let answerText = draft.text.trimmed
+                Task { await answer(shown, with: answerText) }
             }
             .actionColor()
-            .disabled(replyText.trimmed.isEmpty || isBusy)
+            .disabled(draft.text.trimmed.isEmpty || draft.isBusy)
         }
         Section {
             Button("Ask me later", systemImage: "clock") {
                 Task { await postpone(shown) }
             }
             .actionColor()
-            .disabled(isBusy)
+            .disabled(draft.isBusy)
         }
     }
 
@@ -912,7 +924,7 @@ struct CodingQuestionsScreen: View {
         await run(shown) {
             let deliveryText = try await model.connection.answerCodingProjectQuestion(id: shown.id, answerText: answerText)
             if !deliveryText.isEmpty { doneText = deliveryText }
-            replyText = ""
+            model.drafts[.project(shown.id)].answered()
             answeredCount += 1
         }
     }
@@ -923,9 +935,11 @@ struct CodingQuestionsScreen: View {
 
     /// Runs what deals with the question, then shows the next one.
     private func run(_ shown: CodingProjectQuestion, isPostponed: Bool = false, _ operation: () async throws -> Void) async {
+        let draft = model.drafts[.project(shown.id)]
+        guard !draft.isBusy else { return }
         let submittedPath = path
-        isBusy = true
-        defer { isBusy = false }
+        draft.isBusy = true
+        defer { draft.isBusy = false }
         do {
             try await operation()
             if isPostponed { model.postponeQuestion(id: shown.id) }

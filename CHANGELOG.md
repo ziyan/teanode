@@ -6,6 +6,20 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.264.15] - 2026-12-31
+
+### Changed
+
+- Claude Code and Codex sessions are shown each fact TeaNode remembers once until their conversation is compacted, and none on the lines TeaNode types by itself, so long sessions carry much less repeated text. (#1080)
+
+## [0.264.14] - 2026-12-31
+
+### Fixed
+
+- On iPhone, a quick upward swipe on a Feed card now scrolls the page reliably. (#1074)
+- On iPhone, dragging the hours of a weather card or a row of pictures moves only that strip, not the whole card. (#1074)
+- Coding keeps unfinished replies with their own questions when you switch questions or ask to answer later. (#1057)
+
 ## [0.264.13] - 2026-12-31
 
 ### Fixed

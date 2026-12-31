@@ -14,11 +14,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -28,6 +24,7 @@ import com.teanode.app.chats.MarkdownView
 import com.teanode.app.coding.CodingProjectActivityGraph
 import com.teanode.app.coding.CodingProjectProgress
 import com.teanode.app.coding.CodingProjectSteps
+import com.teanode.app.coding.CodingTeamModel
 import com.teanode.app.coding.inlineMarkdown
 import com.teanode.app.coding.shortMomentText
 import com.teanode.app.session.LocalConnection
@@ -91,21 +88,18 @@ private fun FeedProjectQuestionCard(question: FeedProjectQuestion, actions: Feed
     val connection = LocalConnection.current
     val snackbar = LocalSnackbar.current
     val scope = rememberCoroutineScope()
-    var replyText by remember(question.questionId) { mutableStateOf("") }
-    var isReplying by remember(question.questionId) { mutableStateOf(false) }
-    var isSending by remember(question.questionId) { mutableStateOf(false) }
+    val draft = CodingTeamModel.of(connection).draft(question.questionId)
     fun act(answer: String?) {
-        if (isSending) return
-        isSending = true
+        if (draft.isBusy) return
         scope.launch {
             try {
-                if (answer == null) connection.postponeProjectQuestion(question.questionId)
-                else connection.answerProjectQuestion(question.questionId, answer)
+                draft.send(isPostponing = answer == null) {
+                    if (answer == null) connection.postponeProjectQuestion(question.questionId).deliveryText
+                    else connection.answerProjectQuestion(question.questionId, answer).deliveryText
+                }
                 actions.model.refresh()
             } catch (error: Throwable) {
                 snackbar.showError(error)
-            } finally {
-                isSending = false
             }
         }
     }
@@ -114,16 +108,16 @@ private fun FeedProjectQuestionCard(question: FeedProjectQuestion, actions: Feed
         if (question.questionDetail.isNotEmpty()) Text(question.questionDetail, style = MaterialTheme.typography.bodySmall)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             question.answerButtons.forEach { option ->
-                if (option == question.suggestedAnswer) Button(onClick = { act(option) }, enabled = !isSending) { Text(option) }
-                else OutlinedButton(onClick = { act(option) }, enabled = !isSending) { Text(option) }
+                if (option == question.suggestedAnswer) Button(onClick = { act(option) }, enabled = !draft.isBusy) { Text(option) }
+                else OutlinedButton(onClick = { act(option) }, enabled = !draft.isBusy) { Text(option) }
             }
-            OutlinedButton(onClick = { isReplying = !isReplying }) { Text(stringResource(R.string.feed_project_reply)) }
-            OutlinedButton(onClick = { act(null) }, enabled = !isSending) { Text(stringResource(R.string.feed_project_later)) }
+            OutlinedButton(onClick = { draft.isReplying = !draft.isReplying }) { Text(stringResource(R.string.feed_project_reply)) }
+            OutlinedButton(onClick = { act(null) }, enabled = !draft.isBusy) { Text(stringResource(R.string.feed_project_later)) }
         }
-        if (isReplying) {
-            OutlinedTextField(replyText, onValueChange = { replyText = it }, modifier = Modifier.fillMaxWidth(),
+        if (draft.isReplying) {
+            OutlinedTextField(draft.text, onValueChange = { draft.text = it }, modifier = Modifier.fillMaxWidth(), enabled = !draft.isBusy,
                 label = { Text(stringResource(R.string.feed_project_reply)) })
-            Button(onClick = { act(replyText.trim()) }, enabled = replyText.isNotBlank() && !isSending) { Text(stringResource(R.string.feed_project_send)) }
+            Button(onClick = { act(draft.text.trim()) }, enabled = draft.text.isNotBlank() && !draft.isBusy) { Text(stringResource(R.string.feed_project_send)) }
         }
     }
 }

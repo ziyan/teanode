@@ -1159,13 +1159,18 @@ func (self *AskRun) finish() {
 	// A turn that ended without saying so still ends what follows it.
 	self.followLiveActivities(EventDone, time.Now())
 	self.agent.forgetTurn(self)
-	// A finished turn stays around for replay, which never needs its vectors.
-	self.meaningsMutex.Lock()
-	self.meanings = nil
-	self.meaningsMutex.Unlock()
+	self.forgetMeanings()
 	close(self.done)
 	self.cancel()
 	go self.agent.forgetRun(self.ID)
+}
+
+// forgetMeanings drops the vectors of a finished turn, which stays around for
+// replay and never needs them.
+func (self *AskRun) forgetMeanings() {
+	self.meaningsMutex.Lock()
+	defer self.meaningsMutex.Unlock()
+	self.meanings = nil
 }
 
 func (self *AskRun) heldBrowser() *browserRunner {

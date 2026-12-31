@@ -37,9 +37,11 @@ print is wrapped in `<teanode-memory>` and decided by `internal/agent/coding.go`
   the stored transcript rather than written by a model.
 - **UserPromptSubmit:** the recall a turn does, kept while recall chooses to
   the checkout's project, the pages under it, what it links to by a stated
-  link, and lessons at a similarity of at least 0.45; less pages shown in the
-  last five prompts, and nothing for a prompt under three words, a slash
-  command, or text the tool sends on its own.
+  link, and lessons at a similarity of at least 0.45. A fact is shown once, and
+  again only after a compaction: what was shown is still in the session's
+  context, and every call reads it again. Nothing is shown for a prompt under
+  three words, a slash command, or what arrives by itself (a finished
+  background task, a line TeaNode typed).
 - **Stop, PreCompact, SessionEnd:** `CaptureAgentCodingSession` asks the
   computer's source of that tool's type to read again now.
 
