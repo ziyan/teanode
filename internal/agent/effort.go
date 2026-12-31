@@ -218,7 +218,7 @@ const plannedSearchCount = 2
 func (self *AskRun) judgeDepth() depthJudgement {
 	settings := self.settings
 	var recent []string
-	_ = self.agent.settings.Database.TransactionContext(self.ctx, func(tx db.Transaction) error {
+	_ = self.agent.recallDatabase(self.ctx).TransactionContext(self.ctx, func(tx db.Transaction) error {
 		// A question judged on its own, for an evaluation, has no
 		// conversation before it.
 		if settings.Conversation == nil {

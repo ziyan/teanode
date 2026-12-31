@@ -134,7 +134,7 @@ func (self *AskRun) acknowledge(settings *AskSettings, messageId, previousAnswer
 		// still welcome. Stopping the server still stops it.
 		ctx, cancel := context.WithTimeout(self.agent.ctx, acknowledgeTimeout)
 		defer cancel()
-		if err := self.agent.acknowledge(ctx, settings, messageId, message, previousAnswer); err != nil {
+		if err := self.agent.acknowledge(ctx, self.agent.recallDatabase(self.ctx), settings, messageId, message, previousAnswer); err != nil {
 			if ctx.Err() == nil {
 				log.Warningf("cannot react to message %q of conversation %q: %s", messageId, settings.Conversation.ID, err)
 			}
@@ -144,11 +144,11 @@ func (self *AskRun) acknowledge(settings *AskSettings, messageId, previousAnswer
 
 // acknowledge picks an emoji for the person's message and puts it there,
 // unless the agent has reacted to it already.
-func (self *Agent) acknowledge(ctx context.Context, settings *AskSettings, messageId, message, previousAnswer string) error {
+func (self *Agent) acknowledge(ctx context.Context, database db.Database, settings *AskSettings, messageId, message, previousAnswer string) error {
 	configuration := self.settings.Configuration()
 	// The same stop every optional call makes when the day's budget is
 	// spent: the reaction is the first thing to give up.
-	if err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) error {
+	if err := database.TransactionContext(ctx, func(tx db.Transaction) error {
 		return RequireBudget(tx, configuration, settings.Agent, settings.Owner, time.Now())
 	}); err != nil {
 		var deferral *Deferral
@@ -182,12 +182,12 @@ func (self *Agent) acknowledge(ctx context.Context, settings *AskSettings, messa
 	if err != nil {
 		return err
 	}
-	RecordUsage(self.settings.Database, settings.Agent.ID, "", configuration.Agent.Models.ForWork(config.AgentWorkCompact), string(models.AgentJobReact), response.Usage)
+	RecordUsage(database, settings.Agent.ID, "", configuration.Agent.Models.ForWork(config.AgentWorkCompact), string(models.AgentJobReact), response.Usage)
 	reactionEmoji := parseAcknowledgement(response.Message.Content)
 	if reactionEmoji == "" {
 		return nil
 	}
-	return self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) error {
+	return database.TransactionContext(ctx, func(tx db.Transaction) error {
 		stored, err := tx.GetAgentMessage(messageId)
 		if err != nil || stored == nil {
 			return err

@@ -15,6 +15,7 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/llm"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/deferutil"
 	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
@@ -494,6 +495,21 @@ func cosineOf(first, second []float32) float64 {
 // lessonsHeading is what the lessons a turn is shown are introduced with.
 const lessonsHeading = "Lessons from earlier work, each borne out by a command that worked:"
 
+// Lessons depend only on the original question. Insert them after the graph
+// even when they finish first.
+func (self *AskRun) startLessonRecall(ctx context.Context, words string, floor float64) <-chan []string {
+	result := make(chan []string, 1)
+	self.agent.waitGroup.Add(1)
+	go func() {
+		defer self.agent.waitGroup.Done()
+		defer deferutil.Recover()
+		var lines []string
+		defer func() { result <- lines }()
+		lines = self.lessonLinesAbove(ctx, words, floor)
+	}()
+	return result
+}
+
 // lessonLines are the lessons a turn with these words is shown, one line
 // each, within their budget: the same for a turn and for an evaluation
 // that answers as a turn would.
@@ -509,7 +525,7 @@ func (self *AskRun) lessonLinesAbove(ctx context.Context, words string, floor fl
 	}
 	agentId := self.settings.Agent.ID
 	var lines []string
-	if err := self.agent.settings.Database.TransactionContext(ctx, func(tx db.Transaction) error {
+	if err := self.agent.recallDatabase(ctx).TransactionContext(ctx, func(tx db.Transaction) error {
 		scores, err := tx.Nearest(db.AgentFactTable, agentId, question.ModelName, question.Vector, recallLessons, db.VectorQuery{
 			Floor: floor,
 			Where: []string{liveLesson},

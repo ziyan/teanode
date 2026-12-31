@@ -58,7 +58,7 @@ func (self *AskRun) countJudgement(model string, usage llm.Usage) {
 	if self.settings.Conversation == nil {
 		kind = "evaluate"
 	}
-	RecordUsage(self.agent.settings.Database, self.settings.Agent.ID, "", model, kind, usage)
+	RecordUsage(self.agent.recallDatabase(self.ctx), self.settings.Agent.ID, "", model, kind, usage)
 	cost := self.agent.settings.Configuration().Agent.CostOf(model, usage.PromptTokens, usage.AudioInputTokens, usage.CompletionTokens, usage.CacheReadTokens, usage.CacheWriteTokens)
 	self.mutex.Lock()
 	defer self.mutex.Unlock()
