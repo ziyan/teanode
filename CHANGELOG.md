@@ -6,6 +6,12 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.264.6] - 2026-12-31
+
+### Security
+
+- Slow and failed database queries are logged without the values they were given, also those that were still logged with them. (#1071)
+
 ## [0.264.5] - 2026-12-31
 
 ### Changed
