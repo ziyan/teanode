@@ -1787,12 +1787,16 @@ func (self *transaction) TouchAgentNodes(nodeIds []string, at time.Time) error {
 	return self.tx.Model(&agentNodeModel{}).Where(`"id" IN ?`, nodeIds).Update("used_at", at).Error
 }
 
+// FactUseInterval is how stale a fact's last use may be. Uses order a page and
+// let a fact rest after months, and each write touches every index of the table.
+const FactUseInterval = time.Hour
+
 func (self *transaction) TouchAgentFacts(factIds []string, at time.Time) error {
 	if len(factIds) == 0 {
 		return nil
 	}
 	return self.tx.Model(&agentFactModel{}).
-		Where(`"id" IN ? AND ("used_at" IS NULL OR "used_at" <= ?)`, factIds, at.Add(-TouchInterval)).
+		Where(`"id" IN ? AND ("used_at" IS NULL OR "used_at" <= ?)`, factIds, at.Add(-FactUseInterval)).
 		Update("used_at", at).Error
 }
 

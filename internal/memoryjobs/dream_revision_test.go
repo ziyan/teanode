@@ -102,3 +102,51 @@ func TestFactRulesRevisionDescribesCurrentWording(test *testing.T) {
 		}
 	}
 }
+
+func TestARowThatCannotBeWrittenDoesNotHoldUpTheRest(test *testing.T) {
+	test.Parallel()
+	database, closeDatabase := dbtest.AcquireDatabase(test)
+	defer closeDatabase()
+	var owner *models.User
+	var agent *models.Agent
+	var facts []*models.AgentFact
+	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
+		var err error
+		owner, err = transaction.CreateUser(&models.User{Username: "revision-owner"})
+		if err != nil {
+			test.Fatal(err)
+		}
+		agent, err = transaction.CreateAgent(&models.Agent{UserID: owner.ID, Enabled: true})
+		if err != nil {
+			test.Fatal(err)
+		}
+		if err := transaction.EnsureAgentRoots(agent.ID); err != nil {
+			test.Fatal(err)
+		}
+		page, err := transaction.PutAgentNode(&models.AgentNode{AgentID: agent.ID, Path: "projects/revision", Kind: models.NodeProject, Name: "Garden"})
+		if err != nil {
+			test.Fatal(err)
+		}
+		for range 2 {
+			fact, err := transaction.AddAgentFact(&models.AgentFact{AgentID: agent.ID, NodeID: page.ID, Text: "1 commits by 1 people, October 2018 to October 2018."})
+			if err != nil {
+				test.Fatal(err)
+			}
+			facts = append(facts, fact)
+		}
+	})
+	// A kind an old build knew and this one refuses.
+	dbtest.Exec(test, database, `UPDATE agent_fact SET kind = 'retired', created_at = created_at - interval '1 day' WHERE id = '`+facts[0].ID+`'`)
+	dbtest.Exec(test, database, `UPDATE agent_fact SET rules_revision = 0`)
+	worker := &Worker{}
+	run := &DreamRun{Run: &Run{Agent: agent, Owner: owner}, Database: func() db.Database { return database }}
+	for range 2 {
+		worker.dreamRevise(test.Context(), run, &models.AgentDream{}, db.AgentFactRulesRevision, 1)
+	}
+	if text := dbtest.QueryString(test, database, `SELECT text FROM agent_fact WHERE id = '`+facts[0].ID+`'`); text != facts[0].Text {
+		test.Fatalf("the row this build refuses was written: %q", text)
+	}
+	if text := dbtest.QueryString(test, database, `SELECT text FROM agent_fact WHERE id = '`+facts[1].ID+`'`); text != "1 commits by 1 person, October 2018." {
+		test.Fatalf("the row behind it was not reached: %q", text)
+	}
+}

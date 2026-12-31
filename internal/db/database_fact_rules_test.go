@@ -107,7 +107,7 @@ func TestFactSearchIsWrittenWithItsInsertAndEdit(t *testing.T) {
 	}
 }
 
-func TestFactUseIsWrittenAtMostOncePerTouchInterval(t *testing.T) {
+func TestFactUseIsWrittenAtMostOncePerInterval(t *testing.T) {
 	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
@@ -137,11 +137,11 @@ func TestFactUseIsWrittenAtMostOncePerTouchInterval(t *testing.T) {
 	}
 	touch(first)
 	written := version()
-	touch(first.Add(db.TouchInterval / 2))
+	touch(first.Add(db.FactUseInterval / 2))
 	if got := version(); got != written {
 		t.Fatalf("a second use inside the interval rewrote the fact: %s to %s", written, got)
 	}
-	touch(first.Add(db.TouchInterval + time.Second))
+	touch(first.Add(db.FactUseInterval + time.Second))
 	if got := version(); got == written {
 		t.Fatal("use after the interval did not update the fact")
 	}

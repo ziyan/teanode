@@ -586,7 +586,9 @@ func (self *Worker) dreamRevise(ctx context.Context, run *DreamRun, record *mode
 		log.Warningf("cannot list facts due for revised rules: %s", err)
 		return
 	}
-	// A row is stamped only after its rules ran; a failed write is retried.
+	// Every one is stamped whether or not it changed, including the ones
+	// that could not be written: enough rows that never pass would be the
+	// oldest due every night, and the pass would never get beyond them.
 	seen := make([]string, 0, len(facts))
 	due := map[string]bool{}
 	for _, fact := range facts {
@@ -614,11 +616,11 @@ func (self *Worker) dreamRevise(ctx context.Context, run *DreamRun, record *mode
 			// Filed by a digest that borrowed the conversation's evidence
 			// shape: the id names a document, and the page said "from
 			// conversation" over a chat thread.
-			rekindled, err := self.documentEvidence(tx, run.Agent.ID, fact)
+			rekinded, err := self.documentEvidence(tx, run.Agent.ID, fact)
 			if err != nil {
 				return err
 			}
-			if rekindled {
+			if rekinded {
 				record.Revised++
 				return nil
 			}
@@ -640,8 +642,11 @@ func (self *Worker) dreamRevise(ctx context.Context, run *DreamRun, record *mode
 			// told had gone. What an older build filed stays filed.
 			return nil
 		}); err != nil {
+			// A pass cut short says nothing about the row.
+			if ctx.Err() != nil {
+				break
+			}
 			log.Debugf("cannot go back over %s: %s", fact.ID, err)
-			continue
 		}
 		seen = append(seen, fact.ID)
 		if dueNodeId != "" {
