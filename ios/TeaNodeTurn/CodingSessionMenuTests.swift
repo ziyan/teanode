@@ -66,18 +66,28 @@ final class CodingSessionMenuTests: XCTestCase {
         func goBack(swipe: Bool) {
             let back = app.navigationBars.buttons["BackButton"].firstMatch
             XCTAssertEqual(back.label, route == .project ? "Garden" : "Coding")
-            if swipe {
+            let destination = route == .project ? app.navigationBars["Garden"] : coding
+            func shownBars() -> [String] { app.navigationBars.allElementsBoundByIndex.map(\.identifier) }
+            func swipeBack() {
                 app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5))
                     .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.5)))
+            }
+            if swipe {
+                let barsBefore = shownBars()
+                swipeBack()
+                // A simulator just started may lose a swipe. Only a page that did not
+                // move is swiped again: one that went to the wrong page still fails.
+                if !destination.waitForExistence(timeout: 5), shownBars() == barsBefore {
+                    XCTContext.runActivity(named: "The swipe was lost, once more") { _ in swipeBack() }
+                }
             } else {
                 back.tap()
             }
-            let destination = route == .project ? app.navigationBars["Garden"] : coding
             if !destination.waitForExistence(timeout: 5) {
                 let screen = XCTAttachment(screenshot: app.screenshot())
                 screen.name = "Back \(route) swipe \(swipe)"
                 add(screen)
-                let bars = app.navigationBars.allElementsBoundByIndex.map(\.identifier)
+                let bars = shownBars()
                 let buttons = app.buttons.allElementsBoundByIndex.map(\.label)
                 let tree = XCTAttachment(string: app.debugDescription)
                 tree.name = "Back elements \(route) swipe \(swipe)"
@@ -316,7 +326,9 @@ final class CodingSessionMenuTests: XCTestCase {
             start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: distance, dy: 0)),
                         withVelocity: .slow, thenHoldForDuration: 0.3)
             XCTAssertTrue(destination.waitForExistence(timeout: 5))
-            XCTAssertEqual(destination.frame.minX, startX, accuracy: 30)
+            let settled = XCTNSPredicateExpectation(
+                predicate: NSPredicate { _, _ in MainActor.assumeIsolated { abs(destination.frame.minX - startX) <= 30 } }, object: nil)
+            XCTAssertEqual(XCTWaiter.wait(for: [settled], timeout: 5), .completed, "at \(destination.frame.minX), not \(startX)")
         }
     }
 

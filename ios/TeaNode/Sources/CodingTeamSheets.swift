@@ -210,8 +210,16 @@ struct CodingAssignSheet: View {
     private var isReplacingGoal: Bool {
         target?.hasActiveGoal == true && (isHandoff || !work.goalText.trimmed.isEmpty)
     }
+    private var isWorkStartAsked: Bool {
+        target?.isWorkStartAsked == true && (isHandoff || !work.goalText.trimmed.isEmpty || !work.instructionText.trimmed.isEmpty)
+    }
     private var isComplete: Bool {
         guard target != nil, !isReplacingGoal || work.shouldReplaceGoal else { return false }
+        if isWorkStartAsked {
+            guard let start = work.codingWorkStart else { return false }
+            // A cleared session knows only what it is given here.
+            if start == .fresh, !isHandoff, work.taskName.trimmed.isEmpty || work.goalText.trimmed.isEmpty { return false }
+        }
         if isHandoff { return source != nil && sourceId != targetId }
         return [work.taskName, work.goalText, work.instructionText].contains { !$0.trimmed.isEmpty }
     }
@@ -268,6 +276,28 @@ struct CodingAssignSheet: View {
                         Text(verbatim: target.goalText)
                     }
                 }
+                if isWorkStartAsked {
+                    Section {
+                        Picker("This session did other work before", selection: $work.codingWorkStart) {
+                            Text("Start fresh").tag(CodingWorkStart?.some(.fresh))
+                            Text("Build on that work").tag(CodingWorkStart?.some(.continue))
+                        }
+                        .pickerStyle(.inline)
+                        .labelsHidden()
+                    } header: {
+                        Text("This session did other work before")
+                    } footer: {
+                        switch work.codingWorkStart {
+                        case .continue: Text("The session keeps what it just learned.")
+                        case _ where isHandoff:
+                            Text("Start fresh for work that has nothing to do with it. The session forgets its conversation and is given the note.")
+                        default:
+                            Text(
+                                "Start fresh for work that has nothing to do with it. The session forgets its conversation, so the name and the goal have to say it all."
+                            )
+                        }
+                    }
+                }
             }
             .navigationTitle(isHandoff ? Text("Hand off") : Text("Assign work"))
             .navigationBarTitleDisplayMode(.inline)
@@ -288,7 +318,10 @@ struct CodingAssignSheet: View {
                     }
                 }
             }
-            .onChange(of: targetId) { work.shouldReplaceGoal = false }
+            .onChange(of: targetId) {
+                work.shouldReplaceGoal = false
+                work.codingWorkStart = nil
+            }
             .toast(done: $unusedText, problem: $problemText)
         }
         .interactiveDismissDisabled(isBusy)
@@ -301,6 +334,7 @@ struct CodingAssignSheet: View {
         var given = CodingWork()
         given.taskName = work.taskName.trimmed
         given.shouldReplaceGoal = isReplacingGoal && work.shouldReplaceGoal
+        given.codingWorkStart = isWorkStartAsked ? work.codingWorkStart : nil
         if isHandoff {
             given.sourceComputerName = source?.computerName ?? ""
             given.sourcePaneId = source?.paneId ?? ""

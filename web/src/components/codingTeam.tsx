@@ -307,9 +307,11 @@ export const CODING_TEAM_DOCUMENTS = {
     AnswerCodingQuestion(question: $question, answerText: $answerText) { ${QUESTION_RESULT_FIELDS} } }`,
   PostponeCodingQuestion: `mutation ($question: String!) { PostponeCodingQuestion(question: $question) { ${QUESTION_RESULT_FIELDS} } }`,
   AssignCodingWork: `mutation ($computer: String, $pane: String!, $taskName: String, $goalText: String, $instructionText: String,
-    $isGoalCleared: Boolean, $shouldReplaceGoal: Boolean, $fromComputer: String, $fromPane: String) {
+    $isGoalCleared: Boolean, $shouldReplaceGoal: Boolean, $codingWorkStart: String, $fromComputer: String,
+    $fromPane: String) {
     AssignCodingWork(computer: $computer, pane: $pane, taskName: $taskName, goalText: $goalText, instructionText: $instructionText,
-      isGoalCleared: $isGoalCleared, shouldReplaceGoal: $shouldReplaceGoal, fromComputer: $fromComputer, fromPane: $fromPane) {
+      isGoalCleared: $isGoalCleared, shouldReplaceGoal: $shouldReplaceGoal, codingWorkStart: $codingWorkStart,
+      fromComputer: $fromComputer, fromPane: $fromPane) {
       ${ASSIGNMENT_FIELDS} } }`,
   RetireCodingSession: `mutation ($computer: String, $pane: String!) {
     RetireCodingSession(computer: $computer, pane: $pane) { ${ASSIGNMENT_FIELDS} } }`,
@@ -327,7 +329,8 @@ export async function runOnTeam<Answer>(
   try {
     return await read(document)
   } catch (error) {
-    if (operation !== 'GetCodingProject' || !(error instanceof Error) || !error.message.includes('mergedItems')) throw error
+    if (operation !== 'GetCodingProject' || !(error instanceof Error) || !error.message.includes('mergedItems'))
+      throw error
     return read(document.replace(/mergedItems \{[^}]+\}/, ''))
   }
 }
@@ -696,7 +699,10 @@ export function ScreenQuestion({ session, onDone }: { session: TeamSession; onDo
   return (
     <article className="coding-question on-screen" aria-label={session.sessionName}>
       <p className="muted coding-question-from">
-        <Link to={codingPagePath({ computer: session.computerName, paneId: session.paneId })} state={{ hasSessionOrigin: true }}>
+        <Link
+          to={codingPagePath({ computer: session.computerName, paneId: session.paneId })}
+          state={{ hasSessionOrigin: true }}
+        >
           {session.sessionName}
         </Link>
         {` · ${codingAgentName(session.codingAgentKind)} · ${session.computerName}`}
@@ -838,7 +844,10 @@ function SessionRow({
     <>
       <tr className={session.isLead ? 'coding-lead' : undefined}>
         <td>
-          <Link to={codingPagePath({ computer: session.computerName, paneId: session.paneId })} state={{ hasSessionOrigin: true }}>
+          <Link
+            to={codingPagePath({ computer: session.computerName, paneId: session.paneId })}
+            state={{ hasSessionOrigin: true }}
+          >
             <strong>{session.sessionName}</strong>
           </Link>
           {session.isLead ? <Tag value={t('coding.lead')} /> : null}
@@ -897,7 +906,9 @@ function SessionRow({
             </span>
           ) : null}
           {session.runningSubagentCount > 0 ? (
-            <span>{plural(session.runningSubagentCount, { one: 'herdr.agents.countOne', other: 'herdr.agents.countOther' })}</span>
+            <span>
+              {plural(session.runningSubagentCount, { one: 'herdr.agents.countOne', other: 'herdr.agents.countOther' })}
+            </span>
           ) : null}
         </td>
         <td>
@@ -907,16 +918,96 @@ function SessionRow({
           </span>
         </td>
         <td className="shrink">
-          {(onAssign || session.goalText || !session.isLead || session.runningSubagentCount > 0 || waitingWork.length > 0) && !session.retiringAssignmentId ? (
-            <MenuButton label={t('coding.sessionActions')} icon={<MoreIcon />} className="icon-button"
-              render={(close) => <>
-                {waitingWork.map((assignment) => <button key={assignment.id} type="button" role="menuitem" onClick={() => { close(); onNextAsked(assignment) }}>{waitingWork.length > 1 ? t('coding.nextText', { text: assignment.taskName || nextWorkWords(assignment) }) : t('coding.whatIsNext')}</button>)}
-                {onAssign ? <button type="button" role="menuitem" onClick={() => { close(); onAssign(session, false) }}>{t('coding.giveWork')}</button> : null}
-                {onAssign ? <button type="button" role="menuitem" onClick={() => { close(); onAssign(session, true) }}>{t('coding.handOff')}</button> : null}
-                {session.goalText ? <button type="button" role="menuitem" onClick={() => { close(); void clearGoal() }}>{t('coding.clearGoal')}</button> : null}
-                {!session.isLead ? <button type="button" role="menuitem" onClick={() => { close(); onRetireAsked(session) }}>{t('coding.retire')}</button> : null}
-                {session.runningSubagentCount > 0 ? <button type="button" role="menuitem" onClick={() => { close(); setAgentsShown(!areAgentsShown) }}>{t(areAgentsShown ? 'coding.hideAgents' : 'coding.showAgents')}</button> : null}
-              </>} />
+          {(onAssign ||
+            session.goalText ||
+            !session.isLead ||
+            session.runningSubagentCount > 0 ||
+            waitingWork.length > 0) &&
+          !session.retiringAssignmentId ? (
+            <MenuButton
+              label={t('coding.sessionActions')}
+              icon={<MoreIcon />}
+              className="icon-button"
+              render={(close) => (
+                <>
+                  {waitingWork.map((assignment) => (
+                    <button
+                      key={assignment.id}
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        close()
+                        onNextAsked(assignment)
+                      }}
+                    >
+                      {waitingWork.length > 1
+                        ? t('coding.nextText', { text: assignment.taskName || nextWorkWords(assignment) })
+                        : t('coding.whatIsNext')}
+                    </button>
+                  ))}
+                  {onAssign ? (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        close()
+                        onAssign(session, false)
+                      }}
+                    >
+                      {t('coding.giveWork')}
+                    </button>
+                  ) : null}
+                  {onAssign ? (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        close()
+                        onAssign(session, true)
+                      }}
+                    >
+                      {t('coding.handOff')}
+                    </button>
+                  ) : null}
+                  {session.goalText ? (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        close()
+                        void clearGoal()
+                      }}
+                    >
+                      {t('coding.clearGoal')}
+                    </button>
+                  ) : null}
+                  {!session.isLead ? (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        close()
+                        onRetireAsked(session)
+                      }}
+                    >
+                      {t('coding.retire')}
+                    </button>
+                  ) : null}
+                  {session.runningSubagentCount > 0 ? (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        close()
+                        setAgentsShown(!areAgentsShown)
+                      }}
+                    >
+                      {t(areAgentsShown ? 'coding.hideAgents' : 'coding.showAgents')}
+                    </button>
+                  ) : null}
+                </>
+              )}
+            />
           ) : null}
         </td>
       </tr>
@@ -976,38 +1067,61 @@ export function SessionsTable({
   if (sessions.length === 0) return <p className="muted coding-none">{t('coding.noSessions')}</p>
   return (
     <>
-    <div className="table-wrap">
-      <table className="coding-sessions">
-        <thead>
-          <tr>
-            <th>{t('coding.task')}</th>
-            <th>{t('coding.now')}</th>
-            <th>{t('coding.state')}</th>
-            <th>{t('coding.running')}</th>
-            <th>{t('coding.where')}</th>
-            <th className="shrink">
-              <span className="visually-hidden">{t('coding.sessionActions')}</span>
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {sessions.map((session) => (
-            <SessionRow key={sessionKeyOf(session)} session={session} observedAt={observedAt}
-              assignments={openAssignments.filter((assignment) => sessionKeyOf(assignment) === sessionKeyOf(session))}
-              onChanged={onChanged} onAssign={onAssign} onRetireAsked={setRetireSession} onNextAsked={setNextAssignment} />
+      <div className="table-wrap">
+        <table className="coding-sessions">
+          <thead>
+            <tr>
+              <th>{t('coding.task')}</th>
+              <th>{t('coding.now')}</th>
+              <th>{t('coding.state')}</th>
+              <th>{t('coding.running')}</th>
+              <th>{t('coding.where')}</th>
+              <th className="shrink">
+                <span className="visually-hidden">{t('coding.sessionActions')}</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {sessions.map((session) => (
+              <SessionRow
+                key={sessionKeyOf(session)}
+                session={session}
+                observedAt={observedAt}
+                assignments={openAssignments.filter((assignment) => sessionKeyOf(assignment) === sessionKeyOf(session))}
+                onChanged={onChanged}
+                onAssign={onAssign}
+                onRetireAsked={setRetireSession}
+                onNextAsked={setNextAssignment}
+              />
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {retireSession ? (
+        <ConfirmDialog
+          title={t('coding.retireTitle', { session: retireSession.sessionName })}
+          body={t('coding.retireBody')}
+          confirmLabel={t('coding.retire')}
+          destructive={false}
+          onConfirm={() => void retire()}
+          onClose={() => setRetireSession(null)}
+        />
+      ) : null}
+      {nextAssignment ? (
+        <FormDialog
+          title={nextAssignment.taskName || t('coding.whatIsNext')}
+          submitLabel={t('coding.takeBack')}
+          closeLabel={t('common.close')}
+          onSubmit={() => void takeBack(nextAssignment)}
+          onClose={() => setNextAssignment(null)}
+        >
+          {[nextAssignment.goalText, nextAssignment.instructionText].filter(Boolean).map((text) => (
+            <p key={text} className="coding-next-text">
+              {text}
+            </p>
           ))}
-        </tbody>
-      </table>
-    </div>
-    {retireSession ? <ConfirmDialog title={t('coding.retireTitle', { session: retireSession.sessionName })}
-      body={t('coding.retireBody')} confirmLabel={t('coding.retire')} destructive={false}
-      onConfirm={() => void retire()} onClose={() => setRetireSession(null)} /> : null}
-    {nextAssignment ? <FormDialog title={nextAssignment.taskName || t('coding.whatIsNext')} submitLabel={t('coding.takeBack')}
-      closeLabel={t('common.close')} onSubmit={() => void takeBack(nextAssignment)} onClose={() => setNextAssignment(null)}>
-      {[nextAssignment.goalText, nextAssignment.instructionText].filter(Boolean).map((text) => (
-        <p key={text} className="coding-next-text">{text}</p>
-      ))}
-    </FormDialog> : null}
+        </FormDialog>
+      ) : null}
     </>
   )
 }

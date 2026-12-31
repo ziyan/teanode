@@ -172,6 +172,19 @@ final class CodingTeamTests: XCTestCase {
             try sentVariables(fake), ["computer": .string("desk"), "pane": .string("p2"), "fromComputer": .string("laptop"), "fromPane": .string("p1")])
     }
 
+    func testWorkSaysHowASessionStarts() {
+        var work = CodingWork()
+        work.taskName = "Pond"
+        XCTAssertNil(work.variables(computerName: "desk", paneId: "p2")["codingWorkStart"])
+        work.codingWorkStart = .fresh
+        XCTAssertEqual(work.variables(computerName: "desk", paneId: "p2")["codingWorkStart"], .string("fresh"))
+        work.codingWorkStart = .continue
+        XCTAssertEqual(work.variables(computerName: "desk", paneId: "p2")["codingWorkStart"], .string("continue"))
+        // An older server is asked without what it does not know.
+        XCTAssertTrue(Documents.assignCodingWork.contains("codingWorkStart: $codingWorkStart"))
+        XCTAssertFalse(Documents.assignCodingWorkBeforeWorkStart.contains("codingWorkStart"))
+    }
+
     func testAProjectsQuestionNotificationNamesTheQuestion() throws {
         let json = #"{"notificationKind":"coding_question","codingProjectId":"website","codingQuestionId":"q1","title":"Website asks","body":"With tax?"}"#
         let content = try JSONDecoder().decode(NotificationContent.self, from: Data(json.utf8))

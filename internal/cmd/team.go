@@ -13,6 +13,7 @@ import (
 	"github.com/urfave/cli/v3"
 
 	"github.com/ziyan/teanode/internal/client"
+	"github.com/ziyan/teanode/internal/models"
 )
 
 // paneVariable is where herdr tells a program in one of its panes which pane
@@ -37,6 +38,8 @@ func NewTeamCommand() *cli.Command {
 		&cli.StringFlag{Name: "goal", Usage: "the goal it works towards by itself until it is met"},
 		&cli.StringFlag{Name: "text", Usage: "the instruction, beyond the goal"},
 		&cli.BoolFlag{Name: "replace-goal", Usage: "the goal the session is still at may be replaced"},
+		&cli.BoolFlag{Name: "fresh", Usage: "the work has nothing to do with what the session did before: its conversation is cleared first"},
+		&cli.BoolFlag{Name: "continue", Usage: "the work builds on what the session just did"},
 		JSONFlag(),
 	}
 	settingFlags := []cli.Flag{
@@ -261,6 +264,14 @@ func assignFrom(command *cli.Command, session string) *client.CodingAssign {
 }
 
 func runAssign(ctx context.Context, command *cli.Command, assign *client.CodingAssign) error {
+	switch isFresh, isContinued := command.Bool("fresh"), command.Bool("continue"); {
+	case isFresh && isContinued:
+		return fmt.Errorf("the work starts fresh or continues, not both")
+	case isFresh:
+		assign.CodingWorkStart = string(models.CodingWorkStartFresh)
+	case isContinued:
+		assign.CodingWorkStart = string(models.CodingWorkStartContinue)
+	}
 	return onTeam(ctx, command, func(connection *client.Client) (*client.CodingAssignment, error) {
 		return client.AssignCodingWork(ctx, connection, assign)
 	}, func(assignment *client.CodingAssignment) string {

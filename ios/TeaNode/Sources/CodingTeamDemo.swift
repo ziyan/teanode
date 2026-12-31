@@ -44,7 +44,10 @@
         static func demo(_ screen: String?, team: CodingTeam) -> CodingTeamSheet? {
             switch screen {
             case "coding-assign": .assign(CodingAssignStart())
-            case "coding-handoff": .assign(CodingAssignStart(isHandoff: true, account: team.accounts.first))
+            case "coding-handoff":
+                .assign(
+                    CodingAssignStart(
+                        isHandoff: true, targetSessionId: team.sessions.first(where: \.isWorkStartAsked)?.id ?? "", account: team.accounts.first))
             case "coding-project-open": team.projects.first.map(CodingTeamSheet.open)
             case "coding-project-settings": .project(team.projects.first?.project)
             case "coding-project-suggested": team.suggestedProjects.first.map(CodingTeamSheet.suggested)

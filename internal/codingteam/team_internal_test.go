@@ -84,6 +84,10 @@ func (self *teamWorld) answer(action string, encoded json.RawMessage) (bool, str
 			return false, "the text may not have been typed into the session; look at its screen before sending again"
 		}
 		self.typed = append(self.typed, arguments.PaneID+": "+arguments.Text)
+		if arguments.Text == "/clear" {
+			session.CodingSessionID += "-cleared"
+			self.reports[arguments.PaneID] = &computer.CodingSessionReport{PaneID: arguments.PaneID, RepositoryURL: self.reports[arguments.PaneID].RepositoryURL, ChangeURLs: []string{}}
+		}
 		result = &computer.HerdrSendResult{HerdrSession: session, IsSent: true}
 	case "herdr_read":
 		result = &computer.HerdrReadResult{HerdrSession: self.session(arguments.PaneID), Turns: self.turns[arguments.PaneID]}
@@ -379,7 +383,7 @@ func TestWhoMayAskIsTheProjectsChoice(t *testing.T) {
 func TestWorkIsTypedOnceTheSessionIsIdle(t *testing.T) {
 	t.Parallel()
 	fixture := newTeamFixture(t)
-	assigned, err := fixture.worker.AssignCodingWork(t.Context(), fixture.agent.ID, &CodingAssign{PaneID: "Oven", TaskName: "Hinges", InstructionText: "Start with the door."})
+	assigned, err := fixture.worker.AssignCodingWork(t.Context(), fixture.agent.ID, &CodingAssign{PaneID: "Oven", TaskName: "Hinges", InstructionText: "Start with the door.", CodingWorkStart: models.CodingWorkStartContinue})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -403,13 +407,119 @@ func TestWorkIsTypedOnceTheSessionIsIdle(t *testing.T) {
 	if _, err := fixture.worker.AssignCodingWork(t.Context(), fixture.agent.ID, &CodingAssign{PaneID: "p2", GoalText: "The oven heats."}); !errors.Is(err, ErrTeamRefused) || !strings.Contains(err.Error(), "The door closes.") {
 		t.Fatalf("a goal is not replaced by accident: %v", err)
 	}
-	if _, err := fixture.worker.AssignCodingWork(t.Context(), fixture.agent.ID, &CodingAssign{PaneID: "p2", GoalText: "The oven heats.", ShouldReplaceGoal: true}); err != nil {
+	if _, err := fixture.worker.AssignCodingWork(t.Context(), fixture.agent.ID, &CodingAssign{PaneID: "p2", GoalText: "The oven heats.", ShouldReplaceGoal: true, CodingWorkStart: models.CodingWorkStartContinue}); err != nil {
 		t.Fatalf("it is when that is meant: %s", err)
 	}
 	fixture.worker.waitGroup.Wait()
 	if typed := fixture.world.said(); !slices.Equal(typed, []string{"p2: /goal The oven heats."}) {
 		t.Fatalf("the goal: %q", typed)
 	}
+}
+
+func TestWorkSaysWhetherItBuildsOnWhatTheSessionDid(t *testing.T) {
+	t.Parallel()
+	fixture := newTeamFixture(t)
+	changeUrl := kitchenRepository + "/pull/7"
+	fixture.world.change(func() {
+		fixture.world.reports["p2"].GoalText, fixture.world.reports["p2"].CodingGoalState = "The oven heats.", computer.CodingGoalStateActive
+		fixture.world.reports["p3"].ChangeURLs = []string{changeUrl}
+		fixture.world.work = computer.RepositoryWork{RepositoryURL: kitchenRepository, AskedChange: &computer.RepositoryChange{ChangeNumber: 7, ChangeURL: changeUrl, ChangeState: computer.ChangeStateOpen}}
+		fixture.world.reports["p4"].LastAgentText = ""
+	})
+	fixture.worker.forgetTeamReports(fixture.agent.ID)
+	fresh := func(pane string) CodingAssign {
+		return CodingAssign{PaneID: pane, TaskName: "Hinges", GoalText: "The door closes.", CodingWorkStart: models.CodingWorkStartFresh}
+	}
+	withoutGoal, unknown := fresh("Sink"), fresh("Sink")
+	withoutGoal.GoalText, unknown.CodingWorkStart = "", "later"
+	for name, each := range map[string]struct {
+		assign CodingAssign
+		words  string
+	}{
+		"nothing said":     {CodingAssign{PaneID: "Sink", GoalText: "The door closes."}, "did other work before"},
+		"no such start":    {unknown, "fresh or continue"},
+		"no goal":          {withoutGoal, "a name and a goal"},
+		"the lead":         {fresh("Planner"), "leads Kitchen"},
+		"a goal unmet":     {fresh("Oven"), "The oven heats."},
+		"a change is open": {fresh("Sink"), changeUrl},
+	} {
+		if _, err := fixture.worker.AssignCodingWork(t.Context(), fixture.agent.ID, &each.assign); !errors.Is(err, ErrTeamRefused) || !strings.Contains(err.Error(), each.words) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	for name, assign := range map[string]CodingAssign{
+		"a session that did nothing yet": {PaneID: "Shed", GoalText: "The door closes."},
+		"only a name":                    {PaneID: "Sink", TaskName: "Hinges"},
+		"a lead":                         {PaneID: "Planner", InstructionText: "Look at the door."},
+	} {
+		if _, err := fixture.worker.AssignCodingWork(t.Context(), fixture.agent.ID, &assign); err != nil {
+			t.Errorf("%s has nothing to say: %s", name, err)
+		}
+	}
+	fixture.worker.waitGroup.Wait()
+}
+
+func TestAFreshStartClearsTheSessionOnceItIsDone(t *testing.T) {
+	t.Parallel()
+	fixture := newTeamFixture(t)
+	fixture.world.change(func() { fixture.world.reports["p3"].RunningCommandCount = 1 })
+	fixture.worker.forgetTeamReports(fixture.agent.ID)
+	if _, err := fixture.worker.WatchCodingTeam(t.Context(), fixture.agent.ID, &CodingWatchAsk{PaneID: "Sink", TargetPaneID: "Oven"}); err != nil {
+		t.Fatal(err)
+	}
+	assign := &CodingAssign{PaneID: "Sink", TaskName: "Hinges", GoalText: "The door closes.", InstructionText: "Start with the door.", CodingWorkStart: models.CodingWorkStartFresh}
+	if _, err := fixture.worker.AssignCodingWork(t.Context(), fixture.agent.ID, assign); err != nil {
+		t.Fatal(err)
+	}
+	fixture.worker.waitGroup.Wait()
+	later := time.Now().Add(2 * retireQuietAfter)
+	fixture.look(later)
+	if typed := fixture.world.said(); len(typed) != 0 {
+		t.Fatalf("a command of the old work still runs: %q", typed)
+	}
+	fixture.world.change(func() { fixture.world.reports["p3"].RunningCommandCount = 0 })
+	fixture.look(later)
+	if typed := fixture.world.said(); !slices.Equal(typed, []string{"p3: /clear", "p3: /rename Hinges", "p3: /goal The door closes.", "p3: Start with the door."}) {
+		t.Fatalf("cleared, named, given its goal, told what to do: %q", typed)
+	}
+	dbtest.RunTransactionOn(t, fixture.database, func(tx db.Transaction) {
+		watches, err := tx.ListCodingWatches(fixture.agent.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, watch := range watches {
+			if watch.WatcherPaneID == "p3" {
+				t.Fatalf("it no longer knows why it waits: %+v", watch)
+			}
+		}
+	})
+}
+
+func TestAChangeOpenedMeanwhileKeepsTheSession(t *testing.T) {
+	t.Parallel()
+	fixture := newTeamFixture(t)
+	fixture.world.change(func() { fixture.world.reports["p3"].RunningCommandCount = 1 })
+	fixture.worker.forgetTeamReports(fixture.agent.ID)
+	assigned, err := fixture.worker.AssignCodingWork(t.Context(), fixture.agent.ID, &CodingAssign{PaneID: "Sink", TaskName: "Hinges", GoalText: "The door closes.", CodingWorkStart: models.CodingWorkStartFresh})
+	if err != nil {
+		t.Fatal(err)
+	}
+	fixture.worker.waitGroup.Wait()
+	changeUrl := kitchenRepository + "/pull/7"
+	fixture.world.change(func() {
+		fixture.world.reports["p3"].RunningCommandCount, fixture.world.reports["p3"].ChangeURLs = 0, []string{changeUrl}
+		fixture.world.work = computer.RepositoryWork{RepositoryURL: kitchenRepository, AskedChange: &computer.RepositoryChange{ChangeNumber: 7, ChangeURL: changeUrl, ChangeState: computer.ChangeStateOpen}}
+	})
+	fixture.look(time.Now().Add(2 * retireQuietAfter))
+	if typed := fixture.world.said(); len(typed) != 0 {
+		t.Fatalf("nothing is cleared: %q", typed)
+	}
+	dbtest.RunTransactionOn(t, fixture.database, func(tx db.Transaction) {
+		kept, err := tx.GetCodingAssignment(fixture.agent.ID, assigned.ID)
+		if err != nil || kept.AssignmentStatus != models.CodingAssignmentFailed || !strings.Contains(kept.FailureText, changeUrl) {
+			t.Fatalf("the work says why it was not given: %+v %v", kept, err)
+		}
+	})
 }
 
 func TestAHandoffCarriesTheNoteTheGoalAndTheLead(t *testing.T) {
@@ -419,7 +529,7 @@ func TestAHandoffCarriesTheNoteTheGoalAndTheLead(t *testing.T) {
 		fixture.world.reports["p1"].GoalText, fixture.world.reports["p1"].CodingGoalState = "The kitchen is done.", computer.CodingGoalStateActive
 	})
 	fixture.worker.forgetTeamReports(fixture.agent.ID)
-	if _, err := fixture.worker.AssignCodingWork(t.Context(), fixture.agent.ID, &CodingAssign{PaneID: "Sink", FromPaneID: "Planner"}); err != nil {
+	if _, err := fixture.worker.AssignCodingWork(t.Context(), fixture.agent.ID, &CodingAssign{PaneID: "Sink", FromPaneID: "Planner", CodingWorkStart: models.CodingWorkStartContinue}); err != nil {
 		t.Fatal(err)
 	}
 	fixture.worker.waitGroup.Wait()
@@ -921,7 +1031,7 @@ func TestWhatMayHaveBeenTypedIsNotTypedAgain(t *testing.T) {
 	if err != nil || !strings.Contains(answered.Question.Question.DeliveryError, "look at it") {
 		t.Fatalf("the person is told to look: %+v %v", answered, err)
 	}
-	if _, err := fixture.worker.AssignCodingWork(t.Context(), fixture.agent.ID, &CodingAssign{PaneID: "Sink", InstructionText: "Tile\r\nthe \x1b[31mwall\x1b[0m."}); err != nil {
+	if _, err := fixture.worker.AssignCodingWork(t.Context(), fixture.agent.ID, &CodingAssign{PaneID: "Sink", InstructionText: "Tile\r\nthe \x1b[31mwall\x1b[0m.", CodingWorkStart: models.CodingWorkStartContinue}); err != nil {
 		t.Fatal(err)
 	}
 	fixture.worker.waitGroup.Wait()
@@ -1008,7 +1118,7 @@ func TestASessionSaysHowFarItIs(t *testing.T) {
 	}
 	fixture.world.change(func() { *fixture.world.session("p3") = kept })
 	// New work begins it over.
-	if _, err := fixture.worker.AssignCodingWork(t.Context(), fixture.agent.ID, &CodingAssign{PaneID: "p3", InstructionText: "Paint the door."}); err != nil {
+	if _, err := fixture.worker.AssignCodingWork(t.Context(), fixture.agent.ID, &CodingAssign{PaneID: "p3", InstructionText: "Paint the door.", CodingWorkStart: models.CodingWorkStartContinue}); err != nil {
 		t.Fatal(err)
 	}
 	fixture.worker.waitGroup.Wait()

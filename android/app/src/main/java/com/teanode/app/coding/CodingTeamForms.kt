@@ -77,6 +77,7 @@ import com.teanode.kit.coding.CodingProjectDraft
 import com.teanode.kit.coding.CodingPrompt
 import com.teanode.kit.coding.CodingTeam
 import com.teanode.kit.coding.CodingWorkRequest
+import com.teanode.kit.coding.CodingWorkStart
 import com.teanode.kit.coding.SuggestedProject
 import com.teanode.kit.coding.TeamSession
 import com.teanode.kit.coding.assignCodingWork
@@ -216,6 +217,7 @@ fun CodingAssignScreen(isHandoffFirst: Boolean, accountKey: String, onBack: () -
     var goalText by rememberSaveable { mutableStateOf("") }
     var instructionText by rememberSaveable { mutableStateOf("") }
     var shouldReplaceGoal by rememberSaveable { mutableStateOf(false) }
+    var codingWorkStart by rememberSaveable { mutableStateOf<CodingWorkStart?>(null) }
     var isSending by remember { mutableStateOf(false) }
 
     TeamScreen(stringResource(R.string.coding_team_assign_title), model, onBack) { team ->
@@ -225,7 +227,7 @@ fun CodingAssignScreen(isHandoffFirst: Boolean, accountKey: String, onBack: () -
         val sources = if (account == null) sessions else sessions.filter { session -> session.accountKey == account.accountKey }
         val source = if (isHandoff) team.session(sourceKey) else null
         val request = team.session(targetKey)?.takeIf { !isHandoff || source != null }?.let { target ->
-            CodingWorkRequest(target, source, taskName, goalText, instructionText, shouldReplaceGoal)
+            CodingWorkRequest(target, source, taskName, goalText, instructionText, shouldReplaceGoal, codingWorkStart)
         }
         val failedText = stringResource(R.string.coding_team_assign_failed)
         val sentText = request?.let { work ->
@@ -254,7 +256,7 @@ fun CodingAssignScreen(isHandoffFirst: Boolean, accountKey: String, onBack: () -
             SessionChoice(
                 stringResource(if (isHandoff) R.string.coding_team_to_session else R.string.coding_team_session), noneText,
                 sessions.filter { session -> !isHandoff || session.sessionKey != sourceKey }, targetKey,
-            ) { key -> targetKey = key; shouldReplaceGoal = false }
+            ) { key -> targetKey = key; shouldReplaceGoal = false; codingWorkStart = null }
             OutlinedTextField(
                 taskName, { taskName = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.coding_team_task_name)) },
                 placeholder = source?.let { from -> { Text(from.sessionName) } }, singleLine = true,
@@ -272,6 +274,17 @@ fun CodingAssignScreen(isHandoffFirst: Boolean, accountKey: String, onBack: () -
             val target = team.session(targetKey)
             if (target != null && target.hasActiveGoal && (isHandoff || goalText.isNotBlank())) {
                 TickRow(shouldReplaceGoal, stringResource(R.string.coding_team_replace_goal), target.goalText) { isTicked -> shouldReplaceGoal = isTicked }
+            }
+            if (request?.isWorkStartAsked == true) {
+                Text(stringResource(R.string.coding_team_work_start), style = MaterialTheme.typography.titleSmall)
+                val freshHint = if (isHandoff) R.string.coding_team_work_start_fresh_handoff_hint else R.string.coding_team_work_start_fresh_hint
+                RadioRow(codingWorkStart == CodingWorkStart.FRESH, stringResource(R.string.coding_team_work_start_fresh), stringResource(freshHint)) {
+                    codingWorkStart = CodingWorkStart.FRESH
+                }
+                RadioRow(
+                    codingWorkStart == CodingWorkStart.CONTINUE, stringResource(R.string.coding_team_work_start_continue),
+                    stringResource(R.string.coding_team_work_start_continue_hint),
+                ) { codingWorkStart = CodingWorkStart.CONTINUE }
             }
             Button(
                 onClick = {

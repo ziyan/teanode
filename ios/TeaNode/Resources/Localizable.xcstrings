@@ -102735,6 +102735,102 @@
         }
       }
     },
+    "This session did other work before": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このセッションは以前に別の作業をしました"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这个会话之前做过别的工作"
+          }
+        }
+      }
+    },
+    "Start fresh": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新しく始める"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重新开始"
+          }
+        }
+      }
+    },
+    "Build on that work": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "その作業の続きとして行う"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在之前的基础上继续"
+          }
+        }
+      }
+    },
+    "The session keeps what it just learned.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "セッションは今わかっていることを保ちます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "会话保留刚刚了解到的内容。"
+          }
+        }
+      }
+    },
+    "Start fresh for work that has nothing to do with it. The session forgets its conversation and is given the note.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "以前の作業と関係がなければ、新しく始めてください。セッションは会話を忘れ、引き継ぎメモを受け取ります。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "与之前无关的工作请选择重新开始。会话会忘记之前的对话，然后收到交接说明。"
+          }
+        }
+      }
+    },
+    "Start fresh for work that has nothing to do with it. The session forgets its conversation, so the name and the goal have to say it all.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "以前の作業と関係がなければ、新しく始めてください。セッションは会話を忘れるので、名前と目標だけで伝わるように書いてください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "与之前无关的工作请选择重新开始。会话会忘记之前的对话，所以名称和目标要写清楚。"
+          }
+        }
+      }
+    },
     "Replace the goal it works on": {
       "localizations": {
         "ja": {

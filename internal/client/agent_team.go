@@ -402,9 +402,9 @@ const (
 	DocumentWithdrawCodingQuestion = `mutation ($question: String!) { WithdrawCodingQuestion(question: $question) ` + codingQuestionResultFields + ` }`
 
 	DocumentAssignCodingWork = `mutation ($computer: String, $pane: String!, $taskName: String, $goalText: String, $instructionText: String, $isGoalCleared: Boolean,
-  $shouldReplaceGoal: Boolean, $fromComputer: String, $fromPane: String) {
+  $shouldReplaceGoal: Boolean, $codingWorkStart: String, $fromComputer: String, $fromPane: String) {
   AssignCodingWork(computer: $computer, pane: $pane, taskName: $taskName, goalText: $goalText, instructionText: $instructionText, isGoalCleared: $isGoalCleared,
-    shouldReplaceGoal: $shouldReplaceGoal, fromComputer: $fromComputer, fromPane: $fromPane) ` + codingAssignmentFields + ` }`
+    shouldReplaceGoal: $shouldReplaceGoal, codingWorkStart: $codingWorkStart, fromComputer: $fromComputer, fromPane: $fromPane) ` + codingAssignmentFields + ` }`
 
 	DocumentOpenCodingSession = `mutation ($project: String!, $computer: String, $directory: String, $codingAgentKind: String, $agentName: String, $shouldSkipPermissions: Boolean, $fromPane: String) {
   OpenCodingSession(project: $project, computer: $computer, directory: $directory, codingAgentKind: $codingAgentKind, agentName: $agentName, shouldSkipPermissions: $shouldSkipPermissions, fromPane: $fromPane) { computer paneId paneName codingAgentKind workingDirectory openPlacement } }`
@@ -603,14 +603,16 @@ type CodingAssign struct {
 	InstructionText   string
 	IsGoalCleared     bool
 	ShouldReplaceGoal bool
-	FromComputer      string
-	FromPane          string
+	// CodingWorkStart is fresh or continue.
+	CodingWorkStart string
+	FromComputer    string
+	FromPane        string
 }
 
 func AssignCodingWork(ctx context.Context, executor Executor, assign *CodingAssign) (*CodingAssignment, error) {
 	return executeTeam[*CodingAssignment](ctx, executor, "AssignCodingWork", map[string]any{
 		"computer": assign.Computer, "pane": assign.Pane, "taskName": assign.TaskName, "goalText": assign.GoalText, "instructionText": assign.InstructionText,
-		"isGoalCleared": assign.IsGoalCleared, "shouldReplaceGoal": assign.ShouldReplaceGoal, "fromComputer": assign.FromComputer, "fromPane": assign.FromPane})
+		"isGoalCleared": assign.IsGoalCleared, "shouldReplaceGoal": assign.ShouldReplaceGoal, "codingWorkStart": assign.CodingWorkStart, "fromComputer": assign.FromComputer, "fromPane": assign.FromPane})
 }
 
 // CodingOpen is a session to open for a project; where is the folder most of

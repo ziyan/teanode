@@ -97,6 +97,12 @@
     <string name="coding_team_goal_hint">完成时应当成立的事</string>
     <string name="coding_team_instruction">说明</string>
     <string name="coding_team_replace_goal">替换它正在进行的目标：</string>
+    <string name="coding_team_work_start">这个会话之前做过别的工作</string>
+    <string name="coding_team_work_start_fresh">重新开始</string>
+    <string name="coding_team_work_start_fresh_hint">适合与之前无关的工作。会话会忘记之前的对话，所以名称和目标要写清楚。</string>
+    <string name="coding_team_work_start_fresh_handoff_hint">适合与之前无关的工作。会话会忘记之前的对话，然后收到交接说明。</string>
+    <string name="coding_team_work_start_continue">在之前的基础上继续</string>
+    <string name="coding_team_work_start_continue_hint">会话保留刚刚了解到的内容。</string>
     <string name="coding_team_assigned">已交给 %1$s</string>
     <string name="coding_team_assigned_later">%1$s 一空闲就会收到</string>
     <string name="coding_team_handoff_started">会先请 %1$s 写说明，再由 %2$s 接手</string>

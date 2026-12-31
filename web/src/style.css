@@ -27438,6 +27438,16 @@ fieldset.coding-choice legend {
   font-size: 13px;
 }
 
+/* The button stands beside the choice's own words, not beside its hint. */
+.dialog fieldset.coding-choice label {
+  align-items: flex-start;
+  margin-top: 0;
+}
+
+.dialog fieldset.coding-choice input {
+  margin-top: 3px;
+}
+
 fieldset.coding-choice label:last-child {
   margin-bottom: 0;
 }
