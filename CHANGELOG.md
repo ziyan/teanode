@@ -6,6 +6,12 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.264.12] - 2026-12-31
+
+### Fixed
+
+- Mail meaning searches return the closest messages even among dense groups of similar mail. (#1076)
+
 ## [0.264.11] - 2026-12-31
 
 ### Fixed
