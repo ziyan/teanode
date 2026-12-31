@@ -187,11 +187,20 @@
                 "progressFraction": 0.72, "progressChange": NSNull(), "changeSinceAt": NSNull(), "isPaused": true, "pausedUntil": ago(-55),
                 "changeCounts": ["mergedTodayCount": 0, "openCount": 2, "failingCount": 0], "pictureUrl": "",
             ]
-            if screen == "coding-last-question" {
+            let route = ProcessInfo.processInfo.environment["QUESTION_ROUTE"]
+            if screen == "coding-last-question" || route != nil {
                 var project = garden
-                project["shownQuestions"] = [questions[0]]
-                project["sessions"] = [sessions[0]]
-                project["laterQuestionCount"] = 0
+                if ["remaining", "project", "notification"].contains(route) {
+                    project["shownQuestions"] = questions + [teamQuestion(
+                        "question-3", label: "GAR-14", project: "Garden", "Plant more bulbs?",
+                        suggested: "No", asker: "Releases and reviews", minutesAgo: 150)]
+                } else if route == "later" || route == "asking" {
+                    project["shownQuestions"] = questions
+                } else {
+                    project["shownQuestions"] = [questions[0]]
+                }
+                project["sessions"] = route == "asking" || route == "session" ? [sessions[0], sessions[1]] : [sessions[0]]
+                project["laterQuestionCount"] = route == "later" ? 1 : 0
                 return [project]
             }
             return [garden, kitchen, workshop]

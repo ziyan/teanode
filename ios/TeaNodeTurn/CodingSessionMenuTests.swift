@@ -4,6 +4,123 @@ final class CodingSessionMenuTests: XCTestCase {
     /// The first start of a fresh install takes half a minute on a busy Mac.
     private static let firstScreenTimeout: TimeInterval = 60
 
+    private enum BackRoute: String {
+        case remaining, later, asking, session, project, notification
+    }
+
+    @MainActor func testBackAfterTwoAnswers() { checkBack(.remaining) }
+    @MainActor func testLastWithLater() { checkBack(.later) }
+    @MainActor func testLastWithAskingSession() { checkBack(.asking) }
+    @MainActor func testBackAfterSessionAnswer() { checkBack(.session) }
+    @MainActor func testBackAfterProjectAnswer() { checkBack(.project) }
+    @MainActor func testBackAfterNotificationAnswer() { checkBack(.notification) }
+
+    @MainActor
+    private func checkBack(_ route: BackRoute) {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        let screen = switch route {
+        case .project: "coding-project"
+        case .notification: "coding-last-question"
+        default: "coding-waiting"
+        }
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US",
+                               "-TeaNodeDemo", "-TeaNodeTab", "coding", "-TeaNodeScreen", screen]
+        app.launchEnvironment["QUESTION_ROUTE"] = route.rawValue
+        if route == .notification { app.launchArguments.append("-TeaNodeQuestionNotification") }
+        app.launch()
+        let coding = app.navigationBars["Coding"]
+        func button(_ words: String) -> XCUIElement {
+            app.buttons.matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch
+        }
+        func open(_ words: String) {
+            let row = button(words)
+            scroll(to: row, in: app)
+            row.tap()
+        }
+        func goBack(swipe: Bool) {
+            let back = app.navigationBars.buttons["BackButton"].firstMatch
+            XCTAssertEqual(back.label, route == .project ? "Garden" : "Coding")
+            if swipe {
+                app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5))
+                    .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.5)))
+            } else {
+                back.tap()
+            }
+            let destination = route == .project ? app.navigationBars["Garden"] : coding
+            if !destination.waitForExistence(timeout: 5) {
+                let screen = XCTAttachment(screenshot: app.screenshot())
+                screen.name = "Back \(route) swipe \(swipe)"
+                add(screen)
+                let bars = app.navigationBars.allElementsBoundByIndex.map(\.identifier)
+                let buttons = app.buttons.allElementsBoundByIndex.map(\.label)
+                let tree = XCTAttachment(string: app.debugDescription)
+                tree.name = "Back elements \(route) swipe \(swipe)"
+                add(tree)
+                XCTFail("After \(route), swipe \(swipe), bars \(bars), buttons \(buttons)")
+            }
+        }
+
+        if route != .notification {
+            let parent = route == .project ? "Garden" : "Waiting on you"
+            XCTAssertTrue(app.navigationBars[parent].waitForExistence(timeout: Self.firstScreenTimeout))
+        }
+        if route == .session {
+            for swipe in [true, false] {
+                if !swipe { open("waiting on you") }
+                open("Footer links")
+                let option = button("Underlined link")
+                XCTAssertTrue(option.waitForExistence(timeout: 20))
+                let expanded = app.buttons["Hide details"].firstMatch
+                if !expanded.exists {
+                    let details = app.buttons["Details"].firstMatch
+                    scroll(to: details, in: app)
+                    details.tap()
+                    XCTAssertTrue(expanded.waitForExistence(timeout: 5))
+                }
+                scroll(to: option, in: app, isLastRow: true)
+                let before = option.frame
+                option.tap()
+                XCTAssertTrue(option.wait(for: \.isEnabled, toEqual: true, timeout: 10))
+                XCTAssertTrue(expanded.exists)
+                XCTAssertEqual(option.frame.midY, before.midY, accuracy: 2)
+                goBack(swipe: swipe)
+            }
+            return
+        }
+
+        if route != .notification { open("Keep the old gate") }
+        let answer = button("Keep it")
+        XCTAssertTrue(answer.waitForExistence(timeout: Self.firstScreenTimeout))
+        answer.tap()
+        if route == .remaining {
+            XCTAssertTrue(app.navigationBars["2 to answer"].waitForExistence(timeout: 10))
+            goBack(swipe: false)
+            open("2 waiting on you")
+            open("Paint the fence")
+        }
+        if route != .later && route != .asking {
+            let next = button("Yes")
+            XCTAssertTrue(next.waitForExistence(timeout: 10))
+            next.tap()
+        }
+        XCTAssertTrue(app.navigationBars["1 to answer"].waitForExistence(timeout: 10))
+        goBack(swipe: true)
+        if route == .remaining {
+            scroll(to: button("waiting on you"), in: app)
+            XCTAssertTrue(button("1 waiting on you").waitForExistence(timeout: 5))
+        }
+        if route == .later || route == .asking {
+            open("waiting on you")
+            open("Paint the fence")
+            XCTAssertTrue(app.navigationBars["1 to answer"].waitForExistence(timeout: 10))
+            let last = button(route == .later ? "Ask me later" : "Yes")
+            scroll(to: last, in: app, isLastRow: route == .later)
+            last.tap()
+            XCTAssertTrue(coding.waitForExistence(timeout: 2), "The last answer should return directly to Coding")
+        }
+    }
+
     @MainActor
     func testLastAnswerFromWaiting() {
         answerLastQuestion(from: .waiting)
@@ -253,12 +370,12 @@ final class CodingSessionMenuTests: XCTestCase {
     /// Drags by parts of a screen: a swipe can jump past a row, and at the
     /// largest text size a card is several screens long.
     @MainActor
-    private func scroll(to element: XCUIElement, in app: XCUIApplication) {
+    private func scroll(to element: XCUIElement, in app: XCUIApplication, isLastRow: Bool = false) {
         for _ in 0..<30 {
             let ends: (from: CGFloat, to: CGFloat)
             if !element.exists {
                 ends = (0.78, 0.25)
-            } else if isInReach(element, in: app) {
+            } else if isLastRow ? element.isHittable : isInReach(element, in: app) {
                 return
             } else {
                 ends = element.frame.midY > app.frame.midY ? (0.7, 0.45) : (0.45, 0.7)
