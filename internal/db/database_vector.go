@@ -25,8 +25,7 @@ import (
 // Which path a deployment gets is settled once, at open, by asking whether
 // the extension is there. Nothing above this file knows the difference.
 
-// VectorTable says where vectors of one kind live and how the server-side
-// path should pick its candidates when there is no index to ask.
+// VectorTable says where vectors of one kind live and how to rank them.
 type VectorTable struct {
 	// Table is the table, IDColumn the column naming what the vector is
 	// about, and ScopeColumn the column a search narrows by -- the agent
@@ -42,8 +41,7 @@ type VectorTable struct {
 	OrderColumn string
 
 	// Candidates is how many rows the server-side path ranks. A negative
-	// value streams every row, as mail search did before indexed ranking.
-	// Ignored where the database ranks for us.
+	// value reads every row and uses exact ranking on both database paths.
 	Candidates int
 }
 
@@ -216,9 +214,44 @@ func (self *transaction) Nearest(table VectorTable, scope, model string, query [
 		limit = 20
 	}
 	if self.database != nil && self.database.VectorIndexing() {
+		if table.Candidates < 0 {
+			return self.nearestExactInDatabase(table, scope, model, query, limit, narrow)
+		}
 		return self.nearestIndexed(table, scope, model, query, limit, narrow)
 	}
 	return self.nearestInServer(table, scope, model, query, limit, narrow)
+}
+
+// nearestExactInDatabase sorts every scoped vector. Ordering by the computed
+// similarity, rather than the distance operator, cannot use the HNSW index.
+func (self *transaction) nearestExactInDatabase(table VectorTable, scope, model string, query []float32, limit int, narrow VectorQuery) ([]Scored, error) {
+	if VectorNorm(query) == 0 {
+		return nil, nil
+	}
+	cast := fmt.Sprintf("%s::vector(%d)", pq.QuoteIdentifier("vector"), len(query))
+	where := []string{
+		pq.QuoteIdentifier(table.ScopeColumn) + " = ?",
+		pq.QuoteIdentifier("model") + " = ?",
+		pq.QuoteIdentifier("vector") + " IS NOT NULL",
+	}
+	where = append(where, narrow.Where...)
+	statement := fmt.Sprintf(
+		`SELECT %s AS id, 1 - (%s <=> ?::vector(%d)) AS score FROM %s WHERE %s ORDER BY score DESC NULLS LAST, id LIMIT ?`,
+		pq.QuoteIdentifier(table.IDColumn), cast, len(query),
+		pq.QuoteIdentifier(table.Table), strings.Join(where, " AND "))
+	arguments := append([]any{vectorLiteral(query), scope, model}, narrow.Arguments...)
+	arguments = append(arguments, limit)
+	var rows []Scored
+	if err := self.tx.Raw(statement, arguments...).Scan(&rows).Error; err != nil {
+		return nil, fmt.Errorf("db: ranking %s exactly by meaning: %w", table.Table, err)
+	}
+	kept := rows[:0]
+	for _, row := range rows {
+		if row.Score >= narrow.Floor {
+			kept = append(kept, row)
+		}
+	}
+	return kept, nil
 }
 
 // nearestIndexed asks the database, which walks the HNSW graph.
@@ -306,7 +339,7 @@ func (self *transaction) nearestInServer(table VectorTable, scope, model string,
 		candidates = 2000
 	}
 	order := ""
-	if table.OrderColumn != "" {
+	if candidates > 0 && table.OrderColumn != "" {
 		order = " ORDER BY " + pq.QuoteIdentifier(table.OrderColumn) + " DESC"
 	}
 	statement := fmt.Sprintf(`SELECT %s AS id, %s AS vector FROM %s WHERE %s%s`,

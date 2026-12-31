@@ -5,6 +5,7 @@ import (
 	"math"
 	"math/rand"
 	"os"
+	"sort"
 	"strings"
 	"testing"
 
@@ -73,6 +74,93 @@ func TestMailNearestFindsSmallMailboxBesideLargeOne(test *testing.T) {
 		test.Fatal(err)
 	}
 	check("with index")
+}
+
+func TestMailNearestRanksDenseVectorsExactly(test *testing.T) {
+	database, closeDatabase := dbtest.AcquireDatabase(test)
+	defer closeDatabase()
+	var mailbox *models.Mailbox
+	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
+		owner, err := transaction.CreateUser(&models.User{Username: "fixture"})
+		if err != nil {
+			test.Fatal(err)
+		}
+		mailbox, err = transaction.CreateMailbox(&models.Mailbox{UserID: owner.ID, Name: "Dense"})
+		if err != nil {
+			test.Fatal(err)
+		}
+	})
+	const dimension = 256
+	const groupCount = 16
+	const rowsPerGroup = 1024
+	const model = "fixture:dense@256"
+	dbtest.Exec(test, database, fmt.Sprintf(`INSERT INTO mail (id)
+		SELECT lpad(number::text, 32, '0') FROM generate_series(1, %d) AS number`, groupCount*rowsPerGroup))
+	type candidate struct {
+		id     string
+		vector []float32
+	}
+	groups := make([][]candidate, groupCount)
+	queries := make([][]float32, groupCount)
+	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
+		for group := 0; group < groupCount; group++ {
+			generator := rand.New(rand.NewSource(int64(group + 1)))
+			base := make([]float32, dimension)
+			for index := range base {
+				base[index] = float32(generator.NormFloat64())
+			}
+			queries[group] = base
+			for member := 0; member < rowsPerGroup; member++ {
+				id := fmt.Sprintf("%032d", group*rowsPerGroup+member+1)
+				vector := make([]float32, dimension)
+				const amplitude = float32(0.1)
+				for index := range vector {
+					vector[index] = base[index] + amplitude*float32(generator.NormFloat64())
+				}
+				if err := transaction.PutMailEmbedding(mailbox.ID, id, model, vector); err != nil {
+					test.Fatal(err)
+				}
+				groups[group] = append(groups[group], candidate{id, vector})
+			}
+		}
+	})
+	if err := database.EnsureVectorIndex(db.MailEmbeddingTable, model, dimension); err != nil {
+		test.Fatal(err)
+	}
+	dbtest.Exec(test, database, `ANALYZE mail_embedding`)
+	for group, query := range queries {
+		test.Run(fmt.Sprintf("group-%d", group), func(test *testing.T) {
+			type ranked struct {
+				id    string
+				score float64
+			}
+			expected := make([]ranked, 0, rowsPerGroup)
+			for _, row := range groups[group] {
+				expected = append(expected, ranked{row.id, db.CosineSimilarity(query, row.vector)})
+			}
+			sort.Slice(expected, func(left, right int) bool {
+				if expected[left].score != expected[right].score {
+					return expected[left].score > expected[right].score
+				}
+				return expected[left].id < expected[right].id
+			})
+			best := make(map[string]bool, 20)
+			for _, row := range expected[:20] {
+				best[row.id] = true
+			}
+			dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
+				found, err := transaction.Nearest(db.MailEmbeddingTable, mailbox.ID, model, query, 20, db.VectorQuery{Floor: 0.25})
+				if err != nil || len(found) != 20 {
+					test.Fatalf("nearest found %d rows: %v", len(found), err)
+				}
+				for _, row := range found {
+					if !best[row.ID] {
+						test.Fatalf("top 20 includes %s outside the exact top 20", row.ID)
+					}
+				}
+			})
+		})
+	}
 }
 
 // The same question, asked of a database that can rank vectors and one
