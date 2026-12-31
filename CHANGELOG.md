@@ -6,6 +6,14 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.264.14] - 2026-12-31
+
+### Fixed
+
+- On iPhone, a quick upward swipe on a Feed card now scrolls the page reliably. (#1074)
+- On iPhone, dragging the hours of a weather card or a row of pictures moves only that strip, not the whole card. (#1074)
+- Coding keeps unfinished replies with their own questions when you switch questions or ask to answer later. (#1057)
+
 ## [0.264.13] - 2026-12-31
 
 ### Fixed
