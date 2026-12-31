@@ -264,10 +264,9 @@ final class CodingSessionMenuTests: XCTestCase {
     @MainActor
     private func visibleHourCenter(_ hour: XCUIElement, in app: XCUIApplication) -> CGPoint {
         // A sliver can be hittable while the center is behind the navigation bar.
-        let height = app.frame.height
-        if !hour.exists || hour.frame.midY < height * 0.3 { app.swipeDown() }
+        scroll(to: hour, in: app)
         let frame = hour.frame
-        XCTAssertTrue(hour.isHittable && frame.midY > height * 0.2 && frame.midY < height * 0.8, "Hour frame \(frame)")
+        XCTAssertTrue(isInReach(hour, in: app), "Hour frame \(frame)")
         return CGPoint(x: frame.midX, y: frame.midY)
     }
 
@@ -350,13 +349,14 @@ final class CodingSessionMenuTests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Coding"].waitForExistence(timeout: Self.firstScreenTimeout))
         scroll(to: projectActions, in: app)
         projectActions.tap()
-        XCTAssertTrue(app.buttons["Open a session"].waitForExistence(timeout: 5))
+        let openSession = app.collectionViews.buttons["Open a session"].firstMatch
+        XCTAssertTrue(openSession.waitForExistence(timeout: 5))
         let screenshot = XCTAttachment(screenshot: app.screenshot())
         screenshot.name = "coding-project-menu"
         screenshot.lifetime = .keepAlways
         add(screenshot)
         Thread.sleep(forTimeInterval: 6)
-        app.buttons["Open a session"].tap()
+        openSession.tap()
         XCTAssertTrue(app.navigationBars["Open a coding session"].waitForExistence(timeout: 5))
     }
 
