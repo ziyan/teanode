@@ -220,13 +220,17 @@ final class CodingSessionMenuTests: XCTestCase {
                 XCTAssertTrue(hour.wait(for: \.isSelected, toEqual: false, timeout: 5))
                 let title = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH '24 hours until'")).firstMatch
                 XCTAssertTrue(title.exists)
+                let original = hour.frame
                 let start = hour.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
                 start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: -80, dy: 0)),
                             withVelocity: .slow, thenHoldForDuration: 0.3)
+                XCTAssertTrue(hour.wait(for: \.frame, toEqual: original, timeout: 5))
+                XCTAssertTrue(app.buttons["Open project"].isEnabled)
                 XCTAssertTrue(title.exists)
-                let before = hour.frame.midY
-                start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -140)))
-                XCTAssertTrue(!hour.exists || hour.frame.midY < before - 40)
+                // Cross the card's drag threshold in the first movement, as a busy phone can.
+                start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -140)),
+                            withVelocity: XCUIGestureVelocity(3200), thenHoldForDuration: 0.3)
+                XCTAssertTrue(!hour.exists || hour.frame.midY < original.midY - 40)
                 let center = visibleHourCenter(hour, in: app)
                 let dismissal = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: center.x, dy: center.y))
                 dismissal.press(forDuration: 0.05, thenDragTo: dismissal.withOffset(CGVector(dx: -app.frame.width * 0.55, dy: 0)))
@@ -240,7 +244,7 @@ final class CodingSessionMenuTests: XCTestCase {
     private func visibleHourCenter(_ hour: XCUIElement, in app: XCUIApplication) -> CGPoint {
         // A sliver can be hittable while the center is behind the navigation bar.
         let height = app.frame.height
-        if !hour.exists || hour.frame.midY < height * 0.3 { app.swipeDown() }
+        for _ in 0..<3 where !hour.exists || hour.frame.midY < height * 0.2 { app.swipeDown() }
         let frame = hour.frame
         XCTAssertTrue(hour.isHittable && frame.midY > height * 0.2 && frame.midY < height * 0.8, "Hour frame \(frame)")
         return CGPoint(x: frame.midX, y: frame.midY)
