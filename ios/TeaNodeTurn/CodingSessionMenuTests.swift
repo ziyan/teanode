@@ -29,10 +29,6 @@ final class CodingSessionMenuTests: XCTestCase {
     /// The first start of a fresh install takes half a minute on a busy Mac.
     private static let firstScreenTimeout: TimeInterval = 60
 
-    /// A swipe takes two seconds to deliver. A Mac short of time takes over four and
-    /// may lose it on the way, so only then is it made once more.
-    private static let slowSwipe: TimeInterval = 4
-
     private enum BackRoute: String {
         case remaining, later, asking, session, project, notification
     }
@@ -71,22 +67,27 @@ final class CodingSessionMenuTests: XCTestCase {
             let back = app.navigationBars.buttons["BackButton"].firstMatch
             XCTAssertEqual(back.label, route == .project ? "Garden" : "Coding")
             let destination = route == .project ? app.navigationBars["Garden"] : coding
-            func swipeBack() -> TimeInterval {
-                let startedAt = Date()
+            func shownBars() -> [String] { app.navigationBars.allElementsBoundByIndex.map(\.identifier) }
+            func swipeBack() {
                 app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5))
                     .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.5)))
-                return Date().timeIntervalSince(startedAt)
             }
-            if !swipe {
+            if swipe {
+                let barsBefore = shownBars()
+                swipeBack()
+                // A simulator just started may lose a swipe. Only a page that did not
+                // move is swiped again: one that went to the wrong page still fails.
+                if !destination.waitForExistence(timeout: 5), shownBars() == barsBefore {
+                    XCTContext.runActivity(named: "The swipe was lost, once more") { _ in swipeBack() }
+                }
+            } else {
                 back.tap()
-            } else if swipeBack() > Self.slowSwipe, !destination.waitForExistence(timeout: 5) {
-                _ = swipeBack()
             }
             if !destination.waitForExistence(timeout: 5) {
                 let screen = XCTAttachment(screenshot: app.screenshot())
                 screen.name = "Back \(route) swipe \(swipe)"
                 add(screen)
-                let bars = app.navigationBars.allElementsBoundByIndex.map(\.identifier)
+                let bars = shownBars()
                 let buttons = app.buttons.allElementsBoundByIndex.map(\.label)
                 let tree = XCTAttachment(string: app.debugDescription)
                 tree.name = "Back elements \(route) swipe \(swipe)"
