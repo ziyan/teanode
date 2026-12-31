@@ -1448,11 +1448,12 @@ a link somebody stated, and the topics the project links to (never a
 person, a month or `self`, a broad topic that links to the project, or a
 dream's guess) may be carried, with any lesson close to the prompt beside
 them, so a prompt about a build does not carry mail or finance into
-a coding tool's context, and pages left out do not spend the budget. A page
-the session was shown in its last five prompts is left out (the hook keeps
-that count in the user's cache directory), a prompt under three words or a
-slash command or something the tool sends on its own (a finished task
-arrives as a prompt wrapped in a tag) recalls nothing, and nothing is marked as used.
+a coding tool's context, and pages out of scope do not spend the budget. A
+fact, a lesson or a page's summary the session was shown since it started or was last
+compacted is left out (the hook keeps what was shown in the user's cache
+directory). A prompt under three words, a slash command or something that
+arrives by itself (a finished task, a line TeaNode typed) recalls nothing, and
+nothing is marked as used.
 
 **When an answer ends** the computer's `claude-code` or `codex` source is
 asked to read again now (`CaptureCodingSession`), setting its next run

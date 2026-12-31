@@ -3141,7 +3141,7 @@ func runAgentGraphCheckout(ctx context.Context, command *cli.Command) error {
 	place := codingPlaceAt(ctx, command, directory, "")
 	var shown *client.AgentCodingContext
 	if prompt := command.String("prompt"); prompt != "" {
-		shown, err = client.RecallAgentCodingMemory(ctx, connection, place, prompt, nil, command.Bool("everywhere"))
+		shown, err = client.RecallAgentCodingMemory(ctx, connection, place, prompt, nil, nil, command.Bool("everywhere"))
 	} else {
 		shown, err = client.ReadAgentCodingContext(ctx, connection, place)
 	}

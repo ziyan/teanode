@@ -37,7 +37,7 @@ const (
 	statusCharacters = 1500
 )
 
-const statusRequest = "TeaNode asks for the person's status card of %[1]s. Run this now, then go on with what you were doing:\n" +
+const statusRequest = statusOpening + " of %[1]s. Run this now, then go on with what you were doing:\n" +
 	"teanode team report \"<how it stands, in one sentence>\" --project %[1]s --progress <0 to 1, of the whole project> --step \"done=<step>\" --step \"in_progress=<step>\" --step \"waiting_for_person=<step>\" --step \"not_started=<step>\" --next \"<what is next, and about how long it takes>\"\n" +
 	"Three to eight steps are the main parts of the project, in order, each a word or two. --picture <file> shows how the work looks now, if there is something to see. " +
 	"When the command is not there, answer with one message that begins with \"" + statusMarker + "\" and has at most six short lines instead."

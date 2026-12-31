@@ -12,6 +12,8 @@ import (
 	"testing"
 
 	"github.com/urfave/cli/v3"
+
+	"github.com/ziyan/teanode/internal/client"
 )
 
 // Installing keeps every hook another program put in the file, and
@@ -76,21 +78,15 @@ func TestATeaNodeHookIsKnownByItsCommand(t *testing.T) {
 	}
 }
 
-// A page shown to a session is held back for a few prompts, then may be
-// shown again: by then the tool may have compacted it away.
-func TestAShownPageIsHeldBackForAFewPrompts(t *testing.T) {
+// What a session was shown is kept, each once, however many prompts later.
+func TestWhatWasShownIsKept(t *testing.T) {
 	t.Parallel()
-	state := &hookState{ShownAtPrompt: map[string]int{}}
-	state.remember([]string{"projects/seedling"})
-	for prompt := 1; prompt <= hookShownPrompts; prompt++ {
-		state.PromptCount = prompt
-		if shown := state.recentlyShown(); len(shown) != 1 {
-			t.Fatalf("at prompt %d the page is still held back: %v", prompt, shown)
-		}
+	state := &hookState{}
+	for range 9 {
+		state.remember(&client.AgentCodingContext{ShownPaths: []string{"projects/seedling"}, ShownFacts: []string{"projects/seedling#2", "projects/seedling#1"}})
 	}
-	state.PromptCount = hookShownPrompts + 1
-	if shown := state.recentlyShown(); len(shown) != 0 {
-		t.Fatalf("after %d prompts it may be shown again: %v", hookShownPrompts, shown)
+	if !slices.Equal(state.ShownPaths, []string{"projects/seedling"}) || !slices.Equal(state.ShownFacts, []string{"projects/seedling#1", "projects/seedling#2"}) {
+		t.Fatalf("each is kept once: %+v", state)
 	}
 }
 

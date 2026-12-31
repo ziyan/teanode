@@ -74,9 +74,11 @@ type RecallAgentCodingMemoryArguments struct {
 	Directory     string `json:"directory"`
 	ComputerName  string `json:"computerName" graphapi:"nullable"`
 	HomeDirectory string `json:"homeDirectory" graphapi:"nullable"`
-	// ShownPaths are pages the session was shown in its last few prompts,
-	// which are not shown again.
+	// ShownPaths are the pages, and ShownFacts the facts and lessons as
+	// page#number, the session was shown since it started or was last
+	// compacted, which are not shown again.
 	ShownPaths []string `json:"shownPaths" graphapi:"nullable"`
+	ShownFacts []string `json:"shownFacts" graphapi:"nullable"`
 	// IsEverywhere recalls from the whole graph rather than the checkout's
 	// project and what it links to.
 	IsEverywhere *bool `json:"isEverywhere" graphapi:"nullable"`
@@ -115,9 +117,11 @@ type AgentCodingContext struct {
 	// LastSession is the previous session in the directory; only when a
 	// session starts.
 	LastSession *AgentCodingSession `json:"lastSession" graphapi:"nullable"`
-	// ShownPaths is every page shown, for the session to pass back so
-	// they are not shown again for a while.
+	// ShownPaths is every page shown and ShownFacts every fact and lesson,
+	// as page#number, for the session to pass back so that they are not
+	// shown again.
 	ShownPaths []string `json:"shownPaths"`
+	ShownFacts []string `json:"shownFacts"`
 	// Text is the whole of it as the session reads it; empty where there
 	// is nothing to show.
 	Text string `json:"text"`
@@ -153,7 +157,7 @@ func (self *graph) RecallAgentCodingMemory(ctx context.Context, arguments Recall
 	}
 	request := &agent.CodingRequest{
 		Directory: arguments.Directory, ComputerName: arguments.ComputerName, HomeDirectory: arguments.HomeDirectory,
-		Prompt: arguments.Prompt, ShownPaths: arguments.ShownPaths, IsEverywhere: arguments.IsEverywhere != nil && *arguments.IsEverywhere,
+		Prompt: arguments.Prompt, ShownPaths: arguments.ShownPaths, ShownFacts: arguments.ShownFacts, IsEverywhere: arguments.IsEverywhere != nil && *arguments.IsEverywhere,
 		RemoteURLs: arguments.RemoteURLs, Head: arguments.Head, CheckoutRoot: arguments.CheckoutRoot,
 	}
 	return self.codingContext(ctx, principal, found, request, true)
@@ -194,7 +198,7 @@ func (self *graph) codingContext(ctx context.Context, principal *api.Principal, 
 func codingContextOf(shown *agent.CodingContext) *AgentCodingContext {
 	result := &AgentCodingContext{
 		ProjectPath: shown.ProjectPath, CheckoutDirectory: shown.CheckoutDirectory, ReadFrom: shown.ReadFrom,
-		Pages: make([]*RecalledAgentPage, 0, len(shown.Pages)), Lessons: shown.Lessons, ShownPaths: shown.ShownPaths, Text: shown.Text,
+		Pages: make([]*RecalledAgentPage, 0, len(shown.Pages)), Lessons: shown.Lessons, ShownPaths: shown.ShownPaths, ShownFacts: shown.ShownFacts, Text: shown.Text,
 	}
 	for _, page := range shown.Pages {
 		carried := &RecalledAgentPage{Path: page.Path, Summary: page.Summary, Overview: page.Overview, Facts: make([]*RecalledAgentFact, 0, len(page.Facts))}
