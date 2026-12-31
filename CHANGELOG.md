@@ -6,6 +6,12 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.264.17] - 2026-12-31
+
+### Changed
+
+- Work for a coding session that did other work before now has to say how it starts: `--fresh` clears the session's conversation first, once it is done, and `--continue` builds on it. The dashboard and both phone apps ask in the assign form. (#1079)
+
 ## [0.264.16] - 2026-12-31
 
 ### Changed
