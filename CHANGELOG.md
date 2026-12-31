@@ -6,6 +6,12 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.264.13] - 2026-12-31
+
+### Fixed
+
+- Page and fact meaning searches are less likely to omit close matches. (#1078)
+
 ## [0.264.12] - 2026-12-31
 
 ### Fixed
