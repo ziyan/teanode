@@ -6,6 +6,12 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.264.5] - 2026-12-31
+
+### Changed
+
+- The assistant can start answering sooner by searching memory while it decides how deeply to look. (#1070)
+
 ## [0.264.4] - 2026-12-30
 
 ### Changed
