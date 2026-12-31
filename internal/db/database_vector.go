@@ -44,6 +44,10 @@ type VectorTable struct {
 	// Candidates is how many rows the server-side path ranks. Ignored
 	// where the database ranks for us.
 	Candidates int
+
+	// HNSWSearchSize is the index search size for this table. Zero keeps
+	// the database's current setting.
+	HNSWSearchSize int
 }
 
 // The tables that hold vectors. Each carries its own scope column so a
@@ -51,8 +55,8 @@ type VectorTable struct {
 var (
 	MailEmbeddingTable = VectorTable{Table: "mail_embedding", IDColumn: "mail_id", ScopeColumn: "mailbox_id", OrderColumn: "created_at", Candidates: 3000}
 	AgentMemoryTable   = VectorTable{Table: "agent_memory", IDColumn: "id", ScopeColumn: "agent_id", OrderColumn: "modified_at", Candidates: 1000}
-	AgentNodeTable     = VectorTable{Table: "agent_node_vector", IDColumn: "node_id", ScopeColumn: "agent_id", OrderColumn: "created_at", Candidates: 2000}
-	AgentFactTable     = VectorTable{Table: "agent_fact_vector", IDColumn: "fact_id", ScopeColumn: "agent_id", OrderColumn: "created_at", Candidates: 3000}
+	AgentNodeTable     = VectorTable{Table: "agent_node_vector", IDColumn: "node_id", ScopeColumn: "agent_id", OrderColumn: "created_at", Candidates: 2000, HNSWSearchSize: 200}
+	AgentFactTable     = VectorTable{Table: "agent_fact_vector", IDColumn: "fact_id", ScopeColumn: "agent_id", OrderColumn: "created_at", Candidates: 3000, HNSWSearchSize: 200}
 	AgentChunkTable    = VectorTable{Table: "agent_chunk_vector", IDColumn: "chunk_id", ScopeColumn: "agent_id", OrderColumn: "created_at", Candidates: 4000}
 
 	// AgentOverviewSectionTable holds a vector for each section of a
@@ -229,8 +233,24 @@ func (self *transaction) Nearest(table VectorTable, scope, model string, query [
 // graph and come back with fewer rows than were asked for, because the
 // filter is applied after; `hnsw.iterative_scan` makes the walk continue
 // until the limit is met, which is what "relaxed_order" buys.
-func (self *transaction) nearestIndexed(table VectorTable, scope, model string, query []float32, limit int, narrow VectorQuery) ([]Scored, error) {
-	if err := self.tx.Exec(`SET LOCAL hnsw.iterative_scan = relaxed_order`).Error; err != nil {
+func (self *transaction) nearestIndexed(table VectorTable, scope, model string, query []float32, limit int, narrow VectorQuery) (result []Scored, err error) {
+	if table.HNSWSearchSize > 0 {
+		var previous string
+		if err := self.tx.Raw(`SELECT current_setting('hnsw.ef_search', true)`).Scan(&previous).Error; err != nil {
+			return nil, fmt.Errorf("db: reading vector search size: %w", err)
+		}
+		if previous == "" {
+			previous = "40"
+		}
+		if err := self.tx.Exec(`SELECT set_config('hnsw.iterative_scan', 'relaxed_order', true), set_config('hnsw.ef_search', ?, true)`, strconv.Itoa(table.HNSWSearchSize)).Error; err != nil {
+			return nil, fmt.Errorf("db: setting vector search size: %w", err)
+		}
+		defer func() {
+			if restoreErr := self.tx.Exec(`SELECT set_config('hnsw.ef_search', ?, true)`, previous).Error; err == nil && restoreErr != nil {
+				err = fmt.Errorf("db: restoring vector search size: %w", restoreErr)
+			}
+		}()
+	} else if err := self.tx.Exec(`SET LOCAL hnsw.iterative_scan = relaxed_order`).Error; err != nil {
 		// An older pgvector has no such setting. The search still works;
 		// a very narrow one may answer with less than it could.
 		log.Debugf("no iterative vector scan on this database: %s", err)
