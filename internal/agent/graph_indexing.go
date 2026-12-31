@@ -145,8 +145,8 @@ func (self *Agent) MigrateMemories(ctx context.Context, agent *models.Agent) err
 	})
 }
 
-// EnsureVectorIndexes builds the vector index for every table and every
-// model that has written a vector. Called at start, and again whenever a
+// EnsureVectorIndexes builds the needed vector indexes for every model
+// that has written a vector. Called at start, and again whenever a
 // model writes its first vector, so that the index exists before a corpus
 // arrives rather than having to be built over one.
 func (self *Agent) EnsureVectorIndexes(ctx context.Context) error {
@@ -171,7 +171,7 @@ func (self *Agent) EnsureVectorIndexes(ctx context.Context) error {
 			widths[modelName] = dimensions
 		}
 	}
-	tables := []db.VectorTable{db.AgentNodeTable, db.AgentFactTable, db.AgentOverviewSectionTable, db.AgentChunkTable, db.MailEmbeddingTable, db.PhotoVectorTable}
+	tables := []db.VectorTable{db.AgentNodeTable, db.AgentFactTable, db.AgentOverviewSectionTable, db.AgentChunkTable, db.PhotoVectorTable}
 	for model, dimension := range widths {
 		for _, table := range tables {
 			if err := database.EnsureVectorIndex(table, model, dimension); err != nil {
