@@ -3,20 +3,6 @@ import XCTest
 @testable import TeaNodeKit
 
 final class ConversationHistoryTests: XCTestCase {
-    func testTranscriptSplitKeepsNewRowsTogether() {
-        let rest = (1..<TranscriptSplit.measuredRowCount).map { "row-\($0)" }
-        let split = TranscriptSplit(openingIds: ["first", "second", "local"] + rest)
-        let incoming = rest + (1...60).map { "reply-\($0)" }
-        XCTAssertEqual(split.lazyCount(in: ["first", "second", "local"] + incoming), 2)
-        XCTAssertEqual(split.lazyCount(in: ["older", "first", "second", "local"] + incoming), 3)
-        XCTAssertEqual(split.lazyCount(in: ["first", "second", "confirmed"] + incoming), 2)
-        XCTAssertEqual(split.lazyCount(in: ["first", "second"] + incoming), 2)
-        XCTAssertEqual(split.lazyCount(in: ["first"] + incoming), 1)
-        XCTAssertEqual(split.lazyCount(in: incoming), 0)
-        XCTAssertEqual(TranscriptSplit(openingIds: []).lazyCount(in: incoming), 0)
-        XCTAssertEqual(TranscriptSplit(openingIds: incoming).lazyCount(in: incoming), incoming.count - TranscriptSplit.measuredRowCount)
-    }
-
     func testEarlierHistoryKeepsStreamingAnswersAndUnconfirmedMessages() {
         let recent = AgentMessage(id: "recent", createdAt: "", role: "user", content: "A question")
         let older = AgentMessage(id: "older", createdAt: "", role: "user", content: "An earlier question")

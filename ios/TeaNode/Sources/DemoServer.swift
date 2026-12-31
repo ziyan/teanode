@@ -255,6 +255,8 @@
                 answer = #"{"data":{"GetServiceCapabilities":{"isMailRoutingEnabled":true,"isMailboxEnabled":true,"isCalendarEnabled":true,"isRemindersEnabled":true,"isContactsEnabled":true,"isPhotosEnabled":true,"isAssistantEnabled":true,"hasPendingServiceRestart":false,"hasCompletedSetup":true}}}"#
             } else if Self.screen == "conversation-tool", query.contains("AskAgent") {
                 answer = #"{"data":{"AskAgent":{"runId":"","conversationId":"main"}}}"#
+            } else if Self.screen == "conversation-files", query.contains("ShareAgentAttachment") {
+                answer = #"{"data":{"ShareAgentAttachment":"\#(PhotosDemoVideo.fileURL().absoluteString)"}}"#
             } else if query.contains("ReadAgentConversation") {
                 if Self.screen?.hasPrefix("conversation-long-message") == true {
                     answer = Self.longMessageConversation
@@ -268,6 +270,8 @@
                             ],"total":2
                         },"ListAgentInteractions":[]}}
                         """#
+                } else if Self.screen == "conversation-files" {
+                    answer = Self.conversationFiles
                 } else if Self.screen == "conversation-history" {
                     answer = Self.conversationHistory
                 } else if Self.screen == "conversation-link" {
@@ -1066,7 +1070,7 @@
         /// `conversation-long-message` that open one with a long message.
         static var opensMainChat: Bool {
             guard isRequested, let screen else { return false }
-            return screen == "conversation" || screen == "conversation-tool" || screen == "conversation-history" || screen == "conversation-link" || screen.hasPrefix("conversation-long-message")
+            return screen == "conversation" || screen == "conversation-tool" || screen == "conversation-history" || screen == "conversation-files" || screen == "conversation-link" || screen.hasPrefix("conversation-long-message")
         }
 
         /// What the Search tab finds for the words, as the server answers a
@@ -1173,6 +1177,31 @@
                 {"data":{"ReadAgentConversation":{
                     "conversation":{"id":"main","kind":"main","title":null,"summary":null,"lastAt":"2032-01-01T10:49:00Z"},
                     "todos":[],"messages":[\#(messages.joined(separator: ","))],"total":50
+                },"ListAgentInteractions":[]}}
+                """#
+        }
+
+        /// Videos the agent handed over between messages of uneven length, as many rows as a page of a chat has.
+        private static var conversationFiles: String {
+            let messages = (0..<96).map { index -> String in
+                let time = String(format: "2032-01-01T%02d:%02d:00Z", 8 + index / 60, index % 60)
+                let words = String(repeating: "The path winds through the trees. ", count: (index * 7) % 11 + 1)
+                switch index % 4 {
+                case 0:
+                    return #"{"id":"row-\#(index)","createdAt":"\#(time)","role":"user","content":"\#(words)Page \#(index)"}"#
+                case 1:
+                    return #"{"id":"row-\#(index)","createdAt":"\#(time)","role":"assistant","content":"","toolCalls":[{"id":"file-\#(index)","name":"share_file","arguments":"{}"}]}"#
+                case 2:
+                    let file = #"{\"attachment_id\":\"demo-video-\#(index)\",\"url\":\"/api/v1/agent/attachments/demo-video-\#(index)\",\"name\":\"walk-\#(index).mp4\",\"content_type\":\"video/mp4\",\"size\":2345678,\"caption\":\"\#(words)\"}"#
+                    return #"{"id":"row-\#(index)","createdAt":"\#(time)","role":"tool","name":"share_file","toolCallId":"file-\#(index - 1)","content":"\#(file)"}"#
+                default:
+                    return #"{"id":"row-\#(index)","createdAt":"\#(time)","role":"assistant","content":"\#(words)"}"#
+                }
+            }
+            return #"""
+                {"data":{"ReadAgentConversation":{
+                    "conversation":{"id":"main","kind":"main","title":null,"summary":null,"lastAt":"2032-01-01T10:49:00Z"},
+                    "todos":[],"messages":[\#(messages.joined(separator: ","))],"total":96
                 },"ListAgentInteractions":[]}}
                 """#
         }

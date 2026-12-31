@@ -41,4 +41,31 @@ final class ConversationTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Check again"].waitForExistence(timeout: 10))
         XCTAssertTrue(output.exists)
     }
+
+    /// A flick in a chat just opened moves the messages and nothing else: the
+    /// chat is as tall while it moves as it was, from its first row to its last.
+    @MainActor
+    func testAFlickDoesNotChangeHowTallTheChatIs() {
+        continueAfterFailure = false
+        for (screen, lastRow) in [("conversation-history", "row-row-49"), ("conversation-files", "row-row-95")] {
+            let app = XCUIApplication()
+            app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US",
+                                   "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryL",
+                                   "-TeaNodeDemo", "-TeaNodeScreen", screen, "-TeaNodeRowFrames"]
+            app.launch()
+            let first = app.descendants(matching: .any)["row-row-0"]
+            let last = app.descendants(matching: .any)[lastRow]
+            XCTAssertTrue(last.waitForExistence(timeout: 60), screen)
+            XCTAssertTrue(first.exists, "\(screen): the first row is measured before anybody scrolls to it")
+            let heightPoints = last.frame.maxY - first.frame.minY
+            let openedAt = last.frame.maxY
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4))
+            for _ in 0..<2 {
+                start.press(forDuration: 0.01, thenDragTo: start.withOffset(CGVector(dx: 0, dy: 200)), withVelocity: 1500, thenHoldForDuration: 0)
+                XCTAssertEqual(last.frame.maxY - first.frame.minY, heightPoints, accuracy: 1, screen)
+            }
+            XCTAssertGreaterThan(last.frame.maxY, openedAt + 300, screen)
+            app.terminate()
+        }
+    }
 }

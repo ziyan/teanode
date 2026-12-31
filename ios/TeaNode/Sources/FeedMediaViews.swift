@@ -372,7 +372,7 @@ struct FeedFileRows: View {
         VStack(spacing: 8) {
             ForEach(fileItems) { media in
                 if media.isFilePlayable {
-                    FeedFilePlayer(media: media)
+                    AttachmentPlayer(attachmentId: media.fileAttachmentId, name: media.fileName, isAudio: media.isFileAudio)
                 } else {
                     FeedFileRow(media: media)
                 }
@@ -381,24 +381,35 @@ struct FeedFileRows: View {
     }
 }
 
-/// FeedFilePlayer plays a video or a sound sent to the feed in place, as the
-/// conversation plays a file it was sent: from the file's shared address,
-/// which opens without the app's sign-in and serves byte ranges.
-struct FeedFilePlayer: View {
-    let media: AgentFeedMedia
+/// AttachmentPlayer plays a video or a sound in place, on a feed card and in
+/// a conversation: from the file's shared address, which opens without the
+/// app's sign-in and serves byte ranges. It is as tall from the start as with
+/// the player in it, so that nothing around it moves when the file is ready.
+struct AttachmentPlayer: View {
+    let attachmentId: String
+    let name: String
+    let isAudio: Bool
+    /// Waits until it is scrolled into view, for a list that builds all its rows at once.
+    var startsWhenVisible = false
     @Environment(AppModel.self) private var app
     @State private var player: AVPlayer?
     @State private var isFailed = false
+    @State private var hasBeenVisible = false
 
     var body: some View {
         ZStack {
             Color(.tertiarySystemFill)
             content
         }
-        .frame(height: media.isFileAudio ? 60 : 220)
+        .frame(height: isAudio ? 60 : 220)
         .clipShape(.rect(cornerRadius: 12, style: .continuous))
-        .accessibilityLabel(Text(verbatim: media.fileName))
-        .task { await start() }
+        .accessibilityLabel(Text(verbatim: name))
+        .onScrollVisibilityChange(threshold: 0.01) { isVisible in
+            if isVisible { hasBeenVisible = true }
+        }
+        .task(id: hasBeenVisible) {
+            if hasBeenVisible || !startsWhenVisible { await start() }
+        }
         .onDisappear { player?.pause() }
     }
 
@@ -417,12 +428,13 @@ struct FeedFilePlayer: View {
     }
 
     private func start() async {
-        guard !media.fileAttachmentId.isEmpty, let connection = app.connection else {
+        guard player == nil else { return }
+        guard !attachmentId.isEmpty, let connection = app.connection else {
             isFailed = true
             return
         }
         do {
-            let address = try await connection.shareAddress(attachmentId: media.fileAttachmentId)
+            let address = try await connection.shareAddress(attachmentId: attachmentId)
             guard !Task.isCancelled else { return }
             VideoAudioSession.followSilentSwitch()
             player = AVPlayer(url: address)
