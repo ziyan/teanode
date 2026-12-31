@@ -5,7 +5,6 @@ import (
 	"unicode"
 )
 
-const graphCommonWordShare = 0.03
 const graphSearchMinimumRowCount = 10000
 const graphSearchDominantAgentShare = 0.8
 
@@ -42,7 +41,7 @@ func (self *transaction) graphKeptWords(tableName, agentId, query string) (strin
 	terms := make([]string, 0, len(lexemes))
 	hasFiller := false
 	for _, lexeme := range lexemes {
-		if lexeme.IsCommon && lexeme.Frequency > graphCommonWordShare {
+		if lexeme.IsCommon && lexeme.Frequency > searchCommonWordShare {
 			hasFiller = true
 			continue
 		}
