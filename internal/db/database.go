@@ -65,12 +65,22 @@ type database struct {
 	vectorIndexing bool
 }
 
+func init() {
+	logger.RecorderParamsFilter = func(_ context.Context, sql string, _ ...any) (string, []any) {
+		return sql, nil
+	}
+}
+
 // newLogger is GORM's own default logger (to standard output, warnings and
 // errors, slow statements at 200 milliseconds, in color) with one change: it
 // prints a statement with its placeholders and not the values bound to them.
 // A statement that fails or runs slowly is logged whole, and a batch insert of
 // readings or a route of thousands of points would otherwise put what a person
 // keeps, Health above all, into the server log.
+//
+// A Raw(...).Scan(...) is recorded by GORM's own recorder and handed to this
+// logger as text, so the recorder has to leave the values out as well: init
+// does that.
 func newLogger(writer logger.Writer) logger.Interface {
 	return logger.New(writer, logger.Config{
 		SlowThreshold:             200 * time.Millisecond,

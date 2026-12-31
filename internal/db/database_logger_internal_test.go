@@ -2,10 +2,13 @@ package db
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"strings"
 	"testing"
 	"time"
 
+	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 )
 
@@ -49,5 +52,48 @@ func TestLoggerKeepsBoundValuesOutOfTheLog(t *testing.T) {
 		if strings.Contains(line, "72.5") {
 			t.Errorf("a bound value reached the log: %q", line)
 		}
+	}
+}
+
+// refusingConnection fails every statement, which is one way into the log.
+type refusingConnection struct{}
+
+var errRefused = errors.New("db: fixture refusal")
+
+func (refusingConnection) PrepareContext(context.Context, string) (*sql.Stmt, error) {
+	return nil, errRefused
+}
+
+func (refusingConnection) ExecContext(context.Context, string, ...any) (sql.Result, error) {
+	return nil, errRefused
+}
+
+func (refusingConnection) QueryContext(context.Context, string, ...any) (*sql.Rows, error) {
+	return nil, errRefused
+}
+
+func (refusingConnection) QueryRowContext(context.Context, string, ...any) *sql.Row {
+	return nil
+}
+
+// Scan records its statement with a recorder of GORM's own, which knows
+// nothing of how the logger is configured.
+func TestScanKeepsBoundValuesOutOfTheLog(t *testing.T) {
+	t.Parallel()
+	recorded := &recordedLines{}
+	database, err := gorm.Open(postgres.New(postgres.Config{Conn: refusingConnection{}}), &gorm.Config{Logger: newLogger(recorded), DisableAutomaticPing: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var found []string
+	if err := database.Raw(`SELECT "text" FROM "agent_chunk" WHERE "search" @@ plainto_tsquery(?)`, "lantern").Scan(&found).Error; !errors.Is(err, errRefused) {
+		t.Fatalf("the statement answered %v", err)
+	}
+	logged := strings.Join(recorded.lines, "\n")
+	if !strings.Contains(logged, "plainto_tsquery($1") {
+		t.Errorf("the failed statement was not logged with its placeholder: %q", logged)
+	}
+	if strings.Contains(logged, "lantern") {
+		t.Errorf("a bound value reached the log: %q", logged)
 	}
 }
