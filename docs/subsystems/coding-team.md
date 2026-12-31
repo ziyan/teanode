@@ -147,6 +147,15 @@ not be given stays there too, with the reason. In a handoff the old session is
 asked for a note that begins with `Handoff:`, the new one is given it, and the
 old one's goal is cleared.
 
+Work for a session that did other work before says how it starts. `fresh` clears
+the conversation first (`/clear`, which Claude Code and Codex both take): the
+session is quicker, costs less and mixes nothing up, but remembers nothing, so
+the work needs a name and a goal. It is cleared only when it is done the way one
+that retires is, and what it asked to be told of is dropped. It is refused while a goal
+is unmet or a pull request the session worked on is open, and work whose session opens
+one meanwhile fails. `continue` types the work into the conversation as it is. A
+lead keeps what it knows of its project and is never cleared.
+
 ## Opening and retiring a session
 
 A session is opened for a project without typing where: the folders its sessions

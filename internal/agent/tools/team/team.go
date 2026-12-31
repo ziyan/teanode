@@ -48,6 +48,7 @@ func init() {
 				"change_url":              tools.StringProperty("watch: the page of the pull or merge request to be told of"),
 				"stop":                    tools.BooleanProperty("watch: no longer be told; with nothing named, of anything"),
 				"clear_goal":              tools.BooleanProperty("assign: take the session's goal away"),
+				"work_start":              tools.EnumProperty("assign and hand_off: needed when the session did other work before. fresh clears its conversation first, for work that has nothing to do with it; the name and the goal then have to stand on their own. continue builds on what it just did", "fresh", "continue"),
 				"replace_goal":            tools.BooleanProperty("assign and hand_off: the goal the session is still at may be replaced; only when the person said so"),
 				"assignment_id":           tools.StringProperty("cancel: the id overview gives under work on its way"),
 				"detail":                  tools.StringProperty("ask: what the person needs to know to answer, in a few lines"),
@@ -117,6 +118,7 @@ type arguments struct {
 	Goal                  string    `json:"goal"`
 	ClearGoal             bool      `json:"clear_goal"`
 	ReplaceGoal           bool      `json:"replace_goal"`
+	WorkStart             string    `json:"work_start"`
 	AssignmentID          string    `json:"assignment_id"`
 	Detail                string    `json:"detail"`
 	SuggestedAnswer       string    `json:"suggested_answer"`
@@ -308,7 +310,7 @@ func run(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 		return plain(client.CodingLeadAskedText(lead) + " Read its answer with project in a minute or so.\n"), nil
 	case "assign", "hand_off":
 		assignment, err := client.AssignCodingWork(ctx, operations, &client.CodingAssign{Computer: asked.Computer, Pane: asked.Session, TaskName: asked.TaskName, GoalText: asked.Goal,
-			InstructionText: asked.Text, IsGoalCleared: asked.ClearGoal, ShouldReplaceGoal: asked.ReplaceGoal, FromComputer: asked.FromComputer, FromPane: asked.FromSession})
+			InstructionText: asked.Text, IsGoalCleared: asked.ClearGoal, ShouldReplaceGoal: asked.ReplaceGoal, CodingWorkStart: asked.WorkStart, FromComputer: asked.FromComputer, FromPane: asked.FromSession})
 		if err != nil {
 			return nil, err
 		}

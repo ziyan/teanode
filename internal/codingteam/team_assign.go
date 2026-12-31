@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/ziyan/teanode/internal/computer"
@@ -29,6 +30,13 @@ const (
 	// assignmentStepGap is left between two lines typed at an idle prompt.
 	assignmentStepGap = 1500 * time.Millisecond
 
+	// assignmentClearGap is left after the conversation is cleared, while the
+	// session begins its new one and runs its hooks.
+	assignmentClearGap = 4 * time.Second
+
+	// openChangesWait is how long the pages of a session's changes may take.
+	openChangesWait = 20 * time.Second
+
 	// goalCharacters is the longest goal the coding agents take.
 	goalCharacters = 3900
 )
@@ -50,6 +58,8 @@ type CodingAssign struct {
 	IsGoalCleared   bool
 	// ShouldReplaceGoal says the goal the session is still at may go.
 	ShouldReplaceGoal bool
+	// CodingWorkStart has to be said for a session that did other work before.
+	CodingWorkStart models.CodingWorkStart
 	// FromComputerName and FromPaneID are the session whose work it takes
 	// over, if it does.
 	FromComputerName string
@@ -73,7 +83,7 @@ func (self *Team) AssignCodingWork(ctx context.Context, agentId string, assign *
 	oneLine := func(text string) string { return strings.Join(strings.Fields(text), " ") }
 	assignment := &models.CodingAssignment{AgentID: agentId, ComputerName: target.ComputerName, PaneID: target.PaneID, PaneName: target.SessionName,
 		TaskName: oneLine(assign.TaskName), GoalText: oneLine(assign.GoalText), InstructionText: strings.TrimSpace(assign.InstructionText),
-		IsGoalCleared: assign.IsGoalCleared, AssignmentStatus: models.CodingAssignmentWaitingForIdle}
+		IsGoalCleared: assign.IsGoalCleared, CodingWorkStart: assign.CodingWorkStart, AssignmentStatus: models.CodingAssignmentWaitingForIdle}
 	if len([]rune(assignment.GoalText)) > goalCharacters {
 		return nil, teamRefusal("the goal is longer than the %d characters a session takes; put the detail in the instruction", goalCharacters)
 	}
@@ -107,6 +117,9 @@ func (self *Team) AssignCodingWork(ctx context.Context, agentId string, assign *
 	if (assignment.GoalText != "" || assignment.IsGoalCleared) && target.CodingGoalState == computer.CodingGoalStateActive && !assign.ShouldReplaceGoal && !assignment.IsGoalCleared {
 		return nil, teamRefusal("%s is still at a goal: %q. Choose another session, or say that its goal may be replaced", target.SessionName, cutMarked(target.GoalText, 300))
 	}
+	if err := self.checkWorkStart(ctx, view, target, assignment); err != nil {
+		return nil, err
+	}
 	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
 		assignment, err = tx.CreateCodingAssignment(assignment)
 		return err
@@ -121,6 +134,71 @@ func (self *Team) AssignCodingWork(ctx context.Context, agentId string, assign *
 		self.advanceAssignments(self.ctx, time.Now())
 	}()
 	return assignment, nil
+}
+
+// checkWorkStart refuses work that does not say whether it builds on what the
+// session did before, and to clear a session that still needs its memory.
+func (self *Team) checkWorkStart(ctx context.Context, view *teamView, target *TeamSession, assignment *models.CodingAssignment) error {
+	isHandoff := assignment.SourcePaneID != ""
+	hasWork := isHandoff || assignment.GoalText != "" || assignment.InstructionText != ""
+	switch assignment.CodingWorkStart {
+	case models.CodingWorkStartContinue:
+		return nil
+	case "":
+		// A lead always goes on: it is never cleared.
+		if hasWork && target.LastAgentText != "" && !target.IsLead {
+			return teamRefusal("%s did other work before. Say how it starts: fresh, when this has nothing to do with that work, which clears its conversation, or continue, when it builds on it. "+
+				"Before a fresh start, see that what is worth keeping is in a ticket or a note: the session remembers nothing", target.SessionName)
+		}
+		return nil
+	case models.CodingWorkStartFresh:
+	default:
+		return teamRefusal("work starts fresh or continue, not %q", assignment.CodingWorkStart)
+	}
+	switch {
+	case !isHandoff && (assignment.TaskName == "" || assignment.GoalText == ""):
+		return teamRefusal("a session that starts fresh remembers nothing: give the work a name and a goal that stand on their own")
+	case view.isProgramTooOld(target.ComputerName):
+		return teamRefusal("the program on %s is too old to say whether a session is done; update teanode there and restart it", target.ComputerName)
+	case target.IsLead:
+		return teamRefusal("%s leads %s and keeps what it knows of it. Give the work to another session, or say that it continues", target.SessionName, view.projectOf[target].ProjectName)
+	case target.CodingGoalState == computer.CodingGoalStateActive:
+		return teamRefusal("%s has not met its goal: %q. Clear that goal first, or choose another session", target.SessionName, cutMarked(target.GoalText, 300))
+	}
+	if changeUrl := self.openChangeOf(ctx, assignment.AgentID, view, target); changeUrl != "" {
+		return teamRefusal("%s still has %s open. Give it this once that is merged or closed, or open another session", target.SessionName, changeUrl)
+	}
+	return nil
+}
+
+// openChangeOf is a change the session worked on that is still open, empty when
+// none is known to be.
+func (self *Team) openChangeOf(ctx context.Context, agentId string, view *teamView, session *TeamSession) string {
+	ctx, cancel := context.WithTimeout(ctx, openChangesWait)
+	defer cancel()
+	openUrls := make([]string, len(session.Changes))
+	var waitGroup sync.WaitGroup
+	for index, change := range session.Changes {
+		waitGroup.Add(1)
+		go func() {
+			defer waitGroup.Done()
+			defer deferutil.Recover()
+			repositoryUrl, changeNumber := repositoryOfChange(change.ChangeURL)
+			work, err := self.repositoryWork(ctx, agentId, repositoryUrl, changeNumber, view.sessions, time.Now(), false)
+			if err != nil {
+				log.Debugf("cannot read how %s stands: %s", change.ChangeURL, err)
+			} else if work.AskedChange != nil && work.AskedChange.ChangeState == computer.ChangeStateOpen {
+				openUrls[index] = change.ChangeURL
+			}
+		}()
+	}
+	waitGroup.Wait()
+	for _, openUrl := range openUrls {
+		if openUrl != "" {
+			return openUrl
+		}
+	}
+	return ""
 }
 
 // isYesWidened says that making target the lead in the place of source would
@@ -154,12 +232,18 @@ func isAssignmentOpen(assignment *models.CodingAssignment) bool {
 		assignment.AssignmentStatus == models.CodingAssignmentWaitingToRetire
 }
 
+// clearStep has Claude Code and Codex begin a new conversation in their pane.
+const clearStep = "/clear"
+
 // assignmentSteps are the lines to type, in order. The goal comes before the
 // instruction: a session that has one starts on it, and reads the instruction
 // as a message in that turn, where a /goal typed after the instruction would
 // come while it works.
 func assignmentSteps(assignment *models.CodingAssignment) []string {
 	var steps []string
+	if assignment.CodingWorkStart == models.CodingWorkStartFresh {
+		steps = append(steps, clearStep)
+	}
 	if assignment.IsGoalCleared {
 		steps = append(steps, "/goal clear")
 	}
@@ -372,7 +456,11 @@ func (self *Team) typeAssignment(ctx context.Context, view *teamView, assignment
 		if strings.HasPrefix(step, "/") || assignment.SentStepCount == 0 {
 			// Looked at again: the last line may have set it to work.
 			if assignment.SentStepCount > 0 {
-				time.Sleep(assignmentStepGap)
+				stepGap := assignmentStepGap
+				if steps[assignment.SentStepCount-1] == clearStep {
+					stepGap = assignmentClearGap
+				}
+				time.Sleep(stepGap)
 				self.forgetTeamReports(assignment.AgentID)
 				again, err := self.viewTeam(ctx, assignment.AgentID)
 				if err != nil {
@@ -386,6 +474,9 @@ func (self *Team) typeAssignment(ctx context.Context, view *teamView, assignment
 				return
 			}
 		}
+		if step == clearStep && !self.isReadyToClear(ctx, view, target, assignment, now) {
+			return
+		}
 		if isUncertain, err := self.typeIntoSession(ctx, assignment.AgentID, assignment.ComputerName, assignment.PaneID, step); isUncertain {
 			self.failAssignment(ctx, assignment, "%s may or may not have been given %q; look at it before you give it again: %s", assignment.PaneName, cutMarked(step, 100), errorprefix.ForPerson(err))
 			return
@@ -395,6 +486,9 @@ func (self *Team) typeAssignment(ctx context.Context, view *teamView, assignment
 		}
 		if assignment.GoalText != "" || assignment.InstructionText != "" {
 			self.forgetProgress(ctx, assignment.AgentID, target.ComputerName, target.PaneID)
+		}
+		if step == clearStep {
+			self.forgetWatches(ctx, assignment.AgentID, target)
 		}
 		sentCount := assignment.SentStepCount + 1
 		if assignment = self.updateAssignment(ctx, assignment, func(assignment *models.CodingAssignment) {
@@ -408,4 +502,52 @@ func (self *Team) typeAssignment(ctx context.Context, view *teamView, assignment
 		}
 	}
 	self.forgetTeamReports(assignment.AgentID)
+}
+
+// isReadyToClear says nothing of a session's earlier work is left to do, as for
+// one that retires. A change it opened while the work waited fails the work.
+func (self *Team) isReadyToClear(ctx context.Context, view *teamView, target *TeamSession, assignment *models.CodingAssignment, now time.Time) bool {
+	var open []*models.CodingAssignment
+	var questions []*models.CodingQuestion
+	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
+		if open, err = tx.ListOpenCodingAssignments(); err != nil {
+			return err
+		}
+		questions, err = tx.ListCodingQuestions(assignment.AgentID, "", models.CodingQuestionWaiting, 0)
+		return err
+	}); err != nil {
+		log.Warningf("cannot read whether %s is done: %s", assignment.PaneName, err)
+		return false
+	}
+	// The work on its way to the session is this, and what comes after it.
+	open = slices.DeleteFunc(open, func(each *models.CodingAssignment) bool { return isAssignmentTo(each, assignment.AgentID, target) })
+	if !isSessionDone(assignment.AgentID, target, open, questions, now) {
+		return false
+	}
+	if changeUrl := self.openChangeOf(ctx, assignment.AgentID, view, target); changeUrl != "" {
+		self.failAssignment(ctx, assignment, "%s has opened %s, and is not cleared before that is merged or closed", target.SessionName, changeUrl)
+		return false
+	}
+	return true
+}
+
+// forgetWatches takes away what a session asked to be told of: once cleared, it
+// no longer knows why.
+func (self *Team) forgetWatches(ctx context.Context, agentId string, session *TeamSession) {
+	if err := self.database.TransactionContext(context.WithoutCancel(ctx), func(tx db.Transaction) error {
+		watches, err := tx.ListCodingWatches(agentId)
+		if err != nil {
+			return err
+		}
+		for _, watch := range watches {
+			if isWatchOf(watch, session) {
+				if err := tx.DeleteCodingWatch(agentId, watch.ID); err != nil {
+					return err
+				}
+			}
+		}
+		return nil
+	}); err != nil {
+		log.Warningf("cannot take away what %s waited for: %s", session.SessionName, err)
+	}
 }

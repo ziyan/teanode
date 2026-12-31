@@ -15,6 +15,7 @@ import {
   type TeamWorkItem,
 } from '../components/codingTeam'
 import { OPEN_CODING_SESSION_DOCUMENT } from '../components/herdrSessions'
+import { AssignWorkDialog } from '../components/codingTeamDialogs'
 import { forgetCodingProjectCache, rememberCodingProject } from '../components/codingProjectCache'
 import { ToastProvider } from '../components/toast'
 import { TranslationProvider } from '../i18n/i18n'
@@ -230,15 +231,23 @@ it('leads to the project, to each session, and to all sessions one by one', asyn
 })
 
 it('shows only working sessions in a project card and counts those left over', async () => {
-  teamAnswered = { ...team, projects: [{ ...teamProject, sessions: [
-    teamProject.sessions[0],
-    sessionOf({ paneId: 'idle-1', sessionName: 'Idle one', herdrSessionState: 'idle' }),
-    sessionOf({ paneId: 'working-1', sessionName: 'Working one' }),
-    sessionOf({ paneId: 'idle-2', sessionName: 'Idle two', herdrSessionState: 'idle' }),
-    sessionOf({ paneId: 'working-2', sessionName: 'Working two' }),
-    sessionOf({ paneId: 'working-3', sessionName: 'Working three' }),
-    sessionOf({ paneId: 'working-4', sessionName: 'Working four' }),
-  ] }] }
+  teamAnswered = {
+    ...team,
+    projects: [
+      {
+        ...teamProject,
+        sessions: [
+          teamProject.sessions[0],
+          sessionOf({ paneId: 'idle-1', sessionName: 'Idle one', herdrSessionState: 'idle' }),
+          sessionOf({ paneId: 'working-1', sessionName: 'Working one' }),
+          sessionOf({ paneId: 'idle-2', sessionName: 'Idle two', herdrSessionState: 'idle' }),
+          sessionOf({ paneId: 'working-2', sessionName: 'Working two' }),
+          sessionOf({ paneId: 'working-3', sessionName: 'Working three' }),
+          sessionOf({ paneId: 'working-4', sessionName: 'Working four' }),
+        ],
+      },
+    ],
+  }
   open('/coding')
   const card = await screen.findByRole('region', { name: 'Garden' })
   expect(within(card).getByRole('button', { name: /Working one/ })).toBeTruthy()
@@ -287,7 +296,11 @@ it('shows what is left and asks the lead', async () => {
   await waitFor(() => expect(sent('AskCodingLead')).toEqual([{ project: 'project-1', text: "What's left?" }]))
   // Read again after asking, for the same visit.
   await waitFor(() =>
-    expect(sent('GetCodingProject')).toContainEqual({ project: 'project-1', since: '2026-05-04T08:00:00Z', isKeptWorkEnough: true }),
+    expect(sent('GetCodingProject')).toContainEqual({
+      project: 'project-1',
+      since: '2026-05-04T08:00:00Z',
+      isKeptWorkEnough: true,
+    }),
   )
   expect(sent('MarkCodingProjectLooked')).toHaveLength(1)
 })
@@ -298,20 +311,38 @@ it('holds the project page until its first read, then opens immediately from a k
   expect(screen.queryByText('Since you last looked')).toBeNull()
   cleanup()
 
-  rememberCodingProject('kept-visit', {
-    teamProject, sinceAt: NOW, workItems: [], workFailures: [], isWorkTruncated: false,
-    metGoalSessionNames: [], answeredPromptCount: 0,
-  }, team)
+  rememberCodingProject(
+    'kept-visit',
+    {
+      teamProject,
+      sinceAt: NOW,
+      workItems: [],
+      workFailures: [],
+      isWorkTruncated: false,
+      metGoalSessionNames: [],
+      answeredPromptCount: 0,
+    },
+    team,
+  )
   open('/coding/projects/kept-visit')
   expect(screen.getByText('Since you last looked')).toBeTruthy()
 })
 
 it('keeps an unread preview visible while read-ahead is due again', async () => {
   const fetchedAt = Date.now()
-  rememberCodingProject('stale-preview', {
-    teamProject, sinceAt: NOW, workItems: [], workFailures: [], isWorkTruncated: false,
-    metGoalSessionNames: [], answeredPromptCount: 0,
-  }, team)
+  rememberCodingProject(
+    'stale-preview',
+    {
+      teamProject,
+      sinceAt: NOW,
+      workItems: [],
+      workFailures: [],
+      isWorkTruncated: false,
+      metGoalSessionNames: [],
+      answeredPromptCount: 0,
+    },
+    team,
+  )
   vi.spyOn(Date, 'now').mockReturnValue(fetchedAt + 61_000)
   open('/coding/projects/stale-preview')
   expect(screen.getByText('Since you last looked')).toBeTruthy()
@@ -320,10 +351,19 @@ it('keeps an unread preview visible while read-ahead is due again', async () => 
 
 it('waits for a fresh read after an unread preview is ten minutes old', () => {
   const fetchedAt = Date.now()
-  rememberCodingProject('expired-preview', {
-    teamProject, sinceAt: NOW, workItems: [], workFailures: [], isWorkTruncated: false,
-    metGoalSessionNames: [], answeredPromptCount: 0,
-  }, team)
+  rememberCodingProject(
+    'expired-preview',
+    {
+      teamProject,
+      sinceAt: NOW,
+      workItems: [],
+      workFailures: [],
+      isWorkTruncated: false,
+      metGoalSessionNames: [],
+      answeredPromptCount: 0,
+    },
+    team,
+  )
   vi.spyOn(Date, 'now').mockReturnValue(fetchedAt + 10 * 60_000 + 1)
   open('/coding/projects/expired-preview')
   expect(screen.getAllByRole('status', { name: 'loading…' }).length).toBeGreaterThan(0)
@@ -332,28 +372,49 @@ it('waits for a fresh read after an unread preview is ten minutes old', () => {
 
 it('keeps the merged list and its since moment on a return to the project', async () => {
   const mergedItem: TeamWorkItem = {
-    teamWorkState: 'merged', itemLabel: '#33', itemTitle: 'Finish the gate',
-    itemUrl: 'https://git.example.com/garden/33', isChange: true, isDraft: false,
-    hasConflict: false, changeChecksState: '', updatedAt: NOW, mergedAt: NOW, sessionName: '', computerName: '', paneId: '',
+    teamWorkState: 'merged',
+    itemLabel: '#33',
+    itemTitle: 'Finish the gate',
+    itemUrl: 'https://git.example.com/garden/33',
+    isChange: true,
+    isDraft: false,
+    hasConflict: false,
+    changeChecksState: '',
+    updatedAt: NOW,
+    mergedAt: NOW,
+    sessionName: '',
+    computerName: '',
+    paneId: '',
   }
   const projectRead: CodingProjectRead = {
-    teamProject, sinceAt: NOW, workItems: [mergedItem], workFailures: [],
-    isWorkTruncated: false, metGoalSessionNames: [], answeredPromptCount: 0,
+    teamProject,
+    sinceAt: NOW,
+    workItems: [mergedItem],
+    workFailures: [],
+    isWorkTruncated: false,
+    metGoalSessionNames: [],
+    answeredPromptCount: 0,
   }
   const openedAt = Date.now()
   rememberCodingProject('return-visit', projectRead, team, true, NOW)
   vi.spyOn(Date, 'now').mockReturnValue(openedAt + 9 * 60_000)
   execute.mockImplementation(async (document, variables = {}) => {
     answered.push({ document, variables })
-    if (document === CODING_TEAM_DOCUMENTS.GetCodingProject) return { GetCodingProject: {
-      ...projectRead, workItems: variables.since === NOW ? [mergedItem] : [],
-    } } as never
+    if (document === CODING_TEAM_DOCUMENTS.GetCodingProject)
+      return {
+        GetCodingProject: {
+          ...projectRead,
+          workItems: variables.since === NOW ? [mergedItem] : [],
+        },
+      } as never
     if (document === CODING_TEAM_DOCUMENTS.GetCodingTeam) return { GetCodingTeam: team } as never
     return { MarkCodingProjectLooked: true } as never
   })
   open('/coding/projects/return-visit')
   expect(screen.getByRole('link', { name: '#33' })).toBeTruthy()
-  await act(async () => { await Promise.resolve() })
+  await act(async () => {
+    await Promise.resolve()
+  })
   expect(sent('GetCodingProject')[0]).toEqual({ project: 'return-visit', since: NOW, isKeptWorkEnough: true })
   expect(screen.getByRole('link', { name: '#33' })).toBeTruthy()
   expect(sent('MarkCodingProjectLooked')).toHaveLength(0)
@@ -361,19 +422,49 @@ it('keeps the merged list and its since moment on a return to the project', asyn
 
 it('lists the project page in the order it is read, with what is merged and left in tables', async () => {
   const item: TeamWorkItem = {
-    teamWorkState: 'open', itemLabel: '#34', itemTitle: 'Water the beds', itemUrl: 'https://git.example.com/garden/34',
-    isChange: true, isDraft: true, hasConflict: false, changeChecksState: 'failed', updatedAt: NOW, mergedAt: null,
-    sessionName: 'Hedges', computerName: 'maple', paneId: 'w1:p2',
+    teamWorkState: 'open',
+    itemLabel: '#34',
+    itemTitle: 'Water the beds',
+    itemUrl: 'https://git.example.com/garden/34',
+    isChange: true,
+    isDraft: true,
+    hasConflict: false,
+    changeChecksState: 'failed',
+    updatedAt: NOW,
+    mergedAt: null,
+    sessionName: 'Hedges',
+    computerName: 'maple',
+    paneId: 'w1:p2',
   }
   const workItems: TeamWorkItem[] = [
-    { ...item, teamWorkState: 'merged', itemLabel: '#33', itemTitle: 'Finish the gate',
-      itemUrl: 'https://git.example.com/garden/33', isDraft: false, changeChecksState: '', mergedAt: NOW },
+    {
+      ...item,
+      teamWorkState: 'merged',
+      itemLabel: '#33',
+      itemTitle: 'Finish the gate',
+      itemUrl: 'https://git.example.com/garden/33',
+      isDraft: false,
+      changeChecksState: '',
+      mergedAt: NOW,
+    },
     item,
-    ...Array.from({ length: 9 }, (_, index): TeamWorkItem => ({ ...item, teamWorkState: 'not_started',
-      itemLabel: `#${50 + index}`, itemUrl: `https://git.example.com/garden/${50 + index}`, isDraft: false, changeChecksState: '' })),
+    ...Array.from({ length: 9 }, (_, index): TeamWorkItem => ({
+      ...item,
+      teamWorkState: 'not_started',
+      itemLabel: `#${50 + index}`,
+      itemUrl: `https://git.example.com/garden/${50 + index}`,
+      isDraft: false,
+      changeChecksState: '',
+    })),
   ]
   const projectRead: CodingProjectRead = {
-    teamProject, sinceAt: NOW, workItems, workFailures: [], isWorkTruncated: false, metGoalSessionNames: [], answeredPromptCount: 0,
+    teamProject,
+    sinceAt: NOW,
+    workItems,
+    workFailures: [],
+    isWorkTruncated: false,
+    metGoalSessionNames: [],
+    answeredPromptCount: 0,
   }
   rememberCodingProject('in-order', projectRead, team, true, NOW)
   execute.mockImplementation(async (document) => {
@@ -386,7 +477,11 @@ it('lists the project page in the order it is read, with what is merged and left
   const order = ['Sessions', 'Ask the lead', 'Since you last looked', 'What is left']
   expect(headings.filter((heading) => order.includes(heading ?? ''))).toEqual(order)
   const merged = screen.getByRole('table', { name: 'Since you last looked' })
-  expect(within(merged).getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual(['Number', 'Title', 'Session', 'Merged'])
+  expect(
+    within(merged)
+      .getAllByRole('columnheader')
+      .map((cell) => cell.textContent),
+  ).toEqual(['Number', 'Title', 'Session', 'Merged'])
   const left = screen.getByRole('table', { name: 'What is left' })
   const row = within(left).getByRole('link', { name: '#34' }).closest('tr') as HTMLElement
   expect(within(row).getByText('Water the beds')).toBeTruthy()
@@ -519,4 +614,42 @@ it('says on a session what it works on next, and takes it back', async () => {
   drawn.rerender(table([{ ...assignment, assignmentStatus: 'failed', failureText: 'The session is gone.' }]))
   const failure = drawn.getByText('Could not be given: Plant the garlic before the first frost. · The session is gone.')
   expect(failure.className).toContain('warn')
+})
+
+it('asks whether work builds on what the session did before', async () => {
+  const drawn = render(
+    <TranslationProvider>
+      <MemoryRouter>
+        <ToastProvider>
+          <AssignWorkDialog
+            team={{
+              ...team,
+              projects: [],
+              otherSessions: [
+                sessionOf({ sessionName: 'Hedges', lastAgentText: 'The hedge is cut.', herdrSessionState: 'idle' }),
+              ],
+            }}
+            start={{ targetKey: 'maple/w1:p1' }}
+            onDone={() => undefined}
+            onClose={() => undefined}
+          />
+        </ToastProvider>
+      </MemoryRouter>
+    </TranslationProvider>,
+  )
+  const submit = () => drawn.getByRole('button', { name: 'Assign' }) as HTMLButtonElement
+  expect(drawn.queryByRole('radio', { name: /Start fresh/ })).toBeNull()
+  fireEvent.change(drawn.getByLabelText('Goal'), { target: { value: 'The pond holds water.' } })
+  expect(submit().disabled).toBe(true)
+  fireEvent.click(drawn.getByRole('radio', { name: /Build on that work/ }))
+  expect(submit().disabled).toBe(false)
+  fireEvent.click(drawn.getByRole('radio', { name: /Start fresh/ }))
+  expect(submit().disabled).toBe(true)
+  fireEvent.change(drawn.getByLabelText('Name of the task'), { target: { value: 'Pond' } })
+  fireEvent.click(submit())
+  await waitFor(() =>
+    expect(sent('AssignCodingWork')).toEqual([
+      expect.objectContaining({ taskName: 'Pond', goalText: 'The pond holds water.', codingWorkStart: 'fresh' }),
+    ]),
+  )
 })

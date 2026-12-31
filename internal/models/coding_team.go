@@ -199,6 +199,17 @@ const (
 	CodingAssignmentRetireFailed    CodingAssignmentStatus = "retire_failed"
 )
 
+// CodingWorkStart is how a session begins on work, after what it did before.
+type CodingWorkStart string
+
+const (
+	// CodingWorkStartFresh clears the conversation first: the work stands on its
+	// own, and the session remembers nothing of what came before.
+	CodingWorkStartFresh CodingWorkStart = "fresh"
+	// CodingWorkStartContinue builds on what the session just did.
+	CodingWorkStartContinue CodingWorkStart = "continue"
+)
+
 // CodingAssignment is a task on its way into a session: its name, its goal and
 // what to do, typed once the session is idle.
 type CodingAssignment struct {
@@ -212,6 +223,8 @@ type CodingAssignment struct {
 	InstructionText string `json:"instructionText"`
 	// IsGoalCleared takes away the goal the session has.
 	IsGoalCleared bool `json:"isGoalCleared"`
+	// CodingWorkStart is empty for a session that had done nothing yet.
+	CodingWorkStart CodingWorkStart `json:"codingWorkStart"`
 
 	SourceComputerName string     `json:"sourceComputerName"`
 	SourcePaneID       string     `json:"sourcePaneId"`

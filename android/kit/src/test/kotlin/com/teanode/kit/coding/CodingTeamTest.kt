@@ -159,6 +159,21 @@ class CodingTeamTest {
     }
 
     @Test
+    fun workForASessionThatDidOtherWorkSaysHowItStarts() {
+        val target = TeamSession(computerName = "shed", paneId = "w1:p4", lastAgentText = "The pond is filled.")
+        val request = CodingWorkRequest(target, goalText = "Water the beds")
+        assertFalse(request.canSend)
+        assertTrue(request.copy(codingWorkStart = CodingWorkStart.CONTINUE).canSend)
+        assertFalse(request.copy(codingWorkStart = CodingWorkStart.FRESH).canSend)
+        val fresh = request.copy(taskName = "Beds", codingWorkStart = CodingWorkStart.FRESH)
+        assertTrue(fresh.canSend)
+        assertEquals(JsonPrimitive("fresh"), fresh.variables()["codingWorkStart"])
+        assertTrue(CodingWorkRequest(target, taskName = "Beds").canSend)
+        assertTrue(request.copy(target = target.copy(isLead = true)).canSend)
+        assertTrue(request.copy(target = target.copy(lastAgentText = "")).canSend)
+    }
+
+    @Test
     fun sizesAreToldInGigabytesAndTerabytes() {
         assertEquals("1.5 GB", codingSizeText(1_610_612_736, Locale.US))
         assertEquals("64 GB", codingSizeText(64L * 1024 * 1024 * 1024, Locale.US))

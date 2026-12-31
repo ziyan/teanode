@@ -97,6 +97,12 @@
     <string name="coding_team_goal_hint">終わったときに成り立つこと</string>
     <string name="coding_team_instruction">指示</string>
     <string name="coding_team_replace_goal">今の目標を置き換える:</string>
+    <string name="coding_team_work_start">このセッションは以前に別の作業をしました</string>
+    <string name="coding_team_work_start_fresh">新しく始める</string>
+    <string name="coding_team_work_start_fresh_hint">以前の作業と関係のない作業向けです。セッションは会話を忘れるので、名前と目標だけで伝わるように書いてください。</string>
+    <string name="coding_team_work_start_fresh_handoff_hint">以前の作業と関係のない作業向けです。セッションは会話を忘れ、引き継ぎメモを受け取ります。</string>
+    <string name="coding_team_work_start_continue">その作業の続きとして行う</string>
+    <string name="coding_team_work_start_continue_hint">セッションは今わかっていることを保ちます。</string>
     <string name="coding_team_assigned">%1$s に渡しました</string>
     <string name="coding_team_assigned_later">%1$s が空き次第渡します</string>
     <string name="coding_team_handoff_started">%1$s にメモを頼み、その後 %2$s が引き継ぎます</string>

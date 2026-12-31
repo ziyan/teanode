@@ -103,6 +103,7 @@ export function AssignWorkDialog({
   const [goalText, setGoalText] = useState('')
   const [instructionText, setInstructionText] = useState('')
   const [shouldReplaceGoal, setShouldReplaceGoal] = useState(false)
+  const [workStart, setWorkStart] = useState<'fresh' | 'continue' | null>(null)
   const [isBusy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const sessions = allSessionsOf(team)
@@ -113,6 +114,16 @@ export function AssignWorkDialog({
   const source = sessions.find((session) => sessionKeyOf(session) === sourceKey)
   const hasGoal = target !== undefined && target.codingGoalState === 'active' && target.goalText !== ''
   const isGoalGiven = isHandoff || goalText.trim() !== ''
+  // A lead always keeps what it knows of its project.
+  const isStartAsked =
+    target !== undefined &&
+    !target.isLead &&
+    target.lastAgentText !== '' &&
+    (isGoalGiven || instructionText.trim() !== '')
+  const isStartComplete =
+    !isStartAsked ||
+    workStart === 'continue' ||
+    (workStart === 'fresh' && (isHandoff || (taskName.trim() !== '' && goalText.trim() !== '')))
   const isComplete = isHandoff
     ? source !== undefined
     : taskName.trim() !== '' || goalText.trim() !== '' || instructionText.trim() !== ''
@@ -128,6 +139,7 @@ export function AssignWorkDialog({
         goalText: isHandoff ? null : goalText.trim() || null,
         instructionText: isHandoff ? null : instructionText.trim() || null,
         shouldReplaceGoal: hasGoal && shouldReplaceGoal,
+        codingWorkStart: isStartAsked ? workStart : null,
         fromComputer: isHandoff ? source?.computerName : null,
         fromPane: isHandoff ? source?.paneId : null,
       })
@@ -153,7 +165,11 @@ export function AssignWorkDialog({
       busy={isBusy}
       error={error}
       canSubmit={
-        target !== undefined && isComplete && targetKey !== sourceKey && !(hasGoal && isGoalGiven && !shouldReplaceGoal)
+        target !== undefined &&
+        isComplete &&
+        isStartComplete &&
+        targetKey !== sourceKey &&
+        !(hasGoal && isGoalGiven && !shouldReplaceGoal)
       }
       onSubmit={() => void submit()}
       onClose={onClose}
@@ -193,6 +209,7 @@ export function AssignWorkDialog({
         onChange={(sessionKey) => {
           setTargetKey(sessionKey)
           setShouldReplaceGoal(false)
+          setWorkStart(null)
         }}
       />
       <label>
@@ -232,6 +249,25 @@ export function AssignWorkDialog({
             {t('coding.replaceGoal')} <span className="muted">{target?.goalText}</span>
           </span>
         </label>
+      ) : null}
+      {isStartAsked ? (
+        <fieldset className="coding-choice">
+          <legend>{t('coding.workStart')}</legend>
+          <Choice
+            name="workStart"
+            isChosen={workStart === 'fresh'}
+            label={t('coding.workStartFresh')}
+            hint={t(isHandoff ? 'coding.workStartFreshHandoffHint' : 'coding.workStartFreshHint')}
+            onChoose={() => setWorkStart('fresh')}
+          />
+          <Choice
+            name="workStart"
+            isChosen={workStart === 'continue'}
+            label={t('coding.workStartContinue')}
+            hint={t('coding.workStartContinueHint')}
+            onChoose={() => setWorkStart('continue')}
+          />
+        </fieldset>
       ) : null}
     </FormDialog>
   )
@@ -586,7 +622,10 @@ export function CodingPromptsDialog({ project, onClose }: { project: CodingProje
                 <li key={`${prompt.createdAt}/${index}`}>
                   <span className="muted">
                     <RelativeTime value={prompt.createdAt} />
-                    {[prompt.paneName, prompt.computerName].filter(Boolean).map((text) => ` · ${text}`).join('')}
+                    {[prompt.paneName, prompt.computerName]
+                      .filter(Boolean)
+                      .map((text) => ` · ${text}`)
+                      .join('')}
                   </span>
                   <pre>{prompt.promptText}</pre>
                 </li>

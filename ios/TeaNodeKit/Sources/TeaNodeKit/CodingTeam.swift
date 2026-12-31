@@ -136,6 +136,9 @@ public struct CodingTeamSession: Decodable, Hashable, Sendable, Identifiable {
     }
     /// Whether new work with a goal of its own would take the place of one.
     public var hasActiveGoal: Bool { codingGoalState == "active" && !goalText.isEmpty }
+    /// Whether work has to say if it builds on what the session did before. A
+    /// lead always keeps what it knows of its project.
+    public var isWorkStartAsked: Bool { !isLead && !lastAgentText.isEmpty }
     public var openingText: String {
         if let lastAgentOpeningText, !lastAgentOpeningText.isEmpty { return lastAgentOpeningText }
         return lastAgentText.components(separatedBy: "\n\n").first ?? ""
@@ -457,6 +460,14 @@ public struct CodingProjectChange: Hashable, Sendable {
     }
 }
 
+/// CodingWorkStart is how a session begins on work, after what it did before.
+public enum CodingWorkStart: String, Hashable, Sendable {
+    /// Its conversation is cleared first, and it remembers nothing.
+    case fresh
+    /// The work builds on what it just did.
+    case `continue`
+}
+
 /// CodingWork is work given to a session: its name, its goal, what to do, and
 /// the session it is taken over from.
 public struct CodingWork: Hashable, Sendable {
@@ -465,6 +476,8 @@ public struct CodingWork: Hashable, Sendable {
     public var instructionText = ""
     public var isGoalCleared = false
     public var shouldReplaceGoal = false
+    /// Nil for a session that had done nothing yet.
+    public var codingWorkStart: CodingWorkStart?
     public var sourceComputerName = ""
     public var sourcePaneId = ""
 
@@ -477,6 +490,7 @@ public struct CodingWork: Hashable, Sendable {
         if !instructionText.isEmpty { variables["instructionText"] = .string(instructionText) }
         if isGoalCleared { variables["isGoalCleared"] = .bool(true) }
         if shouldReplaceGoal { variables["shouldReplaceGoal"] = .bool(true) }
+        if let codingWorkStart { variables["codingWorkStart"] = .string(codingWorkStart.rawValue) }
         if !sourcePaneId.isEmpty {
             variables["fromComputer"] = .string(sourceComputerName)
             variables["fromPane"] = .string(sourcePaneId)
@@ -563,10 +577,14 @@ extension Documents {
         mutation ($question: String!) { PostponeCodingQuestion(question: $question) { deliveryText } }
         """
     public static let assignCodingWork = """
-        mutation ($computer: String, $pane: String!, $taskName: String, $goalText: String, $instructionText: String, $isGoalCleared: Boolean, $shouldReplaceGoal: Boolean, $fromComputer: String, $fromPane: String) {
-          AssignCodingWork(computer: $computer, pane: $pane, taskName: $taskName, goalText: $goalText, instructionText: $instructionText, isGoalCleared: $isGoalCleared, shouldReplaceGoal: $shouldReplaceGoal, fromComputer: $fromComputer, fromPane: $fromPane) { \(codingAssignmentFields) }
+        mutation ($computer: String, $pane: String!, $taskName: String, $goalText: String, $instructionText: String, $isGoalCleared: Boolean, $shouldReplaceGoal: Boolean, $codingWorkStart: String, $fromComputer: String, $fromPane: String) {
+          AssignCodingWork(computer: $computer, pane: $pane, taskName: $taskName, goalText: $goalText, instructionText: $instructionText, isGoalCleared: $isGoalCleared, shouldReplaceGoal: $shouldReplaceGoal, codingWorkStart: $codingWorkStart, fromComputer: $fromComputer, fromPane: $fromPane) { \(codingAssignmentFields) }
         }
         """
+    public static let assignCodingWorkBeforeWorkStart =
+        assignCodingWork
+        .replacingOccurrences(of: ", $codingWorkStart: String", with: "")
+        .replacingOccurrences(of: ", codingWorkStart: $codingWorkStart", with: "")
     public static let retireCodingSession = """
         mutation ($computer: String, $pane: String!) { RetireCodingSession(computer: $computer, pane: $pane) { id } }
         """
@@ -656,9 +674,14 @@ extension Connection {
     @discardableResult
     public func assignCodingWork(computerName: String, paneId: String, work: CodingWork) async throws -> CodingAssignment {
         struct Answer: Decodable, Sendable { let AssignCodingWork: CodingAssignment }
-        return try await execute(
-            Documents.assignCodingWork, variables: work.variables(computerName: computerName, paneId: paneId), as: Answer.self
-        ).AssignCodingWork
+        var variables = work.variables(computerName: computerName, paneId: paneId)
+        do {
+            return try await execute(Documents.assignCodingWork, variables: variables, as: Answer.self).AssignCodingWork
+        } catch TeaNodeError.refused(let errorMessage) where errorMessage.contains("Unknown argument") && work.codingWorkStart != .fresh {
+            // An older server always goes on with the conversation.
+            variables.removeValue(forKey: "codingWorkStart")
+            return try await execute(Documents.assignCodingWorkBeforeWorkStart, variables: variables, as: Answer.self).AssignCodingWork
+        }
     }
 
     /// Closes a session once it is done with what it does.

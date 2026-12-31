@@ -252,6 +252,9 @@ type AssignCodingWorkArguments struct {
 	InstructionText   string `json:"instructionText" graphapi:"nullable"`
 	IsGoalCleared     bool   `json:"isGoalCleared" graphapi:"nullable"`
 	ShouldReplaceGoal bool   `json:"shouldReplaceGoal" graphapi:"nullable"`
+	// CodingWorkStart is fresh or continue, needed for a session that did other
+	// work before.
+	CodingWorkStart string `json:"codingWorkStart" graphapi:"nullable"`
 	// The session whose work it takes over.
 	FromComputer string `json:"fromComputer" graphapi:"nullable"`
 	FromPane     string `json:"fromPane" graphapi:"nullable"`
@@ -502,6 +505,7 @@ func (self *graph) AssignCodingWork(ctx context.Context, arguments AssignCodingW
 		return worker.AssignCodingWork(ctx, agentId, &codingteam.CodingAssign{
 			ComputerName: arguments.Computer, PaneID: arguments.Pane, TaskName: arguments.TaskName, GoalText: arguments.GoalText,
 			InstructionText: arguments.InstructionText, IsGoalCleared: arguments.IsGoalCleared, ShouldReplaceGoal: arguments.ShouldReplaceGoal,
+			CodingWorkStart:  models.CodingWorkStart(arguments.CodingWorkStart),
 			FromComputerName: arguments.FromComputer, FromPaneID: arguments.FromPane,
 		})
 	})

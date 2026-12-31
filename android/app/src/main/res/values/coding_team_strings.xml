@@ -97,6 +97,12 @@
     <string name="coding_team_goal_hint">What is true when it is done</string>
     <string name="coding_team_instruction">Instruction</string>
     <string name="coding_team_replace_goal">Replace the goal it works on:</string>
+    <string name="coding_team_work_start">This session did other work before</string>
+    <string name="coding_team_work_start_fresh">Start fresh</string>
+    <string name="coding_team_work_start_fresh_hint">For work that has nothing to do with it. The session forgets its conversation, so the name and the goal have to say it all.</string>
+    <string name="coding_team_work_start_fresh_handoff_hint">For work that has nothing to do with it. The session forgets its conversation and is given the note.</string>
+    <string name="coding_team_work_start_continue">Build on that work</string>
+    <string name="coding_team_work_start_continue_hint">The session keeps what it just learned.</string>
     <string name="coding_team_assigned">Given to %1$s</string>
     <string name="coding_team_assigned_later">%1$s gets it as soon as it is idle</string>
     <string name="coding_team_handoff_started">%1$s is asked for a note, then %2$s takes over</string>

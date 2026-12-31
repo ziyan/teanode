@@ -1488,6 +1488,14 @@ export const en = {
   'coding.goalHint': 'What is true when it is done',
   'coding.instruction': 'Instruction',
   'coding.replaceGoal': 'Replace the goal it works on:',
+  'coding.workStart': 'This session did other work before',
+  'coding.workStartFresh': 'Start fresh',
+  'coding.workStartFreshHint':
+    'For work that has nothing to do with it. The session forgets its conversation, so the name and the goal have to say it all.',
+  'coding.workStartFreshHandoffHint':
+    'For work that has nothing to do with it. The session forgets its conversation and is given the note.',
+  'coding.workStartContinue': 'Build on that work',
+  'coding.workStartContinueHint': 'The session keeps what it just learned.',
   'coding.assigned': 'Given to {session}',
   'coding.assignedLater': '{session} gets it as soon as it is idle',
   'coding.handoffStarted': '{source} is asked for a note, then {target} takes over',
@@ -3887,7 +3895,8 @@ export const en = {
   'knowledge.documents.blank': 'That document was indexed with no text in it.',
   'knowledge.documents.gone': 'That document is no longer indexed. Search again for what is.',
   'knowledge.documents.wordsOnly': 'Found by words alone: this server has no model to search by meaning.',
-  'knowledge.documents.partial': 'This search looked at part of the matching passages. Narrow the source or use more specific words.',
+  'knowledge.documents.partial':
+    'This search looked at part of the matching passages. Narrow the source or use more specific words.',
   // The whole graph, drawn. A page of its own rather than a bigger card: a
   // drawing you pan and zoom wants the window, and the card beside a page is
   // about that page.

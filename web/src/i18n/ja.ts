@@ -1484,6 +1484,14 @@ export const ja: Catalog = {
   'coding.goalHint': '終わったときに成り立つこと',
   'coding.instruction': '指示',
   'coding.replaceGoal': '今の目標を置き換える:',
+  'coding.workStart': 'このセッションは以前に別の作業をしました',
+  'coding.workStartFresh': '新しく始める',
+  'coding.workStartFreshHint':
+    '以前の作業と関係のない作業向けです。セッションは会話を忘れるので、名前と目標だけで伝わるように書いてください。',
+  'coding.workStartFreshHandoffHint':
+    '以前の作業と関係のない作業向けです。セッションは会話を忘れ、引き継ぎメモを受け取ります。',
+  'coding.workStartContinue': 'その作業の続きとして行う',
+  'coding.workStartContinueHint': 'セッションは今わかっていることを保ちます。',
   'coding.assigned': '{session} に渡しました',
   'coding.assignedLater': '{session} が空き次第渡します',
   'coding.handoffStarted': '{source} にメモを頼み、その後 {target} が引き継ぎます',
@@ -3854,7 +3862,8 @@ export const ja: Catalog = {
   'knowledge.documents.blank': 'この文書は本文のないまま取り込まれています。',
   'knowledge.documents.gone': 'この文書はもう索引にありません。あらためて検索してください。',
   'knowledge.documents.wordsOnly': '言葉だけで見つけました。このサーバーには意味で検索できるモデルがありません。',
-  'knowledge.documents.partial': 'この検索では、一致する文章の一部だけを調べました。検索元を絞るか、より具体的な語を使ってください。',
+  'knowledge.documents.partial':
+    'この検索では、一致する文章の一部だけを調べました。検索元を絞るか、より具体的な語を使ってください。',
   'knowledge.explore.title': 'グラフ',
   'knowledge.explore.record': 'あなたの記録',
   'knowledge.explore.openRecord': '記録を開く',

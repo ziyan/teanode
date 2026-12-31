@@ -298,6 +298,7 @@ type codingAssignmentModel struct {
 	GoalText           string     `gorm:"column:goal_text"`
 	InstructionText    string     `gorm:"column:instruction_text"`
 	IsGoalCleared      bool       `gorm:"column:is_goal_cleared"`
+	CodingWorkStart    string     `gorm:"column:coding_work_start"`
 	SourceComputerName string     `gorm:"column:source_computer_name"`
 	SourcePaneID       string     `gorm:"column:source_pane_id"`
 	SourcePaneName     string     `gorm:"column:source_pane_name"`
@@ -323,6 +324,7 @@ func (self *codingAssignmentModel) toModel() *models.CodingAssignment {
 		GoalText:           self.GoalText,
 		InstructionText:    self.InstructionText,
 		IsGoalCleared:      self.IsGoalCleared,
+		CodingWorkStart:    models.CodingWorkStart(self.CodingWorkStart),
 		SourceComputerName: self.SourceComputerName,
 		SourcePaneID:       self.SourcePaneID,
 		SourcePaneName:     self.SourcePaneName,
@@ -347,6 +349,7 @@ func codingAssignmentModelOf(value *models.CodingAssignment) *codingAssignmentMo
 		GoalText:           value.GoalText,
 		InstructionText:    value.InstructionText,
 		IsGoalCleared:      value.IsGoalCleared,
+		CodingWorkStart:    string(value.CodingWorkStart),
 		SourceComputerName: value.SourceComputerName,
 		SourcePaneID:       value.SourcePaneID,
 		SourcePaneName:     value.SourcePaneName,

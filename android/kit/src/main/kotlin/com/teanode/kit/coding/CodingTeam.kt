@@ -138,6 +138,9 @@ data class TeamSession(
     /** Whether it is at a goal that new work would replace. */
     val hasActiveGoal: Boolean get() = codingGoalState == "active" && goalText.isNotEmpty()
 
+    /** Whether work has to say if it builds on what the session did before. A lead always keeps what it knows of its project. */
+    val isWorkStartAsked: Boolean get() = !isLead && lastAgentText.isNotEmpty()
+
     /** The question on its screen, as the card that answers it holds one. */
     val screenQuestion: CodingQuestion?
         get() {
@@ -460,6 +463,15 @@ data class CodingProjectDraft(
     }
 }
 
+/** How a session begins on work, after what it did before. */
+enum class CodingWorkStart(val wireName: String) {
+    /** Its conversation is cleared first, and it remembers nothing. */
+    FRESH("fresh"),
+
+    /** The work builds on what it just did. */
+    CONTINUE("continue"),
+}
+
 /** Work to give a session, or to have it take over from another. */
 data class CodingWorkRequest(
     val target: TeamSession,
@@ -469,6 +481,7 @@ data class CodingWorkRequest(
     val goalText: String = "",
     val instructionText: String = "",
     val shouldReplaceGoal: Boolean = false,
+    val codingWorkStart: CodingWorkStart? = null,
 ) {
     val isHandoff: Boolean get() = source != null
 
@@ -478,7 +491,14 @@ data class CodingWorkRequest(
     val canSend: Boolean
         get() = target.sessionKey != source?.sessionKey &&
             (isHandoff || taskName.isNotBlank() || goalText.isNotBlank() || instructionText.isNotBlank()) &&
-            !(target.hasActiveGoal && isGoalGiven && !shouldReplaceGoal)
+            !(target.hasActiveGoal && isGoalGiven && !shouldReplaceGoal) && isWorkStartComplete
+
+    val isWorkStartAsked: Boolean get() = target.isWorkStartAsked && (isGoalGiven || instructionText.isNotBlank())
+
+    /** A cleared session knows only the name and the goal it is given. */
+    private val isWorkStartComplete: Boolean
+        get() = !isWorkStartAsked || codingWorkStart == CodingWorkStart.CONTINUE ||
+            (codingWorkStart == CodingWorkStart.FRESH && (isHandoff || (taskName.isNotBlank() && goalText.isNotBlank())))
 
     fun variables(): Map<String, JsonElement> {
         val variables = linkedMapOf<String, JsonElement>("computer" to JsonPrimitive(target.computerName), "pane" to JsonPrimitive(target.paneId))
@@ -494,6 +514,7 @@ data class CodingWorkRequest(
             variables["fromPane"] = JsonPrimitive(source.paneId)
         }
         variables["shouldReplaceGoal"] = JsonPrimitive(target.hasActiveGoal && shouldReplaceGoal)
+        if (isWorkStartAsked) codingWorkStart?.let { start -> variables["codingWorkStart"] = JsonPrimitive(start.wireName) }
         return variables
     }
 }
@@ -568,9 +589,9 @@ object CodingTeamDocuments {
             "  askerName askerComputerName createdAt } } waitingCount deliveryText } }"
     const val ASSIGN_CODING_WORK =
         "mutation (\$computer: String, \$pane: String!, \$taskName: String, \$goalText: String, \$instructionText: String,\n" +
-            "    \$isGoalCleared: Boolean, \$shouldReplaceGoal: Boolean, \$fromComputer: String, \$fromPane: String) {\n" +
+            "    \$isGoalCleared: Boolean, \$shouldReplaceGoal: Boolean, \$codingWorkStart: String, \$fromComputer: String, \$fromPane: String) {\n" +
             "    AssignCodingWork(computer: \$computer, pane: \$pane, taskName: \$taskName, goalText: \$goalText, instructionText: \$instructionText,\n" +
-            "      isGoalCleared: \$isGoalCleared, shouldReplaceGoal: \$shouldReplaceGoal, fromComputer: \$fromComputer, fromPane: \$fromPane) {\n" +
+            "      isGoalCleared: \$isGoalCleared, shouldReplaceGoal: \$shouldReplaceGoal, codingWorkStart: \$codingWorkStart, fromComputer: \$fromComputer, fromPane: \$fromPane) {\n" +
             "      id computerName paneId paneName taskName goalText instructionText sourcePaneName assignmentStatus\n" +
             "  failureText createdAt } }"
     const val RETIRE_CODING_SESSION =
@@ -663,11 +684,18 @@ suspend fun Connection.answerProjectQuestion(questionId: String, answerText: Str
 suspend fun Connection.postponeProjectQuestion(questionId: String): CodingQuestionResult =
     teamField(CodingTeamDocuments.POSTPONE_CODING_QUESTION, "PostponeCodingQuestion", serializer(), variablesOf("question" to questionId))
 
-suspend fun Connection.assignCodingWork(request: CodingWorkRequest): CodingAssignment =
-    teamField(CodingTeamDocuments.ASSIGN_CODING_WORK, "AssignCodingWork", serializer(), request.variables())
+private suspend fun Connection.assign(variables: Map<String, JsonElement>): CodingAssignment = try {
+    teamField(CodingTeamDocuments.ASSIGN_CODING_WORK, "AssignCodingWork", serializer(), variables)
+} catch (error: Throwable) {
+    // An older server always goes on with the conversation.
+    if (!error.isMissingCodingField() || variables["codingWorkStart"] == JsonPrimitive(CodingWorkStart.FRESH.wireName)) throw error
+    val document = CodingTeamDocuments.ASSIGN_CODING_WORK.replace(", \$codingWorkStart: String", "").replace(", codingWorkStart: \$codingWorkStart", "")
+    teamField(document, "AssignCodingWork", serializer(), variables - "codingWorkStart")
+}
 
-suspend fun Connection.clearCodingGoal(session: TeamSession): CodingAssignment = teamField(
-    CodingTeamDocuments.ASSIGN_CODING_WORK, "AssignCodingWork", serializer(),
+suspend fun Connection.assignCodingWork(request: CodingWorkRequest): CodingAssignment = assign(request.variables())
+
+suspend fun Connection.clearCodingGoal(session: TeamSession): CodingAssignment = assign(
     mapOf("computer" to JsonPrimitive(session.computerName), "pane" to JsonPrimitive(session.paneId), "isGoalCleared" to JsonPrimitive(true)),
 )
 
