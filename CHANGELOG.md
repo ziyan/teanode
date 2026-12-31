@@ -6,6 +6,12 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.264.18] - 2026-12-31
+
+### Fixed
+
+- The Coding page follows a Claude Code session to its new conversation after `/clear`, also with an older herdr hook. It showed the old name, goal and pull requests, and warned that the session wrote nothing. (#1081)
+
 ## [0.264.17] - 2026-12-31
 
 ### Changed
