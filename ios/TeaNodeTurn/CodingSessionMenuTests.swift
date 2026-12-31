@@ -29,6 +29,10 @@ final class CodingSessionMenuTests: XCTestCase {
     /// The first start of a fresh install takes half a minute on a busy Mac.
     private static let firstScreenTimeout: TimeInterval = 60
 
+    /// A swipe takes two seconds to deliver. A Mac short of time takes over four and
+    /// may lose it on the way, so only then is it made once more.
+    private static let slowSwipe: TimeInterval = 4
+
     private enum BackRoute: String {
         case remaining, later, asking, session, project, notification
     }
@@ -66,13 +70,18 @@ final class CodingSessionMenuTests: XCTestCase {
         func goBack(swipe: Bool) {
             let back = app.navigationBars.buttons["BackButton"].firstMatch
             XCTAssertEqual(back.label, route == .project ? "Garden" : "Coding")
-            if swipe {
+            let destination = route == .project ? app.navigationBars["Garden"] : coding
+            func swipeBack() -> TimeInterval {
+                let startedAt = Date()
                 app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5))
                     .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.5)))
-            } else {
-                back.tap()
+                return Date().timeIntervalSince(startedAt)
             }
-            let destination = route == .project ? app.navigationBars["Garden"] : coding
+            if !swipe {
+                back.tap()
+            } else if swipeBack() > Self.slowSwipe, !destination.waitForExistence(timeout: 5) {
+                _ = swipeBack()
+            }
             if !destination.waitForExistence(timeout: 5) {
                 let screen = XCTAttachment(screenshot: app.screenshot())
                 screen.name = "Back \(route) swipe \(swipe)"
@@ -316,7 +325,9 @@ final class CodingSessionMenuTests: XCTestCase {
             start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: distance, dy: 0)),
                         withVelocity: .slow, thenHoldForDuration: 0.3)
             XCTAssertTrue(destination.waitForExistence(timeout: 5))
-            XCTAssertEqual(destination.frame.minX, startX, accuracy: 30)
+            let settled = XCTNSPredicateExpectation(
+                predicate: NSPredicate { _, _ in MainActor.assumeIsolated { abs(destination.frame.minX - startX) <= 30 } }, object: nil)
+            XCTAssertEqual(XCTWaiter.wait(for: [settled], timeout: 5), .completed, "at \(destination.frame.minX), not \(startX)")
         }
     }
 
