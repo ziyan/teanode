@@ -570,8 +570,9 @@ type AskRun struct {
 	// embedding is an HTTP call to another service made before the model
 	// has said anything. Under its own lock because a round's tools run
 	// together.
-	meaningsMutex sync.Mutex
-	meanings      map[string]*meaning
+	meaningsMutex   sync.Mutex
+	meanings        map[string]*meaning
+	pendingMeanings map[string]*pendingMeaning
 
 	// browser is the turn's headless browser, once it opened one.
 	browser *browserRunner
@@ -588,9 +589,9 @@ type AskRun struct {
 	// chat found, once it has (startKnowledgeRecall).
 	knowledgeRecalled chan []string
 
-	// graphRecalled is what a spoken turn's search of the graph and the
-	// lessons found, once it has (startGraphRecall).
-	graphRecalled chan *graphRecall
+	// The message search needs no retrieval plan.
+	messageSearch <-chan *graphSearch
+	lessonSearch  <-chan []string
 
 	// firstWordsAt is when the model's first words of this round came,
 	// for the log.
@@ -705,7 +706,7 @@ func (self *Agent) Ask(settings *AskSettings) (*AskRun, error) {
 		loaded:        map[string]bool{},
 		done:          make(chan struct{}),
 	}
-	run.ctx, run.cancel = context.WithCancel(self.ctx)
+	run.ctx, run.cancel = context.WithCancel(self.withRecallDatabase(self.ctx))
 	if settings.recordingEvidenceSafety != nil {
 		run.ctx = context.WithValue(run.ctx, recordingEvidenceSafetyKey{}, settings.recordingEvidenceSafety)
 	}
@@ -1158,6 +1159,10 @@ func (self *AskRun) finish() {
 	// A turn that ended without saying so still ends what follows it.
 	self.followLiveActivities(EventDone, time.Now())
 	self.agent.forgetTurn(self)
+	// A finished turn stays around for replay, which never needs its vectors.
+	self.meaningsMutex.Lock()
+	self.meanings = nil
+	self.meaningsMutex.Unlock()
 	close(self.done)
 	self.cancel()
 	go self.agent.forgetRun(self.ID)
@@ -1226,12 +1231,9 @@ func (self *AskRun) loop() {
 		self.emit(Event{Kind: EventDone})
 		return
 	}
-	// The search of the person's files and chat needs nothing the depth
-	// judgement decides: begun now, it runs while the judgement does.
 	self.startKnowledgeRecall(self.ctx)
-	// Nor, on a spoken turn, which is not judged, does the graph's.
+	self.startGraphRecall(self.ctx)
 	if isSpokenSurface(self.settings.Surface) {
-		self.startGraphRecall(self.ctx)
 		self.markSpoken()
 	}
 	self.chooseDepth()

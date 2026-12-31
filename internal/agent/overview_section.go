@@ -341,7 +341,7 @@ func (self *Agent) nearestOverviewSectionsTo(ctx context.Context, agentId string
 		return nil, errNotAskedByMeaning
 	}
 	var ids []string
-	err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) error {
+	err := self.recallDatabase(ctx).TransactionContext(ctx, func(tx db.Transaction) error {
 		scores, err := tx.Nearest(db.AgentOverviewSectionTable, agentId, question.ModelName, question.Vector, limit, db.VectorQuery{Floor: meaningFloorGraph})
 		if err != nil {
 			return err

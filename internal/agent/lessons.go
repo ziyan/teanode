@@ -15,6 +15,7 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/llm"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/deferutil"
 	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
@@ -442,6 +443,12 @@ func (self *Agent) readLessonPart(ctx context.Context, run *Run, conversation *m
 	return filed, nil
 }
 
+const lessonMatch = `EXISTS (SELECT 1 FROM "agent_fact" WHERE "agent_fact"."id" = "agent_fact_vector"."fact_id"
+    AND "agent_fact"."agent_id" = "agent_fact_vector"."agent_id"
+    AND "agent_fact"."kind" = 'lesson' AND NOT "agent_fact"."dormant"`
+const knownLesson = lessonMatch + `)`
+const liveLesson = lessonMatch + ` AND COALESCE("agent_fact"."superseded_by", '') = '')`
+
 // isLessonKnown says whether a lesson nearly the same in meaning is already
 // filed, or was accepted earlier in this pass, so that the same work done
 // twice keeps one lesson; and gives the lesson's meaning, to store with it.
@@ -459,8 +466,7 @@ func (self *Agent) isLessonKnown(ctx context.Context, agentId, text string, acce
 	if err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
 		scores, err = tx.Nearest(db.AgentFactTable, agentId, question.ModelName, question.Vector, 1, db.VectorQuery{
 			Floor: lessonDuplicateScore,
-			Where: []string{`EXISTS (SELECT 1 FROM "agent_fact" WHERE "agent_fact"."id" = "agent_fact_vector"."fact_id"` +
-				` AND "agent_fact"."kind" = 'lesson' AND NOT "agent_fact"."dormant")`},
+			Where: []string{knownLesson},
 		})
 		return err
 	}); err != nil {
@@ -489,6 +495,21 @@ func cosineOf(first, second []float32) float64 {
 // lessonsHeading is what the lessons a turn is shown are introduced with.
 const lessonsHeading = "Lessons from earlier work, each borne out by a command that worked:"
 
+// Lessons depend only on the original question. Insert them after the graph
+// even when they finish first.
+func (self *AskRun) startLessonRecall(ctx context.Context, words string, floor float64) <-chan []string {
+	result := make(chan []string, 1)
+	self.agent.waitGroup.Add(1)
+	go func() {
+		defer self.agent.waitGroup.Done()
+		defer deferutil.Recover()
+		var lines []string
+		defer func() { result <- lines }()
+		lines = self.lessonLinesAbove(ctx, words, floor)
+	}()
+	return result
+}
+
 // lessonLines are the lessons a turn with these words is shown, one line
 // each, within their budget: the same for a turn and for an evaluation
 // that answers as a turn would.
@@ -504,11 +525,10 @@ func (self *AskRun) lessonLinesAbove(ctx context.Context, words string, floor fl
 	}
 	agentId := self.settings.Agent.ID
 	var lines []string
-	if err := self.agent.settings.Database.TransactionContext(ctx, func(tx db.Transaction) error {
+	if err := self.agent.recallDatabase(ctx).TransactionContext(ctx, func(tx db.Transaction) error {
 		scores, err := tx.Nearest(db.AgentFactTable, agentId, question.ModelName, question.Vector, recallLessons, db.VectorQuery{
 			Floor: floor,
-			Where: []string{`EXISTS (SELECT 1 FROM "agent_fact" WHERE "agent_fact"."id" = "agent_fact_vector"."fact_id"` +
-				` AND "agent_fact"."kind" = 'lesson' AND NOT "agent_fact"."dormant" AND COALESCE("agent_fact"."superseded_by", '') = '')`},
+			Where: []string{liveLesson},
 		})
 		if err != nil {
 			return err

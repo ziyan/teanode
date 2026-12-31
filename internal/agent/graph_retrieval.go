@@ -37,7 +37,7 @@ func (self *Agent) nearestInGraphTo(ctx context.Context, agentId string, questio
 	modelName, query := question.ModelName, question.Vector
 	var nodes []*models.AgentNode
 	var facts []*models.AgentFact
-	if err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) error {
+	if err := self.recallDatabase(ctx).TransactionContext(ctx, func(tx db.Transaction) error {
 		nodeScores, err := tx.Nearest(db.AgentNodeTable, agentId, modelName, query, limit, db.VectorQuery{Floor: meaningFloorGraph})
 		if err != nil {
 			return err
@@ -85,7 +85,7 @@ func (self *Agent) nearestInGraphTo(ctx context.Context, agentId string, questio
 // already embedded, so that a turn (which embeds once and keeps it) and a
 // search from outside one (which does not) run the same query.
 func (self *Agent) searchChunksByMeaning(ctx context.Context, agentId string, question *meaning, sourceIds []string, documentPrefix string, limit int) ([]*models.AgentChunk, bool) {
-	if question == nil || !self.settings.Database.VectorIndexing() {
+	if question == nil || !self.recallDatabase(ctx).VectorIndexing() {
 		return nil, false
 	}
 	narrow := db.VectorQuery{Floor: meaningFloorGraph}
@@ -99,7 +99,7 @@ func (self *Agent) searchChunksByMeaning(ctx context.Context, agentId string, qu
 		narrow.Arguments = append(narrow.Arguments, db.LikePrefix(documentPrefix))
 	}
 	var chunks []*models.AgentChunk
-	if err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) error {
+	if err := self.recallDatabase(ctx).TransactionContext(ctx, func(tx db.Transaction) error {
 		scores, err := tx.Nearest(db.AgentChunkTable, agentId, question.ModelName, question.Vector, limit, narrow)
 		if err != nil {
 			return err
@@ -128,7 +128,7 @@ func (self *Agent) rankChunksByMeaning(ctx context.Context, agentId string, ques
 		ids = append(ids, chunk.ID)
 	}
 	var ordered []*models.AgentChunk
-	if err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) error {
+	if err := self.recallDatabase(ctx).TransactionContext(ctx, func(tx db.Transaction) error {
 		scores, err := tx.Nearest(db.AgentChunkTable, agentId, question.ModelName, question.Vector, limit, db.VectorQuery{
 			Where:     []string{`"chunk_id" = ANY(?)`},
 			Arguments: []any{pq.Array(ids)},

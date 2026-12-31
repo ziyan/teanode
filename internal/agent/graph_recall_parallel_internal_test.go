@@ -55,7 +55,7 @@ func TestGraphWordSearchOverlapsMeaningAndWaitsForBoth(test *testing.T) {
 			ctx, cancel := context.WithCancel(context.Background())
 			defer cancel()
 			completed := make(chan *graphSearch, 1)
-			go func() { completed <- run.searchGraph(ctx, "fixture words", 10) }()
+			go func() { completed <- run.searchGraph(ctx, "fixture words", 10, nil) }()
 			select {
 			case <-database.first:
 			case <-time.After(3 * time.Second):

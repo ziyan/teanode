@@ -128,12 +128,6 @@ const (
 	// graphEmbedCharacters is how much of a page or a fact is embedded.
 	graphEmbedCharacters = 4000
 
-	// turnMeaningsKept is how many different questions one turn keeps the
-	// vector of. A handful: recall asks one question of two stores, and
-	// the tools ask a few more. Bounded so that a model which searched
-	// forty times does not hold forty vectors until the turn ends.
-	turnMeaningsKept = 16
-
 	// recallChunks is how many passages of the person's own files and
 	// chat a turn brings back without being asked, recallChunkCharacters
 	// how much of each, and recallKnowledgeTokens the whole budget for

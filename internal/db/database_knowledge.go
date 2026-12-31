@@ -2,7 +2,6 @@ package db
 
 import (
 	"encoding/json"
-	"errors"
 	"fmt"
 	"sort"
 	"strconv"
@@ -10,7 +9,6 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/lib/pq"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
@@ -1201,15 +1199,17 @@ func LikePrefix(prefix string) string {
 	return strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`).Replace(prefix) + "%"
 }
 
+const knowledgeMostWordsCandidateBound = 1100 // At this count, the old narrow query is cheaper than ranking candidates.
+
 // SearchAgentChunksMostWords finds the passages holding every word of the
 // query that carries meaning, and for a short query also those missing one of
 // them: the narrow search a turn's recall makes beside the one by meaning,
 // which finds what is said in other words. Those with every word come first,
 // then the best match.
 //
-// SearchAgentChunks uses bounded candidates before ranking. This narrower
-// turn search needs every word (or all but one for a short query).
-func (self *transaction) SearchAgentChunksMostWords(agentId string, query string, limit int) ([]*models.AgentChunk, error) {
+// It shares SearchAgentChunks' bounded candidate read and keeps its own
+// narrow fallback when that read reaches the bound.
+func (self *transaction) SearchAgentChunksMostWords(agentId string, query string, limit int) (chunks []*models.AgentChunk, err error) {
 	if strings.TrimSpace(query) == "" {
 		return nil, nil
 	}
@@ -1217,6 +1217,45 @@ func (self *transaction) SearchAgentChunksMostWords(agentId string, query string
 		limit = 20
 	}
 	query = SearchText(query)
+	budget, err := self.knowledgeSearchBudget(time.Time{})
+	if err != nil {
+		return nil, err
+	}
+	defer func() { err = budget.finish(err) }()
+	if len(strings.Fields(query)) > 3 {
+		words, err := self.knowledgeSearchWords(budget, agentId, query)
+		if err != nil {
+			return nil, err
+		}
+		kept := make([]knowledgeSearchWord, 0, len(words))
+		for _, word := range words {
+			if !word.IsCommon || word.Frequency <= searchCommonWordShare {
+				kept = append(kept, word)
+			}
+		}
+		if len(kept) > 0 && len(kept) < len(words) {
+			candidate := knowledgeSearchAllWords(kept)
+			if len(kept) >= allButOneWordsLeast && len(kept) <= allButOneWordsMost {
+				candidate = knowledgeSearchAtLeast(kept, len(kept)-1)
+			}
+			ids, err := self.knowledgeSearchCandidateIds(budget, knowledgeSearchScope{agentId: agentId},
+				candidate, nil, knowledgeMostWordsCandidateBound)
+			if err != nil {
+				return nil, err
+			}
+			if len(ids) < knowledgeMostWordsCandidateBound {
+				if err := budget.before(); err != nil {
+					return nil, err
+				}
+				return self.chunksFrom(self.tx.Raw(`SELECT * FROM "agent_chunk"
+					WHERE "agent_id" = ? AND "id" = ANY(?)
+					ORDER BY "search" @@ ?::tsquery DESC,
+						ts_rank("search", ?::tsquery) DESC,
+						ts_rank("search", `+AnyWord+`) DESC, "id" ASC LIMIT ?`,
+					agentId, pq.Array(ids), knowledgeSearchAllWords(kept), knowledgeSearchAnyWords(kept), query, limit))
+			}
+		}
+	}
 	alternatives := allButOneWord(query)
 	matches := strings.TrimSuffix(strings.Repeat("plainto_tsquery('simple', ?) || ", len(alternatives)), " || ")
 	arguments := []any{agentId}
@@ -1224,7 +1263,10 @@ func (self *transaction) SearchAgentChunksMostWords(agentId string, query string
 		arguments = append(arguments, alternative)
 	}
 	arguments = append(arguments, query, query, limit)
-	return self.searchChunksWithTimeout(self.tx.Raw(`
+	if err := budget.before(); err != nil {
+		return nil, err
+	}
+	return self.chunksFrom(self.tx.Raw(`
 		SELECT * FROM "agent_chunk"
 		WHERE "agent_id" = ? AND "search" @@ (`+matches+`)
 		ORDER BY "search" @@ plainto_tsquery('simple', ?) DESC, ts_rank("search", `+AnyWord+`) DESC, "id" ASC LIMIT ?`,
@@ -1233,39 +1275,16 @@ func (self *transaction) SearchAgentChunksMostWords(agentId string, query string
 
 const knowledgeSearchTimeoutMs int64 = 60000
 
-func (self *transaction) searchChunksWithTimeout(query *gorm.DB) ([]*models.AgentChunk, error) {
-	var previousMs int64
-	if err := self.tx.Raw(`SELECT setting::bigint FROM pg_settings WHERE name = 'statement_timeout'`).Scan(&previousMs).Error; err != nil {
-		return nil, err
-	}
-	changed := previousMs == 0 || previousMs > knowledgeSearchTimeoutMs
-	if changed {
-		if err := self.setStatementTimeout(knowledgeSearchTimeoutMs); err != nil {
-			return nil, err
-		}
-	}
-	chunks, err := self.chunksFrom(query)
-	if err != nil {
-		if self.ctx.Err() != nil {
-			return nil, self.ctx.Err()
-		}
-		var postgresError *pgconn.PgError
-		if errors.As(err, &postgresError) && postgresError.Code == "57014" && strings.Contains(postgresError.Message, "statement timeout") {
-			return nil, errorprefix.New("db: knowledge search took too long; use fewer words or narrow it to one source")
-		}
-		return nil, err
-	}
-	if changed {
-		if err := self.setStatementTimeout(previousMs); err != nil {
-			return nil, err
-		}
-	}
-	return chunks, nil
-}
-
+// setStatementTimeout also has PostgreSQL look every second whether the
+// connection is still there: it ignores a cancel that arrives between two
+// statements, and the next one would run on to its timeout for nobody. The
+// driver hangs up 15 seconds after its cancel. A server older than 14 has no
+// such setting.
 func (self *transaction) setStatementTimeout(milliseconds int64) error {
-	var configured string
-	return self.tx.Raw(`SELECT set_config('statement_timeout', ?, true)`, strconv.FormatInt(milliseconds, 10)+"ms").Scan(&configured).Error
+	var configured int64
+	return self.tx.Raw(`SELECT count(set_config("name", CASE "name" WHEN 'statement_timeout' THEN ? ELSE '1s' END, true))
+		FROM pg_settings WHERE "name" IN ('statement_timeout', 'client_connection_check_interval')`,
+		strconv.FormatInt(milliseconds, 10)+"ms").Scan(&configured).Error
 }
 
 // chunksWithoutVectorQuery and chunksWithoutVectorCountQuery ask for the
