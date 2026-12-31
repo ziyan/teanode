@@ -6,6 +6,12 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.264.7] - 2026-12-31
+
+### Changed
+
+- Find relevant passages during a turn when a question includes common words. (#1072)
+
 ## [0.264.6] - 2026-12-31
 
 ### Security
