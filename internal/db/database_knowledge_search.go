@@ -16,6 +16,7 @@ import (
 
 const knowledgeSearchCandidateLimit = 2000
 const knowledgeSearchCandidatesWanted = 200
+const searchCommonWordShare = 0.03
 
 type knowledgeSearchWord struct {
 	Word      string
@@ -197,7 +198,7 @@ func (self *transaction) SearchAgentChunks(agentId string, sourceIds []string, d
 	if len(words) == 0 {
 		return nil, false, nil
 	}
-	allWordIds, err := self.knowledgeSearchCandidateIds(budget, scope, knowledgeSearchAllWords(words), nil)
+	allWordIds, err := self.knowledgeSearchCandidateIds(budget, scope, knowledgeSearchAllWords(words), nil, knowledgeSearchCandidateLimit+1)
 	if err != nil {
 		return nil, false, err
 	}
@@ -211,14 +212,14 @@ func (self *transaction) SearchAgentChunks(agentId string, sourceIds []string, d
 	})
 	selected = selected[:knowledgeSearchPickedCount(len(selected))]
 	seen, isPartial, err := knowledgeSearchCollectCandidates(selected, allWordIds, func(candidate string) ([]string, error) {
-		return self.knowledgeSearchCandidateIds(budget, scope, candidate, nil)
+		return self.knowledgeSearchCandidateIds(budget, scope, candidate, nil, knowledgeSearchCandidateLimit+1)
 	})
 	if err != nil {
 		return nil, false, err
 	}
 	var broadIds []string
 	if len(seen) < knowledgeSearchCandidatesWanted && len(selected) < len(words) {
-		broadIds, err = self.knowledgeSearchCandidateIds(budget, scope, knowledgeSearchAnyWords(words), knowledgeSearchIds(seen))
+		broadIds, err = self.knowledgeSearchCandidateIds(budget, scope, knowledgeSearchAnyWords(words), knowledgeSearchIds(seen), knowledgeSearchCandidateLimit+1)
 		if err != nil {
 			return nil, false, err
 		}
@@ -406,7 +407,7 @@ func knowledgeSearchHalf(words []knowledgeSearchWord, minimum int) string {
 	return strings.Join(combinations, " | ")
 }
 
-func (self *transaction) knowledgeSearchCandidateIds(budget *knowledgeSearchBudget, scope knowledgeSearchScope, candidate string, excluded []string) ([]string, error) {
+func (self *transaction) knowledgeSearchCandidateIds(budget *knowledgeSearchBudget, scope knowledgeSearchScope, candidate string, excluded []string, limit int) ([]string, error) {
 	var rows []struct {
 		ID string `gorm:"column:id"`
 	}
@@ -416,7 +417,7 @@ func (self *transaction) knowledgeSearchCandidateIds(budget *knowledgeSearchBudg
 		statement += ` AND "id" <> ALL(?)`
 		arguments = append(arguments, pq.Array(excluded))
 	}
-	query := self.tx.Raw(statement+` LIMIT ?`, append(arguments, knowledgeSearchCandidateLimit+1)...)
+	query := self.tx.Raw(statement+` LIMIT ?`, append(arguments, limit)...)
 	if err := budget.ginProbe(query, &rows); err != nil {
 		return nil, err
 	}

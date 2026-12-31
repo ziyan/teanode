@@ -61,6 +61,36 @@ func TestKnowledgeSearchKeepsTheAllWordsTierAheadOfBroaderMatches(test *testing.
 	})
 }
 
+func TestMostWordsRanksBoundedCandidatesAndKeepsTheNarrowFallback(test *testing.T) {
+	database, agentId, sourceId, documentId := searchDocument(test)
+	insertSearchPassages(test, database, agentId, sourceId, documentId, 1, 40000, "orchard maple pine")
+	insertSearchPassages(test, database, agentId, sourceId, documentId, 50000, 1099, "amber birch cedar")
+	insertSearchPassages(test, database, agentId, sourceId, documentId, 60000, 1099, "dune elm fir")
+	insertSearchPassages(test, database, agentId, sourceId, documentId, 70000, 1, "dune elm fir orchard maple pine")
+	dbtest.Exec(test, database, `ANALYZE "agent_chunk"`)
+	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
+		below, err := transaction.SearchAgentChunksMostWords(agentId, "amber birch cedar orchard maple pine", 20)
+		if err != nil {
+			test.Fatal(err)
+		}
+		if len(below) != 20 {
+			test.Fatalf("the bounded search returned %d passages, want 20", len(below))
+		}
+		for _, chunk := range below {
+			if chunk.Text != "amber birch cedar" {
+				test.Fatalf("a passage with the informative words was missed: %q", chunk.Text)
+			}
+		}
+		atBound, err := transaction.SearchAgentChunksMostWords(agentId, "dune elm fir orchard maple pine", 20)
+		if err != nil {
+			test.Fatal(err)
+		}
+		if len(atBound) != 1 || atBound[0].Text != "dune elm fir orchard maple pine" {
+			test.Fatalf("the capped search widened beyond the old narrow tier: %v", atBound)
+		}
+	})
+}
+
 func TestKnowledgeSearchLeavesAnAbsentWordOutOfTheCandidateGroups(test *testing.T) {
 	database, agentId, sourceId, documentId := searchDocument(test)
 	insertSearchPassages(test, database, agentId, sourceId, documentId, 1, 40, "copper")
