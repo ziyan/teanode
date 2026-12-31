@@ -37,7 +37,11 @@ func readDeviceCursor(cursor map[string]any, now time.Time) (deviceIngestCursor,
 		}
 		*field.target = text
 	}
-	if raw := cursor[cursorPassStarted]; raw != nil {
+	for _, key := range []string{cursorLegacyPassStarted, cursorPassStarted} {
+		raw := cursor[key]
+		if raw == nil {
+			continue
+		}
 		text, ok := raw.(string)
 		if !ok {
 			return deviceIngestCursor{}, errorprefix.Errorf("ingest: source cursor pass start must be a string")

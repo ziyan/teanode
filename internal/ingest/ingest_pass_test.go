@@ -1,11 +1,113 @@
 package ingest
 
 import (
+	"encoding/json"
 	"testing"
 	"time"
 
+	"github.com/ziyan/teanode/internal/computer"
+	"github.com/ziyan/teanode/internal/db"
+	"github.com/ziyan/teanode/internal/db/dbtest"
 	"github.com/ziyan/teanode/internal/models"
 )
+
+func TestAnExactPassStaysExactWhenItsNextPageRunsAfterAStop(test *testing.T) {
+	test.Parallel()
+	database, worker, run, source := ingestionPageFixture(test)
+	for _, name := range []string{"present", "gone"} {
+		if _, err := worker.fileDocument(test.Context(), run, source, computer.ScanEntry{ExternalID: name, Kind: "file", Text: "An invented document."}, ""); err != nil {
+			test.Fatal(err)
+		}
+	}
+	dbtest.Exec(test, database, "UPDATE agent_document SET seen_at = now() - interval '1 hour'")
+	RequestExactScan(source)
+	cursor := source.Cursor
+	started := markPassStart(source, cursor, time.Now())
+	if cursor[cursorPassExact] != true || cursor[cursorExactRequested] != nil {
+		test.Fatalf("the pass did not take the exact request: %v", cursor)
+	}
+	page := Page{NextCursor: "next-page", Entries: []computer.ScanEntry{{ExternalID: "present", Kind: "file", Unchanged: true}}}
+	if next, _, err := worker.FileComputerPage(test.Context(), run, source, page, nil); err != nil || next != page.NextCursor {
+		test.Fatalf("first page: %q, %v", next, err)
+	}
+	cursor["after"] = page.NextCursor
+	cursor[cursorPassSeen] = 1
+	if err := worker.MarkSource(test.Context(), source, cursor, db.SourceCounts{}, true, "", time.Time{}); err != nil {
+		test.Fatal(err)
+	}
+	var resumed *models.AgentKnowledgeSource
+	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
+		var err error
+		resumed, err = transaction.GetAgentSource(source.AgentID, source.ID)
+		if err != nil {
+			test.Fatal(err)
+		}
+	})
+	if resumedAt := markPassStart(resumed, resumed.Cursor, started.Add(time.Hour)); !resumedAt.Equal(started) || resumed.Cursor[cursorPassExact] != true {
+		test.Fatalf("resumed pass lost exact mode: %v, %v", resumedAt, resumed.Cursor)
+	}
+	completion, err := worker.completeIngestPass(test.Context(), resumed, resumed.Cursor, started, db.SourceCounts{})
+	if err != nil || completion == nil {
+		test.Fatalf("exact pass did not finish: %+v, %v", completion, err)
+	}
+	if completion.Cursor[cursorPassExact] != nil {
+		test.Fatalf("exact pass did not finish: %+v, %v", completion, err)
+	}
+	if left := dbtest.QueryString(test, database, "SELECT external_id FROM agent_document"); left != "present" {
+		test.Fatalf("exact resumed pass left %q", left)
+	}
+}
+
+func TestPassStartCursorsAreSafeAcrossServerVersions(test *testing.T) {
+	test.Parallel()
+	now := time.Date(2030, 1, 2, 0, 0, 0, 0, time.UTC)
+	source := &models.AgentKnowledgeSource{Kind: models.SourceComputer}
+	current := map[string]any{}
+	if started := markPassStart(source, current, now); started.IsZero() {
+		test.Fatal("the new pass has no start")
+	}
+	current["after"] = "next-page"
+	encoded, err := json.Marshal(current)
+	if err != nil {
+		test.Fatal(err)
+	}
+	var saved map[string]any
+	if err := json.Unmarshal(encoded, &saved); err != nil {
+		test.Fatal(err)
+	}
+	if saved[cursorLegacyPassStarted] != nil || saved["after"] == "" {
+		test.Fatalf("an older server could sweep this mid-tree pass: %v", saved)
+	}
+	if position, err := readDeviceCursor(saved, now.Add(time.Minute)); err != nil || position.PassStartedAt.IsZero() {
+		test.Fatalf("the new server cannot resume its own cursor: %+v, %v", position, err)
+	}
+
+	legacy := map[string]any{cursorLegacyPassStarted: now.Format(time.RFC3339), "after": "next-page", cursorPassSeen: 1}
+	if position, err := readDeviceCursor(legacy, now.Add(time.Minute)); err != nil || position.PassStartedAt.IsZero() {
+		test.Fatalf("the new server cannot read an old cursor: %+v, %v", position, err)
+	}
+	if started := markPassStart(source, legacy, now.Add(time.Minute)); !started.IsZero() || legacy[cursorLegacyPassStarted] != nil {
+		test.Fatalf("the old pass could still sweep: %v, %v", started, legacy)
+	}
+	delete(legacy, "after")
+	if started := markPassStart(source, legacy, now.Add(2*time.Minute)); started.IsZero() || legacy[cursorPassStarted] == nil {
+		test.Fatalf("the following pass did not gain the new key: %v, %v", started, legacy)
+	}
+}
+
+func TestARequestDuringAPassIsExactOnlyOnTheNextPass(test *testing.T) {
+	test.Parallel()
+	source := &models.AgentKnowledgeSource{Kind: models.SourceComputer, Cursor: map[string]any{cursorPassStarted: "2030-01-01T00:00:00Z", "after": "next-page"}}
+	RequestExactScan(source)
+	if started := markPassStart(source, source.Cursor, time.Date(2030, 1, 2, 0, 0, 0, 0, time.UTC)); started.IsZero() || source.Cursor[cursorPassExact] != nil || source.Cursor[cursorExactRequested] != true {
+		test.Fatalf("an existing pass took a later request: %v, %v", started, source.Cursor)
+	}
+	delete(source.Cursor, cursorPassStarted)
+	delete(source.Cursor, "after")
+	if started := markPassStart(source, source.Cursor, time.Date(2030, 1, 3, 0, 0, 0, 0, time.UTC)); started.IsZero() || source.Cursor[cursorPassExact] != true {
+		test.Fatalf("the next pass did not take the request: %v, %v", started, source.Cursor)
+	}
+}
 
 // A pass over a tree writes down when it began, on its first page and
 // only there: every page after it reads back what that one wrote, because
@@ -36,6 +138,9 @@ func TestAPassWritesDownWhenItBegan(t *testing.T) {
 	stored := map[string]any{cursorPassStarted: cursor[cursorPassStarted], "after": "posts/dev/general.jsonl"}
 	if again := markPassStart(source, stored, began.Add(2*time.Hour)); !again.Equal(started) {
 		t.Fatalf("a cursor read back from the database began at %v", again)
+	}
+	if stored[cursorPassExact] != nil {
+		t.Fatal("an older cursor unexpectedly became exact")
 	}
 }
 

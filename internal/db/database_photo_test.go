@@ -1227,6 +1227,13 @@ func TestReadyPhotosWithoutASmallPreviewAreQueuedAgain(test *testing.T) {
 		if _, err := transaction.UpsertPhotoPreview(ownerId, &models.PhotoPreview{PhotoID: with.ID, PhotoPreviewSize: models.PhotoPreviewSmall, ContentType: "image/jpeg", PreviewSizeBytes: 3}); err != nil {
 			test.Fatal(err)
 		}
+	})
+	versionOf := func(photoId string) string {
+		return dbtest.QueryString(test, database, "SELECT xmin::text FROM photo WHERE id = '"+photoId+"'")
+	}
+	withVersion := versionOf(with.ID)
+	waitingVersion := versionOf(waiting.ID)
+	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
 		requeued, err := transaction.RequeuePhotosWithoutPreviews(10, false)
 		if err != nil || requeued != 1 {
 			test.Fatalf("requeued %d: %v", requeued, err)
@@ -1245,6 +1252,9 @@ func TestReadyPhotosWithoutASmallPreviewAreQueuedAgain(test *testing.T) {
 			test.Fatalf("queued again %d: %v", again, err)
 		}
 	})
+	if versionOf(with.ID) != withVersion || versionOf(waiting.ID) != waitingVersion {
+		test.Fatal("the sweep rewrote a photo already in the right state")
+	}
 }
 
 func TestReadyLivePhotosWithoutAVideoPreviewAreQueuedAgainOncePerVideo(test *testing.T) {
@@ -1289,6 +1299,7 @@ func TestReadyLivePhotosWithoutAVideoPreviewAreQueuedAgainOncePerVideo(test *tes
 	dbtest.Exec(test, database, "UPDATE photo_preview SET created_at = now() - interval '2 days' WHERE photo_preview_size = 'small'")
 	dbtest.Exec(test, database, "UPDATE photo_file SET created_at = now() - interval '1 day' WHERE photo_id = '"+videoCameLast.ID+"'")
 	dbtest.Exec(test, database, "UPDATE photo_file SET created_at = now() - interval '3 days' WHERE photo_id IN ('"+workedOnSince.ID+"', '"+withVideoPreview.ID+"')")
+	unchangedVersions := dbtest.QueryString(test, database, "SELECT string_agg(id || ':' || xmin::text, ',' ORDER BY id) FROM photo WHERE id IN ('"+withVideoPreview.ID+"', '"+workedOnSince.ID+"', '"+plainPicture.ID+"')")
 	stateOf := func(transaction db.Transaction, photoId string) models.PhotoProcessingState {
 		found, err := transaction.GetPhoto(ownerId, photoId)
 		if err != nil {
@@ -1316,6 +1327,9 @@ func TestReadyLivePhotosWithoutAVideoPreviewAreQueuedAgainOncePerVideo(test *tes
 			}
 		}
 	})
+	if versions := dbtest.QueryString(test, database, "SELECT string_agg(id || ':' || xmin::text, ',' ORDER BY id) FROM photo WHERE id IN ('"+withVideoPreview.ID+"', '"+workedOnSince.ID+"', '"+plainPicture.ID+"')"); versions != unchangedVersions {
+		test.Fatal("the sweep rewrote photos that already have their previews")
+	}
 	// It is worked on again and the video still cannot be made into a
 	// preview: the previews are made again and the photo is ready, and it is
 	// not put back a second time for the same video.

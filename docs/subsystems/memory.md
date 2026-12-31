@@ -237,12 +237,15 @@ graph with their passages and their vectors.
 
 A pass that reaches the end of a computer's tree deletes the documents it
 did not see (`DeleteAgentDocumentsUnseen`): what is removed on the
-computer leaves the agent's memory too. A source type can say otherwise
-for a listing, with `gone: keep`. Its documents are marked
-(`is_kept_when_gone`), the first page of each pass says which of that
-listing's containers it listed (`keptContainers`), and a marked document
-whose container is not among them is marked gone (`is_container_gone`,
-written only when that changes), and the sweep leaves it. This is
+computer leaves the agent's memory after at least 72 hours and the next
+completed pass. Asking to sync a source now makes its next new pass exact,
+so missing documents leave at its end. An unfinished exact pass keeps one
+more exact pass; incomplete passes delete nothing.
+A source type can say otherwise for a listing, with `gone: keep`. Its
+documents are marked (`is_kept_when_gone`). The first page of each pass
+says which containers it listed (`keptContainers`). A marked document
+whose container is absent is marked gone (`is_container_gone`, written
+only when that changes), and the sweep leaves it. This is
 how a coding assistant's conversations outlive their session files, which
 the assistant deletes by itself after a while. Only a container that is
 gone is kept: a listed container that no longer gives a document (a

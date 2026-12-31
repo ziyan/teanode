@@ -139,6 +139,86 @@ struct CodingComputer: Identifiable {
     var workingCount: Int { sessions.filter(\.isWorking).count }
 }
 
+private struct CodingActionsMenuOptions: Equatable {
+    let hasTeam: Bool
+    let canAssign: Bool
+    let hasProjects: Bool
+    let computerNames: [String]
+}
+
+private struct CodingActionsMenuButton: View {
+    let options: CodingActionsMenuOptions
+    let onAssign: () -> Void
+    let onNewProject: () -> Void
+    let onOrder: () -> Void
+    let onHooks: () -> Void
+    let onPreview: () -> Void
+    let onReadSessions: (String, String, String) -> Void
+
+    var body: some View {
+        Menu {
+            if options.hasTeam {
+                if options.canAssign {
+                    Button("Assign work", systemImage: "person.crop.circle.badge.plus", action: onAssign)
+                }
+                Button("New project", systemImage: "folder.badge.plus", action: onNewProject)
+                if options.hasProjects {
+                    Button("Edit projects", systemImage: "arrow.up.arrow.down", action: onOrder)
+                }
+                Divider()
+            }
+            Button("Set up hooks", systemImage: "link", action: onHooks)
+            Button("What a session sees", systemImage: "text.viewfinder", action: onPreview)
+            Menu {
+                ForEach(options.computerNames, id: \.self) { computer in
+                    Menu {
+                        Button { onReadSessions(computer, "claude-code", "Claude Code") } label: { Text(verbatim: "Claude Code") }
+                        Button { onReadSessions(computer, "codex", "Codex") } label: { Text(verbatim: "Codex") }
+                    } label: {
+                        Text(verbatim: computer)
+                    }
+                }
+            } label: {
+                Label("Read new sessions", systemImage: "arrow.triangle.2.circlepath")
+            }
+            .disabled(options.computerNames.isEmpty)
+        } label: {
+            Label("Coding actions", systemImage: "ellipsis.circle")
+        }
+    }
+}
+
+private struct CodingActionsMenuObserver: View {
+    let model: CodingModel
+    let teamModel: CodingTeamModel
+    let onOptions: (CodingActionsMenuOptions) -> Void
+    let onWaitingCount: (Int) -> Void
+    let onDemoComputers: () -> Void
+    let onDemoTeam: () -> Void
+
+    private var options: CodingActionsMenuOptions {
+        let team = teamModel.team
+        return CodingActionsMenuOptions(
+            hasTeam: team != nil, canAssign: team?.sessions.isEmpty == false,
+            hasProjects: team?.projects.isEmpty == false, computerNames: model.list?.computerNames ?? [])
+    }
+
+    var body: some View {
+        Color.clear
+            .onChange(of: options, initial: true) { _, options in onOptions(options) }
+            .onChange(of: model.list?.waitingCount) { _, waitingCount in
+                if let waitingCount { onWaitingCount(waitingCount) }
+            }
+            .onChange(of: teamModel.team?.waitingCount) { _, waitingCount in
+                if let waitingCount { onWaitingCount(waitingCount) }
+            }
+            #if DEBUG
+                .task(id: model.list?.computerNames.count ?? 0) { onDemoComputers() }
+                .task(id: teamModel.team == nil) { onDemoTeam() }
+            #endif
+    }
+}
+
 /// CodingScreen is the Coding section: the person's projects with what waits
 /// on them. Every session is a page under the projects.
 struct CodingScreen: View {
@@ -155,6 +235,8 @@ struct CodingScreen: View {
     @State private var tool: CodingTool?
     @State private var doneText: String?
     @State private var problemText: String?
+    @State private var codingMenuOptions = CodingActionsMenuOptions(
+        hasTeam: false, canAssign: false, hasProjects: false, computerNames: [])
     #if DEBUG
         @State private var hasOpenedProjectReturnDemo = false
     #endif
@@ -175,13 +257,13 @@ struct CodingScreen: View {
                 ToolbarItem(placement: .topBarTrailing) {
                     codingMenu
                 }
-                if model.list?.computerNames.isEmpty == false {
+                if !codingMenuOptions.computerNames.isEmpty {
                     ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        isOpening = true
-                    } label: {
-                        Label("Open a session", systemImage: "plus")
-                    }
+                        Button {
+                            isOpening = true
+                        } label: {
+                            Label("Open a session", systemImage: "plus")
+                        }
                     }
                 }
             }
@@ -243,7 +325,13 @@ struct CodingScreen: View {
                         }
                         if model.list?.computerNames.isEmpty != false { await model.load() }
                         if model.list?.computerNames.isEmpty == false { app.noteCodingComputers() }
-                        do { try await Task.sleep(for: .seconds(5)) } catch { return }
+                        #if DEBUG
+                            let isFastDemoRead = DemoServer.isRequested && ProcessInfo.processInfo.arguments.contains("-TeaNodeFastHerdrRead")
+                            let readDelay: Duration = isFastDemoRead ? .milliseconds(600) : .seconds(5)
+                        #else
+                            let readDelay: Duration = .seconds(5)
+                        #endif
+                        do { try await Task.sleep(for: readDelay) } catch { return }
                     }
                 }
                 // A pressed notification of a session's question opens it here, on
@@ -253,14 +341,6 @@ struct CodingScreen: View {
                     app.openedCodingTarget = nil
                     skippedParent = nil
                     path = NavigationPath([target])
-                }
-                // The badge on the tab that holds Coding counts what asks, from each
-                // read here too, so an answered question leaves it at once.
-                .onChange(of: model.list?.waitingCount) { _, waitingCount in
-                    if let waitingCount { app.noteCodingAsking(waitingCount) }
-                }
-                .onChange(of: teamModel.team?.waitingCount) { _, waitingCount in
-                    if let waitingCount { app.noteCodingAsking(waitingCount) }
                 }
                 // A status card of the feed, or a pressed notification of a
                 // project's question, opens the project here.
@@ -313,7 +393,13 @@ struct CodingScreen: View {
                         if let route = CodingTeamRoute.demo(DemoServer.screen) { path.append(route) }
                         if DemoServer.screen == "coding-session" {
                             path.append(CodingTarget(computer: "laptop", paneId: "p2"))
-                        } else if ["coding-session-working", "coding-session-agents", "coding-session-files", "coding-session-keys"].contains(DemoServer.screen ?? "") {
+                        } else if ["coding-session-working", "coding-session-agents", "coding-session-files", "coding-session-keys", "coding-session-paste-switch"].contains(DemoServer.screen ?? "") {
+                            if DemoServer.screen == "coding-session-paste-switch" {
+                                UIPasteboard.general.image = UIGraphicsImageRenderer(size: CGSize(width: 8, height: 8)).image { context in
+                                    UIColor.green.setFill()
+                                    context.cgContext.fill(CGRect(x: 0, y: 0, width: 8, height: 8))
+                                }
+                            }
                             path.append(CodingTarget(computer: "laptop", paneId: "p1"))
                         } else if DemoServer.screen == "coding-session-suggested" {
                             path.append(CodingTarget(computer: "desk", paneId: "p4"))
@@ -321,15 +407,31 @@ struct CodingScreen: View {
                     }
                     // A screenshot of the reporting hooks, once the computers
                     // are known (`-TeaNodeScreen coding-hooks`).
-                    .task(id: model.list?.computerNames.count ?? 0) {
-                        if DemoServer.isRequested, DemoServer.screen == "coding-hooks", tool == nil, model.list?.computerNames.isEmpty == false {
+                #endif
+        }
+        .background {
+            CodingActionsMenuObserver(
+                model: model, teamModel: teamModel,
+                onOptions: { options in
+                    if codingMenuOptions != options { codingMenuOptions = options }
+                },
+                onWaitingCount: { app.noteCodingAsking($0) },
+                onDemoComputers: {
+                    #if DEBUG
+                        if DemoServer.isRequested, DemoServer.screen == "coding-hooks", tool == nil,
+                            !codingMenuOptions.computerNames.isEmpty {
                             tool = .hooks
                         }
-                    }
-                    .task(id: teamModel.team == nil) {
-                        if DemoServer.isRequested, let team = teamModel.team, sheet == nil { sheet = .demo(DemoServer.screen, team: team) }
-                    }
-                #endif
+                    #endif
+                },
+                onDemoTeam: {
+                    #if DEBUG
+                        if DemoServer.isRequested, let team = teamModel.team, sheet == nil {
+                            sheet = .demo(DemoServer.screen, team: team)
+                        }
+                    #endif
+                }
+            )
         }
         .toast(done: $doneText, problem: $problemText)
     }
@@ -407,44 +509,17 @@ extension CodingScreen {
     /// What the list does besides opening a session: set up the hooks, see
     /// what a session is shown, and read new sessions now.
     fileprivate var codingMenu: some View {
-        let computerNames = model.list?.computerNames ?? []
-        return Menu {
-            if let team = teamModel.team {
-                if !team.sessions.isEmpty {
-                    Button("Assign work", systemImage: "person.crop.circle.badge.plus") { sheet = .assign(CodingAssignStart()) }
-                }
-                Button("New project", systemImage: "folder.badge.plus") { sheet = .project(nil) }
-                if !team.projects.isEmpty {
-                    Button("Edit projects", systemImage: "arrow.up.arrow.down") { sheet = .order }
-                }
-                Divider()
+        return CodingActionsMenuButton(
+            options: codingMenuOptions,
+            onAssign: { sheet = .assign(CodingAssignStart()) },
+            onNewProject: { sheet = .project(nil) },
+            onOrder: { sheet = .order },
+            onHooks: { tool = .hooks },
+            onPreview: { tool = .preview },
+            onReadSessions: { computer, assistant, assistantName in
+                Task { await readNewSessions(computer: computer, assistant: assistant, assistantName: assistantName) }
             }
-            Button("Set up hooks", systemImage: "link") { tool = .hooks }
-            Button("What a session sees", systemImage: "text.viewfinder") { tool = .preview }
-            Menu {
-                ForEach(computerNames, id: \.self) { computer in
-                    Menu {
-                        Button {
-                            Task { await readNewSessions(computer: computer, assistant: "claude-code", assistantName: "Claude Code") }
-                        } label: {
-                            Text(verbatim: "Claude Code")
-                        }
-                        Button {
-                            Task { await readNewSessions(computer: computer, assistant: "codex", assistantName: "Codex") }
-                        } label: {
-                            Text(verbatim: "Codex")
-                        }
-                    } label: {
-                        Text(verbatim: computer)
-                    }
-                }
-            } label: {
-                Label("Read new sessions", systemImage: "arrow.triangle.2.circlepath")
-            }
-            .disabled(computerNames.isEmpty)
-        } label: {
-            Label("Coding actions", systemImage: "ellipsis.circle")
-        }
+        )
     }
 
     fileprivate func readNewSessions(computer: String, assistant: String, assistantName: String) async {
@@ -760,7 +835,124 @@ private struct CodingTurnHistory {
     }
 }
 
-/// CodingSessionView shows one session and keeps it up to date while open.
+private struct CodingSessionMenuOptions: Equatable {
+    let sessionId: String
+    let canOpenTab: Bool
+    let isShowingToolCalls: Bool
+    let isWatched: Bool
+    let canCloseTab: Bool
+}
+
+private struct CodingPartMenuButton: View, Equatable {
+    let part: CodingPart
+    let onSelect: (CodingPart) -> Void
+
+    nonisolated static func == (left: CodingPartMenuButton, right: CodingPartMenuButton) -> Bool {
+        left.part == right.part
+    }
+
+    var body: some View {
+        Menu {
+            Picker("View", selection: Binding(get: { part }, set: onSelect)) {
+                ForEach(CodingPart.allCases) { option in
+                    Label(option.title, systemImage: option.systemImage).tag(option)
+                }
+            }
+            .pickerStyle(.inline)
+        } label: {
+            // The circle stays 44 points, so the symbol stops growing at the
+            // largest sizes rather than spilling out of it.
+            Image(systemName: part.systemImage)
+                .font(.body.weight(.medium))
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                .frame(width: 44, height: 44)
+                .glassEffect(.regular.interactive(), in: .circle)
+                .contentShape(.circle)
+        }
+        .menuIndicator(.hidden)
+        .accessibilityLabel(Text("Choose what to show"))
+        .accessibilityValue(Text(verbatim: part.title))
+        .padding(.trailing)
+        .padding(.top, 4)
+    }
+}
+
+private struct CodingSessionMenuButton: View {
+    let options: CodingSessionMenuOptions
+    let closeMessage: String
+    let onOpenTab: (String) -> Void
+    let onToggleToolCalls: () -> Void
+    let onShow: () -> Void
+    let onWatch: () -> Void
+    let onClose: (String) -> Void
+    @State private var closeRequest: (sessionId: String, message: String)?
+    @State private var isConfirmingClose = false
+
+    var body: some View {
+        Menu {
+            Menu {
+                Button { onOpenTab("claude") } label: { Text(verbatim: "Claude Code") }
+                Button { onOpenTab("codex") } label: { Text(verbatim: "Codex") }
+            } label: {
+                Label("New tab", systemImage: "plus")
+            }
+            // A computer program too old to say where the pane is cannot
+            // open beside it.
+            .disabled(!options.canOpenTab)
+            Button(options.isShowingToolCalls ? LocalizedStringKey("Hide tool calls") : "Show tool calls",
+                   systemImage: options.isShowingToolCalls ? "eye.slash" : "eye", action: onToggleToolCalls)
+            Button(action: onShow) {
+                Label("Show on computer", systemImage: "display")
+            }
+            if options.isWatched {
+                Button {} label: {
+                    Label("Telling you when it finishes", systemImage: "bell.fill")
+                }
+                .disabled(true)
+            } else {
+                Button(action: onWatch) {
+                    Label("Tell me when it finishes", systemImage: "bell")
+                }
+            }
+            Button(role: .destructive) {
+                closeRequest = (options.sessionId, closeMessage)
+                isConfirmingClose = true
+            } label: {
+                Label("Close tab", systemImage: "xmark.circle")
+            }
+            .tint(.red)
+            .disabled(!options.canCloseTab)
+        } label: {
+            Label("Actions", systemImage: "ellipsis.circle")
+        }
+        // On the menu, not on its item, which goes when the menu closes.
+        .confirmationDialog("Close this coding session?", isPresented: $isConfirmingClose, titleVisibility: .visible) {
+            Button("Close tab", role: .destructive) {
+                if let closeRequest { onClose(closeRequest.sessionId) }
+            }
+        } message: {
+            Text(closeRequest?.message ?? "")
+        }
+    }
+}
+
+private struct CodingSessionToolbarSnapshot: Equatable {
+    let options: CodingSessionMenuOptions
+    let title: String
+    let subtitle: String
+    let closeMessage: String
+
+    init(session: HerdrSession, isShowingToolCalls: Bool, isOpeningTab: Bool) {
+        options = CodingSessionMenuOptions(
+            sessionId: session.id, canOpenTab: !isOpeningTab && !session.workspaceId.isEmpty,
+            isShowingToolCalls: isShowingToolCalls, isWatched: session.isWatched, canCloseTab: !session.isWorking)
+        title = session.workspaceTitle
+        subtitle = session.computer
+        closeMessage = String(localized: "This ends \(session.codingAgentName) in \(session.tabTitle) on \(session.computer) and closes its pane. What was said stays in its history.")
+    }
+}
+
+/// CodingSessionView owns the toolbar apart from the live session read below it.
 struct CodingSessionView: View {
     let model: CodingModel
     let initialId: String
@@ -769,10 +961,144 @@ struct CodingSessionView: View {
     @Binding var problemText: String?
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.scenePhase) private var scenePhase
     @AppStorage("showCodingToolCalls") private var isShowingToolCalls = true
     @State private var selectedId: String
-    @State private var part = CodingPart.turns
+    @State private var isOpeningTab = false
+    @State private var isClosed = false
+    @State private var toolbarSnapshot: CodingSessionToolbarSnapshot?
+
+    init(model: CodingModel, initialId: String, doneText: Binding<String?>, problemText: Binding<String?>, onAnswered: @escaping () -> Void) {
+        self.onAnswered = onAnswered
+        self.model = model
+        self.initialId = initialId
+        _doneText = doneText
+        _problemText = problemText
+        _selectedId = State(initialValue: initialId)
+        if let session = model.session(id: initialId) {
+            let isShowing = UserDefaults.standard.object(forKey: "showCodingToolCalls") as? Bool ?? true
+            _toolbarSnapshot = State(initialValue: CodingSessionToolbarSnapshot(
+                session: session, isShowingToolCalls: isShowing, isOpeningTab: false))
+        }
+    }
+
+    var body: some View {
+        CodingSessionContentView(
+            model: model, selectedId: $selectedId, isShowingToolCalls: $isShowingToolCalls,
+            isOpeningTab: $isOpeningTab, isClosed: $isClosed,
+            doneText: $doneText, problemText: $problemText,
+            onAnswered: onAnswered,
+            onToolbarSnapshot: { snapshot in
+                if toolbarSnapshot != snapshot { toolbarSnapshot = snapshot }
+            }
+        )
+        .navigationTitle(toolbarSnapshot?.title ?? "")
+        .navigationSubtitle(toolbarSnapshot?.subtitle ?? "")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if let snapshot = toolbarSnapshot {
+                ToolbarItem(placement: .topBarTrailing) {
+                    actionsMenu(snapshot)
+                }
+            }
+        }
+    }
+
+    private func actionsMenu(_ snapshot: CodingSessionToolbarSnapshot) -> some View {
+        let options = snapshot.options
+        return CodingSessionMenuButton(
+            options: options, closeMessage: snapshot.closeMessage,
+            onOpenTab: { kind in
+                guard let session = model.session(id: options.sessionId) else { return }
+                Task { await openTab(beside: session, codingAgentKind: kind) }
+            },
+            onToggleToolCalls: { isShowingToolCalls.toggle() },
+            onShow: {
+                guard let session = model.session(id: options.sessionId) else { return }
+                Task { await show(session) }
+            },
+            onWatch: {
+                guard let session = model.session(id: options.sessionId) else { return }
+                Task { await watch(session) }
+            },
+            onClose: { sessionId in
+                guard let session = model.session(id: sessionId) else { return }
+                Task { await close(session) }
+            }
+        )
+    }
+
+    private func show(_ session: HerdrSession) async {
+        do {
+            model.upsert(try await model.connection.focusHerdrSession(computer: session.computer, paneId: session.paneId))
+            doneText = String(localized: "Shown on \(session.computer)")
+            await model.load()
+        } catch {
+            problemText = app.describe(error)
+        }
+    }
+
+    private func watch(_ session: HerdrSession) async {
+        do {
+            model.upsert(try await model.connection.watchHerdrSession(computer: session.computer, paneId: session.paneId))
+            doneText = String(localized: "Your agent will tell you when \(session.tabTitle) finishes")
+        } catch {
+            problemText = app.describe(error)
+        }
+    }
+
+    private func close(_ session: HerdrSession) async {
+        do {
+            _ = try await model.connection.closeHerdrSession(computer: session.computer, paneId: session.paneId)
+            doneText = String(localized: "Closed \(session.tabTitle)")
+            isClosed = true
+            model.remove(id: session.id)
+            dismiss()
+        } catch {
+            problemText = app.describe(error)
+        }
+    }
+
+    private func openTab(beside session: HerdrSession, codingAgentKind: String) async {
+        isOpeningTab = true
+        defer { isOpeningTab = false }
+        do {
+            let opened = try await model.connection.openHerdrSession(
+                computer: session.computer, paneId: session.paneId, codingAgentKind: codingAgentKind)
+            model.upsert(opened)
+            selectedId = opened.id
+            await model.load()
+        } catch {
+            problemText = app.describe(error)
+        }
+    }
+}
+
+/// CodingSessionContentView reads the session without redrawing its parent's toolbar.
+private struct CodingSessionContentView: View {
+    let model: CodingModel
+    @Binding var selectedId: String
+    @Binding var isShowingToolCalls: Bool
+    @Binding var isOpeningTab: Bool
+    @Binding var isClosed: Bool
+    @Binding var doneText: String?
+    @Binding var problemText: String?
+    let onAnswered: () -> Void
+    let onToolbarSnapshot: (CodingSessionToolbarSnapshot?) -> Void
+    @Environment(AppModel.self) private var app
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var part: CodingPart = {
+        #if DEBUG
+            if DemoServer.isRequested {
+                switch DemoServer.screen {
+                case "coding-session-agents": return .agents
+                case "coding-session-files": return .files
+                case "coding-session-keys": return .screen
+                default: break
+                }
+            }
+        #endif
+        return .turns
+    }()
     @State private var history = CodingTurnHistory()
     @State private var activeHistoryKey: String?
     @State private var historyGeneration = UUID()
@@ -792,8 +1118,6 @@ struct CodingSessionView: View {
     @State private var idleControlCCount = 0
     @State private var sentCount = 0
     @State private var answeredCount = 0
-    @State private var isOpeningTab = false
-    @State private var isConfirmingClose = false
     @State private var isAtEnd = true
     /// Whether the person opened a tool call, so reads bring each one's
     /// input and result; until then they are left out, being most of a
@@ -801,34 +1125,12 @@ struct CodingSessionView: View {
     @State private var isToolDetailWanted = false
     /// The words of the turn opened to select part of them, from its menu.
     @State private var selectingText: String?
-    /// Whether the person closed this session here, and the view is leaving.
-    @State private var isClosed = false
-    /// The last failure said, so a read failing again every few seconds is
-    /// not said again each time.
+    /// Keeps a failed read from repeating the same message every few seconds.
     @State private var failureText: String?
     @State private var scrollPosition = ScrollPosition(edge: .bottom)
     @State private var filesScrollPosition = ScrollPosition(edge: .top)
 
     private static let turnPageCount = 50
-
-    init(model: CodingModel, initialId: String, doneText: Binding<String?>, problemText: Binding<String?>, onAnswered: @escaping () -> Void) {
-        self.onAnswered = onAnswered
-        self.model = model
-        self.initialId = initialId
-        _doneText = doneText
-        _problemText = problemText
-        _selectedId = State(initialValue: initialId)
-        #if DEBUG
-            // The Agents and Files views can be opened directly for screenshots.
-            if DemoServer.isRequested, DemoServer.screen == "coding-session-agents" {
-                _part = State(initialValue: .agents)
-            } else if DemoServer.isRequested, DemoServer.screen == "coding-session-files" {
-                _part = State(initialValue: .files)
-            } else if DemoServer.isRequested, DemoServer.screen == "coding-session-keys" {
-                _part = State(initialValue: .screen)
-            }
-        #endif
-    }
 
     private var connection: Connection { model.connection }
     private var session: HerdrSession? { model.session(id: selectedId) }
@@ -842,6 +1144,12 @@ struct CodingSessionView: View {
     /// whether or not the list has it. A pane's id has no slash; a
     /// computer's name might.
     private var selectedComputer: String { String(selectedId[..<(selectedId.lastIndex(of: "/") ?? selectedId.endIndex)]) }
+
+    private var toolbarSnapshot: CodingSessionToolbarSnapshot? {
+        guard let session else { return nil }
+        return CodingSessionToolbarSnapshot(
+            session: session, isShowingToolCalls: isShowingToolCalls, isOpeningTab: isOpeningTab)
+    }
 
     var body: some View {
         Group {
@@ -859,16 +1167,7 @@ struct CodingSessionView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .navigationTitle(session?.workspaceTitle ?? "")
-        .navigationSubtitle(session?.computer ?? "")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            if let session {
-                ToolbarItem(placement: .topBarTrailing) {
-                    actionsMenu(session)
-                }
-            }
-        }
+        .onChange(of: toolbarSnapshot, initial: true) { _, snapshot in onToolbarSnapshot(snapshot) }
         // Read while this is on screen and the app is in front: quickly
         // while the session works or asks, slowly while it is idle.
         .task(id: "\(historyKey)-\(isToolDetailWanted)-\(scenePhase == .active)") {
@@ -889,7 +1188,13 @@ struct CodingSessionView: View {
                 // The Agents part changes while the session works, and is
                 // read every few seconds whatever the session says.
                 let isBusy = part != .files && (session?.isWorking == true || session?.isAsking == true || part == .agents)
-                do { try await Task.sleep(for: .seconds(isBusy ? 3 : 15)) } catch { return }
+                #if DEBUG
+                    let isFastDemoRead = DemoServer.isRequested && ProcessInfo.processInfo.arguments.contains("-TeaNodeFastHerdrRead")
+                    let readDelay: Duration = isFastDemoRead ? .milliseconds(600) : .seconds(isBusy ? 3 : 15)
+                #else
+                    let readDelay: Duration = .seconds(isBusy ? 3 : 15)
+                #endif
+                do { try await Task.sleep(for: readDelay) } catch { return }
             }
         }
         .messagePresentations()
@@ -936,28 +1241,7 @@ struct CodingSessionView: View {
 
     /// The round glass button that chooses what the session shows.
     private var partMenu: some View {
-        Menu {
-            Picker("View", selection: $part) {
-                ForEach(CodingPart.allCases) { option in
-                    Label(option.title, systemImage: option.systemImage).tag(option)
-                }
-            }
-            .pickerStyle(.inline)
-        } label: {
-            // The circle stays 44 points, so the symbol stops growing at the
-            // largest sizes rather than spilling out of it.
-            Image(systemName: part.systemImage)
-                .font(.body.weight(.medium))
-                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                .frame(width: 44, height: 44)
-                .glassEffect(.regular.interactive(), in: .circle)
-                .contentShape(.circle)
-        }
-        .menuIndicator(.hidden)
-        .accessibilityLabel(Text("Choose what to show"))
-        .accessibilityValue(Text(verbatim: part.title))
-        .padding(.trailing)
-        .padding(.top, 4)
+        CodingPartMenuButton(part: part, onSelect: { part = $0 }).equatable()
     }
 
     private func transcript(_ session: HerdrSession) -> some View {
@@ -1215,61 +1499,10 @@ struct CodingSessionView: View {
         }
     }
 
-    private func actionsMenu(_ session: HerdrSession) -> some View {
-        Menu {
-            Menu {
-                Button { Task { await openTab(beside: session, codingAgentKind: "claude") } } label: { Text(verbatim: "Claude Code") }
-                Button { Task { await openTab(beside: session, codingAgentKind: "codex") } } label: { Text(verbatim: "Codex") }
-            } label: {
-                Label("New tab", systemImage: "plus")
-            }
-            // A computer program too old to say where the pane is cannot
-            // open beside it.
-            .disabled(isOpeningTab || session.workspaceId.isEmpty)
-            Button(isShowingToolCalls ? LocalizedStringKey("Hide tool calls") : "Show tool calls",
-                   systemImage: isShowingToolCalls ? "eye.slash" : "eye") {
-                isShowingToolCalls.toggle()
-            }
-            Button {
-                Task { await show(session) }
-            } label: {
-                Label("Show on computer", systemImage: "display")
-            }
-            if session.isWatched {
-                Button {} label: {
-                    Label("Telling you when it finishes", systemImage: "bell.fill")
-                }
-                .disabled(true)
-            } else {
-                Button {
-                    Task { await watch(session) }
-                } label: {
-                    Label("Tell me when it finishes", systemImage: "bell")
-                }
-            }
-            Button(role: .destructive) {
-                isConfirmingClose = true
-            } label: {
-                Label("Close tab", systemImage: "xmark.circle")
-            }
-            .tint(.red)
-            .disabled(session.isWorking)
-        } label: {
-            Label("Actions", systemImage: "ellipsis.circle")
-        }
-        // On the menu, not on its item, which goes when the menu closes.
-        .confirmationDialog("Close this coding session?", isPresented: $isConfirmingClose, titleVisibility: .visible) {
-            Button("Close tab", role: .destructive) {
-                Task { await close(session) }
-            }
-        } message: {
-            Text("This ends \(session.codingAgentName) in \(session.tabTitle) on \(session.computer) and closes its pane. What was said stays in its history.")
-        }
-    }
-
     private func composer(_ session: HerdrSession) -> some View {
         let sessionId = session.id
         return CodingComposer(
+            sessionId: sessionId,
             draft: Binding(get: { drafts[sessionId] ?? "" }, set: { drafts[sessionId] = $0 }),
             pendingFiles: Binding(get: { pendingFilesBySession[sessionId] ?? [] }, set: { pendingFilesBySession[sessionId] = $0 }),
             isSending: isSending, isDisabled: session.isAsking, isWorking: session.isWorking,
@@ -1472,54 +1705,6 @@ struct CodingSessionView: View {
         }
     }
 
-    private func show(_ session: HerdrSession) async {
-        do {
-            model.upsert(try await connection.focusHerdrSession(computer: session.computer, paneId: session.paneId))
-            doneText = String(localized: "Shown on \(session.computer)")
-            await model.load()
-        } catch {
-            problemText = app.describe(error)
-        }
-    }
-
-    private func watch(_ session: HerdrSession) async {
-        do {
-            model.upsert(try await connection.watchHerdrSession(computer: session.computer, paneId: session.paneId))
-            doneText = String(localized: "Your agent will tell you when \(session.tabTitle) finishes")
-        } catch {
-            problemText = app.describe(error)
-        }
-    }
-
-    private func close(_ session: HerdrSession) async {
-        do {
-            _ = try await connection.closeHerdrSession(computer: session.computer, paneId: session.paneId)
-            doneText = String(localized: "Closed \(session.tabTitle)")
-            // Back to the list, which holds the workspace's other tabs. The
-            // view stays on screen while it leaves, so it draws nothing
-            // rather than saying the session is gone.
-            isClosed = true
-            model.remove(id: session.id)
-            dismiss()
-        } catch {
-            problemText = app.describe(error)
-        }
-    }
-
-    /// Opens a new tab in this session's workspace, in its directory, and
-    /// shows it.
-    private func openTab(beside session: HerdrSession, codingAgentKind: String) async {
-        isOpeningTab = true
-        defer { isOpeningTab = false }
-        do {
-            let opened = try await connection.openHerdrSession(computer: session.computer, paneId: session.paneId, codingAgentKind: codingAgentKind)
-            model.upsert(opened)
-            selectedId = opened.id
-            await model.load()
-        } catch {
-            problemText = app.describe(error)
-        }
-    }
 }
 
 /// CodingToolTurnView is a tool call: one line, which opens, when the read
@@ -1888,6 +2073,45 @@ struct CodingAnswerCard: View {
     }
 }
 
+private struct CodingAttachmentMenuButton: View, Equatable {
+    let sessionId: String
+    let isDisabled: Bool
+    let canUseCamera: Bool
+    let hasPasteImages: Bool
+    let onPhotos: () -> Void
+    let onCamera: () -> Void
+    let onFiles: () -> Void
+    let onPaste: () -> Void
+
+    nonisolated static func == (left: CodingAttachmentMenuButton, right: CodingAttachmentMenuButton) -> Bool {
+        left.sessionId == right.sessionId && left.isDisabled == right.isDisabled
+            && left.canUseCamera == right.canUseCamera && left.hasPasteImages == right.hasPasteImages
+    }
+
+    var body: some View {
+        Menu {
+            Button(action: onPhotos) { Label("Photo library", systemImage: "photo.on.rectangle") }
+            if canUseCamera {
+                Button(action: onCamera) { Label("Camera", systemImage: "camera") }
+            }
+            Button(action: onFiles) { Label("Files", systemImage: "folder") }
+            if hasPasteImages {
+                Button(action: onPaste) { Label("Paste picture", systemImage: "doc.on.clipboard") }
+            }
+        } label: {
+            Image(systemName: "plus")
+                .font(.body.weight(.medium))
+                .foregroundStyle(.secondary)
+                .frame(width: 36, height: 36)
+                .background(Color(.tertiarySystemFill), in: .circle)
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(.rect)
+        }
+        .disabled(isDisabled)
+        .accessibilityLabel("Add files")
+    }
+}
+
 /// CodingComposer is where the person types into a session: one rounded field
 /// with the words on top, adding files at the bottom left and sending at the
 /// bottom right, as the conversation's is. It is off while the session asks,
@@ -1895,6 +2119,7 @@ struct CodingAnswerCard: View {
 /// beside sending dictates into the field, as in a conversation, when the
 /// server offers voice.
 struct CodingComposer: View {
+    let sessionId: String
     @Binding var draft: String
     @Binding var pendingFiles: [PendingFile]
     let isSending: Bool
@@ -1915,6 +2140,7 @@ struct CodingComposer: View {
     @State private var isPickingPhotos = false
     @State private var isTakingPicture = false
     @State private var isPickingFiles = false
+    @State private var hasPasteImages = UIPasteboard.general.hasImages
     @State private var loadingPictureCount = 0
     @FocusState private var isFocused: Bool
 
@@ -1974,48 +2200,22 @@ struct CodingComposer: View {
                         .padding(.horizontal, 16)
                 }
                 HStack(spacing: 4) {
-                    Menu {
-                        Button {
-                            isPickingPhotos = true
-                        } label: {
-                            Label("Photo library", systemImage: "photo.on.rectangle")
-                        }
-                        if UIImagePickerController.isSourceTypeAvailable(.camera) {
-                            Button {
-                                isTakingPicture = true
-                            } label: {
-                                Label("Camera", systemImage: "camera")
-                            }
-                        }
-                        Button {
-                            isPickingFiles = true
-                        } label: {
-                            Label("Files", systemImage: "folder")
-                        }
-                        // A picture copied elsewhere, a screenshot say,
-                        // attached as the dashboard attaches a pasted one.
-                        if UIPasteboard.general.hasImages {
-                            Button {
-                                for image in UIPasteboard.general.images ?? [] {
-                                    if let file = PendingFile(picture: image, index: pendingFiles.count) {
-                                        pendingFiles.append(file)
-                                    }
+                    CodingAttachmentMenuButton(
+                        sessionId: sessionId,
+                        isDisabled: isDisabled,
+                        canUseCamera: UIImagePickerController.isSourceTypeAvailable(.camera),
+                        hasPasteImages: hasPasteImages,
+                        onPhotos: { isPickingPhotos = true },
+                        onCamera: { isTakingPicture = true },
+                        onFiles: { isPickingFiles = true },
+                        onPaste: {
+                            for image in UIPasteboard.general.images ?? [] {
+                                if let file = PendingFile(picture: image, index: pendingFiles.count) {
+                                    pendingFiles.append(file)
                                 }
-                            } label: {
-                                Label("Paste picture", systemImage: "doc.on.clipboard")
                             }
-                        }
-                    } label: {
-                        Image(systemName: "plus")
-                            .font(.body.weight(.medium))
-                            .foregroundStyle(.secondary)
-                            .frame(width: 36, height: 36)
-                            .background(Color(.tertiarySystemFill), in: .circle)
-                            .frame(minWidth: 44, minHeight: 44)
-                            .contentShape(.rect)
-                    }
-                    .disabled(isDisabled)
-                    .accessibilityLabel("Add files")
+                        })
+                    .equatable()
                     Spacer()
                     if let dictationSampleRate, !isDisabled {
                         DictationButton(dictation: dictation) {
@@ -2082,6 +2282,10 @@ struct CodingComposer: View {
         .onChange(of: isDisabled) { dictation.stop() }
         .onChange(of: scenePhase) { _, phase in
             if phase != .active { dictation.stop() }
+            else { hasPasteImages = UIPasteboard.general.hasImages }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIPasteboard.changedNotification)) { _ in
+            hasPasteImages = UIPasteboard.general.hasImages
         }
         .onDisappear { dictation.stop() }
         .onChange(of: dictation.problemText) { _, text in

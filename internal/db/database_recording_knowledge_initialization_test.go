@@ -93,6 +93,33 @@ func TestRecordingKnowledgeInitializationRecoversOnceWithModelsDisabled(test *te
 	}
 }
 
+func TestASecondUnchangedRecordingPassKeepsItsDocument(test *testing.T) {
+	test.Parallel()
+	fixture := newTranscriptFixture(test)
+	completeLegacyRecording(test, fixture)
+	var sourceId string
+	dbtest.RunTransactionOn(test, fixture.database, func(transaction db.Transaction) {
+		if err := transaction.SyncRecordingKnowledge(fixture.userId, fixture.media.RecordingID); err != nil {
+			test.Fatal(err)
+		}
+		source, err := transaction.GetAgentSourceByName(fixture.agentId, "recording:"+fixture.media.RecordingID)
+		if err != nil || source == nil {
+			test.Fatal("recording source was not made", err)
+		}
+		sourceId = source.ID
+	})
+	dbtest.Exec(test, fixture.database, "UPDATE agent_document SET seen_at = now() - interval '7 days' WHERE source_id = '"+sourceId+"'")
+	dbtest.RunTransactionOn(test, fixture.database, func(transaction db.Transaction) {
+		if err := transaction.SyncRecordingKnowledge(fixture.userId, fixture.media.RecordingID); err != nil {
+			test.Fatal(err)
+		}
+		documents, _, err := transaction.CountAgentSourceDocuments(sourceId)
+		if err != nil || documents != 1 {
+			test.Fatalf("unchanged recording pass left %d documents: %v", documents, err)
+		}
+	})
+}
+
 func TestRecordingKnowledgeInitializationPreservesStoppedAndPausedSources(test *testing.T) {
 	test.Parallel()
 	for _, sourceCondition := range []string{"paused", "deleted", "renamed", "disabled-owner", "no-permission"} {
