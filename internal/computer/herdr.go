@@ -346,6 +346,9 @@ type Herdr struct {
 	// checkedSessions say, by pane, whether the Codex session herdr reports
 	// for it is the pane's own, held with refreshes.
 	checkedSessions map[string]*herdrCheckedSession
+	// claudeProcesses are the Claude Code processes found in the panes, by
+	// pane, held with refreshes.
+	claudeProcesses map[string]*claudePaneProcess
 	watches         map[string][]*herdrWatch
 	// interruptedAt is when TeaNode last interrupted each pane.
 	interruptedAt map[string]time.Time
@@ -449,7 +452,7 @@ func NewHerdr(home string) *Herdr {
 	return &Herdr{client: newHerdrClient(home), home: home, sessions: map[string]*HerdrSession{},
 		appearances: loadAppearances(home), watches: loadWatches(home), interruptedAt: map[string]time.Time{}, answers: map[string]string{},
 		answering: map[string]*sync.Mutex{}, unsent: map[string]unsentWords{}, screens: map[string]*herdrKeptScreen{},
-		foundSessions: map[string]*herdrFoundSession{}, checkedSessions: map[string]*herdrCheckedSession{}, sentPrompts: map[string][]*herdrSentPrompt{}, team: newTeamReader()}
+		foundSessions: map[string]*herdrFoundSession{}, checkedSessions: map[string]*herdrCheckedSession{}, claudeProcesses: map[string]*claudePaneProcess{}, sentPrompts: map[string][]*herdrSentPrompt{}, team: newTeamReader()}
 }
 
 // Start looks at every pane from now until Close.
@@ -581,6 +584,7 @@ func (self *Herdr) refresh(ctx context.Context) ([]*HerdrSession, error) {
 		return nil, err
 	}
 	self.findCodexSessions(ctx, agents)
+	self.findClaudeSessions(ctx, agents)
 	reports := readHookReports(self.home)
 	names, placements := self.paneNames(ctx, agents)
 	observed := make([]*HerdrSession, 0, len(agents))
@@ -1850,6 +1854,7 @@ func (self *Herdr) checkInterrupt(ctx context.Context, session *HerdrSession, ex
 		return err
 	}
 	self.findCodexSessions(ctx, agents)
+	self.findClaudeSessions(ctx, agents)
 	for _, agent := range agents {
 		if agent.PaneID == session.PaneID {
 			delete(self.screens, agent.PaneID)
