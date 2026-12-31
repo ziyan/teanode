@@ -22,6 +22,7 @@ import { HandOffIcon, MoreIcon } from './icons'
 import { Markdown } from './markdown'
 import { MenuButton } from './menuButton'
 import { RelativeTime } from './relativeTime'
+import { useQuestionDraft } from './codingQuestionDrafts'
 import { useToast } from './toast'
 import { useVisiblePolling } from './visiblePolling'
 
@@ -588,18 +589,16 @@ export function TeamQuestionRow({
 }) {
   const { t } = useTranslation()
   const toast = useToast()
-  const [isBusy, setBusy] = useState(false)
-  const [isReplying, setReplying] = useState(false)
-  const [replyText, setReplyText] = useState('')
   const { question, questionLabel } = teamQuestion
+  const { draft: { isBusy, isReplying, text: replyText }, update, clear } = useQuestionDraft(question.id)
   const options =
     question.answerOptions.length > 0
       ? question.answerOptions
       : question.suggestedAnswer
         ? [question.suggestedAnswer]
         : []
-  const run = async (operation: () => Promise<{ deliveryText: string }>) => {
-    setBusy(true)
+  const run = async (operation: () => Promise<{ deliveryText: string }>, isPostponing = false) => {
+    update({ isBusy: true })
     let isDealtWith = false
     try {
       const result = await operation()
@@ -608,7 +607,8 @@ export function TeamQuestionRow({
     } catch (caught) {
       toast.failure(caught, t('coding.answerFailed'))
     }
-    setBusy(false)
+    if (isDealtWith && !isPostponing) clear()
+    else update({ isBusy: false })
     onDone(isDealtWith)
   }
   const answer = (answerText: string) =>
@@ -652,13 +652,13 @@ export function TeamQuestionRow({
             {option}
           </button>
         ))}
-        <button type="button" aria-expanded={isReplying} onClick={() => setReplying(!isReplying)}>
+        <button type="button" disabled={isBusy} aria-expanded={isReplying} onClick={() => update({ isReplying: !isReplying })}>
           {t('coding.reply')}
         </button>
         <button
           type="button"
           disabled={isBusy}
-          onClick={() => void run(() => runOnTeam('PostponeCodingQuestion', { question: question.id }))}
+          onClick={() => void run(() => runOnTeam('PostponeCodingQuestion', { question: question.id }), true)}
         >
           {t('coding.later')}
         </button>
@@ -672,12 +672,13 @@ export function TeamQuestionRow({
           }}
         >
           <textarea
+            disabled={isBusy}
             rows={2}
             autoFocus
             value={replyText}
             aria-label={t('coding.reply')}
             placeholder={t('herdr.typeAnswer')}
-            onChange={(event) => setReplyText(event.target.value)}
+            onChange={(event) => update({ text: event.target.value })}
           />
           <button type="submit" className="primary" disabled={isBusy || !replyText.trim()}>
             {t('herdr.sendAnswer')}

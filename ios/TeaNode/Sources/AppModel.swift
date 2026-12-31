@@ -23,6 +23,15 @@ final class AppModel {
     /// The one model: the screens, the notifications and Siri reach it.
     static let shared = AppModel()
 
+    @ObservationIgnored private var codingDrafts: [String: CodingQuestionDrafts] = [:]
+
+    func questionDrafts(for accountKey: String) -> CodingQuestionDrafts {
+        if let drafts = codingDrafts[accountKey] { return drafts }
+        let drafts = CodingQuestionDrafts()
+        codingDrafts[accountKey] = drafts
+        return drafts
+    }
+
     private(set) var account: Account?
     /// Every server the app is signed in to, the one in use among them.
     private(set) var accounts: [Account] = []
@@ -1319,6 +1328,7 @@ final class AppModel {
         let gone = account?.server.host ?? ""
         if let account {
             try? PayloadKey.keyring.forget(for: account.accountKey)
+            codingDrafts[account.accountKey] = nil
             ConversationDraft.forget(accountKey: account.accountKey)
             AIConsentAgreementStore.forget(accountKey: account.accountKey)
             forgetProfile(accountKey: account.accountKey)
@@ -1375,6 +1385,7 @@ final class AppModel {
         otherConnections[other.accountKey] = nil
         forgetProfile(accountKey: other.accountKey)
         try? PayloadKey.keyring.forget(for: other.accountKey)
+        codingDrafts[other.accountKey] = nil
         ConversationDraft.forget(accountKey: other.accountKey)
         AIConsentAgreementStore.forget(accountKey: other.accountKey)
         LocationRecorder.shared.accountWasRemoved(accountKey: other.accountKey)

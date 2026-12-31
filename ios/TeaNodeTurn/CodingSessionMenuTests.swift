@@ -193,6 +193,91 @@ final class CodingSessionMenuTests: XCTestCase {
     }
 
     @MainActor
+    func testPostponedQuestionKeepsOnlyItsOwnDraft() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US",
+                               "-TeaNodeDemo", "-TeaNodeTab", "coding", "-TeaNodeScreen", "coding-draft"]
+        app.launch()
+        let field = app.textFields.firstMatch
+        XCTAssertTrue(app.navigationBars["2 to answer"].waitForExistence(timeout: Self.firstScreenTimeout))
+        scroll(to: field, in: app)
+        field.tap()
+        field.typeText("Repair the gate")
+        // Start above the keyboard and outside the field at the largest text size.
+        func tapBelowField(_ button: XCUIElement) {
+            for _ in 0..<5 {
+                if button.exists && button.isHittable { break }
+                app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.5))
+                    .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.16)))
+            }
+            button.tap()
+        }
+        tapBelowField(app.buttons["Ask me later"])
+        XCTAssertTrue(app.navigationBars["1 to answer"].waitForExistence(timeout: 10))
+        scroll(to: field, in: app)
+        XCTAssertEqual(field.value as? String, field.placeholderValue)
+        field.tap()
+        field.typeText("Paint it blue")
+        tapBelowField(app.buttons["Send answer"])
+        XCTAssertTrue(app.staticTexts["Keep the old gate, or order a new one?"].waitForExistence(timeout: 10))
+        scroll(to: field, in: app)
+        XCTAssertEqual(field.value as? String, "Repair the gate")
+    }
+
+    @MainActor
+    func testProjectReplyKeepsItsCursorAcrossTeamReads() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US",
+                               "-TeaNodeDemo", "-TeaNodeTab", "coding", "-TeaNodeScreen", "coding-reply-refresh"]
+        app.launch()
+        XCTAssertTrue(app.navigationBars["Coding"].waitForExistence(timeout: Self.firstScreenTimeout))
+        let reply = app.buttons["Reply"].firstMatch
+        scroll(to: reply, in: app)
+        reply.tap()
+        let field = app.textFields.firstMatch
+        scroll(to: field, in: app)
+        field.tap()
+        field.typeText("gates")
+        field.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)).withOffset(CGVector(dx: 2, dy: 0)).tap()
+        let checked = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Checked at ")).firstMatch
+        let previous = checked.label
+        XCTAssertTrue(previous.hasPrefix("Checked at "))
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@ AND label != %@", "Checked at ", previous))
+            .firstMatch.waitForExistence(timeout: 15))
+        XCTAssertEqual(field.value as? String, "gates")
+        field.typeText("2 ")
+        XCTAssertEqual(field.value as? String, "2 gates")
+    }
+
+    @MainActor
+    func testFeedDraftFollowsTheQuestionIntoCoding() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US",
+                               "-TeaNodeDemo", "-TeaNodeTab", "feed", "-TeaNodeScreen", "feed-project-status"]
+        app.launch()
+        let openProject = app.buttons["Open project"].firstMatch
+        XCTAssertTrue(openProject.waitForExistence(timeout: Self.firstScreenTimeout))
+        let reply = app.buttons["Reply"].firstMatch
+        scroll(to: reply, in: app)
+        reply.tap()
+        let field = app.textFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        field.typeText("Repair the gate")
+        openProject.tap()
+        XCTAssertTrue(app.navigationBars["Garden"].waitForExistence(timeout: 10))
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Keep the old gate")).firstMatch
+        scroll(to: row, in: app)
+        row.tap()
+        XCTAssertTrue(app.staticTexts["Keep the old gate, or order a new one?"].waitForExistence(timeout: 10))
+        scroll(to: field, in: app)
+        XCTAssertEqual(field.value as? String, "Repair the gate")
+    }
+
+    @MainActor
     func testProjectPageWaitsForFirstReadAndUsesKeptRead() {
         let app = XCUIApplication()
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US",
@@ -345,6 +430,12 @@ final class CodingSessionMenuTests: XCTestCase {
             // The question alone can appear before there are any turns above it.
             XCTAssertTrue(app.staticTexts["Add it to the header too."].waitForExistence(timeout: 15))
             XCTAssertTrue(lastChoice.wait(for: \.isHittable, toEqual: true, timeout: 3), "Visit \(visit)")
+            if visit == 1 {
+                let details = app.buttons["Details"].firstMatch
+                scroll(to: details, in: app)
+                details.tap()
+            }
+            XCTAssertTrue(app.buttons["Hide details"].waitForExistence(timeout: 5))
             app.navigationBars.buttons["BackButton"].firstMatch.tap()
             XCTAssertTrue(session.waitForExistence(timeout: 10))
         }

@@ -16,6 +16,7 @@ import com.teanode.app.session.LocalConnection
 import com.teanode.app.ui.components.LocalSnackbar
 import com.teanode.kit.Connection
 import com.teanode.kit.coding.CodingTeam
+import com.teanode.kit.coding.CodingQuestion
 import com.teanode.kit.coding.CodingProjectRead
 import com.teanode.kit.coding.codingTeam
 import com.teanode.kit.coding.codingProject
@@ -27,6 +28,31 @@ import java.util.WeakHashMap
 
 private const val PROJECT_READ_FRESH_MS = 60_000L
 private const val PROJECT_VISIT_KEEP_MS = 10 * 60_000L
+
+internal class CodingReplyDraft {
+    var text by mutableStateOf("")
+    var isReplying by mutableStateOf(false)
+    var chosen by mutableStateOf(emptySet<Int>())
+    var isShowingDetails by mutableStateOf(false)
+    var isBusy by mutableStateOf(false)
+        private set
+
+    suspend fun send(isPostponing: Boolean = false, operation: suspend () -> String): String {
+        isBusy = true
+        try {
+            val deliveryText = operation()
+            if (!isPostponing) {
+                text = ""
+                chosen = emptySet()
+                isShowingDetails = false
+                isReplying = false
+            }
+            return deliveryText
+        } finally {
+            isBusy = false
+        }
+    }
+}
 
 /** The team of coding sessions, shared by the screens that show and change it. One lives for each connection. */
 class CodingTeamModel(connection: Connection, private val clock: () -> Long = System::currentTimeMillis) {
@@ -40,6 +66,17 @@ class CodingTeamModel(connection: Connection, private val clock: () -> Long = Sy
 
     /** Projects deleted from the phone, so the screen under the settings leaves too. */
     val deletedProjectIds = mutableSetOf<String>()
+
+    private val projectDrafts = mutableMapOf<String, CodingReplyDraft>()
+    private data class SessionQuestion(val computer: String, val paneId: String, val fingerprint: String)
+    private val sessionDrafts = mutableMapOf<SessionQuestion, CodingReplyDraft>()
+
+    internal fun draft(questionId: String, initial: () -> CodingReplyDraft = ::CodingReplyDraft) =
+        projectDrafts.getOrPut(questionId, initial)
+
+    internal fun draft(question: CodingQuestion) = sessionDrafts.getOrPut(
+        SessionQuestion(question.computer, question.paneId, question.questionFingerprint),
+    ) { CodingReplyDraft() }
 
     private val projectReads = mutableStateMapOf<String, CodingProjectRead>()
     private val projectReadAtMS = mutableMapOf<String, Long>()

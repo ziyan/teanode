@@ -441,11 +441,9 @@ struct FeedProjectLayout: View {
     let item: AgentFeedItem
     @Environment(AppModel.self) private var app
     @Environment(\.openURL) private var openURL
-    @State private var isQuestionDone = false
+    @State private var doneQuestionId: String?
     @State private var isBusy = false
-    @State private var isWritingAnswer = false
     @State private var isAskingLead = false
-    @State private var answerText = ""
     @State private var leadText = ""
     @State private var problemText: String?
 
@@ -513,8 +511,9 @@ struct FeedProjectLayout: View {
             if let activity = content.activity {
                 CodingProjectActivityView(activity: activity, feedPostedAt: item.postedAt)
             }
-            if let question = content.question, !isQuestionDone {
-                questionView(question)
+            if let question = content.question, question.questionId != doneQuestionId, let connection = app.connection {
+                questionView(question, draft: app.questionDrafts(for: connection.accountKey)[.project(question.questionId)])
+                    .id(question.questionId)
             }
             if let next = content.nextText, !next.isEmpty {
                 Text("Next: \(next)").font(.subheadline).foregroundStyle(.secondary)
@@ -534,50 +533,50 @@ struct FeedProjectLayout: View {
         .toast(done: .constant(nil), problem: $problemText)
     }
 
-    private func questionView(_ question: CodingFeedQuestion) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
+    private func questionView(_ question: CodingFeedQuestion, draft: CodingQuestionReplyDraft) -> some View {
+        @Bindable var draft = draft
+        return VStack(alignment: .leading, spacing: 8) {
             Text(verbatim: question.questionText).font(.headline)
             if let detail = question.questionDetail, !detail.isEmpty { Text(verbatim: detail).font(.subheadline) }
             ViewThatFits(in: .horizontal) {
-                HStack { questionActions(question) }
-                VStack(alignment: .leading) { questionActions(question) }
+                HStack { questionActions(question, draft: draft) }
+                VStack(alignment: .leading) { questionActions(question, draft: draft) }
             }
-            if isWritingAnswer {
-                TextField("Type an answer", text: $answerText, axis: .vertical).lineLimit(1...4)
-                Button("Send answer") { Task { await answer(question, text: answerText) } }
-                    .disabled(answerText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isBusy)
-                    .buttonStyle(.borderless)
+            if draft.isWriting {
+                TextField("Type an answer", text: $draft.text, axis: .vertical).lineLimit(1...4)
+                Button("Send answer") {
+                    let text = draft.text
+                    Task { await answer(question, draft: draft, text: text) }
+                }
+                .disabled(draft.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                .buttonStyle(.borderless)
             }
         }
+        .disabled(draft.isBusy)
         .padding(12)
         .background(Color.orange.opacity(0.12), in: .rect(cornerRadius: 12))
     }
 
-    @ViewBuilder private func questionActions(_ question: CodingFeedQuestion) -> some View {
+    @ViewBuilder private func questionActions(_ question: CodingFeedQuestion, draft: CodingQuestionReplyDraft) -> some View {
         ForEach(question.answers, id: \.self) { option in
-            Button { Task { await answer(question, text: option) } } label: { Text(verbatim: option) }.buttonStyle(.bordered)
+            Button { Task { await answer(question, draft: draft, text: option) } } label: { Text(verbatim: option) }.buttonStyle(.bordered)
         }
-        Button("Later") { Task { await postpone(question) } }.buttonStyle(.bordered)
-        Button("Reply") { isWritingAnswer.toggle() }.buttonStyle(.bordered)
+        Button("Later") { Task { await answer(question, draft: draft, text: nil) } }.buttonStyle(.bordered)
+        Button("Reply") { draft.isWriting.toggle() }.buttonStyle(.bordered)
     }
 
-    private func answer(_ question: CodingFeedQuestion, text: String) async {
-        guard let connection = app.connection, !isBusy else { return }
-        isBusy = true
-        defer { isBusy = false }
+    private func answer(_ question: CodingFeedQuestion, draft: CodingQuestionReplyDraft, text: String?) async {
+        guard let connection = app.connection, !draft.isBusy else { return }
+        draft.isBusy = true
+        defer { draft.isBusy = false }
         do {
-            _ = try await connection.answerCodingProjectQuestion(id: question.questionId, answerText: text)
-            isQuestionDone = true
-        } catch { problemText = app.describe(error) }
-    }
-
-    private func postpone(_ question: CodingFeedQuestion) async {
-        guard let connection = app.connection, !isBusy else { return }
-        isBusy = true
-        defer { isBusy = false }
-        do {
-            try await connection.postponeCodingQuestion(id: question.questionId)
-            isQuestionDone = true
+            if let text {
+                _ = try await connection.answerCodingProjectQuestion(id: question.questionId, answerText: text)
+                draft.answered()
+            } else {
+                try await connection.postponeCodingQuestion(id: question.questionId)
+            }
+            doneQuestionId = question.questionId
         } catch { problemText = app.describe(error) }
     }
 
