@@ -10,6 +10,19 @@ import (
 	"time"
 )
 
+func TestKnowledgeWordFrequencyUsesItsRarestLexeme(test *testing.T) {
+	words := knowledgeWordsFromLexemes([]searchLexeme{
+		{Word: "orchard’s", Term: "'orchard' & 's'", Frequency: 0.08, IsCommon: true, Position: 1},
+		{Word: "orchard’s", Term: "'orchard' & 's'", Frequency: 0.16, IsCommon: true, Position: 1},
+		{Word: "build-branch", Term: "'build-branch' & 'build' & 'branch'", Frequency: 0.008, Position: 2},
+		{Word: "build-branch", Term: "'build-branch' & 'build' & 'branch'", Frequency: 0.12, IsCommon: true, Position: 2},
+	})
+	if len(words) != 2 || words[0].Frequency != 0.08 || !words[0].IsCommon ||
+		words[1].Frequency != 0.008 || words[1].IsCommon {
+		test.Fatalf("composite words have the wrong frequency or probe rule: %+v", words)
+	}
+}
+
 func TestGroupedKnowledgeSearchMatchesTheNumberOfWordsPresent(test *testing.T) {
 	host := os.Getenv("TEANODE_TEST_DATABASE_HOST")
 	if host == "" {

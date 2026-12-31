@@ -16,13 +16,46 @@ import (
 
 const knowledgeSearchCandidateLimit = 2000
 const knowledgeSearchCandidatesWanted = 200
+const searchCommonWordShare = 0.03
 
 type knowledgeSearchWord struct {
+	Word      string
+	Term      string
+	Frequency float64
+	IsCommon  bool
+	Position  int
+}
+
+type searchLexeme struct {
 	Word      string  `gorm:"column:word"`
 	Term      string  `gorm:"column:term"`
+	Lexeme    string  `gorm:"column:lexeme"`
 	Frequency float64 `gorm:"column:frequency"`
 	IsCommon  bool    `gorm:"column:is_common"`
 	Position  int     `gorm:"column:position"`
+}
+
+// searchWordLexemes reads the frequencies of the words PostgreSQL actually indexed.
+func (self *transaction) searchWordLexemes(tableName, query string) ([]searchLexeme, error) {
+	var lexemes []searchLexeme
+	err := self.tx.Raw(`
+		WITH frequency AS (
+			SELECT lower(element.word) AS word, element.share
+			FROM pg_stats AS stats
+			CROSS JOIN LATERAL unnest(stats.most_common_elems::text::text[],
+				stats.most_common_elem_freqs::text::real[]) AS element(word, share)
+			WHERE stats.schemaname = current_schema() AND stats.tablename = ? AND stats.attname = 'search'
+		), floor AS (SELECT coalesce(min(share), 0.008) AS share FROM frequency),
+		input AS (SELECT word, position FROM unnest(?::text[]) WITH ORDINALITY AS input(word, position))
+		SELECT input.word, plainto_tsquery('simple', input.word)::text AS term,
+			quote_literal(lexeme.word) AS lexeme,
+			coalesce(frequency.share, floor.share) AS frequency,
+			frequency.word IS NOT NULL AS is_common, input.position
+		FROM input CROSS JOIN LATERAL unnest(tsvector_to_array(to_tsvector('simple', input.word)))
+			AS lexeme(word)
+		CROSS JOIN floor LEFT JOIN frequency ON frequency.word = lower(lexeme.word)
+		ORDER BY input.position, lexeme.word`, tableName, pq.Array(strings.Fields(query))).Scan(&lexemes).Error
+	return lexemes, err
 }
 
 type knowledgeSearchScope struct {
@@ -96,29 +129,33 @@ func (self *knowledgeSearchBudget) ginProbe(query *gorm.DB, result any) error {
 	if err := self.before(); err != nil {
 		return err
 	}
+	return self.transaction.ginProbe(query, result)
+}
+
+func (self *transaction) ginProbe(query *gorm.DB, result any) error {
 	var oldSequential, oldIndex, oldParallel string
-	if err := self.transaction.tx.Raw(`SELECT current_setting('enable_seqscan')`).Scan(&oldSequential).Error; err != nil {
+	if err := self.tx.Raw(`SELECT current_setting('enable_seqscan')`).Scan(&oldSequential).Error; err != nil {
 		return err
 	}
-	if err := self.transaction.tx.Raw(`SELECT current_setting('enable_indexscan')`).Scan(&oldIndex).Error; err != nil {
+	if err := self.tx.Raw(`SELECT current_setting('enable_indexscan')`).Scan(&oldIndex).Error; err != nil {
 		return err
 	}
-	if err := self.transaction.tx.Raw(`SELECT current_setting('max_parallel_workers_per_gather')`).Scan(&oldParallel).Error; err != nil {
+	if err := self.tx.Raw(`SELECT current_setting('max_parallel_workers_per_gather')`).Scan(&oldParallel).Error; err != nil {
 		return err
 	}
-	if err := self.transaction.tx.Exec(`SAVEPOINT teanode_knowledge_probe`).Error; err != nil {
+	if err := self.tx.Exec(`SAVEPOINT teanode_search_probe`).Error; err != nil {
 		return err
 	}
 	rollback := func(err error) error {
-		_ = self.transaction.tx.Exec(`ROLLBACK TO SAVEPOINT teanode_knowledge_probe`).Error
-		_ = self.transaction.tx.Exec(`RELEASE SAVEPOINT teanode_knowledge_probe`).Error
+		_ = self.tx.Exec(`ROLLBACK TO SAVEPOINT teanode_search_probe`).Error
+		_ = self.tx.Exec(`RELEASE SAVEPOINT teanode_search_probe`).Error
 		return err
 	}
 	for _, setting := range []struct{ name, value string }{
 		{"enable_seqscan", "off"}, {"enable_indexscan", "off"}, {"max_parallel_workers_per_gather", "0"},
 	} {
 		var changed string
-		if err := self.transaction.tx.Raw(`SELECT set_config(?, ?, true)`, setting.name, setting.value).Scan(&changed).Error; err != nil {
+		if err := self.tx.Raw(`SELECT set_config(?, ?, true)`, setting.name, setting.value).Scan(&changed).Error; err != nil {
 			return rollback(err)
 		}
 	}
@@ -130,11 +167,11 @@ func (self *knowledgeSearchBudget) ginProbe(query *gorm.DB, result any) error {
 		{"enable_seqscan", oldSequential}, {"enable_indexscan", oldIndex}, {"max_parallel_workers_per_gather", oldParallel},
 	} {
 		var changed string
-		if err := self.transaction.tx.Raw(`SELECT set_config(?, ?, true)`, setting.name, setting.value).Scan(&changed).Error; err != nil {
+		if err := self.tx.Raw(`SELECT set_config(?, ?, true)`, setting.name, setting.value).Scan(&changed).Error; err != nil {
 			return rollback(err)
 		}
 	}
-	return self.transaction.tx.Exec(`RELEASE SAVEPOINT teanode_knowledge_probe`).Error
+	return self.tx.Exec(`RELEASE SAVEPOINT teanode_search_probe`).Error
 }
 
 // SearchAgentChunks ranks the exact all-words matches first, then a bounded
@@ -161,7 +198,7 @@ func (self *transaction) SearchAgentChunks(agentId string, sourceIds []string, d
 	if len(words) == 0 {
 		return nil, false, nil
 	}
-	allWordIds, err := self.knowledgeSearchCandidateIds(budget, scope, knowledgeSearchAllWords(words), nil)
+	allWordIds, err := self.knowledgeSearchCandidateIds(budget, scope, knowledgeSearchAllWords(words), nil, knowledgeSearchCandidateLimit+1)
 	if err != nil {
 		return nil, false, err
 	}
@@ -175,14 +212,14 @@ func (self *transaction) SearchAgentChunks(agentId string, sourceIds []string, d
 	})
 	selected = selected[:knowledgeSearchPickedCount(len(selected))]
 	seen, isPartial, err := knowledgeSearchCollectCandidates(selected, allWordIds, func(candidate string) ([]string, error) {
-		return self.knowledgeSearchCandidateIds(budget, scope, candidate, nil)
+		return self.knowledgeSearchCandidateIds(budget, scope, candidate, nil, knowledgeSearchCandidateLimit+1)
 	})
 	if err != nil {
 		return nil, false, err
 	}
 	var broadIds []string
 	if len(seen) < knowledgeSearchCandidatesWanted && len(selected) < len(words) {
-		broadIds, err = self.knowledgeSearchCandidateIds(budget, scope, knowledgeSearchAnyWords(words), knowledgeSearchIds(seen))
+		broadIds, err = self.knowledgeSearchCandidateIds(budget, scope, knowledgeSearchAnyWords(words), knowledgeSearchIds(seen), knowledgeSearchCandidateLimit+1)
 		if err != nil {
 			return nil, false, err
 		}
@@ -258,27 +295,14 @@ func knowledgeSearchPickedCount(wordCount int) int {
 }
 
 func (self *transaction) knowledgeSearchWords(budget *knowledgeSearchBudget, agentId, query string) ([]knowledgeSearchWord, error) {
-	var words []knowledgeSearchWord
 	if err := budget.before(); err != nil {
 		return nil, err
 	}
-	err := self.tx.Raw(`
-		WITH frequency AS (
-			SELECT lower(element.word) AS word, element.share
-			FROM pg_stats AS stats
-			CROSS JOIN LATERAL unnest(stats.most_common_elems::text::text[],
-				stats.most_common_elem_freqs::text::real[]) AS element(word, share)
-			WHERE stats.schemaname = current_schema() AND stats.tablename = 'agent_chunk' AND stats.attname = 'search'
-		), floor AS (SELECT coalesce(min(share), 0.008) AS share FROM frequency),
-		input AS (SELECT word, position FROM unnest(?::text[]) WITH ORDINALITY AS input(word, position))
-		SELECT input.word, plainto_tsquery('simple', input.word)::text AS term,
-			coalesce(frequency.share, floor.share) AS frequency,
-			frequency.word IS NOT NULL AS is_common, input.position
-		FROM input CROSS JOIN floor LEFT JOIN frequency ON frequency.word = lower(input.word)
-		ORDER BY input.position`, pq.Array(strings.Fields(query))).Scan(&words).Error
+	lexemes, err := self.searchWordLexemes("agent_chunk", query)
 	if err != nil {
 		return nil, err
 	}
+	words := knowledgeWordsFromLexemes(lexemes)
 	seen := map[string]bool{}
 	existing := make([]knowledgeSearchWord, 0, len(words))
 	for _, word := range words {
@@ -300,6 +324,23 @@ func (self *transaction) knowledgeSearchWords(budget *knowledgeSearchBudget, age
 		existing = append(existing, word)
 	}
 	return existing, nil
+}
+
+func knowledgeWordsFromLexemes(lexemes []searchLexeme) []knowledgeSearchWord {
+	words := make([]knowledgeSearchWord, 0, len(lexemes))
+	for _, lexeme := range lexemes {
+		if len(words) == 0 || words[len(words)-1].Position != lexeme.Position {
+			words = append(words, knowledgeSearchWord{
+				Word: lexeme.Word, Term: lexeme.Term, Frequency: lexeme.Frequency,
+				IsCommon: lexeme.IsCommon, Position: lexeme.Position,
+			})
+			continue
+		}
+		word := &words[len(words)-1]
+		word.Frequency = min(word.Frequency, lexeme.Frequency)
+		word.IsCommon = word.IsCommon && lexeme.IsCommon
+	}
+	return words
 }
 
 func knowledgeSearchAllWords(words []knowledgeSearchWord) string {
@@ -366,7 +407,7 @@ func knowledgeSearchHalf(words []knowledgeSearchWord, minimum int) string {
 	return strings.Join(combinations, " | ")
 }
 
-func (self *transaction) knowledgeSearchCandidateIds(budget *knowledgeSearchBudget, scope knowledgeSearchScope, candidate string, excluded []string) ([]string, error) {
+func (self *transaction) knowledgeSearchCandidateIds(budget *knowledgeSearchBudget, scope knowledgeSearchScope, candidate string, excluded []string, limit int) ([]string, error) {
 	var rows []struct {
 		ID string `gorm:"column:id"`
 	}
@@ -376,7 +417,7 @@ func (self *transaction) knowledgeSearchCandidateIds(budget *knowledgeSearchBudg
 		statement += ` AND "id" <> ALL(?)`
 		arguments = append(arguments, pq.Array(excluded))
 	}
-	query := self.tx.Raw(statement+` LIMIT ?`, append(arguments, knowledgeSearchCandidateLimit+1)...)
+	query := self.tx.Raw(statement+` LIMIT ?`, append(arguments, limit)...)
 	if err := budget.ginProbe(query, &rows); err != nil {
 		return nil, err
 	}

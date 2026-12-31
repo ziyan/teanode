@@ -6,6 +6,42 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.264.7] - 2026-12-31
+
+### Changed
+
+- Find relevant passages during a turn when a question includes common words. (#1072)
+
+## [0.264.6] - 2026-12-31
+
+### Security
+
+- Slow and failed database queries are logged without the values they were given, also those that were still logged with them. (#1071)
+
+## [0.264.5] - 2026-12-31
+
+### Changed
+
+- The assistant can start answering sooner by searching memory while it decides how deeply to look. (#1070)
+
+## [0.264.4] - 2026-12-30
+
+### Changed
+
+- Find relevant memories faster in long questions by giving informative words priority. (#1067)
+
+## [0.264.3] - 2026-12-30
+
+### Changed
+
+- Answers spend less time looking up lessons in large memories. Upgrades remove duplicate vector indexes left by older versions. (#1069)
+
+## [0.264.2] - 2026-12-30
+
+### Fixed
+
+- A knowledge search that was given up no longer runs on in the database when its cancel was lost. (#1068)
+
 ## [0.264.1] - 2026-12-30
 
 ### Changed
