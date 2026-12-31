@@ -6,6 +6,12 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.264.8] - 2026-12-31
+
+### Fixed
+
+- On iPhone, after you answer or postpone a question from Waiting on you, one swipe back takes you to Coding. After the last question in the list you return there automatically. (#1055)
+
 ## [0.264.7] - 2026-12-31
 
 ### Changed
