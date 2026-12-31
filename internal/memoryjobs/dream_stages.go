@@ -593,7 +593,7 @@ func (self *Worker) dreamRevise(ctx context.Context, run *DreamRun, record *mode
 		if ctx.Err() != nil {
 			break
 		}
-		var dueNodeID string
+		var dueNodeId string
 		if err := run.Database().TransactionContext(ctx, func(tx db.Transaction) error {
 			tx.AsActor(models.ActorDream)
 			node, err := tx.GetAgentNodeByID(run.Agent.ID, fact.NodeID)
@@ -605,7 +605,7 @@ func (self *Worker) dreamRevise(ctx context.Context, run *DreamRun, record *mode
 			// pages whose facts have moved. Without this, a page that an
 			// old build filled with nine wordings of one sentence keeps
 			// all nine for ever, because nothing ever touches it again.
-			dueNodeID = node.ID
+			dueNodeId = node.ID
 			// A line an older build worded badly is reworded, not
 			// struck: "1 commits by 1 people, July 2026 to July 2026"
 			// is a true thing said badly, and the page it is on may
@@ -644,8 +644,8 @@ func (self *Worker) dreamRevise(ctx context.Context, run *DreamRun, record *mode
 			continue
 		}
 		seen = append(seen, fact.ID)
-		if dueNodeID != "" {
-			due[dueNodeID] = true
+		if dueNodeId != "" {
+			due[dueNodeId] = true
 		}
 	}
 	if err := run.Database().TransactionContext(ctx, func(tx db.Transaction) error {
