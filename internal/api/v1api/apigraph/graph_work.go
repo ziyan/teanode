@@ -109,12 +109,35 @@ func graphFieldDefinition(parentType graphql.Type, fieldName string) *graphql.Fi
 	return nil
 }
 
+func graphPagesItems(field *graphql.FieldDefinition) bool {
+	// ApplyMailboxRules processes a page of messages but returns only counts.
+	if field.Name == "ApplyMailboxRules" {
+		return true
+	}
+	switch output := graphql.GetNullable(field.Type).(type) {
+	case *graphql.List:
+		return true
+	case interface {
+		Fields() graphql.FieldDefinitionMap
+	}:
+		for _, member := range output.Fields() {
+			if _, isList := graphql.GetNullable(member.Type).(*graphql.List); isList {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 func graphPageSize(field *graphql.FieldDefinition, selected *ast.Field, variables map[string]interface{}, maximumListItemCount int) (int, error) {
 	if field == nil {
 		return 1, nil
 	}
 	for _, definition := range field.Args {
 		if definition.Name() != "first" && definition.Name() != "pagination" {
+			continue
+		}
+		if definition.Name() == "first" && !graphPagesItems(field) {
 			continue
 		}
 		argumentValue := definition.DefaultValue
