@@ -8,6 +8,7 @@ import (
 	"go/ast"
 	"go/format"
 	"go/token"
+	"go/types"
 	"os"
 	"strconv"
 	"strings"
@@ -385,9 +386,11 @@ func Parse(pattern string, includeTests bool) *comments {
 		panic(fmt.Errorf("commentparse: %w", err))
 	}
 	parsedComments = &comments{} // reset all comments
+	// A method can reach several parents, including through aliases in other packages.
+	methodComments := make(map[token.Pos]string)
+	interfaces := make(map[*interfaceComments]*types.Interface)
 	for _, parsedPackage := range parsedPackages {
 		packageComments := parsedComments.addPackage(parsedPackage.PkgPath)
-		mapParentTypeNames := make(map[string]string)
 		walkTypes(parsedPackage, func(typeName, typeComment string, typeSpec *ast.TypeSpec) {
 			switch typeValue := typeSpec.Type.(type) {
 			// top level structs
@@ -395,14 +398,9 @@ func Parse(pattern string, includeTests bool) *comments {
 				_ = packageComments.addStruct(typeName, typeComment)
 			// top level interfaces
 			case *ast.InterfaceType:
-				_ = packageComments.addInterface(typeName, typeComment)
-				for _, field := range typeValue.Methods.List {
-					if len(field.Names) > 0 {
-						continue
-					}
-					if ident, ok := field.Type.(*ast.Ident); ok {
-						mapParentTypeNames[ident.String()] = typeName
-					}
+				documented := packageComments.addInterface(typeName, typeComment)
+				if declared, ok := parsedPackage.TypesInfo.TypeOf(typeValue).(*types.Interface); ok {
+					interfaces[documented] = declared
 				}
 			// top level identifiers
 			case *ast.Ident:
@@ -448,10 +446,7 @@ func Parse(pattern string, includeTests bool) *comments {
 				for _, field := range typeValue.Methods.List {
 					if len(field.Names) > 0 {
 						if fieldName := field.Names[0].Name; token.IsExported(fieldName) {
-							packageComments.getInterface(typeName).addMethod(fieldName, trimComment(field.Doc))
-							if parentTypeName, ok := mapParentTypeNames[typeName]; ok {
-								packageComments.getInterface(parentTypeName).addMethod(fieldName, trimComment(field.Doc))
-							}
+							methodComments[field.Names[0].Pos()] = trimComment(field.Doc)
 						}
 					}
 				}
@@ -465,6 +460,12 @@ func Parse(pattern string, includeTests bool) *comments {
 				structComments.addMethod(methodName, methodComment)
 			}
 		})
+	}
+	for documented, declared := range interfaces {
+		for index := range declared.NumMethods() {
+			method := declared.Method(index)
+			documented.addMethod(method.Name(), methodComments[method.Pos()])
+		}
 	}
 	return parsedComments
 }

@@ -2,12 +2,13 @@
 
 Make each resolver, its arguments, results, state and tests easy to find
 together under `internal/api/v1api/apigraph`. Keep one endpoint and the
-same observable API. This plan changes no Go code.
+same observable API.
 
 ## Progress
 
 - [x] Measure the current files, typed references and generated schema.
-- [ ] Protect the schema and test inventory, then prove the boundary with Health.
+- [x] Compare the schema and test inventory and resolve imported descriptions.
+- [ ] Prove the boundary with Health.
 - [ ] Move the remaining families in separate reviewed steps. Recheck each step.
 - [ ] Remove transitional wiring and repeat the measurements.
 
@@ -205,7 +206,17 @@ a different absolute file outside the tree for each run.
       -run '^TestSchemaIntrospectionSnapshot$' ./internal/api/v1api/apigraph
     cmp "$baseSnapshot" "$candidateSnapshot"
 
-The test writes canonical JSON lines. It does not compare a baseline itself.
+Use the same script on both revisions. Keep a copy outside the checkout
+when the base predates the script. Start in the repository root with two
+unused directory paths outside the checkout. Capture the base before
+switching to the candidate.
+
+    scripts/compare-apigraph.bash capture "$baseDirectory"
+    scripts/compare-apigraph.bash capture "$candidateDirectory"
+    scripts/compare-apigraph.bash compare "$baseDirectory" "$candidateDirectory"
+
+The script regenerates comments and saves every test name, including
+duplicates across packages. The test writes canonical JSON lines. It does not compare a baseline itself.
 Compare every byte including operation names, descriptions, fields, input
 defaults, enum values, deprecations, directives and nested list and null
 wrappers. Require generated comments and run `TestSchemaBuilds` too.
