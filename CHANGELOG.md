@@ -6,6 +6,12 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.267.0] - 2027-01-01
+
+### Added
+
+- Install Antigravity memory hooks with `teanode hook install antigravity`. Grok can use tools with double underscores through `teanode agent mcp serve` without a settings change. (#1089)
+
 ## [0.266.1] - 2027-01-01
 
 ### Fixed
