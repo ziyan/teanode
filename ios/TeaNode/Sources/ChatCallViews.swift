@@ -954,6 +954,7 @@ struct ChatCallTranscriptSheet: View {
                 // The call is a recording, which plays it and keeps the
                 // corrections of its words.
                 if let recordingId = detail?.recordingId {
+                    // check-tab-bars: allow, a sheet, with no tab bar under it.
                     ToolbarItem(placement: .bottomBar) {
                         Button("Open the recording") { openRecording(recordingId) }
                             .disabled(isOpeningRecording)
