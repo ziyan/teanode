@@ -1,6 +1,10 @@
-package apigraph
+package accounts
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/ziyan/teanode/internal/config"
+)
 
 // Who may change what about an account.
 //
@@ -83,7 +87,7 @@ func TestSelfService(t *testing.T) {
 func TestNoAccountMayTakeTheConsolesName(t *testing.T) {
 	t.Parallel()
 
-	for _, name := range []string{localUsername, "(LOCAL)", " (local) "} {
+	for _, name := range []string{config.LocalUsername, "(LOCAL)", " (local) "} {
 		if err := validateUsername(name); err == nil {
 			t.Errorf("%q was accepted as a username", name)
 		}

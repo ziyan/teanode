@@ -1,4 +1,4 @@
-package apigraph
+package accounts
 
 import (
 	"context"
@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/models"
 )
 
@@ -30,8 +31,8 @@ type GroupMutation interface {
 
 // requireGroupReader is whoever may see the groups: those who edit them, and
 // those who put users in them.
-func (self *graph) requireGroupReader(ctx context.Context) (*api.Principal, error) {
-	principal, err := self.requireSignedIn(ctx)
+func (self *AccountsResolver) requireGroupReader(ctx context.Context) (*api.Principal, error) {
+	principal, err := graphaccess.RequireSignedIn(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -41,11 +42,11 @@ func (self *graph) requireGroupReader(ctx context.Context) (*api.Principal, erro
 	return principal, nil
 }
 
-func (self *graph) ListGroups(ctx context.Context) ([]*models.Group, error) {
+func (self *AccountsResolver) ListGroups(ctx context.Context) ([]*models.Group, error) {
 	if _, err := self.requireGroupReader(ctx); err != nil {
 		return nil, err
 	}
-	return self.transaction(ctx).ListGroups()
+	return api.ContextTransaction(ctx).ListGroups()
 }
 
 type CreateGroupArguments struct {
@@ -57,8 +58,8 @@ type CreateGroupArguments struct {
 	DomainIDs   *[]string `json:"domainIds"`
 }
 
-func (self *graph) CreateGroup(ctx context.Context, arguments CreateGroupArguments) (*models.Group, error) {
-	if _, err := self.requirePermission(ctx, models.PermissionGroupManage); err != nil {
+func (self *AccountsResolver) CreateGroup(ctx context.Context, arguments CreateGroupArguments) (*models.Group, error) {
+	if _, err := graphaccess.RequirePermission(ctx, models.PermissionGroupManage); err != nil {
 		return nil, err
 	}
 	group := &models.Group{Name: strings.TrimSpace(arguments.Name)}
@@ -85,11 +86,11 @@ func (self *graph) CreateGroup(ctx context.Context, arguments CreateGroupArgumen
 	if err := self.mayCarry(ctx, group.RoleIDs, group.DomainIDs); err != nil {
 		return nil, err
 	}
-	created, err := self.transaction(ctx).CreateGroup(group)
+	created, err := api.ContextTransaction(ctx).CreateGroup(group)
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
-	log.Noticef("%s created the group %q", operatorName(ctx), created.Name)
+	log.Noticef("%s created the group %q", self.OperatorName(ctx), created.Name)
 	return created, nil
 }
 
@@ -115,14 +116,14 @@ type UpdateGroupArguments struct {
 // mayHandOut asks what a group carries as it stands, which answers the
 // question for a membership change and the wrong question for a change to
 // the roles themselves -- and no question at all for a group being created.
-func (self *graph) mayCarry(ctx context.Context, roleIds, domainIds []string) error {
-	principal, err := self.requireSignedIn(ctx)
+func (self *AccountsResolver) mayCarry(ctx context.Context, roleIds, domainIds []string) error {
+	principal, err := graphaccess.RequireSignedIn(ctx)
 	if err != nil {
 		return err
 	}
-	carried, err := self.transaction(ctx).ProposedGroupPermissions(roleIds, domainIds)
+	carried, err := api.ContextTransaction(ctx).ProposedGroupPermissions(roleIds, domainIds)
 	if err != nil {
-		return translateError(err)
+		return graphaccess.TranslateError(err)
 	}
 	if principal.Permissions.Covers(carried) {
 		return nil
@@ -131,10 +132,10 @@ func (self *graph) mayCarry(ctx context.Context, roleIds, domainIds []string) er
 		api.ErrPermissionDenied)
 }
 
-func (self *graph) mayHandOut(ctx context.Context, principal *api.Principal, groupId string) error {
-	carried, err := self.transaction(ctx).GroupPermissions(groupId)
+func (self *AccountsResolver) mayHandOut(ctx context.Context, principal *api.Principal, groupId string) error {
+	carried, err := api.ContextTransaction(ctx).GroupPermissions(groupId)
 	if err != nil {
-		return translateError(err)
+		return graphaccess.TranslateError(err)
 	}
 	if principal.Permissions.Covers(carried) {
 		return nil
@@ -143,8 +144,8 @@ func (self *graph) mayHandOut(ctx context.Context, principal *api.Principal, gro
 		api.ErrPermissionDenied)
 }
 
-func (self *graph) UpdateGroup(ctx context.Context, arguments UpdateGroupArguments) (*models.Group, error) {
-	principal, err := self.requireSignedIn(ctx)
+func (self *AccountsResolver) UpdateGroup(ctx context.Context, arguments UpdateGroupArguments) (*models.Group, error) {
+	principal, err := graphaccess.RequireSignedIn(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -176,9 +177,9 @@ func (self *graph) UpdateGroup(ctx context.Context, arguments UpdateGroupArgumen
 	// the group carries now, so a call that changes the roles and the
 	// membership together passed on a group that carried nothing yet.
 	if arguments.RoleIDs != nil || arguments.DomainIDs != nil {
-		existing, err := self.transaction(ctx).GetGroup(arguments.GroupID)
+		existing, err := api.ContextTransaction(ctx).GetGroup(arguments.GroupID)
 		if err != nil {
-			return nil, translateError(err)
+			return nil, graphaccess.TranslateError(err)
 		}
 		if existing == nil {
 			return nil, api.ErrNotFound
@@ -194,7 +195,7 @@ func (self *graph) UpdateGroup(ctx context.Context, arguments UpdateGroupArgumen
 			return nil, err
 		}
 	}
-	updated, err := self.transaction(ctx).UpdateGroup(arguments.GroupID, func(group *models.Group) error {
+	updated, err := api.ContextTransaction(ctx).UpdateGroup(arguments.GroupID, func(group *models.Group) error {
 		if arguments.Name != nil {
 			group.Name = strings.TrimSpace(*arguments.Name)
 		}
@@ -216,9 +217,9 @@ func (self *graph) UpdateGroup(ctx context.Context, arguments UpdateGroupArgumen
 		return nil
 	})
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
-	log.Noticef("%s changed the group %q", operatorName(ctx), updated.Name)
+	log.Noticef("%s changed the group %q", self.OperatorName(ctx), updated.Name)
 	return updated, nil
 }
 
@@ -226,13 +227,13 @@ type DeleteGroupArguments struct {
 	GroupID string `json:"groupId"`
 }
 
-func (self *graph) DeleteGroup(ctx context.Context, arguments DeleteGroupArguments) error {
-	if _, err := self.requirePermission(ctx, models.PermissionGroupManage); err != nil {
+func (self *AccountsResolver) DeleteGroup(ctx context.Context, arguments DeleteGroupArguments) error {
+	if _, err := graphaccess.RequirePermission(ctx, models.PermissionGroupManage); err != nil {
 		return err
 	}
-	if err := self.transaction(ctx).DeleteGroup(arguments.GroupID); err != nil {
-		return translateError(err)
+	if err := api.ContextTransaction(ctx).DeleteGroup(arguments.GroupID); err != nil {
+		return graphaccess.TranslateError(err)
 	}
-	log.Noticef("%s removed the group %s", operatorName(ctx), arguments.GroupID)
+	log.Noticef("%s removed the group %s", self.OperatorName(ctx), arguments.GroupID)
 	return nil
 }

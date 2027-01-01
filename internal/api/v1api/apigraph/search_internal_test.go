@@ -420,3 +420,82 @@ func TestTheAgentSearchesOnlyWhatItsLimitsAllow(test *testing.T) {
 		test.Errorf("a turn limited to photos found %v, want %v", got, want)
 	}
 }
+
+func TestSearchMailRespectsAgentMailboxGrants(test *testing.T) {
+	test.Parallel()
+	world := newSearchWorld(test)
+	userId := world.Person("mail-search-owner", models.PermissionMailRead, models.PermissionAgentUse)
+	world.GiveAgent(userId, true)
+	var owner *models.User
+	var grantedId string
+	dbtest.RunTransactionOn(test, world.Database, func(tx db.Transaction) {
+		var err error
+		owner, err = tx.GetUser(userId)
+		if err != nil {
+			test.Fatal(err)
+		}
+		for _, name := range []string{"Orchard", "Garden"} {
+			box, err := tx.CreateMailbox(&models.Mailbox{UserID: userId, Name: name})
+			if err != nil {
+				test.Fatal(err)
+			}
+			if name == "Orchard" {
+				grantedId = box.ID
+			}
+			inbox, err := tx.GetFolderByKind(box.ID, models.MailboxFolderKindInbox)
+			if err != nil {
+				test.Fatal(err)
+			}
+			mail, err := tx.CreateMail(&models.Mail{Kind: models.MailKindIncoming, Subject: name + " seedlings"}, nil)
+			if err != nil {
+				test.Fatal(err)
+			}
+			if err := tx.SetMailSearch(mail.ID, mail.Subject, 0); err != nil {
+				test.Fatal(err)
+			}
+			if _, err := tx.AddItem(inbox.ID, mail.ID, "", models.MailboxItemFlags{}); err != nil {
+				test.Fatal(err)
+			}
+		}
+	})
+
+	operations := &agentOperations{graph: world.graph, user: owner, permissions: &models.EffectivePermissions{Everywhere: []models.Permission{models.PermissionMailRead}}}
+	ask := func() *client.SearchResults {
+		test.Helper()
+		var found struct {
+			SearchEverything *client.SearchResults `json:"SearchEverything"`
+		}
+		if err := operations.Execute(test.Context(), client.DocumentSearchEverything, map[string]any{"words": "seedlings", "areas": []string{"mail"}}, &found); err != nil {
+			test.Fatal(err)
+		}
+		return found.SearchEverything
+	}
+	if results := ask(); len(results.Areas) != 0 || len(results.FailedAreas) != 0 {
+		test.Fatalf("without grants, expected an empty search, got %+v", results)
+	}
+	dbtest.RunTransactionOn(test, world.Database, func(tx db.Transaction) {
+		_, err := tx.UpdateMailbox(grantedId, func(box *models.Mailbox) error {
+			box.Agent = &models.AgentMailbox{Granted: true}
+			return nil
+		})
+		if err != nil {
+			test.Fatal(err)
+		}
+	})
+	if area := world.areaOf(ask(), "mail"); area == nil || len(area.Results) != 1 || area.Results[0].TitleText != "Orchard seedlings" {
+		test.Fatalf("agent should see only the granted mailbox, got %+v", area)
+	}
+	results, response := world.search(owner.Username, "seedlings", 10, "mail")
+	if results == nil {
+		test.Fatal(response)
+	}
+	area := world.areaOf(results, "mail")
+	if area == nil || len(area.Results) != 2 {
+		test.Fatalf("owner should see both mailboxes, got %s", response)
+	}
+	titles := []string{area.Results[0].TitleText, area.Results[1].TitleText}
+	slices.Sort(titles)
+	if !slices.Equal(titles, []string{"Garden seedlings", "Orchard seedlings"}) {
+		test.Fatalf("owner found %v", titles)
+	}
+}

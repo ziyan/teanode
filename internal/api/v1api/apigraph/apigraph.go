@@ -18,6 +18,7 @@ import (
 	"github.com/op/go-logging"
 
 	"github.com/ziyan/teanode/internal/api"
+	accountsapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/accounts"
 	assistantapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/assistant"
 	calendarapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/calendar"
 	chatapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/chat"
@@ -56,6 +57,7 @@ import (
 var log = logging.MustGetLogger("apigraph")
 
 type graph struct {
+	*accountsapi.AccountsResolver
 	*assistantapi.AssistantResolver
 	*computers.ComputersResolver
 	*connectionsapi.ConnectionsResolver
@@ -143,6 +145,7 @@ func New(database db.Database, configuration config.Store, messages storage.Stor
 	self.HealthResolver = &healthapi.HealthResolver{Config: configuration, TellAboutShare: self.tellAboutShare}
 	self.JournalResolver = &journalapi.JournalResolver{Config: configuration}
 	self.initializePhotos()
+	self.initializeAccounts()
 	self.initializeCalendar()
 	self.initializeLocation()
 	self.initializeMail()

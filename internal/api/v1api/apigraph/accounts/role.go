@@ -1,4 +1,4 @@
-package apigraph
+package accounts
 
 import (
 	"context"
@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/models"
 )
 
@@ -42,7 +43,7 @@ type PermissionDescription struct {
 	Widens models.Permission `json:"widens,omitempty"`
 }
 
-func (self *graph) ListPermissions(ctx context.Context) ([]*PermissionDescription, error) {
+func (self *AccountsResolver) ListPermissions(ctx context.Context) ([]*PermissionDescription, error) {
 	if _, err := self.requireRoleReader(ctx); err != nil {
 		return nil, err
 	}
@@ -84,8 +85,8 @@ func mayWrite(principal *api.Principal, permissions []models.Permission) error {
 	return nil
 }
 
-func (self *graph) requireRoleReader(ctx context.Context) (*api.Principal, error) {
-	principal, err := self.requireSignedIn(ctx)
+func (self *AccountsResolver) requireRoleReader(ctx context.Context) (*api.Principal, error) {
+	principal, err := graphaccess.RequireSignedIn(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -95,11 +96,11 @@ func (self *graph) requireRoleReader(ctx context.Context) (*api.Principal, error
 	return principal, nil
 }
 
-func (self *graph) ListRoles(ctx context.Context) ([]*models.Role, error) {
+func (self *AccountsResolver) ListRoles(ctx context.Context) ([]*models.Role, error) {
 	if _, err := self.requireRoleReader(ctx); err != nil {
 		return nil, err
 	}
-	return self.transaction(ctx).ListRoles()
+	return api.ContextTransaction(ctx).ListRoles()
 }
 
 type CreateRoleArguments struct {
@@ -108,8 +109,8 @@ type CreateRoleArguments struct {
 	Permissions []models.Permission `json:"permissions"`
 }
 
-func (self *graph) CreateRole(ctx context.Context, arguments CreateRoleArguments) (*models.Role, error) {
-	principal, err := self.requirePermission(ctx, models.PermissionRoleManage)
+func (self *AccountsResolver) CreateRole(ctx context.Context, arguments CreateRoleArguments) (*models.Role, error) {
+	principal, err := graphaccess.RequirePermission(ctx, models.PermissionRoleManage)
 	if err != nil {
 		return nil, err
 	}
@@ -120,11 +121,11 @@ func (self *graph) CreateRole(ctx context.Context, arguments CreateRoleArguments
 	if arguments.Description != nil {
 		role.Description = strings.TrimSpace(*arguments.Description)
 	}
-	created, err := self.transaction(ctx).CreateRole(role)
+	created, err := api.ContextTransaction(ctx).CreateRole(role)
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
-	log.Noticef("%s created the role %q", operatorName(ctx), created.Name)
+	log.Noticef("%s created the role %q", self.OperatorName(ctx), created.Name)
 	return created, nil
 }
 
@@ -135,8 +136,8 @@ type UpdateRoleArguments struct {
 	Permissions *[]models.Permission `json:"permissions"`
 }
 
-func (self *graph) UpdateRole(ctx context.Context, arguments UpdateRoleArguments) (*models.Role, error) {
-	principal, err := self.requirePermission(ctx, models.PermissionRoleManage)
+func (self *AccountsResolver) UpdateRole(ctx context.Context, arguments UpdateRoleArguments) (*models.Role, error) {
+	principal, err := graphaccess.RequirePermission(ctx, models.PermissionRoleManage)
 	if err != nil {
 		return nil, err
 	}
@@ -145,7 +146,7 @@ func (self *graph) UpdateRole(ctx context.Context, arguments UpdateRoleArguments
 			return nil, err
 		}
 	}
-	updated, err := self.transaction(ctx).UpdateRole(arguments.RoleID, func(role *models.Role) error {
+	updated, err := api.ContextTransaction(ctx).UpdateRole(arguments.RoleID, func(role *models.Role) error {
 		if arguments.Name != nil {
 			role.Name = strings.TrimSpace(*arguments.Name)
 		}
@@ -158,9 +159,9 @@ func (self *graph) UpdateRole(ctx context.Context, arguments UpdateRoleArguments
 		return nil
 	})
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
-	log.Noticef("%s changed the role %q", operatorName(ctx), updated.Name)
+	log.Noticef("%s changed the role %q", self.OperatorName(ctx), updated.Name)
 	return updated, nil
 }
 
@@ -168,13 +169,13 @@ type DeleteRoleArguments struct {
 	RoleID string `json:"roleId"`
 }
 
-func (self *graph) DeleteRole(ctx context.Context, arguments DeleteRoleArguments) error {
-	if _, err := self.requirePermission(ctx, models.PermissionRoleManage); err != nil {
+func (self *AccountsResolver) DeleteRole(ctx context.Context, arguments DeleteRoleArguments) error {
+	if _, err := graphaccess.RequirePermission(ctx, models.PermissionRoleManage); err != nil {
 		return err
 	}
-	if err := self.transaction(ctx).DeleteRole(arguments.RoleID); err != nil {
-		return translateError(err)
+	if err := api.ContextTransaction(ctx).DeleteRole(arguments.RoleID); err != nil {
+		return graphaccess.TranslateError(err)
 	}
-	log.Noticef("%s removed the role %s", operatorName(ctx), arguments.RoleID)
+	log.Noticef("%s removed the role %s", self.OperatorName(ctx), arguments.RoleID)
 	return nil
 }
