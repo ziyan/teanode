@@ -1,20 +1,17 @@
-package apigraph
+package contacts
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"strings"
 	"time"
 
 	"github.com/ziyan/teanode/internal/agent"
 	"github.com/ziyan/teanode/internal/api"
-	chatapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/chat"
-	locationapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/location"
-	passwordapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/passwords"
+	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
+
 	"github.com/ziyan/teanode/internal/api/v1api/contracts"
 	"github.com/ziyan/teanode/internal/avatar"
-	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
 )
 
@@ -172,7 +169,7 @@ func describeCircleMember(member *models.CircleMember, callerUserId string, rela
 	if member.User != nil {
 		described.Username = member.User.Username
 		described.Name = member.User.Name
-		described.AvatarURL = avatarUrl(member.User)
+		described.AvatarURL = api.UserAvatarURL(member.User)
 		pronoun = member.User.Pronoun
 	}
 	if relationship := relationships[member.UserID]; relationship != nil && member.UserID != callerUserId {
@@ -187,8 +184,8 @@ func describeCircleMember(member *models.CircleMember, callerUserId string, rela
 
 // relationshipsOf is a person's relationships, by the other person's account
 // id.
-func (self *graph) relationshipsOf(ctx context.Context, userId string) (map[string]*models.PersonRelationship, error) {
-	relationships, err := self.transaction(ctx).ListPersonRelationships(userId)
+func (self *ContactsResolver) relationshipsOf(ctx context.Context, userId string) (map[string]*models.PersonRelationship, error) {
+	relationships, err := api.ContextTransaction(ctx).ListPersonRelationships(userId)
 	if err != nil {
 		return nil, err
 	}
@@ -201,8 +198,8 @@ func (self *graph) relationshipsOf(ctx context.Context, userId string) (map[stri
 
 // linkedContactIdsOf is the contact id of the caller's own contact linked to
 // each account, by the account's id: the first address book that has one.
-func (self *graph) linkedContactIdsOf(ctx context.Context, userId string) (map[string]string, error) {
-	links, err := self.transaction(ctx).ListContactAccountLinks(userId)
+func (self *ContactsResolver) linkedContactIdsOf(ctx context.Context, userId string) (map[string]string, error) {
+	links, err := api.ContextTransaction(ctx).ListContactAccountLinks(userId)
 	if err != nil {
 		return nil, err
 	}
@@ -261,11 +258,11 @@ func describeCircle(circle *models.Circle, callerUserId string, pending []*model
 
 // circleFor describes a circle the caller is in, reading its waiting
 // invitations when they are an admin.
-func (self *graph) circleFor(ctx context.Context, circle *models.Circle, callerUserId string) (*Circle, error) {
+func (self *ContactsResolver) circleFor(ctx context.Context, circle *models.Circle, callerUserId string) (*Circle, error) {
 	var pending []*models.CircleInvitation
 	if member := circle.Member(callerUserId); member != nil && member.MemberRole == models.MemberRoleAdmin {
 		var err error
-		if pending, err = self.transaction(ctx).ListCircleInvitationsOf(circle.ID, time.Now()); err != nil {
+		if pending, err = api.ContextTransaction(ctx).ListCircleInvitationsOf(circle.ID, time.Now()); err != nil {
 			return nil, err
 		}
 	}
@@ -280,27 +277,12 @@ func (self *graph) circleFor(ctx context.Context, circle *models.Circle, callerU
 	return describeCircle(circle, callerUserId, pending, relationships, linkedContactIds), nil
 }
 
-// translateCircleError turns what a membership change says into what the API
-// says. The refusal that keeps a circle's admin gets words of its own; it is
-// about a circle the caller is in, so it reveals nothing.
-func translateCircleError(err error) error {
-	if errors.Is(err, db.ErrCircleNeedsAdmin) {
-		return fmt.Errorf("%w: a circle needs an admin; make somebody else an admin first, or delete the circle", api.ErrInvalidArguments)
-	}
-	if errors.Is(err, db.ErrPasswordsBusy) {
-		// Ending the shares of Passwords that only the circle made possible
-		// waited for a lock and gave up; the member is still in.
-		return passwordapi.PasswordsFailure(err)
-	}
-	return translateError(err)
-}
-
-func (self *graph) ListCircles(ctx context.Context) ([]*Circle, error) {
-	user, err := self.requireCirclePerson(ctx)
+func (self *ContactsResolver) ListCircles(ctx context.Context) ([]*Circle, error) {
+	user, err := self.RequireCirclePerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	circles, err := self.transaction(ctx).ListCircles(user.ID)
+	circles, err := api.ContextTransaction(ctx).ListCircles(user.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -319,20 +301,20 @@ type ReadCircleArguments struct {
 	CircleID string `json:"circleId"`
 }
 
-func (self *graph) ReadCircle(ctx context.Context, arguments ReadCircleArguments) (*Circle, error) {
-	circle, member, err := self.requireCircleMember(ctx, arguments.CircleID)
+func (self *ContactsResolver) ReadCircle(ctx context.Context, arguments ReadCircleArguments) (*Circle, error) {
+	circle, member, err := self.RequireCircleMember(ctx, arguments.CircleID)
 	if err != nil {
 		return nil, err
 	}
 	return self.circleFor(ctx, circle, member.UserID)
 }
 
-func (self *graph) ListCircleInvitations(ctx context.Context) ([]*CircleInvitation, error) {
-	user, err := self.requireCirclePerson(ctx)
+func (self *ContactsResolver) ListCircleInvitations(ctx context.Context) ([]*CircleInvitation, error) {
+	user, err := self.RequireCirclePerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	invitations, err := self.transaction(ctx).ListCircleInvitationsTo(user.ID, time.Now())
+	invitations, err := api.ContextTransaction(ctx).ListCircleInvitationsTo(user.ID, time.Now())
 	if err != nil {
 		return nil, err
 	}
@@ -343,12 +325,12 @@ func (self *graph) ListCircleInvitations(ctx context.Context) ([]*CircleInvitati
 	return described, nil
 }
 
-func (self *graph) ListCirclePeople(ctx context.Context) ([]*CircleMember, error) {
-	user, err := self.requireCirclePerson(ctx)
+func (self *ContactsResolver) ListCirclePeople(ctx context.Context) ([]*CircleMember, error) {
+	user, err := self.RequireCirclePerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	people, err := self.transaction(ctx).ListCirclePeople(user.ID)
+	people, err := api.ContextTransaction(ctx).ListCirclePeople(user.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -375,17 +357,17 @@ type CreateCircleArguments struct {
 	CircleKind string `json:"circleKind"`
 }
 
-func (self *graph) CreateCircle(ctx context.Context, arguments CreateCircleArguments) (*Circle, error) {
-	user, err := self.requireCirclePerson(ctx)
+func (self *ContactsResolver) CreateCircle(ctx context.Context, arguments CreateCircleArguments) (*Circle, error) {
+	user, err := self.RequireCirclePerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	created, err := self.transaction(ctx).CreateCircle(&models.Circle{
+	created, err := api.ContextTransaction(ctx).CreateCircle(&models.Circle{
 		Name:       arguments.Name,
 		CircleKind: models.CircleKind(strings.TrimSpace(arguments.CircleKind)),
 	}, user.ID)
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	log.Noticef("%s made the circle %q", user.Username, created.Name)
 	// A new circle has only its maker in it, who has no relationship with
@@ -400,14 +382,14 @@ type RenameCircleArguments struct {
 	Name string `json:"name"`
 }
 
-func (self *graph) RenameCircle(ctx context.Context, arguments RenameCircleArguments) (*Circle, error) {
-	_, member, err := self.requireCircleAdmin(ctx, arguments.CircleID)
+func (self *ContactsResolver) RenameCircle(ctx context.Context, arguments RenameCircleArguments) (*Circle, error) {
+	_, member, err := self.RequireCircleAdmin(ctx, arguments.CircleID)
 	if err != nil {
 		return nil, err
 	}
-	renamed, err := self.transaction(ctx).RenameCircle(arguments.CircleID, arguments.Name)
+	renamed, err := api.ContextTransaction(ctx).RenameCircle(arguments.CircleID, arguments.Name)
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	return self.circleFor(ctx, renamed, member.UserID)
 }
@@ -416,29 +398,29 @@ type DeleteCircleArguments struct {
 	CircleID string `json:"circleId"`
 }
 
-func (self *graph) DeleteCircle(ctx context.Context, arguments DeleteCircleArguments) (bool, error) {
-	circle, member, err := self.requireCircleAdmin(ctx, arguments.CircleID)
+func (self *ContactsResolver) DeleteCircle(ctx context.Context, arguments DeleteCircleArguments) (bool, error) {
+	circle, member, err := self.RequireCircleAdmin(ctx, arguments.CircleID)
 	if err != nil {
 		return false, err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	// Everybody in the circle leaves its chat, and the group chats that were
 	// held together only by it: told who was in them, after.
-	snapshot, err := chatapi.SnapshotChatsOf(self.ChatResolver, tx, circleMemberIds(circle)...)
+	snapshot, err := self.SnapshotChatsOf(tx, circleMemberIds(circle)...)
 	if err != nil {
 		return false, err
 	}
-	finishLocationReach, err := locationapi.WatchLocationReach(ctx, self.LocationResolver, circleMemberIds(circle))
+	finishLocationReach, err := self.WatchLocationReach(ctx, circleMemberIds(circle))
 	if err != nil {
 		return false, err
 	}
 	if err := tx.DeleteCircle(arguments.CircleID); err != nil {
-		return false, translateCircleError(err)
+		return false, self.TranslateCircleError(err)
 	}
 	if err := finishLocationReach(); err != nil {
 		return false, err
 	}
-	if err := chatapi.PublishMembersChangedSince(ctx, self.ChatResolver, snapshot); err != nil {
+	if err := snapshot(ctx); err != nil {
 		return false, err
 	}
 	log.Noticef("%s deleted the circle %q", member.User.Username, circle.Name)
@@ -455,11 +437,11 @@ const sensitiveSharedCircleOnATap = api.TapRequiredPhrase + ": Health, a finance
 // joins a circle reads what it was shared, so bringing somebody in is sharing
 // that with them, which SetHealthShare, ShareFinanceAccount and ShareFinance
 // leave to a tap as well.
-func (self *graph) requireTapForSensitiveSharedCircle(ctx context.Context, circleId string) error {
+func (self *ContactsResolver) requireTapForSensitiveSharedCircle(ctx context.Context, circleId string) error {
 	if api.ContextPrincipal(ctx).IsPersonsTap() {
 		return nil
 	}
-	isShared, err := self.transaction(ctx).CircleHasSensitiveShare(circleId)
+	isShared, err := api.ContextTransaction(ctx).CircleHasSensitiveShare(circleId)
 	if err != nil {
 		return err
 	}
@@ -479,8 +461,8 @@ type InviteToCircleArguments struct {
 	MemberRole string `json:"memberRole"`
 }
 
-func (self *graph) InviteToCircle(ctx context.Context, arguments InviteToCircleArguments) (bool, error) {
-	circle, member, err := self.requireCircleAdmin(ctx, arguments.CircleID)
+func (self *ContactsResolver) InviteToCircle(ctx context.Context, arguments InviteToCircleArguments) (bool, error) {
+	circle, member, err := self.RequireCircleAdmin(ctx, arguments.CircleID)
 	if err != nil {
 		return false, err
 	}
@@ -493,7 +475,7 @@ func (self *graph) InviteToCircle(ctx context.Context, arguments InviteToCircleA
 	if !memberRole.IsValid() {
 		return false, fmt.Errorf("%w: the member role is admin or member", api.ErrInvalidArguments)
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	username := strings.TrimSpace(arguments.Username)
 	if username == "" {
 		return false, fmt.Errorf("%w: say which username to invite", api.ErrInvalidArguments)
@@ -503,7 +485,7 @@ func (self *graph) InviteToCircle(ctx context.Context, arguments InviteToCircleA
 	// that exists from one that does not, and deleting a circle does not give
 	// the allowance back.
 	if err := tx.RecordCircleInvitationSend(member.UserID, time.Now()); err != nil {
-		return false, translateError(err)
+		return false, graphaccess.TranslateError(err)
 	}
 	invited, err := tx.GetUserByUsername(username)
 	if err != nil {
@@ -532,7 +514,7 @@ func (self *graph) InviteToCircle(ctx context.Context, arguments InviteToCircleA
 		ExpiresAt:       now.Add(models.CircleInvitationLifetime),
 	})
 	if err != nil {
-		return false, translateError(err)
+		return false, graphaccess.TranslateError(err)
 	}
 	// A renewed invitation, or none because the person is in already, is not
 	// announced a second time.
@@ -546,7 +528,7 @@ func (self *graph) InviteToCircle(ctx context.Context, arguments InviteToCircleA
 	}
 	// Through the notifier chats use, so a person whose agent is off, or a
 	// server with no worker, is told as well.
-	if notifier := self.phoneNotifier(); notifier != nil && agentId != "" {
+	if notifier := self.PhoneNotifier(); notifier != nil && agentId != "" {
 		tx.AfterCommit(func() { notifier.NotifyCircleInvitation(agentId, inviterName, circle.Name) })
 	}
 	log.Noticef("%s invited an account to the circle %q", member.User.Username, circle.Name)
@@ -560,12 +542,12 @@ type AnswerCircleInvitationArguments struct {
 	IsAccepted bool `json:"isAccepted"`
 }
 
-func (self *graph) AnswerCircleInvitation(ctx context.Context, arguments AnswerCircleInvitationArguments) (*Circle, error) {
-	user, err := self.requireCirclePerson(ctx)
+func (self *ContactsResolver) AnswerCircleInvitation(ctx context.Context, arguments AnswerCircleInvitationArguments) (*Circle, error) {
+	user, err := self.RequireCirclePerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	invitation, err := tx.GetCircleInvitation(arguments.InvitationID)
 	if err != nil {
 		return nil, err
@@ -603,12 +585,12 @@ func (self *graph) AnswerCircleInvitation(ctx context.Context, arguments AnswerC
 	}
 	joined, err := tx.AnswerCircleInvitation(invitation.ID, invitationAnswer, time.Now())
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	if joined == nil {
 		return nil, nil
 	}
-	if err := chatapi.PublishCircleChatMembersChanged(ctx, self.ChatResolver, joined.ID); err != nil {
+	if err := self.PublishCircleChatMembersChanged(ctx, joined.ID); err != nil {
 		return nil, err
 	}
 	// The members who shared things with this circle are told that the
@@ -626,22 +608,22 @@ type WithdrawCircleInvitationArguments struct {
 	InvitationID string `json:"invitationId"`
 }
 
-func (self *graph) WithdrawCircleInvitation(ctx context.Context, arguments WithdrawCircleInvitationArguments) (bool, error) {
-	if _, err := self.requireCirclePerson(ctx); err != nil {
+func (self *ContactsResolver) WithdrawCircleInvitation(ctx context.Context, arguments WithdrawCircleInvitationArguments) (bool, error) {
+	if _, err := self.RequireCirclePerson(ctx); err != nil {
 		return false, err
 	}
-	invitation, err := self.transaction(ctx).GetCircleInvitation(arguments.InvitationID)
+	invitation, err := api.ContextTransaction(ctx).GetCircleInvitation(arguments.InvitationID)
 	if err != nil {
 		return false, err
 	}
 	if invitation == nil {
 		return false, api.ErrNotFound
 	}
-	if _, _, err := self.requireCircleAdmin(ctx, invitation.CircleID); err != nil {
+	if _, _, err := self.RequireCircleAdmin(ctx, invitation.CircleID); err != nil {
 		return false, err
 	}
-	if _, err := self.transaction(ctx).AnswerCircleInvitation(invitation.ID, models.InvitationAnswerWithdrawn, time.Now()); err != nil {
-		return false, translateError(err)
+	if _, err := api.ContextTransaction(ctx).AnswerCircleInvitation(invitation.ID, models.InvitationAnswerWithdrawn, time.Now()); err != nil {
+		return false, graphaccess.TranslateError(err)
 	}
 	return true, nil
 }
@@ -656,8 +638,8 @@ type SetCircleMemberRoleArguments struct {
 	MemberRole string `json:"memberRole"`
 }
 
-func (self *graph) SetCircleMemberRole(ctx context.Context, arguments SetCircleMemberRoleArguments) (*Circle, error) {
-	_, member, err := self.requireCircleAdmin(ctx, arguments.CircleID)
+func (self *ContactsResolver) SetCircleMemberRole(ctx context.Context, arguments SetCircleMemberRoleArguments) (*Circle, error) {
+	_, member, err := self.RequireCircleAdmin(ctx, arguments.CircleID)
 	if err != nil {
 		return nil, err
 	}
@@ -665,11 +647,11 @@ func (self *graph) SetCircleMemberRole(ctx context.Context, arguments SetCircleM
 	if !memberRole.IsValid() {
 		return nil, fmt.Errorf("%w: the member role is admin or member", api.ErrInvalidArguments)
 	}
-	changed, err := self.transaction(ctx).SetCircleMemberRole(arguments.CircleID, arguments.UserID, memberRole)
+	changed, err := api.ContextTransaction(ctx).SetCircleMemberRole(arguments.CircleID, arguments.UserID, memberRole)
 	if err != nil {
-		return nil, translateCircleError(err)
+		return nil, self.TranslateCircleError(err)
 	}
-	if err := chatapi.PublishCircleChatMembersChanged(ctx, self.ChatResolver, arguments.CircleID); err != nil {
+	if err := self.PublishCircleChatMembersChanged(ctx, arguments.CircleID); err != nil {
 		return nil, err
 	}
 	return self.circleFor(ctx, changed, member.UserID)
@@ -684,28 +666,28 @@ type RemoveCircleMemberArguments struct {
 
 // RemoveCircleMember answers with the circle as the caller now sees it, or
 // null when they took themselves out of it.
-func (self *graph) RemoveCircleMember(ctx context.Context, arguments RemoveCircleMemberArguments) (*Circle, error) {
-	circle, member, err := self.requireCircleAdmin(ctx, arguments.CircleID)
+func (self *ContactsResolver) RemoveCircleMember(ctx context.Context, arguments RemoveCircleMemberArguments) (*Circle, error) {
+	circle, member, err := self.RequireCircleAdmin(ctx, arguments.CircleID)
 	if err != nil {
 		return nil, err
 	}
-	tx := self.transaction(ctx)
-	snapshot, err := chatapi.SnapshotChatsOf(self.ChatResolver, tx, arguments.UserID)
+	tx := api.ContextTransaction(ctx)
+	snapshot, err := self.SnapshotChatsOf(tx, arguments.UserID)
 	if err != nil {
 		return nil, err
 	}
-	finishLocationReach, err := locationapi.WatchLocationReach(ctx, self.LocationResolver, circleMemberIds(circle))
+	finishLocationReach, err := self.WatchLocationReach(ctx, circleMemberIds(circle))
 	if err != nil {
 		return nil, err
 	}
 	remaining, err := tx.RemoveCircleMember(arguments.CircleID, arguments.UserID)
 	if err != nil {
-		return nil, translateCircleError(err)
+		return nil, self.TranslateCircleError(err)
 	}
 	if err := finishLocationReach(); err != nil {
 		return nil, err
 	}
-	if err := chatapi.PublishMembersChangedSince(ctx, self.ChatResolver, snapshot); err != nil {
+	if err := snapshot(ctx); err != nil {
 		return nil, err
 	}
 	if remaining == nil || remaining.Member(member.UserID) == nil {
@@ -718,27 +700,27 @@ type LeaveCircleArguments struct {
 	CircleID string `json:"circleId"`
 }
 
-func (self *graph) LeaveCircle(ctx context.Context, arguments LeaveCircleArguments) (bool, error) {
-	circle, member, err := self.requireCircleMember(ctx, arguments.CircleID)
+func (self *ContactsResolver) LeaveCircle(ctx context.Context, arguments LeaveCircleArguments) (bool, error) {
+	circle, member, err := self.RequireCircleMember(ctx, arguments.CircleID)
 	if err != nil {
 		return false, err
 	}
-	tx := self.transaction(ctx)
-	snapshot, err := chatapi.SnapshotChatsOf(self.ChatResolver, tx, member.UserID)
+	tx := api.ContextTransaction(ctx)
+	snapshot, err := self.SnapshotChatsOf(tx, member.UserID)
 	if err != nil {
 		return false, err
 	}
-	finishLocationReach, err := locationapi.WatchLocationReach(ctx, self.LocationResolver, circleMemberIds(circle))
+	finishLocationReach, err := self.WatchLocationReach(ctx, circleMemberIds(circle))
 	if err != nil {
 		return false, err
 	}
 	if _, err := tx.RemoveCircleMember(arguments.CircleID, member.UserID); err != nil {
-		return false, translateCircleError(err)
+		return false, self.TranslateCircleError(err)
 	}
 	if err := finishLocationReach(); err != nil {
 		return false, err
 	}
-	if err := chatapi.PublishMembersChangedSince(ctx, self.ChatResolver, snapshot); err != nil {
+	if err := snapshot(ctx); err != nil {
 		return false, err
 	}
 	return true, nil
@@ -754,8 +736,8 @@ type AddCircleMemberArguments struct {
 	MemberRole string `json:"memberRole"`
 }
 
-func (self *graph) AddCircleMember(ctx context.Context, arguments AddCircleMemberArguments) (*Circle, error) {
-	principal, err := self.requireSignedIn(ctx)
+func (self *ContactsResolver) AddCircleMember(ctx context.Context, arguments AddCircleMemberArguments) (*Circle, error) {
+	principal, err := graphaccess.RequireSignedIn(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -771,7 +753,7 @@ func (self *graph) AddCircleMember(ctx context.Context, arguments AddCircleMembe
 	if !memberRole.IsValid() {
 		return nil, fmt.Errorf("%w: the member role is admin or member", api.ErrInvalidArguments)
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	user, err := tx.GetUserByUsername(strings.TrimSpace(arguments.Username))
 	if err != nil {
 		return nil, err
@@ -786,14 +768,14 @@ func (self *graph) AddCircleMember(ctx context.Context, arguments AddCircleMembe
 	isAlreadyMember := before != nil && before.Member(user.ID) != nil
 	added, err := tx.AddCircleMember(arguments.CircleID, user.ID, memberRole, principal.UserID())
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	if !isAlreadyMember {
 		if err := self.tellCircleAdministratorsOfMember(ctx, added, user); err != nil {
 			return nil, err
 		}
 	}
-	if err := chatapi.PublishCircleChatMembersChanged(ctx, self.ChatResolver, added.ID); err != nil {
+	if err := self.PublishCircleChatMembersChanged(ctx, added.ID); err != nil {
 		return nil, err
 	}
 	if !isAlreadyMember {
@@ -801,7 +783,7 @@ func (self *graph) AddCircleMember(ctx context.Context, arguments AddCircleMembe
 			return nil, err
 		}
 	}
-	log.Noticef("%s put the account %q in the circle %q", operatorName(ctx), user.Username, added.Name)
+	log.Noticef("%s put the account %q in the circle %q", self.OperatorName(ctx), user.Username, added.Name)
 	return self.circleFor(ctx, added, principal.UserID())
 }
 
@@ -810,8 +792,8 @@ func (self *graph) AddCircleMember(ctx context.Context, arguments AddCircleMembe
 // their agent's main conversation, written in this transaction, and a
 // notification on their phones once it commits. The account put in is not told
 // about itself.
-func (self *graph) tellCircleAdministratorsOfMember(ctx context.Context, circle *models.Circle, added *models.User) error {
-	tx := self.transaction(ctx)
+func (self *ContactsResolver) tellCircleAdministratorsOfMember(ctx context.Context, circle *models.Circle, added *models.User) error {
+	tx := api.ContextTransaction(ctx)
 	addedName := added.DisplayName()
 	for _, member := range circle.Members {
 		if member.MemberRole != models.MemberRoleAdmin || member.UserID == added.ID {
@@ -821,7 +803,7 @@ func (self *graph) tellCircleAdministratorsOfMember(ctx context.Context, circle 
 		if err != nil {
 			return err
 		}
-		if notifier := self.phoneNotifier(); notifier != nil && agentId != "" {
+		if notifier := self.PhoneNotifier(); notifier != nil && agentId != "" {
 			circleName := circle.Name
 			tx.AfterCommit(func() { notifier.NotifyCircleMemberAdded(agentId, addedName, circleName) })
 		}

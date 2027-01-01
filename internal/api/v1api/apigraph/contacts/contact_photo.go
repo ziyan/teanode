@@ -1,4 +1,4 @@
-package apigraph
+package contacts
 
 import (
 	"net/http"
@@ -22,7 +22,7 @@ import (
 // mean a page that costs megabytes to draw a column of faces, so the listing
 // says only whether there is one and this serves it, one request per contact,
 // cached by the card's own ETag.
-func (self *graph) contactPhotoView(response http.ResponseWriter, request *http.Request) {
+func (self *ContactsResolver) contactPhotoView(response http.ResponseWriter, request *http.Request) {
 	// The same way every other handler beside the GraphQL endpoint
 	// establishes who is calling: the username the authentication
 	// middleware put on the request, resolved to an account.
@@ -31,7 +31,7 @@ func (self *graph) contactPhotoView(response http.ResponseWriter, request *http.
 		http.Error(response, "not signed in", http.StatusUnauthorized)
 		return
 	}
-	user, err := self.database.GetUserByUsername(username)
+	user, err := self.Database.GetUserByUsername(username)
 	if err != nil {
 		http.Error(response, "cannot read that just now", http.StatusInternalServerError)
 		return
@@ -41,7 +41,7 @@ func (self *graph) contactPhotoView(response http.ResponseWriter, request *http.
 		return
 	}
 	allowed := false
-	if err := self.database.Transaction(func(tx db.Transaction) error {
+	if err := self.Database.Transaction(func(tx db.Transaction) error {
 		permissions, err := tx.EffectivePermissions(user.ID)
 		if err != nil {
 			return err
@@ -65,7 +65,7 @@ func (self *graph) contactPhotoView(response http.ResponseWriter, request *http.
 	// book is looked in; without it the person's own books come first.
 	addressBookId := strings.TrimSpace(request.URL.Query().Get("addressBookId"))
 	var found *models.Contact
-	if err := self.database.TransactionContext(request.Context(), func(tx db.Transaction) error {
+	if err := self.Database.TransactionContext(request.Context(), func(tx db.Transaction) error {
 		if addressBookId != "" {
 			book, err := tx.GetAddressBook(addressBookId)
 			if err != nil || book == nil {

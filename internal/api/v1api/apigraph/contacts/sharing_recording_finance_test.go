@@ -1,4 +1,4 @@
-package apigraph
+package contacts_test
 
 import (
 	"fmt"
@@ -6,6 +6,8 @@ import (
 	"testing"
 
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/apigraph"
+	contactapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/contacts"
 	"github.com/ziyan/teanode/internal/api/v1api/graphtest"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
@@ -40,7 +42,7 @@ func (self *sharingWorld) shareRecording(test *testing.T, recordingId, grantee, 
 // of the test world is.
 func (self *sharingWorld) shareFinance(test *testing.T, financeAccountId string, granteeUserId, granteeCircleId any, level string) map[string]any {
 	test.Helper()
-	return self.run(test, self.ada, graphtest.ShareFinanceQuery, map[string]any{
+	return self.client.Run(test, self.ada, graphtest.ShareFinanceQuery, map[string]any{
 		"financeAccountId": financeAccountId, "granteeUserId": granteeUserId, "granteeCircleId": granteeCircleId, "financeShareLevel": level,
 	})["ShareFinanceAccount"].(map[string]any)
 }
@@ -121,7 +123,7 @@ func TestSharedRecordingAndFinanceRowsCarryTheOwner(test *testing.T) {
 
 	dbtest.RunTransactionOn(test, world.database, func(tx db.Transaction) {
 		for _, shareKind := range []models.ShareKind{models.ShareKindRecording, models.ShareKindFinance} {
-			rows, err := world.graph.sharesReachingFor(tx, world.ben, shareKind)
+			rows, err := contactapi.SharesReachingFor(world.graph, tx, world.ben, shareKind)
 			if err != nil || len(rows) != 1 {
 				test.Fatalf("%s rows: %v %v", shareKind, rows, err)
 			}
@@ -174,8 +176,11 @@ func TestListSharingLeavesFinanceOutForTheAgent(test *testing.T) {
 	shared := world.shareFinance(test, financeAccountId, world.ben.ID, nil, "balance")
 
 	for _, user := range []*models.User{world.ada, world.ben} {
-		operations := &agentOperations{graph: world.graph, user: user, permissions: &models.EffectivePermissions{Everywhere: []models.Permission{
-			models.PermissionAgentUse, models.PermissionCircleUse}}}
+		operations, err := apigraph.NewAgentOperations(world.component, user, &models.EffectivePermissions{Everywhere: []models.Permission{
+			models.PermissionAgentUse, models.PermissionCircleUse}})
+		if err != nil {
+			test.Fatal(err)
+		}
 		var result struct {
 			ListSharing struct {
 				SharesMade     []map[string]any `json:"sharesMade"`
@@ -190,8 +195,11 @@ func TestListSharingLeavesFinanceOutForTheAgent(test *testing.T) {
 			test.Errorf("the agent of %s sees %v", user.Username, got)
 		}
 	}
-	benAgent := &agentOperations{graph: world.graph, user: world.ben, permissions: &models.EffectivePermissions{Everywhere: []models.Permission{
-		models.PermissionAgentUse, models.PermissionCircleUse}}}
+	benAgent, err := apigraph.NewAgentOperations(world.component, world.ben, &models.EffectivePermissions{Everywhere: []models.Permission{
+		models.PermissionAgentUse, models.PermissionCircleUse}})
+	if err != nil {
+		test.Fatal(err)
+	}
 	var declined map[string]any
 	if err := benAgent.Execute(test.Context(), `mutation ($shareKind: String!, $shareId: String!) { DeclineShare(shareKind: $shareKind, shareId: $shareId) }`,
 		map[string]any{"shareKind": "finance", "shareId": shared["id"]}, &declined); err != nil {
@@ -330,10 +338,10 @@ func TestRecordingsAndFinanceAreListedOnlyToWhoMayUseThem(test *testing.T) {
 	withoutAgent := &api.Principal{Permissions: &models.EffectivePermissions{Everywhere: []models.Permission{models.PermissionCircleUse}}}
 	for _, shareKind := range []models.ShareKind{models.ShareKindRecording, models.ShareKindFinance} {
 		for _, isReceived := range []bool{false, true} {
-			if !world.graph.canListShareKind(test.Context(), withAgent, shareKind, isReceived) {
+			if !contactapi.CanListShareKind(world.graph, test.Context(), withAgent, shareKind, isReceived) {
 				test.Errorf("%s (received %v) is left out for a person who may use the agent", shareKind, isReceived)
 			}
-			if isListed := world.graph.canListShareKind(test.Context(), withoutAgent, shareKind, isReceived); isListed != !isReceived {
+			if isListed := contactapi.CanListShareKind(world.graph, test.Context(), withoutAgent, shareKind, isReceived); isListed != !isReceived {
 				test.Errorf("%s (received %v) listed to a person who may not use the agent: %v", shareKind, isReceived, isListed)
 			}
 		}

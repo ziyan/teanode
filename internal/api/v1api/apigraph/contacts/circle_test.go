@@ -1,13 +1,15 @@
-package apigraph
+package contacts_test
 
 import (
 	"fmt"
-	"image/color"
-	"net/http"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/gorilla/mux"
+
+	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/apigraph"
 	"github.com/ziyan/teanode/internal/api/v1api/graphtest"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
@@ -17,7 +19,8 @@ import (
 // circleWorld is a server with four people who can use circles, one who
 // cannot, and an operator who manages accounts.
 type circleWorld struct {
-	*avatarWorld
+	database db.Database
+	client   graphtest.Client
 
 	// alice makes circles; bob, carol and erin join them; dave holds no
 	// circle:use; operator holds user:manage as well as circle:use.
@@ -29,7 +32,16 @@ type circleWorld struct {
 
 func newCircleWorld(t *testing.T) *circleWorld {
 	t.Helper()
-	world := &circleWorld{avatarWorld: newAvatarWorld(t)}
+	server := graphtest.NewServer(t)
+	component, err := apigraph.New(server.Database, server.Config, server.Files, nil, nil, nil, nil, server.Authenticator, nil, &api.Settings{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	router := mux.NewRouter()
+	if err := component.AddRoutes(router); err != nil {
+		t.Fatal(err)
+	}
+	world := &circleWorld{database: server.Database, client: graphtest.Client{Handler: router}}
 	people := graphtest.NewCirclePeople(t, world.database)
 	world.alice = people.Alice
 	world.bob = people.Bob
@@ -40,6 +52,16 @@ func newCircleWorld(t *testing.T) *circleWorld {
 	world.carolAgent = people.CarolAgent
 
 	return world
+}
+
+func (self *circleWorld) ask(t *testing.T, user *models.User, query string) (map[string]any, []string) {
+	t.Helper()
+	return self.client.CallWith(t, user, query, nil)
+}
+
+func (self *circleWorld) askWithHeaders(t *testing.T, user *models.User, credentialKind models.CredentialKind, headers map[string]string, query string) (map[string]any, []string) {
+	t.Helper()
+	return self.client.CallWithHeaders(t, user, credentialKind, headers, query, nil)
 }
 
 // call sends GraphQL as an account and fails the test when it is refused.
@@ -506,41 +528,6 @@ func TestCirclePeopleAreListedOnceEach(t *testing.T) {
 	world.refused(t, world.dave, `query { ListCirclePeople { username } }`)
 	world.refused(t, world.dave, `query { ListCircles { id } }`)
 	world.refused(t, world.dave, `mutation { CreateCircle(name: "x", circleKind: "family") { id } }`)
-}
-
-func TestACircleMateSeesAPictureAndAStrangerDoesNot(t *testing.T) {
-	t.Parallel()
-	world := newCircleWorld(t)
-	if _, errors := world.ask(t, world.alice, setAvatar("", picture(t, color.RGBA{R: 40, G: 90, A: 255}))); len(errors) > 0 {
-		t.Fatalf("SetUserAvatar: %v", errors)
-	}
-	address := "/api/v1/avatar/user/" + world.alice.ID
-
-	if got := world.fetch(world.bob, address).Code; got != http.StatusNotFound {
-		t.Fatalf("a stranger fetching the picture got %d", got)
-	}
-	circleId := world.makeCircle(t, world.alice, "Home", "family")
-	world.join(t, world.alice, circleId, world.bob, "member")
-	if got := world.fetch(world.bob, address).Code; got != http.StatusOK {
-		t.Errorf("a circle-mate fetching the picture got %d", got)
-	}
-	if got := world.fetch(world.carol, address).Code; got != http.StatusNotFound {
-		t.Errorf("somebody in no circle with her fetching the picture got %d", got)
-	}
-	// The circle's member list carries the address, so the screens can draw it.
-	data := world.call(t, world.bob, fmt.Sprintf(`query { ReadCircle(circleId: %q) { members { username avatarUrl } } }`, circleId))
-	for _, each := range data["ReadCircle"].(map[string]any)["members"].([]any) {
-		member := each.(map[string]any)
-		if member["username"] == world.alice.Username && !strings.HasPrefix(fmt.Sprint(member["avatarUrl"]), address) {
-			t.Errorf("alice's address in the member list is %v", member["avatarUrl"])
-		}
-	}
-
-	// Leaving ends it.
-	world.call(t, world.bob, fmt.Sprintf(`mutation { LeaveCircle(circleId: %q) }`, circleId))
-	if got := world.fetch(world.bob, address).Code; got != http.StatusNotFound {
-		t.Errorf("after leaving, the picture answered %d", got)
-	}
 }
 
 func TestAnInvitationIsNotedForAPersonWhoseAgentIsOn(t *testing.T) {

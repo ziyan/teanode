@@ -1,4 +1,4 @@
-package apigraph
+package contacts
 
 import (
 	"context"
@@ -8,6 +8,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/addressbook"
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/contacts"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
@@ -263,11 +264,11 @@ type SaveAddressBookArguments struct {
 }
 
 // requireAddressBookPerson is the caller, if they may keep contacts.
-func (self *graph) requireAddressBookPerson(ctx context.Context) (*api.Principal, error) {
-	if err := self.requireService(models.ServiceContacts); err != nil {
+func (self *ContactsResolver) requireAddressBookPerson(ctx context.Context) (*api.Principal, error) {
+	if err := self.RequireService(models.ServiceContacts); err != nil {
 		return nil, err
 	}
-	principal, err := self.requirePermission(ctx, models.PermissionContactsUse)
+	principal, err := graphaccess.RequirePermission(ctx, models.PermissionContactsUse)
 	if err != nil {
 		return nil, err
 	}
@@ -280,12 +281,12 @@ func (self *graph) requireAddressBookPerson(ctx context.Context) (*api.Principal
 // requireOwnAddressBook is one book, if it is the caller's. A book belonging
 // to somebody else is not found, rather than refused, because whose it is is
 // not the caller's business.
-func (self *graph) requireOwnAddressBook(ctx context.Context, addressBookId string) (*models.AddressBook, error) {
+func (self *ContactsResolver) requireOwnAddressBook(ctx context.Context, addressBookId string) (*models.AddressBook, error) {
 	principal, err := self.requireAddressBookPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	book, err := self.transaction(ctx).GetAddressBook(strings.TrimSpace(addressBookId))
+	book, err := api.ContextTransaction(ctx).GetAddressBook(strings.TrimSpace(addressBookId))
 	if err != nil {
 		return nil, err
 	}
@@ -297,7 +298,7 @@ func (self *graph) requireOwnAddressBook(ctx context.Context, addressBookId stri
 
 // isBookOutOfAgentReach is addressbook.IsOutOfAgentReach: the agent keeps to
 // the person's own books they gave it.
-func (self *graph) isBookOutOfAgentReach(ctx context.Context, userId string, book *models.AddressBook) bool {
+func (self *ContactsResolver) isBookOutOfAgentReach(ctx context.Context, userId string, book *models.AddressBook) bool {
 	return addressbook.IsOutOfAgentReach(ctx, userId, book)
 }
 
@@ -305,12 +306,12 @@ func (self *graph) isBookOutOfAgentReach(ctx context.Context, userId string, boo
 // or the circle's they are in. Anything else is not found, whose it is is not
 // the caller's business. The answer is the database's AddressBookAccess. The
 // person's agent is further kept to the books they gave it.
-func (self *graph) requireUsableAddressBook(ctx context.Context, addressBookId string) (*models.AddressBook, models.AddressBookAccess, error) {
+func (self *ContactsResolver) requireUsableAddressBook(ctx context.Context, addressBookId string) (*models.AddressBook, models.AddressBookAccess, error) {
 	principal, err := self.requireAddressBookPerson(ctx)
 	if err != nil {
 		return nil, models.AddressBookAccess{}, err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	book, err := tx.GetAddressBook(strings.TrimSpace(addressBookId))
 	if err != nil {
 		return nil, models.AddressBookAccess{}, err
@@ -328,8 +329,8 @@ func (self *graph) requireUsableAddressBook(ctx context.Context, addressBookId s
 	return book, bookAccess, nil
 }
 
-func (self *graph) addressBookView(ctx context.Context, reachable *models.ReachableAddressBook) (*AddressBookView, error) {
-	count, err := self.transaction(ctx).CountContacts(reachable.Book.ID)
+func (self *ContactsResolver) addressBookView(ctx context.Context, reachable *models.ReachableAddressBook) (*AddressBookView, error) {
+	count, err := api.ContextTransaction(ctx).CountContacts(reachable.Book.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -344,13 +345,13 @@ func (self *graph) addressBookView(ctx context.Context, reachable *models.Reacha
 	return view, nil
 }
 
-func (self *graph) ListAddressBooks(ctx context.Context) ([]*AddressBookView, error) {
+func (self *ContactsResolver) ListAddressBooks(ctx context.Context) ([]*AddressBookView, error) {
 	principal, err := self.requireAddressBookPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
 	var books []*models.AddressBook
-	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) error {
+	if err := self.Database.TransactionContext(ctx, func(tx db.Transaction) error {
 		found, err := tx.ListAddressBooks(principal.User.ID)
 		if err != nil {
 			return err
@@ -386,13 +387,13 @@ func (self *graph) ListAddressBooks(ctx context.Context) ([]*AddressBookView, er
 	return views, nil
 }
 
-func (self *graph) ListReachableAddressBooks(ctx context.Context) ([]*AddressBookView, error) {
+func (self *ContactsResolver) ListReachableAddressBooks(ctx context.Context) ([]*AddressBookView, error) {
 	principal, err := self.requireAddressBookPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
 	var books []*models.ReachableAddressBook
-	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) error {
+	if err := self.Database.TransactionContext(ctx, func(tx db.Transaction) error {
 		found, err := tx.ListAddressBooks(principal.User.ID)
 		if err != nil {
 			return err
@@ -423,7 +424,7 @@ func (self *graph) ListReachableAddressBooks(ctx context.Context) ([]*AddressBoo
 	return views, nil
 }
 
-func (self *graph) ListContacts(ctx context.Context, arguments ListContactsArguments) ([]*ContactView, error) {
+func (self *ContactsResolver) ListContacts(ctx context.Context, arguments ListContactsArguments) ([]*ContactView, error) {
 	book, _, err := self.requireUsableAddressBook(ctx, arguments.AddressBookID)
 	if err != nil {
 		return nil, err
@@ -432,7 +433,7 @@ func (self *graph) ListContacts(ctx context.Context, arguments ListContactsArgum
 	// so a cut here would not save the reader anything -- it would just
 	// hide contacts, with no way to reach them.
 	limit := arguments.First
-	found, err := self.transaction(ctx).ListContacts(book.ID, arguments.Query, limit)
+	found, err := api.ContextTransaction(ctx).ListContacts(book.ID, arguments.Query, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -449,7 +450,7 @@ func (self *graph) ListContacts(ctx context.Context, arguments ListContactsArgum
 	return views, nil
 }
 
-func (self *graph) GetContact(ctx context.Context, arguments ContactArguments) (*ContactView, error) {
+func (self *ContactsResolver) GetContact(ctx context.Context, arguments ContactArguments) (*ContactView, error) {
 	contact, book, err := self.usableContact(ctx, arguments.AddressBookID, arguments.ID)
 	if err != nil {
 		return nil, err
@@ -459,7 +460,7 @@ func (self *graph) GetContact(ctx context.Context, arguments ContactArguments) (
 
 // attachContactAccounts fills in the linked person of each view, reading the
 // caller's circle people once and only when some contact is linked.
-func (self *graph) attachContactAccounts(ctx context.Context, ownerUserId string, contactList []*models.Contact, views []*ContactView) error {
+func (self *ContactsResolver) attachContactAccounts(ctx context.Context, ownerUserId string, contactList []*models.Contact, views []*ContactView) error {
 	var people map[string]*CircleMember
 	for index, contact := range contactList {
 		if contact.AccountUserID == "" {
@@ -485,8 +486,8 @@ func (self *graph) attachContactAccounts(ctx context.Context, ownerUserId string
 
 // circlePeopleOf is everybody the person shares a circle with, by account id,
 // as the same type ListCirclePeople answers.
-func (self *graph) circlePeopleOf(ctx context.Context, userId string) (map[string]*CircleMember, error) {
-	people, err := self.transaction(ctx).ListCirclePeople(userId)
+func (self *ContactsResolver) circlePeopleOf(ctx context.Context, userId string) (map[string]*CircleMember, error) {
+	people, err := api.ContextTransaction(ctx).ListCirclePeople(userId)
 	if err != nil {
 		return nil, err
 	}
@@ -497,7 +498,7 @@ func (self *graph) circlePeopleOf(ctx context.Context, userId string) (map[strin
 	return byUserId, nil
 }
 
-func (self *graph) contactViewWithAccount(ctx context.Context, ownerUserId string, contact *models.Contact, withCard bool) (*ContactView, error) {
+func (self *ContactsResolver) contactViewWithAccount(ctx context.Context, ownerUserId string, contact *models.Contact, withCard bool) (*ContactView, error) {
 	view := contactView(contact, withCard)
 	if err := self.attachContactAccounts(ctx, ownerUserId, []*models.Contact{contact}, []*ContactView{view}); err != nil {
 		return nil, err
@@ -505,18 +506,18 @@ func (self *graph) contactViewWithAccount(ctx context.Context, ownerUserId strin
 	return view, nil
 }
 
-func (self *graph) ListContactAccountSuggestions(ctx context.Context) ([]*ContactAccountSuggestionView, error) {
+func (self *ContactsResolver) ListContactAccountSuggestions(ctx context.Context) ([]*ContactAccountSuggestionView, error) {
 	principal, err := self.requireAddressBookPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	found, err := self.transaction(ctx).ListContactAccountSuggestions(principal.User.ID)
+	found, err := api.ContextTransaction(ctx).ListContactAccountSuggestions(principal.User.ID)
 	if err != nil {
 		return nil, err
 	}
 	// The suggestions are of the person's own books, and the agent's of the
 	// ones they gave it.
-	books, err := self.transaction(ctx).ListAddressBooks(principal.User.ID)
+	books, err := api.ContextTransaction(ctx).ListAddressBooks(principal.User.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -543,22 +544,22 @@ func (self *graph) ListContactAccountSuggestions(ctx context.Context) ([]*Contac
 	return suggestions, nil
 }
 
-func (self *graph) SetContactAccount(ctx context.Context, arguments SetContactAccountArguments) (*ContactView, error) {
+func (self *ContactsResolver) SetContactAccount(ctx context.Context, arguments SetContactAccountArguments) (*ContactView, error) {
 	book, err := self.requireOwnAddressBook(ctx, arguments.AddressBookID)
 	if err != nil {
 		return nil, err
 	}
 	contactId := strings.TrimSpace(arguments.ContactID)
-	if err := self.transaction(ctx).SetContactAccount(book.ID, contactId, strings.TrimSpace(arguments.AccountUserID)); err != nil {
+	if err := api.ContextTransaction(ctx).SetContactAccount(book.ID, contactId, strings.TrimSpace(arguments.AccountUserID)); err != nil {
 		switch {
 		case errors.Is(err, db.ErrInvalidArguments):
 			return nil, fmt.Errorf("%w: %s", api.ErrInvalidArguments, errorprefix.ForPerson(err))
 		case errors.Is(err, db.ErrAlreadyExists):
 			return nil, fmt.Errorf("%w: %s", api.ErrAlreadyExists, errorprefix.ForPerson(err))
 		}
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
-	contact, err := self.transaction(ctx).GetContact(book.ID, contactId)
+	contact, err := api.ContextTransaction(ctx).GetContact(book.ID, contactId)
 	if err != nil {
 		return nil, err
 	}
@@ -572,13 +573,13 @@ func (self *graph) SetContactAccount(ctx context.Context, arguments SetContactAc
 // contact is named within its book, so when the caller says which book only
 // that one is looked in; otherwise their own books come first and then their
 // circles'.
-func (self *graph) usableContact(ctx context.Context, addressBookId, contactId string) (*models.Contact, *models.AddressBook, error) {
+func (self *ContactsResolver) usableContact(ctx context.Context, addressBookId, contactId string) (*models.Contact, *models.AddressBook, error) {
 	if strings.TrimSpace(addressBookId) != "" {
 		book, _, err := self.requireUsableAddressBook(ctx, addressBookId)
 		if err != nil {
 			return nil, nil, err
 		}
-		contact, err := self.transaction(ctx).GetContact(book.ID, strings.TrimSpace(contactId))
+		contact, err := api.ContextTransaction(ctx).GetContact(book.ID, strings.TrimSpace(contactId))
 		if err != nil {
 			return nil, nil, err
 		}
@@ -591,7 +592,7 @@ func (self *graph) usableContact(ctx context.Context, addressBookId, contactId s
 	if err != nil {
 		return nil, nil, err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	reachable, err := tx.ListReachableAddressBooks(principal.User.ID)
 	if err != nil {
 		return nil, nil, err
@@ -614,14 +615,14 @@ func (self *graph) usableContact(ctx context.Context, addressBookId, contactId s
 // ownContact is one contact, if it is in a book belonging to the caller (for
 // the agent, one given to it). What is owner only (naming a face group with a
 // contact) asks for this and never reaches a circle's book.
-func (self *graph) ownContact(ctx context.Context, contactId string) (*models.Contact, *models.AddressBook, error) {
+func (self *ContactsResolver) ownContact(ctx context.Context, contactId string) (*models.Contact, *models.AddressBook, error) {
 	principal, err := self.requireAddressBookPerson(ctx)
 	if err != nil {
 		return nil, nil, err
 	}
 	// A contact is named within its address book, so the book comes first
 	// and is checked to be the caller's before anything in it is read.
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	books, err := tx.ListAddressBooks(principal.User.ID)
 	if err != nil {
 		return nil, nil, err
@@ -641,7 +642,7 @@ func (self *graph) ownContact(ctx context.Context, contactId string) (*models.Co
 	return nil, nil, api.ErrNotFound
 }
 
-func (self *graph) SaveContact(ctx context.Context, arguments SaveContactArguments) (*ContactView, error) {
+func (self *ContactsResolver) SaveContact(ctx context.Context, arguments SaveContactArguments) (*ContactView, error) {
 	principal, err := self.requireAddressBookPerson(ctx)
 	if err != nil {
 		return nil, err
@@ -661,55 +662,55 @@ func (self *graph) SaveContact(ctx context.Context, arguments SaveContactArgumen
 		}
 		fields.Addresses = &wanted
 	}
-	kept, err := addressbook.New(self.transaction(ctx)).Save(ctx, principal, addressbook.SaveRequest{AddressBookID: arguments.AddressBookID, ID: arguments.ID, Card: arguments.Card, Fields: *fields})
+	kept, err := addressbook.New(api.ContextTransaction(ctx)).Save(ctx, principal, addressbook.SaveRequest{AddressBookID: arguments.AddressBookID, ID: arguments.ID, Card: arguments.Card, Fields: *fields})
 	if errors.Is(err, db.ErrInvalidArguments) {
 		return nil, fmt.Errorf("%w: %s", api.ErrInvalidArguments, errorprefix.ForPerson(err))
 	}
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	return self.contactViewWithAccount(ctx, principal.User.ID, kept, true)
 }
 
-func (self *graph) DeleteContact(ctx context.Context, arguments ContactArguments) (bool, error) {
+func (self *ContactsResolver) DeleteContact(ctx context.Context, arguments ContactArguments) (bool, error) {
 	principal, err := self.requireAddressBookPerson(ctx)
 	if err != nil {
 		return false, err
 	}
-	if err := addressbook.New(self.transaction(ctx)).Delete(ctx, principal, arguments.AddressBookID, arguments.ID); err != nil {
-		return false, translateError(err)
+	if err := addressbook.New(api.ContextTransaction(ctx)).Delete(ctx, principal, arguments.AddressBookID, arguments.ID); err != nil {
+		return false, graphaccess.TranslateError(err)
 	}
 	return true, nil
 }
 
-func (self *graph) RemoveContactPicture(ctx context.Context, arguments ContactArguments) (*ContactView, error) {
+func (self *ContactsResolver) RemoveContactPicture(ctx context.Context, arguments ContactArguments) (*ContactView, error) {
 	principal, err := self.requireAddressBookPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	kept, err := addressbook.New(self.transaction(ctx)).RemovePicture(ctx, principal, arguments.AddressBookID, arguments.ID)
+	kept, err := addressbook.New(api.ContextTransaction(ctx)).RemovePicture(ctx, principal, arguments.AddressBookID, arguments.ID)
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	return self.contactViewWithAccount(ctx, principal.User.ID, kept, true)
 }
 
-func (self *graph) SaveAddressBook(ctx context.Context, arguments SaveAddressBookArguments) (*AddressBookView, error) {
+func (self *ContactsResolver) SaveAddressBook(ctx context.Context, arguments SaveAddressBookArguments) (*AddressBookView, error) {
 	principal, err := self.requireAddressBookPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	outcome, err := addressbook.New(self.transaction(ctx)).UpdateBook(ctx, principal, addressbook.UpdateBookRequest{ID: arguments.ID, Name: arguments.Name, Description: arguments.Description})
+	outcome, err := addressbook.New(api.ContextTransaction(ctx)).UpdateBook(ctx, principal, addressbook.UpdateBookRequest{ID: arguments.ID, Name: arguments.Name, Description: arguments.Description})
 	if errors.Is(err, addressbook.ErrRefused) {
 		return nil, fmt.Errorf("%w: only an admin of this circle can do that", api.ErrPermissionDenied)
 	}
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	kept := outcome.Book
 	view := &AddressBookView{ID: kept.ID, Name: kept.Name, Description: kept.Description, Contacts: int(outcome.ContactCount), AgentGranted: kept.AgentGranted, CanManage: true}
 	if kept.CircleID != "" {
-		circle, err := self.transaction(ctx).GetCircle(kept.CircleID)
+		circle, err := api.ContextTransaction(ctx).GetCircle(kept.CircleID)
 		if err != nil {
 			return nil, err
 		}
@@ -722,18 +723,18 @@ func (self *graph) SaveAddressBook(ctx context.Context, arguments SaveAddressBoo
 	return view, nil
 }
 
-func (self *graph) CreateCircleAddressBook(ctx context.Context, arguments CreateCircleAddressBookArguments) (*AddressBookView, error) {
+func (self *ContactsResolver) CreateCircleAddressBook(ctx context.Context, arguments CreateCircleAddressBookArguments) (*AddressBookView, error) {
 	principal, err := self.requireAddressBookPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	circle, member, err := self.requireCircleMember(ctx, arguments.CircleID)
+	circle, member, err := self.RequireCircleMember(ctx, arguments.CircleID)
 	if err != nil {
 		return nil, err
 	}
-	made, err := self.transaction(ctx).CreateCircleAddressBook(circle.ID, strings.TrimSpace(arguments.Name))
+	made, err := api.ContextTransaction(ctx).CreateCircleAddressBook(circle.ID, strings.TrimSpace(arguments.Name))
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	log.Noticef("%s made an address book for the circle %q", principal.User.Username, circle.Name)
 	return self.addressBookView(ctx, &models.ReachableAddressBook{
@@ -742,7 +743,7 @@ func (self *graph) CreateCircleAddressBook(ctx context.Context, arguments Create
 	})
 }
 
-func (self *graph) DeleteCircleAddressBook(ctx context.Context, arguments DeleteCircleAddressBookArguments) (bool, error) {
+func (self *ContactsResolver) DeleteCircleAddressBook(ctx context.Context, arguments DeleteCircleAddressBookArguments) (bool, error) {
 	principal, err := self.requireAddressBookPerson(ctx)
 	if err != nil {
 		return false, err
@@ -759,8 +760,8 @@ func (self *graph) DeleteCircleAddressBook(ctx context.Context, arguments Delete
 	if !bookAccess.CanManage {
 		return false, fmt.Errorf("%w: only an admin of this circle can do that", api.ErrPermissionDenied)
 	}
-	if err := self.transaction(ctx).DeleteAddressBook(book.ID); err != nil {
-		return false, translateError(err)
+	if err := api.ContextTransaction(ctx).DeleteAddressBook(book.ID); err != nil {
+		return false, graphaccess.TranslateError(err)
 	}
 	log.Noticef("%s deleted the address book of a circle", principal.User.Username)
 	return true, nil

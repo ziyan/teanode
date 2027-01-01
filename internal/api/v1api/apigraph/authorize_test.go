@@ -17,6 +17,7 @@ import (
 // one of them refuses when there is no operator.
 var authorizing = map[string]bool{
 	"requireSignedIn":         true,
+	"RequireSignedIn":         true,
 	"RequirePermission":       true,
 	"requirePermission":       true,
 	"requireAnyPermission":    true,
@@ -125,7 +126,9 @@ var authorizing = map[string]bool{
 	"RequireCirclePerson": true,
 	"requireCirclePerson": true,
 	"requireCircleMember": true,
+	"RequireCircleMember": true,
 	"requireCircleAdmin":  true,
+	"RequireCircleAdmin":  true,
 	// requirePermission(location:use), plus the caller's account. Whose
 	// location a call is about is then settled by ReachLocation, the one
 	// place that decides.

@@ -23,6 +23,7 @@ import (
 	chatapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/chat"
 	"github.com/ziyan/teanode/internal/api/v1api/apigraph/computers"
 	connectionsapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/connections"
+	contactapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/contacts"
 	feedapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/feed"
 	financeapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/finance"
 	healthapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/health"
@@ -61,6 +62,7 @@ type graph struct {
 	*journalapi.JournalResolver
 	*calendarapi.CalendarResolver
 	*chatapi.ChatResolver
+	*contactapi.ContactsResolver
 	*locationapi.LocationResolver
 	*memoryapi.MemoryResolver
 	*organizerapi.OrganizerResolver
@@ -141,6 +143,7 @@ func New(database db.Database, configuration config.Store, messages storage.Stor
 	self.initializeSources()
 	self.initializeRecordings()
 	self.initializeChat()
+	self.initializeContacts()
 	self.PasswordsResolver = &passwordapi.PasswordsResolver{Config: configuration}
 	graphApi := graphapi.New()
 	if worker := self.agentWorker(); worker != nil {
@@ -212,7 +215,7 @@ func (self *graph) AddRoutes(router *mux.Router) error {
 	router.Path(api.PathAgentPicture).Methods(http.MethodGet).HandlerFunc(assistantapi.PictureView(self.AssistantResolver))
 	// A contact's picture, which is inside its card and far too large to
 	// carry through a listing.
-	router.Path(api.PathContactPhoto).Methods(http.MethodGet, http.MethodHead).HandlerFunc(self.contactPhotoView)
+	router.Path(api.PathContactPhoto).Methods(http.MethodGet, http.MethodHead).HandlerFunc(contactapi.ContactPhotoView(self.ContactsResolver))
 	// A person's picture, which is a file in storage and far too large to
 	// carry through a listing.
 	router.Path(api.PathAvatarUser).Methods(http.MethodGet, http.MethodHead).HandlerFunc(self.avatarView)

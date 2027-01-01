@@ -1,4 +1,4 @@
-package apigraph
+package contacts_test
 
 import (
 	"fmt"
@@ -11,19 +11,19 @@ import (
 	"github.com/ziyan/teanode/internal/models"
 )
 
-// sharingWorld is a healthWorld in which ada, ben and cora also keep an
+// sharingWorld is a peopleWorld in which ada, ben and cora also keep an
 // agent that is on, and may use location, photos and the agent; ada and ben
 // may use Health too. Ada and ben share the circle home; cora is in none of
 // theirs, and may not use Health.
 // Ada has a page of memory, an album and a skill to share.
 type sharingWorld struct {
-	*healthWorld
+	*peopleWorld
 	albumId string
 }
 
 func newSharingWorld(test *testing.T) *sharingWorld {
 	test.Helper()
-	world := &sharingWorld{healthWorld: &healthWorld{calendarShareWorld: newCalendarShareWorld(test)}}
+	world := &sharingWorld{peopleWorld: newPeopleWorld(test)}
 	graphtest.GrantPasswords(test, world.database, world.ada, world.ben, world.cora)
 	world.albumId = graphtest.SeedSharing(test, world.database, world.ada, world.ben, world.cora)
 	return world
@@ -36,7 +36,7 @@ func (self *sharingWorld) notesOf(test *testing.T, user *models.User, noteKind m
 
 func (self *sharingWorld) sharing(test *testing.T, user *models.User) (made, received []map[string]any) {
 	test.Helper()
-	return self.client().ListSharing(test, user)
+	return self.client.ListSharing(test, user)
 }
 
 func rowOfKind(test *testing.T, rows []map[string]any, shareKind string) map[string]any {
@@ -66,10 +66,10 @@ func (self *sharingWorld) shareEverything(test *testing.T) {
 		}
 	})
 	ada, ben := graphtest.NewPasswordsDevice(test, self.ada), graphtest.NewPasswordsDevice(test, self.ben)
-	self.run(test, ada.Person, graphtest.SetUpPasswordsQuery, map[string]any{"input": ada.SetupInput()})
-	self.run(test, ben.Person, graphtest.SetUpPasswordsQuery, map[string]any{"input": ben.SetupInput()})
-	itemId := self.run(test, ada.Person, graphtest.SavePasswordItemQuery, map[string]any{"input": ada.ItemInput("login", nil)})["SavePasswordItem"].(map[string]any)["id"].(string)
-	self.run(test, self.ada, graphtest.SetPasswordItemSharesQuery, graphtest.SharesInput(itemId, []any{map[string]any{"granteeUserId": self.ben.ID}}, []any{map[string]any{
+	self.client.Run(test, ada.Person, graphtest.SetUpPasswordsQuery, map[string]any{"input": ada.SetupInput()})
+	self.client.Run(test, ben.Person, graphtest.SetUpPasswordsQuery, map[string]any{"input": ben.SetupInput()})
+	itemId := self.client.Run(test, ada.Person, graphtest.SavePasswordItemQuery, map[string]any{"input": ada.ItemInput("login", nil)})["SavePasswordItem"].(map[string]any)["id"].(string)
+	self.client.Run(test, self.ada, graphtest.SetPasswordItemSharesQuery, graphtest.SharesInput(itemId, []any{map[string]any{"granteeUserId": self.ben.ID}}, []any{map[string]any{
 		"itemKey": graphtest.SealedOf("item key of " + itemId), "recipientUserId": self.ben.ID,
 		"itemKeyByRecipientKey": graphtest.SealedForKeyPairOf("item key for " + self.ben.Username), "recipientPublicKey": ben.PublicKey}}))
 }
@@ -554,7 +554,7 @@ func TestListSharingMarksASharedPageThatIsGone(test *testing.T) {
 	if _, received := world.sharing(test, world.ben); len(received) != 0 {
 		test.Errorf("ben is shown %v", received)
 	}
-	view := world.run(test, world.ada, `query { ListSharing { sharesMade { shareKind shareId subjectId subjectName isSubjectDeleted } } }`,
+	view := world.client.Run(test, world.ada, `query { ListSharing { sharesMade { shareKind shareId subjectId subjectName isSubjectDeleted } } }`,
 		nil)["ListSharing"].(map[string]any)
 	madeRows := view["sharesMade"].([]any)
 	if len(madeRows) != 1 {

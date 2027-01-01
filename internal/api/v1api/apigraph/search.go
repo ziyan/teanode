@@ -10,9 +10,11 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/ziyan/teanode/internal/addressbook"
 	"github.com/ziyan/teanode/internal/agent"
 	"github.com/ziyan/teanode/internal/agent/indexed"
 	"github.com/ziyan/teanode/internal/api"
+	contactapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/contacts"
 	locationapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/location"
 	photoapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/photos"
 	turnsapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/turns"
@@ -346,7 +348,7 @@ func (self *graph) searchMail(ctx context.Context, words string, limit int) ([]*
 // searchContacts is every address book of the caller's (of the agent's, the
 // ones given to it), by name, organization, address or number.
 func (self *graph) searchContacts(ctx context.Context, words string, limit int) ([]*search.Result, error) {
-	principal, err := self.requireAddressBookPerson(ctx)
+	principal, err := contactapi.RequireAddressBookPerson(ctx, self.ContactsResolver)
 	if err != nil {
 		return nil, refusedAsUnavailable(err)
 	}
@@ -358,10 +360,10 @@ func (self *graph) searchContacts(ctx context.Context, words string, limit int) 
 	for _, listed := range books {
 		// The agent searches only the books the person gave it; the others
 		// are left out, not the whole area.
-		if self.isBookOutOfAgentReach(ctx, principal.User.ID, listed) {
+		if addressbook.IsOutOfAgentReach(ctx, principal.User.ID, listed) {
 			continue
 		}
-		book, err := self.requireOwnAddressBook(ctx, listed.ID)
+		book, err := contactapi.RequireOwnAddressBook(ctx, self.ContactsResolver, listed.ID)
 		if err != nil {
 			return nil, refusedAsUnavailable(err)
 		}

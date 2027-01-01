@@ -1,4 +1,4 @@
-package apigraph
+package contacts
 
 import (
 	"context"
@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/ziyan/teanode/internal/agent"
+	"github.com/ziyan/teanode/internal/api"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
 )
@@ -71,8 +72,8 @@ func isAccountActive(tx db.Transaction, userId string) (bool, error) {
 // transaction and the phones are told once it commits. A person who may not
 // use that kind of share is not told. It returns the first error of writing a
 // note, which fails the share with it, as an invitation's note does.
-func (self *graph) tellAboutShare(ctx context.Context, sharer *models.User, note models.ShareReceivedNote, granteeUserId, granteeCircleId string) error {
-	tx := self.transaction(ctx)
+func (self *ContactsResolver) tellAboutShare(ctx context.Context, sharer *models.User, note models.ShareReceivedNote, granteeUserId, granteeCircleId string) error {
+	tx := api.ContextTransaction(ctx)
 	toldUserIds := []string{}
 	if granteeUserId != "" {
 		toldUserIds = append(toldUserIds, granteeUserId)
@@ -85,7 +86,7 @@ func (self *graph) tellAboutShare(ctx context.Context, sharer *models.User, note
 	}
 	detail := models.ShareReceivedDetail(note)
 	shareKey := strings.Join(append([]string{sharer.ID, string(note.ShareKind), note.ShareSubjectID, note.ShareSubject, note.ShareLevel}, note.ShareScopes...), "\x00")
-	notifier := self.phoneNotifier()
+	notifier := self.PhoneNotifier()
 	now := time.Now()
 	// In one order, so that two shares at once take their turns' rows in
 	// the same order and do not wait on each other.
@@ -132,8 +133,8 @@ func (self *graph) tellAboutShare(ctx context.Context, sharer *models.User, note
 // with it that a person joined and can now see it: one note for each owner,
 // listing the kinds. What the joiner could not use anyway is left out of the
 // list, and an owner left with nothing to list is not told.
-func (self *graph) tellOwnersAboutJoin(ctx context.Context, joined *models.User, circle *models.Circle) error {
-	tx := self.transaction(ctx)
+func (self *ContactsResolver) tellOwnersAboutJoin(ctx context.Context, joined *models.User, circle *models.Circle) error {
+	tx := api.ContextTransaction(ctx)
 	owners, err := tx.ListCircleShareOwners(circle.ID)
 	if err != nil {
 		return err
@@ -148,7 +149,7 @@ func (self *graph) tellOwnersAboutJoin(ctx context.Context, joined *models.User,
 	if joinerPermissions == nil {
 		return nil
 	}
-	notifier := self.phoneNotifier()
+	notifier := self.PhoneNotifier()
 	for _, owner := range owners {
 		if owner.OwnerUserID == joined.ID {
 			continue
