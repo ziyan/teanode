@@ -179,7 +179,11 @@ test inventory against each exact base.
   configuration. Two cancellation tests cover both GraphQL and MCP routes.
 - [x] Move connections with 32 tests. Two operations tests and two document
   checks stay beside the private operations and schema helpers they exercise.
-- [ ] Move turns.
+- [x] Move passwords with 60 tests and journal with 15.
+- [x] Move turns with 18 tests. Keep three reference checks with the
+  finance fixture and three upload tests that exercise the assembled
+  chat, feed and project routes in the parent. The agent worker still
+  owns each running turn and the lock on its run map.
 - [ ] Move assistant, finance, system, identity, accounts and routing.
 - [ ] Repeat the measurements and report remaining wiring.
 

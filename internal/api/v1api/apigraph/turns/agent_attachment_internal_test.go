@@ -1,4 +1,4 @@
-package apigraph
+package turns
 
 import (
 	"net/http"
@@ -59,5 +59,34 @@ func TestAnUnknownAttachmentIsADownload(test *testing.T) {
 	writeAgentAttachment(recorder, request, sheet, []byte("PK"))
 	if recorder.Header().Get("Content-Type") != "application/octet-stream" || recorder.Header().Get("Content-Disposition") != `attachment; filename="budget.xlsx"` {
 		test.Fatalf("download: %v", recorder.Header())
+	}
+}
+
+// A page or a PDF sent to the main chat opens in place: the page in the
+// sandbox an artifact is shown in. A PDF handed over in a conversation opens
+// in place too.
+func TestAPageSentToTheMainChatOpensInItsSandbox(test *testing.T) {
+	test.Parallel()
+	request := httptest.NewRequest(http.MethodGet, "/api/v1/agent/attachments/attachment-3", nil)
+	recorder := httptest.NewRecorder()
+	page := &models.AgentAttachment{ID: "attachment-3", Name: "notes.html", ContentType: "text/html; charset=utf-8", SentBy: "Example Coder"}
+	writeAgentAttachment(recorder, request, page, []byte("<p>notes</p>"))
+	if !strings.HasPrefix(recorder.Header().Get("Content-Disposition"), "inline") || !strings.Contains(recorder.Header().Get("Content-Security-Policy"), "sandbox allow-scripts") {
+		test.Errorf("a sent page: %v", recorder.Header())
+	}
+
+	recorder = httptest.NewRecorder()
+	document := &models.AgentAttachment{ID: "attachment-4", Name: "report.pdf", ContentType: "application/pdf", SentBy: "Example Coder"}
+	writeAgentAttachment(recorder, request, document, []byte("%PDF-1.4"))
+	if recorder.Header().Get("Content-Type") != "application/pdf" || !strings.HasPrefix(recorder.Header().Get("Content-Disposition"), "inline") ||
+		!strings.Contains(recorder.Header().Get("Content-Security-Policy"), "frame-ancestors 'self'") {
+		test.Errorf("a sent PDF: %v", recorder.Header())
+	}
+
+	recorder = httptest.NewRecorder()
+	handed := &models.AgentAttachment{ID: "attachment-5", Name: "report.pdf", ContentType: "application/pdf", MessageID: models.AttachmentMessageShared}
+	writeAgentAttachment(recorder, request, handed, []byte("%PDF-1.4"))
+	if recorder.Header().Get("Content-Type") != "application/pdf" || !strings.HasPrefix(recorder.Header().Get("Content-Disposition"), "inline") {
+		test.Errorf("a PDF handed over in a conversation does not open in place: %v", recorder.Header())
 	}
 }

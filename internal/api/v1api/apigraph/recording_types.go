@@ -1,6 +1,9 @@
 package apigraph
 
-import recordingapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/recordings"
+import (
+	recordingapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/recordings"
+	turnsapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/turns"
+)
 
 func (self *graph) initializeRecordings() {
 	self.RecordingResolver = &recordingapi.RecordingResolver{
@@ -15,9 +18,9 @@ func (self *graph) initializeRecordings() {
 		AgentOfPerson:       self.agentOfPerson,
 		UsernameOfToken:     self.usernameOfToken,
 		HelloWait:           helloWait,
-		VoiceSessionLongest: voiceSessionLongest,
-		VoiceSilenceLongest: voiceSilenceLongest,
-		VoiceBudgetRecheck:  voiceBudgetRecheck,
+		VoiceSessionLongest: turnsapi.VoiceSessionLongest,
+		VoiceSilenceLongest: turnsapi.VoiceSilenceLongest,
+		VoiceBudgetRecheck:  turnsapi.VoiceBudgetRecheck,
 		WriteJSON:           writeJson,
 		ReadableAsJSON:      readableAsJson,
 	}

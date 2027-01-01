@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/ziyan/teanode/internal/api"
+	turnsapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/turns"
 	"github.com/ziyan/teanode/internal/api/v1api/graphtest"
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
@@ -16,6 +17,7 @@ func alertApiFixture(t *testing.T) (db.Database, *graph, *api.Principal, *models
 	database, store, principal, created := graphtest.NewListener(t)
 	resolver := &graph{database: database, config: store, settings: &api.Settings{}}
 	resolver.initializeSources()
+	resolver.initializeTurns()
 	return database, resolver, principal, created
 }
 
@@ -82,10 +84,10 @@ func TestTheSpeakingVoiceIsThePersons(t *testing.T) {
 			t.Fatalf("back to the server's: %+v %v", view, err)
 		}
 	})
-	if got := speechVoiceOf(resolver.config.Current(), &models.Agent{SpeechVoice: "onyx"}); got != "onyx" {
+	if got := turnsapi.SpeechVoiceOf(resolver.config.Current(), &models.Agent{SpeechVoice: "onyx"}); got != "onyx" {
 		t.Fatalf("the person's voice: %s", got)
 	}
-	if got := speechVoiceOf(resolver.config.Current(), &models.Agent{}); got != config.VoiceSpeechVoiceDefault {
+	if got := turnsapi.SpeechVoiceOf(resolver.config.Current(), &models.Agent{}); got != config.VoiceSpeechVoiceDefault {
 		t.Fatalf("the server's voice: %s", got)
 	}
 }

@@ -30,6 +30,7 @@ import (
 	photoapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/photos"
 	recordingapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/recordings"
 	sourcesapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/sources"
+	turnsapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/turns"
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/dns"
@@ -56,6 +57,7 @@ type graph struct {
 	*memoryapi.MemoryResolver
 	*passwordapi.PasswordsResolver
 	*sourcesapi.SourcesResolver
+	*turnsapi.TurnsResolver
 	*recordingapi.RecordingResolver
 	*photoapi.PhotoResolver
 
@@ -120,6 +122,7 @@ func New(database db.Database, configuration config.Store, messages storage.Stor
 		started:       time.Now(),
 	}
 
+	self.initializeTurns()
 	self.initializeConnections()
 	self.initializeFeed()
 	self.initializeComputers()
@@ -165,9 +168,9 @@ func (self *graph) AddRoutes(router *mux.Router) error {
 	router.Path(api.PathAgentMCP).Methods(http.MethodPost).HandlerFunc(connectionsapi.MCPView(self.ConnectionsResolver))
 	router.Path(api.PathAgentTab).Methods(http.MethodGet).HandlerFunc(computers.TabView(self.ComputersResolver))
 	router.Path(api.PathAgentTabView).Methods(http.MethodGet).HandlerFunc(computers.TabViewerView(self.ComputersResolver))
-	router.Path(api.PathAgentVoice).Methods(http.MethodGet).HandlerFunc(self.voiceView)
-	router.Path(api.PathAgentVoiceSample).Methods(http.MethodGet).HandlerFunc(self.voiceSampleView)
-	router.Path(api.PathAgentVoiceRead).Methods(http.MethodPost).HandlerFunc(self.voiceReadView)
+	router.Path(api.PathAgentVoice).Methods(http.MethodGet).HandlerFunc(turnsapi.VoiceView(self.TurnsResolver))
+	router.Path(api.PathAgentVoiceSample).Methods(http.MethodGet).HandlerFunc(turnsapi.VoiceSampleView(self.TurnsResolver))
+	router.Path(api.PathAgentVoiceRead).Methods(http.MethodPost).HandlerFunc(turnsapi.VoiceReadView(self.TurnsResolver))
 	router.Path(api.PathAgentComputer).Methods(http.MethodGet).HandlerFunc(computers.ComputerView(self.ComputersResolver))
 	// Files for a draft go up as multipart bodies, not inside a query: a
 	// browser can stream them and show how far along each is.
@@ -188,9 +191,9 @@ func (self *graph) AddRoutes(router *mux.Router) error {
 	router.Path(api.PathPhotoFacePicture).Methods(http.MethodGet, http.MethodHead).HandlerFunc(photoapi.PhotoFacePictureView(self.PhotoResolver))
 	router.Path(api.PathPhotoPlaybackPreview).Methods(http.MethodGet, http.MethodHead).HandlerFunc(photoapi.PhotoPlaybackPreviewView(self.PhotoResolver))
 	router.Path(api.PathPhotoPlaybackFile).Methods(http.MethodGet, http.MethodHead).HandlerFunc(photoapi.PhotoPlaybackFileView(self.PhotoResolver))
-	router.Path(api.PathAgentAttachments).Methods(http.MethodPost).HandlerFunc(self.agentAttachmentsView)
-	router.Path(api.PathAgentAttachment).Methods(http.MethodGet, http.MethodHead).HandlerFunc(self.agentAttachmentView)
-	router.Path(api.PathAgentAttachmentUpload).Methods(http.MethodPut).HandlerFunc(self.agentAttachmentUploadView)
+	router.Path(api.PathAgentAttachments).Methods(http.MethodPost).HandlerFunc(turnsapi.AgentAttachmentsView(self.TurnsResolver))
+	router.Path(api.PathAgentAttachment).Methods(http.MethodGet, http.MethodHead).HandlerFunc(turnsapi.AgentAttachmentView(self.TurnsResolver))
+	router.Path(api.PathAgentAttachmentUpload).Methods(http.MethodPut).HandlerFunc(turnsapi.AgentAttachmentUploadView(self.TurnsResolver))
 	// A picture or a file of a coding session's turns, read from its
 	// computer when it is looked at.
 	router.Path(api.PathAgentHerdrFile).Methods(http.MethodGet, http.MethodHead).HandlerFunc(computers.HerdrFileHandler(self.ComputersResolver))

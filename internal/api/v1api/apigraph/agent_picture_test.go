@@ -58,6 +58,7 @@ func TestAPictureIsFetchedOnlyWhenAToolShowedIt(test *testing.T) {
 
 	router := mux.NewRouter()
 	resolver := &graph{database: database}
+	resolver.initializeTurns()
 	router.Path(api.PathAgentPicture).Methods(http.MethodGet).HandlerFunc(resolver.agentPictureView)
 	fetch := func(username, conversationId, address string) *httptest.ResponseRecorder {
 		path := strings.Replace(api.PathAgentPicture, "{conversationId}", conversationId, 1) + "?url=" + url.QueryEscape(address)

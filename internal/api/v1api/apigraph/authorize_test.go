@@ -32,6 +32,7 @@ var authorizing = map[string]bool{
 	// requireSignedIn, plus the account it resolved to. Anything about a
 	// person rather than about the server needs the account itself.
 	"requireAccount": true,
+	"RequireAccount": true,
 	// requireAgentPerson, plus the phone, refused unless it is the
 	// caller's.
 	"requirePhone": true,

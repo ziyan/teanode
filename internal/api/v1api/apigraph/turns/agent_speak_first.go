@@ -1,4 +1,4 @@
-package apigraph
+package turns
 
 import (
 	"context"
@@ -52,8 +52,8 @@ type SpeakFirstNowArguments struct {
 	SpeakFirstReason string `json:"speakFirstReason"`
 }
 
-func (self *graph) ReportAgentPresence(ctx context.Context, arguments ReportAgentPresenceArguments) (bool, error) {
-	principal, _, err := self.requireConversationPerson(ctx)
+func (self *TurnsResolver) ReportAgentPresence(ctx context.Context, arguments ReportAgentPresenceArguments) (bool, error) {
+	principal, _, err := self.RequireConversationPerson(ctx)
 	if err != nil {
 		return false, err
 	}
@@ -66,9 +66,9 @@ func (self *graph) ReportAgentPresence(ctx context.Context, arguments ReportAgen
 	// agent has only the hub, and a chat is notified to a phone only while
 	// nobody is looking at it.
 	var presence api.ChatService
-	if hub := self.chatHub(); hub != nil {
+	if hub := self.ChatHub(); hub != nil {
 		presence = hub
-	} else if worker := self.agentWorker(); worker != nil {
+	} else if worker := self.AgentWorker(); worker != nil {
 		presence = worker
 	}
 	if presence == nil {
@@ -92,16 +92,16 @@ func (self *graph) ReportAgentPresence(ctx context.Context, arguments ReportAgen
 	return true, nil
 }
 
-func (self *graph) SpeakFirstNow(ctx context.Context, arguments SpeakFirstNowArguments) (bool, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *TurnsResolver) SpeakFirstNow(ctx context.Context, arguments SpeakFirstNowArguments) (bool, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return false, err
 	}
-	worker := self.agentWorker()
+	worker := self.AgentWorker()
 	if worker == nil {
 		return false, fmt.Errorf("%w: no agent worker runs on this server", api.ErrInvalidArguments)
 	}
-	if err := worker.SpeakFirstNow(self.writing(ctx), found, strings.TrimSpace(arguments.SpeakFirstReason)); err != nil {
+	if err := worker.SpeakFirstNow(self.Writing(ctx), found, strings.TrimSpace(arguments.SpeakFirstReason)); err != nil {
 		return false, fmt.Errorf("%w: %s", api.ErrInvalidArguments, errorprefix.ForPerson(err))
 	}
 	return true, nil

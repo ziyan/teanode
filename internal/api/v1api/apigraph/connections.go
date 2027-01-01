@@ -5,6 +5,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/api"
 	connectionsapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/connections"
+	turnsapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/turns"
 	"github.com/ziyan/teanode/internal/mcpserve"
 )
 
@@ -17,7 +18,7 @@ func (self *graph) initializeConnections() {
 		RequireAgentPerson:  self.requireAgentPerson,
 		RequireCirclePerson: self.requireCirclePerson,
 		TellAboutShare:      self.tellAboutShare,
-		OwnConversation:     self.ownConversation,
+		OwnConversation:     turnsapi.OwnConversation,
 		NewAgentOperations:  self.newAgentOperations,
 		OriginOf:            self.originOf,
 		ImpersonatorOf:      self.impersonatorOf,

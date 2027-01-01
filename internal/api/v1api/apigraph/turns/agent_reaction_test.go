@@ -1,4 +1,4 @@
-package apigraph
+package turns_test
 
 import (
 	"context"
@@ -10,6 +10,7 @@ import (
 
 	agentpackage "github.com/ziyan/teanode/internal/agent"
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/apigraph"
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
@@ -63,10 +64,13 @@ func TestThePersonReactsThroughTheSchemaAndOnlyThePerson(t *testing.T) {
 		Configuration: func() *config.Configuration { return configuration },
 		Instance:      "test", Tick: time.Hour,
 	})
-	resolver := &graph{database: database, config: config.NewMemoryStore(configuration), settings: &api.Settings{Agent: worker}}
+	resolver, err := apigraph.New(database, config.NewMemoryStore(configuration), nil, nil, nil, nil, nil, nil, nil, &api.Settings{Agent: worker})
+	if err != nil {
+		t.Fatal(err)
+	}
 	graphApi := graphapi.New()
-	var query Query = resolver
-	var mutation Mutation = resolver
+	query := resolver.(apigraph.Query)
+	mutation := resolver.(apigraph.Mutation)
 	if err := graphApi.Register(&query, &mutation, nil); err != nil {
 		t.Fatalf("Register: %s", err)
 	}

@@ -109,6 +109,7 @@ Fixtures, standalone scripts and third-party dependencies have no row.
 | `internal/api/v1api/apigraph/chat` | Resolves chats, messages and calls. |
 | `internal/api/v1api/apigraph/memory` | Resolves graph pages, memory, dreams, evaluations and page sharing. |
 | `internal/api/v1api/apigraph/sources` | Resolves knowledge sources, collections, source types, secrets and indexed documents. |
+| `internal/api/v1api/apigraph/turns` | Resolves agent conversations, oversight, runs, attachments, presence and voice. |
 | `internal/api/v1api/apigraph/connections` | Resolves connected servers, tool reach, skills, skill sharing and MCP requests. |
 | `internal/api/v1api/apigraph/health` | Resolves health readings, summaries, settings and sharing. |
 | `internal/api/v1api/apigraph/journal` | Resolves journal entries and settings. |

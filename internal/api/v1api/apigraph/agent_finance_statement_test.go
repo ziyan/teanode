@@ -44,6 +44,7 @@ func newStatementFixture(test *testing.T) (*financeFixture, storage.Storage, *mo
 		test.Fatalf("storage.Open: %s", err)
 	}
 	fixture.resolver.storage = store
+	fixture.resolver.initializeTurns()
 	var mailbox *models.Mailbox
 	dbtest.RunTransactionOn(test, fixture.database, func(tx db.Transaction) {
 		if mailbox, err = tx.CreateMailbox(&models.Mailbox{UserID: fixture.owner.ID, Name: "Personal"}); err != nil {

@@ -1,4 +1,4 @@
-package apigraph
+package turns
 
 import (
 	"context"
@@ -34,11 +34,11 @@ import (
 // way it sends what was typed, so a spoken turn is a typed one in
 // everything the agent does with it.
 
-// voiceSessionLongest bounds one session, which the drawer opens again.
-const voiceSessionLongest = 30 * time.Minute
+// VoiceSessionLongest bounds one session, which the drawer opens again.
+const VoiceSessionLongest = 30 * time.Minute
 
-// voiceBudgetRecheck is how often a call checks the agent's day again.
-const voiceBudgetRecheck = 2 * time.Minute
+// VoiceBudgetRecheck is how often a call checks the agent's day again.
+const VoiceBudgetRecheck = 2 * time.Minute
 
 // answerSegmentsAtOnce bounds the pieces of an answer being spoken at
 // once: the one playing and the next few, made while it plays.
@@ -70,10 +70,10 @@ func hasRoomToSpeak(answerSegmentId string, speakingIds []string) bool {
 	return sameKindCount < sameKindLimit
 }
 
-// voiceSilenceLongest is how long the drawer may send nothing at all; it
+// VoiceSilenceLongest is how long the drawer may send nothing at all; it
 // sends audio continuously while listening, silence included, and
 // stillHere while the person has the microphone muted.
-const voiceSilenceLongest = time.Minute
+const VoiceSilenceLongest = time.Minute
 
 // AgentVoiceQuery says whether the caller may talk to their agent.
 type AgentVoiceQuery interface {
@@ -104,13 +104,13 @@ type AgentVoiceTimingsView struct {
 // is over.
 const voiceTimingsSummarized = 100
 
-func (self *graph) ReadAgentVoiceTimings(ctx context.Context) (*AgentVoiceTimingsView, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *TurnsResolver) ReadAgentVoiceTimings(ctx context.Context) (*AgentVoiceTimingsView, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
 	var timings []*models.AgentVoiceTurnTiming
-	if err := self.database.Transaction(func(tx db.Transaction) (err error) {
+	if err := self.Database.Transaction(func(tx db.Transaction) (err error) {
 		timings, err = tx.ListAgentVoiceTurnTimings(found.ID, voiceTimingsSummarized)
 		return err
 	}); err != nil {
@@ -149,8 +149,8 @@ type ReadSpeechPiecesArguments struct {
 	MessageText string `json:"messageText"`
 }
 
-func (self *graph) ReadSpeechPieces(ctx context.Context, arguments ReadSpeechPiecesArguments) ([]string, error) {
-	if _, err := self.requireAccount(ctx); err != nil {
+func (self *TurnsResolver) ReadSpeechPieces(ctx context.Context, arguments ReadSpeechPiecesArguments) ([]string, error) {
+	if _, err := self.RequireAccount(ctx); err != nil {
 		return nil, err
 	}
 	pieces := voice.SpokenPieces(models.StripHiddenMarkers(arguments.MessageText))
@@ -160,8 +160,8 @@ func (self *graph) ReadSpeechPieces(ctx context.Context, arguments ReadSpeechPie
 	return pieces, nil
 }
 
-func (self *graph) ReadAgentVoice(ctx context.Context) (*AgentVoiceView, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *TurnsResolver) ReadAgentVoice(ctx context.Context) (*AgentVoiceView, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	isVoiceMessageAvailable := voicemessage.IsAvailable()
 	if errors.Is(err, agent.ErrUnavailable) {
 		// The drawer opens for chats with the agent off, and a microphone
@@ -175,20 +175,20 @@ func (self *graph) ReadAgentVoice(ctx context.Context) (*AgentVoiceView, error) 
 	if err != nil {
 		return nil, err
 	}
-	configuration := self.config.Current()
+	configuration := self.Config.Current()
 	return &AgentVoiceView{
 		IsVoiceMessageAvailable: isVoiceMessageAvailable,
-		IsVoiceAvailable:        configuration.Agent.Voice.Enabled && configuration.Agent.VoiceProvider() != nil && self.agentWorker() != nil,
+		IsVoiceAvailable:        configuration.Agent.Voice.Enabled && configuration.Agent.VoiceProvider() != nil && self.AgentWorker() != nil,
 		SampleRate:              voice.SampleRate,
-		SpeechVoice:             speechVoiceOf(configuration, found),
+		SpeechVoice:             SpeechVoiceOf(configuration, found),
 		SpeechVoices:            config.VoiceSpeechVoices,
 		ServerSpeechVoice:       configuration.Agent.Voice.EffectiveSpeechVoice(),
 	}, nil
 }
 
-// speechVoiceOf is the voice an agent's answers are read in: the person's
+// SpeechVoiceOf is the voice an agent's answers are read in: the person's
 // choice, or the server's.
-func speechVoiceOf(configuration *config.Configuration, found *models.Agent) string {
+func SpeechVoiceOf(configuration *config.Configuration, found *models.Agent) string {
 	if found != nil && found.SpeechVoice != "" {
 		return found.SpeechVoice
 	}
@@ -197,23 +197,23 @@ func speechVoiceOf(configuration *config.Configuration, found *models.Agent) str
 
 // voiceSampleView says a few words in the voice asked for, as a WAV file,
 // for a person choosing theirs. It is paid for like any speech.
-func (self *graph) voiceSampleView(response http.ResponseWriter, request *http.Request) {
+func (self *TurnsResolver) voiceSampleView(response http.ResponseWriter, request *http.Request) {
 	_, found, ok := self.agentAttachmentPerson(response, request)
 	if !ok {
 		return
 	}
-	configuration := self.config.Current()
+	configuration := self.Config.Current()
 	provider := configuration.Agent.VoiceProvider()
 	if !configuration.Agent.Voice.Enabled || provider == nil {
-		writeJson(response, http.StatusForbidden, map[string]string{"error": "voice is off on this server"})
+		self.WriteJSON(response, http.StatusForbidden, map[string]string{"error": "voice is off on this server"})
 		return
 	}
 	speechVoice := strings.ToLower(strings.TrimSpace(request.URL.Query().Get("speechVoice")))
 	if speechVoice == "" {
-		speechVoice = speechVoiceOf(configuration, found)
+		speechVoice = SpeechVoiceOf(configuration, found)
 	}
 	if !slices.Contains(config.VoiceSpeechVoices, speechVoice) && speechVoice != configuration.Agent.Voice.EffectiveSpeechVoice() {
-		writeJson(response, http.StatusBadRequest, map[string]string{"error": "not a voice"})
+		self.WriteJSON(response, http.StatusBadRequest, map[string]string{"error": "not a voice"})
 		return
 	}
 	self.speakAsWav(response, request, found, speechVoice, voiceSampleText(found), "private, max-age=3600")
@@ -226,44 +226,44 @@ const readPieceBytesMost = voice.MaximumAnswerTextLength
 // voiceReadView says a piece of a message, from ReadSpeechPieces, in the
 // voice the person chose, as a WAV file. The person sends the words, since
 // they read them on their screen already; it is paid for like any speech.
-func (self *graph) voiceReadView(response http.ResponseWriter, request *http.Request) {
+func (self *TurnsResolver) voiceReadView(response http.ResponseWriter, request *http.Request) {
 	_, found, ok := self.agentAttachmentPerson(response, request)
 	if !ok {
 		return
 	}
-	configuration := self.config.Current()
+	configuration := self.Config.Current()
 	if !configuration.Agent.Voice.Enabled || configuration.Agent.VoiceProvider() == nil {
-		writeJson(response, http.StatusForbidden, map[string]string{"error": "voice is off on this server"})
+		self.WriteJSON(response, http.StatusForbidden, map[string]string{"error": "voice is off on this server"})
 		return
 	}
 	var asked struct {
 		AnswerText string `json:"answerText"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(response, request.Body, 4*readPieceBytesMost)).Decode(&asked); err != nil {
-		writeJson(response, http.StatusBadRequest, map[string]string{"error": "not a piece of a message"})
+		self.WriteJSON(response, http.StatusBadRequest, map[string]string{"error": "not a piece of a message"})
 		return
 	}
 	answerText := strings.TrimSpace(asked.AnswerText)
 	if answerText == "" || len(answerText) > readPieceBytesMost {
-		writeJson(response, http.StatusBadRequest, map[string]string{"error": "a piece of a message is a few sentences"})
+		self.WriteJSON(response, http.StatusBadRequest, map[string]string{"error": "a piece of a message is a few sentences"})
 		return
 	}
-	self.speakAsWav(response, request, found, speechVoiceOf(configuration, found), answerText, "no-store")
+	self.speakAsWav(response, request, found, SpeechVoiceOf(configuration, found), answerText, "no-store")
 }
 
 // speakAsWAV answers with words said in a voice, held to the person's budget
 // and counted against it.
-func (self *graph) speakAsWav(response http.ResponseWriter, request *http.Request, found *models.Agent, speechVoice, answerText, cacheControl string) {
-	configuration := self.config.Current()
+func (self *TurnsResolver) speakAsWav(response http.ResponseWriter, request *http.Request, found *models.Agent, speechVoice, answerText, cacheControl string) {
+	configuration := self.Config.Current()
 	provider := configuration.Agent.VoiceProvider()
 	var owner *models.User
-	if err := self.database.Transaction(func(tx db.Transaction) (err error) {
+	if err := self.Database.Transaction(func(tx db.Transaction) (err error) {
 		if owner, err = tx.GetUser(found.UserID); err != nil || owner == nil {
 			return errorprefix.Errorf("apigraph: sign in first")
 		}
 		return agent.RequireBudget(tx, configuration, found, owner, time.Now())
 	}); err != nil {
-		writeJson(response, http.StatusForbidden, map[string]string{"error": errorprefix.ForPerson(err)})
+		self.WriteJSON(response, http.StatusForbidden, map[string]string{"error": errorprefix.ForPerson(err)})
 		return
 	}
 	settings := &voice.SpeechSettings{
@@ -277,10 +277,10 @@ func (self *graph) speakAsWav(response http.ResponseWriter, request *http.Reques
 		return nil
 	})
 	if usage != nil {
-		agent.RecordUsage(self.database, found.ID, "", provider.Name+":"+settings.SpeechModel, "voice", llm.Usage{PromptTokens: usage.InputTokens, CompletionTokens: usage.OutputTokens})
+		agent.RecordUsage(self.Database, found.ID, "", provider.Name+":"+settings.SpeechModel, "voice", llm.Usage{PromptTokens: usage.InputTokens, CompletionTokens: usage.OutputTokens})
 	}
 	if err != nil {
-		writeJson(response, http.StatusBadGateway, map[string]string{"error": errorprefix.ForPerson(err)})
+		self.WriteJSON(response, http.StatusBadGateway, map[string]string{"error": errorprefix.ForPerson(err)})
 		return
 	}
 	response.Header().Set("Content-Type", "audio/wav")
@@ -302,10 +302,10 @@ func voiceSampleText(found *models.Agent) string {
 }
 
 // voiceView is the drawer's voice websocket.
-func (self *graph) voiceView(response http.ResponseWriter, request *http.Request) {
-	configuration := self.config.Current()
+func (self *TurnsResolver) voiceView(response http.ResponseWriter, request *http.Request) {
+	configuration := self.Config.Current()
 	provider := configuration.Agent.VoiceProvider()
-	if !configuration.Agent.Voice.Enabled || provider == nil || self.agentWorker() == nil {
+	if !configuration.Agent.Voice.Enabled || provider == nil || self.AgentWorker() == nil {
 		http.Error(response, "voice is off on this server", http.StatusForbidden)
 		return
 	}
@@ -327,7 +327,7 @@ func (self *graph) voiceView(response http.ResponseWriter, request *http.Request
 	}
 
 	// Who this is comes with the first message.
-	_ = connection.SetReadDeadline(time.Now().Add(helloWait))
+	_ = connection.SetReadDeadline(time.Now().Add(self.HelloWait))
 	var hello struct {
 		VoiceEvent    string `json:"voiceEvent"`
 		Authorization string `json:"authorization"`
@@ -366,7 +366,7 @@ func (self *graph) voiceView(response http.ResponseWriter, request *http.Request
 	username := ""
 	switch {
 	case strings.TrimSpace(hello.Authorization) != "":
-		username = self.usernameOfToken(request, strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(hello.Authorization), "Bearer ")))
+		username = self.UsernameOfToken(request, strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(hello.Authorization), "Bearer ")))
 	case isFromThisServer:
 		username = sessionUsername
 	}
@@ -374,13 +374,13 @@ func (self *graph) voiceView(response http.ResponseWriter, request *http.Request
 		refuse("sign in first")
 		return
 	}
-	found, err := self.agentOfPerson(username)
+	found, err := self.AgentOfPerson(username)
 	if err != nil {
 		refuse(errorprefix.ForPerson(err))
 		return
 	}
 	var owner *models.User
-	if err := self.database.Transaction(func(tx db.Transaction) (err error) {
+	if err := self.Database.Transaction(func(tx db.Transaction) (err error) {
 		if owner, err = tx.GetUserByUsername(username); err != nil || owner == nil {
 			return errorprefix.Errorf("apigraph: sign in first")
 		}
@@ -390,7 +390,7 @@ func (self *graph) voiceView(response http.ResponseWriter, request *http.Request
 		return
 	}
 
-	ctx, cancel := context.WithTimeout(request.Context(), voiceSessionLongest)
+	ctx, cancel := context.WithTimeout(request.Context(), VoiceSessionLongest)
 	defer cancel()
 	model := configuration.Agent.Voice.EffectiveTranscriptionModel()
 	session, err := voice.Open(ctx, &voice.Settings{
@@ -433,7 +433,7 @@ func (self *graph) voiceView(response http.ResponseWriter, request *http.Request
 		defer deferutil.Recover()
 		read <- deferutil.Protect(func() error {
 			return session.Read(func(event *voice.Event) { _ = socket.Say(event) }, func(usage *voice.Usage) {
-				agent.RecordUsage(self.database, found.ID, "", usageModel, "voice", llm.Usage{PromptTokens: usage.InputTokens, AudioInputTokens: usage.AudioInputTokens, CompletionTokens: usage.OutputTokens})
+				agent.RecordUsage(self.Database, found.ID, "", usageModel, "voice", llm.Usage{PromptTokens: usage.InputTokens, AudioInputTokens: usage.AudioInputTokens, CompletionTokens: usage.OutputTokens})
 			})
 		})
 	}()
@@ -464,8 +464,8 @@ func (self *graph) voiceView(response http.ResponseWriter, request *http.Request
 	// made when it began, and each piece spoken and each minute heard is
 	// paid for from the same day.
 	requireBudget := func() error {
-		return self.database.Transaction(func(tx db.Transaction) error {
-			return agent.RequireBudget(tx, self.config.Current(), found, owner, time.Now())
+		return self.Database.Transaction(func(tx db.Transaction) error {
+			return agent.RequireBudget(tx, self.Config.Current(), found, owner, time.Now())
 		})
 	}
 	type speakingPiece struct {
@@ -517,11 +517,11 @@ func (self *graph) voiceView(response http.ResponseWriter, request *http.Request
 			// The person's voice as it is now: they may change it mid-call.
 			pieceSettings := *speechSettings
 			var current *models.Agent
-			_ = self.database.Transaction(func(tx db.Transaction) (err error) {
+			_ = self.Database.Transaction(func(tx db.Transaction) (err error) {
 				current, err = tx.GetAgent(found.ID)
 				return err
 			})
-			pieceSettings.SpeechVoice = speechVoiceOf(self.config.Current(), current)
+			pieceSettings.SpeechVoice = SpeechVoiceOf(self.Config.Current(), current)
 			usage, err := voice.Speak(speechContext, &pieceSettings, answerText, func(pcm []byte) error {
 				return socket.Say(&voice.Event{VoiceEvent: voice.EventAnswerAudio, AnswerSegmentID: answerSegmentId, AnswerAudio: pcm})
 			})
@@ -531,7 +531,7 @@ func (self *graph) voiceView(response http.ResponseWriter, request *http.Request
 				usage = voice.EstimateSpeechUsage(answerText)
 			}
 			if usage != nil {
-				agent.RecordUsage(self.database, found.ID, "", speechUsageModel, "voice", llm.Usage{PromptTokens: usage.InputTokens, CompletionTokens: usage.OutputTokens})
+				agent.RecordUsage(self.Database, found.ID, "", speechUsageModel, "voice", llm.Usage{PromptTokens: usage.InputTokens, CompletionTokens: usage.OutputTokens})
 			}
 			switch {
 			case speechContext.Err() != nil:
@@ -559,13 +559,13 @@ func (self *graph) voiceView(response http.ResponseWriter, request *http.Request
 
 	budgetCheckedAt := time.Now()
 	for {
-		_ = connection.SetReadDeadline(time.Now().Add(voiceSilenceLongest))
+		_ = connection.SetReadDeadline(time.Now().Add(VoiceSilenceLongest))
 		messageType, messageBytes, err := connection.ReadMessage()
 		if err != nil {
 			return
 		}
 		if messageType == websocket.BinaryMessage {
-			if time.Since(budgetCheckedAt) > voiceBudgetRecheck {
+			if time.Since(budgetCheckedAt) > VoiceBudgetRecheck {
 				budgetCheckedAt = time.Now()
 				if err := requireBudget(); err != nil {
 					_ = socket.Say(&voice.Event{VoiceEvent: voice.EventError, ErrorMessage: errorprefix.ForPerson(err)})
@@ -615,13 +615,13 @@ var voiceTimingSurfaces = []string{"voice", "ios_voice", "android_voice"}
 // keepVoiceTurnTiming keeps where the time went in a spoken turn, as the
 // client measured it. A timing that does not hold together is dropped: it
 // is a measurement, and nothing waits on it.
-func (self *graph) keepVoiceTurnTiming(found *models.Agent, timing *models.AgentVoiceTurnTiming) {
+func (self *TurnsResolver) keepVoiceTurnTiming(found *models.Agent, timing *models.AgentVoiceTurnTiming) {
 	if !slices.Contains(voiceTimingSurfaces, timing.Surface) {
 		return
 	}
 	kept := *timing
 	kept.AgentID = found.ID
-	if err := self.database.Transaction(func(tx db.Transaction) error {
+	if err := self.Database.Transaction(func(tx db.Transaction) error {
 		return tx.CreateAgentVoiceTurnTiming(&kept)
 	}); err != nil {
 		log.Infof("a spoken turn's timing was not kept: %s", err)
