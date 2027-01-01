@@ -51,11 +51,13 @@ func antigravityTurnsOfLine(line []byte) []*HerdrTurn {
 	case step.Type == "PLANNER_RESPONSE":
 		turns := withPaths(oneTurn(HerdrTurnRoleAgent, step.Content, step.CreatedAt), namedInText(step.Content, ""))
 		for index, call := range step.ToolCalls {
-			turns = append(turns, toolTurn(call.Name+": "+toolInputLine(call.Args), prettyInput(call.Args), antigravityCallId(step.StepIndex+1+index), step.CreatedAt)...)
+			turn := toolTurn(call.Name+": "+toolInputLine(call.Args), prettyInput(call.Args), antigravityCallId(step.StepIndex+1+index), step.CreatedAt)
+			turns = append(turns, withPaths(turn, namedByTool(call.Args, ""))...)
 		}
 		return turns
 	}
-	return toolResult(antigravityCallId(step.StepIndex), antigravityResultTimes.ReplaceAllString(step.Content, ""))
+	resultText := antigravityResultTimes.ReplaceAllString(step.Content, "")
+	return withPaths(toolResult(antigravityCallId(step.StepIndex), resultText), namedInText(resultText, ""))
 }
 
 // antigravityCallId is a tool call by the step its result is.
@@ -101,7 +103,8 @@ func grokTurnsOfLine(line []byte) []*HerdrTurn {
 		}
 		return withPaths(oneTurn(role, content.Text, at), namedInText(content.Text, ""))
 	case "tool_call":
-		return toolTurn(update.Title+": "+toolInputLine(update.RawInput), prettyInput(update.RawInput), update.ToolCallID, at)
+		turn := toolTurn(update.Title+": "+toolInputLine(update.RawInput), prettyInput(update.RawInput), update.ToolCallID, at)
+		return withPaths(turn, namedByTool(update.RawInput, ""))
 	case "tool_call_update":
 		if update.Status != "completed" && update.Status != "failed" {
 			return nil
@@ -120,7 +123,8 @@ func grokTurnsOfLine(line []byte) []*HerdrTurn {
 		if len(said) == 0 && len(update.RawOutput) > 0 {
 			said = append(said, prettyInput(update.RawOutput))
 		}
-		return toolResult(update.ToolCallID, strings.Join(said, "\n"))
+		resultText := strings.Join(said, "\n")
+		return withPaths(toolResult(update.ToolCallID, resultText), namedInText(resultText, ""))
 	}
 	return nil
 }

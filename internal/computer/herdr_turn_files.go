@@ -258,12 +258,12 @@ func namedByTool(input json.RawMessage, directory string) []*turnPath {
 		return nil
 	}
 	var paths []*turnPath
-	for _, name := range []string{"file_path", "path", "notebook_path"} {
+	for _, name := range []string{"file_path", "path", "notebook_path", "Path", "target_file"} {
 		if value, ok := fields[name].(string); ok && strings.TrimSpace(value) != "" {
 			paths = append(paths, &turnPath{pathText: strings.TrimSpace(value), isNamedByTool: true, directory: directory})
 		}
 	}
-	for _, name := range []string{"command", "cmd"} {
+	for _, name := range []string{"command", "cmd", "CommandLine"} {
 		switch value := fields[name].(type) {
 		case string:
 			paths = append(paths, namedInText(value, directory)...)
