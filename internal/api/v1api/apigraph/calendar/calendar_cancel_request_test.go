@@ -1,4 +1,4 @@
-package apigraph
+package calendar_test
 
 import (
 	"errors"

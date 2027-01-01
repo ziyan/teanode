@@ -18,6 +18,7 @@ import (
 	"github.com/op/go-logging"
 
 	"github.com/ziyan/teanode/internal/api"
+	calendarapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/calendar"
 	chatapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/chat"
 	"github.com/ziyan/teanode/internal/api/v1api/apigraph/computers"
 	connectionsapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/connections"
@@ -52,6 +53,7 @@ type graph struct {
 	*feedapi.FeedResolver
 	*healthapi.HealthResolver
 	*journalapi.JournalResolver
+	*calendarapi.CalendarResolver
 	*chatapi.ChatResolver
 	*locationapi.LocationResolver
 	*memoryapi.MemoryResolver
@@ -120,6 +122,7 @@ func New(database db.Database, configuration config.Store, messages storage.Stor
 	self.HealthResolver = &healthapi.HealthResolver{Config: configuration, TellAboutShare: self.tellAboutShare}
 	self.JournalResolver = &journalapi.JournalResolver{Config: configuration}
 	self.initializePhotos()
+	self.initializeCalendar()
 	self.initializeLocation()
 	self.initializeMemory()
 	self.initializeOrganizer()

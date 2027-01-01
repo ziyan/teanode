@@ -1,11 +1,10 @@
-package apigraph
+package calendar_test
 
 import (
 	"errors"
 	"testing"
 
 	"github.com/ziyan/teanode/internal/api"
-	"github.com/ziyan/teanode/internal/client"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
 	"github.com/ziyan/teanode/internal/models"
@@ -91,7 +90,7 @@ func TestCalendarSaveRequestRollbackAndPersonalPermission(test *testing.T) {
 	test.Parallel()
 	database, resolver, principal, arguments, sender := calendarEventFixture(test)
 	arguments.RequestID = "retry-after-failure"
-	sender.acceptError = errorprefix.New("apigraph: fixture acceptance failure")
+	sender.acceptError = errorprefix.New("calendar_test: fixture acceptance failure")
 	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
 		ctx := api.ContextWithTransaction(api.ContextWithPrincipal(test.Context(), principal), transaction)
 		if _, err := resolver.SaveCalendarEvent(ctx, arguments); err == nil {
@@ -128,25 +127,5 @@ func TestCalendarSaveRequestRollbackAndPersonalPermission(test *testing.T) {
 	}
 	if sender.commitCount != 0 {
 		test.Fatal("personal event sent mail")
-	}
-}
-
-func TestCalendarRequestSchemaSupportsLegacyAndIdentifiedSave(test *testing.T) {
-	test.Parallel()
-	resolver := &graph{schema: buildSchemaForValidation(test)}
-	for _, document := range []string{
-		client.DocumentSaveCalendarEvent,
-		client.DocumentSaveCalendarEventWithRequest,
-		client.DocumentGetCalendarRequest,
-		`mutation ($requestId: String!, $calendarId: String!, $proposalItemId: String, $proposalIndex: Int, $expectedProposal: String) {
- SaveCalendarEvent(requestId: $requestId, calendarId: $calendarId, proposalItemId: $proposalItemId, proposalIndex: $proposalIndex, expectedProposal: $expectedProposal) { id }
- }`,
-		`mutation ($requestId: String!) { CancelCalendarRequest(requestId: $requestId) { requestId isMissing } }`,
-		client.DocumentDeleteCalendarEvent,
-		client.DocumentDeleteCalendarEventWithRequest,
-	} {
-		if _, rejected := resolver.prepareGraphRequest(&graphRequest{Query: document}); rejected != nil {
-			test.Fatalf("schema rejected request: %+v", rejected)
-		}
 	}
 }

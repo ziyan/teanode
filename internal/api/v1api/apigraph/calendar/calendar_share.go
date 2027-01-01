@@ -1,4 +1,4 @@
-package apigraph
+package calendar
 
 import (
 	"context"
@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/models"
 )
 
@@ -56,7 +57,7 @@ type ListCalendarSharesArguments struct {
 	CalendarID string `json:"calendarId"`
 }
 
-func (self *graph) ListCalendarShares(ctx context.Context, arguments ListCalendarSharesArguments) ([]*CalendarShareView, error) {
+func (self *CalendarResolver) ListCalendarShares(ctx context.Context, arguments ListCalendarSharesArguments) ([]*CalendarShareView, error) {
 	principal, err := self.requireCalendarShareEnder(ctx)
 	if err != nil {
 		return nil, err
@@ -65,7 +66,7 @@ func (self *graph) ListCalendarShares(ctx context.Context, arguments ListCalenda
 	if err != nil {
 		return nil, err
 	}
-	shares, err := self.transaction(ctx).ListCalendarShares(reach.Calendar.ID)
+	shares, err := api.ContextTransaction(ctx).ListCalendarShares(reach.Calendar.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -92,8 +93,8 @@ type ShareCalendarArguments struct {
 	ShareLevel string `json:"shareLevel"`
 }
 
-func (self *graph) ShareCalendar(ctx context.Context, arguments ShareCalendarArguments) (*CalendarShareView, error) {
-	principal, err := self.requireCalendarPerson(ctx)
+func (self *CalendarResolver) ShareCalendar(ctx context.Context, arguments ShareCalendarArguments) (*CalendarShareView, error) {
+	principal, err := self.RequireCalendarPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -112,7 +113,7 @@ func (self *graph) ShareCalendar(ctx context.Context, arguments ShareCalendarArg
 	if reach.Calendar.CalendarKind != models.CalendarEvents {
 		return nil, fmt.Errorf("%w: only the calendar of events is shared", api.ErrInvalidArguments)
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	// What the grantee was given before, to tell whether this is more.
 	earlier, err := tx.ListCalendarShares(reach.Calendar.ID)
 	if err != nil {
@@ -125,7 +126,7 @@ func (self *graph) ShareCalendar(ctx context.Context, arguments ShareCalendarArg
 		// Not a circle in common, a person who does not exist, a circle the
 		// caller is not in: all of them answer as nothing found, because
 		// which of them it was is not the caller's to learn.
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	shares, err := tx.ListCalendarShares(reach.Calendar.ID)
 	if err != nil {
@@ -137,7 +138,7 @@ func (self *graph) ShareCalendar(ctx context.Context, arguments ShareCalendarArg
 		}
 	}
 	if isCalendarShareWider(earlier, saved) {
-		if err := self.tellAboutShare(ctx, principal.User, models.ShareReceivedNote{
+		if err := self.TellAboutShare(ctx, principal.User, models.ShareReceivedNote{
 			SharerName: principal.User.DisplayName(), ShareKind: models.ShareKindCalendar, ShareLevel: string(saved.ShareLevel),
 			ShareSubjectID: reach.Calendar.ID,
 		}, granteeUserId, granteeCircleId); err != nil {
@@ -163,12 +164,12 @@ type UnshareCalendarArguments struct {
 	ShareID string `json:"shareId"`
 }
 
-func (self *graph) UnshareCalendar(ctx context.Context, arguments UnshareCalendarArguments) (bool, error) {
+func (self *CalendarResolver) UnshareCalendar(ctx context.Context, arguments UnshareCalendarArguments) (bool, error) {
 	principal, err := self.requireCalendarShareEnder(ctx)
 	if err != nil {
 		return false, err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	share, err := tx.GetCalendarShare(strings.TrimSpace(arguments.ShareID))
 	if err != nil {
 		return false, err
@@ -182,7 +183,7 @@ func (self *graph) UnshareCalendar(ctx context.Context, arguments UnshareCalenda
 		return false, err
 	}
 	if err := tx.DeleteCalendarShare(share.ID); err != nil {
-		return false, translateError(err)
+		return false, graphaccess.TranslateError(err)
 	}
 	return true, nil
 }
@@ -194,22 +195,22 @@ type CreateCircleCalendarArguments struct {
 	Name string `json:"name" graphapi:"nullable"`
 }
 
-func (self *graph) CreateCircleCalendar(ctx context.Context, arguments CreateCircleCalendarArguments) (*CalendarView, error) {
-	principal, err := self.requireCalendarPerson(ctx)
+func (self *CalendarResolver) CreateCircleCalendar(ctx context.Context, arguments CreateCircleCalendarArguments) (*CalendarView, error) {
+	principal, err := self.RequireCalendarPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	if !self.isServiceEnabled(models.ServiceCalendar) {
+	if !self.IsServiceEnabled(models.ServiceCalendar) {
 		return nil, &models.ServiceUnavailableError{Service: models.ServiceCalendar}
 	}
-	circle, _, err := self.requireCircleAdmin(ctx, arguments.CircleID)
+	circle, _, err := self.RequireCircleAdmin(ctx, arguments.CircleID)
 	if err != nil {
 		return nil, err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	made, err := tx.CreateCircleCalendar(circle.ID, strings.TrimSpace(arguments.Name), self.zoneFor(principal))
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	log.Noticef("%s made a calendar for the circle %q", principal.User.Username, circle.Name)
 	return self.calendarView(principal, &models.ReachableCalendar{
@@ -221,20 +222,20 @@ type DeleteCircleCalendarArguments struct {
 	CircleID string `json:"circleId"`
 }
 
-func (self *graph) DeleteCircleCalendar(ctx context.Context, arguments DeleteCircleCalendarArguments) (bool, error) {
-	principal, err := self.requireCalendarPerson(ctx)
+func (self *CalendarResolver) DeleteCircleCalendar(ctx context.Context, arguments DeleteCircleCalendarArguments) (bool, error) {
+	principal, err := self.RequireCalendarPerson(ctx)
 	if err != nil {
 		return false, err
 	}
-	if !self.isServiceEnabled(models.ServiceCalendar) {
+	if !self.IsServiceEnabled(models.ServiceCalendar) {
 		return false, &models.ServiceUnavailableError{Service: models.ServiceCalendar}
 	}
-	circle, _, err := self.requireCircleAdmin(ctx, arguments.CircleID)
+	circle, _, err := self.RequireCircleAdmin(ctx, arguments.CircleID)
 	if err != nil {
 		return false, err
 	}
-	if err := self.transaction(ctx).DeleteCircleCalendar(circle.ID); err != nil {
-		return false, translateError(err)
+	if err := api.ContextTransaction(ctx).DeleteCircleCalendar(circle.ID); err != nil {
+		return false, graphaccess.TranslateError(err)
 	}
 	log.Noticef("%s deleted the calendar of the circle %q", principal.User.Username, circle.Name)
 	return true, nil
@@ -281,12 +282,12 @@ type CalendarBusyPeriod struct {
 	EndsAt   string `json:"endsAt"`
 }
 
-func (self *graph) ListCalendarFreeBusy(ctx context.Context, arguments ListCalendarFreeBusyArguments) ([]*CalendarFreeBusyView, error) {
-	principal, err := self.requireCalendarPerson(ctx)
+func (self *CalendarResolver) ListCalendarFreeBusy(ctx context.Context, arguments ListCalendarFreeBusyArguments) ([]*CalendarFreeBusyView, error) {
+	principal, err := self.RequireCalendarPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	if err := self.requireService(models.ServiceCalendar); err != nil {
+	if err := self.RequireService(models.ServiceCalendar); err != nil {
 		return nil, err
 	}
 	from, until, err := window(arguments.From, arguments.Until)
@@ -296,7 +297,7 @@ func (self *graph) ListCalendarFreeBusy(ctx context.Context, arguments ListCalen
 	if len(arguments.UserIDs) == 0 || len(arguments.UserIDs) > maximumFreeBusyPeople {
 		return nil, fmt.Errorf("%w: ask about between one and %d people", api.ErrInvalidArguments, maximumFreeBusyPeople)
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	views := make([]*CalendarFreeBusyView, 0, len(arguments.UserIDs))
 	seen := make(map[string]bool, len(arguments.UserIDs))
 	for _, userId := range arguments.UserIDs {

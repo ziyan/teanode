@@ -106,6 +106,7 @@ Fixtures, standalone scripts and third-party dependencies have no row.
 | `internal/api/v1api/apigraph/feed` | Resolves feed cards, alerts, goals, ideas and background work. |
 | `internal/api/v1api/apigraph/computers` | Resolves computers, tabs, phones, coding sessions and teams. |
 | `internal/api/v1api/tabsocket` | Writes messages to the browser extension and dashboard viewers. |
+| `internal/api/v1api/apigraph/calendar` | Resolves calendars, events and invitations. |
 | `internal/api/v1api/apigraph/chat` | Resolves chats, messages and calls. |
 | `internal/api/v1api/apigraph/memory` | Resolves graph pages, memory, dreams, evaluations and page sharing. |
 | `internal/api/v1api/apigraph/organizer` | Resolves notes, reminders and shopping lists. |

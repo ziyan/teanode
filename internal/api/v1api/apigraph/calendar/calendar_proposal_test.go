@@ -1,4 +1,4 @@
-package apigraph
+package calendar_test
 
 import (
 	"context"
@@ -14,7 +14,7 @@ import (
 	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
-func calendarProposalFixture(test *testing.T) (db.Database, *graph, *api.Principal, SaveCalendarEventArguments) {
+func calendarProposalFixture(test *testing.T) (db.Database, calendarGraph, *api.Principal, SaveCalendarEventArguments) {
 	database, resolver, principal, arguments, _ := calendarEventFixture(test)
 	principal.Permissions = models.NewEffectivePermissions([]models.Grant{{Permission: models.PermissionCalendarUse}, {Permission: models.PermissionMailWrite}})
 	proposal := models.MailProposal{Kind: "event", Summary: "Proposed", Starts: *arguments.StartsAt, Ends: *arguments.EndsAt}
@@ -55,7 +55,7 @@ func TestCalendarProposalAcceptanceAndReceiptAreAtomic(test *testing.T) {
 			if failurePoint == "receipt" {
 				dbtest.Exec(test, database, `ALTER TABLE calendar_request ADD CONSTRAINT refuse_proposal_receipt CHECK (request_id <> 'proposal-request')`)
 			}
-			parentError := errorprefix.New("apigraph: parent rollback")
+			parentError := errorprefix.New("calendar_test: parent rollback")
 			err := database.TransactionContext(test.Context(), func(transaction db.Transaction) error {
 				ctx := api.ContextWithTransaction(api.ContextWithPrincipal(test.Context(), principal), transaction)
 				event, err := resolver.SaveCalendarEvent(ctx, arguments)
