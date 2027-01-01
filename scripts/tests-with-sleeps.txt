@@ -26,8 +26,8 @@ internal/api/v1api/apigraph/agent_tab_hand_back_test.go	1	poll for hand-back eve
 internal/api/v1api/apigraph/agent_voice_test.go	2	poll for voice socket transcription
 internal/api/v1api/apigraph/chat_test.go	2	poll for chat reply ordering
 internal/api/v1api/apigraph/health/health_report_test.go	1	cross the one-second erase boundary
-internal/api/v1api/apigraph/location_history_test.go	5	allow place naming and geocoding to finish
-internal/api/v1api/apigraph/location_pause_test.go	2	keep position report waiting behind a lock
+internal/api/v1api/apigraph/location/location_history_test.go	5	allow place naming and geocoding to finish
+internal/api/v1api/apigraph/location/location_pause_test.go	2	keep position report waiting behind a lock
 internal/api/v1api/apigraph/oversight_test.go	1	order failure notes by distinct timestamps
 internal/api/v1api/apigraph/passwords_response_test.go	1	keep response writer busy for concurrency check
 internal/api/v1api/apigraph/passwords_round3_test.go	1	poll for password and circle lock ordering

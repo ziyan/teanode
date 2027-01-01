@@ -1,10 +1,12 @@
-package apigraph
+package location_test
 
 import (
 	"fmt"
 	"testing"
 	"time"
 
+	locationapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/location"
+	"github.com/ziyan/teanode/internal/api/v1api/graphtest"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
 	"github.com/ziyan/teanode/internal/models"
@@ -45,7 +47,7 @@ func TestDrivingThroughAPlaceIsNotAVisit(t *testing.T) {
 		return entered.Add(time.Duration(seconds) * time.Second).Format(time.RFC3339)
 	}
 	visits := func() []any {
-		data := world.call(t, world.ada, `query { ListLocationVisits { placeVisits { `+visitFieldsForTest+` } } }`)
+		data := world.call(t, world.ada, `query { ListLocationVisits { placeVisits { `+graphtest.VisitFieldsForTest+` } } }`)
 		return data["ListLocationVisits"].(map[string]any)["placeVisits"].([]any)
 	}
 
@@ -71,12 +73,12 @@ func TestDrivingThroughAPlaceIsNotAVisit(t *testing.T) {
 func TestADepartureUnderAnotherKeyCompletesTheVisit(t *testing.T) {
 	t.Parallel()
 	world := newLocationWorld(t)
-	arrival := ago(40 * time.Minute)
-	departure := ago(35 * time.Minute)
-	world.report(t, world.ada, "", visitInput("visit:40.000:-75.000:a1", 40.0, -75.0, arrival, ""))
-	world.report(t, world.ada, "", visitInput("visit:40.002:-75.000:a1", 40.002, -75.0, arrival, departure))
+	arrival := graphtest.Ago(40 * time.Minute)
+	departure := graphtest.Ago(35 * time.Minute)
+	world.report(t, world.ada, "", graphtest.VisitInput("visit:40.000:-75.000:a1", 40.0, -75.0, arrival, ""))
+	world.report(t, world.ada, "", graphtest.VisitInput("visit:40.002:-75.000:a1", 40.002, -75.0, arrival, departure))
 
-	data := world.call(t, world.ada, `query { ListLocationVisits { placeVisits { `+visitFieldsForTest+` } } }`)
+	data := world.call(t, world.ada, `query { ListLocationVisits { placeVisits { `+graphtest.VisitFieldsForTest+` } } }`)
 	visits := data["ListLocationVisits"].(map[string]any)["placeVisits"].([]any)
 	if len(visits) != 1 {
 		t.Fatalf("one visit: %v", visits)
@@ -95,14 +97,14 @@ func TestANoticeOfACircleWaitsUntilTheVisitCounts(t *testing.T) {
 	region := &models.PlaceVisit{VisitSource: models.VisitSourceRegion, ArrivedAt: &arrivedAt, DepartedAt: &departedAt}
 	noticed := &models.PlaceVisit{VisitSource: models.VisitSourceVisit, ArrivedAt: &arrivedAt}
 	for name, test := range map[string]struct {
-		notice   visitNotice
+		notice   locationapi.VisitNotice
 		expected time.Time
 	}{
-		"circle arrival":   {visitNotice{Visit: region, IsArrival: true, HappenedAt: arrivedAt}, arrivedAt.Add(db.PassByDurationMost)},
-		"circle departure": {visitNotice{Visit: region, HappenedAt: departedAt}, arrivedAt.Add(db.PassByDurationMost + time.Second)},
-		"noticed arrival":  {visitNotice{Visit: noticed, IsArrival: true, HappenedAt: arrivedAt}, time.Time{}},
+		"circle arrival":   {locationapi.VisitNotice{Visit: region, IsArrival: true, HappenedAt: arrivedAt}, arrivedAt.Add(db.PassByDurationMost)},
+		"circle departure": {locationapi.VisitNotice{Visit: region, HappenedAt: departedAt}, arrivedAt.Add(db.PassByDurationMost + time.Second)},
+		"noticed arrival":  {locationapi.VisitNotice{Visit: noticed, IsArrival: true, HappenedAt: arrivedAt}, time.Time{}},
 	} {
-		if dueAt := visitNoticeDueAt(test.notice); !dueAt.Equal(test.expected) {
+		if dueAt := locationapi.VisitNoticeDueAt(test.notice); !dueAt.Equal(test.expected) {
 			t.Errorf("%s: due at %s, expected %s", name, dueAt, test.expected)
 		}
 	}
@@ -122,15 +124,15 @@ func TestADepartureNobodySawIsNotTold(t *testing.T) {
 			t.Fatalf("CreatePlace: %s", err)
 		}
 	})
-	toldOf := func(reported []ReportedVisit) []visitNotice {
-		var notices []visitNotice
+	toldOf := func(reported []locationapi.ReportedVisit) []locationapi.VisitNotice {
+		var notices []locationapi.VisitNotice
 		dbtest.RunTransactionOn(t, world.database, func(tx db.Transaction) {
-			unseen, err := readUnseenDepartures(tx, world.ada.ID, reported)
+			unseen, err := locationapi.ReadUnseenDepartures(tx, world.ada.ID, reported)
 			if err != nil {
 				t.Fatalf("readUnseenDepartures: %s", err)
 			}
 			for _, visit := range reported {
-				stored, err := world.graph.putReportedVisit(tx, world.ada.ID, visit, nil)
+				stored, err := locationapi.PutReportedVisit(world.graph, tx, world.ada.ID, visit, nil)
 				if err != nil {
 					t.Fatalf("putReportedVisit: %s", err)
 				}
@@ -138,32 +140,32 @@ func TestADepartureNobodySawIsNotTold(t *testing.T) {
 					notices = append(notices, *stored.Notice)
 				}
 			}
-			if notices, err = unseen.filter(tx, world.ada.ID, notices); err != nil {
+			if notices, err = locationapi.Filter(unseen, tx, world.ada.ID, notices); err != nil {
 				t.Fatalf("filter: %s", err)
 			}
 		})
 		return notices
 	}
-	region := func(key string, arrivedAt, departedAt *time.Time) ReportedVisit {
-		return ReportedVisit{ClientVisitKey: key, PlaceID: home.ID, LatitudeDegrees: 40, LongitudeDegrees: -75,
+	region := func(key string, arrivedAt, departedAt *time.Time) locationapi.ReportedVisit {
+		return locationapi.ReportedVisit{ClientVisitKey: key, PlaceID: home.ID, LatitudeDegrees: 40, LongitudeDegrees: -75,
 			VisitSource: string(models.VisitSourceRegion), ArrivedAt: arrivedAt, DepartedAt: departedAt}
 	}
 
 	arrivedAt := time.Now().Add(-3 * time.Hour).UTC().Truncate(time.Second)
-	if notices := toldOf([]ReportedVisit{region("home-1", &arrivedAt, nil)}); len(notices) != 1 {
+	if notices := toldOf([]locationapi.ReportedVisit{region("home-1", &arrivedAt, nil)}); len(notices) != 1 {
 		t.Fatalf("the first arrival is told: %+v", notices)
 	}
-	world.report(t, world.ada, pointInput(40.0001, -75.0, ago(2*time.Hour)), "")
+	world.report(t, world.ada, graphtest.PointInput(40.0001, -75.0, graphtest.Ago(2*time.Hour)), "")
 	again := time.Now().Add(-time.Minute).UTC().Truncate(time.Second)
-	if notices := toldOf([]ReportedVisit{region("home-1", nil, &again), region("home-2", &again, nil)}); len(notices) != 0 {
+	if notices := toldOf([]locationapi.ReportedVisit{region("home-1", nil, &again), region("home-2", &again, nil)}); len(notices) != 0 {
 		t.Errorf("staying home is not leaving and arriving: %+v", notices)
 	}
 
 	// Away and back, with the leaving missed: the arrival is told, the
 	// departure is not.
-	world.report(t, world.ada, pointInput(40.05, -75.0, ago(30*time.Second)), "")
+	world.report(t, world.ada, graphtest.PointInput(40.05, -75.0, graphtest.Ago(30*time.Second)), "")
 	back := time.Now().UTC().Truncate(time.Second)
-	notices := toldOf([]ReportedVisit{region("home-2", nil, &back), region("home-3", &back, nil)})
+	notices := toldOf([]locationapi.ReportedVisit{region("home-2", nil, &back), region("home-3", &back, nil)})
 	if len(notices) != 1 || !notices[0].IsArrival {
 		t.Errorf("only the arrival is told: %+v", notices)
 	}

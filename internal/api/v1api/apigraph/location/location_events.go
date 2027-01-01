@@ -1,4 +1,4 @@
-package apigraph
+package location
 
 import (
 	"context"

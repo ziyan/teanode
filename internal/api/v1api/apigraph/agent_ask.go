@@ -12,10 +12,10 @@ import (
 
 	"github.com/ziyan/teanode/internal/agent"
 	"github.com/ziyan/teanode/internal/api"
+	locationapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/location"
 	"github.com/ziyan/teanode/internal/avatar"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
-	"github.com/ziyan/teanode/internal/travel/rebuild"
 	"github.com/ziyan/teanode/internal/util/deferutil"
 	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
@@ -1295,59 +1295,9 @@ func (self *graph) AnswerAgentLocation(ctx context.Context, arguments AnswerAgen
 	}
 	isAnswered, err := self.commandAgentRun(ctx, found, worker, agent.RunCommand{RunID: arguments.RunID, Action: agent.CommandLocate, CallID: arguments.CallID, Answer: string(said)})
 	if err == nil && isAnswered && answer.ErrorMessage == "" {
-		self.keepBrowserLocation(ctx, principal, &answer)
+		locationapi.KeepBrowserLocation(ctx, self.LocationResolver, principal, &answer)
 	}
 	return isAnswered, err
-}
-
-// keepBrowserLocation stores where the browser said it was as a position of
-// the person's, so that the Location page and the agent's history count it
-// too, when they may record where they go. Best effort: the person asked
-// where they are and has been answered, so a failure here is logged and goes
-// no further. It is its own transaction for the same reason, since a failed
-// statement would spoil the one the answer is in.
-func (self *graph) keepBrowserLocation(ctx context.Context, principal *api.Principal, answer *agent.LocationAnswer) {
-	if !principal.Permissions.Has(models.PermissionLocationUse) {
-		return
-	}
-	newPointCount := 0
-	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) error {
-		// Behind the person's location lock, like a phone's report, so a
-		// pause that began while it waited is in effect for it.
-		if err := tx.LockLocation(principal.User.ID); err != nil {
-			return err
-		}
-		now := time.Now()
-		measuredAt := answer.MeasuredAt
-		if measuredAt.IsZero() || measuredAt.After(now) {
-			// A browser's clock a little ahead of this one's is the same moment.
-			measuredAt = now
-		}
-		// Not kept while the person has paused, like a phone's position.
-		pauses, err := readLocationPauseSet(tx, principal.User.ID, measuredAt, measuredAt, now)
-		if err != nil {
-			return err
-		}
-		kept, _ := pauses.keptPoints([]*models.LocationPoint{{
-			LatitudeDegrees: answer.LatitudeDegrees, LongitudeDegrees: answer.LongitudeDegrees, AccuracyMeters: answer.AccuracyMeters,
-			MeasuredAt: measuredAt, LocationSource: models.LocationSourceBrowser,
-		}})
-		if newPointCount, err = tx.InsertLocationPoints(principal.User.ID, kept); err != nil || newPointCount == 0 {
-			return err
-		}
-		// The trip it falls in, if any, takes it in, as after a phone's report.
-		return rebuild.Around(tx, principal.User.ID, measuredAt, measuredAt)
-	}); err != nil {
-		log.Warningf("cannot keep the location the browser gave: %s", err)
-		return
-	}
-	// Told once the position is stored, as a phone's report is, so that the
-	// maps of the people it is shared with move now and not at their next read.
-	if newPointCount > 0 {
-		if err := self.database.NotifyLocationEvent(principal.User.ID); err != nil {
-			log.Warningf("cannot tell the listeners that a location changed: %s", err)
-		}
-	}
 }
 
 func (self *graph) StopAgentRun(ctx context.Context, arguments StopAgentRunArguments) (bool, error) {

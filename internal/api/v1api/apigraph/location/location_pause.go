@@ -1,4 +1,4 @@
-package apigraph
+package location
 
 import (
 	"context"
@@ -8,6 +8,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/agent"
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/place"
@@ -71,12 +72,12 @@ func describeLocationPause(pause *models.LocationPause) *LocationPauseView {
 	return &LocationPauseView{ID: pause.ID, StartedAt: pause.StartedAt, EndedAt: pause.EndedAt}
 }
 
-func (self *graph) PauseLocation(ctx context.Context, arguments PauseLocationArguments) (*LocationPauseView, error) {
-	principal, err := self.requireLocationPerson(ctx)
+func (self *LocationResolver) PauseLocation(ctx context.Context, arguments PauseLocationArguments) (*LocationPauseView, error) {
+	principal, err := graphaccess.RequireLocationPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	userId := principal.User.ID
 
 	// One change of a person's location at a time, as in ReportLocation: a
@@ -86,7 +87,7 @@ func (self *graph) PauseLocation(ctx context.Context, arguments PauseLocationArg
 	}
 	pause, isStarted, err := tx.PauseLocation(userId, arguments.EndedAt, time.Now())
 	if err != nil {
-		return nil, locationFailure(err)
+		return nil, graphaccess.ArgumentFailure(err)
 	}
 	if isStarted {
 		if err := endOpenVisitForPause(tx, userId, pause.StartedAt); err != nil {
@@ -127,21 +128,21 @@ func endOpenVisitForPause(tx db.Transaction, userId string, startedAt time.Time)
 // command the person types is theirs and resumes.
 const resumeIsThePersons = "resuming location recording is the person's own: they resume on the phone, the dashboard or the command line, or say yes to the agent's card"
 
-func (self *graph) ResumeLocation(ctx context.Context) (bool, error) {
-	principal, err := self.requireLocationPerson(ctx)
+func (self *LocationResolver) ResumeLocation(ctx context.Context) (bool, error) {
+	principal, err := graphaccess.RequireLocationPerson(ctx)
 	if err != nil {
 		return false, err
 	}
 	if request := api.ContextRequest(ctx); request != nil && request.Header.Get(api.AgentCommandHeader) != "" {
 		return false, fmt.Errorf("%w: %s", api.ErrPermissionDenied, resumeIsThePersons)
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	if err := tx.LockLocation(principal.User.ID); err != nil {
 		return false, err
 	}
 	isResumed, err := tx.ResumeLocation(principal.User.ID, time.Now())
 	if err != nil {
-		return false, locationFailure(err)
+		return false, graphaccess.ArgumentFailure(err)
 	}
 	if isResumed {
 		self.afterLocationChange(ctx, tx, principal.User.ID, nil, nil)
@@ -149,21 +150,21 @@ func (self *graph) ResumeLocation(ctx context.Context) (bool, error) {
 	return isResumed, nil
 }
 
-func (self *graph) ListLocationPauses(ctx context.Context, arguments ListLocationPausesArguments) ([]*LocationPauseView, error) {
-	principal, err := self.requireLocationPerson(ctx)
+func (self *LocationResolver) ListLocationPauses(ctx context.Context, arguments ListLocationPausesArguments) ([]*LocationPauseView, error) {
+	principal, err := graphaccess.RequireLocationPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	reach, err := self.reachLocation(ctx, principal, arguments.UserID, models.LocationShareLevelHistory)
+	reach, err := ReachLocation(ctx, principal, arguments.UserID, models.LocationShareLevelHistory)
 	if err != nil {
 		return nil, err
 	}
 	if !arguments.From.Before(arguments.Until) {
 		return nil, fmt.Errorf("%w: the range must start before it ends", api.ErrInvalidArguments)
 	}
-	pauses, err := self.transaction(ctx).ListLocationPauses(reach.User.ID, arguments.From, arguments.Until, locationPausePageMost+1)
+	pauses, err := api.ContextTransaction(ctx).ListLocationPauses(reach.User.ID, arguments.From, arguments.Until, locationPausePageMost+1)
 	if err != nil {
-		return nil, locationFailure(err)
+		return nil, graphaccess.ArgumentFailure(err)
 	}
 	if len(pauses) > locationPausePageMost {
 		return nil, fmt.Errorf("%w: that range holds more than %d pauses; ask for a shorter one", api.ErrInvalidArguments, locationPausePageMost)
@@ -194,7 +195,7 @@ func requireNotPaused(tx db.Transaction, user *models.User, now time.Time) error
 // against: its first time, or the arrival of a visit it completes when that
 // is earlier, since a departure reported alone ends a visit that began before
 // the report's times and a pause may lie between.
-func (self *graph) pauseRangeStart(tx db.Transaction, userId string, from time.Time, visits []ReportedVisit) (time.Time, error) {
+func (self *LocationResolver) pauseRangeStart(tx db.Transaction, userId string, from time.Time, visits []ReportedVisit) (time.Time, error) {
 	for _, reported := range visits {
 		if reported.ArrivedAt != nil {
 			continue

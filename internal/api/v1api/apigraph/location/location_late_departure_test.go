@@ -1,10 +1,12 @@
-package apigraph
+package location_test
 
 import (
 	"fmt"
 	"testing"
 	"time"
 
+	locationapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/location"
+	"github.com/ziyan/teanode/internal/api/v1api/graphtest"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
 	"github.com/ziyan/teanode/internal/models"
@@ -18,10 +20,10 @@ func lateDepartureDay(placeId string, at func(minutes float64) string) map[strin
 	home := func(arrivedAt, departedAt string) string {
 		return regionVisitInput("region-home", placeId, 40, -75, arrivedAt, departedAt)
 	}
-	far := visitInput("stop-far", 40.16, -75, at(48), at(136))
-	second := visitInput("stop-second", 40.02, -75, at(167), at(186))
-	third := visitInput("stop-third", 40.0201, -75.001, at(200), at(208))
-	open := visitInput("stop-open", 40.0202, -75.003, at(217), "")
+	far := graphtest.VisitInput("stop-far", 40.16, -75, at(48), at(136))
+	second := graphtest.VisitInput("stop-second", 40.02, -75, at(167), at(186))
+	third := graphtest.VisitInput("stop-third", 40.0201, -75.001, at(200), at(208))
+	open := graphtest.VisitInput("stop-open", 40.0202, -75.003, at(217), "")
 	departure := home("", at(217))
 	return map[string][]string{
 		"each as it happened":       {home(at(0), ""), far, second, third, open + "," + departure},
@@ -69,7 +71,7 @@ func TestALateDepartureIsToldByWhenTheVisitEnded(t *testing.T) {
 	made := world.call(t, world.ada, `mutation { SavePlace(latitudeDegrees: 40, longitudeDegrees: -75, placeName: "Home", placeLabel: "home") { id } }`)["SavePlace"].(map[string]any)
 	placeId := made["id"].(string)
 	world.report(t, world.ada, "", regionVisitInput("region-home", placeId, 40, -75, base.Format(time.RFC3339), ""))
-	world.report(t, world.ada, "", visitInput("stop-far", 40.16, -75, base.Add(48*time.Minute).Format(time.RFC3339), base.Add(136*time.Minute).Format(time.RFC3339)))
+	world.report(t, world.ada, "", graphtest.VisitInput("stop-far", 40.16, -75, base.Add(48*time.Minute).Format(time.RFC3339), base.Add(136*time.Minute).Format(time.RFC3339)))
 	lateDeparture := time.Now().Add(-time.Minute).UTC().Truncate(time.Second)
 	world.report(t, world.ada, "", regionVisitInput("region-home", placeId, 40, -75, "", lateDeparture.Format(time.RFC3339)))
 
@@ -78,7 +80,7 @@ func TestALateDepartureIsToldByWhenTheVisitEnded(t *testing.T) {
 		if err != nil || home == nil {
 			t.Fatalf("GetPlaceVisitByClientKey: %v %s", home, err)
 		}
-		notices, err := tellDeparturesWhenTheyEnded(tx, world.ada.ID, []visitNotice{{Visit: home, IsArrival: false, HappenedAt: lateDeparture}}, time.Now())
+		notices, err := locationapi.TellDeparturesWhenTheyEnded(tx, world.ada.ID, []locationapi.VisitNotice{{Visit: home, IsArrival: false, HappenedAt: lateDeparture}}, time.Now())
 		if err != nil {
 			t.Fatalf("tellDeparturesWhenTheyEnded: %s", err)
 		}
@@ -88,7 +90,7 @@ func TestALateDepartureIsToldByWhenTheVisitEnded(t *testing.T) {
 
 		// A departure taken out as a pass-by is not told at all.
 		gone := &models.PlaceVisit{ID: "gone", ClientVisitKey: "region-passed-by"}
-		if notices, err := tellDeparturesWhenTheyEnded(tx, world.ada.ID, []visitNotice{{Visit: gone, HappenedAt: lateDeparture}}, time.Now()); err != nil || len(notices) != 0 {
+		if notices, err := locationapi.TellDeparturesWhenTheyEnded(tx, world.ada.ID, []locationapi.VisitNotice{{Visit: gone, HappenedAt: lateDeparture}}, time.Now()); err != nil || len(notices) != 0 {
 			t.Errorf("a departure with no visit left is not told: %+v %v", notices, err)
 		}
 	})

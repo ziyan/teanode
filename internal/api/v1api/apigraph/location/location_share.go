@@ -1,4 +1,4 @@
-package apigraph
+package location
 
 import (
 	"context"
@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/util/deferutil"
@@ -16,7 +17,7 @@ import (
 // Sharing where a person is: with one person or one circle, at a level, as a
 // calendar is shared. docs/subsystems/location.md says what each level shows.
 // Whose location a call reaches, and at what level, is decided in one place,
-// graph.reachLocation (location_history.go); what is here is who it is shared
+// ReachLocation (location_history.go); what is here is who it is shared
 // with, which is the owner's alone.
 
 // LocationShareView is one share of the caller's location.
@@ -84,12 +85,12 @@ func describeLocationShare(share *models.LocationShare) *LocationShareView {
 	return view
 }
 
-func (self *graph) ListSharedLocations(ctx context.Context) ([]*LocationView, error) {
-	principal, err := self.requireLocationPerson(ctx)
+func (self *LocationResolver) ListSharedLocations(ctx context.Context) ([]*LocationView, error) {
+	principal, err := graphaccess.RequireLocationPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	sharers, err := tx.ListLocationSharers(principal.User.ID)
 	if err != nil {
 		return nil, err
@@ -131,12 +132,12 @@ func (self *graph) ListSharedLocations(ctx context.Context) ([]*LocationView, er
 	return views, nil
 }
 
-func (self *graph) ListLocationShares(ctx context.Context) ([]*LocationShareView, error) {
-	principal, err := self.requireLocationPerson(ctx)
+func (self *LocationResolver) ListLocationShares(ctx context.Context) ([]*LocationShareView, error) {
+	principal, err := graphaccess.RequireLocationPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	shares, err := self.transaction(ctx).ListLocationShares(principal.User.ID)
+	shares, err := api.ContextTransaction(ctx).ListLocationShares(principal.User.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -147,8 +148,8 @@ func (self *graph) ListLocationShares(ctx context.Context) ([]*LocationShareView
 	return views, nil
 }
 
-func (self *graph) ShareLocation(ctx context.Context, arguments ShareLocationArguments) (*LocationShareView, error) {
-	principal, err := self.requireLocationPerson(ctx)
+func (self *LocationResolver) ShareLocation(ctx context.Context, arguments ShareLocationArguments) (*LocationShareView, error) {
+	principal, err := graphaccess.RequireLocationPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -160,7 +161,7 @@ func (self *graph) ShareLocation(ctx context.Context, arguments ShareLocationArg
 	if (granteeUserId == "") == (granteeCircleId == "") {
 		return nil, fmt.Errorf("%w: share with one person or one circle", api.ErrInvalidArguments)
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	// What the grantee was given before, to tell whether this is more.
 	earlier, err := tx.ListLocationShares(principal.User.ID)
 	if err != nil {
@@ -173,13 +174,13 @@ func (self *graph) ShareLocation(ctx context.Context, arguments ShareLocationArg
 	if err != nil {
 		// Not a circle in common, a person who does not exist, a circle the
 		// caller is not in: all the same answer.
-		return nil, locationFailure(err)
+		return nil, graphaccess.ArgumentFailure(err)
 	}
 	// The people it is now shared with, or shared with at a different level,
 	// are told that there is something to read.
 	self.afterLocationChange(ctx, tx, principal.User.ID, nil, nil)
 	if isLocationShareWider(earlier, saved) {
-		if err := self.tellAboutShare(ctx, principal.User, models.ShareReceivedNote{
+		if err := self.TellAboutShare(ctx, principal.User, models.ShareReceivedNote{
 			SharerName: principal.User.DisplayName(), ShareKind: models.ShareKindLocation, ShareLevel: string(saved.ShareLevel),
 		}, granteeUserId, granteeCircleId); err != nil {
 			return nil, err
@@ -197,12 +198,12 @@ func (self *graph) ShareLocation(ctx context.Context, arguments ShareLocationArg
 	return describeLocationShare(saved), nil
 }
 
-func (self *graph) UnshareLocation(ctx context.Context, arguments UnshareLocationArguments) (bool, error) {
-	principal, err := self.requireShareOwner(ctx)
+func (self *LocationResolver) UnshareLocation(ctx context.Context, arguments UnshareLocationArguments) (bool, error) {
+	principal, err := graphaccess.RequireShareOwner(ctx)
 	if err != nil {
 		return false, err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	// Who the location reaches before and after, to tell the ones it stops
 	// reaching: they are not shown the event for a location they can no longer
 	// see, and their map would keep the last position.
@@ -211,7 +212,7 @@ func (self *graph) UnshareLocation(ctx context.Context, arguments UnshareLocatio
 		return false, err
 	}
 	if err := tx.UnshareLocation(principal.User.ID, strings.TrimSpace(arguments.ShareID)); err != nil {
-		return false, locationFailure(err)
+		return false, graphaccess.ArgumentFailure(err)
 	}
 	after, err := tx.ListLocationGrantees(principal.User.ID, models.LocationShareLevelCurrent)
 	if err != nil {
@@ -229,14 +230,14 @@ func (self *graph) UnshareLocation(ctx context.Context, arguments UnshareLocatio
 	}
 	userId := principal.User.ID
 	tx.AfterCommit(func() {
-		if err := self.database.NotifyLocationEvent(userId, endedForUserIds...); err != nil {
+		if err := self.Database.NotifyLocationEvent(userId, endedForUserIds...); err != nil {
 			log.Warningf("cannot tell the listeners that a location was unshared: %s", err)
 		}
 	})
 	return true, nil
 }
 
-// watchLocationReach is called before a change of who is in which circle, and
+// WatchLocationReach is called before a change of who is in which circle, and
 // the function it returns after it, in the same transaction. Between them they
 // find the people among userIds whose location stopped reaching somebody
 // among them (leaving, being taken out and deleting a circle end the shares
@@ -245,8 +246,8 @@ func (self *graph) UnshareLocation(ctx context.Context, arguments UnshareLocatio
 // that is open drops the last position instead of keeping it. Only the people
 // of the circle can lose or gain a reach by it, so they are the only ones
 // asked about.
-func (self *graph) watchLocationReach(ctx context.Context, userIds []string) (func() error, error) {
-	tx := self.transaction(ctx)
+func WatchLocationReach(ctx context.Context, resolver *LocationResolver, userIds []string) (func() error, error) {
+	tx := api.ContextTransaction(ctx)
 	before, err := locationReachAmong(tx, userIds)
 	if err != nil {
 		return nil, err
@@ -268,7 +269,7 @@ func (self *graph) watchLocationReach(ctx context.Context, userIds []string) (fu
 			}
 			sort.Strings(endedForUserIds)
 			tx.AfterCommit(func() {
-				if err := self.database.NotifyLocationEvent(ownerUserId, endedForUserIds...); err != nil {
+				if err := resolver.Database.NotifyLocationEvent(ownerUserId, endedForUserIds...); err != nil {
 					log.Warningf("cannot tell the listeners that a location stopped reaching people: %s", err)
 				}
 			})
@@ -300,10 +301,10 @@ func locationReachAmong(tx db.Transaction, userIds []string) (map[string]map[str
 // who left the circle that made it possible, is not followed any longer from
 // that moment, whatever the subscription was started with. At most
 // locationEventSubscriptionsMost are open for one account.
-func (self *graph) LocationEvents(ctx context.Context) (<-chan *LocationEventView, error) {
+func (self *LocationResolver) LocationEvents(ctx context.Context) (<-chan *LocationEventView, error) {
 	var viewer *models.User
-	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) error {
-		principal, err := self.requireLocationPerson(api.ContextWithTransaction(ctx, tx))
+	if err := self.Database.TransactionContext(ctx, func(tx db.Transaction) error {
+		principal, err := graphaccess.RequireLocationPerson(api.ContextWithTransaction(ctx, tx))
 		if err != nil {
 			return err
 		}
@@ -312,7 +313,7 @@ func (self *graph) LocationEvents(ctx context.Context) (<-chan *LocationEventVie
 	}); err != nil {
 		return nil, err
 	}
-	received, release, err := self.locationEvents.subscribe(self.database, viewer.ID)
+	received, release, err := self.locationEvents.subscribe(self.Database, viewer.ID)
 	if err != nil {
 		return nil, err
 	}

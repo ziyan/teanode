@@ -50,10 +50,6 @@ func (self *calendarShareWorld) refused(t *testing.T, user *models.User, query s
 	return strings.Join(failures, "; ")
 }
 
-func (self *calendarShareWorld) makeCircle(t *testing.T, owner *models.User, name string) string {
-	return graphtest.MakeCircle(self.call, t, owner, name)
-}
-
 func (self *calendarShareWorld) join(t *testing.T, admin *models.User, circleId string, invited *models.User) {
 	graphtest.Join(self.call, t, admin, circleId, invited)
 }

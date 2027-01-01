@@ -1,4 +1,4 @@
-package apigraph
+package location_test
 
 import (
 	"context"
@@ -9,6 +9,8 @@ import (
 
 	"github.com/ziyan/teanode/internal/agent"
 	"github.com/ziyan/teanode/internal/api"
+	locationapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/location"
+	"github.com/ziyan/teanode/internal/api/v1api/graphtest"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
 	"github.com/ziyan/teanode/internal/models"
@@ -69,7 +71,7 @@ func TestAViewerSeesThePauseAndNoPositionWhilePaused(t *testing.T) {
 func viewerSeesThePause(t *testing.T, level string) {
 	world := newLocationWorld(t)
 	world.sharesBack(t, world.ben, world.ada)
-	world.report(t, world.ada, pointInput(40, -75, ago(5*time.Minute)), visitInput("home", 40, -75, ago(20*time.Minute), ""))
+	world.report(t, world.ada, graphtest.PointInput(40, -75, graphtest.Ago(5*time.Minute)), graphtest.VisitInput("home", 40, -75, graphtest.Ago(20*time.Minute), ""))
 	world.call(t, world.ada, fmt.Sprintf(`mutation { ShareLocation(granteeUserId: %q, shareLevel: %q) { id } }`, world.ben.ID, level))
 	const viewed = `{ userId latestPoint { latitudeDegrees } openVisit { id } pause { ` + pauseFieldsForTest + ` } }`
 	location := func(query, key string) map[string]any {
@@ -130,7 +132,7 @@ func TestAPauseThatEndedIsNotShown(t *testing.T) {
 	t.Parallel()
 	world := newLocationWorld(t)
 	world.sharesBack(t, world.ben, world.ada)
-	world.report(t, world.ada, pointInput(40, -75, ago(3*time.Hour)), "")
+	world.report(t, world.ada, graphtest.PointInput(40, -75, graphtest.Ago(3*time.Hour)), "")
 	world.call(t, world.ada, fmt.Sprintf(`mutation { ShareLocation(granteeUserId: %q, shareLevel: "current") { id } }`, world.ben.ID))
 	world.pastPause(t, world.ada, 2*time.Hour, time.Hour)
 	seen := world.call(t, world.ben, fmt.Sprintf(`query { GetLocation(userId: %q) { latestPoint { latitudeDegrees } pause { id } } }`, world.ada.ID))["GetLocation"].(map[string]any)
@@ -145,7 +147,7 @@ func TestAPauseThatEndedIsNotShown(t *testing.T) {
 func TestPausingEndsTheVisitInProgressAndPausingAgainChangesTheEnd(t *testing.T) {
 	t.Parallel()
 	world := newLocationWorld(t)
-	world.report(t, world.ada, pointInput(40, -75, ago(5*time.Minute)), visitInput("home", 40, -75, ago(20*time.Minute), ""))
+	world.report(t, world.ada, graphtest.PointInput(40, -75, graphtest.Ago(5*time.Minute)), graphtest.VisitInput("home", 40, -75, graphtest.Ago(20*time.Minute), ""))
 	if visits := world.visitsOf(t, world.ada); len(visits) != 1 || visits[0]["departedAt"] != nil {
 		t.Fatalf("a visit in progress: %v", visits)
 	}
@@ -170,7 +172,7 @@ func TestPausingEndsTheVisitInProgressAndPausingAgainChangesTheEnd(t *testing.T)
 	if second["id"] != first["id"] || !pauseTimeOf(t, second["endedAt"]).Equal(pauseTimeOf(t, endedAt)) || !pauseTimeOf(t, second["startedAt"]).Equal(pauseTimeOf(t, first["startedAt"])) {
 		t.Errorf("pausing while paused changes the end of the pause in effect: %v then %v", first, second)
 	}
-	pauses := world.call(t, world.ada, fmt.Sprintf(`query { ListLocationPauses(from: %q, until: %q) { `+pauseFieldsForTest+` } }`, ago(time.Hour), time.Now().Add(time.Hour).UTC().Format(time.RFC3339)))["ListLocationPauses"].([]any)
+	pauses := world.call(t, world.ada, fmt.Sprintf(`query { ListLocationPauses(from: %q, until: %q) { `+pauseFieldsForTest+` } }`, graphtest.Ago(time.Hour), time.Now().Add(time.Hour).UTC().Format(time.RFC3339)))["ListLocationPauses"].([]any)
 	if len(pauses) != 1 {
 		t.Errorf("one pause: %v", pauses)
 	}
@@ -222,14 +224,14 @@ func TestAReportInsideAPauseStoresNothingAndCountsIt(t *testing.T) {
 	world.pastPause(t, world.ada, 3*time.Hour, 2*time.Hour)
 
 	points := strings.Join([]string{
-		pointInput(40, -75, ago(4*time.Hour)),
-		pointInput(40.1, -75, ago(150*time.Minute)),
-		pointInput(40.2, -75, ago(140*time.Minute)),
-		pointInput(40.3, -75, ago(90*time.Minute)),
+		graphtest.PointInput(40, -75, graphtest.Ago(4*time.Hour)),
+		graphtest.PointInput(40.1, -75, graphtest.Ago(150*time.Minute)),
+		graphtest.PointInput(40.2, -75, graphtest.Ago(140*time.Minute)),
+		graphtest.PointInput(40.3, -75, graphtest.Ago(90*time.Minute)),
 	}, ", ")
 	visits := strings.Join([]string{
-		visitInput("inside", 40.1, -75, ago(145*time.Minute), ago(135*time.Minute)),
-		visitInput("outside", 40.3, -75, ago(90*time.Minute), ago(80*time.Minute)),
+		graphtest.VisitInput("inside", 40.1, -75, graphtest.Ago(145*time.Minute), graphtest.Ago(135*time.Minute)),
+		graphtest.VisitInput("outside", 40.3, -75, graphtest.Ago(90*time.Minute), graphtest.Ago(80*time.Minute)),
 	}, ", ")
 	report := world.reportPaused(t, world.ada, points, visits)
 	if report["newPointCount"] != float64(2) || report["pausedPointCount"] != float64(2) || report["newVisitCount"] != float64(1) || report["pausedVisitCount"] != float64(1) || report["pause"] != nil {
@@ -238,13 +240,13 @@ func TestAReportInsideAPauseStoresNothingAndCountsIt(t *testing.T) {
 	if visits := world.visitsOf(t, world.ada); len(visits) != 1 {
 		t.Errorf("only the visit outside the pause: %v", visits)
 	}
-	stored := world.call(t, world.ada, fmt.Sprintf(`query { ListLocationPoints(from: %q, until: %q) { latitudeDegrees } }`, ago(5*time.Hour), ago(0)))["ListLocationPoints"].([]any)
+	stored := world.call(t, world.ada, fmt.Sprintf(`query { ListLocationPoints(from: %q, until: %q) { latitudeDegrees } }`, graphtest.Ago(5*time.Hour), graphtest.Ago(0)))["ListLocationPoints"].([]any)
 	if len(stored) != 2 || stored[0].(map[string]any)["latitudeDegrees"] != float64(40) || stored[1].(map[string]any)["latitudeDegrees"] != float64(40.3) {
 		t.Errorf("the positions outside it: %v", stored)
 	}
 
 	// The pause includes its first instant and not its last.
-	edges := world.reportPaused(t, world.ada, strings.Join([]string{pointInput(41, -75, ago(3*time.Hour)), pointInput(41.1, -75, ago(2*time.Hour))}, ", "), "")
+	edges := world.reportPaused(t, world.ada, strings.Join([]string{graphtest.PointInput(41, -75, graphtest.Ago(3*time.Hour)), graphtest.PointInput(41.1, -75, graphtest.Ago(2*time.Hour))}, ", "), "")
 	if edges["pausedPointCount"] != float64(1) || edges["newPointCount"] != float64(1) {
 		t.Errorf("the start is inside and the end is not: %v", edges)
 	}
@@ -263,7 +265,7 @@ func TestAReportAnswersThePauseInEffect(t *testing.T) {
 	world := newLocationWorld(t)
 	world.call(t, world.ada, `mutation { PauseLocation { id } }`)
 	soon := time.Now().Add(time.Minute).UTC().Format(time.RFC3339)
-	report := world.reportPaused(t, world.ada, pointInput(40, -75, soon), visitInput("now", 40, -75, soon, ""))
+	report := world.reportPaused(t, world.ada, graphtest.PointInput(40, -75, soon), graphtest.VisitInput("now", 40, -75, soon, ""))
 	if report["pause"] == nil || report["pausedPointCount"] != float64(1) || report["pausedVisitCount"] != float64(1) || report["newPointCount"] != float64(0) {
 		t.Errorf("the report while paused: %v", report)
 	}
@@ -276,7 +278,7 @@ func TestAReportAnswersThePauseInEffect(t *testing.T) {
 		t.Errorf("a visit measured during a pause makes no place: %v", places)
 	}
 	world.call(t, world.ada, `mutation { ResumeLocation }`)
-	if report = world.reportPaused(t, world.ada, pointInput(40, -75, soon), ""); report["pause"] != nil || report["newPointCount"] != float64(1) {
+	if report = world.reportPaused(t, world.ada, graphtest.PointInput(40, -75, soon), ""); report["pause"] != nil || report["newPointCount"] != float64(1) {
 		t.Errorf("after resuming it is stored: %v", report)
 	}
 }
@@ -290,12 +292,22 @@ func TestAVisitAcrossAPauseEndsWhereThePauseBegan(t *testing.T) {
 		wantArrived    bool
 		wantDepartedAt time.Duration // how long ago; zero means the visit is open
 	}{
-		"departure inside the pause":    {func(key string) string { return visitInput(key, 40, -75, ago(5*time.Hour), ago(150*time.Minute)) }, true, 3 * time.Hour},
-		"departure after the pause":     {func(key string) string { return visitInput(key, 40, -75, ago(5*time.Hour), ago(30*time.Minute)) }, true, 3 * time.Hour},
-		"no departure reported":         {func(key string) string { return visitInput(key, 40, -75, ago(5*time.Hour), "") }, true, 3 * time.Hour},
-		"arrived inside, left after it": {func(key string) string { return visitInput(key, 40, -75, ago(150*time.Minute), ago(30*time.Minute)) }, false, 30 * time.Minute},
-		"before the pause entirely":     {func(key string) string { return visitInput(key, 40, -75, ago(5*time.Hour), ago(4*time.Hour)) }, true, 4 * time.Hour},
-		"after the pause entirely":      {func(key string) string { return visitInput(key, 40, -75, ago(90*time.Minute), ago(80*time.Minute)) }, true, 80 * time.Minute},
+		"departure inside the pause": {func(key string) string {
+			return graphtest.VisitInput(key, 40, -75, graphtest.Ago(5*time.Hour), graphtest.Ago(150*time.Minute))
+		}, true, 3 * time.Hour},
+		"departure after the pause": {func(key string) string {
+			return graphtest.VisitInput(key, 40, -75, graphtest.Ago(5*time.Hour), graphtest.Ago(30*time.Minute))
+		}, true, 3 * time.Hour},
+		"no departure reported": {func(key string) string { return graphtest.VisitInput(key, 40, -75, graphtest.Ago(5*time.Hour), "") }, true, 3 * time.Hour},
+		"arrived inside, left after it": {func(key string) string {
+			return graphtest.VisitInput(key, 40, -75, graphtest.Ago(150*time.Minute), graphtest.Ago(30*time.Minute))
+		}, false, 30 * time.Minute},
+		"before the pause entirely": {func(key string) string {
+			return graphtest.VisitInput(key, 40, -75, graphtest.Ago(5*time.Hour), graphtest.Ago(4*time.Hour))
+		}, true, 4 * time.Hour},
+		"after the pause entirely": {func(key string) string {
+			return graphtest.VisitInput(key, 40, -75, graphtest.Ago(90*time.Minute), graphtest.Ago(80*time.Minute))
+		}, true, 80 * time.Minute},
 	}
 	for name, test := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -328,9 +340,9 @@ func TestALaterDepartureOfAVisitBeforeAPauseEndsItAtThePause(t *testing.T) {
 	for name, departure := range map[string]time.Duration{"inside": 150 * time.Minute, "after": 30 * time.Minute} {
 		t.Run(name, func(t *testing.T) {
 			world := newLocationWorld(t)
-			world.report(t, world.ada, "", visitInput("open", 41, -75, ago(4*time.Hour+30*time.Minute), ""))
+			world.report(t, world.ada, "", graphtest.VisitInput("open", 41, -75, graphtest.Ago(4*time.Hour+30*time.Minute), ""))
 			world.pastPause(t, world.ada, 3*time.Hour, 2*time.Hour)
-			departed := fmt.Sprintf(`{clientVisitKey: "open", latitudeDegrees: 41, longitudeDegrees: -75, accuracyMeters: 0, departedAt: %q, visitSource: "visit"}`, ago(departure))
+			departed := fmt.Sprintf(`{clientVisitKey: "open", latitudeDegrees: 41, longitudeDegrees: -75, accuracyMeters: 0, departedAt: %q, visitSource: "visit"}`, graphtest.Ago(departure))
 			if report := world.reportPaused(t, world.ada, "", departed); report["pausedVisitCount"] != float64(0) || report["updatedVisitCount"] != float64(1) {
 				t.Fatalf("the departure completes the visit: %v", report)
 			}
@@ -353,23 +365,23 @@ func TestAVisitAcrossTwoPausesThatLeftInTheSecondEndsAtTheFirst(t *testing.T) {
 	pauseBetween := func(startedAt, endedAt time.Time) *models.LocationPause {
 		return &models.LocationPause{StartedAt: startedAt, EndedAt: &endedAt}
 	}
-	pauses := locationPauseSet{pauseBetween(at(12, 0), at(12, 30)), pauseBetween(at(11, 0), at(11, 30))}
+	pauses := locationapi.LocationPauseSet{pauseBetween(at(12, 0), at(12, 30)), pauseBetween(at(11, 0), at(11, 30))}
 	arrivedAt, departedAt := at(10, 0), at(12, 10)
 
-	clipped := pauses.clipVisit(&arrivedAt, &departedAt, nil)
+	clipped := locationapi.ClipVisit(pauses, &arrivedAt, &departedAt, nil)
 	if clipped.IsDropped || !clipped.IsDepartureCut || clipped.DepartedAt == nil || !clipped.DepartedAt.Equal(at(11, 0)) {
 		t.Errorf("the visit ends at the start of the first pause: %+v", clipped)
 	}
 
 	// The same for a departure reported alone for a visit stored earlier.
 	known := &models.PlaceVisit{ArrivedAt: &arrivedAt}
-	if clipped = pauses.clipVisit(nil, &departedAt, known); clipped.IsDropped || clipped.DepartedAt == nil || !clipped.DepartedAt.Equal(at(11, 0)) {
+	if clipped = locationapi.ClipVisit(pauses, nil, &departedAt, known); clipped.IsDropped || clipped.DepartedAt == nil || !clipped.DepartedAt.Equal(at(11, 0)) {
 		t.Errorf("a later departure ends at the start of the first pause: %+v", clipped)
 	}
 
 	// With the arrival between the pauses, the second is the first to begin after it.
 	arrivedAt = at(11, 45)
-	if clipped = pauses.clipVisit(&arrivedAt, &departedAt, nil); clipped.DepartedAt == nil || !clipped.DepartedAt.Equal(at(12, 0)) {
+	if clipped = locationapi.ClipVisit(pauses, &arrivedAt, &departedAt, nil); clipped.DepartedAt == nil || !clipped.DepartedAt.Equal(at(12, 0)) {
 		t.Errorf("the visit ends at the start of the pause after its arrival: %+v", clipped)
 	}
 }
@@ -382,10 +394,10 @@ func TestADepartureCutAtAPauseIsNotToldAndAVisitInsideItIsNotStored(t *testing.T
 	dbtest.RunTransactionOn(t, world.database, func(tx db.Transaction) {
 		startedAt := time.Now().Add(-3 * time.Hour)
 		endedAt := time.Now().Add(-2 * time.Hour)
-		pauses := locationPauseSet{{ID: "pause", UserID: world.ada.ID, StartedAt: startedAt, EndedAt: &endedAt}}
-		reported := func(key string, arrivedAt, departedAt time.Duration) *storedVisit {
+		pauses := locationapi.LocationPauseSet{{ID: "pause", UserID: world.ada.ID, StartedAt: startedAt, EndedAt: &endedAt}}
+		reported := func(key string, arrivedAt, departedAt time.Duration) *locationapi.StoredVisit {
 			arrived, departed := time.Now().Add(-arrivedAt), time.Now().Add(-departedAt)
-			stored, err := world.graph.putReportedVisit(tx, world.ada.ID, ReportedVisit{
+			stored, err := locationapi.PutReportedVisit(world.graph, tx, world.ada.ID, locationapi.ReportedVisit{
 				ClientVisitKey: key, LatitudeDegrees: 40 + float64(len(key)), LongitudeDegrees: -75, AccuracyMeters: 10,
 				VisitSource: string(models.VisitSourceVisit), ArrivedAt: &arrived, DepartedAt: &departed,
 			}, pauses)
@@ -451,7 +463,7 @@ func TestAReportThatWaitedForTheLockSeesThePauseThatBeganMeanwhile(t *testing.T)
 		}
 		go func() {
 			answerData, answerFailures := world.ask(t, world.ada, fmt.Sprintf(`mutation { ReportLocation(points: [], visits: [%s]) {
-				newVisitCount pausedVisitCount pause { `+pauseFieldsForTest+` } } }`, visitInput("waiting", 40, -75, ago(10*time.Minute), "")))
+				newVisitCount pausedVisitCount pause { `+pauseFieldsForTest+` } } }`, graphtest.VisitInput("waiting", 40, -75, graphtest.Ago(10*time.Minute), "")))
 			outcome <- reportOutcome{answerData, answerFailures}
 		}()
 		time.Sleep(300 * time.Millisecond)
@@ -493,8 +505,8 @@ func TestAPositionTheBrowserGaveWaitsForTheLock(t *testing.T) {
 			t.Fatalf("LockLocation: %s", err)
 		}
 		go func() {
-			world.graph.keepBrowserLocation(context.Background(), principal, &agent.LocationAnswer{LatitudeDegrees: 40, LongitudeDegrees: -75, AccuracyMeters: 30})
-			points := world.call(t, world.ada, fmt.Sprintf(`query { ListLocationPoints(from: %q, until: %q) { latitudeDegrees } }`, ago(time.Hour), time.Now().Add(time.Hour).UTC().Format(time.RFC3339)))["ListLocationPoints"].([]any)
+			locationapi.KeepBrowserLocation(context.Background(), world.graph, principal, &agent.LocationAnswer{LatitudeDegrees: 40, LongitudeDegrees: -75, AccuracyMeters: 30})
+			points := world.call(t, world.ada, fmt.Sprintf(`query { ListLocationPoints(from: %q, until: %q) { latitudeDegrees } }`, graphtest.Ago(time.Hour), time.Now().Add(time.Hour).UTC().Format(time.RFC3339)))["ListLocationPoints"].([]any)
 			isKept <- len(points) > 0
 		}()
 		time.Sleep(300 * time.Millisecond)
@@ -521,14 +533,14 @@ func TestPausesAreListedByTheReachRulesOfVisits(t *testing.T) {
 	world.pastPause(t, world.ada, 3*time.Hour, 2*time.Hour)
 	world.pastPause(t, world.ada, 10*time.Hour, 9*time.Hour)
 	listing := func(userId string) string {
-		return fmt.Sprintf(`query { ListLocationPauses(userId: %q, from: %q, until: %q) { `+pauseFieldsForTest+` } }`, userId, ago(24*time.Hour), ago(0))
+		return fmt.Sprintf(`query { ListLocationPauses(userId: %q, from: %q, until: %q) { `+pauseFieldsForTest+` } }`, userId, graphtest.Ago(24*time.Hour), graphtest.Ago(0))
 	}
 
-	own := world.call(t, world.ada, fmt.Sprintf(`query { ListLocationPauses(from: %q, until: %q) { `+pauseFieldsForTest+` } }`, ago(24*time.Hour), ago(0)))["ListLocationPauses"].([]any)
+	own := world.call(t, world.ada, fmt.Sprintf(`query { ListLocationPauses(from: %q, until: %q) { `+pauseFieldsForTest+` } }`, graphtest.Ago(24*time.Hour), graphtest.Ago(0)))["ListLocationPauses"].([]any)
 	if len(own) != 2 || pauseTimeOf(t, own[0].(map[string]any)["startedAt"]).Before(pauseTimeOf(t, own[1].(map[string]any)["startedAt"])) {
 		t.Errorf("their own, newest first: %v", own)
 	}
-	narrow := world.call(t, world.ada, fmt.Sprintf(`query { ListLocationPauses(from: %q, until: %q) { id } }`, ago(4*time.Hour), ago(0)))["ListLocationPauses"].([]any)
+	narrow := world.call(t, world.ada, fmt.Sprintf(`query { ListLocationPauses(from: %q, until: %q) { id } }`, graphtest.Ago(4*time.Hour), graphtest.Ago(0)))["ListLocationPauses"].([]any)
 	if len(narrow) != 1 {
 		t.Errorf("only the pause that overlaps the range: %v", narrow)
 	}
@@ -541,7 +553,7 @@ func TestPausesAreListedByTheReachRulesOfVisits(t *testing.T) {
 		t.Errorf("at history they are shown: %v", seen)
 	}
 	world.refused(t, world.cora, listing(world.ada.ID))
-	world.refused(t, world.ada, fmt.Sprintf(`query { ListLocationPauses(from: %q, until: %q) { id } }`, ago(0), ago(time.Hour)))
+	world.refused(t, world.ada, fmt.Sprintf(`query { ListLocationPauses(from: %q, until: %q) { id } }`, graphtest.Ago(0), graphtest.Ago(time.Hour)))
 }
 
 // Erasing history erases past pauses and leaves the one in effect, so it does
@@ -552,7 +564,7 @@ func TestErasingHistoryLeavesThePauseInEffect(t *testing.T) {
 	world.pastPause(t, world.ada, 3*time.Hour, 2*time.Hour)
 	world.call(t, world.ada, `mutation { PauseLocation { id } }`)
 	world.call(t, world.ada, `mutation { EraseLocationHistory { pointCount } }`)
-	pauses := world.call(t, world.ada, fmt.Sprintf(`query { ListLocationPauses(from: %q, until: %q) { endedAt } }`, ago(24*time.Hour), time.Now().Add(time.Hour).UTC().Format(time.RFC3339)))["ListLocationPauses"].([]any)
+	pauses := world.call(t, world.ada, fmt.Sprintf(`query { ListLocationPauses(from: %q, until: %q) { endedAt } }`, graphtest.Ago(24*time.Hour), time.Now().Add(time.Hour).UTC().Format(time.RFC3339)))["ListLocationPauses"].([]any)
 	if len(pauses) != 1 || pauses[0].(map[string]any)["endedAt"] != nil {
 		t.Errorf("the past pause is erased and the one in effect stays: %v", pauses)
 	}
@@ -565,8 +577,8 @@ func TestPausingAndResumingAreNewsToTheMapsFollowingThePerson(t *testing.T) {
 	world := newLocationWorld(t)
 	world.sharesBack(t, world.ben, world.ada)
 	world.call(t, world.ada, fmt.Sprintf(`mutation { ShareLocation(granteeUserId: %q, shareLevel: "current") { id } }`, world.ben.ID))
-	hub := &world.graph.locationEvents
-	benEvents, releaseBen, err := hub.subscribe(world.database, world.ben.ID)
+	hub := world.graph
+	benEvents, releaseBen, err := hub.Subscribe(world.database, world.ben.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -577,7 +589,7 @@ func TestPausingAndResumingAreNewsToTheMapsFollowingThePerson(t *testing.T) {
 	if !received(benEvents, world.ada.ID, 5*time.Second) {
 		t.Error("pausing is news")
 	}
-	world.report(t, world.ada, pointInput(40, -75, time.Now().Add(time.Minute).UTC().Format(time.RFC3339)), "")
+	world.report(t, world.ada, graphtest.PointInput(40, -75, time.Now().Add(time.Minute).UTC().Format(time.RFC3339)), "")
 	if received(benEvents, world.ada.ID, 300*time.Millisecond) {
 		t.Error("a report inside the pause stores nothing and is no news")
 	}
@@ -599,18 +611,18 @@ func TestAPositionTheBrowserGaveIsNotKeptWhilePaused(t *testing.T) {
 	principal := &api.Principal{User: world.ada, Permissions: &models.EffectivePermissions{Everywhere: []models.Permission{models.PermissionLocationUse}}}
 	answer := &agent.LocationAnswer{LatitudeDegrees: 40, LongitudeDegrees: -75, AccuracyMeters: 30}
 	storedCount := func() int {
-		return len(world.call(t, world.ada, fmt.Sprintf(`query { ListLocationPoints(from: %q, until: %q) { latitudeDegrees } }`, ago(time.Hour), time.Now().Add(time.Hour).UTC().Format(time.RFC3339)))["ListLocationPoints"].([]any))
+		return len(world.call(t, world.ada, fmt.Sprintf(`query { ListLocationPoints(from: %q, until: %q) { latitudeDegrees } }`, graphtest.Ago(time.Hour), time.Now().Add(time.Hour).UTC().Format(time.RFC3339)))["ListLocationPoints"].([]any))
 	}
 
 	world.call(t, world.ada, `mutation { PauseLocation { id } }`)
 	answer.MeasuredAt = time.Now()
-	world.graph.keepBrowserLocation(context.Background(), principal, answer)
+	locationapi.KeepBrowserLocation(context.Background(), world.graph, principal, answer)
 	if storedCount() != 0 {
 		t.Error("a position measured while paused is not kept, whoever sends it")
 	}
 	world.call(t, world.ada, `mutation { ResumeLocation }`)
 	answer.MeasuredAt = time.Now()
-	world.graph.keepBrowserLocation(context.Background(), principal, answer)
+	locationapi.KeepBrowserLocation(context.Background(), world.graph, principal, answer)
 	if storedCount() != 1 {
 		t.Error("after resuming it is kept")
 	}
@@ -626,32 +638,32 @@ func TestAnArrivalAtTheMomentOfAResumeCountsFromTheEnd(t *testing.T) {
 		return time.Date(2026, 3, 4, 12, minute, second, millisecond*int(time.Millisecond), time.UTC)
 	}
 	endedAt := at(30, 0, 490)
-	pauses := locationPauseSet{{StartedAt: at(29, 47, 0), EndedAt: &endedAt}}
+	pauses := locationapi.LocationPauseSet{{StartedAt: at(29, 47, 0), EndedAt: &endedAt}}
 
 	arrivedAt := at(30, 0, 0)
-	clipped := pauses.clipVisit(&arrivedAt, nil, nil)
+	clipped := locationapi.ClipVisit(pauses, &arrivedAt, nil, nil)
 	if clipped.IsDropped || clipped.ArrivedAt == nil || !clipped.ArrivedAt.Equal(endedAt) {
 		t.Errorf("an arrival in the second the pause ended counts from its end: %+v", clipped)
 	}
 
 	departedAt := at(45, 0, 0)
-	if clipped = pauses.clipVisit(&arrivedAt, &departedAt, nil); clipped.IsDropped || clipped.ArrivedAt == nil || !clipped.ArrivedAt.Equal(endedAt) ||
+	if clipped = locationapi.ClipVisit(pauses, &arrivedAt, &departedAt, nil); clipped.IsDropped || clipped.ArrivedAt == nil || !clipped.ArrivedAt.Equal(endedAt) ||
 		clipped.DepartedAt == nil || !clipped.DepartedAt.Equal(departedAt) {
 		t.Errorf("and keeps its departure after the pause: %+v", clipped)
 	}
 
 	earlier := at(29, 50, 0)
-	if clipped = pauses.clipVisit(&earlier, nil, nil); !clipped.IsDropped {
+	if clipped = locationapi.ClipVisit(pauses, &earlier, nil, nil); !clipped.IsDropped {
 		t.Errorf("an arrival ten seconds before the end is inside the pause: %+v", clipped)
 	}
 
 	leftBefore := at(30, 0, 200)
-	if clipped = pauses.clipVisit(&arrivedAt, &leftBefore, nil); !clipped.IsDropped {
+	if clipped = locationapi.ClipVisit(pauses, &arrivedAt, &leftBefore, nil); !clipped.IsDropped {
 		t.Errorf("a visit over before the pause ended is inside it: %+v", clipped)
 	}
 
-	open := locationPauseSet{{StartedAt: at(29, 47, 0)}}
-	if clipped = open.clipVisit(&arrivedAt, nil, nil); !clipped.IsDropped {
+	open := locationapi.LocationPauseSet{{StartedAt: at(29, 47, 0)}}
+	if clipped = locationapi.ClipVisit(open, &arrivedAt, nil, nil); !clipped.IsDropped {
 		t.Errorf("a pause with no end has no last moments: %+v", clipped)
 	}
 }
@@ -663,7 +675,7 @@ func TestAVisitReportedAsThePauseEndedIsStored(t *testing.T) {
 	world := newLocationWorld(t)
 	world.pastPause(t, world.ada, time.Hour, 3*time.Second)
 
-	report := world.reportPaused(t, world.ada, "", visitInput("resumed", 40, -75, ago(4*time.Second), ""))
+	report := world.reportPaused(t, world.ada, "", graphtest.VisitInput("resumed", 40, -75, graphtest.Ago(4*time.Second), ""))
 	if report["newVisitCount"] != float64(1) || report["pausedVisitCount"] != float64(0) {
 		t.Fatalf("the arrival at the resume is a visit: %v", report)
 	}

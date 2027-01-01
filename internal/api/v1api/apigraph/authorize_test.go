@@ -120,9 +120,9 @@ var authorizing = map[string]bool{
 	"requireCircleMember": true,
 	"requireCircleAdmin":  true,
 	// requirePermission(location:use), plus the caller's account. Whose
-	// location a call is about is then settled by reachLocation, the one
+	// location a call is about is then settled by ReachLocation, the one
 	// place that decides.
-	"requireLocationPerson": true,
+	"RequireLocationPerson": true,
 	// requirePermission(health:use), plus the caller's account. Whose Health a
 	// call is about, and which categories of it, is then settled by
 	// Reach, the one place that decides.

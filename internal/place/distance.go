@@ -13,3 +13,7 @@ func DistanceMeters(firstLatitude, firstLongitude, secondLatitude, secondLongitu
 func IsOnEarth(latitudeDegrees, longitudeDegrees float64) bool {
 	return latitudeDegrees >= -90 && latitudeDegrees <= 90 && longitudeDegrees >= -180 && longitudeDegrees <= 180
 }
+
+// WatchedStoreRadiusMeters is the circle of a branch: the least a circle
+// is reliably noticed at, as for the person's own places.
+const WatchedStoreRadiusMeters = 100

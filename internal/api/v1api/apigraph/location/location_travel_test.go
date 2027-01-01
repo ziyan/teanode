@@ -1,4 +1,4 @@
-package apigraph
+package location_test
 
 import (
 	"fmt"
@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/ziyan/teanode/internal/api/v1api/graphtest"
 	"github.com/ziyan/teanode/internal/models"
 )
 
@@ -26,9 +27,9 @@ func travelDay(t *testing.T, world *locationWorld, at func(minutes float64) stri
 		if minute <= 68 {
 			latitude = 40 + 0.0054*float64(minute-60)/8
 		}
-		points = append(points, pointInput(latitude, -75, at(float64(minute))))
+		points = append(points, graphtest.PointInput(latitude, -75, at(float64(minute))))
 	}
-	visits := visitInput("home", 40, -75, at(0), at(60)) + "," + visitInput("office", 40.05, -75, at(90), "")
+	visits := graphtest.VisitInput("home", 40, -75, at(0), at(60)) + "," + graphtest.VisitInput("office", 40.05, -75, at(90), "")
 	activities := strings.Join([]string{
 		activityInput("stationary", at(0)), activityInput("walking", at(60)), activityInput("automotive", at(68)), activityInput("stationary", at(90)),
 	}, ",")
@@ -93,7 +94,7 @@ func TestATripIsBuiltFromAReportAndKeepsItsCorrection(t *testing.T) {
 	}
 
 	// The same day again, with one more position: the trip is built again.
-	world.report(t, world.ada, pointInput(40.03, -75, at(81)), "")
+	world.report(t, world.ada, graphtest.PointInput(40.03, -75, at(81)), "")
 	legs = legsOf(world.tripsOf(t, "ada", "", at(-60), at(180))[0])
 	if legs[1]["travelMode"] != "bus" || legs[1]["isTravelModeCorrected"] != true {
 		t.Errorf("the correction is kept when the trip is built again: %v", legs)
@@ -149,7 +150,7 @@ func TestTripsAreSeenWithHistoryAndCorrectedOnlyByThePerson(t *testing.T) {
 func TestTravelRefusesUnknownKindsAndWays(t *testing.T) {
 	t.Parallel()
 	world := newLocationWorld(t)
-	refusal := world.refused(t, world.ada, fmt.Sprintf(`mutation { ReportLocation(points: [], visits: [], activities: [%s]) { newActivityCount } }`, activityInput("flying", ago(time.Minute))))
+	refusal := world.refused(t, world.ada, fmt.Sprintf(`mutation { ReportLocation(points: [], visits: [], activities: [%s]) { newActivityCount } }`, activityInput("flying", graphtest.Ago(time.Minute))))
 	if !strings.Contains(refusal, "kind") {
 		t.Errorf("the refusal says why: %q", refusal)
 	}
@@ -171,11 +172,11 @@ func TestTravelRefusesUnknownKindsAndWays(t *testing.T) {
 func threeVisitDay(t *testing.T, world *locationWorld, at func(minutes float64) string) {
 	t.Helper()
 	visits := strings.Join([]string{
-		visitInput("home", 40, -75, at(0), at(60)),
-		visitInput("stop", 40.02, -75, at(90), at(120)),
-		visitInput("office", 40.05, -75, at(150), ""),
+		graphtest.VisitInput("home", 40, -75, at(0), at(60)),
+		graphtest.VisitInput("stop", 40.02, -75, at(90), at(120)),
+		graphtest.VisitInput("office", 40.05, -75, at(150), ""),
 	}, ",")
-	world.report(t, world.ada, pointInput(40.01, -75, at(75))+","+pointInput(40.02, -75, at(105))+","+pointInput(40.035, -75, at(135)), visits)
+	world.report(t, world.ada, graphtest.PointInput(40.01, -75, at(75))+","+graphtest.PointInput(40.02, -75, at(105))+","+graphtest.PointInput(40.035, -75, at(135)), visits)
 }
 
 func tripsWithPlaces(t *testing.T, world *locationWorld, from, until string) []map[string]any {
@@ -232,7 +233,7 @@ func TestALegIDSurvivesAnotherReportOfTheSameDay(t *testing.T) {
 	trip := world.tripsOf(t, "ada", "", at(-60), at(180))[0]
 	shown := legsOf(trip)[1]["id"]
 
-	world.report(t, world.ada, pointInput(40.03, -75, at(81)), "")
+	world.report(t, world.ada, graphtest.PointInput(40.03, -75, at(81)), "")
 	trips := world.tripsOf(t, "ada", "", at(-60), at(180))
 	if len(trips) != 1 || trips[0]["id"] != trip["id"] || legsOf(trips[0])[1]["id"] != shown {
 		t.Fatalf("the trip and its legs keep their ids: %v", trips)
@@ -289,8 +290,8 @@ func TestAReportOfTimesLongAgoIsRefused(t *testing.T) {
 	world := newLocationWorld(t)
 	longAgo := time.Now().AddDate(-1, -2, 0).UTC().Format(time.RFC3339)
 	for name, mutation := range map[string]string{
-		"position": fmt.Sprintf(`mutation { ReportLocation(points: [%s], visits: []) { newPointCount } }`, pointInput(40, -75, "1970-01-02T00:00:00Z")),
-		"visit":    fmt.Sprintf(`mutation { ReportLocation(points: [], visits: [%s]) { newPointCount } }`, visitInput("old", 40, -75, longAgo, "")),
+		"position": fmt.Sprintf(`mutation { ReportLocation(points: [%s], visits: []) { newPointCount } }`, graphtest.PointInput(40, -75, "1970-01-02T00:00:00Z")),
+		"visit":    fmt.Sprintf(`mutation { ReportLocation(points: [], visits: [%s]) { newPointCount } }`, graphtest.VisitInput("old", 40, -75, longAgo, "")),
 		"activity": fmt.Sprintf(`mutation { ReportLocation(points: [], visits: [], activities: [%s]) { newPointCount } }`, activityInput("walking", longAgo)),
 	} {
 		if refusal := world.refused(t, world.ada, mutation); !strings.Contains(refusal, "400 days") {
@@ -309,10 +310,10 @@ func TestAReportOfTwoDistantDaysBuildsBothDaysTrips(t *testing.T) {
 	}
 	oldBase, newBase := now.Add(-100*24*time.Hour), now.Add(-6*time.Hour)
 	visits := strings.Join([]string{
-		visitInput("old-home", 40, -75, format(oldBase, 0), format(oldBase, 60)),
-		visitInput("old-office", 40.05, -75, format(oldBase, 90), format(oldBase, 150)),
-		visitInput("new-home", 40, -75, format(newBase, 0), format(newBase, 60)),
-		visitInput("new-office", 40.05, -75, format(newBase, 90), ""),
+		graphtest.VisitInput("old-home", 40, -75, format(oldBase, 0), format(oldBase, 60)),
+		graphtest.VisitInput("old-office", 40.05, -75, format(oldBase, 90), format(oldBase, 150)),
+		graphtest.VisitInput("new-home", 40, -75, format(newBase, 0), format(newBase, 60)),
+		graphtest.VisitInput("new-office", 40.05, -75, format(newBase, 90), ""),
 	}, ",")
 	world.report(t, world.ada, "", visits)
 	if trips := world.tripsOf(t, "ada", "", format(oldBase, -60), format(oldBase, 300)); len(trips) != 1 {

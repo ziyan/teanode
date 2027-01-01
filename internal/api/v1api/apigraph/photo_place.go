@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	locationapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/location"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/place"
 )
@@ -58,7 +59,7 @@ func (self *graph) ReadPhotoPlace(ctx context.Context, arguments PhotoArguments)
 			return nil, translateError(err)
 		}
 		if ownPlace != nil {
-			return &PhotoPositionPlaceView{LocationPlace: describePlace(ownPlace)}, nil
+			return &PhotoPositionPlaceView{LocationPlace: locationapi.DescribePlace(ownPlace)}, nil
 		}
 	}
 	return &PhotoPositionPlaceView{AddressText: self.photoAddressText(ctx, latitudeDegrees, longitudeDegrees)}, nil

@@ -18,6 +18,7 @@ import (
 	"github.com/gorilla/mux"
 
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/graphtest"
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
@@ -61,7 +62,8 @@ func newPhotoWorld(test *testing.T) *photoWorld {
 	configuration.Server.Secret = "photo-test-signing-secret"
 	self := &photoWorld{test: test, database: database, files: files, config: config.NewMemoryStore(configuration)}
 	self.graph = &graph{database: database, storage: files, config: self.config}
-	self.graph.placeProviderFor = testPlaceProviderFor
+	self.graph.initializeLocation()
+	self.graph.placeProviderFor = graphtest.TestPlaceProviderFor
 	router := mux.NewRouter()
 	if err := self.graph.AddRoutes(router); err != nil {
 		test.Fatal(err)

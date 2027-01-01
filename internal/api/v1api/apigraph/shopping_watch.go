@@ -10,6 +10,8 @@ import (
 	"time"
 
 	"github.com/ziyan/teanode/internal/api"
+	locationapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/location"
+	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/place"
@@ -31,10 +33,6 @@ const (
 
 	// watchedStoreReachMeters is how far from the person a branch is watched.
 	watchedStoreReachMeters = 25000
-
-	// watchedStoreRadiusMeters is the circle of a branch: the least a circle
-	// is reliably noticed at, as for the person's own places.
-	watchedStoreRadiusMeters = 100
 
 	// watchedStoreFoundMost is how many places one search for a store asks the
 	// provider for, before those of another store with a like name are left
@@ -159,12 +157,12 @@ func (self *graph) ListWatchedStores(ctx context.Context, arguments ListWatchedS
 		if err != nil {
 			return err
 		}
-		if _, err := self.requireLocationPerson(phaseContext); err != nil {
+		if _, err := graphaccess.RequireLocationPerson(phaseContext); err != nil {
 			return err
 		}
 		userId = user.ID
 		tx := self.transaction(phaseContext)
-		if center, err = self.positionAsked(tx, userId, arguments.LatitudeDegrees, arguments.LongitudeDegrees, ""); err != nil {
+		if center, err = locationapi.PositionAsked(tx, userId, arguments.LatitudeDegrees, arguments.LongitudeDegrees, ""); err != nil {
 			return err
 		}
 		stores, err := tx.ListShoppingStores(userId)
@@ -202,7 +200,7 @@ func (self *graph) ListWatchedStores(ctx context.Context, arguments ListWatchedS
 	if len(wanted) > watchedStoresMost {
 		wanted = wanted[:watchedStoresMost]
 	}
-	provider, err := self.placeProvider()
+	provider, err := locationapi.PlaceProvider(self.LocationResolver)
 	if err != nil {
 		return nil, err
 	}
@@ -221,11 +219,11 @@ func (self *graph) ListWatchedStores(ctx context.Context, arguments ListWatchedS
 			// are searched without their asking: when the limit is reached,
 			// the branches found so far are still worth giving, and the rest
 			// are searched for the next time.
-			if self.allowPlaceLookup(userId) != nil {
+			if locationapi.AllowPlaceLookup(self.LocationResolver, userId) != nil {
 				break
 			}
 			if found, err = provider.Search(ctx, watchedStoreQuery(store.storeName), searchLatitude, searchLongitude, searchRadiusMeters, watchedStoreFoundMost); err != nil {
-				return nil, placeProviderFailure(err)
+				return nil, locationapi.PlaceProviderFailure(err)
 			}
 			self.watchedStores.put(cacheKey, found, now)
 		}
@@ -244,7 +242,7 @@ func (self *graph) ListWatchedStores(ctx context.Context, arguments ListWatchedS
 				StoreName: store.storeName, StoreKey: store.storeKey, PlaceName: each.PlaceName,
 				OSMType: each.OSMType, OSMID: each.OSMID, OSMCategory: each.OSMCategory,
 				LatitudeDegrees: each.LatitudeDegrees, LongitudeDegrees: each.LongitudeDegrees,
-				RadiusMeters: watchedStoreRadiusMeters, DistanceMeters: distanceMeters,
+				RadiusMeters: place.WatchedStoreRadiusMeters, DistanceMeters: distanceMeters,
 			})
 		}
 		sort.SliceStable(branches, func(left, right int) bool { return branches[left].DistanceMeters < branches[right].DistanceMeters })
@@ -264,7 +262,7 @@ func (self *graph) ListWatchedStores(ctx context.Context, arguments ListWatchedS
 		references = append(references, db.OSMReference{OSMType: view.OSMType, OSMID: view.OSMID})
 	}
 	if err := self.readInPhase(ctx, func(phaseContext context.Context) error {
-		if _, err := self.requireLocationPerson(phaseContext); err != nil {
+		if _, err := graphaccess.RequireLocationPerson(phaseContext); err != nil {
 			return err
 		}
 		own, err := self.transaction(phaseContext).FindPlaceIDsByOSM(userId, references)

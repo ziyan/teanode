@@ -1,4 +1,4 @@
-package apigraph
+package location
 
 import (
 	"net/http"
@@ -44,16 +44,16 @@ type locationTouch struct {
 	locale   string
 }
 
-// withLocation wraps a handler so that a signed-in request's zone and
+// WithLocation wraps a handler so that a signed-in request's zone and
 // language headers are recorded before the request is served.
-func (self *graph) withLocation(handler http.HandlerFunc) http.HandlerFunc {
+func WithLocation(resolver *LocationResolver, handler http.HandlerFunc) http.HandlerFunc {
 	return func(response http.ResponseWriter, request *http.Request) {
-		self.touchLocation(request)
+		resolver.touchLocation(request)
 		handler(response, request)
 	}
 }
 
-func (self *graph) touchLocation(request *http.Request) {
+func (self *LocationResolver) touchLocation(request *http.Request) {
 	username := request.Header.Get(api.AuthenticatedUsernameHeader)
 	// Not while somebody else is signed in as them: the zone and language
 	// would be the operator's browser's, and the person's briefs would move.
@@ -79,7 +79,7 @@ func (self *graph) touchLocation(request *http.Request) {
 		return
 	}
 
-	if err := self.database.Transaction(func(tx db.Transaction) error {
+	if err := self.Database.Transaction(func(tx db.Transaction) error {
 		user, err := tx.GetUserByUsername(username)
 		if err != nil || user == nil {
 			return err

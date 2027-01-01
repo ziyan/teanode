@@ -1,4 +1,4 @@
-package apigraph
+package location
 
 import (
 	"bytes"
@@ -55,7 +55,7 @@ func newMapLimits(requestsPerSecond float64) *ratelimit.Registry {
 
 // mapLimits are the limits on the map files one account fetches, made the
 // first time they are wanted.
-func (self *graph) mapLimits() *ratelimit.Registry {
+func (self *LocationResolver) mapLimits() *ratelimit.Registry {
 	self.mapLimitsOnce.Do(func() {
 		self.mapLimitsValue = newMapLimits(float64(mapRequestsPerMinute) / 60)
 	})
@@ -100,11 +100,15 @@ var mapClient = &http.Client{
 // on as they are.
 var mapPassedHeaders = []string{"Cache-Control", "ETag", "Last-Modified"}
 
-// mapView serves one file of the map. It is for a signed-in account that may
+// MapView serves one file of the map. It is for a signed-in account that may
 // use Location, and for a limited number of files a minute: each is a fetch
 // from the style host, a cost that nobody else should be able to cause from
 // here.
-func (self *graph) mapView(response http.ResponseWriter, request *http.Request) {
+func MapView(resolver *LocationResolver) http.HandlerFunc {
+	return resolver.mapView
+}
+
+func (self *LocationResolver) mapView(response http.ResponseWriter, request *http.Request) {
 	username := api.UsernameFromRequest(request)
 	if username == "" {
 		http.Error(response, "not signed in", http.StatusUnauthorized)
@@ -114,7 +118,7 @@ func (self *graph) mapView(response http.ResponseWriter, request *http.Request) 
 	if username != config.LocalUsername {
 		var found *models.User
 		var canUseLocation bool
-		if err := self.database.TransactionContext(request.Context(), func(tx db.Transaction) error {
+		if err := self.Database.TransactionContext(request.Context(), func(tx db.Transaction) error {
 			var err error
 			if found, err = tx.GetUserByUsername(username); err != nil || found == nil || found.Disabled() {
 				return err
@@ -146,7 +150,7 @@ func (self *graph) mapView(response http.ResponseWriter, request *http.Request) 
 		return
 	}
 
-	styleAddress, err := url.Parse(self.config.Current().Places.MapStyleURL)
+	styleAddress, err := url.Parse(self.Config.Current().Places.MapStyleURL)
 	if err != nil || styleAddress.Host == "" || (styleAddress.Scheme != "https" && styleAddress.Scheme != "http") {
 		http.Error(response, "this server has no map style set", http.StatusNotFound)
 		return
@@ -162,7 +166,7 @@ func (self *graph) mapView(response http.ResponseWriter, request *http.Request) 
 		http.Error(response, "no such map file", http.StatusNotFound)
 		return
 	}
-	upstreamRequest.Header.Set("User-Agent", place.UserAgent(self.config.Current()))
+	upstreamRequest.Header.Set("User-Agent", place.UserAgent(self.Config.Current()))
 	// Only what a cache needs is forwarded: no cookie and no credential of the
 	// person's goes to a third party. The encoding is asked for here and
 	// undone here, since a style has to be read to be rewritten and since the
@@ -259,14 +263,14 @@ func (self *graph) mapView(response http.ResponseWriter, request *http.Request) 
 // writeRewrittenMapJSON answers a style or a TileJSON with every address on
 // the style host changed to this server's map path, so that the browser asks
 // here for the tiles, fonts and icons it names.
-func (self *graph) writeRewrittenMapJson(response http.ResponseWriter, request *http.Request, reader io.Reader, styleAddress *url.URL) {
+func (self *LocationResolver) writeRewrittenMapJson(response http.ResponseWriter, request *http.Request, reader io.Reader, styleAddress *url.URL) {
 	body, err := io.ReadAll(io.LimitReader(reader, mapResponseMostBytes+1))
 	if err != nil || len(body) > mapResponseMostBytes {
 		http.Error(response, "the map server's answer could not be read", http.StatusBadGateway)
 		return
 	}
 	origin := styleAddress.Scheme + "://" + styleAddress.Host
-	body = bytes.ReplaceAll(body, []byte(origin), []byte(self.originOf(request)+api.PathMap))
+	body = bytes.ReplaceAll(body, []byte(origin), []byte(self.OriginOf(request)+api.PathMap))
 	response.Header().Set("Content-Length", strconv.FormatInt(int64(len(body)), 10))
 	response.WriteHeader(http.StatusOK)
 	_, _ = response.Write(body)

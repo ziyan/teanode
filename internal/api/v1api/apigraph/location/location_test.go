@@ -1,4 +1,4 @@
-package apigraph
+package location
 
 import (
 	"net/http/httptest"
@@ -25,7 +25,7 @@ func TestTheAccountLearnsTheLanguageTheDashboardIsShownIn(t *testing.T) {
 			t.Fatal(err)
 		}
 	})
-	resolver := &graph{database: database}
+	resolver := &LocationResolver{Database: database}
 	visit := func(language, acceptLanguage, timezone string) {
 		request := httptest.NewRequest("POST", "/api/v1/graphql", nil)
 		request.Header.Set(api.AuthenticatedUsernameHeader, user.Username)

@@ -20,6 +20,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/api"
 	healthapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/health"
+	locationapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/location"
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/dns"
@@ -32,7 +33,6 @@ import (
 	"github.com/ziyan/teanode/internal/util/ceremony"
 	"github.com/ziyan/teanode/internal/util/geoip"
 	"github.com/ziyan/teanode/internal/util/graphapi"
-	"github.com/ziyan/teanode/internal/util/ratelimit"
 	"github.com/ziyan/teanode/internal/web"
 )
 
@@ -40,9 +40,7 @@ var log = logging.MustGetLogger("apigraph")
 
 type graph struct {
 	*healthapi.HealthResolver
-	// locations throttles how often an account's zone and language are
-	// written; see location.go.
-	locations locationTouches
+	*locationapi.LocationResolver
 
 	// photoAddresses remembers the street a provider named for a position, so
 	// that opening a photo again does not ask it again; see photo_place.go.
@@ -99,11 +97,6 @@ type graph struct {
 	chatLimitsOnce  sync.Once
 	chatLimitsValue *chatRateLimits
 
-	// locationEvents is the one listener for location events, fanned out to
-	// the maps open on this instance (location_events.go); mapLimits is what
-	// one account may fetch of the map a minute (location_map.go).
-	locationEvents locationEventHub
-
 	// shoppingEvents is the one listener for shopping list changes, fanned
 	// out to the lists open on this instance.
 	shoppingEvents shoppingEventHub
@@ -118,17 +111,10 @@ type graph struct {
 	// (agent_feed_events.go).
 	agentFeedEvents agentFeedEventHub
 	chatCallSignals chatCallSignals
-	mapLimitsOnce   sync.Once
-	mapLimitsValue  *ratelimit.Registry
 
 	// linkPreviews is what the previews of links need: the fetcher and its
 	// limits (link_preview.go).
 	linkPreviews linkPreviewState
-
-	// locationLimits are what one account may ask of the place provider and
-	// how fast it may make places (location_limits.go).
-	locationLimitsOnce  sync.Once
-	locationLimitsValue *locationRateLimits
 
 	// watchedStores keeps the branches of stores found near a position, for
 	// the phone to watch (shopping_watch.go).
@@ -158,6 +144,7 @@ func New(database db.Database, configuration config.Store, messages storage.Stor
 	}
 
 	self.HealthResolver = &healthapi.HealthResolver{Config: configuration, TellAboutShare: self.tellAboutShare}
+	self.initializeLocation()
 	graphApi := graphapi.New()
 	if worker := self.agentWorker(); worker != nil {
 		worker.SetOperationsFactory(self.operationsFor)
@@ -186,7 +173,7 @@ func New(database db.Database, configuration config.Store, messages storage.Stor
 
 func (self *graph) AddRoutes(router *mux.Router) error {
 	router.Path(api.PathGraphQL).Methods(http.MethodGet).HandlerFunc(self.webSocketView)
-	router.Path(api.PathGraphQL).Methods(http.MethodPost).HandlerFunc(self.withLocation(self.graphView))
+	router.Path(api.PathGraphQL).Methods(http.MethodPost).HandlerFunc(locationapi.WithLocation(self.LocationResolver, self.graphView))
 	// The Model Context Protocol, for a harness using the person's tools.
 	router.Path(api.PathAgentMCP).Methods(http.MethodPost).HandlerFunc(self.mcpView)
 	router.Path(api.PathAgentTab).Methods(http.MethodGet).HandlerFunc(self.tabView)
@@ -239,7 +226,7 @@ func (self *graph) AddRoutes(router *mux.Router) error {
 	router.Path(api.PathShoppingPicture).Methods(http.MethodGet, http.MethodHead).HandlerFunc(self.shoppingPictureView)
 	// The map style host's files, fetched here for the signed-in browser
 	// (location_map.go).
-	router.PathPrefix(api.PathMap + "/").Methods(http.MethodGet).HandlerFunc(self.mapView)
+	router.PathPrefix(api.PathMap + "/").Methods(http.MethodGet).HandlerFunc(locationapi.MapView(self.LocationResolver))
 	// A setup profile, downloaded once by the device that installs it.
 	router.Path(api.PathMailboxSetupProfile).Methods(http.MethodGet).HandlerFunc(self.setupProfileView)
 	return nil

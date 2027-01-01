@@ -12,20 +12,34 @@ import (
 
 	"github.com/ziyan/teanode/internal/agent"
 	"github.com/ziyan/teanode/internal/api"
+	locationapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/location"
+	"github.com/ziyan/teanode/internal/api/v1api/graphtest"
 	"github.com/ziyan/teanode/internal/chat"
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/place"
 )
 
 // newStoreWatchWorld is the location world with shopping lists allowed too,
 // and a place provider that knows two branches of Example Market near
 // 40, -75, one far away, and a car park named after it; searches is what it
 // was asked.
-func newStoreWatchWorld(t *testing.T) (*locationWorld, func() []string) {
+func newStoreWatchWorld(t *testing.T) (*storeWatchWorld, func() []string) {
 	t.Helper()
-	world := newLocationWorld(t)
+	world := &storeWatchWorld{newCalendarShareWorld(t)}
+	world.graph.placeProviderFor = graphtest.TestPlaceProviderFor
+	graphtest.GrantLocation(t, world.database, world.ada, world.ben, world.cora, world.dave)
+	// No test reaches the public place provider: the ones about naming set up
+	// a provider of their own.
+	if err := world.graph.config.Update(func(configuration *config.Configuration) error {
+		configuration.Places.ProviderKind = ""
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+
 	dbtest.RunTransactionOn(t, world.database, func(tx db.Transaction) {
 		role, err := tx.CreateRole(&models.Role{Name: "shopping role", Permissions: []models.Permission{models.PermissionShoppingUse}})
 		if err != nil {
@@ -91,7 +105,7 @@ func TestThePhoneWatchesTheNearestBranchesOfAStoreAListNeeds(t *testing.T) {
 	if nearest["osmId"] != float64(12) || next["osmId"] != float64(11) {
 		t.Errorf("nearest first: %v", branches)
 	}
-	if nearest["storeName"] != "Example Market" || nearest["storeKey"] != "examplemarket" || nearest["radiusMeters"] != float64(watchedStoreRadiusMeters) ||
+	if nearest["storeName"] != "Example Market" || nearest["storeKey"] != "examplemarket" || nearest["radiusMeters"] != float64(place.WatchedStoreRadiusMeters) ||
 		nearest["osmCategory"] != "shop=supermarket" || nearest["placeId"] != "" {
 		t.Errorf("the branch as the phone watches it: %v", nearest)
 	}
@@ -182,7 +196,7 @@ func TestAVisitToAWatchedBranchIsAtThatStore(t *testing.T) {
 	if storeName, isGrocery := agent.ShoppingStoreOfPlace(made); models.ShoppingStoreKey(storeName) != "examplemarket" || !isGrocery {
 		t.Errorf("the place is the store the reminder is for: %q %v", storeName, isGrocery)
 	}
-	visits := world.call(t, world.ada, `query { ListLocationVisits { placeVisits { `+visitFieldsForTest+` } } }`)["ListLocationVisits"].(map[string]any)["placeVisits"].([]any)
+	visits := world.call(t, world.ada, `query { ListLocationVisits { placeVisits { `+graphtest.VisitFieldsForTest+` } } }`)["ListLocationVisits"].(map[string]any)["placeVisits"].([]any)
 	if len(visits) != 2 {
 		t.Fatalf("both visits are at the branch: %v", visits)
 	}
@@ -218,7 +232,7 @@ func TestWatchedStoresGiveWhatWasFoundWhenTheSearchLimitIsReached(t *testing.T) 
 	// Another store is wanted now and cannot be searched for: the first
 	// store's branches are given all the same.
 	world.call(t, world.ada, fmt.Sprintf(`mutation { AddShoppingItems(shoppingListId: %q, shoppingItems: [{itemDescription: "Rice", storeName: "Other Market"}]) { isMerged } }`, listId))
-	for world.graph.allowPlaceLookup(world.ada.ID) == nil {
+	for locationapi.AllowPlaceLookup(world.graph.LocationResolver, world.ada.ID) == nil {
 	}
 	branches := world.call(t, world.ada, watchedStoresQuery)["ListWatchedStores"].([]any)
 	if len(branches) != 2 {
@@ -236,7 +250,7 @@ func TestWatchedStoresAreNoneWhenTheSearchLimitIsReachedFirst(t *testing.T) {
 	world, searches := newStoreWatchWorld(t)
 	listId := world.call(t, world.ada, `mutation { CreateShoppingList(listName: "Groceries") { id } }`)["CreateShoppingList"].(map[string]any)["id"].(string)
 	world.call(t, world.ada, fmt.Sprintf(`mutation { AddShoppingItems(shoppingListId: %q, shoppingItems: [{itemDescription: "Soup", storeName: "Example Market"}]) { isMerged } }`, listId))
-	for world.graph.allowPlaceLookup(world.ada.ID) == nil {
+	for locationapi.AllowPlaceLookup(world.graph.LocationResolver, world.ada.ID) == nil {
 	}
 	if branches := world.call(t, world.ada, watchedStoresQuery)["ListWatchedStores"].([]any); len(branches) != 0 {
 		t.Errorf("no search was left: %v", branches)
@@ -315,4 +329,12 @@ func TestAVisitToABranchTakesAnUnnamedPlaceThere(t *testing.T) {
 	if places[0].PlaceName != "Example Market" || places[0].OSMType != "node" || places[0].OSMID != 12 || places[0].IsNamedByPerson {
 		t.Errorf("the place is the map's branch now: %+v", places[0])
 	}
+}
+
+type storeWatchWorld struct{ *calendarShareWorld }
+
+func (self *storeWatchWorld) report(t *testing.T, user *models.User, points, visits string) map[string]any {
+	t.Helper()
+	data := self.call(t, user, fmt.Sprintf(`mutation { ReportLocation(points: [%s], visits: [%s]) { newPointCount newVisitCount updatedVisitCount } }`, points, visits))
+	return data["ReportLocation"].(map[string]any)
 }

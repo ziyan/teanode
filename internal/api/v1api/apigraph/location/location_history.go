@@ -1,4 +1,4 @@
-package apigraph
+package location
 
 import (
 	"context"
@@ -21,7 +21,6 @@ import (
 	"github.com/ziyan/teanode/internal/travel"
 	"github.com/ziyan/teanode/internal/travel/rebuild"
 	"github.com/ziyan/teanode/internal/util/errorprefix"
-	"github.com/ziyan/teanode/internal/web"
 )
 
 // Where a person is and where they have been: the positions their phone and
@@ -31,7 +30,7 @@ import (
 // where the names come from.
 //
 // Every operation here is about one person's own records. Whose records an
-// operation reads is decided in one place, graph.reachLocation, so that
+// operation reads is decided in one place, ReachLocation, so that
 // letting somebody read what a person shared with them is a change to that
 // one function and not to every operation.
 
@@ -687,19 +686,6 @@ const (
 var errPlaceProviderOff = fmt.Errorf("%w: names and places near you come from OpenStreetMap through a place provider, "+
 	"which the operator of this server has switched off in the server settings", api.ErrInvalidArguments)
 
-// requireLocationPerson is the caller, if they may record where they go. The
-// console is not a person and is nowhere.
-func (self *graph) requireLocationPerson(ctx context.Context) (*api.Principal, error) {
-	principal, err := self.requirePermission(ctx, models.PermissionLocationUse)
-	if err != nil {
-		return nil, err
-	}
-	if principal.User == nil {
-		return nil, api.ErrNotFound
-	}
-	return principal, nil
-}
-
 // locationReach is whose location a call is about, and what the caller may do
 // with it.
 type locationReach struct {
@@ -710,7 +696,7 @@ type locationReach struct {
 	ShareLevel models.LocationShareLevel
 }
 
-// reachLocation is the person whose location a call asks about, if the caller
+// ReachLocation is the person whose location a call asks about, if the caller
 // reaches it at the level asked for or better: their own, named by an empty
 // userId or their own, or another person's shared with them (directly or
 // through a circle both are still in) at that level. Anything else, and a level
@@ -720,12 +706,12 @@ type locationReach struct {
 //
 // This is the one question "may this person read this person's location, and
 // how much of it", and the answer is the database's GetLocationShareLevel.
-func (self *graph) reachLocation(ctx context.Context, principal *api.Principal, userId string, neededLevel models.LocationShareLevel) (*locationReach, error) {
+func ReachLocation(ctx context.Context, principal *api.Principal, userId string, neededLevel models.LocationShareLevel) (*locationReach, error) {
 	userId = strings.TrimSpace(userId)
 	if userId == "" || userId == principal.User.ID {
 		return &locationReach{User: principal.User, ShareLevel: models.LocationShareLevelOwner}, nil
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	level, err := tx.GetLocationShareLevel(principal.User.ID, userId)
 	if err != nil {
 		return nil, err
@@ -743,46 +729,31 @@ func (self *graph) reachLocation(ctx context.Context, principal *api.Principal, 
 	return &locationReach{User: owner, ShareLevel: level}, nil
 }
 
-// locationFailure is an error from the database as the API reports it: a
-// refusal keeps the words that say what was wrong, which translateError, made
-// for refusals nobody can fix, drops.
-func locationFailure(err error) error {
-	return graphaccess.ArgumentFailure(err)
-}
-
-// placeProviderFailure is a failed question to the place provider as the
+// PlaceProviderFailure is a failed question to the place provider as the
 // person is told it: a busy provider is a refusal they can act on by asking
 // again in a moment, anything else says the provider could not be asked.
-func placeProviderFailure(err error) error {
+func PlaceProviderFailure(err error) error {
 	if errors.Is(err, place.ErrProviderBusy) {
 		return fmt.Errorf("%w: the place provider is busy; ask again in a moment", api.ErrInvalidArguments)
 	}
 	return errorprefix.Errorf("apigraph: the place provider could not be asked just now: %s", place.FailureSentence(err))
 }
 
-func (self *graph) newPlaceProvider() (place.Provider, error) {
-	configuration := self.config.Current()
-	if self.placeProviderFor != nil {
-		return self.placeProviderFor(configuration)
-	}
-	return place.ProviderFor(configuration)
-}
-
 // optionalPlaceProvider is the provider the server's settings name now, nil
 // while the operator has switched it off, or the refusal to say that it is not
 // set up properly.
-func (self *graph) optionalPlaceProvider() (place.Provider, error) {
-	provider, err := self.newPlaceProvider()
+func (self *LocationResolver) optionalPlaceProvider() (place.Provider, error) {
+	provider, err := self.NewPlaceProvider()
 	if err != nil {
 		return nil, fmt.Errorf("%w: the place provider is not set up properly: %s", api.ErrInvalidArguments, errorprefix.ForPerson(err))
 	}
 	return provider, nil
 }
 
-// placeProvider is the provider the server's settings name now, or the
+// PlaceProvider is the provider the server's settings name now, or the
 // refusal to say that there is none.
-func (self *graph) placeProvider() (place.Provider, error) {
-	provider, err := self.optionalPlaceProvider()
+func PlaceProvider(resolver *LocationResolver) (place.Provider, error) {
+	provider, err := resolver.optionalPlaceProvider()
 	if err != nil {
 		return nil, err
 	}
@@ -800,7 +771,7 @@ func describeLocationPoint(point *models.LocationPoint) *LocationPointView {
 	}
 }
 
-func describePlace(found *models.Place) *PlaceView {
+func DescribePlace(found *models.Place) *PlaceView {
 	if found == nil {
 		return nil
 	}
@@ -850,7 +821,7 @@ func describeListedPlaceForViewer(found *models.Place) *PlaceView {
 // describePlaceVisit is a visit as the caller sees it: whole for the person's
 // own, with the reduced place for anybody a location is shared with.
 func describePlaceVisit(visit *models.PlaceVisit, isOwner bool) *PlaceVisitView {
-	described := describePlace(visit.Place)
+	described := DescribePlace(visit.Place)
 	if !isOwner {
 		described = describePlaceForViewer(visit.Place)
 	}
@@ -962,20 +933,20 @@ func openVisitOf(tx db.Transaction, userId string, latestPoint *models.LocationP
 	return visit, nil
 }
 
-func (self *graph) GetLocation(ctx context.Context, arguments GetLocationArguments) (*LocationView, error) {
-	principal, err := self.requireLocationPerson(ctx)
+func (self *LocationResolver) GetLocation(ctx context.Context, arguments GetLocationArguments) (*LocationView, error) {
+	principal, err := graphaccess.RequireLocationPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	reach, err := self.reachLocation(ctx, principal, arguments.UserID, models.LocationShareLevelCurrent)
+	reach, err := ReachLocation(ctx, principal, arguments.UserID, models.LocationShareLevelCurrent)
 	if err != nil {
 		return nil, err
 	}
-	view, err := describeLocation(self.transaction(ctx), reach)
+	view, err := DescribeLocation(api.ContextTransaction(ctx), reach)
 	if err != nil || reach.ShareLevel == models.LocationShareLevelOwner {
 		return view, err
 	}
-	mutes, err := self.transaction(ctx).GetLocationNotificationMutes(principal.User.ID, []string{reach.User.ID}, time.Now())
+	mutes, err := api.ContextTransaction(ctx).GetLocationNotificationMutes(principal.User.ID, []string{reach.User.ID}, time.Now())
 	if err != nil {
 		return nil, err
 	}
@@ -983,8 +954,8 @@ func (self *graph) GetLocation(ctx context.Context, arguments GetLocationArgumen
 	return view, nil
 }
 
-// describeLocation is where a person is, for a viewer who reaches it.
-func describeLocation(tx db.Transaction, reach *locationReach) (*LocationView, error) {
+// DescribeLocation is where a person is, for a viewer who reaches it.
+func DescribeLocation(tx db.Transaction, reach *locationReach) (*LocationView, error) {
 	latest, err := tx.GetLatestLocationPoint(reach.User.ID)
 	if err != nil {
 		return nil, err
@@ -1006,7 +977,7 @@ func describeLocation(tx db.Transaction, reach *locationReach) (*LocationView, e
 func locationViewOf(reach *locationReach, latest *models.LocationPoint, visit *models.PlaceVisit, pause *models.LocationPause) *LocationView {
 	view := &LocationView{
 		UserID: reach.User.ID, Username: reach.User.Username, Name: reach.User.Name,
-		AvatarURL: avatarUrl(reach.User), AvatarColorIndex: avatar.InitialColorIndex(reach.User.ID),
+		AvatarURL: api.UserAvatarURL(reach.User), AvatarColorIndex: avatar.InitialColorIndex(reach.User.ID),
 		ShareLevel: string(reach.ShareLevel), GrantedShareLevel: string(reach.ShareLevel), Pause: describeLocationPause(pause),
 	}
 	// Somebody the caller sees nothing of is only a name: not even whether
@@ -1027,12 +998,12 @@ func locationViewOf(reach *locationReach, latest *models.LocationPoint, visit *m
 	return view
 }
 
-func (self *graph) ListLocationVisits(ctx context.Context, arguments ListLocationVisitsArguments) (*PlaceVisitPageView, error) {
-	principal, err := self.requireLocationPerson(ctx)
+func (self *LocationResolver) ListLocationVisits(ctx context.Context, arguments ListLocationVisitsArguments) (*PlaceVisitPageView, error) {
+	principal, err := graphaccess.RequireLocationPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	reach, err := self.reachLocation(ctx, principal, arguments.UserID, models.LocationShareLevelHistory)
+	reach, err := ReachLocation(ctx, principal, arguments.UserID, models.LocationShareLevelHistory)
 	if err != nil {
 		return nil, err
 	}
@@ -1047,13 +1018,13 @@ func (self *graph) ListLocationVisits(ctx context.Context, arguments ListLocatio
 	if err != nil {
 		return nil, err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	visits, nextOffset, err := tx.ListPlaceVisits(reach.User.ID, db.PlaceVisitFilter{
 		From: arguments.From, Until: arguments.Until, PlaceID: strings.TrimSpace(arguments.PlaceID), PlaceLabel: placeLabel,
 		Offset: offset, LimitCount: limitCount,
 	})
 	if err != nil {
-		return nil, locationFailure(err)
+		return nil, graphaccess.ArgumentFailure(err)
 	}
 	places := make([]*models.Place, 0, len(visits))
 	for _, visit := range visits {
@@ -1085,8 +1056,8 @@ const visitPhotoPreviewCount = 4
 // departure) ends at their latest position, by the rule GetLocation uses;
 // only a visit the person is still at runs to now. The views are the visits,
 // in the same order.
-func (self *graph) attachVisitPhotos(ctx context.Context, principal *api.Principal, visits []*models.PlaceVisit, views []*PlaceVisitView) error {
-	if !self.isServiceEnabled(models.ServicePhotos) || !principal.Permissions.Has(models.PermissionPhotosUse) {
+func (self *LocationResolver) attachVisitPhotos(ctx context.Context, principal *api.Principal, visits []*models.PlaceVisit, views []*PlaceVisitView) error {
+	if !self.IsServiceEnabled(models.ServicePhotos) || !principal.Permissions.Has(models.PermissionPhotosUse) {
 		return nil
 	}
 	now := time.Now().UTC()
@@ -1094,8 +1065,8 @@ func (self *graph) attachVisitPhotos(ctx context.Context, principal *api.Princip
 	for _, visit := range visits {
 		if visit.DepartedAt == nil {
 			var err error
-			if latest, err = self.transaction(ctx).GetLatestLocationPoint(principal.User.ID); err != nil {
-				return translateError(err)
+			if latest, err = api.ContextTransaction(ctx).GetLatestLocationPoint(principal.User.ID); err != nil {
+				return graphaccess.TranslateError(err)
 			}
 			break
 		}
@@ -1118,9 +1089,9 @@ func (self *graph) attachVisitPhotos(ctx context.Context, principal *api.Princip
 	if len(windows) == 0 {
 		return nil
 	}
-	found, err := self.transaction(ctx).ListVisitPhotos(principal.User.ID, windows, visitPhotoPreviewCount)
+	found, err := api.ContextTransaction(ctx).ListVisitPhotos(principal.User.ID, windows, visitPhotoPreviewCount)
 	if err != nil {
-		return translateError(err)
+		return graphaccess.TranslateError(err)
 	}
 	var shown []*models.Photo
 	for _, view := range views {
@@ -1136,15 +1107,15 @@ func (self *graph) attachVisitPhotos(ctx context.Context, principal *api.Princip
 	if len(shown) == 0 {
 		return nil
 	}
-	return translateError(self.withFilesAndPreviews(ctx, principal.User.ID, shown, ""))
+	return graphaccess.TranslateError(self.WithFilesAndPreviews(ctx, principal.User.ID, shown, ""))
 }
 
-func (self *graph) ListPlaces(ctx context.Context, arguments ListPlacesArguments) (*PlacePageView, error) {
-	principal, err := self.requireLocationPerson(ctx)
+func (self *LocationResolver) ListPlaces(ctx context.Context, arguments ListPlacesArguments) (*PlacePageView, error) {
+	principal, err := graphaccess.RequireLocationPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	reach, err := self.reachLocation(ctx, principal, arguments.UserID, models.LocationShareLevelHistory)
+	reach, err := ReachLocation(ctx, principal, arguments.UserID, models.LocationShareLevelHistory)
 	if err != nil {
 		return nil, err
 	}
@@ -1156,16 +1127,16 @@ func (self *graph) ListPlaces(ctx context.Context, arguments ListPlacesArguments
 	if err != nil {
 		return nil, err
 	}
-	places, nextOffset, err := self.transaction(ctx).ListPlaces(reach.User.ID, db.PlaceFilter{
+	places, nextOffset, err := api.ContextTransaction(ctx).ListPlaces(reach.User.ID, db.PlaceFilter{
 		PlaceLabel: placeLabel, Query: arguments.Query, Offset: offset, LimitCount: limitCount,
 	})
 	if err != nil {
-		return nil, locationFailure(err)
+		return nil, graphaccess.ArgumentFailure(err)
 	}
 	page := &PlacePageView{Places: make([]*PlaceView, 0, len(places)), NextOffset: nextOffsetOf(nextOffset)}
 	for _, each := range places {
 		if reach.ShareLevel == models.LocationShareLevelOwner {
-			page.Places = append(page.Places, describePlace(each))
+			page.Places = append(page.Places, DescribePlace(each))
 		} else {
 			page.Places = append(page.Places, describeListedPlaceForViewer(each))
 		}
@@ -1173,25 +1144,25 @@ func (self *graph) ListPlaces(ctx context.Context, arguments ListPlacesArguments
 	return page, nil
 }
 
-func (self *graph) ReadPlace(ctx context.Context, arguments ReadPlaceArguments) (*PlaceView, error) {
-	principal, err := self.requireLocationPerson(ctx)
+func (self *LocationResolver) ReadPlace(ctx context.Context, arguments ReadPlaceArguments) (*PlaceView, error) {
+	principal, err := graphaccess.RequireLocationPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	reach, err := self.reachLocation(ctx, principal, arguments.UserID, models.LocationShareLevelHistory)
+	reach, err := ReachLocation(ctx, principal, arguments.UserID, models.LocationShareLevelHistory)
 	if err != nil {
 		return nil, err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	found, err := tx.GetPlace(reach.User.ID, strings.TrimSpace(arguments.PlaceID))
 	if err != nil {
-		return nil, locationFailure(err)
+		return nil, graphaccess.ArgumentFailure(err)
 	}
 	if err := attachVisitSummaries(tx, reach.User.ID, []*models.Place{found}); err != nil {
-		return nil, locationFailure(err)
+		return nil, graphaccess.ArgumentFailure(err)
 	}
 	if reach.ShareLevel == models.LocationShareLevelOwner {
-		return describePlace(found), nil
+		return DescribePlace(found), nil
 	}
 	return describeListedPlaceForViewer(found), nil
 }
@@ -1199,10 +1170,10 @@ func (self *graph) ReadPlace(ctx context.Context, arguments ReadPlaceArguments) 
 // ListNearbyPlaces waits on the place provider, so it reads in two short
 // phases of its own (isModelBackedQuery) with the call outside both, and a
 // slow provider holds no database connection while it takes its time.
-func (self *graph) ListNearbyPlaces(ctx context.Context, arguments ListNearbyPlacesArguments) ([]*FoundPlaceView, error) {
+func (self *LocationResolver) ListNearbyPlaces(ctx context.Context, arguments ListNearbyPlacesArguments) ([]*FoundPlaceView, error) {
 	var userId string
-	if err := self.readInPhase(ctx, func(phaseContext context.Context) error {
-		principal, err := self.requireLocationPerson(phaseContext)
+	if err := self.ReadInPhase(ctx, func(phaseContext context.Context) error {
+		principal, err := graphaccess.RequireLocationPerson(phaseContext)
 		if err != nil {
 			return err
 		}
@@ -1232,21 +1203,21 @@ func (self *graph) ListNearbyPlaces(ctx context.Context, arguments ListNearbyPla
 	// places alone.
 	var found []*place.Found
 	if provider != nil {
-		if err := self.allowPlaceLookup(userId); err != nil {
+		if err := AllowPlaceLookup(self, userId); err != nil {
 			return nil, err
 		}
 		if found, err = provider.Search(ctx, "", arguments.LatitudeDegrees, arguments.LongitudeDegrees, radiusMeters, 1); err != nil {
-			return nil, placeProviderFailure(err)
+			return nil, PlaceProviderFailure(err)
 		}
 	}
 	var rows []*FoundPlaceView
-	if err := self.readInPhase(ctx, func(phaseContext context.Context) error {
+	if err := self.ReadInPhase(ctx, func(phaseContext context.Context) error {
 		// Asked again after the wait, so that a permission taken away while
 		// it lasted releases nothing.
-		if _, err := self.requireLocationPerson(phaseContext); err != nil {
+		if _, err := graphaccess.RequireLocationPerson(phaseContext); err != nil {
 			return err
 		}
-		tx := self.transaction(phaseContext)
+		tx := api.ContextTransaction(phaseContext)
 		near, err := tx.ListPlacesNear(userId, arguments.LatitudeDegrees, arguments.LongitudeDegrees, radiusMeters, nearbyOwnPlacesMost)
 		if err != nil {
 			return err
@@ -1262,7 +1233,7 @@ func (self *graph) ListNearbyPlaces(ctx context.Context, arguments ListNearbyPla
 // mergeFoundWithOwn is what the provider found and the caller's own places
 // near the same position as one list, nearest first. A found place that is one
 // the caller already has is shown once, as theirs, with their name for it.
-func (self *graph) mergeFoundWithOwn(tx db.Transaction, userId string, found []*place.Found, near []*db.PlaceDistance) ([]*FoundPlaceView, error) {
+func (self *LocationResolver) mergeFoundWithOwn(tx db.Transaction, userId string, found []*place.Found, near []*db.PlaceDistance) ([]*FoundPlaceView, error) {
 	references := make([]db.OSMReference, 0, len(found))
 	for _, each := range found {
 		references = append(references, db.OSMReference{OSMType: each.OSMType, OSMID: each.OSMID})
@@ -1310,7 +1281,7 @@ func sortFoundByDistance(rows []*FoundPlaceView) {
 }
 
 // SearchPlaces reads in phases for the reason ListNearbyPlaces does.
-func (self *graph) SearchPlaces(ctx context.Context, arguments SearchPlacesArguments) (*FoundPlacePageView, error) {
+func (self *LocationResolver) SearchPlaces(ctx context.Context, arguments SearchPlacesArguments) (*FoundPlacePageView, error) {
 	query := strings.TrimSpace(arguments.Query)
 	if query == "" {
 		return nil, fmt.Errorf("%w: say what to search for", api.ErrInvalidArguments)
@@ -1331,28 +1302,28 @@ func (self *graph) SearchPlaces(ctx context.Context, arguments SearchPlacesArgum
 	}
 	var userId string
 	var latitudeDegrees, longitudeDegrees float64
-	if err := self.readInPhase(ctx, func(phaseContext context.Context) error {
-		principal, err := self.requireLocationPerson(phaseContext)
+	if err := self.ReadInPhase(ctx, func(phaseContext context.Context) error {
+		principal, err := graphaccess.RequireLocationPerson(phaseContext)
 		if err != nil {
 			return err
 		}
 		userId = principal.User.ID
-		latitudeDegrees, longitudeDegrees, err = self.searchCenter(self.transaction(phaseContext), userId, arguments)
+		latitudeDegrees, longitudeDegrees, err = self.searchCenter(api.ContextTransaction(phaseContext), userId, arguments)
 		return err
 	}); err != nil {
 		return nil, err
 	}
-	provider, err := self.placeProvider()
+	provider, err := PlaceProvider(self)
 	if err != nil {
 		return nil, err
 	}
-	if err := self.allowPlaceLookup(userId); err != nil {
+	if err := AllowPlaceLookup(self, userId); err != nil {
 		return nil, err
 	}
 	// One more than the page, to know whether there is a next one.
 	found, err := place.SearchKinds(ctx, provider, query, latitudeDegrees, longitudeDegrees, radiusMeters, offset+limitCount+1)
 	if err != nil {
-		return nil, placeProviderFailure(err)
+		return nil, PlaceProviderFailure(err)
 	}
 	nextOffset := 0
 	if len(found) > offset+limitCount {
@@ -1369,11 +1340,11 @@ func (self *graph) SearchPlaces(ctx context.Context, arguments SearchPlacesArgum
 	}
 	var ownByObject map[db.OSMReference]string
 	ownPlaces := map[string]*models.Place{}
-	if err := self.readInPhase(ctx, func(phaseContext context.Context) error {
-		if _, err := self.requireLocationPerson(phaseContext); err != nil {
+	if err := self.ReadInPhase(ctx, func(phaseContext context.Context) error {
+		if _, err := graphaccess.RequireLocationPerson(phaseContext); err != nil {
 			return err
 		}
-		tx := self.transaction(phaseContext)
+		tx := api.ContextTransaction(phaseContext)
 		var err error
 		if ownByObject, err = tx.FindPlaceIDsByOSM(userId, references); err != nil {
 			return err
@@ -1403,7 +1374,7 @@ func (self *graph) SearchPlaces(ctx context.Context, arguments SearchPlacesArgum
 // or the position asked about, else to where the caller was last reported to
 // be, with their distances from it; without any position the provider's
 // order stands and the distances are zero.
-func (self *graph) SearchAddresses(ctx context.Context, arguments SearchAddressesArguments) ([]*FoundPlaceView, error) {
+func (self *LocationResolver) SearchAddresses(ctx context.Context, arguments SearchAddressesArguments) ([]*FoundPlaceView, error) {
 	query := strings.TrimSpace(arguments.Query)
 	if query == "" {
 		return nil, fmt.Errorf("%w: type some of the address", api.ErrInvalidArguments)
@@ -1420,37 +1391,37 @@ func (self *graph) SearchAddresses(ctx context.Context, arguments SearchAddresse
 	}
 	var userId string
 	var near *place.Position
-	if err := self.readInPhase(ctx, func(phaseContext context.Context) error {
-		principal, err := self.requireLocationPerson(phaseContext)
+	if err := self.ReadInPhase(ctx, func(phaseContext context.Context) error {
+		principal, err := graphaccess.RequireLocationPerson(phaseContext)
 		if err != nil {
 			return err
 		}
 		userId = principal.User.ID
-		near, err = self.addressCenter(self.transaction(phaseContext), userId, arguments)
+		near, err = self.addressCenter(api.ContextTransaction(phaseContext), userId, arguments)
 		return err
 	}); err != nil {
 		return nil, err
 	}
-	provider, err := self.placeProvider()
+	provider, err := PlaceProvider(self)
 	if err != nil {
 		return nil, err
 	}
-	if err := self.allowPlaceLookup(userId); err != nil {
+	if err := AllowPlaceLookup(self, userId); err != nil {
 		return nil, err
 	}
 	found, err := provider.Addresses(ctx, query, near, limitCount)
 	if err != nil {
-		return nil, placeProviderFailure(err)
+		return nil, PlaceProviderFailure(err)
 	}
 	if len(found) > limitCount {
 		found = found[:limitCount]
 	}
 	var ownPlaces []*models.Place
-	if err := self.readInPhase(ctx, func(phaseContext context.Context) error {
-		if _, err := self.requireLocationPerson(phaseContext); err != nil {
+	if err := self.ReadInPhase(ctx, func(phaseContext context.Context) error {
+		if _, err := graphaccess.RequireLocationPerson(phaseContext); err != nil {
 			return err
 		}
-		tx := self.transaction(phaseContext)
+		tx := api.ContextTransaction(phaseContext)
 		ownPlaces = make([]*models.Place, len(found))
 		for index, each := range found {
 			var err error
@@ -1475,8 +1446,8 @@ func (self *graph) SearchAddresses(ctx context.Context, arguments SearchAddresse
 
 // searchCenter is the position a search is around: the one given, one of the
 // caller's places, or where the caller was last reported to be.
-func (self *graph) searchCenter(tx db.Transaction, userId string, arguments SearchPlacesArguments) (float64, float64, error) {
-	center, err := self.positionAsked(tx, userId, arguments.LatitudeDegrees, arguments.LongitudeDegrees, arguments.PlaceID)
+func (self *LocationResolver) searchCenter(tx db.Transaction, userId string, arguments SearchPlacesArguments) (float64, float64, error) {
+	center, err := PositionAsked(tx, userId, arguments.LatitudeDegrees, arguments.LongitudeDegrees, arguments.PlaceID)
 	if err != nil {
 		return 0, 0, err
 	}
@@ -1490,13 +1461,13 @@ func (self *graph) searchCenter(tx db.Transaction, userId string, arguments Sear
 // addressCenter is the position an address search puts nearest first, as
 // searchCenter finds it, or nil when the caller has never reported one: an
 // address can be looked up anywhere.
-func (self *graph) addressCenter(tx db.Transaction, userId string, arguments SearchAddressesArguments) (*place.Position, error) {
-	return self.positionAsked(tx, userId, arguments.LatitudeDegrees, arguments.LongitudeDegrees, arguments.PlaceID)
+func (self *LocationResolver) addressCenter(tx db.Transaction, userId string, arguments SearchAddressesArguments) (*place.Position, error) {
+	return PositionAsked(tx, userId, arguments.LatitudeDegrees, arguments.LongitudeDegrees, arguments.PlaceID)
 }
 
-// positionAsked is the position given, else the position of one of the
+// PositionAsked is the position given, else the position of one of the
 // caller's places, else where the caller was last reported to be, else nil.
-func (self *graph) positionAsked(tx db.Transaction, userId string, latitudeDegrees, longitudeDegrees *float64, placeId string) (*place.Position, error) {
+func PositionAsked(tx db.Transaction, userId string, latitudeDegrees, longitudeDegrees *float64, placeId string) (*place.Position, error) {
 	if (latitudeDegrees == nil) != (longitudeDegrees == nil) {
 		return nil, fmt.Errorf("%w: give both latitudeDegrees and longitudeDegrees", api.ErrInvalidArguments)
 	}
@@ -1509,7 +1480,7 @@ func (self *graph) positionAsked(tx db.Transaction, userId string, latitudeDegre
 	if placeId := strings.TrimSpace(placeId); placeId != "" {
 		found, err := tx.GetPlace(userId, placeId)
 		if err != nil {
-			return nil, translateError(err)
+			return nil, graphaccess.TranslateError(err)
 		}
 		return &place.Position{LatitudeDegrees: found.LatitudeDegrees, LongitudeDegrees: found.LongitudeDegrees}, nil
 	}
@@ -1520,12 +1491,12 @@ func (self *graph) positionAsked(tx db.Transaction, userId string, latitudeDegre
 	return &place.Position{LatitudeDegrees: latest.LatitudeDegrees, LongitudeDegrees: latest.LongitudeDegrees}, nil
 }
 
-func (self *graph) ListLocationPoints(ctx context.Context, arguments ListLocationPointsArguments) ([]*LocationPointView, error) {
-	principal, err := self.requireLocationPerson(ctx)
+func (self *LocationResolver) ListLocationPoints(ctx context.Context, arguments ListLocationPointsArguments) ([]*LocationPointView, error) {
+	principal, err := graphaccess.RequireLocationPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	reach, err := self.reachLocation(ctx, principal, arguments.UserID, models.LocationShareLevelHistory)
+	reach, err := ReachLocation(ctx, principal, arguments.UserID, models.LocationShareLevelHistory)
 	if err != nil {
 		return nil, err
 	}
@@ -1535,9 +1506,9 @@ func (self *graph) ListLocationPoints(ctx context.Context, arguments ListLocatio
 	if arguments.Until.Sub(arguments.From) > locationPathSpanMost {
 		return nil, fmt.Errorf("%w: ask for at most two days of positions at a time", api.ErrInvalidArguments)
 	}
-	points, err := self.transaction(ctx).ListLocationPoints(reach.User.ID, arguments.From, arguments.Until, locationPathPointsMost+1)
+	points, err := api.ContextTransaction(ctx).ListLocationPoints(reach.User.ID, arguments.From, arguments.Until, locationPathPointsMost+1)
 	if err != nil {
-		return nil, locationFailure(err)
+		return nil, graphaccess.ArgumentFailure(err)
 	}
 	if len(points) > locationPathPointsMost {
 		return nil, fmt.Errorf("%w: that range holds more than %d positions; ask for a shorter one", api.ErrInvalidArguments, locationPathPointsMost)
@@ -1628,8 +1599,8 @@ func placeNameFor(latitudeDegrees, longitudeDegrees float64) string {
 	return fmt.Sprintf("%.4f, %.4f", latitudeDegrees, longitudeDegrees)
 }
 
-func (self *graph) ReportLocation(ctx context.Context, arguments ReportLocationArguments) (*ReportLocationView, error) {
-	principal, err := self.requireLocationPerson(ctx)
+func (self *LocationResolver) ReportLocation(ctx context.Context, arguments ReportLocationArguments) (*ReportLocationView, error) {
+	principal, err := graphaccess.RequireLocationPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -1637,7 +1608,7 @@ func (self *graph) ReportLocation(ctx context.Context, arguments ReportLocationA
 		return nil, err
 	}
 	user := principal.User
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 
 	// One report of a person at a time. A phone that sends a batch again while
 	// the first send is still being stored would otherwise find no visit for a
@@ -1659,7 +1630,7 @@ func (self *graph) ReportLocation(ctx context.Context, arguments ReportLocationA
 		var phone *models.AgentPhone
 		if owner != nil {
 			if phone, err = tx.GetAgentPhone(owner.ID, phoneId); err != nil {
-				return nil, translateError(err)
+				return nil, graphaccess.TranslateError(err)
 			}
 		}
 		if phone == nil {
@@ -1691,7 +1662,7 @@ func (self *graph) ReportLocation(ctx context.Context, arguments ReportLocationA
 	points, pausedPointCount := pauses.keptPoints(points)
 	newPointCount, err := tx.InsertLocationPoints(user.ID, points)
 	if err != nil {
-		return nil, locationFailure(err)
+		return nil, graphaccess.ArgumentFailure(err)
 	}
 	// Motion activity is kept like positions: none of what began inside a
 	// pause.
@@ -1706,7 +1677,7 @@ func (self *graph) ReportLocation(ctx context.Context, arguments ReportLocationA
 	}
 	newActivityCount, err := tx.PutMotionActivities(user.ID, activities)
 	if err != nil {
-		return nil, locationFailure(err)
+		return nil, graphaccess.ArgumentFailure(err)
 	}
 
 	// The agent's source of where the person went is made with the first
@@ -1780,7 +1751,7 @@ func (self *graph) ReportLocation(ctx context.Context, arguments ReportLocationA
 			from = *storedArrivedAt
 		}
 		if err := tx.NormalizePlaceVisits(user.ID, from, until); err != nil {
-			return nil, locationFailure(err)
+			return nil, graphaccess.ArgumentFailure(err)
 		}
 	}
 	// Crossing a place's circle on the way somewhere else is not a visit, and
@@ -1788,7 +1759,7 @@ func (self *graph) ReportLocation(ctx context.Context, arguments ReportLocationA
 	if from, until, hasTimes := reportRange(arguments); hasTimes {
 		deletedIds, err := tx.DeletePassByVisits(user.ID, from, until)
 		if err != nil {
-			return nil, locationFailure(err)
+			return nil, graphaccess.ArgumentFailure(err)
 		}
 		if len(deletedIds) > 0 {
 			isChanged = true
@@ -1796,7 +1767,7 @@ func (self *graph) ReportLocation(ctx context.Context, arguments ReportLocationA
 			// A pass-by ended or split the visits around it at its arrival;
 			// without it, those at one place close together are one again.
 			if err := tx.NormalizePlaceVisits(user.ID, from, until); err != nil {
-				return nil, locationFailure(err)
+				return nil, graphaccess.ArgumentFailure(err)
 			}
 		}
 	}
@@ -1809,7 +1780,7 @@ func (self *graph) ReportLocation(ctx context.Context, arguments ReportLocationA
 	var leftVisit *models.PlaceVisit
 	if len(arguments.Points) > 0 {
 		if leftVisit, err = endOpenVisitLeftByPositions(tx, user.ID); err != nil {
-			return nil, locationFailure(err)
+			return nil, graphaccess.ArgumentFailure(err)
 		}
 		if leftVisit != nil {
 			isChanged = true
@@ -1829,7 +1800,7 @@ func (self *graph) ReportLocation(ctx context.Context, arguments ReportLocationA
 	}
 	if len(times) > 0 && isChanged {
 		if err := rebuild.AroundTimes(tx, user.ID, times); err != nil {
-			return nil, locationFailure(err)
+			return nil, graphaccess.ArgumentFailure(err)
 		}
 	}
 	self.takeNewPlacesAfterCommit(tx, user.ID, len(madePlaces))
@@ -2072,8 +2043,8 @@ type visitNotice struct {
 // departures, the person's own phones of what their shopping lists need at a
 // store they arrived at, and the places the change made are named. None of it can fail the
 // change, which is stored.
-func (self *graph) afterLocationChange(ctx context.Context, tx db.Transaction, userId string, notices []visitNotice, madePlaces []*models.Place) {
-	notifier := self.phoneNotifier()
+func (self *LocationResolver) afterLocationChange(ctx context.Context, tx db.Transaction, userId string, notices []visitNotice, madePlaces []*models.Place) {
+	notifier := self.PhoneNotifier()
 	detached := context.WithoutCancel(ctx)
 	now := time.Now()
 	// A notice that waits is stored in this transaction, so that a restart,
@@ -2102,7 +2073,7 @@ func (self *graph) afterLocationChange(ctx context.Context, tx db.Transaction, u
 		}
 	}
 	tx.AfterCommit(func() {
-		if err := self.database.NotifyLocationEvent(userId); err != nil {
+		if err := self.Database.NotifyLocationEvent(userId); err != nil {
 			log.Warningf("cannot tell the listeners that a location changed: %s", err)
 		}
 		self.namePlacesNow(detached, madePlaces)
@@ -2148,25 +2119,13 @@ const visitNoticeClaimLife = 5 * time.Minute
 const visitNoticeClaimLimit = 100
 
 // TellDueVisitNotices tells the arrivals and departures that waited out
-// db.PassByDurationMost and are due at now, on the graph component New made.
-// A function rather than a method of the graph, whose exported methods are
-// the operations anybody may call.
-func TellDueVisitNotices(ctx context.Context, component web.Component, now time.Time) error {
-	built, isGraph := component.(*graph)
-	if !isGraph {
-		return fmt.Errorf("apigraph: not the graph")
-	}
-	return built.tellDueVisitNotices(ctx, now)
-}
-
-// tellDueVisitNotices tells the arrivals and departures that waited out
 // db.PassByDurationMost and are due at now, unless their visit was deleted as
 // a pass-by meanwhile. Each notice is claimed by one instance, which tells it
 // and then forgets it; the server calls this every few seconds on every
 // instance.
-func (self *graph) tellDueVisitNotices(ctx context.Context, now time.Time) error {
+func TellDueVisitNotices(ctx context.Context, resolver *LocationResolver, now time.Time) error {
 	var claimed []*db.LocationVisitNotice
-	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
+	if err := resolver.Database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
 		claimed, err = tx.ClaimDueLocationVisitNotices(visitNoticeClaimLimit, visitNoticeClaimLife, now)
 		return err
 	}); err != nil {
@@ -2180,10 +2139,10 @@ func (self *graph) tellDueVisitNotices(ctx context.Context, now time.Time) error
 		}
 		return claimed[first].ID < claimed[second].ID
 	})
-	notifier := self.phoneNotifier()
+	notifier := resolver.PhoneNotifier()
 	for _, stored := range claimed {
 		if notifier != nil {
-			if err := self.tellVisitNoticeIfKept(ctx, notifier, stored.UserID, visitNotice{
+			if err := resolver.tellVisitNoticeIfKept(ctx, notifier, stored.UserID, visitNotice{
 				Visit:      &models.PlaceVisit{ClientVisitKey: stored.ClientVisitKey},
 				IsArrival:  stored.IsArrival,
 				HappenedAt: stored.HappenedAt,
@@ -2193,7 +2152,7 @@ func (self *graph) tellDueVisitNotices(ctx context.Context, now time.Time) error
 				continue
 			}
 		}
-		if err := self.database.TransactionContext(ctx, func(tx db.Transaction) error {
+		if err := resolver.Database.TransactionContext(ctx, func(tx db.Transaction) error {
 			return tx.DeleteLocationVisitNotice(stored.ID)
 		}); err != nil {
 			log.Warningf("cannot forget a visit notice that was told: %s", err)
@@ -2205,9 +2164,9 @@ func (self *graph) tellDueVisitNotices(ctx context.Context, now time.Time) error
 // tellVisitNoticeIfKept tells a notice that waited, unless its visit was
 // deleted as a pass-by meanwhile. An error is a visit that could not be read,
 // and nothing was told.
-func (self *graph) tellVisitNoticeIfKept(ctx context.Context, notifier *agent.PhoneNotifier, userId string, notice visitNotice) error {
+func (self *LocationResolver) tellVisitNoticeIfKept(ctx context.Context, notifier *agent.PhoneNotifier, userId string, notice visitNotice) error {
 	var visit *models.PlaceVisit
-	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
+	if err := self.Database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
 		visit, err = tx.GetPlaceVisitByClientKey(userId, notice.Visit.ClientVisitKey)
 		return err
 	}); err != nil {
@@ -2259,7 +2218,7 @@ type storedVisit struct {
 // leaves the place the arrival was at), the place a region event watched, the
 // person's place that holds the position, or a new one named after its city and
 // named from the provider once the report is stored.
-func (self *graph) putReportedVisit(tx db.Transaction, userId string, reported ReportedVisit, pauses locationPauseSet) (*storedVisit, error) {
+func (self *LocationResolver) putReportedVisit(tx db.Transaction, userId string, reported ReportedVisit, pauses locationPauseSet) (*storedVisit, error) {
 	key := strings.TrimSpace(reported.ClientVisitKey)
 	visit := &models.PlaceVisit{
 		ArrivedAt: reported.ArrivedAt, DepartedAt: reported.DepartedAt,
@@ -2322,7 +2281,7 @@ func (self *graph) putReportedVisit(tx db.Transaction, userId string, reported R
 	}
 	isNew, err := tx.PutPlaceVisit(userId, visit)
 	if err != nil {
-		return nil, locationFailure(err)
+		return nil, graphaccess.ArgumentFailure(err)
 	}
 	stored.IsNew = isNew
 	stored.ArrivedAt = visit.ArrivedAt
@@ -2358,7 +2317,7 @@ func addsATime(storedAt, reportedAt *time.Time) bool {
 
 // placeForReportedVisit is the place a visit not seen before is at, and
 // whether it was made for the visit.
-func (self *graph) placeForReportedVisit(tx db.Transaction, userId string, reported ReportedVisit) (*models.Place, bool, error) {
+func (self *LocationResolver) placeForReportedVisit(tx db.Transaction, userId string, reported ReportedVisit) (*models.Place, bool, error) {
 	// A region event names the place it watched. One the caller no longer
 	// has, deleted since the phone last refreshed the places it watches, is
 	// matched by position like any other visit: refusing it would leave the
@@ -2411,7 +2370,7 @@ func (self *graph) placeForReportedVisit(tx db.Transaction, userId string, repor
 			AddressText: found.AddressText,
 		}, "", time.Now())
 		if err != nil {
-			return nil, false, locationFailure(err)
+			return nil, false, graphaccess.ArgumentFailure(err)
 		}
 		adopted, err := tx.GetPlace(userId, found.ID)
 		return adopted, false, err
@@ -2435,7 +2394,7 @@ func (self *graph) placeForReportedVisit(tx db.Transaction, userId string, repor
 		return nil, false, err
 	}
 	if err != nil {
-		return nil, false, locationFailure(err)
+		return nil, false, graphaccess.ArgumentFailure(err)
 	}
 	return made, true, nil
 }
@@ -2453,11 +2412,11 @@ func isPlaceOfStore(found *models.Place, osmName string) bool {
 // circle of the position, so that it can be taken for the branch.
 func isUnnamedPlaceAt(found *models.Place, latitudeDegrees, longitudeDegrees float64) bool {
 	return !found.IsNamedByPerson && found.PlaceLabel == "" && found.OSMType == "" && found.OSMID == 0 &&
-		place.DistanceMeters(found.LatitudeDegrees, found.LongitudeDegrees, latitudeDegrees, longitudeDegrees) <= watchedStoreRadiusMeters
+		place.DistanceMeters(found.LatitudeDegrees, found.LongitudeDegrees, latitudeDegrees, longitudeDegrees) <= place.WatchedStoreRadiusMeters
 }
 
-func (self *graph) SavePlace(ctx context.Context, arguments SavePlaceArguments) (*PlaceView, error) {
-	principal, err := self.requireLocationPerson(ctx)
+func (self *LocationResolver) SavePlace(ctx context.Context, arguments SavePlaceArguments) (*PlaceView, error) {
+	principal, err := graphaccess.RequireLocationPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -2486,7 +2445,7 @@ func (self *graph) SavePlace(ctx context.Context, arguments SavePlaceArguments) 
 			return nil, fmt.Errorf("%w: give the position of the address too: latitudeDegrees and longitudeDegrees", api.ErrInvalidArguments)
 		}
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	userId := principal.User.ID
 
 	placeId := strings.TrimSpace(arguments.PlaceID)
@@ -2500,7 +2459,7 @@ func (self *graph) SavePlace(ctx context.Context, arguments SavePlaceArguments) 
 		}
 		holding, err := tx.FindPlaceAt(userId, *arguments.LatitudeDegrees, *arguments.LongitudeDegrees)
 		if err != nil {
-			return nil, locationFailure(err)
+			return nil, graphaccess.ArgumentFailure(err)
 		}
 		if holding != nil {
 			placeId = holding.ID
@@ -2538,7 +2497,7 @@ func (self *graph) SavePlace(ctx context.Context, arguments SavePlaceArguments) 
 			return nil, err
 		}
 		if saved, err = tx.CreatePlace(userId, made); err != nil {
-			return nil, locationFailure(err)
+			return nil, graphaccess.ArgumentFailure(err)
 		}
 		self.takeNewPlacesAfterCommit(tx, userId, 1)
 		if !saved.IsNamedByPerson && saved.NamedAt == nil {
@@ -2561,7 +2520,7 @@ func (self *graph) SavePlace(ctx context.Context, arguments SavePlaceArguments) 
 			changes.MovedPlaceName = placeNameFor(*arguments.LatitudeDegrees, *arguments.LongitudeDegrees)
 		}
 		if saved, err = tx.SavePlace(userId, placeId, changes); err != nil {
-			return nil, locationFailure(err)
+			return nil, graphaccess.ArgumentFailure(err)
 		}
 		if !saved.IsNamedByPerson && saved.NamedAt == nil {
 			detached := context.WithoutCancel(ctx)
@@ -2571,7 +2530,7 @@ func (self *graph) SavePlace(ctx context.Context, arguments SavePlaceArguments) 
 	if err := attachVisitSummaries(tx, userId, []*models.Place{saved}); err != nil {
 		return nil, err
 	}
-	return describePlace(saved), nil
+	return DescribePlace(saved), nil
 }
 
 // rebuildTripsMissingVisit builds again around the trips that lost a visit at
@@ -2602,52 +2561,52 @@ func rebuildTripsMissingVisit(tx db.Transaction, userId string) error {
 // reads: a place visited every day for years leaves a few thousand trips.
 const rebuildMissingVisitBatchesMost = 100
 
-func (self *graph) ForgetPlace(ctx context.Context, arguments ForgetPlaceArguments) (bool, error) {
-	principal, err := self.requireLocationPerson(ctx)
+func (self *LocationResolver) ForgetPlace(ctx context.Context, arguments ForgetPlaceArguments) (bool, error) {
+	principal, err := graphaccess.RequireLocationPerson(ctx)
 	if err != nil {
 		return false, err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	userId := principal.User.ID
 	// One change of a person's location at a time, as in ReportLocation.
 	if err := tx.LockLocation(userId); err != nil {
 		return false, err
 	}
 	if err := tx.ForgetPlace(userId, strings.TrimSpace(arguments.PlaceID)); err != nil {
-		return false, locationFailure(err)
+		return false, graphaccess.ArgumentFailure(err)
 	}
 	// The trips into and out of the visits that went are left without a
 	// visit; the visits beside them are joined by a trip of their own.
 	if err := rebuildTripsMissingVisit(tx, userId); err != nil {
-		return false, locationFailure(err)
+		return false, graphaccess.ArgumentFailure(err)
 	}
 	return true, nil
 }
 
-func (self *graph) ForgetPlaceVisit(ctx context.Context, arguments ForgetPlaceVisitArguments) (bool, error) {
-	principal, err := self.requireLocationPerson(ctx)
+func (self *LocationResolver) ForgetPlaceVisit(ctx context.Context, arguments ForgetPlaceVisitArguments) (bool, error) {
+	principal, err := graphaccess.RequireLocationPerson(ctx)
 	if err != nil {
 		return false, err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	userId := principal.User.ID
 	// One change of a person's location at a time, as in ReportLocation.
 	if err := tx.LockLocation(userId); err != nil {
 		return false, err
 	}
 	if err := tx.ForgetPlaceVisit(userId, strings.TrimSpace(arguments.PlaceVisitID)); err != nil {
-		return false, locationFailure(err)
+		return false, graphaccess.ArgumentFailure(err)
 	}
 	// The trips into and out of the visit are left without it; the visits
 	// beside it are joined by a trip of their own.
 	if err := rebuildTripsMissingVisit(tx, userId); err != nil {
-		return false, locationFailure(err)
+		return false, graphaccess.ArgumentFailure(err)
 	}
 	return true, nil
 }
 
-func (self *graph) CheckIn(ctx context.Context, arguments CheckInArguments) (*PlaceVisitView, error) {
-	principal, err := self.requireLocationPerson(ctx)
+func (self *LocationResolver) CheckIn(ctx context.Context, arguments CheckInArguments) (*PlaceVisitView, error) {
+	principal, err := graphaccess.RequireLocationPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -2658,7 +2617,7 @@ func (self *graph) CheckIn(ctx context.Context, arguments CheckInArguments) (*Pl
 			return nil, fmt.Errorf("%w: an accuracy is zero or more meters", api.ErrInvalidArguments)
 		}
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	userId := principal.User.ID
 
 	// One change of a person's location at a time, as in ReportLocation.
@@ -2678,7 +2637,7 @@ func (self *graph) CheckIn(ctx context.Context, arguments CheckInArguments) (*Pl
 	var madePlaces []*models.Place
 	if placeId := strings.TrimSpace(arguments.PlaceID); placeId != "" {
 		if checkedIn, err = tx.GetPlace(userId, placeId); err != nil {
-			return nil, locationFailure(err)
+			return nil, graphaccess.ArgumentFailure(err)
 		}
 	} else {
 		var isUnnamed bool
@@ -2728,13 +2687,13 @@ func (self *graph) CheckIn(ctx context.Context, arguments CheckInArguments) (*Pl
 		AccuracyMeters: accuracyMeters, VisitSource: models.VisitSourceCheckIn, ClientVisitKey: "check_in:" + checkedIn.ID + ":" + now.UTC().Format(time.RFC3339Nano),
 	}
 	if _, err := tx.PutPlaceVisit(userId, visit); err != nil {
-		return nil, locationFailure(err)
+		return nil, graphaccess.ArgumentFailure(err)
 	}
 	visit.Place = checkedIn
 	notices = append(notices, visitNotice{Visit: visit, IsArrival: true, HappenedAt: now})
 	// The check-in ends the trip that led here.
 	if err := rebuild.Around(tx, userId, now, now); err != nil {
-		return nil, locationFailure(err)
+		return nil, graphaccess.ArgumentFailure(err)
 	}
 	// A place found nearby arrives named, so only one made from coordinates
 	// alone is left to name.
@@ -2752,7 +2711,7 @@ func (self *graph) CheckIn(ctx context.Context, arguments CheckInArguments) (*Pl
 // address) it is the caller's own place whose radius holds the point, or else a
 // new place called after its city for now; isUnnamed says it is the latter, to
 // be named from OpenStreetMap once the check-in is committed.
-func (self *graph) placeFromFound(tx db.Transaction, userId string, arguments CheckInArguments, now time.Time) (made *models.Place, isUnnamed bool, err error) {
+func (self *LocationResolver) placeFromFound(tx db.Transaction, userId string, arguments CheckInArguments, now time.Time) (made *models.Place, isUnnamed bool, err error) {
 	if arguments.LatitudeDegrees == nil || arguments.LongitudeDegrees == nil {
 		return nil, false, fmt.Errorf("%w: give the place as placeId, or as the latitudeDegrees and longitudeDegrees of a place that was found", api.ErrInvalidArguments)
 	}
@@ -2804,28 +2763,28 @@ func (self *graph) placeFromFound(tx db.Transaction, userId string, arguments Ch
 	}
 	made, err = tx.CreatePlace(userId, toMake)
 	if err != nil {
-		return nil, false, locationFailure(err)
+		return nil, false, graphaccess.ArgumentFailure(err)
 	}
 	self.takeNewPlacesAfterCommit(tx, userId, 1)
 	return made, isCoordinatesOnly, nil
 }
 
-func (self *graph) EraseLocationHistory(ctx context.Context, arguments EraseLocationHistoryArguments) (*EraseLocationHistoryView, error) {
-	principal, err := self.requireLocationPerson(ctx)
+func (self *LocationResolver) EraseLocationHistory(ctx context.Context, arguments EraseLocationHistoryArguments) (*EraseLocationHistoryView, error) {
+	principal, err := graphaccess.RequireLocationPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
 	if arguments.From != nil && arguments.Until != nil && !arguments.From.Before(*arguments.Until) {
 		return nil, fmt.Errorf("%w: the range must start before it ends", api.ErrInvalidArguments)
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	// One change of a person's location at a time, as in ReportLocation.
 	if err := tx.LockLocation(principal.User.ID); err != nil {
 		return nil, err
 	}
 	pointCount, visitCount, placeCount, err := tx.EraseLocationHistory(principal.User.ID, arguments.From, arguments.Until)
 	if err != nil {
-		return nil, locationFailure(err)
+		return nil, graphaccess.ArgumentFailure(err)
 	}
 	// The trips that ran into or out of what was erased are gone; the visits
 	// beside the range may now be joined by a trip across it, and the trips
@@ -2838,13 +2797,63 @@ func (self *graph) EraseLocationHistory(ctx context.Context, arguments EraseLoca
 		edges = append(edges, *arguments.Until)
 	}
 	if err := rebuild.AroundTimes(tx, principal.User.ID, edges); err != nil {
-		return nil, locationFailure(err)
+		return nil, graphaccess.ArgumentFailure(err)
 	}
 	if err := rebuildTripsMissingVisit(tx, principal.User.ID); err != nil {
-		return nil, locationFailure(err)
+		return nil, graphaccess.ArgumentFailure(err)
 	}
 	// The people following this person on a map are told, so that a position
 	// that was erased is not left on their screen.
 	self.afterLocationChange(ctx, tx, principal.User.ID, nil, nil)
 	return &EraseLocationHistoryView{PointCount: pointCount, VisitCount: visitCount, PlaceCount: placeCount}, nil
+}
+
+// KeepBrowserLocation stores where the browser said it was as a position of
+// the person's, so that the Location page and the agent's history count it
+// too, when they may record where they go. Best effort: the person asked
+// where they are and has been answered, so a failure here is logged and goes
+// no further. It is its own transaction for the same reason, since a failed
+// statement would spoil the one the answer is in.
+func KeepBrowserLocation(ctx context.Context, resolver *LocationResolver, principal *api.Principal, answer *agent.LocationAnswer) {
+	if !principal.Permissions.Has(models.PermissionLocationUse) {
+		return
+	}
+	newPointCount := 0
+	if err := resolver.Database.TransactionContext(ctx, func(tx db.Transaction) error {
+		// Behind the person's location lock, like a phone's report, so a
+		// pause that began while it waited is in effect for it.
+		if err := tx.LockLocation(principal.User.ID); err != nil {
+			return err
+		}
+		now := time.Now()
+		measuredAt := answer.MeasuredAt
+		if measuredAt.IsZero() || measuredAt.After(now) {
+			// A browser's clock a little ahead of this one's is the same moment.
+			measuredAt = now
+		}
+		// Not kept while the person has paused, like a phone's position.
+		pauses, err := readLocationPauseSet(tx, principal.User.ID, measuredAt, measuredAt, now)
+		if err != nil {
+			return err
+		}
+		kept, _ := pauses.keptPoints([]*models.LocationPoint{{
+			LatitudeDegrees: answer.LatitudeDegrees, LongitudeDegrees: answer.LongitudeDegrees, AccuracyMeters: answer.AccuracyMeters,
+			MeasuredAt: measuredAt, LocationSource: models.LocationSourceBrowser,
+		}})
+		if newPointCount, err = tx.InsertLocationPoints(principal.User.ID, kept); err != nil || newPointCount == 0 {
+			return err
+		}
+		// The trip it falls in, if any, takes it in, as after a phone's report.
+		return rebuild.Around(tx, principal.User.ID, measuredAt, measuredAt)
+	}); err != nil {
+		log.Warningf("cannot keep the location the browser gave: %s", err)
+		return
+	}
+	// Told once the position is stored, as a phone's report is, so that the
+	// maps of the people it is shared with move now and not at their next read.
+	if newPointCount > 0 {
+		if err := resolver.Database.NotifyLocationEvent(principal.User.ID); err != nil {
+			log.Warningf("cannot tell the listeners that a location changed: %s", err)
+		}
+	}
 }

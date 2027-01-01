@@ -9,6 +9,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/agent"
 	"github.com/ziyan/teanode/internal/api"
+	locationapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/location"
 	"github.com/ziyan/teanode/internal/avatar"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
@@ -465,7 +466,7 @@ func (self *graph) DeleteCircle(ctx context.Context, arguments DeleteCircleArgum
 	if err != nil {
 		return false, err
 	}
-	finishLocationReach, err := self.watchLocationReach(ctx, circleMemberIds(circle))
+	finishLocationReach, err := locationapi.WatchLocationReach(ctx, self.LocationResolver, circleMemberIds(circle))
 	if err != nil {
 		return false, err
 	}
@@ -731,7 +732,7 @@ func (self *graph) RemoveCircleMember(ctx context.Context, arguments RemoveCircl
 	if err != nil {
 		return nil, err
 	}
-	finishLocationReach, err := self.watchLocationReach(ctx, circleMemberIds(circle))
+	finishLocationReach, err := locationapi.WatchLocationReach(ctx, self.LocationResolver, circleMemberIds(circle))
 	if err != nil {
 		return nil, err
 	}
@@ -765,7 +766,7 @@ func (self *graph) LeaveCircle(ctx context.Context, arguments LeaveCircleArgumen
 	if err != nil {
 		return false, err
 	}
-	finishLocationReach, err := self.watchLocationReach(ctx, circleMemberIds(circle))
+	finishLocationReach, err := locationapi.WatchLocationReach(ctx, self.LocationResolver, circleMemberIds(circle))
 	if err != nil {
 		return false, err
 	}
