@@ -19,11 +19,12 @@ the third: `coding-team.md`.
 | --- | --- | --- | --- | --- |
 | named, listed, its screen read, typed into, closed | yes | yes | yes | yes |
 | opened, resumed, started without asking | yes | yes | yes | yes |
-| its conversation read as turns, and its agents | yes | yes | not yet | not yet |
+| its conversation read as turns | yes | yes | yes, on Linux | yes |
+| its agents | yes | yes | not yet | not yet |
 | questions answered from anywhere | yes | yes | where its form is numbered like theirs | where its form is numbered like theirs |
 | shown what memory knows (`teanode hook`) | yes | yes | not yet | no, see below |
 | its conversations read into memory | yes | yes | not yet | not yet |
-| account and plan limits | yes | yes | not yet | not yet |
+| account and plan limits | yes | yes | yes | yes, as of when it was last open |
 
 Grok runs the hooks it finds in Claude Code's settings, but drops what a
 `SessionStart` or `UserPromptSubmit` hook says to the model, so a Grok session

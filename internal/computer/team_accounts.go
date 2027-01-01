@@ -15,7 +15,8 @@ import (
 )
 
 // The Claude and Codex accounts a computer is signed in to, and how much of
-// each plan is used, from the files the two tools keep.
+// each plan is used, from the files the two tools keep. Grok's and
+// Antigravity's are in team_accounts_other.go.
 //
 // Claude Code says its usage only to its status line, so it is read from the
 // file a status line script saves it in (docs/subsystems/coding-team.md has a
@@ -49,6 +50,9 @@ func readCodingAccounts(home string, now time.Time) []*CodingAccount {
 		accounts = append(accounts, account)
 	}
 	if account := readCodexAccount(home, now); account != nil {
+		accounts = append(accounts, account)
+	}
+	if account := readGrokAccount(home, now); account != nil {
 		accounts = append(accounts, account)
 	}
 	return accounts

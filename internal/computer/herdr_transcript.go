@@ -22,7 +22,8 @@ import (
 // Herdr names each pane's session by the coding agent's own identifier,
 // and the identifier names the file: Claude Code writes
 // ~/.claude/projects/<folder>/<id>.jsonl, Codex
-// ~/.codex/sessions/YYYY/MM/DD/rollout-<time>-<id>.jsonl. The folder is not
+// ~/.codex/sessions/YYYY/MM/DD/rollout-<time>-<id>.jsonl, and Antigravity
+// and Grok a folder named by it. The folder a file is in is not
 // derived from the pane's directory (a session started in a worktree keeps
 // the worktree's folder), so the file is looked up by its identifier.
 //
@@ -170,6 +171,10 @@ func findTranscript(home, codingAgentKind, codingSessionId string) string {
 		pattern = filepath.Join(home, ".claude", "projects", "*", codingSessionId+".jsonl")
 	case CodingAgentKindCodex:
 		pattern = filepath.Join(home, ".codex", "sessions", "*", "*", "*", "rollout-*-"+codingSessionId+".jsonl")
+	case CodingAgentKindAntigravity:
+		pattern = filepath.Join(home, ".gemini", "antigravity-cli", "brain", codingSessionId, ".system_generated", "logs", "transcript_full.jsonl")
+	case CodingAgentKindGrok:
+		pattern = filepath.Join(home, ".grok", "sessions", "*", codingSessionId, "updates.jsonl")
 	default:
 		return ""
 	}
@@ -339,7 +344,8 @@ func readPersonTurns(ctx context.Context, file io.ReaderAt, transcriptInfo, tran
 		if err != nil {
 			return nil, err
 		}
-		if !bytes.Contains(line, []byte(`"user"`)) && !bytes.Contains(line, []byte(`"queued_command"`)) {
+		if !bytes.Contains(line, []byte(`"user"`)) && !bytes.Contains(line, []byte(`"queued_command"`)) &&
+			!bytes.Contains(line, []byte(`"USER_INPUT"`)) && !bytes.Contains(line, []byte(`"user_message_chunk"`)) {
 			continue
 		}
 		for _, turn := range turnsOfLine(codingAgentKind, line) {
@@ -359,8 +365,13 @@ func turnsOfLine(codingAgentKind string, line []byte) []*HerdrTurn {
 	if len(bytes.TrimSpace(line)) == 0 {
 		return nil
 	}
-	if codingAgentKind == CodingAgentKindCodex {
+	switch codingAgentKind {
+	case CodingAgentKindCodex:
 		return codexTurnsOfLine(line)
+	case CodingAgentKindAntigravity:
+		return antigravityTurnsOfLine(line)
+	case CodingAgentKindGrok:
+		return grokTurnsOfLine(line)
 	}
 	return claudeTurnsOfLine(line)
 }
@@ -681,7 +692,7 @@ func oneTurn(role, text string, at *time.Time) []*HerdrTurn {
 func toolInputLine(input json.RawMessage) string {
 	var fields map[string]any
 	if err := json.Unmarshal(input, &fields); err == nil {
-		for _, name := range []string{"command", "cmd", "file_path", "path", "pattern", "description", "prompt"} {
+		for _, name := range []string{"command", "cmd", "CommandLine", "file_path", "target_file", "target_directory", "Path", "path", "pattern", "description", "prompt"} {
 			switch value := fields[name].(type) {
 			case string:
 				return firstCharacters(value, transcriptToolCharacters)

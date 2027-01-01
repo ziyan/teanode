@@ -113,6 +113,7 @@ type teamReader struct {
 	repositories map[string]*keptRepository
 	work         map[string]*keptWork
 	processor    processorReading
+	antigravity  antigravityUsage
 }
 
 type keptRepository struct {
@@ -133,6 +134,9 @@ func (self *Herdr) teamReport(ctx context.Context) (*CodingTeamReport, error) {
 	now := time.Now()
 	report := &CodingTeamReport{Sessions: []*CodingSessionReport{}}
 	report.Accounts = readCodingAccounts(self.home, now)
+	if account := self.team.antigravity.current(self.home, now); account != nil {
+		report.Accounts = append(report.Accounts, account)
+	}
 	accountKeyByKind := map[string]string{}
 	for _, account := range report.Accounts {
 		accountKeyByKind[account.CodingAgentKind] = account.AccountKey
