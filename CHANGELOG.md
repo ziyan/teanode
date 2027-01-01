@@ -6,6 +6,12 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.269.4] - 2027-01-01
+
+### Fixed
+
+- Opening malformed mail no longer shows text from a broken header in an error or writes decoder details to the server log. (#1160)
+
 ## [0.269.3] - 2027-01-01
 
 ### Fixed
