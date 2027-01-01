@@ -1,4 +1,4 @@
-package apigraph
+package photos_test
 
 import (
 	"context"
@@ -19,6 +19,7 @@ import (
 	"github.com/ziyan/teanode/internal/db/dbtest"
 	"github.com/ziyan/teanode/internal/llm"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/storage"
 )
 
 // A search for photos embeds its words, which takes as long as the model takes,
@@ -26,9 +27,11 @@ import (
 // transaction is open while the model is asked.
 func TestSearchingPhotosEmbedsTheWordsWithNoTransactionOpen(test *testing.T) {
 	test.Parallel()
-	world := newPhotoWorld(test)
-	watched := &graphtest.QueryTransactionDatabase{Database: world.database}
-	world.graph.database = watched
+	var watched *graphtest.QueryTransactionDatabase
+	world := newPhotoWorldWith(test, func(world *photoWorld) (db.Database, storage.Storage) {
+		watched = &graphtest.QueryTransactionDatabase{Database: world.database}
+		return watched, world.files
+	})
 
 	var mutex sync.Mutex
 	var openDuringEmbeddings []int64
@@ -60,8 +63,7 @@ func TestSearchingPhotosEmbedsTheWordsWithNoTransactionOpen(test *testing.T) {
 	}
 	worker := agent.New(&agent.Settings{Database: world.database, Registry: registry, Configuration: world.config.Current, Instance: "test", Tick: time.Hour})
 	worker.SetOperationsFactory(func(context.Context, *models.User) (agent.Operations, error) { return nil, nil })
-	world.graph.settings = &api.Settings{Agent: worker}
-	world.withSchema()
+	world.settings.Agent = worker
 
 	allowed := []models.Permission{models.PermissionPhotosUse, models.PermissionAgentUse}
 	ownerId := world.person("search-embed-owner", allowed...)

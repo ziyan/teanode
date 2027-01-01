@@ -1,4 +1,4 @@
-package apigraph
+package photos
 
 import (
 	"context"
@@ -25,10 +25,10 @@ const photoRealm = `Basic realm="TeaNode", charset="UTF-8"`
 // photoStore is the library's store, made on first use. Photos need a blob
 // store that can stream, which the filesystem and an object store both can;
 // a graph built without one answers that photos are unavailable.
-func (self *graph) photoStore() (*photo.Store, error) {
+func (self *PhotoResolver) photoStore() (*photo.Store, error) {
 	self.photoStoreOnce.Do(func() {
-		if files, isStreaming := self.storage.(storage.StreamFiles); isStreaming {
-			self.photoStoreValue = photo.New(self.database, files, self.config.Current)
+		if files, isStreaming := self.Storage.(storage.StreamFiles); isStreaming {
+			self.photoStoreValue = photo.New(self.Database, files, self.Config.Current)
 		}
 	})
 	if self.photoStoreValue == nil {
@@ -41,13 +41,13 @@ func (self *graph) photoStore() (*photo.Store, error) {
 // send because nobody's: the session the middleware found, or, where a phone
 // uploads in the background, a device password in an HTTP Basic header that
 // grants photos. The account's own password is never accepted here.
-func (self *graph) photoPerson(response http.ResponseWriter, request *http.Request, isBasicAllowed bool) (*models.User, context.Context, bool) {
+func (self *PhotoResolver) photoPerson(response http.ResponseWriter, request *http.Request, isBasicAllowed bool) (*models.User, context.Context, bool) {
 	var user *models.User
 	var impersonator *models.User
 	username := api.UsernameFromRequest(request)
 	switch {
 	case username != "" && username != config.LocalUsername:
-		found, err := self.database.GetUserByUsername(username)
+		found, err := self.Database.GetUserByUsername(username)
 		if err != nil {
 			http.Error(response, "failed to read the account", http.StatusInternalServerError)
 			return nil, nil, false
@@ -57,7 +57,7 @@ func (self *graph) photoPerson(response http.ResponseWriter, request *http.Reque
 			return nil, nil, false
 		}
 		user = found
-		if impersonator, err = self.impersonatorOf(request, user); err != nil {
+		if impersonator, err = self.ImpersonatorOf(request, user); err != nil {
 			http.Error(response, "not signed in", http.StatusUnauthorized)
 			return nil, nil, false
 		}
@@ -71,12 +71,12 @@ func (self *graph) photoPerson(response http.ResponseWriter, request *http.Reque
 		http.Error(response, "not signed in", http.StatusUnauthorized)
 		return nil, nil, false
 	}
-	if !self.isServiceEnabled(models.ServicePhotos) {
+	if !self.IsServiceEnabled(models.ServicePhotos) {
 		http.Error(response, "photos are not available on this server", http.StatusForbidden)
 		return nil, nil, false
 	}
 	var permissions *models.EffectivePermissions
-	if err := self.database.TransactionContext(request.Context(), func(transaction db.Transaction) (err error) {
+	if err := self.Database.TransactionContext(request.Context(), func(transaction db.Transaction) (err error) {
 		permissions, err = transaction.EffectivePermissions(user.ID)
 		return err
 	}); err != nil {
@@ -87,7 +87,7 @@ func (self *graph) photoPerson(response http.ResponseWriter, request *http.Reque
 		http.Error(response, "this account has no photo library", http.StatusForbidden)
 		return nil, nil, false
 	}
-	ctx := db.ContextWithAuditPrincipal(request.Context(), self.auditPrincipal(request, user, impersonator))
+	ctx := db.ContextWithAuditPrincipal(request.Context(), self.AuditPrincipal(request, user, impersonator))
 	return user, ctx, true
 }
 
@@ -95,7 +95,7 @@ func (self *graph) photoPerson(response http.ResponseWriter, request *http.Reque
 // and calendar servers make (access.AuthenticateSyncCredential), with the same
 // limits around it: not over a connection that carries the password in the
 // clear, and not from an address that has already failed too often.
-func (self *graph) photoBasicPerson(response http.ResponseWriter, request *http.Request) (*models.User, bool) {
+func (self *PhotoResolver) photoBasicPerson(response http.ResponseWriter, request *http.Request) (*models.User, bool) {
 	username, password, hasBasic := request.BasicAuth()
 	if !hasBasic || strings.TrimSpace(username) == "" || password == "" {
 		response.Header().Set("WWW-Authenticate", photoRealm)
@@ -116,9 +116,9 @@ func (self *graph) photoBasicPerson(response http.ResponseWriter, request *http.
 	// right password never spends it (the count it reads is remembered for
 	// a second, so neither does it ask the database for each photo).
 	var from string
-	if self.settings != nil && self.settings.AuthLimiter != nil {
-		from = ratelimit.AddressKey(api.RemoteAddress(request, self.config.Current().Server.TrustedProxies))
-		if self.settings.AuthLimiter.For(from).Available() <= 0 {
+	if self.Settings != nil && self.Settings.AuthLimiter != nil {
+		from = ratelimit.AddressKey(api.RemoteAddress(request, self.Config.Current().Server.TrustedProxies))
+		if self.Settings.AuthLimiter.For(from).Available() <= 0 {
 			response.Header().Set("Retry-After", "60")
 			http.Error(response, "too many attempts; wait a minute", http.StatusTooManyRequests)
 			return nil, false
@@ -126,7 +126,7 @@ func (self *graph) photoBasicPerson(response http.ResponseWriter, request *http.
 	}
 	var credential *models.SyncCredential
 	var user *models.User
-	if err := self.database.TransactionContext(request.Context(), func(transaction db.Transaction) (err error) {
+	if err := self.Database.TransactionContext(request.Context(), func(transaction db.Transaction) (err error) {
 		credential, err = access.AuthenticateSyncCredential(transaction, username, password)
 		if err != nil {
 			return err
@@ -135,8 +135,8 @@ func (self *graph) photoBasicPerson(response http.ResponseWriter, request *http.
 		return err
 	}); err != nil {
 		if errors.Is(err, access.ErrInvalidAppPassword) {
-			if self.settings != nil && self.settings.AuthLimiter != nil {
-				self.settings.AuthLimiter.For(from).Take(1)
+			if self.Settings != nil && self.Settings.AuthLimiter != nil {
+				self.Settings.AuthLimiter.For(from).Take(1)
 			}
 			response.Header().Set("WWW-Authenticate", photoRealm)
 			http.Error(response, "not signed in", http.StatusUnauthorized)
@@ -170,7 +170,7 @@ func isPasswordSafeOnTheWire(request *http.Request) bool {
 	return api.IsLoopbackHost(strings.Trim(host, "[]"))
 }
 
-func (self *graph) photoUploadCollectionView(response http.ResponseWriter, request *http.Request) {
+func (self *PhotoResolver) photoUploadCollectionView(response http.ResponseWriter, request *http.Request) {
 	user, ctx, isAuthorized := self.photoPerson(response, request, true)
 	if !isAuthorized {
 		return
@@ -183,7 +183,7 @@ func (self *graph) photoUploadCollectionView(response http.ResponseWriter, reque
 	store.ServeCollection(response, request.WithContext(ctx), user.ID)
 }
 
-func (self *graph) photoUploadView(response http.ResponseWriter, request *http.Request) {
+func (self *PhotoResolver) photoUploadView(response http.ResponseWriter, request *http.Request) {
 	user, ctx, isAuthorized := self.photoPerson(response, request, true)
 	if !isAuthorized {
 		return

@@ -11,7 +11,6 @@ package apigraph
 
 import (
 	"net/http"
-	"sync"
 	"time"
 
 	"github.com/gorilla/mux"
@@ -25,13 +24,13 @@ import (
 	healthapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/health"
 	locationapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/location"
 	memoryapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/memory"
+	photoapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/photos"
 	recordingapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/recordings"
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/dns"
 	"github.com/ziyan/teanode/internal/mailer"
 	"github.com/ziyan/teanode/internal/mcpserve"
-	"github.com/ziyan/teanode/internal/photo"
 	"github.com/ziyan/teanode/internal/place"
 	"github.com/ziyan/teanode/internal/storage"
 	"github.com/ziyan/teanode/internal/upgrade"
@@ -51,10 +50,8 @@ type graph struct {
 	*locationapi.LocationResolver
 	*memoryapi.MemoryResolver
 	*recordingapi.RecordingResolver
+	*photoapi.PhotoResolver
 
-	// photoAddresses remembers the street a provider named for a position, so
-	// that opening a photo again does not ask it again; see photo_place.go.
-	photoAddresses   place.RememberedAddresses
 	placeProviderFor func(*config.Configuration) (place.Provider, error)
 
 	database db.Database
@@ -91,16 +88,6 @@ type graph struct {
 	// may reach any instance; see agent_mcp.go. Nil in a test that built the
 	// graph by hand.
 	mcpResults *mcpserve.ResultStore
-
-	// photoStoreValue is the photo library's store, made by photoStore the
-	// first time a photo is touched; nil when the blob store cannot stream.
-	photoStoreOnce  sync.Once
-	photoStoreValue *photo.Store
-
-	// photoSearchMeanings keeps the words of a photo search read as a vector
-	// for a few seconds, so that the listing and the count a page asks for
-	// together call the embedding model once.
-	photoSearchMeanings photoSearchMeaningCache
 
 	// shoppingEvents is the one listener for shopping list changes, fanned
 	// out to the lists open on this instance.
@@ -140,6 +127,7 @@ func New(database db.Database, configuration config.Store, messages storage.Stor
 	self.initializeFeed()
 	self.initializeComputers()
 	self.HealthResolver = &healthapi.HealthResolver{Config: configuration, TellAboutShare: self.tellAboutShare}
+	self.initializePhotos()
 	self.initializeLocation()
 	self.initializeMemory()
 	self.initializeRecordings()
@@ -193,13 +181,13 @@ func (self *graph) AddRoutes(router *mux.Router) error {
 	router.Path(api.PathRecordingLive).Methods(http.MethodGet).HandlerFunc(recordingapi.RecordingLiveView(self.RecordingResolver))
 	// Photos and videos for the library go up over the resumable upload
 	// protocol, and come back as previews and files for their owner.
-	router.Path(api.PathPhotoUploads).Methods(http.MethodOptions, http.MethodPost).HandlerFunc(self.photoUploadCollectionView)
-	router.Path(api.PathPhotoUpload).Methods(http.MethodOptions, http.MethodHead, http.MethodPatch, http.MethodDelete).HandlerFunc(self.photoUploadView)
-	router.Path(api.PathPhotoPreview).Methods(http.MethodGet, http.MethodHead).HandlerFunc(self.photoPreviewView)
-	router.Path(api.PathPhotoFile).Methods(http.MethodGet, http.MethodHead).HandlerFunc(self.photoFileView)
-	router.Path(api.PathPhotoFacePicture).Methods(http.MethodGet, http.MethodHead).HandlerFunc(self.photoFacePictureView)
-	router.Path(api.PathPhotoPlaybackPreview).Methods(http.MethodGet, http.MethodHead).HandlerFunc(self.photoPlaybackPreviewView)
-	router.Path(api.PathPhotoPlaybackFile).Methods(http.MethodGet, http.MethodHead).HandlerFunc(self.photoPlaybackFileView)
+	router.Path(api.PathPhotoUploads).Methods(http.MethodOptions, http.MethodPost).HandlerFunc(photoapi.PhotoUploadCollectionView(self.PhotoResolver))
+	router.Path(api.PathPhotoUpload).Methods(http.MethodOptions, http.MethodHead, http.MethodPatch, http.MethodDelete).HandlerFunc(photoapi.PhotoUploadView(self.PhotoResolver))
+	router.Path(api.PathPhotoPreview).Methods(http.MethodGet, http.MethodHead).HandlerFunc(photoapi.PhotoPreviewView(self.PhotoResolver))
+	router.Path(api.PathPhotoFile).Methods(http.MethodGet, http.MethodHead).HandlerFunc(photoapi.PhotoFileView(self.PhotoResolver))
+	router.Path(api.PathPhotoFacePicture).Methods(http.MethodGet, http.MethodHead).HandlerFunc(photoapi.PhotoFacePictureView(self.PhotoResolver))
+	router.Path(api.PathPhotoPlaybackPreview).Methods(http.MethodGet, http.MethodHead).HandlerFunc(photoapi.PhotoPlaybackPreviewView(self.PhotoResolver))
+	router.Path(api.PathPhotoPlaybackFile).Methods(http.MethodGet, http.MethodHead).HandlerFunc(photoapi.PhotoPlaybackFileView(self.PhotoResolver))
 	router.Path(api.PathAgentAttachments).Methods(http.MethodPost).HandlerFunc(self.agentAttachmentsView)
 	router.Path(api.PathAgentAttachment).Methods(http.MethodGet, http.MethodHead).HandlerFunc(self.agentAttachmentView)
 	router.Path(api.PathAgentAttachmentUpload).Methods(http.MethodPut).HandlerFunc(self.agentAttachmentUploadView)

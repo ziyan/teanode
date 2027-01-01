@@ -1,4 +1,4 @@
-package apigraph
+package photos_test
 
 import (
 	"bytes"
@@ -18,6 +18,8 @@ import (
 	gqlparser "github.com/graphql-go/graphql/language/parser"
 
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/apigraph"
+	photoapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/photos"
 	"github.com/ziyan/teanode/internal/client"
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
@@ -130,7 +132,7 @@ func TestPhotoFaceOperationsNameMergeHideAndRemoveGroups(test *testing.T) {
 	contactId := world.keepContact(ownerId, "Example Aunt")
 
 	world.ask(ownerId, permissions, func(ctx context.Context) {
-		listed, err := world.graph.ListPhotoFaceGroups(ctx, ListPhotoFaceGroupsArguments{})
+		listed, err := world.graph.ListPhotoFaceGroups(ctx, apigraph.ListPhotoFaceGroupsArguments{})
 		if err != nil || len(listed) != 1 || listed[0].ID != firstGroup || listed[0].FaceCount != 3 || listed[0].PhotoCount != 3 || listed[0].ContactID != "" {
 			test.Fatalf("%+v %v", listed, err)
 		}
@@ -139,7 +141,7 @@ func TestPhotoFaceOperationsNameMergeHideAndRemoveGroups(test *testing.T) {
 		}
 
 		// Naming is choosing a contact; the name is the contact's.
-		named, err := world.graph.NamePhotoFaceGroup(ctx, NamePhotoFaceGroupArguments{PhotoFaceGroupID: firstGroup, ContactID: contactId})
+		named, err := world.graph.NamePhotoFaceGroup(ctx, apigraph.NamePhotoFaceGroupArguments{PhotoFaceGroupID: firstGroup, ContactID: contactId})
 		if err != nil || named.PhotoFaceGroup.ContactID != contactId || named.PhotoFaceGroup.ContactName != "Example Aunt" || named.MergedPhotoFaceGroupID != "" {
 			test.Fatalf("%+v %v", named, err)
 		}
@@ -148,74 +150,74 @@ func TestPhotoFaceOperationsNameMergeHideAndRemoveGroups(test *testing.T) {
 		if !named.IsContactPictureSet {
 			test.Fatalf("the contact was not given a picture: %+v", named)
 		}
-		listed, err = world.graph.ListPhotoFaceGroups(ctx, ListPhotoFaceGroupsArguments{})
+		listed, err = world.graph.ListPhotoFaceGroups(ctx, apigraph.ListPhotoFaceGroupsArguments{})
 		if err != nil || len(listed) != 1 || listed[0].ContactName != "Example Aunt" {
 			test.Fatalf("%+v %v", listed, err)
 		}
 
 		// Her photos, by the group and by the contact.
-		byGroup, err := world.graph.ListPhotos(ctx, ListPhotosArguments{FaceGroupID: firstGroup})
+		byGroup, err := world.graph.ListPhotos(ctx, apigraph.ListPhotosArguments{FaceGroupID: firstGroup})
 		if err != nil || len(byGroup) != 3 {
 			test.Fatalf("%v %v", byGroup, err)
 		}
-		byContact, err := world.graph.ListPhotos(ctx, ListPhotosArguments{ContactID: contactId})
+		byContact, err := world.graph.ListPhotos(ctx, apigraph.ListPhotosArguments{ContactID: contactId})
 		if err != nil || len(byContact) != 3 {
 			test.Fatalf("%v %v", byContact, err)
 		}
-		if count, err := world.graph.CountPhotos(ctx, ListPhotosArguments{ContactID: contactId}); err != nil || count != 3 {
+		if count, err := world.graph.CountPhotos(ctx, apigraph.ListPhotosArguments{ContactID: contactId}); err != nil || count != 3 {
 			test.Fatalf("%d %v", count, err)
 		}
 		// A photo says who is in it.
-		view, err := world.graph.ReadPhoto(ctx, PhotoArguments{PhotoID: photoIds[0]})
+		view, err := world.graph.ReadPhoto(ctx, apigraph.PhotoArguments{PhotoID: photoIds[0]})
 		if err != nil || len(view.Faces) != 1 || view.Faces[0].ContactName != "Example Aunt" || view.Faces[0].ContactID != contactId ||
 			view.Faces[0].PhotoFaceGroupID != firstGroup || view.Faces[0].FacePictureURL != api.PhotoFacePicturePath(faceIds[0]) {
 			test.Fatalf("%+v %v", view, err)
 		}
-		if view, err := world.graph.ReadPhoto(ctx, PhotoArguments{PhotoID: photoIds[5]}); err != nil || len(view.Faces) != 1 || view.Faces[0].ContactName != "" {
+		if view, err := world.graph.ReadPhoto(ctx, apigraph.PhotoArguments{PhotoID: photoIds[5]}); err != nil || len(view.Faces) != 1 || view.Faces[0].ContactName != "" {
 			test.Fatalf("%+v %v", view, err)
 		}
 
 		// Merging puts the second into the first, which keeps its name.
-		merged, err := world.graph.MergePhotoFaceGroups(ctx, MergePhotoFaceGroupsArguments{PhotoFaceGroupIDs: []string{firstGroup, secondGroup}})
+		merged, err := world.graph.MergePhotoFaceGroups(ctx, apigraph.MergePhotoFaceGroupsArguments{PhotoFaceGroupIDs: []string{firstGroup, secondGroup}})
 		if err != nil || merged.ID != firstGroup || merged.FaceCount != 5 || merged.ContactName != "Example Aunt" {
 			test.Fatalf("%+v %v", merged, err)
 		}
-		if _, err := world.graph.ReadPhotoFaceGroup(ctx, PhotoFaceGroupArguments{PhotoFaceGroupID: secondGroup}); !errors.Is(err, api.ErrNotFound) {
+		if _, err := world.graph.ReadPhotoFaceGroup(ctx, apigraph.PhotoFaceGroupArguments{PhotoFaceGroupID: secondGroup}); !errors.Is(err, api.ErrNotFound) {
 			test.Fatalf("%v", err)
 		}
-		if _, err := world.graph.MergePhotoFaceGroups(ctx, MergePhotoFaceGroupsArguments{PhotoFaceGroupIDs: []string{firstGroup}}); !errors.Is(err, api.ErrInvalidArguments) {
+		if _, err := world.graph.MergePhotoFaceGroups(ctx, apigraph.MergePhotoFaceGroupsArguments{PhotoFaceGroupIDs: []string{firstGroup}}); !errors.Is(err, api.ErrInvalidArguments) {
 			test.Fatalf("%v", err)
 		}
 
 		// "This is not her": the face is a group of its own, confirmed.
-		alone, err := world.graph.RemovePhotoFaceFromGroup(ctx, PhotoFaceArguments{PhotoFaceID: faceIds[3]})
+		alone, err := world.graph.RemovePhotoFaceFromGroup(ctx, apigraph.PhotoFaceArguments{PhotoFaceID: faceIds[3]})
 		if err != nil || alone.ID == firstGroup || alone.FaceCount != 1 || alone.ContactID != "" {
 			test.Fatalf("%+v %v", alone, err)
 		}
-		if view, err := world.graph.ReadPhoto(ctx, PhotoArguments{PhotoID: photoIds[3]}); err != nil || view.Faces[0].PhotoFaceGroupID != alone.ID || !view.Faces[0].IsGroupConfirmed || view.Faces[0].ContactName != "" {
+		if view, err := world.graph.ReadPhoto(ctx, apigraph.PhotoArguments{PhotoID: photoIds[3]}); err != nil || view.Faces[0].PhotoFaceGroupID != alone.ID || !view.Faces[0].IsGroupConfirmed || view.Faces[0].ContactName != "" {
 			test.Fatalf("%+v %v", view, err)
 		}
-		if read, err := world.graph.ReadPhotoFaceGroup(ctx, PhotoFaceGroupArguments{PhotoFaceGroupID: firstGroup}); err != nil || read.FaceCount != 4 {
+		if read, err := world.graph.ReadPhotoFaceGroup(ctx, apigraph.PhotoFaceGroupArguments{PhotoFaceGroupID: firstGroup}); err != nil || read.FaceCount != 4 {
 			test.Fatalf("%+v %v", read, err)
 		}
 
 		// Hidden groups are listed only when asked for.
-		hidden, err := world.graph.HidePhotoFaceGroup(ctx, HidePhotoFaceGroupArguments{PhotoFaceGroupID: firstGroup, IsHidden: true})
+		hidden, err := world.graph.HidePhotoFaceGroup(ctx, apigraph.HidePhotoFaceGroupArguments{PhotoFaceGroupID: firstGroup, IsHidden: true})
 		if err != nil || !hidden.IsHidden {
 			test.Fatalf("%+v %v", hidden, err)
 		}
-		if listed, err := world.graph.ListPhotoFaceGroups(ctx, ListPhotoFaceGroupsArguments{}); err != nil || len(listed) != 0 {
+		if listed, err := world.graph.ListPhotoFaceGroups(ctx, apigraph.ListPhotoFaceGroupsArguments{}); err != nil || len(listed) != 0 {
 			test.Fatalf("%+v %v", listed, err)
 		}
 		including := true
-		if listed, err := world.graph.ListPhotoFaceGroups(ctx, ListPhotoFaceGroupsArguments{IsHiddenIncluded: &including}); err != nil || len(listed) != 1 || !listed[0].IsHidden {
+		if listed, err := world.graph.ListPhotoFaceGroups(ctx, apigraph.ListPhotoFaceGroupsArguments{IsHiddenIncluded: &including}); err != nil || len(listed) != 1 || !listed[0].IsHidden {
 			test.Fatalf("%+v %v", listed, err)
 		}
-		if _, err := world.graph.HidePhotoFaceGroup(ctx, HidePhotoFaceGroupArguments{PhotoFaceGroupID: firstGroup, IsHidden: false}); err != nil {
+		if _, err := world.graph.HidePhotoFaceGroup(ctx, apigraph.HidePhotoFaceGroupArguments{PhotoFaceGroupID: firstGroup, IsHidden: false}); err != nil {
 			test.Fatal(err)
 		}
 
-		unnamed, err := world.graph.UnnamePhotoFaceGroup(ctx, PhotoFaceGroupArguments{PhotoFaceGroupID: firstGroup})
+		unnamed, err := world.graph.UnnamePhotoFaceGroup(ctx, apigraph.PhotoFaceGroupArguments{PhotoFaceGroupID: firstGroup})
 		if err != nil || unnamed.ContactID != "" || unnamed.ContactName != "" {
 			test.Fatalf("%+v %v", unnamed, err)
 		}
@@ -228,7 +230,7 @@ func TestPhotoFaceOperationsNameMergeHideAndRemoveGroups(test *testing.T) {
 		if err != nil || !library.IsPhotoFaceRecognitionEnabled || library.IsFaceRecognitionAvailable != (library.FaceRecognitionUnavailableMessage == "") {
 			test.Fatalf("%+v %v", library, err)
 		}
-		isEnabled, err := world.graph.SetPhotoFaceRecognition(ctx, SetPhotoFaceRecognitionArguments{IsEnabled: false})
+		isEnabled, err := world.graph.SetPhotoFaceRecognition(ctx, apigraph.SetPhotoFaceRecognitionArguments{IsEnabled: false})
 		if err != nil || isEnabled {
 			test.Fatalf("%v %v", isEnabled, err)
 		}
@@ -236,13 +238,13 @@ func TestPhotoFaceOperationsNameMergeHideAndRemoveGroups(test *testing.T) {
 			test.Fatalf("%+v %v", library, err)
 		}
 		including := true
-		if listed, err := world.graph.ListPhotoFaceGroups(ctx, ListPhotoFaceGroupsArguments{IsHiddenIncluded: &including}); err != nil || len(listed) != 0 {
+		if listed, err := world.graph.ListPhotoFaceGroups(ctx, apigraph.ListPhotoFaceGroupsArguments{IsHiddenIncluded: &including}); err != nil || len(listed) != 0 {
 			test.Fatalf("switching faces off left groups: %+v %v", listed, err)
 		}
-		if view, err := world.graph.ReadPhoto(ctx, PhotoArguments{PhotoID: photoIds[0]}); err != nil || view.Faces == nil || len(view.Faces) != 0 {
+		if view, err := world.graph.ReadPhoto(ctx, apigraph.PhotoArguments{PhotoID: photoIds[0]}); err != nil || view.Faces == nil || len(view.Faces) != 0 {
 			test.Fatalf("switching faces off left faces: %+v %v", view, err)
 		}
-		if isEnabled, err := world.graph.SetPhotoFaceRecognition(ctx, SetPhotoFaceRecognitionArguments{IsEnabled: true}); err != nil || !isEnabled {
+		if isEnabled, err := world.graph.SetPhotoFaceRecognition(ctx, apigraph.SetPhotoFaceRecognitionArguments{IsEnabled: true}); err != nil || !isEnabled {
 			test.Fatalf("%v %v", isEnabled, err)
 		}
 	})
@@ -280,16 +282,16 @@ func TestNamingAFaceGroupNeedsContactsAndTheCallersOwnContact(test *testing.T) {
 	foreignContactId := world.keepContact(otherId, "Foreign Neighbor")
 
 	world.ask(ownerId, both, func(ctx context.Context) {
-		if _, err := world.graph.NamePhotoFaceGroup(ctx, NamePhotoFaceGroupArguments{PhotoFaceGroupID: groupId, ContactID: foreignContactId}); !errors.Is(err, api.ErrNotFound) {
+		if _, err := world.graph.NamePhotoFaceGroup(ctx, apigraph.NamePhotoFaceGroupArguments{PhotoFaceGroupID: groupId, ContactID: foreignContactId}); !errors.Is(err, api.ErrNotFound) {
 			test.Fatalf("another person's contact was accepted: %v", err)
 		}
-		if _, err := world.graph.NamePhotoFaceGroup(ctx, NamePhotoFaceGroupArguments{PhotoFaceGroupID: groupId, ContactID: "nobody"}); !errors.Is(err, api.ErrNotFound) {
+		if _, err := world.graph.NamePhotoFaceGroup(ctx, apigraph.NamePhotoFaceGroupArguments{PhotoFaceGroupID: groupId, ContactID: "nobody"}); !errors.Is(err, api.ErrNotFound) {
 			test.Fatalf("%v", err)
 		}
-		if _, err := world.graph.NamePhotoFaceGroup(ctx, NamePhotoFaceGroupArguments{PhotoFaceGroupID: groupId, ContactID: " "}); !errors.Is(err, api.ErrInvalidArguments) {
+		if _, err := world.graph.NamePhotoFaceGroup(ctx, apigraph.NamePhotoFaceGroupArguments{PhotoFaceGroupID: groupId, ContactID: " "}); !errors.Is(err, api.ErrInvalidArguments) {
 			test.Fatalf("%v", err)
 		}
-		if _, err := world.graph.NamePhotoFaceGroup(ctx, NamePhotoFaceGroupArguments{PhotoFaceGroupID: "nowhere", ContactID: ownContactId}); !errors.Is(err, api.ErrNotFound) {
+		if _, err := world.graph.NamePhotoFaceGroup(ctx, apigraph.NamePhotoFaceGroupArguments{PhotoFaceGroupID: "nowhere", ContactID: ownContactId}); !errors.Is(err, api.ErrNotFound) {
 			test.Fatalf("%v", err)
 		}
 	})
@@ -297,26 +299,26 @@ func TestNamingAFaceGroupNeedsContactsAndTheCallersOwnContact(test *testing.T) {
 	// one sets the contact's picture.
 	world.ask(ownerId, both, func(ctx context.Context) {
 		ctx = db.ContextWithAuditPrincipal(ctx, db.AuditPrincipal{ActorKind: models.AuditActorAgent, UserID: ownerId})
-		if _, err := world.graph.NamePhotoFaceGroup(ctx, NamePhotoFaceGroupArguments{PhotoFaceGroupID: groupId, ContactID: ownContactId}); !errors.Is(err, api.ErrNotFound) {
+		if _, err := world.graph.NamePhotoFaceGroup(ctx, apigraph.NamePhotoFaceGroupArguments{PhotoFaceGroupID: groupId, ContactID: ownContactId}); !errors.Is(err, api.ErrNotFound) {
 			test.Fatalf("the agent named a group with a contact in a book kept back from it: %v", err)
 		}
 	})
 	// Another person's group is not found.
 	world.ask(otherId, both, func(ctx context.Context) {
-		if _, err := world.graph.NamePhotoFaceGroup(ctx, NamePhotoFaceGroupArguments{PhotoFaceGroupID: groupId, ContactID: foreignContactId}); !errors.Is(err, api.ErrNotFound) {
+		if _, err := world.graph.NamePhotoFaceGroup(ctx, apigraph.NamePhotoFaceGroupArguments{PhotoFaceGroupID: groupId, ContactID: foreignContactId}); !errors.Is(err, api.ErrNotFound) {
 			test.Fatalf("%v", err)
 		}
-		if _, err := world.graph.ReadPhotoFaceGroup(ctx, PhotoFaceGroupArguments{PhotoFaceGroupID: groupId}); !errors.Is(err, api.ErrNotFound) {
+		if _, err := world.graph.ReadPhotoFaceGroup(ctx, apigraph.PhotoFaceGroupArguments{PhotoFaceGroupID: groupId}); !errors.Is(err, api.ErrNotFound) {
 			test.Fatalf("%v", err)
 		}
-		if _, err := world.graph.HidePhotoFaceGroup(ctx, HidePhotoFaceGroupArguments{PhotoFaceGroupID: groupId, IsHidden: true}); !errors.Is(err, api.ErrNotFound) {
+		if _, err := world.graph.HidePhotoFaceGroup(ctx, apigraph.HidePhotoFaceGroupArguments{PhotoFaceGroupID: groupId, IsHidden: true}); !errors.Is(err, api.ErrNotFound) {
 			test.Fatalf("%v", err)
 		}
 	})
 
 	// An account that may not use Contacts is told what is missing.
 	world.ask(ownerId, []models.Permission{models.PermissionPhotosUse}, func(ctx context.Context) {
-		_, err := world.graph.NamePhotoFaceGroup(ctx, NamePhotoFaceGroupArguments{PhotoFaceGroupID: groupId, ContactID: ownContactId})
+		_, err := world.graph.NamePhotoFaceGroup(ctx, apigraph.NamePhotoFaceGroupArguments{PhotoFaceGroupID: groupId, ContactID: ownContactId})
 		if !errors.Is(err, api.ErrInvalidArguments) || !strings.Contains(err.Error(), "Contacts") {
 			test.Fatalf("%v", err)
 		}
@@ -329,12 +331,12 @@ func TestNamingAFaceGroupNeedsContactsAndTheCallersOwnContact(test *testing.T) {
 		test.Fatal(err)
 	}
 	world.ask(ownerId, both, func(ctx context.Context) {
-		_, err := world.graph.NamePhotoFaceGroup(ctx, NamePhotoFaceGroupArguments{PhotoFaceGroupID: groupId, ContactID: ownContactId})
+		_, err := world.graph.NamePhotoFaceGroup(ctx, apigraph.NamePhotoFaceGroupArguments{PhotoFaceGroupID: groupId, ContactID: ownContactId})
 		if !errors.Is(err, api.ErrInvalidArguments) || !strings.Contains(err.Error(), "turn on Contacts") {
 			test.Fatalf("%v", err)
 		}
 		// Everything that does not name a person still works.
-		if _, err := world.graph.HidePhotoFaceGroup(ctx, HidePhotoFaceGroupArguments{PhotoFaceGroupID: groupId, IsHidden: true}); err != nil {
+		if _, err := world.graph.HidePhotoFaceGroup(ctx, apigraph.HidePhotoFaceGroupArguments{PhotoFaceGroupID: groupId, IsHidden: true}); err != nil {
 			test.Fatal(err)
 		}
 	})
@@ -379,12 +381,12 @@ func TestNamingAFaceGroupSucceedsWhenTheAddressBookHasNoRoomForThePicture(test *
 			'BEGIN:VCARD' || chr(10) || 'FN:Example Collector' || chr(10) || 'NOTE:' || repeat('x', %d) || chr(10) || 'END:VCARD' || chr(10))`,
 		bookId, db.BytesPerBook-cardLength-500-len("BEGIN:VCARD\nFN:Example Collector\nNOTE:\nEND:VCARD\n")))
 	world.ask(ownerId, both, func(ctx context.Context) {
-		named, err := world.graph.NamePhotoFaceGroup(ctx, NamePhotoFaceGroupArguments{PhotoFaceGroupID: groupId, ContactID: contactId})
+		named, err := world.graph.NamePhotoFaceGroup(ctx, apigraph.NamePhotoFaceGroupArguments{PhotoFaceGroupID: groupId, ContactID: contactId})
 		if err != nil || named.PhotoFaceGroup.ContactID != contactId || named.IsContactPictureSet {
 			test.Fatalf("a full address book stopped the naming: %+v %v", named, err)
 		}
 		// The transaction is still usable and holds the naming.
-		listed, err := world.graph.ListPhotoFaceGroups(ctx, ListPhotoFaceGroupsArguments{})
+		listed, err := world.graph.ListPhotoFaceGroups(ctx, apigraph.ListPhotoFaceGroupsArguments{})
 		if err != nil || len(listed) != 1 || listed[0].ContactName != "Example Uncle" {
 			test.Fatalf("%+v %v", listed, err)
 		}
@@ -400,35 +402,35 @@ func TestPhotoFaceOperationsRefuseWithoutThePermissionOrTheService(test *testing
 	userId := world.person("face-refused", models.PermissionCalendarUse)
 	calls := map[string]func(ctx context.Context) error{
 		"list": func(ctx context.Context) error {
-			_, err := world.graph.ListPhotoFaceGroups(ctx, ListPhotoFaceGroupsArguments{})
+			_, err := world.graph.ListPhotoFaceGroups(ctx, apigraph.ListPhotoFaceGroupsArguments{})
 			return err
 		},
 		"read": func(ctx context.Context) error {
-			_, err := world.graph.ReadPhotoFaceGroup(ctx, PhotoFaceGroupArguments{PhotoFaceGroupID: "x"})
+			_, err := world.graph.ReadPhotoFaceGroup(ctx, apigraph.PhotoFaceGroupArguments{PhotoFaceGroupID: "x"})
 			return err
 		},
 		"name": func(ctx context.Context) error {
-			_, err := world.graph.NamePhotoFaceGroup(ctx, NamePhotoFaceGroupArguments{PhotoFaceGroupID: "x", ContactID: "y"})
+			_, err := world.graph.NamePhotoFaceGroup(ctx, apigraph.NamePhotoFaceGroupArguments{PhotoFaceGroupID: "x", ContactID: "y"})
 			return err
 		},
 		"unname": func(ctx context.Context) error {
-			_, err := world.graph.UnnamePhotoFaceGroup(ctx, PhotoFaceGroupArguments{PhotoFaceGroupID: "x"})
+			_, err := world.graph.UnnamePhotoFaceGroup(ctx, apigraph.PhotoFaceGroupArguments{PhotoFaceGroupID: "x"})
 			return err
 		},
 		"merge": func(ctx context.Context) error {
-			_, err := world.graph.MergePhotoFaceGroups(ctx, MergePhotoFaceGroupsArguments{PhotoFaceGroupIDs: []string{"x", "y"}})
+			_, err := world.graph.MergePhotoFaceGroups(ctx, apigraph.MergePhotoFaceGroupsArguments{PhotoFaceGroupIDs: []string{"x", "y"}})
 			return err
 		},
 		"remove": func(ctx context.Context) error {
-			_, err := world.graph.RemovePhotoFaceFromGroup(ctx, PhotoFaceArguments{PhotoFaceID: "x"})
+			_, err := world.graph.RemovePhotoFaceFromGroup(ctx, apigraph.PhotoFaceArguments{PhotoFaceID: "x"})
 			return err
 		},
 		"hide": func(ctx context.Context) error {
-			_, err := world.graph.HidePhotoFaceGroup(ctx, HidePhotoFaceGroupArguments{PhotoFaceGroupID: "x", IsHidden: true})
+			_, err := world.graph.HidePhotoFaceGroup(ctx, apigraph.HidePhotoFaceGroupArguments{PhotoFaceGroupID: "x", IsHidden: true})
 			return err
 		},
 		"switch": func(ctx context.Context) error {
-			_, err := world.graph.SetPhotoFaceRecognition(ctx, SetPhotoFaceRecognitionArguments{IsEnabled: false})
+			_, err := world.graph.SetPhotoFaceRecognition(ctx, apigraph.SetPhotoFaceRecognitionArguments{IsEnabled: false})
 			return err
 		},
 	}
@@ -546,14 +548,14 @@ func TestFacePicturesAreCutAFewAtATime(test *testing.T) {
 	face, _ := world.storeFaceOf(ownerId, stored.ID, "", 0)
 	path := api.PhotoFacePicturePath(face.ID)
 
-	if err := facePictureSlots.Acquire(test.Context(), facePictureConcurrency); err != nil {
+	if err := photoapi.FacePictureSlots.Acquire(test.Context(), photoapi.FacePictureConcurrency); err != nil {
 		test.Fatal(err)
 	}
 	released := false
 	release := func() {
 		if !released {
 			released = true
-			facePictureSlots.Release(facePictureConcurrency)
+			photoapi.FacePictureSlots.Release(photoapi.FacePictureConcurrency)
 		}
 	}
 	defer release()
@@ -645,19 +647,19 @@ func TestAGroupNamedByTheCallersOwnContactIsTheCaller(test *testing.T) {
 
 	world.ask(adaId, permissions, func(ctx context.Context) {
 		// Nobody has named anything yet.
-		listed, err := world.graph.ListPhotoFaceGroups(ctx, ListPhotoFaceGroupsArguments{})
+		listed, err := world.graph.ListPhotoFaceGroups(ctx, apigraph.ListPhotoFaceGroupsArguments{})
 		if err != nil || len(listed) != 2 || listed[0].IsOwnContact || listed[1].IsOwnContact {
 			test.Fatalf("an unnamed group is nobody: %+v %v", listed, err)
 		}
-		named, err := world.graph.NamePhotoFaceGroup(ctx, NamePhotoFaceGroupArguments{PhotoFaceGroupID: ownGroup, ContactID: adaContactId})
+		named, err := world.graph.NamePhotoFaceGroup(ctx, apigraph.NamePhotoFaceGroupArguments{PhotoFaceGroupID: ownGroup, ContactID: adaContactId})
 		if err != nil || !named.PhotoFaceGroup.IsOwnContact || named.PhotoFaceGroup.ContactName != "Ada Example" {
 			test.Fatalf("%+v %v", named, err)
 		}
-		other, err := world.graph.NamePhotoFaceGroup(ctx, NamePhotoFaceGroupArguments{PhotoFaceGroupID: otherGroup, ContactID: auntContactId})
+		other, err := world.graph.NamePhotoFaceGroup(ctx, apigraph.NamePhotoFaceGroupArguments{PhotoFaceGroupID: otherGroup, ContactID: auntContactId})
 		if err != nil || other.PhotoFaceGroup.IsOwnContact {
 			test.Fatalf("another contact is not the caller: %+v %v", other, err)
 		}
-		listed, err = world.graph.ListPhotoFaceGroups(ctx, ListPhotoFaceGroupsArguments{})
+		listed, err = world.graph.ListPhotoFaceGroups(ctx, apigraph.ListPhotoFaceGroupsArguments{})
 		if err != nil || len(listed) != 2 {
 			test.Fatalf("%+v %v", listed, err)
 		}
@@ -666,47 +668,47 @@ func TestAGroupNamedByTheCallersOwnContactIsTheCaller(test *testing.T) {
 				test.Fatalf("only the group of the caller's own contact is them: %+v", group)
 			}
 		}
-		if read, err := world.graph.ReadPhotoFaceGroup(ctx, PhotoFaceGroupArguments{PhotoFaceGroupID: ownGroup}); err != nil || !read.IsOwnContact {
+		if read, err := world.graph.ReadPhotoFaceGroup(ctx, apigraph.PhotoFaceGroupArguments{PhotoFaceGroupID: ownGroup}); err != nil || !read.IsOwnContact {
 			test.Fatalf("%+v %v", read, err)
 		}
-		if read, err := world.graph.ReadPhotoFaceGroup(ctx, PhotoFaceGroupArguments{PhotoFaceGroupID: unnamedGroup}); err != nil || read.IsOwnContact {
+		if read, err := world.graph.ReadPhotoFaceGroup(ctx, apigraph.PhotoFaceGroupArguments{PhotoFaceGroupID: unnamedGroup}); err != nil || read.IsOwnContact {
 			test.Fatalf("%+v %v", read, err)
 		}
 
 		// The faces of a photo say it too.
-		view, err := world.graph.ReadPhoto(ctx, PhotoArguments{PhotoID: photoIds[0]})
+		view, err := world.graph.ReadPhoto(ctx, apigraph.PhotoArguments{PhotoID: photoIds[0]})
 		if err != nil || len(view.Faces) != 1 || !view.Faces[0].IsOwnContact {
 			test.Fatalf("%+v %v", view, err)
 		}
-		if view, err := world.graph.ReadPhoto(ctx, PhotoArguments{PhotoID: photoIds[3]}); err != nil || len(view.Faces) != 1 || view.Faces[0].IsOwnContact || view.Faces[0].ContactName != "Example Aunt" {
+		if view, err := world.graph.ReadPhoto(ctx, apigraph.PhotoArguments{PhotoID: photoIds[3]}); err != nil || len(view.Faces) != 1 || view.Faces[0].IsOwnContact || view.Faces[0].ContactName != "Example Aunt" {
 			test.Fatalf("%+v %v", view, err)
 		}
-		if view, err := world.graph.ReadPhoto(ctx, PhotoArguments{PhotoID: photoIds[6]}); err != nil || len(view.Faces) != 1 || view.Faces[0].IsOwnContact {
+		if view, err := world.graph.ReadPhoto(ctx, apigraph.PhotoArguments{PhotoID: photoIds[6]}); err != nil || len(view.Faces) != 1 || view.Faces[0].IsOwnContact {
 			test.Fatalf("%+v %v", view, err)
 		}
 
 		// Taking one face out of the group leaves a group nobody named; the
 		// answers of merge and unname are rows of the same kind.
-		alone, err := world.graph.RemovePhotoFaceFromGroup(ctx, PhotoFaceArguments{PhotoFaceID: faceIds[0]})
+		alone, err := world.graph.RemovePhotoFaceFromGroup(ctx, apigraph.PhotoFaceArguments{PhotoFaceID: faceIds[0]})
 		if err != nil || alone.IsOwnContact {
 			test.Fatalf("%+v %v", alone, err)
 		}
-		merged, err := world.graph.MergePhotoFaceGroups(ctx, MergePhotoFaceGroupsArguments{PhotoFaceGroupIDs: []string{ownGroup, alone.ID}})
+		merged, err := world.graph.MergePhotoFaceGroups(ctx, apigraph.MergePhotoFaceGroupsArguments{PhotoFaceGroupIDs: []string{ownGroup, alone.ID}})
 		if err != nil || !merged.IsOwnContact {
 			test.Fatalf("a merged group keeps the name of the first: %+v %v", merged, err)
 		}
-		unnamed, err := world.graph.UnnamePhotoFaceGroup(ctx, PhotoFaceGroupArguments{PhotoFaceGroupID: ownGroup})
+		unnamed, err := world.graph.UnnamePhotoFaceGroup(ctx, apigraph.PhotoFaceGroupArguments{PhotoFaceGroupID: ownGroup})
 		if err != nil || unnamed.IsOwnContact {
 			test.Fatalf("a group with no name is nobody: %+v %v", unnamed, err)
 		}
-		if _, err := world.graph.NamePhotoFaceGroup(ctx, NamePhotoFaceGroupArguments{PhotoFaceGroupID: ownGroup, ContactID: adaContactId}); err != nil {
+		if _, err := world.graph.NamePhotoFaceGroup(ctx, apigraph.NamePhotoFaceGroupArguments{PhotoFaceGroupID: ownGroup, ContactID: adaContactId}); err != nil {
 			test.Fatal(err)
 		}
-		album, err := world.graph.CreatePhotoAlbum(ctx, CreatePhotoAlbumArguments{AlbumTitle: "Me", PhotoIDs: []string{photoIds[1]}})
+		album, err := world.graph.CreatePhotoAlbum(ctx, apigraph.CreatePhotoAlbumArguments{AlbumTitle: "Me", PhotoIDs: []string{photoIds[1]}})
 		if err != nil {
 			test.Fatal(err)
 		}
-		share, err := world.graph.SharePhotoAlbum(ctx, SharePhotoAlbumArguments{PhotoAlbumID: album.ID, GranteeUserID: benId, ShareLevel: "view"})
+		share, err := world.graph.SharePhotoAlbum(ctx, apigraph.SharePhotoAlbumArguments{PhotoAlbumID: album.ID, GranteeUserID: benId, ShareLevel: "view"})
 		if err != nil {
 			test.Fatal(err)
 		}
@@ -718,7 +720,7 @@ func TestAGroupNamedByTheCallersOwnContactIsTheCaller(test *testing.T) {
 	// and nothing that names it, or points into the owner's contacts and
 	// groups.
 	world.ask(benId, permissions, func(ctx context.Context) {
-		view, err := world.graph.ReadPhoto(ctx, PhotoArguments{PhotoID: photoIds[1]})
+		view, err := world.graph.ReadPhoto(ctx, apigraph.PhotoArguments{PhotoID: photoIds[1]})
 		if err != nil || len(view.Faces) != 1 {
 			test.Fatalf("%+v %v", view, err)
 		}
@@ -732,13 +734,13 @@ func TestAGroupNamedByTheCallersOwnContactIsTheCaller(test *testing.T) {
 	// own contact has the same identifier is not the face, and the contact and
 	// the group stay the owner's.
 	world.ask(adaId, permissions, func(ctx context.Context) {
-		updated, err := world.graph.UpdatePhotoAlbumShare(ctx, UpdatePhotoAlbumShareArguments{PhotoAlbumShareID: sharedAlbumShareId, ShareLevel: "view", IsFaceNamesIncluded: true})
+		updated, err := world.graph.UpdatePhotoAlbumShare(ctx, apigraph.UpdatePhotoAlbumShareArguments{PhotoAlbumShareID: sharedAlbumShareId, ShareLevel: "view", IsFaceNamesIncluded: true})
 		if err != nil || !updated.IsFaceNamesIncluded || updated.IsLocationIncluded {
 			test.Fatalf("%+v %v", updated, err)
 		}
 	})
 	world.ask(benId, permissions, func(ctx context.Context) {
-		view, err := world.graph.ReadPhoto(ctx, PhotoArguments{PhotoID: photoIds[1]})
+		view, err := world.graph.ReadPhoto(ctx, apigraph.PhotoArguments{PhotoID: photoIds[1]})
 		if err != nil || len(view.Faces) != 1 || view.Faces[0].ContactName != "Ada Example" || view.Faces[0].IsOwnContact {
 			test.Fatalf("a face in somebody else's photo is not the reader: %+v %v", view, err)
 		}
@@ -746,11 +748,4 @@ func TestAGroupNamedByTheCallersOwnContactIsTheCaller(test *testing.T) {
 			test.Fatalf("a name came with the owner's contact or group: %+v", face)
 		}
 	})
-}
-
-func TestNoGroupIsTheCallerWhenTheyHaveNoOwnContact(test *testing.T) {
-	test.Parallel()
-	if isOwnContact("", "") || isOwnContact("", "contact-one") || isOwnContact("contact-one", "") || isOwnContact("contact-one", "contact-two") || !isOwnContact("contact-one", "contact-one") {
-		test.Fatal("a group is the caller only when both name the same contact")
-	}
 }

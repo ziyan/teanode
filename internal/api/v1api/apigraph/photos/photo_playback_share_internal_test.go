@@ -1,4 +1,4 @@
-package apigraph
+package photos_test
 
 import (
 	"context"
@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/apigraph"
 	"github.com/ziyan/teanode/internal/models"
 )
 
@@ -25,12 +26,12 @@ func TestAPlaybackAddressEndsWhenTheShareThatLetTheReaderInDoes(test *testing.T)
 	photo := world.storePhoto(adaId, "quay", "IMG_0004.HEIC", original, map[models.PhotoPreviewSize][]byte{models.PhotoPreviewLarge: large, models.PhotoPreviewSmall: []byte("small")})
 	var albumId, shareId string
 	world.ask(adaId, photosAllowed, func(ctx context.Context) {
-		album, err := world.graph.CreatePhotoAlbum(ctx, CreatePhotoAlbumArguments{AlbumTitle: "Trip", PhotoIDs: []string{photo.ID}})
+		album, err := world.graph.CreatePhotoAlbum(ctx, apigraph.CreatePhotoAlbumArguments{AlbumTitle: "Trip", PhotoIDs: []string{photo.ID}})
 		if err != nil {
 			test.Fatal(err)
 		}
 		albumId = album.ID
-		share, err := world.graph.SharePhotoAlbum(ctx, SharePhotoAlbumArguments{PhotoAlbumID: albumId, GranteeUserID: benId, ShareLevel: "view", IsLocationIncluded: true})
+		share, err := world.graph.SharePhotoAlbum(ctx, apigraph.SharePhotoAlbumArguments{PhotoAlbumID: albumId, GranteeUserID: benId, ShareLevel: "view", IsLocationIncluded: true})
 		if err != nil {
 			test.Fatal(err)
 		}
@@ -40,10 +41,10 @@ func TestAPlaybackAddressEndsWhenTheShareThatLetTheReaderInDoes(test *testing.T)
 	world.ask(benId, photosAllowed, func(ctx context.Context) {
 		size, role := models.PhotoPreviewLarge, models.PhotoFileRoleOriginal
 		var err error
-		if previewAddress, err = world.graph.PhotoPlaybackAddress(ctx, PhotoPlaybackAddressArguments{PhotoID: photo.ID, PhotoPreviewSize: &size}); err != nil {
+		if previewAddress, err = world.graph.PhotoPlaybackAddress(ctx, apigraph.PhotoPlaybackAddressArguments{PhotoID: photo.ID, PhotoPreviewSize: &size}); err != nil {
 			test.Fatal(err)
 		}
-		if fileAddress, err = world.graph.PhotoPlaybackAddress(ctx, PhotoPlaybackAddressArguments{PhotoID: photo.ID, PhotoFileRole: &role}); err != nil {
+		if fileAddress, err = world.graph.PhotoPlaybackAddress(ctx, apigraph.PhotoPlaybackAddressArguments{PhotoID: photo.ID, PhotoFileRole: &role}); err != nil {
 			test.Fatal(err)
 		}
 	})
@@ -68,7 +69,7 @@ func TestAPlaybackAddressEndsWhenTheShareThatLetTheReaderInDoes(test *testing.T)
 
 	// Places off: the file address ends, the preview address does not.
 	world.ask(adaId, photosAllowed, func(ctx context.Context) {
-		if _, err := world.graph.UpdatePhotoAlbumShare(ctx, UpdatePhotoAlbumShareArguments{PhotoAlbumShareID: shareId, ShareLevel: "view"}); err != nil {
+		if _, err := world.graph.UpdatePhotoAlbumShare(ctx, apigraph.UpdatePhotoAlbumShareArguments{PhotoAlbumShareID: shareId, ShareLevel: "view"}); err != nil {
 			test.Fatal(err)
 		}
 	})
@@ -81,7 +82,7 @@ func TestAPlaybackAddressEndsWhenTheShareThatLetTheReaderInDoes(test *testing.T)
 
 	// The share ends: so does the preview address, with hours left on it.
 	world.ask(adaId, photosAllowed, func(ctx context.Context) {
-		if removed, err := world.graph.RemovePhotoAlbumShare(ctx, PhotoAlbumShareArguments{PhotoAlbumShareID: shareId}); err != nil || !removed {
+		if removed, err := world.graph.RemovePhotoAlbumShare(ctx, apigraph.PhotoAlbumShareArguments{PhotoAlbumShareID: shareId}); err != nil || !removed {
 			test.Fatalf("%v %v", removed, err)
 		}
 	})

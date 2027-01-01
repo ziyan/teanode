@@ -1,12 +1,10 @@
-package apigraph
+package photos_test
 
 import (
-	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
-	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -16,6 +14,8 @@ import (
 	"time"
 
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/apigraph"
+	photoapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/photos"
 	"github.com/ziyan/teanode/internal/api/v1api/contracts"
 	"github.com/ziyan/teanode/internal/api/v1api/graphtest"
 	"github.com/ziyan/teanode/internal/config"
@@ -26,6 +26,7 @@ import (
 	"github.com/ziyan/teanode/internal/place"
 	"github.com/ziyan/teanode/internal/storage"
 	"github.com/ziyan/teanode/internal/util/security"
+	"github.com/ziyan/teanode/internal/web"
 )
 
 // photoWorld is a graph over a real database and a temporary blob store, with
@@ -35,7 +36,13 @@ type photoWorld struct {
 	media    *graphtest.Media
 	test     *testing.T
 	database db.Database
-	graph    *graph
+	graph    interface {
+		apigraph.Query
+		apigraph.Mutation
+		web.Component
+	}
+	resolver *photoapi.PhotoResolver
+	settings *api.Settings
 	files    storage.Storage
 	server   *httptest.Server
 	config   config.Store
@@ -43,12 +50,31 @@ type photoWorld struct {
 
 func newPhotoWorld(test *testing.T) *photoWorld {
 	test.Helper()
+	return newPhotoWorldWith(test, nil)
+}
+
+func newPhotoWorldWith(test *testing.T, watch func(*photoWorld) (db.Database, storage.Storage)) *photoWorld {
+	test.Helper()
 	media := graphtest.NewMedia(test)
 	self := &photoWorld{test: test, database: media.Database, files: media.Files, config: media.Config, media: media}
-	self.graph = &graph{database: self.database, storage: self.files, config: self.config}
-	self.graph.initializeLocation()
-	self.graph.initializeRecordings()
-	self.graph.placeProviderFor = graphtest.TestPlaceProviderFor
+	database, files := self.database, self.files
+	if watch != nil {
+		database, files = watch(self)
+	}
+	self.settings = &api.Settings{}
+	component, err := apigraph.New(database, self.config, files, nil, nil, nil, nil, nil, nil, self.settings)
+	if err != nil {
+		test.Fatal(err)
+	}
+	self.graph = component.(interface {
+		apigraph.Query
+		apigraph.Mutation
+		web.Component
+	})
+	self.resolver = component.(interface {
+		TestPhotoResolver() *photoapi.PhotoResolver
+	}).TestPhotoResolver()
+	self.resolver.NewPlaceProvider = func() (place.Provider, error) { return graphtest.TestPlaceProviderFor(self.config.Current()) }
 	media.Serve(self.graph)
 	self.server = media.Server
 	return self
@@ -77,19 +103,7 @@ func (self *photoWorld) devicePassword(userId string, hasPhotosAccess bool) stri
 }
 
 func (self *photoWorld) do(method, path string, configure func(*http.Request), body []byte) *http.Response {
-	self.test.Helper()
-	request, err := http.NewRequestWithContext(self.test.Context(), method, self.server.URL+path, bytes.NewReader(body))
-	if err != nil {
-		self.test.Fatal(err)
-	}
-	if configure != nil {
-		configure(request)
-	}
-	response, err := http.DefaultClient.Do(request)
-	if err != nil {
-		self.test.Fatal(err)
-	}
-	return response
+	return self.media.Do(method, path, configure, body)
 }
 
 func (self *photoWorld) status(method, path string, configure func(*http.Request), body []byte) int {
@@ -100,7 +114,7 @@ func (self *photoWorld) status(method, path string, configure func(*http.Request
 }
 
 func asSession(username string) func(*http.Request) {
-	return func(request *http.Request) { request.Header.Set(graphtest.TestUserHeader, username) }
+	return graphtest.AsSession(username)
 }
 
 func withBasic(username, password string) func(*http.Request) {
@@ -197,73 +211,24 @@ func TestADevicePasswordIsNotAcceptedInTheClear(test *testing.T) {
 	request.SetBasicAuth("clear-uploader", password)
 	request.RemoteAddr = "203.0.113.7:51000"
 	recorder := httptest.NewRecorder()
-	world.graph.photoUploadCollectionView(recorder, request)
+	photoapi.PhotoUploadCollectionView(world.resolver)(recorder, request)
 	if recorder.Code != http.StatusForbidden {
 		test.Fatalf("a password over plain HTTP from another machine got %d", recorder.Code)
 	}
 	request.Header.Set("X-Forwarded-Proto", "https")
 	recorder = httptest.NewRecorder()
-	world.graph.photoUploadCollectionView(recorder, request)
+	photoapi.PhotoUploadCollectionView(world.resolver)(recorder, request)
 	if recorder.Code != http.StatusOK {
 		test.Fatalf("a password behind a proxy that ended TLS got %d", recorder.Code)
 	}
 }
 
-// storePhoto puts a photo with an original file and the previews named into
-// the database and the blob store.
 func (self *photoWorld) storePhoto(userId, clientPhotoId, filename string, original []byte, previews map[models.PhotoPreviewSize][]byte) *models.Photo {
-	self.test.Helper()
-	files := self.files.(storage.StreamFiles)
-	digest := sha256.Sum256(original)
-	digestText := hex.EncodeToString(digest[:])
-	if err := files.PutFileStream(self.test.Context(), models.PhotoBlobFileID(digestText), bytes.NewReader(original), int64(len(original))); err != nil {
-		self.test.Fatal(err)
-	}
-	var stored *models.Photo
-	dbtest.RunTransactionOn(self.test, self.database, func(transaction db.Transaction) {
-		var err error
-		stored, _, err = transaction.CreatePhoto(&models.Photo{UserID: userId, ClientPhotoID: clientPhotoId, PhotoKind: models.PhotoKindPicture, PhotoSource: models.PhotoSourceDashboard})
-		if err != nil {
-			self.test.Fatal(err)
-		}
-		if _, err := transaction.InsertPhotoBlobIfAbsent(&models.PhotoBlob{BlobSHA256: digestText, BlobSizeBytes: int64(len(original))}); err != nil {
-			self.test.Fatal(err)
-		}
-		if _, err := transaction.SetPhotoFile(userId, stored.ID, &models.PhotoFile{PhotoFileRole: models.PhotoFileRoleOriginal, BlobSHA256: digestText, ContentType: "image/jpeg", FileSizeBytes: int64(len(original)), OriginalFilename: filename}, 0); err != nil {
-			self.test.Fatal(err)
-		}
-		for size, content := range previews {
-			contentType := "image/jpeg"
-			if size == models.PhotoPreviewVideo {
-				contentType = "video/mp4"
-			}
-			if err := files.PutFileStream(self.test.Context(), models.PhotoPreviewFileID(stored.ID, size), bytes.NewReader(content), int64(len(content))); err != nil {
-				self.test.Fatal(err)
-			}
-			if _, err := transaction.UpsertPhotoPreview(userId, &models.PhotoPreview{PhotoID: stored.ID, PhotoPreviewSize: size, ContentType: contentType, PreviewSizeBytes: int64(len(content))}); err != nil {
-				self.test.Fatal(err)
-			}
-		}
-		// Recording the file moved the photo's update time on, into a later
-		// second when the clock ticked over meanwhile. A preview's address
-		// carries that time, so the photo handed back is read again, after
-		// the writes, and says the time the database holds.
-		stored, err = transaction.GetPhoto(userId, stored.ID)
-		if err != nil {
-			self.test.Fatal(err)
-		}
-	})
-	return stored
+	return self.media.StorePhoto(userId, clientPhotoId, filename, original, previews)
 }
 
 func readBody(test *testing.T, response *http.Response) string {
-	test.Helper()
-	defer func() { _ = response.Body.Close() }()
-	content, err := io.ReadAll(response.Body)
-	if err != nil {
-		test.Fatal(err)
-	}
-	return string(content)
+	return graphtest.ReadBody(test, response)
 }
 
 func TestPhotoMediaIsServedToItsOwnerOnly(test *testing.T) {
@@ -361,17 +326,7 @@ func TestPhotoMediaIsServedToItsOwnerOnly(test *testing.T) {
 // ask runs an operation as a person, in a transaction of its own.
 func (self *photoWorld) ask(userId string, permissions []models.Permission, run func(ctx context.Context)) {
 	self.test.Helper()
-	dbtest.RunTransactionOn(self.test, self.database, func(transaction db.Transaction) {
-		user, err := transaction.GetUser(userId)
-		if err != nil {
-			self.test.Fatal(err)
-		}
-		grants := make([]models.Grant, 0, len(permissions))
-		for _, permission := range permissions {
-			grants = append(grants, models.Grant{Permission: permission})
-		}
-		run(api.ContextWithTransaction(api.ContextWithPrincipal(self.test.Context(), &api.Principal{User: user, Permissions: models.NewEffectivePermissions(grants)}), transaction))
-	})
+	self.media.Ask(userId, permissions, run)
 }
 
 func TestPhotoOperationsListReadTrashRestoreAndDelete(test *testing.T) {
@@ -385,7 +340,7 @@ func TestPhotoOperationsListReadTrashRestoreAndDelete(test *testing.T) {
 	allowed := []models.Permission{models.PermissionPhotosUse}
 
 	world.ask(ownerId, allowed, func(ctx context.Context) {
-		listed, err := world.graph.ListPhotos(ctx, ListPhotosArguments{})
+		listed, err := world.graph.ListPhotos(ctx, apigraph.ListPhotosArguments{})
 		if err != nil || len(listed) != 2 {
 			test.Fatalf("listed %v %v", listed, err)
 		}
@@ -395,40 +350,40 @@ func TestPhotoOperationsListReadTrashRestoreAndDelete(test *testing.T) {
 			test.Fatalf("preview addresses: %q %q %q", byId[first.ID].SmallPreviewURL, byId[first.ID].LargePreviewURL, byId[second.ID].SmallPreviewURL)
 		}
 		// A page reached by number, and the size of the whole listing.
-		if page, err := world.graph.ListPhotos(ctx, ListPhotosArguments{Offset: 1, PageSize: 1}); err != nil || len(page) != 1 {
+		if page, err := world.graph.ListPhotos(ctx, apigraph.ListPhotosArguments{Offset: 1, PageSize: 1}); err != nil || len(page) != 1 {
 			test.Fatalf("page two of one: %v %v", page, err)
 		}
-		if _, err := world.graph.ListPhotos(ctx, ListPhotosArguments{Offset: 1, BeforePhotoID: first.ID}); err == nil {
+		if _, err := world.graph.ListPhotos(ctx, apigraph.ListPhotosArguments{Offset: 1, BeforePhotoID: first.ID}); err == nil {
 			test.Fatal("an offset with a cursor was accepted")
 		}
-		if _, err := world.graph.ListPhotos(ctx, ListPhotosArguments{Offset: 100001}); err == nil {
+		if _, err := world.graph.ListPhotos(ctx, apigraph.ListPhotosArguments{Offset: 100001}); err == nil {
 			test.Fatal("an offset past the limit was accepted")
 		}
-		if count, err := world.graph.CountPhotos(ctx, ListPhotosArguments{Offset: 1, PageSize: 1, BeforePhotoID: first.ID}); err != nil || count != 2 {
+		if count, err := world.graph.CountPhotos(ctx, apigraph.ListPhotosArguments{Offset: 1, PageSize: 1, BeforePhotoID: first.ID}); err != nil || count != 2 {
 			test.Fatalf("counted %d: %v", count, err)
 		}
-		if count, err := world.graph.CountPhotos(ctx, ListPhotosArguments{IsFavorite: new(true)}); err != nil || count != 0 {
+		if count, err := world.graph.CountPhotos(ctx, apigraph.ListPhotosArguments{IsFavorite: new(true)}); err != nil || count != 0 {
 			test.Fatalf("counted %d: %v", count, err)
 		}
-		view, err := world.graph.ReadPhoto(ctx, PhotoArguments{PhotoID: first.ID})
+		view, err := world.graph.ReadPhoto(ctx, apigraph.PhotoArguments{PhotoID: first.ID})
 		if err != nil || len(view.PhotoFiles) != 1 || view.PhotoFiles[0].FileURL != api.PhotoFilePath(first.ID, "original") || len(view.PhotoPreviews) != 1 || view.PhotoPreviews[0].PreviewURL != wantAddress {
 			test.Fatalf("read %+v %v", view, err)
 		}
-		if _, err := world.graph.ReadPhoto(ctx, PhotoArguments{PhotoID: "no-such-photo"}); err == nil {
+		if _, err := world.graph.ReadPhoto(ctx, apigraph.PhotoArguments{PhotoID: "no-such-photo"}); err == nil {
 			test.Fatal("a photo that is not there was read")
 		}
-		found, err := world.graph.FindPhotos(ctx, FindPhotosArguments{ClientPhotoIDs: []string{"second", "foreign", "absent"}})
+		found, err := world.graph.FindPhotos(ctx, apigraph.FindPhotosArguments{ClientPhotoIDs: []string{"second", "foreign", "absent"}})
 		if err != nil || len(found) != 1 || found[0].ID != second.ID {
 			test.Fatalf("found %v %v", found, err)
 		}
-		updated, err := world.graph.UpdatePhoto(ctx, UpdatePhotoArguments{PhotoID: first.ID, IsFavorite: new(true)})
+		updated, err := world.graph.UpdatePhoto(ctx, apigraph.UpdatePhotoArguments{PhotoID: first.ID, IsFavorite: new(true)})
 		if err != nil || !updated.IsFavorite {
 			test.Fatalf("updated %v %v", updated, err)
 		}
-		if _, err := world.graph.UpdatePhoto(ctx, UpdatePhotoArguments{PhotoID: first.ID}); err == nil {
+		if _, err := world.graph.UpdatePhoto(ctx, apigraph.UpdatePhotoArguments{PhotoID: first.ID}); err == nil {
 			test.Fatal("an update that changes nothing was accepted")
 		}
-		if _, err := world.graph.UpdatePhoto(ctx, UpdatePhotoArguments{PhotoID: "foreign", IsFavorite: new(true)}); err == nil {
+		if _, err := world.graph.UpdatePhoto(ctx, apigraph.UpdatePhotoArguments{PhotoID: "foreign", IsFavorite: new(true)}); err == nil {
 			test.Fatal("somebody else's photo was updated")
 		}
 		library, err := world.graph.ReadPhotoLibrary(ctx)
@@ -438,23 +393,23 @@ func TestPhotoOperationsListReadTrashRestoreAndDelete(test *testing.T) {
 			test.Fatalf("library %+v %v", library, err)
 		}
 
-		if deleted, err := world.graph.DeletePhotos(ctx, PhotoIDsArguments{PhotoIDs: []string{second.ID}}); err != nil || deleted != 0 {
+		if deleted, err := world.graph.DeletePhotos(ctx, apigraph.PhotoIDsArguments{PhotoIDs: []string{second.ID}}); err != nil || deleted != 0 {
 			test.Fatalf("a photo outside the trash was deleted: %d %v", deleted, err)
 		}
-		if trashed, err := world.graph.TrashPhotos(ctx, PhotoIDsArguments{PhotoIDs: []string{second.ID}}); err != nil || trashed != 1 {
+		if trashed, err := world.graph.TrashPhotos(ctx, apigraph.PhotoIDsArguments{PhotoIDs: []string{second.ID}}); err != nil || trashed != 1 {
 			test.Fatalf("trashed %d %v", trashed, err)
 		}
-		inTrash, err := world.graph.ListPhotos(ctx, ListPhotosArguments{IsTrashed: new(true)})
+		inTrash, err := world.graph.ListPhotos(ctx, apigraph.ListPhotosArguments{IsTrashed: new(true)})
 		if err != nil || len(inTrash) != 1 || inTrash[0].ID != second.ID {
 			test.Fatalf("trash %v %v", inTrash, err)
 		}
-		if restored, err := world.graph.RestorePhotos(ctx, PhotoIDsArguments{PhotoIDs: []string{second.ID}}); err != nil || restored != 1 {
+		if restored, err := world.graph.RestorePhotos(ctx, apigraph.PhotoIDsArguments{PhotoIDs: []string{second.ID}}); err != nil || restored != 1 {
 			test.Fatalf("restored %d %v", restored, err)
 		}
-		if _, err := world.graph.TrashPhotos(ctx, PhotoIDsArguments{PhotoIDs: []string{first.ID, second.ID}}); err != nil {
+		if _, err := world.graph.TrashPhotos(ctx, apigraph.PhotoIDsArguments{PhotoIDs: []string{first.ID, second.ID}}); err != nil {
 			test.Fatal(err)
 		}
-		if deleted, err := world.graph.DeletePhotos(ctx, PhotoIDsArguments{PhotoIDs: []string{first.ID}}); err != nil || deleted != 1 {
+		if deleted, err := world.graph.DeletePhotos(ctx, apigraph.PhotoIDsArguments{PhotoIDs: []string{first.ID}}); err != nil || deleted != 1 {
 			test.Fatalf("deleted %d %v", deleted, err)
 		}
 		if emptied, err := world.graph.EmptyPhotoTrash(ctx); err != nil || emptied != 1 {
@@ -462,7 +417,7 @@ func TestPhotoOperationsListReadTrashRestoreAndDelete(test *testing.T) {
 		}
 	})
 	world.ask(otherId, allowed, func(ctx context.Context) {
-		listed, err := world.graph.ListPhotos(ctx, ListPhotosArguments{})
+		listed, err := world.graph.ListPhotos(ctx, apigraph.ListPhotosArguments{})
 		if err != nil || len(listed) != 1 || listed[0].ClientPhotoID != "foreign" {
 			test.Fatalf("the other account's library is %v %v", listed, err)
 		}
@@ -486,15 +441,15 @@ func TestPhotoLocationIsSearchedSetAndRemoved(test *testing.T) {
 
 	world.ask(ownerId, allowed, func(ctx context.Context) {
 		// Two numbers answer the one position, named after the nearest city.
-		places, err := world.graph.SearchPhotoPlaces(ctx, SearchPhotoPlacesArguments{Query: " 35.0116, 135.7681 "})
+		places, err := world.graph.SearchPhotoPlaces(ctx, apigraph.SearchPhotoPlacesArguments{Query: " 35.0116, 135.7681 "})
 		if err != nil || len(places) != 1 || places[0].PlaceName != wantName || places[0].Latitude != latitude || places[0].Longitude != longitude || places[0].DistanceKilometers != nil {
 			test.Fatalf("a position was answered with %+v %v", places, err)
 		}
-		places, err = world.graph.SearchPhotoPlaces(ctx, SearchPhotoPlacesArguments{Query: wantName, NearLatitude: &latitude, NearLongitude: &longitude, LimitCount: new(3)})
+		places, err = world.graph.SearchPhotoPlaces(ctx, apigraph.SearchPhotoPlacesArguments{Query: wantName, NearLatitude: &latitude, NearLongitude: &longitude, LimitCount: new(3)})
 		if err != nil || len(places) == 0 || len(places) > 3 || places[0].PlaceName != wantName || places[0].DistanceKilometers == nil || *places[0].DistanceKilometers > 30 {
 			test.Fatalf("a city's own name found %+v %v", places, err)
 		}
-		for name, arguments := range map[string]SearchPhotoPlacesArguments{
+		for name, arguments := range map[string]apigraph.SearchPhotoPlacesArguments{
 			"no words":          {Query: "   "},
 			"too many words":    {Query: strings.Repeat("a", 101)},
 			"no limit":          {Query: "a", LimitCount: new(0)},
@@ -507,15 +462,15 @@ func TestPhotoLocationIsSearchedSetAndRemoved(test *testing.T) {
 			}
 		}
 
-		changed, err := world.graph.SetPhotoLocation(ctx, SetPhotoLocationArguments{PhotoIDs: []string{first.ID, foreign.ID}, Latitude: latitude, Longitude: longitude})
+		changed, err := world.graph.SetPhotoLocation(ctx, apigraph.SetPhotoLocationArguments{PhotoIDs: []string{first.ID, foreign.ID}, Latitude: latitude, Longitude: longitude})
 		if err != nil || changed != 1 {
 			test.Fatalf("set location changed %d: %v", changed, err)
 		}
-		found, err := world.graph.ReadPhoto(ctx, PhotoArguments{PhotoID: first.ID})
+		found, err := world.graph.ReadPhoto(ctx, apigraph.PhotoArguments{PhotoID: first.ID})
 		if err != nil || found.Photo.Latitude == nil || *found.Photo.Latitude != latitude || *found.Photo.Longitude != longitude || found.Photo.PlaceName != wantName {
 			test.Fatalf("the photo is %+v %v", found, err)
 		}
-		for name, arguments := range map[string]SetPhotoLocationArguments{
+		for name, arguments := range map[string]apigraph.SetPhotoLocationArguments{
 			"latitude off earth":  {PhotoIDs: []string{first.ID}, Latitude: -90.5, Longitude: 0},
 			"longitude off earth": {PhotoIDs: []string{first.ID}, Latitude: 0, Longitude: 180.5},
 			"too many photos":     {PhotoIDs: make([]string, 501), Latitude: 0, Longitude: 0},
@@ -525,17 +480,17 @@ func TestPhotoLocationIsSearchedSetAndRemoved(test *testing.T) {
 			}
 		}
 
-		changed, err = world.graph.RemovePhotoLocation(ctx, PhotoIDsArguments{PhotoIDs: []string{first.ID, second.ID, foreign.ID}})
+		changed, err = world.graph.RemovePhotoLocation(ctx, apigraph.PhotoIDsArguments{PhotoIDs: []string{first.ID, second.ID, foreign.ID}})
 		if err != nil || changed != 2 {
 			test.Fatalf("remove location changed %d: %v", changed, err)
 		}
-		found, err = world.graph.ReadPhoto(ctx, PhotoArguments{PhotoID: first.ID})
+		found, err = world.graph.ReadPhoto(ctx, apigraph.PhotoArguments{PhotoID: first.ID})
 		if err != nil || found.Photo.Latitude != nil || found.Photo.Longitude != nil || found.Photo.PlaceName != "" {
 			test.Fatalf("the photo is %+v %v", found, err)
 		}
 	})
 	world.ask(otherId, allowed, func(ctx context.Context) {
-		found, err := world.graph.ReadPhoto(ctx, PhotoArguments{PhotoID: foreign.ID})
+		found, err := world.graph.ReadPhoto(ctx, apigraph.PhotoArguments{PhotoID: foreign.ID})
 		if err != nil || found.Photo.Latitude != nil || found.Photo.PlaceName != "" {
 			test.Fatalf("a photo of somebody else's was changed: %+v %v", found, err)
 		}
@@ -543,13 +498,13 @@ func TestPhotoLocationIsSearchedSetAndRemoved(test *testing.T) {
 
 	userId := world.person("location-refused", models.PermissionCalendarUse)
 	world.ask(userId, []models.Permission{models.PermissionCalendarUse}, func(ctx context.Context) {
-		if _, err := world.graph.SearchPhotoPlaces(ctx, SearchPhotoPlacesArguments{Query: "a"}); err == nil {
+		if _, err := world.graph.SearchPhotoPlaces(ctx, apigraph.SearchPhotoPlacesArguments{Query: "a"}); err == nil {
 			test.Fatal("places were searched without photos:use")
 		}
-		if _, err := world.graph.SetPhotoLocation(ctx, SetPhotoLocationArguments{PhotoIDs: []string{first.ID}}); err == nil {
+		if _, err := world.graph.SetPhotoLocation(ctx, apigraph.SetPhotoLocationArguments{PhotoIDs: []string{first.ID}}); err == nil {
 			test.Fatal("a location was set without photos:use")
 		}
-		if _, err := world.graph.RemovePhotoLocation(ctx, PhotoIDsArguments{PhotoIDs: []string{first.ID}}); err == nil {
+		if _, err := world.graph.RemovePhotoLocation(ctx, apigraph.PhotoIDsArguments{PhotoIDs: []string{first.ID}}); err == nil {
 			test.Fatal("a location was removed without photos:use")
 		}
 	})
@@ -560,7 +515,7 @@ func TestPhotoOperationsRefuseWithoutThePermissionOrTheService(test *testing.T) 
 	world := newPhotoWorld(test)
 	userId := world.person("refused", models.PermissionCalendarUse)
 	world.ask(userId, []models.Permission{models.PermissionCalendarUse}, func(ctx context.Context) {
-		if _, err := world.graph.ListPhotos(ctx, ListPhotosArguments{}); err == nil {
+		if _, err := world.graph.ListPhotos(ctx, apigraph.ListPhotosArguments{}); err == nil {
 			test.Fatal("photos were listed without photos:use")
 		}
 		if _, err := world.graph.EmptyPhotoTrash(ctx); err == nil {
@@ -574,7 +529,7 @@ func TestPhotoOperationsRefuseWithoutThePermissionOrTheService(test *testing.T) 
 		test.Fatal(err)
 	}
 	world.ask(userId, []models.Permission{models.PermissionPhotosUse}, func(ctx context.Context) {
-		_, err := world.graph.ListPhotos(ctx, ListPhotosArguments{})
+		_, err := world.graph.ListPhotos(ctx, apigraph.ListPhotosArguments{})
 		var unavailable *models.ServiceUnavailableError
 		if !errorsAs(err, &unavailable) {
 			test.Fatalf("photos switched off: %v", err)
@@ -604,18 +559,18 @@ func TestAConversationAttachmentIsSavedAsAPhotoOnlyByItsOwner(test *testing.T) {
 	})
 	allowed := []models.Permission{models.PermissionPhotosUse}
 	world.ask(otherId, allowed, func(ctx context.Context) {
-		if _, err := world.graph.SavePhotoFromAttachment(ctx, SavePhotoFromAttachmentArguments{AgentAttachmentID: attachment.ID}); err == nil {
+		if _, err := world.graph.SavePhotoFromAttachment(ctx, apigraph.SavePhotoFromAttachmentArguments{AgentAttachmentID: attachment.ID}); err == nil {
 			test.Fatal("somebody else's attachment was saved")
 		}
 	})
 	var savedId string
 	world.ask(ownerId, allowed, func(ctx context.Context) {
-		saved, err := world.graph.SavePhotoFromAttachment(ctx, SavePhotoFromAttachmentArguments{AgentAttachmentID: attachment.ID})
+		saved, err := world.graph.SavePhotoFromAttachment(ctx, apigraph.SavePhotoFromAttachmentArguments{AgentAttachmentID: attachment.ID})
 		if err != nil || saved.PhotoSource != models.PhotoSourceConversation || saved.UserID != ownerId {
 			test.Fatalf("saved %+v %v", saved, err)
 		}
 		savedId = saved.ID
-		again, err := world.graph.SavePhotoFromAttachment(ctx, SavePhotoFromAttachmentArguments{AgentAttachmentID: attachment.ID})
+		again, err := world.graph.SavePhotoFromAttachment(ctx, apigraph.SavePhotoFromAttachmentArguments{AgentAttachmentID: attachment.ID})
 		if err != nil || again.ID != savedId {
 			test.Fatalf("saved twice %+v %v", again, err)
 		}
@@ -656,7 +611,7 @@ func TestFindPhotosSaysWhichFilesTheServerHolds(test *testing.T) {
 		}
 	})
 	world.ask(ownerId, []models.Permission{models.PermissionPhotosUse}, func(ctx context.Context) {
-		found, err := world.graph.FindPhotos(ctx, FindPhotosArguments{ClientPhotoIDs: []string{"live", "plain"}})
+		found, err := world.graph.FindPhotos(ctx, apigraph.FindPhotosArguments{ClientPhotoIDs: []string{"live", "plain"}})
 		if err != nil || len(found) != 2 {
 			test.Fatalf("found %v %v", found, err)
 		}
@@ -685,7 +640,7 @@ func TestFindPhotosSaysWhichFilesTheServerHolds(test *testing.T) {
 		}
 	})
 	world.ask(ownerId, []models.Permission{models.PermissionPhotosUse}, func(ctx context.Context) {
-		found, err := world.graph.FindPhotos(ctx, FindPhotosArguments{ClientPhotoIDs: []string{"live", "plain"}})
+		found, err := world.graph.FindPhotos(ctx, apigraph.FindPhotosArguments{ClientPhotoIDs: []string{"live", "plain"}})
 		if err != nil || len(found) != 2 {
 			test.Fatalf("found %v %v", found, err)
 		}
@@ -712,24 +667,24 @@ func TestASignedPlaybackAddressServesRangesWithoutASession(test *testing.T) {
 	world.ask(ownerId, allowed, func(ctx context.Context) {
 		var err error
 		size, role := models.PhotoPreviewVideo, models.PhotoFileRoleOriginal
-		if previewAddress, err = world.graph.PhotoPlaybackAddress(ctx, PhotoPlaybackAddressArguments{PhotoID: stored.ID, PhotoPreviewSize: &size}); err != nil {
+		if previewAddress, err = world.graph.PhotoPlaybackAddress(ctx, apigraph.PhotoPlaybackAddressArguments{PhotoID: stored.ID, PhotoPreviewSize: &size}); err != nil {
 			test.Fatal(err)
 		}
-		if fileAddress, err = world.graph.PhotoPlaybackAddress(ctx, PhotoPlaybackAddressArguments{PhotoID: stored.ID, PhotoFileRole: &role}); err != nil {
+		if fileAddress, err = world.graph.PhotoPlaybackAddress(ctx, apigraph.PhotoPlaybackAddressArguments{PhotoID: stored.ID, PhotoFileRole: &role}); err != nil {
 			test.Fatal(err)
 		}
 		// Exactly one of the two, a photo that is the caller's, and a thing that exists.
-		if _, err := world.graph.PhotoPlaybackAddress(ctx, PhotoPlaybackAddressArguments{PhotoID: stored.ID}); err == nil {
+		if _, err := world.graph.PhotoPlaybackAddress(ctx, apigraph.PhotoPlaybackAddressArguments{PhotoID: stored.ID}); err == nil {
 			test.Fatal("an address for neither a preview nor a file was made")
 		}
-		if _, err := world.graph.PhotoPlaybackAddress(ctx, PhotoPlaybackAddressArguments{PhotoID: stored.ID, PhotoPreviewSize: &size, PhotoFileRole: &role}); err == nil {
+		if _, err := world.graph.PhotoPlaybackAddress(ctx, apigraph.PhotoPlaybackAddressArguments{PhotoID: stored.ID, PhotoPreviewSize: &size, PhotoFileRole: &role}); err == nil {
 			test.Fatal("an address for both a preview and a file was made")
 		}
-		if _, err := world.graph.PhotoPlaybackAddress(ctx, PhotoPlaybackAddressArguments{PhotoID: foreign.ID, PhotoFileRole: &role}); err == nil {
+		if _, err := world.graph.PhotoPlaybackAddress(ctx, apigraph.PhotoPlaybackAddressArguments{PhotoID: foreign.ID, PhotoFileRole: &role}); err == nil {
 			test.Fatal("an address for somebody else's photo was made")
 		}
 		large := models.PhotoPreviewLarge
-		if _, err := world.graph.PhotoPlaybackAddress(ctx, PhotoPlaybackAddressArguments{PhotoID: stored.ID, PhotoPreviewSize: &large}); err == nil {
+		if _, err := world.graph.PhotoPlaybackAddress(ctx, apigraph.PhotoPlaybackAddressArguments{PhotoID: stored.ID, PhotoPreviewSize: &large}); err == nil {
 			test.Fatal("an address for a preview that was not made was made")
 		}
 	})
@@ -795,10 +750,10 @@ func TestASignedPlaybackAddressServesRangesWithoutASession(test *testing.T) {
 	}
 	// A photo that is deleted ends it, though its address has not expired.
 	world.ask(ownerId, allowed, func(ctx context.Context) {
-		if _, err := world.graph.TrashPhotos(ctx, PhotoIDsArguments{PhotoIDs: []string{stored.ID}}); err != nil {
+		if _, err := world.graph.TrashPhotos(ctx, apigraph.PhotoIDsArguments{PhotoIDs: []string{stored.ID}}); err != nil {
 			test.Fatal(err)
 		}
-		if _, err := world.graph.DeletePhotos(ctx, PhotoIDsArguments{PhotoIDs: []string{stored.ID}}); err != nil {
+		if _, err := world.graph.DeletePhotos(ctx, apigraph.PhotoIDsArguments{PhotoIDs: []string{stored.ID}}); err != nil {
 			test.Fatal(err)
 		}
 	})

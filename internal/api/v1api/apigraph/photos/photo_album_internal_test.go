@@ -1,4 +1,4 @@
-package apigraph
+package photos_test
 
 import (
 	"context"
@@ -11,6 +11,7 @@ import (
 	"github.com/graphql-go/graphql"
 	gqlparser "github.com/graphql-go/graphql/language/parser"
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/apigraph"
 	"github.com/ziyan/teanode/internal/client"
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
@@ -28,84 +29,84 @@ func TestPhotoAlbumOperationsMakeFillRenameAndDeleteAnAlbum(test *testing.T) {
 	allowed := []models.Permission{models.PermissionPhotosUse}
 
 	world.ask(ownerId, allowed, func(ctx context.Context) {
-		if albums, err := world.graph.ListPhotoAlbums(ctx, ListPhotoAlbumsArguments{}); err != nil || albums == nil || len(albums) != 0 {
+		if albums, err := world.graph.ListPhotoAlbums(ctx, apigraph.ListPhotoAlbumsArguments{}); err != nil || albums == nil || len(albums) != 0 {
 			test.Fatalf("no albums should be an empty list: %v %v", albums, err)
 		}
-		album, err := world.graph.CreatePhotoAlbum(ctx, CreatePhotoAlbumArguments{AlbumTitle: " Picnic ", PhotoIDs: []string{first.ID, second.ID}})
+		album, err := world.graph.CreatePhotoAlbum(ctx, apigraph.CreatePhotoAlbumArguments{AlbumTitle: " Picnic ", PhotoIDs: []string{first.ID, second.ID}})
 		if err != nil || album.AlbumTitle != "Picnic" || album.PhotoCount != 2 || album.OwnerUserID == nil || *album.OwnerUserID != ownerId {
 			test.Fatalf("created %+v %v", album, err)
 		}
 		// The cover is the one photo that has a small preview, addressed the
 		// way the photo's own preview is.
 		wantCover := api.PhotoPreviewPath(first.ID, "small") + "?v=" + strconv.FormatInt(first.UpdatedAt.Unix(), 10)
-		listed, err := world.graph.ListPhotoAlbums(ctx, ListPhotoAlbumsArguments{})
+		listed, err := world.graph.ListPhotoAlbums(ctx, apigraph.ListPhotoAlbumsArguments{})
 		if err != nil || len(listed) != 1 || listed[0].CoverPreviewURL != wantCover || listed[0].CoverPhotoID != nil {
 			test.Fatalf("listed %+v %v (want the cover %s)", listed, err, wantCover)
 		}
-		if read, err := world.graph.ReadPhotoAlbum(ctx, PhotoAlbumArguments{PhotoAlbumID: album.ID}); err != nil || read.ID != album.ID || read.CoverPreviewURL != wantCover {
+		if read, err := world.graph.ReadPhotoAlbum(ctx, apigraph.PhotoAlbumArguments{PhotoAlbumID: album.ID}); err != nil || read.ID != album.ID || read.CoverPreviewURL != wantCover {
 			test.Fatalf("read %+v %v", read, err)
 		}
-		empty, err := world.graph.CreatePhotoAlbum(ctx, CreatePhotoAlbumArguments{AlbumTitle: "Empty"})
+		empty, err := world.graph.CreatePhotoAlbum(ctx, apigraph.CreatePhotoAlbumArguments{AlbumTitle: "Empty"})
 		if err != nil || empty.PhotoCount != 0 || empty.CoverPreviewURL != "" {
 			test.Fatalf("empty %+v %v", empty, err)
 		}
 
 		// A title outside the limits is refused with the limit said.
 		for _, title := range []string{"", "   ", strings.Repeat("x", 256)} {
-			_, err := world.graph.CreatePhotoAlbum(ctx, CreatePhotoAlbumArguments{AlbumTitle: title})
+			_, err := world.graph.CreatePhotoAlbum(ctx, apigraph.CreatePhotoAlbumArguments{AlbumTitle: title})
 			if err == nil || !strings.Contains(err.Error(), "1 to 255 characters") {
 				test.Fatalf("the title %q: %v", title, err)
 			}
-			if _, err := world.graph.RenamePhotoAlbum(ctx, RenamePhotoAlbumArguments{PhotoAlbumID: album.ID, AlbumTitle: title}); err == nil || !strings.Contains(err.Error(), "1 to 255 characters") {
+			if _, err := world.graph.RenamePhotoAlbum(ctx, apigraph.RenamePhotoAlbumArguments{PhotoAlbumID: album.ID, AlbumTitle: title}); err == nil || !strings.Contains(err.Error(), "1 to 255 characters") {
 				test.Fatalf("renaming to %q: %v", title, err)
 			}
 		}
-		renamed, err := world.graph.RenamePhotoAlbum(ctx, RenamePhotoAlbumArguments{PhotoAlbumID: album.ID, AlbumTitle: "Picnic at the lake"})
+		renamed, err := world.graph.RenamePhotoAlbum(ctx, apigraph.RenamePhotoAlbumArguments{PhotoAlbumID: album.ID, AlbumTitle: "Picnic at the lake"})
 		if err != nil || renamed.AlbumTitle != "Picnic at the lake" {
 			test.Fatalf("renamed %+v %v", renamed, err)
 		}
 
-		if added, err := world.graph.AddPhotosToAlbum(ctx, PhotoAlbumPhotosArguments{PhotoAlbumID: album.ID, PhotoIDs: []string{second.ID, third.ID}}); err != nil || added != 1 {
+		if added, err := world.graph.AddPhotosToAlbum(ctx, apigraph.PhotoAlbumPhotosArguments{PhotoAlbumID: album.ID, PhotoIDs: []string{second.ID, third.ID}}); err != nil || added != 1 {
 			test.Fatalf("added %d %v", added, err)
 		}
-		members, err := world.graph.ListPhotos(ctx, ListPhotosArguments{AlbumID: album.ID})
+		members, err := world.graph.ListPhotos(ctx, apigraph.ListPhotosArguments{AlbumID: album.ID})
 		if err != nil || len(members) != 3 {
 			test.Fatalf("the album's photos %v %v", members, err)
 		}
-		if count, err := world.graph.CountPhotos(ctx, ListPhotosArguments{AlbumID: album.ID}); err != nil || count != 3 {
+		if count, err := world.graph.CountPhotos(ctx, apigraph.ListPhotosArguments{AlbumID: album.ID}); err != nil || count != 3 {
 			test.Fatalf("counted %d %v", count, err)
 		}
 		// The photo says which albums it is in.
-		view, err := world.graph.ReadPhoto(ctx, PhotoArguments{PhotoID: third.ID})
+		view, err := world.graph.ReadPhoto(ctx, apigraph.PhotoArguments{PhotoID: third.ID})
 		if err != nil || len(view.Albums) != 1 || view.Albums[0].ID != album.ID || view.Albums[0].AlbumTitle != "Picnic at the lake" {
 			test.Fatalf("read %+v %v", view, err)
 		}
-		if view, err := world.graph.ReadPhoto(ctx, PhotoArguments{PhotoID: first.ID}); err != nil || view.Albums == nil || len(view.Albums) != 1 {
+		if view, err := world.graph.ReadPhoto(ctx, apigraph.PhotoArguments{PhotoID: first.ID}); err != nil || view.Albums == nil || len(view.Albums) != 1 {
 			test.Fatalf("%+v %v", view, err)
 		}
 
-		covered, err := world.graph.SetPhotoAlbumCover(ctx, SetPhotoAlbumCoverArguments{PhotoAlbumID: album.ID, PhotoID: first.ID})
+		covered, err := world.graph.SetPhotoAlbumCover(ctx, apigraph.SetPhotoAlbumCoverArguments{PhotoAlbumID: album.ID, PhotoID: first.ID})
 		if err != nil || covered.CoverPhotoID == nil || *covered.CoverPhotoID != first.ID {
 			test.Fatalf("covered %+v %v", covered, err)
 		}
-		if _, err := world.graph.SetPhotoAlbumCover(ctx, SetPhotoAlbumCoverArguments{PhotoAlbumID: empty.ID, PhotoID: first.ID}); err == nil {
+		if _, err := world.graph.SetPhotoAlbumCover(ctx, apigraph.SetPhotoAlbumCoverArguments{PhotoAlbumID: empty.ID, PhotoID: first.ID}); err == nil {
 			test.Fatal("a photo outside the album was chosen")
 		}
-		if removed, err := world.graph.RemovePhotosFromAlbum(ctx, PhotoAlbumPhotosArguments{PhotoAlbumID: album.ID, PhotoIDs: []string{first.ID, third.ID}}); err != nil || removed != 2 {
+		if removed, err := world.graph.RemovePhotosFromAlbum(ctx, apigraph.PhotoAlbumPhotosArguments{PhotoAlbumID: album.ID, PhotoIDs: []string{first.ID, third.ID}}); err != nil || removed != 2 {
 			test.Fatalf("removed %d %v", removed, err)
 		}
-		if view, err := world.graph.ReadPhoto(ctx, PhotoArguments{PhotoID: first.ID}); err != nil || view.Albums == nil || len(view.Albums) != 0 {
+		if view, err := world.graph.ReadPhoto(ctx, apigraph.PhotoArguments{PhotoID: first.ID}); err != nil || view.Albums == nil || len(view.Albums) != 0 {
 			test.Fatalf("a photo in no album should say an empty list: %+v %v", view, err)
 		}
 
-		if deleted, err := world.graph.DeletePhotoAlbum(ctx, PhotoAlbumArguments{PhotoAlbumID: album.ID}); err != nil || !deleted {
+		if deleted, err := world.graph.DeletePhotoAlbum(ctx, apigraph.PhotoAlbumArguments{PhotoAlbumID: album.ID}); err != nil || !deleted {
 			test.Fatalf("deleted %v %v", deleted, err)
 		}
-		if _, err := world.graph.ReadPhotoAlbum(ctx, PhotoAlbumArguments{PhotoAlbumID: album.ID}); err == nil {
+		if _, err := world.graph.ReadPhotoAlbum(ctx, apigraph.PhotoAlbumArguments{PhotoAlbumID: album.ID}); err == nil {
 			test.Fatal("a deleted album was read")
 		}
 		// The photos stay.
-		if all, err := world.graph.ListPhotos(ctx, ListPhotosArguments{}); err != nil || len(all) != 3 {
+		if all, err := world.graph.ListPhotos(ctx, apigraph.ListPhotosArguments{}); err != nil || len(all) != 3 {
 			test.Fatalf("the library is %v %v", all, err)
 		}
 	})
@@ -121,49 +122,49 @@ func TestAnotherPersonsAlbumAndPhotosAreNotFound(test *testing.T) {
 	allowed := []models.Permission{models.PermissionPhotosUse}
 	var albumId string
 	world.ask(ownerId, allowed, func(ctx context.Context) {
-		album, err := world.graph.CreatePhotoAlbum(ctx, CreatePhotoAlbumArguments{AlbumTitle: "Mine", PhotoIDs: []string{owned.ID}})
+		album, err := world.graph.CreatePhotoAlbum(ctx, apigraph.CreatePhotoAlbumArguments{AlbumTitle: "Mine", PhotoIDs: []string{owned.ID}})
 		if err != nil {
 			test.Fatal(err)
 		}
 		albumId = album.ID
-		if _, err := world.graph.CreatePhotoAlbum(ctx, CreatePhotoAlbumArguments{AlbumTitle: "Borrowed", PhotoIDs: []string{foreign.ID}}); err != api.ErrNotFound {
+		if _, err := world.graph.CreatePhotoAlbum(ctx, apigraph.CreatePhotoAlbumArguments{AlbumTitle: "Borrowed", PhotoIDs: []string{foreign.ID}}); err != api.ErrNotFound {
 			test.Fatalf("an album of another's photo: %v", err)
 		}
-		if _, err := world.graph.AddPhotosToAlbum(ctx, PhotoAlbumPhotosArguments{PhotoAlbumID: albumId, PhotoIDs: []string{foreign.ID}}); err != api.ErrNotFound {
+		if _, err := world.graph.AddPhotosToAlbum(ctx, apigraph.PhotoAlbumPhotosArguments{PhotoAlbumID: albumId, PhotoIDs: []string{foreign.ID}}); err != api.ErrNotFound {
 			test.Fatalf("another's photo added: %v", err)
 		}
 	})
 	world.ask(otherId, allowed, func(ctx context.Context) {
-		if albums, err := world.graph.ListPhotoAlbums(ctx, ListPhotoAlbumsArguments{}); err != nil || len(albums) != 0 {
+		if albums, err := world.graph.ListPhotoAlbums(ctx, apigraph.ListPhotoAlbumsArguments{}); err != nil || len(albums) != 0 {
 			test.Fatalf("the other sees %v %v", albums, err)
 		}
 		for name, err := range map[string]error{
 			"read": func() error {
-				_, err := world.graph.ReadPhotoAlbum(ctx, PhotoAlbumArguments{PhotoAlbumID: albumId})
+				_, err := world.graph.ReadPhotoAlbum(ctx, apigraph.PhotoAlbumArguments{PhotoAlbumID: albumId})
 				return err
 			}(),
 			"rename": func() error {
-				_, err := world.graph.RenamePhotoAlbum(ctx, RenamePhotoAlbumArguments{PhotoAlbumID: albumId, AlbumTitle: "Taken"})
+				_, err := world.graph.RenamePhotoAlbum(ctx, apigraph.RenamePhotoAlbumArguments{PhotoAlbumID: albumId, AlbumTitle: "Taken"})
 				return err
 			}(),
 			"delete": func() error {
-				_, err := world.graph.DeletePhotoAlbum(ctx, PhotoAlbumArguments{PhotoAlbumID: albumId})
+				_, err := world.graph.DeletePhotoAlbum(ctx, apigraph.PhotoAlbumArguments{PhotoAlbumID: albumId})
 				return err
 			}(),
 			"add": func() error {
-				_, err := world.graph.AddPhotosToAlbum(ctx, PhotoAlbumPhotosArguments{PhotoAlbumID: albumId, PhotoIDs: []string{foreign.ID}})
+				_, err := world.graph.AddPhotosToAlbum(ctx, apigraph.PhotoAlbumPhotosArguments{PhotoAlbumID: albumId, PhotoIDs: []string{foreign.ID}})
 				return err
 			}(),
 			"remove": func() error {
-				_, err := world.graph.RemovePhotosFromAlbum(ctx, PhotoAlbumPhotosArguments{PhotoAlbumID: albumId, PhotoIDs: []string{owned.ID}})
+				_, err := world.graph.RemovePhotosFromAlbum(ctx, apigraph.PhotoAlbumPhotosArguments{PhotoAlbumID: albumId, PhotoIDs: []string{owned.ID}})
 				return err
 			}(),
 			"cover": func() error {
-				_, err := world.graph.SetPhotoAlbumCover(ctx, SetPhotoAlbumCoverArguments{PhotoAlbumID: albumId, PhotoID: owned.ID})
+				_, err := world.graph.SetPhotoAlbumCover(ctx, apigraph.SetPhotoAlbumCoverArguments{PhotoAlbumID: albumId, PhotoID: owned.ID})
 				return err
 			}(),
 			"list the photos": func() error {
-				_, err := world.graph.ListPhotos(ctx, ListPhotosArguments{AlbumID: albumId})
+				_, err := world.graph.ListPhotos(ctx, apigraph.ListPhotosArguments{AlbumID: albumId})
 				return err
 			}(),
 		} {
@@ -174,7 +175,7 @@ func TestAnotherPersonsAlbumAndPhotosAreNotFound(test *testing.T) {
 	})
 	// Nothing changed.
 	world.ask(ownerId, allowed, func(ctx context.Context) {
-		album, err := world.graph.ReadPhotoAlbum(ctx, PhotoAlbumArguments{PhotoAlbumID: albumId})
+		album, err := world.graph.ReadPhotoAlbum(ctx, apigraph.PhotoAlbumArguments{PhotoAlbumID: albumId})
 		if err != nil || album.AlbumTitle != "Mine" || album.PhotoCount != 1 {
 			test.Fatalf("%+v %v", album, err)
 		}
@@ -187,39 +188,39 @@ func TestPhotoAlbumOperationsRefuseWithoutThePermissionOrTheService(test *testin
 	userId := world.person("album-refused", models.PermissionCalendarUse)
 	calls := map[string]func(ctx context.Context) error{
 		"list": func(ctx context.Context) error {
-			_, err := world.graph.ListPhotoAlbums(ctx, ListPhotoAlbumsArguments{})
+			_, err := world.graph.ListPhotoAlbums(ctx, apigraph.ListPhotoAlbumsArguments{})
 			return err
 		},
 		"read": func(ctx context.Context) error {
-			_, err := world.graph.ReadPhotoAlbum(ctx, PhotoAlbumArguments{PhotoAlbumID: "x"})
+			_, err := world.graph.ReadPhotoAlbum(ctx, apigraph.PhotoAlbumArguments{PhotoAlbumID: "x"})
 			return err
 		},
 		"create": func(ctx context.Context) error {
-			_, err := world.graph.CreatePhotoAlbum(ctx, CreatePhotoAlbumArguments{AlbumTitle: "x"})
+			_, err := world.graph.CreatePhotoAlbum(ctx, apigraph.CreatePhotoAlbumArguments{AlbumTitle: "x"})
 			return err
 		},
 		"rename": func(ctx context.Context) error {
-			_, err := world.graph.RenamePhotoAlbum(ctx, RenamePhotoAlbumArguments{PhotoAlbumID: "x", AlbumTitle: "y"})
+			_, err := world.graph.RenamePhotoAlbum(ctx, apigraph.RenamePhotoAlbumArguments{PhotoAlbumID: "x", AlbumTitle: "y"})
 			return err
 		},
 		"delete": func(ctx context.Context) error {
-			_, err := world.graph.DeletePhotoAlbum(ctx, PhotoAlbumArguments{PhotoAlbumID: "x"})
+			_, err := world.graph.DeletePhotoAlbum(ctx, apigraph.PhotoAlbumArguments{PhotoAlbumID: "x"})
 			return err
 		},
 		"add": func(ctx context.Context) error {
-			_, err := world.graph.AddPhotosToAlbum(ctx, PhotoAlbumPhotosArguments{PhotoAlbumID: "x", PhotoIDs: []string{"y"}})
+			_, err := world.graph.AddPhotosToAlbum(ctx, apigraph.PhotoAlbumPhotosArguments{PhotoAlbumID: "x", PhotoIDs: []string{"y"}})
 			return err
 		},
 		"remove": func(ctx context.Context) error {
-			_, err := world.graph.RemovePhotosFromAlbum(ctx, PhotoAlbumPhotosArguments{PhotoAlbumID: "x", PhotoIDs: []string{"y"}})
+			_, err := world.graph.RemovePhotosFromAlbum(ctx, apigraph.PhotoAlbumPhotosArguments{PhotoAlbumID: "x", PhotoIDs: []string{"y"}})
 			return err
 		},
 		"cover": func(ctx context.Context) error {
-			_, err := world.graph.SetPhotoAlbumCover(ctx, SetPhotoAlbumCoverArguments{PhotoAlbumID: "x", PhotoID: "y"})
+			_, err := world.graph.SetPhotoAlbumCover(ctx, apigraph.SetPhotoAlbumCoverArguments{PhotoAlbumID: "x", PhotoID: "y"})
 			return err
 		},
 		"suggest": func(ctx context.Context) error {
-			_, err := world.graph.SuggestPhotoAlbums(ctx, SuggestPhotoAlbumsArguments{})
+			_, err := world.graph.SuggestPhotoAlbums(ctx, apigraph.SuggestPhotoAlbumsArguments{})
 			return err
 		},
 	}
@@ -274,7 +275,7 @@ func TestSuggestedPhotoAlbumsAreRunsOfPhotosInNoAlbum(test *testing.T) {
 		}
 	})
 	world.ask(ownerId, allowed, func(ctx context.Context) {
-		suggestions, err := world.graph.SuggestPhotoAlbums(ctx, SuggestPhotoAlbumsArguments{})
+		suggestions, err := world.graph.SuggestPhotoAlbums(ctx, apigraph.SuggestPhotoAlbumsArguments{})
 		if err != nil || len(suggestions) != 1 {
 			test.Fatalf("%+v %v", suggestions, err)
 		}
@@ -284,25 +285,25 @@ func TestSuggestedPhotoAlbumsAreRunsOfPhotosInNoAlbum(test *testing.T) {
 			test.Fatalf("%+v", suggestion)
 		}
 		// The dates it gives list exactly the run's photos.
-		listed, err := world.graph.ListPhotos(ctx, ListPhotosArguments{TakenAfter: &suggestion.TakenAfter, TakenBefore: &suggestion.TakenBefore})
+		listed, err := world.graph.ListPhotos(ctx, apigraph.ListPhotosArguments{TakenAfter: &suggestion.TakenAfter, TakenBefore: &suggestion.TakenBefore})
 		if err != nil || len(listed) != 14 {
 			test.Fatalf("%d photos in the run's dates: %v", len(listed), err)
 		}
 		// Once the trip has an album it is no longer a suggestion.
-		if _, err := world.graph.CreatePhotoAlbum(ctx, CreatePhotoAlbumArguments{AlbumTitle: suggestion.AlbumTitle, PhotoIDs: tripIds}); err != nil {
+		if _, err := world.graph.CreatePhotoAlbum(ctx, apigraph.CreatePhotoAlbumArguments{AlbumTitle: suggestion.AlbumTitle, PhotoIDs: tripIds}); err != nil {
 			test.Fatal(err)
 		}
-		if again, err := world.graph.SuggestPhotoAlbums(ctx, SuggestPhotoAlbumsArguments{}); err != nil || again == nil || len(again) != 0 {
+		if again, err := world.graph.SuggestPhotoAlbums(ctx, apigraph.SuggestPhotoAlbumsArguments{}); err != nil || again == nil || len(again) != 0 {
 			test.Fatalf("%+v %v", again, err)
 		}
 	})
 	// The dates narrow what is considered.
 	world.ask(otherId, allowed, func(ctx context.Context) {
 		before := start
-		if narrowed, err := world.graph.SuggestPhotoAlbums(ctx, SuggestPhotoAlbumsArguments{TakenBefore: &before}); err != nil || len(narrowed) != 0 {
+		if narrowed, err := world.graph.SuggestPhotoAlbums(ctx, apigraph.SuggestPhotoAlbumsArguments{TakenBefore: &before}); err != nil || len(narrowed) != 0 {
 			test.Fatalf("%+v %v", narrowed, err)
 		}
-		if suggestions, err := world.graph.SuggestPhotoAlbums(ctx, SuggestPhotoAlbumsArguments{}); err != nil || len(suggestions) != 1 || suggestions[0].AlbumTitle != "Sampleburg, Exampleland" {
+		if suggestions, err := world.graph.SuggestPhotoAlbums(ctx, apigraph.SuggestPhotoAlbumsArguments{}); err != nil || len(suggestions) != 1 || suggestions[0].AlbumTitle != "Sampleburg, Exampleland" {
 			test.Fatalf("%+v %v", suggestions, err)
 		}
 	})

@@ -1,4 +1,4 @@
-package apigraph
+package photos
 
 import (
 	"context"
@@ -35,9 +35,9 @@ type photoBytes struct {
 // The address of a preview carries the time the photo last changed, so a
 // preview that is made again has a new address and this one can be cached for
 // good. Only a video preview is read in ranges, which is what a player does.
-func (self *graph) photoPreviewBytes(ctx context.Context, ownerId, photoId string, photoPreviewSize models.PhotoPreviewSize) (*photoBytes, error) {
+func (self *PhotoResolver) photoPreviewBytes(ctx context.Context, ownerId, photoId string, photoPreviewSize models.PhotoPreviewSize) (*photoBytes, error) {
 	var preview *models.PhotoPreview
-	if err := self.database.TransactionContext(ctx, func(transaction db.Transaction) (err error) {
+	if err := self.Database.TransactionContext(ctx, func(transaction db.Transaction) (err error) {
 		preview, err = transaction.GetPhotoPreview(ownerId, photoId, photoPreviewSize)
 		return err
 	}); err != nil {
@@ -53,9 +53,9 @@ func (self *graph) photoPreviewBytes(ctx context.Context, ownerId, photoId strin
 
 // photoFileBytes is one file of a photo of the owner's, ready to send:
 // disposition is "attachment" to save it and "inline" to play it.
-func (self *graph) photoFileBytes(ctx context.Context, ownerId, photoId string, photoFileRole models.PhotoFileRole, disposition string) (*photoBytes, error) {
+func (self *PhotoResolver) photoFileBytes(ctx context.Context, ownerId, photoId string, photoFileRole models.PhotoFileRole, disposition string) (*photoBytes, error) {
 	var file *models.PhotoFile
-	if err := self.database.TransactionContext(ctx, func(transaction db.Transaction) (err error) {
+	if err := self.Database.TransactionContext(ctx, func(transaction db.Transaction) (err error) {
 		file, err = transaction.GetPhotoFile(ownerId, photoId, photoFileRole)
 		return err
 	}); err != nil {
@@ -73,9 +73,9 @@ func (self *graph) photoFileBytes(ctx context.Context, ownerId, photoId string, 
 // photoAccessOf is why the person may read the photo, or db.ErrNotFound. The
 // routes below serve a photo through its owner's rows once this has let the
 // person in.
-func (self *graph) photoAccessOf(ctx context.Context, userId, photoId string) (*models.PhotoAccess, error) {
+func (self *PhotoResolver) photoAccessOf(ctx context.Context, userId, photoId string) (*models.PhotoAccess, error) {
 	var access *models.PhotoAccess
-	if err := self.database.TransactionContext(ctx, func(transaction db.Transaction) (err error) {
+	if err := self.Database.TransactionContext(ctx, func(transaction db.Transaction) (err error) {
 		access, err = transaction.GetPhotoAccess(userId, photoId)
 		return err
 	}); err != nil {
@@ -89,13 +89,13 @@ func (self *graph) photoAccessOf(ctx context.Context, userId, photoId string) (*
 // taken, and for any other reader the preview that stands for it, under the
 // name of a picture or a video, because the original's bytes carry the place.
 // A Live Photo's video has no such preview and is not found.
-func (self *graph) photoFileBytesFor(ctx context.Context, access *models.PhotoAccess, photoFileRole models.PhotoFileRole, disposition string) (*photoBytes, error) {
+func (self *PhotoResolver) photoFileBytesFor(ctx context.Context, access *models.PhotoAccess, photoFileRole models.PhotoFileRole, disposition string) (*photoBytes, error) {
 	if access.IsOwner || access.IsLocationIncluded {
 		return self.photoFileBytes(ctx, access.OwnerUserID, access.PhotoID, photoFileRole, disposition)
 	}
 	var photoPreviewSize models.PhotoPreviewSize
 	var found *models.Photo
-	if err := self.database.TransactionContext(ctx, func(transaction db.Transaction) error {
+	if err := self.Database.TransactionContext(ctx, func(transaction db.Transaction) error {
 		if photoFileRole == models.PhotoFileRoleLiveVideo {
 			return db.ErrNotFound
 		}
@@ -126,7 +126,7 @@ func (self *graph) photoFileBytesFor(ctx context.Context, access *models.PhotoAc
 
 // photoPreviewView serves a smaller copy of a photo to whoever may read the
 // photo. A preview is made afresh and carries no place, so every reader has it.
-func (self *graph) photoPreviewView(response http.ResponseWriter, request *http.Request) {
+func (self *PhotoResolver) photoPreviewView(response http.ResponseWriter, request *http.Request) {
 	user, ctx, isAuthorized := self.photoPerson(response, request, false)
 	if !isAuthorized {
 		return
@@ -152,7 +152,7 @@ func (self *graph) photoPreviewView(response http.ResponseWriter, request *http.
 // photoFileView serves one file of a photo to whoever may read the photo, to
 // save: the file itself where the person may have it, else the preview that
 // stands for it (see photoFileBytesFor).
-func (self *graph) photoFileView(response http.ResponseWriter, request *http.Request) {
+func (self *PhotoResolver) photoFileView(response http.ResponseWriter, request *http.Request) {
 	user, ctx, isAuthorized := self.photoPerson(response, request, false)
 	if !isAuthorized {
 		return
@@ -183,7 +183,7 @@ func (self *graph) photoFileView(response http.ResponseWriter, request *http.Req
 // the reader must still be able to keep a photo library and must still reach
 // the photo, as when the address was made, so that an address stops working
 // when the share that let them in ends, and not hours later.
-func (self *graph) playbackPhotoAccess(response http.ResponseWriter, request *http.Request, playbackKind, name string) (*models.PhotoAccess, context.Context, bool) {
+func (self *PhotoResolver) playbackPhotoAccess(response http.ResponseWriter, request *http.Request, playbackKind, name string) (*models.PhotoAccess, context.Context, bool) {
 	refuse := func() (*models.PhotoAccess, context.Context, bool) {
 		http.Error(response, "the link is not good, or no longer", http.StatusNotFound)
 		return nil, nil, false
@@ -195,14 +195,14 @@ func (self *graph) playbackPhotoAccess(response http.ResponseWriter, request *ht
 	query := request.URL.Query()
 	ownerId, readerId, signature := query.Get("owner"), query.Get("reader"), query.Get("signature")
 	photoId := mux.Vars(request)["photoId"]
-	if self.config == nil || ownerId == "" || readerId == "" || signature == "" || !self.isServiceEnabled(models.ServicePhotos) ||
-		!photo.VerifyPlayback(self.config.Current().Secret(), signature, ownerId, readerId, photoId, playbackKind, name, time.Now()) {
+	if self.Config == nil || ownerId == "" || readerId == "" || signature == "" || !self.IsServiceEnabled(models.ServicePhotos) ||
+		!photo.VerifyPlayback(self.Config.Current().Secret(), signature, ownerId, readerId, photoId, playbackKind, name, time.Now()) {
 		return refuse()
 	}
 	var reader *models.User
 	var permissions *models.EffectivePermissions
 	var access *models.PhotoAccess
-	if err := self.database.TransactionContext(request.Context(), func(transaction db.Transaction) (err error) {
+	if err := self.Database.TransactionContext(request.Context(), func(transaction db.Transaction) (err error) {
 		if reader, err = transaction.GetUser(readerId); err != nil || reader == nil {
 			return err
 		}
@@ -226,7 +226,7 @@ func (self *graph) playbackPhotoAccess(response http.ResponseWriter, request *ht
 
 // photoPlaybackPreviewView serves a preview to whoever holds its signed
 // address, for a player that cannot send a header.
-func (self *graph) photoPlaybackPreviewView(response http.ResponseWriter, request *http.Request) {
+func (self *PhotoResolver) photoPlaybackPreviewView(response http.ResponseWriter, request *http.Request) {
 	photoPreviewSize := models.PhotoPreviewSize(mux.Vars(request)["photoPreviewSize"])
 	if !photoPreviewSize.IsValid() {
 		http.Error(response, "the link is not good, or no longer", http.StatusNotFound)
@@ -247,7 +247,7 @@ func (self *graph) photoPlaybackPreviewView(response http.ResponseWriter, reques
 }
 
 // photoPlaybackFileView serves a file to whoever holds its signed address.
-func (self *graph) photoPlaybackFileView(response http.ResponseWriter, request *http.Request) {
+func (self *PhotoResolver) photoPlaybackFileView(response http.ResponseWriter, request *http.Request) {
 	photoFileRole := models.PhotoFileRole(mux.Vars(request)["photoFileRole"])
 	if !photoFileRole.IsValid() {
 		http.Error(response, "the link is not good, or no longer", http.StatusNotFound)
@@ -302,8 +302,8 @@ func photoHttpError(response http.ResponseWriter, err error) {
 // servePhotoBytes sends a stored file with its validators, whole or, where
 // the file is read in ranges, the range asked for. A range is honored only
 // when the client's If-Range still names this version of the file.
-func (self *graph) servePhotoBytes(response http.ResponseWriter, request *http.Request, ctx context.Context, content *photoBytes) {
-	files, isStreaming := self.storage.(storage.StreamFiles)
+func (self *PhotoResolver) servePhotoBytes(response http.ResponseWriter, request *http.Request, ctx context.Context, content *photoBytes) {
+	files, isStreaming := self.Storage.(storage.StreamFiles)
 	if !isStreaming {
 		http.Error(response, "photo storage is unavailable", http.StatusServiceUnavailable)
 		return

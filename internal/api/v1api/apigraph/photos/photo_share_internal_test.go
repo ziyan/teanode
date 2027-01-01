@@ -1,4 +1,4 @@
-package apigraph
+package photos_test
 
 import (
 	"bytes"
@@ -18,6 +18,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/agent"
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/apigraph"
 	"github.com/ziyan/teanode/internal/api/v1api/graphtest"
 	"github.com/ziyan/teanode/internal/chat"
 	"github.com/ziyan/teanode/internal/config"
@@ -77,18 +78,18 @@ func TestASharedAlbumIsReadWithoutPlacesUntilTheShareIncludesThem(test *testing.
 	world.givePlace(photo.ID, "Harbor Quay")
 	var albumId, shareId, coverVersion string
 	world.ask(adaId, photosAllowed, func(ctx context.Context) {
-		album, err := world.graph.CreatePhotoAlbum(ctx, CreatePhotoAlbumArguments{AlbumTitle: "Trip", PhotoIDs: []string{photo.ID}})
+		album, err := world.graph.CreatePhotoAlbum(ctx, apigraph.CreatePhotoAlbumArguments{AlbumTitle: "Trip", PhotoIDs: []string{photo.ID}})
 		if err != nil {
 			test.Fatal(err)
 		}
 		albumId = album.ID
-		share, err := world.graph.SharePhotoAlbum(ctx, SharePhotoAlbumArguments{PhotoAlbumID: albumId, GranteeUserID: benId, ShareLevel: "view"})
+		share, err := world.graph.SharePhotoAlbum(ctx, apigraph.SharePhotoAlbumArguments{PhotoAlbumID: albumId, GranteeUserID: benId, ShareLevel: "view"})
 		if err != nil || share.ShareLevel != "view" || share.IsLocationIncluded || share.GranteeUsername != "share-ben" || share.GranteeUserID == nil || *share.GranteeUserID != benId {
 			test.Fatalf("%+v %v", share, err)
 		}
 		shareId = share.ID
 		// The owner reads it all.
-		view, err := world.graph.ReadPhoto(ctx, PhotoArguments{PhotoID: photo.ID})
+		view, err := world.graph.ReadPhoto(ctx, apigraph.PhotoArguments{PhotoID: photo.ID})
 		if err != nil || view.Photo.PlaceName != "Harbor Quay" || view.Photo.Latitude == nil || !view.Photo.IsOwnedByCaller || len(view.PhotoFiles) != 1 || view.PhotoFiles[0].BlobSHA256 == "" {
 			test.Fatalf("%+v %v", view, err)
 		}
@@ -97,7 +98,7 @@ func TestASharedAlbumIsReadWithoutPlacesUntilTheShareIncludesThem(test *testing.
 	})
 
 	world.ask(benId, photosAllowed, func(ctx context.Context) {
-		albums, err := world.graph.ListPhotoAlbums(ctx, ListPhotoAlbumsArguments{})
+		albums, err := world.graph.ListPhotoAlbums(ctx, apigraph.ListPhotoAlbumsArguments{})
 		if err != nil || len(albums) != 1 || albums[0].ID != albumId || albums[0].IsOwnedByCaller || albums[0].OwnerName != "share-ada" ||
 			albums[0].ShareLevel != models.PhotoAlbumShareLevelView || albums[0].CanCallerContribute || albums[0].CanCallerManage {
 			test.Fatalf("%+v %v", albums, err)
@@ -108,7 +109,7 @@ func TestASharedAlbumIsReadWithoutPlacesUntilTheShareIncludesThem(test *testing.
 		if wantCover := api.PhotoPreviewPath(photo.ID, "small") + "?v=" + coverVersion; albums[0].CoverPreviewURL != wantCover {
 			test.Fatalf("the cover is %q, want %q", albums[0].CoverPreviewURL, wantCover)
 		}
-		listed, err := world.graph.ListPhotos(ctx, ListPhotosArguments{AlbumID: albumId})
+		listed, err := world.graph.ListPhotos(ctx, apigraph.ListPhotosArguments{AlbumID: albumId})
 		if err != nil || len(listed) != 1 {
 			test.Fatalf("%v %v", listed, err)
 		}
@@ -118,14 +119,14 @@ func TestASharedAlbumIsReadWithoutPlacesUntilTheShareIncludesThem(test *testing.
 			test.Fatalf("a shared photo comes as the reader may have it: %+v", shown)
 		}
 		// Searching for the place finds nothing.
-		if found, err := world.graph.ListPhotos(ctx, ListPhotosArguments{AlbumID: albumId, SearchText: "harbor"}); err != nil || len(found) != 0 {
+		if found, err := world.graph.ListPhotos(ctx, apigraph.ListPhotosArguments{AlbumID: albumId, SearchText: "harbor"}); err != nil || len(found) != 0 {
 			test.Fatalf("a place was found by its words: %v %v", found, err)
 		}
 		// The library is the reader's own, which holds nothing.
-		if own, err := world.graph.ListPhotos(ctx, ListPhotosArguments{}); err != nil || len(own) != 0 {
+		if own, err := world.graph.ListPhotos(ctx, apigraph.ListPhotosArguments{}); err != nil || len(own) != 0 {
 			test.Fatalf("another person's photo is in the library: %v %v", own, err)
 		}
-		view, err := world.graph.ReadPhoto(ctx, PhotoArguments{PhotoID: photo.ID})
+		view, err := world.graph.ReadPhoto(ctx, apigraph.PhotoArguments{PhotoID: photo.ID})
 		if err != nil || view.Photo.Latitude != nil || view.Photo.PlaceName != "" || view.Photo.OwnerName != "share-ada" {
 			test.Fatalf("%+v %v", view, err)
 		}
@@ -141,7 +142,7 @@ func TestASharedAlbumIsReadWithoutPlacesUntilTheShareIncludesThem(test *testing.
 		}
 		// An address a player can fetch is for the large preview, not the file.
 		fileRole := models.PhotoFileRoleOriginal
-		address, err := world.graph.PhotoPlaybackAddress(ctx, PhotoPlaybackAddressArguments{PhotoID: photo.ID, PhotoFileRole: &fileRole})
+		address, err := world.graph.PhotoPlaybackAddress(ctx, apigraph.PhotoPlaybackAddressArguments{PhotoID: photo.ID, PhotoFileRole: &fileRole})
 		if err != nil || !strings.HasPrefix(address, api.PhotoPlaybackPreviewPath(photo.ID, "large")+"?owner="+adaId) {
 			test.Fatalf("%q %v", address, err)
 		}
@@ -150,7 +151,7 @@ func TestASharedAlbumIsReadWithoutPlacesUntilTheShareIncludesThem(test *testing.
 			test.Fatalf("the address served %d %q", response.StatusCode, body)
 		}
 		liveVideo := models.PhotoFileRoleLiveVideo
-		if _, err := world.graph.PhotoPlaybackAddress(ctx, PhotoPlaybackAddressArguments{PhotoID: photo.ID, PhotoFileRole: &liveVideo}); !isNotFoundError(err) {
+		if _, err := world.graph.PhotoPlaybackAddress(ctx, apigraph.PhotoPlaybackAddressArguments{PhotoID: photo.ID, PhotoFileRole: &liveVideo}); !isNotFoundError(err) {
 			test.Fatalf("an address for a file that has no preview to stand for it: %v", err)
 		}
 	})
@@ -177,16 +178,16 @@ func TestASharedAlbumIsReadWithoutPlacesUntilTheShareIncludesThem(test *testing.
 		}
 	}
 	world.ask(daveId, photosAllowed, func(ctx context.Context) {
-		if _, err := world.graph.ReadPhoto(ctx, PhotoArguments{PhotoID: photo.ID}); !isNotFoundError(err) {
+		if _, err := world.graph.ReadPhoto(ctx, apigraph.PhotoArguments{PhotoID: photo.ID}); !isNotFoundError(err) {
 			test.Fatalf("%v", err)
 		}
-		if _, err := world.graph.ReadPhotoAlbum(ctx, PhotoAlbumArguments{PhotoAlbumID: albumId}); !isNotFoundError(err) {
+		if _, err := world.graph.ReadPhotoAlbum(ctx, apigraph.PhotoAlbumArguments{PhotoAlbumID: albumId}); !isNotFoundError(err) {
 			test.Fatalf("%v", err)
 		}
-		if _, err := world.graph.ListPhotos(ctx, ListPhotosArguments{AlbumID: albumId}); !isNotFoundError(err) {
+		if _, err := world.graph.ListPhotos(ctx, apigraph.ListPhotosArguments{AlbumID: albumId}); !isNotFoundError(err) {
 			test.Fatalf("%v", err)
 		}
-		if albums, err := world.graph.ListPhotoAlbums(ctx, ListPhotoAlbumsArguments{}); err != nil || len(albums) != 0 {
+		if albums, err := world.graph.ListPhotoAlbums(ctx, apigraph.ListPhotoAlbumsArguments{}); err != nil || len(albums) != 0 {
 			test.Fatalf("%v %v", albums, err)
 		}
 	})
@@ -194,17 +195,17 @@ func TestASharedAlbumIsReadWithoutPlacesUntilTheShareIncludesThem(test *testing.
 	// The owner lets the reader see where the photos were taken, and the
 	// reader has them: the place, and the original.
 	world.ask(adaId, photosAllowed, func(ctx context.Context) {
-		updated, err := world.graph.UpdatePhotoAlbumShare(ctx, UpdatePhotoAlbumShareArguments{PhotoAlbumShareID: shareId, ShareLevel: "view", IsLocationIncluded: true})
+		updated, err := world.graph.UpdatePhotoAlbumShare(ctx, apigraph.UpdatePhotoAlbumShareArguments{PhotoAlbumShareID: shareId, ShareLevel: "view", IsLocationIncluded: true})
 		if err != nil || !updated.IsLocationIncluded {
 			test.Fatalf("%+v %v", updated, err)
 		}
 	})
 	world.ask(benId, photosAllowed, func(ctx context.Context) {
-		view, err := world.graph.ReadPhoto(ctx, PhotoArguments{PhotoID: photo.ID})
+		view, err := world.graph.ReadPhoto(ctx, apigraph.PhotoArguments{PhotoID: photo.ID})
 		if err != nil || view.Photo.PlaceName != "Harbor Quay" || view.Photo.Latitude == nil || len(view.PhotoFiles) != 1 || view.PhotoFiles[0].OriginalFilename != "IMG_0001.HEIC" {
 			test.Fatalf("%+v %v", view, err)
 		}
-		if found, err := world.graph.ListPhotos(ctx, ListPhotosArguments{AlbumID: albumId, SearchText: "harbor"}); err != nil || len(found) != 1 {
+		if found, err := world.graph.ListPhotos(ctx, apigraph.ListPhotosArguments{AlbumID: albumId, SearchText: "harbor"}); err != nil || len(found) != 1 {
 			test.Fatalf("%v %v", found, err)
 		}
 	})
@@ -215,7 +216,7 @@ func TestASharedAlbumIsReadWithoutPlacesUntilTheShareIncludesThem(test *testing.
 
 	// Taking the share back ends all of it.
 	world.ask(adaId, photosAllowed, func(ctx context.Context) {
-		if removed, err := world.graph.RemovePhotoAlbumShare(ctx, PhotoAlbumShareArguments{PhotoAlbumShareID: shareId}); err != nil || !removed {
+		if removed, err := world.graph.RemovePhotoAlbumShare(ctx, apigraph.PhotoAlbumShareArguments{PhotoAlbumShareID: shareId}); err != nil || !removed {
 			test.Fatalf("%v %v", removed, err)
 		}
 	})
@@ -248,29 +249,29 @@ func TestWhoMayDoWhatToAPersonsAlbumAndACirclesAlbum(test *testing.T) {
 	var personAlbumId, circleAlbumId string
 	var contributorShareId string
 	world.ask(ids["owner"], photosAllowed, func(ctx context.Context) {
-		album, err := world.graph.CreatePhotoAlbum(ctx, CreatePhotoAlbumArguments{AlbumTitle: "Owner's", PhotoIDs: []string{seedId}})
+		album, err := world.graph.CreatePhotoAlbum(ctx, apigraph.CreatePhotoAlbumArguments{AlbumTitle: "Owner's", PhotoIDs: []string{seedId}})
 		if err != nil {
 			test.Fatal(err)
 		}
 		personAlbumId = album.ID
-		if _, err := world.graph.SharePhotoAlbum(ctx, SharePhotoAlbumArguments{PhotoAlbumID: personAlbumId, GranteeUserID: ids["viewer"], ShareLevel: "view"}); err != nil {
+		if _, err := world.graph.SharePhotoAlbum(ctx, apigraph.SharePhotoAlbumArguments{PhotoAlbumID: personAlbumId, GranteeUserID: ids["viewer"], ShareLevel: "view"}); err != nil {
 			test.Fatal(err)
 		}
-		share, err := world.graph.SharePhotoAlbum(ctx, SharePhotoAlbumArguments{PhotoAlbumID: personAlbumId, GranteeUserID: ids["contributor"], ShareLevel: "contribute"})
+		share, err := world.graph.SharePhotoAlbum(ctx, apigraph.SharePhotoAlbumArguments{PhotoAlbumID: personAlbumId, GranteeUserID: ids["contributor"], ShareLevel: "contribute"})
 		if err != nil {
 			test.Fatal(err)
 		}
 		contributorShareId = share.ID
 		// A circle's album, made by the owner with a circle he is in; a
 		// person who is not in the circle cannot make one.
-		circleAlbum, err := world.graph.CreatePhotoAlbum(ctx, CreatePhotoAlbumArguments{AlbumTitle: "Home's", CircleID: circle.ID, PhotoIDs: []string{seedId}})
+		circleAlbum, err := world.graph.CreatePhotoAlbum(ctx, apigraph.CreatePhotoAlbumArguments{AlbumTitle: "Home's", CircleID: circle.ID, PhotoIDs: []string{seedId}})
 		if err != nil || circleAlbum.CircleID == nil || *circleAlbum.CircleID != circle.ID || circleAlbum.OwnerUserID != nil {
 			test.Fatalf("%+v %v", circleAlbum, err)
 		}
 		circleAlbumId = circleAlbum.ID
 	})
 	world.ask(ids["stranger"], photosAllowed, func(ctx context.Context) {
-		if _, err := world.graph.CreatePhotoAlbum(ctx, CreatePhotoAlbumArguments{AlbumTitle: "Not mine", CircleID: circle.ID}); !isNotFoundError(err) {
+		if _, err := world.graph.CreatePhotoAlbum(ctx, apigraph.CreatePhotoAlbumArguments{AlbumTitle: "Not mine", CircleID: circle.ID}); !isNotFoundError(err) {
 			test.Fatalf("somebody not in the circle made its album: %v", err)
 		}
 	})
@@ -311,38 +312,38 @@ func TestWhoMayDoWhatToAPersonsAlbumAndACirclesAlbum(test *testing.T) {
 						test.Errorf("%s%s was not refused as not found: %v", prefix, operation, err)
 					}
 				}
-				_, err := world.graph.ReadPhotoAlbum(ctx, PhotoAlbumArguments{PhotoAlbumID: albumId})
+				_, err := world.graph.ReadPhotoAlbum(ctx, apigraph.PhotoAlbumArguments{PhotoAlbumID: albumId})
 				expect("read", want.read, err)
-				_, err = world.graph.ListPhotos(ctx, ListPhotosArguments{AlbumID: albumId})
+				_, err = world.graph.ListPhotos(ctx, apigraph.ListPhotosArguments{AlbumID: albumId})
 				expect("list the photos", want.list, err)
-				_, err = world.graph.CountPhotos(ctx, ListPhotosArguments{AlbumID: albumId})
+				_, err = world.graph.CountPhotos(ctx, apigraph.ListPhotosArguments{AlbumID: albumId})
 				expect("count the photos", want.list, err)
 				if want.read {
-					view, err := world.graph.ReadPhoto(ctx, PhotoArguments{PhotoID: seedId})
+					view, err := world.graph.ReadPhoto(ctx, apigraph.PhotoArguments{PhotoID: seedId})
 					expect("read the album's photo", true, err)
 					if err == nil && name != "owner" && (view.Photo.PlaceName != "" || view.Photo.Latitude != nil) {
 						test.Errorf("%sread the owner's photo with its place: %+v", prefix, view.Photo)
 					}
 				}
-				_, err = world.graph.RenamePhotoAlbum(ctx, RenamePhotoAlbumArguments{PhotoAlbumID: albumId, AlbumTitle: "Renamed by " + name})
+				_, err = world.graph.RenamePhotoAlbum(ctx, apigraph.RenamePhotoAlbumArguments{PhotoAlbumID: albumId, AlbumTitle: "Renamed by " + name})
 				expect("rename", want.rename, err)
-				_, err = world.graph.SetPhotoAlbumCover(ctx, SetPhotoAlbumCoverArguments{PhotoAlbumID: albumId, PhotoID: seedId})
+				_, err = world.graph.SetPhotoAlbumCover(ctx, apigraph.SetPhotoAlbumCoverArguments{PhotoAlbumID: albumId, PhotoID: seedId})
 				expect("choose the cover", want.cover, err)
-				_, err = world.graph.ListPhotoAlbumShares(ctx, PhotoAlbumArguments{PhotoAlbumID: albumId})
+				_, err = world.graph.ListPhotoAlbumShares(ctx, apigraph.PhotoAlbumArguments{PhotoAlbumID: albumId})
 				expect("list the shares", want.shares, err)
 				// Adding and removing the person's own photo.
-				_, err = world.graph.AddPhotosToAlbum(ctx, PhotoAlbumPhotosArguments{PhotoAlbumID: albumId, PhotoIDs: []string{photoIds[name]}})
+				_, err = world.graph.AddPhotosToAlbum(ctx, apigraph.PhotoAlbumPhotosArguments{PhotoAlbumID: albumId, PhotoIDs: []string{photoIds[name]}})
 				expect("add their photo", want.add, err)
-				_, err = world.graph.RemovePhotosFromAlbum(ctx, PhotoAlbumPhotosArguments{PhotoAlbumID: albumId, PhotoIDs: []string{photoIds[name]}})
+				_, err = world.graph.RemovePhotosFromAlbum(ctx, apigraph.PhotoAlbumPhotosArguments{PhotoAlbumID: albumId, PhotoIDs: []string{photoIds[name]}})
 				expect("remove their photo", want.remove, err)
 				// Somebody else's photo goes into no album.
 				otherPhotoId := photoIds["stranger"]
 				if name == "stranger" {
 					otherPhotoId = photoIds["owner"]
 				}
-				_, err = world.graph.AddPhotosToAlbum(ctx, PhotoAlbumPhotosArguments{PhotoAlbumID: albumId, PhotoIDs: []string{otherPhotoId}})
+				_, err = world.graph.AddPhotosToAlbum(ctx, apigraph.PhotoAlbumPhotosArguments{PhotoAlbumID: albumId, PhotoIDs: []string{otherPhotoId}})
 				expect("add somebody else's photo", false, err)
-				_, err = world.graph.SharePhotoAlbum(ctx, SharePhotoAlbumArguments{PhotoAlbumID: albumId, GranteeUserID: ids["guest"], ShareLevel: "view"})
+				_, err = world.graph.SharePhotoAlbum(ctx, apigraph.SharePhotoAlbumArguments{PhotoAlbumID: albumId, GranteeUserID: ids["guest"], ShareLevel: "view"})
 				if albumName == "the circle's album" && name == "admin" {
 					// The admin manages the circle's album, which is not shared
 					// further, and says why instead of "not found".
@@ -356,7 +357,7 @@ func TestWhoMayDoWhatToAPersonsAlbumAndACirclesAlbum(test *testing.T) {
 		}
 	}
 	world.ask(ids["stranger"], photosAllowed, func(ctx context.Context) {
-		if _, err := world.graph.ReadPhoto(ctx, PhotoArguments{PhotoID: seedId}); !isNotFoundError(err) {
+		if _, err := world.graph.ReadPhoto(ctx, apigraph.PhotoArguments{PhotoID: seedId}); !isNotFoundError(err) {
 			test.Fatalf("a photo in albums the stranger reaches none of: %v", err)
 		}
 	})
@@ -366,16 +367,16 @@ func TestWhoMayDoWhatToAPersonsAlbumAndACirclesAlbum(test *testing.T) {
 	// The owner takes out a photo a contributor added; the contributor cannot
 	// take out the owner's.
 	world.ask(ids["contributor"], photosAllowed, func(ctx context.Context) {
-		if added, err := world.graph.AddPhotosToAlbum(ctx, PhotoAlbumPhotosArguments{PhotoAlbumID: personAlbumId, PhotoIDs: []string{photoIds["contributor"]}}); err != nil || added != 1 {
+		if added, err := world.graph.AddPhotosToAlbum(ctx, apigraph.PhotoAlbumPhotosArguments{PhotoAlbumID: personAlbumId, PhotoIDs: []string{photoIds["contributor"]}}); err != nil || added != 1 {
 			test.Fatalf("%d %v", added, err)
 		}
-		if removed, err := world.graph.RemovePhotosFromAlbum(ctx, PhotoAlbumPhotosArguments{PhotoAlbumID: personAlbumId, PhotoIDs: []string{seedId}}); err != nil || removed != 0 {
+		if removed, err := world.graph.RemovePhotosFromAlbum(ctx, apigraph.PhotoAlbumPhotosArguments{PhotoAlbumID: personAlbumId, PhotoIDs: []string{seedId}}); err != nil || removed != 0 {
 			test.Fatalf("a contributor took out the owner's photo: %d %v", removed, err)
 		}
 	})
 	world.ask(ids["owner"], photosAllowed, func(ctx context.Context) {
 		// A shared album's photos are listed with their owners.
-		listed, err := world.graph.ListPhotos(ctx, ListPhotosArguments{AlbumID: personAlbumId})
+		listed, err := world.graph.ListPhotos(ctx, apigraph.ListPhotosArguments{AlbumID: personAlbumId})
 		if err != nil || len(listed) != 2 {
 			test.Fatalf("%v %v", listed, err)
 		}
@@ -385,20 +386,20 @@ func TestWhoMayDoWhatToAPersonsAlbumAndACirclesAlbum(test *testing.T) {
 				test.Fatalf("%+v", shown)
 			}
 		}
-		if removed, err := world.graph.RemovePhotosFromAlbum(ctx, PhotoAlbumPhotosArguments{PhotoAlbumID: personAlbumId, PhotoIDs: []string{photoIds["contributor"]}}); err != nil || removed != 1 {
+		if removed, err := world.graph.RemovePhotosFromAlbum(ctx, apigraph.PhotoAlbumPhotosArguments{PhotoAlbumID: personAlbumId, PhotoIDs: []string{photoIds["contributor"]}}); err != nil || removed != 1 {
 			test.Fatalf("the owner took out a contributor's photo: %d %v", removed, err)
 		}
 		// Changing and removing shares by their identifier is the owner's.
-		if _, err := world.graph.UpdatePhotoAlbumShare(ctx, UpdatePhotoAlbumShareArguments{PhotoAlbumShareID: contributorShareId, ShareLevel: "view"}); err != nil {
+		if _, err := world.graph.UpdatePhotoAlbumShare(ctx, apigraph.UpdatePhotoAlbumShareArguments{PhotoAlbumShareID: contributorShareId, ShareLevel: "view"}); err != nil {
 			test.Fatal(err)
 		}
 	})
 	for _, name := range []string{"contributor", "viewer", "stranger"} {
 		world.ask(ids[name], photosAllowed, func(ctx context.Context) {
-			if _, err := world.graph.UpdatePhotoAlbumShare(ctx, UpdatePhotoAlbumShareArguments{PhotoAlbumShareID: contributorShareId, ShareLevel: "contribute"}); !isNotFoundError(err) {
+			if _, err := world.graph.UpdatePhotoAlbumShare(ctx, apigraph.UpdatePhotoAlbumShareArguments{PhotoAlbumShareID: contributorShareId, ShareLevel: "contribute"}); !isNotFoundError(err) {
 				test.Errorf("%s changed a share: %v", name, err)
 			}
-			if _, err := world.graph.RemovePhotoAlbumShare(ctx, PhotoAlbumShareArguments{PhotoAlbumShareID: contributorShareId}); !isNotFoundError(err) {
+			if _, err := world.graph.RemovePhotoAlbumShare(ctx, apigraph.PhotoAlbumShareArguments{PhotoAlbumShareID: contributorShareId}); !isNotFoundError(err) {
 				test.Errorf("%s removed a share: %v", name, err)
 			}
 		})
@@ -406,20 +407,20 @@ func TestWhoMayDoWhatToAPersonsAlbumAndACirclesAlbum(test *testing.T) {
 	// Renaming and deleting, last: the admin of the circle's album, never a
 	// member, and the owner of the person's.
 	world.ask(ids["member"], photosAllowed, func(ctx context.Context) {
-		if _, err := world.graph.DeletePhotoAlbum(ctx, PhotoAlbumArguments{PhotoAlbumID: circleAlbumId}); !isNotFoundError(err) {
+		if _, err := world.graph.DeletePhotoAlbum(ctx, apigraph.PhotoAlbumArguments{PhotoAlbumID: circleAlbumId}); !isNotFoundError(err) {
 			test.Fatalf("%v", err)
 		}
 	})
 	world.ask(ids["admin"], photosAllowed, func(ctx context.Context) {
-		if _, err := world.graph.DeletePhotoAlbum(ctx, PhotoAlbumArguments{PhotoAlbumID: personAlbumId}); !isNotFoundError(err) {
+		if _, err := world.graph.DeletePhotoAlbum(ctx, apigraph.PhotoAlbumArguments{PhotoAlbumID: personAlbumId}); !isNotFoundError(err) {
 			test.Fatalf("an admin of a circle deleted a person's album: %v", err)
 		}
-		if deleted, err := world.graph.DeletePhotoAlbum(ctx, PhotoAlbumArguments{PhotoAlbumID: circleAlbumId}); err != nil || !deleted {
+		if deleted, err := world.graph.DeletePhotoAlbum(ctx, apigraph.PhotoAlbumArguments{PhotoAlbumID: circleAlbumId}); err != nil || !deleted {
 			test.Fatalf("%v %v", deleted, err)
 		}
 	})
 	world.ask(ids["owner"], photosAllowed, func(ctx context.Context) {
-		if deleted, err := world.graph.DeletePhotoAlbum(ctx, PhotoAlbumArguments{PhotoAlbumID: personAlbumId}); err != nil || !deleted {
+		if deleted, err := world.graph.DeletePhotoAlbum(ctx, apigraph.PhotoAlbumArguments{PhotoAlbumID: personAlbumId}); err != nil || !deleted {
 			test.Fatalf("%v %v", deleted, err)
 		}
 	})
@@ -456,16 +457,16 @@ func TestTheFacesOfASharedPhotoAreTheOwnersAndTheirPicturesAreServed(test *testi
 		faceId = stored[0].ID
 	})
 	world.ask(adaId, photosAllowed, func(ctx context.Context) {
-		album, err := world.graph.CreatePhotoAlbum(ctx, CreatePhotoAlbumArguments{AlbumTitle: "Group", PhotoIDs: []string{photo.ID}})
+		album, err := world.graph.CreatePhotoAlbum(ctx, apigraph.CreatePhotoAlbumArguments{AlbumTitle: "Group", PhotoIDs: []string{photo.ID}})
 		if err != nil {
 			test.Fatal(err)
 		}
-		if _, err := world.graph.SharePhotoAlbum(ctx, SharePhotoAlbumArguments{PhotoAlbumID: album.ID, GranteeUserID: benId, ShareLevel: "view"}); err != nil {
+		if _, err := world.graph.SharePhotoAlbum(ctx, apigraph.SharePhotoAlbumArguments{PhotoAlbumID: album.ID, GranteeUserID: benId, ShareLevel: "view"}); err != nil {
 			test.Fatal(err)
 		}
 	})
 	world.ask(benId, photosAllowed, func(ctx context.Context) {
-		view, err := world.graph.ReadPhoto(ctx, PhotoArguments{PhotoID: photo.ID})
+		view, err := world.graph.ReadPhoto(ctx, apigraph.PhotoArguments{PhotoID: photo.ID})
 		if err != nil || len(view.Faces) != 1 || view.Faces[0].ID != faceId || view.Faces[0].FacePictureURL != api.PhotoFacePicturePath(faceId) {
 			test.Fatalf("%+v %v", view, err)
 		}
@@ -511,16 +512,16 @@ func TestSavingASharedPhotoToTheLibrary(test *testing.T) {
 	})
 	var shareId string
 	world.ask(adaId, photosAllowed, func(ctx context.Context) {
-		album, err := world.graph.CreatePhotoAlbum(ctx, CreatePhotoAlbumArguments{AlbumTitle: "Trip", PhotoIDs: []string{photo.ID}})
+		album, err := world.graph.CreatePhotoAlbum(ctx, apigraph.CreatePhotoAlbumArguments{AlbumTitle: "Trip", PhotoIDs: []string{photo.ID}})
 		if err != nil {
 			test.Fatal(err)
 		}
-		share, err := world.graph.SharePhotoAlbum(ctx, SharePhotoAlbumArguments{PhotoAlbumID: album.ID, GranteeUserID: benId, ShareLevel: "view"})
+		share, err := world.graph.SharePhotoAlbum(ctx, apigraph.SharePhotoAlbumArguments{PhotoAlbumID: album.ID, GranteeUserID: benId, ShareLevel: "view"})
 		if err != nil {
 			test.Fatal(err)
 		}
 		shareId = share.ID
-		if _, err := world.graph.SavePhotoToLibrary(ctx, PhotoArguments{PhotoID: photo.ID}); err == nil || !strings.Contains(err.Error(), "already") {
+		if _, err := world.graph.SavePhotoToLibrary(ctx, apigraph.PhotoArguments{PhotoID: photo.ID}); err == nil || !strings.Contains(err.Error(), "already") {
 			test.Fatalf("saving one's own photo: %v", err)
 		}
 	})
@@ -533,7 +534,7 @@ func TestSavingASharedPhotoToTheLibrary(test *testing.T) {
 	var savedWithout *models.Photo
 	world.ask(benId, photosAllowed, func(ctx context.Context) {
 		var err error
-		if savedWithout, err = world.graph.SavePhotoToLibrary(ctx, PhotoArguments{PhotoID: photo.ID}); err != nil {
+		if savedWithout, err = world.graph.SavePhotoToLibrary(ctx, apigraph.PhotoArguments{PhotoID: photo.ID}); err != nil {
 			test.Fatal(err)
 		}
 		if savedWithout.UserID != benId || savedWithout.PhotoSource != models.PhotoSourceShared || savedWithout.ClientPhotoID != "shared-preview:"+photo.ID ||
@@ -546,15 +547,15 @@ func TestSavingASharedPhotoToTheLibrary(test *testing.T) {
 		if strings.Contains(savedWithout.ClientPhotoID, originalDigest) {
 			test.Fatalf("the copy is named by the original's digest: %q", savedWithout.ClientPhotoID)
 		}
-		again, err := world.graph.SavePhotoToLibrary(ctx, PhotoArguments{PhotoID: photo.ID})
+		again, err := world.graph.SavePhotoToLibrary(ctx, apigraph.PhotoArguments{PhotoID: photo.ID})
 		if err != nil || again.ID != savedWithout.ID {
 			test.Fatalf("saving twice is saving once: %+v %v", again, err)
 		}
-		files, err := world.graph.transaction(ctx).ListPhotoFiles(benId, []string{savedWithout.ID})
+		files, err := api.ContextTransaction(ctx).ListPhotoFiles(benId, []string{savedWithout.ID})
 		if err != nil || len(files) != 1 || files[0].FileSizeBytes != int64(len(large)) || files[0].BlobSHA256 == originalDigest || files[0].ContentType != "image/jpeg" {
 			test.Fatalf("the copy holds the preview, not the original: %+v %v", files, err)
 		}
-		used, err := world.graph.transaction(ctx).PhotoUsedBytes(benId)
+		used, err := api.ContextTransaction(ctx).PhotoUsedBytes(benId)
 		if err != nil || used != int64(len(large)) {
 			test.Fatalf("the copy counts against the reader's space: %d %v", used, err)
 		}
@@ -569,31 +570,31 @@ func TestSavingASharedPhotoToTheLibrary(test *testing.T) {
 
 	// With places: the same blob, nothing new stored, and the place.
 	world.ask(adaId, photosAllowed, func(ctx context.Context) {
-		if _, err := world.graph.UpdatePhotoAlbumShare(ctx, UpdatePhotoAlbumShareArguments{PhotoAlbumShareID: shareId, ShareLevel: "view", IsLocationIncluded: true}); err != nil {
+		if _, err := world.graph.UpdatePhotoAlbumShare(ctx, apigraph.UpdatePhotoAlbumShareArguments{PhotoAlbumShareID: shareId, ShareLevel: "view", IsLocationIncluded: true}); err != nil {
 			test.Fatal(err)
 		}
 	})
 	world.circleOf("Club", adaId, daveId)
 	world.ask(adaId, photosAllowed, func(ctx context.Context) {
-		album, err := world.graph.CreatePhotoAlbum(ctx, CreatePhotoAlbumArguments{AlbumTitle: "Second", PhotoIDs: []string{photo.ID}})
+		album, err := world.graph.CreatePhotoAlbum(ctx, apigraph.CreatePhotoAlbumArguments{AlbumTitle: "Second", PhotoIDs: []string{photo.ID}})
 		if err != nil {
 			test.Fatal(err)
 		}
-		if _, err := world.graph.SharePhotoAlbum(ctx, SharePhotoAlbumArguments{PhotoAlbumID: album.ID, GranteeUserID: daveId, ShareLevel: "view", IsLocationIncluded: true}); err != nil {
+		if _, err := world.graph.SharePhotoAlbum(ctx, apigraph.SharePhotoAlbumArguments{PhotoAlbumID: album.ID, GranteeUserID: daveId, ShareLevel: "view", IsLocationIncluded: true}); err != nil {
 			test.Fatal(err)
 		}
 	})
 	before = blobCount()
 	world.ask(daveId, photosAllowed, func(ctx context.Context) {
-		saved, err := world.graph.SavePhotoToLibrary(ctx, PhotoArguments{PhotoID: photo.ID})
+		saved, err := world.graph.SavePhotoToLibrary(ctx, apigraph.PhotoArguments{PhotoID: photo.ID})
 		if err != nil || saved.UserID != daveId || saved.ClientPhotoID != "shared:"+originalDigest || saved.Latitude == nil || saved.PlaceName != "Harbor Quay" {
 			test.Fatalf("%+v %v", saved, err)
 		}
-		files, err := world.graph.transaction(ctx).ListPhotoFiles(daveId, []string{saved.ID})
+		files, err := api.ContextTransaction(ctx).ListPhotoFiles(daveId, []string{saved.ID})
 		if err != nil || len(files) != 1 || files[0].BlobSHA256 != originalDigest || files[0].OriginalFilename != "IMG_0002.HEIC" {
 			test.Fatalf("the copy names the owner's blob: %+v %v", files, err)
 		}
-		used, err := world.graph.transaction(ctx).PhotoUsedBytes(daveId)
+		used, err := api.ContextTransaction(ctx).PhotoUsedBytes(daveId)
 		if err != nil || used != int64(len(original)) {
 			test.Fatalf("the copy counts against the reader's space: %d %v", used, err)
 		}
@@ -604,7 +605,7 @@ func TestSavingASharedPhotoToTheLibrary(test *testing.T) {
 	// Somebody the album was not given to saves nothing.
 	strangerId := world.person("save-stranger", models.PermissionPhotosUse)
 	world.ask(strangerId, photosAllowed, func(ctx context.Context) {
-		if _, err := world.graph.SavePhotoToLibrary(ctx, PhotoArguments{PhotoID: photo.ID}); !isNotFoundError(err) {
+		if _, err := world.graph.SavePhotoToLibrary(ctx, apigraph.PhotoArguments{PhotoID: photo.ID}); !isNotFoundError(err) {
 			test.Fatalf("%v", err)
 		}
 	})
@@ -619,16 +620,16 @@ func TestSavingASharedPhotoToTheLibrary(test *testing.T) {
 	fullId := world.person("save-full", models.PermissionPhotosUse)
 	world.circleOf("Full", adaId, fullId)
 	world.ask(adaId, photosAllowed, func(ctx context.Context) {
-		album, err := world.graph.CreatePhotoAlbum(ctx, CreatePhotoAlbumArguments{AlbumTitle: "Third", PhotoIDs: []string{photo.ID}})
+		album, err := world.graph.CreatePhotoAlbum(ctx, apigraph.CreatePhotoAlbumArguments{AlbumTitle: "Third", PhotoIDs: []string{photo.ID}})
 		if err != nil {
 			test.Fatal(err)
 		}
-		if _, err := world.graph.SharePhotoAlbum(ctx, SharePhotoAlbumArguments{PhotoAlbumID: album.ID, GranteeUserID: fullId, ShareLevel: "view", IsLocationIncluded: true}); err != nil {
+		if _, err := world.graph.SharePhotoAlbum(ctx, apigraph.SharePhotoAlbumArguments{PhotoAlbumID: album.ID, GranteeUserID: fullId, ShareLevel: "view", IsLocationIncluded: true}); err != nil {
 			test.Fatal(err)
 		}
 	})
 	world.ask(fullId, photosAllowed, func(ctx context.Context) {
-		if _, err := world.graph.SavePhotoToLibrary(ctx, PhotoArguments{PhotoID: photo.ID}); err == nil || !strings.Contains(err.Error(), "limited") {
+		if _, err := world.graph.SavePhotoToLibrary(ctx, apigraph.PhotoArguments{PhotoID: photo.ID}); err == nil || !strings.Contains(err.Error(), "limited") {
 			test.Fatalf("a copy over the reader's limit: %v", err)
 		}
 	})
@@ -670,7 +671,7 @@ func TestPhotosAddedToASharedAlbumAreAnnouncedOncePerTenMinutes(test *testing.T)
 			Context: context.Background(), WaitGroup: relay.WaitGroup, Sender: relay,
 		}),
 	})
-	world.graph.settings = &api.Settings{Chat: hub}
+	world.settings.Chat = hub
 
 	// Ben and the user with no photo library have phones; Cora has none.
 	keys := map[string][]byte{}
@@ -709,7 +710,7 @@ func TestPhotosAddedToASharedAlbumAreAnnouncedOncePerTenMinutes(test *testing.T)
 	}
 	var albumId string
 	world.ask(adaId, photosAllowed, func(ctx context.Context) {
-		album, err := world.graph.CreatePhotoAlbum(ctx, CreatePhotoAlbumArguments{AlbumTitle: "Family", CircleID: world.circleIdOf("Home")})
+		album, err := world.graph.CreatePhotoAlbum(ctx, apigraph.CreatePhotoAlbumArguments{AlbumTitle: "Family", CircleID: world.circleIdOf("Home")})
 		if err != nil {
 			test.Fatal(err)
 		}
@@ -717,7 +718,7 @@ func TestPhotosAddedToASharedAlbumAreAnnouncedOncePerTenMinutes(test *testing.T)
 	})
 	add := func(photoIds ...string) {
 		world.ask(adaId, photosAllowed, func(ctx context.Context) {
-			if _, err := world.graph.AddPhotosToAlbum(ctx, PhotoAlbumPhotosArguments{PhotoAlbumID: albumId, PhotoIDs: photoIds}); err != nil {
+			if _, err := world.graph.AddPhotosToAlbum(ctx, apigraph.PhotoAlbumPhotosArguments{PhotoAlbumID: albumId, PhotoIDs: photoIds}); err != nil {
 				test.Fatal(err)
 			}
 		})
@@ -781,15 +782,15 @@ func TestAReaderWithoutPlacesGetsNoTextThatCouldNameThePlace(test *testing.T) {
 	var albumId, shareId string
 	world.ask(adaId, photosAllowed, func(ctx context.Context) {
 		// An album of the owner's own, never shared, with a title that says where.
-		if _, err := world.graph.CreatePhotoAlbum(ctx, CreatePhotoAlbumArguments{AlbumTitle: "Honeymoon Zanzibar", PhotoIDs: []string{photo.ID}}); err != nil {
+		if _, err := world.graph.CreatePhotoAlbum(ctx, apigraph.CreatePhotoAlbumArguments{AlbumTitle: "Honeymoon Zanzibar", PhotoIDs: []string{photo.ID}}); err != nil {
 			test.Fatal(err)
 		}
-		album, err := world.graph.CreatePhotoAlbum(ctx, CreatePhotoAlbumArguments{AlbumTitle: "Weekend", PhotoIDs: []string{photo.ID}})
+		album, err := world.graph.CreatePhotoAlbum(ctx, apigraph.CreatePhotoAlbumArguments{AlbumTitle: "Weekend", PhotoIDs: []string{photo.ID}})
 		if err != nil {
 			test.Fatal(err)
 		}
 		albumId = album.ID
-		share, err := world.graph.SharePhotoAlbum(ctx, SharePhotoAlbumArguments{PhotoAlbumID: albumId, GranteeUserID: benId, ShareLevel: "view"})
+		share, err := world.graph.SharePhotoAlbum(ctx, apigraph.SharePhotoAlbumArguments{PhotoAlbumID: albumId, GranteeUserID: benId, ShareLevel: "view"})
 		if err != nil {
 			test.Fatal(err)
 		}
@@ -797,7 +798,7 @@ func TestAReaderWithoutPlacesGetsNoTextThatCouldNameThePlace(test *testing.T) {
 	})
 
 	world.ask(benId, photosAllowed, func(ctx context.Context) {
-		listed, err := world.graph.ListPhotos(ctx, ListPhotosArguments{AlbumID: albumId})
+		listed, err := world.graph.ListPhotos(ctx, apigraph.ListPhotosArguments{AlbumID: albumId})
 		if err != nil || len(listed) != 1 {
 			test.Fatalf("%v %v", listed, err)
 		}
@@ -805,7 +806,7 @@ func TestAReaderWithoutPlacesGetsNoTextThatCouldNameThePlace(test *testing.T) {
 		if shown.OriginalFilename != "" || shown.PhotoDescription != "" || shown.DescriptionVisibleText != "" || shown.DescribedAt != nil || shown.IsDescriptionRequested || shown.DocumentTitle != "" || shown.DocumentText != "" || shown.DocumentKeptAt != nil {
 			test.Fatalf("a listing gave text away: %+v", shown)
 		}
-		view, err := world.graph.ReadPhoto(ctx, PhotoArguments{PhotoID: photo.ID})
+		view, err := world.graph.ReadPhoto(ctx, apigraph.PhotoArguments{PhotoID: photo.ID})
 		if err != nil || view.Photo.OriginalFilename != "" || view.Photo.PhotoDescription != "" || view.Photo.DescriptionVisibleText != "" || view.Photo.DescribedAt != nil || view.Photo.DocumentTitle != "" || view.Photo.DocumentText != "" {
 			test.Fatalf("a read gave text away: %+v %v", view, err)
 		}
@@ -817,17 +818,17 @@ func TestAReaderWithoutPlacesGetsNoTextThatCouldNameThePlace(test *testing.T) {
 		// Nothing that names the place finds the photo: not its description, the
 		// words read in it, its file name or the title of the owner's album.
 		for _, words := range []string{"lighthouse", "quayside", "welcome", "Quayside_Lighthouse", "Quay", "Zanzibar", "honeymoon"} {
-			if found, err := world.graph.ListPhotos(ctx, ListPhotosArguments{AlbumID: albumId, SearchText: words}); err != nil || len(found) != 0 {
+			if found, err := world.graph.ListPhotos(ctx, apigraph.ListPhotosArguments{AlbumID: albumId, SearchText: words}); err != nil || len(found) != 0 {
 				test.Fatalf("searching for %q found %v %v", words, found, err)
 			}
-			if count, err := world.graph.CountPhotos(ctx, ListPhotosArguments{AlbumID: albumId, SearchText: words}); err != nil || count != 0 {
+			if count, err := world.graph.CountPhotos(ctx, apigraph.ListPhotosArguments{AlbumID: albumId, SearchText: words}); err != nil || count != 0 {
 				test.Fatalf("counting %q found %d %v", words, count, err)
 			}
 		}
 		// What cannot name a place still finds it: the camera, and the title of
 		// the album the reader reached the photo by.
 		for _, words := range []string{"Example Camera", "Weekend"} {
-			if found, err := world.graph.ListPhotos(ctx, ListPhotosArguments{AlbumID: albumId, SearchText: words}); err != nil || len(found) != 1 {
+			if found, err := world.graph.ListPhotos(ctx, apigraph.ListPhotosArguments{AlbumID: albumId, SearchText: words}); err != nil || len(found) != 1 {
 				test.Fatalf("%q: %v %v", words, found, err)
 			}
 		}
@@ -840,7 +841,7 @@ func TestAReaderWithoutPlacesGetsNoTextThatCouldNameThePlace(test *testing.T) {
 
 	// A copy the reader keeps does not carry the owner's name for it.
 	world.ask(benId, photosAllowed, func(ctx context.Context) {
-		saved, err := world.graph.SavePhotoToLibrary(ctx, PhotoArguments{PhotoID: photo.ID})
+		saved, err := world.graph.SavePhotoToLibrary(ctx, apigraph.PhotoArguments{PhotoID: photo.ID})
 		if err != nil || strings.Contains(saved.OriginalFilename, "Quayside") || saved.PhotoDescription != "" || saved.DocumentTitle != "" || saved.DocumentKeptAt != nil {
 			test.Fatalf("%+v %v", saved, err)
 		}
@@ -848,16 +849,16 @@ func TestAReaderWithoutPlacesGetsNoTextThatCouldNameThePlace(test *testing.T) {
 
 	// With places included the reader has all of it.
 	world.ask(adaId, photosAllowed, func(ctx context.Context) {
-		if _, err := world.graph.UpdatePhotoAlbumShare(ctx, UpdatePhotoAlbumShareArguments{PhotoAlbumShareID: shareId, ShareLevel: "view", IsLocationIncluded: true}); err != nil {
+		if _, err := world.graph.UpdatePhotoAlbumShare(ctx, apigraph.UpdatePhotoAlbumShareArguments{PhotoAlbumShareID: shareId, ShareLevel: "view", IsLocationIncluded: true}); err != nil {
 			test.Fatal(err)
 		}
 	})
 	world.ask(benId, photosAllowed, func(ctx context.Context) {
-		view, err := world.graph.ReadPhoto(ctx, PhotoArguments{PhotoID: photo.ID})
+		view, err := world.graph.ReadPhoto(ctx, apigraph.PhotoArguments{PhotoID: photo.ID})
 		if err != nil || view.Photo.OriginalFilename != "Quayside_Lighthouse.HEIC" || view.Photo.PhotoDescription != "A red lighthouse on the Quayside." || view.Photo.DescriptionVisibleText != "WELCOME TO QUAYSIDE" || view.Photo.DocumentTitle != "Quayside notice" || view.Photo.DocumentText == "" {
 			test.Fatalf("%+v %v", view, err)
 		}
-		if found, err := world.graph.ListPhotos(ctx, ListPhotosArguments{AlbumID: albumId, SearchText: "quayside"}); err != nil || len(found) != 1 {
+		if found, err := world.graph.ListPhotos(ctx, apigraph.ListPhotosArguments{AlbumID: albumId, SearchText: "quayside"}); err != nil || len(found) != 1 {
 			test.Fatalf("%v %v", found, err)
 		}
 	})
@@ -877,41 +878,41 @@ func TestTheOffsetFromUTCIsHeldBackWithThePlace(test *testing.T) {
 	dbtest.Exec(test, world.database, `UPDATE photo SET taken_at = '2030-05-01T10:00:00Z', taken_at_offset_minutes = 330 WHERE id = '`+photo.ID+`'`)
 	var albumId, shareId string
 	world.ask(adaId, photosAllowed, func(ctx context.Context) {
-		album, err := world.graph.CreatePhotoAlbum(ctx, CreatePhotoAlbumArguments{AlbumTitle: "Trip", PhotoIDs: []string{photo.ID}})
+		album, err := world.graph.CreatePhotoAlbum(ctx, apigraph.CreatePhotoAlbumArguments{AlbumTitle: "Trip", PhotoIDs: []string{photo.ID}})
 		if err != nil {
 			test.Fatal(err)
 		}
 		albumId = album.ID
-		share, err := world.graph.SharePhotoAlbum(ctx, SharePhotoAlbumArguments{PhotoAlbumID: albumId, GranteeUserID: benId, ShareLevel: "view"})
+		share, err := world.graph.SharePhotoAlbum(ctx, apigraph.SharePhotoAlbumArguments{PhotoAlbumID: albumId, GranteeUserID: benId, ShareLevel: "view"})
 		if err != nil {
 			test.Fatal(err)
 		}
 		shareId = share.ID
-		if view, err := world.graph.ReadPhoto(ctx, PhotoArguments{PhotoID: photo.ID}); err != nil || view.Photo.TakenAtOffsetMinutes == nil || *view.Photo.TakenAtOffsetMinutes != 330 {
+		if view, err := world.graph.ReadPhoto(ctx, apigraph.PhotoArguments{PhotoID: photo.ID}); err != nil || view.Photo.TakenAtOffsetMinutes == nil || *view.Photo.TakenAtOffsetMinutes != 330 {
 			test.Fatalf("the owner keeps her offset: %+v %v", view, err)
 		}
 	})
 	world.ask(benId, photosAllowed, func(ctx context.Context) {
-		listed, err := world.graph.ListPhotos(ctx, ListPhotosArguments{AlbumID: albumId})
+		listed, err := world.graph.ListPhotos(ctx, apigraph.ListPhotosArguments{AlbumID: albumId})
 		if err != nil || len(listed) != 1 || listed[0].TakenAt == nil || listed[0].TakenAtOffsetMinutes != nil {
 			test.Fatalf("a listing shows the instant and no offset: %+v %v", listed, err)
 		}
-		view, err := world.graph.ReadPhoto(ctx, PhotoArguments{PhotoID: photo.ID})
+		view, err := world.graph.ReadPhoto(ctx, apigraph.PhotoArguments{PhotoID: photo.ID})
 		if err != nil || view.Photo.TakenAt == nil || view.Photo.TakenAtOffsetMinutes != nil {
 			test.Fatalf("a photo shows the instant and no offset: %+v %v", view, err)
 		}
-		saved, err := world.graph.SavePhotoToLibrary(ctx, PhotoArguments{PhotoID: photo.ID})
+		saved, err := world.graph.SavePhotoToLibrary(ctx, apigraph.PhotoArguments{PhotoID: photo.ID})
 		if err != nil || saved.TakenAtOffsetMinutes != nil {
 			test.Fatalf("the copy keeps the offset the reader was not given: %+v %v", saved, err)
 		}
 	})
 	world.ask(adaId, photosAllowed, func(ctx context.Context) {
-		if _, err := world.graph.UpdatePhotoAlbumShare(ctx, UpdatePhotoAlbumShareArguments{PhotoAlbumShareID: shareId, ShareLevel: "view", IsLocationIncluded: true}); err != nil {
+		if _, err := world.graph.UpdatePhotoAlbumShare(ctx, apigraph.UpdatePhotoAlbumShareArguments{PhotoAlbumShareID: shareId, ShareLevel: "view", IsLocationIncluded: true}); err != nil {
 			test.Fatal(err)
 		}
 	})
 	world.ask(benId, photosAllowed, func(ctx context.Context) {
-		view, err := world.graph.ReadPhoto(ctx, PhotoArguments{PhotoID: photo.ID})
+		view, err := world.graph.ReadPhoto(ctx, apigraph.PhotoArguments{PhotoID: photo.ID})
 		if err != nil || view.Photo.TakenAtOffsetMinutes == nil || *view.Photo.TakenAtOffsetMinutes != 330 {
 			test.Fatalf("with places the reader has the offset: %+v %v", view, err)
 		}
