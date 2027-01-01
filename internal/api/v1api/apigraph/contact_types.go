@@ -13,6 +13,7 @@ import (
 	locationapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/location"
 	passwordapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/passwords"
 	photoapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/photos"
+	searchapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/search"
 	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
@@ -49,7 +50,7 @@ func (self *graph) initializeContacts() {
 		PublishCircleChatMembersChanged: func(ctx context.Context, circleId string) error {
 			return chatapi.PublishCircleChatMembersChanged(ctx, self.ChatResolver, circleId)
 		},
-		FirstNonEmpty: firstNonEmpty, SnippetOf: snippetOf, RefusedAsUnavailable: refusedAsUnavailable,
+		FirstNonEmpty: searchapi.FirstNonEmpty, SnippetOf: searchapi.SnippetOf, RefusedAsUnavailable: searchapi.RefusedAsUnavailable,
 	}
 }
 func (self *graph) circlePeopleOf(ctx context.Context, userId string) (map[string]*CircleMember, error) {
