@@ -15,6 +15,7 @@ import (
 	"github.com/ziyan/teanode/internal/api"
 	locationapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/location"
 	photoapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/photos"
+	turnsapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/turns"
 	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
@@ -246,7 +247,7 @@ func (self *graph) searchChats(ctx context.Context, words string, limit int) ([]
 	if err != nil {
 		return nil, refusedAsUnavailable(err)
 	}
-	if !canUseAgentConversations(principal, found) {
+	if !turnsapi.CanUseAgentConversations(principal, found) {
 		return nil, search.ErrNotAvailable
 	}
 	// What was said in a private turn is searched only on the person's own

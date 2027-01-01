@@ -2,11 +2,12 @@ package apigraph
 
 import (
 	"context"
-	"github.com/ziyan/teanode/internal/agent"
-	agenttools "github.com/ziyan/teanode/internal/agent/tools"
 	"strings"
 	"time"
 
+	"github.com/ziyan/teanode/internal/agent"
+	agenttools "github.com/ziyan/teanode/internal/agent/tools"
+	turnsapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/turns"
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/llm"
 	"github.com/ziyan/teanode/internal/models"
@@ -1287,7 +1288,7 @@ func toolCatalog() []*AgentToolView {
 	for _, tool := range tools {
 		views = append(views, &AgentToolView{
 			Name: tool.Name, Family: string(tool.Family), Risk: string(tool.Risk),
-			Description: leadSentence(tool.Description),
+			Description: turnsapi.LeadSentence(tool.Description),
 			Confirms:    tool.Risk == agent.RiskDestructive || tool.Risk == agent.RiskOutward,
 			Core:        tool.Core, Actions: agent.ActionsOf(tool),
 		})
@@ -1377,7 +1378,7 @@ func (self *graph) withSkillTools(ctx context.Context, settings *AgentSettings) 
 	for _, tool := range worker.SkillTools(ctx) {
 		settings.Tools.Catalog = append(settings.Tools.Catalog, &AgentToolView{
 			Name: tool.Name, Family: string(tool.Family), Risk: string(tool.Risk),
-			Description: leadSentence(tool.Description),
+			Description: turnsapi.LeadSentence(tool.Description),
 			Confirms:    tool.Risk == agent.RiskDestructive || tool.Risk == agent.RiskOutward,
 			Core:        tool.Core, Actions: agent.ActionsOf(tool),
 		})

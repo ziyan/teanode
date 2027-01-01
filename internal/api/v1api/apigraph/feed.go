@@ -5,6 +5,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/agent"
 	feedapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/feed"
+	turnsapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/turns"
 	"github.com/ziyan/teanode/internal/models"
 )
 
@@ -16,9 +17,9 @@ func (self *graph) initializeFeed() {
 		RequireAgentPerson: self.requireAgentPerson,
 		Writing:            self.writing,
 		OperatorName:       operatorName,
-		MainConversation:   self.mainConversation,
-		OwnConversation:    self.ownConversation,
-		CommandAgentRun:    self.commandAgentRun,
+		MainConversation:   turnsapi.MainConversation,
+		OwnConversation:    turnsapi.OwnConversation,
+		CommandAgentRun:    turnsapi.CommandAgentRun,
 		NewAgentOperations: self.newAgentOperations,
 		NonNil:             nonNil,
 	}

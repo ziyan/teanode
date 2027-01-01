@@ -22,13 +22,11 @@ internal/agent/tab_viewer_test.go	2	poll for tab event and wait for viewer hando
 internal/agent/tools/browser/signin_internal_test.go	2	let navigation settle before inspecting secrets
 internal/agent/turn_record_test.go	4	poll for turn record and keep instances overlapping
 internal/agent/voice_message_test.go	1	simulate transcription provider delay
-internal/api/v1api/apigraph/agent_voice_test.go	2	poll for voice socket transcription
 internal/api/v1api/apigraph/chat/chat_test.go	2	poll for chat reply ordering
 internal/api/v1api/apigraph/computers/agent_tab_hand_back_test.go	1	poll for hand-back event
 internal/api/v1api/apigraph/health/health_report_test.go	1	cross the one-second erase boundary
 internal/api/v1api/apigraph/location/location_history_test.go	5	allow place naming and geocoding to finish
 internal/api/v1api/apigraph/location/location_pause_test.go	2	keep position report waiting behind a lock
-internal/api/v1api/apigraph/oversight_test.go	1	order failure notes by distinct timestamps
 internal/api/v1api/apigraph/passwords/passwords_response_test.go	1	keep response writer busy for concurrency check
 internal/api/v1api/apigraph/passwords/passwords_round3_test.go	1	poll for password and circle lock ordering
 internal/api/v1api/apigraph/passwords/passwords_round5_test.go	2	poll for a database lock and slow reader deadline
@@ -36,6 +34,8 @@ internal/api/v1api/apigraph/passwords/passwords_round7_test.go	1	keep token read
 internal/api/v1api/apigraph/person_card_test.go	2	poll for shared album and memory page updates
 internal/api/v1api/apigraph/recordings/recording_live_test.go	1	poll for live recording transcription
 internal/api/v1api/apigraph/socket_credential_test.go	1	poll for socket credential refusal with a deadline
+internal/api/v1api/apigraph/turns/agent_voice_test.go	2	poll for voice socket transcription
+internal/api/v1api/apigraph/turns/oversight_test.go	1	order failure notes by distinct timestamps
 internal/avatar/avatar_test.go	1	poll for concurrent picture decoders
 internal/browser/passwords_script_test.go	1	watch for a late leak to another site
 internal/call/server_test.go	1	poll for RTP media to reach peers with a deadline

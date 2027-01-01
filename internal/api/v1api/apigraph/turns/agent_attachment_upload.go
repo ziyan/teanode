@@ -1,4 +1,4 @@
-package apigraph
+package turns
 
 import (
 	"context"
@@ -15,6 +15,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/agent"
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/contracts"
 	"github.com/ziyan/teanode/internal/codingteam"
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
@@ -31,11 +32,11 @@ import (
 // agentAttachmentUploadView takes the bytes of a file waiting for its upload,
 // keeps them, and posts the file to the main chat, or to the feed when it was
 // sent there.
-func (self *graph) agentAttachmentUploadView(response http.ResponseWriter, request *http.Request) {
+func (self *TurnsResolver) agentAttachmentUploadView(response http.ResponseWriter, request *http.Request) {
 	attachmentId := mux.Vars(request)["attachmentId"]
-	worker := self.agentWorker()
+	worker := self.AgentWorker()
 	if worker == nil || !worker.UploadAllowed(attachmentId, request.URL.Query().Get("upload")) {
-		writeJson(response, http.StatusNotFound, map[string]string{"error": "the upload address is not good, or no longer"})
+		self.WriteJSON(response, http.StatusNotFound, map[string]string{"error": "the upload address is not good, or no longer"})
 		return
 	}
 	attachment, ok := self.agentAttachmentRow(response, attachmentId)
@@ -43,13 +44,13 @@ func (self *graph) agentAttachmentUploadView(response http.ResponseWriter, reque
 		return
 	}
 	if attachment == nil {
-		writeJson(response, http.StatusNotFound, map[string]string{"error": "no such file"})
+		self.WriteJSON(response, http.StatusNotFound, map[string]string{"error": "no such file"})
 		return
 	}
 	isForFeed := attachment.MessageID == models.AttachmentMessageUploadFeed
 	isForCodingProject := attachment.MessageID == models.AttachmentMessageUploadCodingProject
 	if !models.IsAttachmentWaitingForUpload(attachment.MessageID) {
-		writeJson(response, http.StatusConflict, map[string]string{"error": "the file was uploaded already"})
+		self.WriteJSON(response, http.StatusConflict, map[string]string{"error": "the file was uploaded already"})
 		return
 	}
 	limit := int64(config.MaxSentFileBytes)
@@ -57,14 +58,14 @@ func (self *graph) agentAttachmentUploadView(response http.ResponseWriter, reque
 	if err != nil {
 		var tooLarge *http.MaxBytesError
 		if errors.As(err, &tooLarge) {
-			writeJson(response, http.StatusRequestEntityTooLarge, map[string]string{"error": fmt.Sprintf("the file is more than %d bytes", limit)})
+			self.WriteJSON(response, http.StatusRequestEntityTooLarge, map[string]string{"error": fmt.Sprintf("the file is more than %d bytes", limit)})
 			return
 		}
-		writeJson(response, http.StatusBadRequest, map[string]string{"error": "the file could not be read"})
+		self.WriteJSON(response, http.StatusBadRequest, map[string]string{"error": "the file could not be read"})
 		return
 	}
 	if len(content) == 0 {
-		writeJson(response, http.StatusBadRequest, map[string]string{"error": "the file is empty"})
+		self.WriteJSON(response, http.StatusBadRequest, map[string]string{"error": "the file is empty"})
 		return
 	}
 	// The type the program named when it asked for the address, unless it
@@ -79,35 +80,35 @@ func (self *graph) agentAttachmentUploadView(response http.ResponseWriter, reque
 		// A report gives only a filename. Verify the bytes before replacing the previous picture.
 		contentType = http.DetectContentType(content)
 		if _, err := photopicture.Decode(content); err != nil || !isShownPicture(contentType) {
-			writeJson(response, http.StatusUnsupportedMediaType, map[string]string{"error": "the picture of a project is a PNG, JPEG, WebP or GIF"})
+			self.WriteJSON(response, http.StatusUnsupportedMediaType, map[string]string{"error": "the picture of a project is a PNG, JPEG, WebP or GIF"})
 			return
 		}
 	}
 	ctx := request.Context()
 	// The bytes go before the row says they are there: a row that says so
 	// without them is a file nobody can open.
-	if err := self.storage.PutFile(ctx, attachment.ID, content); err != nil {
+	if err := self.Storage.PutFile(ctx, attachment.ID, content); err != nil {
 		log.Errorf("storing the upload of file %q failed: %s", attachment.ID, err)
-		writeJson(response, http.StatusInternalServerError, map[string]string{"error": "the file could not be stored"})
+		self.WriteJSON(response, http.StatusInternalServerError, map[string]string{"error": "the file could not be stored"})
 		return
 	}
 	var isFinished bool
-	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
+	if err := self.Database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
 		isFinished, err = tx.FinishAgentAttachmentUpload(attachment.ID, contentType, int64(len(content)))
 		if err == nil && isFinished && isForCodingProject {
 			err = codingteam.FinishCodingProjectPicture(tx, attachment.AgentID, attachment.ID)
 		}
 		return err
 	}); err != nil {
-		writeJson(response, http.StatusInternalServerError, map[string]string{"error": "the file could not be stored"})
+		self.WriteJSON(response, http.StatusInternalServerError, map[string]string{"error": "the file could not be stored"})
 		return
 	}
 	if !isFinished {
-		writeJson(response, http.StatusConflict, map[string]string{"error": "the file was uploaded already"})
+		self.WriteJSON(response, http.StatusConflict, map[string]string{"error": "the file was uploaded already"})
 		return
 	}
 	if isForCodingProject {
-		writeJson(response, http.StatusOK, map[string]any{
+		self.WriteJSON(response, http.StatusOK, map[string]any{
 			"attachmentId": attachment.ID, "name": attachment.Name, "contentType": contentType, "size": len(content), "sentTo": "the coding project",
 		})
 		return
@@ -117,15 +118,15 @@ func (self *graph) agentAttachmentUploadView(response http.ResponseWriter, reque
 		if err != nil {
 			log.Errorf("posting file %q to the feed failed: %s", attachment.ID, err)
 			// Waiting again, so the same address takes the bytes once more.
-			if err := self.database.TransactionContext(ctx, func(tx db.Transaction) error {
+			if err := self.Database.TransactionContext(ctx, func(tx db.Transaction) error {
 				return tx.ReopenAgentAttachmentUploadForFeed(attachment.ID)
 			}); err != nil {
 				log.Errorf("reopening the upload of file %q failed: %s", attachment.ID, err)
 			}
-			writeJson(response, http.StatusInternalServerError, map[string]string{"error": "the file could not be posted to the feed; send it again"})
+			self.WriteJSON(response, http.StatusInternalServerError, map[string]string{"error": "the file could not be posted to the feed; send it again"})
 			return
 		}
-		writeJson(response, http.StatusOK, map[string]any{
+		self.WriteJSON(response, http.StatusOK, map[string]any{
 			"attachmentId": attachment.ID, "name": attachment.Name, "contentType": contentType, "size": len(content),
 			"sentTo": "a card of the person's feed", "feedItemId": item.ID,
 		})
@@ -133,10 +134,10 @@ func (self *graph) agentAttachmentUploadView(response http.ResponseWriter, reque
 	}
 	if err := worker.SendFileToMainChat(ctx, attachment.AgentID, attachment.ID, attachment.Caption, attachment.SentBy); err != nil {
 		log.Errorf("posting file %q to the main chat failed: %s", attachment.ID, err)
-		writeJson(response, http.StatusInternalServerError, map[string]string{"error": "the file was kept, and could not be posted to the main chat yet"})
+		self.WriteJSON(response, http.StatusInternalServerError, map[string]string{"error": "the file was kept, and could not be posted to the main chat yet"})
 		return
 	}
-	writeJson(response, http.StatusOK, map[string]any{
+	self.WriteJSON(response, http.StatusOK, map[string]any{
 		"attachmentId": attachment.ID, "name": attachment.Name, "contentType": contentType, "size": len(content),
 		"sentTo": "the person's main chat",
 	})
@@ -146,8 +147,8 @@ func (self *graph) agentAttachmentUploadView(response http.ResponseWriter, reque
 // is from, as the main chat or the card says.
 const SendAgentFileToMainChatSentBy = "you"
 
-func (self *graph) SendAgentFileToMainChat(ctx context.Context, arguments SendAgentFileArguments) (*AgentFileUpload, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *TurnsResolver) SendAgentFileToMainChat(ctx context.Context, arguments contracts.SendAgentFileArguments) (*contracts.AgentFileUpload, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -156,8 +157,8 @@ func (self *graph) SendAgentFileToMainChat(ctx context.Context, arguments SendAg
 
 // SendAgentFileToFeed is SendAgentFileToMainChat for a card of the feed,
 // posted when the bytes arrive.
-func (self *graph) SendAgentFileToFeed(ctx context.Context, arguments SendAgentFileArguments) (*AgentFileUpload, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *TurnsResolver) SendAgentFileToFeed(ctx context.Context, arguments contracts.SendAgentFileArguments) (*contracts.AgentFileUpload, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -166,27 +167,27 @@ func (self *graph) SendAgentFileToFeed(ctx context.Context, arguments SendAgentF
 
 // sendAgentFile makes the waiting upload for a caller each resolver has
 // already authorized as the agent's person.
-func (self *graph) sendAgentFile(ctx context.Context, found *models.Agent, arguments SendAgentFileArguments, isForFeed bool) (*AgentFileUpload, error) {
+func (self *TurnsResolver) sendAgentFile(ctx context.Context, found *models.Agent, arguments contracts.SendAgentFileArguments, isForFeed bool) (*contracts.AgentFileUpload, error) {
 	waiting := &models.AgentAttachment{MessageID: models.AttachmentMessageUpload, Name: arguments.Name, ContentType: arguments.ContentType}
 	if isForFeed {
 		waiting.MessageID, waiting.Caption, waiting.SentBy = models.AttachmentMessageUploadFeed, strings.TrimSpace(arguments.Caption), SendAgentFileToMainChatSentBy
 	}
-	upload, err := self.makeAgentUpload(ctx, found, waiting)
+	upload, err := MakeAgentUpload(ctx, self, found, waiting)
 	if err != nil {
 		return nil, err
 	}
 	if !isForFeed {
-		if err := self.agentWorker().SendFileToMainChat(ctx, found.ID, upload.AttachmentID, arguments.Caption, SendAgentFileToMainChatSentBy); err != nil {
+		if err := self.AgentWorker().SendFileToMainChat(ctx, found.ID, upload.AttachmentID, arguments.Caption, SendAgentFileToMainChatSentBy); err != nil {
 			return nil, err
 		}
 	}
 	return upload, nil
 }
 
-// makeAgentUpload keeps a file that waits for its bytes, and says where they
+// MakeAgentUpload keeps a file that waits for its bytes, and says where they
 // go.
-func (self *graph) makeAgentUpload(ctx context.Context, found *models.Agent, waiting *models.AgentAttachment) (*AgentFileUpload, error) {
-	worker := self.agentWorker()
+func MakeAgentUpload(ctx context.Context, resolver *TurnsResolver, found *models.Agent, waiting *models.AgentAttachment) (*contracts.AgentFileUpload, error) {
+	worker := resolver.AgentWorker()
 	if worker == nil {
 		return nil, agent.ErrUnavailable
 	}
@@ -206,11 +207,11 @@ func (self *graph) makeAgentUpload(ctx context.Context, found *models.Agent, wai
 	}
 	origin := ""
 	if request := api.ContextRequest(ctx); request != nil {
-		origin = self.originOf(request)
+		origin = resolver.OriginOf(request)
 	}
 	waiting.AgentID, waiting.Name, waiting.ContentType = found.ID, name, contentType
 	var attachment *models.AgentAttachment
-	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
+	if err := resolver.Database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
 		attachment, err = tx.CreateAgentAttachment(waiting)
 		return err
 	}); err != nil {
@@ -220,7 +221,7 @@ func (self *graph) makeAgentUpload(ctx context.Context, found *models.Agent, wai
 	if link == "" {
 		return nil, agent.ErrUnavailable
 	}
-	return &AgentFileUpload{
+	return &contracts.AgentFileUpload{
 		AttachmentID: attachment.ID, Name: attachment.Name, UploadURL: link,
 		MaxBytes: int64(config.MaxSentFileBytes),
 	}, nil

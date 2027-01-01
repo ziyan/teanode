@@ -1,4 +1,4 @@
-package apigraph
+package turns_test
 
 import (
 	"context"
@@ -7,7 +7,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gorilla/mux"
+
+	"github.com/ziyan/teanode/internal/agent"
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/apigraph"
+	"github.com/ziyan/teanode/internal/api/v1api/apigraph/turns"
+	"github.com/ziyan/teanode/internal/api/v1api/graphtest"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
 	"github.com/ziyan/teanode/internal/models"
@@ -16,7 +22,10 @@ import (
 // oversightWorld is a server with one person who has an agent and several
 // conversations, and operators holding each of the permissions that reach them.
 type oversightWorld struct {
-	*chatWorld
+	database     db.Database
+	client       graphtest.Client
+	graph        *turns.TurnsResolver
+	frank, grace *models.User
 
 	// observer holds agent:observe alone. actor holds agent:act. member holds
 	// neither. Each also holds agent:use except observer, who is only an
@@ -30,7 +39,25 @@ type oversightWorld struct {
 
 func newOversightWorld(t *testing.T) *oversightWorld {
 	t.Helper()
-	world := &oversightWorld{chatWorld: newChatWorld(t)}
+	server := graphtest.NewServer(t)
+	settings := &api.Settings{}
+	component, err := apigraph.New(server.Database, server.Config, server.Files, nil, nil, nil, nil, server.Authenticator, nil, settings)
+	if err != nil {
+		t.Fatal(err)
+	}
+	router := mux.NewRouter()
+	if err := component.AddRoutes(router); err != nil {
+		t.Fatal(err)
+	}
+	graphtest.NewCirclePeople(t, server.Database)
+	shared := graphtest.NewChat(t, server.Database, settings, true)
+	shared.Operations = func(owner *models.User, permissions *models.EffectivePermissions) (agent.Operations, error) {
+		return apigraph.NewAgentOperations(component, owner, permissions)
+	}
+	world := &oversightWorld{
+		database: server.Database, client: graphtest.Client{Handler: router},
+		graph: turns.ResolverOf(component), frank: shared.Frank, grace: shared.Grace,
+	}
 	now := time.Now()
 	dbtest.RunTransactionOn(t, world.database, func(tx db.Transaction) {
 		create := func(username string, permissions ...models.Permission) *models.User {
@@ -388,7 +415,7 @@ func TestObserveSubscribingToConversationEventsWritesAnAuditRow(t *testing.T) {
 		principal := &api.Principal{User: user, Permissions: models.NewEffectivePermissions([]models.Grant{{Permission: models.PermissionAgentAct}, {Permission: models.PermissionAgentUse}})}
 		ctx, cancel := context.WithCancel(api.ContextWithPrincipal(context.Background(), principal))
 		defer cancel()
-		_, err := world.graph.AgentConversationEvents(ctx, ReadAgentConversationEventsArguments{ConversationID: conversationId})
+		_, err := world.graph.AgentConversationEvents(ctx, turns.ReadAgentConversationEventsArguments{ConversationID: conversationId})
 		return err
 	}
 	for range 3 {
@@ -422,4 +449,13 @@ func TestObserveALinkPreviewInAPersonsConversationWritesAnAuditRow(t *testing.T)
 	if count := world.observedRowCount(t, world.namedId); count != 0 {
 		t.Errorf("the owner's own link preview wrote %d rows", count)
 	}
+}
+
+func (self *oversightWorld) call(t *testing.T, user *models.User, query string) map[string]any {
+	t.Helper()
+	return self.client.Run(t, user, query, nil)
+}
+func (self *oversightWorld) refused(t *testing.T, user *models.User, query string) string {
+	t.Helper()
+	return self.client.Refusal(t, user, query, nil)
 }

@@ -1,4 +1,4 @@
-package apigraph
+package turns_test
 
 import (
 	"encoding/json"
@@ -8,6 +8,8 @@ import (
 	"testing"
 
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/apigraph"
+	"github.com/ziyan/teanode/internal/api/v1api/apigraph/turns"
 	"github.com/ziyan/teanode/internal/api/v1api/graphtest"
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
@@ -50,13 +52,16 @@ func TestAPieceOfAMessageIsSaidInThePersonsVoice(t *testing.T) {
 		configuration.Agent.Enabled = true
 		configuration.Agent.Providers = []config.AgentProvider{{Name: "spoken", Kind: config.AgentProviderKindOpenAI, BaseURL: provider.URL + "/v1", APIKey: "k"}}
 		configuration.Agent.Voice = config.AgentVoice{Enabled: isVoiceEnabled}
-		resolver := &graph{database: database, config: config.NewMemoryStore(configuration), settings: &api.Settings{}}
+		resolver, err := apigraph.New(database, config.NewMemoryStore(configuration), nil, nil, nil, nil, nil, nil, nil, &api.Settings{})
+		if err != nil {
+			t.Fatal(err)
+		}
 		request := httptest.NewRequest(http.MethodPost, api.PathAgentVoiceRead, strings.NewReader(body))
 		if isSignedIn {
 			request.Header.Set(api.AuthenticatedUsernameHeader, "reader")
 		}
 		response := httptest.NewRecorder()
-		resolver.voiceReadView(response, request)
+		turns.VoiceReadView(turns.ResolverOf(resolver))(response, request)
 		return response
 	}
 

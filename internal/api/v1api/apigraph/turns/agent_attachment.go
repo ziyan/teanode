@@ -1,4 +1,4 @@
-package apigraph
+package turns
 
 import (
 	"bytes"
@@ -17,6 +17,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/agent"
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/contracts"
 	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
@@ -38,18 +39,18 @@ type AgentAttachmentUploadResult struct {
 
 // agentAttachmentPerson is the signed-in person and their agent, for the
 // two file endpoints, settled before a byte of the body is read.
-func (self *graph) agentAttachmentPerson(response http.ResponseWriter, request *http.Request) (*models.User, *models.Agent, bool) {
-	return self.agentAttachmentPersonFor(response, request, false)
+func (self *TurnsResolver) agentAttachmentPerson(response http.ResponseWriter, request *http.Request) (*models.User, *models.Agent, bool) {
+	return AgentAttachmentPersonFor(self, response, request, false)
 }
 
-// agentAttachmentPersonFor is agentAttachmentPerson, and for the two
+// AgentAttachmentPersonFor is agentAttachmentPerson, and for the two
 // endpoints a chat uses -- a file sent and a file shown -- it also lets in a
 // person who may use circles whose agent is off.
-func (self *graph) agentAttachmentPersonFor(response http.ResponseWriter, request *http.Request, isChatEnough bool) (*models.User, *models.Agent, bool) {
+func AgentAttachmentPersonFor(resolver *TurnsResolver, response http.ResponseWriter, request *http.Request, isChatEnough bool) (*models.User, *models.Agent, bool) {
 	username := api.UsernameFromRequest(request)
 	var user *models.User
 	if username != "" && username != config.LocalUsername {
-		found, err := self.database.GetUserByUsername(username)
+		found, err := resolver.Database.GetUserByUsername(username)
 		if err != nil {
 			http.Error(response, "failed to read the account", http.StatusInternalServerError)
 			return nil, nil, false
@@ -60,11 +61,11 @@ func (self *graph) agentAttachmentPersonFor(response http.ResponseWriter, reques
 		user = found
 	}
 	if username == "" || user == nil {
-		writeJson(response, http.StatusUnauthorized, map[string]string{"error": "not signed in"})
+		resolver.WriteJSON(response, http.StatusUnauthorized, map[string]string{"error": "not signed in"})
 		return nil, nil, false
 	}
 	var found *models.Agent
-	if err := self.database.Transaction(func(tx db.Transaction) error {
+	if err := resolver.Database.Transaction(func(tx db.Transaction) error {
 		permissions, err := tx.EffectivePermissions(user.ID)
 		if err != nil {
 			return err
@@ -85,7 +86,7 @@ func (self *graph) agentAttachmentPersonFor(response http.ResponseWriter, reques
 		}
 		return err
 	}); err != nil || found == nil {
-		writeJson(response, http.StatusForbidden, map[string]string{"error": "you have no agent to hand a file to"})
+		resolver.WriteJSON(response, http.StatusForbidden, map[string]string{"error": "you have no agent to hand a file to"})
 		return nil, nil, false
 	}
 	return user, found, true
@@ -95,12 +96,12 @@ func (self *graph) agentAttachmentPersonFor(response http.ResponseWriter, reques
 // person can read: one written while they were in the chat. A file is the
 // uploader's own, and the others in the chat are shown it with the message
 // it was sent with.
-func (self *graph) canReadChatAttachment(attachment *models.AgentAttachment, user *models.User) (bool, error) {
+func (self *TurnsResolver) canReadChatAttachment(attachment *models.AgentAttachment, user *models.User) (bool, error) {
 	if attachment.MessageID == "" {
 		return false, nil
 	}
 	var isReadable bool
-	err := self.database.Transaction(func(tx db.Transaction) error {
+	err := self.Database.Transaction(func(tx db.Transaction) error {
 		message, err := tx.GetChatMessage(attachment.MessageID)
 		if err != nil || message == nil {
 			return err
@@ -116,30 +117,30 @@ func (self *graph) canReadChatAttachment(attachment *models.AgentAttachment, use
 	return isReadable, err
 }
 
-func (self *graph) agentAttachmentsView(response http.ResponseWriter, request *http.Request) {
-	user, found, ok := self.agentAttachmentPersonFor(response, request, true)
+func (self *TurnsResolver) agentAttachmentsView(response http.ResponseWriter, request *http.Request) {
+	user, found, ok := AgentAttachmentPersonFor(self, response, request, true)
 	if !ok {
 		return
 	}
 	limit := uint64(config.MaxAttachmentBytes)
-	request.Body = http.MaxBytesReader(response, request.Body, int64(limit)+multipartOverhead)
-	uploads, err := readUploads(request, limit)
+	request.Body = http.MaxBytesReader(response, request.Body, int64(limit)+self.MultipartOverhead)
+	uploads, err := self.ReadUploads(request, limit)
 	if err != nil {
 		status := http.StatusBadRequest
 		var tooLarge *http.MaxBytesError
-		if errors.Is(err, errTooLarge) || errors.As(err, &tooLarge) {
+		if errors.Is(err, self.ErrTooLarge) || errors.As(err, &tooLarge) {
 			status = http.StatusRequestEntityTooLarge
 			err = errorprefix.Errorf("apigraph: the files come to more than %s", config.ByteSize(config.MaxAttachmentBytes))
 		}
-		writeJson(response, status, map[string]string{"error": errorprefix.ForPerson(err)})
+		self.WriteJSON(response, status, map[string]string{"error": errorprefix.ForPerson(err)})
 		return
 	}
-	impersonator, err := self.impersonatorOf(request, user)
+	impersonator, err := self.ImpersonatorOf(request, user)
 	if err != nil {
-		writeJson(response, http.StatusUnauthorized, map[string]string{"error": "not signed in"})
+		self.WriteJSON(response, http.StatusUnauthorized, map[string]string{"error": "not signed in"})
 		return
 	}
-	ctx := db.ContextWithAuditPrincipal(request.Context(), self.auditPrincipal(request, user, impersonator))
+	ctx := db.ContextWithAuditPrincipal(request.Context(), self.AuditPrincipal(request, user, impersonator))
 	result := &AgentAttachmentUploadResult{Attachments: []*models.AgentAttachment{}}
 	isTaxDocument := request.URL.Query().Get(api.AgentAttachmentTaxDocumentParameter) == "true"
 	isVoiceMessage := request.URL.Query().Get(api.AgentAttachmentVoiceMessageParameter) == "true"
@@ -148,7 +149,7 @@ func (self *graph) agentAttachmentsView(response http.ResponseWriter, request *h
 	// spend.
 	isAgentOn := found.Active()
 	if isAgentOn {
-		if err := self.database.TransactionContext(ctx, func(tx db.Transaction) error {
+		if err := self.Database.TransactionContext(ctx, func(tx db.Transaction) error {
 			permissions, err := tx.EffectivePermissions(user.ID)
 			if err != nil {
 				return err
@@ -156,7 +157,7 @@ func (self *graph) agentAttachmentsView(response http.ResponseWriter, request *h
 			isAgentOn = permissions.Has(models.PermissionAgentUse)
 			return nil
 		}); err != nil {
-			writeJson(response, http.StatusInternalServerError, map[string]string{"error": "the file could not be stored"})
+			self.WriteJSON(response, http.StatusInternalServerError, map[string]string{"error": "the file could not be stored"})
 			return
 		}
 	}
@@ -173,16 +174,16 @@ func (self *graph) agentAttachmentsView(response http.ResponseWriter, request *h
 		if isVoiceMessage {
 			prepared, err := voicemessage.Prepare(ctx, content)
 			if errors.Is(err, voicemessage.ErrUnavailable) {
-				writeJson(response, http.StatusServiceUnavailable, map[string]string{"error": "voice messages need ffmpeg, which this server does not have"})
+				self.WriteJSON(response, http.StatusServiceUnavailable, map[string]string{"error": "voice messages need ffmpeg, which this server does not have"})
 				return
 			}
 			if errors.Is(err, voicemessage.ErrRefused) {
-				writeJson(response, http.StatusUnprocessableEntity, map[string]string{"error": errorprefix.ForPerson(err)})
+				self.WriteJSON(response, http.StatusUnprocessableEntity, map[string]string{"error": errorprefix.ForPerson(err)})
 				return
 			}
 			if err != nil {
 				log.Errorf("preparing a voice message for %q failed: %s", user.Username, err)
-				writeJson(response, http.StatusInternalServerError, map[string]string{"error": "the recording could not be prepared"})
+				self.WriteJSON(response, http.StatusInternalServerError, map[string]string{"error": "the recording could not be prepared"})
 				return
 			}
 			name, contentType, content = voicemessage.FileName, voicemessage.ContentType, prepared.Content
@@ -194,7 +195,7 @@ func (self *graph) agentAttachmentsView(response http.ResponseWriter, request *h
 		if !isTaxDocument && !isVoiceMessage && isAgentOn {
 			text = agent.ExtractAttachmentText(ctx, upload.Filename, upload.ContentType, upload.Content)
 		}
-		if err := self.database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
+		if err := self.Database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
 			created, err = tx.CreateAgentAttachment(&models.AgentAttachment{
 				AgentID:         found.ID,
 				Name:            name,
@@ -212,15 +213,15 @@ func (self *graph) agentAttachmentsView(response http.ResponseWriter, request *h
 			// that outlives its bytes is an attachment nobody can open,
 			// while bytes that outlive a rolled back row are reclaimed by
 			// retention. The id is the row's, so this cannot move out.
-			return self.storage.PutFile(ctx, created.ID, content)
+			return self.Storage.PutFile(ctx, created.ID, content)
 		}); err != nil {
 			log.Errorf("storing a file for the agent of %q failed: %s", user.Username, err)
-			writeJson(response, http.StatusInternalServerError, map[string]string{"error": "the file could not be stored"})
+			self.WriteJSON(response, http.StatusInternalServerError, map[string]string{"error": "the file could not be stored"})
 			return
 		}
 		result.Attachments = append(result.Attachments, created)
 	}
-	writeJson(response, http.StatusOK, result)
+	self.WriteJSON(response, http.StatusOK, result)
 }
 
 // contentTypeOf is the type the browser said, or one sniffed from the
@@ -243,15 +244,15 @@ func contentTypeOf(name, declared string, content []byte) string {
 	return http.DetectContentType(content)
 }
 
-func (self *graph) agentAttachmentView(response http.ResponseWriter, request *http.Request) {
+func (self *TurnsResolver) agentAttachmentView(response http.ResponseWriter, request *http.Request) {
 	attachmentId := mux.Vars(request)["attachmentId"]
 	// A shared file opens without a sign-in: the address itself is signed,
 	// names this one file, and expires. An embedded drawer cannot put
 	// a header on a picture or a framed page.
 	if share := request.URL.Query().Get("share"); share != "" && (request.Method == http.MethodGet || request.Method == http.MethodHead) {
-		worker := self.agentWorker()
+		worker := self.AgentWorker()
 		if worker == nil || !worker.SharedAttachment(attachmentId, share) {
-			writeJson(response, http.StatusNotFound, map[string]string{"error": "the link is not good, or no longer"})
+			self.WriteJSON(response, http.StatusNotFound, map[string]string{"error": "the link is not good, or no longer"})
 			return
 		}
 		attachment, ok := self.agentAttachmentRow(response, attachmentId)
@@ -259,13 +260,13 @@ func (self *graph) agentAttachmentView(response http.ResponseWriter, request *ht
 			return
 		}
 		if attachment == nil {
-			writeJson(response, http.StatusNotFound, map[string]string{"error": "no such file"})
+			self.WriteJSON(response, http.StatusNotFound, map[string]string{"error": "no such file"})
 			return
 		}
 		self.serveAgentAttachment(response, request, attachment)
 		return
 	}
-	user, found, ok := self.agentAttachmentPersonFor(response, request, true)
+	user, found, ok := AgentAttachmentPersonFor(self, response, request, true)
 	if !ok {
 		return
 	}
@@ -276,7 +277,7 @@ func (self *graph) agentAttachmentView(response http.ResponseWriter, request *ht
 	if attachment != nil && attachment.AgentID != found.ID {
 		isReadable, err := self.canReadChatAttachment(attachment, user)
 		if err != nil {
-			writeJson(response, http.StatusInternalServerError, map[string]string{"error": "failed to read the file"})
+			self.WriteJSON(response, http.StatusInternalServerError, map[string]string{"error": "failed to read the file"})
 			return
 		}
 		if !isReadable {
@@ -284,7 +285,7 @@ func (self *graph) agentAttachmentView(response http.ResponseWriter, request *ht
 		}
 	}
 	if attachment == nil {
-		writeJson(response, http.StatusNotFound, map[string]string{"error": "no such file"})
+		self.WriteJSON(response, http.StatusNotFound, map[string]string{"error": "no such file"})
 		return
 	}
 	self.serveAgentAttachment(response, request, attachment)
@@ -292,13 +293,13 @@ func (self *graph) agentAttachmentView(response http.ResponseWriter, request *ht
 
 // agentAttachmentRow is the attachment's row, nil when there is none; the
 // second value is false when the database failed and the answer is sent.
-func (self *graph) agentAttachmentRow(response http.ResponseWriter, attachmentId string) (*models.AgentAttachment, bool) {
+func (self *TurnsResolver) agentAttachmentRow(response http.ResponseWriter, attachmentId string) (*models.AgentAttachment, bool) {
 	var attachment *models.AgentAttachment
-	if err := self.database.Transaction(func(tx db.Transaction) (err error) {
+	if err := self.Database.Transaction(func(tx db.Transaction) (err error) {
 		attachment, err = tx.GetAgentAttachment(attachmentId)
 		return err
 	}); err != nil {
-		writeJson(response, http.StatusInternalServerError, map[string]string{"error": "failed to read the file"})
+		self.WriteJSON(response, http.StatusInternalServerError, map[string]string{"error": "failed to read the file"})
 		return nil, false
 	}
 	return attachment, true
@@ -306,14 +307,14 @@ func (self *graph) agentAttachmentRow(response http.ResponseWriter, attachmentId
 
 // serveAgentAttachment writes the file, as a page, a picture or a
 // download by what it is.
-func (self *graph) serveAgentAttachment(response http.ResponseWriter, request *http.Request, attachment *models.AgentAttachment) {
-	content, err := self.storage.GetFile(request.Context(), attachment.ID)
+func (self *TurnsResolver) serveAgentAttachment(response http.ResponseWriter, request *http.Request, attachment *models.AgentAttachment) {
+	content, err := self.Storage.GetFile(request.Context(), attachment.ID)
 	if err != nil {
 		if errors.Is(err, storage.ErrNotFound) {
-			writeJson(response, http.StatusNotFound, map[string]string{"error": "the file is gone"})
+			self.WriteJSON(response, http.StatusNotFound, map[string]string{"error": "the file is gone"})
 			return
 		}
-		writeJson(response, http.StatusInternalServerError, map[string]string{"error": "failed to read the file"})
+		self.WriteJSON(response, http.StatusInternalServerError, map[string]string{"error": "failed to read the file"})
 		return
 	}
 	writeAgentAttachment(response, request, attachment, content)
@@ -392,17 +393,17 @@ func artifactPolicy(host string) string {
 // into the log of anything in front of it, and into whatever they copy the
 // link into. This is signed for one file and expires instead, so the worst
 // it can leak is that file.
-func (self *graph) ShareAgentAttachment(ctx context.Context, arguments ShareAgentAttachmentArguments) (string, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *TurnsResolver) ShareAgentAttachment(ctx context.Context, arguments contracts.ShareAgentAttachmentArguments) (string, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return "", err
 	}
-	worker := self.agentWorker()
+	worker := self.AgentWorker()
 	if worker == nil {
 		return "", agent.ErrUnavailable
 	}
 	var attachment *models.AgentAttachment
-	if err := self.database.Transaction(func(tx db.Transaction) (err error) {
+	if err := self.Database.Transaction(func(tx db.Transaction) (err error) {
 		attachment, err = tx.GetAgentAttachment(arguments.AttachmentID)
 		return err
 	}); err != nil {

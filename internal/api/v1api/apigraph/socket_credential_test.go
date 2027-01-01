@@ -47,6 +47,7 @@ func newSocketWorld(t *testing.T) *socketWorld {
 	world.resolver = &graph{
 		database: world.database, config: store, settings: &api.Settings{Agent: worker}, authenticator: world.authenticator,
 	}
+	world.resolver.initializeTurns()
 	world.resolver.initializeComputers()
 	stored, value, err := world.authenticator.IssueToken(world.person.Username, "fixture", time.Hour)
 	if err != nil {

@@ -1,4 +1,4 @@
-package apigraph
+package turns
 
 import (
 	"context"
@@ -12,8 +12,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/agent"
 	"github.com/ziyan/teanode/internal/api"
-	chatapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/chat"
-	locationapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/location"
+	"github.com/ziyan/teanode/internal/api/v1api/contracts"
 	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/avatar"
 	"github.com/ziyan/teanode/internal/db"
@@ -54,7 +53,7 @@ type AgentAskQuery interface {
 
 	// The catalog as the caller sees it: family, name, risk class, whether
 	// it asks first. Needs agent:use.
-	ListAgentTools(ctx context.Context) ([]*AgentToolView, error)
+	ListAgentTools(ctx context.Context) ([]*contracts.AgentToolView, error)
 
 	// The transcripts of the agent's runs — sorting, summaries, replies —
 	// newest first: what it did while nobody was there. Needs agent:use.
@@ -74,7 +73,7 @@ type AgentAskMutation interface {
 	// or in the main one, and returns the run to follow. In a chat it says
 	// the words to the people instead, starts no turn and returns no run.
 	// Needs agent:use, or circle:use for a chat.
-	AskAgent(ctx context.Context, arguments AskAgentArguments) (*AgentTurnView, error)
+	AskAgent(ctx context.Context, arguments contracts.AskAgentArguments) (*contracts.AgentTurnView, error)
 
 	// Answer a confirmation card: approve or decline what the agent asked
 	// to do. Needs agent:use.
@@ -261,38 +260,17 @@ type UpdateAgentConversationArguments struct {
 	Archived       *bool  `json:"archived" graphapi:"nullable"`
 }
 
-// requireAgentPerson is the caller, their agent and the operations bound to
-// them, for the Ask operations.
-func (self *graph) requireAgentPerson(ctx context.Context) (*api.Principal, *models.Agent, error) {
-	principal, err := self.requirePermission(ctx, models.PermissionAgentUse)
-	if err != nil {
-		return nil, nil, err
-	}
-	if principal.User == nil {
-		return nil, nil, api.ErrNotLoggedIn
-	}
-	tx := self.transaction(ctx)
-	found, err := tx.GetAgentByUser(principal.User.ID)
-	if err != nil {
-		return nil, nil, err
-	}
-	if found == nil || !found.Active() {
-		return nil, nil, agent.ErrUnavailable
-	}
-	return principal, found, nil
-}
-
-// mainConversation is the one continuous conversation, made the first
+// MainConversation is the one continuous conversation, made the first
 // time it is needed.
-func (self *graph) mainConversation(tx db.Transaction, found *models.Agent) (*models.AgentConversation, error) {
+func MainConversation(tx db.Transaction, found *models.Agent) (*models.AgentConversation, error) {
 	return tx.MainAgentConversation(found.ID, "")
 }
 
-// ownConversation is one of the caller's conversations; a run's transcript
+// OwnConversation is one of the caller's conversations; a run's transcript
 // only when reading, never to talk into.
-func (self *graph) ownConversation(tx db.Transaction, found *models.Agent, conversationId string, readingRuns bool) (*models.AgentConversation, error) {
+func OwnConversation(tx db.Transaction, found *models.Agent, conversationId string, readingRuns bool) (*models.AgentConversation, error) {
 	if strings.TrimSpace(conversationId) == "" {
-		return self.mainConversation(tx, found)
+		return MainConversation(tx, found)
 	}
 	conversation, err := tx.GetAgentConversation(conversationId)
 	if err != nil {
@@ -323,14 +301,14 @@ func requireActingAs(principal *api.Principal, other *models.Agent) error {
 	return nil
 }
 
-// conversationFor is the conversation the caller may read or speak into:
+// ConversationFor is the conversation the caller may read or speak into:
 // their own agent's, or -- with agent:observe or agent:act -- any agent's,
 // handed back with that agent and its person so the caller acts as them. The
 // agent and person are nil for the caller's own. Reading is all that
 // agent:observe allows; the callers that write refuse it with
 // requireActingAs.
-func (self *graph) conversationFor(tx db.Transaction, principal *api.Principal, found *models.Agent, conversationId string, readingRuns bool) (*models.AgentConversation, *models.Agent, *models.User, error) {
-	conversation, err := self.ownConversation(tx, found, conversationId, readingRuns)
+func ConversationFor(tx db.Transaction, principal *api.Principal, found *models.Agent, conversationId string, readingRuns bool) (*models.AgentConversation, *models.Agent, *models.User, error) {
+	conversation, err := OwnConversation(tx, found, conversationId, readingRuns)
 	if err == nil || !errors.Is(err, api.ErrNotFound) || !canObserveAgents(principal) {
 		return conversation, nil, nil, err
 	}
@@ -457,8 +435,8 @@ func runSummaries(tx db.Transaction, runs []*models.AgentConversation) ([]*Agent
 	return summaries, nil
 }
 
-func (self *graph) ListAgentRuns(ctx context.Context, arguments ListAgentRunsArguments) (*AgentRunPage, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *TurnsResolver) ListAgentRuns(ctx context.Context, arguments ListAgentRunsArguments) (*AgentRunPage, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		if errors.Is(err, agent.ErrUnavailable) {
 			return &AgentRunPage{Runs: []*AgentRunSummary{}}, nil
@@ -474,7 +452,7 @@ func (self *graph) ListAgentRuns(ctx context.Context, arguments ListAgentRunsArg
 		offset = 0
 	}
 	filter := &db.AgentRunFilter{JobID: arguments.JobID, Kinds: arguments.Kinds, Query: arguments.Query}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	runs, err := tx.ListAgentRuns(found.ID, filter, &db.Options{Limit: uint64(limit), Offset: uint64(offset)})
 	if err != nil {
 		return nil, err
@@ -490,8 +468,8 @@ func (self *graph) ListAgentRuns(ctx context.Context, arguments ListAgentRunsArg
 	return &AgentRunPage{Runs: summaries, Total: total, TotalCount: total}, nil
 }
 
-func (self *graph) ListAgentConversations(ctx context.Context, arguments ListAgentConversationsArguments) ([]*models.AgentConversation, error) {
-	principal, found, err := self.requireConversationPerson(ctx)
+func (self *TurnsResolver) ListAgentConversations(ctx context.Context, arguments ListAgentConversationsArguments) ([]*models.AgentConversation, error) {
+	principal, found, err := self.RequireConversationPerson(ctx)
 	if err != nil {
 		if errors.Is(err, agent.ErrUnavailable) {
 			return []*models.AgentConversation{}, nil
@@ -507,9 +485,9 @@ func (self *graph) ListAgentConversations(ctx context.Context, arguments ListAge
 	// What the caller may have: the conversations with their agent while it
 	// is on and they may use it, and their chats while they may use circles.
 	// A person whose agent is off is listed their chats and nothing else.
-	hasAgent := canUseAgentConversations(principal, found)
+	hasAgent := CanUseAgentConversations(principal, found)
 	hasChats := principal.Permissions.Has(models.PermissionCircleUse)
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 
 	chats := []*models.AgentConversation{}
 	if hasChats && (kind == "" || kind == models.AgentConversationChat) {
@@ -543,7 +521,7 @@ func (self *graph) ListAgentConversations(ctx context.Context, arguments ListAge
 	}
 	conversations := []*models.AgentConversation{}
 	if hasAgent && (kind == "" || kind == models.AgentConversationMain) {
-		main, err := self.mainConversation(tx, found)
+		main, err := MainConversation(tx, found)
 		if err != nil {
 			return nil, err
 		}
@@ -572,10 +550,10 @@ func (self *graph) ListAgentConversations(ctx context.Context, arguments ListAge
 	return append(conversations, rest...), nil
 }
 
-// canUseAgentConversations says whether the caller has conversations with
+// CanUseAgentConversations says whether the caller has conversations with
 // their agent: they may use it and it is on. A person who can only chat has
 // their chats and nothing else.
-func canUseAgentConversations(principal *api.Principal, found *models.Agent) bool {
+func CanUseAgentConversations(principal *api.Principal, found *models.Agent) bool {
 	return principal.Permissions.Has(models.PermissionAgentUse) && found.Active()
 }
 
@@ -594,13 +572,13 @@ const observeInterval = 10 * time.Minute
 // an operator who may observe, whether or not they have an agent of their own.
 // It says whether the conversation was another person's; when it was not, the
 // ordinary read goes on.
-func (self *graph) readObservedConversation(ctx context.Context, arguments ReadAgentConversationArguments) (*AgentConversationView, bool, error) {
+func (self *TurnsResolver) readObservedConversation(ctx context.Context, arguments ReadAgentConversationArguments) (*AgentConversationView, bool, error) {
 	conversationId := strings.TrimSpace(arguments.ConversationID)
 	principal := api.ContextPrincipal(ctx)
 	if conversationId == "" || principal == nil || principal.User == nil || !canObserveAgents(principal) {
 		return nil, false, nil
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	conversation, err := tx.GetAgentConversation(conversationId)
 	if err != nil {
 		return nil, false, err
@@ -627,7 +605,7 @@ func (self *graph) readObservedConversation(ctx context.Context, arguments ReadA
 	if owner == nil {
 		return nil, true, api.ErrNotFound
 	}
-	if err := recordObservedRead(ctx, tx, principal, conversation, owner); err != nil {
+	if err := RecordObservedRead(ctx, self, tx, principal, conversation, owner); err != nil {
 		return nil, true, err
 	}
 	view, err := self.pageConversation(tx, conversation, arguments, owner, other)
@@ -639,20 +617,20 @@ func (self *graph) readObservedConversation(ctx context.Context, arguments ReadA
 	return view, true, nil
 }
 
-// recordObservedRead notes that an operator read a conversation of another
+// RecordObservedRead notes that an operator read a conversation of another
 // person's agent: the log line, and the audit row, folded to one per reader and
 // conversation per observeInterval. Every read of another person's conversation
 // goes through it, so none is left unaudited. Opening a conversation is audited;
 // the lists of conversations and failed turns are not.
-func recordObservedRead(ctx context.Context, tx db.Transaction, principal *api.Principal, conversation *models.AgentConversation, owner *models.User) error {
-	log.Noticef("%s read a conversation of %s's agent", operatorName(ctx), owner.Username)
+func RecordObservedRead(ctx context.Context, resolver *TurnsResolver, tx db.Transaction, principal *api.Principal, conversation *models.AgentConversation, owner *models.User) error {
+	log.Noticef("%s read a conversation of %s's agent", resolver.OperatorName(ctx), owner.Username)
 	_, err := tx.RecordConversationObserved(conversation, principal.User.ID, owner.ID, observeInterval, time.Now())
 	return err
 }
 
 // pageConversation is the newest page of a conversation that is not a chat,
 // described as the owner's and their agent's.
-func (self *graph) pageConversation(tx db.Transaction, conversation *models.AgentConversation, arguments ReadAgentConversationArguments, owner *models.User, speakingAgent *models.Agent) (*AgentConversationView, error) {
+func (self *TurnsResolver) pageConversation(tx db.Transaction, conversation *models.AgentConversation, arguments ReadAgentConversationArguments, owner *models.User, speakingAgent *models.Agent) (*AgentConversationView, error) {
 	limit := arguments.First
 	if limit <= 0 || limit > 500 {
 		limit = 100
@@ -670,33 +648,33 @@ func (self *graph) pageConversation(tx db.Transaction, conversation *models.Agen
 		return nil, err
 	}
 	page := messages[start:end]
-	describeOwnMessages(page, owner, speakingAgent)
+	self.describeOwnMessages(page, owner, speakingAgent)
 	return &AgentConversationView{Conversation: conversation, Messages: page, Total: total, Todos: todos}, nil
 }
 
-func (self *graph) ReadAgentConversation(ctx context.Context, arguments ReadAgentConversationArguments) (*AgentConversationView, error) {
+func (self *TurnsResolver) ReadAgentConversation(ctx context.Context, arguments ReadAgentConversationArguments) (*AgentConversationView, error) {
 	if view, isHandled, err := self.readObservedConversation(ctx, arguments); isHandled || err != nil {
 		return view, err
 	}
-	principal, found, err := self.requireConversationPerson(ctx)
+	principal, found, err := self.RequireConversationPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	// The main conversation is made on demand, which is for an agent that is
 	// on; a chat is named by its id.
 	if strings.TrimSpace(arguments.ConversationID) == "" {
-		if err := requireConversationUse(principal, found, &models.AgentConversation{Kind: models.AgentConversationMain}); err != nil {
+		if err := self.RequireConversationUse(principal, found, &models.AgentConversation{Kind: models.AgentConversationMain}); err != nil {
 			return nil, err
 		}
 	}
 	// Another person's conversation was answered by readObservedConversation
 	// above, so what is left here is the caller's own.
-	conversation, err := self.ownConversation(tx, found, arguments.ConversationID, true)
+	conversation, err := OwnConversation(tx, found, arguments.ConversationID, true)
 	if err != nil {
 		return nil, err
 	}
-	if err := requireConversationUse(principal, found, conversation); err != nil {
+	if err := self.RequireConversationUse(principal, found, conversation); err != nil {
 		return nil, err
 	}
 	// The newest page by default: a drawer opens on the end of a
@@ -727,7 +705,7 @@ func (self *graph) ReadAgentConversation(ctx context.Context, arguments ReadAgen
 		return nil, err
 	}
 	page := messages[start:end]
-	describeOwnMessages(page, principal.User, found)
+	self.describeOwnMessages(page, principal.User, found)
 	return &AgentConversationView{Conversation: conversation, Messages: page, Total: total, Todos: todos}, nil
 }
 
@@ -735,7 +713,7 @@ func (self *graph) ReadAgentConversation(ctx context.Context, arguments ReadAgen
 // author a chat's have, so a client draws every conversation one way: what the
 // person said is theirs and the rest is their agent's, and all of it is the
 // reader's.
-func describeOwnMessages(messages []*models.AgentMessage, owner *models.User, speakingAgent *models.Agent) {
+func (self *TurnsResolver) describeOwnMessages(messages []*models.AgentMessage, owner *models.User, speakingAgent *models.Agent) {
 	for _, message := range messages {
 		message.IsMine = true
 		message.AuthorAvatarColorIndex = avatar.InitialColorIndex(owner.ID)
@@ -743,7 +721,7 @@ func describeOwnMessages(messages []*models.AgentMessage, owner *models.User, sp
 			message.AuthorKind = models.ChatAuthorPerson
 			message.AuthorUserID = owner.ID
 			message.AuthorName = owner.DisplayName()
-			message.AuthorAvatarURL = avatarUrl(owner)
+			message.AuthorAvatarURL = self.AvatarURL(owner)
 		} else {
 			message.AuthorKind = models.ChatAuthorAgent
 			message.AuthorAgentID = speakingAgent.ID
@@ -761,8 +739,8 @@ func describeOwnMessages(messages []*models.AgentMessage, owner *models.User, sp
 }
 
 // readChatConversation is a page of a chat as one member reads it.
-func (self *graph) readChatConversation(ctx context.Context, user *models.User, conversation *models.AgentConversation, limit, offset int) (*AgentConversationView, error) {
-	tx := self.transaction(ctx)
+func (self *TurnsResolver) readChatConversation(ctx context.Context, user *models.User, conversation *models.AgentConversation, limit, offset int) (*AgentConversationView, error) {
+	tx := api.ContextTransaction(ctx)
 	messages, total, err := tx.ListChatConversationMessages(conversation, limit, offset)
 	if err != nil {
 		return nil, err
@@ -791,7 +769,7 @@ func (self *graph) readChatConversation(ctx context.Context, user *models.User, 
 		if err != nil {
 			return nil, err
 		}
-		describeOwnMessages(own, user, found)
+		self.describeOwnMessages(own, user, found)
 		for _, message := range own {
 			message.IsAgentWork = true
 		}
@@ -805,8 +783,8 @@ func (self *graph) readChatConversation(ctx context.Context, user *models.User, 
 
 // requireObserver is the caller who may read every person's agent
 // conversations and runs: agent:observe, or agent:act which implies it.
-func (self *graph) requireObserver(ctx context.Context) (*api.Principal, error) {
-	principal, err := self.requireSignedIn(ctx)
+func (self *TurnsResolver) requireObserver(ctx context.Context) (*api.Principal, error) {
+	principal, err := graphaccess.RequireSignedIn(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -833,7 +811,7 @@ func parseOversightTime(name, text string) (*time.Time, error) {
 // heard of for the turn to count as running.
 const oversightLiveWindow = 90 * time.Second
 
-func (self *graph) ListAllAgentRuns(ctx context.Context, arguments ListAllAgentRunsArguments) (*AgentRunPage, error) {
+func (self *TurnsResolver) ListAllAgentRuns(ctx context.Context, arguments ListAllAgentRunsArguments) (*AgentRunPage, error) {
 	if _, err := self.requireObserver(ctx); err != nil {
 		return nil, err
 	}
@@ -854,7 +832,7 @@ func (self *graph) ListAllAgentRuns(ctx context.Context, arguments ListAllAgentR
 		AgentID: arguments.AgentID, JobID: arguments.JobID, Kinds: arguments.Kinds, Query: arguments.Query,
 		Since: since, Until: until, IsRunningOnly: arguments.IsRunningOnly, LiveAfter: time.Now().Add(-oversightLiveWindow),
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	found, err := tx.ListOversightConversations(filter, &db.Options{Limit: uint64(limit), Offset: uint64(offset)})
 	if err != nil {
 		return nil, err
@@ -879,7 +857,7 @@ func (self *graph) ListAllAgentRuns(ctx context.Context, arguments ListAllAgentR
 	return &AgentRunPage{Runs: summaries, Total: total, TotalCount: total}, nil
 }
 
-func (self *graph) ListFailedAgentTurns(ctx context.Context, arguments ListFailedAgentTurnsArguments) (*AgentFailedTurnPage, error) {
+func (self *TurnsResolver) ListFailedAgentTurns(ctx context.Context, arguments ListFailedAgentTurnsArguments) (*AgentFailedTurnPage, error) {
 	if _, err := self.requireObserver(ctx); err != nil {
 		return nil, err
 	}
@@ -893,7 +871,7 @@ func (self *graph) ListFailedAgentTurns(ctx context.Context, arguments ListFaile
 	}
 	offset := max(arguments.Offset, 0)
 	filter := &db.FailedTurnFilter{AgentID: arguments.AgentID, Since: since}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	turns, err := tx.ListFailedAgentTurns(filter, &db.Options{Limit: uint64(limit), Offset: uint64(offset)})
 	if err != nil {
 		return nil, err
@@ -915,7 +893,7 @@ func (self *graph) ListFailedAgentTurns(ctx context.Context, arguments ListFaile
 
 // subscribeAgentRun follows a run of the caller's agent: the run itself when
 // it runs here, or what this instance heard of it from the one running it.
-func (self *graph) subscribeAgentRun(ctx context.Context, worker *agent.Agent, runId string, found *models.Agent) (<-chan agent.Event, func(), error) {
+func (self *TurnsResolver) subscribeAgentRun(ctx context.Context, worker *agent.Agent, runId string, found *models.Agent) (<-chan agent.Event, func(), error) {
 	if run := worker.FindRun(runId); run != nil {
 		if run.Conversation().AgentID != found.ID {
 			return nil, nil, api.ErrNotFound
@@ -928,7 +906,7 @@ func (self *graph) subscribeAgentRun(ctx context.Context, worker *agent.Agent, r
 		return nil, nil, api.ErrNotFound
 	}
 	var conversation *models.AgentConversation
-	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
+	if err := self.Database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
 		conversation, err = tx.GetAgentConversation(conversationId)
 		return err
 	}); err != nil {
@@ -942,15 +920,15 @@ func (self *graph) subscribeAgentRun(ctx context.Context, worker *agent.Agent, r
 	return events, unsubscribe, nil
 }
 
-func (self *graph) ReadAgentRun(ctx context.Context, arguments ReadAgentRunArguments) (*AgentRunView, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *TurnsResolver) ReadAgentRun(ctx context.Context, arguments ReadAgentRunArguments) (*AgentRunView, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	if self.settings.Agent == nil {
+	if self.Settings.Agent == nil {
 		return nil, agent.ErrUnavailable
 	}
-	events, unsubscribe, err := self.subscribeAgentRun(ctx, self.agentWorker(), arguments.RunID, found)
+	events, unsubscribe, err := self.subscribeAgentRun(ctx, self.AgentWorker(), arguments.RunID, found)
 	if err != nil {
 		return nil, err
 	}
@@ -990,30 +968,30 @@ func (self *graph) ReadAgentRun(ctx context.Context, arguments ReadAgentRunArgum
 	}
 }
 
-func (self *graph) ListAgentTools(ctx context.Context) ([]*AgentToolView, error) {
-	principal, found, err := self.requireAgentPerson(ctx)
+func (self *TurnsResolver) ListAgentTools(ctx context.Context) ([]*contracts.AgentToolView, error) {
+	principal, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	worker := self.agentWorker()
+	worker := self.AgentWorker()
 	if worker == nil {
-		return []*AgentToolView{}, nil
+		return []*contracts.AgentToolView{}, nil
 	}
-	configuration := self.config.Current()
+	configuration := self.Config.Current()
 	tools := worker.Catalog().Offered(principal.Permissions, &configuration.Agent.Tools, &configuration.Services)
 	// The skills an operator installed bring tools that are not compiled
 	// in, and an operator who cannot see them here cannot tell what a
 	// skill added or write a policy about it.
 	tools = append(tools, worker.SkillTools(ctx)...)
-	views := make([]*AgentToolView, 0, len(tools))
+	views := make([]*contracts.AgentToolView, 0, len(tools))
 	for _, tool := range tools {
 		// The lead sentence, not the whole description: a merged tool
 		// describes every one of its actions, which is right in a model's
 		// request and is a wall of text in a list of policies. The actions
 		// are said beside it instead.
-		views = append(views, &AgentToolView{
+		views = append(views, &contracts.AgentToolView{
 			Name: tool.Name, Family: string(tool.Family), Risk: string(tool.Risk),
-			Description: leadSentence(tool.Description),
+			Description: LeadSentence(tool.Description),
 			Confirms:    agent.NeedsConfirmation(tool, nil, &configuration.Agent.Tools, found),
 			Core:        tool.Core, Actions: agent.ActionsOf(tool),
 		})
@@ -1021,25 +999,25 @@ func (self *graph) ListAgentTools(ctx context.Context) ([]*AgentToolView, error)
 	return views, nil
 }
 
-// leadSentence is the first line of a description, which for a merged tool is
+// LeadSentence is the first line of a description, which for a merged tool is
 // what it is rather than what each of its actions does.
-func leadSentence(description string) string {
+func LeadSentence(description string) string {
 	if index := strings.Index(description, "\n"); index > 0 {
 		return strings.TrimSpace(description[:index])
 	}
 	return strings.TrimSpace(description)
 }
 
-func (self *graph) AskAgent(ctx context.Context, arguments AskAgentArguments) (*AgentTurnView, error) {
-	principal, found, err := self.requireConversationPerson(ctx)
+func (self *TurnsResolver) AskAgent(ctx context.Context, arguments contracts.AskAgentArguments) (*contracts.AgentTurnView, error) {
+	principal, found, err := self.RequireConversationPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	// A turn in the main conversation is for an agent that is on; a chat is
 	// named by its id.
 	if strings.TrimSpace(arguments.ConversationID) == "" {
-		if err := requireConversationUse(principal, found, &models.AgentConversation{Kind: models.AgentConversationMain}); err != nil {
+		if err := self.RequireConversationUse(principal, found, &models.AgentConversation{Kind: models.AgentConversationMain}); err != nil {
 			return nil, err
 		}
 	}
@@ -1051,22 +1029,22 @@ func (self *graph) AskAgent(ctx context.Context, arguments AskAgentArguments) (*
 		if chat.AgentID != found.ID {
 			return nil, api.ErrNotFound
 		}
-		if err := requireConversationUse(principal, found, chat); err != nil {
+		if err := self.RequireConversationUse(principal, found, chat); err != nil {
 			return nil, err
 		}
 		session, err := graphaccess.ChatSessionOf(tx, principal.User, found, chat)
 		if err != nil {
 			return nil, err
 		}
-		return chatapi.SayInChat(ctx, self.ChatResolver, session, arguments)
+		return self.SayInChatSession(ctx, session, arguments)
 	}
 	if strings.TrimSpace(arguments.VoiceMessageAttachmentID) != "" {
 		return nil, fmt.Errorf("%w: a voice message can only be sent in a chat with people", api.ErrInvalidArguments)
 	}
-	if err := requireConversationUse(principal, found, &models.AgentConversation{Kind: models.AgentConversationNamed}); err != nil {
+	if err := self.RequireConversationUse(principal, found, &models.AgentConversation{Kind: models.AgentConversationNamed}); err != nil {
 		return nil, err
 	}
-	worker := self.agentWorker()
+	worker := self.AgentWorker()
 	if worker == nil {
 		return nil, agent.ErrUnavailable
 	}
@@ -1077,7 +1055,7 @@ func (self *graph) AskAgent(ctx context.Context, arguments AskAgentArguments) (*
 	// An operator with agent:act may speak into another person's
 	// conversation, and does so as that person: their agent, their
 	// permissions, their tools. It is said in the log every time.
-	conversation, other, owner, err := self.conversationFor(tx, principal, found, arguments.ConversationID, true)
+	conversation, other, owner, err := ConversationFor(tx, principal, found, arguments.ConversationID, true)
 	if err != nil {
 		return nil, err
 	}
@@ -1085,13 +1063,13 @@ func (self *graph) AskAgent(ctx context.Context, arguments AskAgentArguments) (*
 		return nil, err
 	}
 	asking, person := found, principal.User
-	operations := self.newAgentOperations(principal.User, principal.Permissions, principal.Impersonator)
+	operations := self.NewAgentOperations(principal.User, principal.Permissions, principal.Impersonator)
 	if other != nil {
 		asking, person = other, owner
 		if operations, err = worker.OperationsFor(ctx, owner); err != nil {
 			return nil, err
 		}
-		log.Noticef("%s spoke to %s's agent as them", operatorName(ctx), owner.Username)
+		log.Noticef("%s spoke to %s's agent as them", self.OperatorName(ctx), owner.Username)
 	}
 	surface := strings.TrimSpace(arguments.Surface)
 	if surface == "" {
@@ -1177,7 +1155,7 @@ func (self *graph) AskAgent(ctx context.Context, arguments AskAgentArguments) (*
 	// to open on another device.
 	origin := ""
 	if request := api.ContextRequest(ctx); request != nil {
-		origin = self.originOf(request)
+		origin = self.OriginOf(request)
 	}
 	run, err := worker.Ask(&agent.AskSettings{
 		Agent:        asking,
@@ -1204,33 +1182,33 @@ func (self *graph) AskAgent(ctx context.Context, arguments AskAgentArguments) (*
 		Origin:            origin,
 	})
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
-	return &AgentTurnView{RunID: run.ID, ConversationID: conversation.ID}, nil
+	return &contracts.AgentTurnView{RunID: run.ID, ConversationID: conversation.ID}, nil
 }
 
-func (self *graph) ResolveAgentConfirmation(ctx context.Context, arguments ResolveAgentConfirmationArguments) (bool, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *TurnsResolver) ResolveAgentConfirmation(ctx context.Context, arguments ResolveAgentConfirmationArguments) (bool, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return false, err
 	}
-	worker := self.agentWorker()
+	worker := self.AgentWorker()
 	if worker == nil {
 		return false, agent.ErrUnavailable
 	}
-	log.Noticef("%s %s what their agent asked to do", operatorName(ctx), map[bool]string{true: "approved", false: "declined"}[arguments.Approve])
+	log.Noticef("%s %s what their agent asked to do", self.OperatorName(ctx), map[bool]string{true: "approved", false: "declined"}[arguments.Approve])
 	answer := models.InteractionDeclined
 	if arguments.Approve {
 		answer = models.InteractionApproved
 	}
-	return self.answerInteraction(ctx, found, worker, arguments.CallID, answer, agent.RunCommand{RunID: arguments.RunID, Action: agent.CommandResolve, CallID: arguments.CallID, Approve: arguments.Approve})
+	return self.AnswerInteraction(ctx, found, worker, arguments.CallID, answer, agent.RunCommand{RunID: arguments.RunID, Action: agent.CommandResolve, CallID: arguments.CallID, Approve: arguments.Approve})
 }
 
-// commandAgentRun gives a run the person's word: applied here when the
+// CommandAgentRun gives a run the person's word: applied here when the
 // run is here; forwarded to the instance running it when the run is one
 // this instance has heard of through the feed. Either way the run must
 // be this agent's.
-func (self *graph) commandAgentRun(ctx context.Context, found *models.Agent, worker *agent.Agent, command agent.RunCommand) (bool, error) {
+func CommandAgentRun(ctx context.Context, found *models.Agent, worker *agent.Agent, command agent.RunCommand) (bool, error) {
 	if run := worker.FindRun(command.RunID); run != nil {
 		if run.Conversation().AgentID != found.ID {
 			return false, api.ErrNotFound
@@ -1241,7 +1219,7 @@ func (self *graph) commandAgentRun(ctx context.Context, found *models.Agent, wor
 	if !ok {
 		return false, api.ErrNotFound
 	}
-	conversation, err := self.transaction(ctx).GetAgentConversation(conversationId)
+	conversation, err := api.ContextTransaction(ctx).GetAgentConversation(conversationId)
 	if err != nil {
 		return false, err
 	}
@@ -1258,12 +1236,12 @@ func (self *graph) commandAgentRun(ctx context.Context, found *models.Agent, wor
 // answered where the person is belongs to an operator signed in as them.
 const impersonationLocationMessage = "an operator is signed in as this person, so the browser's location is not theirs and was not read"
 
-func (self *graph) AnswerAgentLocation(ctx context.Context, arguments AnswerAgentLocationArguments) (bool, error) {
-	principal, found, err := self.requireAgentPerson(ctx)
+func (self *TurnsResolver) AnswerAgentLocation(ctx context.Context, arguments AnswerAgentLocationArguments) (bool, error) {
+	principal, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return false, err
 	}
-	worker := self.agentWorker()
+	worker := self.AgentWorker()
 	if worker == nil {
 		return false, agent.ErrUnavailable
 	}
@@ -1295,23 +1273,23 @@ func (self *graph) AnswerAgentLocation(ctx context.Context, arguments AnswerAgen
 	if err != nil {
 		return false, err
 	}
-	isAnswered, err := self.commandAgentRun(ctx, found, worker, agent.RunCommand{RunID: arguments.RunID, Action: agent.CommandLocate, CallID: arguments.CallID, Answer: string(said)})
+	isAnswered, err := CommandAgentRun(ctx, found, worker, agent.RunCommand{RunID: arguments.RunID, Action: agent.CommandLocate, CallID: arguments.CallID, Answer: string(said)})
 	if err == nil && isAnswered && answer.ErrorMessage == "" {
-		locationapi.KeepBrowserLocation(ctx, self.LocationResolver, principal, &answer)
+		self.KeepBrowserLocation(ctx, principal, &answer)
 	}
 	return isAnswered, err
 }
 
-func (self *graph) StopAgentRun(ctx context.Context, arguments StopAgentRunArguments) (bool, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *TurnsResolver) StopAgentRun(ctx context.Context, arguments StopAgentRunArguments) (bool, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return false, err
 	}
-	worker := self.agentWorker()
+	worker := self.AgentWorker()
 	if worker == nil {
 		return false, agent.ErrUnavailable
 	}
-	return self.commandAgentRun(ctx, found, worker, agent.RunCommand{RunID: arguments.RunID, Action: agent.CommandStop})
+	return CommandAgentRun(ctx, found, worker, agent.RunCommand{RunID: arguments.RunID, Action: agent.CommandStop})
 }
 
 // ReactToAgentMessage is the person's reaction. The message is found by
@@ -1319,8 +1297,8 @@ func (self *graph) StopAgentRun(ctx context.Context, arguments StopAgentRunArgum
 // caller's own, or another person's for an operator with agent:act, who
 // reacts as that person and is logged doing so. A message of anybody else
 // is not found, as their conversation is not.
-func (self *graph) ReactToAgentMessage(ctx context.Context, arguments ReactToAgentMessageArguments) (bool, error) {
-	principal, found, err := self.requireConversationPerson(ctx)
+func (self *TurnsResolver) ReactToAgentMessage(ctx context.Context, arguments ReactToAgentMessageArguments) (bool, error) {
+	principal, found, err := self.RequireConversationPerson(ctx)
 	if err != nil {
 		return false, err
 	}
@@ -1330,7 +1308,7 @@ func (self *graph) ReactToAgentMessage(ctx context.Context, arguments ReactToAge
 			return false, fmt.Errorf("%w: %s", api.ErrInvalidArguments, errorprefix.ForPerson(err))
 		}
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	message, err := tx.GetAgentMessage(strings.TrimSpace(arguments.MessageID))
 	if err != nil {
 		return false, err
@@ -1338,7 +1316,7 @@ func (self *graph) ReactToAgentMessage(ctx context.Context, arguments ReactToAge
 	if message == nil {
 		return self.reactToChatMessage(ctx, principal, found, strings.TrimSpace(arguments.MessageID), reactionEmoji)
 	}
-	conversation, other, owner, err := self.conversationFor(tx, principal, found, message.ConversationID, true)
+	conversation, other, owner, err := ConversationFor(tx, principal, found, message.ConversationID, true)
 	if err != nil {
 		return false, err
 	}
@@ -1350,7 +1328,7 @@ func (self *graph) ReactToAgentMessage(ctx context.Context, arguments ReactToAge
 	if err := requireActingAs(principal, other); err != nil {
 		return false, err
 	}
-	if err := requireConversationUse(principal, found, conversation); err != nil {
+	if err := self.RequireConversationUse(principal, found, conversation); err != nil {
 		return false, err
 	}
 	// Taking a reaction away is always allowed; putting one on is only for
@@ -1361,13 +1339,13 @@ func (self *graph) ReactToAgentMessage(ctx context.Context, arguments ReactToAge
 	reacting := found
 	if other != nil {
 		reacting = other
-		log.Noticef("%s reacted to a message of %s's agent as them", operatorName(ctx), owner.Username)
+		log.Noticef("%s reacted to a message of %s's agent as them", self.OperatorName(ctx), owner.Username)
 	}
 	isChanged, err := tx.SetAgentMessageReaction(reacting.ID, conversation.ID, message.ID, models.ReactorPerson, reactionEmoji)
 	if err != nil {
-		return false, translateError(err)
+		return false, graphaccess.TranslateError(err)
 	}
-	if worker := self.agentWorker(); worker != nil && isChanged {
+	if worker := self.AgentWorker(); worker != nil && isChanged {
 		tx.AfterCommit(func() { worker.PublishReaction(conversation.ID, message.ID, reactionEmoji, models.ReactorPerson) })
 	}
 	return true, nil
@@ -1376,11 +1354,11 @@ func (self *graph) ReactToAgentMessage(ctx context.Context, arguments ReactToAge
 // reactToChatMessage is a reaction on a message of a chat the caller is in:
 // one reaction for each person, on anything said while they were there, and
 // told to everybody in the chat. A message that is not a chat's is not found.
-func (self *graph) reactToChatMessage(ctx context.Context, principal *api.Principal, found *models.Agent, messageId, reactionEmoji string) (bool, error) {
+func (self *TurnsResolver) reactToChatMessage(ctx context.Context, principal *api.Principal, found *models.Agent, messageId, reactionEmoji string) (bool, error) {
 	if !principal.Permissions.Has(models.PermissionCircleUse) {
 		return false, api.ErrNotFound
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	message, err := tx.GetChatMessage(messageId)
 	if err != nil {
 		return false, err
@@ -1401,16 +1379,16 @@ func (self *graph) reactToChatMessage(ctx context.Context, principal *api.Princi
 	}
 	// A reaction is said to the others like a message: not by someone who
 	// left, nor between two who no longer share a circle.
-	if err := graphaccess.RequireChatWritable(tx, &chatSession{User: principal.User, Agent: found, Chat: chat, Member: member}); err != nil {
+	if err := graphaccess.RequireChatWritable(tx, &contracts.ChatSession{User: principal.User, Agent: found, Chat: chat, Member: member}); err != nil {
 		return false, err
 	}
 	reactorName := principal.User.DisplayName()
 	isChanged, err := tx.SetChatMessageReaction(message.ID, models.ReactorPerson, principal.User.ID, reactorName, reactionEmoji)
 	if err != nil {
-		return false, translateError(err)
+		return false, graphaccess.TranslateError(err)
 	}
 	if isChanged {
-		chatapi.PublishChatMessageEvents(ctx, self.ChatResolver, message, func(*models.ChatMember) agent.Event {
+		self.PublishChatMessageEvents(ctx, message, func(*models.ChatMember) agent.Event {
 			return agent.Event{
 				Kind: agent.EventReacted, MessageID: message.ID, Emoji: reactionEmoji, ReactorKind: string(models.ReactorPerson),
 				ReactorUserID: principal.User.ID, ReactorName: reactorName,
@@ -1420,12 +1398,12 @@ func (self *graph) reactToChatMessage(ctx context.Context, principal *api.Princi
 	return true, nil
 }
 
-func (self *graph) RegisterAgentLiveActivity(ctx context.Context, arguments RegisterAgentLiveActivityArguments) (bool, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *TurnsResolver) RegisterAgentLiveActivity(ctx context.Context, arguments RegisterAgentLiveActivityArguments) (bool, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return false, err
 	}
-	worker := self.agentWorker()
+	worker := self.AgentWorker()
 	if worker == nil {
 		return false, agent.ErrUnavailable
 	}
@@ -1444,19 +1422,19 @@ func (self *graph) RegisterAgentLiveActivity(ctx context.Context, arguments Regi
 	}
 	// The turn runs on another instance, which follows the activity when
 	// the word reaches it; a refusal there is not heard here.
-	return self.commandAgentRun(ctx, found, worker, agent.RunCommand{RunID: arguments.RunID, Action: agent.CommandLiveActivity, PushRegistration: pushRegistration})
+	return CommandAgentRun(ctx, found, worker, agent.RunCommand{RunID: arguments.RunID, Action: agent.CommandLiveActivity, PushRegistration: pushRegistration})
 }
 
-func (self *graph) StartAgentConversation(ctx context.Context, arguments StartAgentConversationArguments) (*models.AgentConversation, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *TurnsResolver) StartAgentConversation(ctx context.Context, arguments StartAgentConversationArguments) (*models.AgentConversation, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	starting := &models.AgentConversation{AgentID: found.ID, Kind: models.AgentConversationNamed, Title: strings.TrimSpace(arguments.Title), LastAt: time.Now()}
 	conversation, err := tx.CreateAgentConversation(starting)
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	return conversation, nil
 }
@@ -1464,13 +1442,13 @@ func (self *graph) StartAgentConversation(ctx context.Context, arguments StartAg
 // DeleteAgentConversation removes a named conversation with everything
 // in it — the messages and the files that came with them. The main
 // conversation is never deleted; it is compacted instead.
-func (self *graph) DeleteAgentConversation(ctx context.Context, arguments DeleteAgentConversationArguments) (bool, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *TurnsResolver) DeleteAgentConversation(ctx context.Context, arguments DeleteAgentConversationArguments) (bool, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return false, err
 	}
-	tx := self.transaction(ctx)
-	conversation, err := self.ownConversation(tx, found, arguments.ConversationID, true)
+	tx := api.ContextTransaction(ctx)
+	conversation, err := OwnConversation(tx, found, arguments.ConversationID, true)
 	if err != nil {
 		return false, err
 	}
@@ -1480,7 +1458,7 @@ func (self *graph) DeleteAgentConversation(ctx context.Context, arguments Delete
 	if conversation.IsChat() {
 		return false, fmt.Errorf("%w: a chat is left, not deleted", api.ErrInvalidArguments)
 	}
-	if worker := self.agentWorker(); worker != nil {
+	if worker := self.AgentWorker(); worker != nil {
 		worker.StopConversation(conversation.ID)
 	}
 	// A photo a receipt was read from stays with the receipt, which would
@@ -1496,30 +1474,30 @@ func (self *graph) DeleteAgentConversation(ctx context.Context, arguments Delete
 		if err := tx.DeleteAgentAttachment(attachment.ID); err != nil {
 			return false, err
 		}
-		if err := self.storage.DeleteFile(ctx, attachment.ID); err != nil {
+		if err := self.Storage.DeleteFile(ctx, attachment.ID); err != nil {
 			log.Warningf("cannot remove the bytes of attachment %q: %s", attachment.ID, err)
 		}
 	}
 	if err := tx.DeleteAgentConversation(conversation.ID); err != nil {
 		return false, err
 	}
-	log.Noticef("%s deleted a conversation with their agent", operatorName(ctx))
+	log.Noticef("%s deleted a conversation with their agent", self.OperatorName(ctx))
 	return true, nil
 }
 
-func (self *graph) SetAgentMainConversation(ctx context.Context, arguments SetAgentMainConversationArguments) (*models.AgentConversation, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *TurnsResolver) SetAgentMainConversation(ctx context.Context, arguments SetAgentMainConversationArguments) (*models.AgentConversation, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	tx := self.transaction(ctx)
-	previous, err := self.mainConversation(tx, found)
+	tx := api.ContextTransaction(ctx)
+	previous, err := MainConversation(tx, found)
 	if err != nil {
 		return nil, err
 	}
 	var chosen *models.AgentConversation
 	if id := strings.TrimSpace(arguments.ConversationID); id != "" {
-		chosen, err = self.ownConversation(tx, found, id, false)
+		chosen, err = OwnConversation(tx, found, id, false)
 		if err != nil {
 			return nil, err
 		}
@@ -1539,7 +1517,7 @@ func (self *graph) SetAgentMainConversation(ctx context.Context, arguments SetAg
 		conversation.DescribedAt = nil
 		return nil
 	}); err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	if chosen == nil {
 		return tx.CreateAgentConversation(&models.AgentConversation{AgentID: found.ID, Kind: models.AgentConversationMain, LastAt: time.Now()})
@@ -1550,25 +1528,25 @@ func (self *graph) SetAgentMainConversation(ctx context.Context, arguments SetAg
 		return nil
 	})
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	return updated, nil
 }
 
-func (self *graph) UpdateAgentConversation(ctx context.Context, arguments UpdateAgentConversationArguments) (*models.AgentConversation, error) {
-	principal, found, err := self.requireConversationPerson(ctx)
+func (self *TurnsResolver) UpdateAgentConversation(ctx context.Context, arguments UpdateAgentConversationArguments) (*models.AgentConversation, error) {
+	principal, found, err := self.RequireConversationPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	// Asked before the main conversation is looked up, which makes it: with
 	// the agent off there is none to change.
 	if strings.TrimSpace(arguments.ConversationID) == "" {
-		if err := requireConversationUse(principal, found, &models.AgentConversation{Kind: models.AgentConversationMain}); err != nil {
+		if err := self.RequireConversationUse(principal, found, &models.AgentConversation{Kind: models.AgentConversationMain}); err != nil {
 			return nil, err
 		}
 	}
-	conversation, err := self.ownConversation(tx, found, arguments.ConversationID, false)
+	conversation, err := OwnConversation(tx, found, arguments.ConversationID, false)
 	if err != nil {
 		return nil, err
 	}
@@ -1576,7 +1554,7 @@ func (self *graph) UpdateAgentConversation(ctx context.Context, arguments Update
 	// circles whether or not their agent is on. It is their own row of it, so
 	// it leaves nobody else's list; its name is the people's, and has its own
 	// operation.
-	if err := requireConversationUse(principal, found, conversation); err != nil {
+	if err := self.RequireConversationUse(principal, found, conversation); err != nil {
 		return nil, err
 	}
 	if conversation.IsChat() && strings.TrimSpace(arguments.Title) != "" {
@@ -1602,7 +1580,7 @@ func (self *graph) UpdateAgentConversation(ctx context.Context, arguments Update
 		return nil
 	})
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	if updated.IsChat() {
 		return graphaccess.ChatConversationOf(ctx, principal.User.ID, updated)
@@ -1611,18 +1589,18 @@ func (self *graph) UpdateAgentConversation(ctx context.Context, arguments Update
 }
 
 // AgentRunEvents follows a run over the websocket.
-func (self *graph) AgentRunEvents(ctx context.Context, arguments ReadAgentRunArguments) (<-chan *agent.Event, error) {
+func (self *TurnsResolver) AgentRunEvents(ctx context.Context, arguments ReadAgentRunArguments) (<-chan *agent.Event, error) {
 	// The socket resolves the principal before starting the stream. This
 	// lookup has its own short transaction; the stream holds no SQL connection.
 	var found *models.Agent
-	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) error {
+	if err := self.Database.TransactionContext(ctx, func(tx db.Transaction) error {
 		var err error
-		_, found, err = self.requireAgentPerson(api.ContextWithTransaction(ctx, tx))
+		_, found, err = self.RequireAgentPerson(api.ContextWithTransaction(ctx, tx))
 		return err
 	}); err != nil {
 		return nil, err
 	}
-	worker := self.agentWorker()
+	worker := self.AgentWorker()
 	if worker == nil {
 		return nil, agent.ErrUnavailable
 	}
@@ -1661,22 +1639,22 @@ func (self *graph) AgentRunEvents(ctx context.Context, arguments ReadAgentRunArg
 	return channel, nil
 }
 
-func (self *graph) AgentConversationEvents(ctx context.Context, arguments ReadAgentConversationEventsArguments) (<-chan *agent.Event, error) {
+func (self *TurnsResolver) AgentConversationEvents(ctx context.Context, arguments ReadAgentConversationEventsArguments) (<-chan *agent.Event, error) {
 	// The lookup needs a transaction of its own, as AgentRunEvents does.
 	var conversation *models.AgentConversation
-	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) error {
-		principal, found, err := self.requireConversationPerson(api.ContextWithTransaction(ctx, tx))
+	if err := self.Database.TransactionContext(ctx, func(tx db.Transaction) error {
+		principal, found, err := self.RequireConversationPerson(api.ContextWithTransaction(ctx, tx))
 		if err != nil {
 			return err
 		}
 		if strings.TrimSpace(arguments.ConversationID) == "" {
-			if err := requireConversationUse(principal, found, &models.AgentConversation{Kind: models.AgentConversationMain}); err != nil {
+			if err := self.RequireConversationUse(principal, found, &models.AgentConversation{Kind: models.AgentConversationMain}); err != nil {
 				return err
 			}
 		}
 		var other *models.Agent
 		var owner *models.User
-		conversation, other, owner, err = self.conversationFor(tx, principal, found, arguments.ConversationID, true)
+		conversation, other, owner, err = ConversationFor(tx, principal, found, arguments.ConversationID, true)
 		if err != nil {
 			return err
 		}
@@ -1684,12 +1662,12 @@ func (self *graph) AgentConversationEvents(ctx context.Context, arguments ReadAg
 		if conversation.IsChat() && other != nil {
 			return api.ErrNotFound
 		}
-		if err := requireConversationUse(principal, found, conversation); err != nil {
+		if err := self.RequireConversationUse(principal, found, conversation); err != nil {
 			return err
 		}
 		// Following another person's conversation is reading it.
 		if other != nil {
-			return recordObservedRead(ctx, tx, principal, conversation, owner)
+			return RecordObservedRead(ctx, self, tx, principal, conversation, owner)
 		}
 		return nil
 	}); err != nil {
@@ -1764,8 +1742,8 @@ func (self *graph) AgentConversationEvents(ctx context.Context, arguments ReadAg
 // alone, and refused as unavailable without one. The two are returned apart
 // because only the worker's feed replays events (see AgentConversationEvents);
 // a feed that is not followed is nil.
-func (self *graph) followConversation(conversation *models.AgentConversation) (workerEvents, hubEvents <-chan agent.Event, unsubscribe func(), err error) {
-	worker := self.agentWorker()
+func (self *TurnsResolver) followConversation(conversation *models.AgentConversation) (workerEvents, hubEvents <-chan agent.Event, unsubscribe func(), err error) {
+	worker := self.AgentWorker()
 	if !conversation.IsChat() {
 		if worker == nil {
 			return nil, nil, nil, agent.ErrUnavailable
@@ -1773,7 +1751,7 @@ func (self *graph) followConversation(conversation *models.AgentConversation) (w
 		events, unsubscribeWorker := worker.SubscribeConversation(conversation.ID)
 		return events, nil, unsubscribeWorker, nil
 	}
-	hub := self.chatHub()
+	hub := self.ChatHub()
 	if hub == nil {
 		return nil, nil, nil, agent.ErrUnavailable
 	}
@@ -1786,17 +1764,4 @@ func (self *graph) followConversation(conversation *models.AgentConversation) (w
 		unsubscribeHub()
 		unsubscribeWorker()
 	}, nil
-}
-
-// agentWorker is the worker as the API reaches it, or nil when agents are
-// off.
-func (self *graph) agentWorker() *agent.Agent {
-	if self.settings == nil || self.settings.Agent == nil {
-		return nil
-	}
-	worker, ok := self.settings.Agent.(*agent.Agent)
-	if !ok {
-		return nil
-	}
-	return worker
 }

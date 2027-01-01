@@ -14,6 +14,7 @@ import (
 	"github.com/gorilla/mux"
 
 	"github.com/ziyan/teanode/internal/api"
+	turnsapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/turns"
 	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
@@ -212,7 +213,7 @@ func (self *graph) ReadLinkPreviews(ctx context.Context, arguments ReadLinkPrevi
 				return err
 			}
 		}
-		conversation, other, owner, err := self.conversationFor(tx, principal, found, arguments.ConversationID, true)
+		conversation, other, owner, err := turnsapi.ConversationFor(tx, principal, found, arguments.ConversationID, true)
 		if err != nil {
 			return err
 		}
@@ -226,7 +227,7 @@ func (self *graph) ReadLinkPreviews(ctx context.Context, arguments ReadLinkPrevi
 		}
 		// Reading the links of another person's conversation is reading it.
 		if other != nil {
-			if err := recordObservedRead(phaseContext, tx, principal, conversation, owner); err != nil {
+			if err := turnsapi.RecordObservedRead(phaseContext, self.TurnsResolver, tx, principal, conversation, owner); err != nil {
 				return err
 			}
 		}
