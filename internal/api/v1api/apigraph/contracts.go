@@ -8,6 +8,7 @@ type (
 	AgentBudget                       = contracts.AgentBudget
 	AgentCollection                   = contracts.AgentCollection
 	AgentFileUpload                   = contracts.AgentFileUpload
+	AgentLearnedFact                  = contracts.AgentLearnedFact
 	AgentModelEntry                   = contracts.AgentModelEntry
 	AgentPricing                      = contracts.AgentPricing
 	AgentSource                       = contracts.AgentSource

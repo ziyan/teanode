@@ -15,6 +15,7 @@ import (
 	"github.com/ziyan/teanode/internal/agent/reading"
 	"github.com/ziyan/teanode/internal/agent/tools"
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/ingest"
 	"github.com/ziyan/teanode/internal/models"
@@ -760,14 +761,6 @@ type AgentSourceAttachments struct {
 	Described int64 `json:"described"`
 }
 
-// AgentLearnedFact is a fact with the path of the page it is on, which is
-// what a reader needs and the fact itself does not carry.
-type AgentLearnedFact struct {
-	Fact *models.AgentFact `json:"fact"`
-	Path string            `json:"path"`
-	Name string            `json:"name"`
-}
-
 // --- reading ----------------------------------------------------------
 
 func (self *graph) AgentGraphIndex(ctx context.Context, arguments AgentGraphIndexArguments) ([]*models.AgentNode, error) {
@@ -1221,7 +1214,7 @@ func (self *graph) SearchAgentGraph(ctx context.Context, arguments SearchAgentGr
 		result.NextOffset = offset + limit
 	}
 	nodes, facts = nodes[:min(len(nodes), limit)], facts[:min(len(facts), limit)]
-	if result.Facts, err = self.factsWithPaths(tx, found.ID, facts); err != nil {
+	if result.Facts, err = graphaccess.FactsWithPaths(tx, found.ID, facts); err != nil {
 		return nil, err
 	}
 	result.Nodes = nodes
@@ -1352,38 +1345,7 @@ func (self *graph) ListAgentLearned(ctx context.Context, arguments ListAgentLear
 	if err != nil {
 		return nil, err
 	}
-	return self.factsWithPaths(tx, found.ID, facts)
-}
-
-// factsWithPaths gives each fact the path of the page it sits on: what a
-// reader needs to make sense of it, and what the fact itself does not
-// carry.
-func (self *graph) factsWithPaths(tx db.Transaction, agentId string, facts []*models.AgentFact) ([]*AgentLearnedFact, error) {
-	rows := make([]*AgentLearnedFact, 0, len(facts))
-	if len(facts) == 0 {
-		return rows, nil
-	}
-	ids := make([]string, 0, len(facts))
-	for _, fact := range facts {
-		ids = append(ids, fact.NodeID)
-	}
-	nodes, err := tx.GetAgentNodes(agentId, ids)
-	if err != nil {
-		return nil, err
-	}
-	byId := make(map[string]*models.AgentNode, len(nodes))
-	for _, node := range nodes {
-		byId[node.ID] = node
-	}
-	for _, fact := range facts {
-		row := &AgentLearnedFact{Fact: fact}
-		if node := byId[fact.NodeID]; node != nil {
-			row.Path = node.Path
-			row.Name = node.Name
-		}
-		rows = append(rows, row)
-	}
-	return rows, nil
+	return graphaccess.FactsWithPaths(tx, found.ID, facts)
 }
 
 // ListAgentPageHistory is what has happened to one page.

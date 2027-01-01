@@ -442,7 +442,7 @@ func (self *graph) searchMemory(ctx context.Context, words string, limit int) ([
 	if err != nil {
 		return nil, err
 	}
-	learned, err := self.factsWithPaths(tx, found.ID, facts)
+	learned, err := graphaccess.FactsWithPaths(tx, found.ID, facts)
 	if err != nil {
 		return nil, err
 	}

@@ -1,5 +1,7 @@
 package contracts
 
+import "github.com/ziyan/teanode/internal/models"
+
 // RecalledAgentPage is one page of that, with the facts recall would have
 // put in front of the model from it.
 type RecalledAgentPage struct {
@@ -19,4 +21,12 @@ type RecalledAgentPage struct {
 type RecalledAgentFact struct {
 	Number int    `json:"number"`
 	Text   string `json:"text"`
+}
+
+// AgentLearnedFact is a fact with the path of the page it is on, which is
+// what a reader needs and the fact itself does not carry.
+type AgentLearnedFact struct {
+	Fact *models.AgentFact `json:"fact"`
+	Path string            `json:"path"`
+	Name string            `json:"name"`
 }
