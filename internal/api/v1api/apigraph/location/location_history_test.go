@@ -1,4 +1,4 @@
-package apigraph
+package location_test
 
 import (
 	"fmt"
@@ -10,37 +10,57 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gorilla/mux"
+
+	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/apigraph"
+	locationapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/location"
+	"github.com/ziyan/teanode/internal/api/v1api/graphtest"
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/place"
+	"github.com/ziyan/teanode/internal/web"
 )
 
 // locationWorld is a server with four people who may use circles, calendars
 // and Location: ada and ben in one circle, cora in none of ada's, and dave in a
 // circle of his own.
 type locationWorld struct {
-	*calendarShareWorld
+	database             db.Database
+	graph                *locationapi.LocationResolver
+	component            web.Component
+	settings             *api.Settings
+	client               graphtest.Client
+	ada, ben, cora, dave *models.User
+	home                 string
 }
 
 func newLocationWorld(t *testing.T) *locationWorld {
 	t.Helper()
-	world := &locationWorld{calendarShareWorld: newCalendarShareWorld(t)}
-	world.graph.placeProviderFor = testPlaceProviderFor
-	dbtest.RunTransactionOn(t, world.database, func(tx db.Transaction) {
-		role, err := tx.CreateRole(&models.Role{Name: "location role", Permissions: []models.Permission{models.PermissionLocationUse}})
-		if err != nil {
-			t.Fatalf("CreateRole: %s", err)
-		}
-		for _, user := range []*models.User{world.ada, world.ben, world.cora, world.dave} {
-			if _, err := tx.CreateGroup(&models.Group{Name: user.Username + " location group", UserIDs: []string{user.ID}, RoleIDs: []string{role.ID}}); err != nil {
-				t.Fatalf("CreateGroup: %s", err)
-			}
-		}
-	})
+	server := graphtest.NewServer(t)
+	settings := &api.Settings{}
+	component, err := apigraph.New(server.Database, server.Config, server.Files, nil, nil, nil, nil, server.Authenticator, nil, settings)
+	if err != nil {
+		t.Fatal(err)
+	}
+	router := mux.NewRouter()
+	if err := component.AddRoutes(router); err != nil {
+		t.Fatal(err)
+	}
+	resolver := component.(interface {
+		TestLocationResolver() *locationapi.LocationResolver
+	}).TestLocationResolver()
+	resolver.NewPlaceProvider = func() (place.Provider, error) { return graphtest.TestPlaceProviderFor(server.Config.Current()) }
+	world := &locationWorld{database: server.Database, graph: resolver, component: component, settings: settings, client: graphtest.Client{Handler: router}}
+	people := graphtest.NewSharing(t, world.database, world.call)
+	world.ada, world.ben, world.cora, world.dave = people.Ada, people.Ben, people.Cora, people.Dave
+	world.home = people.Home
+	graphtest.GrantLocation(t, world.database, world.ada, world.ben, world.cora, world.dave)
 	// No test reaches the public place provider: the ones about naming set up
 	// a provider of their own.
-	if err := world.graph.config.Update(func(configuration *config.Configuration) error {
+	if err := world.graph.Config.Update(func(configuration *config.Configuration) error {
 		configuration.Places.ProviderKind = ""
 		return nil
 	}); err != nil {
@@ -58,33 +78,11 @@ func (self *locationWorld) sharesBack(t *testing.T, viewer, owner *models.User) 
 	self.call(t, viewer, fmt.Sprintf(`mutation { ShareLocation(granteeUserId: %q, shareLevel: "history") { id } }`, owner.ID))
 }
 
-// A moment a little before now, written for a query.
-func ago(duration time.Duration) string {
-	return time.Now().Add(-duration).UTC().Format(time.RFC3339)
-}
-
 func (self *locationWorld) report(t *testing.T, user *models.User, points, visits string) map[string]any {
 	t.Helper()
 	data := self.call(t, user, fmt.Sprintf(`mutation { ReportLocation(points: [%s], visits: [%s]) { newPointCount newVisitCount updatedVisitCount } }`, points, visits))
 	return data["ReportLocation"].(map[string]any)
 }
-
-func pointInput(latitude, longitude float64, measuredAt string) string {
-	return fmt.Sprintf(`{latitudeDegrees: %v, longitudeDegrees: %v, accuracyMeters: 10, measuredAt: %q}`, latitude, longitude, measuredAt)
-}
-
-func visitInput(key string, latitude, longitude float64, arrivedAt, departedAt string) string {
-	fields := fmt.Sprintf(`clientVisitKey: %q, latitudeDegrees: %v, longitudeDegrees: %v, accuracyMeters: 20, visitSource: "visit"`, key, latitude, longitude)
-	if arrivedAt != "" {
-		fields += fmt.Sprintf(`, arrivedAt: %q`, arrivedAt)
-	}
-	if departedAt != "" {
-		fields += fmt.Sprintf(`, departedAt: %q`, departedAt)
-	}
-	return "{" + fields + "}"
-}
-
-const visitFieldsForTest = `id arrivedAt departedAt durationSeconds accuracyMeters visitSource place { id placeName placeLabel isNamedByPerson }`
 
 // A report is safe to send twice, an arrival and its departure are one visit
 // that keeps its arrival and its accuracy, and a visit is at a place that is
@@ -99,11 +97,11 @@ func TestAReportIsOneVisitWhenSentInPieces(t *testing.T) {
 	departure := now.Add(-10 * time.Minute).Format(time.RFC3339)
 	measuredAt := now.Add(-30 * time.Minute).Format(time.RFC3339)
 
-	first := world.report(t, world.ada, pointInput(40.0005, -75.0003, measuredAt), visitInput("k1", 40.0005, -75.0003, arrival, ""))
+	first := world.report(t, world.ada, graphtest.PointInput(40.0005, -75.0003, measuredAt), graphtest.VisitInput("k1", 40.0005, -75.0003, arrival, ""))
 	if first["newPointCount"] != float64(1) || first["newVisitCount"] != float64(1) {
 		t.Fatalf("the first report: %v", first)
 	}
-	again := world.report(t, world.ada, pointInput(40.0005, -75.0003, measuredAt), visitInput("k1", 40.0005, -75.0003, arrival, ""))
+	again := world.report(t, world.ada, graphtest.PointInput(40.0005, -75.0003, measuredAt), graphtest.VisitInput("k1", 40.0005, -75.0003, arrival, ""))
 	if again["newPointCount"] != float64(0) || again["newVisitCount"] != float64(0) || again["updatedVisitCount"] != float64(0) {
 		t.Errorf("sent again it adds nothing: %v", again)
 	}
@@ -114,7 +112,7 @@ func TestAReportIsOneVisitWhenSentInPieces(t *testing.T) {
 		t.Errorf("the departure completes the visit: %v", sent)
 	}
 
-	data := world.call(t, world.ada, `query { ListLocationVisits { nextOffset placeVisits { `+visitFieldsForTest+` } } }`)
+	data := world.call(t, world.ada, `query { ListLocationVisits { nextOffset placeVisits { `+graphtest.VisitFieldsForTest+` } } }`)
 	page := data["ListLocationVisits"].(map[string]any)
 	visits := page["placeVisits"].([]any)
 	if len(visits) != 1 || page["nextOffset"] != nil {
@@ -137,12 +135,12 @@ func TestAReportIsOneVisitWhenSentInPieces(t *testing.T) {
 func TestAVisitNobodyEndedIsNotForEver(t *testing.T) {
 	t.Parallel()
 	world := newLocationWorld(t)
-	world.report(t, world.ada, pointInput(40.0, -75.0, ago(50*time.Minute)), visitInput("k1", 40.0, -75.0, ago(60*time.Minute), ""))
+	world.report(t, world.ada, graphtest.PointInput(40.0, -75.0, graphtest.Ago(50*time.Minute)), graphtest.VisitInput("k1", 40.0, -75.0, graphtest.Ago(60*time.Minute), ""))
 	stillThere := world.call(t, world.ada, `query { GetLocation { openVisit { id place { placeName } } } }`)["GetLocation"].(map[string]any)
 	if stillThere["openVisit"] == nil {
 		t.Fatalf("the latest position is at the place: %v", stillThere)
 	}
-	world.report(t, world.ada, pointInput(40.5, -75.5, ago(5*time.Minute)), "")
+	world.report(t, world.ada, graphtest.PointInput(40.5, -75.5, graphtest.Ago(5*time.Minute)), "")
 	gone := world.call(t, world.ada, `query { GetLocation { openVisit { id } } }`)["GetLocation"].(map[string]any)
 	if gone["openVisit"] != nil {
 		t.Errorf("a later position elsewhere ends it: %v", gone)
@@ -154,8 +152,8 @@ func TestAVisitNobodyEndedIsNotForEver(t *testing.T) {
 func TestVisitsAtOnePlaceAndNamingIt(t *testing.T) {
 	t.Parallel()
 	world := newLocationWorld(t)
-	world.report(t, world.ada, "", visitInput("k1", 40.0, -75.0, ago(300*time.Minute), ago(280*time.Minute)))
-	world.report(t, world.ada, "", visitInput("k2", 40.0002, -75.0002, ago(100*time.Minute), ago(80*time.Minute)))
+	world.report(t, world.ada, "", graphtest.VisitInput("k1", 40.0, -75.0, graphtest.Ago(300*time.Minute), graphtest.Ago(280*time.Minute)))
+	world.report(t, world.ada, "", graphtest.VisitInput("k2", 40.0002, -75.0002, graphtest.Ago(100*time.Minute), graphtest.Ago(80*time.Minute)))
 	places := world.call(t, world.ada, `query { ListPlaces { places { id placeName visitCount } } }`)["ListPlaces"].(map[string]any)["places"].([]any)
 	if len(places) != 1 || places[0].(map[string]any)["visitCount"] != float64(2) {
 		t.Fatalf("one place, two visits: %v", places)
@@ -184,7 +182,7 @@ func TestVisitsAtOnePlaceAndNamingIt(t *testing.T) {
 
 	// One visit that did not happen goes alone, and only by its person; one
 	// in progress is refused.
-	world.report(t, world.ada, "", visitInput("k3", 40.0, -75.0, ago(30*time.Minute), ""))
+	world.report(t, world.ada, "", graphtest.VisitInput("k3", 40.0, -75.0, graphtest.Ago(30*time.Minute), ""))
 	visits := world.call(t, world.ada, `query { ListLocationVisits { placeVisits { id departedAt } } }`)["ListLocationVisits"].(map[string]any)["placeVisits"].([]any)
 	visitId, openId := "", ""
 	for _, each := range visits {
@@ -227,7 +225,7 @@ func TestCheckInWithCoordinatesOnly(t *testing.T) {
 		return found
 	}
 	checkIn := func(latitude, longitude float64) string {
-		answer := world.call(t, world.ada, fmt.Sprintf(`mutation { CheckIn(latitudeDegrees: %v, longitudeDegrees: %v) { `+visitFieldsForTest+` } }`, latitude, longitude))["CheckIn"].(map[string]any)
+		answer := world.call(t, world.ada, fmt.Sprintf(`mutation { CheckIn(latitudeDegrees: %v, longitudeDegrees: %v) { `+graphtest.VisitFieldsForTest+` } }`, latitude, longitude))["CheckIn"].(map[string]any)
 		return answer["place"].(map[string]any)["id"].(string)
 	}
 
@@ -255,8 +253,8 @@ func TestCheckInWithCoordinatesOnly(t *testing.T) {
 func TestCheckInEndsTheVisitInProgress(t *testing.T) {
 	t.Parallel()
 	world := newLocationWorld(t)
-	world.report(t, world.ada, pointInput(40.0, -75.0, ago(20*time.Minute)), visitInput("k1", 40.0, -75.0, ago(60*time.Minute), ""))
-	checked := world.call(t, world.ada, `mutation { CheckIn(latitudeDegrees: 40.0004, longitudeDegrees: -75.0004, placeName: "Corner Cafe", osmType: "node", osmId: 42, osmCategory: "amenity=cafe") { `+visitFieldsForTest+` } }`)["CheckIn"].(map[string]any)
+	world.report(t, world.ada, graphtest.PointInput(40.0, -75.0, graphtest.Ago(20*time.Minute)), graphtest.VisitInput("k1", 40.0, -75.0, graphtest.Ago(60*time.Minute), ""))
+	checked := world.call(t, world.ada, `mutation { CheckIn(latitudeDegrees: 40.0004, longitudeDegrees: -75.0004, placeName: "Corner Cafe", osmType: "node", osmId: 42, osmCategory: "amenity=cafe") { `+graphtest.VisitFieldsForTest+` } }`)["CheckIn"].(map[string]any)
 	if checked["visitSource"] != "check_in" || checked["place"].(map[string]any)["placeName"] != "Corner Cafe" {
 		t.Fatalf("checked in: %v", checked)
 	}
@@ -283,13 +281,13 @@ func TestAReportThatIsWrongIsRefusedWhole(t *testing.T) {
 	t.Parallel()
 	world := newLocationWorld(t)
 	cases := map[string][2]string{
-		"not on the earth":   {pointInput(95, 0, ago(time.Minute)), ""},
-		"accuracy":           {`{latitudeDegrees: 1, longitudeDegrees: 1, accuracyMeters: -3, measuredAt: "` + ago(time.Minute) + `"}`, ""},
-		"in the future":      {pointInput(1, 1, time.Now().Add(48*time.Hour).UTC().Format(time.RFC3339)), ""},
+		"not on the earth":   {graphtest.PointInput(95, 0, graphtest.Ago(time.Minute)), ""},
+		"accuracy":           {`{latitudeDegrees: 1, longitudeDegrees: 1, accuracyMeters: -3, measuredAt: "` + graphtest.Ago(time.Minute) + `"}`, ""},
+		"in the future":      {graphtest.PointInput(1, 1, time.Now().Add(48*time.Hour).UTC().Format(time.RFC3339)), ""},
 		"neither an arrival": {"", `{clientVisitKey: "k", latitudeDegrees: 1, longitudeDegrees: 1, accuracyMeters: 1, visitSource: "visit"}`},
-		"clientVisitKey":     {"", `{clientVisitKey: "", latitudeDegrees: 1, longitudeDegrees: 1, accuracyMeters: 1, arrivedAt: "` + ago(time.Hour) + `", visitSource: "visit"}`},
-		"source":             {"", `{clientVisitKey: "k", latitudeDegrees: 1, longitudeDegrees: 1, accuracyMeters: 1, arrivedAt: "` + ago(time.Hour) + `", visitSource: "check_in"}`},
-		"departs before":     {"", `{clientVisitKey: "k", latitudeDegrees: 1, longitudeDegrees: 1, accuracyMeters: 1, arrivedAt: "` + ago(time.Hour) + `", departedAt: "` + ago(2*time.Hour) + `", visitSource: "visit"}`},
+		"clientVisitKey":     {"", `{clientVisitKey: "", latitudeDegrees: 1, longitudeDegrees: 1, accuracyMeters: 1, arrivedAt: "` + graphtest.Ago(time.Hour) + `", visitSource: "visit"}`},
+		"source":             {"", `{clientVisitKey: "k", latitudeDegrees: 1, longitudeDegrees: 1, accuracyMeters: 1, arrivedAt: "` + graphtest.Ago(time.Hour) + `", visitSource: "check_in"}`},
+		"departs before":     {"", `{clientVisitKey: "k", latitudeDegrees: 1, longitudeDegrees: 1, accuracyMeters: 1, arrivedAt: "` + graphtest.Ago(time.Hour) + `", departedAt: "` + graphtest.Ago(2*time.Hour) + `", visitSource: "visit"}`},
 	}
 	for word, parts := range cases {
 		message := world.refused(t, world.ada, fmt.Sprintf(`mutation { ReportLocation(points: [%s], visits: [%s]) { newPointCount } }`, parts[0], parts[1]))
@@ -298,12 +296,12 @@ func TestAReportThatIsWrongIsRefusedWhole(t *testing.T) {
 		}
 	}
 	// One good position beside a bad one stores nothing.
-	world.refused(t, world.ada, fmt.Sprintf(`mutation { ReportLocation(points: [%s, %s], visits: []) { newPointCount } }`, pointInput(1, 1, ago(time.Minute)), pointInput(95, 0, ago(time.Minute))))
+	world.refused(t, world.ada, fmt.Sprintf(`mutation { ReportLocation(points: [%s, %s], visits: []) { newPointCount } }`, graphtest.PointInput(1, 1, graphtest.Ago(time.Minute)), graphtest.PointInput(95, 0, graphtest.Ago(time.Minute))))
 	if latest := world.call(t, world.ada, `query { GetLocation { latestPoint { latitudeDegrees } } }`)["GetLocation"].(map[string]any)["latestPoint"]; latest != nil {
 		t.Errorf("nothing was stored: %v", latest)
 	}
 	// Too many in a batch.
-	many := strings.TrimSuffix(strings.Repeat(pointInput(1, 1, ago(time.Minute))+",", 501), ",")
+	many := strings.TrimSuffix(strings.Repeat(graphtest.PointInput(1, 1, graphtest.Ago(time.Minute))+",", 501), ",")
 	if message := world.refused(t, world.ada, fmt.Sprintf(`mutation { ReportLocation(points: [%s], visits: []) { newPointCount } }`, many)); !strings.Contains(message, "500") {
 		t.Errorf("too many: %s", message)
 	}
@@ -315,25 +313,25 @@ func TestAReportThatIsWrongIsRefusedWhole(t *testing.T) {
 func TestThePathOfADayHasLimits(t *testing.T) {
 	t.Parallel()
 	world := newLocationWorld(t)
-	world.report(t, world.ada, pointInput(1, 1, ago(3*time.Hour))+","+pointInput(1.001, 1, ago(2*time.Hour)), "")
-	points := world.call(t, world.ada, fmt.Sprintf(`query { ListLocationPoints(from: %q, until: %q) { latitudeDegrees locationSource } }`, ago(24*time.Hour), ago(0)))["ListLocationPoints"].([]any)
+	world.report(t, world.ada, graphtest.PointInput(1, 1, graphtest.Ago(3*time.Hour))+","+graphtest.PointInput(1.001, 1, graphtest.Ago(2*time.Hour)), "")
+	points := world.call(t, world.ada, fmt.Sprintf(`query { ListLocationPoints(from: %q, until: %q) { latitudeDegrees locationSource } }`, graphtest.Ago(24*time.Hour), graphtest.Ago(0)))["ListLocationPoints"].([]any)
 	if len(points) != 2 || points[0].(map[string]any)["latitudeDegrees"] != 1.0 || points[0].(map[string]any)["locationSource"] != "phone" {
 		t.Errorf("oldest first: %v", points)
 	}
-	world.refused(t, world.ada, fmt.Sprintf(`query { ListLocationPoints(from: %q, until: %q) { latitudeDegrees } }`, ago(72*time.Hour), ago(0)))
-	world.refused(t, world.ada, fmt.Sprintf(`query { ListLocationPoints(from: %q, until: %q) { latitudeDegrees } }`, ago(0), ago(time.Hour)))
+	world.refused(t, world.ada, fmt.Sprintf(`query { ListLocationPoints(from: %q, until: %q) { latitudeDegrees } }`, graphtest.Ago(72*time.Hour), graphtest.Ago(0)))
+	world.refused(t, world.ada, fmt.Sprintf(`query { ListLocationPoints(from: %q, until: %q) { latitudeDegrees } }`, graphtest.Ago(0), graphtest.Ago(time.Hour)))
 }
 
 // Erasing history deletes a range, and the places that leaves unused.
 func TestErasingHistory(t *testing.T) {
 	t.Parallel()
 	world := newLocationWorld(t)
-	world.report(t, world.ada, pointInput(1, 1, ago(5*time.Hour)), visitInput("k1", 1, 1, ago(5*time.Hour), ago(4*time.Hour)))
+	world.report(t, world.ada, graphtest.PointInput(1, 1, graphtest.Ago(5*time.Hour)), graphtest.VisitInput("k1", 1, 1, graphtest.Ago(5*time.Hour), graphtest.Ago(4*time.Hour)))
 	erased := world.call(t, world.ada, `mutation { EraseLocationHistory { pointCount visitCount placeCount } }`)["EraseLocationHistory"].(map[string]any)
 	if erased["pointCount"] != float64(1) || erased["visitCount"] != float64(1) || erased["placeCount"] != float64(1) {
 		t.Errorf("what was deleted: %v", erased)
 	}
-	world.refused(t, world.ada, fmt.Sprintf(`mutation { EraseLocationHistory(from: %q, until: %q) { pointCount } }`, ago(0), ago(time.Hour)))
+	world.refused(t, world.ada, fmt.Sprintf(`mutation { EraseLocationHistory(from: %q, until: %q) { pointCount } }`, graphtest.Ago(0), graphtest.Ago(time.Hour)))
 }
 
 // Another person's location is reached only as far as it is shared, and only
@@ -342,7 +340,7 @@ func TestWhoReachesWhoseLocation(t *testing.T) {
 	t.Parallel()
 	world := newLocationWorld(t)
 	world.sharesBack(t, world.ben, world.ada)
-	world.report(t, world.ada, pointInput(40, -75, ago(5*time.Minute)), visitInput("k1", 40, -75, ago(60*time.Minute), ago(30*time.Minute)))
+	world.report(t, world.ada, graphtest.PointInput(40, -75, graphtest.Ago(5*time.Minute)), graphtest.VisitInput("k1", 40, -75, graphtest.Ago(60*time.Minute), graphtest.Ago(30*time.Minute)))
 	asAda := fmt.Sprintf(`userId: %q`, world.ada.ID)
 
 	for _, query := range []string{
@@ -366,7 +364,7 @@ func TestWhoReachesWhoseLocation(t *testing.T) {
 		t.Errorf("at current, where she is: %v", seen)
 	}
 	world.refused(t, world.ben, fmt.Sprintf(`query { ListLocationVisits(%s) { nextOffset } }`, asAda))
-	world.refused(t, world.ben, fmt.Sprintf(`query { ListLocationPoints(%s, from: %q, until: %q) { latitudeDegrees } }`, asAda, ago(time.Hour), ago(0)))
+	world.refused(t, world.ben, fmt.Sprintf(`query { ListLocationPoints(%s, from: %q, until: %q) { latitudeDegrees } }`, asAda, graphtest.Ago(time.Hour), graphtest.Ago(0)))
 	world.refused(t, world.cora, fmt.Sprintf(`query { GetLocation(%s) { username } }`, asAda))
 
 	world.call(t, world.ada, fmt.Sprintf(`mutation { ShareLocation(granteeUserId: %q, shareLevel: "history") { id } }`, world.ben.ID))
@@ -426,7 +424,7 @@ func TestLocationNeedsItsPermission(t *testing.T) {
 func TestPlacesFromTheProvider(t *testing.T) {
 	t.Parallel()
 	world := newLocationWorld(t)
-	if err := world.graph.config.Update(func(configuration *config.Configuration) error {
+	if err := world.graph.Config.Update(func(configuration *config.Configuration) error {
 		configuration.Places.ProviderKind = ""
 		return nil
 	}); err != nil {
@@ -466,7 +464,7 @@ func TestPlacesFromTheProvider(t *testing.T) {
 		_, _ = response.Write([]byte(`[{"osm_type":"way","osm_id":7,"lat":"40.01","lon":"-75.0","category":"leisure","type":"playground","name":"Elm Playground","display_name":"Elm Playground, Elm"}]`))
 	}))
 	defer provider.Close()
-	if err := world.graph.config.Update(func(configuration *config.Configuration) error {
+	if err := world.graph.Config.Update(func(configuration *config.Configuration) error {
 		configuration.Places.ProviderKind = config.PlacesProviderNominatim
 		configuration.Places.ProviderURL = provider.URL
 		return nil
@@ -511,14 +509,14 @@ func TestANewPlaceIsNamedRightAfterTheReport(t *testing.T) {
 		_, _ = response.Write([]byte(`{"osm_type":"node","osm_id":42,"lat":"40.0001","lon":"-75.0001","category":"amenity","type":"cafe","name":"Corner Cafe","display_name":"Corner Cafe, 1 Elm Street"}`))
 	}))
 	defer provider.Close()
-	if err := world.graph.config.Update(func(configuration *config.Configuration) error {
+	if err := world.graph.Config.Update(func(configuration *config.Configuration) error {
 		configuration.Places.ProviderKind = config.PlacesProviderNominatim
 		configuration.Places.ProviderURL = provider.URL
 		return nil
 	}); err != nil {
 		t.Fatal(err)
 	}
-	world.report(t, world.ada, "", visitInput("k1", 40.0, -75.0, ago(30*time.Minute), ""))
+	world.report(t, world.ada, "", graphtest.VisitInput("k1", 40.0, -75.0, graphtest.Ago(30*time.Minute), ""))
 	deadline := time.Now().Add(15 * time.Second)
 	for {
 		places := world.call(t, world.ada, `query { ListPlaces { places { placeName osmId } } }`)["ListPlaces"].(map[string]any)["places"].([]any)
@@ -574,12 +572,12 @@ func TestVisitsDeliveredInAnyOrderEndUpAsInOrder(t *testing.T) {
 	t.Run("home, work, home", func(t *testing.T) {
 		t.Parallel()
 		deliverInEveryOrder(t, base, []string{
-			visitInput("home-1", homeLatitude, longitude, at(0), ""),
-			visitInput("home-1", homeLatitude, longitude, "", at(60)),
-			visitInput("work-1", workLatitude, longitude, at(60), ""),
-			visitInput("work-1", workLatitude, longitude, "", at(300)),
-			visitInput("home-2", homeLatitude, longitude, at(330), ""),
-			visitInput("home-2", homeLatitude, longitude, "", at(500)),
+			graphtest.VisitInput("home-1", homeLatitude, longitude, at(0), ""),
+			graphtest.VisitInput("home-1", homeLatitude, longitude, "", at(60)),
+			graphtest.VisitInput("work-1", workLatitude, longitude, at(60), ""),
+			graphtest.VisitInput("work-1", workLatitude, longitude, "", at(300)),
+			graphtest.VisitInput("home-2", homeLatitude, longitude, at(330), ""),
+			graphtest.VisitInput("home-2", homeLatitude, longitude, "", at(500)),
 		}, []string{"0 to 60", "60 to 300", "330 to 500"})
 	})
 
@@ -587,12 +585,12 @@ func TestVisitsDeliveredInAnyOrderEndUpAsInOrder(t *testing.T) {
 	t.Run("home, gym, home, work", func(t *testing.T) {
 		t.Parallel()
 		deliverInEveryOrder(t, base, []string{
-			visitInput("home-1", homeLatitude, longitude, at(0), ""),
-			visitInput("home-1", homeLatitude, longitude, "", at(100)),
-			visitInput("gym-1", gymLatitude, longitude, at(100), ""),
-			visitInput("gym-1", gymLatitude, longitude, "", at(160)),
-			visitInput("home-2", homeLatitude, longitude, at(170), ""),
-			visitInput("work-1", workLatitude, longitude, at(400), ""),
+			graphtest.VisitInput("home-1", homeLatitude, longitude, at(0), ""),
+			graphtest.VisitInput("home-1", homeLatitude, longitude, "", at(100)),
+			graphtest.VisitInput("gym-1", gymLatitude, longitude, at(100), ""),
+			graphtest.VisitInput("gym-1", gymLatitude, longitude, "", at(160)),
+			graphtest.VisitInput("home-2", homeLatitude, longitude, at(170), ""),
+			graphtest.VisitInput("work-1", workLatitude, longitude, at(400), ""),
 		}, []string{"0 to 100", "100 to 160", "170 to 400", "400 to open"})
 	})
 }
@@ -617,8 +615,7 @@ func deliverInEveryOrder(t *testing.T, base time.Time, events []string, wantSuff
 			deliver := func(order []int) []string {
 				world.call(t, world.ada, `mutation { EraseLocationHistory { visitCount } }`)
 				// Each order starts with the allowance for new places full.
-				world.graph.locationLimits()
-				world.graph.locationLimitsValue = newLocationRateLimits()
+				world.graph.ResetLimits()
 				for _, index := range order {
 					world.report(t, world.ada, "", events[index])
 				}
@@ -704,9 +701,9 @@ func TestAReportAtTheMostPlacesLeavesOutOnlyTheVisitThatNeedsAPlace(t *testing.T
 		}
 	})
 	data := world.call(t, world.ada, fmt.Sprintf(`mutation { ReportLocation(points: [%s], visits: [%s, %s]) { newPointCount newVisitCount updatedVisitCount refusedVisitCount } }`,
-		pointInput(-60.0, -100.0, ago(30*time.Minute)),
-		visitInput("at-a-known-place", -60.0, -100.0, ago(60*time.Minute), ""),
-		visitInput("needs-a-new-place", 10.0, 10.0, ago(20*time.Minute), "")))
+		graphtest.PointInput(-60.0, -100.0, graphtest.Ago(30*time.Minute)),
+		graphtest.VisitInput("at-a-known-place", -60.0, -100.0, graphtest.Ago(60*time.Minute), ""),
+		graphtest.VisitInput("needs-a-new-place", 10.0, 10.0, graphtest.Ago(20*time.Minute), "")))
 	view := data["ReportLocation"].(map[string]any)
 	if view["newPointCount"] != float64(1) || view["newVisitCount"] != float64(1) || view["refusedVisitCount"] != float64(1) {
 		t.Errorf("one position, one visit stored, one left out: %v", view)
@@ -719,17 +716,17 @@ func TestAReportAtTheMostPlacesLeavesOutOnlyTheVisitThatNeedsAPlace(t *testing.T
 func TestTheAllowanceForNewPlacesIsTakenAfterTheReportForThePlacesItMade(t *testing.T) {
 	t.Parallel()
 	world := newLocationWorld(t)
-	available := func() int64 { return world.graph.locationLimits().newPlaces.For(world.ada.ID).Available() }
+	available := func() int64 { return world.graph.AvailablePlaces(world.ada.ID) }
 	const visitCountMost = 50
 	visits := make([]string, 0, visitCountMost)
 	for index := 0; index < visitCountMost; index++ {
-		visits = append(visits, visitInput(fmt.Sprintf("burst-%d", index), 30+float64(index)*0.1, 50, ago(time.Duration(index+10)*time.Minute), ""))
+		visits = append(visits, graphtest.VisitInput(fmt.Sprintf("burst-%d", index), 30+float64(index)*0.1, 50, graphtest.Ago(time.Duration(index+10)*time.Minute), ""))
 	}
 	report := world.report(t, world.ada, "", strings.Join(visits, ", "))
 	if report["newVisitCount"] != float64(visitCountMost) {
 		t.Fatalf("a day offline passes in one report: %v", report)
 	}
-	if left := available(); left > newPlacesPerMinute-visitCountMost+2 {
+	if left := available(); left > locationapi.NewPlacesPerMinute-visitCountMost+2 {
 		t.Errorf("the places it made were taken: %d left", left)
 	}
 	before := available()
@@ -745,10 +742,10 @@ func TestTheAllowanceForNewPlacesIsTakenAfterTheReportForThePlacesItMade(t *test
 func TestANewClosedVisitIsToldAsALeaving(t *testing.T) {
 	t.Parallel()
 	world := newLocationWorld(t)
-	reported := func(arrivedAt, departedAt *time.Time) *visitNotice {
-		var notice *visitNotice
+	reported := func(arrivedAt, departedAt *time.Time) *locationapi.VisitNotice {
+		var notice *locationapi.VisitNotice
 		dbtest.RunTransactionOn(t, world.database, func(tx db.Transaction) {
-			stored, err := world.graph.putReportedVisit(tx, world.ada.ID, ReportedVisit{
+			stored, err := locationapi.PutReportedVisit(world.graph, tx, world.ada.ID, locationapi.ReportedVisit{
 				ClientVisitKey: fmt.Sprintf("notice-%d", time.Now().UnixNano()), LatitudeDegrees: 40, LongitudeDegrees: -75, AccuracyMeters: 10,
 				VisitSource: string(models.VisitSourceVisit), ArrivedAt: arrivedAt, DepartedAt: departedAt,
 			}, nil)
@@ -776,10 +773,10 @@ func TestANewClosedVisitIsToldAsALeaving(t *testing.T) {
 func TestAnArrivalWhereThePersonAlreadyIsIsNotTold(t *testing.T) {
 	t.Parallel()
 	world := newLocationWorld(t)
-	reported := func(key string, source models.VisitSource, latitude float64, arrivedAt time.Time) *visitNotice {
-		var notice *visitNotice
+	reported := func(key string, source models.VisitSource, latitude float64, arrivedAt time.Time) *locationapi.VisitNotice {
+		var notice *locationapi.VisitNotice
 		dbtest.RunTransactionOn(t, world.database, func(tx db.Transaction) {
-			stored, err := world.graph.putReportedVisit(tx, world.ada.ID, ReportedVisit{
+			stored, err := locationapi.PutReportedVisit(world.graph, tx, world.ada.ID, locationapi.ReportedVisit{
 				ClientVisitKey: key, LatitudeDegrees: latitude, LongitudeDegrees: -75, AccuracyMeters: 10,
 				VisitSource: string(source), ArrivedAt: &arrivedAt,
 			}, nil)
@@ -811,14 +808,14 @@ func TestAnArrivalWhereThePersonAlreadyIsIsNotTold(t *testing.T) {
 func TestListSharedLocationsDescribesEverySharer(t *testing.T) {
 	t.Parallel()
 	world := newLocationWorld(t)
-	circleId := world.makeCircle(t, world.ada, "Neighbors")
-	world.join(t, world.ada, circleId, world.ben)
-	world.join(t, world.ada, circleId, world.cora)
+	circleId := graphtest.MakeCircle(world.call, t, world.ada, "Neighbors")
+	graphtest.Join(world.call, t, world.ada, circleId, world.ben)
+	graphtest.Join(world.call, t, world.ada, circleId, world.cora)
 	for _, sharer := range []*models.User{world.ada, world.cora} {
 		world.call(t, sharer, fmt.Sprintf(`mutation { ShareLocation(granteeUserId: %q, shareLevel: "current") { id } }`, world.ben.ID))
 	}
-	world.report(t, world.ada, pointInput(40.0, -75.0, ago(5*time.Minute)), visitInput("ada-here", 40.0, -75.0, ago(30*time.Minute), ""))
-	world.report(t, world.cora, pointInput(41.0, -75.0, ago(5*time.Minute)), "")
+	world.report(t, world.ada, graphtest.PointInput(40.0, -75.0, graphtest.Ago(5*time.Minute)), graphtest.VisitInput("ada-here", 40.0, -75.0, graphtest.Ago(30*time.Minute), ""))
+	world.report(t, world.cora, graphtest.PointInput(41.0, -75.0, graphtest.Ago(5*time.Minute)), "")
 
 	// Ben shares nothing back: both are listed, with what they share, and
 	// nothing of where they are.
@@ -916,7 +913,7 @@ func (self *locationWorld) addressProvider(t *testing.T) *providerRequests {
 		]`))
 	}))
 	t.Cleanup(provider.Close)
-	if err := self.graph.config.Update(func(configuration *config.Configuration) error {
+	if err := self.graph.Config.Update(func(configuration *config.Configuration) error {
 		configuration.Places.ProviderKind = config.PlacesProviderNominatim
 		configuration.Places.ProviderURL = provider.URL
 		return nil
@@ -969,7 +966,7 @@ func TestSearchAddressesFromTheProvider(t *testing.T) {
 	}
 
 	// With a reported position the distances are from it.
-	world.report(t, world.ada, pointInput(40.5, -75.5, ago(time.Minute)), "")
+	world.report(t, world.ada, graphtest.PointInput(40.5, -75.5, graphtest.Ago(time.Minute)), "")
 	rows = world.call(t, world.ada, search)["SearchAddresses"].([]any)
 	if rows[0].(map[string]any)["distanceMeters"].(float64) > 5 || rows[1].(map[string]any)["distanceMeters"].(float64) < 1000 {
 		t.Errorf("distances from the latest position: %v", rows)
@@ -1188,7 +1185,7 @@ func TestReadPlaceByID(t *testing.T) {
 	t.Parallel()
 	world := newLocationWorld(t)
 	world.sharesBack(t, world.ben, world.ada)
-	world.report(t, world.ada, pointInput(40, -75, ago(5*time.Minute)), visitInput("k1", 40, -75, ago(60*time.Minute), ago(30*time.Minute)))
+	world.report(t, world.ada, graphtest.PointInput(40, -75, graphtest.Ago(5*time.Minute)), graphtest.VisitInput("k1", 40, -75, graphtest.Ago(60*time.Minute), graphtest.Ago(30*time.Minute)))
 	listed := world.call(t, world.ada, `query { ListPlaces { places { id } } }`)["ListPlaces"].(map[string]any)["places"].([]any)
 	if len(listed) != 1 {
 		t.Fatalf("one place wanted: %v", listed)
@@ -1222,7 +1219,7 @@ func TestAPhoneThatCannotRecordVisitsSeesNobodysVisits(t *testing.T) {
 	t.Parallel()
 	world := newLocationWorld(t)
 	world.sharesBack(t, world.ben, world.ada)
-	world.report(t, world.ada, pointInput(40, -75, ago(5*time.Minute)), visitInput("k1", 40, -75, ago(60*time.Minute), ago(30*time.Minute)))
+	world.report(t, world.ada, graphtest.PointInput(40, -75, graphtest.Ago(5*time.Minute)), graphtest.VisitInput("k1", 40, -75, graphtest.Ago(60*time.Minute), graphtest.Ago(30*time.Minute)))
 	world.call(t, world.ada, fmt.Sprintf(`mutation { ShareLocation(granteeUserId: %q, shareLevel: "history") { id } }`, world.ben.ID))
 	asAda := fmt.Sprintf(`userId: %q`, world.ada.ID)
 
@@ -1264,7 +1261,7 @@ func TestAViewerSeesTheVisitCountOfASharedPlace(t *testing.T) {
 	t.Parallel()
 	world := newLocationWorld(t)
 	world.sharesBack(t, world.ben, world.ada)
-	world.report(t, world.ada, "", visitInput("k1", 40, -75, ago(5*time.Hour), ago(4*time.Hour))+","+visitInput("k2", 40, -75, ago(3*time.Hour), ago(2*time.Hour)))
+	world.report(t, world.ada, "", graphtest.VisitInput("k1", 40, -75, graphtest.Ago(5*time.Hour), graphtest.Ago(4*time.Hour))+","+graphtest.VisitInput("k2", 40, -75, graphtest.Ago(3*time.Hour), graphtest.Ago(2*time.Hour)))
 	world.call(t, world.ada, fmt.Sprintf(`mutation { ShareLocation(granteeUserId: %q, shareLevel: "history") { id } }`, world.ben.ID))
 	for _, caller := range []*models.User{world.ada, world.ben} {
 		listed := world.call(t, caller, fmt.Sprintf(`query { ListPlaces(userId: %q) { places { id visitCount lastVisitAt } } }`, world.ada.ID))["ListPlaces"].(map[string]any)["places"].([]any)
@@ -1272,4 +1269,22 @@ func TestAViewerSeesTheVisitCountOfASharedPlace(t *testing.T) {
 			t.Errorf("%s sees: %v", caller.Username, listed)
 		}
 	}
+}
+
+func (self *locationWorld) ask(t *testing.T, user *models.User, query string) (map[string]any, []string) {
+	t.Helper()
+	return self.client.CallWith(t, user, query, nil)
+}
+func (self *locationWorld) askWithHeaders(t *testing.T, user *models.User, credentialKind models.CredentialKind, headers map[string]string, query string) (map[string]any, []string) {
+	t.Helper()
+	return self.client.CallWithHeaders(t, user, credentialKind, headers, query, nil)
+}
+func (self *locationWorld) call(t *testing.T, user *models.User, query string) map[string]any {
+	t.Helper()
+	return self.client.Run(t, user, query, nil)
+}
+
+func (self *locationWorld) refused(t *testing.T, user *models.User, query string) string {
+	t.Helper()
+	return self.client.Refusal(t, user, query, nil)
 }

@@ -1,4 +1,4 @@
-package apigraph
+package location
 
 import (
 	"context"
@@ -8,6 +8,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/agent"
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/travel"
@@ -128,12 +129,12 @@ func describeTrip(trip *models.Trip) *TripView {
 	return view
 }
 
-func (self *graph) ListTrips(ctx context.Context, arguments ListTripsArguments) (*TripPageView, error) {
-	principal, err := self.requireLocationPerson(ctx)
+func (self *LocationResolver) ListTrips(ctx context.Context, arguments ListTripsArguments) (*TripPageView, error) {
+	principal, err := graphaccess.RequireLocationPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	reach, err := self.reachLocation(ctx, principal, arguments.UserID, models.LocationShareLevelHistory)
+	reach, err := ReachLocation(ctx, principal, arguments.UserID, models.LocationShareLevelHistory)
 	if err != nil {
 		return nil, err
 	}
@@ -144,16 +145,16 @@ func (self *graph) ListTrips(ctx context.Context, arguments ListTripsArguments) 
 	if err != nil {
 		return nil, err
 	}
-	trips, nextOffset, err := self.transaction(ctx).ListTrips(reach.User.ID, arguments.From, arguments.Until, offset, limitCount)
+	trips, nextOffset, err := api.ContextTransaction(ctx).ListTrips(reach.User.ID, arguments.From, arguments.Until, offset, limitCount)
 	if err != nil {
-		return nil, locationFailure(err)
+		return nil, graphaccess.ArgumentFailure(err)
 	}
 	// The places at each end, read for the whole page at once.
 	visitIds := make([]string, 0, 2*len(trips))
 	for _, trip := range trips {
 		visitIds = append(visitIds, trip.FromVisitID, trip.ToVisitID)
 	}
-	places, err := self.transaction(ctx).ListPlacesOfVisits(reach.User.ID, visitIds)
+	places, err := api.ContextTransaction(ctx).ListPlacesOfVisits(reach.User.ID, visitIds)
 	if err != nil {
 		return nil, err
 	}
@@ -163,7 +164,7 @@ func (self *graph) ListTrips(ctx context.Context, arguments ListTripsArguments) 
 		// Anybody but the owner sees the reduced place, as in a list of visits.
 		describe := describePlaceForViewer
 		if reach.ShareLevel == models.LocationShareLevelOwner {
-			describe = describePlace
+			describe = DescribePlace
 		}
 		if place, ok := places[trip.FromVisitID]; ok {
 			view.FromPlace = describe(place)
@@ -176,8 +177,8 @@ func (self *graph) ListTrips(ctx context.Context, arguments ListTripsArguments) 
 	return page, nil
 }
 
-func (self *graph) SetTripLegTravelMode(ctx context.Context, arguments SetTripLegTravelModeArguments) (*TripLegView, error) {
-	principal, err := self.requireLocationPerson(ctx)
+func (self *LocationResolver) SetTripLegTravelMode(ctx context.Context, arguments SetTripLegTravelModeArguments) (*TripLegView, error) {
+	principal, err := graphaccess.RequireLocationPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -189,7 +190,7 @@ func (self *graph) SetTripLegTravelMode(ctx context.Context, arguments SetTripLe
 		}
 		travelMode = &mode
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	userId := principal.User.ID
 	// Only the person's own legs: somebody else's is not found, as if there
 	// were none.
@@ -201,7 +202,7 @@ func (self *graph) SetTripLegTravelMode(ctx context.Context, arguments SetTripLe
 		return nil, api.ErrNotFound
 	}
 	if err := tx.SetTravelModeCorrection(userId, leg.StartedAt, leg.EndedAt, travelMode); err != nil {
-		return nil, locationFailure(err)
+		return nil, graphaccess.ArgumentFailure(err)
 	}
 	if leg, err = tx.GetTripLeg(userId, leg.ID); err != nil || leg == nil {
 		return nil, err
@@ -213,12 +214,12 @@ func (self *graph) SetTripLegTravelMode(ctx context.Context, arguments SetTripLe
 // travelTotalPeriods are the periods ListTravelTotals groups by.
 var travelTotalPeriods = []string{"day", "week", "month", "year"}
 
-func (self *graph) ListTravelTotals(ctx context.Context, arguments ListTravelTotalsArguments) ([]*TravelTotalView, error) {
-	principal, err := self.requireLocationPerson(ctx)
+func (self *LocationResolver) ListTravelTotals(ctx context.Context, arguments ListTravelTotalsArguments) ([]*TravelTotalView, error) {
+	principal, err := graphaccess.RequireLocationPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	reach, err := self.reachLocation(ctx, principal, arguments.UserID, models.LocationShareLevelHistory)
+	reach, err := ReachLocation(ctx, principal, arguments.UserID, models.LocationShareLevelHistory)
 	if err != nil {
 		return nil, err
 	}
@@ -233,9 +234,9 @@ func (self *graph) ListTravelTotals(ctx context.Context, arguments ListTravelTot
 	if !arguments.From.Before(arguments.Until) {
 		return nil, fmt.Errorf("%w: the range must start before it ends", api.ErrInvalidArguments)
 	}
-	totals, err := self.transaction(ctx).ListTravelTotals(reach.User.ID, agent.Location(reach.User), period, arguments.From, arguments.Until)
+	totals, err := api.ContextTransaction(ctx).ListTravelTotals(reach.User.ID, agent.Location(reach.User), period, arguments.From, arguments.Until)
 	if err != nil {
-		return nil, locationFailure(err)
+		return nil, graphaccess.ArgumentFailure(err)
 	}
 	views := make([]*TravelTotalView, 0, len(totals))
 	for _, total := range totals {

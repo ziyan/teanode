@@ -11,6 +11,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/api"
 	healthapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/health"
+	locationapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/location"
 	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
@@ -658,11 +659,11 @@ func (self *graph) readPersonCardLocation(ctx context.Context, subject *personCa
 	if subject.accountUserId == "" {
 		return section, nil
 	}
-	principal, err := self.requireLocationPerson(ctx)
+	principal, err := graphaccess.RequireLocationPerson(ctx)
 	if err != nil {
 		return refusedPersonCardSection(section, err)
 	}
-	reach, err := self.reachLocation(ctx, principal, subject.accountUserId, models.LocationShareLevelCurrent)
+	reach, err := locationapi.ReachLocation(ctx, principal, subject.accountUserId, models.LocationShareLevelCurrent)
 	if errors.Is(err, api.ErrNotFound) {
 		section.SectionState = PersonCardSectionStateNotShared
 		return section, nil
@@ -670,7 +671,7 @@ func (self *graph) readPersonCardLocation(ctx context.Context, subject *personCa
 	if err != nil {
 		return nil, err
 	}
-	if section.Location, err = describeLocation(self.transaction(ctx), reach); err != nil {
+	if section.Location, err = locationapi.DescribeLocation(self.transaction(ctx), reach); err != nil {
 		return nil, err
 	}
 	section.SectionState = PersonCardSectionStateShown

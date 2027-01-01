@@ -13,6 +13,8 @@ import (
 	"github.com/ziyan/teanode/internal/agent"
 	"github.com/ziyan/teanode/internal/agent/indexed"
 	"github.com/ziyan/teanode/internal/api"
+	locationapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/location"
+	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/search"
@@ -532,11 +534,11 @@ func (self *graph) searchRecordings(ctx context.Context, words string, limit int
 // searchPlaces is the caller's own places by name and address. Another
 // person's places, which ListPlaces reaches by a share, are not searched.
 func (self *graph) searchPlaces(ctx context.Context, words string, limit int) ([]*search.Result, error) {
-	principal, err := self.requireLocationPerson(ctx)
+	principal, err := graphaccess.RequireLocationPerson(ctx)
 	if err != nil {
 		return nil, refusedAsUnavailable(err)
 	}
-	reach, err := self.reachLocation(ctx, principal, "", models.LocationShareLevelHistory)
+	reach, err := locationapi.ReachLocation(ctx, principal, "", models.LocationShareLevelHistory)
 	if err != nil {
 		return nil, refusedAsUnavailable(err)
 	}

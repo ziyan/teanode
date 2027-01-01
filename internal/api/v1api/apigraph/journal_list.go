@@ -44,7 +44,7 @@ func (self *graph) requireJournalPerson(ctx context.Context) (*api.Principal, er
 // journalFailure is an error from the database as the API reports it: a
 // refusal keeps the words that say what was wrong.
 func journalFailure(err error) error {
-	return locationFailure(err)
+	return graphaccess.ArgumentFailure(err)
 }
 
 // journalPageSize is the size of a page the caller asked for: the default

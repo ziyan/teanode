@@ -104,6 +104,7 @@ Fixtures, standalone scripts and third-party dependencies have no row.
 | `internal/api/v1api/contracts` | Defines the arguments and results shared by GraphQL areas. |
 | `internal/api/v1api/voicesocket` | Serializes voice and recording events on a socket. |
 | `internal/api/v1api/apigraph/health` | Resolves health readings, summaries, settings and sharing. |
+| `internal/api/v1api/apigraph/location` | Resolves positions, places, visits, travel and location sharing. |
 | `internal/api/v1api/graphaccess` | Checks principals and translates database results for resolvers. |
 | `internal/api/v1api/graphtest` | Builds test servers and sharing fixtures for endpoint tests. |
 | `internal/api/v1api/apimail` | Serves stored messages and attachments in their original form. |

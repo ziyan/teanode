@@ -1,4 +1,4 @@
-package apigraph
+package location_test
 
 import (
 	"fmt"
@@ -12,6 +12,8 @@ import (
 	"github.com/gorilla/mux"
 
 	"github.com/ziyan/teanode/internal/api"
+	locationapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/location"
+	"github.com/ziyan/teanode/internal/api/v1api/graphtest"
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
 )
@@ -40,24 +42,24 @@ func TestAMapFollowsOnlyThoseSharingWithIt(t *testing.T) {
 	t.Parallel()
 	world := newLocationWorld(t)
 	world.sharesBack(t, world.ben, world.ada)
-	hub := &world.graph.locationEvents
-	adaEvents, releaseAda, err := hub.subscribe(world.database, world.ada.ID)
+	hub := world.graph
+	adaEvents, releaseAda, err := hub.Subscribe(world.database, world.ada.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer releaseAda()
-	benEvents, releaseBen, err := hub.subscribe(world.database, world.ben.ID)
+	benEvents, releaseBen, err := hub.Subscribe(world.database, world.ben.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer releaseBen()
-	coraEvents, releaseCora, err := hub.subscribe(world.database, world.cora.ID)
+	coraEvents, releaseCora, err := hub.Subscribe(world.database, world.cora.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer releaseCora()
 
-	point := pointInput(40, -75, ago(5*time.Minute))
+	point := graphtest.PointInput(40, -75, graphtest.Ago(5*time.Minute))
 	world.report(t, world.ada, point, "")
 	if !received(adaEvents, world.ada.ID, 5*time.Second) {
 		t.Fatal("everyone follows themselves")
@@ -70,7 +72,7 @@ func TestAMapFollowsOnlyThoseSharingWithIt(t *testing.T) {
 	if !received(benEvents, world.ada.ID, 5*time.Second) {
 		t.Error("sharing is news to the person it is shared with")
 	}
-	moved := pointInput(40.001, -75, ago(4*time.Minute))
+	moved := graphtest.PointInput(40.001, -75, graphtest.Ago(4*time.Minute))
 	world.report(t, world.ada, moved, "")
 	if !received(benEvents, world.ada.ID, 5*time.Second) {
 		t.Error("shared at current")
@@ -93,7 +95,7 @@ func TestAMapFollowsOnlyThoseSharingWithIt(t *testing.T) {
 		t.Error("an ended share is told to the person it ended for")
 	}
 	received(benEvents, "nobody", 100*time.Millisecond)
-	world.report(t, world.ada, pointInput(40.002, -75, ago(3*time.Minute)), "")
+	world.report(t, world.ada, graphtest.PointInput(40.002, -75, graphtest.Ago(3*time.Minute)), "")
 	if received(benEvents, world.ada.ID, 300*time.Millisecond) {
 		t.Error("no longer shared, no longer followed")
 	}
@@ -125,18 +127,18 @@ func TestAMapDropsWhoseLocationACircleChangeEnded(t *testing.T) {
 	for name, change := range changes {
 		t.Run(name, func(t *testing.T) {
 			world := newLocationWorld(t)
-			hub := &world.graph.locationEvents
-			adaEvents, releaseAda, err := hub.subscribe(world.database, world.ada.ID)
+			hub := world.graph
+			adaEvents, releaseAda, err := hub.Subscribe(world.database, world.ada.ID)
 			if err != nil {
 				t.Fatal(err)
 			}
 			defer releaseAda()
-			benEvents, releaseBen, err := hub.subscribe(world.database, world.ben.ID)
+			benEvents, releaseBen, err := hub.Subscribe(world.database, world.ben.ID)
 			if err != nil {
 				t.Fatal(err)
 			}
 			defer releaseBen()
-			coraEvents, releaseCora, err := hub.subscribe(world.database, world.cora.ID)
+			coraEvents, releaseCora, err := hub.Subscribe(world.database, world.cora.ID)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -170,19 +172,19 @@ func TestAMapDropsWhoseLocationACircleChangeEnded(t *testing.T) {
 func TestAnAccountFollowsTheMapInAFewPlaces(t *testing.T) {
 	t.Parallel()
 	world := newLocationWorld(t)
-	hub := &world.graph.locationEvents
+	hub := world.graph
 	var releases []func()
-	for count := 0; count < locationEventSubscriptionsMost; count++ {
-		_, release, err := hub.subscribe(world.database, world.ada.ID)
+	for count := 0; count < locationapi.LocationEventSubscriptionsMost; count++ {
+		_, release, err := hub.Subscribe(world.database, world.ada.ID)
 		if err != nil {
 			t.Fatalf("subscription %d: %s", count+1, err)
 		}
 		releases = append(releases, release)
 	}
-	if _, _, err := hub.subscribe(world.database, world.ada.ID); err == nil {
+	if _, _, err := hub.Subscribe(world.database, world.ada.ID); err == nil {
 		t.Error("one more than the most is refused")
 	}
-	if _, release, err := hub.subscribe(world.database, world.ben.ID); err != nil {
+	if _, release, err := hub.Subscribe(world.database, world.ben.ID); err != nil {
 		t.Errorf("another account is not held back: %s", err)
 	} else {
 		releases = append(releases, release)
@@ -190,9 +192,7 @@ func TestAnAccountFollowsTheMapInAFewPlaces(t *testing.T) {
 	for _, release := range releases {
 		release()
 	}
-	hub.mutex.Lock()
-	defer hub.mutex.Unlock()
-	if hub.cancel != nil || len(hub.subscribers) != 0 {
+	if hub.HasListeners() {
 		t.Error("nobody follows, so nothing listens")
 	}
 }
@@ -207,7 +207,7 @@ func TestAReportSentTwiceAtOnceIsOneVisit(t *testing.T) {
 		go func() {
 			defer group.Done()
 			data, failures := world.ask(t, world.ada, fmt.Sprintf(`mutation { ReportLocation(points: [], visits: [%s]) { newVisitCount } }`,
-				visitInput("same-key", 40.0, -75.0, ago(30*time.Minute), "")))
+				graphtest.VisitInput("same-key", 40.0, -75.0, graphtest.Ago(30*time.Minute), "")))
 			if len(failures) > 0 {
 				t.Errorf("a resend while the first is stored: %v %v", failures, data)
 			}
@@ -225,7 +225,7 @@ func TestAReportSentTwiceAtOnceIsOneVisit(t *testing.T) {
 func TestCheckingInWhereYouAreChangesNothing(t *testing.T) {
 	t.Parallel()
 	world := newLocationWorld(t)
-	world.report(t, world.ada, pointInput(40.0, -75.0, ago(5*time.Minute)), visitInput("k1", 40.0, -75.0, ago(60*time.Minute), ""))
+	world.report(t, world.ada, graphtest.PointInput(40.0, -75.0, graphtest.Ago(5*time.Minute)), graphtest.VisitInput("k1", 40.0, -75.0, graphtest.Ago(60*time.Minute), ""))
 	open := world.call(t, world.ada, `query { GetLocation { openVisit { id place { id } } } }`)["GetLocation"].(map[string]any)["openVisit"].(map[string]any)
 	checked := world.call(t, world.ada, fmt.Sprintf(`mutation { CheckIn(placeId: %q) { id visitSource departedAt } }`, open["place"].(map[string]any)["id"]))["CheckIn"].(map[string]any)
 	if checked["id"] != open["id"] || checked["visitSource"] != "visit" || checked["departedAt"] != nil {
@@ -243,7 +243,7 @@ func TestAViewerSeesAReducedPlace(t *testing.T) {
 	t.Parallel()
 	world := newLocationWorld(t)
 	world.sharesBack(t, world.ben, world.ada)
-	world.report(t, world.ada, pointInput(40, -75, ago(5*time.Minute)), visitInput("k1", 40, -75, ago(60*time.Minute), ""))
+	world.report(t, world.ada, graphtest.PointInput(40, -75, graphtest.Ago(5*time.Minute)), graphtest.VisitInput("k1", 40, -75, graphtest.Ago(60*time.Minute), ""))
 	placeId := world.call(t, world.ada, `query { ListPlaces { places { id } } }`)["ListPlaces"].(map[string]any)["places"].([]any)[0].(map[string]any)["id"].(string)
 	world.call(t, world.ada, fmt.Sprintf(`mutation { SavePlace(placeId: %q, placeName: "Elm Cafe", placeLabel: "work", radiusMeters: 80) { id } }`, placeId))
 	world.call(t, world.ada, fmt.Sprintf(`mutation { ShareLocation(granteeUserId: %q, shareLevel: "history") { id } }`, world.ben.ID))
@@ -281,16 +281,16 @@ func TestTheMapNeedsLocationAndIsLimited(t *testing.T) {
 	t.Parallel()
 	world := newLocationWorld(t)
 	// Keep a request from refilling while the last HTTP call is in flight.
-	world.graph.mapLimitsOnce.Do(func() { world.graph.mapLimitsValue = newMapLimits(1.0 / (24 * 60 * 60)) })
+	world.graph.SetMapRate(1.0 / (24 * 60 * 60))
 	upstream, _ := styleHost(t)
-	if err := world.graph.config.Update(func(configuration *config.Configuration) error {
+	if err := world.graph.Config.Update(func(configuration *config.Configuration) error {
 		configuration.Places.MapStyleURL = upstream.URL + "/styles/liberty"
 		return nil
 	}); err != nil {
 		t.Fatal(err)
 	}
 	router := mux.NewRouter()
-	if err := world.graph.AddRoutes(router); err != nil {
+	if err := world.component.AddRoutes(router); err != nil {
 		t.Fatal(err)
 	}
 	get := func(username string) *httptest.ResponseRecorder {
@@ -308,8 +308,8 @@ func TestTheMapNeedsLocationAndIsLimited(t *testing.T) {
 	if response := get(nobody.Username); response.Code != http.StatusNotFound {
 		t.Errorf("an account that cannot use Location: %d", response.Code)
 	}
-	for count := 0; count < mapRequestsPerMinute; count++ {
-		if !world.graph.mapLimits().Allow(world.ben.ID) {
+	for count := 0; count < locationapi.MapRequestsPerMinute; count++ {
+		if !world.graph.MapLimits().Allow(world.ben.ID) {
 			t.Fatalf("map request %d refused before the limit", count+1)
 		}
 	}

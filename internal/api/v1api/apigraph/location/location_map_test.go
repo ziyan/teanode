@@ -1,4 +1,4 @@
-package apigraph
+package location_test
 
 import (
 	"bytes"
@@ -12,6 +12,7 @@ import (
 	"github.com/gorilla/mux"
 
 	"github.com/ziyan/teanode/internal/api"
+	locationapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/location"
 	"github.com/ziyan/teanode/internal/config"
 )
 
@@ -51,7 +52,7 @@ func styleHost(t *testing.T) (*httptest.Server, func() []string) {
 			_, _ = response.Write([]byte("<script>alert(1)</script>"))
 		case "/big.pbf":
 			response.Header().Set("Content-Type", "application/x-protobuf")
-			_, _ = response.Write(bytes.Repeat([]byte("x"), mapResponseMostBytes+10))
+			_, _ = response.Write(bytes.Repeat([]byte("x"), locationapi.MapResponseMostBytes+10))
 		default:
 			http.NotFound(response, request)
 		}
@@ -68,14 +69,14 @@ func TestTheMapIsFetchedFromTheStyleHostOnly(t *testing.T) {
 	t.Parallel()
 	world := newLocationWorld(t)
 	upstream, seen := styleHost(t)
-	if err := world.graph.config.Update(func(configuration *config.Configuration) error {
+	if err := world.graph.Config.Update(func(configuration *config.Configuration) error {
 		configuration.Places.MapStyleURL = upstream.URL + "/styles/liberty"
 		return nil
 	}); err != nil {
 		t.Fatal(err)
 	}
 	router := mux.NewRouter()
-	if err := world.graph.AddRoutes(router); err != nil {
+	if err := world.component.AddRoutes(router); err != nil {
 		t.Fatal(err)
 	}
 	get := func(user string, address string, headers ...string) *httptest.ResponseRecorder {
@@ -165,14 +166,14 @@ func TestTheMapRefusesAFileThatIsTooLarge(t *testing.T) {
 	t.Parallel()
 	world := newLocationWorld(t)
 	upstream, _ := styleHost(t)
-	if err := world.graph.config.Update(func(configuration *config.Configuration) error {
+	if err := world.graph.Config.Update(func(configuration *config.Configuration) error {
 		configuration.Places.MapStyleURL = upstream.URL + "/styles/liberty"
 		return nil
 	}); err != nil {
 		t.Fatal(err)
 	}
 	router := mux.NewRouter()
-	if err := world.graph.AddRoutes(router); err != nil {
+	if err := world.component.AddRoutes(router); err != nil {
 		t.Fatal(err)
 	}
 	request := httptest.NewRequest(http.MethodGet, api.PathMap+"/big.pbf", nil)

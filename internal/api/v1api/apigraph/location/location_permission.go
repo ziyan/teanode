@@ -1,4 +1,4 @@
-package apigraph
+package location
 
 import (
 	"context"
@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/models"
 )
 
@@ -45,16 +46,16 @@ type ReportLocationPermissionArguments struct {
 	IsRecordingOn bool `json:"isRecordingOn"`
 }
 
-func (self *graph) ReadLocationSharingLimit(ctx context.Context) (*LocationSharingLimitView, error) {
-	principal, err := self.requireLocationPerson(ctx)
+func (self *LocationResolver) ReadLocationSharingLimit(ctx context.Context) (*LocationSharingLimitView, error) {
+	principal, err := graphaccess.RequireLocationPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
 	return self.locationSharingLimitOf(ctx, principal.User.ID)
 }
 
-func (self *graph) ReportLocationPermission(ctx context.Context, arguments ReportLocationPermissionArguments) (*LocationSharingLimitView, error) {
-	principal, err := self.requireLocationPerson(ctx)
+func (self *LocationResolver) ReportLocationPermission(ctx context.Context, arguments ReportLocationPermissionArguments) (*LocationSharingLimitView, error) {
+	principal, err := graphaccess.RequireLocationPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -62,7 +63,7 @@ func (self *graph) ReportLocationPermission(ctx context.Context, arguments Repor
 	if !phonePermission.IsKnown() {
 		return nil, fmt.Errorf("%w: phonePermission is always, while_using or off", api.ErrInvalidArguments)
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	before, err := tx.GetLocationSharingLimits([]string{principal.User.ID}, time.Now())
 	if err != nil {
 		return nil, err
@@ -70,7 +71,7 @@ func (self *graph) ReportLocationPermission(ctx context.Context, arguments Repor
 	if err := tx.ReportLocationPermission(&models.LocationPermission{
 		UserID: principal.User.ID, PhonePermission: phonePermission, IsRecordingOn: arguments.IsRecordingOn, ReportedAt: time.Now(),
 	}); err != nil {
-		return nil, locationFailure(err)
+		return nil, graphaccess.ArgumentFailure(err)
 	}
 	view, err := self.locationSharingLimitOf(ctx, principal.User.ID)
 	if err != nil {
@@ -87,8 +88,8 @@ func (self *graph) ReportLocationPermission(ctx context.Context, arguments Repor
 
 // locationSharingLimitOf is the person's limit now, with what their app
 // last said.
-func (self *graph) locationSharingLimitOf(ctx context.Context, userId string) (*LocationSharingLimitView, error) {
-	tx := self.transaction(ctx)
+func (self *LocationResolver) locationSharingLimitOf(ctx context.Context, userId string) (*LocationSharingLimitView, error) {
+	tx := api.ContextTransaction(ctx)
 	limits, err := tx.GetLocationSharingLimits([]string{userId}, time.Now())
 	if err != nil {
 		return nil, err

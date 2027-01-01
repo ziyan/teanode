@@ -1,10 +1,11 @@
-package apigraph
+package location_test
 
 import (
 	"fmt"
 	"testing"
 	"time"
 
+	"github.com/ziyan/teanode/internal/api/v1api/graphtest"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
 	"github.com/ziyan/teanode/internal/models"
@@ -62,8 +63,8 @@ func TestVisitsListThePhotosTakenDuringThem(t *testing.T) {
 	departure := arrival.Add(time.Hour)
 	format := func(moment time.Time) string { return moment.Format(time.RFC3339) }
 
-	world.report(t, world.ada, pointInput(40, -75, format(arrival)), visitInput("visit-with-photos", 40, -75, format(arrival), format(departure)))
-	world.report(t, world.ben, pointInput(40, -75, format(arrival)), visitInput("visit-without-photos", 40, -75, format(arrival), format(departure)))
+	world.report(t, world.ada, graphtest.PointInput(40, -75, format(arrival)), graphtest.VisitInput("visit-with-photos", 40, -75, format(arrival), format(departure)))
+	world.report(t, world.ben, graphtest.PointInput(40, -75, format(arrival)), graphtest.VisitInput("visit-without-photos", 40, -75, format(arrival), format(departure)))
 	world.takePhoto(t, world.ada, "before-arrival", arrival.Add(-10*time.Minute))
 	second := world.takePhoto(t, world.ada, "second-during", arrival.Add(20*time.Minute))
 	first := world.takePhoto(t, world.ada, "first-during", arrival.Add(10*time.Minute))
@@ -107,7 +108,7 @@ func TestVisitPhotoPreviewHoldsTheFirstFour(t *testing.T) {
 	world := newLocationWorld(t)
 	world.allowPhotos(t, world.ada)
 	arrival := time.Now().Add(-2 * time.Hour).UTC().Truncate(time.Second)
-	world.report(t, world.ada, pointInput(40, -75, arrival.Format(time.RFC3339)), visitInput("still-there", 40, -75, arrival.Format(time.RFC3339), ""))
+	world.report(t, world.ada, graphtest.PointInput(40, -75, arrival.Format(time.RFC3339)), graphtest.VisitInput("still-there", 40, -75, arrival.Format(time.RFC3339), ""))
 	for index := range 6 {
 		world.takePhoto(t, world.ada, fmt.Sprintf("during-%d", index), arrival.Add(time.Duration(index+1)*time.Minute))
 	}
@@ -125,11 +126,11 @@ func TestOpenVisitThePersonLeftEndsAtTheirLatestPosition(t *testing.T) {
 	world.allowPhotos(t, world.ada)
 	arrival := time.Now().Add(-5 * 24 * time.Hour).UTC().Truncate(time.Second)
 	latest := arrival.Add(2 * time.Hour)
-	world.report(t, world.ada, pointInput(40, -75, arrival.Format(time.RFC3339)), visitInput("never-ended", 40, -75, arrival.Format(time.RFC3339), ""))
-	world.report(t, world.ada, pointInput(40, -75, latest.Format(time.RFC3339)), "")
+	world.report(t, world.ada, graphtest.PointInput(40, -75, arrival.Format(time.RFC3339)), graphtest.VisitInput("never-ended", 40, -75, arrival.Format(time.RFC3339), ""))
+	world.report(t, world.ada, graphtest.PointInput(40, -75, latest.Format(time.RFC3339)), "")
 	// The person is gone by the next position, which ends the visit at the
 	// last one inside the place.
-	world.report(t, world.ada, pointInput(45, -70, latest.Add(10*time.Minute).Format(time.RFC3339)), "")
+	world.report(t, world.ada, graphtest.PointInput(45, -70, latest.Add(10*time.Minute).Format(time.RFC3339)), "")
 	world.takePhoto(t, world.ada, "while-there", arrival.Add(time.Hour))
 	world.takePhoto(t, world.ada, "days-later", latest.Add(48*time.Hour))
 	visit := firstVisitOf(t, world.call(t, world.ada, fmt.Sprintf(visitPhotosQuery, "")))

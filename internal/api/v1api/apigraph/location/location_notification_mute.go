@@ -1,4 +1,4 @@
-package apigraph
+package location
 
 import (
 	"context"
@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/models"
 )
 
@@ -45,8 +46,8 @@ func describeLocationNotificationMute(mute *models.LocationNotificationMute) *Lo
 	return &LocationNotificationMuteView{MutedUntil: mute.MutedUntil}
 }
 
-func (self *graph) MuteLocationNotifications(ctx context.Context, arguments MuteLocationNotificationsArguments) (*LocationNotificationMuteView, error) {
-	principal, err := self.requireLocationPerson(ctx)
+func (self *LocationResolver) MuteLocationNotifications(ctx context.Context, arguments MuteLocationNotificationsArguments) (*LocationNotificationMuteView, error) {
+	principal, err := graphaccess.RequireLocationPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -55,19 +56,19 @@ func (self *graph) MuteLocationNotifications(ctx context.Context, arguments Mute
 	}
 	// Only somebody whose arrivals reach the caller can be muted, so that a
 	// mute says nothing about a person the caller cannot see.
-	reach, err := self.reachLocation(ctx, principal, arguments.UserID, models.LocationShareLevelCurrent)
+	reach, err := ReachLocation(ctx, principal, arguments.UserID, models.LocationShareLevelCurrent)
 	if err != nil {
 		return nil, err
 	}
-	mute, err := self.transaction(ctx).MuteLocationNotifications(principal.User.ID, reach.User.ID, arguments.MutedUntil, time.Now())
+	mute, err := api.ContextTransaction(ctx).MuteLocationNotifications(principal.User.ID, reach.User.ID, arguments.MutedUntil, time.Now())
 	if err != nil {
-		return nil, locationFailure(err)
+		return nil, graphaccess.ArgumentFailure(err)
 	}
 	return describeLocationNotificationMute(mute), nil
 }
 
-func (self *graph) UnmuteLocationNotifications(ctx context.Context, arguments UnmuteLocationNotificationsArguments) (bool, error) {
-	principal, err := self.requireLocationPerson(ctx)
+func (self *LocationResolver) UnmuteLocationNotifications(ctx context.Context, arguments UnmuteLocationNotificationsArguments) (bool, error) {
+	principal, err := graphaccess.RequireLocationPerson(ctx)
 	if err != nil {
 		return false, err
 	}
@@ -77,9 +78,9 @@ func (self *graph) UnmuteLocationNotifications(ctx context.Context, arguments Un
 	}
 	// The caller's own row goes whether or not the person still shares with
 	// them: a mute of somebody who stopped sharing is nothing to keep.
-	isUnmuted, err := self.transaction(ctx).UnmuteLocationNotifications(principal.User.ID, userId, time.Now())
+	isUnmuted, err := api.ContextTransaction(ctx).UnmuteLocationNotifications(principal.User.ID, userId, time.Now())
 	if err != nil {
-		return false, locationFailure(err)
+		return false, graphaccess.ArgumentFailure(err)
 	}
 	return isUnmuted, nil
 }

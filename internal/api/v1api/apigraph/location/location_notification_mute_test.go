@@ -1,4 +1,4 @@
-package apigraph
+package location_test
 
 import (
 	"fmt"

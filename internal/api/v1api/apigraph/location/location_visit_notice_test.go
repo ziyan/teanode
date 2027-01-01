@@ -1,4 +1,4 @@
-package apigraph
+package location_test
 
 import (
 	"context"
@@ -8,10 +8,12 @@ import (
 
 	"github.com/ziyan/teanode/internal/agent"
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/apigraph"
 	"github.com/ziyan/teanode/internal/chat"
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
+	"github.com/ziyan/teanode/internal/push"
 )
 
 // An arrival at a place of a circle waits to see whether it is a pass-by, and
@@ -23,7 +25,7 @@ func TestAnArrivalThatWaitsIsStoredAndToldWhenDue(test *testing.T) {
 	world := newLocationWorld(test)
 	configuration := config.Default()
 	configuration.Server.Secret = "a secret for sealing in this test"
-	world.graph.settings = &api.Settings{Chat: chat.New(&chat.Settings{
+	*world.settings = api.Settings{Chat: chat.New(&chat.Settings{
 		Database: world.database, Configuration: func() *config.Configuration { return configuration }, Instance: "visit-test",
 		Phones: agent.NewPhoneNotifier(&agent.PhoneNotifierSettings{
 			Database: world.database, Configuration: func() *config.Configuration { return configuration },
@@ -42,17 +44,29 @@ func TestAnArrivalThatWaitsIsStoredAndToldWhenDue(test *testing.T) {
 		test.Fatalf("%s arrival notices are waiting, want 1", got)
 	}
 	// Not yet due: nothing is claimed and the notice stays.
-	if err := world.graph.tellDueVisitNotices(context.Background(), arrivedAt.Add(db.PassByDurationMost-time.Second)); err != nil {
+	if err := apigraph.TellDueVisitNotices(context.Background(), world.component, arrivedAt.Add(db.PassByDurationMost-time.Second)); err != nil {
 		test.Fatal(err)
 	}
 	if got := waiting(); got != "1" {
 		test.Fatalf("%s arrival notices are waiting before the time, want 1", got)
 	}
 	// Due: told, and forgotten.
-	if err := world.graph.tellDueVisitNotices(context.Background(), arrivedAt.Add(db.PassByDurationMost+time.Second)); err != nil {
+	if err := apigraph.TellDueVisitNotices(context.Background(), world.component, arrivedAt.Add(db.PassByDurationMost+time.Second)); err != nil {
 		test.Fatal(err)
 	}
 	if got := waiting(); got != "0" {
 		test.Fatalf("%s arrival notices are waiting after it was told, want 0", got)
 	}
+}
+
+type chatRelay struct {
+	mutex sync.Mutex
+	sent  []*push.Delivery
+}
+
+func (self *chatRelay) Send(_ context.Context, _ string, delivery *push.Delivery) error {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	self.sent = append(self.sent, delivery)
+	return nil
 }

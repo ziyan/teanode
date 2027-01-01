@@ -1,10 +1,12 @@
-package apigraph
+package location_test
 
 import (
 	"fmt"
 	"testing"
 	"time"
 
+	locationapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/location"
+	"github.com/ziyan/teanode/internal/api/v1api/graphtest"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
 )
@@ -39,8 +41,8 @@ func TestAVisitTheMapSaysWasLeftEndsAtTheLastPositionInside(t *testing.T) {
 	at := func(hours float64) string {
 		return base.Add(time.Duration(hours * float64(time.Hour))).Format(time.RFC3339)
 	}
-	inside := func(hours float64) string { return pointInput(10.0001, 20.0001, at(hours)) }
-	far := func(hours float64) string { return pointInput(10.0001+26, 20.0001, at(hours)) }
+	inside := func(hours float64) string { return graphtest.PointInput(10.0001, 20.0001, at(hours)) }
+	far := func(hours float64) string { return graphtest.PointInput(10.0001+26, 20.0001, at(hours)) }
 	wantAt := base.Add(2 * time.Hour)
 
 	orders := map[string][][]string{
@@ -51,7 +53,7 @@ func TestAVisitTheMapSaysWasLeftEndsAtTheLastPositionInside(t *testing.T) {
 	for name, batches := range orders {
 		t.Run(name, func(t *testing.T) {
 			world := newLocationWorld(t)
-			world.report(t, world.ada, "", visitInput("stale", 10, 20, at(0), ""))
+			world.report(t, world.ada, "", graphtest.VisitInput("stale", 10, 20, at(0), ""))
 			for _, batch := range batches {
 				points := ""
 				for index, point := range batch {
@@ -77,8 +79,8 @@ func TestAVisitWithNoPositionInsideEndsAtTheFirstOutside(t *testing.T) {
 	t.Parallel()
 	world := newLocationWorld(t)
 	base := time.Now().Add(-3 * 24 * time.Hour).UTC().Truncate(time.Second)
-	world.report(t, world.ada, "", visitInput("stale", 10, 20, base.Format(time.RFC3339), ""))
-	world.report(t, world.ada, pointInput(36, 20, base.Add(30*time.Hour).Format(time.RFC3339))+","+pointInput(36.1, 20, base.Add(40*time.Hour).Format(time.RFC3339)), "")
+	world.report(t, world.ada, "", graphtest.VisitInput("stale", 10, 20, base.Format(time.RFC3339), ""))
+	world.report(t, world.ada, graphtest.PointInput(36, 20, base.Add(30*time.Hour).Format(time.RFC3339))+","+graphtest.PointInput(36.1, 20, base.Add(40*time.Hour).Format(time.RFC3339)), "")
 	wantDeparture(t, world.departureOfOnlyVisit(t), base.Add(30*time.Hour))
 }
 
@@ -90,17 +92,17 @@ func TestAVisitIsNotEndedByDoubtfulPositions(t *testing.T) {
 	world := newLocationWorld(t)
 	base := time.Now().Add(-2 * time.Hour).UTC().Truncate(time.Second)
 	at := func(minutes int) string { return base.Add(time.Duration(minutes) * time.Minute).Format(time.RFC3339) }
-	world.report(t, world.ada, "", visitInput("stale", 10, 20, at(0), ""))
+	world.report(t, world.ada, "", graphtest.VisitInput("stale", 10, 20, at(0), ""))
 	wild := fmt.Sprintf(`{latitudeDegrees: 40, longitudeDegrees: 20, accuracyMeters: 9000, measuredAt: %q}`, at(30))
 	// 75 m radius, 10 m accuracy, 25 m margin: 100 m is not clearly outside,
 	// 130 m (about 0.00117 degrees of latitude) is.
-	edge := pointInput(10.0009, 20, at(40))
-	before := pointInput(40, 20, at(-10))
+	edge := graphtest.PointInput(10.0009, 20, at(40))
+	before := graphtest.PointInput(40, 20, at(-10))
 	world.report(t, world.ada, wild+","+edge+","+before, "")
 	if departedAt := world.departureOfOnlyVisit(t); departedAt != nil {
 		t.Fatalf("the visit ended at %s", departedAt)
 	}
-	world.report(t, world.ada, pointInput(10.0014, 20, at(50)), "")
+	world.report(t, world.ada, graphtest.PointInput(10.0014, 20, at(50)), "")
 	wantDeparture(t, world.departureOfOnlyVisit(t), base.Add(40*time.Minute))
 }
 
@@ -111,7 +113,7 @@ func TestAClosedVisitIsLeftAlone(t *testing.T) {
 	world := newLocationWorld(t)
 	base := time.Now().Add(-5 * time.Hour).UTC().Truncate(time.Second)
 	closedAt := base.Add(time.Hour)
-	world.report(t, world.ada, pointInput(40, -75, base.Add(3*time.Hour).Format(time.RFC3339)), visitInput("done", 10, 20, base.Format(time.RFC3339), closedAt.Format(time.RFC3339)))
+	world.report(t, world.ada, graphtest.PointInput(40, -75, base.Add(3*time.Hour).Format(time.RFC3339)), graphtest.VisitInput("done", 10, 20, base.Format(time.RFC3339), closedAt.Format(time.RFC3339)))
 	wantDeparture(t, world.departureOfOnlyVisit(t), closedAt)
 }
 
@@ -121,13 +123,13 @@ func TestAnOldOpenVisitIsEndedByTheNextPosition(t *testing.T) {
 	t.Parallel()
 	world := newLocationWorld(t)
 	base := time.Now().Add(-4 * 24 * time.Hour).UTC().Truncate(time.Second)
-	world.report(t, world.ada, pointInput(10, 20, base.Add(time.Hour).Format(time.RFC3339)), visitInput("stale", 10, 20, base.Format(time.RFC3339), ""))
+	world.report(t, world.ada, graphtest.PointInput(10, 20, base.Add(time.Hour).Format(time.RFC3339)), graphtest.VisitInput("stale", 10, 20, base.Format(time.RFC3339), ""))
 	dbtest.RunTransactionOn(t, world.database, func(tx db.Transaction) {
-		left, err := endOpenVisitLeftByPositions(tx, world.ada.ID)
+		left, err := locationapi.EndOpenVisitLeftByPositions(tx, world.ada.ID)
 		if err != nil || left != nil {
 			t.Fatalf("nothing to end while the person is there: %v %v", left, err)
 		}
 	})
-	world.report(t, world.ada, pointInput(40, 20, time.Now().Add(-time.Hour).UTC().Format(time.RFC3339)), "")
+	world.report(t, world.ada, graphtest.PointInput(40, 20, time.Now().Add(-time.Hour).UTC().Format(time.RFC3339)), "")
 	wantDeparture(t, world.departureOfOnlyVisit(t), base.Add(time.Hour))
 }

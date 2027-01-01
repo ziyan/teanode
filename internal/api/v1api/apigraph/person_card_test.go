@@ -232,8 +232,8 @@ func TestReadPersonCardAShareThatIsOffIsNotShared(test *testing.T) {
 	arrivedAt := laterOf(now.Add(-30*time.Minute), now.Truncate(24*time.Hour))
 	departedAt := laterOf(now.Add(-10*time.Minute), arrivedAt.Add(time.Second))
 	world.run(test, world.ada, fmt.Sprintf(`mutation { ReportLocation(points: [%s], visits: [%s]) { newPointCount } }`,
-		pointInput(40.0005, -75.0003, ago(5*time.Minute)),
-		visitInput("card-visit", 40.0005, -75.0003, arrivedAt.Format(time.RFC3339), departedAt.Format(time.RFC3339))), nil)
+		graphtest.PointInput(40.0005, -75.0003, graphtest.Ago(5*time.Minute)),
+		graphtest.VisitInput("card-visit", 40.0005, -75.0003, arrivedAt.Format(time.RFC3339), departedAt.Format(time.RFC3339))), nil)
 	world.run(test, world.ada, graphtest.ReportHealthQuery, map[string]any{"daySummaries": []any{
 		graphtest.DaySummaryInput("stepCount", time.Now().UTC().Format("2006-01-02"), map[string]any{"quantityUnit": "count", "sumValue": 1234}),
 	}})

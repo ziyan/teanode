@@ -16,6 +16,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/passwords"
@@ -653,7 +654,7 @@ func passwordsFailure(err error) error {
 	case errors.Is(err, db.ErrAlreadyExists):
 		return fmt.Errorf("%w: %s", api.ErrAlreadyExists, passwordsAlreadySetUpSentence)
 	}
-	return locationFailure(err)
+	return graphaccess.ArgumentFailure(err)
 }
 
 // isLockTimeout says the database gave up waiting for a lock (SQLSTATE 55P03,

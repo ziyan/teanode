@@ -1,4 +1,4 @@
-package apigraph
+package location
 
 import (
 	"time"
@@ -38,14 +38,14 @@ func newLocationRateLimits() *locationRateLimits {
 
 // locationLimits are the per-account limits, made the first time they are
 // wanted.
-func (self *graph) locationLimits() *locationRateLimits {
+func (self *LocationResolver) locationLimits() *locationRateLimits {
 	self.locationLimitsOnce.Do(func() { self.locationLimitsValue = newLocationRateLimits() })
 	return self.locationLimitsValue
 }
 
-// allowPlaceLookup refuses an account that asks the place provider too often.
-func (self *graph) allowPlaceLookup(userId string) error {
-	if !self.locationLimits().lookups.Allow(userId) {
+// AllowPlaceLookup refuses an account that asks the place provider too often.
+func AllowPlaceLookup(resolver *LocationResolver, userId string) error {
+	if !resolver.locationLimits().lookups.Allow(userId) {
 		return api.ErrTooManyRequests
 	}
 	return nil
@@ -55,7 +55,7 @@ func (self *graph) allowPlaceLookup(userId string) error {
 // of places. It takes nothing: the places are counted once what makes them is
 // committed (takeNewPlacesAfterCommit), so that a batch that is rolled back
 // costs nothing and a batch that needs many places is not refused halfway.
-func (self *graph) requireNewPlaceAllowance(userId string) error {
+func (self *LocationResolver) requireNewPlaceAllowance(userId string) error {
 	if self.locationLimits().newPlaces.For(userId).Available() < 1 {
 		return api.ErrTooManyRequests
 	}
@@ -65,7 +65,7 @@ func (self *graph) requireNewPlaceAllowance(userId string) error {
 // takeNewPlacesAfterCommit takes the places a change made from the account's
 // allowance once the change is committed, as many as are left: an account that
 // made more than it had waits for the allowance to fill again.
-func (self *graph) takeNewPlacesAfterCommit(tx db.Transaction, userId string, placeCount int) {
+func (self *LocationResolver) takeNewPlacesAfterCommit(tx db.Transaction, userId string, placeCount int) {
 	if placeCount <= 0 {
 		return
 	}
