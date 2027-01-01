@@ -64,7 +64,7 @@ extension PhotosModel {
                 defer { withExtendedLifetime(downloads) {} }
                 switch choice {
                 case nil:
-                    if !ShareSheetPresenter.present(files: downloads) {
+                    if !(await ShareSheetPresenter.present(files: downloads)), !Task.isCancelled, AppModel.shared.connection === connection {
                         problemText = String(localized: "The share sheet could not open. Try again.")
                     }
                 case .original, .edited:
