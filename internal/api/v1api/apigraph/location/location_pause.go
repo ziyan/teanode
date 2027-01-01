@@ -8,6 +8,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/agent"
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/contracts"
 	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
@@ -22,16 +23,7 @@ import (
 // the people the location is shared with that it is paused instead of where
 // the person is.
 
-// LocationPauseView is a time during which a person's location is not
-// recorded.
-type LocationPauseView struct {
-	ID string `json:"id"`
-
-	// StartedAt is when it began. EndedAt is when it ends by itself, null for
-	// a pause that lasts until the person resumes.
-	StartedAt time.Time  `json:"startedAt"`
-	EndedAt   *time.Time `json:"endedAt"`
-}
+type LocationPauseView = contracts.LocationPauseView
 
 type PauseLocationArguments struct {
 	// EndedAt is when the pause ends by itself, after now and at most 30 days

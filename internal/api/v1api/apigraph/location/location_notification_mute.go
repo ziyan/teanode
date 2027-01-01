@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/contracts"
 	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/models"
 )
@@ -16,13 +17,7 @@ import (
 // line and their agent, so it lives on the server, and the notifier reads it
 // before telling anybody.
 
-// LocationNotificationMuteView is the caller's mute of one person's arrivals
-// and departures.
-type LocationNotificationMuteView struct {
-	// MutedUntil is when the mute ends by itself, null for one that lasts
-	// until the caller unmutes.
-	MutedUntil *time.Time `json:"mutedUntil"`
-}
+type LocationNotificationMuteView = contracts.LocationNotificationMuteView
 
 type MuteLocationNotificationsArguments struct {
 	// UserID is the person whose arrivals and departures are muted. They must

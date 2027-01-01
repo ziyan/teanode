@@ -212,101 +212,15 @@ type LocationSubscription interface {
 	LocationEvents(ctx context.Context) (<-chan *LocationEventView, error)
 }
 
-// LocationView is where a person is.
-type LocationView struct {
-	// The person.
-	UserID           string  `json:"userId"`
-	Username         string  `json:"username"`
-	Name             string  `json:"name"`
-	AvatarURL        *string `json:"avatarUrl"`
-	AvatarColorIndex int     `json:"avatarColorIndex"`
+type LocationView = contracts.LocationView
 
-	// ShareLevel is owner for the caller's own location, otherwise how much
-	// of it the caller sees: current or history, or empty for nothing, when
-	// the caller shares nothing back. Never more than GrantedShareLevel.
-	ShareLevel string `json:"shareLevel"`
-
-	// GrantedShareLevel is owner for the caller's own location, otherwise the
-	// highest level the person's shares give the caller, before what the
-	// caller shares back is counted.
-	GrantedShareLevel string `json:"grantedShareLevel"`
-
-	// LatestPoint is the newest position reported, null when there is none.
-	LatestPoint *LocationPointView `json:"latestPoint"`
-
-	// OpenVisit is the visit in progress, null when there is none.
-	OpenVisit *PlaceVisitView `json:"openVisit"`
-
-	// Pause is the pause in effect, null when the person is not paused. For
-	// anybody but the person themselves a pause hides LatestPoint and
-	// OpenVisit: they are null while it lasts.
-	Pause *LocationPauseView `json:"pause"`
-
-	// NotificationMute is the caller's mute of this person's arrivals and
-	// departures, null when the caller is told of them. Always null on the
-	// caller's own location.
-	NotificationMute *LocationNotificationMuteView `json:"notificationMute"`
-}
-
-// LocationPointView is one position a phone or browser reported.
-type LocationPointView struct {
-	LatitudeDegrees      float64   `json:"latitudeDegrees"`
-	LongitudeDegrees     float64   `json:"longitudeDegrees"`
-	AccuracyMeters       float64   `json:"accuracyMeters"`
-	AltitudeMeters       *float64  `json:"altitudeMeters"`
-	SpeedMetersPerSecond *float64  `json:"speedMetersPerSecond"`
-	CourseDegrees        *float64  `json:"courseDegrees"`
-	MeasuredAt           time.Time `json:"measuredAt"`
-
-	// LocationSource is phone or browser.
-	LocationSource string `json:"locationSource"`
-}
+type LocationPointView = contracts.LocationPointView
 
 type PlaceView = contracts.PlaceView
 
-// PlaceVisitView is one visit at a place.
-type PlaceVisitView struct {
-	ID    string     `json:"id"`
-	Place *PlaceView `json:"place"`
+type PlaceVisitView = contracts.PlaceVisitView
 
-	// ArrivedAt is null for a visit whose arrival the phone did not see.
-	// DepartedAt is null while the person is still there.
-	ArrivedAt  *time.Time `json:"arrivedAt"`
-	DepartedAt *time.Time `json:"departedAt"`
-
-	// DurationSeconds is how long the visit lasted, null until it has both an
-	// arrival and a departure.
-	DurationSeconds *int `json:"durationSeconds"`
-
-	LatitudeDegrees  float64 `json:"latitudeDegrees"`
-	LongitudeDegrees float64 `json:"longitudeDegrees"`
-	AccuracyMeters   float64 `json:"accuracyMeters"`
-
-	// VisitSource is visit, region, check_in or browser.
-	VisitSource string `json:"visitSource"`
-
-	// PhotoCount is how many of the caller's own library photos were taken
-	// during the visit, and Photos the first visitPhotoPreviewCount of them,
-	// earliest first. Both are null unless the visits are the caller's own
-	// and the caller may use Photos, and for a visit with no arrival.
-	PhotoCount *int             `json:"photoCount"`
-	Photos     *[]*models.Photo `json:"photos"`
-
-	// PhotosTakenBefore is when the photos counted end: the departure, the
-	// person's latest position for a visit they left without a departure
-	// being seen, or the time of the answer for a visit still going. A
-	// window opened on Photos ends there, so it holds the photos counted.
-	// Null when PhotoCount is.
-	PhotosTakenBefore *time.Time `json:"photosTakenBefore"`
-}
-
-// PlaceVisitPageView is a page of visits.
-type PlaceVisitPageView struct {
-	PlaceVisits []*PlaceVisitView `json:"placeVisits"`
-
-	// NextOffset is the offset that reads on, null when this is the last page.
-	NextOffset *int `json:"nextOffset"`
-}
+type PlaceVisitPageView = contracts.PlaceVisitPageView
 
 // PlacePageView is a page of places.
 type PlacePageView struct {
@@ -381,22 +295,7 @@ type GetLocationArguments struct {
 	UserID string `json:"userId" graphapi:"nullable"`
 }
 
-type ListLocationVisitsArguments struct {
-	// UserID is whose visits; empty is the caller's own.
-	UserID string `json:"userId" graphapi:"nullable"`
-
-	// From and Until keep the visits that overlap the range.
-	From  *time.Time `json:"from" graphapi:"nullable"`
-	Until *time.Time `json:"until" graphapi:"nullable"`
-
-	// PlaceID keeps the visits at one place, PlaceLabel the visits at places
-	// with a label.
-	PlaceID    string `json:"placeId" graphapi:"nullable"`
-	PlaceLabel string `json:"placeLabel" graphapi:"nullable"`
-
-	Offset     *int `json:"offset" graphapi:"nullable"`
-	LimitCount *int `json:"limitCount" graphapi:"nullable"`
-}
+type ListLocationVisitsArguments = contracts.ListLocationVisitsArguments
 
 type ListPlacesArguments struct {
 	// UserID is whose places; empty is the caller's own.
@@ -647,15 +546,7 @@ const (
 var errPlaceProviderOff = fmt.Errorf("%w: names and places near you come from OpenStreetMap through a place provider, "+
 	"which the operator of this server has switched off in the server settings", api.ErrInvalidArguments)
 
-// locationReach is whose location a call is about, and what the caller may do
-// with it.
-type locationReach struct {
-	User *models.User
-
-	// ShareLevel is owner for the caller's own location, otherwise the
-	// highest level any share gives the caller.
-	ShareLevel models.LocationShareLevel
-}
+type locationReach = contracts.LocationReach
 
 // ReachLocation is the person whose location a call asks about, if the caller
 // reaches it at the level asked for or better: their own, named by an empty
