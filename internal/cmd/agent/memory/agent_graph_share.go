@@ -1,4 +1,4 @@
-package cmd
+package memory
 
 import (
 	"context"
@@ -8,6 +8,7 @@ import (
 	"github.com/urfave/cli/v3"
 
 	"github.com/ziyan/teanode/internal/client"
+	"github.com/ziyan/teanode/internal/cmd"
 	"github.com/ziyan/teanode/internal/models"
 )
 
@@ -31,7 +32,7 @@ func newAgentPageShareCommands() []*cli.Command {
 				"Sharing again changes whether the quotes are shared. --preview shows exactly\n" +
 				"what they would see and which pages it reaches, and shares nothing.",
 			Flags: []cli.Flag{
-				JSONFlag(),
+				cmd.JSONFlag(),
 				&cli.BoolFlag{Name: "with-quotes", Usage: "show the words each fact was read in as well"},
 				&cli.BoolFlag{Name: "preview", Usage: "show what they would see, which pages it reaches and how many facts stay private, and share nothing"},
 			},
@@ -40,7 +41,7 @@ func newAgentPageShareCommands() []*cli.Command {
 		{
 			Name:   "shares",
 			Usage:  "the pages you have shared, and with whom",
-			Flags:  []cli.Flag{JSONFlag()},
+			Flags:  []cli.Flag{cmd.JSONFlag()},
 			Action: runAgentMemoryShares,
 		},
 		{
@@ -53,7 +54,7 @@ func newAgentPageShareCommands() []*cli.Command {
 			Name:  "shared",
 			Usage: "the pages other people shared with you, by who shared them; with --query, find words in them",
 			Flags: []cli.Flag{
-				JSONFlag(),
+				cmd.JSONFlag(),
 				&cli.StringFlag{Name: "query", Usage: "find these words in the names, openings and facts of what was shared with you, instead of listing it"},
 				&cli.IntFlag{Name: "first", Usage: "with --query, the most hits to show; 20 by default and at most 50"},
 			},
@@ -64,30 +65,30 @@ func newAgentPageShareCommands() []*cli.Command {
 
 func runAgentMemoryShare(ctx context.Context, command *cli.Command) error {
 	if command.Args().Len() != 2 {
-		return usage("usage: teanode agent memory share <path> <username|circle-id> [--with-quotes] [--preview]")
+		return cmd.Usage("usage: teanode agent memory share <path> <username|circle-id> [--with-quotes] [--preview]")
 	}
 	path := models.NormalizePath(command.Args().Get(0))
 	if path == "" {
-		return usage("which page? teanode agent memory share people/alice-chen ben")
+		return cmd.Usage("which page? teanode agent memory share people/alice-chen ben")
 	}
-	connection, err := OpenClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return err
 	}
-	granteeUserId, granteeCircleId, described, err := ShareTarget(ctx, connection, command.Args().Get(1))
+	granteeUserId, granteeCircleId, described, err := cmd.ShareTarget(ctx, connection, command.Args().Get(1))
 	if err != nil {
-		return describeError(command, err)
+		return cmd.Describe(command, err)
 	}
 	isQuoteShared := command.Bool("with-quotes")
 	if command.Bool("preview") {
 		preview, err := client.PreviewAgentPageShare(ctx, connection, path, granteeUserId, granteeCircleId, isQuoteShared)
 		if err != nil {
-			return DescribeNotFound(command, err, "the page "+path)
+			return cmd.DescribeNotFound(command, err, "the page "+path)
 		}
 		if command.Bool("json") {
-			return PrintJSON(preview)
+			return cmd.PrintJSON(preview)
 		}
-		_, _ = fmt.Fprintf(command.Writer, "%s would see this of %s:\n\n", ForTerminal(described), path)
+		_, _ = fmt.Fprintf(command.Writer, "%s would see this of %s:\n\n", cmd.ForTerminal(described), path)
 		printSharedPage(command, preview.Page)
 		reached := fmt.Sprint(preview.ReachedPageCount)
 		if preview.IsReachedPageCountCut {
@@ -101,36 +102,36 @@ func runAgentMemoryShare(ctx context.Context, command *cli.Command) error {
 			_, _ = fmt.Fprintf(command.Writer, "  (and %d more)\n", more)
 		}
 		if preview.WithheldFactCount > 0 {
-			_, _ = fmt.Fprintf(command.Writer, "\n%s from finance, recordings, location, private events, or records that are gone stay private.\n", plural(preview.WithheldFactCount, "fact", "facts"))
+			_, _ = fmt.Fprintf(command.Writer, "\n%s from finance, recordings, location, private events, or records that are gone stay private.\n", cmd.Plural(preview.WithheldFactCount, "fact", "facts"))
 		}
 		return nil
 	}
 	share, err := client.ShareAgentPage(ctx, connection, path, granteeUserId, granteeCircleId, isQuoteShared)
 	if err != nil {
-		return DescribeNotFound(command, err, "the page "+path+" or "+command.Args().Get(1))
+		return cmd.DescribeNotFound(command, err, "the page "+path+" or "+command.Args().Get(1))
 	}
 	if command.Bool("json") {
-		return PrintJSON(share)
+		return cmd.PrintJSON(share)
 	}
 	quotes := "without the quotes"
 	if share.IsQuoteShared {
 		quotes = "with the quotes"
 	}
-	_, _ = fmt.Fprintf(command.Writer, "shared %s with %s, %s (share %s)\n", share.Path, ForTerminal(described), quotes, share.ID)
+	_, _ = fmt.Fprintf(command.Writer, "shared %s with %s, %s (share %s)\n", share.Path, cmd.ForTerminal(described), quotes, share.ID)
 	return nil
 }
 
 func runAgentMemoryShares(ctx context.Context, command *cli.Command) error {
-	connection, err := OpenClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return err
 	}
 	shares, err := client.ListAgentPageShares(ctx, connection)
 	if err != nil {
-		return describeError(command, err)
+		return cmd.Describe(command, err)
 	}
 	if command.Bool("json") {
-		return PrintJSON(shares)
+		return cmd.PrintJSON(shares)
 	}
 	if len(shares) == 0 {
 		_, _ = fmt.Fprintln(command.Writer, "you have not shared any pages")
@@ -148,26 +149,26 @@ func runAgentMemoryShares(ctx context.Context, command *cli.Command) error {
 		}
 		rows = append(rows, []string{share.Path, with, quotes, share.ID})
 	}
-	return PrintTable([]string{"page", "with", "quotes", "id"}, rows)
+	return cmd.PrintTable([]string{"page", "with", "quotes", "id"}, rows)
 }
 
 func runAgentMemoryUnshare(ctx context.Context, command *cli.Command) error {
 	if command.Args().Len() != 1 {
-		return usage("usage: teanode agent memory unshare <share-id>; 'teanode agent memory shares' lists them")
+		return cmd.Usage("usage: teanode agent memory unshare <share-id>; 'teanode agent memory shares' lists them")
 	}
-	connection, err := OpenClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return err
 	}
 	if err := client.UnshareAgentPage(ctx, connection, command.Args().First()); err != nil {
-		return DescribeNotFound(command, err, "the share "+command.Args().First())
+		return cmd.DescribeNotFound(command, err, "the share "+command.Args().First())
 	}
 	_, _ = fmt.Fprintln(command.Writer, "no longer shared")
 	return nil
 }
 
 func runAgentMemoryShared(ctx context.Context, command *cli.Command) error {
-	connection, err := OpenClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -176,10 +177,10 @@ func runAgentMemoryShared(ctx context.Context, command *cli.Command) error {
 	}
 	roots, err := client.ListSharedAgentPages(ctx, connection)
 	if err != nil {
-		return describeError(command, err)
+		return cmd.Describe(command, err)
 	}
 	if command.Bool("json") {
-		return PrintJSON(roots)
+		return cmd.PrintJSON(roots)
 	}
 	if len(roots) == 0 {
 		_, _ = fmt.Fprintln(command.Writer, "nobody has shared pages with you")
@@ -189,7 +190,7 @@ func runAgentMemoryShared(ctx context.Context, command *cli.Command) error {
 	for _, root := range roots {
 		rows = append(rows, []string{root.OwnerUsername, root.Path, root.Name, root.Opening})
 	}
-	return PrintTable([]string{"shared by", "page", "name", "about"}, rows)
+	return cmd.PrintTable([]string{"shared by", "page", "name", "about"}, rows)
 }
 
 // runAgentMemorySharedSearch finds words in the pages other people shared, and
@@ -198,10 +199,10 @@ func runAgentMemoryShared(ctx context.Context, command *cli.Command) error {
 func runAgentMemorySharedSearch(ctx context.Context, command *cli.Command, connection *client.Client, query string) error {
 	found, err := client.SearchSharedAgentPages(ctx, connection, query, command.Int("first"))
 	if err != nil {
-		return describeError(command, err)
+		return cmd.Describe(command, err)
 	}
 	if command.Bool("json") {
-		return PrintJSON(found)
+		return cmd.PrintJSON(found)
 	}
 	hits := found.Hits
 	if len(hits) == 0 {
@@ -218,7 +219,7 @@ func runAgentMemorySharedSearch(ctx context.Context, command *cli.Command, conne
 		}
 		rows = append(rows, []string{hit.OwnerUsername, where, said})
 	}
-	if err := PrintTable([]string{"shared by", "page", "about"}, rows); err != nil {
+	if err := cmd.PrintTable([]string{"shared by", "page", "about"}, rows); err != nil {
 		return err
 	}
 	if found.HasMoreHits {
@@ -232,7 +233,7 @@ func runAgentMemorySharedSearch(ctx context.Context, command *cli.Command, conne
 func runAgentMemoryGetShared(ctx context.Context, command *cli.Command, connection *client.Client, owner, path string) error {
 	roots, err := client.ListSharedAgentPages(ctx, connection)
 	if err != nil {
-		return describeError(command, err)
+		return cmd.Describe(command, err)
 	}
 	ownerUserId := ""
 	for _, root := range roots {
@@ -247,10 +248,10 @@ func runAgentMemoryGetShared(ctx context.Context, command *cli.Command, connecti
 	}
 	page, err := client.ReadSharedAgentPage(ctx, connection, ownerUserId, path)
 	if err != nil {
-		return DescribeNotFound(command, err, "a page "+path+" shared by "+owner)
+		return cmd.DescribeNotFound(command, err, "a page "+path+" shared by "+owner)
 	}
 	if command.Bool("json") {
-		return PrintJSON(page)
+		return cmd.PrintJSON(page)
 	}
 	printSharedPage(command, page)
 	return nil
@@ -263,18 +264,18 @@ func printSharedPage(command *cli.Command, page *client.SharedAgentPage) {
 	if page.Name != "" {
 		header += " - " + page.Name
 	}
-	_, _ = fmt.Fprintf(command.Writer, "%s (%s), shared by %s, read only\n", ForTerminal(header), page.NodeKind, ForTerminal(page.OwnerName))
+	_, _ = fmt.Fprintf(command.Writer, "%s (%s), shared by %s, read only\n", cmd.ForTerminal(header), page.NodeKind, cmd.ForTerminal(page.OwnerName))
 	if len(page.Aliases) > 0 {
-		_, _ = fmt.Fprintf(command.Writer, "also called: %s\n", ForTerminal(strings.Join(page.Aliases, ", ")))
+		_, _ = fmt.Fprintf(command.Writer, "also called: %s\n", cmd.ForTerminal(strings.Join(page.Aliases, ", ")))
 	}
 	if opening := strings.TrimSpace(page.Opening); opening != "" {
-		_, _ = fmt.Fprintf(command.Writer, "\n%s\n", ForTerminal(opening))
+		_, _ = fmt.Fprintf(command.Writer, "\n%s\n", cmd.ForTerminal(opening))
 	}
 	_, _ = fmt.Fprintf(command.Writer, "\n%s\n", models.SharedOverviewNotice)
 	if len(page.Facts) > 0 {
 		_, _ = fmt.Fprintln(command.Writer)
 		for _, fact := range page.Facts {
-			line := fmt.Sprintf("#%d %s", fact.Number, ForTerminal(fact.Text))
+			line := fmt.Sprintf("#%d %s", fact.Number, cmd.ForTerminal(fact.Text))
 			var notes []string
 			if fact.FactKind != string(models.FactPlain) {
 				notes = append(notes, fact.FactKind)
@@ -289,11 +290,11 @@ func printSharedPage(command *cli.Command, page *client.SharedAgentPage) {
 				notes = append(notes, fact.EvidenceSource)
 			}
 			if len(notes) > 0 {
-				line += "  (" + ForTerminal(strings.Join(notes, ", ")) + ")"
+				line += "  (" + cmd.ForTerminal(strings.Join(notes, ", ")) + ")"
 			}
 			_, _ = fmt.Fprintln(command.Writer, line)
 			if fact.EvidenceQuote != "" {
-				_, _ = fmt.Fprintf(command.Writer, "   quote: %q\n", ForTerminal(fact.EvidenceQuote))
+				_, _ = fmt.Fprintf(command.Writer, "   quote: %q\n", cmd.ForTerminal(fact.EvidenceQuote))
 			}
 		}
 	}
@@ -313,6 +314,6 @@ func printSharedPage(command *cli.Command, page *client.SharedAgentPage) {
 		for _, child := range page.Children {
 			names = append(names, lastSegmentOf(child.Path))
 		}
-		_, _ = fmt.Fprintf(command.Writer, "\nunder it: %s\n", ForTerminal(strings.Join(names, ", ")))
+		_, _ = fmt.Fprintf(command.Writer, "\nunder it: %s\n", cmd.ForTerminal(strings.Join(names, ", ")))
 	}
 }

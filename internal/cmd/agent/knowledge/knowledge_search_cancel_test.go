@@ -1,4 +1,4 @@
-package agent
+package knowledge_test
 
 import (
 	"bytes"
@@ -15,6 +15,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/api"
 	"github.com/ziyan/teanode/internal/api/v1api/apigraph"
+	"github.com/ziyan/teanode/internal/cmd/agent"
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
@@ -78,7 +79,7 @@ func TestCommandLineAbandonsKnowledgeSearchAndExplainsItsTimeout(test *testing.T
 				&cli.StringFlag{Name: "url", Value: server.URL},
 				&cli.StringFlag{Name: "token", Value: "fixture-token"},
 			},
-			Commands: []*cli.Command{NewCommand()}, Writer: &bytes.Buffer{},
+			Commands: []*cli.Command{agent.NewCommand()}, Writer: &bytes.Buffer{},
 		}
 		return command.Run(ctx, []string{"fixture", "agent", "knowledge", "search", "lantern"})
 	}

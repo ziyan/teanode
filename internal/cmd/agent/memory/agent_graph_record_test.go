@@ -1,4 +1,4 @@
-package agent
+package memory_test
 
 import (
 	"bytes"
@@ -10,6 +10,8 @@ import (
 	"testing"
 
 	"github.com/urfave/cli/v3"
+
+	"github.com/ziyan/teanode/internal/cmd/agent"
 )
 
 // recordServer answers the record link operations and keeps the variables
@@ -68,7 +70,7 @@ func runRecordCommand(test *testing.T, server *httptest.Server, arguments ...str
 	command := &cli.Command{
 		Name: "fixture", Writer: &written, ErrWriter: &errorsWritten,
 		Flags:    []cli.Flag{&cli.StringFlag{Name: "url", Value: server.URL}, &cli.StringFlag{Name: "token", Value: "fixture-token"}},
-		Commands: []*cli.Command{NewCommand()},
+		Commands: []*cli.Command{agent.NewCommand()},
 	}
 	err := command.Run(test.Context(), append([]string{"fixture", "agent", "memory"}, arguments...))
 	return written.String(), errorsWritten.String(), err

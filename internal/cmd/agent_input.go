@@ -20,10 +20,6 @@ func ReadAgentValue(command *cli.Command, value string) (string, error) {
 	return value, nil
 }
 
-func readValue(command *cli.Command, value string) (string, error) {
-	return ReadAgentValue(command, value)
-}
-
 // Plural formats a count with its singular or plural label.
 func Plural(count int, one, many string) string {
 	if count == 1 {
@@ -31,8 +27,6 @@ func Plural(count int, one, many string) string {
 	}
 	return fmt.Sprintf("%d %s", count, many)
 }
-
-func plural(count int, one, many string) string { return Plural(count, one, many) }
 
 // CommaList trims each item and drops empty entries.
 func CommaList(value string) []string {
@@ -46,4 +40,14 @@ func CommaList(value string) []string {
 		items = []string{}
 	}
 	return items
+}
+
+// CountMore is "12 more facts", or "at least 12 more facts" where the
+// search stopped counting.
+func CountMore(count int, isLowerBound bool, what string) string {
+	more := fmt.Sprintf("%d more %s", count, what)
+	if isLowerBound {
+		more = "at least " + more
+	}
+	return more
 }

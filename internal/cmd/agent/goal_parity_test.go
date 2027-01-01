@@ -1,4 +1,4 @@
-package cmd
+package agent
 
 import (
 	"reflect"
@@ -44,7 +44,7 @@ func TestGoalParity(test *testing.T) {
 		}
 	}
 	commands := map[string]*cli.Command{}
-	for _, subcommand := range NewAgentGoalCommand().Commands {
+	for _, subcommand := range newGoalCommand().Commands {
 		commands[subcommand.Name] = subcommand
 	}
 	var properties map[string]any
