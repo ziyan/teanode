@@ -1,4 +1,4 @@
-package cmd
+package mail
 
 import (
 	"encoding/json"
@@ -51,7 +51,7 @@ func TestMailSendRetainsAnIdentifierForExplicitRetries(test *testing.T) {
 				test.Fatal(err)
 			}
 			invoke := func(submissionId string) error {
-				command := &cli.Command{Name: "fixture", Flags: []cli.Flag{&cli.StringFlag{Name: "url", Value: server.URL}, &cli.StringFlag{Name: "token", Value: "fixture-token"}}, Commands: []*cli.Command{NewMailCommand()}}
+				command := &cli.Command{Name: "fixture", Flags: []cli.Flag{&cli.StringFlag{Name: "url", Value: server.URL}, &cli.StringFlag{Name: "token", Value: "fixture-token"}}, Commands: []*cli.Command{NewCommand()}}
 				arguments := []string{"fixture", "mail", "send", "example.com", "--from", "sender@example.com", "--to", "recipient@example.net", "--text", bodyPath}
 				if submissionId != "" {
 					arguments = append(arguments, "--submission-id", submissionId)
@@ -113,7 +113,7 @@ func TestMailSubmissionChecksAcceptanceWithoutMessageInputs(test *testing.T) {
 				_, _ = response.Write([]byte(`{"data":{"GetDomainSubmission":` + result + `}}`))
 			}))
 			defer server.Close()
-			command := &cli.Command{Name: "fixture", Flags: []cli.Flag{&cli.StringFlag{Name: "url", Value: server.URL}, &cli.StringFlag{Name: "token", Value: "fixture-token"}}, Commands: []*cli.Command{NewMailCommand()}}
+			command := &cli.Command{Name: "fixture", Flags: []cli.Flag{&cli.StringFlag{Name: "url", Value: server.URL}, &cli.StringFlag{Name: "token", Value: "fixture-token"}}, Commands: []*cli.Command{NewCommand()}}
 			if err := command.Run(test.Context(), []string{"fixture", "mail", "submission", "example.com", "fixture-request", "--json"}); err != nil {
 				test.Fatal(err)
 			}

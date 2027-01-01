@@ -16,18 +16,29 @@ import (
 	"github.com/urfave/cli/v3"
 
 	"github.com/ziyan/teanode/internal/cmd"
+	"github.com/ziyan/teanode/internal/cmd/alias"
+	"github.com/ziyan/teanode/internal/cmd/audit"
 	"github.com/ziyan/teanode/internal/cmd/calendar"
 	"github.com/ziyan/teanode/internal/cmd/circle"
 	"github.com/ziyan/teanode/internal/cmd/contact"
+	"github.com/ziyan/teanode/internal/cmd/credential"
+	"github.com/ziyan/teanode/internal/cmd/delivery"
+	"github.com/ziyan/teanode/internal/cmd/dkim"
+	"github.com/ziyan/teanode/internal/cmd/domain"
 	"github.com/ziyan/teanode/internal/cmd/finance"
+	"github.com/ziyan/teanode/internal/cmd/layout"
+	"github.com/ziyan/teanode/internal/cmd/mail"
+	"github.com/ziyan/teanode/internal/cmd/mailbox"
 	"github.com/ziyan/teanode/internal/cmd/note"
 	"github.com/ziyan/teanode/internal/cmd/passwords"
 	"github.com/ziyan/teanode/internal/cmd/photo"
 	"github.com/ziyan/teanode/internal/cmd/recording"
 	"github.com/ziyan/teanode/internal/cmd/reminder"
+	"github.com/ziyan/teanode/internal/cmd/report"
 	"github.com/ziyan/teanode/internal/cmd/search"
 	"github.com/ziyan/teanode/internal/cmd/sharing"
 	"github.com/ziyan/teanode/internal/cmd/shopping"
+	"github.com/ziyan/teanode/internal/cmd/template"
 	"github.com/ziyan/teanode/internal/version"
 )
 
@@ -80,10 +91,10 @@ func newCommand() *cli.Command {
 		ExitErrHandler: func(ctx context.Context, command *cli.Command, err error) {},
 		Commands: []*cli.Command{
 			cmd.NewAuthCommand(),
-			cmd.NewDomainCommand(),
-			cmd.NewAliasCommand(),
-			cmd.NewCredentialCommand(),
-			cmd.NewDKIMCommand(),
+			domain.NewCommand(),
+			alias.NewCommand(),
+			credential.NewCommand(),
+			dkim.NewCommand(),
 			cmd.NewUserCommand(),
 			cmd.NewGroupCommand(),
 			cmd.NewRoleCommand(),
@@ -96,7 +107,7 @@ func newCommand() *cli.Command {
 			cmd.NewSyncCommand(),
 			cmd.NewServerCommand(),
 			cmd.NewUpgradeCommand(),
-			cmd.NewMailboxCommand(),
+			mailbox.NewCommand(),
 			contact.NewCommand(),
 			calendar.NewCommand(),
 			cmd.NewLocationCommand(),
@@ -118,12 +129,12 @@ func newCommand() *cli.Command {
 			cmd.NewComputerCommand(),
 			cmd.NewTeamCommand(),
 			cmd.NewTerminalCommand(),
-			cmd.NewMailCommand(),
-			cmd.NewDeliveryCommand(),
-			cmd.NewReportCommand(),
-			cmd.NewAuditCommand(),
-			cmd.NewTemplateCommand(),
-			cmd.NewLayoutCommand(),
+			mail.NewCommand(),
+			delivery.NewCommand(),
+			report.NewCommand(),
+			audit.NewCommand(),
+			template.NewCommand(),
+			layout.NewCommand(),
 			cmd.NewAPICommand(),
 			cmd.NewVersionCommand("teanode"),
 		},

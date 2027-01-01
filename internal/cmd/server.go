@@ -106,7 +106,7 @@ func runServerStorage(ctx context.Context, command *cli.Command) error {
 	if err != nil {
 		return err
 	}
-	since, err := parseSince(command.String("since"))
+	since, err := ParseSince(command.String("since"))
 	if err != nil {
 		return err
 	}

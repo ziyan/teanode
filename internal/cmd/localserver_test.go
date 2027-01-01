@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -16,10 +15,10 @@ import (
 	"github.com/ziyan/teanode/internal/configstore"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
-	"github.com/ziyan/teanode/internal/models"
 )
 
-func localServerDatabase(test *testing.T) db.Database {
+// LocalServerDatabase prepares a local server configuration for command tests.
+func LocalServerDatabase(test *testing.T) db.Database {
 	test.Helper()
 	database, releaseDatabase := dbtest.AcquireDatabase(test)
 	test.Cleanup(releaseDatabase)
@@ -37,7 +36,7 @@ func localServerDatabase(test *testing.T) db.Database {
 }
 
 func TestLocalProfileMintsTokenFromStoredConfiguration(test *testing.T) {
-	localServerDatabase(test)
+	LocalServerDatabase(test)
 	connection, err := openTarget(&target{Local: true})
 	if err != nil {
 		test.Fatal(err)
@@ -47,46 +46,8 @@ func TestLocalProfileMintsTokenFromStoredConfiguration(test *testing.T) {
 	}
 }
 
-func TestDKIMShowReadsDomainsBeforeServerStarts(test *testing.T) {
-	database := localServerDatabase(test)
-	if err := database.SetSecret([]byte(strings.Repeat("s", 40))); err != nil {
-		test.Fatal(err)
-	}
-	key, err := models.GenerateDomainKey("example1")
-	if err != nil {
-		test.Fatal(err)
-	}
-	if err := database.Transaction(func(transaction db.Transaction) error {
-		_, err := transaction.CreateDomain(&models.Domain{Domain: "garden.example", DKIM: key})
-		return err
-	}); err != nil {
-		test.Fatal(err)
-	}
-	reader, writer, err := os.Pipe()
-	if err != nil {
-		test.Fatal(err)
-	}
-	originalOutput := os.Stdout
-	os.Stdout = writer
-	test.Cleanup(func() { os.Stdout = originalOutput })
-	err = NewDKIMCommand().Run(test.Context(), []string{"dkim", "show", "garden.example"})
-	os.Stdout = originalOutput
-	_ = writer.Close()
-	output, readError := io.ReadAll(reader)
-	_ = reader.Close()
-	if readError != nil {
-		test.Fatal(readError)
-	}
-	if err != nil {
-		test.Fatal(err)
-	}
-	if !bytes.Contains(output, []byte("example1._domainkey.garden.example")) {
-		test.Fatalf("offline DKIM record was not printed: %q", output)
-	}
-}
-
 func TestHookInstallFindsTheLocalServer(test *testing.T) {
-	localServerDatabase(test)
+	LocalServerDatabase(test)
 	home := test.TempDir()
 	test.Setenv("HOME", home)
 	test.Setenv("XDG_CONFIG_HOME", filepath.Join(home, "config"))

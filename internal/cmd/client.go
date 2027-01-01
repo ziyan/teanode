@@ -251,7 +251,7 @@ func isConnectionRefused(err error) bool {
 	return errors.Is(err, syscall.ECONNREFUSED)
 }
 
-// openClientForRead connects to the server, falling back to reading the
+// OpenClientForRead connects to the server, falling back to reading the
 // stored configuration when there is no server to reach.
 //
 // Reads have none of the reasons that make writes go through the server: the
@@ -262,7 +262,7 @@ func isConnectionRefused(err error) bool {
 // start.
 //
 // Exactly one of the two return values is set.
-func openClientForRead(ctx context.Context, command *cli.Command) (*client.Client, *config.Configuration, error) {
+func OpenClientForRead(ctx context.Context, command *cli.Command) (*client.Client, *config.Configuration, error) {
 	resolved, err := resolveCommandTarget(command)
 	if err != nil {
 		return nil, nil, err

@@ -50,27 +50,14 @@ func TestTokenIDOf(t *testing.T) {
 	}
 }
 
-func TestDeliverySummary(t *testing.T) {
-	t.Parallel()
-	deliveries := []*client.Delivery{
-		{Status: "delivered"}, {Status: "attempted"}, {Status: "delivered"},
-	}
-	if got := deliverySummary(deliveries); got != "2 delivered, 1 attempted" {
-		t.Errorf("got %q", got)
-	}
-	if got := deliverySummary(nil); got != "" {
-		t.Errorf("no deliveries should be an empty cell, got %q", got)
-	}
-}
-
 func TestDomainName(t *testing.T) {
 	t.Parallel()
 	names := map[string]string{"01ABC": "example.com"}
-	if got := domainName(names, "01ABC"); got != "example.com" {
+	if got := DomainName(names, "01ABC"); got != "example.com" {
 		t.Errorf("got %q", got)
 	}
 	// A domain that has been deleted keeps its identifier in the list.
-	if got := domainName(names, "01GONE"); got != "01GONE" {
+	if got := DomainName(names, "01GONE"); got != "01GONE" {
 		t.Errorf("got %q", got)
 	}
 }

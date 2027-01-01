@@ -1,4 +1,4 @@
-package cmd
+package mailbox
 
 import (
 	"encoding/json"
@@ -104,7 +104,7 @@ func (self *messageServer) run(test *testing.T, arguments ...string) (string, er
 	root := &cli.Command{
 		Name:     "fixture",
 		Flags:    []cli.Flag{&cli.StringFlag{Name: "url", Value: self.URL}, &cli.StringFlag{Name: "token", Value: "fixture-token"}},
-		Commands: []*cli.Command{NewMailboxCommand()},
+		Commands: []*cli.Command{NewCommand()},
 	}
 	var err error
 	printed := cmdtest.CaptureStandardOutput(test, func() {
@@ -403,7 +403,7 @@ func TestMailboxMessageParity(test *testing.T) {
 		{"AnswerMailInvitation", []string{"invitation", "answer"}, "mail_act", "answer_invitation"},
 	}
 
-	mailbox := NewMailboxCommand()
+	mailbox := NewCommand()
 	listed := map[string]bool{}
 	for _, row := range table {
 		listed[strings.Join(row.path, " ")] = true

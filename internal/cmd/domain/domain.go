@@ -1,4 +1,5 @@
-package cmd
+// Package domain manages mail domains and their DNS records.
+package domain
 
 import (
 	"context"
@@ -11,12 +12,13 @@ import (
 
 	"github.com/ziyan/teanode/internal/bimi"
 	"github.com/ziyan/teanode/internal/client"
+	"github.com/ziyan/teanode/internal/cmd"
 )
 
-// NewDomainCommand builds "teanode domain", the domains this server accepts
+// NewCommand builds "teanode domain", the domains this server accepts
 // mail for. Domains are named by name on the command line; the API's
 // identifier for a domain is its name, so the two are the same thing.
-func NewDomainCommand() *cli.Command {
+func NewCommand() *cli.Command {
 	return &cli.Command{
 		Name:  "domain",
 		Usage: "manage the domains this server accepts mail for",
@@ -24,7 +26,7 @@ func NewDomainCommand() *cli.Command {
 			{
 				Name:   "list",
 				Usage:  "list the configured domains and how many of their DNS records are published",
-				Flags:  []cli.Flag{JSONFlag()},
+				Flags:  []cli.Flag{cmd.JSONFlag()},
 				Action: runDomainList,
 			},
 			{
@@ -32,7 +34,7 @@ func NewDomainCommand() *cli.Command {
 				Aliases:   []string{"show"},
 				Usage:     "show a domain: its settings, and the DNS records it needs",
 				ArgsUsage: "<domain>",
-				Flags:     []cli.Flag{JSONFlag()},
+				Flags:     []cli.Flag{cmd.JSONFlag()},
 				Action:    runDomainGet,
 			},
 			{
@@ -40,14 +42,14 @@ func NewDomainCommand() *cli.Command {
 				Aliases:   []string{"add"},
 				Usage:     "add a domain; a signing key is generated with it",
 				ArgsUsage: "<domain>",
-				Flags:     append(domainFlags(), JSONFlag()),
+				Flags:     append(domainFlags(), cmd.JSONFlag()),
 				Action:    runDomainCreate,
 			},
 			{
 				Name:      "update",
 				Usage:     "change a domain's settings; only the settings given are changed",
 				ArgsUsage: "<domain>",
-				Flags:     append(domainFlags(), JSONFlag()),
+				Flags:     append(domainFlags(), cmd.JSONFlag()),
 				Action:    runDomainUpdate,
 			},
 			{
@@ -55,14 +57,14 @@ func NewDomainCommand() *cli.Command {
 				Aliases:   []string{"remove"},
 				Usage:     "remove a domain, along with its aliases and credentials",
 				ArgsUsage: "<domain>",
-				Flags:     []cli.Flag{ForceFlag()},
+				Flags:     []cli.Flag{cmd.ForceFlag()},
 				Action:    runDomainDelete,
 			},
 			{
 				Name:      "check",
 				Usage:     "check a domain's DNS records now, rather than waiting for the next scheduled check",
 				ArgsUsage: "<domain>",
-				Flags:     []cli.Flag{JSONFlag()},
+				Flags:     []cli.Flag{cmd.JSONFlag()},
 				Action:    runDomainCheck,
 			},
 			newDomainLogoCommand(),
@@ -112,7 +114,7 @@ func domainParameters(command *cli.Command) *client.DomainParameters {
 		parameters.Comment = &value
 	}
 	if command.IsSet("mail-servers") {
-		value := splitList(command.String("mail-servers"))
+		value := cmd.SplitList(command.String("mail-servers"))
 		parameters.MailServers = &value
 	}
 	if command.IsSet("link-host") {
@@ -130,29 +132,17 @@ func domainParameters(command *cli.Command) *client.DomainParameters {
 	return parameters
 }
 
-// splitList reads a comma separated flag, dropping blanks, so that a trailing
-// comma is not an entry.
-func splitList(value string) []string {
-	items := make([]string, 0)
-	for _, item := range strings.Split(value, ",") {
-		if item = strings.TrimSpace(item); item != "" {
-			items = append(items, item)
-		}
-	}
-	return items
-}
-
 func runDomainList(ctx context.Context, command *cli.Command) error {
-	connection, err := OpenClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return err
 	}
 	domains, err := client.ListDomains(ctx, connection)
 	if err != nil {
-		return describeError(command, err)
+		return cmd.Describe(command, err)
 	}
 	if command.Bool("json") {
-		return PrintJSON(domains)
+		return cmd.PrintJSON(domains)
 	}
 	if len(domains) == 0 {
 		fmt.Println("no domains; add one with 'teanode domain create <domain>'")
@@ -168,27 +158,27 @@ func runDomainList(ctx context.Context, command *cli.Command) error {
 		}
 		rows = append(rows, []string{
 			domain.Domain, domain.Subdomain, strings.Join(domain.MailHosts, ","),
-			YesNo(domain.HasDKIMKey), records, domain.Comment,
+			cmd.YesNo(domain.HasDKIMKey), records, domain.Comment,
 		})
 	}
-	return PrintTable([]string{"DOMAIN", "SUBDOMAIN", "MAIL HOSTS", "DKIM KEY", "RECORDS PUBLISHED", "COMMENT"}, rows)
+	return cmd.PrintTable([]string{"DOMAIN", "SUBDOMAIN", "MAIL HOSTS", "DKIM KEY", "RECORDS PUBLISHED", "COMMENT"}, rows)
 }
 
 func runDomainGet(ctx context.Context, command *cli.Command) error {
 	name := command.Args().First()
 	if name == "" {
-		return usage("which domain? usage: teanode domain get <domain>")
+		return cmd.Usage("which domain? usage: teanode domain get <domain>")
 	}
-	connection, err := OpenClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return err
 	}
-	domain, err := requireDomain(ctx, command, connection, name)
+	domain, err := cmd.RequireDomain(ctx, command, connection, name)
 	if err != nil {
 		return err
 	}
 	if command.Bool("json") {
-		return PrintJSON(domain)
+		return cmd.PrintJSON(domain)
 	}
 	return printDomain(domain)
 }
@@ -203,7 +193,7 @@ func printDomain(domain *client.Domain) error {
 		{"mail hosts", strings.Join(domain.MailHosts, ", ")},
 		{"link host", domain.LinkHostname},
 		{"dkim selector", domain.DKIMSelector},
-		{"dkim key", YesNo(domain.HasDKIMKey)},
+		{"dkim key", cmd.YesNo(domain.HasDKIMKey)},
 		{"spam threshold", fmt.Sprintf("%g", domain.SpamFilterScoreThreshold)},
 		{"aliases", fmt.Sprint(len(domain.Aliases))},
 		{"credentials", fmt.Sprint(len(domain.Credentials))},
@@ -211,7 +201,7 @@ func printDomain(domain *client.Domain) error {
 	if domain.Comment != "" {
 		fields = append(fields, [2]string{"comment", domain.Comment})
 	}
-	if err := PrintFields(fields); err != nil {
+	if err := cmd.PrintFields(fields); err != nil {
 		return err
 	}
 	fmt.Println()
@@ -241,13 +231,13 @@ func printRecords(records *client.RecordSet) error {
 		default:
 			state = "MISSING"
 		}
-		value := Truncate(record.Expected, 60)
+		value := cmd.Truncate(record.Expected, 60)
 		if value == "" {
 			value = "nothing to publish yet"
 		}
-		rows = append(rows, []string{state, record.Type, record.Name, value, Truncate(record.Purpose, 60)})
+		rows = append(rows, []string{state, record.Type, record.Name, value, cmd.Truncate(record.Purpose, 60)})
 	}
-	if err := PrintTable([]string{"STATE", "TYPE", "NAME", "VALUE", "PURPOSE"}, rows); err != nil {
+	if err := cmd.PrintTable([]string{"STATE", "TYPE", "NAME", "VALUE", "PURPOSE"}, rows); err != nil {
 		return err
 	}
 
@@ -274,9 +264,9 @@ func printRecords(records *client.RecordSet) error {
 func runDomainCreate(ctx context.Context, command *cli.Command) error {
 	name := strings.ToLower(strings.TrimSpace(command.Args().First()))
 	if name == "" {
-		return usage("which domain? usage: teanode domain create <domain>")
+		return cmd.Usage("which domain? usage: teanode domain create <domain>")
 	}
-	connection, err := OpenClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -284,10 +274,10 @@ func runDomainCreate(ctx context.Context, command *cli.Command) error {
 	parameters.Domain = &name
 	domain, err := client.CreateDomain(ctx, connection, parameters)
 	if err != nil {
-		return describeError(command, err)
+		return cmd.Describe(command, err)
 	}
 	if command.Bool("json") {
-		return PrintJSON(domain)
+		return cmd.PrintJSON(domain)
 	}
 	fmt.Printf("added %s, with a signing key. Publish these records:\n\n", domain.Domain)
 	return printRecords(domain.Records)
@@ -296,17 +286,17 @@ func runDomainCreate(ctx context.Context, command *cli.Command) error {
 func runDomainUpdate(ctx context.Context, command *cli.Command) error {
 	name := command.Args().First()
 	if name == "" {
-		return usage("which domain? usage: teanode domain update <domain> [--comment ...]")
+		return cmd.Usage("which domain? usage: teanode domain update <domain> [--comment ...]")
 	}
 	parameters := domainParameters(command)
 	if *parameters == (client.DomainParameters{}) {
 		return fmt.Errorf("nothing to change; pass at least one of the settings flags")
 	}
-	connection, err := OpenClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return err
 	}
-	domain, err := requireDomain(ctx, command, connection, name)
+	domain, err := cmd.RequireDomain(ctx, command, connection, name)
 	if err != nil {
 		return err
 	}
@@ -315,12 +305,12 @@ func runDomainUpdate(ctx context.Context, command *cli.Command) error {
 		return err
 	}
 	if command.Bool("json") {
-		return PrintJSON(updated)
+		return cmd.PrintJSON(updated)
 	}
 	fmt.Printf("changed %s\n", updated.Domain)
 	if parameters.DKIMSelector != nil {
 		fmt.Printf("\nMail is signed under the new selector from now on; publish its record:\n\n")
-		return printDomainKey(updated)
+		return cmd.PrintDomainKey(updated)
 	}
 	return nil
 }
@@ -328,17 +318,17 @@ func runDomainUpdate(ctx context.Context, command *cli.Command) error {
 func runDomainDelete(ctx context.Context, command *cli.Command) error {
 	name := command.Args().First()
 	if name == "" {
-		return usage("which domain? usage: teanode domain delete <domain>")
+		return cmd.Usage("which domain? usage: teanode domain delete <domain>")
 	}
-	connection, err := OpenClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return err
 	}
-	domain, err := requireDomain(ctx, command, connection, name)
+	domain, err := cmd.RequireDomain(ctx, command, connection, name)
 	if err != nil {
 		return err
 	}
-	if err := Confirm(command, fmt.Sprintf("This removes %s with its %d aliases and %d credentials. Mail already received is kept.",
+	if err := cmd.Confirm(command, fmt.Sprintf("This removes %s with its %d aliases and %d credentials. Mail already received is kept.",
 		domain.Domain, len(domain.Aliases), len(domain.Credentials))); err != nil {
 		return err
 	}
@@ -352,13 +342,13 @@ func runDomainDelete(ctx context.Context, command *cli.Command) error {
 func runDomainCheck(ctx context.Context, command *cli.Command) error {
 	name := command.Args().First()
 	if name == "" {
-		return usage("which domain? usage: teanode domain check <domain>")
+		return cmd.Usage("which domain? usage: teanode domain check <domain>")
 	}
-	connection, err := OpenClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return err
 	}
-	domain, err := requireDomain(ctx, command, connection, name)
+	domain, err := cmd.RequireDomain(ctx, command, connection, name)
 	if err != nil {
 		return err
 	}
@@ -367,45 +357,9 @@ func runDomainCheck(ctx context.Context, command *cli.Command) error {
 		return err
 	}
 	if command.Bool("json") {
-		return PrintJSON(checked.Records)
+		return cmd.PrintJSON(checked.Records)
 	}
 	return printRecords(checked.Records)
-}
-
-// requireDomain resolves a domain name to the configured domain, with an error
-// that lists what there is when it is not one of them.
-func requireDomain(ctx context.Context, command *cli.Command, connection *client.Client, name string) (*client.Domain, error) {
-	domain, err := client.FindDomain(ctx, connection, name)
-	if err != nil {
-		return nil, describeError(command, err)
-	}
-	if domain != nil {
-		return domain, nil
-	}
-
-	domains, err := client.ListDomains(ctx, connection)
-	if err != nil {
-		return nil, err
-	}
-	if len(domains) == 0 {
-		return nil, fmt.Errorf("%q is not a configured domain, and no domains are configured yet", name)
-	}
-	names := make([]string, 0, len(domains))
-	for _, candidate := range domains {
-		names = append(names, candidate.Domain)
-	}
-	return nil, fmt.Errorf("%q is not a configured domain; there is %s", name, joinNames(names))
-}
-
-func joinNames(names []string) string {
-	switch len(names) {
-	case 1:
-		return names[0]
-	case 2:
-		return names[0] + " and " + names[1]
-	default:
-		return fmt.Sprintf("%s and %d others", names[0], len(names)-1)
-	}
 }
 
 // newDomainLogoCommand is the mark a domain publishes for its own mail.
@@ -422,7 +376,7 @@ func newDomainLogoCommand() *cli.Command {
 				Name:      "show",
 				Usage:     "the logo published for a domain, and where it is served from",
 				ArgsUsage: "<domain>",
-				Flags:     []cli.Flag{JSONFlag()},
+				Flags:     []cli.Flag{cmd.JSONFlag()},
 				Action:    runDomainLogoShow,
 			},
 			{
@@ -430,7 +384,7 @@ func newDomainLogoCommand() *cli.Command {
 				Aliases:   []string{"upload"},
 				Usage:     "publish an SVG as the domain's mark; it is checked before it is stored",
 				ArgsUsage: "<domain> <file.svg>",
-				Flags:     []cli.Flag{JSONFlag()},
+				Flags:     []cli.Flag{cmd.JSONFlag()},
 				Action:    runDomainLogoPublish,
 			},
 			{
@@ -438,7 +392,7 @@ func newDomainLogoCommand() *cli.Command {
 				Aliases:   []string{"delete"},
 				Usage:     "stop publishing a domain's mark, and remove the file",
 				ArgsUsage: "<domain>",
-				Flags:     []cli.Flag{ForceFlag()},
+				Flags:     []cli.Flag{cmd.ForceFlag()},
 				Action:    runDomainLogoRemove,
 			},
 		},
@@ -448,28 +402,28 @@ func newDomainLogoCommand() *cli.Command {
 func runDomainLogoShow(ctx context.Context, command *cli.Command) error {
 	name := command.Args().First()
 	if name == "" {
-		return usage("which domain? usage: teanode domain logo show <domain>")
+		return cmd.Usage("which domain? usage: teanode domain logo show <domain>")
 	}
-	connection, err := OpenClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return err
 	}
-	domain, err := requireDomain(ctx, command, connection, name)
+	domain, err := cmd.RequireDomain(ctx, command, connection, name)
 	if err != nil {
 		return err
 	}
 	if command.Bool("json") {
-		return PrintJSON(domain.Logo)
+		return cmd.PrintJSON(domain.Logo)
 	}
 	if domain.Logo == nil {
 		fmt.Printf("%s publishes no logo; publish one with 'teanode domain logo publish %s <file.svg>'\n",
 			domain.Domain, domain.Domain)
 		return nil
 	}
-	return PrintFields([][2]string{
+	return cmd.PrintFields([][2]string{
 		{"file", domain.Logo.Filename},
 		{"title", domain.Logo.Title},
-		{"uploaded", FormatTime(&domain.Logo.UploadedAt)},
+		{"uploaded", cmd.FormatTime(&domain.Logo.UploadedAt)},
 		{"served at", domain.Logo.PublicURL},
 	})
 }
@@ -478,7 +432,7 @@ func runDomainLogoPublish(ctx context.Context, command *cli.Command) error {
 	name := command.Args().First()
 	path := command.Args().Get(1)
 	if name == "" || path == "" {
-		return usage("usage: teanode domain logo publish <domain> <file.svg>")
+		return cmd.Usage("usage: teanode domain logo publish <domain> <file.svg>")
 	}
 	content, err := os.ReadFile(path)
 	if err != nil {
@@ -491,11 +445,11 @@ func runDomainLogoPublish(ctx context.Context, command *cli.Command) error {
 			filepath.Base(path), len(content), bimi.MaximumLogoSize)
 	}
 
-	connection, err := OpenClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return err
 	}
-	domain, err := requireDomain(ctx, command, connection, name)
+	domain, err := cmd.RequireDomain(ctx, command, connection, name)
 	if err != nil {
 		return err
 	}
@@ -505,10 +459,10 @@ func runDomainLogoPublish(ctx context.Context, command *cli.Command) error {
 	// silently, which is the whole reason for checking here.
 	logo, err := client.UploadDomainLogo(ctx, connection, domain.ID, filepath.Base(path), content)
 	if err != nil {
-		return describeError(command, err)
+		return cmd.Describe(command, err)
 	}
 	if command.Bool("json") {
-		return PrintJSON(logo)
+		return cmd.PrintJSON(logo)
 	}
 	fmt.Printf("published %s as the mark of %s, titled %q\n", logo.Filename, domain.Domain, logo.Title)
 	fmt.Printf("it is served at %s\n", logo.PublicURL)
@@ -519,13 +473,13 @@ func runDomainLogoPublish(ctx context.Context, command *cli.Command) error {
 func runDomainLogoRemove(ctx context.Context, command *cli.Command) error {
 	name := command.Args().First()
 	if name == "" {
-		return usage("which domain? usage: teanode domain logo remove <domain>")
+		return cmd.Usage("which domain? usage: teanode domain logo remove <domain>")
 	}
-	connection, err := OpenClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return err
 	}
-	domain, err := requireDomain(ctx, command, connection, name)
+	domain, err := cmd.RequireDomain(ctx, command, connection, name)
 	if err != nil {
 		return err
 	}
@@ -533,13 +487,13 @@ func runDomainLogoRemove(ctx context.Context, command *cli.Command) error {
 		fmt.Printf("%s publishes no logo\n", domain.Domain)
 		return nil
 	}
-	if err := Confirm(command, fmt.Sprintf(
+	if err := cmd.Confirm(command, fmt.Sprintf(
 		"This stops serving %s for %s. Take the BIMI record naming it down too, or receivers will fetch a file that is gone.",
 		domain.Logo.Filename, domain.Domain)); err != nil {
 		return err
 	}
 	if err := client.DeleteDomainLogo(ctx, connection, domain.ID); err != nil {
-		return describeError(command, err)
+		return cmd.Describe(command, err)
 	}
 	fmt.Printf("stopped publishing the mark of %s\n", domain.Domain)
 	return nil

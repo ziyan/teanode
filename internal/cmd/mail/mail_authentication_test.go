@@ -1,4 +1,4 @@
-package cmd
+package mail
 
 import (
 	"encoding/json"
