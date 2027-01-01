@@ -1,18 +1,27 @@
-package apigraph
+package assistant_test
 
 import (
 	"context"
 	"testing"
 
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/apigraph"
+	"github.com/ziyan/teanode/internal/api/v1api/graphtest"
+	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
 	"github.com/ziyan/teanode/internal/models"
 )
 
-func heldReplyApiFixture(test *testing.T) (db.Database, *graph, *api.Principal, *models.AgentReply) {
+func heldReplyApiFixture(test *testing.T) (db.Database, apigraph.AgentMutation, *api.Principal, *models.AgentReply) {
 	test.Helper()
-	database, resolver, principal, arguments, _ := submissionApiFixture(test)
+	fixture := graphtest.NewSubmission(test)
+	database, principal := fixture.Database, fixture.Principal
+	component, err := apigraph.New(database, config.NewMemoryStore(config.Default()), nil, nil, nil, nil, nil, nil, nil, &api.Settings{})
+	if err != nil {
+		test.Fatal(err)
+	}
+	resolver := component.(apigraph.AgentMutation)
 	principal.Permissions = models.NewEffectivePermissions([]models.Grant{{Permission: models.PermissionAgentUse}})
 	var reply *models.AgentReply
 	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
@@ -20,11 +29,11 @@ func heldReplyApiFixture(test *testing.T) (db.Database, *graph, *api.Principal, 
 		if err != nil {
 			test.Fatal(err)
 		}
-		draft, err := transaction.GetItem(arguments.Message.DraftItemID)
+		draft, err := transaction.GetItem(fixture.DraftItemID)
 		if err != nil {
 			test.Fatal(err)
 		}
-		reply, err = transaction.CreateAgentReply(&models.AgentReply{AgentID: ownerAgent.ID, MailboxID: arguments.MailboxID, DraftItemID: draft.ID, MailID: draft.MailID, Status: models.AgentReplyHeld, To: "recipient@example.net", Subject: "Fixture", Text: "Held response"})
+		reply, err = transaction.CreateAgentReply(&models.AgentReply{AgentID: ownerAgent.ID, MailboxID: fixture.MailboxID, DraftItemID: draft.ID, MailID: draft.MailID, Status: models.AgentReplyHeld, To: "recipient@example.net", Subject: "Fixture", Text: "Held response"})
 		if err != nil {
 			test.Fatal(err)
 		}
@@ -46,7 +55,7 @@ func TestCancelHeldReplyRecordsOneCorrectionAndRollsBackFailures(test *testing.T
 			}
 			dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
 				ctx := api.ContextWithTransaction(api.ContextWithPrincipal(context.Background(), principal), transaction)
-				updated, err := resolver.CancelAgentReply(ctx, CancelAgentReplyArguments{ReplyID: reply.ID})
+				updated, err := resolver.CancelAgentReply(ctx, apigraph.CancelAgentReplyArguments{ReplyID: reply.ID})
 				if hasFeedbackFailure {
 					if err == nil || updated != nil {
 						test.Fatal("failed feedback did not fail the cancellation command")
@@ -55,7 +64,7 @@ func TestCancelHeldReplyRecordsOneCorrectionAndRollsBackFailures(test *testing.T
 					if err != nil || updated == nil || updated.Status != models.AgentReplyCancelled || updated.Reason != "cancelled by the person" {
 						test.Fatalf("cancel = %+v, %v", updated, err)
 					}
-					if _, err := resolver.CancelAgentReply(ctx, CancelAgentReplyArguments{ReplyID: reply.ID}); err != nil {
+					if _, err := resolver.CancelAgentReply(ctx, apigraph.CancelAgentReplyArguments{ReplyID: reply.ID}); err != nil {
 						test.Fatal(err)
 					}
 				}
@@ -117,7 +126,7 @@ func TestCancelHeldReplyDoesNotOverwriteAcceptedReply(test *testing.T) {
 		// must observe the newer Sent row after obtaining its locks.
 		stale := &staleReplyTransaction{Transaction: transaction, snapshot: reply}
 		ctx := api.ContextWithTransaction(api.ContextWithPrincipal(context.Background(), principal), stale)
-		updated, err := resolver.CancelAgentReply(ctx, CancelAgentReplyArguments{ReplyID: reply.ID})
+		updated, err := resolver.CancelAgentReply(ctx, apigraph.CancelAgentReplyArguments{ReplyID: reply.ID})
 		if err != nil || updated == nil || updated.Status != models.AgentReplySent || updated.SentMailID != "accepted-fixture" {
 			test.Fatalf("stale cancellation = %+v, %v", updated, err)
 		}

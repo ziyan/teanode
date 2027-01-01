@@ -1,4 +1,4 @@
-package apigraph
+package assistant_test
 
 import (
 	"net/http"
@@ -11,7 +11,9 @@ import (
 	"github.com/gorilla/mux"
 
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/apigraph"
 	"github.com/ziyan/teanode/internal/api/v1api/graphtest"
+	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
 	"github.com/ziyan/teanode/internal/models"
@@ -57,9 +59,13 @@ func TestAPictureIsFetchedOnlyWhenAToolShowedIt(test *testing.T) {
 	})
 
 	router := mux.NewRouter()
-	resolver := &graph{database: database}
-	resolver.initializeTurns()
-	router.Path(api.PathAgentPicture).Methods(http.MethodGet).HandlerFunc(resolver.agentPictureView)
+	component, err := apigraph.New(database, config.NewMemoryStore(config.Default()), nil, nil, nil, nil, nil, nil, nil, &api.Settings{})
+	if err != nil {
+		test.Fatal(err)
+	}
+	if err := component.AddRoutes(router); err != nil {
+		test.Fatal(err)
+	}
 	fetch := func(username, conversationId, address string) *httptest.ResponseRecorder {
 		path := strings.Replace(api.PathAgentPicture, "{conversationId}", conversationId, 1) + "?url=" + url.QueryEscape(address)
 		request := httptest.NewRequest(http.MethodGet, path, nil)

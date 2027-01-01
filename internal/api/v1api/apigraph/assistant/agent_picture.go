@@ -1,4 +1,4 @@
-package apigraph
+package assistant
 
 import (
 	"encoding/json"
@@ -39,8 +39,8 @@ var agentPictureTypes = map[string]bool{
 	"image/png": true, "image/jpeg": true, "image/gif": true, "image/webp": true, "image/avif": true,
 }
 
-func (self *graph) agentPictureView(response http.ResponseWriter, request *http.Request) {
-	_, found, ok := self.agentAttachmentPerson(response, request)
+func (self *AssistantResolver) agentPictureView(response http.ResponseWriter, request *http.Request) {
+	_, found, ok := self.AgentAttachmentPerson(response, request)
 	if !ok {
 		return
 	}
@@ -48,11 +48,11 @@ func (self *graph) agentPictureView(response http.ResponseWriter, request *http.
 	written := request.URL.Query().Get("url")
 	target, err := safefetch.ParseTarget(written)
 	if err != nil {
-		writeJson(response, http.StatusBadRequest, map[string]string{"error": "not a fetchable address"})
+		self.WriteJSON(response, http.StatusBadRequest, map[string]string{"error": "not a fetchable address"})
 		return
 	}
 	shown := false
-	if err := self.database.Transaction(func(tx db.Transaction) error {
+	if err := self.Database.Transaction(func(tx db.Transaction) error {
 		conversation, err := tx.GetAgentConversation(conversationId)
 		if err != nil || conversation == nil || conversation.AgentID != found.ID {
 			return err
@@ -60,11 +60,11 @@ func (self *graph) agentPictureView(response http.ResponseWriter, request *http.
 		shown, err = tx.HasAgentToolAnswerContaining(conversationId, pictureAddressForms(written)...)
 		return err
 	}); err != nil {
-		writeJson(response, http.StatusInternalServerError, map[string]string{"error": "cannot read the conversation"})
+		self.WriteJSON(response, http.StatusInternalServerError, map[string]string{"error": "cannot read the conversation"})
 		return
 	}
 	if !shown {
-		writeJson(response, http.StatusNotFound, map[string]string{"error": "no tool showed this picture in the conversation"})
+		self.WriteJSON(response, http.StatusNotFound, map[string]string{"error": "no tool showed this picture in the conversation"})
 		return
 	}
 	contentType, body, err := safefetch.Image(request.Context(), target, agentPictureMaximumSize, func(contentType string) bool {
@@ -72,11 +72,11 @@ func (self *graph) agentPictureView(response http.ResponseWriter, request *http.
 	})
 	switch {
 	case errors.Is(err, safefetch.ErrNotImage):
-		writeJson(response, http.StatusUnsupportedMediaType, map[string]string{"error": "not a picture"})
+		self.WriteJSON(response, http.StatusUnsupportedMediaType, map[string]string{"error": "not a picture"})
 		return
 	case err != nil:
 		log.Debugf("cannot fetch a picture of conversation %s from %q: %s", conversationId, target.Redacted(), err)
-		writeJson(response, http.StatusBadGateway, map[string]string{"error": "could not fetch it"})
+		self.WriteJSON(response, http.StatusBadGateway, map[string]string{"error": "could not fetch it"})
 		return
 	}
 	response.Header().Set("Content-Type", contentType)

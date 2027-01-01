@@ -1,4 +1,4 @@
-package apigraph
+package assistant
 
 import (
 	"testing"

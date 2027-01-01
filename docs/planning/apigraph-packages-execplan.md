@@ -184,7 +184,11 @@ test inventory against each exact base.
   finance fixture and three upload tests that exercise the assembled
   chat, feed and project routes in the parent. The agent worker still
   owns each running turn and the lock on its run map.
-- [ ] Move assistant, finance, system, identity, accounts and routing.
+- [x] Move organizer with 13 tests.
+- [x] Move assistant with eight tests. The voice choice, model settings
+  and client document checks stay with the assembled graph. The provider
+  sign-in lock moves with the functions that acquire and release it.
+- [ ] Move finance, system, identity, accounts and routing.
 - [ ] Repeat the measurements and report remaining wiring.
 
 With sources, the race-enabled test inventory counted 433 tests in each

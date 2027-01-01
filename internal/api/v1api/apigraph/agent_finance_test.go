@@ -155,6 +155,7 @@ func newFinanceFixture(test *testing.T, hasServerSecret bool) *financeFixture {
 		Database: database, Configuration: func() *config.Configuration { return configuration }, Instance: "test", Tick: time.Hour,
 	})
 	fixture.resolver = &graph{database: database, config: config.NewMemoryStore(configuration), settings: &api.Settings{Agent: worker}}
+	fixture.resolver.initializeAssistant()
 	fixture.resolver.initializeSources()
 	fixture.resolver.initializeTurns()
 	return fixture

@@ -1,4 +1,4 @@
-package apigraph
+package assistant
 
 import (
 	"context"
@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/llm"
@@ -113,15 +114,15 @@ func joinFinishing(signInId string) *finishingSignIn {
 	return entry
 }
 
-func (self *graph) BeginAgentProviderSignIn(ctx context.Context, arguments BeginAgentProviderSignInArguments) (*AgentProviderSignInView, error) {
-	if _, err := self.requirePermission(ctx, models.PermissionServerManage); err != nil {
+func (self *AssistantResolver) BeginAgentProviderSignIn(ctx context.Context, arguments BeginAgentProviderSignInArguments) (*AgentProviderSignInView, error) {
+	if _, err := graphaccess.RequirePermission(ctx, models.PermissionServerManage); err != nil {
 		return nil, err
 	}
 	provider := strings.TrimSpace(arguments.Provider)
 	if provider == "" || strings.Contains(provider, ":") {
 		return nil, errorprefix.New("apigraph: name the provider to sign in, without a colon")
 	}
-	if declared := self.config.Current().Agent.Provider(provider); declared != nil && declared.Kind != config.AgentProviderKindCodex {
+	if declared := self.Config.Current().Agent.Provider(provider); declared != nil && declared.Kind != config.AgentProviderKindCodex {
 		return nil, errorprefix.Errorf("apigraph: the provider %q takes a key, not a sign-in", provider)
 	}
 	endpoints, err := deviceSignInEndpointsFor(config.AgentProviderKindCodex)
@@ -140,7 +141,7 @@ func (self *graph) BeginAgentProviderSignIn(ctx context.Context, arguments Begin
 	// Kept in the database rather than in this process, because the page
 	// asks again on whichever instance its next request reaches.
 	record := started.Record()
-	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) error {
+	if err := self.Database.TransactionContext(ctx, func(tx db.Transaction) error {
 		return tx.CreateAgentProviderSignIn(&db.AgentProviderSignIn{
 			ID: signInId, ProviderName: provider, UserCode: record.UserCode,
 			VerificationAddress: record.VerificationAddress, DeviceAuthID: record.DeviceAuthID,
@@ -155,8 +156,8 @@ func (self *graph) BeginAgentProviderSignIn(ctx context.Context, arguments Begin
 	}, nil
 }
 
-func (self *graph) FinishAgentProviderSignIn(ctx context.Context, arguments FinishAgentProviderSignInArguments) (*AgentProviderSignInView, error) {
-	if _, err := self.requirePermission(ctx, models.PermissionServerManage); err != nil {
+func (self *AssistantResolver) FinishAgentProviderSignIn(ctx context.Context, arguments FinishAgentProviderSignInArguments) (*AgentProviderSignInView, error) {
+	if _, err := graphaccess.RequirePermission(ctx, models.PermissionServerManage); err != nil {
 		return nil, err
 	}
 	signInId := strings.TrimSpace(arguments.SignInID)
@@ -164,7 +165,7 @@ func (self *graph) FinishAgentProviderSignIn(ctx context.Context, arguments Fini
 	defer unlock()
 
 	var waiting *db.AgentProviderSignIn
-	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
+	if err := self.Database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
 		waiting, err = tx.GetAgentProviderSignIn(signInId)
 		return err
 	}); err != nil {
@@ -195,7 +196,7 @@ func (self *graph) FinishAgentProviderSignIn(ctx context.Context, arguments Fini
 		return view, nil
 	}
 	// Finished, or expired, or refused: either way it is not waiting any more.
-	if deleteErr := self.database.TransactionContext(ctx, func(tx db.Transaction) error {
+	if deleteErr := self.Database.TransactionContext(ctx, func(tx db.Transaction) error {
 		return tx.DeleteAgentProviderSignIn(signInId)
 	}); deleteErr != nil {
 		log.Warningf("the finished sign-in of the %s provider could not be forgotten: %s", waiting.ProviderName, deleteErr)
@@ -203,8 +204,8 @@ func (self *graph) FinishAgentProviderSignIn(ctx context.Context, arguments Fini
 	if err != nil {
 		return nil, err
 	}
-	if err := self.config.Update(func(configuration *config.Configuration) error {
-		return keepSignIn(configuration, waiting.ProviderName, result)
+	if err := self.Config.Update(func(configuration *config.Configuration) error {
+		return KeepSignIn(configuration, waiting.ProviderName, result)
 	}); err != nil {
 		return nil, err
 	}
@@ -213,9 +214,9 @@ func (self *graph) FinishAgentProviderSignIn(ctx context.Context, arguments Fini
 	return view, nil
 }
 
-// keepSignIn saves a finished sign-in to the provider it was for, creating
+// KeepSignIn saves a finished sign-in to the provider it was for, creating
 // the provider when there is none of that name yet.
-func keepSignIn(configuration *config.Configuration, provider string, result *llm.SignInResult) error {
+func KeepSignIn(configuration *config.Configuration, provider string, result *llm.SignInResult) error {
 	for index := range configuration.Agent.Providers {
 		declared := &configuration.Agent.Providers[index]
 		if declared.Name != provider {

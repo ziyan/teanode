@@ -84,6 +84,8 @@ func TestTheAssistantIsSetUpInOneStep(t *testing.T) {
 	store := config.NewMemoryStore(configuration)
 	defer func() { _ = store.Close() }()
 	resolver := &graph{database: database, config: store}
+	resolver.initializeAssistant()
+	resolver.initializeSources()
 
 	address := modelServer.URL + "/v1"
 	refused := "refused"
