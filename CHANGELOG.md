@@ -6,6 +6,12 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.269.6] - 2027-01-01
+
+### Fixed
+
+- On iPhone, sharing and saving photos and videos reuse recent downloads. You can see the percentage and cancel while downloading. (#1146)
+
 ## [0.269.5] - 2027-01-01
 
 ### Fixed
