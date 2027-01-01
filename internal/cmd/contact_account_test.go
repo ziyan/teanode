@@ -16,6 +16,7 @@ import (
 	_ "github.com/ziyan/teanode/internal/agent/tools/all"
 	"github.com/ziyan/teanode/internal/api/v1api/apigraph"
 	"github.com/ziyan/teanode/internal/client"
+	"github.com/ziyan/teanode/internal/cmd/cmdtest"
 )
 
 // A fake server for the commands that link a contact to a person in the
@@ -77,7 +78,7 @@ func runContactCommand(test *testing.T, server *httptest.Server, arguments ...st
 		Commands: []*cli.Command{NewContactCommand()},
 	}
 	var runErr error
-	output := captureStandardOutput(test, func() {
+	output := cmdtest.CaptureStandardOutput(test, func() {
 		runErr = command.Run(test.Context(), append([]string{"fixture", "contact"}, arguments...))
 	})
 	return output + writer.String(), runErr

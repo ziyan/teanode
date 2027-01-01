@@ -49,7 +49,7 @@ func NewSessionCommand() *cli.Command {
 }
 
 func runSessionList(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -80,7 +80,7 @@ func runSessionList(ctx context.Context, command *cli.Command) error {
 			truncate(session.UserAgent, 40), state,
 		})
 	}
-	return printTable([]string{"ID", "SIGNED IN", "LAST USED", "FROM", "BROWSER", "STATE"}, rows)
+	return PrintTable([]string{"ID", "SIGNED IN", "LAST USED", "FROM", "BROWSER", "STATE"}, rows)
 }
 
 func runSessionRevoke(ctx context.Context, command *cli.Command) error {
@@ -88,22 +88,22 @@ func runSessionRevoke(ctx context.Context, command *cli.Command) error {
 	if sessionId == "" {
 		return usage("which session? usage: teanode session revoke <session-id>")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
 	if err := client.RevokeSession(ctx, connection, sessionId); err != nil {
-		return describeNotFound(command, err, "session "+sessionId+" belonging to this account")
+		return DescribeNotFound(command, err, "session "+sessionId+" belonging to this account")
 	}
 	fmt.Printf("ended session %s\n", sessionId)
 	return nil
 }
 
 func runSessionRevokeAll(ctx context.Context, command *cli.Command) error {
-	if err := confirm(command, "This signs every browser out of the account; API tokens are unaffected."); err != nil {
+	if err := Confirm(command, "This signs every browser out of the account; API tokens are unaffected."); err != nil {
 		return err
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}

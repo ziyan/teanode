@@ -29,7 +29,7 @@ func runPhotoReading(ctx context.Context, command *cli.Command) error {
 	if command.Args().Len() != 0 {
 		return usage(fmt.Sprintf("usage: teanode photo reading %s", command.Name))
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}

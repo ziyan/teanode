@@ -12,6 +12,7 @@ import (
 	"github.com/urfave/cli/v3"
 
 	"github.com/ziyan/teanode/internal/api/v1api/apigraph"
+	"github.com/ziyan/teanode/internal/cmd/cmdtest"
 )
 
 // Link previews are on the API and the command line under the same name; the
@@ -75,7 +76,7 @@ func runLinkAgainst(test *testing.T, server *httptest.Server, arguments ...strin
 		Commands: []*cli.Command{NewLinkCommand()},
 	}
 	var err error
-	output := captureStandardOutput(test, func() {
+	output := cmdtest.CaptureStandardOutput(test, func() {
 		err = command.Run(test.Context(), append([]string{"fixture", "link", "preview"}, arguments...))
 	})
 	return output, err

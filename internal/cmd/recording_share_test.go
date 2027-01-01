@@ -14,6 +14,7 @@ import (
 	"github.com/ziyan/teanode/internal/agent/tools"
 	_ "github.com/ziyan/teanode/internal/agent/tools/all"
 	"github.com/ziyan/teanode/internal/api/v1api/apigraph"
+	"github.com/ziyan/teanode/internal/cmd/cmdtest"
 )
 
 // Every operation on shared recordings is on the API, the command line and the
@@ -132,7 +133,7 @@ func runRecordingCommand(test *testing.T, server *httptest.Server, arguments ...
 		Commands: []*cli.Command{NewRecordingCommand()},
 	}
 	var err error
-	output := captureStandardOutput(test, func() {
+	output := cmdtest.CaptureStandardOutput(test, func() {
 		err = command.Run(test.Context(), append([]string{"fixture", "recording"}, arguments...))
 	})
 	return output, err

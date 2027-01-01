@@ -189,7 +189,7 @@ func herdrPaneWords(session *client.AgentHerdrSession) string {
 func herdrStateWords(session *client.AgentHerdrSession) string {
 	words := session.HerdrSessionState
 	if session.CurrentTurnID != "" {
-		words += ", turn " + forTerminal(session.CurrentTurnID)
+		words += ", turn " + ForTerminal(session.CurrentTurnID)
 	}
 	if session.IsWatched {
 		words += ", watched"
@@ -208,7 +208,7 @@ func printHerdrQuestion(command *cli.Command, question *client.AgentHerdrQuestio
 	}
 	_, _ = fmt.Fprintf(command.Writer, "%squestion %s (%s%s):\n", indent, question.QuestionFingerprint, question.HerdrQuestionKind, choose)
 	for _, line := range strings.Split(question.QuestionText, "\n") {
-		_, _ = fmt.Fprintf(command.Writer, "%s  %s\n", indent, forTerminal(line))
+		_, _ = fmt.Fprintf(command.Writer, "%s  %s\n", indent, ForTerminal(line))
 	}
 	for _, option := range question.Options {
 		line := fmt.Sprintf("%d. %s", option.OptionNumber, option.OptionLabel)
@@ -218,12 +218,12 @@ func printHerdrQuestion(command *cli.Command, question *client.AgentHerdrQuestio
 		if option.HerdrOptionKind == "freeText" {
 			line += " (with --text)"
 		}
-		_, _ = fmt.Fprintf(command.Writer, "%s    %s\n", indent, forTerminal(line))
+		_, _ = fmt.Fprintf(command.Writer, "%s    %s\n", indent, ForTerminal(line))
 	}
 }
 
 func runComputerHerdrList(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -299,7 +299,7 @@ func printHerdrSessions(command *cli.Command, sessions []*client.AgentHerdrSessi
 			if title == "" {
 				title = "(no workspace)"
 			}
-			_, _ = fmt.Fprintf(command.Writer, "%s on %s\n", forTerminal(title), session.Computer)
+			_, _ = fmt.Fprintf(command.Writer, "%s on %s\n", ForTerminal(title), session.Computer)
 			writer = tabwriter.NewWriter(command.Writer, 0, 0, 2, ' ', 0)
 			_, _ = fmt.Fprintln(writer, "  TAB\tNAME\tSTATE\tAGENT\tDIRECTORY\tTITLE\tPANE")
 			previous = &key
@@ -312,8 +312,8 @@ func printHerdrSessions(command *cli.Command, sessions []*client.AgentHerdrSessi
 		if session.IsTabFocused {
 			tab += " (on screen)"
 		}
-		_, _ = fmt.Fprintf(writer, "  %s\t%s\t%s\t%s\t%s\t%s\t%s\n", forTerminal(tab), forTerminal(name), herdrStateWords(session), session.CodingAgentKind,
-			forTerminal(session.WorkingDirectory), forTerminal(session.PaneTitle), session.PaneID)
+		_, _ = fmt.Fprintf(writer, "  %s\t%s\t%s\t%s\t%s\t%s\t%s\n", ForTerminal(tab), ForTerminal(name), herdrStateWords(session), session.CodingAgentKind,
+			ForTerminal(session.WorkingDirectory), ForTerminal(session.PaneTitle), session.PaneID)
 	}
 	if writer != nil {
 		_ = writer.Flush()
@@ -337,7 +337,7 @@ func runComputerHerdrRead(ctx context.Context, command *cli.Command) error {
 	if err != nil {
 		return err
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -361,20 +361,20 @@ func runComputerHerdrRead(ctx context.Context, command *cli.Command) error {
 		if turn.IsQueued {
 			role += " (queued, not taken yet)"
 		}
-		_, _ = fmt.Fprintf(command.Writer, "%s: %s\n", role, forTerminal(turn.TurnText))
+		_, _ = fmt.Fprintf(command.Writer, "%s: %s\n", role, ForTerminal(turn.TurnText))
 		for _, file := range turn.TurnFiles {
 			where := file.FilePath
 			if where == "" {
 				where = "in the history"
 			}
-			_, _ = fmt.Fprintf(command.Writer, "  file: %s (%s, %s, %s)\n    teanode computer herdr file %s %s\n", forTerminal(file.FileName), file.FileContentType,
-				describeStorageBytes(file.FileByteCount), forTerminal(where), paneId, file.HerdrFileReference)
+			_, _ = fmt.Fprintf(command.Writer, "  file: %s (%s, %s, %s)\n    teanode computer herdr file %s %s\n", ForTerminal(file.FileName), file.FileContentType,
+				describeStorageBytes(file.FileByteCount), ForTerminal(where), paneId, file.HerdrFileReference)
 		}
 		if turn.ToolInputText != "" {
-			_, _ = fmt.Fprintf(command.Writer, "  input:\n%s\n", indentLines(forTerminal(turn.ToolInputText), "    "))
+			_, _ = fmt.Fprintf(command.Writer, "  input:\n%s\n", indentLines(ForTerminal(turn.ToolInputText), "    "))
 		}
 		if turn.ToolResultText != "" {
-			_, _ = fmt.Fprintf(command.Writer, "  answered:\n%s\n", indentLines(forTerminal(turn.ToolResultText), "    "))
+			_, _ = fmt.Fprintf(command.Writer, "  answered:\n%s\n", indentLines(ForTerminal(turn.ToolResultText), "    "))
 		}
 		_, _ = fmt.Fprintln(command.Writer)
 	}
@@ -382,7 +382,7 @@ func runComputerHerdrRead(ctx context.Context, command *cli.Command) error {
 	_, _ = fmt.Fprintf(command.Writer, "%s: %s\n", herdrPaneWords(session), herdrStateWords(session))
 	printHerdrQuestion(command, session.Question, "")
 	if read.HerdrSession != nil && read.HerdrSession.SuggestedText != "" {
-		_, _ = fmt.Fprintf(command.Writer, "it suggests to say: %s\n", forTerminal(read.HerdrSession.SuggestedText))
+		_, _ = fmt.Fprintf(command.Writer, "it suggests to say: %s\n", ForTerminal(read.HerdrSession.SuggestedText))
 	}
 	return nil
 }
@@ -396,7 +396,7 @@ func runComputerHerdrFile(ctx context.Context, command *cli.Command) error {
 	if reference == "" {
 		return fmt.Errorf("usage: teanode computer herdr file <pane> <reference>, with a reference read printed")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -442,7 +442,7 @@ func runComputerHerdrSubagents(ctx context.Context, command *cli.Command) error 
 	if err != nil {
 		return err
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -466,7 +466,7 @@ func printHerdrSubagents(command *cli.Command, read *client.AgentHerdrSubagents,
 	if read.SessionModelName != "" {
 		line += ", " + read.SessionModelName
 	}
-	_, _ = fmt.Fprintln(command.Writer, forTerminal(line))
+	_, _ = fmt.Fprintln(command.Writer, ForTerminal(line))
 	if len(read.Subagents) == 0 {
 		_, _ = fmt.Fprintln(command.Writer, "  it has not started any agents for this request")
 		return
@@ -490,7 +490,7 @@ func printHerdrSubagents(command *cli.Command, read *client.AgentHerdrSubagents,
 		}
 		children[subagent.ParentSubagentID] = append(children[subagent.ParentSubagentID], subagent)
 	}
-	_, _ = fmt.Fprintf(command.Writer, "  %s, %d running\n", countWords(len(read.Subagents), "agent"), runningCount)
+	_, _ = fmt.Fprintf(command.Writer, "  %s, %d running\n", CountWords(len(read.Subagents), "agent"), runningCount)
 	printed := map[string]bool{}
 	var printLevel func(level []*client.AgentHerdrSubagent, indent string)
 	printLevel = func(level []*client.AgentHerdrSubagent, indent string) {
@@ -499,7 +499,7 @@ func printHerdrSubagents(command *cli.Command, read *client.AgentHerdrSubagents,
 				continue
 			}
 			printed[subagent.SubagentID] = true
-			_, _ = fmt.Fprintln(command.Writer, forTerminal(indent+herdrSubagentWords(subagent, now)))
+			_, _ = fmt.Fprintln(command.Writer, ForTerminal(indent+herdrSubagentWords(subagent, now)))
 			printLevel(children[subagent.SubagentID], indent+"  ")
 		}
 	}
@@ -544,7 +544,7 @@ func shortDuration(duration time.Duration) string {
 	return fmt.Sprintf("%dh %dm", int(duration/time.Hour), int(duration%time.Hour/time.Minute))
 }
 
-// colorForTerminal is forTerminal that lets through the codes selecting a
+// colorForTerminal is ForTerminal that lets through the codes selecting a
 // color or a style, and only those, so a screen keeps its colors and cannot
 // make the terminal do anything else.
 func colorForTerminal(text string) string {
@@ -552,10 +552,10 @@ func colorForTerminal(text string) string {
 	for len(text) > 0 {
 		location := herdrColorCode.FindStringIndex(text)
 		if location == nil {
-			builder.WriteString(forTerminal(text))
+			builder.WriteString(ForTerminal(text))
 			break
 		}
-		builder.WriteString(forTerminal(text[:location[0]]))
+		builder.WriteString(ForTerminal(text[:location[0]]))
 		builder.WriteString(text[location[0]:location[1]])
 		text = text[location[1]:]
 	}
@@ -569,7 +569,7 @@ func runComputerHerdrScreen(ctx context.Context, command *cli.Command) error {
 	if err != nil {
 		return err
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -584,7 +584,7 @@ func runComputerHerdrScreen(ctx context.Context, command *cli.Command) error {
 		_, _ = fmt.Fprintln(command.Writer, colorForTerminal(screen.ScreenText)+"\x1b[0m")
 		return nil
 	}
-	_, _ = fmt.Fprintln(command.Writer, forTerminal(screen.ScreenText))
+	_, _ = fmt.Fprintln(command.Writer, ForTerminal(screen.ScreenText))
 	return nil
 }
 
@@ -595,7 +595,7 @@ func runComputerHerdrSend(ctx context.Context, command *cli.Command) error {
 	}
 	paneId := strings.TrimSpace(command.Args().Get(0))
 	text := strings.Join(command.Args().Slice()[1:], " ")
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -627,7 +627,7 @@ func runComputerHerdrWait(ctx context.Context, command *cli.Command) error {
 	if err != nil {
 		return err
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -668,7 +668,7 @@ func runComputerHerdrAnswer(ctx context.Context, command *cli.Command) error {
 	if len(optionNumbers) == 0 && strings.TrimSpace(freeText) == "" {
 		return usage("answer with --option, --text or both")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -718,7 +718,7 @@ func runComputerHerdrWatch(ctx context.Context, command *cli.Command) error {
 	if err != nil {
 		return err
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -773,7 +773,7 @@ func runComputerHerdrOpen(ctx context.Context, command *cli.Command) error {
 	if paneId == "" && (codingAgentKind == "" || directory == "") {
 		return usage("which coding agent, and where? usage: teanode computer herdr open <claude|codex|agy|grok> <directory>, or open [claude|codex|agy|grok] [directory] --pane <pane>")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -800,7 +800,7 @@ func runComputerHerdrFocus(ctx context.Context, command *cli.Command) error {
 	if err != nil {
 		return err
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -820,7 +820,7 @@ func runComputerHerdrInterrupt(ctx context.Context, command *cli.Command) error 
 	if err != nil {
 		return err
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -839,7 +839,7 @@ func runComputerHerdrPress(ctx context.Context, command *cli.Command) error {
 	if command.Args().Len() < 2 {
 		return usage("which keys, and where? usage: teanode computer herdr press <pane> <key>...")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -850,7 +850,7 @@ func runComputerHerdrPress(ctx context.Context, command *cli.Command) error {
 	if command.Bool("json") {
 		return PrintJSON(screen)
 	}
-	_, _ = fmt.Fprintln(command.Writer, forTerminal(screen.ScreenText))
+	_, _ = fmt.Fprintln(command.Writer, ForTerminal(screen.ScreenText))
 	return nil
 }
 
@@ -859,7 +859,7 @@ func runComputerHerdrClose(ctx context.Context, command *cli.Command) error {
 	if err != nil {
 		return err
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -875,7 +875,7 @@ func runComputerHerdrClose(ctx context.Context, command *cli.Command) error {
 }
 
 func runComputerHerdrSetup(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}

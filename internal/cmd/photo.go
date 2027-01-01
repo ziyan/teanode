@@ -281,7 +281,7 @@ func runPhotoList(ctx context.Context, command *cli.Command) error {
 	if err != nil {
 		return err
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -342,7 +342,7 @@ func printPhotoTable(photos []*models.Photo) error {
 		if hasOthers {
 			owner := "you"
 			if photo.OwnerName != "" {
-				owner = forTerminal(photo.OwnerName)
+				owner = ForTerminal(photo.OwnerName)
 			}
 			row = append(row, owner)
 		}
@@ -352,7 +352,7 @@ func printPhotoTable(photos []*models.Photo) error {
 	if hasOthers {
 		headers = append(headers, "owner")
 	}
-	return printTable(headers, rows)
+	return PrintTable(headers, rows)
 }
 
 // photoPlaceText is where a photo was taken as a person reads it: the name of
@@ -362,14 +362,14 @@ func photoPlaceText(photo *models.Photo, photoPlace *client.PhotoPositionPlaceVi
 	if photoPlace != nil {
 		if ownPlace := photoPlace.LocationPlace; ownPlace != nil {
 			if ownPlace.PlaceName != "" {
-				return forTerminal(ownPlace.PlaceName)
+				return ForTerminal(ownPlace.PlaceName)
 			}
 			if ownPlace.PlaceLabel != "" {
-				return forTerminal(ownPlace.PlaceLabel)
+				return ForTerminal(ownPlace.PlaceLabel)
 			}
 		}
 		if photoPlace.AddressText != "" {
-			return forTerminal(photoPlace.AddressText)
+			return ForTerminal(photoPlace.AddressText)
 		}
 	}
 	return photo.PlaceName
@@ -380,7 +380,7 @@ func runPhotoRead(ctx context.Context, command *cli.Command) error {
 	if photoId == "" {
 		return usage("usage: teanode photo read <id>")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -415,7 +415,7 @@ func runPhotoRead(ctx context.Context, command *cli.Command) error {
 		{"added", photo.CreatedAt.Local().Format("2006-01-02 15:04")}, {"processing", string(photo.PhotoProcessingState)},
 	}
 	if photo.OwnerName != "" {
-		fields = append(fields, [2]string{"owner", forTerminal(photo.OwnerName)})
+		fields = append(fields, [2]string{"owner", ForTerminal(photo.OwnerName)})
 	}
 	if photo.Latitude != nil && photo.Longitude != nil {
 		fields = append(fields, [2]string{"coordinates", fmt.Sprintf("%.5f, %.5f", *photo.Latitude, *photo.Longitude)})
@@ -439,13 +439,13 @@ func runPhotoRead(ctx context.Context, command *cli.Command) error {
 			fields = append(fields, [2]string{"document", words})
 		}
 		if photo.DocumentKeptAt != nil {
-			fields = append(fields, [2]string{"title", forTerminal(photo.DocumentTitle)})
+			fields = append(fields, [2]string{"title", ForTerminal(photo.DocumentTitle)})
 			for index, line := range strings.Split(photo.DocumentText, "\n") {
 				name := ""
 				if index == 0 {
 					name = "transcription"
 				}
-				fields = append(fields, [2]string{name, forTerminal(line)})
+				fields = append(fields, [2]string{name, ForTerminal(line)})
 			}
 		}
 	case photo.IsDescriptionRequested:
@@ -465,7 +465,7 @@ func runPhotoRead(ctx context.Context, command *cli.Command) error {
 	for _, face := range view.Faces {
 		fields = append(fields, [2]string{"person", photoFaceText(face)})
 	}
-	return printFields(fields)
+	return PrintFields(fields)
 }
 
 func runPhotoDescribe(ctx context.Context, command *cli.Command) error {
@@ -473,7 +473,7 @@ func runPhotoDescribe(ctx context.Context, command *cli.Command) error {
 	if photoId == "" {
 		return usage("usage: teanode photo describe <id> [--again]")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -488,7 +488,7 @@ func runPhotoDescribe(ctx context.Context, command *cli.Command) error {
 	case photo.IsDescriptionRequested:
 		_, _ = fmt.Fprintf(command.Writer, "%s: describing; it takes a few seconds, then teanode photo read %s has it\n", photo.ID, photo.ID)
 	case photo.DescribedAt != nil:
-		_, _ = fmt.Fprintf(command.Writer, "%s: already described (add --again to write a new description)\n%s\n", photo.ID, forTerminal(photo.PhotoDescription))
+		_, _ = fmt.Fprintf(command.Writer, "%s: already described (add --again to write a new description)\n%s\n", photo.ID, ForTerminal(photo.PhotoDescription))
 	default:
 		_, _ = fmt.Fprintf(command.Writer, "%s: not described\n", photo.ID)
 	}
@@ -637,7 +637,7 @@ func runPhotoUpload(ctx context.Context, command *cli.Command) error {
 	if err != nil {
 		return err
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -650,11 +650,11 @@ func runPhotoUpload(ctx context.Context, command *cli.Command) error {
 		}
 		switch result.Outcome {
 		case photoOutcomeUploaded:
-			_, _ = fmt.Fprintf(command.Writer, "uploaded         %s (%s)\n", forTerminal(result.Path), result.PhotoID)
+			_, _ = fmt.Fprintf(command.Writer, "uploaded         %s (%s)\n", ForTerminal(result.Path), result.PhotoID)
 		case photoOutcomeAlreadyThere:
-			_, _ = fmt.Fprintf(command.Writer, "already there    %s\n", forTerminal(result.Path))
+			_, _ = fmt.Fprintf(command.Writer, "already there    %s\n", ForTerminal(result.Path))
 		default:
-			_, _ = fmt.Fprintf(command.Writer, "failed           %s: %s\n", forTerminal(result.Path), forTerminal(result.ErrorMessage))
+			_, _ = fmt.Fprintf(command.Writer, "failed           %s: %s\n", ForTerminal(result.Path), ForTerminal(result.ErrorMessage))
 		}
 	}
 
@@ -755,7 +755,7 @@ func uploadPhotoFile(ctx context.Context, connection *client.Client, file *photo
 	// more than a part has a middle.
 	if isProgressWanted && file.sizeBytes > models.PhotoUploadPartBytes && term.IsTerminal(int(os.Stderr.Fd())) {
 		upload.OnProgress = func(storedBytes int64) {
-			fmt.Fprintf(os.Stderr, "\r%s: %d%%", forTerminal(filepath.Base(file.path)), storedBytes*100/file.sizeBytes)
+			fmt.Fprintf(os.Stderr, "\r%s: %d%%", ForTerminal(filepath.Base(file.path)), storedBytes*100/file.sizeBytes)
 		}
 		defer fmt.Fprint(os.Stderr, "\r\x1b[2K")
 	}
@@ -820,7 +820,7 @@ func runPhotoDownload(ctx context.Context, command *cli.Command) error {
 	if !role.IsValid() {
 		return usage(fmt.Sprintf("--file must be original, edited or liveVideo, not %q", role))
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -845,7 +845,7 @@ func runPhotoDownload(ctx context.Context, command *cli.Command) error {
 	if err := savePhotoFile(ctx, connection, file, path, command.Bool("force")); err != nil {
 		return describeError(command, err)
 	}
-	_, _ = fmt.Fprintf(command.Writer, "saved %s (%s)\n", forTerminal(path), client.PhotoByteSizeText(file.FileSizeBytes))
+	_, _ = fmt.Fprintf(command.Writer, "saved %s (%s)\n", ForTerminal(path), client.PhotoByteSizeText(file.FileSizeBytes))
 	return nil
 }
 
@@ -921,7 +921,7 @@ func runPhotoSave(ctx context.Context, command *cli.Command) error {
 	if (attachmentId == "") == (photoId == "") || command.Args().Len() > 1 {
 		return usage("usage: teanode photo save <photo id> (a photo of a shared album or a circle's), or teanode photo save --attachment <attachment id> (a file of a conversation)")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -929,12 +929,12 @@ func runPhotoSave(ctx context.Context, command *cli.Command) error {
 	if attachmentId != "" {
 		saved, err = client.SavePhotoFromAttachment(ctx, connection, attachmentId)
 		if err != nil {
-			return describeNotFound(command, err, "attachment "+attachmentId)
+			return DescribeNotFound(command, err, "attachment "+attachmentId)
 		}
 	} else {
 		saved, err = client.SavePhotoToLibrary(ctx, connection, photoId)
 		if err != nil {
-			return describeNotFound(command, err, "photo "+photoId)
+			return DescribeNotFound(command, err, "photo "+photoId)
 		}
 	}
 	if command.Bool("json") {
@@ -956,13 +956,13 @@ func runPhotoSetDate(ctx context.Context, command *cli.Command) error {
 	if err != nil {
 		return err
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
 	photo, err := client.SetPhotoTakenAt(ctx, connection, photoId, takenAt)
 	if err != nil {
-		return describeNotFound(command, err, "photo "+photoId)
+		return DescribeNotFound(command, err, "photo "+photoId)
 	}
 	if command.Bool("json") {
 		return PrintJSON(photo)
@@ -997,7 +997,7 @@ func runPhotoSearchPlaces(ctx context.Context, command *cli.Command) error {
 		}
 		nearLatitude, nearLongitude = &latitude, &longitude
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -1014,7 +1014,7 @@ func runPhotoSearchPlaces(ctx context.Context, command *cli.Command) error {
 	}
 	rows := make([][]string, 0, len(places))
 	for _, found := range places {
-		row := []string{forTerminal(found.PlaceName), strconv.FormatFloat(found.Latitude, 'f', 4, 64), strconv.FormatFloat(found.Longitude, 'f', 4, 64)}
+		row := []string{ForTerminal(found.PlaceName), strconv.FormatFloat(found.Latitude, 'f', 4, 64), strconv.FormatFloat(found.Longitude, 'f', 4, 64)}
 		if found.DistanceKilometers != nil {
 			row = append(row, strconv.FormatFloat(*found.DistanceKilometers, 'f', 1, 64))
 		}
@@ -1024,7 +1024,7 @@ func runPhotoSearchPlaces(ctx context.Context, command *cli.Command) error {
 	if nearLatitude != nil {
 		headers = append(headers, "kilometers")
 	}
-	return printTable(headers, rows)
+	return PrintTable(headers, rows)
 }
 
 // runPhotoSetLocation says where photos were taken. A place given as words is
@@ -1047,7 +1047,7 @@ func runPhotoSetLocation(ctx context.Context, command *cli.Command) error {
 		}
 		latitude, longitude = &parsedLatitude, &parsedLongitude
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -1076,7 +1076,7 @@ func runPhotoSetLocation(ctx context.Context, command *cli.Command) error {
 	if placedText == "" {
 		placedText = client.PositionText(found.Latitude, found.Longitude) + " (no city is near)"
 	}
-	_, _ = fmt.Fprintf(command.Writer, "set the location of %d of %d photos to %s\n", changedCount, len(photoIds), forTerminal(placedText))
+	_, _ = fmt.Fprintf(command.Writer, "set the location of %d of %d photos to %s\n", changedCount, len(photoIds), ForTerminal(placedText))
 	return nil
 }
 
@@ -1084,7 +1084,7 @@ func runPhotoRemoveLocation(ctx context.Context, command *cli.Command) error {
 	if command.Args().Len() == 0 {
 		return usage("usage: teanode photo remove-location <id>...")
 	}
-	if err := confirm(command, "This removes the location from these photos for good; TeaNode keeps no copy of it. Copies already shared or downloaded keep the location."); err != nil {
+	if err := Confirm(command, "This removes the location from these photos for good; TeaNode keeps no copy of it. Copies already shared or downloaded keep the location."); err != nil {
 		return err
 	}
 	return runPhotoMove(ctx, command, client.RemovePhotoLocation, "changedCount", "removed the location from")
@@ -1095,7 +1095,7 @@ func runPhotoFavorite(ctx context.Context, command *cli.Command) error {
 	if photoId == "" {
 		return usage("usage: teanode photo favorite <id> [--off]")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -1124,7 +1124,7 @@ func runPhotoMove(ctx context.Context, command *cli.Command, move func(context.C
 	if len(photoIds) > client.MaximumPhotoIDs {
 		return usage(fmt.Sprintf("name at most %d photos at once", client.MaximumPhotoIDs))
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -1161,17 +1161,17 @@ func runPhotoDelete(ctx context.Context, command *cli.Command) error {
 	if command.Args().Len() == 0 {
 		return usage("usage: teanode photo delete <id>...")
 	}
-	if err := confirm(command, "This deletes the photos forever; only photos already in the Trash are deleted."); err != nil {
+	if err := Confirm(command, "This deletes the photos forever; only photos already in the Trash are deleted."); err != nil {
 		return err
 	}
 	return runPhotoMove(ctx, command, client.DeletePhotos, "deletedCount", "deleted forever")
 }
 
 func runPhotoEmptyTrash(ctx context.Context, command *cli.Command) error {
-	if err := confirm(command, "This deletes everything in the Trash forever."); err != nil {
+	if err := Confirm(command, "This deletes everything in the Trash forever."); err != nil {
 		return err
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -1187,7 +1187,7 @@ func runPhotoEmptyTrash(ctx context.Context, command *cli.Command) error {
 }
 
 func runPhotoLibrary(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -1198,7 +1198,7 @@ func runPhotoLibrary(ctx context.Context, command *cli.Command) error {
 	if command.Bool("json") {
 		return PrintJSON(library)
 	}
-	return printFields([][2]string{
+	return PrintFields([][2]string{
 		{"photos", client.PhotoCountText(library)},
 		{"favorites", fmt.Sprint(library.FavoriteCount)}, {"in the Trash", fmt.Sprint(library.TrashedCount)},
 		{"space used", library.SpaceUsedText()},

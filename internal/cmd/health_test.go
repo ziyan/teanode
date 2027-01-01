@@ -10,6 +10,8 @@ import (
 	"time"
 
 	"github.com/urfave/cli/v3"
+
+	"github.com/ziyan/teanode/internal/cmd/cmdtest"
 )
 
 // healthServer answers the documents the health commands send with a small
@@ -82,7 +84,7 @@ func runHealthCommand(test *testing.T, server *httptest.Server, arguments ...str
 		Commands: []*cli.Command{NewHealthCommand()},
 	}
 	var err error
-	output := captureStandardOutput(test, func() {
+	output := cmdtest.CaptureStandardOutput(test, func() {
 		err = command.Run(test.Context(), append([]string{"fixture", "health"}, arguments...))
 	})
 	return output, err

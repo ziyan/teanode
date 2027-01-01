@@ -43,7 +43,7 @@ func runAgentSendFile(ctx context.Context, command *cli.Command) error {
 	default:
 		return fmt.Errorf("%q is not main_chat or feed", command.String("to"))
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}

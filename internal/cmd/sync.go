@@ -12,7 +12,7 @@ func NewSyncCommand() *cli.Command {
 	scopeFlags := []cli.Flag{JSONFlag(), &cli.StringFlag{Name: "name", Required: true, Usage: "the device name"}, &cli.BoolFlag{Name: "calendar"}, &cli.BoolFlag{Name: "reminders"}, &cli.BoolFlag{Name: "contacts"}, &cli.BoolFlag{Name: "photos"}, &cli.BoolFlag{Name: "profile", Usage: "create an HTTPS setup profile instead of displaying a password"}}
 	return &cli.Command{Name: "sync", Usage: "set up selected device services or revoke collection sync", Commands: append(syncProfileCommands(), []*cli.Command{
 		{Name: "list", Flags: []cli.Flag{JSONFlag()}, Action: func(ctx context.Context, command *cli.Command) error {
-			connection, err := openClient(command)
+			connection, err := OpenClient(command)
 			if err != nil {
 				return err
 			}
@@ -23,7 +23,7 @@ func NewSyncCommand() *cli.Command {
 			return PrintJSON(response["ListSyncCredentials"])
 		}},
 		{Name: "create", Flags: scopeFlags, Action: func(ctx context.Context, command *cli.Command) error {
-			connection, err := openClient(command)
+			connection, err := OpenClient(command)
 			if err != nil {
 				return err
 			}
@@ -45,7 +45,7 @@ func NewSyncCommand() *cli.Command {
 			if credentialId == "" {
 				return fmt.Errorf("give the device credential identifier")
 			}
-			connection, err := openClient(command)
+			connection, err := OpenClient(command)
 			if err != nil {
 				return err
 			}

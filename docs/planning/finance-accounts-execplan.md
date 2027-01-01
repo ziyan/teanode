@@ -611,8 +611,8 @@ one GraphQL endpoint whose schema is built by reflection from Go interfaces
 composed in `internal/api/v1api/apigraph/schema.go`. Every operation is
 reachable at once through `teanode api call <Operation>`. A feature also
 gets a command group of its own for people, written like
-`internal/cmd/note.go` (urfave/cli v3 subcommands, a `--json` flag on each,
-listed in `cmd/teanode/main.go` and `internal/cmd/cmd_test.go`).
+`internal/cmd/note/note.go` (urfave/cli v3 subcommands, a `--json` flag on each,
+listed in `cmd/teanode/main.go`).
 Person-scoped resolvers begin with `requireAgentPerson`.
 
 **Outbound requests to addresses a person supplied.** A SimpleFIN setup

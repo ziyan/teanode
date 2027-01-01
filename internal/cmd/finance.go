@@ -395,7 +395,7 @@ func operationOf(command *cli.Command) string {
 
 // financeCall runs one finance operation as the signed-in person.
 func financeCall(ctx context.Context, command *cli.Command, operation string, variables map[string]any, result any) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -663,13 +663,13 @@ func runFinanceProviders(ctx context.Context, command *cli.Command) error {
 		}
 		rows = append(rows, []string{provider.ProviderKind, how})
 	}
-	return printTable([]string{"provider", "how to link"}, rows)
+	return PrintTable([]string{"provider", "how to link"}, rows)
 }
 
 // financeLinkAddress is the dashboard's linking page on the server this
 // command talks to.
 func financeLinkAddress(command *cli.Command, sourceId string) (string, error) {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return "", err
 	}
@@ -886,7 +886,7 @@ func runFinanceImportStatement(ctx context.Context, command *cli.Command) error 
 		fileName = "statement.ofx"
 		content, err = io.ReadAll(io.LimitReader(os.Stdin, ofx.MaximumFileBytes+1))
 	} else {
-		content, err = readLimitedFile(path, ofx.MaximumFileBytes+1)
+		content, err = ReadLimitedFile(path, ofx.MaximumFileBytes+1)
 	}
 	if err != nil {
 		return err
@@ -897,7 +897,7 @@ func runFinanceImportStatement(ctx context.Context, command *cli.Command) error 
 	if !ofx.IsOFX(content) {
 		return usage(fmt.Sprintf("%s is not an OFX file; export the transactions as OFX, QFX or QBO", fileName))
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -912,16 +912,6 @@ func runFinanceImportStatement(ctx context.Context, command *cli.Command) error 
 		return err
 	}
 	return printDone(command, imported, statementImportLine(imported))
-}
-
-// readLimitedFile reads at most limit bytes of a file.
-func readLimitedFile(path string, limit int64) ([]byte, error) {
-	file, err := os.Open(path)
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = file.Close() }()
-	return io.ReadAll(io.LimitReader(file, limit))
 }
 
 // statementImportLine says what an import did.
@@ -975,7 +965,7 @@ func printStatementImport(command *cli.Command, statementImport *client.Statemen
 }
 
 func runFinanceRegenerateStatementImportAddress(ctx context.Context, command *cli.Command) error {
-	if err := confirm(command, "Give the statement import address a new token? Mail to the old address will be refused."); err != nil {
+	if err := Confirm(command, "Give the statement import address a new token? Mail to the old address will be refused."); err != nil {
 		return err
 	}
 	var statementImport *client.StatementImport
@@ -1067,7 +1057,7 @@ func runFinanceImportTransactions(ctx context.Context, command *cli.Command) err
 	if path == "-" {
 		content, err = io.ReadAll(io.LimitReader(os.Stdin, ofx.MaximumFileBytes+1))
 	} else {
-		content, err = readLimitedFile(path, ofx.MaximumFileBytes+1)
+		content, err = ReadLimitedFile(path, ofx.MaximumFileBytes+1)
 	}
 	if err != nil {
 		return err
@@ -1173,7 +1163,7 @@ func runFinanceDeleteStatementAccount(ctx context.Context, command *cli.Command)
 	if err != nil {
 		return err
 	}
-	if err := confirm(command, "Delete finance account "+financeAccountId+", its transactions and its net worth history?"); err != nil {
+	if err := Confirm(command, "Delete finance account "+financeAccountId+", its transactions and its net worth history?"); err != nil {
 		return err
 	}
 	var deleted *client.StatementAccountDeleted
@@ -1217,7 +1207,7 @@ func printFinanceSources(command *cli.Command, sources []*client.FinanceSource) 
 		}
 		rows = append(rows, []string{source.ID, institution, source.ProviderKind, dayOf(source.LastRunAt), state, strconv.Itoa(len(source.FinanceAccounts))})
 	}
-	return printTable([]string{"id", "institution", "provider", "last sync", "state", "accounts"}, rows)
+	return PrintTable([]string{"id", "institution", "provider", "last sync", "state", "accounts"}, rows)
 }
 
 // financeSourceArgument is the finance source the first argument names,
@@ -1251,7 +1241,7 @@ func runFinanceSync(ctx context.Context, command *cli.Command) error {
 	if !source.IsEnabled {
 		return usage(fmt.Sprintf("finance source %s is switched off; teanode finance enable-source %s switches it on and syncs it", sourceId, sourceId))
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -1275,7 +1265,7 @@ func switchFinanceSource(ctx context.Context, command *cli.Command, isEnabled bo
 		return err
 	}
 	sourceId := source.ID
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -1299,10 +1289,10 @@ func runFinanceDeleteSource(ctx context.Context, command *cli.Command) error {
 	if name == "" {
 		name = source.Name
 	}
-	if err := confirm(command, "Delete finance source "+sourceId+" ("+forTerminal(name)+")? Its accounts and transactions are deleted, it is ended at its provider, and some Plaid plans count a deleted link against their limit."); err != nil {
+	if err := Confirm(command, "Delete finance source "+sourceId+" ("+ForTerminal(name)+")? Its accounts and transactions are deleted, it is ended at its provider, and some Plaid plans count a deleted link against their limit."); err != nil {
 		return err
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -1342,7 +1332,7 @@ func runFinanceAccounts(ctx context.Context, command *cli.Command) error {
 			money(account.ConvertedCurrentBalance, account.ReportingCurrencyCode), dayOf(account.BalanceAt),
 		})
 	}
-	return printTable([]string{"id", "institution", "account", "kind", "balance", "converted", "as of"}, rows)
+	return PrintTable([]string{"id", "institution", "account", "kind", "balance", "converted", "as of"}, rows)
 }
 
 func runFinanceCreditUsage(ctx context.Context, command *cli.Command) error {
@@ -1375,7 +1365,7 @@ func runFinanceCreditUsage(ctx context.Context, command *cli.Command) error {
 			money(card.CreditLimitAmount, card.CurrencyCode), card.CreditLimitSource, usageShareWords(card.UsageShare),
 		})
 	}
-	if err := printTable([]string{"id", "institution", "card", "owed", "limit", "limit from", "used"}, rows); err != nil {
+	if err := PrintTable([]string{"id", "institution", "card", "owed", "limit", "limit from", "used"}, rows); err != nil {
 		return err
 	}
 	if usage.LeftOutCardCount > 0 {
@@ -1439,7 +1429,7 @@ func runFinanceTransactions(ctx context.Context, command *cli.Command) error {
 		return err
 	}
 	rows, duplicateCount := financeTransactionRows(page.FinanceTransactions, names)
-	if err := printTable([]string{"posted", "amount", "merchant", "spending category", "id"}, rows); err != nil {
+	if err := PrintTable([]string{"posted", "amount", "merchant", "spending category", "id"}, rows); err != nil {
 		return err
 	}
 	if duplicateCount > 0 {
@@ -1552,7 +1542,7 @@ func runFinanceTrades(ctx context.Context, command *cli.Command) error {
 			money(trade.FeeAmount, trade.CurrencyCode), truncate(trade.Description, 48), trade.ID,
 		})
 	}
-	if err := printTable([]string{"traded", "kind", "security", "quantity", "unit price", "amount", "fee", "description", "id"}, rows); err != nil {
+	if err := PrintTable([]string{"traded", "kind", "security", "quantity", "unit price", "amount", "fee", "description", "id"}, rows); err != nil {
 		return err
 	}
 	if note := pageNote(len(page.FinanceTrades), int(command.Int("offset")), page.TotalCount, page.NextCursor, command.String("after") != ""); note != "" {
@@ -1604,7 +1594,7 @@ func runFinanceSpendingSummary(ctx context.Context, command *cli.Command) error 
 			rows = append(rows, []string{label(row.GroupKey, row.GroupLabel), money(row.MoneyOut, row.CurrencyCode), money(row.MoneyIn, row.CurrencyCode)})
 		}
 	}
-	if err := printTable([]string{groupByHeader(summary.GroupBy), "money out", "money in"}, rows); err != nil {
+	if err := PrintTable([]string{groupByHeader(summary.GroupBy), "money out", "money in"}, rows); err != nil {
 		return err
 	}
 	if len(summary.CurrencyTotals) > 1 {
@@ -1735,7 +1725,7 @@ func runFinanceNetWorth(ctx context.Context, command *cli.Command) error {
 		_, _ = fmt.Fprintln(command.Writer, "nothing valued in that range yet; teanode finance create-asset adds something")
 		return nil
 	}
-	if err := printTable([]string{"day", "net worth"}, rows); err != nil {
+	if err := PrintTable([]string{"day", "net worth"}, rows); err != nil {
 		return err
 	}
 	if len(netWorth.UnconvertedCurrencyCodes) > 0 {
@@ -1799,7 +1789,7 @@ func runFinanceAssets(ctx context.Context, command *cli.Command) error {
 	if !isAnyHolding {
 		headers, rows = withoutColumns(headers, rows, 3, 5, 6, 7)
 	}
-	return printTable(headers, rows)
+	return PrintTable(headers, rows)
 }
 
 // withoutColumns drops columns by index from a table's headers and rows:
@@ -1858,12 +1848,12 @@ func runFinanceAssetHistory(ctx context.Context, command *cli.Command) error {
 			what += " " + security.TickerSymbol
 		}
 	}
-	_, _ = fmt.Fprintf(command.Writer, "%s (%s)\n", history.Asset.AssetName, forTerminal(what))
+	_, _ = fmt.Fprintf(command.Writer, "%s (%s)\n", history.Asset.AssetName, ForTerminal(what))
 	headers := []string{"valued on", "value", "quantity", "unit price", "cost basis", "valuation source", "note", "id"}
 	if history.Asset.FinanceSecurity == nil {
 		headers, rows = withoutColumns(headers, rows, 2, 3, 4)
 	}
-	return printTable(headers, rows)
+	return PrintTable(headers, rows)
 }
 
 func runFinanceCreateAsset(ctx context.Context, command *cli.Command) error {
@@ -1932,7 +1922,7 @@ func runFinanceDeleteAsset(ctx context.Context, command *cli.Command) error {
 	if err != nil {
 		return err
 	}
-	if err := confirm(command, "Delete asset "+assetId+" and its whole history?"); err != nil {
+	if err := Confirm(command, "Delete asset "+assetId+" and its whole history?"); err != nil {
 		return err
 	}
 	if err := financeCall(ctx, command, operationOf(command), map[string]any{"assetId": assetId}, nil); err != nil {
@@ -1967,7 +1957,7 @@ func runFinanceDeleteValuation(ctx context.Context, command *cli.Command) error 
 	if err != nil {
 		return err
 	}
-	if err := confirm(command, "Delete valuation "+valuationId+"?"); err != nil {
+	if err := Confirm(command, "Delete valuation "+valuationId+"?"); err != nil {
 		return err
 	}
 	if err := financeCall(ctx, command, operationOf(command), map[string]any{"valuationId": valuationId}, nil); err != nil {
@@ -2005,7 +1995,7 @@ func runFinanceSpendingCategories(ctx context.Context, command *cli.Command) err
 			yesOrNo[spendingCategory.IsOther],
 		})
 	}
-	return printTable([]string{"id", "spending category", "parent", "income", "hidden", "transfer", "other"}, rows)
+	return PrintTable([]string{"id", "spending category", "parent", "income", "hidden", "transfer", "other"}, rows)
 }
 
 func runFinanceCreateSpendingCategory(ctx context.Context, command *cli.Command) error {
@@ -2070,7 +2060,7 @@ func runFinanceDeleteSpendingCategory(ctx context.Context, command *cli.Command)
 	if err != nil {
 		return err
 	}
-	if err := confirm(command, "Delete spending category "+found.SpendingCategoryName+"? Its budgets and the spending rules that assign it go too, and its transactions become uncategorized."); err != nil {
+	if err := Confirm(command, "Delete spending category "+found.SpendingCategoryName+"? Its budgets and the spending rules that assign it go too, and its transactions become uncategorized."); err != nil {
 		return err
 	}
 	if err := financeCall(ctx, command, operationOf(command), map[string]any{"spendingCategoryId": found.ID}, nil); err != nil {
@@ -2100,7 +2090,7 @@ func runFinanceSpendingRules(ctx context.Context, command *cli.Command) error {
 		}
 		rows = append(rows, []string{spendingRule.ID, strconv.Itoa(spendingRule.RulePriority), spendingRule.MatchText, assigns, spendingRule.FinanceAccountID, bounds})
 	}
-	return printTable([]string{"id", "priority", "matches", "assigns", "finance account", "amounts"}, rows)
+	return PrintTable([]string{"id", "priority", "matches", "assigns", "finance account", "amounts"}, rows)
 }
 
 // spendingRuleVariables reads the flags a spending rule shares between
@@ -2167,7 +2157,7 @@ func runFinanceDeleteSpendingRule(ctx context.Context, command *cli.Command) err
 	if err != nil {
 		return err
 	}
-	if err := confirm(command, "Delete spending rule "+spendingRuleId+"?"); err != nil {
+	if err := Confirm(command, "Delete spending rule "+spendingRuleId+"?"); err != nil {
 		return err
 	}
 	if err := financeCall(ctx, command, operationOf(command), map[string]any{"spendingRuleId": spendingRuleId}, nil); err != nil {
@@ -2225,7 +2215,7 @@ func runFinanceProposeSpendingRules(ctx context.Context, command *cli.Command) e
 				aheadOfSpendingRule(proposal, names),
 			})
 		}
-		if err := printTable([]string{"matches", "transactions", "also changes", "goes ahead of"}, rows); err != nil {
+		if err := PrintTable([]string{"matches", "transactions", "also changes", "goes ahead of"}, rows); err != nil {
 			return err
 		}
 	}
@@ -2352,7 +2342,7 @@ func runFinanceBudgets(ctx context.Context, command *cli.Command) error {
 		}
 		rows = append(rows, []string{name, budgetKind, money(budget.MonthlyAmount, budget.CurrencyCode), strings.TrimSuffix(budget.EffectiveFrom, "-01"), budget.ID})
 	}
-	return printTable([]string{"spending category", "kind", "monthly", "from", "id"}, rows)
+	return PrintTable([]string{"spending category", "kind", "monthly", "from", "id"}, rows)
 }
 
 func runFinanceSetBudget(ctx context.Context, command *cli.Command) error {
@@ -2426,7 +2416,7 @@ func runFinanceBudgetStatus(ctx context.Context, command *cli.Command) error {
 				money(row.SpendingBySameDayLastMonthAmount, row.CurrencyCode), money(row.ProjectedAmount, row.CurrencyCode), row.BudgetPace,
 			})
 		}
-		if err := printTable([]string{"spending category", "budget", "spent", "same day last month", "projected", "pace"}, rows); err != nil {
+		if err := PrintTable([]string{"spending category", "budget", "spent", "same day last month", "projected", "pace"}, rows); err != nil {
 			return err
 		}
 		// What each projection counts before it lands: merchants that
@@ -2455,7 +2445,7 @@ func runFinanceBudgetStatus(ctx context.Context, command *cli.Command) error {
 				money(row.ProjectedAmount, row.CurrencyCode), row.IncomePace,
 			})
 		}
-		return printTable([]string{"income category", "expected", "received", "expected by today", "same day last month", "projected", "pace"}, rows)
+		return PrintTable([]string{"income category", "expected", "received", "expected by today", "same day last month", "projected", "pace"}, rows)
 	}
 	return nil
 }
@@ -2472,7 +2462,7 @@ func printYearBudgetStatus(command *cli.Command, status *client.BudgetStatus) er
 				money(row.SpendingAmount, row.CurrencyCode), money(row.ProjectedAmount, row.CurrencyCode), row.BudgetPace, budgetedMonthsCell(row.BudgetedMonthCount, row.FirstBudgetedMonth, row.LastBudgetedMonth),
 			})
 		}
-		if err := printTable([]string{"spending category", "budget", "budget to date", "spent", "projected", "pace", "months budgeted"}, rows); err != nil {
+		if err := PrintTable([]string{"spending category", "budget", "budget to date", "spent", "projected", "pace", "months budgeted"}, rows); err != nil {
 			return err
 		}
 	}
@@ -2487,7 +2477,7 @@ func printYearBudgetStatus(command *cli.Command, status *client.BudgetStatus) er
 				money(row.IncomeAmount, row.CurrencyCode), money(row.ProjectedAmount, row.CurrencyCode), row.IncomePace, budgetedMonthsCell(row.BudgetedMonthCount, row.FirstBudgetedMonth, row.LastBudgetedMonth),
 			})
 		}
-		if err := printTable([]string{"income category", "expected", "expected by today", "received", "projected", "pace", "months budgeted"}, rows); err != nil {
+		if err := PrintTable([]string{"income category", "expected", "expected by today", "received", "projected", "pace", "months budgeted"}, rows); err != nil {
 			return err
 		}
 	}
@@ -2552,7 +2542,7 @@ func runFinanceSavingSummary(ctx context.Context, command *cli.Command) error {
 		// nothing expected to set them against.
 		_, _ = fmt.Fprintln(command.Writer, heading)
 		_, _ = fmt.Fprintf(command.Writer, "no budgets in any month of %s, so nothing is expected; teanode finance set-budget sets one on an income or a spending category\n", summary.Year)
-		if err := printTable([]string{"", "so far"}, [][]string{
+		if err := PrintTable([]string{"", "so far"}, [][]string{
 			{"income", money(summary.IncomeAmount, currencyCode)}, {"spending", money(summary.SpendingAmount, currencyCode)}, {"left", money(summary.SavingAmount, currencyCode)},
 		}); err != nil {
 			return err
@@ -2571,7 +2561,7 @@ func runFinanceSavingSummary(ctx context.Context, command *cli.Command) error {
 		{"spending", money(summary.ExpectedSpendingAmount, currencyCode), money(summary.SpendingAmount, currencyCode), money(summary.ProjectedSpendingAmount, currencyCode)},
 		{"saving", money(summary.ExpectedSavingAmount, currencyCode), money(summary.SavingAmount, currencyCode), money(summary.ProjectedSavingAmount, currencyCode)},
 	}
-	if err := printTable([]string{"", "budgeted", "so far", "projected"}, rows); err != nil {
+	if err := PrintTable([]string{"", "budgeted", "so far", "projected"}, rows); err != nil {
 		return err
 	}
 	_, _ = fmt.Fprintf(command.Writer, "projected saving against budgeted: %s\n", money(summary.SavingDifferenceAmount, currencyCode))
@@ -2605,7 +2595,7 @@ func runFinanceSpendingByDay(ctx context.Context, command *cli.Command) error {
 		dayOfMonth := day.SpentOn[len("2006-01-"):]
 		rows = append(rows, []string{day.SpentOn, money(day.SpendingAmount, byDay.ReportingCurrencyCode), money(day.CumulativeSpendingAmount, byDay.ReportingCurrencyCode), money(compared[dayOfMonth], byDay.ReportingCurrencyCode)})
 	}
-	return printTable([]string{"day", "spent", "month so far", byDay.CompareMonth + " so far"}, rows)
+	return PrintTable([]string{"day", "spent", "month so far", byDay.CompareMonth + " so far"}, rows)
 }
 
 func runFinanceCashFlow(ctx context.Context, command *cli.Command) error {
@@ -2630,7 +2620,7 @@ func runFinanceCashFlow(ctx context.Context, command *cli.Command) error {
 			rows = append(rows, []string{month.CashFlowMonth, money(month.IncomeAmount, month.CurrencyCode), money(month.SpendingAmount, month.CurrencyCode), money(month.NetAmount, month.CurrencyCode)})
 		}
 	}
-	if err := printTable([]string{"month", "income", "spending", "left"}, rows); err != nil {
+	if err := PrintTable([]string{"month", "income", "spending", "left"}, rows); err != nil {
 		return err
 	}
 	if len(cashFlow.UnconvertedCurrencyCodes) > 0 {
@@ -2669,7 +2659,7 @@ func runFinanceSavingsTargets(ctx context.Context, command *cli.Command) error {
 			money(progress.SavedAmount, target.CurrencyCode), money(progress.RequiredMonthlyAmount, target.CurrencyCode), state,
 		})
 	}
-	return printTable([]string{"id", "savings target", "measure", "target", "by", "saved", "needed a month", "state"}, rows)
+	return PrintTable([]string{"id", "savings target", "measure", "target", "by", "saved", "needed a month", "state"}, rows)
 }
 
 // savingsTargetVariables reads the flags a savings target shares between

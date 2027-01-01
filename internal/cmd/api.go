@@ -195,7 +195,7 @@ func runApiCall(ctx context.Context, command *cli.Command) error {
 		return usage("which operation? usage: teanode api call <operation> [name=value ...]")
 	}
 
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -244,7 +244,7 @@ func runApiGraphQl(ctx context.Context, command *cli.Command) error {
 		}
 	}
 
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -376,7 +376,7 @@ func replaceSelection(schema *client.Schema, operation *client.Operation, argume
 }
 
 func introspect(ctx context.Context, command *cli.Command) (*client.Schema, error) {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return nil, err
 	}

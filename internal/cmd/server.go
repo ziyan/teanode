@@ -70,7 +70,7 @@ func NewServerCommand() *cli.Command {
 }
 
 func runServerStatus(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -90,7 +90,7 @@ func runServerStatus(ctx context.Context, command *cli.Command) error {
 	if status.Restarting {
 		restarting = " (restart under way)"
 	}
-	return printFields([][2]string{
+	return PrintFields([][2]string{
 		{"instance", status.Instance},
 		{"version", status.Version},
 		{"commit", status.Commit},
@@ -102,7 +102,7 @@ func runServerStatus(ctx context.Context, command *cli.Command) error {
 }
 
 func runServerStorage(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -181,7 +181,7 @@ func printStorageUsage(command *cli.Command, usage *client.StorageUsage) error {
 			fields = append(fields, [2]string{"", "the files are in an object store and are not counted in the growth"})
 		}
 	}
-	if err := printFields(fields); err != nil {
+	if err := PrintFields(fields); err != nil {
 		return err
 	}
 
@@ -198,7 +198,7 @@ func printStorageUsage(command *cli.Command, usage *client.StorageUsage) error {
 		}
 		diskRows = append(diskRows, []string{storageWordsFor(disk.DiskLabel), describeStorageBytes(*disk.DiskTotalBytes), describeStorageBytes(*disk.DiskUsedBytes), describeStorageBytes(*disk.DiskFreeBytes), fullOn})
 	}
-	if err := printTable([]string{"DISK", "TOTAL", "USED", "FREE", "FULL ON"}, diskRows); err != nil {
+	if err := PrintTable([]string{"DISK", "TOTAL", "USED", "FREE", "FULL ON"}, diskRows); err != nil {
 		return err
 	}
 
@@ -216,7 +216,7 @@ func printStorageUsage(command *cli.Command, usage *client.StorageUsage) error {
 		}
 		rows = append(rows, []string{label, describeStorageBytes(row.RowSizeBytes)})
 	}
-	if err := printTable([]string{strings.ToUpper(usage.BreakdownBy), "SIZE"}, rows); err != nil {
+	if err := PrintTable([]string{strings.ToUpper(usage.BreakdownBy), "SIZE"}, rows); err != nil {
 		return err
 	}
 
@@ -226,13 +226,13 @@ func printStorageUsage(command *cli.Command, usage *client.StorageUsage) error {
 		for _, day := range usage.HistoryDays {
 			days = append(days, []string{day.SampledOn, describeStorageBytes(day.DatabaseSizeBytes), describeStorageBytes(day.FileSizeBytes), describeStorageBytes(day.TotalSizeBytes)})
 		}
-		return printTable([]string{"DAY", "DATABASE", "FILES", "TOTAL"}, days)
+		return PrintTable([]string{"DAY", "DATABASE", "FILES", "TOTAL"}, days)
 	}
 	return nil
 }
 
 func runServerRestart(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -240,7 +240,7 @@ func runServerRestart(ctx context.Context, command *cli.Command) error {
 	if err != nil {
 		return describeError(command, err)
 	}
-	if err := confirm(command, fmt.Sprintf("This restarts instance %s; mail is refused for the few seconds it takes.", status.Instance)); err != nil {
+	if err := Confirm(command, fmt.Sprintf("This restarts instance %s; mail is refused for the few seconds it takes.", status.Instance)); err != nil {
 		return err
 	}
 	result, err := client.RestartServer(ctx, connection)
@@ -259,7 +259,7 @@ func runServerRestart(ctx context.Context, command *cli.Command) error {
 }
 
 func runServerAddresses(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -284,11 +284,11 @@ func runServerAddresses(ctx context.Context, command *cli.Command) error {
 		fmt.Println("the server has not worked out its external addresses yet")
 		return nil
 	}
-	return printFields(fields)
+	return PrintFields(fields)
 }
 
 func runServerIdentity(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -307,7 +307,7 @@ func runServerIdentity(ctx context.Context, command *cli.Command) error {
 	if identity.HelloMatches {
 		helloMatches = "yes"
 	}
-	return printFields([][2]string{
+	return PrintFields([][2]string{
 		{"leaves from", identity.Address},
 		{"via", identity.Via},
 		{"reverse name", identity.ReverseName},

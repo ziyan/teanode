@@ -140,7 +140,7 @@ func NewUserCommand() *cli.Command {
 }
 
 func runUserList(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -161,7 +161,7 @@ func runUserList(ctx context.Context, command *cli.Command) error {
 	for _, user := range users {
 		rows = append(rows, []string{user.Username, user.Name, user.Email})
 	}
-	return printTable([]string{"USERNAME", "NAME", "EMAIL"}, rows)
+	return PrintTable([]string{"USERNAME", "NAME", "EMAIL"}, rows)
 }
 
 func runUserCreate(ctx context.Context, command *cli.Command) error {
@@ -174,7 +174,7 @@ func runUserCreate(ctx context.Context, command *cli.Command) error {
 		return err
 	}
 
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -211,12 +211,12 @@ func runUserPassword(ctx context.Context, command *cli.Command) error {
 		return err
 	}
 
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
 	if _, err := client.SetUserPassword(ctx, connection, username, password); err != nil {
-		return describeNotFound(command, err, "account called "+username)
+		return DescribeNotFound(command, err, "account called "+username)
 	}
 	fmt.Printf("changed the password for %s\n", username)
 	return nil
@@ -228,15 +228,15 @@ func runUserDelete(ctx context.Context, command *cli.Command) error {
 		return usage("which username? usage: teanode user delete <username>")
 	}
 
-	if err := confirm(command, fmt.Sprintf("This removes the account %s and revokes every API token issued to it.", username)); err != nil {
+	if err := Confirm(command, fmt.Sprintf("This removes the account %s and revokes every API token issued to it.", username)); err != nil {
 		return err
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
 	if err := client.DeleteUser(ctx, connection, username); err != nil {
-		return describeNotFound(command, err, "account called "+username)
+		return DescribeNotFound(command, err, "account called "+username)
 	}
 	fmt.Printf("removed %s\n", username)
 
@@ -249,7 +249,7 @@ func runUserDelete(ctx context.Context, command *cli.Command) error {
 }
 
 func runUserReset(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -261,7 +261,7 @@ func runUserReset(ctx context.Context, command *cli.Command) error {
 		fmt.Println("there are no accounts; the server is already unclaimed")
 		return nil
 	}
-	if err := confirm(command, fmt.Sprintf("This removes %d account(s) and leaves the server open for anyone who can\n"+
+	if err := Confirm(command, fmt.Sprintf("This removes %d account(s) and leaves the server open for anyone who can\n"+
 		"reach the dashboard to claim.", len(users))); err != nil {
 		return err
 	}
@@ -312,13 +312,13 @@ func runUserUpdate(ctx context.Context, command *cli.Command) error {
 		return fmt.Errorf("nothing to change; pass --name, --email, --pronoun, --units or --rename")
 	}
 
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
 	user, err := client.UpdateUser(ctx, connection, username, parameters)
 	if err != nil {
-		return describeNotFound(command, err, "account called "+username)
+		return DescribeNotFound(command, err, "account called "+username)
 	}
 	if command.Bool("json") {
 		return PrintJSON(user)
@@ -367,7 +367,7 @@ func runUserAvatarSet(ctx context.Context, command *cli.Command) error {
 	if err != nil {
 		return fmt.Errorf("cannot read %s: %w", path, err)
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -383,7 +383,7 @@ func runUserAvatarSet(ctx context.Context, command *cli.Command) error {
 }
 
 func runUserAvatarRemove(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}

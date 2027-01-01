@@ -175,7 +175,7 @@ func (self *passwordsSession) rememberAutomaticRekey(itemId string) {
 	}
 	moment := time.Now().Truncate(time.Second)
 	if err := known.updateItem(itemId, func(remembered *passwordsKnownItem) { remembered.LastAutomaticRekeyAt = &moment }); err != nil {
-		fmt.Fprintf(os.Stderr, "note: could not write down what is known of %s: %s\n", forTerminal(itemId), forTerminal(errorprefix.ForPerson(err)))
+		fmt.Fprintf(os.Stderr, "note: could not write down what is known of %s: %s\n", ForTerminal(itemId), ForTerminal(errorprefix.ForPerson(err)))
 	}
 }
 
@@ -219,7 +219,7 @@ func (self *passwordsSession) rekeyItemWithAccess(item *passwordsItem, isAgentWa
 	// the new key, and the person is told how to fix the file.
 	_, knownErr := self.knownKeys()
 	if knownErr != nil {
-		fmt.Fprintf(os.Stderr, "note: the file of known keys cannot be used, so nobody is given the new key until it is fixed: %s\n", forTerminal(errorprefix.ForPerson(knownErr)))
+		fmt.Fprintf(os.Stderr, "note: the file of known keys cannot be used, so nobody is given the new key until it is fixed: %s\n", ForTerminal(errorprefix.ForPerson(knownErr)))
 	}
 	circleIds := circleIdsOfRecipients(item.View.Shares)
 	var reached, waiting, notSealedFor []*client.PasswordRecipientView
@@ -233,7 +233,7 @@ func (self *passwordsSession) rekeyItemWithAccess(item *passwordsItem, isAgentWa
 		switch {
 		case !item.isReachedBySealedAccess(recipient, circleIds):
 			fmt.Fprintf(os.Stderr, "note: the server lists %s as having this item, but you did not share it with them, so they are not given the new key\n",
-				forTerminal(textFromServer(recipient.Username)))
+				ForTerminal(textFromServer(recipient.Username)))
 			continue
 		case recipient.PublicKey == "":
 			waiting = append(waiting, recipient)
@@ -263,7 +263,7 @@ func (self *passwordsSession) rekeyItemWithAccess(item *passwordsItem, isAgentWa
 			continue
 		}
 		if err := self.recordRecipientKey(recipient, ""); err != nil {
-			fmt.Fprintf(os.Stderr, "note: %s waits for the item's new key: %s\n", forTerminal(textFromServer(recipient.Username)), forTerminal(errorprefix.ForPerson(err)))
+			fmt.Fprintf(os.Stderr, "note: %s waits for the item's new key: %s\n", ForTerminal(textFromServer(recipient.Username)), ForTerminal(errorprefix.ForPerson(err)))
 			waiting = append(waiting, recipient)
 			continue
 		}
@@ -337,7 +337,7 @@ func (self *passwordsSession) rekeyItemWithAccess(item *passwordsItem, isAgentWa
 func printWaitingRecipients(waiting []*client.PasswordRecipientView) {
 	for _, recipient := range waiting {
 		fmt.Printf("%s (%s) cannot open it until they have the new key; run 'teanode passwords share --waiting' to give it to them\n",
-			forTerminal(recipient.Name), forTerminal(recipient.Username))
+			ForTerminal(recipient.Name), ForTerminal(recipient.Username))
 	}
 }
 
@@ -388,7 +388,7 @@ func (self *passwordsItem) rekeyPlan(changeAccess func(*passwords.PasswordAccess
 		if !self.isReachedBySealedAccess(recipient, circleIds) {
 			continue
 		}
-		name := forTerminal(textFromServer(recipient.Username))
+		name := ForTerminal(textFromServer(recipient.Username))
 		if recipient.PublicKey == "" {
 			plan.WaitingUserNames = append(plan.WaitingUserNames, name)
 		} else {
@@ -423,7 +423,7 @@ func (self passwordsRekeyPlan) words() string {
 // refuses, unless --yes was given. With --json the words go to standard error
 // so that standard output stays JSON.
 func confirmRekey(command *cli.Command, itemName string, plan passwordsRekeyPlan) error {
-	words := "Giving " + forTerminal(itemName) + " a new key: " + plan.words() + "."
+	words := "Giving " + ForTerminal(itemName) + " a new key: " + plan.words() + "."
 	output := os.Stdout
 	if command.Bool("json") {
 		output = os.Stderr

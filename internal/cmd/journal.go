@@ -491,7 +491,7 @@ func journalNarrativeText(narrative string, references []*client.JournalRecordVi
 func journalTextBlock(label, text string) {
 	fmt.Println()
 	fmt.Println(label)
-	fmt.Println(forTerminal(strings.TrimRight(text, "\r\n")))
+	fmt.Println(ForTerminal(strings.TrimRight(text, "\r\n")))
 }
 
 // journalWordsBlocks prints a person's words and, when touching up is on,
@@ -530,13 +530,13 @@ func journalNarrativeBlocks(narrative *client.JournalNarrativeView) {
 	if narrative.Headline != "" || narrative.Narrative != "" {
 		fmt.Println()
 		if narrative.Headline != "" {
-			fmt.Println(forTerminal(narrative.Headline))
+			fmt.Println(ForTerminal(narrative.Headline))
 			if narrative.Narrative != "" {
 				fmt.Println()
 			}
 		}
 		if narrative.Narrative != "" {
-			fmt.Println(forTerminal(journalNarrativeText(narrative.Narrative, narrative.References)))
+			fmt.Println(ForTerminal(journalNarrativeText(narrative.Narrative, narrative.References)))
 		}
 		note := "written by TeaNode"
 		if narrative.WrittenAt != nil {
@@ -551,14 +551,14 @@ func journalNarrativeBlocks(narrative *client.JournalNarrativeView) {
 	case narrative.NarrativePending:
 		fmt.Println("\nA story is being written.")
 	case narrative.Failure != "" && narrative.Narrative == "":
-		fmt.Println("\nThe last try at a story was refused: " + forTerminal(narrative.Failure))
+		fmt.Println("\nThe last try at a story was refused: " + ForTerminal(narrative.Failure))
 	case narrative.IsBeyondDepth:
 		fmt.Println("\nThis day is older than the days your agent writes about on its own. 'teanode journal rewrite <day>' asks for its story.")
 	}
 	if len(narrative.Corrections) > 0 {
 		fmt.Println("\nYour corrections")
 		for index, correction := range narrative.Corrections {
-			fmt.Printf("  %d. %s\n", index+1, forTerminal(correction.CorrectionText))
+			fmt.Printf("  %d. %s\n", index+1, ForTerminal(correction.CorrectionText))
 		}
 	}
 }
@@ -582,7 +582,7 @@ func journalLinkLines(title string, links []*client.JournalLinkView) {
 		if link.IsHidden {
 			line += " [hidden]"
 		}
-		fmt.Println(forTerminal(line + " (link " + link.LinkID + ")"))
+		fmt.Println(ForTerminal(line + " (link " + link.LinkID + ")"))
 	}
 }
 
@@ -603,7 +603,7 @@ func runJournalList(ctx context.Context, command *cli.Command) error {
 	if untilDay != "" {
 		untilDay, _, _ = journalDayWord(untilDay)
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -617,7 +617,7 @@ func runJournalList(ctx context.Context, command *cli.Command) error {
 	}
 	if len(listed.Days) == 0 {
 		if listed.TotalCount > 0 {
-			fmt.Printf("no page %d: there are %s in all\n", page, countWords(listed.TotalCount, "day"))
+			fmt.Printf("no page %d: there are %s in all\n", page, CountWords(listed.TotalCount, "day"))
 		} else {
 			fmt.Println("no days in the journal yet; 'teanode journal write --text \"...\"' starts today's")
 		}
@@ -635,11 +635,11 @@ func runJournalList(ctx context.Context, command *cli.Command) error {
 		}
 		rows = append(rows, []string{journalDayLabel(day.Day, day.IsToday), moodName, text})
 	}
-	if err := printTable([]string{"day", "mood", "headline or words"}, rows); err != nil {
+	if err := PrintTable([]string{"day", "mood", "headline or words"}, rows); err != nil {
 		return err
 	}
 	if offset+len(listed.Days) < listed.TotalCount {
-		fmt.Fprintf(os.Stderr, "note: %s in all; add --page %d to the same command for the next page\n", countWords(listed.TotalCount, "day"), page+1)
+		fmt.Fprintf(os.Stderr, "note: %s in all; add --page %d to the same command for the next page\n", CountWords(listed.TotalCount, "day"), page+1)
 	}
 	return nil
 }
@@ -649,13 +649,13 @@ func runJournalDay(ctx context.Context, command *cli.Command) error {
 	if err != nil {
 		return err
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
 	view, err := client.ReadJournalDay(ctx, connection, day)
 	if err != nil {
-		return describeNotFound(command, err, "the day "+day)
+		return DescribeNotFound(command, err, "the day "+day)
 	}
 	if command.Bool("json") {
 		return PrintJSON(view)
@@ -669,7 +669,7 @@ func runJournalDay(ctx context.Context, command *cli.Command) error {
 // the story, what was chosen and pinned, each source in a line or a few, and
 // the moments in the order they happened.
 func printJournalDay(view *client.JournalDayView, isUsUnits bool) {
-	fmt.Println(forTerminal(journalDayLabel(view.Day, view.IsToday)))
+	fmt.Println(ForTerminal(journalDayLabel(view.Day, view.IsToday)))
 	fields := [][2]string{}
 	if line := journalMoodLine(view.Mood); line != "" {
 		fields = append(fields, [2]string{"mood", line})
@@ -681,7 +681,7 @@ func printJournalDay(view *client.JournalDayView, isUsUnits bool) {
 		fields = append(fields, [2]string{"numbers", line})
 	}
 	if len(fields) > 0 {
-		_ = printFields(fields)
+		_ = PrintFields(fields)
 	}
 	journalWordsBlocks("Words", view.Words)
 	if view.Words != nil {
@@ -700,7 +700,7 @@ func printJournalDay(view *client.JournalDayView, isUsUnits bool) {
 			if moment.Detail != "" {
 				line += ", " + moment.Detail
 			}
-			fmt.Println(forTerminal(line))
+			fmt.Println(ForTerminal(line))
 		}
 	}
 	if len(view.UnavailableSections) > 0 {
@@ -716,7 +716,7 @@ func journalSection(heading string, lines []string) {
 	fmt.Println()
 	fmt.Println(heading)
 	for _, line := range lines {
-		fmt.Println("  " + forTerminal(line))
+		fmt.Println("  " + ForTerminal(line))
 	}
 }
 
@@ -790,10 +790,10 @@ func printJournalSections(view *client.JournalDayView) {
 		if conversation.IsMain {
 			title = "Main chat"
 		}
-		lines = append(lines, fmt.Sprintf("%s  %s, %s", journalClock(conversation.FirstAt), title, countWords(conversation.MessageCount, "message")))
+		lines = append(lines, fmt.Sprintf("%s  %s, %s", journalClock(conversation.FirstAt), title, CountWords(conversation.MessageCount, "message")))
 	}
 	for _, chat := range view.Chats {
-		lines = append(lines, fmt.Sprintf("%s  %s, %s", journalClock(chat.FirstAt), chat.ChatName, countWords(chat.MessageCount, "message")))
+		lines = append(lines, fmt.Sprintf("%s  %s, %s", journalClock(chat.FirstAt), chat.ChatName, CountWords(chat.MessageCount, "message")))
 	}
 	journalSection("Conversations", lines)
 
@@ -834,7 +834,7 @@ func printJournalSections(view *client.JournalDayView) {
 			}
 		}
 		total := max(view.PhotoTotal, len(view.Photos))
-		journalSection("Photos", []string{fmt.Sprintf("%s, from %s to %s", countWords(total, "photo"), journalClock(first), journalClock(last))})
+		journalSection("Photos", []string{fmt.Sprintf("%s, from %s to %s", CountWords(total, "photo"), journalClock(first), journalClock(last))})
 	}
 
 	lines = []string{}
@@ -913,7 +913,7 @@ func printJournalSections(view *client.JournalDayView) {
 
 	lines = []string{}
 	for _, page := range view.MemoryPages {
-		lines = append(lines, fmt.Sprintf("%s, %s", page.Title, countWords(page.FactCount, "fact")))
+		lines = append(lines, fmt.Sprintf("%s, %s", page.Title, CountWords(page.FactCount, "fact")))
 	}
 	journalSection("Memory", lines)
 }
@@ -923,13 +923,13 @@ func runJournalPeriod(ctx context.Context, command *cli.Command, periodKind stri
 	if err != nil {
 		return err
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
 	view, err := client.ReadJournalPeriod(ctx, connection, periodKind, day)
 	if err != nil {
-		return describeNotFound(command, err, "the "+periodKind+" that holds "+day)
+		return DescribeNotFound(command, err, "the "+periodKind+" that holds "+day)
 	}
 	if command.Bool("json") {
 		return PrintJSON(view)
@@ -964,7 +964,7 @@ func printJournalPeriod(view *client.JournalPeriodView) {
 		fields = append(fields, [2]string{"days", fmt.Sprintf("%d with something in them", view.DayCount)})
 	}
 	if len(fields) > 0 {
-		_ = printFields(fields)
+		_ = PrintFields(fields)
 	}
 	journalNarrativeBlocks(view.Narrative)
 	journalWordsBlocks("Looking back", view.LookingBack)
@@ -976,16 +976,16 @@ func printJournalPeriod(view *client.JournalPeriodView) {
 			if chapter.Detail != "" {
 				line += ": " + chapter.Detail
 			}
-			fmt.Println(forTerminal(line))
+			fmt.Println(ForTerminal(line))
 		}
 	}
 	if len(view.Months) > 0 {
 		rows := make([][]string, 0, len(view.Months))
 		for _, month := range view.Months {
-			rows = append(rows, []string{month.PeriodStart[:min(7, len(month.PeriodStart))], month.Headline, countWords(month.PhotoCount, "photo"), countWords(month.PlaceCount, "place")})
+			rows = append(rows, []string{month.PeriodStart[:min(7, len(month.PeriodStart))], month.Headline, CountWords(month.PhotoCount, "photo"), CountWords(month.PlaceCount, "place")})
 		}
 		fmt.Println()
-		_ = printTable([]string{"month", "headline", "photos", "places"}, rows)
+		_ = PrintTable([]string{"month", "headline", "photos", "places"}, rows)
 	}
 	if len(view.Days) > 0 {
 		rows := make([][]string, 0, len(view.Days))
@@ -1001,7 +1001,7 @@ func printJournalPeriod(view *client.JournalPeriodView) {
 			rows = append(rows, []string{journalDayLabel(day.Day, day.IsToday), moodName, text})
 		}
 		fmt.Println()
-		_ = printTable([]string{"day", "mood", "headline or words"}, rows)
+		_ = PrintTable([]string{"day", "mood", "headline or words"}, rows)
 	}
 }
 
@@ -1014,7 +1014,7 @@ func runJournalSearch(ctx context.Context, command *cli.Command) error {
 	if page < 1 {
 		return usage("--page starts at 1")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -1027,7 +1027,7 @@ func runJournalSearch(ctx context.Context, command *cli.Command) error {
 		return PrintJSON(found)
 	}
 	if len(found.Hits) == 0 {
-		fmt.Printf("nothing in the journal holds %q\n", forTerminal(query))
+		fmt.Printf("nothing in the journal holds %q\n", ForTerminal(query))
 		return nil
 	}
 	rows := make([][]string, 0, len(found.Hits))
@@ -1038,7 +1038,7 @@ func runJournalSearch(ctx context.Context, command *cli.Command) error {
 		}
 		rows = append(rows, []string{what, hit.Headline, hit.Snippet})
 	}
-	if err := printTable([]string{"when", "headline", "found"}, rows); err != nil {
+	if err := PrintTable([]string{"when", "headline", "found"}, rows); err != nil {
 		return err
 	}
 	if offset+len(found.Hits) < found.TotalCount {
@@ -1064,13 +1064,13 @@ func journalTextOf(command *cli.Command, isStandardInput bool) (string, error) {
 	case command.IsSet("text"):
 		text = command.String("text")
 	case command.IsSet("file"):
-		content, err := readFileOrStdin(command.String("file"))
+		content, err := ReadFileOrStdin(command.String("file"))
 		if err != nil {
 			return "", err
 		}
 		text = string(content)
 	default:
-		content, err := readFileOrStdin("-")
+		content, err := ReadFileOrStdin("-")
 		if err != nil {
 			return "", err
 		}
@@ -1108,13 +1108,13 @@ func runJournalWrite(ctx context.Context, command *cli.Command) error {
 	if strings.TrimSpace(text) == "" {
 		return usage("there is nothing to write; to take the words off a day, write them again with something in them")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
 	current, err := client.ReadJournalDay(ctx, connection, day)
 	if err != nil {
-		return describeNotFound(command, err, "the day "+day)
+		return DescribeNotFound(command, err, "the day "+day)
 	}
 	words := text
 	if command.Bool("append") && strings.TrimSpace(current.Words.Original) != "" {
@@ -1129,7 +1129,7 @@ func runJournalWrite(ctx context.Context, command *cli.Command) error {
 	if command.Bool("json") {
 		return PrintJSON(saved)
 	}
-	fmt.Printf("saved the words of %s (%s)\n", day, countWords(utf8.RuneCountInString(words), "character"))
+	fmt.Printf("saved the words of %s (%s)\n", day, CountWords(utf8.RuneCountInString(words), "character"))
 	if saved.Words != nil && saved.Words.IsTouchUpOn {
 		fmt.Println("the touched-up version is being made again from them")
 	}
@@ -1158,7 +1158,7 @@ func runJournalMood(ctx context.Context, command *cli.Command) error {
 		}
 		moodLevel = &level
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -1173,7 +1173,7 @@ func runJournalMood(ctx context.Context, command *cli.Command) error {
 		fmt.Printf("took the mood off %s\n", day)
 		return nil
 	}
-	fmt.Printf("%s: %s\n", day, forTerminal(journalMoodLine(saved.Mood)))
+	fmt.Printf("%s: %s\n", day, ForTerminal(journalMoodLine(saved.Mood)))
 	return nil
 }
 
@@ -1195,13 +1195,13 @@ func runJournalLookBack(ctx context.Context, command *cli.Command) error {
 	if err != nil {
 		return err
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
 	current, err := client.ReadJournalPeriod(ctx, connection, periodKind, day)
 	if err != nil {
-		return describeNotFound(command, err, "the "+periodKind+" that holds "+day)
+		return DescribeNotFound(command, err, "the "+periodKind+" that holds "+day)
 	}
 	var base *time.Time
 	if current.LookingBack != nil {
@@ -1214,7 +1214,7 @@ func runJournalLookBack(ctx context.Context, command *cli.Command) error {
 	if command.Bool("json") {
 		return PrintJSON(saved)
 	}
-	fmt.Printf("saved your looking back on the %s of %s to %s (%s)\n", periodKind, saved.PeriodStart, saved.PeriodEnd, countWords(utf8.RuneCountInString(text), "character"))
+	fmt.Printf("saved your looking back on the %s of %s to %s (%s)\n", periodKind, saved.PeriodStart, saved.PeriodEnd, CountWords(utf8.RuneCountInString(text), "character"))
 	return nil
 }
 
@@ -1226,7 +1226,7 @@ func runJournalTouchUp(ctx context.Context, command *cli.Command) error {
 	if command.Bool("off") && command.IsSet("how") {
 		return usage("--off stops touching up, and --how says what to change: not both")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -1242,7 +1242,7 @@ func runJournalTouchUp(ctx context.Context, command *cli.Command) error {
 		touchUp, err = client.TouchUpJournalWords(ctx, connection, day, periodKind, how)
 	}
 	if err != nil {
-		return describeNotFound(command, err, journalTargetWords(day, periodKind))
+		return DescribeNotFound(command, err, journalTargetWords(day, periodKind))
 	}
 	if command.Bool("json") {
 		return PrintJSON(touchUp)
@@ -1274,22 +1274,22 @@ func runJournalCorrect(ctx context.Context, command *cli.Command) error {
 	if correctionText == "" {
 		return usage("usage: teanode journal correct [day] <what was wrong>")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
 	narrative, err := client.CorrectJournalNarrative(ctx, connection, day, periodKind, correctionText)
 	if err != nil {
-		return describeNotFound(command, err, journalTargetWords(day, periodKind))
+		return DescribeNotFound(command, err, journalTargetWords(day, periodKind))
 	}
 	if command.Bool("json") {
 		return PrintJSON(narrative)
 	}
 	if narrative.IsCorrectionAlreadyKept {
-		fmt.Printf("already kept; nothing added (%s kept for %s)\n", countWords(len(narrative.Corrections), "correction"), journalTargetWords(day, periodKind))
+		fmt.Printf("already kept; nothing added (%s kept for %s)\n", CountWords(len(narrative.Corrections), "correction"), journalTargetWords(day, periodKind))
 		return nil
 	}
-	fmt.Printf("noted (%s kept for %s); the story is being written again\n", countWords(len(narrative.Corrections), "correction"), journalTargetWords(day, periodKind))
+	fmt.Printf("noted (%s kept for %s); the story is being written again\n", CountWords(len(narrative.Corrections), "correction"), journalTargetWords(day, periodKind))
 	return nil
 }
 
@@ -1309,14 +1309,14 @@ func runJournalUncorrect(ctx context.Context, command *cli.Command) error {
 	if _, err := fmt.Sscanf(rest[0], "%d", &number); err != nil || number < 1 {
 		return usage(fmt.Sprintf("%q is not the number of a correction; they are numbered from 1", rest[0]))
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
 	// The command counts from 1, as it lists them; the server counts from 0.
 	narrative, err := client.RemoveJournalCorrection(ctx, connection, day, periodKind, number-1)
 	if err != nil {
-		return describeNotFound(command, err, fmt.Sprintf("correction %d of %s", number, journalTargetWords(day, periodKind)))
+		return DescribeNotFound(command, err, fmt.Sprintf("correction %d of %s", number, journalTargetWords(day, periodKind)))
 	}
 	if command.Bool("json") {
 		return PrintJSON(narrative)
@@ -1330,13 +1330,13 @@ func runJournalRewrite(ctx context.Context, command *cli.Command) error {
 	if err != nil {
 		return err
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
 	narrative, err := client.WriteJournalNarrative(ctx, connection, day, periodKind)
 	if err != nil {
-		return describeNotFound(command, err, journalTargetWords(day, periodKind))
+		return DescribeNotFound(command, err, journalTargetWords(day, periodKind))
 	}
 	if command.Bool("json") {
 		return PrintJSON(narrative)
@@ -1350,13 +1350,13 @@ func runJournalForgetNarrative(ctx context.Context, command *cli.Command) error 
 	if err != nil {
 		return err
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
 	narrative, err := client.DeleteJournalNarrative(ctx, connection, day, periodKind)
 	if err != nil {
-		return describeNotFound(command, err, journalTargetWords(day, periodKind))
+		return DescribeNotFound(command, err, journalTargetWords(day, periodKind))
 	}
 	if command.Bool("json") {
 		return PrintJSON(narrative)
@@ -1379,13 +1379,13 @@ func runJournalPin(ctx context.Context, command *cli.Command) error {
 	if !isDay || !hasSeparator || recordKind == "" || recordId == "" {
 		return usage(usageLine)
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
 	link, err := client.PinJournalRecord(ctx, connection, day, recordKind, recordId, strings.TrimSpace(command.String("reason")))
 	if err != nil {
-		return describeNotFound(command, err, arguments[1])
+		return DescribeNotFound(command, err, arguments[1])
 	}
 	if command.Bool("json") {
 		return PrintJSON(link)
@@ -1394,7 +1394,7 @@ func runJournalPin(ctx context.Context, command *cli.Command) error {
 	if name == "" {
 		name = link.Record.Reference
 	}
-	fmt.Printf("pinned %s to %s (link %s)\n", forTerminal(name), day, link.LinkID)
+	fmt.Printf("pinned %s to %s (link %s)\n", ForTerminal(name), day, link.LinkID)
 	return nil
 }
 
@@ -1402,13 +1402,13 @@ func runJournalUnlink(ctx context.Context, command *cli.Command) error {
 	if command.Args().Len() != 1 {
 		return usage("usage: teanode journal unlink <link id>; 'teanode journal day' shows the link of each pin and choice")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
 	linkId := command.Args().First()
 	if err := client.RemoveJournalLink(ctx, connection, linkId); err != nil {
-		return describeNotFound(command, err, "the link "+linkId)
+		return DescribeNotFound(command, err, "the link "+linkId)
 	}
 	if command.Bool("json") {
 		return PrintJSON(map[string]any{"linkId": linkId, "isRemoved": true})
@@ -1449,7 +1449,7 @@ func runJournalSettings(ctx context.Context, command *cli.Command) error {
 		}
 		change.EveningQuestionTime = &questionTime
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -1484,7 +1484,7 @@ func runJournalSettings(ctx context.Context, command *cli.Command) error {
 	if settings.ModelProviderName != "" {
 		fields = append(fields, [2]string{"your agent's model", "run by " + settings.ModelProviderName + ", which reads your whole day, your words included, to write its story"})
 	}
-	return printFields(fields)
+	return PrintFields(fields)
 }
 
 func runJournalErase(ctx context.Context, command *cli.Command) error {
@@ -1492,11 +1492,11 @@ func runJournalErase(ctx context.Context, command *cli.Command) error {
 		return usage("usage: teanode journal erase --yes")
 	}
 	if !command.Bool("yes") {
-		if err := confirm(command, "This erases your whole journal: every day, week, month and year, with your words, moods, weather, stories, corrections and pins. Nothing they linked to is touched. This cannot be undone."); err != nil {
+		if err := Confirm(command, "This erases your whole journal: every day, week, month and year, with your words, moods, weather, stories, corrections and pins. Nothing they linked to is touched. This cannot be undone."); err != nil {
 			return err
 		}
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -1507,7 +1507,7 @@ func runJournalErase(ctx context.Context, command *cli.Command) error {
 	if command.Bool("json") {
 		return PrintJSON(erased)
 	}
-	fmt.Printf("erased %s, %s and %s\n", countWords(erased.DayCount, "day"), countWords(erased.PeriodCount, "period"), countWords(erased.LinkCount, "link"))
+	fmt.Printf("erased %s, %s and %s\n", CountWords(erased.DayCount, "day"), CountWords(erased.PeriodCount, "period"), CountWords(erased.LinkCount, "link"))
 	return nil
 }
 

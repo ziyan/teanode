@@ -111,7 +111,7 @@ func NewAgentCommand() *cli.Command {
 }
 
 func runAgentReplies(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -133,7 +133,7 @@ func runAgentReplies(ctx context.Context, command *cli.Command) error {
 		}
 		rows = append(rows, []string{reply.ID, reply.Status, reply.To, reply.Subject, when, reply.Reason})
 	}
-	if err := printTable([]string{"id", "status", "to", "subject", "when", "reason"}, rows); err != nil {
+	if err := PrintTable([]string{"id", "status", "to", "subject", "when", "reason"}, rows); err != nil {
 		return err
 	}
 	if page.Total > int64(len(page.Replies)) {
@@ -147,7 +147,7 @@ func runAgentReplyCancel(ctx context.Context, command *cli.Command) error {
 	if replyId == "" {
 		return fmt.Errorf("which reply? give its id, as `teanode agent replies` lists it")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -167,7 +167,7 @@ func runAgentDraft(ctx context.Context, command *cli.Command) error {
 	if itemId == "" {
 		return fmt.Errorf("which message? give the item id, as `teanode mailbox` lists it")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -261,13 +261,13 @@ func newAgentSourceCommand() *cli.Command {
 			{
 				Name:   "grant",
 				Usage:  "let the agent reach a mailbox, with a sensible policy",
-				Flags:  []cli.Flag{JSONFlag(), mailboxFlag()},
+				Flags:  []cli.Flag{JSONFlag(), MailboxFlag()},
 				Action: runAgentSourceGrant,
 			},
 			{
 				Name:   "revoke",
 				Usage:  "stop the agent reaching a mailbox; queued work is cancelled",
-				Flags:  []cli.Flag{JSONFlag(), mailboxFlag()},
+				Flags:  []cli.Flag{JSONFlag(), MailboxFlag()},
 				Action: runAgentSourceRevoke,
 			},
 			{
@@ -282,7 +282,7 @@ func newAgentSourceCommand() *cli.Command {
 					"auto-reply.hours (09:00-17:30), auto-reply.days (1,2,3,4,5), auto-reply.hold (10m),\n" +
 					"auto-reply.limit. Lists are comma-separated; \"-\" reads standard input.\n\n" +
 					"  teanode agent source set --mailbox work triage=true auto-reply=true auto-reply.scope=known",
-				Flags:  []cli.Flag{JSONFlag(), mailboxFlag()},
+				Flags:  []cli.Flag{JSONFlag(), MailboxFlag()},
 				Action: runAgentSourceSet,
 			},
 		},
@@ -527,11 +527,11 @@ func printAgentView(command *cli.Command, view *client.AgentView) error {
 		}
 	}
 	fields = append(fields, [2]string{"mailboxes it may reach", fmt.Sprintf("%d of %d", granted, len(view.Sources))})
-	return printFields(fields)
+	return PrintFields(fields)
 }
 
 func runAgentSettingsShow(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -543,7 +543,7 @@ func runAgentSettingsShow(ctx context.Context, command *cli.Command) error {
 }
 
 func runAgentSettingsSet(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -612,7 +612,7 @@ func runAgentSettingsSet(ctx context.Context, command *cli.Command) error {
 }
 
 func runAgentCategories(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -652,11 +652,11 @@ func runAgentCategories(ctx context.Context, command *cli.Command) error {
 }
 
 func runAgentForget(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
-	if err := confirm(command, "This deletes your agent and everything it learned: memories, conversations, run records, and every mailbox's insights and summaries."); err != nil {
+	if err := Confirm(command, "This deletes your agent and everything it learned: memories, conversations, run records, and every mailbox's insights and summaries."); err != nil {
 		return err
 	}
 	view, err := client.UpdateAgent(ctx, connection, map[string]any{"forget": true})
@@ -711,7 +711,7 @@ func printSources(command *cli.Command, view *client.AgentView) error {
 		isAlerting := policy.Triage != nil && policy.Triage.Enabled && (policy.Alerts == nil || policy.Alerts.Enabled)
 		rows = append(rows, []string{source.Name, source.MailboxID, yesNo(policy.Granted), on(policy.Triage), yesNo(isAlerting), on(policy.Summaries), on(policy.AutoReply), strings.Join(source.Addresses, ", ")})
 	}
-	if err := printTable([]string{"MAILBOX", "ID", "GRANTED", "SORTING", "ALERTS", "SUMMARIES", "ANSWERING", "ADDRESSES"}, rows); err != nil {
+	if err := PrintTable([]string{"MAILBOX", "ID", "GRANTED", "SORTING", "ALERTS", "SUMMARIES", "ANSWERING", "ADDRESSES"}, rows); err != nil {
 		return err
 	}
 	if len(view.Collections) == 0 {
@@ -723,7 +723,7 @@ func printSources(command *cli.Command, view *client.AgentView) error {
 		collections = append(collections, []string{collection.Name, collection.ID, collection.Kind, yesNo(collection.Granted), fmt.Sprintf("%d", collection.Items)})
 	}
 	fmt.Println()
-	return printTable([]string{"COLLECTION", "ID", "KIND", "GRANTED", "ITEMS"}, collections)
+	return PrintTable([]string{"COLLECTION", "ID", "KIND", "GRANTED", "ITEMS"}, collections)
 }
 
 // runAgentSourceAllow and runAgentSourceDeny are the calendar's and the
@@ -737,7 +737,7 @@ func runAgentSourceDeny(ctx context.Context, command *cli.Command) error {
 }
 
 func setCollection(ctx context.Context, command *cli.Command, granted bool) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -818,7 +818,7 @@ func chooseCollection(collections []*client.AgentCollection, kind, name string) 
 }
 
 func runAgentSourceList(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -830,7 +830,7 @@ func runAgentSourceList(ctx context.Context, command *cli.Command) error {
 }
 
 func runAgentSourceGrant(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -850,7 +850,7 @@ func runAgentSourceGrant(ctx context.Context, command *cli.Command) error {
 }
 
 func runAgentSourceRevoke(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -889,7 +889,7 @@ func nested(policy map[string]any, key string) map[string]any {
 }
 
 func runAgentSourceSet(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -1042,11 +1042,11 @@ func printUsage(command *cli.Command, rows []*client.AgentUsageRow, by string) e
 		// the dashboard and the iPhone app do.
 		headers = []string{header, "PROMPT", "COMPLETION", "CACHED", "TOTAL", "ESTIMATED", "BILLED"}
 	}
-	return printTable(append(headers, "CALLS"), table)
+	return PrintTable(append(headers, "CALLS"), table)
 }
 
 func runAgentUsage(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -1062,7 +1062,7 @@ func runAgentUsage(ctx context.Context, command *cli.Command) error {
 }
 
 func runAgentAdminUsage(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -1113,11 +1113,11 @@ func printSummaries(command *cli.Command, summaries []*client.AgentSummary) erro
 		}
 		rows = append(rows, []string{summary.Username, summary.Name, state, strconv.Itoa(granted), today, limit, spent, costLimit, formatTime(summary.LastRunAt), strconv.FormatInt(summary.Queued, 10), strconv.FormatInt(summary.Dead, 10)})
 	}
-	return printTable([]string{"USER", "AGENT", "ON", "SOURCES", "TODAY", "LIMIT", "SPENT", "COST LIMIT", "LAST RUN", "QUEUED", "DEAD"}, rows)
+	return PrintTable([]string{"USER", "AGENT", "ON", "SOURCES", "TODAY", "LIMIT", "SPENT", "COST LIMIT", "LAST RUN", "QUEUED", "DEAD"}, rows)
 }
 
 func runAgentAdminList(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -1142,7 +1142,7 @@ func agentByUsername(ctx context.Context, connection *client.Client, username st
 }
 
 func runAgentAdminLimit(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -1179,7 +1179,7 @@ func runAgentAdminLimit(ctx context.Context, command *cli.Command) error {
 }
 
 func runAgentAdminSwitch(ctx context.Context, command *cli.Command, disabled bool) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -1198,7 +1198,7 @@ func runAgentAdminSwitch(ctx context.Context, command *cli.Command, disabled boo
 }
 
 func runAgentAdminDeadLetters(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -1213,7 +1213,7 @@ func runAgentAdminDeadLetters(ctx context.Context, command *cli.Command) error {
 	for _, job := range jobs {
 		rows = append(rows, []string{job.ID, job.Kind, job.AgentID, job.MailboxID, strconv.Itoa(job.Attempts), formatTime(job.FinishedAt), truncate(job.Error, 80)})
 	}
-	return printTable([]string{"JOB", "KIND", "AGENT", "MAILBOX", "ATTEMPTS", "ENDED", "ERROR"}, rows)
+	return PrintTable([]string{"JOB", "KIND", "AGENT", "MAILBOX", "ATTEMPTS", "ENDED", "ERROR"}, rows)
 }
 
 // agentJobKindsActingOutward is the kinds a retry of every dead job leaves
@@ -1227,7 +1227,7 @@ func agentJobKindsActingOutward() string {
 }
 
 func runAgentAdminRetry(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -1263,7 +1263,7 @@ func runAgentAdminRetry(ctx context.Context, command *cli.Command) error {
 }
 
 func runAgentSpeakFirst(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}

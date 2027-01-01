@@ -85,7 +85,7 @@ func PrintError(err error) {
 	text := errorprefix.ForPerson(err)
 	if !jsonRequested.Load() {
 		// A server's error can carry what a stranger wrote.
-		fmt.Fprintf(os.Stderr, "%s\n", forTerminal(text))
+		fmt.Fprintf(os.Stderr, "%s\n", ForTerminal(text))
 		return
 	}
 	encoded, encodeError := json.Marshal(map[string]any{"error": text, "exitCode": ExitCode(err)})
@@ -107,10 +107,10 @@ func ForceFlag() cli.Flag {
 	}
 }
 
-// printTable writes rows under a header, columns aligned. An empty cell is
+// PrintTable writes rows under a header, columns aligned. An empty cell is
 // left empty rather than printed as a placeholder, because a column of dashes
 // draws the eye to what is not there.
-func printTable(headers []string, rows [][]string) error {
+func PrintTable(headers []string, rows [][]string) error {
 	writer := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
 	_, _ = fmt.Fprintln(writer, strings.Join(headers, "\t"))
 	for _, row := range rows {
@@ -123,14 +123,14 @@ func printTable(headers []string, rows [][]string) error {
 	return writer.Flush()
 }
 
-// forTerminal makes a string from somebody else — a subject line, a sender's
+// ForTerminal makes a string from somebody else — a subject line, a sender's
 // name, a server's error — safe to write to a terminal. Terminals obey
 // control characters: an escape sequence in a subject can rewrite the row
 // above it, so a rejected message reads as delivered, or load the clipboard
 // with a command. Each such character is shown as its escape instead, so
 // what was in the message is visible rather than acted on. Tabs are kept;
 // the table writer aligns on them and they do nothing else.
-func forTerminal(text string) string {
+func ForTerminal(text string) string {
 	if !strings.ContainsFunc(text, isTerminalControl) {
 		return text
 	}
@@ -145,13 +145,13 @@ func forTerminal(text string) string {
 	return builder.String()
 }
 
-// forTableCell is forTerminal for one cell of a table, where a tab or a line
+// forTableCell is ForTerminal for one cell of a table, where a tab or a line
 // break would also do something: a tab starts the next column and a line
 // break starts a row, so a name somebody else chose (an item shared with you)
 // could write a row of its own with whatever columns it likes. Each is shown
 // as its escape instead.
 func forTableCell(text string) string {
-	return forTerminal(cellEscapes.Replace(text))
+	return ForTerminal(cellEscapes.Replace(text))
 }
 
 var cellEscapes = strings.NewReplacer("\n", `\n`, "\r", `\r`, "\t", `\t`)
@@ -171,30 +171,30 @@ func isTerminalControl(character rune) bool {
 	return false
 }
 
-// printFields writes one record as aligned "name: value" lines, for the
+// PrintFields writes one record as aligned "name: value" lines, for the
 // commands that show a single thing rather than a list.
-func printFields(fields [][2]string) error {
+func PrintFields(fields [][2]string) error {
 	writer := tabwriter.NewWriter(os.Stdout, 0, 0, 1, ' ', 0)
 	for _, field := range fields {
 		// An empty name is a continuation of the field above — the checks
 		// behind a spam score, say. Printing the colon anyway left a column
 		// of bare punctuation down the page.
 		if field[0] == "" {
-			_, _ = fmt.Fprintf(writer, "\t%s\n", forTerminal(field[1]))
+			_, _ = fmt.Fprintf(writer, "\t%s\n", ForTerminal(field[1]))
 			continue
 		}
-		_, _ = fmt.Fprintf(writer, "%s:\t%s\n", forTerminal(field[0]), forTerminal(field[1]))
+		_, _ = fmt.Fprintf(writer, "%s:\t%s\n", ForTerminal(field[0]), ForTerminal(field[1]))
 	}
 	return writer.Flush()
 }
 
-// confirm asks before something irreversible, unless --force was given.
+// Confirm asks before something irreversible, unless --force was given.
 //
 // A question is only asked of somebody who can answer it. When standard
 // input is not a terminal — a script, a pipe, an agent — the command refuses
 // at once and says what to pass, rather than printing a prompt nobody sees
 // and failing with "canceled" after standard input runs dry.
-func confirm(command *cli.Command, warning string) error {
+func Confirm(command *cli.Command, warning string) error {
 	if command.Bool("force") {
 		return nil
 	}
@@ -277,10 +277,18 @@ func yesNo(value bool) string {
 // column off the right of the terminal. Counted in characters, not bytes, so
 // a subject in Japanese is cut between letters rather than inside one.
 func truncate(text string, limit int) string {
-	text = forTerminal(strings.Join(strings.Fields(text), " "))
+	text = ForTerminal(strings.Join(strings.Fields(text), " "))
 	runes := []rune(text)
 	if len(runes) <= limit {
 		return text
 	}
 	return string(runes[:limit-1]) + "…"
+}
+
+// CountWords formats a count with a regular plural.
+func CountWords(count int, noun string) string {
+	if count == 1 {
+		return "1 " + noun
+	}
+	return fmt.Sprintf("%d %ss", count, noun)
 }

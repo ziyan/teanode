@@ -119,12 +119,12 @@ func runRecordingAction(ctx context.Context, command *cli.Command) error {
 		return usage(errorprefix.ForPerson(err))
 	}
 	if command.Name == "reprocess" {
-		if err := confirm(command, "A new paid transcription version will be requested. Configured prices are estimates; actual billing requires provider evidence."); err != nil {
+		if err := Confirm(command, "A new paid transcription version will be requested. Configured prices are estimates; actual billing requires provider evidence."); err != nil {
 			return err
 		}
 	}
 	if command.Name == "reference-delete" {
-		if err := confirm(command, "The voice reference will be revoked. Dependent automatic speaker attribution may become uncertain."); err != nil {
+		if err := Confirm(command, "The voice reference will be revoked. Dependent automatic speaker attribution may become uncertain."); err != nil {
 			return err
 		}
 	}

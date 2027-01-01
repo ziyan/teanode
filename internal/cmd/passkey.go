@@ -45,7 +45,7 @@ func NewPasskeyCommand() *cli.Command {
 }
 
 func runPasskeyList(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -74,7 +74,7 @@ func runPasskeyList(ctx context.Context, command *cli.Command) error {
 			passkey.IP, strings.Join(passkey.Transports, ","), yesNo(passkey.BackupState),
 		})
 	}
-	return printTable([]string{"ID", "NAME", "REGISTERED", "LAST USED", "FROM", "TRANSPORTS", "BACKED UP"}, rows)
+	return PrintTable([]string{"ID", "NAME", "REGISTERED", "LAST USED", "FROM", "TRANSPORTS", "BACKED UP"}, rows)
 }
 
 // describeAccountError explains a refusal that is about who is asking rather
@@ -96,7 +96,7 @@ func describeAccountError(command *cli.Command, err error) error {
 // passkey, so that a missing one is named too.
 func describePasskeyError(command *cli.Command, err error, passkeyId string) error {
 	if errors.Is(err, client.ErrNotFound) {
-		return describeNotFound(command, err, "passkey "+passkeyId)
+		return DescribeNotFound(command, err, "passkey "+passkeyId)
 	}
 	return describeAccountError(command, err)
 }
@@ -106,7 +106,7 @@ func runPasskeyRename(ctx context.Context, command *cli.Command) error {
 	if passkeyId == "" || name == "" {
 		return usage("usage: teanode passkey rename <passkey-id> <name>")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -123,10 +123,10 @@ func runPasskeyDelete(ctx context.Context, command *cli.Command) error {
 	if passkeyId == "" {
 		return usage("which passkey? usage: teanode passkey delete <passkey-id>")
 	}
-	if err := confirm(command, fmt.Sprintf("This removes passkey %s; the authenticator it names can no longer sign in.", passkeyId)); err != nil {
+	if err := Confirm(command, fmt.Sprintf("This removes passkey %s; the authenticator it names can no longer sign in.", passkeyId)); err != nil {
 		return err
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}

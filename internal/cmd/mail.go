@@ -199,7 +199,7 @@ func mailFilters(ctx context.Context, command *cli.Command, connection *client.C
 }
 
 func runMailList(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -231,7 +231,7 @@ func runMailList(ctx context.Context, command *cli.Command) error {
 			deliverySummary(message.Deliveries),
 		})
 	}
-	return printTable([]string{"ID", "RECEIVED", "DOMAIN", "KIND", "STATUS", "FROM", "SUBJECT", "DELIVERIES"}, rows)
+	return PrintTable([]string{"ID", "RECEIVED", "DOMAIN", "KIND", "STATUS", "FROM", "SUBJECT", "DELIVERIES"}, rows)
 }
 
 // deliverySummary is one cell saying what happened to a message: "2 delivered",
@@ -260,13 +260,13 @@ func runMailGet(ctx context.Context, command *cli.Command) error {
 	if mailId == "" {
 		return usage("which message? usage: teanode mail get <mail-id>")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
 	message, err := client.GetMail(ctx, connection, mailId)
 	if err != nil {
-		return describeNotFound(command, err, "message "+mailId)
+		return DescribeNotFound(command, err, "message "+mailId)
 	}
 	if command.Bool("json") {
 		return PrintJSON(message)
@@ -287,7 +287,7 @@ func runMailGet(ctx context.Context, command *cli.Command) error {
 		{"connection", describeConnection(message)},
 	}
 	fields = append(fields, authenticationSummary(message.AuthenticationResults)...)
-	if err := printFields(fields); err != nil {
+	if err := PrintFields(fields); err != nil {
 		return err
 	}
 	if len(message.Deliveries) > 0 {
@@ -393,13 +393,13 @@ func runMailContent(ctx context.Context, command *cli.Command) error {
 	if mailId == "" {
 		return usage("which message? usage: teanode mail content <mail-id>")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
 	content, err := client.GetMailContent(ctx, connection, mailId)
 	if err != nil {
-		return describeNotFound(command, err, "message "+mailId)
+		return DescribeNotFound(command, err, "message "+mailId)
 	}
 	if command.Bool("json") {
 		return PrintJSON(content)
@@ -412,7 +412,7 @@ func runMailContent(ctx context.Context, command *cli.Command) error {
 	// which would otherwise obey whatever the sender put in it.
 	show := func(text string) {
 		if term.IsTerminal(int(os.Stdout.Fd())) {
-			text = forTerminal(text)
+			text = ForTerminal(text)
 		}
 		fmt.Println(text)
 	}
@@ -433,7 +433,7 @@ func runMailContent(ctx context.Context, command *cli.Command) error {
 	if len(content.Attachments) > 0 && !command.Bool("headers") {
 		fmt.Fprintf(os.Stderr, "\n%d attachment(s):\n", len(content.Attachments))
 		for _, attachment := range content.Attachments {
-			fmt.Fprintf(os.Stderr, "  %d: %s (%s, %d bytes)\n", attachment.Index, forTerminal(attachment.Filename), forTerminal(attachment.ContentType), attachment.Size)
+			fmt.Fprintf(os.Stderr, "  %d: %s (%s, %d bytes)\n", attachment.Index, ForTerminal(attachment.Filename), ForTerminal(attachment.ContentType), attachment.Size)
 		}
 	}
 	return nil
@@ -444,13 +444,13 @@ func runMailDownload(ctx context.Context, command *cli.Command) error {
 	if mailId == "" {
 		return usage("which message? usage: teanode mail download <mail-id>")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
 	response, err := connection.Download(ctx, strings.Replace(api.PathMailRaw, "{mailId}", mailId, 1))
 	if err != nil {
-		return describeNotFound(command, err, "stored message "+mailId)
+		return DescribeNotFound(command, err, "stored message "+mailId)
 	}
 	defer func() {
 		_ = response.Body.Close()
@@ -484,13 +484,13 @@ func runMailOpens(ctx context.Context, command *cli.Command) error {
 	if mailId == "" {
 		return usage("which message? usage: teanode mail opens <mail-id>")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
 	opens, err := client.GetMailOpens(ctx, connection, mailId)
 	if err != nil {
-		return describeNotFound(command, err, "message "+mailId)
+		return DescribeNotFound(command, err, "message "+mailId)
 	}
 	if command.Bool("json") {
 		return PrintJSON(opens)
@@ -503,7 +503,7 @@ func runMailOpens(ctx context.Context, command *cli.Command) error {
 		fmt.Println("not opened, as far as a fetched picture can say; a mail program that blocks pictures leaves no trace")
 		return nil
 	}
-	return printFields([][2]string{
+	return PrintFields([][2]string{
 		{"opened", formatTime(opens.OpenedAt)},
 		{"last opened", formatTime(opens.LastOpenedAt)},
 		{"times", fmt.Sprint(opens.OpenCount)},
@@ -513,7 +513,7 @@ func runMailOpens(ctx context.Context, command *cli.Command) error {
 }
 
 func runMailCount(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -536,7 +536,7 @@ func runMailCount(ctx context.Context, command *cli.Command) error {
 		}
 		rows = append(rows, []string{value, fmt.Sprint(facet.Count)})
 	}
-	return printTable([]string{strings.ToUpper(command.String("by")), "COUNT"}, rows)
+	return PrintTable([]string{strings.ToUpper(command.String("by")), "COUNT"}, rows)
 }
 
 func runMailSend(ctx context.Context, command *cli.Command) error {
@@ -563,14 +563,14 @@ func runMailSend(ctx context.Context, command *cli.Command) error {
 	}
 
 	if file := command.String("text"); file != "" {
-		content, err := readFileOrStdin(file)
+		content, err := ReadFileOrStdin(file)
 		if err != nil {
 			return err
 		}
 		message.TextContent = string(content)
 	}
 	if file := command.String("html"); file != "" {
-		content, err := readFileOrStdin(file)
+		content, err := ReadFileOrStdin(file)
 		if err != nil {
 			return err
 		}
@@ -594,7 +594,7 @@ func runMailSend(ctx context.Context, command *cli.Command) error {
 		})
 	}
 
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -640,7 +640,7 @@ func readVariables(command *cli.Command) (map[string]any, error) {
 	if encoded := strings.TrimSpace(command.String("variables")); encoded != "" {
 		content := []byte(encoded)
 		if !strings.HasPrefix(encoded, "{") {
-			read, err := readFileOrStdin(encoded)
+			read, err := ReadFileOrStdin(encoded)
 			if err != nil {
 				return nil, err
 			}
@@ -663,27 +663,11 @@ func readVariables(command *cli.Command) (map[string]any, error) {
 	return variables, nil
 }
 
-// readFileOrStdin reads a file, or standard input for "-".
-func readFileOrStdin(file string) ([]byte, error) {
-	if file == "-" {
-		content, err := io.ReadAll(os.Stdin)
-		if err != nil {
-			return nil, fmt.Errorf("cannot read standard input: %w", err)
-		}
-		return content, nil
-	}
-	content, err := os.ReadFile(file)
-	if err != nil {
-		return nil, fmt.Errorf("cannot read %s: %w", file, err)
-	}
-	return content, nil
-}
-
 func runMailSubmission(ctx context.Context, command *cli.Command) error {
 	if command.Args().Len() != 2 {
 		return usage("usage: teanode mail submission <domain> <submission-id>")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}

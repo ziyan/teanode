@@ -466,7 +466,7 @@ func newAgentDreamCommand() *cli.Command {
 }
 
 func runDreamReread(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -487,7 +487,7 @@ func runDreamBootstrap(ctx context.Context, command *cli.Command) error {
 	default:
 		return fmt.Errorf("on or off? teanode agent dream bootstrap on")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -503,7 +503,7 @@ func runDreamBootstrap(ctx context.Context, command *cli.Command) error {
 }
 
 func runDreamNow(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -517,7 +517,7 @@ func runDreamNow(ctx context.Context, command *cli.Command) error {
 // --- the graph --------------------------------------------------------
 
 func runAgentGraphIndex(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -627,7 +627,7 @@ func runAgentGraphOverview(ctx context.Context, command *cli.Command) error {
 		return fmt.Errorf("which page? teanode agent memory overview projects/example-app")
 	}
 	path := command.Args().First()
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -701,7 +701,7 @@ func runAgentGraphGet(ctx context.Context, command *cli.Command) error {
 	if command.Args().Len() < 1 {
 		return fmt.Errorf("which page? teanode agent memory get people/alice-chen")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -837,7 +837,7 @@ func runAgentGraphSearch(ctx context.Context, command *cli.Command) error {
 	if command.Args().Len() < 1 {
 		return fmt.Errorf("search for what? teanode agent memory search \"the boat\"")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -888,7 +888,7 @@ func runAgentGraphNote(ctx context.Context, command *cli.Command) error {
 	if err != nil {
 		return err
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -929,7 +929,7 @@ func runAgentGraphPage(ctx context.Context, command *cli.Command) error {
 		}
 		summary = read
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -968,7 +968,7 @@ func runAgentGraphMove(ctx context.Context, command *cli.Command) error {
 	if command.Args().Len() < 2 {
 		return fmt.Errorf("give a page and where it goes: teanode agent memory move notes/marigold things")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -996,7 +996,7 @@ func runAgentGraphMerge(ctx context.Context, command *cli.Command) error {
 	if command.Args().Len() < 2 {
 		return fmt.Errorf("merge what into what? teanode agent memory merge people/ziyan self")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -1018,7 +1018,7 @@ func runAgentGraphLink(ctx context.Context, command *cli.Command) error {
 	if command.Args().Len() < 2 {
 		return fmt.Errorf("link what to what? teanode agent memory link people/alice-chen projects/portal --relation works_on")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -1042,7 +1042,7 @@ func runAgentGraphLinkRecord(ctx context.Context, command *cli.Command, referenc
 	if err != nil {
 		return err
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -1075,7 +1075,7 @@ func runAgentGraphConfirmRecords(ctx context.Context, command *cli.Command) erro
 			return err
 		}
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -1180,7 +1180,7 @@ func runAgentGraphUnlink(ctx context.Context, command *cli.Command) error {
 		if command.IsSet("relation") {
 			relation = command.String("relation")
 		}
-		connection, err := openClient(command)
+		connection, err := OpenClient(command)
 		if err != nil {
 			return err
 		}
@@ -1198,7 +1198,7 @@ func runAgentGraphUnlink(ctx context.Context, command *cli.Command) error {
 	if command.Args().Len() < 2 {
 		return fmt.Errorf("unlink what from what? teanode agent memory unlink people/alice-chen projects/portal --relation works_on")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -1214,7 +1214,7 @@ func runAgentGraphRecordLinks(ctx context.Context, command *cli.Command) error {
 	if command.Args().Len() < 1 {
 		return fmt.Errorf("which page? teanode agent memory links people/alice-chen")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -1248,7 +1248,7 @@ func runAgentGraphRecordBacklinks(ctx context.Context, command *cli.Command) err
 	if err != nil {
 		return err
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -1281,7 +1281,7 @@ func runAgentGraphContact(ctx context.Context, command *cli.Command) error {
 	if command.Args().Len() < 1 || (!wantsClear && command.Args().Len() < 2) {
 		return fmt.Errorf("which page and which card? teanode agent memory contact people/alice-chen <contact-id>, or --clear")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -1319,11 +1319,11 @@ func runAgentGraphForget(ctx context.Context, command *cli.Command) error {
 	// nothing and a script finds out what it needs from the first line
 	// rather than after authenticating.
 	if number <= 0 {
-		if err := confirm(command, fmt.Sprintf("This forgets %s and every page and fact under it, and cannot be undone.", path)); err != nil {
+		if err := Confirm(command, fmt.Sprintf("This forgets %s and every page and fact under it, and cannot be undone.", path)); err != nil {
 			return err
 		}
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -1349,7 +1349,7 @@ func runAgentGraphHistory(ctx context.Context, command *cli.Command) error {
 	if path == "" {
 		return fmt.Errorf("which page?")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -1379,11 +1379,11 @@ func runAgentGraphHistory(ctx context.Context, command *cli.Command) error {
 			was,
 		})
 	}
-	return printTable([]string{"#", "when", "what happened", "was"}, rows)
+	return PrintTable([]string{"#", "when", "what happened", "was"}, rows)
 }
 
 func runAgentGraphLearned(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -1411,13 +1411,13 @@ func runAgentGraphLearned(ctx context.Context, command *cli.Command) error {
 			quote,
 		})
 	}
-	return printTable([]string{"filed", "where", "what", "from"}, rows)
+	return PrintTable([]string{"filed", "where", "what", "from"}, rows)
 }
 
 // --- knowledge --------------------------------------------------------
 
 func runKnowledgeList(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -1436,7 +1436,7 @@ func runKnowledgeList(ctx context.Context, command *cli.Command) error {
 	for _, source := range sources {
 		rows = append(rows, knowledgeSourceRow(source))
 	}
-	return printTable(knowledgeSourceHeaders, rows)
+	return PrintTable(knowledgeSourceHeaders, rows)
 }
 
 var knowledgeSourceHeaders = []string{"id", "name", "kind", "where", "state", "documents", "passages", ""}
@@ -1495,7 +1495,7 @@ func knowledgeSourceRow(source *client.AgentKnowledgeSource) []string {
 // tool reads it: an identifier looked up exactly first, then the
 // passages, each under the document it came from. A passage is somebody
 // else's text -- a commit message, a chat post -- so it goes through
-// forTerminal before it is written out.
+// ForTerminal before it is written out.
 func runKnowledgeSearch(ctx context.Context, command *cli.Command) error {
 	if command.Args().Len() < 1 {
 		return fmt.Errorf("search for what? teanode agent knowledge search \"the migration that failed\"")
@@ -1503,7 +1503,7 @@ func runKnowledgeSearch(ctx context.Context, command *cli.Command) error {
 	if command.String("computer") != "" && command.String("directory") == "" {
 		return usage("--computer says which computer's --directory to search; give the directory too")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -1529,31 +1529,31 @@ func runKnowledgeSearch(ctx context.Context, command *cli.Command) error {
 		_, _ = fmt.Fprintln(command.Writer, "Defined in:")
 		for _, definition := range found.Definitions {
 			_, _ = fmt.Fprintf(command.Writer, "  %s (%s) — %s:%d  [%s]\n",
-				forTerminal(definition.Symbol), forTerminal(definition.Kind),
-				forTerminal(definition.ExternalID), definition.Line, definition.DocumentID)
+				ForTerminal(definition.Symbol), ForTerminal(definition.Kind),
+				ForTerminal(definition.ExternalID), definition.Line, definition.DocumentID)
 		}
 		_, _ = fmt.Fprintln(command.Writer)
 	}
 	if len(found.Directories) > 0 {
 		_, _ = fmt.Fprintln(command.Writer, "Where these are (--directory searches inside one):")
 		for _, hits := range found.Directories {
-			_, _ = fmt.Fprintf(command.Writer, "  %s — %s, %s\n", forTerminal(hits.Directory), plural(hits.PassageCount, "1 passage", "%d passages"), forTerminal(hits.Source))
+			_, _ = fmt.Fprintf(command.Writer, "  %s — %s, %s\n", ForTerminal(hits.Directory), plural(hits.PassageCount, "1 passage", "%d passages"), ForTerminal(hits.Source))
 		}
 		_, _ = fmt.Fprintln(command.Writer)
 	}
 	for _, passage := range found.Passages {
-		heading := forTerminal(passage.Title)
+		heading := ForTerminal(passage.Title)
 		if passage.Author != "" {
-			heading += " — " + forTerminal(passage.Author)
+			heading += " — " + ForTerminal(passage.Author)
 		}
 		if passage.HappenedAt != nil {
 			heading += " — " + passage.HappenedAt.Format("2 Jan 2006")
 		}
 		if passage.Source != "" {
-			heading += " — " + forTerminal(passage.Source)
+			heading += " — " + ForTerminal(passage.Source)
 		}
 		_, _ = fmt.Fprintf(command.Writer, "%s  [%s#%d]\n", heading, passage.DocumentID, passage.Number)
-		_, _ = fmt.Fprintln(command.Writer, indent(forTerminal(passage.Text), "  "))
+		_, _ = fmt.Fprintln(command.Writer, indent(ForTerminal(passage.Text), "  "))
 		_, _ = fmt.Fprintln(command.Writer)
 	}
 	if !found.Meaningful {
@@ -1574,7 +1574,7 @@ func runKnowledgeRead(ctx context.Context, command *cli.Command) error {
 	if command.Args().Len() < 1 {
 		return fmt.Errorf("read which? give the identifier a search printed: teanode agent knowledge read <document-id>")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -1589,18 +1589,18 @@ func runKnowledgeRead(ctx context.Context, command *cli.Command) error {
 	if extract == nil {
 		return fmt.Errorf("there is no document %q", command.Args().First())
 	}
-	_, _ = fmt.Fprintln(command.Writer, forTerminal(extract.Title))
+	_, _ = fmt.Fprintln(command.Writer, ForTerminal(extract.Title))
 	if extract.URL != "" {
-		_, _ = fmt.Fprintln(command.Writer, forTerminal(extract.URL))
+		_, _ = fmt.Fprintln(command.Writer, ForTerminal(extract.URL))
 	}
 	if extract.Author != "" {
-		_, _ = fmt.Fprintln(command.Writer, "by "+forTerminal(extract.Author))
+		_, _ = fmt.Fprintln(command.Writer, "by "+ForTerminal(extract.Author))
 	}
 	if extract.Source != "" {
-		_, _ = fmt.Fprintln(command.Writer, "from "+forTerminal(extract.Source))
+		_, _ = fmt.Fprintln(command.Writer, "from "+ForTerminal(extract.Source))
 	}
 	_, _ = fmt.Fprintln(command.Writer)
-	_, _ = fmt.Fprintln(command.Writer, forTerminal(extract.Text))
+	_, _ = fmt.Fprintln(command.Writer, ForTerminal(extract.Text))
 	if extract.Next > 0 {
 		_, _ = fmt.Fprintf(command.Writer, "\n… %d characters more: teanode agent knowledge read %s --from %d\n",
 			extract.Total-extract.Next, extract.DocumentID, extract.Next)
@@ -1612,7 +1612,7 @@ func runKnowledgeAdd(ctx context.Context, command *cli.Command) error {
 	if command.Args().Len() < 1 {
 		return fmt.Errorf("give it a name and a path: teanode agent knowledge add work ~/projects --computer laptop")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -1759,7 +1759,7 @@ func runKnowledgeSet(ctx context.Context, command *cli.Command) error {
 	if command.Bool("json") {
 		return PrintJSON(changed)
 	}
-	return printTable(knowledgeSourceHeaders, [][]string{knowledgeSourceRow(changed)})
+	return PrintTable(knowledgeSourceHeaders, [][]string{knowledgeSourceRow(changed)})
 }
 
 func runKnowledgeSync(ctx context.Context, command *cli.Command) error {
@@ -1809,7 +1809,7 @@ func runKnowledgeRemove(ctx context.Context, command *cli.Command) error {
 	// found, which for a checkout or a chat archive is hours of reading
 	// and the embedding bill that went with it. `pause` is what somebody
 	// who only wants it to stop reading is after.
-	if err := confirm(command, fmt.Sprintf("This stops reading %s and forgets everything it found; reading it again costs what the first pass cost. Pause keeps it.", source.Name)); err != nil {
+	if err := Confirm(command, fmt.Sprintf("This stops reading %s and forgets everything it found; reading it again costs what the first pass cost. Pause keeps it.", source.Name)); err != nil {
 		return err
 	}
 	if err := client.DeleteAgentKnowledgeSource(ctx, connection, source.ID); err != nil {
@@ -1825,7 +1825,7 @@ func knowledgeSourceNamed(ctx context.Context, command *cli.Command) (*client.Cl
 	if command.Args().Len() < 1 {
 		return nil, nil, fmt.Errorf("which source? teanode agent knowledge list")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -1851,7 +1851,7 @@ func runDreamRuns(ctx context.Context, command *cli.Command) error {
 	if dreamId == "" {
 		return fmt.Errorf("which dream? give its id, as `teanode agent dream log --json` shows it")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -1883,11 +1883,11 @@ func runDreamRuns(ctx context.Context, command *cli.Command) error {
 		rows = append(rows, []string{run.ID, run.LastAt.Local().Format("15:04:05"),
 			fmt.Sprintf("%d/%d", run.Usage.PromptTokens+run.Usage.CacheReadTokens, run.Usage.CompletionTokens), fmt.Sprintf("%.4f", run.Usage.Cost), run.Title})
 	}
-	return printTable([]string{"id", "when", "tokens in/out", "cost", "what"}, rows)
+	return PrintTable([]string{"id", "when", "tokens in/out", "cost", "what"}, rows)
 }
 
 func runDreamProgress(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -1903,7 +1903,7 @@ func runDreamProgress(ctx context.Context, command *cli.Command) error {
 }
 
 func runDreamLog(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -2270,7 +2270,7 @@ func runAgentSurvey(ctx context.Context, command *cli.Command) error {
 	if question == "" {
 		return fmt.Errorf("ask something: teanode agent survey \"what are the strengths and weaknesses of these projects?\"")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -2298,7 +2298,7 @@ func runAgentSurvey(ctx context.Context, command *cli.Command) error {
 	if work.WorkStatus != "done" {
 		return fmt.Errorf("the survey %s %s: %s", work.ID, backgroundWorkState(work), work.ErrorMessage)
 	}
-	_, _ = fmt.Fprintln(command.Writer, strings.TrimSpace(forTerminal(work.ResultText)))
+	_, _ = fmt.Fprintln(command.Writer, strings.TrimSpace(ForTerminal(work.ResultText)))
 	if len(work.RunIDs) > 0 {
 		_, _ = fmt.Fprintf(command.Writer, "\nThe runs, each openable with 'teanode agent run show': %s\n", strings.Join(work.RunIDs, ", "))
 	}
@@ -2357,7 +2357,7 @@ func runAgentGraphRecall(ctx context.Context, command *cli.Command) error {
 	if question == "" {
 		return fmt.Errorf("ask something: teanode agent memory recall \"when does the portal ship?\"")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -2484,7 +2484,7 @@ func runAgentGraphEvaluate(ctx context.Context, command *cli.Command) error {
 	if err != nil {
 		return err
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -2538,7 +2538,7 @@ func runAgentGraphEvaluate(ctx context.Context, command *cli.Command) error {
 		}
 		rows = append(rows, []string{result.Kind, result.ID, outcome, result.Failed})
 	}
-	if err := printTable([]string{"kind", "id", "", "what it missed"}, rows); err != nil {
+	if err := PrintTable([]string{"kind", "id", "", "what it missed"}, rows); err != nil {
 		return err
 	}
 	_, _ = fmt.Fprintln(command.Writer)
@@ -2621,7 +2621,7 @@ func runAgentGraphAnswers(ctx context.Context, command *cli.Command) error {
 			return fmt.Errorf("--from %q: memory, sources, both, memory@planned or both@planned (following each question's plan; see agent memory plan), or the agent's own turn: agent, agent@low, agent@medium, agent@high", source)
 		}
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -2831,7 +2831,7 @@ func runKnowledgeSecretList(ctx context.Context, command *cli.Command) error {
 		}
 		rows = append(rows, []string{secret.Key, secretState, secret.Description})
 	}
-	return printTable([]string{"key", "state", "what it is"}, rows)
+	return PrintTable([]string{"key", "state", "what it is"}, rows)
 }
 
 func runKnowledgeSecretSet(ctx context.Context, command *cli.Command) error {
@@ -2890,7 +2890,7 @@ type plannedQuestion struct {
 }
 
 func runAgentGraphPlan(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -2976,7 +2976,7 @@ func runAgentGraphPlan(ctx context.Context, command *cli.Command) error {
 }
 
 func runAgentMemoryCheckList(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -3006,7 +3006,7 @@ func runAgentMemoryCheckList(ctx context.Context, command *cli.Command) error {
 		}
 		rows = append(rows, []string{question.CreatedAt.Format("2006-01-02"), question.QuestionState, question.QuestionKind, question.QuestionText, answer})
 	}
-	return printTable([]string{"ASKED", "STATE", "KIND", "QUESTION", "ANSWER"}, rows)
+	return PrintTable([]string{"ASKED", "STATE", "KIND", "QUESTION", "ANSWER"}, rows)
 }
 
 func runAgentMemoryCheckImport(ctx context.Context, command *cli.Command) error {
@@ -3030,7 +3030,7 @@ func runAgentMemoryCheckImport(ctx context.Context, command *cli.Command) error 
 	if len(imported) == 0 {
 		return fmt.Errorf("no question in the file has an expectedAnswer; see docs/evaluation/README.md")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -3043,7 +3043,7 @@ func runAgentMemoryCheckImport(ctx context.Context, command *cli.Command) error 
 }
 
 func runAgentMemoryCheckEvaluate(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -3059,7 +3059,7 @@ func runAgentMemoryCheckEvaluate(ctx context.Context, command *cli.Command) erro
 }
 
 func runAgentMemoryCheckRuns(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -3090,7 +3090,7 @@ func runAgentMemoryCheckRuns(ctx context.Context, command *cli.Command) error {
 		}
 		rows = append(rows, []string{run.ID, finished, fmt.Sprint(run.QuestionCount), strings.Join(scores, ", "), fmt.Sprintf("%.2f", run.Cost)})
 	}
-	return printTable([]string{"RUN", "FINISHED", "QUESTIONS", "SCORES", "COST"}, rows)
+	return PrintTable([]string{"RUN", "FINISHED", "QUESTIONS", "SCORES", "COST"}, rows)
 }
 
 // runAgentGraphCapture asks the computer's sources of a coding tool's
@@ -3100,7 +3100,7 @@ func runAgentGraphCapture(ctx context.Context, command *cli.Command) error {
 	if !slices.Contains(hookTools, assistant) {
 		return fmt.Errorf("say whose sessions to read: %s", strings.Join(hookTools, " or "))
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -3134,7 +3134,7 @@ func runAgentGraphCheckout(ctx context.Context, command *cli.Command) error {
 	if err != nil {
 		return err
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -3155,8 +3155,8 @@ func runAgentGraphCheckout(ctx context.Context, command *cli.Command) error {
 		_, _ = fmt.Fprintln(command.Root().Writer, "Nothing: memory knows no checkout holding this directory, or the prompt recalls nothing from its project.")
 		return nil
 	}
-	// Through forTerminal: the block quotes what was said in a session,
+	// Through ForTerminal: the block quotes what was said in a session,
 	// which is somebody else's text as far as the terminal is concerned.
-	_, _ = fmt.Fprintln(command.Root().Writer, forTerminal(shown.Text))
+	_, _ = fmt.Fprintln(command.Root().Writer, ForTerminal(shown.Text))
 	return nil
 }

@@ -104,6 +104,7 @@ recover:
     paths:
       # Recovering a panic in a test's goroutine would let the test pass.
       - "*_test.go"
+      - "internal/cmd/cmdtest/output.go"
 
 structTag:
   keys: [json, yaml, gorm, graphapi, secret, xml, maxminddb]

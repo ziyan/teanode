@@ -28,7 +28,7 @@ func NewRecordingCommand() *cli.Command {
 	}, append(append(recordingCaptureCommands(), recordingActionCommands()...), recordingShareCommands()...)...)}
 }
 func recordingCall(ctx context.Context, command *cli.Command, operationName string, variables map[string]any, answered any) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -47,9 +47,9 @@ func runRecordingList(ctx context.Context, command *cli.Command) error {
 	}
 	rows := make([][]string, 0, len(recordings))
 	for _, recording := range recordings {
-		rows = append(rows, []string{recording.ID, forTerminal(recording.RecordingTitle), string(recording.RecordingOrigin), string(recording.RecordingCaptureState)})
+		rows = append(rows, []string{recording.ID, ForTerminal(recording.RecordingTitle), string(recording.RecordingOrigin), string(recording.RecordingCaptureState)})
 	}
-	return printTable([]string{"ID", "TITLE", "ORIGIN", "CAPTURE"}, rows)
+	return PrintTable([]string{"ID", "TITLE", "ORIGIN", "CAPTURE"}, rows)
 }
 func runRecordingRead(ctx context.Context, command *cli.Command) error {
 	recordingId := command.Args().First()
@@ -87,7 +87,7 @@ func runRecordingImport(ctx context.Context, command *cli.Command) error {
 		contentType = parsedType
 	}
 	recordingTitle := command.String("title")
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -122,7 +122,7 @@ func runRecordingDownload(ctx context.Context, command *cli.Command) error {
 	if recordingId == "" || mediaId == "" || destinationPath == "" {
 		return usage("usage: teanode recording download <recording-id> <media-id> <destination>")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -200,7 +200,7 @@ func runRecordingDelete(ctx context.Context, command *cli.Command) error {
 	if recordingId == "" {
 		return usage("usage: teanode recording delete <recording-id>")
 	}
-	if err := confirm(command, "The recording and its retained media will be deleted."); err != nil {
+	if err := Confirm(command, "The recording and its retained media will be deleted."); err != nil {
 		return err
 	}
 	var isDeleted bool

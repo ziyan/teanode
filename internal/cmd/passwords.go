@@ -543,7 +543,7 @@ func readStandardInputToEnd(command *cli.Command) (string, error) {
 // openPasswordsForCommand connects and opens Passwords, the unlock a previous
 // command kept or a passphrase asked for.
 func openPasswordsForCommand(ctx context.Context, command *cli.Command) (*passwordsSession, error) {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return nil, err
 	}
@@ -564,7 +564,7 @@ func lockAfterDuration(setup *client.PasswordsSetupView) time.Duration {
 }
 
 func runPasswordsSetup(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -725,7 +725,7 @@ func runPasswordsUnlock(ctx context.Context, command *cli.Command) error {
 	if passwordsRuntimeDirectory() == "" {
 		return errPasswordsNoRuntimeDirectory
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -915,18 +915,18 @@ func runPasswordsList(ctx context.Context, command *cli.Command) error {
 		}
 		rows = append(rows, []string{summary.Name, summary.ItemKind, summary.UserName, site, summary.Folder, itemMarkers(summary), summary.ID})
 	}
-	if err := printTable([]string{"name", "kind", "user name", "site", "folder", "", "id"}, rows); err != nil {
+	if err := PrintTable([]string{"name", "kind", "user name", "site", "folder", "", "id"}, rows); err != nil {
 		return err
 	}
 	for index, summary := range summaries {
 		if summary.NeedsNewKey {
-			fmt.Printf("%s: %s\n", forTerminal(summary.Name), needsNewKeyWords(shownItems[index]))
+			fmt.Printf("%s: %s\n", ForTerminal(summary.Name), needsNewKeyWords(shownItems[index]))
 		}
 		if summary.HasLostAgentCopy {
-			fmt.Printf("%s: %s\n", forTerminal(summary.Name), lostAgentCopyWords(shownItems[index]))
+			fmt.Printf("%s: %s\n", ForTerminal(summary.Name), lostAgentCopyWords(shownItems[index]))
 		}
 		if words := shownItems[index].sharingCheckWords(); words != "" {
-			fmt.Printf("%s: %s\n", forTerminal(summary.Name), words)
+			fmt.Printf("%s: %s\n", ForTerminal(summary.Name), words)
 		}
 	}
 	return nil
@@ -1115,7 +1115,7 @@ func runPasswordsShow(ctx context.Context, command *cli.Command) error {
 			fields = append(fields, [2]string{label, line})
 		}
 	}
-	return printFields(fields)
+	return PrintFields(fields)
 }
 
 func splitLines(text string) []string {
@@ -1178,10 +1178,10 @@ func runPasswordsCopy(ctx context.Context, command *cli.Command) error {
 		return nil
 	}
 	if clearAfter <= 0 {
-		fmt.Printf("copied the %s of %s to the clipboard\n", what, forTerminal(item.Name()))
+		fmt.Printf("copied the %s of %s to the clipboard\n", what, ForTerminal(item.Name()))
 		return nil
 	}
-	fmt.Printf("copied the %s of %s to the clipboard; clearing it in %d seconds (Ctrl-C clears it now)\n", what, forTerminal(item.Name()), clearAfter)
+	fmt.Printf("copied the %s of %s to the clipboard; clearing it in %d seconds (Ctrl-C clears it now)\n", what, ForTerminal(item.Name()), clearAfter)
 	select {
 	case <-time.After(time.Duration(clearAfter) * time.Second):
 	case <-signals:
@@ -1483,9 +1483,9 @@ func runPasswordsAdd(ctx context.Context, command *cli.Command) error {
 	if command.Bool("json") {
 		return PrintJSON(summarizeItem(item))
 	}
-	fmt.Printf("added %s (%s)\n", forTerminal(item.Name()), forTerminal(view.ID))
+	fmt.Printf("added %s (%s)\n", ForTerminal(item.Name()), ForTerminal(view.ID))
 	if command.Bool("generate") {
-		fmt.Printf("it has a generated password; 'teanode passwords copy %s' copies it\n", forTerminal(view.ID))
+		fmt.Printf("it has a generated password; 'teanode passwords copy %s' copies it\n", ForTerminal(view.ID))
 	}
 	return nil
 }
@@ -1521,7 +1521,7 @@ func runPasswordsEdit(ctx context.Context, command *cli.Command) error {
 	if command.Bool("json") {
 		return PrintJSON(summarizeItem(item))
 	}
-	fmt.Printf("changed %s\n", forTerminal(item.Name()))
+	fmt.Printf("changed %s\n", ForTerminal(item.Name()))
 	return nil
 }
 
@@ -1551,7 +1551,7 @@ func runPasswordsDelete(ctx context.Context, command *cli.Command) error {
 	if command.Bool("json") {
 		return PrintJSON(summarizeItem(item))
 	}
-	fmt.Printf("deleted %s; %s\n", forTerminal(item.Name()), passwordsRestoreWords)
+	fmt.Printf("deleted %s; %s\n", ForTerminal(item.Name()), passwordsRestoreWords)
 	return nil
 }
 
@@ -1570,7 +1570,7 @@ func runPasswordsVersions(ctx context.Context, command *cli.Command) error {
 // the person's tap, which a command line never has, so it is refused at once,
 // before the passphrase is asked for, and says where it is done.
 func runPasswordsPurge(ctx context.Context, command *cli.Command, typed string) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -1593,9 +1593,9 @@ func runPasswordsPurge(ctx context.Context, command *cli.Command, typed string) 
 		return fmt.Errorf("%s is shared with you by %s, and only its owner removes it", forTableCell(item.Name()), forTableCell(item.View.OwnerName))
 	}
 	if item.View.DeletedAt == nil {
-		return fmt.Errorf("%s is not deleted; 'teanode passwords delete %s' moves it to recently deleted first", forTerminal(item.Name()), forTerminal(item.View.ID))
+		return fmt.Errorf("%s is not deleted; 'teanode passwords delete %s' moves it to recently deleted first", ForTerminal(item.Name()), ForTerminal(item.View.ID))
 	}
-	if err := confirm(command, "This removes "+forTerminal(item.Name())+" and its old versions for good. Nobody can get them back, not even whoever runs this server."); err != nil {
+	if err := Confirm(command, "This removes "+ForTerminal(item.Name())+" and its old versions for good. Nobody can get them back, not even whoever runs this server."); err != nil {
 		return err
 	}
 	if err := client.PurgePasswordItem(ctx, session.connection, item.View.ID); err != nil {
@@ -1604,7 +1604,7 @@ func runPasswordsPurge(ctx context.Context, command *cli.Command, typed string) 
 	if command.Bool("json") {
 		return PrintJSON(map[string]any{"id": item.View.ID, "isPurged": true})
 	}
-	fmt.Printf("removed %s for good\n", forTerminal(item.Name()))
+	fmt.Printf("removed %s for good\n", ForTerminal(item.Name()))
 	return nil
 }
 
@@ -1616,7 +1616,7 @@ func runPasswordsRestore(ctx context.Context, command *cli.Command) error {
 	// Bringing an item back lets the people it was shared with wait for keys
 	// again, so the server wants the person's tap. Find that out before the
 	// passphrase is asked for.
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -1638,7 +1638,7 @@ func runPasswordsRestore(ctx context.Context, command *cli.Command) error {
 	if command.Bool("json") {
 		return PrintJSON(summarizeItem(item))
 	}
-	fmt.Printf("restored %s\n", forTerminal(item.Name()))
+	fmt.Printf("restored %s\n", ForTerminal(item.Name()))
 	return nil
 }
 
@@ -1655,7 +1655,7 @@ func runPasswordsShare(ctx context.Context, command *cli.Command) error {
 	// Sharing with somebody new needs the person's tap. Find that out before
 	// the passphrase is asked for and before the person has compared a safety
 	// code, so that none of it is done for nothing.
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -1670,13 +1670,13 @@ func runPasswordsShare(ctx context.Context, command *cli.Command) error {
 		return fmt.Errorf("%s is shared with you by %s, and only its owner shares it", forTableCell(item.Name()), forTableCell(item.View.OwnerName))
 	}
 	typed := strings.TrimSpace(command.Args().Get(1))
-	granteeUserId, granteeCircleId, described, err := shareTarget(ctx, session.connection, typed)
+	granteeUserId, granteeCircleId, described, err := ShareTarget(ctx, session.connection, typed)
 	if err != nil {
 		return describeError(command, err)
 	}
 	newRecipients, err := client.ListPasswordRecipients(ctx, session.connection, granteeUserId, granteeCircleId)
 	if err != nil {
-		return describeNotFound(command, err, typed)
+		return DescribeNotFound(command, err, typed)
 	}
 	typedUserNames := map[string]string{}
 	if granteeUserId != "" {
@@ -1723,7 +1723,7 @@ func runPasswordsShare(ctx context.Context, command *cli.Command) error {
 	}
 	newAccess := withGrantee(item.VerifiedAccess, granteeUserId, granteeCircleId)
 	return setItemShares(ctx, command, session, item, newAccess, grantees, append(existingRecipients(item.View), newRecipients...), circleIds, circleNames, targetUserIds, typedUserNames,
-		"sharing "+forTerminal(item.Name())+" with "+forTerminal(described))
+		"sharing "+ForTerminal(item.Name())+" with "+ForTerminal(described))
 }
 
 func newGrantee(granteeUserId, granteeCircleId string) *client.PasswordShareGranteeInput {
@@ -1788,7 +1788,7 @@ func setItemShares(ctx context.Context, command *cli.Command, session *passwords
 		switch {
 		case !passwords.IsReachedByAccess(newAccess, recipient.UserID, circleIds[recipient.UserID]):
 			fmt.Fprintf(os.Stderr, "note: the server lists %s as having this item, but you did not share it with them, so no key is sealed for them\n",
-				forTerminal(textFromServer(recipient.Username)))
+				ForTerminal(textFromServer(recipient.Username)))
 		case recipient.PublicKey == "":
 			waiting = append(waiting, recipient)
 		case recipient.HasKey:
@@ -1852,7 +1852,7 @@ func setItemShares(ctx context.Context, command *cli.Command, session *passwords
 	}
 	fmt.Printf("%s: %s can open it\n", doing, peopleWords(reachedCount+len(keys)))
 	for _, recipient := range waiting {
-		fmt.Printf("%s (%s) has not set up Passwords yet; run 'teanode passwords share --waiting' once they have\n", forTerminal(recipient.Name), forTerminal(recipient.Username))
+		fmt.Printf("%s (%s) has not set up Passwords yet; run 'teanode passwords share --waiting' once they have\n", ForTerminal(recipient.Name), ForTerminal(recipient.Username))
 	}
 	for _, recipient := range tooMuchShared {
 		fmt.Printf("%s has too much shared with them\n", namesOf([]*client.PasswordRecipientView{recipient}))
@@ -1872,14 +1872,14 @@ func runPasswordsUnshare(ctx context.Context, command *cli.Command) error {
 		return fmt.Errorf("%s is shared with you by %s, and only its owner changes who it is shared with", forTableCell(item.Name()), forTableCell(item.View.OwnerName))
 	}
 	remaining := []*client.PasswordShareView{}
-	doing := "stopped sharing " + forTerminal(item.Name())
+	doing := "stopped sharing " + ForTerminal(item.Name())
 	// With no person or circle named, everyone is taken off.
 	changeAccess := func(access *passwords.PasswordAccess) *passwords.PasswordAccess {
 		return passwords.AccessWithGrantees(access, []passwords.PasswordGrantee{})
 	}
 	if command.Args().Len() == 2 {
 		typed := command.Args().Get(1)
-		granteeUserId, granteeCircleId, described, err := shareTarget(ctx, session.connection, typed)
+		granteeUserId, granteeCircleId, described, err := ShareTarget(ctx, session.connection, typed)
 		if err != nil {
 			return describeError(command, err)
 		}
@@ -1901,9 +1901,9 @@ func runPasswordsUnshare(ctx context.Context, command *cli.Command) error {
 			// The item may be shared with nobody new here because an earlier
 			// run took them off but could not give the item a new key. Running
 			// the command again must finish that, so it goes on to the new key.
-			doing = forTerminal(item.Name()) + " was not shared with " + forTerminal(described) + ", and now has a new key anyway"
+			doing = ForTerminal(item.Name()) + " was not shared with " + ForTerminal(described) + ", and now has a new key anyway"
 		} else {
-			doing = "stopped sharing " + forTerminal(item.Name()) + " with " + forTerminal(described)
+			doing = "stopped sharing " + ForTerminal(item.Name()) + " with " + ForTerminal(described)
 		}
 	}
 	// Sharing that cannot be believed cannot be narrowed to one person: the
@@ -1980,17 +1980,17 @@ func runPasswordsShareWaiting(ctx context.Context, command *cli.Command) error {
 			continue
 		}
 		if err := item.refuseWithoutVerifiedAccess("left alone"); err != nil {
-			fmt.Fprintf(os.Stderr, "note: %s: %s\n", forTerminal(item.Name()), forTerminal(errorprefix.ForPerson(err)))
+			fmt.Fprintf(os.Stderr, "note: %s: %s\n", ForTerminal(item.Name()), ForTerminal(errorprefix.ForPerson(err)))
 			continue
 		}
 		if _, err := session.rekeyItem(item, nil, rekeyAutomatic); err != nil {
 			if errors.Is(err, errPasswordsNeedsYou) {
 				// Left for the person: nobody is given a key for this item here.
-				keyNoticeLine(forTerminal(errorprefix.ForPerson(err)))
+				keyNoticeLine(ForTerminal(errorprefix.ForPerson(err)))
 				leftForPerson[item.View.ID] = true
 				continue
 			}
-			return fmt.Errorf("%s needed a new key first: %w", forTerminal(item.Name()), describeError(command, err))
+			return fmt.Errorf("%s needed a new key first: %w", ForTerminal(item.Name()), describeError(command, err))
 		}
 		isRekeyed = true
 	}
@@ -2028,7 +2028,7 @@ func runPasswordsShareWaiting(ctx context.Context, command *cli.Command) error {
 		}
 		if !item.isReachedBySealedAccess(each.Recipient, circleIdsOfRecipients(item.View.Shares)) {
 			fmt.Fprintf(os.Stderr, "note: the server lists %s as waiting for %s, but you did not share it with them, so no key is sealed for them\n",
-				forTerminal(textFromServer(each.Recipient.Username)), forTerminal(item.Name()))
+				ForTerminal(textFromServer(each.Recipient.Username)), ForTerminal(item.Name()))
 			continue
 		}
 		// Only somebody this computer itself gave the item key to, or shared the
@@ -2037,7 +2037,7 @@ func runPasswordsShareWaiting(ctx context.Context, command *cli.Command) error {
 		if !slices.Contains(item.SealedForUserIDs, each.Recipient.UserID) {
 			if !isTold[item.View.ID+"\x00"+each.Recipient.UserID] {
 				isTold[item.View.ID+"\x00"+each.Recipient.UserID] = true
-				keyNoticeLine(needsYouWords(item.View.ID, namesOf([]*client.PasswordRecipientView{each.Recipient})+" is waiting for "+forTerminal(item.Name())+", but this computer never gave them this item's key"))
+				keyNoticeLine(needsYouWords(item.View.ID, namesOf([]*client.PasswordRecipientView{each.Recipient})+" is waiting for "+ForTerminal(item.Name())+", but this computer never gave them this item's key"))
 			}
 			continue
 		}
@@ -2066,7 +2066,7 @@ func runPasswordsShareWaiting(ctx context.Context, command *cli.Command) error {
 	if command.Bool("json") {
 		return PrintJSON(map[string]any{"sealedCount": sealedCount, "hasMoreWaiting": hasMoreWaiting})
 	}
-	fmt.Printf("sealed %s for the people who were waiting\n", countWords(sealedCount, "item"))
+	fmt.Printf("sealed %s for the people who were waiting\n", CountWords(sealedCount, "item"))
 	if hasMoreWaiting {
 		fmt.Println("more are waiting: run this again")
 	}
@@ -2086,7 +2086,7 @@ func runPasswordsAgent(ctx context.Context, command *cli.Command) error {
 		return usage("usage: teanode passwords agent on|off <item>")
 	}
 	if isOn {
-		connection, err := openClient(command)
+		connection, err := OpenClient(command)
 		if err != nil {
 			return err
 		}
@@ -2120,11 +2120,11 @@ func runPasswordsAgent(ctx context.Context, command *cli.Command) error {
 		}
 		printWaitingRecipients(waiting)
 	}
-	warning := "This lets TeaNode's agent sign in with " + forTerminal(item.Name()) + " in its browser, on the item's own sites, in any run of your agent, scheduled ones included. It never shows the password to the model."
+	warning := "This lets TeaNode's agent sign in with " + ForTerminal(item.Name()) + " in its browser, on the item's own sites, in any run of your agent, scheduled ones included. It never shows the password to the model."
 	if item.Note != nil {
-		warning = "This lets TeaNode's agent read the note " + forTerminal(item.Name()) + ", which goes to your agent's model provider."
+		warning = "This lets TeaNode's agent read the note " + ForTerminal(item.Name()) + ", which goes to your agent's model provider."
 	}
-	if err := confirm(command, warning); err != nil {
+	if err := Confirm(command, warning); err != nil {
 		return err
 	}
 	itemKeyByAgentKey, err := session.sealItemKeyForAgent(item.View.ID, item.ItemKey)
@@ -2150,7 +2150,7 @@ func runPasswordsAgent(ctx context.Context, command *cli.Command) error {
 	if command.Bool("json") {
 		return PrintJSON(summarizeItem(item))
 	}
-	fmt.Printf("the agent may use %s\n", forTerminal(item.Name()))
+	fmt.Printf("the agent may use %s\n", ForTerminal(item.Name()))
 	return nil
 }
 
@@ -2166,7 +2166,7 @@ func turnOffAgentUse(command *cli.Command, session *passwordsSession, item *pass
 		if command.Bool("json") {
 			return PrintJSON(summarizeItem(item))
 		}
-		fmt.Printf("the agent could not use %s\n", forTerminal(item.Name()))
+		fmt.Printf("the agent could not use %s\n", ForTerminal(item.Name()))
 		return nil
 	}
 	waiting, err := session.rekeyItem(item, func(access *passwords.PasswordAccess) *passwords.PasswordAccess {
@@ -2178,7 +2178,7 @@ func turnOffAgentUse(command *cli.Command, session *passwordsSession, item *pass
 	if command.Bool("json") {
 		return PrintJSON(summarizeItem(item))
 	}
-	fmt.Printf("the agent may no longer use %s, and it has a new key\n", forTerminal(item.Name()))
+	fmt.Printf("the agent may no longer use %s, and it has a new key\n", ForTerminal(item.Name()))
 	printWaitingRecipients(waiting)
 	return nil
 }
@@ -2221,7 +2221,7 @@ func runPasswordsRekey(ctx context.Context, command *cli.Command) error {
 	if command.Bool("json") {
 		return PrintJSON(summarizeItem(item))
 	}
-	fmt.Printf("%s has a new key\n", forTerminal(item.Name()))
+	fmt.Printf("%s has a new key\n", ForTerminal(item.Name()))
 	if hasLostAgentCopy {
 		fmt.Println("the agent could not use it and still cannot; letting it use the item again" + passwordsTapPlace)
 	}
@@ -2240,7 +2240,7 @@ func runPasswordsGenerate(ctx context.Context, command *cli.Command) error {
 }
 
 func runPasswordsSettings(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -2272,9 +2272,9 @@ func runPasswordsSettings(ctx context.Context, command *cli.Command) error {
 	if !unlockedUntil.IsZero() {
 		here = "unlocked until " + unlockedUntil.Format("15:04")
 	}
-	return printFields([][2]string{
+	return PrintFields([][2]string{
 		{"set up", "yes"}, {"items", fmt.Sprint(setup.ItemCount)},
-		{"lock after", countWords(setup.LockAfterMinutes, "minute")}, {"this computer", here},
+		{"lock after", CountWords(setup.LockAfterMinutes, "minute")}, {"this computer", here},
 	})
 }
 
@@ -2294,7 +2294,7 @@ func nullableTime(moment time.Time) *time.Time {
 }
 
 func runPasswordsChangePassphrase(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -2353,7 +2353,7 @@ func runPasswordsChangePassphrase(ctx context.Context, command *cli.Command) err
 }
 
 func runPasswordsNewRecoveryKey(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -2407,14 +2407,14 @@ func runPasswordsNewRecoveryKey(ctx context.Context, command *cli.Command) error
 }
 
 func runPasswordsErase(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
 	if err := refuseWithoutPasswordsTap(ctx, command, connection, passwordsEraseTapSentence); err != nil {
 		return err
 	}
-	if err := confirm(command, "This erases every item in Passwords, its shares and keys, and the passphrase and recovery key that open it, for you and for everyone you share with. "+
+	if err := Confirm(command, "This erases every item in Passwords, its shares and keys, and the passphrase and recovery key that open it, for you and for everyone you share with. "+
 		"Nobody can get them back, not even whoever runs this server. If you have lost both your passphrase and your recovery key, this is the only way to start again."); err != nil {
 		return err
 	}

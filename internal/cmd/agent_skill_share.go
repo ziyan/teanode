@@ -152,7 +152,7 @@ func runAgentSkillShare(ctx context.Context, command *cli.Command) error {
 	if err != nil {
 		return err
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -178,12 +178,12 @@ func runAgentSkillShare(ctx context.Context, command *cli.Command) error {
 		return &describedError{fmt.Errorf("from a command line a skill is shared only with --ask-every-time, or with no more than the share it replaces allows (the same tools or fewer, the same currency, limits no higher); any other share is made on the dashboard or in the TeaNode phone app: open %s", skillSharingAddress(connection))}
 	}
 	if err != nil {
-		return describeNotFound(command, err, "the skill "+command.Args().First()+" or "+command.Args().Get(1))
+		return DescribeNotFound(command, err, "the skill "+command.Args().First()+" or "+command.Args().Get(1))
 	}
 	if command.Bool("json") {
 		return PrintJSON(share)
 	}
-	_, _ = fmt.Fprintf(command.Writer, "shared %s of %s with %s: %s (share %s)\n", strings.Join(share.ToolNames, ", "), share.SkillName, forTerminal(granteeUsername), describeLimits(share), share.ID)
+	_, _ = fmt.Fprintf(command.Writer, "shared %s of %s with %s: %s (share %s)\n", strings.Join(share.ToolNames, ", "), share.SkillName, ForTerminal(granteeUsername), describeLimits(share), share.ID)
 	return nil
 }
 
@@ -194,7 +194,7 @@ func skillSharingAddress(connection *client.Client) string {
 }
 
 func runAgentSkillShares(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -221,19 +221,19 @@ func runAgentSkillShares(ctx context.Context, command *cli.Command) error {
 		}
 		rows = append(rows, []string{share.SkillName, strings.Join(share.ToolNames, ","), direction, other, describeLimits(share), waiting, share.ID})
 	}
-	return printTable([]string{"skill", "tools", "", "person", "limits", "waiting", "id"}, rows)
+	return PrintTable([]string{"skill", "tools", "", "person", "limits", "waiting", "id"}, rows)
 }
 
 func runAgentSkillUnshare(ctx context.Context, command *cli.Command) error {
 	if command.Args().Len() != 1 {
 		return usage("usage: teanode agent skill unshare <share-id>; 'teanode agent skill shares' lists them")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
 	if err := client.UnshareSkill(ctx, connection, command.Args().First()); err != nil {
-		return describeNotFound(command, err, "that share")
+		return DescribeNotFound(command, err, "that share")
 	}
 	_, _ = fmt.Fprintln(command.Writer, "stopped sharing it; the person lost the tools at once")
 	return nil
@@ -248,7 +248,7 @@ func runAgentSkillCalls(ctx context.Context, command *cli.Command) error {
 	if err != nil {
 		return err
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -263,7 +263,7 @@ func runAgentSkillCalls(ctx context.Context, command *cli.Command) error {
 			found, err = client.ListSkillShareCalls(ctx, connection, command.Args().First(), callState)
 		}
 		if err != nil {
-			return describeNotFound(command, err, "that share")
+			return DescribeNotFound(command, err, "that share")
 		}
 		calls = append(calls, found...)
 	}
@@ -305,7 +305,7 @@ func runAgentSkillCalls(ctx context.Context, command *cli.Command) error {
 		callState := models.SkillShareCallState(call.CallState).AskedWord()
 		rows = append(rows, []string{call.ID, call.CreatedAt.Local().Format("2006-01-02 15:04"), call.GranteeUsername, tool, amount, callState, quotedReason, call.ApproveAddress})
 	}
-	return printTable([]string{"call", "asked", "by", "tool", "amount", "state", "their agent said", "approve it at"}, rows)
+	return PrintTable([]string{"call", "asked", "by", "tool", "amount", "state", "their agent said", "approve it at"}, rows)
 }
 
 // callStatesAsked are the states --state and --waiting ask for, as the
@@ -334,17 +334,17 @@ func runAgentSkillDecline(ctx context.Context, command *cli.Command) error {
 	if command.Args().Len() != 1 {
 		return usage("usage: teanode agent skill decline <call-id> [--note ...]; 'teanode agent skill calls <share-id> --waiting' lists them")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
 	call, err := client.AnswerSkillShareCall(ctx, connection, command.Args().First(), false, strings.TrimSpace(command.String("note")))
 	if err != nil {
-		return describeNotFound(command, err, "that call")
+		return DescribeNotFound(command, err, "that call")
 	}
 	if command.Bool("json") {
 		return PrintJSON(call)
 	}
-	_, _ = fmt.Fprintf(command.Writer, "declined; %s was told\n", forTerminal(call.GranteeName))
+	_, _ = fmt.Fprintf(command.Writer, "declined; %s was told\n", ForTerminal(call.GranteeName))
 	return nil
 }

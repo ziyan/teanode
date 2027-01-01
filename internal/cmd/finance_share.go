@@ -129,7 +129,7 @@ func runFinanceShare(ctx context.Context, command *cli.Command) error {
 	if !models.FinanceShareLevel(financeShareLevel).IsGrantable() {
 		return usage("say how much to show with --level balance, spending or transactions")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -138,7 +138,7 @@ func runFinanceShare(ctx context.Context, command *cli.Command) error {
 		return describeError(command, err)
 	}
 	typed := command.Args().Get(1)
-	granteeUserId, granteeCircleId, described, err := shareTarget(ctx, connection, typed)
+	granteeUserId, granteeCircleId, described, err := ShareTarget(ctx, connection, typed)
 	if err != nil {
 		return describeError(command, err)
 	}
@@ -147,12 +147,12 @@ func runFinanceShare(ctx context.Context, command *cli.Command) error {
 		return tapRequiredForFinanceShare()
 	}
 	if err != nil {
-		return describeNotFound(command, err, "that finance account or "+typed)
+		return DescribeNotFound(command, err, "that finance account or "+typed)
 	}
 	if command.Bool("json") {
 		return PrintJSON(share)
 	}
-	fmt.Printf("shared %s with %s at %s\n", forTerminal(financeAccountWords(account.AccountName, account.AccountMask)), forTerminal(described), share.FinanceShareLevel)
+	fmt.Printf("shared %s with %s at %s\n", ForTerminal(financeAccountWords(account.AccountName, account.AccountMask)), ForTerminal(described), share.FinanceShareLevel)
 	return nil
 }
 
@@ -164,12 +164,12 @@ func runFinanceShareAll(ctx context.Context, command *cli.Command) error {
 	if !models.FinanceShareLevel(financeShareLevel).IsGrantableForAllAccounts() {
 		return usage("say how much to show with --level spending or transactions; a balance belongs to one account")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
 	typed := command.Args().Get(1)
-	granteeUserId, granteeCircleId, described, err := shareTarget(ctx, connection, typed)
+	granteeUserId, granteeCircleId, described, err := ShareTarget(ctx, connection, typed)
 	if err != nil {
 		return describeError(command, err)
 	}
@@ -178,12 +178,12 @@ func runFinanceShareAll(ctx context.Context, command *cli.Command) error {
 		return tapRequiredForFinanceShare()
 	}
 	if err != nil {
-		return describeNotFound(command, err, typed)
+		return DescribeNotFound(command, err, typed)
 	}
 	if command.Bool("json") {
 		return PrintJSON(share)
 	}
-	fmt.Printf("shared all your finance with %s at %s\n", forTerminal(described), share.FinanceShareLevel)
+	fmt.Printf("shared all your finance with %s at %s\n", ForTerminal(described), share.FinanceShareLevel)
 	return nil
 }
 
@@ -197,7 +197,7 @@ func financeAccountWords(accountName, accountMask string) string {
 }
 
 func runFinanceShares(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -251,7 +251,7 @@ func runFinanceShares(ctx context.Context, command *cli.Command) error {
 			})
 		}
 		fmt.Println("shared by you")
-		if err := printTable([]string{"account", "with", "level", "id"}, rows); err != nil {
+		if err := PrintTable([]string{"account", "with", "level", "id"}, rows); err != nil {
 			return err
 		}
 	}
@@ -267,7 +267,7 @@ func runFinanceShares(ctx context.Context, command *cli.Command) error {
 			rows = append(rows, []string{account.OwnerUsername, financeAccountWords(account.AccountName, account.AccountMask), account.FinanceShareLevel, account.FinanceAccountID})
 		}
 		fmt.Println("shared with you")
-		return printTable([]string{"from", "account", "level", "id"}, rows)
+		return PrintTable([]string{"from", "account", "level", "id"}, rows)
 	}
 	return nil
 }
@@ -285,7 +285,7 @@ func runFinanceUnshare(ctx context.Context, command *cli.Command) error {
 	if command.Args().Len() != 1 {
 		return usage("usage: teanode finance unshare <share-id>; 'teanode finance shares' lists them")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -296,7 +296,7 @@ func runFinanceUnshare(ctx context.Context, command *cli.Command) error {
 		err = client.UnshareFinance(ctx, connection, command.Args().First())
 	}
 	if err != nil {
-		return describeNotFound(command, err, "the share "+command.Args().First())
+		return DescribeNotFound(command, err, "the share "+command.Args().First())
 	}
 	return printDone(command, map[string]any{"shareId": command.Args().First(), "isUnshared": true}, "no longer shared")
 }
@@ -376,7 +376,7 @@ func sharedFinanceAccountsAtLevel(command *cli.Command, accounts []*client.Share
 // person shares, at the level each was shared at, and whether they share all
 // their finance, which names no account.
 func runFinanceSharedAccounts(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -402,7 +402,7 @@ func runFinanceSharedAccounts(ctx context.Context, command *cli.Command) error {
 				money(account.CurrentBalance, account.CurrencyCode), used, dayOf(account.BalanceAt), account.FinanceShareLevel,
 			})
 		}
-		if err := printTable([]string{"id", "account", "kind", "balance", "used", "as of", "shared at"}, rows); err != nil {
+		if err := PrintTable([]string{"id", "account", "kind", "balance", "used", "as of", "shared at"}, rows); err != nil {
 			return err
 		}
 	}
@@ -426,7 +426,7 @@ func runFinanceSharedTransactions(ctx context.Context, command *cli.Command) err
 	if err != nil {
 		return err
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -448,7 +448,7 @@ func runFinanceSharedTransactions(ctx context.Context, command *cli.Command) err
 			strings.TrimSpace(command.String("after")), int(command.Int("offset")))
 	}
 	if err != nil {
-		return describeNotFound(command, err, "that finance")
+		return DescribeNotFound(command, err, "that finance")
 	}
 	if command.Bool("json") {
 		return PrintJSON(page)
@@ -460,10 +460,10 @@ func runFinanceSharedTransactions(ctx context.Context, command *cli.Command) err
 	rows := make([][]string, 0, len(page.FinanceTransactions))
 	for _, transaction := range page.FinanceTransactions {
 		rows = append(rows, []string{
-			transaction.PostedOn, money(transaction.Amount, transaction.CurrencyCode), forTerminal(transaction.MerchantName), forTerminal(transaction.SpendingCategoryName),
+			transaction.PostedOn, money(transaction.Amount, transaction.CurrencyCode), ForTerminal(transaction.MerchantName), ForTerminal(transaction.SpendingCategoryName),
 		})
 	}
-	if err := printTable([]string{"posted", "amount", "merchant", "spending category"}, rows); err != nil {
+	if err := PrintTable([]string{"posted", "amount", "merchant", "spending category"}, rows); err != nil {
 		return err
 	}
 	if note := pageNote(len(page.FinanceTransactions), int(command.Int("offset")), page.TotalCount, page.NextCursor, command.String("after") != ""); note != "" {
@@ -484,7 +484,7 @@ func runFinanceSharedSpending(ctx context.Context, command *cli.Command) error {
 	if err != nil {
 		return err
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -495,7 +495,7 @@ func runFinanceSharedSpending(ctx context.Context, command *cli.Command) error {
 	spendingRowCells := func(spending []*client.SharedFinanceSpendingRow, leading ...string) [][]string {
 		rows := [][]string{}
 		for _, row := range spending {
-			category := forTerminal(row.SpendingCategoryName)
+			category := ForTerminal(row.SpendingCategoryName)
 			if category == "" {
 				category = "(none)"
 			}
@@ -507,7 +507,7 @@ func runFinanceSharedSpending(ctx context.Context, command *cli.Command) error {
 	if isAllFinanceRead(command, allOfPerson, models.FinanceShareLevelSpending) {
 		spending, err := client.ListSharedAllFinanceSpending(ctx, connection, allOfPerson.OwnerUserID, from, to)
 		if err != nil {
-			return describeNotFound(command, err, "that finance")
+			return DescribeNotFound(command, err, "that finance")
 		}
 		if command.Bool("json") {
 			return PrintJSON(map[string]any{
@@ -518,7 +518,7 @@ func runFinanceSharedSpending(ctx context.Context, command *cli.Command) error {
 			fmt.Println("nothing spent in that time")
 			return nil
 		}
-		return printTable([]string{"month", "spending category", "money out", "money in", "transactions"}, spendingRowCells(spending))
+		return PrintTable([]string{"month", "spending category", "money out", "money in", "transactions"}, spendingRowCells(spending))
 	}
 	chosen, err := sharedFinanceAccountsAtLevel(command, accounts, allOfPerson, models.FinanceShareLevelSpending, false)
 	if err != nil {
@@ -534,7 +534,7 @@ func runFinanceSharedSpending(ctx context.Context, command *cli.Command) error {
 	for _, account := range chosen {
 		spending, err := client.ListSharedFinanceSpending(ctx, connection, account.FinanceAccountID, from, to)
 		if err != nil {
-			return describeNotFound(command, err, "that finance account")
+			return DescribeNotFound(command, err, "that finance account")
 		}
 		all = append(all, &spendingOfAccount{FinanceAccountID: account.FinanceAccountID, AccountName: account.AccountName, SpendingRows: spending})
 		rows = append(rows, spendingRowCells(spending, financeAccountWords(account.AccountName, account.AccountMask))...)
@@ -546,5 +546,5 @@ func runFinanceSharedSpending(ctx context.Context, command *cli.Command) error {
 		fmt.Println("nothing spent in that time")
 		return nil
 	}
-	return printTable([]string{"account", "month", "spending category", "money out", "money in", "transactions"}, rows)
+	return PrintTable([]string{"account", "month", "spending category", "money out", "money in", "transactions"}, rows)
 }

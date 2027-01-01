@@ -71,7 +71,7 @@ func newAgentIdeaCommand() *cli.Command {
 }
 
 func runAgentIdeaList(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -103,7 +103,7 @@ func runAgentIdeaList(ctx context.Context, command *cli.Command) error {
 	for _, idea := range page.Ideas {
 		rows = append(rows, []string{idea.ID, ideaStatusText(idea), idea.IdeaKind, idea.IdeaCategory, strings.TrimSpace(idea.Emoji + " " + idea.Headline), idea.SuggestionReason})
 	}
-	if err := printTable([]string{"id", "status", "kind", "category", "idea", "why"}, rows); err != nil {
+	if err := PrintTable([]string{"id", "status", "kind", "category", "idea", "why"}, rows); err != nil {
 		return err
 	}
 	if note := ideaPageNote(len(page.Ideas), offset, int(command.Int("limit")), page.TotalCount, page.NextOffset); note != "" {
@@ -143,7 +143,7 @@ func runAgentIdeaGet(ctx context.Context, command *cli.Command) error {
 	if ideaId == "" {
 		return fmt.Errorf("which idea? give its id; agent idea list shows them")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -198,7 +198,7 @@ func ideaStatusText(idea *client.AgentIdea) string {
 }
 
 func runAgentIdeaPropose(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -230,7 +230,7 @@ func runAgentIdeaStart(ctx context.Context, command *cli.Command) error {
 	if ideaId == "" {
 		return fmt.Errorf("which idea? give its id; agent idea list shows them")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -256,7 +256,7 @@ func ideaStatusAction(status string) cli.ActionFunc {
 		if ideaId == "" {
 			return fmt.Errorf("which idea? give its id; agent idea list shows them")
 		}
-		connection, err := openClient(command)
+		connection, err := OpenClient(command)
 		if err != nil {
 			return err
 		}

@@ -162,7 +162,7 @@ func runFinanceReadTaxDocument(ctx context.Context, command *cli.Command) error 
 	if (itemId == "") == (len(paths) == 0) {
 		return usage("give the files of the paystubs, W-2s, 1099s or 1098s, or --mailbox-item with the message they are in, one of the two")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -187,7 +187,7 @@ func runFinanceReadTaxDocument(ctx context.Context, command *cli.Command) error 
 			fileName = "document.pdf"
 			content, err = io.ReadAll(io.LimitReader(os.Stdin, maximumTaxDocumentBytes+1))
 		} else {
-			content, err = readLimitedFile(path, maximumTaxDocumentBytes+1)
+			content, err = ReadLimitedFile(path, maximumTaxDocumentBytes+1)
 		}
 		if err != nil {
 			return err
@@ -243,7 +243,7 @@ func runFinancePaystubs(ctx context.Context, command *cli.Command) error {
 			money(taxes, paystub.CurrencyCode), money(deductions, paystub.CurrencyCode), money(paystub.NetAmount, paystub.CurrencyCode),
 			paystubCheckWords(paystub), paystub.ID})
 	}
-	if err := printTable([]string{"pay date", "employer", "gross", "taxes", "deductions", "take-home", "check", "id"}, rows); err != nil {
+	if err := PrintTable([]string{"pay date", "employer", "gross", "taxes", "deductions", "take-home", "check", "id"}, rows); err != nil {
 		return err
 	}
 	if page.HasMore {
@@ -295,7 +295,7 @@ func runFinancePaystub(ctx context.Context, command *cli.Command) error {
 	if paystub.PeriodStartOn != "" && paystub.PeriodEndOn != "" {
 		heading += fmt.Sprintf(" for %s to %s", paystub.PeriodStartOn, paystub.PeriodEndOn)
 	}
-	_, _ = fmt.Fprintln(command.Writer, forTerminal(heading))
+	_, _ = fmt.Fprintln(command.Writer, ForTerminal(heading))
 	rows := make([][]string, 0, len(paystub.PaystubLines))
 	for _, line := range paystub.PaystubLines {
 		kind := string(line.PaystubLineKind)
@@ -312,7 +312,7 @@ func runFinancePaystub(ctx context.Context, command *cli.Command) error {
 			finance.FormatReceiptAmount(line.CurrentAmount, paystub.CurrencyCode), finance.FormatReceiptAmount(line.YearToDateAmount, paystub.CurrencyCode),
 			finance.FormatReceiptAmount(line.CurrentWagesAmount, paystub.CurrencyCode), finance.FormatReceiptAmount(line.EmployerCurrentAmount, paystub.CurrencyCode)})
 	}
-	if err := printTable([]string{"line", "kind", "description", "this period", "year to date", "wages", "employer"}, rows); err != nil {
+	if err := PrintTable([]string{"line", "kind", "description", "this period", "year to date", "wages", "employer"}, rows); err != nil {
 		return err
 	}
 	_, _ = fmt.Fprintln(command.Writer, "gross "+money(paystub.GrossAmount, paystub.CurrencyCode)+", take-home "+money(paystub.NetAmount, paystub.CurrencyCode)+", "+paystubCheckWords(paystub))
@@ -327,7 +327,7 @@ func readTaxDocumentFile(path string) (map[string]any, error) {
 	if path == "-" {
 		content, err = io.ReadAll(io.LimitReader(os.Stdin, maximumReceiptFileBytes+1))
 	} else {
-		content, err = readLimitedFile(path, maximumReceiptFileBytes+1)
+		content, err = ReadLimitedFile(path, maximumReceiptFileBytes+1)
 	}
 	if err != nil {
 		return nil, err
@@ -369,7 +369,7 @@ func runFinanceDeletePaystub(ctx context.Context, command *cli.Command) error {
 	if err != nil {
 		return err
 	}
-	if err := confirm(command, "Delete paystub "+paystubId+", its lines and the file it was read from?"); err != nil {
+	if err := Confirm(command, "Delete paystub "+paystubId+", its lines and the file it was read from?"); err != nil {
 		return err
 	}
 	var isDeleted bool
@@ -421,7 +421,7 @@ func runFinanceTaxForms(ctx context.Context, command *cli.Command) error {
 		}
 		rows = append(rows, []string{fmt.Sprint(taxForm.TaxYear), kind, taxForm.PayerName, taxForm.RecipientName, taxFormCheckWords(view.TaxFormFindings), taxForm.ID})
 	}
-	return printTable([]string{"year", "form", "payer", "recipient", "check", "id"}, rows)
+	return PrintTable([]string{"year", "form", "payer", "recipient", "check", "id"}, rows)
 }
 
 func runFinanceTaxForm(ctx context.Context, command *cli.Command) error {
@@ -437,7 +437,7 @@ func runFinanceTaxForm(ctx context.Context, command *cli.Command) error {
 		return PrintJSON(view)
 	}
 	taxForm := view.FinanceTaxForm
-	_, _ = fmt.Fprintln(command.Writer, forTerminal(fmt.Sprintf("%d %s from %s for %s", taxForm.TaxYear, finance.TaxFormKindName(taxForm.TaxFormKind), taxForm.PayerName, taxForm.RecipientName)))
+	_, _ = fmt.Fprintln(command.Writer, ForTerminal(fmt.Sprintf("%d %s from %s for %s", taxForm.TaxYear, finance.TaxFormKindName(taxForm.TaxFormKind), taxForm.PayerName, taxForm.RecipientName)))
 	rows := make([][]string, 0, len(taxForm.TaxFormEntries))
 	for _, entry := range taxForm.TaxFormEntries {
 		value := finance.FormatReceiptAmount(entry.Amount, "USD")
@@ -449,7 +449,7 @@ func runFinanceTaxForm(ctx context.Context, command *cli.Command) error {
 		}
 		rows = append(rows, []string{entry.BoxCode, entry.BoxQualifier, value})
 	}
-	if err := printTable([]string{"box", "of", "value"}, rows); err != nil {
+	if err := PrintTable([]string{"box", "of", "value"}, rows); err != nil {
 		return err
 	}
 	for _, finding := range view.TaxFormFindings {
@@ -480,7 +480,7 @@ func runFinanceDeleteTaxForm(ctx context.Context, command *cli.Command) error {
 	if err != nil {
 		return err
 	}
-	if err := confirm(command, "Delete tax form "+taxFormId+", its boxes and the file it was read from?"); err != nil {
+	if err := Confirm(command, "Delete tax form "+taxFormId+", its boxes and the file it was read from?"); err != nil {
 		return err
 	}
 	var isDeleted bool
@@ -572,7 +572,7 @@ func printTaxYearSetting(command *cli.Command, setting *models.TaxYearSetting) e
 		rows = append(rows, []string{"gains from", setting.EstimatedGainNote})
 	}
 	_, _ = fmt.Fprintf(command.Writer, "%d settings\n", setting.TaxYear)
-	return printTable([]string{"", ""}, rows)
+	return PrintTable([]string{"", ""}, rows)
 }
 
 func runFinanceTaxDocumentAddress(ctx context.Context, command *cli.Command) error {
@@ -584,7 +584,7 @@ func runFinanceTaxDocumentAddress(ctx context.Context, command *cli.Command) err
 }
 
 func runFinanceRegenerateTaxDocumentAddress(ctx context.Context, command *cli.Command) error {
-	if err := confirm(command, "Give the tax document address a new token? Mail to the old address will be refused."); err != nil {
+	if err := Confirm(command, "Give the tax document address a new token? Mail to the old address will be refused."); err != nil {
 		return err
 	}
 	var address *client.TaxDocumentAddress
@@ -658,7 +658,7 @@ func runFinanceTaxYear(ctx context.Context, command *cli.Command) error {
 		} else {
 			heading += fmt.Sprintf("from %d %s through %s", employment.PaystubCount, map[bool]string{true: "paystub", false: "paystubs"}[employment.PaystubCount == 1], employment.LatestPayDate)
 		}
-		_, _ = fmt.Fprintln(command.Writer, forTerminal(heading))
+		_, _ = fmt.Fprintln(command.Writer, ForTerminal(heading))
 		if err := printTaxYearFigures(employment.Figures, employment.ProjectedFigures); err != nil {
 			return err
 		}
@@ -672,7 +672,7 @@ func runFinanceTaxYear(ctx context.Context, command *cli.Command) error {
 				rows = append(rows, []string{strings.TrimSpace(comparison.BoxCode + " " + comparison.BoxQualifier), comparison.BoxLabel, comparison.W2Amount, comparison.PaystubAmount, matching})
 			}
 			paystubColumn := "paystubs through " + employment.LatestPayDate
-			if err := printTable([]string{"box", "", "W-2", paystubColumn, ""}, rows); err != nil {
+			if err := PrintTable([]string{"box", "", "W-2", paystubColumn, ""}, rows); err != nil {
 				return err
 			}
 		}
@@ -703,7 +703,7 @@ func runFinanceTaxYear(ctx context.Context, command *cli.Command) error {
 				rows = append(rows, optional)
 			}
 		}
-		if err := printTable([]string{"", ""}, rows); err != nil {
+		if err := PrintTable([]string{"", ""}, rows); err != nil {
 			return err
 		}
 	}
@@ -715,9 +715,9 @@ func runFinanceTaxYear(ctx context.Context, command *cli.Command) error {
 			if income.IsTaxAdvantaged {
 				note = "not taxed"
 			}
-			rows = append(rows, []string{forTerminal(income.AccountName), income.IncomeKind, income.Amount, note})
+			rows = append(rows, []string{ForTerminal(income.AccountName), income.IncomeKind, income.Amount, note})
 		}
-		if err := printTable([]string{"account", "", "so far", ""}, rows); err != nil {
+		if err := PrintTable([]string{"account", "", "so far", ""}, rows); err != nil {
 			return err
 		}
 		counted := func(isCounted bool) string {
@@ -805,7 +805,7 @@ func runFinanceTaxYear(ctx context.Context, command *cli.Command) error {
 			rows = append(rows, []string{"owing at filing", estimate.OwingTaxAmount})
 		}
 		rows = append(rows, []string{"remaining income", estimate.RemainingIncomeAmount})
-		if err := printTable([]string{"", ""}, rows); err != nil {
+		if err := PrintTable([]string{"", ""}, rows); err != nil {
 			return err
 		}
 		_, _ = fmt.Fprintln(command.Writer, "from your documents and teanode finance tax-year-setting; a state's tax on investment income is not counted")
@@ -814,7 +814,7 @@ func runFinanceTaxYear(ctx context.Context, command *cli.Command) error {
 		}
 	}
 	for _, finding := range summary.TaxYearFindings {
-		_, _ = fmt.Fprintln(command.Writer, "- "+forTerminal(finding.FindingText))
+		_, _ = fmt.Fprintln(command.Writer, "- "+ForTerminal(finding.FindingText))
 	}
 	return nil
 }
@@ -864,5 +864,5 @@ func printTaxYearFigures(figures, projected *finance.TaxYearFigures) error {
 		}
 		table = append(table, wages, tax)
 	}
-	return printTable(headers, table)
+	return PrintTable(headers, table)
 }

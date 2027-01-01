@@ -1,4 +1,4 @@
-package cmd
+package search
 
 import (
 	"encoding/json"
@@ -14,6 +14,7 @@ import (
 	"github.com/ziyan/teanode/internal/agent/tools"
 	_ "github.com/ziyan/teanode/internal/agent/tools/all"
 	"github.com/ziyan/teanode/internal/api/v1api/apigraph"
+	"github.com/ziyan/teanode/internal/cmd/cmdtest"
 	"github.com/ziyan/teanode/internal/search"
 )
 
@@ -33,7 +34,7 @@ func TestSearchParity(test *testing.T) {
 		test.Fatalf("the search operations are %v; this test lists SearchEverything only, so a new one needs a command and a tool action", operations)
 	}
 
-	command := NewSearchCommand()
+	command := NewCommand()
 	if command.Name != "search" {
 		test.Errorf("the command is %q, want search", command.Name)
 	}
@@ -120,10 +121,10 @@ func runSearchAgainst(test *testing.T, server *httptest.Server, arguments ...str
 	command := &cli.Command{
 		Name:     "fixture",
 		Flags:    []cli.Flag{&cli.StringFlag{Name: "url", Value: server.URL}, &cli.StringFlag{Name: "token", Value: "fixture-token"}},
-		Commands: []*cli.Command{NewSearchCommand()},
+		Commands: []*cli.Command{NewCommand()},
 	}
 	var err error
-	output := captureStandardOutput(test, func() {
+	output := cmdtest.CaptureStandardOutput(test, func() {
 		err = command.Run(test.Context(), append([]string{"fixture", "search"}, arguments...))
 	})
 	return output, err

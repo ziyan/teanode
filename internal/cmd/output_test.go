@@ -81,14 +81,14 @@ func TestDomainName(t *testing.T) {
 func TestOutputEscapesTerminalControlCharacters(t *testing.T) {
 	t.Parallel()
 
-	got := forTerminal("Invoice\x1b[1A\x1b[2Kpaid\u009bm\x07 done\tok")
+	got := ForTerminal("Invoice\x1b[1A\x1b[2Kpaid\u009bm\x07 done\tok")
 	if strings.ContainsAny(got, "\x1b\u009b\x07") {
 		t.Errorf("control characters survived: %q", got)
 	}
 	if !strings.Contains(got, `\x1b[1A`) || !strings.Contains(got, `\x9b`) || !strings.Contains(got, "\tok") {
 		t.Errorf("got %q, want the escapes spelled out and the tab kept", got)
 	}
-	if forTerminal("plain 日本語 text") != "plain 日本語 text" {
+	if ForTerminal("plain 日本語 text") != "plain 日本語 text" {
 		t.Error("ordinary text was changed")
 	}
 	if got := truncate("a\x1b[2Kb", 10); strings.Contains(got, "\x1b") {

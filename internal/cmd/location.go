@@ -315,7 +315,7 @@ func locationMoment(command *cli.Command, name string) (*time.Time, error) {
 	if given == "" {
 		return nil, nil
 	}
-	moment, err := momentIn(given, time.Local)
+	moment, err := MomentIn(given, time.Local)
 	if err != nil {
 		return nil, usage(fmt.Sprintf("--%s: %s", name, errorprefix.ForPerson(err)))
 	}
@@ -345,22 +345,15 @@ func timeWords(duration time.Duration) string {
 	case duration < time.Minute:
 		return "under a minute"
 	case duration < time.Hour:
-		return countWords(int(duration/time.Minute), "minute")
+		return CountWords(int(duration/time.Minute), "minute")
 	case duration < 48*time.Hour:
 		hours, minutes := int(duration/time.Hour), int(duration%time.Hour/time.Minute)
 		if minutes == 0 || hours >= 10 {
-			return countWords(hours, "hour")
+			return CountWords(hours, "hour")
 		}
-		return fmt.Sprintf("%s %s", countWords(hours, "hour"), countWords(minutes, "minute"))
+		return fmt.Sprintf("%s %s", CountWords(hours, "hour"), CountWords(minutes, "minute"))
 	}
-	return countWords(int(duration/(24*time.Hour)), "day")
-}
-
-func countWords(count int, noun string) string {
-	if count == 1 {
-		return "1 " + noun
-	}
-	return fmt.Sprintf("%d %ss", count, noun)
+	return CountWords(int(duration/(24*time.Hour)), "day")
 }
 
 // placeLine is a place as one cell, called by what the person would call it:
@@ -474,7 +467,7 @@ func locationSharingPerson(ctx context.Context, command *cli.Command, connection
 }
 
 func runLocationNow(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -515,7 +508,7 @@ func runLocationNow(ctx context.Context, command *cli.Command) error {
 	} else {
 		fields = append(fields, [2]string{"at", "no visit in progress"})
 	}
-	return printFields(fields)
+	return PrintFields(fields)
 }
 
 func runLocationVisits(ctx context.Context, command *cli.Command) error {
@@ -534,7 +527,7 @@ func runLocationVisits(ctx context.Context, command *cli.Command) error {
 	if err != nil {
 		return err
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -548,7 +541,7 @@ func runLocationVisits(ctx context.Context, command *cli.Command) error {
 		Offset: int(command.Int("offset")), LimitCount: first,
 	})
 	if err != nil {
-		return describeNotFound(command, err, "that place")
+		return DescribeNotFound(command, err, "that place")
 	}
 	// Pauses belong to no place, so they are not listed among the visits to
 	// one place or to the places with a label.
@@ -602,7 +595,7 @@ func runLocationVisits(ctx context.Context, command *cli.Command) error {
 	for _, row := range listed {
 		rows = append(rows, row.cells)
 	}
-	if err := printTable([]string{"arrived", "left", "duration", "photo count", "place", "place id", "visit id"}, rows); err != nil {
+	if err := PrintTable([]string{"arrived", "left", "duration", "photo count", "place", "place id", "visit id"}, rows); err != nil {
 		return err
 	}
 	noteNextPage(page.NextOffset, first)
@@ -660,7 +653,7 @@ func runLocationPause(ctx context.Context, command *cli.Command) error {
 	if err != nil {
 		return err
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -738,7 +731,7 @@ func runLocationMute(ctx context.Context, command *cli.Command) error {
 	if err != nil {
 		return err
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -763,7 +756,7 @@ func runLocationUnmute(ctx context.Context, command *cli.Command) error {
 	if command.Args().Len() != 1 {
 		return usage("usage: teanode location unmute <username>")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -803,7 +796,7 @@ func parsePauseLength(text string) (time.Duration, error) {
 }
 
 func runLocationResume(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -827,7 +820,7 @@ func runLocationPlaces(ctx context.Context, command *cli.Command) error {
 	if err != nil {
 		return err
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -861,7 +854,7 @@ func runLocationPlaces(ctx context.Context, command *cli.Command) error {
 		}
 		rows = append(rows, []string{placeLine(found), address, fmt.Sprintf("%d", found.VisitCount), last, fmt.Sprintf("%.0f m", found.RadiusMeters), found.ID})
 	}
-	if err := printTable([]string{"place", "address", "visits", "last visit", "radius", "id"}, rows); err != nil {
+	if err := PrintTable([]string{"place", "address", "visits", "last visit", "radius", "id"}, rows); err != nil {
 		return err
 	}
 	noteNextPage(page.NextOffset, first)
@@ -873,7 +866,7 @@ func runLocationPlace(ctx context.Context, command *cli.Command) error {
 	if placeId == "" {
 		return usage("usage: teanode location place <place id>")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -896,7 +889,7 @@ func runLocationPlace(ctx context.Context, command *cli.Command) error {
 	if found.IsAddressTyped && address != "" {
 		address += " (typed)"
 	}
-	return printTable([]string{"place", "address", "visits", "last visit", "radius", "id"}, [][]string{
+	return PrintTable([]string{"place", "address", "visits", "last visit", "radius", "id"}, [][]string{
 		{placeLine(found), address, fmt.Sprintf("%d", found.VisitCount), last, fmt.Sprintf("%.0f m", found.RadiusMeters), found.ID},
 	})
 }
@@ -912,7 +905,7 @@ func runLocationPath(ctx context.Context, command *cli.Command) error {
 	}
 	from := time.Date(day.Year(), day.Month(), day.Day(), 0, 0, 0, 0, time.Local)
 	until := from.AddDate(0, 0, 1)
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -946,7 +939,7 @@ func runLocationPath(ctx context.Context, command *cli.Command) error {
 			fmt.Sprintf("%.0f m", point.AccuracyMeters), speed, point.LocationSource,
 		})
 	}
-	return printTable([]string{"time", "latitude", "longitude", "accuracy", "speed", "from"}, rows)
+	return PrintTable([]string{"time", "latitude", "longitude", "accuracy", "speed", "from"}, rows)
 }
 
 // whereFlags is the position a command is about: the one given, or where the
@@ -1007,7 +1000,7 @@ func foundPlaceRows(found []*client.FoundPlace, isUsUnits bool) [][]string {
 }
 
 func runLocationNearby(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -1033,7 +1026,7 @@ func runLocationNearby(ctx context.Context, command *cli.Command) error {
 		fmt.Println("nothing named there")
 		return nil
 	}
-	return printTable([]string{"place", "kind", "distance", "your place"}, foundPlaceRows(found, usesUsUnits(ctx, connection)))
+	return PrintTable([]string{"place", "kind", "distance", "your place"}, foundPlaceRows(found, usesUsUnits(ctx, connection)))
 }
 
 func runLocationSearch(ctx context.Context, command *cli.Command) error {
@@ -1049,7 +1042,7 @@ func runLocationSearch(ctx context.Context, command *cli.Command) error {
 	if nearPlace != "" && latitude != nil {
 		return usage("search near a place or near a position, not both")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -1059,7 +1052,7 @@ func runLocationSearch(ctx context.Context, command *cli.Command) error {
 		Offset: int(command.Int("offset")), LimitCount: first,
 	})
 	if err != nil {
-		return describeNotFound(command, err, "that place")
+		return DescribeNotFound(command, err, "that place")
 	}
 	if command.Bool("json") {
 		return PrintJSON(page)
@@ -1068,7 +1061,7 @@ func runLocationSearch(ctx context.Context, command *cli.Command) error {
 		fmt.Println("nothing found")
 		return nil
 	}
-	if err := printTable([]string{"place", "kind", "distance", "your place"}, foundPlaceRows(page.FoundPlaces, usesUsUnits(ctx, connection))); err != nil {
+	if err := PrintTable([]string{"place", "kind", "distance", "your place"}, foundPlaceRows(page.FoundPlaces, usesUsUnits(ctx, connection))); err != nil {
 		return err
 	}
 	noteNextPage(page.NextOffset, first)
@@ -1100,7 +1093,7 @@ func runLocationAddresses(ctx context.Context, command *cli.Command) error {
 	if nearPlace != "" && latitude != nil {
 		return usage("search near a place or near a position, not both")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -1108,7 +1101,7 @@ func runLocationAddresses(ctx context.Context, command *cli.Command) error {
 		Query: words, LatitudeDegrees: latitude, LongitudeDegrees: longitude, PlaceID: nearPlace, LimitCount: int(command.Int("first")),
 	})
 	if err != nil {
-		return describeNotFound(command, err, "that place")
+		return DescribeNotFound(command, err, "that place")
 	}
 	if command.Bool("json") {
 		if found == nil {
@@ -1120,7 +1113,7 @@ func runLocationAddresses(ctx context.Context, command *cli.Command) error {
 		fmt.Println("no address found; try fewer words, or the street and the city")
 		return nil
 	}
-	return printTable([]string{"address", "latitude", "longitude", "distance"}, addressRows(found, usesUsUnits(ctx, connection)))
+	return PrintTable([]string{"address", "latitude", "longitude", "distance"}, addressRows(found, usesUsUnits(ctx, connection)))
 }
 
 func runLocationSave(ctx context.Context, command *cli.Command) error {
@@ -1164,7 +1157,7 @@ func runLocationSave(ctx context.Context, command *cli.Command) error {
 	if change.PlaceID == "" && latitude == nil && words == "" {
 		return usage("give the place to change as <place-id>, or --latitude and --longitude to make a new one")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -1172,7 +1165,7 @@ func runLocationSave(ctx context.Context, command *cli.Command) error {
 	if words != "" {
 		matches, err := client.SearchAddresses(ctx, connection, client.AddressSearch{Query: words, PlaceID: change.PlaceID, LimitCount: 5})
 		if err != nil {
-			return describeNotFound(command, err, "that place")
+			return DescribeNotFound(command, err, "that place")
 		}
 		if len(matches) == 0 {
 			return usage("no address matches " + words + "; 'teanode location addresses' shows what a search finds")
@@ -1183,21 +1176,21 @@ func runLocationSave(ctx context.Context, command *cli.Command) error {
 	}
 	saved, err := client.SavePlace(ctx, connection, change)
 	if err != nil {
-		return describeNotFound(command, err, "that place")
+		return DescribeNotFound(command, err, "that place")
 	}
 	if command.Bool("json") {
 		return PrintJSON(saved)
 	}
-	fmt.Printf("%s (%s)\n", forTerminal(placeLine(saved)), saved.ID)
+	fmt.Printf("%s (%s)\n", ForTerminal(placeLine(saved)), saved.ID)
 	if saved.IsAddressTyped {
-		fmt.Printf("address: %s (typed)\n", forTerminal(saved.AddressText))
+		fmt.Printf("address: %s (typed)\n", ForTerminal(saved.AddressText))
 	} else if words != "" {
-		fmt.Printf("address: %s\n", forTerminal(saved.AddressText))
+		fmt.Printf("address: %s\n", ForTerminal(saved.AddressText))
 	}
 	if words != "" {
 		if len(otherMatches) > 0 {
 			fmt.Println("if that was the wrong address, rerun with --latitude, --longitude and --address-text from one of these:")
-			return printTable([]string{"address", "latitude", "longitude", "distance"}, addressRows(otherMatches, usesUsUnits(ctx, connection)))
+			return PrintTable([]string{"address", "latitude", "longitude", "distance"}, addressRows(otherMatches, usesUsUnits(ctx, connection)))
 		}
 	}
 	return nil
@@ -1207,15 +1200,15 @@ func runLocationForget(ctx context.Context, command *cli.Command) error {
 	if command.Args().Len() != 1 {
 		return usage("usage: teanode location forget <place-id>; 'teanode location places' lists them")
 	}
-	if err := confirm(command, "Forgetting this place removes it and every visit to it."); err != nil {
+	if err := Confirm(command, "Forgetting this place removes it and every visit to it."); err != nil {
 		return err
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
 	if err := client.ForgetPlace(ctx, connection, command.Args().First()); err != nil {
-		return describeNotFound(command, err, "the place "+command.Args().First())
+		return DescribeNotFound(command, err, "the place "+command.Args().First())
 	}
 	fmt.Println("forgotten")
 	return nil
@@ -1225,15 +1218,15 @@ func runLocationForgetVisit(ctx context.Context, command *cli.Command) error {
 	if command.Args().Len() != 1 {
 		return usage("usage: teanode location forget-visit <visit-id>; 'teanode location visits' lists them")
 	}
-	if err := confirm(command, "Forgetting this visit removes it from your history, as if you were never there. The place stays."); err != nil {
+	if err := Confirm(command, "Forgetting this visit removes it from your history, as if you were never there. The place stays."); err != nil {
 		return err
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
 	if err := client.ForgetPlaceVisit(ctx, connection, command.Args().First()); err != nil {
-		return describeNotFound(command, err, "the visit "+command.Args().First())
+		return DescribeNotFound(command, err, "the visit "+command.Args().First())
 	}
 	fmt.Println("forgotten")
 	return nil
@@ -1248,7 +1241,7 @@ func runLocationCheckIn(ctx context.Context, command *cli.Command) error {
 	if (placeId == "") == (latitude == nil) {
 		return usage("check in at one of your places with --place <id>, or at a position with --latitude and --longitude")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -1268,12 +1261,12 @@ func runLocationCheckIn(ctx context.Context, command *cli.Command) error {
 	}
 	visit, err := client.CheckIn(ctx, connection, at)
 	if err != nil {
-		return describeNotFound(command, err, "that place")
+		return DescribeNotFound(command, err, "that place")
 	}
 	if command.Bool("json") {
 		return PrintJSON(visit)
 	}
-	fmt.Printf("checked in at %s (%s)\n", forTerminal(placeLine(visit.Place)), visit.Place.ID)
+	fmt.Printf("checked in at %s (%s)\n", ForTerminal(placeLine(visit.Place)), visit.Place.ID)
 	if latitude != nil && visit.Place.VisitCount <= 1 && !visit.Place.IsNamedByPerson && visit.Place.OSMName == "" && visit.Place.AddressText == "" {
 		fmt.Println("this made a new place here; it is named from OpenStreetMap shortly")
 	}
@@ -1301,12 +1294,12 @@ func runLocationErase(ctx context.Context, command *cli.Command) error {
 	case until != nil:
 		what = fmt.Sprintf("your positions and visits before %s", until.In(time.Local).Format("2006-01-02 15:04"))
 	}
-	if err := confirm(command, "This erases "+what+", and the places left with no visit that you did not name or label. "+
+	if err := Confirm(command, "This erases "+what+", and the places left with no visit that you did not name or label. "+
 		"Places you named or labeled stay. Anything your agent already learned from those days stays in its memory "+
 		"until you remove it. This cannot be undone."); err != nil {
 		return err
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -1317,12 +1310,12 @@ func runLocationErase(ctx context.Context, command *cli.Command) error {
 	if command.Bool("json") {
 		return PrintJSON(erased)
 	}
-	fmt.Printf("erased %s, %s and %s\n", countWords(erased.PointCount, "position"), countWords(erased.VisitCount, "visit"), countWords(erased.PlaceCount, "place"))
+	fmt.Printf("erased %s, %s and %s\n", CountWords(erased.PointCount, "position"), CountWords(erased.VisitCount, "visit"), CountWords(erased.PlaceCount, "place"))
 	return nil
 }
 
 func runLocationPeople(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -1383,11 +1376,11 @@ func runLocationPeople(ctx context.Context, command *cli.Command) error {
 		}
 		rows = append(rows, []string{each.Username, each.ShareLevel, where, since, seen, muteCell})
 	}
-	return printTable([]string{"person", "level", "at", "", "last seen", ""}, rows)
+	return PrintTable([]string{"person", "level", "at", "", "last seen", ""}, rows)
 }
 
 func runLocationShares(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -1413,7 +1406,7 @@ func runLocationShares(ctx context.Context, command *cli.Command) error {
 		}
 		rows = append(rows, []string{who, share.ShareLevel, share.ID})
 	}
-	return printTable([]string{"with", "level", "id"}, rows)
+	return PrintTable([]string{"with", "level", "id"}, rows)
 }
 
 func runLocationShare(ctx context.Context, command *cli.Command) error {
@@ -1424,22 +1417,22 @@ func runLocationShare(ctx context.Context, command *cli.Command) error {
 	if !models.LocationShareLevel(shareLevel).IsGrantable() {
 		return usage("say how much to show with --level current or history")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
-	granteeUserId, granteeCircleId, described, err := shareTarget(ctx, connection, command.Args().First())
+	granteeUserId, granteeCircleId, described, err := ShareTarget(ctx, connection, command.Args().First())
 	if err != nil {
 		return describeError(command, err)
 	}
 	share, err := client.ShareLocation(ctx, connection, granteeUserId, granteeCircleId, shareLevel)
 	if err != nil {
-		return describeNotFound(command, err, command.Args().First())
+		return DescribeNotFound(command, err, command.Args().First())
 	}
 	if command.Bool("json") {
 		return PrintJSON(share)
 	}
-	fmt.Printf("sharing where you are with %s at %s\n", forTerminal(described), share.ShareLevel)
+	fmt.Printf("sharing where you are with %s at %s\n", ForTerminal(described), share.ShareLevel)
 	return nil
 }
 
@@ -1447,12 +1440,12 @@ func runLocationUnshare(ctx context.Context, command *cli.Command) error {
 	if command.Args().Len() != 1 {
 		return usage("usage: teanode location unshare <share-id>; 'teanode location shares' lists them")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
 	if err := client.UnshareLocation(ctx, connection, command.Args().First()); err != nil {
-		return describeNotFound(command, err, "the share "+command.Args().First())
+		return DescribeNotFound(command, err, "the share "+command.Args().First())
 	}
 	fmt.Println("no longer shared")
 	return nil
@@ -1552,7 +1545,7 @@ func runLocationTrips(ctx context.Context, command *cli.Command) error {
 	if err != nil {
 		return err
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -1591,7 +1584,7 @@ func runLocationTrips(ctx context.Context, command *cli.Command) error {
 			timeWords(time.Duration(trip.DurationSeconds) * time.Second), tripLegWords(trip, isUsUnits), tripLegIdWords(trip),
 		})
 	}
-	if err := printTable([]string{"time", "route", "distance", "duration", "legs", "leg ids"}, rows); err != nil {
+	if err := PrintTable([]string{"time", "route", "distance", "duration", "legs", "leg ids"}, rows); err != nil {
 		return err
 	}
 	noteNextPage(page.NextOffset, first)
@@ -1664,7 +1657,7 @@ func runLocationTravel(ctx context.Context, command *cli.Command) error {
 	if !until.After(*from) {
 		return usage("--until must be after --from")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -1753,7 +1746,7 @@ func runLocationTravel(ctx context.Context, command *cli.Command) error {
 		}
 		rows = append(rows, append(row, distanceWords(totalMeters, isUsUnits)))
 	}
-	return printTable(headers, rows)
+	return PrintTable(headers, rows)
 }
 
 // runLocationTravelMode sets, or with "detected" clears, the way of travel of
@@ -1771,13 +1764,13 @@ func runLocationTravelMode(ctx context.Context, command *cli.Command) error {
 		}
 		travelMode = &word
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
 	leg, err := client.SetTripLegTravelMode(ctx, connection, tripLegId, travelMode)
 	if err != nil {
-		return describeNotFound(command, err, "the leg "+tripLegId)
+		return DescribeNotFound(command, err, "the leg "+tripLegId)
 	}
 	if command.Bool("json") {
 		return PrintJSON(leg)

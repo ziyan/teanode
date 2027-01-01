@@ -247,7 +247,7 @@ func runAgentAsk(ctx context.Context, command *cli.Command) error {
 	if err != nil {
 		return err
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -320,7 +320,7 @@ func runAgentAskVoiceMessage(ctx context.Context, command *cli.Command, voicePat
 	if err != nil {
 		return fmt.Errorf("cannot read %s: %w", voicePath, err)
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -579,7 +579,7 @@ func askConfirmation(command *cli.Command, summary, risk string) (bool, error) {
 }
 
 func runAgentChat(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -622,7 +622,7 @@ func runAgentChat(ctx context.Context, command *cli.Command) error {
 }
 
 func runAgentConversationList(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -643,13 +643,13 @@ func runAgentConversationList(ctx context.Context, command *cli.Command) error {
 		if conversation.Chat != nil && conversation.Chat.UnreadCount > 0 {
 			unread = fmt.Sprintf("%d unread", conversation.Chat.UnreadCount)
 		}
-		rows = append(rows, []string{conversation.ID, conversation.Kind, forTerminal(title), conversation.LastAt.Local().Format("2006-01-02 15:04"), unread})
+		rows = append(rows, []string{conversation.ID, conversation.Kind, ForTerminal(title), conversation.LastAt.Local().Format("2006-01-02 15:04"), unread})
 	}
-	return printTable([]string{"id", "kind", "title", "last", ""}, rows)
+	return PrintTable([]string{"id", "kind", "title", "last", ""}, rows)
 }
 
 func runAgentConversationShow(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -678,7 +678,7 @@ func runAgentReact(ctx context.Context, command *cli.Command) error {
 	case !isRemoving && reactionEmoji == "":
 		return fmt.Errorf("give the emoji to react with, or --remove to take yours away")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -797,7 +797,7 @@ func quotedLine(reference client.AgentReference) string {
 }
 
 func runAgentConversationNew(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -826,7 +826,7 @@ func runAgentConversationRename(ctx context.Context, command *cli.Command) error
 	if command.Args().Len() < 2 {
 		return fmt.Errorf("give the conversation id and the new title")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -864,7 +864,7 @@ func setAgentConversationArchived(ctx context.Context, command *cli.Command, arc
 	if conversationId == "" {
 		return fmt.Errorf("which conversation? give its id")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -884,7 +884,7 @@ func setAgentConversationArchived(ctx context.Context, command *cli.Command, arc
 }
 
 func runAgentConversationMain(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -904,12 +904,12 @@ func runAgentConversationDelete(ctx context.Context, command *cli.Command) error
 	if conversationId == "" {
 		return fmt.Errorf("which conversation? give its id")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
 	if !command.Bool("force") {
-		if err := confirm(command, fmt.Sprintf("This deletes conversation %s and everything in it.", conversationId)); err != nil {
+		if err := Confirm(command, fmt.Sprintf("This deletes conversation %s and everything in it.", conversationId)); err != nil {
 			return err
 		}
 	}
@@ -921,7 +921,7 @@ func runAgentConversationDelete(ctx context.Context, command *cli.Command) error
 }
 
 func runAgentConversationTodoList(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -951,11 +951,11 @@ func printTodoList(ctx context.Context, command *cli.Command, connection *client
 		}
 		rows = append(rows, []string{todo.ID, state, todo.Text})
 	}
-	return printTable([]string{"id", "", "what"}, rows)
+	return PrintTable([]string{"id", "", "what"}, rows)
 }
 
 func runAgentRunList(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -1007,7 +1007,7 @@ func runAgentRunList(ctx context.Context, command *cli.Command) error {
 	if isEveryone {
 		header = []string{"id", "owner", "kind", "", "when", "tokens in/out", "cost", "what"}
 	}
-	if err := printTable(header, rows); err != nil {
+	if err := PrintTable(header, rows); err != nil {
 		return err
 	}
 	if int64(offset+len(runs)) < total {
@@ -1021,7 +1021,7 @@ func runAgentRunShow(ctx context.Context, command *cli.Command) error {
 	if runId == "" {
 		return fmt.Errorf("which run? give its id, as `teanode agent run list` shows it")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -1044,7 +1044,7 @@ func runAgentRunStop(ctx context.Context, command *cli.Command) error {
 	if runId == "" {
 		return fmt.Errorf("which run? give its id, as `teanode agent run list` shows it")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -1056,7 +1056,7 @@ func runAgentRunStop(ctx context.Context, command *cli.Command) error {
 }
 
 func runAgentTools(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -1075,7 +1075,7 @@ func runAgentTools(ctx context.Context, command *cli.Command) error {
 		}
 		rows = append(rows, []string{tool.Family, tool.Name, tool.Risk, asks, toolLine(tool.Description)})
 	}
-	return printTable([]string{"family", "tool", "risk", "", "does"}, rows)
+	return PrintTable([]string{"family", "tool", "risk", "", "does"}, rows)
 }
 
 func toolLine(text string) string {
@@ -1166,7 +1166,7 @@ func runAgentFailedTurns(ctx context.Context, command *cli.Command) error {
 	if err != nil {
 		return err
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -1181,9 +1181,9 @@ func runAgentFailedTurns(ctx context.Context, command *cli.Command) error {
 	rows := make([][]string, 0, len(turns))
 	for _, turn := range turns {
 		rows = append(rows, []string{turn.ConversationID, turn.OwnerUsername, turn.ConversationKind, turn.FailedAt.Local().Format("2006-01-02 15:04"),
-			forTerminal(turn.ConversationTitle), forTerminal(turn.ErrorText)})
+			ForTerminal(turn.ConversationTitle), ForTerminal(turn.ErrorText)})
 	}
-	if err := printTable([]string{"conversation", "owner", "kind", "failed", "title", "error"}, rows); err != nil {
+	if err := PrintTable([]string{"conversation", "owner", "kind", "failed", "title", "error"}, rows); err != nil {
 		return err
 	}
 	if int64(offset+len(turns)) < total {

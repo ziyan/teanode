@@ -14,6 +14,7 @@ import (
 	"github.com/ziyan/teanode/internal/agent/tools"
 	_ "github.com/ziyan/teanode/internal/agent/tools/all"
 	"github.com/ziyan/teanode/internal/api/v1api/apigraph"
+	"github.com/ziyan/teanode/internal/cmd/cmdtest"
 )
 
 // Sharing a page of the agent's memory is on the API, the command line and
@@ -171,7 +172,7 @@ func runMemoryCommand(test *testing.T, server *httptest.Server, arguments ...str
 		Commands: []*cli.Command{newAgentMemoryCommand()},
 	}
 	var err error
-	output := captureStandardOutput(test, func() {
+	output := cmdtest.CaptureStandardOutput(test, func() {
 		err = command.Run(test.Context(), append([]string{"fixture", "memory"}, arguments...))
 	})
 	return output, err

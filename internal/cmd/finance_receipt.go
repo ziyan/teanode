@@ -168,7 +168,7 @@ func runFinanceReceipts(ctx context.Context, command *cli.Command) error {
 		rows = append(rows, []string{receipt.PurchasedOn, money(receipt.TotalAmount, receipt.CurrencyCode), receipt.MerchantName,
 			receipt.ReceiptCheckState, receiptMatchedTo(receipt), receipt.ID})
 	}
-	if err := printTable([]string{"purchased", "total", "merchant", "check", "matched to", "id"}, rows); err != nil {
+	if err := PrintTable([]string{"purchased", "total", "merchant", "check", "matched to", "id"}, rows); err != nil {
 		return err
 	}
 	if note := pageNote(len(page.FinanceReceipts), int(command.Int("offset")), page.TotalCount, page.NextCursor, command.String("after") != ""); note != "" {
@@ -215,7 +215,7 @@ func printReceipt(command *cli.Command, receipt *client.FinanceReceipt) error {
 	if receipt.MerchantReceiptNumber != "" {
 		heading += ", receipt " + receipt.MerchantReceiptNumber
 	}
-	_, _ = fmt.Fprintln(command.Writer, forTerminal(heading))
+	_, _ = fmt.Fprintln(command.Writer, ForTerminal(heading))
 	rows := make([][]string, 0, len(receipt.ReceiptLines))
 	for _, line := range receipt.ReceiptLines {
 		quantity := ""
@@ -232,7 +232,7 @@ func printReceipt(command *cli.Command, receipt *client.FinanceReceipt) error {
 		rows = append(rows, []string{fmt.Sprint(line.LineNumber), kind, line.Description, quantity,
 			finance.FormatReceiptAmount(line.LineAmount, receipt.CurrencyCode), line.TaxClassCode})
 	}
-	if err := printTable([]string{"line", "kind", "description", "quantity", "amount", "tax"}, rows); err != nil {
+	if err := PrintTable([]string{"line", "kind", "description", "quantity", "amount", "tax"}, rows); err != nil {
 		return err
 	}
 	if receipt.SubtotalAmount != "" {
@@ -333,7 +333,7 @@ func readReceiptFile(path string) (*receiptFile, error) {
 	if path == "-" {
 		content, err = io.ReadAll(io.LimitReader(os.Stdin, maximumReceiptFileBytes+1))
 	} else {
-		content, err = readLimitedFile(path, maximumReceiptFileBytes+1)
+		content, err = ReadLimitedFile(path, maximumReceiptFileBytes+1)
 	}
 	if err != nil {
 		return nil, err
@@ -413,7 +413,7 @@ func receiptCandidateLines(candidates []*client.ReceiptMatchCandidate, currencyC
 		what := candidate.FinanceTransactionID
 		if transaction := candidate.FinanceTransaction; transaction != nil {
 			what = fmt.Sprintf("%s %s %s (%s)", transaction.PostedOn, money(transaction.Amount, transaction.CurrencyCode),
-				forTerminal(transaction.Description), transaction.ID)
+				ForTerminal(transaction.Description), transaction.ID)
 		}
 		signs := []string{}
 		if candidate.IsExactAmount {
@@ -449,7 +449,7 @@ func runFinanceReadReceipt(ctx context.Context, command *cli.Command) error {
 	if (itemId == "") == (path == "") {
 		return usage("give the file of the receipt, or --mailbox-item with the message it is in, one of the two")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -462,7 +462,7 @@ func runFinanceReadReceipt(ctx context.Context, command *cli.Command) error {
 			fileName = "receipt.jpg"
 			content, err = io.ReadAll(io.LimitReader(os.Stdin, maximumReceiptPictureBytes+1))
 		} else {
-			content, err = readLimitedFile(path, maximumReceiptPictureBytes+1)
+			content, err = ReadLimitedFile(path, maximumReceiptPictureBytes+1)
 		}
 		if err != nil {
 			return err
@@ -540,7 +540,7 @@ func runFinanceDeleteReceipt(ctx context.Context, command *cli.Command) error {
 	if err != nil {
 		return err
 	}
-	if err := confirm(command, "Delete receipt "+receiptId+", its lines and matches, and the photo or PDF it was read from?"); err != nil {
+	if err := Confirm(command, "Delete receipt "+receiptId+", its lines and matches, and the photo or PDF it was read from?"); err != nil {
 		return err
 	}
 	var isDeleted bool

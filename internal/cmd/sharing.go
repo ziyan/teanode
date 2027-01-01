@@ -65,7 +65,7 @@ func sharingKindName(shareKind string) string {
 // are shared whole. A page that was deleted is said to be, with its path.
 func sharingWhat(shareKind, subjectName, subjectMask string, isSubjectDeleted bool, passwordItemCount int) string {
 	if isSubjectDeleted {
-		return "page deleted (" + forTerminal(subjectName) + ")"
+		return "page deleted (" + ForTerminal(subjectName) + ")"
 	}
 	if shareKind == string(models.ShareKindPasswords) {
 		if passwordItemCount == 1 {
@@ -74,9 +74,9 @@ func sharingWhat(shareKind, subjectName, subjectMask string, isSubjectDeleted bo
 		return fmt.Sprintf("%d items", passwordItemCount)
 	}
 	if shareKind == string(models.ShareKindFinance) {
-		return forTerminal(financeAccountWords(subjectName, subjectMask))
+		return ForTerminal(financeAccountWords(subjectName, subjectMask))
 	}
-	return forTerminal(subjectName)
+	return ForTerminal(subjectName)
 }
 
 // sharingLevel is the level of a share and what else it gives, in one cell.
@@ -86,23 +86,23 @@ func sharingLevel(shareLevel string, shareScopes []string) string {
 		parts = append(parts, shareLevel)
 	}
 	parts = append(parts, shareScopes...)
-	return forTerminal(strings.Join(parts, ", "))
+	return ForTerminal(strings.Join(parts, ", "))
 }
 
 // sharingPerson is a person as the lists name them: the username, with the
 // name where there is one that differs.
 func sharingPerson(username, name string) string {
 	if name == "" || name == username {
-		return forTerminal(username)
+		return ForTerminal(username)
 	}
-	return forTerminal(username + " (" + name + ")")
+	return ForTerminal(username + " (" + name + ")")
 }
 
 func runSharing(ctx context.Context, command *cli.Command) error {
 	if command.Args().Present() {
 		return usage(fmt.Sprintf("teanode sharing takes no arguments, and has one subcommand, decline; got %q", command.Args().First()))
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -122,17 +122,17 @@ func runSharing(ctx context.Context, command *cli.Command) error {
 		for _, share := range sharing.SharesMade {
 			var with string
 			if share.GranteeCircleID != nil {
-				with = "circle " + forTerminal(share.GranteeCircleName)
+				with = "circle " + ForTerminal(share.GranteeCircleName)
 			} else {
 				with = sharingPerson(share.GranteeUsername, share.GranteeName)
 			}
 			rows = append(rows, []string{
 				sharingKindName(share.ShareKind),
 				sharingWhat(share.ShareKind, share.SubjectName, share.SubjectMask, share.IsSubjectDeleted, share.PasswordItemCount), with,
-				sharingLevel(share.ShareLevel, share.ShareScopes), share.CreatedAt.Format("2006-01-02"), forTerminal(share.ShareID),
+				sharingLevel(share.ShareLevel, share.ShareScopes), share.CreatedAt.Format("2006-01-02"), ForTerminal(share.ShareID),
 			})
 		}
-		if err := printTable([]string{"KIND", "WHAT", "WITH", "LEVEL", "SINCE", "ID"}, rows); err != nil {
+		if err := PrintTable([]string{"KIND", "WHAT", "WITH", "LEVEL", "SINCE", "ID"}, rows); err != nil {
 			return err
 		}
 	}
@@ -147,15 +147,15 @@ func runSharing(ctx context.Context, command *cli.Command) error {
 	for _, share := range sharing.SharesReceived {
 		through := "by name"
 		if !share.IsDirect {
-			through = "circle " + forTerminal(share.GranteeCircleName)
+			through = "circle " + ForTerminal(share.GranteeCircleName)
 		}
 		rows = append(rows, []string{
 			sharingKindName(share.ShareKind), sharingWhat(share.ShareKind, share.SubjectName, share.SubjectMask, false, share.PasswordItemCount),
 			sharingPerson(share.OwnerUsername, share.OwnerName), through, sharingLevel(share.ShareLevel, share.ShareScopes),
-			share.CreatedAt.Format("2006-01-02"), forTerminal(share.ShareID),
+			share.CreatedAt.Format("2006-01-02"), ForTerminal(share.ShareID),
 		})
 	}
-	return printTable([]string{"KIND", "WHAT", "FROM", "THROUGH", "LEVEL", "SINCE", "ID"}, rows)
+	return PrintTable([]string{"KIND", "WHAT", "FROM", "THROUGH", "LEVEL", "SINCE", "ID"}, rows)
 }
 
 func runSharingDecline(ctx context.Context, command *cli.Command) error {
@@ -164,15 +164,15 @@ func runSharingDecline(ctx context.Context, command *cli.Command) error {
 	}
 	shareKind := strings.ReplaceAll(strings.ToLower(command.Args().Get(0)), "-", "_")
 	shareId := command.Args().Get(1)
-	if err := confirm(command, "This stops you receiving that share, and whoever shared it has to share again for you to have it back."); err != nil {
+	if err := Confirm(command, "This stops you receiving that share, and whoever shared it has to share again for you to have it back."); err != nil {
 		return err
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
 	if err := client.DeclineShare(ctx, connection, shareKind, shareId); err != nil {
-		return describeNotFound(command, err, "a "+sharingKindName(shareKind)+" share "+shareId+" made to you by name")
+		return DescribeNotFound(command, err, "a "+sharingKindName(shareKind)+" share "+shareId+" made to you by name")
 	}
 	fmt.Println("declined the share")
 	return nil

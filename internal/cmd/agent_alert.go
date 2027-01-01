@@ -69,7 +69,7 @@ func newAgentAlertCommand() *cli.Command {
 }
 
 func runAgentAlertList(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -96,7 +96,7 @@ func runAgentAlertList(ctx context.Context, command *cli.Command) error {
 		}
 		rows = append(rows, []string{alert.ID, formatTime(&alert.SentAt), urgent, alert.SubjectKey, alert.AlertText, strings.Join(about, "; ")})
 	}
-	return printTable([]string{"id", "sent", "", "subject key", "said", "about"}, rows)
+	return PrintTable([]string{"id", "sent", "", "subject key", "said", "about"}, rows)
 }
 
 func runAgentAlertMute(ctx context.Context, command *cli.Command) error {
@@ -105,7 +105,7 @@ func runAgentAlertMute(ctx context.Context, command *cli.Command) error {
 	if alertId == "" && muteTarget == "" {
 		return fmt.Errorf("give an alert id (agent alert list shows them), or --target")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -121,7 +121,7 @@ func runAgentAlertMute(ctx context.Context, command *cli.Command) error {
 }
 
 func runAgentAlertMutes(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -140,7 +140,7 @@ func runAgentAlertMutes(ctx context.Context, command *cli.Command) error {
 	for _, mute := range mutes {
 		rows = append(rows, []string{mute.ID, mute.MuteScope, mute.MuteTarget, formatTime(&mute.CreatedAt)})
 	}
-	return printTable([]string{"id", "scope", "target", "since"}, rows)
+	return PrintTable([]string{"id", "scope", "target", "since"}, rows)
 }
 
 func runAgentAlertUnmute(ctx context.Context, command *cli.Command) error {
@@ -148,7 +148,7 @@ func runAgentAlertUnmute(ctx context.Context, command *cli.Command) error {
 	if muteId == "" {
 		return fmt.Errorf("which mute? give its id; agent alert mutes shows them")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}

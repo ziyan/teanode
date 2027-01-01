@@ -8,6 +8,8 @@ import (
 	"testing"
 
 	"github.com/urfave/cli/v3"
+
+	"github.com/ziyan/teanode/internal/cmd/cmdtest"
 )
 
 // "user update --units" sends metric or us, and automatic sends the empty
@@ -39,7 +41,7 @@ func TestUserUpdateUnits(test *testing.T) {
 			Commands: []*cli.Command{NewUserCommand()},
 		}
 		var err error
-		output := captureStandardOutput(test, func() {
+		output := cmdtest.CaptureStandardOutput(test, func() {
 			err = command.Run(test.Context(), []string{"fixture", "user", "update", "robin", "--units", given})
 		})
 		server.Close()

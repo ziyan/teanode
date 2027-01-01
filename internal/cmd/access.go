@@ -216,7 +216,7 @@ func groupLookups(ctx context.Context, connection *client.Client) (users, roles,
 }
 
 func runGroupList(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -242,7 +242,7 @@ func runGroupList(ctx context.Context, command *cli.Command) error {
 			group.IDPGroup,
 		})
 	}
-	return printTable([]string{"NAME", "MEMBERS", "ROLES", "DOMAINS", "IDP GROUP"}, rows)
+	return PrintTable([]string{"NAME", "MEMBERS", "ROLES", "DOMAINS", "IDP GROUP"}, rows)
 }
 
 func runGroupShow(ctx context.Context, command *cli.Command) error {
@@ -250,7 +250,7 @@ func runGroupShow(ctx context.Context, command *cli.Command) error {
 	if wanted == "" {
 		return usage("which group? usage: teanode group show <group>")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -277,7 +277,7 @@ func runGroupShow(ctx context.Context, command *cli.Command) error {
 		[2]string{"roles", strings.Join(names(roles, group.RoleIDs), ", ")},
 		[2]string{"domains", strings.Join(names(domains, group.DomainIDs), ", ")},
 	)
-	return printFields(fields)
+	return PrintFields(fields)
 }
 
 // groupParameters reads the flags a create or an update was given, resolving
@@ -321,7 +321,7 @@ func runGroupCreate(ctx context.Context, command *cli.Command) error {
 	if name == "" {
 		return usage("what is the group called? usage: teanode group create <name> [--role ...] [--domain ...]")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -345,7 +345,7 @@ func runGroupUpdate(ctx context.Context, command *cli.Command) error {
 	if wanted == "" {
 		return usage("which group? usage: teanode group update <group> [--role ...] [--rename ...]")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -388,7 +388,7 @@ func changeGroupMembers(ctx context.Context, command *cli.Command, adding bool) 
 	if wanted == "" {
 		return usage("which group? usage: teanode group add <group> --user ada --role Operator")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -474,7 +474,7 @@ func runGroupDelete(ctx context.Context, command *cli.Command) error {
 	if wanted == "" {
 		return usage("which group? usage: teanode group delete <group>")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -482,7 +482,7 @@ func runGroupDelete(ctx context.Context, command *cli.Command) error {
 	if err != nil {
 		return err
 	}
-	if err := confirm(command, fmt.Sprintf("This removes the group %s. Its %d member(s) keep their accounts and lose what it gave them.",
+	if err := Confirm(command, fmt.Sprintf("This removes the group %s. Its %d member(s) keep their accounts and lose what it gave them.",
 		group.Name, len(group.UserIDs))); err != nil {
 		return err
 	}
@@ -563,7 +563,7 @@ func requireRole(ctx context.Context, command *cli.Command, connection *client.C
 }
 
 func runRoleList(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -582,11 +582,11 @@ func runRoleList(ctx context.Context, command *cli.Command) error {
 	for _, role := range roles {
 		rows = append(rows, []string{role.Name, itoa(len(role.Permissions)), strings.Join(role.Permissions, " ")})
 	}
-	return printTable([]string{"NAME", "COUNT", "PERMISSIONS"}, rows)
+	return PrintTable([]string{"NAME", "COUNT", "PERMISSIONS"}, rows)
 }
 
 func runRolePermissions(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -601,7 +601,7 @@ func runRolePermissions(ctx context.Context, command *cli.Command) error {
 	for _, permission := range permissions {
 		rows = append(rows, []string{permission.Key, permission.Kind, permission.Widens})
 	}
-	return printTable([]string{"PERMISSION", "APPLIES TO", "WIDENS"}, rows)
+	return PrintTable([]string{"PERMISSION", "APPLIES TO", "WIDENS"}, rows)
 }
 
 func runRoleCreate(ctx context.Context, command *cli.Command) error {
@@ -613,7 +613,7 @@ func runRoleCreate(ctx context.Context, command *cli.Command) error {
 	if len(permissions) == 0 {
 		return usage("a role needs at least one permission; 'teanode role permissions' lists them")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -638,7 +638,7 @@ func runRoleUpdate(ctx context.Context, command *cli.Command) error {
 	if wanted == "" {
 		return usage("which role? usage: teanode role update <role> [--permission ...] [--rename ...]")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -675,7 +675,7 @@ func runRoleDelete(ctx context.Context, command *cli.Command) error {
 	if wanted == "" {
 		return usage("which role? usage: teanode role delete <role>")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -683,7 +683,7 @@ func runRoleDelete(ctx context.Context, command *cli.Command) error {
 	if err != nil {
 		return err
 	}
-	if err := confirm(command, fmt.Sprintf("This removes the role %s. Every group that holds it loses what it gave.", role.Name)); err != nil {
+	if err := Confirm(command, fmt.Sprintf("This removes the role %s. Every group that holds it loses what it gave.", role.Name)); err != nil {
 		return err
 	}
 	if err := client.DeleteRole(ctx, connection, role.ID); err != nil {
@@ -736,7 +736,7 @@ func parseWhen(flag, value string) (*time.Time, error) {
 }
 
 func runAuditList(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -791,7 +791,7 @@ func runAuditList(ctx context.Context, command *cli.Command) error {
 			truncate(describeAuditRow(event), 44),
 		})
 	}
-	if err := printTable([]string{"WHEN", "WHO", "WHAT", "TO", "WHICH"}, rows); err != nil {
+	if err := PrintTable([]string{"WHEN", "WHO", "WHAT", "TO", "WHICH"}, rows); err != nil {
 		return err
 	}
 	if page.Total > len(page.Events) {

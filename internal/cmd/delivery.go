@@ -57,7 +57,7 @@ func NewDeliveryCommand() *cli.Command {
 }
 
 func runDeliveryList(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -93,7 +93,7 @@ func runDeliveryList(ctx context.Context, command *cli.Command) error {
 }
 
 func runDeliveryPending(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -130,7 +130,7 @@ func printDeliveries(deliveries []*client.Delivery) error {
 			fmt.Sprint(delivery.Attempts), formatTime(delivery.RetryAt), truncate(delivery.Error, 50),
 		})
 	}
-	return printTable([]string{"ID", "MAIL", "KIND", "RECIPIENT", "STATUS", "ATTEMPTS", "NEXT TRY", "ERROR"}, rows)
+	return PrintTable([]string{"ID", "MAIL", "KIND", "RECIPIENT", "STATUS", "ATTEMPTS", "NEXT TRY", "ERROR"}, rows)
 }
 
 func runDeliveryGet(ctx context.Context, command *cli.Command) error {
@@ -138,18 +138,18 @@ func runDeliveryGet(ctx context.Context, command *cli.Command) error {
 	if deliveryId == "" {
 		return usage("which delivery? usage: teanode delivery get <delivery-id>")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
 	delivery, err := client.GetDelivery(ctx, connection, deliveryId)
 	if err != nil {
-		return describeNotFound(command, err, "delivery "+deliveryId)
+		return DescribeNotFound(command, err, "delivery "+deliveryId)
 	}
 	if command.Bool("json") {
 		return PrintJSON(delivery)
 	}
-	return printFields([][2]string{
+	return PrintFields([][2]string{
 		{"id", delivery.ID},
 		{"mail", delivery.MailID},
 		{"domain", delivery.DomainID},
@@ -173,13 +173,13 @@ func runDeliveryRetry(ctx context.Context, command *cli.Command) error {
 	if deliveryId == "" {
 		return usage("which delivery? usage: teanode delivery retry <delivery-id>")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
 	delivery, err := client.RetryDelivery(ctx, connection, deliveryId)
 	if err != nil {
-		return describeNotFound(command, err, "delivery "+deliveryId)
+		return DescribeNotFound(command, err, "delivery "+deliveryId)
 	}
 	if command.Bool("json") {
 		return PrintJSON(delivery)

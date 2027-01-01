@@ -759,13 +759,13 @@ func (self *passwordsSession) loadItems(includeDeleted bool) ([]*passwordsItem, 
 		item, err := self.openItem(view)
 		if err != nil {
 			failedCount++
-			fmt.Fprintf(os.Stderr, "note: %s\n", forTerminal(errorprefix.ForPerson(err)))
+			fmt.Fprintf(os.Stderr, "note: %s\n", ForTerminal(errorprefix.ForPerson(err)))
 			continue
 		}
 		items = append(items, item)
 	}
 	if failedCount > 0 {
-		fmt.Fprintf(os.Stderr, "note: %s could not be opened and are left out\n", countWords(failedCount, "item"))
+		fmt.Fprintf(os.Stderr, "note: %s could not be opened and are left out\n", CountWords(failedCount, "item"))
 	}
 	sort.SliceStable(items, func(first, second int) bool {
 		return strings.ToLower(items[first].Name()) < strings.ToLower(items[second].Name())

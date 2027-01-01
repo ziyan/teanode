@@ -1,4 +1,4 @@
-package cmd
+package shopping
 
 import (
 	"bytes"
@@ -12,6 +12,8 @@ import (
 	"testing"
 
 	"github.com/urfave/cli/v3"
+
+	"github.com/ziyan/teanode/internal/cmd/cmdtest"
 )
 
 // shoppingServer answers the documents the shopping commands send with an
@@ -79,10 +81,10 @@ func (self *shoppingServer) run(test *testing.T, arguments ...string) (string, e
 	command := &cli.Command{
 		Name: "fixture", Writer: &writer,
 		Flags:    []cli.Flag{&cli.StringFlag{Name: "url", Value: self.URL}, &cli.StringFlag{Name: "token", Value: "fixture-token"}},
-		Commands: []*cli.Command{NewShoppingCommand()},
+		Commands: []*cli.Command{NewCommand()},
 	}
 	var failure error
-	standardOutput := captureStandardOutput(test, func() {
+	standardOutput := cmdtest.CaptureStandardOutput(test, func() {
 		failure = command.Run(test.Context(), append([]string{"fixture", "shopping"}, arguments...))
 	})
 	return writer.String() + standardOutput, failure

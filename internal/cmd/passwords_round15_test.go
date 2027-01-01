@@ -8,6 +8,7 @@ import (
 
 	"github.com/urfave/cli/v3"
 
+	"github.com/ziyan/teanode/internal/cmd/cmdtest"
 	"github.com/ziyan/teanode/internal/passwords"
 )
 
@@ -15,8 +16,8 @@ import (
 // row or a column of its own in a table: the line break and the tab are shown
 // as their escapes, as the other control characters are.
 func TestATableCellCannotForgeARowOrAColumn(test *testing.T) {
-	output := captureStandardOutput(test, func() {
-		if err := printTable([]string{"name", "kind"}, [][]string{
+	output := cmdtest.CaptureStandardOutput(test, func() {
+		if err := PrintTable([]string{"name", "kind"}, [][]string{
 			{"Real\nForged item\tlogin\r\x1b[2K", "login"},
 			{"Plain", "note"},
 		}); err != nil {

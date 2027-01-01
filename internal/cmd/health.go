@@ -218,7 +218,7 @@ func healthLatestWords(healthType *client.HealthTypeView) string {
 	case latest.DurationSeconds != nil:
 		latestWords = healthDurationCell(healthType.HealthType, latest.DurationSeconds, latest.CategorySeconds)
 	default:
-		latestWords = countWords(latest.SampleCount, "reading")
+		latestWords = CountWords(latest.SampleCount, "reading")
 	}
 	return latest.SummaryDay + ": " + latestWords
 }
@@ -237,7 +237,7 @@ func healthDurationCell(healthType string, durationSeconds *float64, categorySec
 }
 
 func runHealthTypes(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -273,7 +273,7 @@ func runHealthTypes(ctx context.Context, command *cli.Command) error {
 		}
 		rows = append(rows, []string{each.HealthType, each.HealthCategory, each.TypeName, health.UnitWords(each.HealthType, each.QuantityUnit), days, readings, healthLatestWords(each)})
 	}
-	if err := printTable([]string{"type", "category", "name", "unit", "days", "readings", "latest"}, rows); err != nil {
+	if err := PrintTable([]string{"type", "category", "name", "unit", "days", "readings", "latest"}, rows); err != nil {
 		return err
 	}
 	if ownerUserId != "" {
@@ -293,7 +293,7 @@ func runHealthTypes(ctx context.Context, command *cli.Command) error {
 		fields = append(fields, [2]string{health.CharacteristicName(characteristic.HealthType),
 			health.CharacteristicWords(characteristic.HealthType, characteristic.CharacteristicValue, time.Now())})
 	}
-	return printFields(fields)
+	return PrintFields(fields)
 }
 
 func runHealthSummary(ctx context.Context, command *cli.Command) error {
@@ -309,7 +309,7 @@ func runHealthSummary(ctx context.Context, command *cli.Command) error {
 	if err != nil {
 		return err
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -321,7 +321,7 @@ func runHealthSummary(ctx context.Context, command *cli.Command) error {
 		HealthType: healthType, FromDay: fromDay, ToDay: toDay, Period: period, OwnerUserID: ownerUserId,
 	})
 	if err != nil {
-		return describeNotFound(command, err, healthType)
+		return DescribeNotFound(command, err, healthType)
 	}
 	if command.Bool("json") {
 		return PrintJSON(summary)
@@ -437,7 +437,7 @@ func printHealthSummary(summary *client.HealthSummaryView) error {
 		row = append(row, fmt.Sprint(period.SampleCount))
 		rows = append(rows, row)
 	}
-	return printTable(headers, rows)
+	return PrintTable(headers, rows)
 }
 
 func runHealthSamples(ctx context.Context, command *cli.Command) error {
@@ -463,7 +463,7 @@ func runHealthSamples(ctx context.Context, command *cli.Command) error {
 	if limit < 1 || limit > 200 {
 		return usage("--limit is between 1 and 200")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -471,7 +471,7 @@ func runHealthSamples(ctx context.Context, command *cli.Command) error {
 		HealthType: healthType, From: from, To: lastDay.AddDate(0, 0, 1), Offset: int(command.Int("offset")), LimitCount: limit,
 	})
 	if err != nil {
-		return describeNotFound(command, err, healthType)
+		return DescribeNotFound(command, err, healthType)
 	}
 	if command.Bool("json") {
 		return PrintJSON(page)
@@ -491,7 +491,7 @@ func runHealthSamples(ctx context.Context, command *cli.Command) error {
 			healthSampleValue(sample), sample.SourceName, route, sample.HealthSampleID,
 		})
 	}
-	if err := printTable([]string{"started", "lasted", "value", "source", "", "health sample id"}, rows); err != nil {
+	if err := PrintTable([]string{"started", "lasted", "value", "source", "", "health sample id"}, rows); err != nil {
 		return err
 	}
 	if page.NextOffset != nil {
@@ -526,13 +526,13 @@ func runHealthRoute(ctx context.Context, command *cli.Command) error {
 	if command.Args().Len() != 1 {
 		return usage("usage: teanode health route <health-sample-id>; 'teanode health samples workout' shows the ids of workouts with a route")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
 	route, err := client.ReadHealthRoute(ctx, connection, command.Args().First())
 	if err != nil {
-		return describeNotFound(command, err, "the route of "+command.Args().First())
+		return DescribeNotFound(command, err, "the route of "+command.Args().First())
 	}
 	if command.Bool("json") {
 		return PrintJSON(route)
@@ -550,7 +550,7 @@ func runHealthRoute(ctx context.Context, command *cli.Command) error {
 		{"start", fmt.Sprintf("%.5f, %.5f", first[1], first[2])},
 		{"end", fmt.Sprintf("%.5f, %.5f", last[1], last[2])},
 	}
-	return printFields(fields)
+	return PrintFields(fields)
 }
 
 func runHealthSettings(ctx context.Context, command *cli.Command) error {
@@ -567,7 +567,7 @@ func runHealthSettings(ctx context.Context, command *cli.Command) error {
 			return usage("--agent-can-read is on or off")
 		}
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -604,7 +604,7 @@ func runHealthSettings(ctx context.Context, command *cli.Command) error {
 		fields = append(fields, [2]string{health.CharacteristicName(characteristic.HealthType),
 			health.CharacteristicWords(characteristic.HealthType, characteristic.CharacteristicValue, time.Now())})
 	}
-	return printFields(fields)
+	return PrintFields(fields)
 }
 
 func runHealthErase(ctx context.Context, command *cli.Command) error {
@@ -616,10 +616,10 @@ func runHealthErase(ctx context.Context, command *cli.Command) error {
 	if healthType != "" {
 		what = "every reading, day summary and route of " + healthType + " that this server keeps. The TeaNode phone app keeps sending new readings of it while Health is on"
 	}
-	if err := confirm(command, "This erases "+what+". What your agent said about your Health in conversations stays in those conversations. This cannot be undone."); err != nil {
+	if err := Confirm(command, "This erases "+what+". What your agent said about your Health in conversations stays in those conversations. This cannot be undone."); err != nil {
 		return err
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -630,12 +630,12 @@ func runHealthErase(ctx context.Context, command *cli.Command) error {
 	if command.Bool("json") {
 		return PrintJSON(erased)
 	}
-	fmt.Printf("erased %s\n", countWords(erased.ErasedSampleCount, "reading"))
+	fmt.Printf("erased %s\n", CountWords(erased.ErasedSampleCount, "reading"))
 	return nil
 }
 
 func runHealthShares(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -661,7 +661,7 @@ func runHealthShares(ctx context.Context, command *cli.Command) error {
 		}
 		rows = append(rows, []string{share.OwnerUsername, with, strings.Join(share.HealthCategories, ", "), share.ID})
 	}
-	return printTable([]string{"from", "with", "categories", "id"}, rows)
+	return PrintTable([]string{"from", "with", "categories", "id"}, rows)
 }
 
 func runHealthShare(ctx context.Context, command *cli.Command) error {
@@ -670,11 +670,11 @@ func runHealthShare(ctx context.Context, command *cli.Command) error {
 	}
 	typed := command.Args().First()
 	healthCategories := command.Args().Tail()
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
-	granteeUserId, granteeCircleId, described, err := shareTarget(ctx, connection, typed)
+	granteeUserId, granteeCircleId, described, err := ShareTarget(ctx, connection, typed)
 	if err != nil {
 		return describeError(command, err)
 	}
@@ -683,7 +683,7 @@ func runHealthShare(ctx context.Context, command *cli.Command) error {
 		return &describedError{errors.New("sharing more Health is done on the Settings tab of the Health page on the dashboard, or in Health in the TeaNode phone app's Settings, not from a command line; sharing fewer categories, or none, works here")}
 	}
 	if err != nil {
-		return describeNotFound(command, err, typed)
+		return DescribeNotFound(command, err, typed)
 	}
 	if command.Bool("json") {
 		if share == nil {
@@ -692,9 +692,9 @@ func runHealthShare(ctx context.Context, command *cli.Command) error {
 		return PrintJSON(share)
 	}
 	if len(healthCategories) == 0 {
-		fmt.Printf("no longer sharing Health with %s\n", forTerminal(described))
+		fmt.Printf("no longer sharing Health with %s\n", ForTerminal(described))
 		return nil
 	}
-	fmt.Printf("sharing %s with %s\n", strings.Join(healthCategories, ", "), forTerminal(described))
+	fmt.Printf("sharing %s with %s\n", strings.Join(healthCategories, ", "), ForTerminal(described))
 	return nil
 }

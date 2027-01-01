@@ -179,7 +179,7 @@ func runComputerDaemon(ctx context.Context, command *cli.Command) error {
 			// Not worth trying again: the answer will be the same.
 			return refused
 		case err != nil:
-			_, _ = fmt.Fprintf(command.ErrWriter, "%s %s; trying again in %s\n", time.Now().Format(time.RFC3339), forTerminal(errorprefix.ForPerson(err)), wait)
+			_, _ = fmt.Fprintf(command.ErrWriter, "%s %s; trying again in %s\n", time.Now().Format(time.RFC3339), ForTerminal(errorprefix.ForPerson(err)), wait)
 		}
 		select {
 		case <-time.After(wait):
@@ -263,7 +263,7 @@ func runComputerStatus(ctx context.Context, command *cli.Command) error {
 	} else {
 		_, _ = fmt.Fprintln(command.Writer, "not running here")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}

@@ -86,7 +86,7 @@ func runCredentialCreate(ctx context.Context, command *cli.Command) error {
 		return usage("which domain? usage: teanode credential create <domain>")
 	}
 
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -115,7 +115,7 @@ func runCredentialCreate(ctx context.Context, command *cli.Command) error {
 
 	fmt.Printf("Created a credential for %s. The password is shown here and can be\n", domain.Domain)
 	fmt.Printf("looked up again with 'teanode credential list --show-passwords'.\n\n")
-	return printFields([][2]string{
+	return PrintFields([][2]string{
 		{"id", created.Credential.ID},
 		{"host", created.Host},
 		{"port", created.Port + " (STARTTLS)"},
@@ -125,7 +125,7 @@ func runCredentialCreate(ctx context.Context, command *cli.Command) error {
 }
 
 func runCredentialList(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -193,7 +193,7 @@ func runCredentialList(ctx context.Context, command *cli.Command) error {
 		}
 		rows = append(rows, row)
 	}
-	return printTable(headers, rows)
+	return PrintTable(headers, rows)
 }
 
 func runCredentialUpdate(ctx context.Context, command *cli.Command) error {
@@ -218,13 +218,13 @@ func runCredentialUpdate(ctx context.Context, command *cli.Command) error {
 		return fmt.Errorf("nothing to change; pass --comment, --alias or --disabled")
 	}
 
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
 	credential, err := client.UpdateCredential(ctx, connection, credentialId, parameters)
 	if err != nil {
-		return describeNotFound(command, err, "credential "+credentialId)
+		return DescribeNotFound(command, err, "credential "+credentialId)
 	}
 	if command.Bool("json") {
 		return PrintJSON(credential)
@@ -251,7 +251,7 @@ func runCredentialDelete(ctx context.Context, command *cli.Command) error {
 		return usage("which credential? usage: teanode credential delete <id>")
 	}
 
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -260,11 +260,11 @@ func runCredentialDelete(ctx context.Context, command *cli.Command) error {
 			return err
 		}
 	}
-	if err := confirm(command, fmt.Sprintf("This deletes credential %s; anything still configured with it stops being able to send.", credentialId)); err != nil {
+	if err := Confirm(command, fmt.Sprintf("This deletes credential %s; anything still configured with it stops being able to send.", credentialId)); err != nil {
 		return err
 	}
 	if err := client.DeleteCredential(ctx, connection, credentialId); err != nil {
-		return describeNotFound(command, err, "credential "+credentialId)
+		return DescribeNotFound(command, err, "credential "+credentialId)
 	}
 
 	fmt.Printf("removed %s\n\n", credentialId)

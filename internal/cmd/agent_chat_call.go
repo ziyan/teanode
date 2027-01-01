@@ -38,7 +38,7 @@ func runChatCalls(ctx context.Context, command *cli.Command) error {
 	if err != nil {
 		return err
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -53,7 +53,7 @@ func runChatCalls(ctx context.Context, command *cli.Command) error {
 	for _, chatCall := range calls {
 		rows = append(rows, []string{chatCall.ID, chatCall.StartedAt.Local().Format("2006-01-02 15:04"), chatCall.StartedByName, chatCallOutcome(chatCall), chatCallPeople(chatCall)})
 	}
-	return printTable([]string{"id", "started", "by", "call", "on it"}, rows)
+	return PrintTable([]string{"id", "started", "by", "call", "on it"}, rows)
 }
 
 func runChatCall(ctx context.Context, command *cli.Command) error {
@@ -61,7 +61,7 @@ func runChatCall(ctx context.Context, command *cli.Command) error {
 	if callId == "" {
 		return fmt.Errorf("give the call's id, which 'agent conversation calls' lists")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}

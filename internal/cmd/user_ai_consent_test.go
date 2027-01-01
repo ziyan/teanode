@@ -10,6 +10,7 @@ import (
 	"github.com/urfave/cli/v3"
 
 	"github.com/ziyan/teanode/internal/api/v1api/apigraph"
+	"github.com/ziyan/teanode/internal/cmd/cmdtest"
 )
 
 // "user ai-consent" lists the services the server sends to through the one
@@ -39,7 +40,7 @@ func TestUserAIConsentListsTheServices(test *testing.T) {
 			arguments = append(arguments, subcommand)
 		}
 		var err error
-		output := captureStandardOutput(test, func() { err = command.Run(test.Context(), arguments) })
+		output := cmdtest.CaptureStandardOutput(test, func() { err = command.Run(test.Context(), arguments) })
 		server.Close()
 		if err != nil {
 			test.Fatalf("%v: %s", arguments, err)

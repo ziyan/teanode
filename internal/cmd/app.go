@@ -49,7 +49,7 @@ func NewAppCommand() *cli.Command {
 }
 
 func runAppList(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -71,7 +71,7 @@ func runAppList(ctx context.Context, command *cli.Command) error {
 			formatTime(app.LastUsed), formatTime(app.RenewableUntil),
 		})
 	}
-	return printTable([]string{"CLIENT", "NAME", "RETURNS TO", "LAST USED", "RENEWS UNTIL"}, rows)
+	return PrintTable([]string{"CLIENT", "NAME", "RETURNS TO", "LAST USED", "RENEWS UNTIL"}, rows)
 }
 
 func runAppRename(ctx context.Context, command *cli.Command) error {
@@ -79,12 +79,12 @@ func runAppRename(ctx context.Context, command *cli.Command) error {
 	if clientId == "" || name == "" {
 		return usage("which app, and what to call it? usage: teanode app rename <client-id> <name>")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
 	if err := client.RenameApp(ctx, connection, clientId, command.String("user"), name); err != nil {
-		return describeNotFound(command, err, "app "+clientId+" holding a token of this account")
+		return DescribeNotFound(command, err, "app "+clientId+" holding a token of this account")
 	}
 	fmt.Printf("%s is now %q\n", clientId, name)
 	return nil
@@ -95,12 +95,12 @@ func runAppDisconnect(ctx context.Context, command *cli.Command) error {
 	if clientId == "" {
 		return usage("which app? usage: teanode app disconnect <client-id>")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
 	if err := client.DisconnectApp(ctx, connection, clientId, command.String("user")); err != nil {
-		return describeNotFound(command, err, "app "+clientId+" holding a token of this account")
+		return DescribeNotFound(command, err, "app "+clientId+" holding a token of this account")
 	}
 	fmt.Printf("disconnected %s\n", clientId)
 	return nil

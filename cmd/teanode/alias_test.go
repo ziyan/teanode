@@ -1,4 +1,4 @@
-package cmd
+package main
 
 import (
 	"testing"
@@ -29,16 +29,5 @@ func TestNoAliasShadowsACommand(test *testing.T) {
 			walk(path+" "+command.Name, command.Commands)
 		}
 	}
-	walk("teanode", everyCommand())
-}
-
-// everyCommand is what the client offers, as main assembles it.
-func everyCommand() []*cli.Command {
-	return []*cli.Command{
-		NewAuthCommand(), NewDomainCommand(), NewAliasCommand(), NewCredentialCommand(), NewDKIMCommand(),
-		NewUserCommand(), NewGroupCommand(), NewRoleCommand(), NewTokenCommand(), NewAppCommand(), NewSessionCommand(),
-		NewPasskeyCommand(), NewSettingsCommand(), NewServerCommand(), NewUpgradeCommand(), NewMailboxCommand(), NewContactCommand(), NewCalendarCommand(), NewCircleCommand(), NewReminderCommand(), NewNoteCommand(), NewPhotoCommand(), NewFinanceCommand(), NewAgentCommand(), NewComputerCommand(), NewTeamCommand(),
-		NewMailCommand(), NewDeliveryCommand(), NewReportCommand(), NewAuditCommand(), NewTemplateCommand(),
-		NewLayoutCommand(), NewAPICommand(),
-	}
+	walk("teanode", newCommand().Commands)
 }

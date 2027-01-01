@@ -71,7 +71,7 @@ func newAgentFollowCommand() *cli.Command {
 }
 
 func runAgentFollowList(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -93,7 +93,7 @@ func runAgentFollowList(ctx context.Context, command *cli.Command) error {
 			followUp.FollowUpTitle, followUpDetailWords(followUp),
 		})
 	}
-	return printTable([]string{"id", "kind", "due", "amount", "state", "title", "about"}, rows)
+	return PrintTable([]string{"id", "kind", "due", "amount", "state", "title", "about"}, rows)
 }
 
 // followUpAmountWords is a bill's amount with its currency, and nothing for
@@ -116,7 +116,7 @@ func followUpDetailWords(followUp *client.AgentFollowUp) string {
 }
 
 func runAgentFollowAdd(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -138,7 +138,7 @@ func runAgentFollowAdd(ctx context.Context, command *cli.Command) error {
 }
 
 func runAgentFollowBackfill(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -162,7 +162,7 @@ func runAgentFollowStop(ctx context.Context, command *cli.Command) error {
 	if followUpId == "" {
 		return fmt.Errorf("which follow-up? give its id; agent follow list shows them")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}

@@ -188,11 +188,11 @@ func circleMemberRole(command *cli.Command) string {
 // circleDescription is what a circle is called in a sentence: its name and
 // what it is for.
 func circleDescription(circle *client.Circle) string {
-	return fmt.Sprintf("%s (%s)", forTerminal(circle.Name), circle.CircleKind)
+	return fmt.Sprintf("%s (%s)", ForTerminal(circle.Name), circle.CircleKind)
 }
 
 func runCircleList(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -209,9 +209,9 @@ func runCircleList(ctx context.Context, command *cli.Command) error {
 	}
 	rows := make([][]string, 0, len(circles))
 	for _, circle := range circles {
-		rows = append(rows, []string{circle.ID, forTerminal(circle.Name), circle.CircleKind, circle.MemberRole, fmt.Sprint(len(circle.Members))})
+		rows = append(rows, []string{circle.ID, ForTerminal(circle.Name), circle.CircleKind, circle.MemberRole, fmt.Sprint(len(circle.Members))})
 	}
-	return printTable([]string{"ID", "NAME", "KIND", "YOU ARE", "MEMBERS"}, rows)
+	return PrintTable([]string{"ID", "NAME", "KIND", "YOU ARE", "MEMBERS"}, rows)
 }
 
 func runCircleShow(ctx context.Context, command *cli.Command) error {
@@ -219,13 +219,13 @@ func runCircleShow(ctx context.Context, command *cli.Command) error {
 	if circleId == "" {
 		return usage("which circle? usage: teanode circle show <circle-id>")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
 	circle, err := client.ReadCircle(ctx, connection, circleId)
 	if err != nil {
-		return describeNotFound(command, err, "circle "+circleId)
+		return DescribeNotFound(command, err, "circle "+circleId)
 	}
 	if command.Bool("json") {
 		return PrintJSON(circle)
@@ -233,18 +233,18 @@ func runCircleShow(ctx context.Context, command *cli.Command) error {
 	fmt.Printf("%s, created %s; you are %s\n\n", circleDescription(circle), circle.CreatedAt.Format("2006-01-02"), circle.MemberRole)
 	rows := make([][]string, 0, len(circle.Members))
 	for _, member := range circle.Members {
-		rows = append(rows, []string{forTerminal(member.Username), forTerminal(member.Name), member.MemberRole, member.JoinedAt.Format("2006-01-02")})
+		rows = append(rows, []string{ForTerminal(member.Username), ForTerminal(member.Name), member.MemberRole, member.JoinedAt.Format("2006-01-02")})
 	}
-	if err := printTable([]string{"USERNAME", "NAME", "ROLE", "JOINED"}, rows); err != nil {
+	if err := PrintTable([]string{"USERNAME", "NAME", "ROLE", "JOINED"}, rows); err != nil {
 		return err
 	}
 	if len(circle.PendingInvitations) > 0 {
 		fmt.Println("\nWaiting for an answer:")
 		rows = rows[:0]
 		for _, invitation := range circle.PendingInvitations {
-			rows = append(rows, []string{invitation.ID, forTerminal(invitation.InvitedUsername), invitation.MemberRole, invitation.ExpiresAt.Format("2006-01-02")})
+			rows = append(rows, []string{invitation.ID, ForTerminal(invitation.InvitedUsername), invitation.MemberRole, invitation.ExpiresAt.Format("2006-01-02")})
 		}
-		return printTable([]string{"INVITATION", "USERNAME", "AS", "EXPIRES"}, rows)
+		return PrintTable([]string{"INVITATION", "USERNAME", "AS", "EXPIRES"}, rows)
 	}
 	return nil
 }
@@ -254,7 +254,7 @@ func runCircleCreate(ctx context.Context, command *cli.Command) error {
 	if name == "" {
 		return usage("what is it called? usage: teanode circle create --kind <kind> <name>")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -274,13 +274,13 @@ func runCircleRename(ctx context.Context, command *cli.Command) error {
 	if len(arguments) < 2 || strings.TrimSpace(strings.Join(arguments[1:], " ")) == "" {
 		return usage("usage: teanode circle rename <circle-id> <name>")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
 	circle, err := client.RenameCircle(ctx, connection, arguments[0], strings.TrimSpace(strings.Join(arguments[1:], " ")))
 	if err != nil {
-		return describeNotFound(command, err, "circle "+arguments[0])
+		return DescribeNotFound(command, err, "circle "+arguments[0])
 	}
 	if command.Bool("json") {
 		return PrintJSON(circle)
@@ -294,15 +294,15 @@ func runCircleDelete(ctx context.Context, command *cli.Command) error {
 	if circleId == "" {
 		return usage("which circle? usage: teanode circle delete <circle-id>")
 	}
-	if err := confirm(command, "This deletes the circle for everybody in it, with its invitations, calendar, albums, chat and address book with every contact in it. What its members shared with it, and with anyone they then share no other circle with, ends and does not come back."); err != nil {
+	if err := Confirm(command, "This deletes the circle for everybody in it, with its invitations, calendar, albums, chat and address book with every contact in it. What its members shared with it, and with anyone they then share no other circle with, ends and does not come back."); err != nil {
 		return err
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
 	if err := client.DeleteCircle(ctx, connection, circleId); err != nil {
-		return describeNotFound(command, err, "circle "+circleId)
+		return DescribeNotFound(command, err, "circle "+circleId)
 	}
 	fmt.Println("deleted the circle")
 	return nil
@@ -313,20 +313,20 @@ func runCircleInvite(ctx context.Context, command *cli.Command) error {
 	if len(arguments) != 2 {
 		return usage("usage: teanode circle invite <circle-id> <username> [--admin]")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
 	if err := client.InviteToCircle(ctx, connection, arguments[0], arguments[1], circleMemberRole(command)); err != nil {
-		return describeNotFound(command, err, "circle "+arguments[0])
+		return DescribeNotFound(command, err, "circle "+arguments[0])
 	}
 	// The same words whoever the username is, as the server's answer is.
-	fmt.Printf("invitation sent to %s, if that account exists; they join when they accept\n", forTerminal(arguments[1]))
+	fmt.Printf("invitation sent to %s, if that account exists; they join when they accept\n", ForTerminal(arguments[1]))
 	return nil
 }
 
 func runCircleInvitations(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -343,9 +343,9 @@ func runCircleInvitations(ctx context.Context, command *cli.Command) error {
 	}
 	rows := make([][]string, 0, len(invitations))
 	for _, invitation := range invitations {
-		rows = append(rows, []string{invitation.ID, forTerminal(invitation.CircleName), invitation.CircleKind, forTerminal(invitation.InvitedByName), invitation.MemberRole, invitation.ExpiresAt.Format("2006-01-02")})
+		rows = append(rows, []string{invitation.ID, ForTerminal(invitation.CircleName), invitation.CircleKind, ForTerminal(invitation.InvitedByName), invitation.MemberRole, invitation.ExpiresAt.Format("2006-01-02")})
 	}
-	return printTable([]string{"INVITATION", "CIRCLE", "KIND", "FROM", "AS", "EXPIRES"}, rows)
+	return PrintTable([]string{"INVITATION", "CIRCLE", "KIND", "FROM", "AS", "EXPIRES"}, rows)
 }
 
 func runCircleAccept(ctx context.Context, command *cli.Command) error {
@@ -353,13 +353,13 @@ func runCircleAccept(ctx context.Context, command *cli.Command) error {
 	if invitationId == "" {
 		return usage("which invitation? usage: teanode circle accept <invitation-id>")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
 	circle, err := client.AnswerCircleInvitation(ctx, connection, invitationId, true)
 	if err != nil {
-		return describeNotFound(command, err, "invitation "+invitationId)
+		return DescribeNotFound(command, err, "invitation "+invitationId)
 	}
 	if command.Bool("json") {
 		return PrintJSON(circle)
@@ -391,12 +391,12 @@ func runCircleDecline(ctx context.Context, command *cli.Command) error {
 	if invitationId == "" {
 		return usage("which invitation? usage: teanode circle decline <invitation-id>")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
 	if _, err := client.AnswerCircleInvitation(ctx, connection, invitationId, false); err != nil {
-		return describeNotFound(command, err, "invitation "+invitationId)
+		return DescribeNotFound(command, err, "invitation "+invitationId)
 	}
 	fmt.Println("declined")
 	return nil
@@ -407,12 +407,12 @@ func runCircleWithdraw(ctx context.Context, command *cli.Command) error {
 	if invitationId == "" {
 		return usage("which invitation? usage: teanode circle withdraw <invitation-id>")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
 	if err := client.WithdrawCircleInvitation(ctx, connection, invitationId); err != nil {
-		return describeNotFound(command, err, "invitation "+invitationId)
+		return DescribeNotFound(command, err, "invitation "+invitationId)
 	}
 	fmt.Println("withdrew the invitation")
 	return nil
@@ -423,18 +423,18 @@ func runCircleRole(ctx context.Context, command *cli.Command) error {
 	if len(arguments) != 3 || (arguments[2] != "admin" && arguments[2] != "member") {
 		return usage("usage: teanode circle role <circle-id> <username> admin|member")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
 	circle, err := client.SetCircleMemberRole(ctx, connection, arguments[0], arguments[1], arguments[2])
 	if err != nil {
-		return describeNotFound(command, err, "circle "+arguments[0])
+		return DescribeNotFound(command, err, "circle "+arguments[0])
 	}
 	if command.Bool("json") {
 		return PrintJSON(circle)
 	}
-	fmt.Printf("%s is now %s of %s\n", forTerminal(arguments[1]), arguments[2], circleDescription(circle))
+	fmt.Printf("%s is now %s of %s\n", ForTerminal(arguments[1]), arguments[2], circleDescription(circle))
 	return nil
 }
 
@@ -443,17 +443,17 @@ func runCircleRemove(ctx context.Context, command *cli.Command) error {
 	if len(arguments) != 2 {
 		return usage("usage: teanode circle remove <circle-id> <username>")
 	}
-	if err := confirm(command, fmt.Sprintf("This takes %s out of the circle. What they shared with it, and with anyone they then share no other circle with, ends and does not come back if they join again.", forTerminal(arguments[1]))); err != nil {
+	if err := Confirm(command, fmt.Sprintf("This takes %s out of the circle. What they shared with it, and with anyone they then share no other circle with, ends and does not come back if they join again.", ForTerminal(arguments[1]))); err != nil {
 		return err
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
 	if _, err := client.RemoveCircleMember(ctx, connection, arguments[0], arguments[1]); err != nil {
-		return describeNotFound(command, err, "circle "+arguments[0])
+		return DescribeNotFound(command, err, "circle "+arguments[0])
 	}
-	fmt.Printf("removed %s\n", forTerminal(arguments[1]))
+	fmt.Printf("removed %s\n", ForTerminal(arguments[1]))
 	return nil
 }
 
@@ -462,22 +462,22 @@ func runCircleLeave(ctx context.Context, command *cli.Command) error {
 	if circleId == "" {
 		return usage("which circle? usage: teanode circle leave <circle-id>")
 	}
-	if err := confirm(command, "This takes you out of the circle, and the last person to leave deletes it. What you shared with it, and with anyone you then share no other circle with, ends and does not come back if you join again."); err != nil {
+	if err := Confirm(command, "This takes you out of the circle, and the last person to leave deletes it. What you shared with it, and with anyone you then share no other circle with, ends and does not come back if you join again."); err != nil {
 		return err
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
 	if err := client.LeaveCircle(ctx, connection, circleId); err != nil {
-		return describeNotFound(command, err, "circle "+circleId)
+		return DescribeNotFound(command, err, "circle "+circleId)
 	}
 	fmt.Println("left the circle")
 	return nil
 }
 
 func runCirclePeople(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -500,9 +500,9 @@ func runCirclePeople(ctx context.Context, command *cli.Command) error {
 		if name == "" {
 			name = person.Username
 		}
-		rows = append(rows, []string{forTerminal(person.Username), forTerminal(name), forTerminal(person.RelationshipWord)})
+		rows = append(rows, []string{ForTerminal(person.Username), ForTerminal(name), ForTerminal(person.RelationshipWord)})
 	}
-	return printTable([]string{"USERNAME", "NAME", "RELATIONSHIP"}, rows)
+	return PrintTable([]string{"USERNAME", "NAME", "RELATIONSHIP"}, rows)
 }
 
 // relationshipTermsHelp lists the words a relationship can be said with, one
@@ -540,7 +540,7 @@ func youAndThem(person *client.CircleMember, pronoun string) string {
 		name = person.Username
 	}
 	opposite := models.RelationshipKind(person.RelationshipKind).Opposite()
-	return fmt.Sprintf("%s is your %s; they will see you as their %s.", forTerminal(name), person.RelationshipWord, opposite.Word(models.Pronoun(pronoun).TermGender()))
+	return fmt.Sprintf("%s is your %s; they will see you as their %s.", ForTerminal(name), person.RelationshipWord, opposite.Word(models.Pronoun(pronoun).TermGender()))
 }
 
 func runCircleRelate(ctx context.Context, command *cli.Command) error {
@@ -548,13 +548,13 @@ func runCircleRelate(ctx context.Context, command *cli.Command) error {
 	if len(arguments) != 2 {
 		return usage("usage: teanode circle relate <username> <relationship>; teanode circle relate --help lists the relationships")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
 	person, err := client.SetPersonRelationship(ctx, connection, arguments[0], arguments[1])
 	if err != nil {
-		return describeNotFound(command, err, "person "+arguments[0])
+		return DescribeNotFound(command, err, "person "+arguments[0])
 	}
 	if command.Bool("json") {
 		return PrintJSON(person)
@@ -575,22 +575,22 @@ func runCircleUnrelate(ctx context.Context, command *cli.Command) error {
 	if username == "" || command.Args().Len() != 1 {
 		return usage("usage: teanode circle unrelate <username>")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
 	isRemoved, err := client.RemovePersonRelationship(ctx, connection, username)
 	if err != nil {
-		return describeNotFound(command, err, "person "+username)
+		return DescribeNotFound(command, err, "person "+username)
 	}
 	if command.Bool("json") {
 		return PrintJSON(map[string]bool{"isRemoved": isRemoved})
 	}
 	if !isRemoved {
-		fmt.Printf("nothing was said between you and %s\n", forTerminal(username))
+		fmt.Printf("nothing was said between you and %s\n", ForTerminal(username))
 		return nil
 	}
-	fmt.Printf("took away how you and %s are related; they are told, at most once a day\n", forTerminal(username))
+	fmt.Printf("took away how you and %s are related; they are told, at most once a day\n", ForTerminal(username))
 	return nil
 }
 
@@ -599,17 +599,17 @@ func runCircleAdd(ctx context.Context, command *cli.Command) error {
 	if len(arguments) != 2 {
 		return usage("usage: teanode circle add <circle-id> <username> [--admin]")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
 	circle, err := client.AddCircleMember(ctx, connection, arguments[0], arguments[1], circleMemberRole(command))
 	if err != nil {
-		return describeNotFound(command, err, "circle "+arguments[0]+" or account "+arguments[1])
+		return DescribeNotFound(command, err, "circle "+arguments[0]+" or account "+arguments[1])
 	}
 	if command.Bool("json") {
 		return PrintJSON(circle)
 	}
-	fmt.Printf("put %s in %s\n", forTerminal(arguments[1]), circleDescription(circle))
+	fmt.Printf("put %s in %s\n", ForTerminal(arguments[1]), circleDescription(circle))
 	return nil
 }

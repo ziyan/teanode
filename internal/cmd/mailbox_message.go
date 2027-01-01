@@ -35,7 +35,7 @@ func newMessageCommand() *cli.Command {
 				Name:  "list",
 				Usage: "list messages, newest first; the Inbox unless --folder or --everywhere says otherwise",
 				Flags: []cli.Flag{
-					JSONFlag(), mailboxFlag(),
+					JSONFlag(), MailboxFlag(),
 					&cli.StringFlag{Name: "folder", Usage: "which folder, by name or identifier; the Inbox by default"},
 					&cli.BoolFlag{Name: "everywhere", Usage: "every folder of the mailbox at once; with --unread, --flagged or --has-attachment the server leaves out Junk and Trash"},
 					&cli.BoolFlag{Name: "unread", Usage: "only unread messages"},
@@ -58,7 +58,7 @@ func newMessageCommand() *cli.Command {
 				Usage:     "print a message's headers and text, or a whole conversation with --thread",
 				ArgsUsage: "<id>",
 				Flags: []cli.Flag{
-					JSONFlag(), mailboxFlag(),
+					JSONFlag(), MailboxFlag(),
 					&cli.BoolFlag{Name: "thread", Usage: "the whole conversation this message belongs to, oldest first"},
 					&cli.BoolFlag{Name: "html", Usage: "print the HTML part instead of the text"},
 					&cli.StringFlag{Name: "save-attachments", Usage: "write the message's attachments into this directory"},
@@ -70,7 +70,7 @@ func newMessageCommand() *cli.Command {
 				Usage:     "file messages in another folder; a moved message gets a new identifier, which is printed",
 				ArgsUsage: "<id>...",
 				Flags: []cli.Flag{
-					JSONFlag(), mailboxFlag(),
+					JSONFlag(), MailboxFlag(),
 					&cli.StringFlag{Name: "folder", Usage: "the folder to file them in, by name or identifier", Required: true},
 				},
 				Action: runMessageMove,
@@ -123,7 +123,7 @@ func newMessageCommand() *cli.Command {
 // identifier, because only a send can be repeated by accident.
 func messageFlags(isSend bool) []cli.Flag {
 	flags := []cli.Flag{
-		JSONFlag(), mailboxFlag(),
+		JSONFlag(), MailboxFlag(),
 		&cli.StringFlag{Name: "from", Usage: "the address to send as; the mailbox's only address by default"},
 		&cli.StringFlag{Name: "from-name", Usage: "display name beside the address"},
 		&cli.StringSliceFlag{Name: "to", Usage: "recipient, an address or \"Name <address>\"; repeatable"},
@@ -179,11 +179,11 @@ func runMessageList(ctx context.Context, command *cli.Command) error {
 	if command.IsSet("folder") && command.Bool("everywhere") {
 		return usage("--folder and --everywhere ask for different things; pass one")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
-	view, err := requireMailbox(ctx, command, connection)
+	view, err := RequireMailbox(ctx, command, connection)
 	if err != nil {
 		return err
 	}
@@ -250,7 +250,7 @@ func runMessageList(ctx context.Context, command *cli.Command) error {
 			item.ID,
 		})
 	}
-	if err := printTable([]string{"RECEIVED", "FROM", "SUBJECT", "", "ID"}, rows); err != nil {
+	if err := PrintTable([]string{"RECEIVED", "FROM", "SUBJECT", "", "ID"}, rows); err != nil {
 		return err
 	}
 	if shown := int64(options.Offset + len(page.Items)); shown < page.Total {
@@ -268,7 +268,7 @@ func runMessageList(ctx context.Context, command *cli.Command) error {
 // would otherwise obey whatever the sender put in them.
 func messageText(text string) string {
 	if term.IsTerminal(int(os.Stdout.Fd())) {
-		return forTerminal(text)
+		return ForTerminal(text)
 	}
 	return text
 }
@@ -282,7 +282,7 @@ func runMessageShow(ctx context.Context, command *cli.Command) error {
 	if itemId == "" {
 		return usage("which message? usage: teanode mailbox message show <id>")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -291,11 +291,11 @@ func runMessageShow(ctx context.Context, command *cli.Command) error {
 	}
 	item, err := client.GetMailboxItem(ctx, connection, itemId)
 	if err != nil {
-		return describeNotFound(command, err, "message "+itemId)
+		return DescribeNotFound(command, err, "message "+itemId)
 	}
 	content, err := client.GetMailContent(ctx, connection, item.MailID)
 	if err != nil {
-		return describeNotFound(command, err, "the text of message "+itemId)
+		return DescribeNotFound(command, err, "the text of message "+itemId)
 	}
 	if command.Bool("json") {
 		return PrintJSON(map[string]any{"item": item, "content": content})
@@ -328,7 +328,7 @@ func printMessage(command *cli.Command, item *client.MailboxItem, content *clien
 	if state := describeMessageState(item); state != "" {
 		fields = append(fields, [2]string{"state", state})
 	}
-	if err := printFields(fields); err != nil {
+	if err := PrintFields(fields); err != nil {
 		return err
 	}
 	body := content.Text
@@ -348,7 +348,7 @@ func printMessage(command *cli.Command, item *client.MailboxItem, content *clien
 	if len(content.Attachments) > 0 {
 		fmt.Fprintf(os.Stderr, "\n%d attachment(s):\n", len(content.Attachments))
 		for _, attachment := range content.Attachments {
-			fmt.Fprintf(os.Stderr, "  %d: %s (%s, %d bytes)\n", attachment.Index, forTerminal(attachment.Filename), forTerminal(attachment.ContentType), attachment.Size)
+			fmt.Fprintf(os.Stderr, "  %d: %s (%s, %d bytes)\n", attachment.Index, ForTerminal(attachment.Filename), ForTerminal(attachment.ContentType), attachment.Size)
 		}
 		if !command.IsSet("save-attachments") {
 			fmt.Fprintln(os.Stderr, "--save-attachments <directory> writes them out")
@@ -362,10 +362,10 @@ func printMessage(command *cli.Command, item *client.MailboxItem, content *clien
 func showThread(ctx context.Context, command *cli.Command, connection *client.Client, itemId string) error {
 	thread, err := client.GetMailboxThread(ctx, connection, itemId)
 	if err != nil {
-		return describeNotFound(command, err, "message "+itemId)
+		return DescribeNotFound(command, err, "message "+itemId)
 	}
 	if thread == nil {
-		return describeNotFound(command, client.ErrNotFound, "message "+itemId)
+		return DescribeNotFound(command, client.ErrNotFound, "message "+itemId)
 	}
 	if command.Bool("json") {
 		return PrintJSON(thread)
@@ -380,7 +380,7 @@ func showThread(ctx context.Context, command *cli.Command, connection *client.Cl
 		}
 		content, err := client.GetMailContent(ctx, connection, entry.Item.MailID)
 		if err != nil {
-			return describeNotFound(command, err, "the text of message "+entry.Item.ID)
+			return DescribeNotFound(command, err, "the text of message "+entry.Item.ID)
 		}
 		if index != len(thread.Items)-1 {
 			fmt.Printf("\n%s\n\n", strings.Repeat("-", 72))
@@ -458,11 +458,11 @@ func runMessageMove(ctx context.Context, command *cli.Command) error {
 	if err != nil {
 		return err
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
-	view, err := requireMailbox(ctx, command, connection)
+	view, err := RequireMailbox(ctx, command, connection)
 	if err != nil {
 		return err
 	}
@@ -512,7 +512,7 @@ func runMessageFlag(ctx context.Context, command *cli.Command) error {
 	if isSeen == nil && isFlagged == nil {
 		return usage("what should change? pass --read, --unread, --flag or --unflag")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -532,7 +532,7 @@ func runMessageJunk(ctx context.Context, command *cli.Command) error {
 	if err != nil {
 		return err
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -555,7 +555,7 @@ func runMessageJunk(ctx context.Context, command *cli.Command) error {
 // messageFromFlags is the message the composer flags describe, and the
 // mailbox it is written in.
 func messageFromFlags(ctx context.Context, command *cli.Command, connection *client.Client) (*client.MailboxView, *client.MailboxMessageParameters, error) {
-	view, err := requireMailbox(ctx, command, connection)
+	view, err := RequireMailbox(ctx, command, connection)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -590,14 +590,14 @@ func messageFromFlags(ctx context.Context, command *cli.Command, connection *cli
 		}
 	}
 	if file := command.String("text"); file != "" {
-		content, err := readFileOrStdin(file)
+		content, err := ReadFileOrStdin(file)
 		if err != nil {
 			return nil, nil, err
 		}
 		message.TextContent = string(content)
 	}
 	if file := command.String("html"); file != "" {
-		content, err := readFileOrStdin(file)
+		content, err := ReadFileOrStdin(file)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -610,7 +610,7 @@ func runMessageSend(ctx context.Context, command *cli.Command) error {
 	if len(command.StringSlice("to"))+len(command.StringSlice("cc"))+len(command.StringSlice("bcc")) == 0 {
 		return usage("who is it for? pass --to")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -640,7 +640,7 @@ func runMessageSend(ctx context.Context, command *cli.Command) error {
 }
 
 func runMessageDraft(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -702,13 +702,13 @@ func runInvitationShow(ctx context.Context, command *cli.Command) error {
 	if itemId == "" {
 		return usage("which message? usage: teanode mailbox invitation show <message-id>")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
 	invitation, err := client.GetMailInvitation(ctx, connection, itemId)
 	if err != nil {
-		return describeNotFound(command, err, "message "+itemId)
+		return DescribeNotFound(command, err, "message "+itemId)
 	}
 	if command.Bool("json") {
 		return PrintJSON(invitation)
@@ -756,7 +756,7 @@ func printInvitation(invitation *client.MailInvitation) error {
 			kept = append(kept, field)
 		}
 	}
-	return printFields(kept)
+	return PrintFields(kept)
 }
 
 func runInvitationAnswer(ctx context.Context, command *cli.Command) error {
@@ -768,7 +768,7 @@ func runInvitationAnswer(ctx context.Context, command *cli.Command) error {
 	if !isKnown {
 		return usage(fmt.Sprintf("%q is not an answer; say accept, tentative or decline", said))
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -779,7 +779,7 @@ func runInvitationAnswer(ctx context.Context, command *cli.Command) error {
 	fmt.Fprintf(os.Stderr, "request %s\n", requestId)
 	invitation, err := client.AnswerMailInvitation(ctx, connection, requestId, itemId, answer)
 	if err != nil {
-		return describeNotFound(command, fmt.Errorf("%w (if it may have gone through, repeat with --request-id %s)", err, requestId), "an invitation on message "+itemId)
+		return DescribeNotFound(command, fmt.Errorf("%w (if it may have gone through, repeat with --request-id %s)", err, requestId), "an invitation on message "+itemId)
 	}
 	if command.Bool("json") {
 		return PrintJSON(invitation)

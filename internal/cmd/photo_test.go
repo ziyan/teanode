@@ -25,6 +25,7 @@ import (
 	_ "github.com/ziyan/teanode/internal/agent/tools/all"
 	"github.com/ziyan/teanode/internal/api/v1api/apigraph"
 	"github.com/ziyan/teanode/internal/client"
+	"github.com/ziyan/teanode/internal/cmd/cmdtest"
 	"github.com/ziyan/teanode/internal/models"
 )
 
@@ -439,7 +440,7 @@ func (self *photoServer) run(test *testing.T, arguments ...string) (string, stri
 		Flags:    []cli.Flag{&cli.StringFlag{Name: "url", Value: self.URL}, &cli.StringFlag{Name: "token", Value: "fixture-token"}},
 		Commands: []*cli.Command{NewPhotoCommand()},
 	}
-	standardOutput := captureStandardOutput(test, func() {
+	standardOutput := cmdtest.CaptureStandardOutput(test, func() {
 		err := command.Run(test.Context(), append([]string{"fixture", "photo"}, arguments...))
 		if err != nil {
 			writer.WriteString("ERROR: " + err.Error())
@@ -456,8 +457,6 @@ type commandFailure struct{ message string }
 
 func (self *commandFailure) Error() string { return self.message }
 
-// captureStandardOutput is what a function writes to os.Stdout. The tests
-// that use it do not run side by side.
 func TestUploadSkipsWhatTheLibraryHasAndSaysWhatBecameOfEachFile(test *testing.T) {
 	server := newPhotoServer(test)
 	directory := test.TempDir()

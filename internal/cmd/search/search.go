@@ -1,4 +1,5 @@
-package cmd
+// Package search searches across the records a person can read.
+package search
 
 import (
 	"context"
@@ -8,11 +9,9 @@ import (
 	"github.com/urfave/cli/v3"
 
 	"github.com/ziyan/teanode/internal/client"
+	"github.com/ziyan/teanode/internal/cmd"
 	"github.com/ziyan/teanode/internal/search"
 )
-
-// Search across everything: the same operation as the dashboard's search box
-// and the agent's search tool.
 
 // searchAreaCommands is where to go for more of each area: the command that
 // searches that area by itself, with the words to put after it.
@@ -28,13 +27,14 @@ var searchAreaCommands = map[string]string{
 	search.AreaFinance:    "teanode finance transactions --text",
 }
 
-func NewSearchCommand() *cli.Command {
+// NewCommand builds "teanode search".
+func NewCommand() *cli.Command {
 	return &cli.Command{
 		Name:      "search",
 		Usage:     "find your words across chats, mail, contacts, photos, memory, documents, recordings, places and finance at once",
 		ArgsUsage: "<words>",
 		Flags: []cli.Flag{
-			JSONFlag(),
+			cmd.JSONFlag(),
 			&cli.StringSliceFlag{Name: "area", Usage: "only this area, repeatable: " + strings.Join(search.Areas, ", ")},
 			&cli.IntFlag{Name: "limit", Value: search.DefaultPerAreaLimit, Usage: fmt.Sprintf("results from each area, at most %d", search.MaximumPerAreaLimit)},
 		},
@@ -53,16 +53,16 @@ func runSearch(ctx context.Context, command *cli.Command) error {
 			return fmt.Errorf("%q is not an area; the areas are %s", area, strings.Join(search.Areas, ", "))
 		}
 	}
-	connection, err := openClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return err
 	}
 	found, err := client.SearchEverything(ctx, connection, words, areas, command.Int("limit"))
 	if err != nil {
-		return describeError(command, err)
+		return cmd.Describe(command, err)
 	}
 	if command.Bool("json") {
-		return PrintJSON(found)
+		return cmd.PrintJSON(found)
 	}
 	return printSearchResults(command, found)
 }
@@ -87,7 +87,7 @@ func printSearchResults(command *cli.Command, found *client.SearchResults) error
 			}
 			rows = append(rows, []string{result.TargetID, when, result.TitleText, result.DetailText})
 		}
-		if err := printTable([]string{"id", "when", "title", "detail"}, rows); err != nil {
+		if err := cmd.PrintTable([]string{"id", "when", "title", "detail"}, rows); err != nil {
 			return err
 		}
 		if area.HasMore {

@@ -54,7 +54,7 @@ func newAgentMcpCommand() *cli.Command {
 }
 
 func runAgentMcpList(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -80,7 +80,7 @@ func runAgentMcpList(ctx context.Context, command *cli.Command) error {
 		}
 		rows = append(rows, []string{server.Name, where, server.Auth, state, server.LastError})
 	}
-	return printTable([]string{"server", "transport", "auth", "status", "error"}, rows)
+	return PrintTable([]string{"server", "transport", "auth", "status", "error"}, rows)
 }
 
 func runAgentMcpConnect(ctx context.Context, command *cli.Command) error {
@@ -88,7 +88,7 @@ func runAgentMcpConnect(ctx context.Context, command *cli.Command) error {
 	if name == "" {
 		return fmt.Errorf("which server? teanode agent mcp list shows them")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -140,7 +140,7 @@ func runAgentMcpDisconnect(ctx context.Context, command *cli.Command) error {
 	if name == "" {
 		return fmt.Errorf("which server? teanode agent mcp list shows them")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
