@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/contracts"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/util/errorprefix"
 	"github.com/ziyan/teanode/internal/util/security"
@@ -59,10 +60,6 @@ type CreatedAppPassword struct {
 	Username string `json:"username"`
 }
 
-// appPasswordAlphabet leaves out the characters that are misread when typed
-// from a screen: 0 and O, 1 and l and I.
-const appPasswordAlphabet = "abcdefghijkmnpqrstuvwxyz23456789"
-
 // maximumAppPasswords is how many a mailbox may hold: one per device, with
 // room to spare.
 const maximumAppPasswords = 20
@@ -81,7 +78,7 @@ func (self *graph) freeSelector(ctx context.Context, mailboxId string, existing 
 		}
 	}
 	for attempt := 0; attempt < 8; attempt++ {
-		selector := security.GenerateRandomString(appPasswordSelectorLength, appPasswordAlphabet)
+		selector := security.GenerateRandomString(appPasswordSelectorLength, contracts.AppPasswordAlphabet)
 		if !taken[selector] {
 			return selector, nil
 		}
@@ -125,7 +122,7 @@ func (self *graph) CreateMailboxAppPassword(ctx context.Context, arguments Creat
 	if err != nil {
 		return nil, err
 	}
-	raw := security.GenerateRandomString(20, appPasswordAlphabet)
+	raw := security.GenerateRandomString(20, contracts.AppPasswordAlphabet)
 	password := strings.Join([]string{selector, raw[0:5], raw[5:10], raw[10:15], raw[15:20]}, "-")
 	hash, err := security.HashPassword(password)
 	if err != nil {

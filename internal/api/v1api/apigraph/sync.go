@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/contracts"
 	"github.com/ziyan/teanode/internal/dav"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/mailbox"
@@ -98,8 +99,8 @@ func (self *graph) CreateSyncCredential(ctx context.Context, arguments CreateSyn
 			return nil, err
 		}
 	}
-	selector := security.GenerateRandomString(12, appPasswordAlphabet)
-	password := "sync-" + selector + "-" + security.GenerateRandomString(24, appPasswordAlphabet)
+	selector := security.GenerateRandomString(12, contracts.AppPasswordAlphabet)
+	password := "sync-" + selector + "-" + security.GenerateRandomString(24, contracts.AppPasswordAlphabet)
 	hash, err := security.HashPassword(password)
 	if err != nil {
 		return nil, err
