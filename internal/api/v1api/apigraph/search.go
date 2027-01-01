@@ -20,6 +20,7 @@ import (
 	turnsapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/turns"
 	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/db"
+	"github.com/ziyan/teanode/internal/mailbox"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/search"
 	"github.com/ziyan/teanode/internal/util/errorprefix"
@@ -305,8 +306,11 @@ func (self *graph) searchMail(ctx context.Context, words string, limit int) ([]*
 	seenMessageIds := map[string]bool{}
 	seenCopies := map[string]time.Time{}
 	asked := limit * 2
-	for _, mailbox := range mailboxes {
-		page, err := self.ListMailboxThreads(ctx, ListMailboxThreadsArguments{MailboxID: &mailbox.ID, Search: &words, First: &asked})
+	for _, listed := range mailboxes {
+		if mailbox.IsOutOfAgentReach(ctx, principal.User.ID, listed) {
+			continue
+		}
+		page, err := self.ListMailboxThreads(ctx, ListMailboxThreadsArguments{MailboxID: &listed.ID, Search: &words, First: &asked})
 		if err != nil {
 			return nil, err
 		}
