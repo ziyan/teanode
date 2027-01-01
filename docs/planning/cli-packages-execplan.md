@@ -12,6 +12,7 @@ commands, flags, defaults and help.
 - [x] Move mail, mailbox, delivery, reports, audit, templates, layout and domain administration.
 - [x] Move accounts, access, sign-in, settings, services, sync, server management,
   upgrade, API, links and version.
+- [x] Move agent chat, feed and integrations, with the ordered agent constructor.
 - [ ] Move journal, health and location.
 - [ ] Move the remaining areas and their tests in reviewable groups.
 - [ ] Move the coordinated files last and repeat the measurements.
@@ -88,8 +89,11 @@ test compares contacts and photos, so it now runs in `cmd/teanode`.
 The client uses `internal/cmd/instance` for the running server. Both programs
 use `internal/cmd/version`. Groups and roles share `internal/cmd/access`.
 
-Remove the forwarding functions for `splitList` and `indent` when moving
-graph commands, `describeStorageBytes` with computer commands, and
+The agent parent assembles the full tree. Its tests cover command wiring
+across families. The survey timing helpers are test-only exports until the
+graph commands move. Remove those exports and the forwarding functions for
+knowledge, survey, dream, `readValue`, `plural`, `splitList` and `indent` when
+moving graph commands. Remove `describeStorageBytes` with computer commands, and
 `resolveCommandTarget` once computer and hook commands use the exported helper.
 
 The offline DKIM test shares database setup with the local profile and hook

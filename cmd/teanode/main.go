@@ -17,6 +17,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/cmd"
 	"github.com/ziyan/teanode/internal/cmd/access"
+	"github.com/ziyan/teanode/internal/cmd/agent"
 	"github.com/ziyan/teanode/internal/cmd/alias"
 	"github.com/ziyan/teanode/internal/cmd/api"
 	"github.com/ziyan/teanode/internal/cmd/app"
@@ -139,7 +140,7 @@ func newCommand() *cli.Command {
 			shopping.NewCommand(),
 			search.NewCommand(),
 			link.NewCommand(),
-			cmd.NewAgentCommand(),
+			agent.NewCommand(),
 			cmd.NewHookCommand(),
 			cmd.NewComputerCommand(),
 			cmd.NewTeamCommand(),

@@ -2,8 +2,6 @@ package cmd
 
 import (
 	"context"
-	"io"
-	"strings"
 
 	"github.com/urfave/cli/v3"
 
@@ -13,7 +11,7 @@ import (
 // What the agent keeps: memories, the corrections it learned from, and
 // its schedules, from a terminal.
 
-// newAgentMemoryCommand is the graph: pages addressed by path, with the
+// NewAgentMemoryCommand is the graph: pages addressed by path, with the
 // facts on them.
 //
 // The flat list of memories this replaced is gone from here. It still
@@ -22,7 +20,7 @@ import (
 // graph is touched -- but showing two different lists of "what your agent
 // remembers" from one command is how a person ends up editing the one
 // nothing reads.
-func newAgentMemoryCommand() *cli.Command {
+func NewAgentMemoryCommand() *cli.Command {
 	return &cli.Command{
 		Name:     "memory",
 		Usage:    "what your agent knows about you: pages, each with a path, and the facts on them",
@@ -30,24 +28,13 @@ func newAgentMemoryCommand() *cli.Command {
 	}
 }
 
-func newAgentFeedbackCommand() *cli.Command {
+func NewAgentFeedbackCommand() *cli.Command {
 	return &cli.Command{
 		Name:   "feedback",
 		Usage:  "the corrections recorded from what you did: what the agent is shown as examples",
 		Flags:  []cli.Flag{JSONFlag(), &cli.IntFlag{Name: "first", Usage: "how many", Value: 50}},
 		Action: runAgentFeedbackList,
 	}
-}
-
-func readValue(command *cli.Command, value string) (string, error) {
-	if value == "-" {
-		content, err := io.ReadAll(command.Reader)
-		if err != nil {
-			return "", err
-		}
-		return strings.TrimSpace(string(content)), nil
-	}
-	return value, nil
 }
 
 func runAgentFeedbackList(ctx context.Context, command *cli.Command) error {
@@ -68,3 +55,9 @@ func runAgentFeedbackList(ctx context.Context, command *cli.Command) error {
 	}
 	return PrintTable([]string{"when", "kind", "what"}, rows)
 }
+
+func NewAgentKnowledgeCommand() *cli.Command { return newAgentKnowledgeCommand() }
+
+func NewAgentSurveyCommand() *cli.Command { return newAgentSurveyCommand() }
+
+func NewAgentDreamCommand() *cli.Command { return newAgentDreamCommand() }

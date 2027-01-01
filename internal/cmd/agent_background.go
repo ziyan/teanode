@@ -10,10 +10,10 @@ import (
 	"github.com/ziyan/teanode/internal/client"
 )
 
-// newAgentBackgroundCommand builds "teanode agent background": the surveys
+// NewAgentBackgroundCommand builds "teanode agent background": the surveys
 // and subagents your agent started and did not wait for, and the surveys
 // 'teanode agent survey' starts, to list, read and stop.
-func newAgentBackgroundCommand() *cli.Command {
+func NewAgentBackgroundCommand() *cli.Command {
 	return &cli.Command{
 		Name:  "background",
 		Usage: "the surveys and subagents your agent runs in the background",

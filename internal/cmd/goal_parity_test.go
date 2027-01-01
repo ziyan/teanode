@@ -44,7 +44,7 @@ func TestGoalParity(test *testing.T) {
 		}
 	}
 	commands := map[string]*cli.Command{}
-	for _, subcommand := range newAgentGoalCommand().Commands {
+	for _, subcommand := range NewAgentGoalCommand().Commands {
 		commands[subcommand.Name] = subcommand
 	}
 	var properties map[string]any
