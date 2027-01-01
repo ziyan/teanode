@@ -29,20 +29,7 @@ type personCardWorld struct {
 func newPersonCardWorld(test *testing.T) *personCardWorld {
 	test.Helper()
 	world := &personCardWorld{healthWorld: newHealthWorld(test), addressBooks: map[string]string{}}
-	dbtest.RunTransactionOn(test, world.database, func(transaction db.Transaction) {
-		role, err := transaction.CreateRole(&models.Role{Name: "card role", Permissions: []models.Permission{
-			models.PermissionLocationUse, models.PermissionContactsUse, models.PermissionMailRead,
-			models.PermissionPhotosUse, models.PermissionAgentUse,
-		}})
-		if err != nil {
-			test.Fatal(err)
-		}
-		for _, user := range []*models.User{world.ada, world.ben, world.dave} {
-			if _, err := transaction.CreateGroup(&models.Group{Name: user.Username + " card group", UserIDs: []string{user.ID}, RoleIDs: []string{role.ID}}); err != nil {
-				test.Fatal(err)
-			}
-		}
-	})
+	graphtest.GrantPersonCard(test, world.database, world.ada, world.ben, world.dave)
 	return world
 }
 
@@ -81,16 +68,11 @@ func (self *personCardWorld) cardOf(test *testing.T, viewer, person *models.User
 // section (photosState, albumsState).
 func stateOf(card map[string]any, name string) string {
 	if name == "photosState" || name == "albumsState" {
-		state, _ := sectionOf(card, "photos")[name].(string)
+		state, _ := graphtest.PersonCardSection(card, "photos")[name].(string)
 		return state
 	}
-	state, _ := sectionOf(card, name)["sectionState"].(string)
+	state, _ := graphtest.PersonCardSection(card, name)["sectionState"].(string)
 	return state
-}
-
-func sectionOf(card map[string]any, name string) map[string]any {
-	section, _ := card[name].(map[string]any)
-	return section
 }
 
 // switchOnAgent gives a person an agent that is on: the row a person who chats
@@ -220,7 +202,7 @@ func TestReadPersonCardAShareThatIsOffIsNotShared(test *testing.T) {
 			test.Errorf("%s with nothing shared is %q", name, state)
 		}
 	}
-	if location := sectionOf(card, "location"); location["location"] != nil || len(location["todayVisits"].([]any)) != 0 {
+	if location := graphtest.PersonCardSection(card, "location"); location["location"] != nil || len(location["todayVisits"].([]any)) != 0 {
 		test.Errorf("a location that is not shared shows nothing: %v", location)
 	}
 
@@ -251,14 +233,14 @@ func TestReadPersonCardAShareThatIsOffIsNotShared(test *testing.T) {
 	})
 
 	card = world.cardOf(test, world.ben, world.ada)
-	location := sectionOf(card, "location")
+	location := graphtest.PersonCardSection(card, "location")
 	if location["sectionState"] != "shown" || location["location"].(map[string]any)["shareLevel"] != "current" {
 		test.Errorf("location shared as current: %v", location)
 	}
 	if location["location"].(map[string]any)["latestPoint"] == nil || len(location["todayVisits"].([]any)) != 0 {
 		test.Errorf("the current level shows where, and no visits: %v", location)
 	}
-	health := sectionOf(card, "health")
+	health := graphtest.PersonCardSection(card, "health")
 	types := health["healthTypes"].([]any)
 	if health["sectionState"] != "shown" || len(types) != 1 || types[0].(map[string]any)["healthType"] != "stepCount" ||
 		types[0].(map[string]any)["latestDaySummary"].(map[string]any)["sumValue"] != float64(1234) {
@@ -270,20 +252,20 @@ func TestReadPersonCardAShareThatIsOffIsNotShared(test *testing.T) {
 			test.Fatal(err)
 		}
 	})
-	location = sectionOf(world.cardOf(test, world.ben, world.ada), "location")
+	location = graphtest.PersonCardSection(world.cardOf(test, world.ben, world.ada), "location")
 	if visits := location["todayVisits"].([]any); location["location"].(map[string]any)["shareLevel"] != "history" || len(visits) != 1 {
 		test.Errorf("the history level adds today's visits: %v", location)
 	}
 	// Her pause is what the card shows, with no position, at either level;
 	// the visits she made before it are still her history to read.
 	world.run(test, world.ada, `mutation { PauseLocation { id } }`, nil)
-	location = sectionOf(world.cardOf(test, world.ben, world.ada), "location")
+	location = graphtest.PersonCardSection(world.cardOf(test, world.ben, world.ada), "location")
 	shown := location["location"].(map[string]any)
 	if shown["shareLevel"] != "history" || shown["pause"] == nil || shown["latestPoint"] != nil || shown["openVisit"] != nil || len(location["todayVisits"].([]any)) != 1 {
 		test.Errorf("a pause is shown instead of where she is: %v", location)
 	}
 	world.run(test, world.ada, `mutation { ResumeLocation }`, nil)
-	if shown = sectionOf(world.cardOf(test, world.ben, world.ada), "location")["location"].(map[string]any); shown["pause"] != nil || shown["latestPoint"] == nil {
+	if shown = graphtest.PersonCardSection(world.cardOf(test, world.ben, world.ada), "location")["location"].(map[string]any); shown["pause"] != nil || shown["latestPoint"] == nil {
 		test.Errorf("resuming shows where she is again: %v", shown)
 	}
 	// Taking the share back is seen at once.
@@ -422,7 +404,7 @@ func TestReadPersonCardListsTheAlbumsTheyShared(test *testing.T) {
 		sharedId, keptId = second.ID, kept.ID
 	})
 
-	photos := sectionOf(world.cardOf(test, world.ben, world.ada), "photos")
+	photos := graphtest.PersonCardSection(world.cardOf(test, world.ben, world.ada), "photos")
 	albums := photos["albums"].([]any)
 	if photos["albumsState"] != "shown" || len(albums) != 2 || albums[0].(map[string]any)["id"] != sharedId ||
 		albums[1].(map[string]any)["albumTitle"] != "Trip one" || albums[0].(map[string]any)["ownerUsername"] != world.ada.Username {
@@ -436,7 +418,7 @@ func TestReadPersonCardListsTheAlbumsTheyShared(test *testing.T) {
 
 	// Two are more than the one the card keeps.
 	limited := world.readCard(test, world.ben, fmt.Sprintf(`userId: %q, itemLimit: 1`, world.ada.ID))
-	if photos := sectionOf(limited, "photos"); len(photos["albums"].([]any)) != 1 || photos["hasMoreAlbums"] != true {
+	if photos := graphtest.PersonCardSection(limited, "photos"); len(photos["albums"].([]any)) != 1 || photos["hasMoreAlbums"] != true {
 		test.Errorf("one album and more: %v", photos)
 	}
 }
@@ -499,7 +481,7 @@ func TestReadPersonCardMailMatchesWholeAddressesAcrossMailboxes(test *testing.T)
 	})
 
 	card := world.readCard(test, world.ben, fmt.Sprintf(`userId: %q, itemLimit: 10`, world.ada.ID))
-	mail := sectionOf(card, "mail")
+	mail := graphtest.PersonCardSection(card, "mail")
 	var subjects []string
 	mailboxIds := map[string]bool{}
 	for _, each := range mail["mails"].([]any) {
@@ -522,7 +504,7 @@ func TestReadPersonCardMailMatchesWholeAddressesAcrossMailboxes(test *testing.T)
 	}
 
 	// Fewer than there are says there is more.
-	limited := sectionOf(world.readCard(test, world.ben, fmt.Sprintf(`userId: %q, itemLimit: 2`, world.ada.ID)), "mail")
+	limited := graphtest.PersonCardSection(world.readCard(test, world.ben, fmt.Sprintf(`userId: %q, itemLimit: 2`, world.ada.ID)), "mail")
 	if len(limited["mails"].([]any)) != 2 || limited["hasMore"] != true {
 		test.Errorf("two and more: %v", limited)
 	}
@@ -559,7 +541,7 @@ func TestReadPersonCardMailSnippetIsWhatTheAgentWrote(test *testing.T) {
 			}
 		}
 	})
-	mails := sectionOf(world.cardOf(test, world.ben, world.ada), "mail")["mails"].([]any)
+	mails := graphtest.PersonCardSection(world.cardOf(test, world.ben, world.ada), "mail")["mails"].([]any)
 	if len(mails) != 2 || mails[0].(map[string]any)["snippet"] != "Plans bring chairs" || mails[1].(map[string]any)["snippet"] != "" {
 		test.Errorf("the snippets: %v", mails)
 	}
@@ -594,7 +576,7 @@ func TestReadPersonCardMemoryPutsThePersonPageFirst(test *testing.T) {
 			test.Fatal(err)
 		}
 	})
-	memory := sectionOf(world.cardOf(test, world.ben, world.ada), "memory")
+	memory := graphtest.PersonCardSection(world.cardOf(test, world.ben, world.ada), "memory")
 	pages := memory["pages"].([]any)
 	if memory["sectionState"] != "shown" || len(pages) != 2 || pages[0].(map[string]any)["nodePath"] != "people/ada" ||
 		pages[0].(map[string]any)["nodeKind"] != "person" || pages[0].(map[string]any)["summary"] != "Ada plays the cello" ||
@@ -615,7 +597,7 @@ func TestReadPersonCardMemoryReadsThePageTiedToTheContact(test *testing.T) {
 			test.Fatal(err)
 		}
 	})
-	pages := sectionOf(world.cardOf(test, world.ben, world.ada), "memory")["pages"].([]any)
+	pages := graphtest.PersonCardSection(world.cardOf(test, world.ben, world.ada), "memory")["pages"].([]any)
 	if len(pages) != 1 || pages[0].(map[string]any)["nodePath"] != "people/ada-lovelace" || pages[0].(map[string]any)["isMatchedByName"] != false {
 		test.Errorf("the page tied to her contact: %v", pages)
 	}
@@ -638,7 +620,7 @@ func TestReadPersonCardMemoryFallsBackToThePageWithHerName(test *testing.T) {
 			test.Fatal(err)
 		}
 	})
-	pages := sectionOf(world.cardOf(test, world.ben, world.ada), "memory")["pages"].([]any)
+	pages := graphtest.PersonCardSection(world.cardOf(test, world.ben, world.ada), "memory")["pages"].([]any)
 	if len(pages) != 1 || pages[0].(map[string]any)["nodePath"] != "people/ada-lovelace" || pages[0].(map[string]any)["isMatchedByName"] != true {
 		test.Errorf("the page with her name: %v", pages)
 	}
@@ -652,7 +634,7 @@ func TestReadPersonCardMemoryFallsBackToThePageWithHerName(test *testing.T) {
 			test.Fatal(err)
 		}
 	})
-	if pages := sectionOf(world.cardOf(test, world.ben, world.ada), "memory")["pages"].([]any); len(pages) != 1 {
+	if pages := graphtest.PersonCardSection(world.cardOf(test, world.ben, world.ada), "memory")["pages"].([]any); len(pages) != 1 {
 		test.Errorf("a page tied to a contact that is gone is still hers by name: %v", pages)
 	}
 
@@ -666,7 +648,7 @@ func TestReadPersonCardMemoryFallsBackToThePageWithHerName(test *testing.T) {
 			test.Fatal(err)
 		}
 	})
-	if pages := sectionOf(world.cardOf(test, world.ben, world.ada), "memory")["pages"].([]any); len(pages) != 0 {
+	if pages := graphtest.PersonCardSection(world.cardOf(test, world.ben, world.ada), "memory")["pages"].([]any); len(pages) != 0 {
 		test.Errorf("a page tied to another contact is not hers: %v", pages)
 	}
 }
@@ -738,7 +720,7 @@ func TestReadPersonCardAsTheAgentKeepsToWhatThePersonGaveIt(test *testing.T) {
 		}
 	})
 	card = ask()
-	if card["contact"] == nil || stateOf(card, "mail") != "shown" || len(sectionOf(card, "mail")["mails"].([]any)) != 0 {
+	if card["contact"] == nil || stateOf(card, "mail") != "shown" || len(graphtest.PersonCardSection(card, "mail")["mails"].([]any)) != 0 {
 		test.Errorf("the book given, the mailbox not: %v", card)
 	}
 
@@ -750,7 +732,7 @@ func TestReadPersonCardAsTheAgentKeepsToWhatThePersonGaveIt(test *testing.T) {
 			test.Fatal(err)
 		}
 	})
-	if mails := sectionOf(ask(), "mail")["mails"].([]any); len(mails) != 1 {
+	if mails := graphtest.PersonCardSection(ask(), "mail")["mails"].([]any); len(mails) != 1 {
 		test.Errorf("the mailbox given: %v", mails)
 	}
 }

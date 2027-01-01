@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/graphtest"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
 	"github.com/ziyan/teanode/internal/finance"
@@ -492,11 +493,11 @@ func TestAnOwnerWithTheAgentOffCanListAndEndAllFinanceShares(t *testing.T) {
 func TestReadPersonCardSaysAPersonSharesAllTheirFinance(test *testing.T) {
 	test.Parallel()
 	world := newPersonCardWorld(test)
-	seedFinance(test, world.database, world.ada)
+	graphtest.SeedFinance(test, world.database, world.ada)
 	fields := `finance { sectionState allFinanceShareLevel financeAccounts { financeAccountId } }`
 	read := func(viewer *models.User) map[string]any {
 		data := world.run(test, viewer, fmt.Sprintf(`query { ReadPersonCard(userId: %q) { %s } }`, world.ada.ID, fields), nil)
-		return sectionOf(data["ReadPersonCard"].(map[string]any), "finance")
+		return graphtest.PersonCardSection(data["ReadPersonCard"].(map[string]any), "finance")
 	}
 	if section := read(world.ben); section["sectionState"] != "notShared" || section["allFinanceShareLevel"] != "" {
 		test.Fatalf("nothing is shared: %v", section)
@@ -520,7 +521,7 @@ func TestReadPersonCardSaysAPersonSharesAllTheirFinance(test *testing.T) {
 	if err := operations.Execute(test.Context(), fmt.Sprintf(`query { ReadPersonCard(userId: %q) { %s } }`, world.ada.ID, fields), nil, &found); err != nil {
 		test.Fatal(err)
 	}
-	if agentSection := sectionOf(found.ReadPersonCard, "finance"); agentSection["sectionState"] != "unavailable" || agentSection["allFinanceShareLevel"] != "" {
+	if agentSection := graphtest.PersonCardSection(found.ReadPersonCard, "finance"); agentSection["sectionState"] != "unavailable" || agentSection["allFinanceShareLevel"] != "" {
 		test.Errorf("the agent is shown the finance shared with the person: %v", agentSection)
 	}
 }
@@ -531,13 +532,13 @@ func TestReadPersonCardSaysAPersonSharesAllTheirFinance(test *testing.T) {
 func TestListSharingShowsAShareOfAllFinance(test *testing.T) {
 	test.Parallel()
 	world := newSharingWorld(test)
-	seedFinance(test, world.database, world.ada)
+	graphtest.SeedFinance(test, world.database, world.ada)
 	world.run(test, world.ada, shareAllFinanceQuery, map[string]any{"granteeUserId": world.ben.ID, "granteeCircleId": nil, "financeShareLevel": "spending"})
 	world.run(test, world.ada, shareAllFinanceQuery, map[string]any{"granteeUserId": nil, "granteeCircleId": world.home, "financeShareLevel": "transactions"})
 
 	made, _ := world.sharing(test, world.ada)
-	if len(made) != 2 || kindsOf(made)[0] != "finance" {
-		test.Fatalf("ada shares %v", kindsOf(made))
+	if len(made) != 2 || graphtest.ShareKindsOf(made)[0] != "finance" {
+		test.Fatalf("ada shares %v", graphtest.ShareKindsOf(made))
 	}
 	for _, row := range made {
 		scopes, _ := row["shareScopes"].([]any)
@@ -547,7 +548,7 @@ func TestListSharingShowsAShareOfAllFinance(test *testing.T) {
 	}
 	_, received := world.sharing(test, world.ben)
 	if len(received) != 2 {
-		test.Fatalf("ben receives %v", kindsOf(received))
+		test.Fatalf("ben receives %v", graphtest.ShareKindsOf(received))
 	}
 	var byName map[string]any
 	for _, row := range received {

@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/ziyan/teanode/internal/api/v1api/graphtest"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
 	"github.com/ziyan/teanode/internal/models"
@@ -24,7 +25,7 @@ func (self *personCardWorld) financeCardOf(test *testing.T, viewer, person *mode
 func TestReadPersonCardShowsTheFinanceTheyShareButNotToTheAgent(test *testing.T) {
 	test.Parallel()
 	world := newPersonCardWorld(test)
-	checkingId, cardId := seedFinance(test, world.database, world.ada)
+	checkingId, cardId := graphtest.SeedFinance(test, world.database, world.ada)
 
 	if state := stateOf(world.financeCardOf(test, world.ben, world.ada), "finance"); state != "notShared" {
 		test.Fatalf("nothing is shared: %q", state)
@@ -40,7 +41,7 @@ func TestReadPersonCardShowsTheFinanceTheyShareButNotToTheAgent(test *testing.T)
 		}
 	})
 	card := world.financeCardOf(test, world.ben, world.ada)
-	section := sectionOf(card, "finance")
+	section := graphtest.PersonCardSection(card, "finance")
 	accounts, _ := section["financeAccounts"].([]any)
 	if section["sectionState"] != "shown" || len(accounts) != 2 || section["hasMore"] != false {
 		test.Fatalf("the accounts they share: %v", section)
@@ -51,7 +52,7 @@ func TestReadPersonCardShowsTheFinanceTheyShareButNotToTheAgent(test *testing.T)
 		test.Errorf("each as its level shows it: %v", accounts)
 	}
 	limited := world.run(test, world.ben, fmt.Sprintf(`query { ReadPersonCard(userId: %q, itemLimit: 1) { %s } }`, world.ada.ID, personCardFinanceFields), nil)
-	if kept := sectionOf(limited["ReadPersonCard"].(map[string]any), "finance"); len(kept["financeAccounts"].([]any)) != 1 || kept["hasMore"] != true {
+	if kept := graphtest.PersonCardSection(limited["ReadPersonCard"].(map[string]any), "finance"); len(kept["financeAccounts"].([]any)) != 1 || kept["hasMore"] != true {
 		test.Errorf("one account kept, and the card says there is more: %v", kept)
 	}
 
@@ -70,7 +71,7 @@ func TestReadPersonCardShowsTheFinanceTheyShareButNotToTheAgent(test *testing.T)
 	if err := operations.Execute(test.Context(), fmt.Sprintf(`query { ReadPersonCard(userId: %q) { %s } }`, world.ada.ID, personCardFinanceFields), nil, &found); err != nil {
 		test.Fatal(err)
 	}
-	agentSection := sectionOf(found.ReadPersonCard, "finance")
+	agentSection := graphtest.PersonCardSection(found.ReadPersonCard, "finance")
 	if agentSection["sectionState"] != "unavailable" || len(agentSection["financeAccounts"].([]any)) != 0 || strings.Contains(fmt.Sprint(agentSection), "Everyday Checking") {
 		test.Errorf("the agent is shown the finance shared with the person: %v", agentSection)
 	}

@@ -25,102 +25,18 @@ func newSharingWorld(test *testing.T) *sharingWorld {
 	test.Helper()
 	world := &sharingWorld{healthWorld: &healthWorld{calendarShareWorld: newCalendarShareWorld(test)}}
 	graphtest.GrantPasswords(test, world.database, world.ada, world.ben, world.cora)
-	dbtest.RunTransactionOn(test, world.database, func(tx db.Transaction) {
-		for _, user := range []*models.User{world.ada, world.ben, world.cora} {
-			permissions := []models.Permission{models.PermissionLocationUse, models.PermissionPhotosUse, models.PermissionAgentUse}
-			if user != world.cora {
-				permissions = append(permissions, models.PermissionHealthUse)
-			}
-			role, err := tx.CreateRole(&models.Role{Name: "Sharing role of " + user.Username, Permissions: permissions})
-			if err != nil {
-				test.Fatalf("CreateRole: %s", err)
-			}
-			if _, err := tx.CreateGroup(&models.Group{Name: "Sharing group of " + user.Username, UserIDs: []string{user.ID}, RoleIDs: []string{role.ID}}); err != nil {
-				test.Fatalf("CreateGroup: %s", err)
-			}
-			// Everybody who can use circles has an agent row already, off until
-			// they turn it on.
-			person, err := tx.EnsureAgent(user.ID)
-			if err != nil {
-				test.Fatalf("EnsureAgent: %s", err)
-			}
-			if _, err := tx.UpdateAgent(person.ID, func(agent *models.Agent) error {
-				agent.Enabled = true
-				return nil
-			}); err != nil {
-				test.Fatalf("UpdateAgent: %s", err)
-			}
-		}
-		adaAgent, err := tx.GetAgentByUser(world.ada.ID)
-		if err != nil || adaAgent == nil {
-			test.Fatalf("GetAgentByUser: %v %v", adaAgent, err)
-		}
-		if err := tx.EnsureAgentRoots(adaAgent.ID); err != nil {
-			test.Fatalf("EnsureAgentRoots: %s", err)
-		}
-		if _, err := tx.PutAgentNode(&models.AgentNode{AgentID: adaAgent.ID, Path: "people/kim", Kind: models.NodeTopic, Name: "Kim", Summary: "Likes boats."}); err != nil {
-			test.Fatalf("PutAgentNode: %s", err)
-		}
-		album, err := tx.CreatePhotoAlbum(world.ada.ID, "Boat trip", nil)
-		if err != nil {
-			test.Fatalf("CreatePhotoAlbum: %s", err)
-		}
-		world.albumId = album.ID
-	})
+	world.albumId = graphtest.SeedSharing(test, world.database, world.ada, world.ben, world.cora)
 	return world
 }
 
-// notesOf are the notes in the main conversation of a person's agent, as
-// kind and detail.
 func (self *sharingWorld) notesOf(test *testing.T, user *models.User, noteKind models.AgentNoteKind) []string {
 	test.Helper()
-	var details []string
-	dbtest.RunTransactionOn(test, self.database, func(tx db.Transaction) {
-		person, err := tx.GetAgentByUser(user.ID)
-		if err != nil || person == nil {
-			test.Fatalf("GetAgentByUser: %v %v", person, err)
-		}
-		main, err := tx.MainAgentConversation(person.ID, "drawer")
-		if err != nil {
-			test.Fatal(err)
-		}
-		messages, err := tx.ListAgentMessages(main.ID, nil)
-		if err != nil {
-			test.Fatal(err)
-		}
-		for _, message := range messages {
-			if message.Role == models.AgentMessageNote && message.Name == string(noteKind) {
-				details = append(details, models.NoteText(noteKind, message.Content))
-			}
-		}
-	})
-	return details
+	return graphtest.NotesOf(test, self.database, user, noteKind)
 }
 
-const listSharingQuery = `query { ListSharing {
-  sharesMade { shareKind shareId subjectId subjectName shareLevel shareScopes passwordItemCount granteeUserId granteeUsername granteeCircleId granteeCircleName }
-  sharesReceived { shareKind shareId subjectId subjectName shareLevel shareScopes passwordItemCount ownerUserId ownerUsername ownerName granteeCircleId granteeCircleName isDirect canDecline }
-} }`
-
-// sharing is the lists ListSharing answers a person, as rows keyed by kind.
 func (self *sharingWorld) sharing(test *testing.T, user *models.User) (made, received []map[string]any) {
 	test.Helper()
-	view := self.run(test, user, listSharingQuery, nil)["ListSharing"].(map[string]any)
-	for _, each := range view["sharesMade"].([]any) {
-		made = append(made, each.(map[string]any))
-	}
-	for _, each := range view["sharesReceived"].([]any) {
-		received = append(received, each.(map[string]any))
-	}
-	return made, received
-}
-
-func kindsOf(rows []map[string]any) []string {
-	kinds := []string{}
-	for _, row := range rows {
-		kinds = append(kinds, row["shareKind"].(string))
-	}
-	return kinds
+	return self.client().ListSharing(test, user)
 }
 
 func rowOfKind(test *testing.T, rows []map[string]any, shareKind string) map[string]any {
@@ -130,7 +46,7 @@ func rowOfKind(test *testing.T, rows []map[string]any, shareKind string) map[str
 			return row
 		}
 	}
-	test.Fatalf("no %s row among %v", shareKind, kindsOf(rows))
+	test.Fatalf("no %s row among %v", shareKind, graphtest.ShareKindsOf(rows))
 	return nil
 }
 
@@ -168,7 +84,7 @@ func TestListSharingShowsEveryKindOnBothSides(test *testing.T) {
 
 	made, _ := world.sharing(test, world.ada)
 	wantKinds := []string{"calendar", "location", "health", "memory_page", "photo_album", "skill", "passwords"}
-	if got := kindsOf(made); fmt.Sprint(got) != fmt.Sprint(wantKinds) {
+	if got := graphtest.ShareKindsOf(made); fmt.Sprint(got) != fmt.Sprint(wantKinds) {
 		test.Fatalf("ada shares %v, want %v", got, wantKinds)
 	}
 	if row := rowOfKind(test, made, "calendar"); row["shareLevel"] != "titles" || row["granteeUsername"] != world.ben.Username || row["subjectId"] != world.adaCalendar {
@@ -194,7 +110,7 @@ func TestListSharingShowsEveryKindOnBothSides(test *testing.T) {
 	}
 
 	_, received := world.sharing(test, world.ben)
-	if got := kindsOf(received); fmt.Sprint(got) != fmt.Sprint(wantKinds) {
+	if got := graphtest.ShareKindsOf(received); fmt.Sprint(got) != fmt.Sprint(wantKinds) {
 		test.Fatalf("ben receives %v, want %v", got, wantKinds)
 	}
 	for _, row := range received {
@@ -241,12 +157,12 @@ func TestListSharingLeavesOutWhatThePersonMayNotUseOrNoLongerReaches(test *testi
 		}
 	})
 	if _, received := world.sharing(test, world.ben); len(received) != 0 {
-		test.Errorf("after leaving, ben still receives %v", kindsOf(received))
+		test.Errorf("after leaving, ben still receives %v", graphtest.ShareKindsOf(received))
 	}
 	// The direct shares were ended with the circle that made them possible;
 	// the share to the circle is still ada's, for whoever is in it.
-	if made, _ := world.sharing(test, world.ada); fmt.Sprint(kindsOf(made)) != "[location]" {
-		test.Errorf("ada shares %v", kindsOf(made))
+	if made, _ := world.sharing(test, world.ada); fmt.Sprint(graphtest.ShareKindsOf(made)) != "[location]" {
+		test.Errorf("ada shares %v", graphtest.ShareKindsOf(made))
 	}
 }
 
@@ -395,11 +311,11 @@ func TestOnlyTheGranteeCanDeclineAShareMadeByName(test *testing.T) {
 		world.call(test, world.ben, declineQuery(rowOfKind(test, received, shareKind)))
 	}
 	made, _ := world.sharing(test, world.ada)
-	if fmt.Sprint(kindsOf(made)) != "[location passwords]" {
-		test.Errorf("ada still shares %v", kindsOf(made))
+	if fmt.Sprint(graphtest.ShareKindsOf(made)) != "[location passwords]" {
+		test.Errorf("ada still shares %v", graphtest.ShareKindsOf(made))
 	}
-	if _, received := world.sharing(test, world.ben); fmt.Sprint(kindsOf(received)) != "[location passwords]" {
-		test.Errorf("ben still receives %v", kindsOf(received))
+	if _, received := world.sharing(test, world.ben); fmt.Sprint(graphtest.ShareKindsOf(received)) != "[location passwords]" {
+		test.Errorf("ben still receives %v", graphtest.ShareKindsOf(received))
 	}
 	// Declined once, it is gone for a second try.
 	world.refused(test, world.ben, declineQuery(calendarRow))
@@ -419,11 +335,11 @@ func TestOnlyTheGranteeCanDeclineAShareMadeByName(test *testing.T) {
 	}
 	world.call(test, world.ben, declineQuery(directLocation))
 	_, received = world.sharing(test, world.ben)
-	if fmt.Sprint(kindsOf(received)) != "[location passwords]" || received[0]["isDirect"] != false {
+	if fmt.Sprint(graphtest.ShareKindsOf(received)) != "[location passwords]" || received[0]["isDirect"] != false {
 		test.Errorf("after declining the location by name ben receives %v", received)
 	}
-	if made, _ := world.sharing(test, world.ada); fmt.Sprint(kindsOf(made)) != "[location passwords]" {
-		test.Errorf("ada shares %v", kindsOf(made))
+	if made, _ := world.sharing(test, world.ada); fmt.Sprint(graphtest.ShareKindsOf(made)) != "[location passwords]" {
+		test.Errorf("ada shares %v", graphtest.ShareKindsOf(made))
 	}
 	// Ben can still see what the circle gives him, and cannot read the
 	// calendar that was declined.
@@ -440,7 +356,7 @@ func TestDecliningAnAlbumShareTakesOutThePhotosTheGranteeAdded(test *testing.T) 
 		world.albumId, world.ben.ID))["SharePhotoAlbum"].(map[string]any)
 	world.call(test, world.ben, fmt.Sprintf(`mutation { DeclineShare(shareKind: "photo_album", shareId: %q) }`, shared["id"]))
 	if _, received := world.sharing(test, world.ben); len(received) != 0 {
-		test.Errorf("ben still receives %v", kindsOf(received))
+		test.Errorf("ben still receives %v", graphtest.ShareKindsOf(received))
 	}
 	if data, failures := world.ask(test, world.ben, fmt.Sprintf(`query { ListPhotos(albumId: %q) { id } }`, world.albumId)); len(failures) == 0 {
 		test.Errorf("ben still reads the album: %v", data)
@@ -610,8 +526,8 @@ func TestListSharingKeepsWhatWasSharedAfterThePermissionIsLost(test *testing.T) 
 		}
 	})
 	made, _ := world.sharing(test, world.ada)
-	if fmt.Sprint(kindsOf(made)) != "[location]" {
-		test.Errorf("ada shares %v", kindsOf(made))
+	if fmt.Sprint(graphtest.ShareKindsOf(made)) != "[location]" {
+		test.Errorf("ada shares %v", graphtest.ShareKindsOf(made))
 	}
 	// Ben reads nothing of it while it is dormant, and Ben's own list is
 	// unaffected by what ada may use.
@@ -650,6 +566,6 @@ func TestListSharingMarksASharedPageThatIsGone(test *testing.T) {
 	}
 	world.call(test, world.ada, fmt.Sprintf(`mutation { UnshareAgentPage(shareId: %q) }`, row["shareId"]))
 	if made, _ := world.sharing(test, world.ada); len(made) != 0 {
-		test.Errorf("ada still shares %v", kindsOf(made))
+		test.Errorf("ada still shares %v", graphtest.ShareKindsOf(made))
 	}
 }
