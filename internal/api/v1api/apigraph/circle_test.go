@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/ziyan/teanode/internal/api/v1api/graphtest"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
 	"github.com/ziyan/teanode/internal/models"
@@ -29,34 +30,15 @@ type circleWorld struct {
 func newCircleWorld(t *testing.T) *circleWorld {
 	t.Helper()
 	world := &circleWorld{avatarWorld: newAvatarWorld(t)}
-	dbtest.RunTransactionOn(t, world.database, func(tx db.Transaction) {
-		create := func(username string, permissions ...models.Permission) *models.User {
-			user, err := tx.CreateUser(&models.User{Username: username, Name: strings.ToUpper(username[:1]) + username[1:]})
-			if err != nil {
-				t.Fatalf("CreateUser: %s", err)
-			}
-			if len(permissions) > 0 {
-				role, err := tx.CreateRole(&models.Role{Name: username + " role", Permissions: permissions})
-				if err != nil {
-					t.Fatalf("CreateRole: %s", err)
-				}
-				if _, err := tx.CreateGroup(&models.Group{Name: username + " group", UserIDs: []string{user.ID}, RoleIDs: []string{role.ID}}); err != nil {
-					t.Fatalf("CreateGroup: %s", err)
-				}
-			}
-			return user
-		}
-		world.alice = create("circle-alice", models.PermissionCircleUse)
-		world.bob = create("circle-bob", models.PermissionCircleUse)
-		world.carol = create("circle-carol", models.PermissionCircleUse)
-		world.dave = create("circle-dave")
-		world.erin = create("circle-erin", models.PermissionCircleUse)
-		world.operator = create("circle-operator", models.PermissionCircleUse, models.PermissionUserManage)
-		var err error
-		if world.carolAgent, err = tx.CreateAgent(&models.Agent{UserID: world.carol.ID, Enabled: true}); err != nil {
-			t.Fatalf("CreateAgent: %s", err)
-		}
-	})
+	people := graphtest.NewCirclePeople(t, world.database)
+	world.alice = people.Alice
+	world.bob = people.Bob
+	world.carol = people.Carol
+	world.dave = people.Dave
+	world.erin = people.Erin
+	world.operator = people.Operator
+	world.carolAgent = people.CarolAgent
+
 	return world
 }
 
@@ -83,31 +65,17 @@ func (self *circleWorld) refused(t *testing.T, user *models.User, query string) 
 
 func (self *circleWorld) makeCircle(t *testing.T, owner *models.User, name, circleKind string) string {
 	t.Helper()
-	data := self.call(t, owner, fmt.Sprintf(`mutation { CreateCircle(name: %q, circleKind: %q) { id } }`, name, circleKind))
-	return data["CreateCircle"].(map[string]any)["id"].(string)
+	return graphtest.MakeCircleOfKind(self.call, t, owner, name, circleKind)
 }
 
 func (self *circleWorld) invite(t *testing.T, admin *models.User, circleId string, invited *models.User, memberRole string) {
 	t.Helper()
-	data := self.call(t, admin, fmt.Sprintf(`mutation { InviteToCircle(circleId: %q, username: %q, memberRole: %q) }`, circleId, invited.Username, memberRole))
-	if data["InviteToCircle"] != true {
-		t.Fatalf("InviteToCircle answered %v", data["InviteToCircle"])
-	}
+	graphtest.InviteToCircle(self.call, t, admin, circleId, invited, memberRole)
 }
 
-// join invites a person and has them accept.
 func (self *circleWorld) join(t *testing.T, admin *models.User, circleId string, invited *models.User, memberRole string) {
 	t.Helper()
-	self.invite(t, admin, circleId, invited, memberRole)
-	data := self.call(t, invited, `query { ListCircleInvitations { id circleId } }`)
-	for _, each := range data["ListCircleInvitations"].([]any) {
-		invitation := each.(map[string]any)
-		if invitation["circleId"] == circleId {
-			self.call(t, invited, fmt.Sprintf(`mutation { AnswerCircleInvitation(invitationId: %q, isAccepted: true) { id } }`, invitation["id"]))
-			return
-		}
-	}
-	t.Fatalf("%s has no invitation to %s", invited.Username, circleId)
+	graphtest.JoinCircle(self.call, t, admin, circleId, invited, memberRole)
 }
 
 func (self *circleWorld) members(t *testing.T, user *models.User, circleId string) map[string]string {
