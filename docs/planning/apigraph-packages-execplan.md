@@ -9,8 +9,8 @@ same observable API.
 - [x] Measure the current files, typed references and generated schema.
 - [x] Compare the schema and test inventory and resolve imported descriptions.
 - [x] Prove the boundary with Health. Stop for review.
-- [ ] Move the remaining families in separate reviewed steps. Recheck each step.
-- [ ] Remove transitional wiring and repeat the measurements.
+- [x] Move all remaining families in reviewed steps and verify each one.
+- [x] Review the remaining wiring and repeat the measurements.
 
 ## Baseline and proposed owners
 
@@ -205,7 +205,10 @@ test inventory against each exact base.
   deletion tests stay with the assembled graph.
 - [x] Move routing with eight tests. Three tests of domain scope, submission
   and schema validation stay with the parent graph.
-- [ ] Repeat the measurements and report remaining wiring.
+- [x] Move mailbox with 20 tests. Shared upload tests stay with the parent.
+- [x] Move search with the snippet test. The eight cross-area search tests
+  stay with the assembled graph.
+- [x] Repeat the measurements and report remaining wiring.
 
 With sources, the race-enabled test inventory counted 433 tests in each
 API group. The 55 photos tests split 27 and 28. All 866 names matched
@@ -354,7 +357,7 @@ matched main when the comparison merged.
 
 Health edits consistently improved for rebuilds and focused tests.
 Journal and full-suite ranges overlap. These trials show no clear
-full-suite speedup. Stop here for review before moving any other area.
+full-suite speedup. The review approved moving the remaining areas.
 
 ## Balancing the server jobs
 
@@ -376,29 +379,90 @@ elapsed time.
 | commands | 65 | 410 | 83 |
 | rest | 759 | 419 | 355 |
 
-The largest estimated load stays in rest and falls from 759 to 419
+The largest estimated load stayed in rest and fell from 759 to 419
 package seconds. The slowest original Test step was rest at 355 seconds.
 The vector jobs for agent and database stay separate and unchanged.
 
-Run each package once. Put the parent, passwords, chat, contacts and
-photos in api-1 and all other resolver packages in api-2. This separates
+The first split put the parent, passwords, chat, contacts and photos in
+api-1 and all other resolver packages in api-2. This separates
 passwords and location and avoids building the whole API twice just to
-list names. Put computer, photo and the agent tools tree with the command
-tree. Start computer, passwords and location first in their respective
+list names. The commands job took computer, photo and the agent tools
+tree. Computer, passwords and location start first in their respective
 jobs. New packages enter the group for their tree or fall through to rest.
+
+### Final CI adjustment
+
+Three green main runs with whole packages gave these Test step times in
+seconds. The three commit columns are individual runs. The vector variants
+still repeat agent and database separately.
+
+| Job | `c35b07cc4` | `c1cfae0e1` | `543ad235f` | Median |
+| --- | ---: | ---: | ---: | ---: |
+| agent | 217 | 229 | 224 | 224 |
+| database | 307 | 270 | 276 | 276 |
+| api-1 | 176 | 172 | 208 | 176 |
+| api-2 | 204 | 173 | 213 | 204 |
+| commands | 211 | 287 | 240 | 240 |
+| rest | 139 | 173 | 206 | 173 |
+
+Among the jobs that share packages, commands took 67 seconds longer than
+rest at the median. Move only `internal/photo` from commands to rest and
+start it first there. It took 26, 40 and 36 seconds in those runs. The
+API package `apigraph/photos` stays in api-1. Package times overlap, so
+moving a 36-second package need not save 36 seconds. The database job
+had the longest median Test step overall and runs a single package.
+
+One repeat on the same eight-processor machine timed the two affected
+jobs separately, including package selection. We warmed the race build cache
+first and ran each group with `go test -mod=vendor -race -count=1 -timeout 30m`
+and the vector extension off. These times compare the two assignments on
+that machine only.
+
+| Test step | Before (s) | After (s) |
+| --- | ---: | ---: |
+| commands | 76 | 63 |
+| rest | 54 | 57 |
+
+The longer step fell by 13 seconds. Rest got three seconds slower.
+This single pair does not establish a speedup for the whole CI run.
 
 ## Final comparison
 
 - [x] Measure the parent of the Health move (`b3ab2cf79`).
-- [ ] Repeat on final main after Mailbox and Search. Record the largest
-  package and wiring lines alongside the after timings.
+- [x] Repeat after Mailbox and Search on `543ad235f`.
 
-The pre-Health parent has 72,993 production lines, including comments and
-blanks, and 51,314 test lines. There are no area resolver registrations
-or area adapter files yet. Count the same physical lines per package on
-final main. Report the resolver imports, embeddings and initializers in
-`apigraph.go` separately from the parent files holding aliases and callbacks
-and the area resolver declarations.
+The largest production package fell from 72,993 lines in `apigraph` to
+7,482 in `finance`. The parent has 5,024 production lines. Its test files
+went from 51,314 lines to 9,443. These are physical Go lines per directory,
+including comments and blanks. The parent retains 144 of the 869 tests.
+
+The original inventory counted the endpoint and access alongside 25 feature
+areas. Link previews now have their own resolver because the fetcher,
+limiter, image route and pruning state belong together. That gives 26 area
+packages. All GraphQL operations live in those packages. The only exported
+method declared directly on `graph` is `AddRoutes`.
+
+Keep request execution, schema assembly, principal resolution, shared
+permission and service checks, transaction boundaries, request limits,
+socket handling and the agent operations factory in the parent. An area
+can call another through an injected function without importing it.
+Whole-schema, transport and cross-area tests exercise the assembled graph.
+
+### Wiring
+
+Before Health there were no area registrations. The final tree has three
+kinds of wiring.
+
+- `apigraph.go` uses 78 lines for 26 imports, 26 embedded pointers and
+  26 initializations. Three are direct assignments and 23 call helpers.
+- The 26 parent area files plus `contracts.go` total 2,486 lines, including
+  402 lines in the 23 initialization helpers. The files also keep aliases,
+  callbacks and shared helpers. This total is part of the parent count.
+- The 26 exported resolver struct declarations total 456 lines in their
+  area packages. Count each from the type declaration through its closing
+  brace, including fields, comments and blank lines.
+
+### Timed trials
 
 Use eight processors, Go 1.26.12, PostgreSQL 17, generated comments and
 warm caches. Run `make generate` first. Take the 25 Health and 15 Journal
@@ -417,14 +481,37 @@ restore the original bytes before the next edit.
     go test -count=1 -v -run "^($names)$" "$package"
     go test -count=1 -v "$root/..."
 
-Wall seconds include compilation and linking. Each full pre-Health run
-covers 866 tests. The last column is the middle of three measurements.
+Wall seconds include compilation and linking. Use the middle of three
+trials for each median. Both runs used the same box size and software
+versions, on separate disposable machines. All six full runs on each tree
+completed without skips. The three additional tests on the final tree
+cover mailbox grants for agent commands and search, and error reporting
+for malformed mail. All 866 earlier names remain.
+
+Comparing all 779 schema rows across the two revisions found two changed
+descriptions. The separate watch feature in `e5790f1fe` updated
+`WatchCodingTeam` and its `changeUrl` argument to describe watching a
+build. No other schema value changed.
 
 | Edited file | Measurement | Tree | Trial 1 | Trial 2 | Trial 3 | Median |
 | --- | --- | --- | ---: | ---: | ---: | ---: |
 | `health.go` | Rebuild | Before | 3.898 | 3.598 | 3.224 | 3.598 |
+| `health.go` | Rebuild | After | 0.295 | 0.324 | 0.304 | 0.304 |
 | `health.go` | Area tests | Before | 11.327 | 10.903 | 10.294 | 10.903 |
+| `health.go` | Area tests | After | 3.327 | 5.018 | 3.467 | 3.467 |
 | `health.go` | Full suite | Before | 79.565 | 65.152 | 67.443 | 67.443 |
+| `health.go` | Full suite | After | 53.941 | 52.741 | 52.796 | 52.796 |
 | `journal.go` | Rebuild | Before | 4.090 | 3.054 | 3.442 | 3.442 |
+| `journal.go` | Rebuild | After | 0.322 | 0.336 | 0.305 | 0.322 |
 | `journal.go` | Area tests | Before | 12.149 | 9.683 | 9.733 | 9.733 |
+| `journal.go` | Area tests | After | 2.460 | 2.827 | 2.644 | 2.644 |
 | `journal.go` | Full suite | Before | 102.003 | 64.638 | 66.730 | 66.730 |
+| `journal.go` | Full suite | After | 51.117 | 56.221 | 49.380 | 51.117 |
+
+Rebuilding after a Health or Journal edit took about 0.3 seconds instead
+of 3.4 to 3.6 seconds. The focused tests also finished sooner. The full
+suite improved less. Its median fell from about 67 seconds to 53 seconds
+after a Health edit and 51 after a Journal edit. All six medians improved.
+A full run still exercises every area and the 144 parent tests. We did
+not measure edits to shared checks or schema assembly, clean builds or
+request latency, so we cannot claim a speedup for those paths.
