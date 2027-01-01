@@ -382,11 +382,6 @@ func artifactPolicy(host string) string {
 	return "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'" + assets + "; style-src 'unsafe-inline'" + assets + "; img-src data: blob:; font-src data:" + assets + "; media-src data:"
 }
 
-// ShareAgentAttachmentArguments name one file.
-type ShareAgentAttachmentArguments struct {
-	AttachmentID string `json:"attachmentId"`
-}
-
 // ShareAgentAttachment signs an address for one of the caller's own files.
 //
 // The drawer framed into another site has no session cookie of this origin,

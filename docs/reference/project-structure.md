@@ -102,6 +102,7 @@ Fixtures, standalone scripts and third-party dependencies have no row.
 | `internal/api/v1api` | Mounts the versioned endpoints under /api/v1. |
 | `internal/api/v1api/apigraph` | Serves GraphQL operations, subscriptions and file uploads. |
 | `internal/api/v1api/apigraph/health` | Resolves health readings, summaries, settings and sharing. |
+| `internal/api/v1api/contracts` | Defines the arguments and results shared by GraphQL areas. |
 | `internal/api/v1api/graphaccess` | Checks principals and translates database results for resolvers. |
 | `internal/api/v1api/graphtest` | Builds test servers and sharing fixtures for endpoint tests. |
 | `internal/api/v1api/apimail` | Serves stored messages and attachments in their original form. |
