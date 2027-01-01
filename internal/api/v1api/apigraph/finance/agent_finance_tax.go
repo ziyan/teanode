@@ -1,4 +1,4 @@
-package apigraph
+package finance
 
 import (
 	"context"
@@ -174,17 +174,17 @@ func taxDocumentError(err error) error {
 	if errors.Is(err, finance.ErrTaxDocumentRefused) {
 		return fmt.Errorf("%w: %s", api.ErrInvalidArguments, errorprefix.ForPerson(err))
 	}
-	return financeError(err)
+	return FinanceError(err)
 }
 
 // taxDocumentWorker is the agent operations a paystub or tax form
 // operation goes through, once the caller is authorized: refused where the
 // server does not offer finance.
-func (self *graph) taxDocumentWorker() (*agent.Agent, error) {
+func (self *FinanceResolver) taxDocumentWorker() (*agent.Agent, error) {
 	if err := self.requireFinanceOffered(); err != nil {
 		return nil, err
 	}
-	worker := self.agentWorker()
+	worker := self.AgentWorker()
 	if worker == nil {
 		return nil, agent.ErrUnavailable
 	}
@@ -195,8 +195,8 @@ func taxFormView(taxForm *models.FinanceTaxForm) *TaxFormView {
 	return &TaxFormView{FinanceTaxForm: taxForm, TaxFormFindings: finance.TaxFormFindings(taxForm)}
 }
 
-func (self *graph) RecordPaystub(ctx context.Context, arguments RecordPaystubArguments) (*models.FinancePaystub, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *FinanceResolver) RecordPaystub(ctx context.Context, arguments RecordPaystubArguments) (*models.FinancePaystub, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -228,8 +228,8 @@ func (self *graph) RecordPaystub(ctx context.Context, arguments RecordPaystubArg
 	return recorded, nil
 }
 
-func (self *graph) RecordTaxForm(ctx context.Context, arguments RecordTaxFormArguments) (*TaxFormView, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *FinanceResolver) RecordTaxForm(ctx context.Context, arguments RecordTaxFormArguments) (*TaxFormView, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -259,8 +259,8 @@ func (self *graph) RecordTaxForm(ctx context.Context, arguments RecordTaxFormArg
 	return taxFormView(recorded), nil
 }
 
-func (self *graph) DeletePaystub(ctx context.Context, arguments PaystubArguments) (bool, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *FinanceResolver) DeletePaystub(ctx context.Context, arguments PaystubArguments) (bool, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return false, err
 	}
@@ -274,8 +274,8 @@ func (self *graph) DeletePaystub(ctx context.Context, arguments PaystubArguments
 	return true, nil
 }
 
-func (self *graph) DeleteTaxForm(ctx context.Context, arguments TaxFormArguments) (bool, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *FinanceResolver) DeleteTaxForm(ctx context.Context, arguments TaxFormArguments) (bool, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return false, err
 	}
@@ -289,8 +289,8 @@ func (self *graph) DeleteTaxForm(ctx context.Context, arguments TaxFormArguments
 	return true, nil
 }
 
-func (self *graph) ReadTaxDocument(ctx context.Context, arguments ReadTaxDocumentArguments) (*TaxDocumentReadingView, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *FinanceResolver) ReadTaxDocument(ctx context.Context, arguments ReadTaxDocumentArguments) (*TaxDocumentReadingView, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -304,7 +304,7 @@ func (self *graph) ReadTaxDocument(ctx context.Context, arguments ReadTaxDocumen
 	}
 	var attachmentIds []string
 	if attachmentId != "" {
-		attachment, err := self.transaction(ctx).GetAgentAttachment(attachmentId)
+		attachment, err := api.ContextTransaction(ctx).GetAgentAttachment(attachmentId)
 		if err != nil {
 			return nil, err
 		}
@@ -316,7 +316,7 @@ func (self *graph) ReadTaxDocument(ctx context.Context, arguments ReadTaxDocumen
 		}
 		attachmentIds = []string{attachment.ID}
 	} else {
-		items, _, err := self.requireItems(ctx, models.PermissionMailRead, []string{itemId})
+		items, _, err := self.RequireItems(ctx, models.PermissionMailRead, []string{itemId})
 		if err != nil {
 			return nil, err
 		}
@@ -332,23 +332,23 @@ func (self *graph) ReadTaxDocument(ctx context.Context, arguments ReadTaxDocumen
 		}
 	}
 	view := &TaxDocumentReadingView{AgentAttachmentIDs: attachmentIds, AgentJobIDs: []string{}}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	for _, id := range attachmentIds {
 		job, err := worker.QueueTaxDocumentReading(tx, found.ID, id)
 		if err != nil {
-			return nil, financeError(err)
+			return nil, FinanceError(err)
 		}
 		view.AgentJobIDs = append(view.AgentJobIDs, job.ID)
 	}
 	return view, nil
 }
 
-func (self *graph) FinancePaystub(ctx context.Context, arguments PaystubArguments) (*models.FinancePaystub, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *FinanceResolver) FinancePaystub(ctx context.Context, arguments PaystubArguments) (*models.FinancePaystub, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	paystub, err := self.transaction(ctx).GetFinancePaystub(found.ID, strings.TrimSpace(arguments.PaystubID))
+	paystub, err := api.ContextTransaction(ctx).GetFinancePaystub(found.ID, strings.TrimSpace(arguments.PaystubID))
 	if err != nil {
 		return nil, err
 	}
@@ -358,8 +358,8 @@ func (self *graph) FinancePaystub(ctx context.Context, arguments PaystubArgument
 	return paystub, nil
 }
 
-func (self *graph) FinancePaystubs(ctx context.Context, arguments PaystubsArguments) (*PaystubPageView, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *FinanceResolver) FinancePaystubs(ctx context.Context, arguments PaystubsArguments) (*PaystubPageView, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -386,9 +386,9 @@ func (self *graph) FinancePaystubs(ctx context.Context, arguments PaystubsArgume
 	if filter.Offset, err = offsetArgument(arguments.Offset); err != nil {
 		return nil, err
 	}
-	page, err := self.transaction(ctx).ListFinancePaystubs(found.ID, filter)
+	page, err := api.ContextTransaction(ctx).ListFinancePaystubs(found.ID, filter)
 	if err != nil {
-		return nil, financeError(err)
+		return nil, FinanceError(err)
 	}
 	paystubs := page.FinancePaystubs
 	if paystubs == nil {
@@ -397,12 +397,12 @@ func (self *graph) FinancePaystubs(ctx context.Context, arguments PaystubsArgume
 	return &PaystubPageView{FinancePaystubs: paystubs, HasMore: page.HasMore, TotalCount: page.TotalCount}, nil
 }
 
-func (self *graph) FinanceTaxForm(ctx context.Context, arguments TaxFormArguments) (*TaxFormView, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *FinanceResolver) FinanceTaxForm(ctx context.Context, arguments TaxFormArguments) (*TaxFormView, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	taxForm, err := self.transaction(ctx).GetFinanceTaxForm(found.ID, strings.TrimSpace(arguments.TaxFormID))
+	taxForm, err := api.ContextTransaction(ctx).GetFinanceTaxForm(found.ID, strings.TrimSpace(arguments.TaxFormID))
 	if err != nil {
 		return nil, err
 	}
@@ -412,8 +412,8 @@ func (self *graph) FinanceTaxForm(ctx context.Context, arguments TaxFormArgument
 	return taxFormView(taxForm), nil
 }
 
-func (self *graph) FinanceTaxForms(ctx context.Context, arguments TaxFormsArguments) (*TaxFormPageView, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *FinanceResolver) FinanceTaxForms(ctx context.Context, arguments TaxFormsArguments) (*TaxFormPageView, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -430,9 +430,9 @@ func (self *graph) FinanceTaxForms(ctx context.Context, arguments TaxFormsArgume
 	if filter.Offset, err = offsetArgument(arguments.Offset); err != nil {
 		return nil, err
 	}
-	page, err := self.transaction(ctx).ListFinanceTaxForms(found.ID, filter)
+	page, err := api.ContextTransaction(ctx).ListFinanceTaxForms(found.ID, filter)
 	if err != nil {
-		return nil, financeError(err)
+		return nil, FinanceError(err)
 	}
 	view := &TaxFormPageView{TaxForms: []*TaxFormView{}, HasMore: page.HasMore, TotalCount: page.TotalCount}
 	for _, taxForm := range page.FinanceTaxForms {
@@ -464,15 +464,15 @@ type SetTaxYearSettingArguments struct {
 	IsEstimatedGainCleared       *bool   `json:"isEstimatedGainCleared,omitempty"`
 }
 
-func (self *graph) TaxYearSetting(ctx context.Context, arguments TaxYearSettingArguments) (*models.TaxYearSetting, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *FinanceResolver) TaxYearSetting(ctx context.Context, arguments TaxYearSettingArguments) (*models.TaxYearSetting, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
 	if arguments.TaxYear < 1900 || arguments.TaxYear > 2999 {
 		return nil, fmt.Errorf("%w: %d is not a tax year", api.ErrInvalidArguments, arguments.TaxYear)
 	}
-	setting, err := self.transaction(ctx).GetTaxYearSetting(found.ID, arguments.TaxYear)
+	setting, err := api.ContextTransaction(ctx).GetTaxYearSetting(found.ID, arguments.TaxYear)
 	if err != nil {
 		return nil, err
 	}
@@ -486,15 +486,15 @@ func emptyTaxYearSetting(taxYear int) *models.TaxYearSetting {
 	return &models.TaxYearSetting{TaxYear: taxYear, DependentCareExpenseAmount: "0", OtherIncomeAmount: "0", CharitableContributionAmount: "0", PropertyTaxAmount: "0", StateIncomeTaxPaidAmount: "0"}
 }
 
-func (self *graph) SetTaxYearSetting(ctx context.Context, arguments SetTaxYearSettingArguments) (*models.TaxYearSetting, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *FinanceResolver) SetTaxYearSetting(ctx context.Context, arguments SetTaxYearSettingArguments) (*models.TaxYearSetting, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
 	if arguments.TaxYear < 1900 || arguments.TaxYear > 2999 {
 		return nil, fmt.Errorf("%w: %d is not a tax year", api.ErrInvalidArguments, arguments.TaxYear)
 	}
-	tx := self.writing(ctx)
+	tx := self.Writing(ctx)
 	setting, err := tx.GetTaxYearSetting(found.ID, arguments.TaxYear)
 	if err != nil {
 		return nil, err
@@ -534,7 +534,7 @@ func (self *graph) SetTaxYearSetting(ctx context.Context, arguments SetTaxYearSe
 	}
 	saved, err := tx.PutTaxYearSetting(setting)
 	if err != nil {
-		return nil, financeError(err)
+		return nil, FinanceError(err)
 	}
 	return saved, nil
 }
@@ -557,30 +557,30 @@ type TaxDocumentAddressView struct {
 	CanReadPDFs bool `json:"canReadPdfs"`
 }
 
-func (self *graph) TaxDocumentAddress(ctx context.Context) (*TaxDocumentAddressView, error) {
-	principal, found, err := self.requireAgentPerson(ctx)
+func (self *FinanceResolver) TaxDocumentAddress(ctx context.Context) (*TaxDocumentAddressView, error) {
+	principal, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
 	return self.taxDocumentAddressView(ctx, principal, found, false)
 }
 
-func (self *graph) RegenerateTaxDocumentAddress(ctx context.Context) (*TaxDocumentAddressView, error) {
-	principal, found, err := self.requireAgentPerson(ctx)
+func (self *FinanceResolver) RegenerateTaxDocumentAddress(ctx context.Context) (*TaxDocumentAddressView, error) {
+	principal, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
 	return self.taxDocumentAddressView(ctx, principal, found, true)
 }
 
-func (self *graph) taxDocumentAddressView(ctx context.Context, principal *api.Principal, found *models.Agent, isRenewed bool) (*TaxDocumentAddressView, error) {
+func (self *FinanceResolver) taxDocumentAddressView(ctx context.Context, principal *api.Principal, found *models.Agent, isRenewed bool) (*TaxDocumentAddressView, error) {
 	worker, err := self.taxDocumentWorker()
 	if err != nil {
 		return nil, err
 	}
 	address, err := worker.TaxDocumentAddress(ctx, found, principal.User, isRenewed)
 	if err != nil {
-		return nil, financeError(err)
+		return nil, FinanceError(err)
 	}
 	return &TaxDocumentAddressView{TaxDocumentAddress: address, CanReadPDFs: agent.CanReadPDFs()}, nil
 }
@@ -591,8 +591,8 @@ type SetTaxFilingStatusArguments struct {
 	TaxFilingStatus string `json:"taxFilingStatus"`
 }
 
-func (self *graph) SetTaxFilingStatus(ctx context.Context, arguments SetTaxFilingStatusArguments) (string, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *FinanceResolver) SetTaxFilingStatus(ctx context.Context, arguments SetTaxFilingStatusArguments) (string, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return "", err
 	}
@@ -600,18 +600,18 @@ func (self *graph) SetTaxFilingStatus(ctx context.Context, arguments SetTaxFilin
 	if filingStatus != "" && !models.IsTaxFilingStatus(filingStatus) {
 		return "", fmt.Errorf("%w: %q is not a filing status; say single, married_filing_jointly, married_filing_separately or head_of_household", api.ErrInvalidArguments, filingStatus)
 	}
-	updated, err := self.writing(ctx).UpdateAgent(found.ID, func(changed *models.Agent) error {
+	updated, err := self.Writing(ctx).UpdateAgent(found.ID, func(changed *models.Agent) error {
 		changed.TaxFilingStatus = filingStatus
 		return nil
 	})
 	if err != nil {
-		return "", financeError(err)
+		return "", FinanceError(err)
 	}
 	return updated.TaxFilingStatus, nil
 }
 
-func (self *graph) TaxYear(ctx context.Context, arguments TaxYearArguments) (*finance.TaxYearSummary, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *FinanceResolver) TaxYear(ctx context.Context, arguments TaxYearArguments) (*finance.TaxYearSummary, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -625,7 +625,7 @@ func (self *graph) TaxYear(ctx context.Context, arguments TaxYearArguments) (*fi
 	}
 	summary, err := worker.TaxYear(ctx, found, arguments.TaxYear, filingStatus)
 	if err != nil {
-		return nil, financeError(err)
+		return nil, FinanceError(err)
 	}
 	return summary, nil
 }

@@ -1,4 +1,4 @@
-package apigraph
+package finance
 
 import (
 	"context"
@@ -7,6 +7,8 @@ import (
 	"time"
 
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/contracts"
+	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/finance"
 	"github.com/ziyan/teanode/internal/models"
@@ -42,7 +44,7 @@ type FinanceShareQuery interface {
 	// ownerUserId is given. A person whose account, agent or circle is gone,
 	// or who the caller no longer shares a circle with, is not there. Not
 	// available to the agent.
-	ListSharedFinanceAccounts(ctx context.Context, arguments ListSharedFinanceAccountsArguments) ([]*SharedFinanceAccountView, error)
+	ListSharedFinanceAccounts(ctx context.Context, arguments ListSharedFinanceAccountsArguments) ([]*contracts.SharedFinanceAccountView, error)
 
 	// The shares of all of their finance that the caller has made, oldest
 	// first, with who each is for. Not available to the agent.
@@ -196,14 +198,14 @@ func describeSharedFinance(reached *models.ReachedAllFinance) *SharedFinanceView
 	}
 }
 
-// describeSharedFinanceAccount is the one place a reader's view of somebody
+// DescribeSharedFinanceAccount is the one place a reader's view of somebody
 // else's finance account is made. It copies the fields every level shows and
 // computes the card's usage; the provider's data, the available balance, the
 // finance source and whether the institution waits for a sign-in are not
 // copied.
-func describeSharedFinanceAccount(reached *models.ReachedFinanceAccount) (*SharedFinanceAccountView, error) {
+func DescribeSharedFinanceAccount(reached *models.ReachedFinanceAccount) (*contracts.SharedFinanceAccountView, error) {
 	account := reached.Account
-	view := &SharedFinanceAccountView{
+	view := &contracts.SharedFinanceAccountView{
 		FinanceAccountID: account.ID, OwnerUserID: reached.OwnerUserID, OwnerUsername: reached.OwnerUsername, OwnerName: reached.OwnerName,
 		FinanceShareLevel: string(reached.FinanceShareLevel),
 		AccountName:       account.AccountName, AccountMask: account.AccountMask, AccountKind: account.AccountKind,
@@ -215,7 +217,7 @@ func describeSharedFinanceAccount(reached *models.ReachedFinanceAccount) (*Share
 		if err != nil {
 			return nil, err
 		}
-		view.CreditUsage = &SharedCreditUsageView{CreditLimitSource: usage.creditLimitSource}
+		view.CreditUsage = &contracts.SharedCreditUsageView{CreditLimitSource: usage.creditLimitSource}
 		if usage.owedAmount != nil {
 			view.CreditUsage.OwedAmount = finance.FormatAmount(usage.owedAmount)
 		}
@@ -332,11 +334,11 @@ type UnshareFinanceArguments struct {
 // recognizes.
 const financeShareOnATap = api.TapRequiredPhrase + ": sharing a finance account, or all your finance, with somebody it is not already shared with, or at a higher level, is done on the Settings tab of the Finance page on the dashboard or in Finance in the TeaNode phone app, not from a command line or an API token"
 
-// requireFinanceNotAgent refuses the person's agent: it has no tool for
+// RequireFinanceNotAgent refuses the person's agent: it has no tool for
 // sharing finance or for reading what others share, and the API says the same
 // to an agent that reaches these operations some other way. Ending a share, or
 // declining one, discloses nothing, so those do not call it.
-func requireFinanceNotAgent(ctx context.Context) error {
+func RequireFinanceNotAgent(ctx context.Context) error {
 	if db.PrincipalFromContext(ctx).ActorKind == models.AuditActorAgent {
 		return api.ErrNotFound
 	}
@@ -348,11 +350,11 @@ func requireFinanceNotAgent(ctx context.Context) error {
 // their agent. Listing shares needs only requireFinanceReader, and ending one
 // needs no permission at all (requireShareOwner), so an owner who has turned the
 // agent off, or whose role lost agent:use, can still stop what they share.
-func (self *graph) requireFinanceSharer(ctx context.Context) (*api.Principal, error) {
-	if err := requireFinanceNotAgent(ctx); err != nil {
+func (self *FinanceResolver) requireFinanceSharer(ctx context.Context) (*api.Principal, error) {
+	if err := RequireFinanceNotAgent(ctx); err != nil {
 		return nil, err
 	}
-	principal, _, err := self.requireAgentPerson(ctx)
+	principal, _, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -363,11 +365,11 @@ func (self *graph) requireFinanceSharer(ctx context.Context) (*api.Principal, er
 // the owner listing their own shares: a person who may use the agent area,
 // which is the permission finance needs, who is not their agent. Their own
 // agent need not be on.
-func (self *graph) requireFinanceReader(ctx context.Context) (*api.Principal, error) {
-	if err := requireFinanceNotAgent(ctx); err != nil {
+func (self *FinanceResolver) requireFinanceReader(ctx context.Context) (*api.Principal, error) {
+	if err := RequireFinanceNotAgent(ctx); err != nil {
 		return nil, err
 	}
-	principal, err := self.requirePermission(ctx, models.PermissionAgentUse)
+	principal, err := graphaccess.RequirePermission(ctx, models.PermissionAgentUse)
 	if err != nil {
 		return nil, err
 	}
@@ -377,12 +379,12 @@ func (self *graph) requireFinanceReader(ctx context.Context) (*api.Principal, er
 	return principal, nil
 }
 
-func (self *graph) ListFinanceAccountShares(ctx context.Context, arguments ListFinanceAccountSharesArguments) ([]*FinanceShareView, error) {
+func (self *FinanceResolver) ListFinanceAccountShares(ctx context.Context, arguments ListFinanceAccountSharesArguments) ([]*FinanceShareView, error) {
 	principal, err := self.requireFinanceReader(ctx)
 	if err != nil {
 		return nil, err
 	}
-	shares, err := self.transaction(ctx).ListFinanceSharesBy(principal.User.ID)
+	shares, err := api.ContextTransaction(ctx).ListFinanceSharesBy(principal.User.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -396,7 +398,7 @@ func (self *graph) ListFinanceAccountShares(ctx context.Context, arguments ListF
 	return views, nil
 }
 
-func (self *graph) ShareFinanceAccount(ctx context.Context, arguments ShareFinanceAccountArguments) (*FinanceShareView, error) {
+func (self *FinanceResolver) ShareFinanceAccount(ctx context.Context, arguments ShareFinanceAccountArguments) (*FinanceShareView, error) {
 	principal, err := self.requireFinanceSharer(ctx)
 	if err != nil {
 		return nil, err
@@ -410,7 +412,7 @@ func (self *graph) ShareFinanceAccount(ctx context.Context, arguments ShareFinan
 		return nil, fmt.Errorf("%w: share with one person or one circle", api.ErrInvalidArguments)
 	}
 	financeAccountId := strings.TrimSpace(arguments.FinanceAccountID)
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	made, err := tx.ListFinanceSharesBy(principal.User.ID)
 	if err != nil {
 		return nil, err
@@ -438,7 +440,7 @@ func (self *graph) ShareFinanceAccount(ctx context.Context, arguments ShareFinan
 		// does not exist, a circle the caller is not in: all of them answer as
 		// nothing found, because which of them it was is not the caller's to
 		// learn.
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	shares, err := tx.ListFinanceSharesBy(principal.User.ID)
 	if err != nil {
@@ -450,7 +452,7 @@ func (self *graph) ShareFinanceAccount(ctx context.Context, arguments ShareFinan
 		}
 	}
 	if isFinanceShareWider(made, saved) {
-		if err := self.tellAboutShare(ctx, principal.User, models.ShareReceivedNote{
+		if err := self.TellAboutShare(ctx, principal.User, models.ShareReceivedNote{
 			SharerName: principal.User.DisplayName(), ShareKind: models.ShareKindFinance, ShareLevel: string(saved.FinanceShareLevel),
 			ShareSubjectID: saved.FinanceAccountID,
 		}, granteeUserId, granteeCircleId); err != nil {
@@ -473,40 +475,40 @@ func isFinanceShareWider(earlier []*models.FinanceShare, saved *models.FinanceSh
 	return true
 }
 
-func (self *graph) UnshareFinanceAccount(ctx context.Context, arguments UnshareFinanceAccountArguments) (bool, error) {
-	principal, err := self.requireShareOwner(ctx)
+func (self *FinanceResolver) UnshareFinanceAccount(ctx context.Context, arguments UnshareFinanceAccountArguments) (bool, error) {
+	principal, err := self.RequireShareOwner(ctx)
 	if err != nil {
 		return false, err
 	}
 	// The share is the account owner's to take back; anyone else is told there
 	// is no such share.
-	if err := self.transaction(ctx).UnshareFinanceAccount(principal.User.ID, strings.TrimSpace(arguments.ShareID)); err != nil {
-		return false, translateError(err)
+	if err := api.ContextTransaction(ctx).UnshareFinanceAccount(principal.User.ID, strings.TrimSpace(arguments.ShareID)); err != nil {
+		return false, graphaccess.TranslateError(err)
 	}
 	return true, nil
 }
 
-func (self *graph) ListSharedFinanceAccounts(ctx context.Context, arguments ListSharedFinanceAccountsArguments) ([]*SharedFinanceAccountView, error) {
+func (self *FinanceResolver) ListSharedFinanceAccounts(ctx context.Context, arguments ListSharedFinanceAccountsArguments) ([]*contracts.SharedFinanceAccountView, error) {
 	principal, err := self.requireFinanceReader(ctx)
 	if err != nil {
 		return nil, err
 	}
-	reached, err := self.transaction(ctx).ListReachedFinanceAccounts(principal.User.ID, strings.TrimSpace(arguments.OwnerUserID))
+	reached, err := api.ContextTransaction(ctx).ListReachedFinanceAccounts(principal.User.ID, strings.TrimSpace(arguments.OwnerUserID))
 	if err != nil {
 		return nil, err
 	}
-	views := make([]*SharedFinanceAccountView, 0, len(reached))
+	views := make([]*contracts.SharedFinanceAccountView, 0, len(reached))
 	for _, each := range reached {
-		view, err := describeSharedFinanceAccount(each)
+		view, err := DescribeSharedFinanceAccount(each)
 		if err != nil {
-			return nil, financeError(err)
+			return nil, FinanceError(err)
 		}
 		views = append(views, view)
 	}
 	return views, nil
 }
 
-func (self *graph) ListSharedFinanceSpending(ctx context.Context, arguments ListSharedFinanceSpendingArguments) ([]*models.SharedFinanceSpendingRow, error) {
+func (self *FinanceResolver) ListSharedFinanceSpending(ctx context.Context, arguments ListSharedFinanceSpendingArguments) ([]*models.SharedFinanceSpendingRow, error) {
 	principal, err := self.requireFinanceReader(ctx)
 	if err != nil {
 		return nil, err
@@ -523,17 +525,17 @@ func (self *graph) ListSharedFinanceSpending(ctx context.Context, arguments List
 	if err != nil {
 		return nil, err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	if ownerUserId != "" {
 		rows, err := tx.ListSharedAllFinanceSpending(principal.User.ID, ownerUserId, from, to)
 		if err != nil {
-			return nil, financeError(err)
+			return nil, FinanceError(err)
 		}
 		return rows, nil
 	}
 	rows, err := tx.ListSharedFinanceSpending(principal.User.ID, financeAccountId, from, to)
 	if err != nil {
-		return nil, financeError(err)
+		return nil, FinanceError(err)
 	}
 	return rows, nil
 }
@@ -550,7 +552,7 @@ func sharedFinanceSubject(financeAccountId, ownerUserId string) (string, string,
 	return financeAccountId, ownerUserId, nil
 }
 
-func (self *graph) ListSharedFinanceTransactions(ctx context.Context, arguments ListSharedFinanceTransactionsArguments) (*SharedFinanceTransactionPageView, error) {
+func (self *FinanceResolver) ListSharedFinanceTransactions(ctx context.Context, arguments ListSharedFinanceTransactionsArguments) (*SharedFinanceTransactionPageView, error) {
 	principal, err := self.requireFinanceReader(ctx)
 	if err != nil {
 		return nil, err
@@ -582,22 +584,22 @@ func (self *graph) ListSharedFinanceTransactions(ctx context.Context, arguments 
 	}
 	var page *db.SharedFinanceTransactionPage
 	if ownerUserId != "" {
-		page, err = self.transaction(ctx).ListSharedAllFinanceTransactions(principal.User.ID, ownerUserId, filter)
+		page, err = api.ContextTransaction(ctx).ListSharedAllFinanceTransactions(principal.User.ID, ownerUserId, filter)
 	} else {
-		page, err = self.transaction(ctx).ListSharedFinanceTransactions(principal.User.ID, financeAccountId, filter)
+		page, err = api.ContextTransaction(ctx).ListSharedFinanceTransactions(principal.User.ID, financeAccountId, filter)
 	}
 	if err != nil {
-		return nil, financeError(err)
+		return nil, FinanceError(err)
 	}
 	return &SharedFinanceTransactionPageView{FinanceTransactions: page.FinanceTransactions, NextCursor: page.NextCursor, TotalCount: page.TotalCount}, nil
 }
 
-func (self *graph) ListFinanceShares(ctx context.Context) ([]*FinanceShareAllView, error) {
+func (self *FinanceResolver) ListFinanceShares(ctx context.Context) ([]*FinanceShareAllView, error) {
 	principal, err := self.requireFinanceReader(ctx)
 	if err != nil {
 		return nil, err
 	}
-	shares, err := self.transaction(ctx).ListAllFinanceSharesBy(principal.User.ID)
+	shares, err := api.ContextTransaction(ctx).ListAllFinanceSharesBy(principal.User.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -608,7 +610,7 @@ func (self *graph) ListFinanceShares(ctx context.Context) ([]*FinanceShareAllVie
 	return views, nil
 }
 
-func (self *graph) ShareFinance(ctx context.Context, arguments ShareFinanceArguments) (*FinanceShareAllView, error) {
+func (self *FinanceResolver) ShareFinance(ctx context.Context, arguments ShareFinanceArguments) (*FinanceShareAllView, error) {
 	principal, err := self.requireFinanceSharer(ctx)
 	if err != nil {
 		return nil, err
@@ -621,7 +623,7 @@ func (self *graph) ShareFinance(ctx context.Context, arguments ShareFinanceArgum
 	if (granteeUserId == "") == (granteeCircleId == "") {
 		return nil, fmt.Errorf("%w: share with one person or one circle", api.ErrInvalidArguments)
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	made, err := tx.ListAllFinanceSharesBy(principal.User.ID)
 	if err != nil {
 		return nil, err
@@ -647,7 +649,7 @@ func (self *graph) ShareFinance(ctx context.Context, arguments ShareFinanceArgum
 		// Not a circle in common, a person who does not exist, a circle the
 		// caller is not in: all of them answer as nothing found, because
 		// which of them it was is not the caller's to learn.
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	shares, err := tx.ListAllFinanceSharesBy(principal.User.ID)
 	if err != nil {
@@ -659,7 +661,7 @@ func (self *graph) ShareFinance(ctx context.Context, arguments ShareFinanceArgum
 		}
 	}
 	if isAllFinanceShareWider(made, saved) {
-		if err := self.tellAboutShare(ctx, principal.User, models.ShareReceivedNote{
+		if err := self.TellAboutShare(ctx, principal.User, models.ShareReceivedNote{
 			SharerName: principal.User.DisplayName(), ShareKind: models.ShareKindFinance, ShareLevel: string(saved.FinanceShareLevel),
 			ShareScopes: []string{models.ShareScopeAllAccounts},
 		}, granteeUserId, granteeCircleId); err != nil {
@@ -682,25 +684,25 @@ func isAllFinanceShareWider(earlier []*models.AllFinanceShare, saved *models.All
 	return true
 }
 
-func (self *graph) UnshareFinance(ctx context.Context, arguments UnshareFinanceArguments) (bool, error) {
-	principal, err := self.requireShareOwner(ctx)
+func (self *FinanceResolver) UnshareFinance(ctx context.Context, arguments UnshareFinanceArguments) (bool, error) {
+	principal, err := self.RequireShareOwner(ctx)
 	if err != nil {
 		return false, err
 	}
 	// The share is the owner's to take back; anyone else is told there is no
 	// such share.
-	if err := self.transaction(ctx).UnshareAllFinance(principal.User.ID, strings.TrimSpace(arguments.FinanceShareID)); err != nil {
-		return false, translateError(err)
+	if err := api.ContextTransaction(ctx).UnshareAllFinance(principal.User.ID, strings.TrimSpace(arguments.FinanceShareID)); err != nil {
+		return false, graphaccess.TranslateError(err)
 	}
 	return true, nil
 }
 
-func (self *graph) ListSharedFinance(ctx context.Context, arguments ListSharedFinanceArguments) ([]*SharedFinanceView, error) {
+func (self *FinanceResolver) ListSharedFinance(ctx context.Context, arguments ListSharedFinanceArguments) ([]*SharedFinanceView, error) {
 	principal, err := self.requireFinanceReader(ctx)
 	if err != nil {
 		return nil, err
 	}
-	reached, err := self.transaction(ctx).ListReachedAllFinance(principal.User.ID)
+	reached, err := api.ContextTransaction(ctx).ListReachedAllFinance(principal.User.ID)
 	if err != nil {
 		return nil, err
 	}

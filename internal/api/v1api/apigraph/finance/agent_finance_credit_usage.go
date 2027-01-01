@@ -1,4 +1,4 @@
-package apigraph
+package finance
 
 import (
 	"context"
@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/ziyan/teanode/internal/api"
 	"github.com/ziyan/teanode/internal/finance"
 	"github.com/ziyan/teanode/internal/finance/rates"
 	"github.com/ziyan/teanode/internal/models"
@@ -90,12 +91,12 @@ type CreditUsageArguments struct {
 	CurrencyCode string `json:"currencyCode" graphapi:"nullable"`
 }
 
-func (self *graph) CreditUsage(ctx context.Context, arguments CreditUsageArguments) (*CreditUsageView, error) {
-	principal, found, err := self.requireAgentPerson(ctx)
+func (self *FinanceResolver) CreditUsage(ctx context.Context, arguments CreditUsageArguments) (*CreditUsageView, error) {
+	principal, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	currencyCode, err := reportingCurrency(tx, found, arguments.CurrencyCode)
 	if err != nil {
 		return nil, err
@@ -122,7 +123,7 @@ func (self *graph) CreditUsage(ctx context.Context, arguments CreditUsageArgumen
 		return convertOrSkip(converter, amount, fromCurrencyCode, currencyCode, today)
 	})
 	if err != nil {
-		return nil, financeError(err)
+		return nil, FinanceError(err)
 	}
 	return view, nil
 }

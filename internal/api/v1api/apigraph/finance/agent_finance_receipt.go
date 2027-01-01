@@ -1,4 +1,4 @@
-package apigraph
+package finance
 
 import (
 	"context"
@@ -9,6 +9,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/agent"
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/finance"
 	"github.com/ziyan/teanode/internal/models"
@@ -209,7 +210,7 @@ func receiptError(err error) error {
 	if errors.Is(err, finance.ErrReceiptRefused) || errors.Is(err, agent.ErrAnnotationIsThePersons) {
 		return fmt.Errorf("%w: %s", api.ErrInvalidArguments, errorprefix.ForPerson(err))
 	}
-	return financeError(err)
+	return FinanceError(err)
 }
 
 // annotatedByCaller is who is writing: the agent when it is the agent's
@@ -221,19 +222,19 @@ func annotatedByCaller(ctx context.Context) models.AnnotatedBy {
 	return models.AnnotatedByPerson
 }
 
-func (self *graph) AnnotateTransaction(ctx context.Context, arguments AnnotateTransactionArguments) (*models.FinanceTransaction, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *FinanceResolver) AnnotateTransaction(ctx context.Context, arguments AnnotateTransactionArguments) (*models.FinanceTransaction, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
 	if err := self.requireFinanceOffered(); err != nil {
 		return nil, err
 	}
-	worker := self.agentWorker()
+	worker := self.AgentWorker()
 	if worker == nil {
 		return nil, agent.ErrUnavailable
 	}
-	if _, err := ownFinanceTransaction(self.transaction(ctx), found.ID, arguments.FinanceTransactionID); err != nil {
+	if _, err := ownFinanceTransaction(api.ContextTransaction(ctx), found.ID, arguments.FinanceTransactionID); err != nil {
 		return nil, err
 	}
 	annotatedBy := annotatedByCaller(ctx)
@@ -250,7 +251,7 @@ func (self *graph) AnnotateTransaction(ctx context.Context, arguments AnnotateTr
 // receiptOf is the receipt the arguments describe, its source settled: a
 // message in a mailbox the caller may read becomes its stored message, an
 // upload must be the caller's.
-func (self *graph) receiptOf(ctx context.Context, found *models.Agent, arguments RecordReceiptArguments) (*models.FinanceReceipt, error) {
+func (self *FinanceResolver) receiptOf(ctx context.Context, found *models.Agent, arguments RecordReceiptArguments) (*models.FinanceReceipt, error) {
 	receipt := &models.FinanceReceipt{
 		AgentID: found.ID, MerchantName: arguments.MerchantName, MerchantReceiptNumber: arguments.MerchantReceiptNumber,
 		CurrencyCode: arguments.CurrencyCode, SubtotalAmount: arguments.SubtotalAmount, TotalAmount: arguments.TotalAmount,
@@ -279,7 +280,7 @@ func (self *graph) receiptOf(ctx context.Context, found *models.Agent, arguments
 	}
 	switch {
 	case mailboxItemId != "":
-		items, _, err := self.requireItems(ctx, models.PermissionMailRead, []string{mailboxItemId})
+		items, _, err := self.RequireItems(ctx, models.PermissionMailRead, []string{mailboxItemId})
 		if err != nil {
 			return nil, err
 		}
@@ -287,7 +288,7 @@ func (self *graph) receiptOf(ctx context.Context, found *models.Agent, arguments
 	case gmailMessageId != "":
 		receipt.ReceiptSourceKind, receipt.GmailMessageID = models.ReceiptSourceKindGmailMessage, gmailMessageId
 	default:
-		attachment, err := self.transaction(ctx).GetAgentAttachment(attachmentId)
+		attachment, err := api.ContextTransaction(ctx).GetAgentAttachment(attachmentId)
 		if err != nil {
 			return nil, err
 		}
@@ -348,7 +349,7 @@ func receiptMatchCandidateViews(tx db.Transaction, agentId string, candidates []
 // caller's mailboxes, for opening it: the first mailbox item of its stored
 // message in a mailbox the caller owns, when they may read mail; empty
 // when there is none. One statement for every receipt of a page.
-func (self *graph) placeReceipts(ctx context.Context, receipts ...*models.FinanceReceipt) error {
+func (self *FinanceResolver) placeReceipts(ctx context.Context, receipts ...*models.FinanceReceipt) error {
 	mailIds := []string{}
 	for _, receipt := range receipts {
 		if receipt == nil || receipt.MailID == "" {
@@ -360,11 +361,11 @@ func (self *graph) placeReceipts(ctx context.Context, receipts ...*models.Financ
 	if len(mailIds) == 0 {
 		return nil
 	}
-	principal, err := self.requirePermission(ctx, models.PermissionMailRead)
+	principal, err := graphaccess.RequirePermission(ctx, models.PermissionMailRead)
 	if err != nil || principal.User == nil {
 		return nil
 	}
-	itemIdByMailId, err := self.transaction(ctx).FirstOwnedItemIDsByMail(principal.User.ID, mailIds)
+	itemIdByMailId, err := api.ContextTransaction(ctx).FirstOwnedItemIDsByMail(principal.User.ID, mailIds)
 	if err != nil {
 		return err
 	}
@@ -376,12 +377,12 @@ func (self *graph) placeReceipts(ctx context.Context, receipts ...*models.Financ
 	return nil
 }
 
-func (self *graph) PreviewRecordReceipt(ctx context.Context, arguments RecordReceiptArguments) (*ReceiptPreviewView, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *FinanceResolver) PreviewRecordReceipt(ctx context.Context, arguments RecordReceiptArguments) (*ReceiptPreviewView, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	worker := self.agentWorker()
+	worker := self.AgentWorker()
 	if worker == nil {
 		return nil, agent.ErrUnavailable
 	}
@@ -393,7 +394,7 @@ func (self *graph) PreviewRecordReceipt(ctx context.Context, arguments RecordRec
 	if err != nil {
 		return nil, receiptError(err)
 	}
-	candidates, err := receiptMatchCandidateViews(self.transaction(ctx), found.ID, preview.ReceiptMatchCandidates)
+	candidates, err := receiptMatchCandidateViews(api.ContextTransaction(ctx), found.ID, preview.ReceiptMatchCandidates)
 	if err != nil {
 		return nil, err
 	}
@@ -404,15 +405,15 @@ func (self *graph) PreviewRecordReceipt(ctx context.Context, arguments RecordRec
 	}, nil
 }
 
-func (self *graph) RecordReceipt(ctx context.Context, arguments RecordReceiptArguments) (*RecordedReceiptView, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *FinanceResolver) RecordReceipt(ctx context.Context, arguments RecordReceiptArguments) (*RecordedReceiptView, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
 	if err := self.requireFinanceOffered(); err != nil {
 		return nil, err
 	}
-	worker := self.agentWorker()
+	worker := self.AgentWorker()
 	if worker == nil {
 		return nil, agent.ErrUnavailable
 	}
@@ -425,7 +426,7 @@ func (self *graph) RecordReceipt(ctx context.Context, arguments RecordReceiptArg
 		FinanceTransactionID: strings.TrimSpace(arguments.FinanceTransactionID),
 	}
 	if recording.FinanceTransactionID != "" {
-		if _, err := ownFinanceTransaction(self.transaction(ctx), found.ID, recording.FinanceTransactionID); err != nil {
+		if _, err := ownFinanceTransaction(api.ContextTransaction(ctx), found.ID, recording.FinanceTransactionID); err != nil {
 			return nil, err
 		}
 	}
@@ -436,7 +437,7 @@ func (self *graph) RecordReceipt(ctx context.Context, arguments RecordReceiptArg
 	if err := self.placeReceipts(ctx, recorded.FinanceReceipt); err != nil {
 		return nil, err
 	}
-	candidates, err := receiptMatchCandidateViews(self.transaction(ctx), found.ID, recorded.ReceiptMatchCandidates)
+	candidates, err := receiptMatchCandidateViews(api.ContextTransaction(ctx), found.ID, recorded.ReceiptMatchCandidates)
 	if err != nil {
 		return nil, err
 	}
@@ -449,12 +450,12 @@ func (self *graph) RecordReceipt(ctx context.Context, arguments RecordReceiptArg
 	}, nil
 }
 
-func (self *graph) FinanceReceipt(ctx context.Context, arguments ReceiptArguments) (*models.FinanceReceipt, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *FinanceResolver) FinanceReceipt(ctx context.Context, arguments ReceiptArguments) (*models.FinanceReceipt, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	receipt, err := self.transaction(ctx).GetFinanceReceipt(found.ID, strings.TrimSpace(arguments.ReceiptID))
+	receipt, err := api.ContextTransaction(ctx).GetFinanceReceipt(found.ID, strings.TrimSpace(arguments.ReceiptID))
 	if err != nil {
 		return nil, err
 	}
@@ -467,8 +468,8 @@ func (self *graph) FinanceReceipt(ctx context.Context, arguments ReceiptArgument
 	return receipt, nil
 }
 
-func (self *graph) FinanceReceipts(ctx context.Context, arguments FinanceReceiptsArguments) (*FinanceReceiptPageView, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *FinanceResolver) FinanceReceipts(ctx context.Context, arguments FinanceReceiptsArguments) (*FinanceReceiptPageView, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -496,9 +497,9 @@ func (self *graph) FinanceReceipts(ctx context.Context, arguments FinanceReceipt
 		return nil, err
 	}
 	filter.ShouldCountTotal = true
-	page, err := self.transaction(ctx).ListFinanceReceipts(found.ID, filter)
+	page, err := api.ContextTransaction(ctx).ListFinanceReceipts(found.ID, filter)
 	if err != nil {
-		return nil, financeError(err)
+		return nil, FinanceError(err)
 	}
 	receipts := page.FinanceReceipts
 	if receipts == nil {
@@ -510,12 +511,12 @@ func (self *graph) FinanceReceipts(ctx context.Context, arguments FinanceReceipt
 	return &FinanceReceiptPageView{FinanceReceipts: receipts, NextCursor: page.NextCursor, TotalCount: page.TotalCount}, nil
 }
 
-func (self *graph) ProposeReceiptMatches(ctx context.Context, arguments ReceiptArguments) ([]*ReceiptMatchCandidateView, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *FinanceResolver) ProposeReceiptMatches(ctx context.Context, arguments ReceiptArguments) ([]*ReceiptMatchCandidateView, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	worker := self.agentWorker()
+	worker := self.AgentWorker()
 	if worker == nil {
 		return nil, agent.ErrUnavailable
 	}
@@ -523,22 +524,22 @@ func (self *graph) ProposeReceiptMatches(ctx context.Context, arguments ReceiptA
 	if err != nil {
 		return nil, receiptError(err)
 	}
-	return receiptMatchCandidateViews(self.transaction(ctx), found.ID, candidates)
+	return receiptMatchCandidateViews(api.ContextTransaction(ctx), found.ID, candidates)
 }
 
-func (self *graph) MatchReceipt(ctx context.Context, arguments MatchReceiptArguments) (*models.FinanceReceipt, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *FinanceResolver) MatchReceipt(ctx context.Context, arguments MatchReceiptArguments) (*models.FinanceReceipt, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
 	if err := self.requireFinanceOffered(); err != nil {
 		return nil, err
 	}
-	worker := self.agentWorker()
+	worker := self.AgentWorker()
 	if worker == nil {
 		return nil, agent.ErrUnavailable
 	}
-	if _, err := ownFinanceTransaction(self.transaction(ctx), found.ID, arguments.FinanceTransactionID); err != nil {
+	if _, err := ownFinanceTransaction(api.ContextTransaction(ctx), found.ID, arguments.FinanceTransactionID); err != nil {
 		return nil, err
 	}
 	matched, err := worker.MatchReceipt(ctx, found, arguments.ReceiptID, arguments.FinanceTransactionID, arguments.MatchedAmount)
@@ -551,12 +552,12 @@ func (self *graph) MatchReceipt(ctx context.Context, arguments MatchReceiptArgum
 	return matched, nil
 }
 
-func (self *graph) UnmatchReceipt(ctx context.Context, arguments UnmatchReceiptArguments) (*models.FinanceReceipt, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *FinanceResolver) UnmatchReceipt(ctx context.Context, arguments UnmatchReceiptArguments) (*models.FinanceReceipt, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	worker := self.agentWorker()
+	worker := self.AgentWorker()
 	if worker == nil {
 		return nil, agent.ErrUnavailable
 	}
@@ -570,15 +571,15 @@ func (self *graph) UnmatchReceipt(ctx context.Context, arguments UnmatchReceiptA
 	return unmatched, nil
 }
 
-func (self *graph) ReadReceipt(ctx context.Context, arguments ReadReceiptArguments) (*ReceiptReadingView, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *FinanceResolver) ReadReceipt(ctx context.Context, arguments ReadReceiptArguments) (*ReceiptReadingView, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
 	if err := self.requireFinanceOffered(); err != nil {
 		return nil, err
 	}
-	worker := self.agentWorker()
+	worker := self.AgentWorker()
 	if worker == nil {
 		return nil, agent.ErrUnavailable
 	}
@@ -586,7 +587,7 @@ func (self *graph) ReadReceipt(ctx context.Context, arguments ReadReceiptArgumen
 	if (attachmentId == "") == (itemId == "") {
 		return nil, fmt.Errorf("%w: give the uploaded photo (agentAttachmentId) or the message (mailboxItemId) the receipt is in, one of the two", api.ErrInvalidArguments)
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	financeTransactionId := strings.TrimSpace(arguments.FinanceTransactionID)
 	if financeTransactionId != "" && itemId != "" {
 		return nil, fmt.Errorf("%w: financeTransactionId goes with an upload; a message's receipt is matched once it is read, by the matcher or with MatchReceipt", api.ErrInvalidArguments)
@@ -628,7 +629,7 @@ func (self *graph) ReadReceipt(ctx context.Context, arguments ReadReceiptArgumen
 			}
 		}
 	} else {
-		items, mailbox, err := self.requireItems(ctx, models.PermissionMailRead, []string{itemId})
+		items, mailbox, err := self.RequireItems(ctx, models.PermissionMailRead, []string{itemId})
 		if err != nil {
 			return nil, err
 		}
@@ -639,17 +640,17 @@ func (self *graph) ReadReceipt(ctx context.Context, arguments ReadReceiptArgumen
 	}
 	job, err := worker.QueueReceiptReading(tx, found.ID, mailboxId, sourceId, financeTransactionId)
 	if err != nil {
-		return nil, financeError(err)
+		return nil, FinanceError(err)
 	}
 	return &ReceiptReadingView{AgentJobID: job.ID}, nil
 }
 
-func (self *graph) DeleteReceipt(ctx context.Context, arguments ReceiptArguments) (bool, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *FinanceResolver) DeleteReceipt(ctx context.Context, arguments ReceiptArguments) (bool, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return false, err
 	}
-	worker := self.agentWorker()
+	worker := self.AgentWorker()
 	if worker == nil {
 		return false, agent.ErrUnavailable
 	}

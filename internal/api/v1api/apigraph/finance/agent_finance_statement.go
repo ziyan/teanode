@@ -1,4 +1,4 @@
-package apigraph
+package finance
 
 import (
 	"context"
@@ -66,19 +66,19 @@ type StatementReadingView struct {
 	AgentJobID        string `json:"agentJobId"`
 }
 
-func (self *graph) ReadStatement(ctx context.Context, arguments ReadStatementArguments) (*StatementReadingView, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *FinanceResolver) ReadStatement(ctx context.Context, arguments ReadStatementArguments) (*StatementReadingView, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
 	if err := self.requireFinanceOffered(); err != nil {
 		return nil, err
 	}
-	worker := self.agentWorker()
+	worker := self.AgentWorker()
 	if worker == nil {
 		return nil, agent.ErrUnavailable
 	}
-	attachment, err := self.transaction(ctx).GetAgentAttachment(strings.TrimSpace(arguments.AgentAttachmentID))
+	attachment, err := api.ContextTransaction(ctx).GetAgentAttachment(strings.TrimSpace(arguments.AgentAttachmentID))
 	if err != nil {
 		return nil, err
 	}
@@ -92,7 +92,7 @@ func (self *graph) ReadStatement(ctx context.Context, arguments ReadStatementArg
 	if isPdf && !agent.CanReadPDFs() {
 		return nil, fmt.Errorf("%w: this server cannot read PDFs, so upload a screenshot or a photo of %s", api.ErrInvalidArguments, attachment.Name)
 	}
-	job, err := worker.QueueStatementReading(self.transaction(ctx), found.ID, attachment.ID)
+	job, err := worker.QueueStatementReading(api.ContextTransaction(ctx), found.ID, attachment.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -102,12 +102,12 @@ func (self *graph) ReadStatement(ctx context.Context, arguments ReadStatementArg
 // statementSourceOf is the person's statement source: made, with its
 // address, the first time it is asked for on a server that offers finance;
 // only read on one that no longer does.
-func (self *graph) statementSourceOf(ctx context.Context, worker *agent.Agent, found *models.Agent) (*models.AgentKnowledgeSource, error) {
-	if isFinanceOffered(self.config.Current()) {
+func (self *FinanceResolver) statementSourceOf(ctx context.Context, worker *agent.Agent, found *models.Agent) (*models.AgentKnowledgeSource, error) {
+	if isFinanceOffered(self.Config.Current()) {
 		return worker.EnsureStatementSource(ctx, found)
 	}
 	var source *models.AgentKnowledgeSource
-	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) error {
+	if err := self.Database.TransactionContext(ctx, func(tx db.Transaction) error {
 		sources, err := financeSourcesOf(tx, found.ID)
 		if err != nil {
 			return err
@@ -128,9 +128,9 @@ func (self *graph) statementSourceOf(ctx context.Context, worker *agent.Agent, f
 }
 
 // statementImportView reads the statement source again and shows it.
-func (self *graph) statementImportView(ctx context.Context, worker *agent.Agent, principal *api.Principal, found *models.Agent, sourceId string) (*StatementImportView, error) {
+func (self *FinanceResolver) statementImportView(ctx context.Context, worker *agent.Agent, principal *api.Principal, found *models.Agent, sourceId string) (*StatementImportView, error) {
 	var view *StatementImportView
-	err := self.database.TransactionContext(ctx, func(tx db.Transaction) error {
+	err := self.Database.TransactionContext(ctx, func(tx db.Transaction) error {
 		source, err := tx.GetAgentSource(found.ID, sourceId)
 		if err != nil {
 			return err
@@ -151,12 +151,12 @@ func (self *graph) statementImportView(ctx context.Context, worker *agent.Agent,
 	return view, err
 }
 
-func (self *graph) StatementImport(ctx context.Context) (*StatementImportView, error) {
-	principal, found, err := self.requireAgentPerson(ctx)
+func (self *FinanceResolver) StatementImport(ctx context.Context) (*StatementImportView, error) {
+	principal, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	worker := self.agentWorker()
+	worker := self.AgentWorker()
 	if worker == nil {
 		return nil, agent.ErrUnavailable
 	}
@@ -167,15 +167,15 @@ func (self *graph) StatementImport(ctx context.Context) (*StatementImportView, e
 	return self.statementImportView(ctx, worker, principal, found, source.ID)
 }
 
-func (self *graph) RegenerateStatementImportAddress(ctx context.Context) (*StatementImportView, error) {
-	principal, found, err := self.requireAgentPerson(ctx)
+func (self *FinanceResolver) RegenerateStatementImportAddress(ctx context.Context) (*StatementImportView, error) {
+	principal, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
 	if err := self.requireFinanceOffered(); err != nil {
 		return nil, err
 	}
-	worker := self.agentWorker()
+	worker := self.AgentWorker()
 	if worker == nil {
 		return nil, agent.ErrUnavailable
 	}
@@ -186,15 +186,15 @@ func (self *graph) RegenerateStatementImportAddress(ctx context.Context) (*State
 	return self.statementImportView(ctx, worker, principal, found, source.ID)
 }
 
-func (self *graph) ImportStatement(ctx context.Context, arguments ImportStatementArguments) (*models.FinanceStatementImport, error) {
-	principal, found, err := self.requireAgentPerson(ctx)
+func (self *FinanceResolver) ImportStatement(ctx context.Context, arguments ImportStatementArguments) (*models.FinanceStatementImport, error) {
+	principal, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
 	if err := self.requireFinanceOffered(); err != nil {
 		return nil, err
 	}
-	worker := self.agentWorker()
+	worker := self.AgentWorker()
 	if worker == nil {
 		return nil, agent.ErrUnavailable
 	}
@@ -206,7 +206,7 @@ func (self *graph) ImportStatement(ctx context.Context, arguments ImportStatemen
 	var files []*agent.StatementFile
 	origin := models.StatementImportOriginUpload
 	if attachmentId != "" {
-		attachment, err := self.transaction(ctx).GetAgentAttachment(attachmentId)
+		attachment, err := api.ContextTransaction(ctx).GetAgentAttachment(attachmentId)
 		if err != nil {
 			return nil, err
 		}
@@ -216,18 +216,18 @@ func (self *graph) ImportStatement(ctx context.Context, arguments ImportStatemen
 		if attachment.Size > int64(ofx.MaximumFileBytes) {
 			return nil, fmt.Errorf("%w: %s is larger than %d MB, more than any statement", api.ErrInvalidArguments, attachment.Name, ofx.MaximumFileBytes/(1024*1024))
 		}
-		content, err := self.storage.GetFile(ctx, attachment.ID)
+		content, err := self.Storage.GetFile(ctx, attachment.ID)
 		if err != nil {
 			return nil, err
 		}
 		files = append(files, &agent.StatementFile{StatementFileName: attachment.Name, Content: content})
 	} else {
 		origin = models.StatementImportOriginMessage
-		items, _, err := self.requireItems(ctx, models.PermissionMailRead, []string{itemId})
+		items, _, err := self.RequireItems(ctx, models.PermissionMailRead, []string{itemId})
 		if err != nil {
 			return nil, err
 		}
-		headers, body, err := self.storage.Get(ctx, items[0].MailID)
+		headers, body, err := self.Storage.Get(ctx, items[0].MailID)
 		if err != nil {
 			return nil, err
 		}
@@ -332,9 +332,9 @@ type StatementAccountDeletedView struct {
 	DeletedAssetCount       int    `json:"deletedAssetCount"`
 }
 
-// TransactionRowsInput is the arguments as the finance package checks
+// transactionRowsInput is the arguments as the finance package checks
 // them.
-func (self *ImportTransactionsArguments) TransactionRowsInput() *finance.TransactionRowsInput {
+func (self *ImportTransactionsArguments) transactionRowsInput() *finance.TransactionRowsInput {
 	input := &finance.TransactionRowsInput{
 		InstitutionName: self.InstitutionName, AccountName: self.AccountName, AccountNumber: self.AccountNumber,
 		IsAccountNumberPartial: self.IsAccountNumberPartial != nil && *self.IsAccountNumberPartial,
@@ -442,25 +442,25 @@ func transactionRowsError(err error) error {
 
 // checkedTransactionRows is the agent's worker and the rows checked, as
 // both the import and its preview begin once the person is authorized.
-func (self *graph) checkedTransactionRows(principal *api.Principal, arguments ImportTransactionsArguments) (*agent.Agent, *finance.TransactionRowsCheck, error) {
+func (self *FinanceResolver) checkedTransactionRows(principal *api.Principal, arguments ImportTransactionsArguments) (*agent.Agent, *finance.TransactionRowsCheck, error) {
 	if err := self.requireFinanceOffered(); err != nil {
 		return nil, nil, err
 	}
-	worker := self.agentWorker()
+	worker := self.AgentWorker()
 	if worker == nil {
 		return nil, nil, agent.ErrUnavailable
 	}
 	// Checked before anything is written, against the person's own day, so
 	// a year misread into the future is refused too.
-	check, err := finance.CheckTransactionRows(arguments.TransactionRowsInput(), personToday(principal))
+	check, err := finance.CheckTransactionRows(arguments.transactionRowsInput(), personToday(principal))
 	if err != nil {
 		return nil, nil, transactionRowsError(err)
 	}
 	return worker, check, nil
 }
 
-func (self *graph) PreviewImportTransactions(ctx context.Context, arguments ImportTransactionsArguments) (*TransactionRowsPreviewView, error) {
-	principal, found, err := self.requireAgentPerson(ctx)
+func (self *FinanceResolver) PreviewImportTransactions(ctx context.Context, arguments ImportTransactionsArguments) (*TransactionRowsPreviewView, error) {
+	principal, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -475,8 +475,8 @@ func (self *graph) PreviewImportTransactions(ctx context.Context, arguments Impo
 	return transactionRowsPreviewView(check, plan), nil
 }
 
-func (self *graph) ImportTransactions(ctx context.Context, arguments ImportTransactionsArguments) (*models.FinanceStatementImport, error) {
-	principal, found, err := self.requireAgentPerson(ctx)
+func (self *FinanceResolver) ImportTransactions(ctx context.Context, arguments ImportTransactionsArguments) (*models.FinanceStatementImport, error) {
+	principal, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -500,15 +500,15 @@ func statementAccountError(err error) error {
 	if errors.Is(err, agent.ErrNotStatementAccount) {
 		return fmt.Errorf("%w: %s", api.ErrInvalidArguments, errorprefix.ForPerson(err))
 	}
-	return financeError(err)
+	return FinanceError(err)
 }
 
-func (self *graph) RenameStatementAccount(ctx context.Context, arguments RenameStatementAccountArguments) (*FinanceAccountView, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *FinanceResolver) RenameStatementAccount(ctx context.Context, arguments RenameStatementAccountArguments) (*FinanceAccountView, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	worker := self.agentWorker()
+	worker := self.AgentWorker()
 	if worker == nil {
 		return nil, agent.ErrUnavailable
 	}
@@ -517,19 +517,19 @@ func (self *graph) RenameStatementAccount(ctx context.Context, arguments RenameS
 	if err != nil {
 		return nil, statementAccountError(err)
 	}
-	source, err := self.transaction(ctx).GetAgentSource(found.ID, renamed.SourceID)
+	source, err := api.ContextTransaction(ctx).GetAgentSource(found.ID, renamed.SourceID)
 	if err != nil {
 		return nil, err
 	}
 	return financeAccountView(renamed, source), nil
 }
 
-func (self *graph) DeleteStatementAccount(ctx context.Context, arguments StatementAccountArguments) (*StatementAccountDeletedView, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *FinanceResolver) DeleteStatementAccount(ctx context.Context, arguments StatementAccountArguments) (*StatementAccountDeletedView, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	worker := self.agentWorker()
+	worker := self.AgentWorker()
 	if worker == nil {
 		return nil, agent.ErrUnavailable
 	}

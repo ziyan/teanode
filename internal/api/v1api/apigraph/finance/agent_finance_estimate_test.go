@@ -1,4 +1,4 @@
-package apigraph
+package finance_test
 
 import (
 	"context"
@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	financeapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/finance"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
 )
@@ -19,7 +20,7 @@ func estimateGoals(test *testing.T, tx db.Transaction, agentId string) []*models
 	}
 	var found []*models.AgentConversation
 	for _, goal := range goals {
-		if goal.GoalTitle == AssetEstimateGoalName {
+		if goal.GoalTitle == financeapi.AssetEstimateGoalName {
 			found = append(found, goal)
 		}
 	}
@@ -34,11 +35,11 @@ func TestAllowingAnEstimateStartsTheEstimateGoal(test *testing.T) {
 	fixture := newFinanceFixture(test, true)
 	isAllowed := true
 	fixture.as(test, fixture.owner, func(ctx context.Context, tx db.Transaction) {
-		if _, err := fixture.resolver.CreateAsset(ctx, CreateAssetArguments{AssetName: "the boat", AssetKind: "vehicle", CurrencyCode: "USD",
+		if _, err := fixture.resolver.CreateAsset(ctx, financeapi.CreateAssetArguments{AssetName: "the boat", AssetKind: "vehicle", CurrencyCode: "USD",
 			ValuationSource: "agent_estimate"}); err != nil {
 			test.Fatal(err)
 		}
-		if _, err := fixture.resolver.CreateAsset(ctx, CreateAssetArguments{AssetName: "the bike", AssetKind: "vehicle", CurrencyCode: "USD",
+		if _, err := fixture.resolver.CreateAsset(ctx, financeapi.CreateAssetArguments{AssetName: "the bike", AssetKind: "vehicle", CurrencyCode: "USD",
 			ValuationSource: "manual", IsEstimateAllowed: &isAllowed}); err != nil {
 			test.Fatal(err)
 		}
@@ -49,7 +50,7 @@ func TestAllowingAnEstimateStartsTheEstimateGoal(test *testing.T) {
 
 	var carId string
 	fixture.as(test, fixture.owner, func(ctx context.Context, tx db.Transaction) {
-		car, err := fixture.resolver.CreateAsset(ctx, CreateAssetArguments{AssetName: "the car", AssetKind: "vehicle", CurrencyCode: "USD",
+		car, err := fixture.resolver.CreateAsset(ctx, financeapi.CreateAssetArguments{AssetName: "the car", AssetKind: "vehicle", CurrencyCode: "USD",
 			ValuationSource: "agent_estimate", EstimateDescription: "a small hatchback, ten years old", IsEstimateAllowed: &isAllowed})
 		if err != nil {
 			test.Fatal(err)
@@ -66,11 +67,11 @@ func TestAllowingAnEstimateStartsTheEstimateGoal(test *testing.T) {
 	fixture.as(test, fixture.owner, func(ctx context.Context, tx db.Transaction) {
 		agentEstimate := "agent_estimate"
 		renamed := "the old car"
-		if _, err := fixture.resolver.UpdateAsset(ctx, UpdateAssetArguments{AssetID: carId, AssetName: &renamed}); err != nil {
+		if _, err := fixture.resolver.UpdateAsset(ctx, financeapi.UpdateAssetArguments{AssetID: carId, AssetName: &renamed}); err != nil {
 			test.Fatal(err)
 		}
 		bike := fixture.assetNamed(test, tx, "the bike")
-		if _, err := fixture.resolver.UpdateAsset(ctx, UpdateAssetArguments{AssetID: bike, ValuationSource: &agentEstimate}); err != nil {
+		if _, err := fixture.resolver.UpdateAsset(ctx, financeapi.UpdateAssetArguments{AssetID: bike, ValuationSource: &agentEstimate}); err != nil {
 			test.Fatal(err)
 		}
 		if goals := estimateGoals(test, tx, fixture.ownerAgent.ID); len(goals) != 1 {
@@ -101,7 +102,7 @@ func TestAPausedEstimateGoalStaysPaused(test *testing.T) {
 	fixture := newFinanceFixture(test, true)
 	isAllowed := true
 	fixture.as(test, fixture.owner, func(ctx context.Context, tx db.Transaction) {
-		if _, err := fixture.resolver.CreateAsset(ctx, CreateAssetArguments{AssetName: "the car", AssetKind: "vehicle", CurrencyCode: "USD",
+		if _, err := fixture.resolver.CreateAsset(ctx, financeapi.CreateAssetArguments{AssetName: "the car", AssetKind: "vehicle", CurrencyCode: "USD",
 			ValuationSource: "agent_estimate", EstimateDescription: "a small hatchback", IsEstimateAllowed: &isAllowed}); err != nil {
 			test.Fatal(err)
 		}
@@ -117,7 +118,7 @@ func TestAPausedEstimateGoalStaysPaused(test *testing.T) {
 		}
 	})
 	fixture.as(test, fixture.owner, func(ctx context.Context, tx db.Transaction) {
-		if _, err := fixture.resolver.CreateAsset(ctx, CreateAssetArguments{AssetName: "the boat", AssetKind: "vehicle", CurrencyCode: "USD",
+		if _, err := fixture.resolver.CreateAsset(ctx, financeapi.CreateAssetArguments{AssetName: "the boat", AssetKind: "vehicle", CurrencyCode: "USD",
 			ValuationSource: "agent_estimate", EstimateDescription: "a small sailing boat", IsEstimateAllowed: &isAllowed}); err != nil {
 			test.Fatal(err)
 		}

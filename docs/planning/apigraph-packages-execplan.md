@@ -188,7 +188,11 @@ test inventory against each exact base.
 - [x] Move assistant with eight tests. The voice choice, model settings
   and client document checks stay with the assembled graph. The provider
   sign-in lock moves with the functions that acquire and release it.
-- [ ] Move finance, system, identity, accounts and routing.
+- [x] Move calendar with 31 tests.
+- [x] Move finance with 75 tests, including the three turn reference checks.
+  The 20 sharing tests stay with the assembled graph for agent operations,
+  person cards and notifications.
+- [ ] Move system, identity, accounts and routing.
 - [ ] Repeat the measurements and report remaining wiring.
 
 With sources, the race-enabled test inventory counted 433 tests in each

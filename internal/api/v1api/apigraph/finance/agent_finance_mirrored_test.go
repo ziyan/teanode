@@ -1,4 +1,4 @@
-package apigraph
+package finance_test
 
 import (
 	"context"
@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/ziyan/teanode/internal/api"
+	financeapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/finance"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/finance"
 	"github.com/ziyan/teanode/internal/models"
@@ -22,7 +23,7 @@ func TestMirroredCopiesCountOnceAndThePersonCanCountOne(test *testing.T) {
 	resolver := fixture.resolver
 	fixture.as(test, fixture.owner, func(ctx context.Context, tx db.Transaction) {
 		// Plaid, the only provider whose copies are looked for.
-		source, err := resolver.CompleteFinanceLink(ctx, CompleteFinanceLinkArguments{PublicToken: "public-invented", InstitutionID: "institution-invented"})
+		source, err := resolver.CompleteFinanceLink(ctx, financeapi.CompleteFinanceLinkArguments{PublicToken: "public-invented", InstitutionID: "institution-invented"})
 		if err != nil {
 			test.Fatal(err)
 		}
@@ -43,13 +44,13 @@ func TestMirroredCopiesCountOnceAndThePersonCanCountOne(test *testing.T) {
 
 	var copyId, countedId string
 	fixture.as(test, fixture.owner, func(ctx context.Context, tx db.Transaction) {
-		listed, err := resolver.FinanceTransactions(ctx, FinanceTransactionsArguments{})
+		listed, err := resolver.FinanceTransactions(ctx, financeapi.FinanceTransactionsArguments{})
 		if err != nil || len(listed.FinanceTransactions) != 1 || listed.TotalCount != 1 || listed.LeftOutDuplicateCount != 1 ||
 			listed.FinanceTransactions[0].DuplicateOfTransactionID != "" {
 			test.Fatalf("the counted copy is listed and the other left out: %+v %v", listed, err)
 		}
 		isDuplicateIncluded := true
-		page, err := resolver.FinanceTransactions(ctx, FinanceTransactionsArguments{IsDuplicateIncluded: &isDuplicateIncluded})
+		page, err := resolver.FinanceTransactions(ctx, financeapi.FinanceTransactionsArguments{IsDuplicateIncluded: &isDuplicateIncluded})
 		if err != nil || len(page.FinanceTransactions) != 2 || page.TotalCount != 2 || page.LeftOutDuplicateCount != 0 {
 			test.Fatalf("both copies are listed when asked for: %+v %v", page, err)
 		}
@@ -64,55 +65,55 @@ func TestMirroredCopiesCountOnceAndThePersonCanCountOne(test *testing.T) {
 		if copyId == "" {
 			test.Fatalf("one copy is a duplicate of the other: %+v", page.FinanceTransactions)
 		}
-		duplicates, err := resolver.FinanceTransactions(ctx, FinanceTransactionsArguments{DuplicateOfTransactionID: countedId})
+		duplicates, err := resolver.FinanceTransactions(ctx, financeapi.FinanceTransactionsArguments{DuplicateOfTransactionID: countedId})
 		if err != nil || len(duplicates.FinanceTransactions) != 1 || duplicates.FinanceTransactions[0].ID != copyId {
 			test.Errorf("the counted copy's duplicates: %+v %v", duplicates, err)
 		}
 		// The details of a copy ask for its counted copy by id, and a copy
 		// is read by its id though the list leaves copies out.
-		byId, err := resolver.FinanceTransactions(ctx, FinanceTransactionsArguments{FinanceTransactionIDs: []string{countedId}})
+		byId, err := resolver.FinanceTransactions(ctx, financeapi.FinanceTransactionsArguments{FinanceTransactionIDs: []string{countedId}})
 		if err != nil || len(byId.FinanceTransactions) != 1 || byId.FinanceTransactions[0].ID != countedId {
 			test.Errorf("the counted copy by its id: %+v %v", byId, err)
 		}
-		copyById, err := resolver.FinanceTransactions(ctx, FinanceTransactionsArguments{FinanceTransactionIDs: []string{copyId}})
+		copyById, err := resolver.FinanceTransactions(ctx, financeapi.FinanceTransactionsArguments{FinanceTransactionIDs: []string{copyId}})
 		if err != nil || len(copyById.FinanceTransactions) != 1 || copyById.FinanceTransactions[0].ID != copyId {
 			test.Errorf("the copy by its id: %+v %v", copyById, err)
 		}
-		if _, err := resolver.FinanceTransactions(ctx, FinanceTransactionsArguments{FinanceTransactionIDs: []string{" "}}); !errors.Is(err, api.ErrInvalidArguments) {
+		if _, err := resolver.FinanceTransactions(ctx, financeapi.FinanceTransactionsArguments{FinanceTransactionIDs: []string{" "}}); !errors.Is(err, api.ErrInvalidArguments) {
 			test.Errorf("a blank id answered %v", err)
 		}
 		if moneyOut := summaryMoneyOut(test, ctx, resolver); moneyOut != "25.0000" {
 			test.Errorf("the fee counts once: %s", moneyOut)
 		}
-		if _, err := resolver.CountTransaction(ctx, CountTransactionArguments{FinanceTransactionID: countedId}); !errors.Is(err, api.ErrInvalidArguments) {
+		if _, err := resolver.CountTransaction(ctx, financeapi.CountTransactionArguments{FinanceTransactionID: countedId}); !errors.Is(err, api.ErrInvalidArguments) {
 			test.Errorf("counting the counted copy answered %v", err)
 		}
-		counted, err := resolver.CountTransaction(ctx, CountTransactionArguments{FinanceTransactionID: copyId})
+		counted, err := resolver.CountTransaction(ctx, financeapi.CountTransactionArguments{FinanceTransactionID: copyId})
 		if err != nil || counted.DuplicateOfTransactionID != "" || counted.DuplicateDecidedBy != models.DuplicateDecidedByPerson {
 			test.Fatalf("the person counts the copy: %+v %v", counted, err)
 		}
 		if moneyOut := summaryMoneyOut(test, ctx, resolver); moneyOut != "50.0000" {
 			test.Errorf("counted by the person, the copy counts too: %s", moneyOut)
 		}
-		undone, err := resolver.UndoCountTransaction(ctx, CountTransactionArguments{FinanceTransactionID: copyId})
+		undone, err := resolver.UndoCountTransaction(ctx, financeapi.CountTransactionArguments{FinanceTransactionID: copyId})
 		if err != nil || undone.DuplicateOfTransactionID != countedId || undone.DuplicateDecidedBy != models.DuplicateDecidedByMirrorDetection {
 			test.Errorf("taken back, it is a duplicate again: %+v %v", undone, err)
 		}
 	})
 	fixture.as(test, fixture.stranger, func(ctx context.Context, tx db.Transaction) {
-		if _, err := resolver.CountTransaction(ctx, CountTransactionArguments{FinanceTransactionID: copyId}); !errors.Is(err, api.ErrNotFound) {
+		if _, err := resolver.CountTransaction(ctx, financeapi.CountTransactionArguments{FinanceTransactionID: copyId}); !errors.Is(err, api.ErrNotFound) {
 			test.Errorf("another person's transaction answered %v", err)
 		}
-		if page, err := resolver.FinanceTransactions(ctx, FinanceTransactionsArguments{FinanceTransactionIDs: []string{copyId}}); err != nil || len(page.FinanceTransactions) != 0 {
+		if page, err := resolver.FinanceTransactions(ctx, financeapi.FinanceTransactionsArguments{FinanceTransactionIDs: []string{copyId}}); err != nil || len(page.FinanceTransactions) != 0 {
 			test.Errorf("another person's transaction by its id: %+v %v", page, err)
 		}
 	})
 }
 
 // summaryMoneyOut is the spending summary's money out in dollars.
-func summaryMoneyOut(test *testing.T, ctx context.Context, resolver *graph) string {
+func summaryMoneyOut(test *testing.T, ctx context.Context, resolver financeGraph) string {
 	test.Helper()
-	summary, err := resolver.FinanceSpendingSummary(ctx, FinanceSpendingSummaryArguments{})
+	summary, err := resolver.FinanceSpendingSummary(ctx, financeapi.FinanceSpendingSummaryArguments{})
 	if err != nil {
 		test.Fatal(err)
 	}

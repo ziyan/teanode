@@ -1,4 +1,4 @@
-package apigraph
+package finance
 
 import (
 	"context"
@@ -330,12 +330,12 @@ type CloseSavingsTargetArguments struct {
 
 // --- spending categories and rules ---------------------------------------
 
-func (self *graph) SpendingCategories(ctx context.Context) ([]*models.SpendingCategory, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *FinanceResolver) SpendingCategories(ctx context.Context) ([]*models.SpendingCategory, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	spendingCategories, err := self.transaction(ctx).ListSpendingCategories(found.ID)
+	spendingCategories, err := api.ContextTransaction(ctx).ListSpendingCategories(found.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -345,8 +345,8 @@ func (self *graph) SpendingCategories(ctx context.Context) ([]*models.SpendingCa
 	return spendingCategories, nil
 }
 
-func (self *graph) CreateSpendingCategory(ctx context.Context, arguments CreateSpendingCategoryArguments) (*models.SpendingCategory, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *FinanceResolver) CreateSpendingCategory(ctx context.Context, arguments CreateSpendingCategoryArguments) (*models.SpendingCategory, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -363,19 +363,19 @@ func (self *graph) CreateSpendingCategory(ctx context.Context, arguments CreateS
 	if arguments.IsHidden != nil {
 		spendingCategory.IsHidden = *arguments.IsHidden
 	}
-	created, err := self.writing(ctx).CreateSpendingCategory(spendingCategory)
-	return created, financeError(err)
+	created, err := self.Writing(ctx).CreateSpendingCategory(spendingCategory)
+	return created, FinanceError(err)
 }
 
-func (self *graph) UpdateSpendingCategory(ctx context.Context, arguments UpdateSpendingCategoryArguments) (*models.SpendingCategory, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *FinanceResolver) UpdateSpendingCategory(ctx context.Context, arguments UpdateSpendingCategoryArguments) (*models.SpendingCategory, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
 	if err := self.requireFinanceOffered(); err != nil {
 		return nil, err
 	}
-	updated, err := self.writing(ctx).UpdateSpendingCategory(found.ID, strings.TrimSpace(arguments.SpendingCategoryID), func(spendingCategory *models.SpendingCategory) error {
+	updated, err := self.Writing(ctx).UpdateSpendingCategory(found.ID, strings.TrimSpace(arguments.SpendingCategoryID), func(spendingCategory *models.SpendingCategory) error {
 		if arguments.SpendingCategoryName != nil {
 			spendingCategory.SpendingCategoryName = strings.TrimSpace(*arguments.SpendingCategoryName)
 		}
@@ -390,28 +390,28 @@ func (self *graph) UpdateSpendingCategory(ctx context.Context, arguments UpdateS
 		}
 		return nil
 	})
-	return updated, financeError(err)
+	return updated, FinanceError(err)
 }
 
 // DeleteSpendingCategory is allowed on a server that no longer offers
 // finance, as the other deletes are.
-func (self *graph) DeleteSpendingCategory(ctx context.Context, arguments SpendingCategoryArguments) (bool, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *FinanceResolver) DeleteSpendingCategory(ctx context.Context, arguments SpendingCategoryArguments) (bool, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return false, err
 	}
-	if err := self.writing(ctx).DeleteSpendingCategory(found.ID, strings.TrimSpace(arguments.SpendingCategoryID)); err != nil {
-		return false, financeError(err)
+	if err := self.Writing(ctx).DeleteSpendingCategory(found.ID, strings.TrimSpace(arguments.SpendingCategoryID)); err != nil {
+		return false, FinanceError(err)
 	}
 	return true, nil
 }
 
-func (self *graph) SpendingRules(ctx context.Context) ([]*models.SpendingRule, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *FinanceResolver) SpendingRules(ctx context.Context) ([]*models.SpendingRule, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	spendingRules, err := self.transaction(ctx).ListSpendingRules(found.ID)
+	spendingRules, err := api.ContextTransaction(ctx).ListSpendingRules(found.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -440,15 +440,15 @@ func rulePriorityAfter(spendingRules []*models.SpendingRule) int {
 	return next
 }
 
-func (self *graph) CreateSpendingRule(ctx context.Context, arguments CreateSpendingRuleArguments) (*models.SpendingRule, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *FinanceResolver) CreateSpendingRule(ctx context.Context, arguments CreateSpendingRuleArguments) (*models.SpendingRule, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
 	if err := self.requireFinanceOffered(); err != nil {
 		return nil, err
 	}
-	tx := self.writing(ctx)
+	tx := self.Writing(ctx)
 	spendingRule := &models.SpendingRule{
 		AgentID: found.ID, MatchText: strings.TrimSpace(arguments.MatchText),
 		SpendingCategoryID: strings.TrimSpace(arguments.SpendingCategoryID), FinanceAccountID: strings.TrimSpace(arguments.FinanceAccountID),
@@ -465,11 +465,11 @@ func (self *graph) CreateSpendingRule(ctx context.Context, arguments CreateSpend
 		return nil, err
 	}
 	created, err := tx.CreateSpendingRule(spendingRule)
-	return created, financeError(err)
+	return created, FinanceError(err)
 }
 
-func (self *graph) UpdateSpendingRule(ctx context.Context, arguments UpdateSpendingRuleArguments) (*models.SpendingRule, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *FinanceResolver) UpdateSpendingRule(ctx context.Context, arguments UpdateSpendingRuleArguments) (*models.SpendingRule, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -487,7 +487,7 @@ func (self *graph) UpdateSpendingRule(ctx context.Context, arguments UpdateSpend
 			return nil, err
 		}
 	}
-	updated, err := self.writing(ctx).UpdateSpendingRule(found.ID, strings.TrimSpace(arguments.SpendingRuleID), func(spendingRule *models.SpendingRule) error {
+	updated, err := self.Writing(ctx).UpdateSpendingRule(found.ID, strings.TrimSpace(arguments.SpendingRuleID), func(spendingRule *models.SpendingRule) error {
 		if arguments.MatchText != nil {
 			spendingRule.MatchText = strings.TrimSpace(*arguments.MatchText)
 		}
@@ -508,18 +508,18 @@ func (self *graph) UpdateSpendingRule(ctx context.Context, arguments UpdateSpend
 		}
 		return nil
 	})
-	return updated, financeError(err)
+	return updated, FinanceError(err)
 }
 
 // DeleteSpendingRule is allowed on a server that no longer offers finance,
 // as the other deletes are.
-func (self *graph) DeleteSpendingRule(ctx context.Context, arguments SpendingRuleArguments) (bool, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *FinanceResolver) DeleteSpendingRule(ctx context.Context, arguments SpendingRuleArguments) (bool, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return false, err
 	}
-	if err := self.writing(ctx).DeleteSpendingRule(found.ID, strings.TrimSpace(arguments.SpendingRuleID)); err != nil {
-		return false, financeError(err)
+	if err := self.Writing(ctx).DeleteSpendingRule(found.ID, strings.TrimSpace(arguments.SpendingRuleID)); err != nil {
+		return false, FinanceError(err)
 	}
 	return true, nil
 }
@@ -553,15 +553,15 @@ func ownFinanceTransaction(tx db.Transaction, agentId, financeTransactionId stri
 	return financeTransaction, nil
 }
 
-func (self *graph) CategorizeTransaction(ctx context.Context, arguments CategorizeTransactionArguments) (*CategorizeTransactionView, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *FinanceResolver) CategorizeTransaction(ctx context.Context, arguments CategorizeTransactionArguments) (*CategorizeTransactionView, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
 	if err := self.requireFinanceOffered(); err != nil {
 		return nil, err
 	}
-	tx := self.writing(ctx)
+	tx := self.Writing(ctx)
 	financeTransaction, err := ownFinanceTransaction(tx, found.ID, arguments.FinanceTransactionID)
 	if err != nil {
 		return nil, err
@@ -597,7 +597,7 @@ func (self *graph) CategorizeTransaction(ctx context.Context, arguments Categori
 		return err
 	})
 	if err != nil {
-		return nil, financeError(err)
+		return nil, FinanceError(err)
 	}
 	if view.FinanceTransaction, err = tx.GetFinanceTransaction(found.ID, financeTransaction.ID); err != nil {
 		return nil, err
@@ -832,12 +832,12 @@ func proposeSpendingRules(financeTransactions []*models.FinanceTransaction, spen
 	return view
 }
 
-func (self *graph) ProposeSpendingRules(ctx context.Context, arguments ProposeSpendingRulesArguments) (*SpendingRuleProposalsView, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *FinanceResolver) ProposeSpendingRules(ctx context.Context, arguments ProposeSpendingRulesArguments) (*SpendingRuleProposalsView, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	spendingCategoryId := strings.TrimSpace(arguments.SpendingCategoryID)
 	if spendingCategoryId == "" {
 		return nil, fmt.Errorf("%w: a spending rule needs the spending category it assigns", api.ErrInvalidArguments)
@@ -983,15 +983,15 @@ func placeSpendingRules(agentId string, spendingRules []*models.SpendingRule, co
 	return newSpendingRules, movedPriorities, nil
 }
 
-func (self *graph) CategorizeTransactions(ctx context.Context, arguments CategorizeTransactionsArguments) (*CategorizeTransactionsView, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *FinanceResolver) CategorizeTransactions(ctx context.Context, arguments CategorizeTransactionsArguments) (*CategorizeTransactionsView, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
 	if err := self.requireFinanceOffered(); err != nil {
 		return nil, err
 	}
-	tx := self.writing(ctx)
+	tx := self.Writing(ctx)
 	// Checked before the first write, as CategorizeTransaction is.
 	financeTransactions, err := ownFinanceTransactions(tx, found.ID, arguments.FinanceTransactionIDs, maximumCategorizedTransactionCount)
 	if err != nil {
@@ -1039,7 +1039,7 @@ func (self *graph) CategorizeTransactions(ctx context.Context, arguments Categor
 		return err
 	})
 	if err != nil {
-		return nil, financeError(err)
+		return nil, FinanceError(err)
 	}
 	if view.FinanceTransactions, err = ownFinanceTransactions(tx, found.ID, financeTransactionIds, maximumCategorizedTransactionCount); err != nil {
 		return nil, err
@@ -1047,26 +1047,26 @@ func (self *graph) CategorizeTransactions(ctx context.Context, arguments Categor
 	return view, nil
 }
 
-func (self *graph) CountTransaction(ctx context.Context, arguments CountTransactionArguments) (*models.FinanceTransaction, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *FinanceResolver) CountTransaction(ctx context.Context, arguments CountTransactionArguments) (*models.FinanceTransaction, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
 	if err := self.requireFinanceOffered(); err != nil {
 		return nil, err
 	}
-	return setTransactionCounted(self.writing(ctx), found.ID, arguments.FinanceTransactionID, true)
+	return setTransactionCounted(self.Writing(ctx), found.ID, arguments.FinanceTransactionID, true)
 }
 
-func (self *graph) UndoCountTransaction(ctx context.Context, arguments CountTransactionArguments) (*models.FinanceTransaction, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *FinanceResolver) UndoCountTransaction(ctx context.Context, arguments CountTransactionArguments) (*models.FinanceTransaction, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
 	if err := self.requireFinanceOffered(); err != nil {
 		return nil, err
 	}
-	return setTransactionCounted(self.writing(ctx), found.ID, arguments.FinanceTransactionID, false)
+	return setTransactionCounted(self.Writing(ctx), found.ID, arguments.FinanceTransactionID, false)
 }
 
 // setTransactionCounted records or forgets the person's decision that a
@@ -1078,19 +1078,19 @@ func setTransactionCounted(tx db.Transaction, agentId, financeTransactionId stri
 		return nil, err
 	}
 	if err := tx.SetFinanceTransactionCountedByPerson(agentId, financeTransaction.ID, isCountedByPerson); err != nil {
-		return nil, financeError(err)
+		return nil, FinanceError(err)
 	}
 	return tx.GetFinanceTransaction(agentId, financeTransaction.ID)
 }
 
 // --- budgets ------------------------------------------------------------
 
-func (self *graph) Budgets(ctx context.Context) ([]*models.Budget, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *FinanceResolver) Budgets(ctx context.Context) ([]*models.Budget, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	budgets, err := self.transaction(ctx).ListBudgets(found.ID)
+	budgets, err := api.ContextTransaction(ctx).ListBudgets(found.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -1100,15 +1100,15 @@ func (self *graph) Budgets(ctx context.Context) ([]*models.Budget, error) {
 	return budgets, nil
 }
 
-func (self *graph) SetBudget(ctx context.Context, arguments SetBudgetArguments) (*models.Budget, error) {
-	principal, found, err := self.requireAgentPerson(ctx)
+func (self *FinanceResolver) SetBudget(ctx context.Context, arguments SetBudgetArguments) (*models.Budget, error) {
+	principal, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
 	if err := self.requireFinanceOffered(); err != nil {
 		return nil, err
 	}
-	tx := self.writing(ctx)
+	tx := self.Writing(ctx)
 	spendingCategory, err := tx.GetSpendingCategory(found.ID, strings.TrimSpace(arguments.SpendingCategoryID))
 	if err != nil {
 		return nil, err
@@ -1142,11 +1142,11 @@ func (self *graph) SetBudget(ctx context.Context, arguments SetBudgetArguments) 
 		AgentID: found.ID, SpendingCategoryID: spendingCategory.ID, MonthlyAmount: monthlyAmount,
 		CurrencyCode: currencyCode, EffectiveFrom: month + "-01",
 	})
-	return budget, financeError(err)
+	return budget, FinanceError(err)
 }
 
-func (self *graph) BudgetStatus(ctx context.Context, arguments BudgetStatusArguments) (*models.BudgetStatus, error) {
-	principal, found, err := self.requireAgentPerson(ctx)
+func (self *FinanceResolver) BudgetStatus(ctx context.Context, arguments BudgetStatusArguments) (*models.BudgetStatus, error) {
+	principal, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -1156,19 +1156,19 @@ func (self *graph) BudgetStatus(ctx context.Context, arguments BudgetStatusArgum
 		return nil, err
 	}
 	if year != "" {
-		status, err := budget.New(self.exchangeRateFetcher()).YearBudgetStatus(ctx, self.transaction(ctx), found.ID, year, today)
-		return status, financeError(err)
+		status, err := budget.New(self.exchangeRateFetcher()).YearBudgetStatus(ctx, api.ContextTransaction(ctx), found.ID, year, today)
+		return status, FinanceError(err)
 	}
 	month, err := monthArgument("month", arguments.Month, today[:len("2006-01")])
 	if err != nil {
 		return nil, err
 	}
-	status, err := budget.New(self.exchangeRateFetcher()).BudgetStatus(ctx, self.transaction(ctx), found.ID, month, today)
-	return status, financeError(err)
+	status, err := budget.New(self.exchangeRateFetcher()).BudgetStatus(ctx, api.ContextTransaction(ctx), found.ID, month, today)
+	return status, FinanceError(err)
 }
 
-func (self *graph) SavingSummary(ctx context.Context, arguments SavingSummaryArguments) (*models.SavingSummary, error) {
-	principal, found, err := self.requireAgentPerson(ctx)
+func (self *FinanceResolver) SavingSummary(ctx context.Context, arguments SavingSummaryArguments) (*models.SavingSummary, error) {
+	principal, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -1181,21 +1181,21 @@ func (self *graph) SavingSummary(ctx context.Context, arguments SavingSummaryArg
 	if err != nil {
 		return nil, err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	currencyCode, err := reportingCurrency(tx, found, arguments.CurrencyCode)
 	if err != nil {
 		return nil, err
 	}
 	if year != "" {
 		summary, err := budget.New(self.exchangeRateFetcher()).YearSavingSummary(ctx, tx, found.ID, year, today, currencyCode)
-		return summary, financeError(err)
+		return summary, FinanceError(err)
 	}
 	summary, err := budget.New(self.exchangeRateFetcher()).SavingSummary(ctx, tx, found.ID, month, today, currencyCode)
-	return summary, financeError(err)
+	return summary, FinanceError(err)
 }
 
-func (self *graph) SpendingByDay(ctx context.Context, arguments SpendingByDayArguments) (*SpendingByDayView, error) {
-	principal, found, err := self.requireAgentPerson(ctx)
+func (self *FinanceResolver) SpendingByDay(ctx context.Context, arguments SpendingByDayArguments) (*SpendingByDayView, error) {
+	principal, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -1209,7 +1209,7 @@ func (self *graph) SpendingByDay(ctx context.Context, arguments SpendingByDayArg
 	if err != nil {
 		return nil, err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	currencyCode, err := reportingCurrency(tx, found, arguments.CurrencyCode)
 	if err != nil {
 		return nil, err
@@ -1229,7 +1229,7 @@ func (self *graph) SpendingByDay(ctx context.Context, arguments SpendingByDayArg
 	}{{month, &view.MonthDays}, {compareMonth, &view.CompareMonthDays}} {
 		days, err := spendingDaysOf(tx, converter, found.ID, wanted.month, currencyCode, today, unconverted)
 		if err != nil {
-			return nil, financeError(err)
+			return nil, FinanceError(err)
 		}
 		*wanted.days = days
 	}
@@ -1284,8 +1284,8 @@ func spendingDaysOf(tx db.Transaction, converter *rates.Converter, agentId, mont
 	return days, nil
 }
 
-func (self *graph) CashFlow(ctx context.Context, arguments CashFlowArguments) (*CashFlowView, error) {
-	principal, found, err := self.requireAgentPerson(ctx)
+func (self *FinanceResolver) CashFlow(ctx context.Context, arguments CashFlowArguments) (*CashFlowView, error) {
+	principal, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -1303,7 +1303,7 @@ func (self *graph) CashFlow(ctx context.Context, arguments CashFlowArguments) (*
 	if fromStart.After(toStart) {
 		return nil, fmt.Errorf("%w: fromMonth %s is after toMonth %s", api.ErrInvalidArguments, fromMonth, toMonth)
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	currencyCode, err := reportingCurrency(tx, found, arguments.CurrencyCode)
 	if err != nil {
 		return nil, err
@@ -1313,7 +1313,7 @@ func (self *graph) CashFlow(ctx context.Context, arguments CashFlowArguments) (*
 	// spending category lowers spending rather than counting as income.
 	days, err := tx.ListCashFlowDays(found.ID, fromStart.Format(time.DateOnly), toStart.AddDate(0, 1, -1).Format(time.DateOnly))
 	if err != nil {
-		return nil, financeError(err)
+		return nil, FinanceError(err)
 	}
 	view := &CashFlowView{
 		FromMonth: fromMonth, ToMonth: toMonth, CurrencyCashFlowMonths: []*CurrencyCashFlowMonthView{},
@@ -1404,10 +1404,10 @@ func (self *graph) CashFlow(ctx context.Context, arguments CashFlowArguments) (*
 // --- savings targets ----------------------------------------------------
 
 // savingsTargetView is a savings target with its progress as of today.
-func (self *graph) savingsTargetView(ctx context.Context, tx db.Transaction, principal *api.Principal, agentId string, savingsTarget *models.SavingsTarget) (*SavingsTargetView, error) {
+func (self *FinanceResolver) savingsTargetView(ctx context.Context, tx db.Transaction, principal *api.Principal, agentId string, savingsTarget *models.SavingsTarget) (*SavingsTargetView, error) {
 	progress, err := budget.New(self.exchangeRateFetcher()).SavingsTargetProgressOf(ctx, tx, agentId, savingsTarget, personToday(principal))
 	if err != nil {
-		return nil, financeError(err)
+		return nil, FinanceError(err)
 	}
 	if savingsTarget.AssetIDs == nil {
 		savingsTarget.AssetIDs = []string{}
@@ -1418,12 +1418,12 @@ func (self *graph) savingsTargetView(ctx context.Context, tx db.Transaction, pri
 	return &SavingsTargetView{SavingsTarget: savingsTarget, SavingsTargetProgress: progress}, nil
 }
 
-func (self *graph) SavingsTargets(ctx context.Context) ([]*SavingsTargetView, error) {
-	principal, found, err := self.requireAgentPerson(ctx)
+func (self *FinanceResolver) SavingsTargets(ctx context.Context) ([]*SavingsTargetView, error) {
+	principal, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	savingsTargets, err := tx.ListSavingsTargets(found.ID)
 	if err != nil {
 		return nil, err
@@ -1466,7 +1466,7 @@ func trimmedIds(ids []string) []string {
 // recordStartingNetWorth gives a net_worth savings target with no starting
 // amount the net worth on the day it started, in its currency, so its
 // progress is what net worth gained since rather than all of it.
-func (self *graph) recordStartingNetWorth(ctx context.Context, tx db.Transaction, savingsTarget *models.SavingsTarget) error {
+func (self *FinanceResolver) recordStartingNetWorth(ctx context.Context, tx db.Transaction, savingsTarget *models.SavingsTarget) error {
 	if savingsTarget.TargetMeasure != models.TargetMeasureNetWorth || savingsTarget.StartingAmount != "" {
 		return nil
 	}
@@ -1478,15 +1478,15 @@ func (self *graph) recordStartingNetWorth(ctx context.Context, tx db.Transaction
 	return nil
 }
 
-func (self *graph) CreateSavingsTarget(ctx context.Context, arguments CreateSavingsTargetArguments) (*SavingsTargetView, error) {
-	principal, found, err := self.requireAgentPerson(ctx)
+func (self *FinanceResolver) CreateSavingsTarget(ctx context.Context, arguments CreateSavingsTargetArguments) (*SavingsTargetView, error) {
+	principal, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
 	if err := self.requireFinanceOffered(); err != nil {
 		return nil, err
 	}
-	tx := self.writing(ctx)
+	tx := self.Writing(ctx)
 	savingsTarget := &models.SavingsTarget{
 		AgentID: found.ID, SavingsTargetName: strings.TrimSpace(arguments.SavingsTargetName),
 		AssetIDs: trimmedIds(arguments.AssetIDs), FinanceAccountIDs: trimmedIds(arguments.FinanceAccountIDs),
@@ -1520,17 +1520,17 @@ func (self *graph) CreateSavingsTarget(ctx context.Context, arguments CreateSavi
 		return nil, err
 	}
 	if err := self.recordStartingNetWorth(ctx, tx, savingsTarget); err != nil {
-		return nil, financeError(err)
+		return nil, FinanceError(err)
 	}
 	created, err := tx.CreateSavingsTarget(savingsTarget)
 	if err != nil {
-		return nil, financeError(err)
+		return nil, FinanceError(err)
 	}
 	return self.savingsTargetView(ctx, tx, principal, found.ID, created)
 }
 
-func (self *graph) UpdateSavingsTarget(ctx context.Context, arguments UpdateSavingsTargetArguments) (*SavingsTargetView, error) {
-	principal, found, err := self.requireAgentPerson(ctx)
+func (self *FinanceResolver) UpdateSavingsTarget(ctx context.Context, arguments UpdateSavingsTargetArguments) (*SavingsTargetView, error) {
+	principal, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -1569,7 +1569,7 @@ func (self *graph) UpdateSavingsTarget(ctx context.Context, arguments UpdateSavi
 			return nil, err
 		}
 	}
-	tx := self.writing(ctx)
+	tx := self.Writing(ctx)
 	updated, err := tx.UpdateSavingsTarget(found.ID, strings.TrimSpace(arguments.SavingsTargetID), func(savingsTarget *models.SavingsTarget) error {
 		if arguments.SavingsTargetName != nil {
 			savingsTarget.SavingsTargetName = strings.TrimSpace(*arguments.SavingsTargetName)
@@ -1603,13 +1603,13 @@ func (self *graph) UpdateSavingsTarget(ctx context.Context, arguments UpdateSavi
 		return self.recordStartingNetWorth(ctx, tx, savingsTarget)
 	})
 	if err != nil {
-		return nil, financeError(err)
+		return nil, FinanceError(err)
 	}
 	return self.savingsTargetView(ctx, tx, principal, found.ID, updated)
 }
 
-func (self *graph) CloseSavingsTarget(ctx context.Context, arguments CloseSavingsTargetArguments) (*SavingsTargetView, error) {
-	principal, found, err := self.requireAgentPerson(ctx)
+func (self *FinanceResolver) CloseSavingsTarget(ctx context.Context, arguments CloseSavingsTargetArguments) (*SavingsTargetView, error) {
+	principal, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -1623,10 +1623,10 @@ func (self *graph) CloseSavingsTarget(ctx context.Context, arguments CloseSaving
 	if arguments.ShouldReopen != nil && *arguments.ShouldReopen {
 		closedOn = ""
 	}
-	tx := self.writing(ctx)
+	tx := self.Writing(ctx)
 	closed, err := tx.CloseSavingsTarget(found.ID, strings.TrimSpace(arguments.SavingsTargetID), closedOn)
 	if err != nil {
-		return nil, financeError(err)
+		return nil, FinanceError(err)
 	}
 	return self.savingsTargetView(ctx, tx, principal, found.ID, closed)
 }

@@ -1,4 +1,4 @@
-package apigraph
+package finance
 
 import (
 	"context"
@@ -13,6 +13,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/agent"
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/budget"
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
@@ -750,8 +751,8 @@ func isFinanceOffered(configuration *config.Configuration) bool {
 
 // requireFinanceOffered refuses a write, or a lookup that may reach the
 // European Central Bank, on a server that offers no provider.
-func (self *graph) requireFinanceOffered() error {
-	if !isFinanceOffered(self.config.Current()) {
+func (self *FinanceResolver) requireFinanceOffered() error {
+	if !isFinanceOffered(self.Config.Current()) {
 		return errFinanceNotOffered
 	}
 	return nil
@@ -767,8 +768,8 @@ var financeProviderNames = map[string]string{
 // requireFinanceProviderOffered refuses linking through a provider the
 // operator does not offer, saying whether it is finance as a whole that
 // is not offered.
-func (self *graph) requireFinanceProviderOffered(providerKind string) error {
-	configuration := self.config.Current()
+func (self *FinanceResolver) requireFinanceProviderOffered(providerKind string) error {
+	configuration := self.Config.Current()
 	if configuration.Agent.Finance.Offers(providerKind) {
 		return nil
 	}
@@ -787,16 +788,16 @@ var financeRatesFetcher = func(database db.Database) *rates.Fetcher {
 // exchangeRateFetcher is the fetcher for this request: none on a server
 // that offers no provider, where totals of stored data convert with the
 // rates already stored and nothing is fetched.
-func (self *graph) exchangeRateFetcher() *rates.Fetcher {
-	if !isFinanceOffered(self.config.Current()) {
+func (self *FinanceResolver) exchangeRateFetcher() *rates.Fetcher {
+	if !isFinanceOffered(self.Config.Current()) {
 		return nil
 	}
-	return financeRatesFetcher(self.database)
+	return financeRatesFetcher(self.Database)
 }
 
-// financeError is a database error in the words the caller can act on: a
+// FinanceError is a database error in the words the caller can act on: a
 // refusal keeps its reason, and a currency with no rate says which.
-func financeError(err error) error {
+func FinanceError(err error) error {
 	if err == nil {
 		return nil
 	}
@@ -812,7 +813,7 @@ func financeError(err error) error {
 		}
 		return fmt.Errorf("%w: %s", api.ErrInvalidArguments, reason)
 	}
-	return translateError(err)
+	return graphaccess.TranslateError(err)
 }
 
 // personToday is the caller's local day, "2006-01-02".
@@ -820,8 +821,8 @@ func personToday(principal *api.Principal) string {
 	return time.Now().In(agent.Location(principal.User)).Format(time.DateOnly)
 }
 
-// personYesterday is the day before personToday.
-func personYesterday(principal *api.Principal) string {
+// PersonYesterday is the day before personToday.
+func PersonYesterday(principal *api.Principal) string {
 	return time.Now().In(agent.Location(principal.User)).AddDate(0, 0, -1).Format(time.DateOnly)
 }
 
@@ -1021,11 +1022,11 @@ var newFinanceClaimer = func() financeClaimer {
 // finance source could not be made.
 const financeRemoveTimeout = 20 * time.Second
 
-func (self *graph) FinanceProviders(ctx context.Context) ([]*FinanceProviderView, error) {
-	if _, _, err := self.requireAgentPerson(ctx); err != nil {
+func (self *FinanceResolver) FinanceProviders(ctx context.Context) ([]*FinanceProviderView, error) {
+	if _, _, err := self.RequireAgentPerson(ctx); err != nil {
 		return nil, err
 	}
-	configuration := self.config.Current()
+	configuration := self.Config.Current()
 	providers := []*FinanceProviderView{}
 	for _, providerKind := range config.AgentFinanceProviders {
 		if configuration.Agent.Finance.Offers(providerKind) {
@@ -1053,19 +1054,19 @@ func ownFinanceSource(tx db.Transaction, found *models.Agent, sourceId string) (
 	return source, nil
 }
 
-func (self *graph) CreateFinanceLinkToken(ctx context.Context, arguments CreateFinanceLinkTokenArguments) (*FinanceLinkTokenView, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *FinanceResolver) CreateFinanceLinkToken(ctx context.Context, arguments CreateFinanceLinkTokenArguments) (*FinanceLinkTokenView, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
 	if err := self.requireFinanceProviderOffered(config.AgentFinanceProviderPlaid); err != nil {
 		return nil, err
 	}
-	configuration := self.config.Current()
+	configuration := self.Config.Current()
 	var linkToken string
 	sourceId := strings.TrimSpace(arguments.SourceID)
 	if sourceId != "" {
-		tx := self.writing(ctx)
+		tx := self.Writing(ctx)
 		source, err := ownFinanceSource(tx, found, sourceId)
 		if err != nil {
 			return nil, err
@@ -1073,7 +1074,7 @@ func (self *graph) CreateFinanceLinkToken(ctx context.Context, arguments CreateF
 		if source.Specification.Type != config.AgentFinanceProviderPlaid {
 			return nil, fmt.Errorf("%w: this finance source is not linked through Plaid", api.ErrInvalidArguments)
 		}
-		worker := self.agentWorker()
+		worker := self.AgentWorker()
 		if worker == nil {
 			return nil, agent.ErrUnavailable
 		}
@@ -1100,22 +1101,22 @@ func (self *graph) CreateFinanceLinkToken(ctx context.Context, arguments CreateF
 	return &FinanceLinkTokenView{LinkToken: linkToken, SourceID: sourceId}, nil
 }
 
-func (self *graph) CompleteFinanceLink(ctx context.Context, arguments CompleteFinanceLinkArguments) (*FinanceSourceView, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *FinanceResolver) CompleteFinanceLink(ctx context.Context, arguments CompleteFinanceLinkArguments) (*FinanceSourceView, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
 	if err := self.requireFinanceProviderOffered(config.AgentFinanceProviderPlaid); err != nil {
 		return nil, err
 	}
-	configuration := self.config.Current()
+	configuration := self.Config.Current()
 	publicToken := strings.TrimSpace(arguments.PublicToken)
 	if publicToken == "" {
 		return nil, fmt.Errorf("%w: the public token Plaid Link handed over is needed", api.ErrInvalidArguments)
 	}
 	// Checked before the exchange: after it there is a finance source at
 	// Plaid that has to be made here or ended there.
-	worker := self.agentWorker()
+	worker := self.AgentWorker()
 	if worker == nil {
 		return nil, agent.ErrUnavailable
 	}
@@ -1157,11 +1158,11 @@ func (self *graph) CompleteFinanceLink(ctx context.Context, arguments CompleteFi
 	}
 	// The finance source is committed and kept from here on, whatever
 	// reading it back says.
-	return financeSourceView(self.transaction(ctx), found, source)
+	return financeSourceView(api.ContextTransaction(ctx), found, source)
 }
 
-func (self *graph) LinkSimpleFIN(ctx context.Context, arguments LinkSimpleFINArguments) (*FinanceSourceView, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *FinanceResolver) LinkSimpleFIN(ctx context.Context, arguments LinkSimpleFINArguments) (*FinanceSourceView, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -1172,7 +1173,7 @@ func (self *graph) LinkSimpleFIN(ctx context.Context, arguments LinkSimpleFINArg
 	if setupToken == "" {
 		return nil, fmt.Errorf("%w: the setup token from the SimpleFIN Bridge is needed", api.ErrInvalidArguments)
 	}
-	worker := self.agentWorker()
+	worker := self.AgentWorker()
 	if worker == nil {
 		return nil, agent.ErrUnavailable
 	}
@@ -1189,11 +1190,11 @@ func (self *graph) LinkSimpleFIN(ctx context.Context, arguments LinkSimpleFINArg
 		// A setup token is claimed once: the one given is used up.
 		return nil, errorprefix.Errorf("apigraph: the finance source could not be made, and the setup token is used up; make a new one on the SimpleFIN Bridge: %w", err)
 	}
-	return financeSourceView(self.transaction(ctx), found, source)
+	return financeSourceView(api.ContextTransaction(ctx), found, source)
 }
 
-func (self *graph) ImportFinanceCredential(ctx context.Context, arguments ImportFinanceCredentialArguments) (*FinanceSourceView, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *FinanceResolver) ImportFinanceCredential(ctx context.Context, arguments ImportFinanceCredentialArguments) (*FinanceSourceView, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -1208,7 +1209,7 @@ func (self *graph) ImportFinanceCredential(ctx context.Context, arguments Import
 	if credential == "" {
 		return nil, fmt.Errorf("%w: the credential is needed: for Plaid its access token, for SimpleFIN its access URL", api.ErrInvalidArguments)
 	}
-	worker := self.agentWorker()
+	worker := self.AgentWorker()
 	if worker == nil {
 		return nil, agent.ErrUnavailable
 	}
@@ -1216,7 +1217,7 @@ func (self *graph) ImportFinanceCredential(ctx context.Context, arguments Import
 	settings := models.FinanceSourceSettings{}
 	switch providerKind {
 	case config.AgentFinanceProviderPlaid:
-		linker, err := newFinanceLinker(self.config.Current())
+		linker, err := newFinanceLinker(self.Config.Current())
 		if err != nil {
 			return nil, err
 		}
@@ -1253,7 +1254,7 @@ func (self *graph) ImportFinanceCredential(ctx context.Context, arguments Import
 		// connection was the person's before it came here, and stays so.
 		return nil, err
 	}
-	return financeSourceView(self.transaction(ctx), found, source)
+	return financeSourceView(api.ContextTransaction(ctx), found, source)
 }
 
 // credentialRefusal is a provider's refusal of a credential brought from
@@ -1277,9 +1278,9 @@ func credentialRefusal(providerKind, credential string, err error) error {
 // then would leave the link open at the provider with nothing here to end
 // it; committed here, a failure is an error the caller sees while it can
 // still end the link.
-func (self *graph) createFinanceSourceCommitted(ctx context.Context, worker *agent.Agent, found *models.Agent, providerKind string, settings models.FinanceSourceSettings, credential string) (*models.AgentKnowledgeSource, error) {
+func (self *FinanceResolver) createFinanceSourceCommitted(ctx context.Context, worker *agent.Agent, found *models.Agent, providerKind string, settings models.FinanceSourceSettings, credential string) (*models.AgentKnowledgeSource, error) {
 	var source *models.AgentKnowledgeSource
-	err := self.database.TransactionContext(ctx, func(tx db.Transaction) error {
+	err := self.Database.TransactionContext(ctx, func(tx db.Transaction) error {
 		tx.AsActor(models.ActorPerson)
 		var err error
 		source, err = self.createFinanceSource(tx, worker, found, providerKind, settings, credential)
@@ -1301,7 +1302,7 @@ var errFinanceSourceExists = fmt.Errorf("%w: this connection is already one of y
 // call SetAgentKnowledgeSourceSecret makes, and the default spending
 // categories for a person who has none yet. A provider reference one of
 // the person's finance sources already holds is refused.
-func (self *graph) createFinanceSource(tx db.Transaction, worker *agent.Agent, found *models.Agent, providerKind string, settings models.FinanceSourceSettings, credential string) (*models.AgentKnowledgeSource, error) {
+func (self *FinanceResolver) createFinanceSource(tx db.Transaction, worker *agent.Agent, found *models.Agent, providerKind string, settings models.FinanceSourceSettings, credential string) (*models.AgentKnowledgeSource, error) {
 	if settings.ProviderReference != "" {
 		existingSources, err := financeSourcesOf(tx, found.ID)
 		if err != nil {
@@ -1334,7 +1335,7 @@ func (self *graph) createFinanceSource(tx db.Transaction, worker *agent.Agent, f
 	}
 	saved, err := tx.PutGeneratedAgentSource(source)
 	if err != nil {
-		return nil, financeError(err)
+		return nil, FinanceError(err)
 	}
 	if err := tx.PutAgentSourceSecret(found.ID, &models.AgentSourceSecret{SourceID: saved.ID, Key: models.FinanceCredentialSecretKey, Value: sealed}); err != nil {
 		return nil, err
@@ -1345,15 +1346,15 @@ func (self *graph) createFinanceSource(tx db.Transaction, worker *agent.Agent, f
 	return saved, nil
 }
 
-func (self *graph) CompleteFinanceRepair(ctx context.Context, arguments FinanceSourceArguments) (*FinanceSourceView, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *FinanceResolver) CompleteFinanceRepair(ctx context.Context, arguments FinanceSourceArguments) (*FinanceSourceView, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
 	if err := self.requireFinanceOffered(); err != nil {
 		return nil, err
 	}
-	tx := self.writing(ctx)
+	tx := self.Writing(ctx)
 	source, err := ownFinanceSource(tx, found, arguments.SourceID)
 	if err != nil {
 		return nil, err
@@ -1369,25 +1370,25 @@ func (self *graph) CompleteFinanceRepair(ctx context.Context, arguments FinanceS
 	source.NextRunAt = &now
 	saved, err := tx.PutAgentSource(source)
 	if err != nil {
-		return nil, financeError(err)
+		return nil, FinanceError(err)
 	}
 	return financeSourceView(tx, found, saved)
 }
 
-func (self *graph) ReportingCurrency(ctx context.Context) (*ReportingCurrencyView, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *FinanceResolver) ReportingCurrency(ctx context.Context) (*ReportingCurrencyView, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	currencyCode, err := reportingCurrency(self.transaction(ctx), found, "")
+	currencyCode, err := reportingCurrency(api.ContextTransaction(ctx), found, "")
 	if err != nil {
 		return nil, err
 	}
 	return &ReportingCurrencyView{ReportingCurrencyCode: currencyCode, IsChosen: found.ReportingCurrencyCode != ""}, nil
 }
 
-func (self *graph) SetReportingCurrency(ctx context.Context, arguments SetReportingCurrencyArguments) (string, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *FinanceResolver) SetReportingCurrency(ctx context.Context, arguments SetReportingCurrencyArguments) (string, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return "", err
 	}
@@ -1398,12 +1399,12 @@ func (self *graph) SetReportingCurrency(ctx context.Context, arguments SetReport
 	if err != nil {
 		return "", err
 	}
-	updated, err := self.writing(ctx).UpdateAgent(found.ID, func(changed *models.Agent) error {
+	updated, err := self.Writing(ctx).UpdateAgent(found.ID, func(changed *models.Agent) error {
 		changed.ReportingCurrencyCode = currencyCode
 		return nil
 	})
 	if err != nil {
-		return "", financeError(err)
+		return "", FinanceError(err)
 	}
 	return updated.ReportingCurrencyCode, nil
 }
@@ -1475,12 +1476,12 @@ func financeSourcesOf(tx db.Transaction, agentId string) ([]*models.AgentKnowled
 	return financeSources, nil
 }
 
-func (self *graph) FinanceSources(ctx context.Context) ([]*FinanceSourceView, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *FinanceResolver) FinanceSources(ctx context.Context) ([]*FinanceSourceView, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	sources, err := financeSourcesOf(tx, found.ID)
 	if err != nil {
 		return nil, err
@@ -1503,12 +1504,12 @@ func (self *graph) FinanceSources(ctx context.Context) ([]*FinanceSourceView, er
 	return views, nil
 }
 
-func (self *graph) FinanceAccounts(ctx context.Context, arguments FinanceAccountsArguments) ([]*FinanceAccountView, error) {
-	principal, found, err := self.requireAgentPerson(ctx)
+func (self *FinanceResolver) FinanceAccounts(ctx context.Context, arguments FinanceAccountsArguments) ([]*FinanceAccountView, error) {
+	principal, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	currencyCode, err := reportingCurrency(tx, found, arguments.CurrencyCode)
 	if err != nil {
 		return nil, err
@@ -1551,8 +1552,8 @@ func (self *graph) FinanceAccounts(ctx context.Context, arguments FinanceAccount
 
 // --- transactions and the spending summary -------------------------------
 
-func (self *graph) FinanceTransactions(ctx context.Context, arguments FinanceTransactionsArguments) (*FinanceTransactionPageView, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *FinanceResolver) FinanceTransactions(ctx context.Context, arguments FinanceTransactionsArguments) (*FinanceTransactionPageView, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -1597,9 +1598,9 @@ func (self *graph) FinanceTransactions(ctx context.Context, arguments FinanceTra
 		return nil, err
 	}
 	filter.ShouldCountTotal, filter.ShouldReadIDsOnly = financeTransactionsSelection(ctx)
-	page, err := self.transaction(ctx).ListFinanceTransactions(found.ID, filter)
+	page, err := api.ContextTransaction(ctx).ListFinanceTransactions(found.ID, filter)
 	if err != nil {
-		return nil, financeError(err)
+		return nil, FinanceError(err)
 	}
 	transactions := page.FinanceTransactions
 	if transactions == nil {
@@ -1632,8 +1633,8 @@ func financeTransactionsSelection(ctx context.Context) (shouldCountTotal bool, s
 	return shouldCountTotal, shouldReadIdsOnly
 }
 
-func (self *graph) FinanceTrades(ctx context.Context, arguments FinanceTradesArguments) (*FinanceTradePageView, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *FinanceResolver) FinanceTrades(ctx context.Context, arguments FinanceTradesArguments) (*FinanceTradePageView, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -1657,9 +1658,9 @@ func (self *graph) FinanceTrades(ctx context.Context, arguments FinanceTradesArg
 		return nil, err
 	}
 	filter.ShouldCountTotal = true
-	page, err := self.transaction(ctx).ListFinanceTrades(found.ID, filter)
+	page, err := api.ContextTransaction(ctx).ListFinanceTrades(found.ID, filter)
 	if err != nil {
-		return nil, financeError(err)
+		return nil, FinanceError(err)
 	}
 	trades := page.FinanceTrades
 	if trades == nil {
@@ -1803,12 +1804,12 @@ func convertSpendingGroups(tx db.Transaction, converter *rates.Converter, agentI
 	return groups, nil
 }
 
-func (self *graph) FinanceSpendingSummary(ctx context.Context, arguments FinanceSpendingSummaryArguments) (*FinanceSpendingSummaryView, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *FinanceResolver) FinanceSpendingSummary(ctx context.Context, arguments FinanceSpendingSummaryArguments) (*FinanceSpendingSummaryView, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	groupBy := models.FinanceSpendingSummaryGroupBy(strings.TrimSpace(arguments.GroupBy))
 	if groupBy == "" {
 		groupBy = models.FinanceSpendingSummaryGroupBySpendingCategory
@@ -1829,7 +1830,7 @@ func (self *graph) FinanceSpendingSummary(ctx context.Context, arguments Finance
 	}
 	rows, err := tx.FinanceSpendingSummary(found.ID, filter)
 	if err != nil {
-		return nil, financeError(err)
+		return nil, FinanceError(err)
 	}
 	view := &FinanceSpendingSummaryView{
 		GroupBy: groupBy, SpendingSummaryRows: rows, CurrencyTotals: []*FinanceCurrencyTotal{},
@@ -1871,7 +1872,7 @@ func (self *graph) FinanceSpendingSummary(ctx context.Context, arguments Finance
 	}
 	groups, err := convertSpendingGroups(tx, rates.NewConverter(ctx, self.exchangeRateFetcher(), tx), found.ID, filter, groupBy, currencyCode, rows)
 	if err != nil {
-		return nil, financeError(err)
+		return nil, FinanceError(err)
 	}
 	totalOut, totalIn := new(big.Rat), new(big.Rat)
 	for _, groupKey := range groupOrder {
@@ -1903,8 +1904,8 @@ func (self *graph) FinanceSpendingSummary(ctx context.Context, arguments Finance
 
 // --- exchange rates -----------------------------------------------------
 
-func (self *graph) ExchangeRate(ctx context.Context, arguments ExchangeRateArguments) (*models.CurrencyPairRate, error) {
-	principal, _, err := self.requireAgentPerson(ctx)
+func (self *FinanceResolver) ExchangeRate(ctx context.Context, arguments ExchangeRateArguments) (*models.CurrencyPairRate, error) {
+	principal, _, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -1917,13 +1918,13 @@ func (self *graph) ExchangeRate(ctx context.Context, arguments ExchangeRateArgum
 	}
 	rate, err := self.lookUpExchangeRate(ctx, fromCurrencyCode, toCurrencyCode, rateOn)
 	if err != nil {
-		return nil, financeError(err)
+		return nil, FinanceError(err)
 	}
 	return rate, nil
 }
 
-func (self *graph) ConvertCurrency(ctx context.Context, arguments ConvertCurrencyArguments) (*CurrencyConversionView, error) {
-	principal, _, err := self.requireAgentPerson(ctx)
+func (self *FinanceResolver) ConvertCurrency(ctx context.Context, arguments ConvertCurrencyArguments) (*CurrencyConversionView, error) {
+	principal, _, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -1940,7 +1941,7 @@ func (self *graph) ConvertCurrency(ctx context.Context, arguments ConvertCurrenc
 	}
 	rate, err := self.lookUpExchangeRate(ctx, fromCurrencyCode, toCurrencyCode, rateOn)
 	if err != nil {
-		return nil, financeError(err)
+		return nil, FinanceError(err)
 	}
 	converted, err := finance.ConvertAmount(amount, rate.Rate)
 	if err != nil {
@@ -1972,12 +1973,20 @@ func currencyPairArguments(principal *api.Principal, fromCurrencyCode, toCurrenc
 
 // lookUpExchangeRate is one day's rate between two currencies, fetching
 // first when the stored rates are behind; the same currency twice is one.
-func (self *graph) lookUpExchangeRate(ctx context.Context, fromCurrencyCode, toCurrencyCode, rateOn string) (*models.CurrencyPairRate, error) {
+func (self *FinanceResolver) lookUpExchangeRate(ctx context.Context, fromCurrencyCode, toCurrencyCode, rateOn string) (*models.CurrencyPairRate, error) {
 	if fromCurrencyCode == toCurrencyCode {
 		return &models.CurrencyPairRate{
 			FromCurrencyCode: fromCurrencyCode, ToCurrencyCode: toCurrencyCode, Rate: "1", RateOn: rateOn, RateSource: models.RateSourceECB,
 		}, nil
 	}
-	_, rate, err := rates.NewConverter(ctx, self.exchangeRateFetcher(), self.transaction(ctx)).Convert("1", fromCurrencyCode, toCurrencyCode, rateOn)
+	_, rate, err := rates.NewConverter(ctx, self.exchangeRateFetcher(), api.ContextTransaction(ctx)).Convert("1", fromCurrencyCode, toCurrencyCode, rateOn)
 	return rate, err
+}
+
+func RequireFinanceOffered(resolver *FinanceResolver) error {
+	return resolver.requireFinanceOffered()
+}
+
+func RequireFinanceReader(ctx context.Context, resolver *FinanceResolver) (*api.Principal, error) {
+	return resolver.requireFinanceReader(ctx)
 }

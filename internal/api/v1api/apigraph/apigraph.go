@@ -24,6 +24,7 @@ import (
 	"github.com/ziyan/teanode/internal/api/v1api/apigraph/computers"
 	connectionsapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/connections"
 	feedapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/feed"
+	financeapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/finance"
 	healthapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/health"
 	journalapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/journal"
 	locationapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/location"
@@ -54,6 +55,7 @@ type graph struct {
 	*computers.ComputersResolver
 	*connectionsapi.ConnectionsResolver
 	*feedapi.FeedResolver
+	*financeapi.FinanceResolver
 	*healthapi.HealthResolver
 	*journalapi.JournalResolver
 	*calendarapi.CalendarResolver
@@ -122,6 +124,7 @@ func New(database db.Database, configuration config.Store, messages storage.Stor
 
 	self.initializeTurns()
 	self.initializeAssistant()
+	self.initializeFinance()
 	self.initializeConnections()
 	self.initializeFeed()
 	self.initializeComputers()

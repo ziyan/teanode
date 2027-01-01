@@ -1,4 +1,4 @@
-package apigraph
+package finance
 
 import (
 	"context"
@@ -141,8 +141,8 @@ type ValuationArguments struct {
 // years of days.
 const netWorthDaysMost = 3660
 
-func (self *graph) NetWorth(ctx context.Context, arguments NetWorthArguments) (*NetWorthView, error) {
-	principal, found, err := self.requireAgentPerson(ctx)
+func (self *FinanceResolver) NetWorth(ctx context.Context, arguments NetWorthArguments) (*NetWorthView, error) {
+	principal, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -162,14 +162,14 @@ func (self *graph) NetWorth(ctx context.Context, arguments NetWorthArguments) (*
 	if toDay.Sub(fromDay) > netWorthDaysMost*24*time.Hour {
 		return nil, fmt.Errorf("%w: a net worth series covers at most %d days", api.ErrInvalidArguments, netWorthDaysMost)
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	currencyCode, err := reportingCurrency(tx, found, arguments.CurrencyCode)
 	if err != nil {
 		return nil, err
 	}
 	points, err := tx.NetWorthSeries(found.ID, from, to)
 	if err != nil {
-		return nil, financeError(err)
+		return nil, FinanceError(err)
 	}
 	view := &NetWorthView{
 		From: from, To: to, NetWorthPoints: points, ReportingCurrencyCode: currencyCode,
@@ -194,7 +194,7 @@ func (self *graph) NetWorth(ctx context.Context, arguments NetWorthArguments) (*
 		}
 		converted, isConverted, err := convertOrSkip(converter, point.NetWorthAmount, point.CurrencyCode, currencyCode, point.NetWorthOn)
 		if err != nil {
-			return nil, financeError(err)
+			return nil, FinanceError(err)
 		}
 		if !isConverted {
 			unconverted[point.CurrencyCode] = true
@@ -242,8 +242,8 @@ type AssetsArguments struct {
 	IsHolding *bool `json:"isHolding" graphapi:"nullable"`
 }
 
-func (self *graph) Assets(ctx context.Context, arguments AssetsArguments) ([]*models.Asset, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *FinanceResolver) Assets(ctx context.Context, arguments AssetsArguments) ([]*models.Asset, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -253,7 +253,7 @@ func (self *graph) Assets(ctx context.Context, arguments AssetsArguments) ([]*mo
 	}
 	text := strings.ToLower(strings.TrimSpace(arguments.Text))
 	financeAccountId := strings.TrimSpace(arguments.FinanceAccountID)
-	assets, err := self.transaction(ctx).ListAssets(found.ID)
+	assets, err := api.ContextTransaction(ctx).ListAssets(found.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -277,11 +277,11 @@ func (self *graph) Assets(ctx context.Context, arguments AssetsArguments) ([]*mo
 }
 
 // ownAsset is one of the caller's assets, or not found.
-func ownAsset(ctx context.Context, self *graph, agentId, assetId string) (*models.Asset, error) {
+func ownAsset(ctx context.Context, self *FinanceResolver, agentId, assetId string) (*models.Asset, error) {
 	if strings.TrimSpace(assetId) == "" {
 		return nil, fmt.Errorf("%w: which asset", api.ErrInvalidArguments)
 	}
-	asset, err := self.transaction(ctx).GetAsset(agentId, strings.TrimSpace(assetId))
+	asset, err := api.ContextTransaction(ctx).GetAsset(agentId, strings.TrimSpace(assetId))
 	if err != nil {
 		return nil, err
 	}
@@ -291,8 +291,8 @@ func ownAsset(ctx context.Context, self *graph, agentId, assetId string) (*model
 	return asset, nil
 }
 
-func (self *graph) AssetHistory(ctx context.Context, arguments AssetArguments) (*AssetHistoryView, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *FinanceResolver) AssetHistory(ctx context.Context, arguments AssetArguments) (*AssetHistoryView, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -300,7 +300,7 @@ func (self *graph) AssetHistory(ctx context.Context, arguments AssetArguments) (
 	if err != nil {
 		return nil, err
 	}
-	valuations, err := self.transaction(ctx).ListAssetValuations(found.ID, asset.ID)
+	valuations, err := api.ContextTransaction(ctx).ListAssetValuations(found.ID, asset.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -327,8 +327,8 @@ func assetValuationSourceArgument(value string) (models.ValuationSource, error) 
 	return valuationSource, nil
 }
 
-func (self *graph) CreateAsset(ctx context.Context, arguments CreateAssetArguments) (*models.Asset, error) {
-	principal, found, err := self.requireAgentPerson(ctx)
+func (self *FinanceResolver) CreateAsset(ctx context.Context, arguments CreateAssetArguments) (*models.Asset, error) {
+	principal, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -373,7 +373,7 @@ func (self *graph) CreateAsset(ctx context.Context, arguments CreateAssetArgumen
 		return nil, fmt.Errorf("%w: valuedOn is the day of the first value, which was not given", api.ErrInvalidArguments)
 	}
 	var created *models.Asset
-	err = self.writing(ctx).TransactionContext(ctx, func(tx db.Transaction) error {
+	err = self.Writing(ctx).TransactionContext(ctx, func(tx db.Transaction) error {
 		var err error
 		if created, err = tx.CreateAsset(asset); err != nil {
 			return err
@@ -387,16 +387,16 @@ func (self *graph) CreateAsset(ctx context.Context, arguments CreateAssetArgumen
 		return err
 	})
 	if err != nil {
-		return nil, financeError(err)
+		return nil, FinanceError(err)
 	}
 	if isEstimatedByAgent(created) {
-		self.startAssetEstimates(ctx, self.writing(ctx), principal, found)
+		self.startAssetEstimates(ctx, self.Writing(ctx), principal, found)
 	}
 	return created, nil
 }
 
-func (self *graph) UpdateAsset(ctx context.Context, arguments UpdateAssetArguments) (*models.Asset, error) {
-	principal, found, err := self.requireAgentPerson(ctx)
+func (self *FinanceResolver) UpdateAsset(ctx context.Context, arguments UpdateAssetArguments) (*models.Asset, error) {
+	principal, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -418,7 +418,7 @@ func (self *graph) UpdateAsset(ctx context.Context, arguments UpdateAssetArgumen
 	// Whether the agent estimated it before this change, so allowing it
 	// starts the estimates once and a rename does not.
 	wasEstimatedByAgent := false
-	updated, err := self.writing(ctx).UpdateAsset(found.ID, strings.TrimSpace(arguments.AssetID), func(asset *models.Asset) error {
+	updated, err := self.Writing(ctx).UpdateAsset(found.ID, strings.TrimSpace(arguments.AssetID), func(asset *models.Asset) error {
 		wasEstimatedByAgent = isEstimatedByAgent(asset)
 		// A finance account's asset is valued by its syncs, in the
 		// account's currency.
@@ -453,13 +453,13 @@ func (self *graph) UpdateAsset(ctx context.Context, arguments UpdateAssetArgumen
 		return nil
 	})
 	if err == nil && !wasEstimatedByAgent && isEstimatedByAgent(updated) {
-		self.startAssetEstimates(ctx, self.writing(ctx), principal, found)
+		self.startAssetEstimates(ctx, self.Writing(ctx), principal, found)
 	}
-	return updated, financeError(err)
+	return updated, FinanceError(err)
 }
 
-func (self *graph) CloseAsset(ctx context.Context, arguments CloseAssetArguments) (*models.Asset, error) {
-	principal, found, err := self.requireAgentPerson(ctx)
+func (self *FinanceResolver) CloseAsset(ctx context.Context, arguments CloseAssetArguments) (*models.Asset, error) {
+	principal, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -473,25 +473,25 @@ func (self *graph) CloseAsset(ctx context.Context, arguments CloseAssetArguments
 	if arguments.ShouldReopen != nil && *arguments.ShouldReopen {
 		closedOn = ""
 	}
-	closed, err := self.writing(ctx).CloseAsset(found.ID, strings.TrimSpace(arguments.AssetID), closedOn)
-	return closed, financeError(err)
+	closed, err := self.Writing(ctx).CloseAsset(found.ID, strings.TrimSpace(arguments.AssetID), closedOn)
+	return closed, FinanceError(err)
 }
 
 // DeleteAsset is allowed on a server that no longer offers finance: what
 // is the person's to remove stays theirs to remove.
-func (self *graph) DeleteAsset(ctx context.Context, arguments AssetArguments) (bool, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *FinanceResolver) DeleteAsset(ctx context.Context, arguments AssetArguments) (bool, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return false, err
 	}
-	if err := self.writing(ctx).DeleteAsset(found.ID, strings.TrimSpace(arguments.AssetID)); err != nil {
-		return false, financeError(err)
+	if err := self.Writing(ctx).DeleteAsset(found.ID, strings.TrimSpace(arguments.AssetID)); err != nil {
+		return false, FinanceError(err)
 	}
 	return true, nil
 }
 
-func (self *graph) RecordValuation(ctx context.Context, arguments RecordValuationArguments) (*models.AssetValuation, error) {
-	principal, found, err := self.requireAgentPerson(ctx)
+func (self *FinanceResolver) RecordValuation(ctx context.Context, arguments RecordValuationArguments) (*models.AssetValuation, error) {
+	principal, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -549,23 +549,23 @@ func (self *graph) RecordValuation(ctx context.Context, arguments RecordValuatio
 		}
 		evidenceUrls = append(evidenceUrls, evidenceUrl)
 	}
-	recorded, err := self.writing(ctx).RecordValuation(&models.AssetValuation{
+	recorded, err := self.Writing(ctx).RecordValuation(&models.AssetValuation{
 		AgentID: found.ID, AssetID: asset.ID, ValuedOn: valuedOn, Value: value, CurrencyCode: asset.CurrencyCode,
 		ValuationSource: valuationSource, EstimateLow: estimateLow, EstimateHigh: estimateHigh,
 		ValuationNote: strings.TrimSpace(arguments.ValuationNote), EvidenceURLs: evidenceUrls,
 	})
-	return recorded, financeError(err)
+	return recorded, FinanceError(err)
 }
 
 // DeleteValuation is allowed on a server that no longer offers finance,
 // as DeleteAsset is.
-func (self *graph) DeleteValuation(ctx context.Context, arguments ValuationArguments) (bool, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *FinanceResolver) DeleteValuation(ctx context.Context, arguments ValuationArguments) (bool, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return false, err
 	}
-	if err := self.writing(ctx).DeleteValuation(found.ID, strings.TrimSpace(arguments.ValuationID)); err != nil {
-		return false, financeError(err)
+	if err := self.Writing(ctx).DeleteValuation(found.ID, strings.TrimSpace(arguments.ValuationID)); err != nil {
+		return false, FinanceError(err)
 	}
 	return true, nil
 }

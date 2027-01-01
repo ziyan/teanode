@@ -1,4 +1,4 @@
-package apigraph
+package finance_test
 
 import (
 	"context"
@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/ziyan/teanode/internal/api"
+	financeapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/finance"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
 	"github.com/ziyan/teanode/internal/finance"
@@ -16,7 +17,7 @@ import (
 
 // twoSpendingCategories is two of the owner's spending categories that are
 // neither income nor the transfer category.
-func twoSpendingCategories(test *testing.T, ctx context.Context, resolver *graph) (*models.SpendingCategory, *models.SpendingCategory) {
+func twoSpendingCategories(test *testing.T, ctx context.Context, resolver financeGraph) (*models.SpendingCategory, *models.SpendingCategory) {
 	test.Helper()
 	categories, err := resolver.SpendingCategories(ctx)
 	if err != nil {
@@ -45,7 +46,7 @@ func TestCategorizeTransactionsAllOrNone(test *testing.T) {
 	var first, second *models.SpendingCategory
 	fixture.as(test, fixture.owner, func(ctx context.Context, tx db.Transaction) {
 		first, second = twoSpendingCategories(test, ctx, resolver)
-		categorized, err := resolver.CategorizeTransactions(ctx, CategorizeTransactionsArguments{
+		categorized, err := resolver.CategorizeTransactions(ctx, financeapi.CategorizeTransactionsArguments{
 			FinanceTransactionIDs: []string{transactions[1].ID, transactions[0].ID, transactions[1].ID},
 			SpendingCategoryID:    first.ID,
 		})
@@ -62,18 +63,18 @@ func TestCategorizeTransactionsAllOrNone(test *testing.T) {
 			}
 		}
 
-		tooMany := make([]string, maximumCategorizedTransactionCount+1)
+		tooMany := make([]string, financeapi.MaximumCategorizedTransactionCount+1)
 		for index := range tooMany {
 			tooMany[index] = fmt.Sprintf("transaction-invented-%d", index)
 		}
 		for _, refused := range []struct {
-			arguments CategorizeTransactionsArguments
+			arguments financeapi.CategorizeTransactionsArguments
 			wanted    error
 		}{
-			{CategorizeTransactionsArguments{FinanceTransactionIDs: []string{transactions[0].ID, "transaction-invented-elsewhere"}, SpendingCategoryID: second.ID}, api.ErrNotFound},
-			{CategorizeTransactionsArguments{FinanceTransactionIDs: tooMany, SpendingCategoryID: second.ID}, api.ErrInvalidArguments},
-			{CategorizeTransactionsArguments{FinanceTransactionIDs: []string{" "}, SpendingCategoryID: second.ID}, api.ErrInvalidArguments},
-			{CategorizeTransactionsArguments{FinanceTransactionIDs: []string{transactions[0].ID}, SpendingCategoryID: "spending-category-invented"}, api.ErrInvalidArguments},
+			{financeapi.CategorizeTransactionsArguments{FinanceTransactionIDs: []string{transactions[0].ID, "transaction-invented-elsewhere"}, SpendingCategoryID: second.ID}, api.ErrNotFound},
+			{financeapi.CategorizeTransactionsArguments{FinanceTransactionIDs: tooMany, SpendingCategoryID: second.ID}, api.ErrInvalidArguments},
+			{financeapi.CategorizeTransactionsArguments{FinanceTransactionIDs: []string{" "}, SpendingCategoryID: second.ID}, api.ErrInvalidArguments},
+			{financeapi.CategorizeTransactionsArguments{FinanceTransactionIDs: []string{transactions[0].ID}, SpendingCategoryID: "spending-category-invented"}, api.ErrInvalidArguments},
 		} {
 			if _, err := resolver.CategorizeTransactions(ctx, refused.arguments); !errors.Is(err, refused.wanted) {
 				test.Errorf("%d ids answered %v, not %v", len(refused.arguments.FinanceTransactionIDs), err, refused.wanted)
@@ -81,12 +82,12 @@ func TestCategorizeTransactionsAllOrNone(test *testing.T) {
 		}
 	})
 	fixture.as(test, fixture.stranger, func(ctx context.Context, tx db.Transaction) {
-		if _, err := resolver.CategorizeTransactions(ctx, CategorizeTransactionsArguments{
+		if _, err := resolver.CategorizeTransactions(ctx, financeapi.CategorizeTransactionsArguments{
 			FinanceTransactionIDs: []string{transactions[0].ID, transactions[1].ID},
 		}); err == nil {
 			test.Error("the stranger categorized the owner's transactions")
 		}
-		if _, err := resolver.ProposeSpendingRules(ctx, ProposeSpendingRulesArguments{
+		if _, err := resolver.ProposeSpendingRules(ctx, financeapi.ProposeSpendingRulesArguments{
 			FinanceTransactionIDs: []string{transactions[0].ID}, SpendingCategoryID: second.ID,
 		}); err == nil {
 			test.Error("the stranger was proposed rules for the owner's transactions")
@@ -113,12 +114,12 @@ func TestCategorizeTransactionsBeatsLaterRules(test *testing.T) {
 	resolver := fixture.resolver
 	fixture.as(test, fixture.owner, func(ctx context.Context, tx db.Transaction) {
 		first, second := twoSpendingCategories(test, ctx, resolver)
-		if _, err := resolver.CategorizeTransactions(ctx, CategorizeTransactionsArguments{
+		if _, err := resolver.CategorizeTransactions(ctx, financeapi.CategorizeTransactionsArguments{
 			FinanceTransactionIDs: []string{transactions[0].ID, transactions[1].ID}, SpendingCategoryID: first.ID,
 		}); err != nil {
 			test.Fatal(err)
 		}
-		if _, err := resolver.CreateSpendingRule(ctx, CreateSpendingRuleArguments{MatchText: "grocer", SpendingCategoryID: second.ID}); err != nil {
+		if _, err := resolver.CreateSpendingRule(ctx, financeapi.CreateSpendingRuleArguments{MatchText: "grocer", SpendingCategoryID: second.ID}); err != nil {
 			test.Fatal(err)
 		}
 		for _, financeTransaction := range transactions {
@@ -134,7 +135,7 @@ func TestCategorizeTransactionsBeatsLaterRules(test *testing.T) {
 }
 
 // spendingCategoryNamed is one of the owner's spending categories by name.
-func spendingCategoryNamed(test *testing.T, ctx context.Context, resolver *graph, spendingCategoryName string) *models.SpendingCategory {
+func spendingCategoryNamed(test *testing.T, ctx context.Context, resolver financeGraph, spendingCategoryName string) *models.SpendingCategory {
 	test.Helper()
 	categories, err := resolver.SpendingCategories(ctx)
 	if err != nil {
@@ -185,10 +186,10 @@ func (self *financeFixture) addFinanceTransactions(test *testing.T, sourceId str
 }
 
 // confirmAll is every spending rule proposed, as the person confirms them.
-func confirmAll(proposals *SpendingRuleProposalsView) []ConfirmedSpendingRule {
-	confirmed := make([]ConfirmedSpendingRule, 0, len(proposals.SpendingRuleProposals))
+func confirmAll(proposals *financeapi.SpendingRuleProposalsView) []financeapi.ConfirmedSpendingRule {
+	confirmed := make([]financeapi.ConfirmedSpendingRule, 0, len(proposals.SpendingRuleProposals))
 	for _, proposal := range proposals.SpendingRuleProposals {
-		spendingRule := ConfirmedSpendingRule{MatchText: proposal.MatchText, SpendingCategoryID: proposal.SpendingCategoryID}
+		spendingRule := financeapi.ConfirmedSpendingRule{MatchText: proposal.MatchText, SpendingCategoryID: proposal.SpendingCategoryID}
 		if proposal.AheadOfSpendingRule != nil {
 			spendingRule.AheadOfSpendingRuleID = proposal.AheadOfSpendingRule.ID
 		}
@@ -208,12 +209,12 @@ func TestCategorizeTransactionsSavesTheConfirmedRules(test *testing.T) {
 	fixture.as(test, fixture.owner, func(ctx context.Context, tx db.Transaction) {
 		first, second := twoSpendingCategories(test, ctx, resolver)
 		// CAFE ABROAD is filed under first already; Corner Grocer is not.
-		cafeRule, err := resolver.CreateSpendingRule(ctx, CreateSpendingRuleArguments{MatchText: "cafe", SpendingCategoryID: first.ID})
+		cafeRule, err := resolver.CreateSpendingRule(ctx, financeapi.CreateSpendingRuleArguments{MatchText: "cafe", SpendingCategoryID: first.ID})
 		if err != nil {
 			test.Fatal(err)
 		}
 		ids := []string{transactions[0].ID, transactions[1].ID}
-		proposals, err := resolver.ProposeSpendingRules(ctx, ProposeSpendingRulesArguments{FinanceTransactionIDs: ids, SpendingCategoryID: first.ID})
+		proposals, err := resolver.ProposeSpendingRules(ctx, financeapi.ProposeSpendingRulesArguments{FinanceTransactionIDs: ids, SpendingCategoryID: first.ID})
 		if err != nil || len(proposals.SpendingRuleProposals) != 1 {
 			test.Fatalf("proposed %+v %v", proposals, err)
 		}
@@ -221,10 +222,10 @@ func TestCategorizeTransactionsSavesTheConfirmedRules(test *testing.T) {
 			proposal.SpendingCategoryID != first.ID || proposal.AheadOfSpendingRule != nil {
 			test.Fatalf("proposed %+v", proposal)
 		}
-		if _, err := resolver.ProposeSpendingRules(ctx, ProposeSpendingRulesArguments{FinanceTransactionIDs: ids}); !errors.Is(err, api.ErrInvalidArguments) {
+		if _, err := resolver.ProposeSpendingRules(ctx, financeapi.ProposeSpendingRulesArguments{FinanceTransactionIDs: ids}); !errors.Is(err, api.ErrInvalidArguments) {
 			test.Errorf("a proposal with no spending category answered %v", err)
 		}
-		categorized, err := resolver.CategorizeTransactions(ctx, CategorizeTransactionsArguments{
+		categorized, err := resolver.CategorizeTransactions(ctx, financeapi.CategorizeTransactionsArguments{
 			FinanceTransactionIDs: ids, SpendingCategoryID: first.ID, SpendingRules: confirmAll(proposals),
 		})
 		if err != nil {
@@ -238,13 +239,13 @@ func TestCategorizeTransactionsSavesTheConfirmedRules(test *testing.T) {
 			test.Errorf("a rule nothing matched before goes after every rule: %+v %v", rules, err)
 		}
 		// Asked again, every match text is covered now.
-		proposals, err = resolver.ProposeSpendingRules(ctx, ProposeSpendingRulesArguments{FinanceTransactionIDs: ids, SpendingCategoryID: first.ID})
+		proposals, err = resolver.ProposeSpendingRules(ctx, financeapi.ProposeSpendingRulesArguments{FinanceTransactionIDs: ids, SpendingCategoryID: first.ID})
 		if err != nil || len(proposals.SpendingRuleProposals) != 0 {
 			test.Errorf("proposed again %+v %v", proposals, err)
 		}
 		// A rule to another spending category does not cover them, and the
 		// rule proposed goes ahead of the one that wins now.
-		proposals, err = resolver.ProposeSpendingRules(ctx, ProposeSpendingRulesArguments{FinanceTransactionIDs: ids, SpendingCategoryID: second.ID})
+		proposals, err = resolver.ProposeSpendingRules(ctx, financeapi.ProposeSpendingRulesArguments{FinanceTransactionIDs: ids, SpendingCategoryID: second.ID})
 		if err != nil || len(proposals.SpendingRuleProposals) != 2 {
 			test.Fatalf("proposed for another spending category %+v %v", proposals, err)
 		}
@@ -267,27 +268,27 @@ func TestCategorizeTransactionsRefusesRulesNotAsProposed(test *testing.T) {
 	fixture.as(test, fixture.owner, func(ctx context.Context, tx db.Transaction) {
 		first, second := twoSpendingCategories(test, ctx, resolver)
 		ids := []string{transactions[0].ID, transactions[1].ID}
-		tooMany := make([]ConfirmedSpendingRule, maximumSpendingRuleProposalCount+1)
+		tooMany := make([]financeapi.ConfirmedSpendingRule, financeapi.MaximumSpendingRuleProposalCount+1)
 		for index := range tooMany {
-			tooMany[index] = ConfirmedSpendingRule{MatchText: fmt.Sprintf("Invented Shop %c%c", 'a'+index/26, 'a'+index%26), SpendingCategoryID: first.ID}
+			tooMany[index] = financeapi.ConfirmedSpendingRule{MatchText: fmt.Sprintf("Invented Shop %c%c", 'a'+index/26, 'a'+index%26), SpendingCategoryID: first.ID}
 		}
 		for _, refused := range []struct {
 			name               string
 			spendingCategoryId string
-			spendingRules      []ConfirmedSpendingRule
+			spendingRules      []financeapi.ConfirmedSpendingRule
 			wanted             error
 		}{
-			{"no spending category", "", []ConfirmedSpendingRule{{MatchText: "Corner Grocer", SpendingCategoryID: first.ID}}, api.ErrInvalidArguments},
-			{"another spending category", first.ID, []ConfirmedSpendingRule{{MatchText: "Corner Grocer", SpendingCategoryID: second.ID}}, api.ErrInvalidArguments},
-			{"too short", first.ID, []ConfirmedSpendingRule{{MatchText: "XQ", SpendingCategoryID: first.ID}}, api.ErrInvalidArguments},
-			{"mostly digits", first.ID, []ConfirmedSpendingRule{{MatchText: "AB 12345", SpendingCategoryID: first.ID}}, api.ErrInvalidArguments},
-			{"a changing number", first.ID, []ConfirmedSpendingRule{{MatchText: "INVENTED SHOP REF 1234567", SpendingCategoryID: first.ID}}, api.ErrInvalidArguments},
-			{"a date", first.ID, []ConfirmedSpendingRule{{MatchText: "INVENTED SHOP 2026-09-01", SpendingCategoryID: first.ID}}, api.ErrInvalidArguments},
-			{"twice", first.ID, []ConfirmedSpendingRule{{MatchText: "Corner Grocer", SpendingCategoryID: first.ID}, {MatchText: "corner grocer", SpendingCategoryID: first.ID}}, api.ErrInvalidArguments},
+			{"no spending category", "", []financeapi.ConfirmedSpendingRule{{MatchText: "Corner Grocer", SpendingCategoryID: first.ID}}, api.ErrInvalidArguments},
+			{"another spending category", first.ID, []financeapi.ConfirmedSpendingRule{{MatchText: "Corner Grocer", SpendingCategoryID: second.ID}}, api.ErrInvalidArguments},
+			{"too short", first.ID, []financeapi.ConfirmedSpendingRule{{MatchText: "XQ", SpendingCategoryID: first.ID}}, api.ErrInvalidArguments},
+			{"mostly digits", first.ID, []financeapi.ConfirmedSpendingRule{{MatchText: "AB 12345", SpendingCategoryID: first.ID}}, api.ErrInvalidArguments},
+			{"a changing number", first.ID, []financeapi.ConfirmedSpendingRule{{MatchText: "INVENTED SHOP REF 1234567", SpendingCategoryID: first.ID}}, api.ErrInvalidArguments},
+			{"a date", first.ID, []financeapi.ConfirmedSpendingRule{{MatchText: "INVENTED SHOP 2026-09-01", SpendingCategoryID: first.ID}}, api.ErrInvalidArguments},
+			{"twice", first.ID, []financeapi.ConfirmedSpendingRule{{MatchText: "Corner Grocer", SpendingCategoryID: first.ID}, {MatchText: "corner grocer", SpendingCategoryID: first.ID}}, api.ErrInvalidArguments},
 			{"too many", first.ID, tooMany, api.ErrInvalidArguments},
-			{"ahead of a rule that is gone", first.ID, []ConfirmedSpendingRule{{MatchText: "Corner Grocer", SpendingCategoryID: first.ID, AheadOfSpendingRuleID: "rule-invented-gone"}}, api.ErrConflict},
+			{"ahead of a rule that is gone", first.ID, []financeapi.ConfirmedSpendingRule{{MatchText: "Corner Grocer", SpendingCategoryID: first.ID, AheadOfSpendingRuleID: "rule-invented-gone"}}, api.ErrConflict},
 		} {
-			if _, err := resolver.CategorizeTransactions(ctx, CategorizeTransactionsArguments{
+			if _, err := resolver.CategorizeTransactions(ctx, financeapi.CategorizeTransactionsArguments{
 				FinanceTransactionIDs: ids, SpendingCategoryID: refused.spendingCategoryId, SpendingRules: refused.spendingRules,
 			}); !errors.Is(err, refused.wanted) {
 				test.Errorf("%s answered %v, not %v", refused.name, err, refused.wanted)
@@ -328,17 +329,17 @@ func TestBulkRuleGoesAheadOfTheRuleThatWins(test *testing.T) {
 		dining := spendingCategoryNamed(test, ctx, resolver, finance.SpendingCategoryDining)
 		transport := spendingCategoryNamed(test, ctx, resolver, finance.SpendingCategoryTransport)
 		groceries := spendingCategoryNamed(test, ctx, resolver, finance.SpendingCategoryGroceries)
-		if _, err := resolver.CategorizeTransaction(ctx, CategorizeTransactionArguments{
+		if _, err := resolver.CategorizeTransaction(ctx, financeapi.CategorizeTransactionArguments{
 			FinanceTransactionID: byProviderId["eats-filed"].ID, SpendingCategoryID: groceries.ID,
 		}); err != nil {
 			test.Fatal(err)
 		}
-		diningRule, err := resolver.CreateSpendingRule(ctx, CreateSpendingRuleArguments{MatchText: "eats", SpendingCategoryID: dining.ID})
+		diningRule, err := resolver.CreateSpendingRule(ctx, financeapi.CreateSpendingRuleArguments{MatchText: "eats", SpendingCategoryID: dining.ID})
 		if err != nil {
 			test.Fatal(err)
 		}
 		picked := []string{byProviderId["eats-picked-1"].ID, byProviderId["eats-picked-2"].ID}
-		proposals, err := resolver.ProposeSpendingRules(ctx, ProposeSpendingRulesArguments{FinanceTransactionIDs: picked, SpendingCategoryID: transport.ID})
+		proposals, err := resolver.ProposeSpendingRules(ctx, financeapi.ProposeSpendingRulesArguments{FinanceTransactionIDs: picked, SpendingCategoryID: transport.ID})
 		if err != nil || len(proposals.SpendingRuleProposals) != 1 {
 			test.Fatalf("proposed %+v %v", proposals, err)
 		}
@@ -347,7 +348,7 @@ func TestBulkRuleGoesAheadOfTheRuleThatWins(test *testing.T) {
 			proposal.FinanceTransactionCount != 2 || proposal.ChangedTransactionCount != 1 {
 			test.Fatalf("proposed %+v ahead of %+v", proposal, proposal.AheadOfSpendingRule)
 		}
-		if _, err := resolver.CategorizeTransactions(ctx, CategorizeTransactionsArguments{
+		if _, err := resolver.CategorizeTransactions(ctx, financeapi.CategorizeTransactionsArguments{
 			FinanceTransactionIDs: picked, SpendingCategoryID: transport.ID, SpendingRules: confirmAll(proposals),
 		}); err != nil {
 			test.Fatal(err)
@@ -383,20 +384,20 @@ func TestBulkRuleReusingTheSameRuleMovesItAhead(test *testing.T) {
 		shopping := spendingCategoryNamed(test, ctx, resolver, finance.SpendingCategoryShopping)
 		groceries := spendingCategoryNamed(test, ctx, resolver, finance.SpendingCategoryGroceries)
 		zero, five := 0, 5
-		diningRule, err := resolver.CreateSpendingRule(ctx, CreateSpendingRuleArguments{MatchText: "eats", SpendingCategoryID: dining.ID, RulePriority: &zero})
+		diningRule, err := resolver.CreateSpendingRule(ctx, financeapi.CreateSpendingRuleArguments{MatchText: "eats", SpendingCategoryID: dining.ID, RulePriority: &zero})
 		if err != nil {
 			test.Fatal(err)
 		}
-		staleRule, err := resolver.CreateSpendingRule(ctx, CreateSpendingRuleArguments{MatchText: "Zoomly Eats", SpendingCategoryID: shopping.ID, RulePriority: &five})
+		staleRule, err := resolver.CreateSpendingRule(ctx, financeapi.CreateSpendingRuleArguments{MatchText: "Zoomly Eats", SpendingCategoryID: shopping.ID, RulePriority: &five})
 		if err != nil {
 			test.Fatal(err)
 		}
 		picked := []string{byProviderId["eats-picked"].ID}
-		proposals, err := resolver.ProposeSpendingRules(ctx, ProposeSpendingRulesArguments{FinanceTransactionIDs: picked, SpendingCategoryID: groceries.ID})
+		proposals, err := resolver.ProposeSpendingRules(ctx, financeapi.ProposeSpendingRulesArguments{FinanceTransactionIDs: picked, SpendingCategoryID: groceries.ID})
 		if err != nil || len(proposals.SpendingRuleProposals) != 1 {
 			test.Fatalf("proposed %+v %v", proposals, err)
 		}
-		if _, err := resolver.CategorizeTransactions(ctx, CategorizeTransactionsArguments{
+		if _, err := resolver.CategorizeTransactions(ctx, financeapi.CategorizeTransactionsArguments{
 			FinanceTransactionIDs: picked, SpendingCategoryID: groceries.ID, SpendingRules: confirmAll(proposals),
 		}); err != nil {
 			test.Fatal(err)
@@ -431,16 +432,16 @@ func TestBulkRuleCoverageFollowsRuleOrder(test *testing.T) {
 		dining := spendingCategoryNamed(test, ctx, resolver, finance.SpendingCategoryDining)
 		transport := spendingCategoryNamed(test, ctx, resolver, finance.SpendingCategoryTransport)
 		zero, one := 0, 1
-		diningRule, err := resolver.CreateSpendingRule(ctx, CreateSpendingRuleArguments{MatchText: "eats", SpendingCategoryID: dining.ID, RulePriority: &zero})
+		diningRule, err := resolver.CreateSpendingRule(ctx, financeapi.CreateSpendingRuleArguments{MatchText: "eats", SpendingCategoryID: dining.ID, RulePriority: &zero})
 		if err != nil {
 			test.Fatal(err)
 		}
-		transportRule, err := resolver.CreateSpendingRule(ctx, CreateSpendingRuleArguments{MatchText: "zoomly", SpendingCategoryID: transport.ID, RulePriority: &one})
+		transportRule, err := resolver.CreateSpendingRule(ctx, financeapi.CreateSpendingRuleArguments{MatchText: "zoomly", SpendingCategoryID: transport.ID, RulePriority: &one})
 		if err != nil {
 			test.Fatal(err)
 		}
 		picked := []string{byProviderId["eats-picked"].ID, byProviderId["trip-picked"].ID}
-		proposals, err := resolver.ProposeSpendingRules(ctx, ProposeSpendingRulesArguments{FinanceTransactionIDs: picked, SpendingCategoryID: transport.ID})
+		proposals, err := resolver.ProposeSpendingRules(ctx, financeapi.ProposeSpendingRulesArguments{FinanceTransactionIDs: picked, SpendingCategoryID: transport.ID})
 		if err != nil || len(proposals.SpendingRuleProposals) != 1 {
 			test.Fatalf("proposed %+v %v", proposals, err)
 		}
@@ -448,7 +449,7 @@ func TestBulkRuleCoverageFollowsRuleOrder(test *testing.T) {
 		if proposal.MatchText != "Zoomly Eats" || proposal.AheadOfSpendingRule == nil || proposal.AheadOfSpendingRule.ID != diningRule.ID || proposal.ChangedTransactionCount != 1 {
 			test.Fatalf("proposed %+v", proposal)
 		}
-		if _, err := resolver.CategorizeTransactions(ctx, CategorizeTransactionsArguments{
+		if _, err := resolver.CategorizeTransactions(ctx, financeapi.CategorizeTransactionsArguments{
 			FinanceTransactionIDs: picked, SpendingCategoryID: transport.ID, SpendingRules: confirmAll(proposals),
 		}); err != nil {
 			test.Fatal(err)
@@ -492,11 +493,11 @@ func TestBulkRuleToTheTransferCategory(test *testing.T) {
 			test.Fatalf("no transfer category in %+v", categories)
 		}
 		picked := []string{byProviderId["payment-picked"].ID}
-		proposals, err := resolver.ProposeSpendingRules(ctx, ProposeSpendingRulesArguments{FinanceTransactionIDs: picked, SpendingCategoryID: transfer.ID})
+		proposals, err := resolver.ProposeSpendingRules(ctx, financeapi.ProposeSpendingRulesArguments{FinanceTransactionIDs: picked, SpendingCategoryID: transfer.ID})
 		if err != nil || len(proposals.SpendingRuleProposals) != 1 || proposals.SpendingRuleProposals[0].ChangedTransactionCount != 1 {
 			test.Fatalf("proposed %+v %v", proposals, err)
 		}
-		categorized, err := resolver.CategorizeTransactions(ctx, CategorizeTransactionsArguments{
+		categorized, err := resolver.CategorizeTransactions(ctx, financeapi.CategorizeTransactionsArguments{
 			FinanceTransactionIDs: picked, SpendingCategoryID: transfer.ID, SpendingRules: confirmAll(proposals),
 		})
 		if err != nil || len(categorized.SpendingRules) != 1 || categorized.SpendingRules[0].SpendingCategoryID != transfer.ID {
@@ -546,7 +547,7 @@ func TestProposeSpendingRules(test *testing.T) {
 		"transaction-eats": "rule-eats", "transaction-trip": "rule-zoomly",
 		"transaction-bistro-1": "rule-bistro", "transaction-bistro-2": "rule-bistro",
 	}
-	proposals := proposeSpendingRules(financeTransactions, spendingRules, firstMatchingRuleIds, "category-transport")
+	proposals := financeapi.ProposeSpendingRules(financeTransactions, spendingRules, firstMatchingRuleIds, "category-transport")
 	var have []string
 	for _, proposal := range proposals.SpendingRuleProposals {
 		aheadOf := ""
@@ -565,11 +566,11 @@ func TestProposeSpendingRules(test *testing.T) {
 
 	// At most the maximum, the rest counted.
 	var many []*models.FinanceTransaction
-	for index := 0; index < maximumSpendingRuleProposalCount+7; index++ {
+	for index := 0; index < financeapi.MaximumSpendingRuleProposalCount+7; index++ {
 		many = append(many, transaction(fmt.Sprintf("transaction-%d", index), fmt.Sprintf("Invented Shop %c%c", 'a'+index/26, 'a'+index%26), ""))
 	}
-	proposals = proposeSpendingRules(many, nil, nil, "category-transport")
-	if len(proposals.SpendingRuleProposals) != maximumSpendingRuleProposalCount || proposals.OverLimitMatchTextCount != 7 {
+	proposals = financeapi.ProposeSpendingRules(many, nil, nil, "category-transport")
+	if len(proposals.SpendingRuleProposals) != financeapi.MaximumSpendingRuleProposalCount || proposals.OverLimitMatchTextCount != 7 {
 		test.Errorf("proposed %d, left %d over", len(proposals.SpendingRuleProposals), proposals.OverLimitMatchTextCount)
 	}
 }
@@ -583,7 +584,7 @@ func TestPlaceSpendingRules(test *testing.T) {
 	existing := []*models.SpendingRule{
 		{ID: "rule-a", RulePriority: 0}, {ID: "rule-b", RulePriority: 1}, {ID: "rule-c", RulePriority: 1}, {ID: "rule-d", RulePriority: 5},
 	}
-	placed, moved, err := placeSpendingRules("agent-invented", existing, []ConfirmedSpendingRule{
+	placed, moved, err := financeapi.PlaceSpendingRules("agent-invented", existing, []financeapi.ConfirmedSpendingRule{
 		{MatchText: "Invented Ahead", SpendingCategoryID: "category-one", AheadOfSpendingRuleID: "rule-b"},
 		{MatchText: "Invented After", SpendingCategoryID: "category-one"},
 	})
@@ -597,14 +598,14 @@ func TestPlaceSpendingRules(test *testing.T) {
 		test.Errorf("moved %v", moved)
 	}
 
-	placed, moved, err = placeSpendingRules("agent-invented", existing, []ConfirmedSpendingRule{
+	placed, moved, err = financeapi.PlaceSpendingRules("agent-invented", existing, []financeapi.ConfirmedSpendingRule{
 		{MatchText: "Invented First", SpendingCategoryID: "category-one", AheadOfSpendingRuleID: "rule-a"},
 	})
 	if err != nil || len(placed) != 1 || placed[0].RulePriority != 0 || fmt.Sprint(moved) != fmt.Sprint(map[string]int{"rule-a": 1, "rule-b": 2, "rule-c": 2}) {
 		test.Errorf("placed first %+v, moved %v, %v", placed, moved, err)
 	}
 
-	if _, _, err := placeSpendingRules("agent-invented", existing, []ConfirmedSpendingRule{
+	if _, _, err := financeapi.PlaceSpendingRules("agent-invented", existing, []financeapi.ConfirmedSpendingRule{
 		{MatchText: "Invented Late", SpendingCategoryID: "category-one", AheadOfSpendingRuleID: "rule-gone"},
 	}); !errors.Is(err, api.ErrConflict) {
 		test.Errorf("a rule ahead of one that is gone answered %v", err)

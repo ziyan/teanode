@@ -1,4 +1,4 @@
-package apigraph
+package finance
 
 import (
 	"testing"
