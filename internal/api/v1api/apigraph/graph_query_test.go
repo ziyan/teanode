@@ -6,10 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"runtime"
-	"strconv"
 	"strings"
-	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -18,6 +15,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/agent"
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/graphtest"
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
@@ -25,93 +23,14 @@ import (
 	"github.com/ziyan/teanode/internal/models"
 )
 
-type queryTransactionDatabase struct {
-	db.Database
-	activeCount          atomic.Int64
-	beginCount           atomic.Int64
-	hasNestedTransaction atomic.Bool
-	mutex                sync.Mutex
-	depthByGoroutine     map[uint64]int
-	idle                 chan struct{}
-}
-
-func (self *queryTransactionDatabase) Transaction(function func(db.Transaction) error) error {
-	return self.TransactionContext(context.Background(), function)
-}
-
-func (self *queryTransactionDatabase) TransactionContext(ctx context.Context, function func(db.Transaction) error) error {
-	self.beginCount.Add(1)
-	return self.Database.TransactionContext(ctx, func(transaction db.Transaction) error {
-		var stack [64]byte
-		fields := strings.Fields(string(stack[:runtime.Stack(stack[:], false)]))
-		goroutineId, err := strconv.ParseUint(fields[1], 10, 64)
-		if err != nil {
-			panic(err)
-		}
-		self.transactionStarted(goroutineId)
-		defer self.transactionFinished(goroutineId)
-		return function(transaction)
-	})
-}
-
-func (self *queryTransactionDatabase) transactionStarted(goroutineId uint64) {
-	self.mutex.Lock()
-	defer self.mutex.Unlock()
-	if self.depthByGoroutine == nil {
-		self.depthByGoroutine = make(map[uint64]int)
-	}
-	if self.depthByGoroutine[goroutineId] > 0 {
-		self.hasNestedTransaction.Store(true)
-	}
-	self.depthByGoroutine[goroutineId]++
-	if self.activeCount.Add(1) == 1 {
-		self.idle = make(chan struct{})
-	}
-}
-
-func (self *queryTransactionDatabase) transactionFinished(goroutineId uint64) {
-	self.mutex.Lock()
-	defer self.mutex.Unlock()
-	self.depthByGoroutine[goroutineId]--
-	if self.depthByGoroutine[goroutineId] == 0 {
-		delete(self.depthByGoroutine, goroutineId)
-	}
-	if self.activeCount.Add(-1) == 0 {
-		close(self.idle)
-		self.idle = nil
-	}
-}
-
-func (self *queryTransactionDatabase) idleChannel() chan struct{} {
-	self.mutex.Lock()
-	defer self.mutex.Unlock()
-	return self.idle
-}
-
-func (self *queryTransactionDatabase) waitForIdle(ctx context.Context) error {
-	deadline, cancel := context.WithTimeout(ctx, 10*time.Second)
-	defer cancel()
-	for {
-		idle := self.idleChannel()
-		if idle == nil {
-			return nil
-		}
-		select {
-		case <-idle:
-		case <-deadline.Done():
-			return deadline.Err()
-		}
-	}
-}
-
 func TestQueryTransactionTrackerDetectsNestedCalls(test *testing.T) {
 	database, release := dbtest.AcquireDatabase(test)
 	defer release()
-	tracked := &queryTransactionDatabase{Database: database}
+	tracked := &graphtest.QueryTransactionDatabase{Database: database}
 	err := tracked.TransactionContext(test.Context(), func(db.Transaction) error {
 		deadline, cancel := context.WithTimeout(test.Context(), 50*time.Millisecond)
 		defer cancel()
-		if err := tracked.waitForIdle(deadline); err == nil {
+		if err := tracked.WaitForIdle(deadline); err == nil {
 			test.Fatal("a transaction held across the model wait was missed")
 		}
 		return tracked.TransactionContext(test.Context(), func(db.Transaction) error { return nil })
@@ -119,7 +38,7 @@ func TestQueryTransactionTrackerDetectsNestedCalls(test *testing.T) {
 	if err != nil {
 		test.Fatal(err)
 	}
-	if !tracked.hasNestedTransaction.Load() {
+	if !tracked.HasNestedTransaction.Load() {
 		test.Fatal("a second transaction opened within a first was missed")
 	}
 }
@@ -130,7 +49,7 @@ func TestRecallHTTPReleasesTransactionsAndRechecksAuthorization(test *testing.T)
 		test.Run(scenario, func(test *testing.T) {
 			database, release := dbtest.AcquireDatabase(test)
 			defer release()
-			tracked := &queryTransactionDatabase{Database: database}
+			tracked := &graphtest.QueryTransactionDatabase{Database: database}
 			var owner *models.User
 			var person *models.Agent
 			var role *models.Role
@@ -170,7 +89,7 @@ func TestRecallHTTPReleasesTransactionsAndRechecksAuthorization(test *testing.T)
 			providerErrors := make(chan error, 1)
 			provider := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 				requestCount.Add(1)
-				if err := tracked.waitForIdle(request.Context()); err != nil {
+				if err := tracked.WaitForIdle(request.Context()); err != nil {
 					select {
 					case providerErrors <- err:
 					default:
@@ -253,8 +172,8 @@ func TestRecallHTTPReleasesTransactionsAndRechecksAuthorization(test *testing.T)
 				test.Fatal("revoked result was returned")
 			}
 			shouldAsk := scenario != "denied" && scenario != "anonymous" && scenario != "skipped"
-			if (requestCount.Load() > 0) != shouldAsk || tracked.activeCount.Load() != 0 || tracked.hasNestedTransaction.Load() {
-				test.Fatalf("requests=%d, active=%d, nested=%v", requestCount.Load(), tracked.activeCount.Load(), tracked.hasNestedTransaction.Load())
+			if (requestCount.Load() > 0) != shouldAsk || tracked.ActiveCount.Load() != 0 || tracked.HasNestedTransaction.Load() {
+				test.Fatalf("requests=%d, active=%d, nested=%v", requestCount.Load(), tracked.ActiveCount.Load(), tracked.HasNestedTransaction.Load())
 			}
 		})
 	}
@@ -267,7 +186,7 @@ func TestJudgeRetrievalPlanOverHTTP(test *testing.T) {
 	test.Parallel()
 	database, release := dbtest.AcquireDatabase(test)
 	defer release()
-	tracked := &queryTransactionDatabase{Database: database}
+	tracked := &graphtest.QueryTransactionDatabase{Database: database}
 	var owner *models.User
 	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
 		var err error
@@ -287,7 +206,7 @@ func TestJudgeRetrievalPlanOverHTTP(test *testing.T) {
 	})
 	var hasOpenTransaction atomic.Bool
 	provider := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-		if tracked.activeCount.Load() != 0 {
+		if tracked.ActiveCount.Load() != 0 {
 			hasOpenTransaction.Store(true)
 		}
 		answer, _ := json.Marshal(`{"depth": "look", "reason": "it names an earlier choice", "searches": ["garden fence decision"], "isBroad": false}`)
@@ -322,7 +241,7 @@ func TestJudgeRetrievalPlanOverHTTP(test *testing.T) {
 	if !strings.Contains(response.Body.String(), "garden fence decision") {
 		test.Fatalf("no plan: %s", response.Body.String())
 	}
-	if hasOpenTransaction.Load() || tracked.hasNestedTransaction.Load() {
+	if hasOpenTransaction.Load() || tracked.HasNestedTransaction.Load() {
 		test.Fatal("a transaction was open while the model was asked")
 	}
 }
@@ -331,10 +250,10 @@ func TestHTTPQueryAndMutationTransactionScopes(test *testing.T) {
 	test.Parallel()
 	database, release := dbtest.AcquireDatabase(test)
 	defer release()
-	tracked := &queryTransactionDatabase{Database: database}
+	tracked := &graphtest.QueryTransactionDatabase{Database: database}
 	resolver := &graph{database: tracked, config: config.NewMemoryStore(config.Default())}
 	probe := func(parameters graphql.ResolveParams) (interface{}, error) {
-		if api.ContextTransaction(parameters.Context) == nil || tracked.activeCount.Load() != 1 {
+		if api.ContextTransaction(parameters.Context) == nil || tracked.ActiveCount.Load() != 1 {
 			test.Error("root resolver has no single active transaction")
 		}
 		if shouldFail, _ := parameters.Args["fail"].(bool); shouldFail {
@@ -366,7 +285,7 @@ func TestHTTPQueryAndMutationTransactionScopes(test *testing.T) {
 		{document: `mutation { first: Change second: Change }`, transactionCount: 1},
 		{document: `{ Probe @skip(if: true) __typename }`, transactionCount: 0},
 	} {
-		tracked.beginCount.Store(0)
+		tracked.BeginCount.Store(0)
 		encodedRequest, err := json.Marshal(graphRequest{Query: fixture.document})
 		if err != nil {
 			test.Fatal(err)
@@ -385,8 +304,8 @@ func TestHTTPQueryAndMutationTransactionScopes(test *testing.T) {
 				test.Fatalf("failed field committed its partial write: %s", count)
 			}
 		}
-		if tracked.beginCount.Load() != fixture.transactionCount || tracked.activeCount.Load() != 0 || tracked.hasNestedTransaction.Load() {
-			test.Fatalf("%s: transactions=%d, active=%d, nested=%v", fixture.document, tracked.beginCount.Load(), tracked.activeCount.Load(), tracked.hasNestedTransaction.Load())
+		if tracked.BeginCount.Load() != fixture.transactionCount || tracked.ActiveCount.Load() != 0 || tracked.HasNestedTransaction.Load() {
+			test.Fatalf("%s: transactions=%d, active=%d, nested=%v", fixture.document, tracked.BeginCount.Load(), tracked.ActiveCount.Load(), tracked.HasNestedTransaction.Load())
 		}
 	}
 }

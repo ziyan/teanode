@@ -12,6 +12,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/agent"
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/graphtest"
 	"github.com/ziyan/teanode/internal/client"
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
@@ -26,7 +27,7 @@ import (
 func TestSearchingPhotosEmbedsTheWordsWithNoTransactionOpen(test *testing.T) {
 	test.Parallel()
 	world := newPhotoWorld(test)
-	watched := &queryTransactionDatabase{Database: world.database}
+	watched := &graphtest.QueryTransactionDatabase{Database: world.database}
 	world.graph.database = watched
 
 	var mutex sync.Mutex
@@ -39,7 +40,7 @@ func TestSearchingPhotosEmbedsTheWordsWithNoTransactionOpen(test *testing.T) {
 		func() {
 			mutex.Lock()
 			defer mutex.Unlock()
-			openDuringEmbeddings = append(openDuringEmbeddings, watched.activeCount.Load())
+			openDuringEmbeddings = append(openDuringEmbeddings, watched.ActiveCount.Load())
 		}()
 		data := make([]map[string]any, 0, len(body.Input))
 		for index := range body.Input {

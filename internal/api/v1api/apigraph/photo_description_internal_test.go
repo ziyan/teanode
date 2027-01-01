@@ -4,44 +4,21 @@ import (
 	"context"
 	"strings"
 	"testing"
-	"time"
 
-	"github.com/ziyan/teanode/internal/agent"
 	"github.com/ziyan/teanode/internal/api"
-	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
-	"github.com/ziyan/teanode/internal/llm"
 	"github.com/ziyan/teanode/internal/models"
 )
 
-// withAssistant gives the world's graph an agent worker with a model for the
-// bulk work, which is never called: asking for a description only queues one.
 func (self *photoWorld) withAssistant() {
 	self.test.Helper()
-	configuration := self.config.Current()
-	configuration.Agent.Enabled = true
-	configuration.Agent.Providers = []config.AgentProvider{{Name: "p", Kind: "openai", BaseURL: "http://127.0.0.1:1", APIKey: "k"}}
-	configuration.Agent.Models.Default = "p:thinker"
-	registry, err := llm.Open(&configuration.Agent)
-	if err != nil {
-		self.test.Fatal(err)
-	}
-	worker := agent.New(&agent.Settings{Database: self.database, Registry: registry, Configuration: self.config.Current, Instance: "test", Tick: time.Hour})
-	worker.SetOperationsFactory(func(context.Context, *models.User) (agent.Operations, error) { return nil, nil })
-	self.graph.settings = &api.Settings{Agent: worker}
+	self.graph.settings = &api.Settings{Agent: self.media.NewWorker()}
 }
 
 func (self *photoWorld) giveAgent(userId string, isEnabled bool) *models.Agent {
 	self.test.Helper()
-	var created *models.Agent
-	dbtest.RunTransactionOn(self.test, self.database, func(transaction db.Transaction) {
-		var err error
-		if created, err = transaction.CreateAgent(&models.Agent{UserID: userId, Enabled: isEnabled}); err != nil {
-			self.test.Fatal(err)
-		}
-	})
-	return created
+	return self.media.GiveAgent(userId, isEnabled)
 }
 
 func TestDescribingAPhotoIsRefusedWithoutTheAssistantOnAndLeavesADescribedPhotoAlone(test *testing.T) {

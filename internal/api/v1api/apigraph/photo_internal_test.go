@@ -15,8 +15,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gorilla/mux"
-
 	"github.com/ziyan/teanode/internal/api"
 	"github.com/ziyan/teanode/internal/api/v1api/graphtest"
 	"github.com/ziyan/teanode/internal/config"
@@ -33,6 +31,7 @@ import (
 // its routes mounted the way the server mounts them. A header the real
 // authentication middleware would set from a session is set by hand.
 type photoWorld struct {
+	media    *graphtest.Media
 	test     *testing.T
 	database db.Database
 	graph    *graph
@@ -41,60 +40,21 @@ type photoWorld struct {
 	config   config.Store
 }
 
-// testUserHeader stands in for the session: the middleware turns a bearer
-// token or a cookie into the authenticated username header.
-const testUserHeader = "X-Test-Session-Username"
-
 func newPhotoWorld(test *testing.T) *photoWorld {
 	test.Helper()
-	database, release := dbtest.AcquireDatabase(test)
-	test.Cleanup(release)
-	files, err := storage.Open(&storage.Settings{Directory: test.TempDir()})
-	if err != nil {
-		test.Fatal(err)
-	}
-	test.Cleanup(func() { _ = files.Close() })
-	// Photos are on unless an operator turns them off; the world says so
-	// outright, so that no test depends on the default.
-	configuration := config.Example()
-	configuration.Services.Photos.IsEnabled = new(true)
-	// Signed addresses need the server's secret, which setup generates.
-	configuration.Server.Secret = "photo-test-signing-secret"
-	self := &photoWorld{test: test, database: database, files: files, config: config.NewMemoryStore(configuration)}
-	self.graph = &graph{database: database, storage: files, config: self.config}
+	media := graphtest.NewMedia(test)
+	self := &photoWorld{test: test, database: media.Database, files: media.Files, config: media.Config, media: media}
+	self.graph = &graph{database: self.database, storage: self.files, config: self.config}
 	self.graph.initializeLocation()
 	self.graph.placeProviderFor = graphtest.TestPlaceProviderFor
-	router := mux.NewRouter()
-	if err := self.graph.AddRoutes(router); err != nil {
-		test.Fatal(err)
-	}
-	self.server = httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
-		request.Header.Del(api.AuthenticatedUsernameHeader)
-		if username := request.Header.Get(testUserHeader); username != "" {
-			request.Header.Set(api.AuthenticatedUsernameHeader, username)
-		}
-		router.ServeHTTP(response, request)
-	}))
-	test.Cleanup(self.server.Close)
+	media.Serve(self.graph)
+	self.server = media.Server
 	return self
 }
 
-// person is an account that may keep photos, or one that may not.
 func (self *photoWorld) person(username string, permissions ...models.Permission) string {
 	self.test.Helper()
-	userId := dbtest.CreateUser(self.test, self.database, username)
-	if len(permissions) > 0 {
-		dbtest.RunTransactionOn(self.test, self.database, func(transaction db.Transaction) {
-			role, err := transaction.CreateRole(&models.Role{Name: "Role of " + username, Permissions: permissions})
-			if err != nil {
-				self.test.Fatal(err)
-			}
-			if _, err := transaction.CreateGroup(&models.Group{Name: "Group of " + username, UserIDs: []string{userId}, RoleIDs: []string{role.ID}}); err != nil {
-				self.test.Fatal(err)
-			}
-		})
-	}
-	return userId
+	return self.media.Person(username, permissions...)
 }
 
 // devicePassword makes a password for a device with the access given.
@@ -138,7 +98,7 @@ func (self *photoWorld) status(method, path string, configure func(*http.Request
 }
 
 func asSession(username string) func(*http.Request) {
-	return func(request *http.Request) { request.Header.Set(testUserHeader, username) }
+	return func(request *http.Request) { request.Header.Set(graphtest.TestUserHeader, username) }
 }
 
 func withBasic(username, password string) func(*http.Request) {
