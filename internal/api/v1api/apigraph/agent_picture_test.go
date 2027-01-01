@@ -38,7 +38,7 @@ func TestAPictureIsFetchedOnlyWhenAToolShowedIt(test *testing.T) {
 	var conversation *models.AgentConversation
 	dbtest.RunTransactionOn(test, database, func(tx db.Transaction) {
 		owner, ownersAgent, _ := graphtest.AnAgentWithASource(test, tx, "picture-owner", "Alice Example")
-		grantAgentUse(test, tx, owner)
+		graphtest.GrantAgentUse(test, tx, owner)
 		var err error
 		if conversation, err = tx.CreateAgentConversation(&models.AgentConversation{AgentID: ownersAgent.ID, Kind: models.AgentConversationMain, LastAt: time.Now()}); err != nil {
 			test.Fatalf("CreateAgentConversation: %s", err)
@@ -53,7 +53,7 @@ func TestAPictureIsFetchedOnlyWhenAToolShowedIt(test *testing.T) {
 			test.Fatalf("AppendAgentMessage: %s", err)
 		}
 		stranger, _, _ := graphtest.AnAgentWithASource(test, tx, "picture-stranger", "Carol Example")
-		grantAgentUse(test, tx, stranger)
+		graphtest.GrantAgentUse(test, tx, stranger)
 	})
 
 	router := mux.NewRouter()

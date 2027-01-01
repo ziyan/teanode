@@ -33,7 +33,7 @@ func mcpEndpoint(test *testing.T) (*graph, *models.User, *models.User) {
 		if person, err = tx.CreateUser(&models.User{Username: "harness", Name: "Robin Example"}); err != nil {
 			test.Fatalf("CreateUser: %s", err)
 		}
-		grantAgentUse(test, tx, person)
+		graphtest.GrantAgentUse(test, tx, person)
 		if _, err = tx.CreateAgent(&models.Agent{UserID: person.ID, Enabled: true, Name: "Bertie"}); err != nil {
 			test.Fatalf("CreateAgent: %s", err)
 		}
