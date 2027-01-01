@@ -272,28 +272,27 @@ func TestSanitizeKeepsHeadSheetsInOrder(t *testing.T) {
 func TestSanitizeManyHeadSheetsIsFast(t *testing.T) {
 	measure := func(sheetCount int) time.Duration {
 		input := "<head>" + strings.Repeat("<style>a{}</style>", sheetCount) + "</head><body>x</body>"
-		var bestDuration time.Duration
-		for range 3 {
-			started := time.Now()
-			sanitized, _ := sanitizeHtml(input)
-			elapsedDuration := time.Since(started)
-			if !strings.Contains(sanitized, "x") {
-				t.Fatal("the body should survive")
-			}
-			if bestDuration == 0 || elapsedDuration < bestDuration {
-				bestDuration = elapsedDuration
-			}
+		started := time.Now()
+		sanitized, _ := sanitizeHtml(input)
+		elapsedDuration := time.Since(started)
+		if !strings.Contains(sanitized, "x") {
+			t.Fatal("the body should survive")
 		}
-		return bestDuration
+		return elapsedDuration
 	}
 
-	smallDuration := measure(1_000)
-	largeDuration := measure(8_000)
-	growthRatio := float64(largeDuration) / float64(smallDuration)
-	t.Logf("head sheet growth: %.2f (1,000: %s; 8,000: %s)", growthRatio, smallDuration, largeDuration)
-	if growthRatio > 30 {
-		t.Errorf("head sheet growth is %.2f, want at most 30", growthRatio)
+	const maximumGrowthRatio = 20
+	// Pair the two sizes so a change in load is less likely to affect just one.
+	for range 5 {
+		smallDuration := measure(1_000)
+		largeDuration := measure(8_000)
+		growthRatio := float64(largeDuration) / float64(smallDuration)
+		t.Logf("head sheet growth: %.2f (1,000: %s; 8,000: %s)", growthRatio, smallDuration, largeDuration)
+		if growthRatio <= maximumGrowthRatio {
+			return
+		}
 	}
+	t.Errorf("head sheet growth exceeded %d in every round", maximumGrowthRatio)
 }
 
 // TestSanitizeRemovesCSSThreats pins the constructs through which CSS has
