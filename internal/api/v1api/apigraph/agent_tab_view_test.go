@@ -12,6 +12,7 @@ import (
 
 	agentpackage "github.com/ziyan/teanode/internal/agent"
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/graphtest"
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
@@ -31,7 +32,7 @@ func TestTheTabViewerSocketOpensOnlyForThePersonFromThisServer(t *testing.T) {
 		if err != nil {
 			t.Fatalf("CreateUser: %s", err)
 		}
-		grantMcpPermissions(t, tx, person, models.PermissionAgentUse)
+		graphtest.GrantPermissions(t, tx, person, models.PermissionAgentUse)
 		if _, err := tx.CreateAgent(&models.Agent{UserID: person.ID, Enabled: true, Name: "Bertie"}); err != nil {
 			t.Fatalf("CreateAgent: %s", err)
 		}

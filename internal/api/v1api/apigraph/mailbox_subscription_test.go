@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/graphtest"
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
@@ -28,7 +29,7 @@ func TestUnsubscribeKeepsTheStoredFailureText(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		grantMcpPermissions(t, transaction, person, models.PermissionMailSend)
+		graphtest.GrantPermissions(t, transaction, person, models.PermissionMailSend)
 		mailbox, err = transaction.CreateMailbox(&models.Mailbox{UserID: person.ID, Name: "Personal"})
 		if err != nil {
 			t.Fatal(err)
