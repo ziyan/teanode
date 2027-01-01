@@ -26,6 +26,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.SearchOff
 import androidx.compose.material.icons.outlined.CameraAlt
@@ -207,6 +208,7 @@ fun ShoppingListScreen(listId: String, initialLayout: ShoppingLayoutChoice = Sho
                         )
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.shopping_remind_me_at_stores)) },
+                            leadingIcon = { Icon(Icons.Outlined.Notifications, null) },
                             trailingIcon = { Switch(state.isReminded, null) },
                             onClick = { state.setReminder(!state.isReminded) },
                         )

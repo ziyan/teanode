@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.ArrowDropDown
 import androidx.compose.material.icons.automirrored.outlined.Logout
@@ -125,6 +126,7 @@ private fun AccountHeader() {
             for (other in ring.accounts.filter { kept -> kept.accountKey != account.accountKey }) {
                 DropdownMenuItem(
                     text = { Text("${other.username} (${other.server.host})") },
+                    leadingIcon = { Icon(Icons.Outlined.AccountCircle, null) },
                     onClick = {
                         isMenuOpen = false
                         session.switchTo(other)

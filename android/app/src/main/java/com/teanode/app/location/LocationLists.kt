@@ -303,7 +303,10 @@ fun LocationTripLegMenu(leg: TripLeg, correctLeg: (TripLeg, TravelMode?) -> Unit
                 )
             }
             HorizontalDivider()
-            DropdownMenuItem(text = { Text(stringResource(R.string.location_travel_as_detected)) }, enabled = leg.isTravelModeCorrected, onClick = { isOpen = false; correctLeg(leg, null) })
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.location_travel_as_detected)) }, leadingIcon = { Icon(Icons.AutoMirrored.Outlined.Undo, null) },
+                enabled = leg.isTravelModeCorrected, onClick = { isOpen = false; correctLeg(leg, null) },
+            )
         }
     }
 }
@@ -496,7 +499,10 @@ fun LocationPlacesList(model: LocationModel, onOpenPlace: (LocationPlace) -> Uni
                         Icon(Icons.Outlined.ExpandMore, contentDescription = null)
                     }
                     DropdownMenu(expanded = isFilterOpen, onDismissRequest = { isFilterOpen = false }) {
-                        DropdownMenuItem(text = { Text(stringResource(R.string.location_all_labels)) }, onClick = { isFilterOpen = false; scope.launch { model.setPlaceLabelFilter(null) } })
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.location_all_labels)) }, leadingIcon = { Icon(Icons.Outlined.Label, null) },
+                            onClick = { isFilterOpen = false; scope.launch { model.setPlaceLabelFilter(null) } },
+                        )
                         PlaceLabel.entries.forEach { label ->
                             DropdownMenuItem(
                                 text = { Text(text.labelTitle(label)) }, leadingIcon = { Icon(placeLabelIcon(label), contentDescription = null) },
@@ -594,6 +600,7 @@ private fun LocationShareRow(share: LocationShare, text: LocationText, onChange:
             LocationShareLevel.grantable.forEach { level ->
                 DropdownMenuItem(
                     text = { Text(text.levelTitle(level), fontWeight = if (level == share.level) FontWeight.SemiBold else FontWeight.Normal) },
+                    leadingIcon = { Icon(if (level == LocationShareLevel.Current) Icons.Outlined.LocationOn else Icons.Outlined.History, null) },
                     onClick = { isOpen = false; onChange(level) },
                 )
             }

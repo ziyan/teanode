@@ -278,7 +278,10 @@ private fun LocationPlaceContent(model: LocationModel, initial: LocationPlace, o
                         Text(place.label?.let { label -> text.labelTitle(label) } ?: stringResource(R.string.location_none), Modifier.padding(start = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     DropdownMenu(expanded = isLabelMenuOpen, onDismissRequest = { isLabelMenuOpen = false }) {
-                        DropdownMenuItem(text = { Text(stringResource(R.string.location_none)) }, onClick = { isLabelMenuOpen = false; scope.launch { model.save(PlaceChange(placeId = place.id, placeLabel = ""))?.let { saved -> place = saved } } })
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.location_none)) }, leadingIcon = { Icon(Icons.Outlined.LabelOff, null) },
+                            onClick = { isLabelMenuOpen = false; scope.launch { model.save(PlaceChange(placeId = place.id, placeLabel = ""))?.let { saved -> place = saved } } },
+                        )
                         PlaceLabel.entries.forEach { label ->
                             DropdownMenuItem(
                                 text = { Text(text.labelTitle(label)) }, leadingIcon = { Icon(placeLabelIcon(label), contentDescription = null) },
