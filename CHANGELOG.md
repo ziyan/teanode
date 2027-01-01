@@ -6,6 +6,12 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.269.3] - 2027-01-01
+
+### Fixed
+
+- Commands run by your agent now respect mailbox grants and cannot grant the agent new access. (#1156)
+
 ## [0.269.2] - 2027-01-01
 
 ### Fixed
