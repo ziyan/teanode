@@ -336,26 +336,27 @@ test database. Each trial appends a distinct comment to `health.go` or
 the unchanged `journal.go`, builds the server, runs the same 25 Health
 or 15 journal tests by name, then runs the full endpoint subtree.
 Tests use `-count=1 -v`. Restore the file between runs. Times are wall
-seconds including compilation and linking. Exclude warm-ups and interrupted
-runs. The timing base was the comparison branch. Its endpoint sources
+seconds for each command. We did not trace whether the server linked
+in these pilot runs. Exclude warm-ups and interrupted runs.
+The timing base was the comparison branch. Its endpoint sources
 matched main when the comparison merged.
 
 | Edit | Measurement | Tree | Trial 1 | Trial 2 | Trial 3 | Range | Median |
 | --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
-| Health | Rebuild | Before | 8.613 | 11.432 | 7.471 | 7.471 to 11.432 | 8.613 |
-| Health | Rebuild | After | 3.759 | 3.430 | 3.249 | 3.249 to 3.759 | 3.430 |
+| Health | Comment build | Before | 8.613 | 11.432 | 7.471 | 7.471 to 11.432 | 8.613 |
+| Health | Comment build | After | 3.759 | 3.430 | 3.249 | 3.249 to 3.759 | 3.430 |
 | Health | Area tests | Before | 13.149 | 16.736 | 14.128 | 13.149 to 16.736 | 14.128 |
 | Health | Area tests | After | 4.574 | 4.533 | 3.824 | 3.824 to 4.574 | 4.533 |
 | Health | Full suite | Before | 97.926 | 110.790 | 92.007 | 92.007 to 110.790 | 97.926 |
 | Health | Full suite | After | 115.118 | 99.683 | 94.298 | 94.298 to 115.118 | 99.683 |
-| Journal | Rebuild | Before | 7.363 | 7.736 | 8.726 | 7.363 to 8.726 | 7.736 |
-| Journal | Rebuild | After | 8.238 | 7.409 | 7.276 | 7.276 to 8.238 | 7.409 |
+| Journal | Comment build | Before | 7.363 | 7.736 | 8.726 | 7.363 to 8.726 | 7.736 |
+| Journal | Comment build | After | 8.238 | 7.409 | 7.276 | 7.276 to 8.238 | 7.409 |
 | Journal | Area tests | Before | 11.575 | 13.116 | 13.341 | 11.575 to 13.341 | 13.116 |
 | Journal | Area tests | After | 14.251 | 12.292 | 12.395 | 12.292 to 14.251 | 12.395 |
 | Journal | Full suite | Before | 95.702 | 94.379 | 99.856 | 94.379 to 99.856 | 95.702 |
 | Journal | Full suite | After | 101.054 | 92.743 | 102.937 | 92.743 to 102.937 | 101.054 |
 
-Health edits consistently improved for rebuilds and focused tests.
+After a Health comment edit, the build command and focused tests finished sooner.
 Journal and full-suite ranges overlap. These trials show no clear
 full-suite speedup. The review approved moving the remaining areas.
 
@@ -470,9 +471,9 @@ test names from the respective area test files and use the same two exact
 name lists on both trees. Before the split, both source files and both
 test selections are in the parent. Afterwards use the corresponding
 `health` and `journal` subdirectories. In each round run Health first, then
-Journal. Discard one warm-up round. For each trial append a different
-one-line comment to the area source, time each command separately, then
-restore the original bytes before the next edit.
+Journal. Discard one warm-up round for each edit kind on each tree.
+Time each command separately and restore the original bytes before the
+next edit. Run the last command only for the comment trials.
 
     root=./internal/api/v1api/apigraph
     # Set package to the parent before the move and the area afterwards.
@@ -481,10 +482,19 @@ restore the original bytes before the next edit.
     go test -count=1 -v -run "^($names)$" "$package"
     go test -count=1 -v "$root/..."
 
-Wall seconds include compilation and linking. Use the middle of three
-trials for each median. Both runs used the same box size and software
-versions, on separate disposable machines. All six full runs on each tree
-completed without skips. The three additional tests on the final tree
+Report wall seconds and take the middle of three trials for each median.
+
+#### Comment edits
+
+Append a different one-line comment at the end of the file. The original
+runs used separate machines of the same size with the same software.
+In a separate warm-cache check with `go build -x ./cmd/teanode-server`,
+each comment compiled only the edited package on both trees. No importer
+compiled, the linker never ran and the server binary stayed byte for byte
+identical. These build times measure how quickly Go can reuse that binary.
+
+All six full runs on each tree completed without skips.
+The three additional tests on the final tree
 cover mailbox grants for agent commands and search, and error reporting
 for malformed mail. All 866 earlier names remain.
 
@@ -495,23 +505,49 @@ build. No other schema value changed.
 
 | Edited file | Measurement | Tree | Trial 1 | Trial 2 | Trial 3 | Median |
 | --- | --- | --- | ---: | ---: | ---: | ---: |
-| `health.go` | Rebuild | Before | 3.898 | 3.598 | 3.224 | 3.598 |
-| `health.go` | Rebuild | After | 0.295 | 0.324 | 0.304 | 0.304 |
+| `health.go` | Comment build | Before | 3.898 | 3.598 | 3.224 | 3.598 |
+| `health.go` | Comment build | After | 0.295 | 0.324 | 0.304 | 0.304 |
 | `health.go` | Area tests | Before | 11.327 | 10.903 | 10.294 | 10.903 |
 | `health.go` | Area tests | After | 3.327 | 5.018 | 3.467 | 3.467 |
 | `health.go` | Full suite | Before | 79.565 | 65.152 | 67.443 | 67.443 |
 | `health.go` | Full suite | After | 53.941 | 52.741 | 52.796 | 52.796 |
-| `journal.go` | Rebuild | Before | 4.090 | 3.054 | 3.442 | 3.442 |
-| `journal.go` | Rebuild | After | 0.322 | 0.336 | 0.305 | 0.322 |
+| `journal.go` | Comment build | Before | 4.090 | 3.054 | 3.442 | 3.442 |
+| `journal.go` | Comment build | After | 0.322 | 0.336 | 0.305 | 0.322 |
 | `journal.go` | Area tests | Before | 12.149 | 9.683 | 9.733 | 9.733 |
 | `journal.go` | Area tests | After | 2.460 | 2.827 | 2.644 | 2.644 |
 | `journal.go` | Full suite | Before | 102.003 | 64.638 | 66.730 | 66.730 |
 | `journal.go` | Full suite | After | 51.117 | 56.221 | 49.380 | 51.117 |
 
-Rebuilding after a Health or Journal edit took about 0.3 seconds instead
-of 3.4 to 3.6 seconds. The focused tests also finished sooner. The full
-suite improved less. Its median fell from about 67 seconds to 53 seconds
-after a Health edit and 51 after a Journal edit. All six medians improved.
-A full run still exercises every area and the 144 parent tests. We did
-not measure edits to shared checks or schema assembly, clean builds or
-request latency, so we cannot claim a speedup for those paths.
+The full suite still runs every area. After a comment edit its median
+fell from about 67 seconds to 53 for Health and 51 for Journal.
+
+#### Edits that change the binary
+
+Use one machine for both trees. Add a distinct `trial` tag to the existing
+struct tag on `HealthPeriodView.StartDay` or `ListJournalDaysArguments.FromDay`.
+`journal.go` has no function bodies, so we used type edits in both files.
+This changes exported type information without changing the JSON or GraphQL
+tags. Check that each binary contains its trial string and has a new hash.
+
+Separate `go build -x` runs showed one link per tag edit on both trees.
+Before the split Go compiled `apigraph`, `apimail`, `v1api` and `server`.
+Afterwards it compiled the edited area and those same four packages.
+We timed ordinary builds without tracing.
+
+| Edited file | Measurement | Tree | Trial 1 | Trial 2 | Trial 3 | Median |
+| --- | --- | --- | ---: | ---: | ---: | ---: |
+| `health.go` | Rebuild and link | Before | 7.474 | 6.707 | 6.819 | 6.819 |
+| `health.go` | Rebuild and link | After | 5.176 | 5.118 | 5.067 | 5.118 |
+| `health.go` | Area tests | Before | 9.836 | 9.356 | 9.934 | 9.836 |
+| `health.go` | Area tests | After | 4.115 | 3.571 | 3.654 | 3.654 |
+| `journal.go` | Rebuild and link | Before | 7.268 | 6.932 | 7.069 | 7.069 |
+| `journal.go` | Rebuild and link | After | 5.038 | 5.232 | 5.669 | 5.232 |
+| `journal.go` | Area tests | Before | 9.705 | 8.777 | 9.411 | 9.411 |
+| `journal.go` | Area tests | After | 3.513 | 3.521 | 3.451 | 3.513 |
+
+With a link, Health builds took 1.701 seconds less (25%) and Journal
+builds took 1.837 seconds less (26%). The 0.304 and 0.322 second comment
+builds skip that work. Focused tests improved more, by about 63% for
+both areas. These trials measure changes to exported types. We did not
+time full tests for tag edits, clean builds, shared check edits or request
+latency.
