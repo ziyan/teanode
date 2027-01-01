@@ -1,4 +1,4 @@
-package apigraph
+package passwords_test
 
 import (
 	"context"
@@ -10,6 +10,8 @@ import (
 	"github.com/graphql-go/graphql"
 
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/apigraph"
+	passwordapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/passwords"
 )
 
 // deadlineRecorder is a response writer that keeps the write deadlines set on
@@ -33,19 +35,19 @@ func TestTheListWriteDeadlineStartsWhenWritingBegins(test *testing.T) {
 
 	response := &deadlineRecorder{ResponseRecorder: httptest.NewRecorder()}
 	ctx := api.ContextWithResponse(context.Background(), response)
-	ctx, holder := contextWithAfterResponse(ctx)
+	ctx, holder := passwordapi.ContextWithAfterResponse(ctx)
 
-	limitPasswordsListWrite(ctx)
+	passwordapi.LimitPasswordsListWrite(ctx)
 	if len(response.writeDeadlines) != 0 {
 		test.Fatalf("the deadline was set while the answer was being built: %v", response.writeDeadlines)
 	}
 
 	writingBegins := time.Now()
-	holder.startWriteDeadline(response)
+	passwordapi.StartWriteDeadline(holder, response)
 	if len(response.writeDeadlines) != 1 {
 		test.Fatalf("got %d deadlines, want one when the writing begins", len(response.writeDeadlines))
 	}
-	if earliest := writingBegins.Add(passwordsListWriteTimeout); response.writeDeadlines[0].Before(earliest) {
+	if earliest := writingBegins.Add(*passwordapi.PasswordsListWriteTimeout); response.writeDeadlines[0].Before(earliest) {
 		test.Fatalf("the deadline %v is before %v, the write timeout after the writing began", response.writeDeadlines[0], earliest)
 	}
 }
@@ -69,15 +71,15 @@ func TestTheListWriteDeadlineStartsAfterEncoding(test *testing.T) {
 
 	response := &deadlineRecorder{ResponseRecorder: httptest.NewRecorder()}
 	ctx := api.ContextWithResponse(context.Background(), response)
-	ctx, holder := contextWithAfterResponse(ctx)
-	limitPasswordsListWrite(ctx)
+	ctx, holder := passwordapi.ContextWithAfterResponse(ctx)
+	passwordapi.LimitPasswordsListWrite(ctx)
 
 	answer := &timedMarshaler{}
-	writeGraphResult(response, &graphql.Result{Data: answer}, holder)
+	apigraph.WriteGraphResult(response, &graphql.Result{Data: answer}, holder)
 	if len(response.writeDeadlines) != 1 {
 		test.Fatalf("got %d deadlines, want one", len(response.writeDeadlines))
 	}
-	if earliest := answer.encodingEnded.Add(passwordsListWriteTimeout); response.writeDeadlines[0].Before(earliest) {
+	if earliest := answer.encodingEnded.Add(*passwordapi.PasswordsListWriteTimeout); response.writeDeadlines[0].Before(earliest) {
 		test.Fatalf("the deadline %v is before %v, the write timeout after encoding ended", response.writeDeadlines[0], earliest)
 	}
 	if body := response.Body.String(); body != "{\"data\":\"sealed\"}\n" {
@@ -91,8 +93,8 @@ func TestAnAnswerWithoutAListKeepsItsWriteDeadline(test *testing.T) {
 	test.Parallel()
 
 	response := &deadlineRecorder{ResponseRecorder: httptest.NewRecorder()}
-	_, holder := contextWithAfterResponse(context.Background())
-	holder.startWriteDeadline(response)
+	_, holder := passwordapi.ContextWithAfterResponse(context.Background())
+	passwordapi.StartWriteDeadline(holder, response)
 	if len(response.writeDeadlines) != 0 {
 		test.Fatalf("an answer that asked for none got a deadline: %v", response.writeDeadlines)
 	}

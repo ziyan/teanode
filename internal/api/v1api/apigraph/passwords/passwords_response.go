@@ -1,4 +1,4 @@
-package apigraph
+package passwords
 
 import (
 	"context"
@@ -21,12 +21,12 @@ var passwordsListWriteTimeout = time.Minute
 // answer has been written.
 type afterResponseKey struct{}
 
-// afterResponse holds functions that run when the answer of a GraphQL request
+// AfterResponse holds functions that run when the answer of a GraphQL request
 // has been written to the reader (or has failed to be), not when the resolver
 // that wants them returns. A resolver builds the whole answer in memory and the
 // server writes it afterwards, so what limits how many answers a person may
 // have in memory at once has to be held until then.
-type afterResponse struct {
+type AfterResponse struct {
 	mutex     sync.Mutex
 	functions []func()
 	// writeTimeout, when not zero, is how long the answer may take to be
@@ -37,7 +37,7 @@ type afterResponse struct {
 
 // limitWrite asks for the answer to be written within timeout of when its
 // writing begins; the shortest asked for holds.
-func (self *afterResponse) limitWrite(timeout time.Duration) {
+func (self *AfterResponse) limitWrite(timeout time.Duration) {
 	self.mutex.Lock()
 	defer self.mutex.Unlock()
 	if self.writeTimeout == 0 || timeout < self.writeTimeout {
@@ -45,11 +45,11 @@ func (self *afterResponse) limitWrite(timeout time.Duration) {
 	}
 }
 
-// startWriteDeadline is called just before the answer is written, and sets the
+// StartWriteDeadline is called just before the answer is written, and sets the
 // deadline limitWrite asked for. A response writer that cannot take a deadline
 // is left as it is.
-func (self *afterResponse) startWriteDeadline(response http.ResponseWriter) {
-	writeTimeout := self.askedWriteTimeout()
+func StartWriteDeadline(afterResponse *AfterResponse, response http.ResponseWriter) {
+	writeTimeout := afterResponse.askedWriteTimeout()
 	if writeTimeout == 0 {
 		return
 	}
@@ -58,27 +58,27 @@ func (self *afterResponse) startWriteDeadline(response http.ResponseWriter) {
 	}
 }
 
-func (self *afterResponse) askedWriteTimeout() time.Duration {
+func (self *AfterResponse) askedWriteTimeout() time.Duration {
 	self.mutex.Lock()
 	defer self.mutex.Unlock()
 	return self.writeTimeout
 }
 
-func (self *afterResponse) add(function func()) {
+func (self *AfterResponse) add(function func()) {
 	self.mutex.Lock()
 	defer self.mutex.Unlock()
 	self.functions = append(self.functions, function)
 }
 
-// run calls the functions once, last added first.
-func (self *afterResponse) run() {
-	functions := self.takeFunctions()
+// Run calls the functions once, last added first.
+func Run(afterResponse *AfterResponse) {
+	functions := afterResponse.takeFunctions()
 	for index := len(functions) - 1; index >= 0; index-- {
 		functions[index]()
 	}
 }
 
-func (self *afterResponse) takeFunctions() []func() {
+func (self *AfterResponse) takeFunctions() []func() {
 	self.mutex.Lock()
 	defer self.mutex.Unlock()
 	functions := self.functions
@@ -86,10 +86,10 @@ func (self *afterResponse) takeFunctions() []func() {
 	return functions
 }
 
-// contextWithAfterResponse is the context of a request that will run what is
+// ContextWithAfterResponse is the context of a request that will run what is
 // added to it when the answer has been written.
-func contextWithAfterResponse(ctx context.Context) (context.Context, *afterResponse) {
-	holder := &afterResponse{}
+func ContextWithAfterResponse(ctx context.Context) (context.Context, *AfterResponse) {
+	holder := &AfterResponse{}
 	return context.WithValue(ctx, afterResponseKey{}, holder), holder
 }
 
@@ -97,7 +97,7 @@ func contextWithAfterResponse(ctx context.Context) (context.Context, *afterRespo
 // been written, and says whether it did. When the request has no such place (a
 // resolver called directly) the caller releases when it returns.
 func holdUntilResponseIsWritten(ctx context.Context, release func()) bool {
-	holder, isHeld := ctx.Value(afterResponseKey{}).(*afterResponse)
+	holder, isHeld := ctx.Value(afterResponseKey{}).(*AfterResponse)
 	if !isHeld {
 		return false
 	}
@@ -110,7 +110,7 @@ func holdUntilResponseIsWritten(ctx context.Context, release func()) bool {
 // a place to hold it (a resolver called directly) has it set now. A response
 // writer that cannot take a deadline is left as it is.
 func limitPasswordsListWrite(ctx context.Context) {
-	if holder, isHeld := ctx.Value(afterResponseKey{}).(*afterResponse); isHeld {
+	if holder, isHeld := ctx.Value(afterResponseKey{}).(*AfterResponse); isHeld {
 		holder.limitWrite(passwordsListWriteTimeout)
 		return
 	}

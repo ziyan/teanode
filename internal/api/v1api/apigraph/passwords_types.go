@@ -1,0 +1,39 @@
+package apigraph
+
+import passwordapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/passwords"
+
+type AddPasswordShareKeysArguments = passwordapi.AddPasswordShareKeysArguments
+type ChangePasswordsPassphraseArguments = passwordapi.ChangePasswordsPassphraseArguments
+type ListPasswordItemVersionsArguments = passwordapi.ListPasswordItemVersionsArguments
+type ListPasswordItemsArguments = passwordapi.ListPasswordItemsArguments
+type ListPasswordRecipientsArguments = passwordapi.ListPasswordRecipientsArguments
+type PasswordItem = passwordapi.PasswordItem
+type PasswordItemAgentUse = passwordapi.PasswordItemAgentUse
+type PasswordItemIDArguments = passwordapi.PasswordItemIDArguments
+type PasswordItemListView = passwordapi.PasswordItemListView
+type PasswordItemRekey = passwordapi.PasswordItemRekey
+type PasswordItemShareKey = passwordapi.PasswordItemShareKey
+type PasswordItemShares = passwordapi.PasswordItemShares
+type PasswordItemVersionView = passwordapi.PasswordItemVersionView
+type PasswordItemView = passwordapi.PasswordItemView
+type PasswordRecipientView = passwordapi.PasswordRecipientView
+type PasswordShareGrantee = passwordapi.PasswordShareGrantee
+type PasswordShareKey = passwordapi.PasswordShareKey
+type PasswordShareView = passwordapi.PasswordShareView
+type PasswordWaitingShareView = passwordapi.PasswordWaitingShareView
+type PasswordsMutation = passwordapi.PasswordsMutation
+type PasswordsPassphraseChange = passwordapi.PasswordsPassphraseChange
+type PasswordsQuery = passwordapi.PasswordsQuery
+type PasswordsRecoveryKeyReplacement = passwordapi.PasswordsRecoveryKeyReplacement
+type PasswordsSetup = passwordapi.PasswordsSetup
+type PasswordsSetupView = passwordapi.PasswordsSetupView
+type PasswordsUnlockView = passwordapi.PasswordsUnlockView
+type RekeyPasswordItemArguments = passwordapi.RekeyPasswordItemArguments
+type ReplacePasswordsRecoveryKeyArguments = passwordapi.ReplacePasswordsRecoveryKeyArguments
+type RestorePasswordItemVersionArguments = passwordapi.RestorePasswordItemVersionArguments
+type SavePasswordItemArguments = passwordapi.SavePasswordItemArguments
+type SetPasswordItemSharesArguments = passwordapi.SetPasswordItemSharesArguments
+type SetPasswordItemUsableByAgentArguments = passwordapi.SetPasswordItemUsableByAgentArguments
+type SetUpPasswordsArguments = passwordapi.SetUpPasswordsArguments
+type UnlockPasswordsArguments = passwordapi.UnlockPasswordsArguments
+type UpdatePasswordsSettingsArguments = passwordapi.UpdatePasswordsSettingsArguments

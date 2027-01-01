@@ -13,6 +13,7 @@ import (
 	"github.com/graphql-go/graphql/gqlerrors"
 
 	"github.com/ziyan/teanode/internal/api"
+	passwordapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/passwords"
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
@@ -93,7 +94,7 @@ func (self *graph) graphView(response http.ResponseWriter, request *http.Request
 
 	prepared, rejected := self.prepareGraphRequest(&data)
 	if rejected != nil {
-		writeGraphResult(response, rejected, nil)
+		WriteGraphResult(response, rejected, nil)
 		return
 	}
 
@@ -125,7 +126,7 @@ func (self *graph) graphView(response http.ResponseWriter, request *http.Request
 	// in it: on every audit row it writes, and in the check below.
 	impersonator, err := self.impersonatorOf(request, user)
 	if errors.Is(err, api.ErrNotLoggedIn) {
-		writeGraphResult(response, &graphql.Result{Errors: gqlerrors.FormatErrors(
+		WriteGraphResult(response, &graphql.Result{Errors: gqlerrors.FormatErrors(
 			fmt.Errorf("%w: you may no longer be signed in as this account", api.ErrNotLoggedIn))}, nil)
 		return
 	}
@@ -144,8 +145,8 @@ func (self *graph) graphView(response http.ResponseWriter, request *http.Request
 	// What a resolver holds until its answer is written (the one list of
 	// Passwords a person may have in memory at a time) is let go when this
 	// request is done, whichever way it ends.
-	ctx, afterResponse := contextWithAfterResponse(ctx)
-	defer afterResponse.run()
+	ctx, afterResponse := passwordapi.ContextWithAfterResponse(ctx)
+	defer passwordapi.Run(afterResponse)
 
 	operation, err := selectGraphOperation(prepared.AST, prepared.OperationName)
 	// A stranger's request is answered before any transaction is opened, and
@@ -153,14 +154,14 @@ func (self *graph) graphView(response http.ResponseWriter, request *http.Request
 	// number of them is the number of transactions a stranger can start with
 	// one request.
 	if err == nil && username == "" && countRootFields(prepared.AST, operation) > maximumAnonymousRootFieldCount {
-		writeGraphResult(response, &graphql.Result{Errors: gqlerrors.FormatErrors(
+		WriteGraphResult(response, &graphql.Result{Errors: gqlerrors.FormatErrors(
 			errorprefix.Errorf("apigraph: sign in to ask for more than %d things in one request", maximumAnonymousRootFieldCount))}, nil)
 		return
 	}
 	if err == nil && (operation.Operation == "query" || hasOnlyTransactionFreeMutations(operation)) {
 		prepared.Context = context.WithValue(ctx, queryExecutionKey{}, &queryExecution{Username: username, User: user, Impersonator: impersonator, CredentialKind: api.CredentialKindFromRequest(request)})
 		result := graphql.Execute(prepared)
-		writeGraphResult(response, result, afterResponse)
+		WriteGraphResult(response, result, afterResponse)
 		return
 	}
 
@@ -186,14 +187,14 @@ func (self *graph) graphView(response http.ResponseWriter, request *http.Request
 		http.Error(response, fmt.Sprintf("failed to execute request: %s", errorprefix.ForPerson(err)), http.StatusInternalServerError)
 		return
 	}
-	writeGraphResult(response, result, afterResponse)
+	WriteGraphResult(response, result, afterResponse)
 }
 
-// writeGraphResult encodes the answer, then starts the write deadline the
+// WriteGraphResult encodes the answer, then starts the write deadline the
 // request asked for (none when afterResponse is nil) and writes it. Encoding a
 // large answer can take seconds on a slow server, which must not be taken from
 // the time the reader has to receive it.
-func writeGraphResult(response http.ResponseWriter, result *graphql.Result, afterResponse *afterResponse) {
+func WriteGraphResult(response http.ResponseWriter, result *graphql.Result, afterResponse *passwordapi.AfterResponse) {
 	personGraphErrors(result)
 	encoded, err := json.Marshal(result)
 	if err != nil {
@@ -202,7 +203,7 @@ func writeGraphResult(response http.ResponseWriter, result *graphql.Result, afte
 		return
 	}
 	if afterResponse != nil {
-		afterResponse.startWriteDeadline(response)
+		passwordapi.StartWriteDeadline(afterResponse, response)
 	}
 	response.Header().Set("Content-Type", mime.FormatMediaType("application/json", map[string]string{"charset": "utf-8"}))
 	response.WriteHeader(http.StatusOK)

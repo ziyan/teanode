@@ -1,4 +1,4 @@
-package apigraph
+package passwords_test
 
 import (
 	"fmt"
@@ -67,7 +67,7 @@ func TestAChangeBehindAHeldLockAnswersThatPasswordsIsBusy(test *testing.T) {
 		waiters.Add(1)
 		go func() {
 			defer waiters.Done()
-			_, failures := world.callWith(test, world.ada, document.query, document.variables)
+			_, failures := world.CallWith(test, world.ada, document.query, document.variables)
 			mutex.Lock()
 			defer mutex.Unlock()
 			messages[name] = strings.Join(failures, "; ")
@@ -107,7 +107,7 @@ func TestADocumentBehindAHeldLockWaitsOnce(test *testing.T) {
 	}
 	document := `mutation (` + strings.Join(declarations, ", ") + `) { ` + strings.Join(selections, " ") + ` }`
 	started := time.Now()
-	_, failures := world.callWith(test, world.ada, document, variables)
+	_, failures := world.CallWith(test, world.ada, document, variables)
 	took := time.Since(started)
 	if took < 4*time.Second || took > 8*time.Second {
 		test.Errorf("three re-keys behind a held lock took %s, want about five seconds", took)

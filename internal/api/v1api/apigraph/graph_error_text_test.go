@@ -33,7 +33,7 @@ func TestGraphErrorKeepsTheDisplayedText(t *testing.T) {
 			located := graphql.NewLocatedError(testCase.sourceErr, nil)
 			result := &graphql.Result{Errors: gqlerrors.FormatErrors(located)}
 			response := httptest.NewRecorder()
-			writeGraphResult(response, result, nil)
+			WriteGraphResult(response, result, nil)
 			var answer struct {
 				Errors []struct {
 					Message string `json:"message"`

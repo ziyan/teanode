@@ -1,4 +1,4 @@
-package apigraph
+package passwords_test
 
 import (
 	"fmt"
@@ -6,6 +6,7 @@ import (
 	"sync"
 	"testing"
 
+	passwordapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/passwords"
 	"github.com/ziyan/teanode/internal/api/v1api/graphtest"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
@@ -42,7 +43,7 @@ func TestDeletingACircleOrAnAccountWhilePasswordsIsBusySaysSo(test *testing.T) {
 		}
 		previewId = models.PhotoPreviewFileID(made.ID, models.PhotoPreviewSmall)
 	})
-	if err := world.files.PutFile(test.Context(), previewId, []byte("preview")); err != nil {
+	if err := world.server.Files.PutFile(test.Context(), previewId, []byte("preview")); err != nil {
 		test.Fatal(err)
 	}
 	holding, release := make(chan struct{}), make(chan struct{})
@@ -61,15 +62,15 @@ func TestDeletingACircleOrAnAccountWhilePasswordsIsBusySaysSo(test *testing.T) {
 
 	deleteCircle := fmt.Sprintf(`mutation { DeleteCircle(circleId: %q) }`, world.home)
 	deleteUser := fmt.Sprintf(`mutation { DeleteUser(userId: %q) }`, world.ben.ID)
-	if refusal := world.refused(test, world.ada, deleteCircle); !strings.Contains(refusal, passwordsBusySentence) {
+	if refusal := world.refused(test, world.ada, deleteCircle); !strings.Contains(refusal, passwordapi.PasswordsBusySentence) {
 		test.Errorf("DeleteCircle said %q", refusal)
 	}
-	if refusal := world.refused(test, world.manager, deleteUser); !strings.Contains(refusal, passwordsBusySentence) {
+	if refusal := world.refused(test, world.manager, deleteUser); !strings.Contains(refusal, passwordapi.PasswordsBusySentence) {
 		test.Errorf("DeleteUser said %q", refusal)
 	}
 	close(release)
 	holder.Wait()
-	if _, err := world.files.GetFile(test.Context(), previewId); err != nil {
+	if _, err := world.server.Files.GetFile(test.Context(), previewId); err != nil {
 		test.Errorf("the photo preview was deleted by a refused deletion of the account: %v", err)
 	}
 	if found, err := world.database.GetUser(world.ben.ID); err != nil || found == nil {
@@ -77,7 +78,7 @@ func TestDeletingACircleOrAnAccountWhilePasswordsIsBusySaysSo(test *testing.T) {
 	}
 
 	world.call(test, world.manager, deleteUser)
-	if _, err := world.files.GetFile(test.Context(), previewId); err == nil {
+	if _, err := world.server.Files.GetFile(test.Context(), previewId); err == nil {
 		test.Error("the photo preview is still in the store after the account was deleted")
 	}
 }

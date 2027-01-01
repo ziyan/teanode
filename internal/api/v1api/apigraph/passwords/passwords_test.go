@@ -1,4 +1,4 @@
-package apigraph
+package passwords_test
 
 import (
 	"bytes"
@@ -10,6 +10,10 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"github.com/gorilla/mux"
+	"github.com/ziyan/teanode/internal/api/v1api/apigraph"
+	passwordapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/passwords"
+
 	"github.com/ziyan/teanode/internal/api"
 	"github.com/ziyan/teanode/internal/api/v1api/graphtest"
 	"github.com/ziyan/teanode/internal/db"
@@ -20,12 +24,51 @@ import (
 // passwordsWorld is a server with ada and ben in one circle, cora in none of
 // theirs, and dave, who may not use Passwords. Ada, ben and cora may.
 type passwordsWorld struct {
-	*healthWorld
+	server   *graphtest.Server
+	settings *api.Settings
+	database db.Database
+	graph    *passwordapi.PasswordsResolver
+	graphtest.Client
+	ada, ben, cora, dave, manager *models.User
+	home                          string
+}
+
+func (self *passwordsWorld) connect(test *testing.T) {
+	test.Helper()
+	component, err := apigraph.New(self.database, self.server.Config, self.server.Files, nil, nil, nil, nil, self.server.Authenticator, nil, self.settings)
+	if err != nil {
+		test.Fatalf("New: %s", err)
+	}
+	router := mux.NewRouter()
+	if err := component.AddRoutes(router); err != nil {
+		test.Fatal(err)
+	}
+	self.Client = graphtest.Client{Handler: router}
+	self.graph = component.(interface {
+		TestPasswordsResolver() *passwordapi.PasswordsResolver
+	}).TestPasswordsResolver()
+}
+
+func (self *passwordsWorld) call(t *testing.T, user *models.User, query string) map[string]any {
+	t.Helper()
+	return self.Run(t, user, query, nil)
+}
+func (self *passwordsWorld) refused(t *testing.T, user *models.User, query string) string {
+	t.Helper()
+	return self.Refusal(t, user, query, nil)
+}
+func (self *passwordsWorld) join(t *testing.T, admin *models.User, circleId string, invited *models.User) {
+	graphtest.Join(self.call, t, admin, circleId, invited)
 }
 
 func newPasswordsWorld(test *testing.T) *passwordsWorld {
 	test.Helper()
-	world := &passwordsWorld{healthWorld: &healthWorld{calendarShareWorld: newCalendarShareWorld(test)}}
+	server := graphtest.NewServer(test)
+	world := &passwordsWorld{server: server, settings: &api.Settings{}, database: server.Database, manager: server.Manager}
+	world.connect(test)
+	people := graphtest.NewSharing(test, world.database, world.call)
+	world.ada, world.ben, world.cora, world.dave = people.Ada, people.Ben, people.Cora, people.Dave
+	world.home = people.Home
 	graphtest.GrantPasswords(test, world.database, world.ada, world.ben, world.cora)
 	return world
 }
@@ -47,17 +90,17 @@ const (
 
 func (self *passwordsWorld) setUp(test *testing.T, device *graphtest.PasswordsDevice) {
 	test.Helper()
-	self.run(test, device.Person, graphtest.SetUpPasswordsQuery, map[string]any{"input": device.SetupInput()})
+	self.Run(test, device.Person, graphtest.SetUpPasswordsQuery, map[string]any{"input": device.SetupInput()})
 }
 
 func (self *passwordsWorld) save(test *testing.T, device *graphtest.PasswordsDevice, kind string) map[string]any {
 	test.Helper()
-	return self.run(test, device.Person, graphtest.SavePasswordItemQuery, map[string]any{"input": device.ItemInput(kind, nil)})["SavePasswordItem"].(map[string]any)
+	return self.Run(test, device.Person, graphtest.SavePasswordItemQuery, map[string]any{"input": device.ItemInput(kind, nil)})["SavePasswordItem"].(map[string]any)
 }
 
 func (self *passwordsWorld) list(test *testing.T, person *models.User, sinceRevision any) map[string]any {
 	test.Helper()
-	return self.run(test, person, listPasswordItemsQuery, map[string]any{"sinceRevision": sinceRevision})["ListPasswordItems"].(map[string]any)
+	return self.Run(test, person, listPasswordItemsQuery, map[string]any{"sinceRevision": sinceRevision})["ListPasswordItems"].(map[string]any)
 }
 
 func shareKeyInput(itemId string, recipient *models.User, device *graphtest.PasswordsDevice) map[string]any {
@@ -88,12 +131,12 @@ func TestPasswordsAreSetUpOnceByATap(test *testing.T) {
 	world := newPasswordsWorld(test)
 	device := graphtest.NewPasswordsDevice(test, world.ada)
 
-	if setup := world.run(test, world.ada, readPasswordsSetupQuery, nil)["ReadPasswordsSetup"].(map[string]any); setup["isSetUp"] != false ||
+	if setup := world.Run(test, world.ada, readPasswordsSetupQuery, nil)["ReadPasswordsSetup"].(map[string]any); setup["isSetUp"] != false ||
 		setup["passphraseSalt"] != nil || setup["publicKey"] != nil || setup["lockAfterMinutes"] != float64(15) || setup["itemCount"] != float64(0) {
 		test.Fatalf("before setting up: %v", setup)
 	}
 	for _, credentialKind := range []models.CredentialKind{models.CredentialToken, ""} {
-		_, failures := world.callWithCredential(test, world.ada, credentialKind, graphtest.SetUpPasswordsQuery, map[string]any{"input": device.SetupInput()})
+		_, failures := world.CallWithCredential(test, world.ada, credentialKind, graphtest.SetUpPasswordsQuery, map[string]any{"input": device.SetupInput()})
 		if !isTapRefusal(strings.Join(failures, "; ")) {
 			test.Fatalf("setting up with credential %q: %v", credentialKind, failures)
 		}
@@ -106,25 +149,25 @@ func TestPasswordsAreSetUpOnceByATap(test *testing.T) {
 	} {
 		input := device.SetupInput()
 		change(input)
-		if message := world.refusal(test, world.ada, graphtest.SetUpPasswordsQuery, map[string]any{"input": input}); !strings.Contains(message, "invalid arguments") {
+		if message := world.Refusal(test, world.ada, graphtest.SetUpPasswordsQuery, map[string]any{"input": input}); !strings.Contains(message, "invalid arguments") {
 			test.Errorf("%s: %s", name, message)
 		}
 	}
-	if setup := world.run(test, world.ada, readPasswordsSetupQuery, nil)["ReadPasswordsSetup"].(map[string]any); setup["isSetUp"] != false {
+	if setup := world.Run(test, world.ada, readPasswordsSetupQuery, nil)["ReadPasswordsSetup"].(map[string]any); setup["isSetUp"] != false {
 		test.Fatalf("a refused setup set something up: %v", setup)
 	}
 
-	setup := world.run(test, world.ada, graphtest.SetUpPasswordsQuery, map[string]any{"input": device.SetupInput()})["SetUpPasswords"].(map[string]any)
+	setup := world.Run(test, world.ada, graphtest.SetUpPasswordsQuery, map[string]any{"input": device.SetupInput()})["SetUpPasswords"].(map[string]any)
 	if setup["isSetUp"] != true || setup["publicKey"] != device.PublicKey || setup["passphraseIterationCount"] != float64(600000) {
 		test.Fatalf("the setup: %v", setup)
 	}
-	if message := world.refusal(test, world.ada, graphtest.SetUpPasswordsQuery, map[string]any{"input": device.SetupInput()}); !strings.Contains(message, "already set up") {
+	if message := world.Refusal(test, world.ada, graphtest.SetUpPasswordsQuery, map[string]any{"input": device.SetupInput()}); !strings.Contains(message, "already set up") {
 		test.Fatalf("setting up twice: %s", message)
 	}
 
 	// Somebody who may not use Passwords is told there is nothing.
 	for name, query := range map[string]string{"setup": readPasswordsSetupQuery, "items": listPasswordItemsQuery, "waiting": waitingPasswordSharesQuery, "agent key": passwordsAgentKeyQuery} {
-		if message := world.refusal(test, world.dave, query, nil); !strings.Contains(message, "not found") {
+		if message := world.Refusal(test, world.dave, query, nil); !strings.Contains(message, "not found") {
 			test.Errorf("%s for a person without passwords:use: %s", name, message)
 		}
 	}
@@ -144,22 +187,22 @@ func TestUnlockingPasswordsChecksTheProofAndLimitsTries(test *testing.T) {
 	passphraseProof, _ := graphtest.ProofOf(ada.UnlockProof)
 	recoveryProof, _ := graphtest.ProofOf(ada.RecoveryProof)
 	wrongProof, _ := graphtest.ProofOf("a wrong secret")
-	unlock := world.run(test, world.ada, unlockPasswordsQuery, map[string]any{"proof": passphraseProof})["UnlockPasswords"].(map[string]any)
+	unlock := world.Run(test, world.ada, unlockPasswordsQuery, map[string]any{"proof": passphraseProof})["UnlockPasswords"].(map[string]any)
 	if unlock["accountKeyWrapped"] != graphtest.SealedOf("account key by passphrase") || unlock["privateKeyByAccountKey"] != graphtest.SealedOf("private key") || unlock["publicKey"] != ada.PublicKey {
 		test.Fatalf("unlocking with the passphrase: %v", unlock)
 	}
-	recovered := world.run(test, world.ada, unlockPasswordsQuery, map[string]any{"proof": recoveryProof, "isRecoveryKey": true})["UnlockPasswords"].(map[string]any)
+	recovered := world.Run(test, world.ada, unlockPasswordsQuery, map[string]any{"proof": recoveryProof, "isRecoveryKey": true})["UnlockPasswords"].(map[string]any)
 	if recovered["accountKeyWrapped"] != graphtest.SealedOf("account key by recovery key") {
 		test.Fatalf("unlocking with the recovery key: %v", recovered)
 	}
-	if message := world.refusal(test, world.ada, unlockPasswordsQuery, map[string]any{"proof": wrongProof}); !strings.Contains(message, "That passphrase is not right.") {
+	if message := world.Refusal(test, world.ada, unlockPasswordsQuery, map[string]any{"proof": wrongProof}); !strings.Contains(message, "That passphrase is not right.") {
 		test.Fatalf("a wrong passphrase: %s", message)
 	}
-	if message := world.refusal(test, world.ada, unlockPasswordsQuery, map[string]any{"proof": wrongProof, "isRecoveryKey": true}); !strings.Contains(message, "That recovery key is not right.") {
+	if message := world.Refusal(test, world.ada, unlockPasswordsQuery, map[string]any{"proof": wrongProof, "isRecoveryKey": true}); !strings.Contains(message, "That recovery key is not right.") {
 		test.Fatalf("a wrong recovery key: %s", message)
 	}
 	// Each secret opens only its own.
-	if message := world.refusal(test, world.ada, unlockPasswordsQuery, map[string]any{"proof": recoveryProof}); !strings.Contains(message, "That passphrase is not right.") {
+	if message := world.Refusal(test, world.ada, unlockPasswordsQuery, map[string]any{"proof": recoveryProof}); !strings.Contains(message, "That passphrase is not right.") {
 		test.Fatalf("the recovery key as a passphrase: %s", message)
 	}
 
@@ -197,9 +240,9 @@ func TestUnlockingPasswordsChecksTheProofAndLimitsTries(test *testing.T) {
 	// Seven more wrong ones empty the ten allowed; then even the right proof
 	// waits, for Ada alone.
 	for range 7 {
-		world.refusal(test, world.ada, unlockPasswordsQuery, map[string]any{"proof": wrongProof})
+		world.Refusal(test, world.ada, unlockPasswordsQuery, map[string]any{"proof": wrongProof})
 	}
-	if message := world.refusal(test, world.ada, unlockPasswordsQuery, map[string]any{"proof": passphraseProof}); !strings.Contains(message, "too many attempts") {
+	if message := world.Refusal(test, world.ada, unlockPasswordsQuery, map[string]any{"proof": passphraseProof}); !strings.Contains(message, "too many attempts") {
 		test.Fatalf("the right proof after too many wrong ones: %s", message)
 	}
 	// The try that was turned away is in the audit log, with no proof in it.
@@ -225,7 +268,7 @@ func TestUnlockingPasswordsChecksTheProofAndLimitsTries(test *testing.T) {
 		}
 	})
 	benProof, _ := graphtest.ProofOf(ben.UnlockProof)
-	world.run(test, world.ben, unlockPasswordsQuery, map[string]any{"proof": benProof})
+	world.Run(test, world.ben, unlockPasswordsQuery, map[string]any{"proof": benProof})
 }
 
 // A proof is needed to change the passphrase or the recovery key, and both
@@ -246,46 +289,46 @@ func TestChangingTheSecretsNeedsAProofAndATap(test *testing.T) {
 		}}
 	}
 	const changeQuery = `mutation ($input: PasswordsPassphraseChangeInput!) { ChangePasswordsPassphrase(input: $input) { passphraseIterationCount } }`
-	if _, failures := world.callWithCredential(test, world.ada, models.CredentialToken, changeQuery, change(oldProof, false)); !isTapRefusal(strings.Join(failures, "; ")) {
+	if _, failures := world.CallWithCredential(test, world.ada, models.CredentialToken, changeQuery, change(oldProof, false)); !isTapRefusal(strings.Join(failures, "; ")) {
 		test.Fatalf("a token changing the passphrase: %v", failures)
 	}
-	if message := world.refusal(test, world.ada, changeQuery, change(newProof, false)); !strings.Contains(message, "That passphrase is not right.") {
+	if message := world.Refusal(test, world.ada, changeQuery, change(newProof, false)); !strings.Contains(message, "That passphrase is not right.") {
 		test.Fatalf("a wrong old passphrase: %s", message)
 	}
-	changed := world.run(test, world.ada, changeQuery, change(recoveryProof, true))["ChangePasswordsPassphrase"].(map[string]any)
+	changed := world.Run(test, world.ada, changeQuery, change(recoveryProof, true))["ChangePasswordsPassphrase"].(map[string]any)
 	if changed["passphraseIterationCount"] != float64(700000) {
 		test.Fatalf("changed with the recovery key: %v", changed)
 	}
-	if message := world.refusal(test, world.ada, unlockPasswordsQuery, map[string]any{"proof": oldProof}); !strings.Contains(message, "not right") {
+	if message := world.Refusal(test, world.ada, unlockPasswordsQuery, map[string]any{"proof": oldProof}); !strings.Contains(message, "not right") {
 		test.Fatalf("the old passphrase: %s", message)
 	}
-	world.run(test, world.ada, unlockPasswordsQuery, map[string]any{"proof": newProof})
+	world.Run(test, world.ada, unlockPasswordsQuery, map[string]any{"proof": newProof})
 
 	const replaceQuery = `mutation ($input: PasswordsRecoveryKeyReplacementInput!) { ReplacePasswordsRecoveryKey(input: $input) { isSetUp } }`
 	_, replacedHash := graphtest.ProofOf("a new recovery key")
 	replace := func(proof string) map[string]any {
 		return map[string]any{"input": map[string]any{"proof": proof, "accountKeyByRecoveryKey": graphtest.SealedOf("new account key by recovery key"), "recoveryKeyProofHash": replacedHash}}
 	}
-	if _, failures := world.callWithCredential(test, world.ada, models.CredentialToken, replaceQuery, replace(newProof)); !isTapRefusal(strings.Join(failures, "; ")) {
+	if _, failures := world.CallWithCredential(test, world.ada, models.CredentialToken, replaceQuery, replace(newProof)); !isTapRefusal(strings.Join(failures, "; ")) {
 		test.Fatalf("a token replacing the recovery key: %v", failures)
 	}
-	if message := world.refusal(test, world.ada, replaceQuery, replace(oldProof)); !strings.Contains(message, "That passphrase is not right.") {
+	if message := world.Refusal(test, world.ada, replaceQuery, replace(oldProof)); !strings.Contains(message, "That passphrase is not right.") {
 		test.Fatalf("replacing with a wrong passphrase: %s", message)
 	}
-	world.run(test, world.ada, replaceQuery, replace(newProof))
+	world.Run(test, world.ada, replaceQuery, replace(newProof))
 	replacementProof, _ := graphtest.ProofOf("a new recovery key")
-	world.run(test, world.ada, unlockPasswordsQuery, map[string]any{"proof": replacementProof, "isRecoveryKey": true})
-	if message := world.refusal(test, world.ada, unlockPasswordsQuery, map[string]any{"proof": recoveryProof, "isRecoveryKey": true}); !strings.Contains(message, "not right") {
+	world.Run(test, world.ada, unlockPasswordsQuery, map[string]any{"proof": replacementProof, "isRecoveryKey": true})
+	if message := world.Refusal(test, world.ada, unlockPasswordsQuery, map[string]any{"proof": recoveryProof, "isRecoveryKey": true}); !strings.Contains(message, "not right") {
 		test.Fatalf("the old recovery key: %s", message)
 	}
 
 	const settingsQuery = `mutation ($lockAfterMinutes: Int!) { UpdatePasswordsSettings(lockAfterMinutes: $lockAfterMinutes) { lockAfterMinutes } }`
 	for _, minutes := range []int{0, 10081} {
-		if message := world.refusal(test, world.ada, settingsQuery, map[string]any{"lockAfterMinutes": minutes}); !strings.Contains(message, "lockAfterMinutes") {
+		if message := world.Refusal(test, world.ada, settingsQuery, map[string]any{"lockAfterMinutes": minutes}); !strings.Contains(message, "lockAfterMinutes") {
 			test.Errorf("locking after %d minutes: %s", minutes, message)
 		}
 	}
-	if updated := world.run(test, world.ada, settingsQuery, map[string]any{"lockAfterMinutes": 60})["UpdatePasswordsSettings"].(map[string]any); updated["lockAfterMinutes"] != float64(60) {
+	if updated := world.Run(test, world.ada, settingsQuery, map[string]any{"lockAfterMinutes": 60})["UpdatePasswordsSettings"].(map[string]any); updated["lockAfterMinutes"] != float64(60) {
 		test.Fatalf("locking after an hour: %v", updated)
 	}
 }
@@ -309,29 +352,29 @@ func TestSavingPasswordItemsChecksRevisionAndOwner(test *testing.T) {
 	id := login["id"].(string)
 	edited := ada.NamedItemInput(id, "login", revision)
 	edited["encryptedFields"] = graphtest.SealedOf("changed fields")
-	saved := world.run(test, world.ada, graphtest.SavePasswordItemQuery, map[string]any{"input": edited})["SavePasswordItem"].(map[string]any)
+	saved := world.Run(test, world.ada, graphtest.SavePasswordItemQuery, map[string]any{"input": edited})["SavePasswordItem"].(map[string]any)
 	if saved["revision"].(float64) <= revision.(float64) || saved["encryptedFields"] != graphtest.SealedOf("changed fields") {
 		test.Fatalf("a save on the current revision: %v", saved)
 	}
-	if message := world.refusal(test, world.ada, graphtest.SavePasswordItemQuery, map[string]any{"input": edited}); !strings.Contains(message, "This item changed on another device. Open it again.") {
+	if message := world.Refusal(test, world.ada, graphtest.SavePasswordItemQuery, map[string]any{"input": edited}); !strings.Contains(message, "This item changed on another device. Open it again.") {
 		test.Fatalf("a stale base revision: %s", message)
 	}
-	if message := world.refusal(test, world.ada, graphtest.SavePasswordItemQuery, map[string]any{"input": ada.NamedItemInput(id, "login", nil)}); !strings.Contains(message, "changed on another device") {
+	if message := world.Refusal(test, world.ada, graphtest.SavePasswordItemQuery, map[string]any{"input": ada.NamedItemInput(id, "login", nil)}); !strings.Contains(message, "changed on another device") {
 		test.Fatalf("a new item with an id in use: %s", message)
 	}
-	if message := world.refusal(test, world.ada, graphtest.SavePasswordItemQuery, map[string]any{"input": ada.NamedItemInput(id, "note", saved["revision"])}); !strings.Contains(message, "kind") {
+	if message := world.Refusal(test, world.ada, graphtest.SavePasswordItemQuery, map[string]any{"input": ada.NamedItemInput(id, "note", saved["revision"])}); !strings.Contains(message, "kind") {
 		test.Fatalf("a change of kind: %s", message)
 	}
 
 	// Owner only: ben cannot save over it, with or without a base revision,
 	// and cannot delete, restore or share it.
 	for name, input := range map[string]map[string]any{"new": ben.NamedItemInput(id, "login", nil), "based": ben.NamedItemInput(id, "login", saved["revision"])} {
-		if message := world.refusal(test, world.ben, graphtest.SavePasswordItemQuery, map[string]any{"input": input}); !strings.Contains(message, "not found") && !strings.Contains(message, "changed on another device") {
+		if message := world.Refusal(test, world.ben, graphtest.SavePasswordItemQuery, map[string]any{"input": input}); !strings.Contains(message, "not found") && !strings.Contains(message, "changed on another device") {
 			test.Errorf("ben saving over her item (%s): %s", name, message)
 		}
 	}
 	for name, query := range map[string]string{"delete": deletePasswordItemQuery, "restore": restorePasswordItemQuery} {
-		if message := world.refusal(test, world.ben, query, map[string]any{"id": id}); !strings.Contains(message, "not found") {
+		if message := world.Refusal(test, world.ben, query, map[string]any{"id": id}); !strings.Contains(message, "not found") {
 			test.Errorf("ben %s her item: %s", name, message)
 		}
 	}
@@ -347,15 +390,15 @@ func TestSavingPasswordItemsChecksRevisionAndOwner(test *testing.T) {
 	} {
 		input := ada.ItemInput("login", nil)
 		change(input)
-		if message := world.refusal(test, world.ada, graphtest.SavePasswordItemQuery, map[string]any{"input": input}); !strings.Contains(message, "invalid arguments") {
+		if message := world.Refusal(test, world.ada, graphtest.SavePasswordItemQuery, map[string]any{"input": input}); !strings.Contains(message, "invalid arguments") {
 			test.Errorf("%s: %s", name, message)
 		}
 	}
-	if message := world.refusal(test, world.dave, graphtest.SavePasswordItemQuery, map[string]any{"input": ada.ItemInput("note", nil)}); !strings.Contains(message, "not found") {
+	if message := world.Refusal(test, world.dave, graphtest.SavePasswordItemQuery, map[string]any{"input": ada.ItemInput("note", nil)}); !strings.Contains(message, "not found") {
 		test.Errorf("saving without passwords:use: %s", message)
 	}
 
-	deleted := world.run(test, world.ada, deletePasswordItemQuery, map[string]any{"id": id})["DeletePasswordItem"].(map[string]any)
+	deleted := world.Run(test, world.ada, deletePasswordItemQuery, map[string]any{"id": id})["DeletePasswordItem"].(map[string]any)
 	if deleted["deletedAt"] == nil || deleted["revision"].(float64) <= saved["revision"].(float64) {
 		test.Fatalf("a delete: %v", deleted)
 	}
@@ -363,11 +406,11 @@ func TestSavingPasswordItemsChecksRevisionAndOwner(test *testing.T) {
 	if items := listed["items"].([]any); len(items) != 1 || items[0].(map[string]any)["deletedAt"] == nil || len(listed["itemIds"].([]any)) != 0 {
 		test.Fatalf("a deleted item is listed once with its time and not among the identifiers: %v", listed)
 	}
-	restored := world.run(test, world.ada, restorePasswordItemQuery, map[string]any{"id": id})["RestorePasswordItem"].(map[string]any)
+	restored := world.Run(test, world.ada, restorePasswordItemQuery, map[string]any{"id": id})["RestorePasswordItem"].(map[string]any)
 	if restored["deletedAt"] != nil || restored["revision"].(float64) <= deleted["revision"].(float64) {
 		test.Fatalf("a restore: %v", restored)
 	}
-	if count := world.run(test, world.ada, readPasswordsSetupQuery, nil)["ReadPasswordsSetup"].(map[string]any)["itemCount"]; count != float64(1) {
+	if count := world.Run(test, world.ada, readPasswordsSetupQuery, nil)["ReadPasswordsSetup"].(map[string]any)["itemCount"]; count != float64(1) {
 		test.Fatalf("itemCount: %v", count)
 	}
 }
@@ -387,26 +430,26 @@ func TestSharingAPasswordItemWithAPersonInACircle(test *testing.T) {
 	item := world.save(test, ada, "login")
 	id := item["id"].(string)
 
-	recipients := world.run(test, world.ada, passwordRecipientsQuery, map[string]any{"granteeUserId": world.ben.ID})["ListPasswordRecipients"].([]any)
+	recipients := world.Run(test, world.ada, passwordRecipientsQuery, map[string]any{"granteeUserId": world.ben.ID})["ListPasswordRecipients"].([]any)
 	if len(recipients) != 1 || recipients[0].(map[string]any)["userId"] != world.ben.ID || recipients[0].(map[string]any)["publicKey"] != ben.PublicKey ||
 		recipients[0].(map[string]any)["hasKey"] != false {
 		test.Fatalf("ben as a recipient: %v", recipients)
 	}
 	// Cora shares no circle with Ada: the same answer as for a person who is
 	// not there.
-	if message := world.refusal(test, world.ada, passwordRecipientsQuery, map[string]any{"granteeUserId": world.cora.ID}); !strings.Contains(message, "not found") {
+	if message := world.Refusal(test, world.ada, passwordRecipientsQuery, map[string]any{"granteeUserId": world.cora.ID}); !strings.Contains(message, "not found") {
 		test.Fatalf("a person in no circle with ada: %s", message)
 	}
-	if message := world.refusal(test, world.ada, passwordRecipientsQuery, map[string]any{"granteeUserId": "nobody"}); !strings.Contains(message, "not found") {
+	if message := world.Refusal(test, world.ada, passwordRecipientsQuery, map[string]any{"granteeUserId": "nobody"}); !strings.Contains(message, "not found") {
 		test.Fatalf("a person who is not there: %s", message)
 	}
-	if message := world.refusal(test, world.cora, passwordRecipientsQuery, map[string]any{"granteeCircleId": world.home}); !strings.Contains(message, "not found") {
+	if message := world.Refusal(test, world.cora, passwordRecipientsQuery, map[string]any{"granteeCircleId": world.home}); !strings.Contains(message, "not found") {
 		test.Fatalf("a circle cora is not in: %s", message)
 	}
-	if message := world.refusal(test, world.ada, passwordRecipientsQuery, nil); !strings.Contains(message, "invalid arguments") {
+	if message := world.Refusal(test, world.ada, passwordRecipientsQuery, nil); !strings.Contains(message, "invalid arguments") {
 		test.Fatalf("asking about nobody: %s", message)
 	}
-	members := world.run(test, world.ada, passwordRecipientsQuery, map[string]any{"granteeCircleId": world.home})["ListPasswordRecipients"].([]any)
+	members := world.Run(test, world.ada, passwordRecipientsQuery, map[string]any{"granteeCircleId": world.home})["ListPasswordRecipients"].([]any)
 	if len(members) != 1 || members[0].(map[string]any)["userId"] != world.ben.ID {
 		test.Fatalf("the members of home other than ada: %v", members)
 	}
@@ -414,7 +457,7 @@ func TestSharingAPasswordItemWithAPersonInACircle(test *testing.T) {
 	shareWithBen := graphtest.SharesInput(id, []any{map[string]any{"granteeUserId": world.ben.ID}}, []any{map[string]any{
 		"itemKey": graphtest.SealedOf("item key of " + id), "recipientUserId": world.ben.ID, "itemKeyByRecipientKey": graphtest.SealedForKeyPairOf("item key for " + world.ben.Username), "recipientPublicKey": ben.PublicKey,
 	}})
-	if _, failures := world.callWithCredential(test, world.ada, models.CredentialToken, graphtest.SetPasswordItemSharesQuery, shareWithBen); !isTapRefusal(strings.Join(failures, "; ")) {
+	if _, failures := world.CallWithCredential(test, world.ada, models.CredentialToken, graphtest.SetPasswordItemSharesQuery, shareWithBen); !isTapRefusal(strings.Join(failures, "; ")) {
 		test.Fatalf("a token adding a grantee: %v", failures)
 	}
 	if got := world.list(test, world.ben, nil); len(got["items"].([]any)) != 0 {
@@ -432,7 +475,7 @@ func TestSharingAPasswordItemWithAPersonInACircle(test *testing.T) {
 		"a key for an old public key": graphtest.SharesInput(id, []any{map[string]any{"granteeUserId": world.ben.ID}}, []any{map[string]any{
 			"itemKey": graphtest.SealedOf("item key of " + id), "recipientUserId": world.ben.ID, "itemKeyByRecipientKey": graphtest.SealedForKeyPairOf("key"), "recipientPublicKey": graphtest.NewPasswordsPublicKey(test)}}),
 	} {
-		message := world.refusal(test, world.ada, graphtest.SetPasswordItemSharesQuery, input)
+		message := world.Refusal(test, world.ada, graphtest.SetPasswordItemSharesQuery, input)
 		if name == "a key for an old public key" {
 			if !strings.Contains(message, "That person's key changed") {
 				test.Errorf("%s: %s", name, message)
@@ -444,11 +487,11 @@ func TestSharingAPasswordItemWithAPersonInACircle(test *testing.T) {
 			test.Fatalf("%s left a share behind: %v", name, shares)
 		}
 	}
-	if message := world.refusal(test, world.ben, graphtest.SetPasswordItemSharesQuery, graphtest.SharesInput(id, nil, nil)); !strings.Contains(message, "not found") {
+	if message := world.Refusal(test, world.ben, graphtest.SetPasswordItemSharesQuery, graphtest.SharesInput(id, nil, nil)); !strings.Contains(message, "not found") {
 		test.Fatalf("ben sharing ada's item: %s", message)
 	}
 
-	shared := world.run(test, world.ada, graphtest.SetPasswordItemSharesQuery, shareWithBen)["SetPasswordItemShares"].(map[string]any)
+	shared := world.Run(test, world.ada, graphtest.SetPasswordItemSharesQuery, shareWithBen)["SetPasswordItemShares"].(map[string]any)
 	shares := shared["shares"].([]any)
 	if len(shares) != 1 || shares[0].(map[string]any)["granteeUserId"] != world.ben.ID || shares[0].(map[string]any)["granteeName"] != world.ben.DisplayName() ||
 		shares[0].(map[string]any)["granteeCircleId"] != nil {
@@ -481,20 +524,20 @@ func TestSharingAPasswordItemWithAPersonInACircle(test *testing.T) {
 	// A save by the owner is seen by the recipient.
 	edited := ada.NamedItemInput(id, "login", shared["revision"])
 	edited["encryptedFields"] = graphtest.SealedOf("edited")
-	world.run(test, world.ada, graphtest.SavePasswordItemQuery, map[string]any{"input": edited})
+	world.Run(test, world.ada, graphtest.SavePasswordItemQuery, map[string]any{"input": edited})
 	if got := world.list(test, world.ben, reading["revision"])["items"].([]any); len(got) != 1 || got[0].(map[string]any)["encryptedFields"] != graphtest.SealedOf("edited") {
 		test.Fatalf("ben sees the edit: %v", got)
 	}
 
 	// Keeping the share as it is needs no tap, and neither does removing it.
 	again := graphtest.SharesInput(id, shareWithBen["input"].(map[string]any)["grantees"].([]any), nil)
-	if _, failures := world.callWithCredential(test, world.ada, models.CredentialToken, graphtest.SetPasswordItemSharesQuery, again); len(failures) > 0 {
+	if _, failures := world.CallWithCredential(test, world.ada, models.CredentialToken, graphtest.SetPasswordItemSharesQuery, again); len(failures) > 0 {
 		test.Fatalf("a token keeping the share: %v", failures)
 	}
 	if got := world.list(test, world.ben, nil); len(got["items"].([]any)) != 1 {
 		test.Fatalf("keeping the share without keys keeps the key ben has: %v", got)
 	}
-	if _, failures := world.callWithCredential(test, world.ada, models.CredentialToken, graphtest.SetPasswordItemSharesQuery, graphtest.SharesInput(id, nil, nil)); len(failures) > 0 {
+	if _, failures := world.CallWithCredential(test, world.ada, models.CredentialToken, graphtest.SetPasswordItemSharesQuery, graphtest.SharesInput(id, nil, nil)); len(failures) > 0 {
 		test.Fatalf("a token removing the share: %v", failures)
 	}
 	if got := world.list(test, world.ben, nil); len(got["items"].([]any)) != 0 || len(got["itemIds"].([]any)) != 0 {
@@ -514,13 +557,13 @@ func TestACircleShareListsAWaitingMemberUntilTheirKeyIsAdded(test *testing.T) {
 	item := world.save(test, ada, "note")
 	id := item["id"].(string)
 
-	world.run(test, world.ada, graphtest.SetPasswordItemSharesQuery, graphtest.SharesInput(id, []any{map[string]any{"granteeCircleId": world.home}}, nil))
-	if waiting := world.run(test, world.ada, waitingPasswordSharesQuery, nil)["ListWaitingPasswordShares"].([]any); len(waiting) != 0 {
+	world.Run(test, world.ada, graphtest.SetPasswordItemSharesQuery, graphtest.SharesInput(id, []any{map[string]any{"granteeCircleId": world.home}}, nil))
+	if waiting := world.Run(test, world.ada, waitingPasswordSharesQuery, nil)["ListWaitingPasswordShares"].([]any); len(waiting) != 0 {
 		test.Fatalf("a member who has not set up cannot be sealed for: %v", waiting)
 	}
 
 	world.setUp(test, ben)
-	waiting := world.run(test, world.ada, waitingPasswordSharesQuery, nil)["ListWaitingPasswordShares"].([]any)
+	waiting := world.Run(test, world.ada, waitingPasswordSharesQuery, nil)["ListWaitingPasswordShares"].([]any)
 	if len(waiting) != 1 {
 		test.Fatalf("a member who set up after the share: %v", waiting)
 	}
@@ -533,20 +576,20 @@ func TestACircleShareListsAWaitingMemberUntilTheirKeyIsAdded(test *testing.T) {
 		test.Fatalf("ben reads before he has a key: %v", got)
 	}
 
-	if message := world.refusal(test, world.ada, addPasswordShareKeysQuery, map[string]any{"keys": []any{shareKeyInput(id, world.cora, graphtest.NewPasswordsDevice(test, world.cora))}}); !strings.Contains(message, "not found") {
+	if message := world.Refusal(test, world.ada, addPasswordShareKeysQuery, map[string]any{"keys": []any{shareKeyInput(id, world.cora, graphtest.NewPasswordsDevice(test, world.cora))}}); !strings.Contains(message, "not found") {
 		test.Fatalf("a key for somebody the shares do not reach: %s", message)
 	}
-	if message := world.refusal(test, world.ada, addPasswordShareKeysQuery, map[string]any{"keys": []any{shareKeyInput(id, world.ben, &graphtest.PasswordsDevice{PublicKey: graphtest.NewPasswordsPublicKey(test)})}}); !strings.Contains(message, "That person's key changed") {
+	if message := world.Refusal(test, world.ada, addPasswordShareKeysQuery, map[string]any{"keys": []any{shareKeyInput(id, world.ben, &graphtest.PasswordsDevice{PublicKey: graphtest.NewPasswordsPublicKey(test)})}}); !strings.Contains(message, "That person's key changed") {
 		test.Fatalf("a key for an old public key: %s", message)
 	}
-	if message := world.refusal(test, world.ben, addPasswordShareKeysQuery, map[string]any{"keys": []any{shareKeyInput(id, world.ben, ben)}}); !strings.Contains(message, "not found") {
+	if message := world.Refusal(test, world.ben, addPasswordShareKeysQuery, map[string]any{"keys": []any{shareKeyInput(id, world.ben, ben)}}); !strings.Contains(message, "not found") {
 		test.Fatalf("a key for another person's item: %s", message)
 	}
-	data, failures := world.callWithCredential(test, world.ada, models.CredentialToken, addPasswordShareKeysQuery, map[string]any{"keys": []any{shareKeyInput(id, world.ben, ben)}})
+	data, failures := world.CallWithCredential(test, world.ada, models.CredentialToken, addPasswordShareKeysQuery, map[string]any{"keys": []any{shareKeyInput(id, world.ben, ben)}})
 	if len(failures) > 0 || data["AddPasswordShareKeys"] != float64(1) {
 		test.Fatalf("adding the key with a token: %v %v", data, failures)
 	}
-	if waiting := world.run(test, world.ada, waitingPasswordSharesQuery, nil)["ListWaitingPasswordShares"].([]any); len(waiting) != 0 {
+	if waiting := world.Run(test, world.ada, waitingPasswordSharesQuery, nil)["ListWaitingPasswordShares"].([]any); len(waiting) != 0 {
 		test.Fatalf("nobody waits now: %v", waiting)
 	}
 	reading := world.list(test, world.ben, nil)["items"].([]any)
@@ -564,7 +607,7 @@ func TestLeavingTheCircleEndsAccessToASharedPasswordItem(test *testing.T) {
 	world.setUp(test, ada)
 	world.setUp(test, ben)
 	id := world.save(test, ada, "login")["id"].(string)
-	world.run(test, world.ada, graphtest.SetPasswordItemSharesQuery, graphtest.SharesInput(id, []any{map[string]any{"granteeUserId": world.ben.ID}}, []any{map[string]any{
+	world.Run(test, world.ada, graphtest.SetPasswordItemSharesQuery, graphtest.SharesInput(id, []any{map[string]any{"granteeUserId": world.ben.ID}}, []any{map[string]any{
 		"itemKey": graphtest.SealedOf("item key of " + id), "recipientUserId": world.ben.ID, "itemKeyByRecipientKey": graphtest.SealedForKeyPairOf("item key for " + world.ben.Username), "recipientPublicKey": ben.PublicKey}}))
 	if got := world.list(test, world.ben, nil); len(got["items"].([]any)) != 1 {
 		test.Fatalf("ben reads: %v", got)
@@ -604,7 +647,7 @@ func TestLettingTheAgentUseAnItemNeedsATapAndRefusesCards(test *testing.T) {
 	login := world.save(test, ada, "login")["id"].(string)
 	card := world.save(test, ada, "card")["id"].(string)
 
-	agentKey := world.run(test, world.ada, passwordsAgentKeyQuery, nil)["ReadPasswordsAgentKey"].(string)
+	agentKey := world.Run(test, world.ada, passwordsAgentKeyQuery, nil)["ReadPasswordsAgentKey"].(string)
 	decoded, err := base64.StdEncoding.DecodeString(agentKey)
 	if err != nil || len(decoded) != 65 || decoded[0] != 4 {
 		test.Fatalf("the agent key: %q %v", agentKey, err)
@@ -612,7 +655,7 @@ func TestLettingTheAgentUseAnItemNeedsATapAndRefusesCards(test *testing.T) {
 	if _, err := ecdh.P256().NewPublicKey(decoded); err != nil {
 		test.Fatalf("the agent key is not a P-256 point: %s", err)
 	}
-	if again := world.run(test, world.ada, passwordsAgentKeyQuery, nil)["ReadPasswordsAgentKey"]; again != agentKey {
+	if again := world.Run(test, world.ada, passwordsAgentKeyQuery, nil)["ReadPasswordsAgentKey"]; again != agentKey {
 		test.Fatalf("the agent key changed: %v", again)
 	}
 
@@ -622,28 +665,28 @@ func TestLettingTheAgentUseAnItemNeedsATapAndRefusesCards(test *testing.T) {
 	off := func(itemId string) map[string]any {
 		return map[string]any{"input": map[string]any{"itemId": itemId, "isUsableByAgent": false}}
 	}
-	if message := world.refusal(test, world.ada, passwordAgentUseQuery, on(card)); !strings.Contains(message, "A card cannot be used by the agent.") {
+	if message := world.Refusal(test, world.ada, passwordAgentUseQuery, on(card)); !strings.Contains(message, "A card cannot be used by the agent.") {
 		test.Fatalf("a card: %s", message)
 	}
-	if _, failures := world.callWithCredential(test, world.ada, models.CredentialToken, passwordAgentUseQuery, on(login)); !isTapRefusal(strings.Join(failures, "; ")) {
+	if _, failures := world.CallWithCredential(test, world.ada, models.CredentialToken, passwordAgentUseQuery, on(login)); !isTapRefusal(strings.Join(failures, "; ")) {
 		test.Fatalf("a token turning it on: %v", failures)
 	}
-	if message := world.refusal(test, world.ada, passwordAgentUseQuery, map[string]any{"input": map[string]any{"itemId": login, "isUsableByAgent": true}}); !strings.Contains(message, "invalid arguments") {
+	if message := world.Refusal(test, world.ada, passwordAgentUseQuery, map[string]any{"input": map[string]any{"itemId": login, "isUsableByAgent": true}}); !strings.Contains(message, "invalid arguments") {
 		test.Fatalf("turning it on without a key: %s", message)
 	}
-	if message := world.refusal(test, world.ben, passwordAgentUseQuery, on(login)); !strings.Contains(message, "not found") {
+	if message := world.Refusal(test, world.ben, passwordAgentUseQuery, on(login)); !strings.Contains(message, "not found") {
 		test.Fatalf("somebody else's item: %s", message)
 	}
-	usable := world.run(test, world.ada, passwordAgentUseQuery, on(login))["SetPasswordItemUsableByAgent"].(map[string]any)
+	usable := world.Run(test, world.ada, passwordAgentUseQuery, on(login))["SetPasswordItemUsableByAgent"].(map[string]any)
 	if usable["isUsableByAgent"] != true {
 		test.Fatalf("turned on: %v", usable)
 	}
-	data, failures := world.callWithCredential(test, world.ada, models.CredentialToken, passwordAgentUseQuery, off(login))
+	data, failures := world.CallWithCredential(test, world.ada, models.CredentialToken, passwordAgentUseQuery, off(login))
 	if len(failures) > 0 || data["SetPasswordItemUsableByAgent"].(map[string]any)["isUsableByAgent"] != false {
 		test.Fatalf("a token turning it off: %v %v", data, failures)
 	}
-	world.run(test, world.ada, passwordAgentUseQuery, on(login))
-	deleted := world.run(test, world.ada, deletePasswordItemQuery, map[string]any{"id": login})["DeletePasswordItem"].(map[string]any)
+	world.Run(test, world.ada, passwordAgentUseQuery, on(login))
+	deleted := world.Run(test, world.ada, deletePasswordItemQuery, map[string]any{"id": login})["DeletePasswordItem"].(map[string]any)
 	if deleted["isUsableByAgent"] != false {
 		test.Fatalf("a delete ends the agent's use: %v", deleted)
 	}
@@ -659,16 +702,16 @@ func TestErasingPasswordsNeedsATapAndTakesEverything(test *testing.T) {
 	world.setUp(test, ben)
 	world.save(test, ben, "note")
 	shared := world.save(test, ada, "login")["id"].(string)
-	world.run(test, world.ada, graphtest.SetPasswordItemSharesQuery, graphtest.SharesInput(shared, []any{map[string]any{"granteeUserId": world.ben.ID}}, []any{map[string]any{
+	world.Run(test, world.ada, graphtest.SetPasswordItemSharesQuery, graphtest.SharesInput(shared, []any{map[string]any{"granteeUserId": world.ben.ID}}, []any{map[string]any{
 		"itemKey": graphtest.SealedOf("item key of " + shared), "recipientUserId": world.ben.ID, "itemKeyByRecipientKey": graphtest.SealedForKeyPairOf("item key for " + world.ben.Username), "recipientPublicKey": ben.PublicKey}}))
 
-	if _, failures := world.callWithCredential(test, world.ben, models.CredentialToken, erasePasswordsQuery, nil); !isTapRefusal(strings.Join(failures, "; ")) {
+	if _, failures := world.CallWithCredential(test, world.ben, models.CredentialToken, erasePasswordsQuery, nil); !isTapRefusal(strings.Join(failures, "; ")) {
 		test.Fatalf("a token erasing: %v", failures)
 	}
-	if erased := world.run(test, world.ben, erasePasswordsQuery, nil)["ErasePasswords"]; erased != true {
+	if erased := world.Run(test, world.ben, erasePasswordsQuery, nil)["ErasePasswords"]; erased != true {
 		test.Fatalf("erasing: %v", erased)
 	}
-	if setup := world.run(test, world.ben, readPasswordsSetupQuery, nil)["ReadPasswordsSetup"].(map[string]any); setup["isSetUp"] != false || setup["itemCount"] != float64(0) {
+	if setup := world.Run(test, world.ben, readPasswordsSetupQuery, nil)["ReadPasswordsSetup"].(map[string]any); setup["isSetUp"] != false || setup["itemCount"] != float64(0) {
 		test.Fatalf("after erasing: %v", setup)
 	}
 	if got := world.list(test, world.ben, nil); len(got["items"].([]any)) != 0 || len(got["itemIds"].([]any)) != 0 {
@@ -679,10 +722,10 @@ func TestErasingPasswordsNeedsATapAndTakesEverything(test *testing.T) {
 	if own := world.list(test, world.ada, nil)["items"].([]any); len(own) != 1 {
 		test.Fatalf("ada's items: %v", own)
 	}
-	if waiting := world.run(test, world.ada, waitingPasswordSharesQuery, nil)["ListWaitingPasswordShares"].([]any); len(waiting) != 0 {
+	if waiting := world.Run(test, world.ada, waitingPasswordSharesQuery, nil)["ListWaitingPasswordShares"].([]any); len(waiting) != 0 {
 		test.Fatalf("waiting: %v", waiting)
 	}
-	if message := world.refusal(test, world.ben, graphtest.SavePasswordItemQuery, map[string]any{"input": ben.ItemInput("note", nil)}); !strings.Contains(message, "not set up") {
+	if message := world.Refusal(test, world.ben, graphtest.SavePasswordItemQuery, map[string]any{"input": ben.ItemInput("note", nil)}); !strings.Contains(message, "not set up") {
 		test.Fatalf("saving without a setup: %s", message)
 	}
 }
@@ -696,11 +739,11 @@ func TestThePasswordsAuditLogNeverHoldsASealedValue(test *testing.T) {
 	world.setUp(test, ada)
 	world.setUp(test, ben)
 	id := world.save(test, ada, "login")["id"].(string)
-	world.run(test, world.ada, graphtest.SetPasswordItemSharesQuery, graphtest.SharesInput(id, []any{map[string]any{"granteeUserId": world.ben.ID}}, []any{map[string]any{
+	world.Run(test, world.ada, graphtest.SetPasswordItemSharesQuery, graphtest.SharesInput(id, []any{map[string]any{"granteeUserId": world.ben.ID}}, []any{map[string]any{
 		"itemKey": graphtest.SealedOf("item key of " + id), "recipientUserId": world.ben.ID, "itemKeyByRecipientKey": graphtest.SealedForKeyPairOf("item key for " + world.ben.Username), "recipientPublicKey": ben.PublicKey}}))
-	world.run(test, world.ada, passwordAgentUseQuery, map[string]any{"input": map[string]any{"itemId": id, "isUsableByAgent": true, "itemKeyByAgentKey": graphtest.SealedForKeyPairOf("item key for the agent")}})
-	world.run(test, world.ada, deletePasswordItemQuery, map[string]any{"id": id})
-	world.run(test, world.ada, erasePasswordsQuery, nil)
+	world.Run(test, world.ada, passwordAgentUseQuery, map[string]any{"input": map[string]any{"itemId": id, "isUsableByAgent": true, "itemKeyByAgentKey": graphtest.SealedForKeyPairOf("item key for the agent")}})
+	world.Run(test, world.ada, deletePasswordItemQuery, map[string]any{"id": id})
+	world.Run(test, world.ada, erasePasswordsQuery, nil)
 
 	dbtest.RunTransactionOn(test, world.database, func(tx db.Transaction) {
 		wanted := map[string]bool{}
@@ -740,19 +783,19 @@ func TestThePassphraseIterationCountHasARange(test *testing.T) {
 	for _, count := range []int{1, 100000, 599999, 10000001, 100000000} {
 		input := device.SetupInput()
 		input["passphraseIterationCount"] = count
-		if message := world.refusal(test, world.ada, graphtest.SetUpPasswordsQuery, map[string]any{"input": input}); !strings.Contains(message, "passphraseIterationCount is from 600000 to 10000000") {
+		if message := world.Refusal(test, world.ada, graphtest.SetUpPasswordsQuery, map[string]any{"input": input}); !strings.Contains(message, "passphraseIterationCount is from 600000 to 10000000") {
 			test.Errorf("setting up with %d iterations: %s", count, message)
 		}
 	}
-	if setup := world.run(test, world.ada, readPasswordsSetupQuery, nil)["ReadPasswordsSetup"].(map[string]any); setup["isSetUp"] != false {
+	if setup := world.Run(test, world.ada, readPasswordsSetupQuery, nil)["ReadPasswordsSetup"].(map[string]any); setup["isSetUp"] != false {
 		test.Fatalf("a refused setup set something up: %v", setup)
 	}
 	for _, count := range []int{600000, 10000000} {
 		device := graphtest.NewPasswordsDevice(test, world.ben)
 		input := device.SetupInput()
 		input["passphraseIterationCount"] = count
-		world.run(test, world.ben, graphtest.SetUpPasswordsQuery, map[string]any{"input": input})
-		world.run(test, world.ben, erasePasswordsQuery, nil)
+		world.Run(test, world.ben, graphtest.SetUpPasswordsQuery, map[string]any{"input": input})
+		world.Run(test, world.ben, erasePasswordsQuery, nil)
 	}
 
 	world.setUp(test, device)
@@ -766,11 +809,11 @@ func TestThePassphraseIterationCountHasARange(test *testing.T) {
 		}}
 	}
 	for _, count := range []int{1, 599999, 10000001} {
-		if message := world.refusal(test, world.ada, changeQuery, change(count)); !strings.Contains(message, "passphraseIterationCount is from 600000 to 10000000") {
+		if message := world.Refusal(test, world.ada, changeQuery, change(count)); !strings.Contains(message, "passphraseIterationCount is from 600000 to 10000000") {
 			test.Errorf("changing to %d iterations: %s", count, message)
 		}
 	}
-	if changed := world.run(test, world.ada, changeQuery, change(10000000))["ChangePasswordsPassphrase"].(map[string]any); changed["passphraseIterationCount"] != float64(10000000) {
+	if changed := world.Run(test, world.ada, changeQuery, change(10000000))["ChangePasswordsPassphrase"].(map[string]any); changed["passphraseIterationCount"] != float64(10000000) {
 		test.Fatalf("changing to the most: %v", changed)
 	}
 }
@@ -788,7 +831,7 @@ func TestPasswordItemsCarryTheirOwnersPublicKey(test *testing.T) {
 		test.Fatalf("the saved item's owner key is %v, want Ada's", saved["ownerPublicKey"])
 	}
 	id := saved["id"].(string)
-	world.run(test, world.ada, graphtest.SetPasswordItemSharesQuery, graphtest.SharesInput(id, []any{map[string]any{"granteeUserId": world.ben.ID}}, []any{shareSetKeyInput(id, world.ben, ben)}))
+	world.Run(test, world.ada, graphtest.SetPasswordItemSharesQuery, graphtest.SharesInput(id, []any{map[string]any{"granteeUserId": world.ben.ID}}, []any{shareSetKeyInput(id, world.ben, ben)}))
 	owned := world.list(test, world.ada, nil)["items"].([]any)
 	shared := world.list(test, world.ben, nil)["items"].([]any)
 	if len(owned) != 1 || owned[0].(map[string]any)["ownerPublicKey"] != ada.PublicKey {
@@ -834,17 +877,17 @@ func TestSealedValuesAreCheckedForTheirShape(test *testing.T) {
 	for name, sealed := range bad {
 		input := ada.SetupInput()
 		input["accountKeyByPassphrase"] = sealed
-		if message := world.refusal(test, world.ada, graphtest.SetUpPasswordsQuery, map[string]any{"input": input}); !strings.Contains(message, "invalid arguments") {
+		if message := world.Refusal(test, world.ada, graphtest.SetUpPasswordsQuery, map[string]any{"input": input}); !strings.Contains(message, "invalid arguments") {
 			test.Errorf("setup, account key by passphrase, %s: %s", name, message)
 		}
 		input = ada.SetupInput()
 		input["accountKeyByRecoveryKey"] = sealed
-		if message := world.refusal(test, world.ada, graphtest.SetUpPasswordsQuery, map[string]any{"input": input}); !strings.Contains(message, "invalid arguments") {
+		if message := world.Refusal(test, world.ada, graphtest.SetUpPasswordsQuery, map[string]any{"input": input}); !strings.Contains(message, "invalid arguments") {
 			test.Errorf("setup, account key by recovery key, %s: %s", name, message)
 		}
 		input = ada.SetupInput()
 		input["privateKeyByAccountKey"] = sealed
-		if message := world.refusal(test, world.ada, graphtest.SetUpPasswordsQuery, map[string]any{"input": input}); !strings.Contains(message, "invalid arguments") {
+		if message := world.Refusal(test, world.ada, graphtest.SetUpPasswordsQuery, map[string]any{"input": input}); !strings.Contains(message, "invalid arguments") {
 			test.Errorf("setup, private key, %s: %s", name, message)
 		}
 	}
@@ -863,7 +906,7 @@ func TestSealedValuesAreCheckedForTheirShape(test *testing.T) {
 	} {
 		input := ada.SetupInput()
 		change(input)
-		if message := world.refusal(test, world.ada, graphtest.SetUpPasswordsQuery, map[string]any{"input": input}); !strings.Contains(message, "invalid arguments") {
+		if message := world.Refusal(test, world.ada, graphtest.SetUpPasswordsQuery, map[string]any{"input": input}); !strings.Contains(message, "invalid arguments") {
 			test.Errorf("setup, %s: %s", name, message)
 		}
 	}
@@ -876,7 +919,7 @@ func TestSealedValuesAreCheckedForTheirShape(test *testing.T) {
 			"encryptedFields": {"id": id, "itemKind": "login", "encryptedFields": sealed, "itemKey": graphtest.SealedOf("key"), "baseRevision": revision},
 			"itemKey":         {"id": id, "itemKind": "login", "encryptedFields": graphtest.SealedOf("fields"), "itemKey": sealed, "baseRevision": revision},
 		} {
-			if message := world.refusal(test, world.ada, graphtest.SavePasswordItemQuery, map[string]any{"input": input}); !strings.Contains(message, "invalid arguments") {
+			if message := world.Refusal(test, world.ada, graphtest.SavePasswordItemQuery, map[string]any{"input": input}); !strings.Contains(message, "invalid arguments") {
 				test.Errorf("saving an item, %s, %s: %s", field, name, message)
 			}
 		}
@@ -894,17 +937,17 @@ func TestSealedValuesAreCheckedForTheirShape(test *testing.T) {
 		"a short nonce":                strings.Replace(graphtest.SealedForKeyPairOf("key"), nonce, base64.StdEncoding.EncodeToString(make([]byte, 8)), 1),
 	}
 	for name, sealed := range badForKeyPair {
-		if message := world.refusal(test, world.ada, passwordAgentUseQuery, map[string]any{"input": map[string]any{"itemId": id, "isUsableByAgent": true, "itemKeyByAgentKey": sealed}}); !strings.Contains(message, "invalid arguments") {
+		if message := world.Refusal(test, world.ada, passwordAgentUseQuery, map[string]any{"input": map[string]any{"itemId": id, "isUsableByAgent": true, "itemKeyByAgentKey": sealed}}); !strings.Contains(message, "invalid arguments") {
 			test.Errorf("the agent's key, %s: %s", name, message)
 		}
 		recipientKey := shareKeyInput(id, world.ben, ben)
 		recipientKey["itemKeyByRecipientKey"] = sealed
 		setKey := shareSetKeyInput(id, world.ben, ben)
 		setKey["itemKeyByRecipientKey"] = sealed
-		if message := world.refusal(test, world.ada, graphtest.SetPasswordItemSharesQuery, graphtest.SharesInput(id, []any{map[string]any{"granteeUserId": world.ben.ID}}, []any{setKey})); !strings.Contains(message, "invalid arguments") {
+		if message := world.Refusal(test, world.ada, graphtest.SetPasswordItemSharesQuery, graphtest.SharesInput(id, []any{map[string]any{"granteeUserId": world.ben.ID}}, []any{setKey})); !strings.Contains(message, "invalid arguments") {
 			test.Errorf("a recipient's key, %s: %s", name, message)
 		}
-		if message := world.refusal(test, world.ada, addPasswordShareKeysQuery, map[string]any{"keys": []any{recipientKey}}); !strings.Contains(message, "invalid arguments") {
+		if message := world.Refusal(test, world.ada, addPasswordShareKeysQuery, map[string]any{"keys": []any{recipientKey}}); !strings.Contains(message, "invalid arguments") {
 			test.Errorf("a waiting recipient's key, %s: %s", name, message)
 		}
 	}
@@ -912,8 +955,8 @@ func TestSealedValuesAreCheckedForTheirShape(test *testing.T) {
 		test.Fatalf("a refused key reached Ben: %v", got)
 	}
 	// The same calls with well formed values are accepted.
-	world.run(test, world.ada, graphtest.SetPasswordItemSharesQuery, graphtest.SharesInput(id, []any{map[string]any{"granteeUserId": world.ben.ID}}, []any{shareSetKeyInput(id, world.ben, ben)}))
-	world.run(test, world.ada, passwordAgentUseQuery, map[string]any{"input": map[string]any{"itemId": id, "isUsableByAgent": true, "itemKeyByAgentKey": graphtest.SealedForKeyPairOf("key")}})
+	world.Run(test, world.ada, graphtest.SetPasswordItemSharesQuery, graphtest.SharesInput(id, []any{map[string]any{"granteeUserId": world.ben.ID}}, []any{shareSetKeyInput(id, world.ben, ben)}))
+	world.Run(test, world.ada, passwordAgentUseQuery, map[string]any{"input": map[string]any{"itemId": id, "isUsableByAgent": true, "itemKeyByAgentKey": graphtest.SealedForKeyPairOf("key")}})
 }
 
 // Wrong proofs sent at the same moment are counted before any is judged: ten
@@ -935,7 +978,7 @@ func TestParallelWrongProofsAreLimited(test *testing.T) {
 		group.Add(1)
 		go func() {
 			defer group.Done()
-			_, failures := world.callWith(test, world.ada, unlockPasswordsQuery, map[string]any{"proof": wrongProof})
+			_, failures := world.CallWith(test, world.ada, unlockPasswordsQuery, map[string]any{"proof": wrongProof})
 			switch message := strings.Join(failures, "; "); {
 			case strings.Contains(message, "That passphrase is not right."):
 				judgedCount.Add(1)
@@ -947,10 +990,10 @@ func TestParallelWrongProofsAreLimited(test *testing.T) {
 		}()
 	}
 	group.Wait()
-	if judgedCount.Load() != passwordUnlockFailuresBurst || waitedCount.Load() != tries-passwordUnlockFailuresBurst || otherCount.Load() != 0 {
-		test.Fatalf("%d proofs were judged, %d waited, %d were something else; want %d, %d, 0", judgedCount.Load(), waitedCount.Load(), otherCount.Load(), passwordUnlockFailuresBurst, tries-passwordUnlockFailuresBurst)
+	if judgedCount.Load() != passwordapi.PasswordUnlockFailuresBurst || waitedCount.Load() != tries-passwordapi.PasswordUnlockFailuresBurst || otherCount.Load() != 0 {
+		test.Fatalf("%d proofs were judged, %d waited, %d were something else; want %d, %d, 0", judgedCount.Load(), waitedCount.Load(), otherCount.Load(), passwordapi.PasswordUnlockFailuresBurst, tries-passwordapi.PasswordUnlockFailuresBurst)
 	}
-	if message := world.refusal(test, world.ada, unlockPasswordsQuery, map[string]any{"proof": mustProof(ada.UnlockProof)}); !strings.Contains(message, "too many attempts") {
+	if message := world.Refusal(test, world.ada, unlockPasswordsQuery, map[string]any{"proof": mustProof(ada.UnlockProof)}); !strings.Contains(message, "too many attempts") {
 		test.Fatalf("the right proof after the wrong ones: %s", message)
 	}
 
@@ -960,7 +1003,7 @@ func TestParallelWrongProofsAreLimited(test *testing.T) {
 		group.Add(1)
 		go func() {
 			defer group.Done()
-			if _, failures := world.callWith(test, world.ben, unlockPasswordsQuery, map[string]any{"proof": rightProof}); len(failures) > 0 {
+			if _, failures := world.CallWith(test, world.ben, unlockPasswordsQuery, map[string]any{"proof": rightProof}); len(failures) > 0 {
 				failedCount.Add(1)
 			}
 		}()
@@ -970,7 +1013,7 @@ func TestParallelWrongProofsAreLimited(test *testing.T) {
 		test.Fatalf("%d right proofs were refused", failedCount.Load())
 	}
 	for range 15 {
-		world.run(test, world.ben, unlockPasswordsQuery, map[string]any{"proof": rightProof})
+		world.Run(test, world.ben, unlockPasswordsQuery, map[string]any{"proof": rightProof})
 	}
 }
 

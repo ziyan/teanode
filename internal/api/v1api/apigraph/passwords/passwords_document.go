@@ -1,4 +1,4 @@
-package apigraph
+package passwords
 
 import (
 	"reflect"
@@ -30,29 +30,29 @@ var passwordsMutationNames = func() map[string]bool {
 	return names
 }()
 
-// passwordsDocumentCounts counts, while a document is walked, the Passwords
+// DocumentCounts counts, while a document is walked, the Passwords
 // operations it names: what checkGraphWork cannot see as work, because the work
 // is the person's whole Passwords and not a page.
-type passwordsDocumentCounts struct {
+type DocumentCounts struct {
 	listings  int
 	mutations int
 }
 
-// count adds one selected root field and refuses the document when it names
+// Count adds one selected root field and refuses the document when it names
 // ListPasswordItems more than once, which answers everything the person holds
 // and is not paged (naming it many times under aliases would multiply the
 // memory of one list), or more than passwordsMutationsPerDocumentMost Passwords
 // mutations.
-func (self *passwordsDocumentCounts) count(schema *graphql.Schema, parentType graphql.Type, fieldName string) error {
+func Count(counts *DocumentCounts, schema *graphql.Schema, parentType graphql.Type, fieldName string) error {
 	switch {
 	case parentType == graphql.Type(schema.QueryType()) && fieldName == "ListPasswordItems":
-		self.listings++
-		if self.listings > 1 {
+		counts.listings++
+		if counts.listings > 1 {
 			return errorprefix.Errorf("apigraph: GraphQL operation may list Passwords items only once")
 		}
 	case parentType == graphql.Type(schema.MutationType()) && passwordsMutationNames[fieldName]:
-		self.mutations++
-		if self.mutations > passwordsMutationsPerDocumentMost {
+		counts.mutations++
+		if counts.mutations > passwordsMutationsPerDocumentMost {
 			return errorprefix.Errorf("apigraph: GraphQL operation may change Passwords at most %d times", passwordsMutationsPerDocumentMost)
 		}
 	}

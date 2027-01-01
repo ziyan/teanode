@@ -1,4 +1,4 @@
-package apigraph
+package passwords_test
 
 import (
 	"strconv"

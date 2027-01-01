@@ -24,6 +24,7 @@ import (
 	healthapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/health"
 	locationapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/location"
 	memoryapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/memory"
+	passwordapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/passwords"
 	photoapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/photos"
 	recordingapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/recordings"
 	sourcesapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/sources"
@@ -50,6 +51,7 @@ type graph struct {
 	*chatapi.ChatResolver
 	*locationapi.LocationResolver
 	*memoryapi.MemoryResolver
+	*passwordapi.PasswordsResolver
 	*sourcesapi.SourcesResolver
 	*recordingapi.RecordingResolver
 	*photoapi.PhotoResolver
@@ -102,10 +104,6 @@ type graph struct {
 	// watchedStores keeps the branches of stores found near a position, for
 	// the phone to watch (shopping_watch.go).
 	watchedStores watchedStoreCache
-
-	// passwordsLimits bound the wrong proofs one person gives to unlock
-	// Passwords and how fast they change it (passwords.go).
-	passwordsLimits passwordsLimiters
 }
 
 // New builds the GraphQL component, generating the schema by reflection over
@@ -135,6 +133,7 @@ func New(database db.Database, configuration config.Store, messages storage.Stor
 	self.initializeSources()
 	self.initializeRecordings()
 	self.initializeChat()
+	self.PasswordsResolver = &passwordapi.PasswordsResolver{Config: configuration}
 	graphApi := graphapi.New()
 	if worker := self.agentWorker(); worker != nil {
 		worker.SetOperationsFactory(self.operationsFor)
