@@ -893,3 +893,52 @@ func TestAKeptDocumentIsMarkedGoneOnlyWhenItsContainerChanges(test *testing.T) {
 		test.Fatal("a document whose container is listed again is still marked gone")
 	}
 }
+
+func TestSourceCountsFollowChunkReplacement(test *testing.T) {
+	test.Parallel()
+	database, closeDatabase := dbtest.AcquireDatabase(test)
+	defer closeDatabase()
+
+	dbtest.RunTransactionOn(test, database, func(tx db.Transaction) {
+		source := knowledgeSource(test, tx)
+		other, err := tx.PutAgentSource(&models.AgentKnowledgeSource{
+			AgentID: source.AgentID, Kind: models.SourceArchive, Name: "second archive", Enabled: true,
+			Specification: source.Specification,
+		})
+		if err != nil {
+			test.Fatal(err)
+		}
+		document := knowledgeDocument(test, tx, source, "shared")
+		copyForOther := *document
+		copyForOther.SourceID = other.ID
+		copied, err := tx.PutAgentDocument(&copyForOther)
+		if err != nil || copied.ID == document.ID {
+			test.Fatalf("filing under another source must create a separate document: %v", err)
+		}
+		if err := tx.ReplaceAgentChunks(copied, []*models.AgentChunk{{Text: "other"}}); err != nil {
+			test.Fatal(err)
+		}
+		original, err := tx.GetAgentDocument(source.AgentID, document.ID)
+		if err != nil || original == nil || original.SourceID != source.ID {
+			test.Fatalf("original document changed source: %v", err)
+		}
+		for _, chunks := range [][]*models.AgentChunk{{{Text: "first", SourceID: other.ID}, {Text: "second"}}, nil} {
+			if err := tx.ReplaceAgentChunks(document, chunks); err != nil {
+				test.Fatal(err)
+			}
+			stored, err := tx.ListAgentChunks(source.AgentID, document.ID)
+			if err != nil || len(stored) != len(chunks) {
+				test.Fatalf("got %d stored chunks, want %d: %v", len(stored), len(chunks), err)
+			}
+			for _, chunk := range stored {
+				if chunk.SourceID != original.SourceID || chunk.AgentID != original.AgentID {
+					test.Fatal("chunk did not inherit its document's source and agent")
+				}
+			}
+			documentCount, chunkCount, err := tx.CountAgentSourceDocuments(source.ID)
+			if err != nil || documentCount != 1 || chunkCount != len(chunks) {
+				test.Fatalf("got %d documents and %d chunks, want 1 and %d: %v", documentCount, chunkCount, len(chunks), err)
+			}
+		}
+	})
+}
