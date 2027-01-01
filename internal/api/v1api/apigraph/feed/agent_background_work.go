@@ -1,4 +1,4 @@
-package apigraph
+package feed
 
 import (
 	"context"
@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/ziyan/teanode/internal/agent"
+	"github.com/ziyan/teanode/internal/api"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
@@ -94,8 +95,8 @@ type AgentBackgroundWorkView struct {
 // backgroundWorkListMost is the most a list gives.
 const backgroundWorkListMost = 100
 
-func (self *graph) ListAgentBackgroundWork(ctx context.Context, arguments ListAgentBackgroundWorkArguments) ([]*AgentBackgroundWorkView, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *FeedResolver) ListAgentBackgroundWork(ctx context.Context, arguments ListAgentBackgroundWorkArguments) ([]*AgentBackgroundWorkView, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -103,73 +104,73 @@ func (self *graph) ListAgentBackgroundWork(ctx context.Context, arguments ListAg
 	if first <= 0 || first > backgroundWorkListMost {
 		first = backgroundWorkListMost
 	}
-	works, err := self.transaction(ctx).ListAgentBackgroundWork(found.ID, first)
+	works, err := api.ContextTransaction(ctx).ListAgentBackgroundWork(found.ID, first)
 	if err != nil {
 		return nil, err
 	}
 	views := make([]*AgentBackgroundWorkView, 0, len(works))
 	for _, work := range works {
-		views = append(views, backgroundWorkView(work))
+		views = append(views, self.backgroundWorkView(work))
 	}
 	return views, nil
 }
 
-func (self *graph) GetAgentBackgroundWork(ctx context.Context, arguments GetAgentBackgroundWorkArguments) (*AgentBackgroundWorkView, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *FeedResolver) GetAgentBackgroundWork(ctx context.Context, arguments GetAgentBackgroundWorkArguments) (*AgentBackgroundWorkView, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	work, err := self.transaction(ctx).GetAgentBackgroundWork(found.ID, strings.TrimSpace(arguments.ID))
+	work, err := api.ContextTransaction(ctx).GetAgentBackgroundWork(found.ID, strings.TrimSpace(arguments.ID))
 	if err != nil {
 		return nil, err
 	}
 	if work == nil {
 		return nil, errorprefix.Errorf("apigraph: there is no background work %q", arguments.ID)
 	}
-	return backgroundWorkView(work), nil
+	return self.backgroundWorkView(work), nil
 }
 
-func (self *graph) StartAgentSurvey(ctx context.Context, arguments StartAgentSurveyArguments) (*AgentBackgroundWorkView, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *FeedResolver) StartAgentSurvey(ctx context.Context, arguments StartAgentSurveyArguments) (*AgentBackgroundWorkView, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	worker := self.agentWorker()
+	worker := self.AgentWorker()
 	if worker == nil || !worker.CanSurvey() {
 		return nil, agent.ErrUnavailable
 	}
 	if strings.TrimSpace(arguments.Question) == "" {
 		return nil, errorprefix.Errorf("apigraph: ask a question to survey")
 	}
-	work, err := worker.QueueBackgroundWork(self.transaction(ctx), agent.NewBackgroundSurvey(found.ID, arguments.Question, arguments.ScopePath))
+	work, err := worker.QueueBackgroundWork(api.ContextTransaction(ctx), agent.NewBackgroundSurvey(found.ID, arguments.Question, arguments.ScopePath))
 	if err != nil {
 		return nil, err
 	}
-	return backgroundWorkView(work), nil
+	return self.backgroundWorkView(work), nil
 }
 
-func (self *graph) StopAgentBackgroundWork(ctx context.Context, arguments GetAgentBackgroundWorkArguments) (*AgentBackgroundWorkView, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *FeedResolver) StopAgentBackgroundWork(ctx context.Context, arguments GetAgentBackgroundWorkArguments) (*AgentBackgroundWorkView, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	worker := self.agentWorker()
+	worker := self.AgentWorker()
 	if worker == nil {
 		return nil, agent.ErrUnavailable
 	}
-	work, err := worker.StopBackgroundWork(self.transaction(ctx), found.ID, strings.TrimSpace(arguments.ID))
+	work, err := worker.StopBackgroundWork(api.ContextTransaction(ctx), found.ID, strings.TrimSpace(arguments.ID))
 	if err != nil {
 		return nil, err
 	}
-	return backgroundWorkView(work), nil
+	return self.backgroundWorkView(work), nil
 }
 
-func backgroundWorkView(work *models.AgentBackgroundWork) *AgentBackgroundWorkView {
+func (self *FeedResolver) backgroundWorkView(work *models.AgentBackgroundWork) *AgentBackgroundWorkView {
 	return &AgentBackgroundWorkView{
 		ID: work.ID, WorkKind: string(work.WorkKind), WorkStatus: string(work.WorkStatus), Title: work.Title,
 		ConversationID: work.ConversationID,
 		Question:       work.WorkRequest.Question, ScopePath: work.WorkRequest.ScopePath, Prompt: work.WorkRequest.Prompt,
-		ResultText: work.ResultText, RunIDs: nonNil(work.RunIDs), ErrorMessage: work.ErrorMessage,
+		ResultText: work.ResultText, RunIDs: self.NonNil(work.RunIDs), ErrorMessage: work.ErrorMessage,
 		CreatedAt: work.CreatedAt, StartedAt: work.StartedAt, FinishedAt: work.FinishedAt, WokenAt: work.WokenAt,
 	}
 }

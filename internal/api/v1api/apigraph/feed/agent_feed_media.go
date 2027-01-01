@@ -1,4 +1,4 @@
-package apigraph
+package feed
 
 import (
 	"errors"
@@ -6,6 +6,7 @@ import (
 	"strconv"
 
 	"github.com/gorilla/mux"
+
 	"github.com/ziyan/teanode/internal/api"
 	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/config"
@@ -16,7 +17,7 @@ import (
 
 // feedMediaView serves the picture of a web page shown on a card, as the
 // server kept it, to the card's person and nobody else.
-func (self *graph) feedMediaView(response http.ResponseWriter, request *http.Request) {
+func (self *FeedResolver) feedMediaView(response http.ResponseWriter, request *http.Request) {
 	username := api.UsernameFromRequest(request)
 	if username == "" || username == config.LocalUsername {
 		http.Error(response, "not signed in", http.StatusUnauthorized)
@@ -25,7 +26,7 @@ func (self *graph) feedMediaView(response http.ResponseWriter, request *http.Req
 	variables := mux.Vars(request)
 	var entry *models.FeedMedia
 	isSignedIn := false
-	if err := self.database.TransactionContext(request.Context(), func(transaction db.Transaction) error {
+	if err := self.Database.TransactionContext(request.Context(), func(transaction db.Transaction) error {
 		user, err := transaction.GetUserByUsername(username)
 		if err != nil {
 			return err
@@ -71,7 +72,7 @@ func (self *graph) feedMediaView(response http.ResponseWriter, request *http.Req
 		response.WriteHeader(http.StatusNotModified)
 		return
 	}
-	content, err := self.storage.GetFile(request.Context(), entry.ImageFileID)
+	content, err := self.Storage.GetFile(request.Context(), entry.ImageFileID)
 	if err != nil {
 		if !errors.Is(err, storage.ErrNotFound) {
 			log.Errorf("cannot read the file %s of a card's picture: %s", entry.ImageFileID, err)

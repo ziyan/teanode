@@ -1,4 +1,4 @@
-package apigraph
+package feed
 
 import (
 	"context"
@@ -117,16 +117,16 @@ type MarkAgentIdeasShownArguments struct {
 }
 
 // ideaWorker is the worker that keeps ideas.
-func (self *graph) ideaWorker() (*agent.Agent, error) {
-	worker := self.agentWorker()
+func (self *FeedResolver) ideaWorker() (*agent.Agent, error) {
+	worker := self.AgentWorker()
 	if worker == nil {
 		return nil, fmt.Errorf("%w: no agent worker runs on this server", api.ErrInvalidArguments)
 	}
 	return worker, nil
 }
 
-func (self *graph) ListAgentIdeas(ctx context.Context, arguments ListAgentIdeasArguments) (*AgentIdeaList, error) {
-	principal, found, err := self.requireAgentPerson(ctx)
+func (self *FeedResolver) ListAgentIdeas(ctx context.Context, arguments ListAgentIdeasArguments) (*AgentIdeaList, error) {
+	principal, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -154,7 +154,7 @@ func (self *graph) ListAgentIdeas(ctx context.Context, arguments ListAgentIdeasA
 	if arguments.Limit < 0 || arguments.Offset < 0 {
 		return nil, fmt.Errorf("%w: limit and offset cannot be negative", api.ErrInvalidArguments)
 	}
-	ideas, err := worker.ListIdeas(ctx, self.writing(ctx), found, principal.User, statuses, kinds, arguments.Language)
+	ideas, err := worker.ListIdeas(ctx, self.Writing(ctx), found, principal.User, statuses, kinds, arguments.Language)
 	if err != nil {
 		return nil, err
 	}
@@ -189,8 +189,8 @@ func pageOfIdeas(ideas []*models.AgentIdea, ideaIds []string, limit, offset int)
 	return list
 }
 
-func (self *graph) ProposeAgentIdea(ctx context.Context, arguments ProposeAgentIdeaArguments) (*models.AgentIdea, error) {
-	principal, found, err := self.requireAgentPerson(ctx)
+func (self *FeedResolver) ProposeAgentIdea(ctx context.Context, arguments ProposeAgentIdeaArguments) (*models.AgentIdea, error) {
+	principal, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -209,11 +209,11 @@ func (self *graph) ProposeAgentIdea(ctx context.Context, arguments ProposeAgentI
 	if err != nil {
 		return nil, fmt.Errorf("%w: expiresOn: %s", api.ErrInvalidArguments, errorprefix.ForPerson(err))
 	}
-	return worker.ProposeIdea(ctx, self.writing(ctx), found, principal.User, idea)
+	return worker.ProposeIdea(ctx, self.Writing(ctx), found, principal.User, idea)
 }
 
-func (self *graph) StartAgentIdea(ctx context.Context, arguments StartAgentIdeaArguments) (*StartedAgentIdea, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *FeedResolver) StartAgentIdea(ctx context.Context, arguments StartAgentIdeaArguments) (*StartedAgentIdea, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -221,15 +221,15 @@ func (self *graph) StartAgentIdea(ctx context.Context, arguments StartAgentIdeaA
 	if err != nil {
 		return nil, err
 	}
-	idea, conversation, err := worker.StartIdea(ctx, self.writing(ctx), found, strings.TrimSpace(arguments.IdeaID), arguments.ConversationID, arguments.Language)
+	idea, conversation, err := worker.StartIdea(ctx, self.Writing(ctx), found, strings.TrimSpace(arguments.IdeaID), arguments.ConversationID, arguments.Language)
 	if err != nil {
 		return nil, err
 	}
 	return &StartedAgentIdea{Idea: idea, Conversation: conversation, OpeningRequest: idea.OpeningRequest}, nil
 }
 
-func (self *graph) SetAgentIdeaStatus(ctx context.Context, arguments SetAgentIdeaStatusArguments) (*models.AgentIdea, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *FeedResolver) SetAgentIdeaStatus(ctx context.Context, arguments SetAgentIdeaStatusArguments) (*models.AgentIdea, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -237,11 +237,11 @@ func (self *graph) SetAgentIdeaStatus(ctx context.Context, arguments SetAgentIde
 	if err != nil {
 		return nil, err
 	}
-	return worker.SetIdeaStatus(self.writing(ctx), found, strings.TrimSpace(arguments.IdeaID), models.AgentIdeaStatus(strings.TrimSpace(arguments.IdeaStatus)))
+	return worker.SetIdeaStatus(self.Writing(ctx), found, strings.TrimSpace(arguments.IdeaID), models.AgentIdeaStatus(strings.TrimSpace(arguments.IdeaStatus)))
 }
 
-func (self *graph) MarkAgentIdeasShown(ctx context.Context, arguments MarkAgentIdeasShownArguments) (bool, error) {
-	principal, found, err := self.requireAgentPerson(ctx)
+func (self *FeedResolver) MarkAgentIdeasShown(ctx context.Context, arguments MarkAgentIdeasShownArguments) (bool, error) {
+	principal, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return false, err
 	}
@@ -253,7 +253,7 @@ func (self *graph) MarkAgentIdeasShown(ctx context.Context, arguments MarkAgentI
 	if err != nil {
 		return false, err
 	}
-	if err := worker.MarkIdeasShown(self.writing(ctx), found, arguments.IdeaIDs); err != nil {
+	if err := worker.MarkIdeasShown(self.Writing(ctx), found, arguments.IdeaIDs); err != nil {
 		return false, err
 	}
 	return true, nil

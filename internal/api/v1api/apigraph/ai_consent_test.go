@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/graphtest"
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
@@ -91,7 +92,7 @@ func TestOnlySomebodyWithAnAssistantIsAskedToAgree(t *testing.T) {
 		var isConsentNeeded bool
 		var providerKeys []string
 		dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
-			view, err := resolver.ReadAIConsent(asListener(principal, tx))
+			view, err := resolver.ReadAIConsent(graphtest.AsListener(principal, tx))
 			if err != nil {
 				t.Fatalf("ReadAIConsent: %s", err)
 			}

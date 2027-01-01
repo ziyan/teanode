@@ -1,4 +1,4 @@
-package apigraph
+package feed_test
 
 import (
 	"context"
@@ -12,8 +12,8 @@ import (
 // transaction of its own: the subscription finds the person's agent anyway.
 func TestTheFeedIsFollowedThroughASubscriptionWithNoTransaction(t *testing.T) {
 	t.Parallel()
-	world := newFeedWorld(t)
-	principal := &api.Principal{User: world.person, Permissions: models.NewEffectivePermissions([]models.Grant{{Permission: models.PermissionAgentUse}})}
+	world := newFeedWorld(t, nil)
+	principal := &api.Principal{User: world.Person, Permissions: models.NewEffectivePermissions([]models.Grant{{Permission: models.PermissionAgentUse}})}
 	ctx, cancel := context.WithCancel(api.ContextWithPrincipal(context.Background(), principal))
 	defer cancel()
 	changes, err := world.resolver.AgentFeedChanged(ctx)
