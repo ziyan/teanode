@@ -6,6 +6,12 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.268.4] - 2027-01-01
+
+### Fixed
+
+- Android now shows an icon beside every action in the coding sessions menu and aligns labels in other menus that had missing icons. (#1100)
+
 ## [0.268.3] - 2027-01-01
 
 ### Fixed
