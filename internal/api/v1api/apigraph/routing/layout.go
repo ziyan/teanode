@@ -1,4 +1,4 @@
-package apigraph
+package routing
 
 import (
 	"context"
@@ -40,8 +40,8 @@ type ListLayoutsArguments struct {
 	*api.Pagination `json:"pagination"`
 }
 
-func (self *graph) ListLayouts(ctx context.Context, arguments ListLayoutsArguments) ([]*models.Layout, error) {
-	if _, err := self.requireDomainPermission(ctx, models.PermissionDomainManage, arguments.DomainID); err != nil {
+func (self *RoutingResolver) ListLayouts(ctx context.Context, arguments ListLayoutsArguments) ([]*models.Layout, error) {
+	if _, err := self.RequireDomainPermission(ctx, models.PermissionDomainManage, arguments.DomainID); err != nil {
 		return nil, err
 	}
 
@@ -58,8 +58,8 @@ type GetLayoutArguments struct {
 	LayoutID string `json:"layoutId"`
 }
 
-func (self *graph) GetLayout(ctx context.Context, arguments GetLayoutArguments) (*models.Layout, error) {
-	if _, err := self.requireAnyPermission(ctx, models.PermissionDomainManage); err != nil {
+func (self *RoutingResolver) GetLayout(ctx context.Context, arguments GetLayoutArguments) (*models.Layout, error) {
+	if _, err := self.RequireAnyPermission(ctx, models.PermissionDomainManage); err != nil {
 		return nil, err
 	}
 
@@ -73,7 +73,7 @@ func (self *graph) GetLayout(ctx context.Context, arguments GetLayoutArguments) 
 
 	// Over this layout's domain, not just some domain. Not found either
 	// way, and when the domain is gone.
-	if _, err := self.requireDomainPermission(ctx, models.PermissionDomainManage, layout.DomainID); err != nil {
+	if _, err := self.RequireDomainPermission(ctx, models.PermissionDomainManage, layout.DomainID); err != nil {
 		return nil, err
 	}
 
@@ -141,8 +141,8 @@ type CreateLayoutReturnValue struct {
 	Layout *models.Layout `json:"layout"`
 }
 
-func (self *graph) CreateLayout(ctx context.Context, arguments CreateLayoutArguments) (*CreateLayoutReturnValue, error) {
-	domain, err := self.requireDomainPermission(ctx, models.PermissionDomainManage, arguments.DomainID)
+func (self *RoutingResolver) CreateLayout(ctx context.Context, arguments CreateLayoutArguments) (*CreateLayoutReturnValue, error) {
+	domain, err := self.RequireDomainPermission(ctx, models.PermissionDomainManage, arguments.DomainID)
 	if err != nil {
 		return nil, err
 	}
@@ -179,8 +179,8 @@ type ModifyLayoutReturnValue struct {
 	Layout *models.Layout `json:"layout"`
 }
 
-func (self *graph) ModifyLayout(ctx context.Context, arguments ModifyLayoutArguments) (*ModifyLayoutReturnValue, error) {
-	if _, err := self.requireAnyPermission(ctx, models.PermissionDomainManage); err != nil {
+func (self *RoutingResolver) ModifyLayout(ctx context.Context, arguments ModifyLayoutArguments) (*ModifyLayoutReturnValue, error) {
+	if _, err := self.RequireAnyPermission(ctx, models.PermissionDomainManage); err != nil {
 		return nil, err
 	}
 
@@ -192,7 +192,7 @@ func (self *graph) ModifyLayout(ctx context.Context, arguments ModifyLayoutArgum
 		return nil, api.ErrNotFound
 	}
 
-	if _, err := self.requireDomainPermission(ctx, models.PermissionDomainManage, layout.DomainID); err != nil {
+	if _, err := self.RequireDomainPermission(ctx, models.PermissionDomainManage, layout.DomainID); err != nil {
 		return nil, err
 	}
 
@@ -226,8 +226,8 @@ type DeleteLayoutArguments struct {
 	LayoutID string `json:"layoutId"`
 }
 
-func (self *graph) DeleteLayout(ctx context.Context, arguments DeleteLayoutArguments) error {
-	if _, err := self.requireAnyPermission(ctx, models.PermissionDomainManage); err != nil {
+func (self *RoutingResolver) DeleteLayout(ctx context.Context, arguments DeleteLayoutArguments) error {
+	if _, err := self.RequireAnyPermission(ctx, models.PermissionDomainManage); err != nil {
 		return err
 	}
 
@@ -239,7 +239,7 @@ func (self *graph) DeleteLayout(ctx context.Context, arguments DeleteLayoutArgum
 		return api.ErrNotFound
 	}
 
-	if _, err := self.requireDomainPermission(ctx, models.PermissionDomainManage, layout.DomainID); err != nil {
+	if _, err := self.RequireDomainPermission(ctx, models.PermissionDomainManage, layout.DomainID); err != nil {
 		return err
 	}
 
@@ -262,8 +262,8 @@ type RenderLayoutArguments struct {
 
 // RenderLayout previews a layout by itself. Rendered with an empty template
 // inside it, so each block shows whatever the layout put there as a default.
-func (self *graph) RenderLayout(ctx context.Context, arguments RenderLayoutArguments) (*mailer.Rendered, error) {
-	domain, err := self.requireDomainPermission(ctx, models.PermissionDomainManage, arguments.DomainID)
+func (self *RoutingResolver) RenderLayout(ctx context.Context, arguments RenderLayoutArguments) (*mailer.Rendered, error) {
+	domain, err := self.RequireDomainPermission(ctx, models.PermissionDomainManage, arguments.DomainID)
 	if err != nil {
 		return nil, err
 	}

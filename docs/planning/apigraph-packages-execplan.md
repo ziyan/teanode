@@ -201,7 +201,8 @@ test inventory against each exact base.
 - [x] Move mail with 23 tests.
 - [x] Move accounts with four tests. Shared picture, measurement and
   deletion tests stay with the assembled graph.
-- [ ] Move routing.
+- [x] Move routing with eight tests. Three tests of domain scope, submission
+  and schema validation stay with the parent graph.
 - [ ] Repeat the measurements and report remaining wiring.
 
 With sources, the race-enabled test inventory counted 433 tests in each

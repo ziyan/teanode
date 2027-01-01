@@ -37,6 +37,7 @@ import (
 	passwordapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/passwords"
 	photoapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/photos"
 	recordingapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/recordings"
+	routingapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/routing"
 	sourcesapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/sources"
 	systemapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/system"
 	turnsapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/turns"
@@ -77,6 +78,7 @@ type graph struct {
 	*systemapi.SystemResolver
 	*turnsapi.TurnsResolver
 	*recordingapi.RecordingResolver
+	*routingapi.RoutingResolver
 	*photoapi.PhotoResolver
 
 	placeProviderFor func(*config.Configuration) (place.Provider, error)
@@ -151,6 +153,7 @@ func New(database db.Database, configuration config.Store, messages storage.Stor
 	self.initializeOrganizer()
 	self.initializeSources()
 	self.initializeRecordings()
+	self.initializeRouting()
 	self.initializeChat()
 	self.initializeContacts()
 	self.PasswordsResolver = &passwordapi.PasswordsResolver{Config: configuration}

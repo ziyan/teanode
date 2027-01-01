@@ -124,6 +124,7 @@ Fixtures, standalone scripts and third-party dependencies have no row.
 | `internal/api/v1api/apigraph/location` | Resolves positions, places, visits, travel and location sharing. |
 | `internal/api/v1api/apigraph/mail` | Resolves messages, their content and open tracking. |
 | `internal/api/v1api/apigraph/passwords` | Resolves Passwords operations and limits listings and changes. |
+| `internal/api/v1api/apigraph/routing` | Resolves domains, aliases, sending, deliveries, reports, spam training, layouts and templates. |
 | `internal/api/v1api/apigraph/recordings` | Resolves recordings, playback, transcripts and sharing. |
 | `internal/api/v1api/apigraph/photos` | Resolves photo libraries, albums, faces and media. |
 | `internal/api/v1api/graphaccess` | Checks principals and translates database results for resolvers. |

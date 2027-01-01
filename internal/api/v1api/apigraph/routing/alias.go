@@ -1,4 +1,4 @@
-package apigraph
+package routing
 
 import (
 	"context"
@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/models"
 )
 
@@ -34,8 +35,8 @@ type ListAliasesArguments struct {
 	DomainID string `json:"domainId"`
 }
 
-func (self *graph) ListAliases(ctx context.Context, arguments ListAliasesArguments) ([]*Alias, error) {
-	domain, err := self.requireDomainPermission(ctx, models.PermissionDomainManage, arguments.DomainID)
+func (self *RoutingResolver) ListAliases(ctx context.Context, arguments ListAliasesArguments) ([]*Alias, error) {
+	domain, err := self.RequireDomainPermission(ctx, models.PermissionDomainManage, arguments.DomainID)
 	if err != nil {
 		return nil, err
 	}
@@ -56,8 +57,8 @@ type MatchAliasesArguments struct {
 
 // MatchAliases answers "where would mail to this address actually go?". More
 // than one alias can match, and every match produces a delivery.
-func (self *graph) MatchAliases(ctx context.Context, arguments MatchAliasesArguments) ([]*Alias, error) {
-	domain, err := self.requireDomainPermission(ctx, models.PermissionDomainManage, arguments.DomainID)
+func (self *RoutingResolver) MatchAliases(ctx context.Context, arguments MatchAliasesArguments) ([]*Alias, error) {
+	domain, err := self.RequireDomainPermission(ctx, models.PermissionDomainManage, arguments.DomainID)
 	if err != nil {
 		return nil, err
 	}
@@ -120,8 +121,8 @@ type CreateAliasArguments struct {
 	AliasParameters *AliasParameters `json:"aliasParameters"`
 }
 
-func (self *graph) CreateAlias(ctx context.Context, arguments CreateAliasArguments) (*Alias, error) {
-	domain, err := self.requireDomainPermission(ctx, models.PermissionDomainManage, arguments.DomainID)
+func (self *RoutingResolver) CreateAlias(ctx context.Context, arguments CreateAliasArguments) (*Alias, error) {
+	domain, err := self.RequireDomainPermission(ctx, models.PermissionDomainManage, arguments.DomainID)
 	if err != nil {
 		return nil, err
 	}
@@ -134,11 +135,11 @@ func (self *graph) CreateAlias(ctx context.Context, arguments CreateAliasArgumen
 	}
 	created := &models.Alias{DomainID: domain.ID}
 	applyAliasParameters(created, arguments.AliasParameters)
-	stored, err := self.transaction(ctx).CreateAlias(created)
+	stored, err := api.ContextTransaction(ctx).CreateAlias(created)
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
-	log.Noticef("%s added alias %q to %q", operatorName(ctx), stored.Pattern, domain.Domain)
+	log.Noticef("%s added alias %q to %q", self.OperatorName(ctx), stored.Pattern, domain.Domain)
 	return describeAlias(stored), nil
 }
 
@@ -151,24 +152,24 @@ type UpdateAliasArguments struct {
 
 // requireAlias finds an alias the caller may manage: not found when the
 // alias does not exist or belongs to a domain they may not touch.
-func (self *graph) requireAlias(ctx context.Context, aliasId string) (*models.Alias, error) {
-	if _, err := self.requireSignedIn(ctx); err != nil {
+func (self *RoutingResolver) requireAlias(ctx context.Context, aliasId string) (*models.Alias, error) {
+	if _, err := graphaccess.RequireSignedIn(ctx); err != nil {
 		return nil, err
 	}
-	alias, err := self.transaction(ctx).GetAlias(aliasId)
+	alias, err := api.ContextTransaction(ctx).GetAlias(aliasId)
 	if err != nil {
 		return nil, err
 	}
 	if alias == nil {
 		return nil, api.ErrNotFound
 	}
-	if _, err := self.requireDomainPermission(ctx, models.PermissionDomainManage, alias.DomainID); err != nil {
+	if _, err := self.RequireDomainPermission(ctx, models.PermissionDomainManage, alias.DomainID); err != nil {
 		return nil, err
 	}
 	return alias, nil
 }
 
-func (self *graph) UpdateAlias(ctx context.Context, arguments UpdateAliasArguments) (*Alias, error) {
+func (self *RoutingResolver) UpdateAlias(ctx context.Context, arguments UpdateAliasArguments) (*Alias, error) {
 	if _, err := self.requireAlias(ctx, arguments.AliasID); err != nil {
 		return nil, err
 	}
@@ -179,16 +180,16 @@ func (self *graph) UpdateAlias(ctx context.Context, arguments UpdateAliasArgumen
 	if err := validatePattern(arguments.AliasParameters.Pattern); err != nil {
 		return nil, err
 	}
-	updated, err := self.transaction(ctx).UpdateAlias(arguments.AliasID, func(alias *models.Alias) error {
+	updated, err := api.ContextTransaction(ctx).UpdateAlias(arguments.AliasID, func(alias *models.Alias) error {
 		// The identifier is left alone on purpose: deliveries already stored
 		// point at it, and changing it would orphan them.
 		applyAliasParameters(alias, arguments.AliasParameters)
 		return nil
 	})
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
-	log.Noticef("%s changed alias %q", operatorName(ctx), updated.Pattern)
+	log.Noticef("%s changed alias %q", self.OperatorName(ctx), updated.Pattern)
 	return describeAlias(updated), nil
 }
 
@@ -197,15 +198,15 @@ type DeleteAliasArguments struct {
 	AliasID string `json:"aliasId"`
 }
 
-func (self *graph) DeleteAlias(ctx context.Context, arguments DeleteAliasArguments) error {
+func (self *RoutingResolver) DeleteAlias(ctx context.Context, arguments DeleteAliasArguments) error {
 	alias, err := self.requireAlias(ctx, arguments.AliasID)
 	if err != nil {
 		return err
 	}
-	if err := self.transaction(ctx).DeleteAlias(alias.ID); err != nil {
-		return translateError(err)
+	if err := api.ContextTransaction(ctx).DeleteAlias(alias.ID); err != nil {
+		return graphaccess.TranslateError(err)
 	}
-	log.Noticef("%s removed alias %q", operatorName(ctx), alias.Pattern)
+	log.Noticef("%s removed alias %q", self.OperatorName(ctx), alias.Pattern)
 	return nil
 }
 

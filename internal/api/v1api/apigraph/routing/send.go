@@ -1,4 +1,4 @@
-package apigraph
+package routing
 
 import (
 	"context"
@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"github.com/ziyan/teanode/internal/api"
-	mailapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/mail"
+	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/mailer"
 	"github.com/ziyan/teanode/internal/models"
@@ -39,13 +39,13 @@ type DomainSubmission struct {
 }
 
 // GetDomainSubmission returns no message content or request parameters.
-func (self *graph) GetDomainSubmission(ctx context.Context, arguments GetDomainSubmissionArguments) (*DomainSubmission, error) {
-	if _, err := self.requireDomainPermission(ctx, models.PermissionDomainManage, arguments.DomainID); err != nil {
+func (self *RoutingResolver) GetDomainSubmission(ctx context.Context, arguments GetDomainSubmissionArguments) (*DomainSubmission, error) {
+	if _, err := self.RequireDomainPermission(ctx, models.PermissionDomainManage, arguments.DomainID); err != nil {
 		return nil, err
 	}
-	accepted, err := mailer.NewSubmissionCoordinator(self.transaction(ctx), self.mailer).GetDomainSubmission(ctx, api.ContextPrincipal(ctx), arguments.DomainID, arguments.SubmissionID)
+	accepted, err := mailer.NewSubmissionCoordinator(api.ContextTransaction(ctx), self.Mailer).GetDomainSubmission(ctx, api.ContextPrincipal(ctx), arguments.DomainID, arguments.SubmissionID)
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	if accepted == nil {
 		return nil, nil
@@ -129,8 +129,8 @@ type SendMailReturnValue struct {
 // SendMail sends a message the operator composed. It goes the way a
 // credential's submission goes: signed with the domain's key, recorded
 // under Mail, and queued for delivery.
-func (self *graph) SendMail(ctx context.Context, arguments SendMailArguments) (*SendMailReturnValue, error) {
-	domain, err := self.requireDomainPermission(ctx, models.PermissionDomainManage, arguments.DomainID)
+func (self *RoutingResolver) SendMail(ctx context.Context, arguments SendMailArguments) (*SendMailReturnValue, error) {
+	domain, err := self.RequireDomainPermission(ctx, models.PermissionDomainManage, arguments.DomainID)
 	if err != nil {
 		return nil, err
 	}
@@ -138,23 +138,23 @@ func (self *graph) SendMail(ctx context.Context, arguments SendMailArguments) (*
 	if err != nil {
 		return nil, err
 	}
-	accepted, err := mailer.NewSubmissionCoordinator(self.transaction(ctx), self.mailer).SubmitDomain(ctx, api.ContextPrincipal(ctx), mailer.DomainSubmissionRequest{SubmissionID: arguments.SubmissionID, DomainID: domain.ID, RequestContent: requestContent}, func(ctx context.Context, transaction db.Transaction, domain *models.Domain) (*mailparse.Envelope, *mailer.Message, error) {
+	accepted, err := mailer.NewSubmissionCoordinator(api.ContextTransaction(ctx), self.Mailer).SubmitDomain(ctx, api.ContextPrincipal(ctx), mailer.DomainSubmissionRequest{SubmissionID: arguments.SubmissionID, DomainID: domain.ID, RequestContent: requestContent}, func(ctx context.Context, transaction db.Transaction, domain *models.Domain) (*mailparse.Envelope, *mailer.Message, error) {
 		return self.prepareDomainSubmission(ctx, transaction, domain, &arguments.MessageParameters)
 	})
 	if errors.Is(err, mailer.ErrSubmissionConflict) {
 		return nil, fmt.Errorf("%w: submission identifier already used for different content", api.ErrInvalidArguments)
 	}
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
-	stored, err := self.transaction(ctx).GetMail(accepted.MailID, &db.Options{Columns: mailapi.MailColumns})
+	stored, err := api.ContextTransaction(ctx).GetMail(accepted.MailID, &db.Options{Columns: self.MailColumns})
 	if err != nil {
 		return nil, err
 	}
 	return &SendMailReturnValue{SubmissionID: accepted.SubmissionID, MailID: accepted.MailID, Mail: stored}, nil
 }
 
-func (self *graph) prepareDomainSubmission(ctx context.Context, transaction db.Transaction, domain *models.Domain, parameters *MessageParameters) (*mailparse.Envelope, *mailer.Message, error) {
+func (self *RoutingResolver) prepareDomainSubmission(ctx context.Context, transaction db.Transaction, domain *models.Domain, parameters *MessageParameters) (*mailparse.Envelope, *mailer.Message, error) {
 
 	// The sender is an address at this domain. Anything else would be
 	// signed with a key for a domain it does not belong to, which receivers
@@ -171,15 +171,15 @@ func (self *graph) prepareDomainSubmission(ctx context.Context, transaction db.T
 		fromName = fromAddress.Name
 	}
 
-	to, err := parseAddresses(parameters.To)
+	to, err := self.ParseAddresses(parameters.To)
 	if err != nil {
 		return nil, nil, err
 	}
-	cc, err := parseAddresses(parameters.Cc)
+	cc, err := self.ParseAddresses(parameters.Cc)
 	if err != nil {
 		return nil, nil, err
 	}
-	bcc, err := parseAddresses(parameters.Bcc)
+	bcc, err := self.ParseAddresses(parameters.Bcc)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -193,7 +193,7 @@ func (self *graph) prepareDomainSubmission(ctx context.Context, transaction db.T
 
 	// The same limit the SMTP listener applies, so what can be sent from
 	// here is what a mail client could send.
-	limit := self.config.Current().SMTP.MaxMessageSize.Bytes()
+	limit := self.Config.Current().SMTP.MaxMessageSize.Bytes()
 	var total uint64
 	attachments := make([]*mailparse.Attachment, 0, len(parameters.Attachments))
 	for _, attachment := range parameters.Attachments {
@@ -262,26 +262,9 @@ func (self *graph) prepareDomainSubmission(ctx context.Context, transaction db.T
 			host = request.RemoteAddr
 		}
 		envelope.IP = net.ParseIP(host)
-		envelope.Location = self.locator.Locate(envelope.IP)
+		envelope.Location = self.Locator.Locate(envelope.IP)
 		envelope.TLS = request.TLS
 	}
 
 	return envelope, message, nil
-}
-
-// parseAddresses accepts each entry as an address or "Name <address>" and
-// returns the addresses alone.
-func parseAddresses(entries []string) ([]string, error) {
-	addresses := make([]string, 0, len(entries))
-	for _, entry := range entries {
-		if strings.TrimSpace(entry) == "" {
-			continue
-		}
-		parsed, err := mail.ParseAddress(entry)
-		if err != nil {
-			return nil, fmt.Errorf("%w: %q is not an address", api.ErrInvalidArguments, entry)
-		}
-		addresses = append(addresses, parsed.Address)
-	}
-	return addresses, nil
 }
