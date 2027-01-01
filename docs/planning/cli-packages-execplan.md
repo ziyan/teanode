@@ -13,6 +13,7 @@ commands, flags, defaults and help.
 - [x] Move accounts, access, sign-in, settings, services, sync, server management,
   upgrade, API, links and version.
 - [x] Move agent chat, feed and integrations, with the ordered agent constructor.
+- [x] Move terminal.
 - [ ] Move journal, health and location.
 - [ ] Move the remaining areas and their tests in reviewable groups.
 - [ ] Move the coordinated files last and repeat the measurements.
@@ -93,7 +94,8 @@ The agent parent assembles the full tree. Its tests cover command wiring
 across families. The survey timing helpers are test-only exports until the
 graph commands move. Remove those exports and the forwarding functions for
 knowledge, survey, dream, `readValue`, `plural`, `splitList` and `indent` when
-moving graph commands. Remove `describeStorageBytes` with computer commands, and
+moving graph commands. Remove `describeStorageBytes` with computer commands,
+move the body of `computerTarget` into `ResolveComputerTarget`, and remove
 `resolveCommandTarget` once computer and hook commands use the exported helper.
 
 The offline DKIM test shares database setup with the local profile and hook

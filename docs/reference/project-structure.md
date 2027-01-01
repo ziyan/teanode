@@ -68,6 +68,7 @@ Fixtures, standalone scripts and third-party dependencies have no row.
 | `internal/cmd/shopping` | Manages shopping lists, items and receipt matches. |
 | `internal/cmd/sync` | Sets up device sync and manages collection credentials. |
 | `internal/cmd/template` | Manages and renders mail templates. |
+| `internal/cmd/terminal` | Attaches the current terminal to the agent. |
 | `internal/cmd/token` | Manages access tokens. |
 | `internal/cmd/upgrade` | Checks for releases and upgrades the running server. |
 | `internal/cmd/user` | Manages accounts, preferences and avatars. |

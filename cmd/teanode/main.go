@@ -51,6 +51,7 @@ import (
 	"github.com/ziyan/teanode/internal/cmd/shopping"
 	"github.com/ziyan/teanode/internal/cmd/sync"
 	"github.com/ziyan/teanode/internal/cmd/template"
+	"github.com/ziyan/teanode/internal/cmd/terminal"
 	"github.com/ziyan/teanode/internal/cmd/token"
 	"github.com/ziyan/teanode/internal/cmd/upgrade"
 	"github.com/ziyan/teanode/internal/cmd/user"
@@ -144,7 +145,7 @@ func newCommand() *cli.Command {
 			cmd.NewHookCommand(),
 			cmd.NewComputerCommand(),
 			cmd.NewTeamCommand(),
-			cmd.NewTerminalCommand(),
+			terminal.NewCommand(),
 			mail.NewCommand(),
 			delivery.NewCommand(),
 			report.NewCommand(),
