@@ -199,7 +199,7 @@ func (self *Profiles) Names() []string {
 // it is kept to characters a shell does nothing with.
 var profileNamePattern = regexp.MustCompile(`^[A-Za-z0-9\[][A-Za-z0-9._:\[\]-]{0,63}$`)
 
-// isProfileName says whether a name may be a saved profile's.
-func isProfileName(name string) bool {
+// IsProfileName says whether a name may be a saved profile's.
+func IsProfileName(name string) bool {
 	return profileNamePattern.MatchString(name)
 }

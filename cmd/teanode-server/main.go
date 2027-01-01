@@ -17,6 +17,7 @@ import (
 	"github.com/ziyan/teanode/internal/bootstrap"
 	"github.com/ziyan/teanode/internal/cmd"
 	"github.com/ziyan/teanode/internal/cmd/server"
+	versionCommand "github.com/ziyan/teanode/internal/cmd/version"
 	"github.com/ziyan/teanode/internal/util/errorprefix"
 	"github.com/ziyan/teanode/internal/version"
 )
@@ -53,7 +54,7 @@ func main() {
 			server.NewUserCommand(),
 			server.NewPasswordCommand(),
 			server.NewEvaluateCommand(),
-			cmd.NewVersionCommand("teanode-server"),
+			versionCommand.NewCommand("teanode-server"),
 		},
 	}
 

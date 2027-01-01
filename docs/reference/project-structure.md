@@ -28,8 +28,12 @@ Fixtures, standalone scripts and third-party dependencies have no row.
 | `cmd/teanode-server` | Starts the mail server and its administration commands. |
 | `internal` | Tests package dependencies and the package list on this page. |
 | `internal/cmd` | Implements client commands, profiles, sign-in and terminal output. |
+| `internal/cmd/access` | Manages groups, membership and roles. |
 | `internal/cmd/alias` | Manages mail routing aliases. |
+| `internal/cmd/api` | Inspects and calls operations on the server API. |
+| `internal/cmd/app` | Lists and disconnects authorized applications. |
 | `internal/cmd/audit` | Lists administrative audit events. |
+| `internal/cmd/auth` | Signs in to servers and manages saved profiles. |
 | `internal/cmd/calendar` | Lists and edits calendars and events. |
 | `internal/cmd/circle` | Manages circles, members and invitations. |
 | `internal/cmd/cmdtest` | Captures command output for tests. |
@@ -39,10 +43,13 @@ Fixtures, standalone scripts and third-party dependencies have no row.
 | `internal/cmd/dkim` | Manages domain signing keys and displays their DNS records. |
 | `internal/cmd/domain` | Manages mail domains and their DNS records. |
 | `internal/cmd/finance` | Manages financial accounts, transactions and budgets. |
+| `internal/cmd/instance` | Inspects and controls the running server through its API. |
 | `internal/cmd/layout` | Manages and renders layouts for mail templates. |
+| `internal/cmd/link` | Shows previews of web links. |
 | `internal/cmd/mail` | Lists, inspects and sends mail. |
 | `internal/cmd/mailbox` | Manages mailbox messages, folders, rules and subscriptions. |
 | `internal/cmd/note` | Lists and edits notes in a mailbox. |
+| `internal/cmd/passkey` | Lists and manages registered passkeys. |
 | `internal/cmd/passwords` | Manages the encrypted password vault. |
 | `internal/cmd/photo` | Manages photos, videos and albums. |
 | `internal/cmd/recording` | Manages recordings and transcripts. |
@@ -50,9 +57,17 @@ Fixtures, standalone scripts and third-party dependencies have no row.
 | `internal/cmd/report` | Lists and inspects aggregate DMARC reports. |
 | `internal/cmd/search` | Searches across the records a person can read. |
 | `internal/cmd/server` | Runs the server and the commands that administer its database directly. |
+| `internal/cmd/services` | Manages the services offered by a server. |
+| `internal/cmd/session` | Lists and revokes dashboard sessions. |
+| `internal/cmd/settings` | Inspects and updates server settings. |
 | `internal/cmd/sharing` | Lists and declines shares. |
 | `internal/cmd/shopping` | Manages shopping lists, items and receipt matches. |
+| `internal/cmd/sync` | Sets up device sync and manages collection credentials. |
 | `internal/cmd/template` | Manages and renders mail templates. |
+| `internal/cmd/token` | Manages access tokens. |
+| `internal/cmd/upgrade` | Checks for releases and upgrades the running server. |
+| `internal/cmd/user` | Manages accounts, preferences and avatars. |
+| `internal/cmd/version` | Reports the version of either command line program. |
 | `internal/client` | Calls the server's GraphQL API and reads its schema for the command line. |
 | `internal/localserver` | Reads local configuration and domains for console sign-in, offline DKIM output and hook installation. |
 | `internal/bootstrap` | Reads the environment needed to reach the database and initialize a server. |
