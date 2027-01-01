@@ -13,6 +13,7 @@ import (
 	"github.com/gorilla/mux"
 
 	"github.com/ziyan/teanode/internal/api"
+	identityapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/identity"
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
@@ -84,7 +85,7 @@ func TestASetupProfileDownloadsOnceAndOnlyAsAProfile(test *testing.T) {
 	if err != nil {
 		test.Fatal(err)
 	}
-	if _, err := world.take(ctx, profile); !errors.Is(err, api.ErrInvalidArguments) {
+	if _, err := identityapi.TakePasskeyCeremony(ctx, world.ceremonies, profile); !errors.Is(err, api.ErrInvalidArguments) {
 		test.Fatalf("a setup profile must not finish a passkey ceremony, got %v", err)
 	}
 
@@ -150,6 +151,7 @@ func newSetupProfileFixture(test *testing.T) *setupProfileFixture {
 		settings:   &api.Settings{Secret: setupProfileTestSecret},
 		ceremonies: ceremony.NewMemoryStore(),
 	}
+	fixture.world.initializeIdentity()
 	return fixture
 }
 

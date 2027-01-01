@@ -194,7 +194,10 @@ test inventory against each exact base.
   person cards and notifications.
 - [x] Move system with 15 tests. The two service checks, provider sign-in
   and assistant setup still exercise the assembled graph or parent wiring.
-- [ ] Move identity, accounts and routing.
+- [x] Move identity with 17 tests. Ten tests of device setup, impersonation
+  and session tokens stay with the parent fixtures for mailboxes, sockets,
+  agent operations and the assembled graph.
+- [ ] Move accounts and routing.
 - [ ] Repeat the measurements and report remaining wiring.
 
 With sources, the race-enabled test inventory counted 433 tests in each

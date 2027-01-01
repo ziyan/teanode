@@ -1,4 +1,4 @@
-package apigraph
+package identity
 
 import (
 	"context"
@@ -103,7 +103,7 @@ type ListTokensArguments struct {
 	Username *string `json:"username" graphapi:"nullable"`
 }
 
-func (self *graph) ListTokens(ctx context.Context, arguments ListTokensArguments) ([]*Token, error) {
+func (self *IdentityResolver) ListTokens(ctx context.Context, arguments ListTokensArguments) ([]*Token, error) {
 	if _, err := self.requireSignedIn(ctx); err != nil {
 		return nil, err
 	}
@@ -113,7 +113,7 @@ func (self *graph) ListTokens(ctx context.Context, arguments ListTokensArguments
 		return nil, err
 	}
 
-	stored, err := self.authenticator.ListTokens(username, arguments.IncludeRevoked != nil && *arguments.IncludeRevoked)
+	stored, err := self.Authenticator.ListTokens(username, arguments.IncludeRevoked != nil && *arguments.IncludeRevoked)
 	if err != nil {
 		return nil, err
 	}
@@ -156,11 +156,11 @@ func parseLifetime(value string) (time.Duration, error) {
 	return time.Duration(parsed), nil
 }
 
-func (self *graph) CreateToken(ctx context.Context, arguments CreateTokenArguments) (*CreatedToken, error) {
+func (self *IdentityResolver) CreateToken(ctx context.Context, arguments CreateTokenArguments) (*CreatedToken, error) {
 	if _, err := self.requireSignedIn(ctx); err != nil {
 		return nil, err
 	}
-	if err := refuseImpersonation(ctx, "a token"); err != nil {
+	if err := RefuseImpersonation(ctx, "a token"); err != nil {
 		return nil, err
 	}
 
@@ -180,7 +180,7 @@ func (self *graph) CreateToken(ctx context.Context, arguments CreateTokenArgumen
 		}
 	}
 
-	token, secret, err := self.authenticator.IssueToken(username, name, lifetime)
+	token, secret, err := self.Authenticator.IssueToken(username, name, lifetime)
 	if err != nil {
 		return nil, err
 	}
@@ -206,7 +206,7 @@ type UpdateTokenArguments struct {
 // tokenLifetimeNever is the lifetime of a token that does not expire.
 const tokenLifetimeNever = "never"
 
-func (self *graph) UpdateToken(ctx context.Context, arguments UpdateTokenArguments) (*Token, error) {
+func (self *IdentityResolver) UpdateToken(ctx context.Context, arguments UpdateTokenArguments) (*Token, error) {
 	if _, err := self.requireSignedIn(ctx); err != nil {
 		return nil, err
 	}
@@ -221,7 +221,7 @@ func (self *graph) UpdateToken(ctx context.Context, arguments UpdateTokenArgumen
 	var lifetime *time.Duration
 	if arguments.Lifetime != nil {
 		// A longer life is a new lasting credential in all but name.
-		if err := refuseImpersonation(ctx, "a token's lifetime"); err != nil {
+		if err := RefuseImpersonation(ctx, "a token's lifetime"); err != nil {
 			return nil, err
 		}
 		var parsed time.Duration
@@ -232,7 +232,7 @@ func (self *graph) UpdateToken(ctx context.Context, arguments UpdateTokenArgumen
 		}
 		lifetime = &parsed
 	}
-	token, err := self.authenticator.UpdateToken(username, arguments.TokenID, arguments.Name, lifetime)
+	token, err := self.Authenticator.UpdateToken(username, arguments.TokenID, arguments.Name, lifetime)
 	if err != nil {
 		return nil, err
 	}
@@ -249,7 +249,7 @@ type DeleteTokenArguments struct {
 	Username *string `json:"username" graphapi:"nullable"`
 }
 
-func (self *graph) DeleteToken(ctx context.Context, arguments DeleteTokenArguments) error {
+func (self *IdentityResolver) DeleteToken(ctx context.Context, arguments DeleteTokenArguments) error {
 	if _, err := self.requireSignedIn(ctx); err != nil {
 		return err
 	}
@@ -258,7 +258,7 @@ func (self *graph) DeleteToken(ctx context.Context, arguments DeleteTokenArgumen
 	if err != nil {
 		return err
 	}
-	if err := self.authenticator.RevokeToken(username, arguments.TokenID); err != nil {
+	if err := self.Authenticator.RevokeToken(username, arguments.TokenID); err != nil {
 		return err
 	}
 	log.Noticef("%s revoked API token %s", username, arguments.TokenID)
@@ -276,7 +276,7 @@ func (self *graph) DeleteToken(ctx context.Context, arguments DeleteTokenArgumen
 // tokens of its own — "teanode token create --user ziyan" run on the server is
 // how a new operator gets their first one. Whoever can do that can already
 // read the configuration, so it grants nothing they did not have.
-func (self *graph) owner(ctx context.Context, requested *string) (string, error) {
+func (self *IdentityResolver) owner(ctx context.Context, requested *string) (string, error) {
 	authenticated := api.ContextAuthenticatedUsername(ctx)
 
 	if authenticated == config.LocalUsername {
@@ -284,7 +284,7 @@ func (self *graph) owner(ctx context.Context, requested *string) (string, error)
 			return "", fmt.Errorf("apigraph: the console is not an account, so say whose this is with --user")
 		}
 		named := strings.TrimSpace(*requested)
-		if user, err := self.database.GetUserByUsername(named); err != nil {
+		if user, err := self.Database.GetUserByUsername(named); err != nil {
 			return "", err
 		} else if user == nil {
 			return "", fmt.Errorf("apigraph: there is no account called %q", named)

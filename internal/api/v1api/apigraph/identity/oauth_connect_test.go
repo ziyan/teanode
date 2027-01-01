@@ -1,4 +1,4 @@
-package apigraph
+package identity_test
 
 import (
 	"encoding/json"
@@ -9,7 +9,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gorilla/mux"
+
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/apigraph"
+	identityapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/identity"
 	"github.com/ziyan/teanode/internal/api/v1api/graphtest"
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
@@ -21,11 +25,12 @@ import (
 func newSignInWorld(t *testing.T) *graphtest.SignInWorld {
 	t.Helper()
 	return graphtest.NewSignInWorld(t, func(database db.Database, store config.Store, authenticator web.Authenticator, settings *api.Settings) (http.Handler, error) {
-		component, err := New(database, store, nil, nil, nil, nil, nil, authenticator, nil, settings)
+		component, err := apigraph.New(database, store, nil, nil, nil, nil, nil, authenticator, nil, settings)
 		if err != nil {
 			return nil, err
 		}
-		return http.HandlerFunc(component.(*graph).graphView), nil
+		router := mux.NewRouter()
+		return router, component.AddRoutes(router)
 	})
 }
 
@@ -162,7 +167,7 @@ func TestAnImpersonatorCannotSignAnAppIn(test *testing.T) {
 	appClient := world.Register(test, "com.example.app:/oauth")
 	resource := "https://" + world.Host + api.Prefix
 	query := `mutation { ApproveOAuthAuthorization(clientId: "` + appClient + `", redirectUri: "com.example.app:/oauth", codeChallenge: "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM", resource: "` + resource + `") { redirectUrl } }`
-	body, _ := json.Marshal(graphRequest{Query: query})
+	body, _ := json.Marshal(graphtest.GraphRequest{Query: query})
 	request := httptest.NewRequest(http.MethodPost, api.PathGraphQL, strings.NewReader(string(body)))
 	request.Header.Set("Content-Type", "application/json")
 	request.Header.Set(api.AuthenticatedUsernameHeader, world.Person.Username)
@@ -184,7 +189,7 @@ func TestAnImpersonatorCannotSignAnAppIn(test *testing.T) {
 func TestOnlyASignInMadeAtATapGivesTheAppItsMark(test *testing.T) {
 	test.Parallel()
 	world := newSignInWorld(test)
-	appClient := world.Register(test, teaNodeAppRedirectAddress)
+	appClient := world.Register(test, identityapi.TeaNodeAppRedirectAddress)
 	const challenge = "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"
 	resource := "https://" + world.Host + api.Prefix
 
@@ -196,13 +201,13 @@ func TestOnlyASignInMadeAtATapGivesTheAppItsMark(test *testing.T) {
 		return answer
 	}
 	consent := func(credentialKind models.CredentialKind) map[string]any {
-		data, failures := world.AskWith(test, credentialKind, `mutation { ApproveOAuthAuthorization(clientId: "`+appClient+`", redirectUri: "`+teaNodeAppRedirectAddress+`", codeChallenge: "`+challenge+`", resource: "`+resource+`") { redirectUrl } }`)
+		data, failures := world.AskWith(test, credentialKind, `mutation { ApproveOAuthAuthorization(clientId: "`+appClient+`", redirectUri: "`+identityapi.TeaNodeAppRedirectAddress+`", codeChallenge: "`+challenge+`", resource: "`+resource+`") { redirectUrl } }`)
 		if len(failures) > 0 {
 			test.Fatalf("ApproveOAuthAuthorization: %v", failures)
 		}
 		redirect, _ := url.Parse(data["ApproveOAuthAuthorization"].(map[string]any)["redirectUrl"].(string))
 		_, answer := world.Post(test, api.PathOAuthToken, url.Values{
-			"grant_type": {"authorization_code"}, "client_id": {appClient}, "redirect_uri": {teaNodeAppRedirectAddress},
+			"grant_type": {"authorization_code"}, "client_id": {appClient}, "redirect_uri": {identityapi.TeaNodeAppRedirectAddress},
 			"code": {redirect.Query().Get("code")}, "code_verifier": {"dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"},
 		})
 		return answer
@@ -292,7 +297,7 @@ func TestOnlyTheTeaNodeAppsAddressIsTheTeaNodeApp(test *testing.T) {
 		if redirects != "" {
 			client.RedirectURIs = strings.Split(redirects, ",")
 		}
-		if got := isTeaNodeApp(client); got != expected {
+		if got := identityapi.IsTeaNodeApp(client); got != expected {
 			test.Errorf("%q: isTeaNodeApp = %v, expected %v", redirects, got, expected)
 		}
 	}
@@ -306,12 +311,12 @@ func TestOnlyTheTeaNodeAppCollectsTheAppMarkWithAConnectCode(test *testing.T) {
 	test.Parallel()
 	world := newSignInWorld(test)
 	for name, redirect := range map[string]string{
-		"the TeaNode app":                         teaNodeAppRedirectAddress,
+		"the TeaNode app":                         identityapi.TeaNodeAppRedirectAddress,
 		"an app of another scheme":                "com.example.app:/oauth",
 		"another scheme that starts the same way": "com.teanode.app.evil:/oauth",
 	} {
 		expected := models.CredentialToken
-		if redirect == teaNodeAppRedirectAddress {
+		if redirect == identityapi.TeaNodeAppRedirectAddress {
 			expected = models.CredentialApp
 		}
 		appClient := world.Register(test, redirect)
@@ -368,7 +373,7 @@ func TestTheConsentRequestSaysWhichProgramIsTheTeaNodeApp(test *testing.T) {
 	world := newSignInWorld(test)
 	resource := "https://" + world.Host + api.Prefix
 	for name, redirect := range map[string]string{
-		"the TeaNode app":          teaNodeAppRedirectAddress,
+		"the TeaNode app":          identityapi.TeaNodeAppRedirectAddress,
 		"an app of another scheme": "com.example.app:/oauth",
 	} {
 		appClient := world.Register(test, redirect)
@@ -377,7 +382,7 @@ func TestTheConsentRequestSaysWhichProgramIsTheTeaNodeApp(test *testing.T) {
 			test.Fatalf("%s: ReadOAuthAuthorizationRequest: %v", name, failures)
 		}
 		read, _ := data["ReadOAuthAuthorizationRequest"].(map[string]any)
-		if read["isWholeAccount"] != true || read["isTeaNodeApp"] != (redirect == teaNodeAppRedirectAddress) {
+		if read["isWholeAccount"] != true || read["isTeaNodeApp"] != (redirect == identityapi.TeaNodeAppRedirectAddress) {
 			test.Errorf("%s: the request says %v", name, read)
 		}
 	}

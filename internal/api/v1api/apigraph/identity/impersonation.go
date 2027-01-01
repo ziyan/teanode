@@ -1,4 +1,4 @@
-package apigraph
+package identity
 
 import (
 	"context"
@@ -7,6 +7,7 @@ import (
 	"net/http"
 
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/web"
@@ -38,20 +39,20 @@ type StartImpersonationArguments struct {
 	UserID string `json:"userId"`
 }
 
-// refuseImpersonation refuses making a lasting credential while an operator
+// RefuseImpersonation refuses making a lasting credential while an operator
 // is signed in as the person. A token, a passkey or an app password would go
 // on acting as the account after the impersonation ended, and nothing on it
 // would say who made it. credential names it for the message, for example
 // "a token".
-func refuseImpersonation(ctx context.Context, credential string) error {
+func RefuseImpersonation(ctx context.Context, credential string) error {
 	if api.ContextPrincipal(ctx).IsImpersonation() {
 		return fmt.Errorf("%w: %s is made by the person themselves, not while signed in as them", api.ErrPermissionDenied, credential)
 	}
 	return nil
 }
 
-func (self *graph) StartImpersonation(ctx context.Context, arguments StartImpersonationArguments) (*SessionState, error) {
-	principal, err := self.requirePermission(ctx, models.PermissionUserManage)
+func (self *IdentityResolver) StartImpersonation(ctx context.Context, arguments StartImpersonationArguments) (*SessionState, error) {
+	principal, err := graphaccess.RequirePermission(ctx, models.PermissionUserManage)
 	if err != nil {
 		return nil, err
 	}
@@ -61,10 +62,10 @@ func (self *graph) StartImpersonation(ctx context.Context, arguments StartImpers
 	if arguments.UserID == "" || arguments.UserID == principal.User.ID {
 		return nil, api.ErrInvalidArguments
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	target, err := tx.GetUser(arguments.UserID)
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	if target == nil || target.Disabled() {
 		return nil, api.ErrNotFound
@@ -74,7 +75,7 @@ func (self *graph) StartImpersonation(ctx context.Context, arguments StartImpers
 	// permission to hold every other, as with setting a password.
 	held, err := tx.EffectivePermissions(target.ID)
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	if !principal.Permissions.Covers(held) {
 		return nil, fmt.Errorf("%w: that account holds permissions you do not, so it is not yours to sign in as",
@@ -84,12 +85,12 @@ func (self *graph) StartImpersonation(ctx context.Context, arguments StartImpers
 	if request == nil || response == nil {
 		return nil, api.ErrInvalidArguments
 	}
-	session, err := self.authenticator.StartImpersonation(response, request, target.Username)
+	session, err := self.Authenticator.StartImpersonation(response, request, target.Username)
 	if err != nil {
 		if errors.Is(err, web.ErrCannotImpersonate) {
 			return nil, fmt.Errorf("%w: signing in as somebody else needs your own browser session", api.ErrInvalidArguments)
 		}
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	log.Noticef("%s signed in as %q, session %s", principal.Username(), target.Username, session.ID)
 	state := self.signedInAs(ctx, target.Username)
@@ -97,7 +98,7 @@ func (self *graph) StartImpersonation(ctx context.Context, arguments StartImpers
 	return state, nil
 }
 
-func (self *graph) EndImpersonation(ctx context.Context) (*SessionState, error) {
+func (self *IdentityResolver) EndImpersonation(ctx context.Context) (*SessionState, error) {
 	principal, err := self.requireSignedIn(ctx)
 	if err != nil {
 		return nil, err
@@ -109,15 +110,15 @@ func (self *graph) EndImpersonation(ctx context.Context) (*SessionState, error) 
 	if request == nil || response == nil {
 		return nil, api.ErrInvalidArguments
 	}
-	restored, err := self.authenticator.EndImpersonation(response, request)
+	restored, err := self.Authenticator.EndImpersonation(response, request)
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	log.Noticef("%s stopped signing in as %q", principal.Impersonator.Username, principal.Username())
 	if !restored {
 		// Their own session ended meanwhile: signed out.
 		return &SessionState{
-			AuthenticationRequired: true, PasskeysEnabled: self.config.Current().Passkey.Enabled, SSOProviders: self.ssoProviders(),
+			AuthenticationRequired: true, PasskeysEnabled: self.Config.Current().Passkey.Enabled, SSOProviders: self.ssoProviders(),
 		}, nil
 	}
 	return self.signedInAs(ctx, principal.Impersonator.Username), nil
@@ -127,12 +128,12 @@ func (self *graph) EndImpersonation(ctx context.Context) (*SessionState, error) 
 // as the authentication middleware established it, or nil. An operator who
 // can no longer be found or sign in is an error: what was done would answer
 // to nobody.
-func (self *graph) impersonatorOf(request *http.Request, user *models.User) (*models.User, error) {
+func (self *IdentityResolver) impersonatorOf(request *http.Request, user *models.User) (*models.User, error) {
 	name := api.ImpersonatorUsernameFromRequest(request)
 	if name == "" || user == nil {
 		return nil, nil
 	}
-	found, err := self.database.GetUserByUsername(name)
+	found, err := self.Database.GetUserByUsername(name)
 	if err != nil {
 		return nil, err
 	}
@@ -143,7 +144,7 @@ func (self *graph) impersonatorOf(request *http.Request, user *models.User) (*mo
 	// manage accounts was taken away, or who no longer holds everything the
 	// person was since given, is not signed in as them any more.
 	isAllowed := false
-	if err := self.database.TransactionContext(request.Context(), func(tx db.Transaction) error {
+	if err := self.Database.TransactionContext(request.Context(), func(tx db.Transaction) error {
 		operator, err := tx.EffectivePermissions(found.ID)
 		if err != nil {
 			return err

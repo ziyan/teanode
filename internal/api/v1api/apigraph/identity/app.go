@@ -1,4 +1,4 @@
-package apigraph
+package identity
 
 import (
 	"context"
@@ -71,7 +71,7 @@ type ListAppsArguments struct {
 	Username *string `json:"username" graphapi:"nullable"`
 }
 
-func (self *graph) ListApps(ctx context.Context, arguments ListAppsArguments) ([]*App, error) {
+func (self *IdentityResolver) ListApps(ctx context.Context, arguments ListAppsArguments) ([]*App, error) {
 	if _, err := self.requireSignedIn(ctx); err != nil {
 		return nil, err
 	}
@@ -79,7 +79,7 @@ func (self *graph) ListApps(ctx context.Context, arguments ListAppsArguments) ([
 	if err != nil {
 		return nil, err
 	}
-	tokens, err := self.authenticator.ListTokens(username, false)
+	tokens, err := self.Authenticator.ListTokens(username, false)
 	if err != nil {
 		return nil, err
 	}
@@ -110,7 +110,7 @@ func (self *graph) ListApps(ctx context.Context, arguments ListAppsArguments) ([
 	}
 	listed := make([]*App, 0, len(apps))
 	for _, app := range apps {
-		client, err := self.database.GetOAuthClient(app.ClientID)
+		client, err := self.Database.GetOAuthClient(app.ClientID)
 		if err != nil {
 			return nil, err
 		}
@@ -147,7 +147,7 @@ type RenameAppArguments struct {
 	Username *string `json:"username" graphapi:"nullable"`
 }
 
-func (self *graph) RenameApp(ctx context.Context, arguments RenameAppArguments) error {
+func (self *IdentityResolver) RenameApp(ctx context.Context, arguments RenameAppArguments) error {
 	if _, err := self.requireSignedIn(ctx); err != nil {
 		return err
 	}
@@ -155,7 +155,7 @@ func (self *graph) RenameApp(ctx context.Context, arguments RenameAppArguments) 
 	if err != nil {
 		return err
 	}
-	return self.authenticator.RenameApp(username, arguments.ClientID, arguments.Name)
+	return self.Authenticator.RenameApp(username, arguments.ClientID, arguments.Name)
 }
 
 type DisconnectAppArguments struct {
@@ -165,7 +165,7 @@ type DisconnectAppArguments struct {
 	Username *string `json:"username" graphapi:"nullable"`
 }
 
-func (self *graph) DisconnectApp(ctx context.Context, arguments DisconnectAppArguments) error {
+func (self *IdentityResolver) DisconnectApp(ctx context.Context, arguments DisconnectAppArguments) error {
 	if _, err := self.requireSignedIn(ctx); err != nil {
 		return err
 	}
@@ -173,5 +173,5 @@ func (self *graph) DisconnectApp(ctx context.Context, arguments DisconnectAppArg
 	if err != nil {
 		return err
 	}
-	return self.authenticator.DisconnectApp(username, arguments.ClientID)
+	return self.Authenticator.DisconnectApp(username, arguments.ClientID)
 }

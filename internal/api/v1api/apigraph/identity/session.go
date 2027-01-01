@@ -1,16 +1,17 @@
-package apigraph
+package identity
 
 import (
 	"context"
 	"errors"
-	"github.com/ziyan/teanode/internal/config"
-	"github.com/ziyan/teanode/internal/models"
 	"net/http"
 	"time"
 
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/contracts"
 	"github.com/ziyan/teanode/internal/avatar"
+	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
+	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/web"
 )
 
@@ -56,7 +57,7 @@ type SessionMutation interface {
 
 // SessionState is who the caller is, and what the dashboard should show them.
 type SessionState struct {
-	Services *ServiceCapabilities `json:"services,omitempty" graphapi:"nullable"`
+	Services *contracts.ServiceCapabilities `json:"services,omitempty" graphapi:"nullable"`
 
 	// Whether this request is authenticated
 	Authenticated bool `json:"authenticated"`
@@ -115,21 +116,21 @@ type SessionState struct {
 	MeasurementSystem string `json:"measurementSystem,omitempty"`
 }
 
-func (self *graph) sessionState(ctx context.Context) *SessionState {
+func (self *IdentityResolver) sessionState(ctx context.Context) *SessionState {
 	state := &SessionState{
-		AuthenticationRequired: self.authenticator.Required(),
-		PasskeysEnabled:        self.config.Current().Passkey.Enabled,
+		AuthenticationRequired: self.Authenticator.Required(),
+		PasskeysEnabled:        self.Config.Current().Passkey.Enabled,
 		SSOProviders:           self.ssoProviders(),
 	}
 	if request := api.ContextRequest(ctx); request != nil {
-		identity, authenticated := self.authenticator.AuthenticateIdentity(request)
+		identity, authenticated := self.Authenticator.AuthenticateIdentity(request)
 		state.Username, state.Authenticated = identity.Username, authenticated
 		if authenticated && identity.ImpersonatorUsername != "" {
 			state.ImpersonatorUsername = identity.ImpersonatorUsername
 		}
 	}
 	if state.Authenticated {
-		state.Services = self.serviceCapabilities()
+		state.Services = self.ServiceCapabilities()
 	}
 	state.Name = self.displayName(state.Username)
 	if principal := api.ContextPrincipal(ctx); principal != nil {
@@ -137,7 +138,7 @@ func (self *graph) sessionState(ctx context.Context) *SessionState {
 		state.Permissions = principal.Permissions
 		state.Manages = principal.Permissions.Manages()
 		if principal.User != nil {
-			state.AvatarURL = avatarUrl(principal.User)
+			state.AvatarURL = self.AvatarURL(principal.User)
 			state.AvatarColorIndex = avatar.InitialColorIndex(principal.User.ID)
 			state.MeasurementSystem = principal.User.MeasurementSystem
 		}
@@ -151,14 +152,14 @@ func (self *graph) sessionState(ctx context.Context) *SessionState {
 // A constructor rather than a struct literal in six places, because that is
 // how a field added later ends up filled in on five of them. Adding Name was
 // exactly that change.
-func (self *graph) signedInAs(ctx context.Context, username string) *SessionState {
+func (self *IdentityResolver) signedInAs(ctx context.Context, username string) *SessionState {
 	state := &SessionState{
-		Services:               self.serviceCapabilities(),
+		Services:               self.ServiceCapabilities(),
 		Authenticated:          true,
 		AuthenticationRequired: true,
 		Username:               username,
 		Name:                   self.displayName(username),
-		PasskeysEnabled:        self.config.Current().Passkey.Enabled,
+		PasskeysEnabled:        self.Config.Current().Passkey.Enabled,
 		SSOProviders:           self.ssoProviders(),
 	}
 	// What they may do, resolved now: the request that signed them in
@@ -166,11 +167,11 @@ func (self *graph) signedInAs(ctx context.Context, username string) *SessionStat
 	if tx := api.ContextTransaction(ctx); tx != nil {
 		user, err := tx.GetUserByUsername(username)
 		if err == nil && user != nil {
-			if principal, err := self.resolvePrincipal(tx, username, user); err == nil && principal != nil {
+			if principal, err := self.ResolvePrincipal(tx, username, user); err == nil && principal != nil {
 				state.UserID = principal.UserID()
 				state.Permissions = principal.Permissions
 				state.Manages = principal.Permissions.Manages()
-				state.AvatarURL = avatarUrl(user)
+				state.AvatarURL = self.AvatarURL(user)
 				state.AvatarColorIndex = avatar.InitialColorIndex(user.ID)
 				state.MeasurementSystem = user.MeasurementSystem
 			}
@@ -183,18 +184,18 @@ func (self *graph) signedInAs(ctx context.Context, username string) *SessionStat
 // than left to a second request: the shell asks who it is signed in as before
 // it draws anything, and a name arriving later means the rail renders the
 // username and then changes its mind.
-func (self *graph) displayName(username string) string {
+func (self *IdentityResolver) displayName(username string) string {
 	if username == "" || username == config.LocalUsername {
 		return ""
 	}
-	user, err := self.database.GetUserByUsername(username)
+	user, err := self.Database.GetUserByUsername(username)
 	if err != nil || user == nil {
 		return ""
 	}
 	return user.Name
 }
 
-func (self *graph) GetSession(ctx context.Context) (*SessionState, error) {
+func (self *IdentityResolver) GetSession(ctx context.Context) (*SessionState, error) {
 	return self.sessionState(ctx), nil
 }
 
@@ -203,13 +204,13 @@ type LoginArguments struct {
 	Password string `json:"password"`
 }
 
-func (self *graph) Login(ctx context.Context, arguments LoginArguments) (*SessionState, error) {
+func (self *IdentityResolver) Login(ctx context.Context, arguments LoginArguments) (*SessionState, error) {
 	request, response := api.ContextRequest(ctx), api.ContextResponse(ctx)
 	if request == nil || response == nil {
 		return nil, api.ErrInvalidArguments
 	}
 
-	if err := self.authenticator.Login(response, request, arguments.Username, arguments.Password); err != nil {
+	if err := self.Authenticator.Login(response, request, arguments.Username, arguments.Password); err != nil {
 		if errors.Is(err, web.ErrTooManyAttempts) {
 			// Said plainly. Somebody with the right password deserves to know
 			// why it is being refused, and an attacker learns only that the
@@ -229,13 +230,13 @@ func (self *graph) Login(ctx context.Context, arguments LoginArguments) (*Sessio
 	return self.signedInAs(ctx, arguments.Username), nil
 }
 
-func (self *graph) Logout(ctx context.Context) (*SessionState, error) {
+func (self *IdentityResolver) Logout(ctx context.Context) (*SessionState, error) {
 	request, response := api.ContextRequest(ctx), api.ContextResponse(ctx)
 	if request == nil || response == nil {
 		return nil, api.ErrInvalidArguments
 	}
-	self.authenticator.Logout(response, request)
-	return &SessionState{AuthenticationRequired: self.authenticator.Required()}, nil
+	self.Authenticator.Logout(response, request)
+	return &SessionState{AuthenticationRequired: self.Authenticator.Required()}, nil
 }
 
 type CreateFirstAccountArguments struct {
@@ -250,15 +251,15 @@ type CreateFirstAccountArguments struct {
 // exactly the same way that whoever can edit teanode.yaml owns it anyway. Once
 // an account exists this refuses, so it cannot add a second one — "teanode
 // user add" is for that.
-func (self *graph) CreateFirstAccount(ctx context.Context, arguments CreateFirstAccountArguments) (*SessionState, error) {
-	if self.authenticator.Required() {
+func (self *IdentityResolver) CreateFirstAccount(ctx context.Context, arguments CreateFirstAccountArguments) (*SessionState, error) {
+	if self.Authenticator.Required() {
 		return nil, api.ErrAlreadyExists
 	}
 
 	// Recorded as coming from where it came from: the first arrival is
 	// nobody yet, and the address is what the audit row can say.
-	claim := db.ContextWithAuditPrincipal(ctx, db.AuditPrincipal{ActorKind: models.AuditActorSystem, SourceIP: self.remoteAddress(api.ContextRequest(ctx))})
-	if err := self.authenticator.CreateFirstUser(claim, arguments.Username, arguments.Password); err != nil {
+	claim := db.ContextWithAuditPrincipal(ctx, db.AuditPrincipal{ActorKind: models.AuditActorSystem, SourceIP: self.RemoteAddress(api.ContextRequest(ctx))})
+	if err := self.Authenticator.CreateFirstUser(claim, arguments.Username, arguments.Password); err != nil {
 		if errors.Is(err, web.ErrInvalidAccount) || errors.Is(err, web.ErrAccountExists) {
 			return nil, err
 		}
@@ -269,7 +270,7 @@ func (self *graph) CreateFirstAccount(ctx context.Context, arguments CreateFirst
 	// Log them straight in, so claiming a server is one step rather than two.
 	request, response := api.ContextRequest(ctx), api.ContextResponse(ctx)
 	if request != nil && response != nil {
-		if err := self.authenticator.Login(response, request, arguments.Username, arguments.Password); err != nil {
+		if err := self.Authenticator.Login(response, request, arguments.Username, arguments.Password); err != nil {
 			log.Errorf("created the account but could not log in: %s", err)
 		}
 	}
@@ -285,7 +286,7 @@ type ChangePasswordArguments struct {
 	NewPassword string `json:"newPassword"`
 }
 
-func (self *graph) ChangePassword(ctx context.Context, arguments ChangePasswordArguments) (*SessionState, error) {
+func (self *IdentityResolver) ChangePassword(ctx context.Context, arguments ChangePasswordArguments) (*SessionState, error) {
 	if _, err := self.requireSignedIn(ctx); err != nil {
 		return nil, err
 	}
@@ -294,7 +295,7 @@ func (self *graph) ChangePassword(ctx context.Context, arguments ChangePasswordA
 		return nil, api.ErrNotLoggedIn
 	}
 
-	if err := self.authenticator.ChangePassword(username, arguments.CurrentPassword, arguments.NewPassword); err != nil {
+	if err := self.Authenticator.ChangePassword(username, arguments.CurrentPassword, arguments.NewPassword); err != nil {
 		if errors.Is(err, web.ErrTooManyAttempts) {
 			return nil, api.ErrTooManyRequests
 		}
@@ -309,7 +310,7 @@ func (self *graph) ChangePassword(ctx context.Context, arguments ChangePasswordA
 	// a password in a hurry is that somebody else has it, and that
 	// somebody may already be signed in with it.
 	request := api.ContextRequest(ctx)
-	if ended, err := self.authenticator.RevokeSessions(username, self.authenticator.CurrentSessionID(request)); err != nil {
+	if ended, err := self.Authenticator.RevokeSessions(username, self.Authenticator.CurrentSessionID(request)); err != nil {
 		log.Errorf("failed to end the other sessions of %q after a password change: %s", username, err)
 	} else if ended > 0 {
 		log.Noticef("%s changed their password, ending %d other session(s)", username, ended)
@@ -324,12 +325,12 @@ func (self *graph) ChangePassword(ctx context.Context, arguments ChangePasswordA
 // working for whoever holds them. The token making this very call is kept,
 // so the caller is not cut off before the answer reaches them; a cookie
 // carries none, so every token ends.
-func (self *graph) revokeTokensOf(request *http.Request, username, reason string) {
+func (self *IdentityResolver) revokeTokensOf(request *http.Request, username, reason string) {
 	except := ""
 	if request != nil {
-		except = self.authenticator.CurrentTokenID(request)
+		except = self.Authenticator.CurrentTokenID(request)
 	}
-	ended, err := self.authenticator.RevokeTokens(username, except)
+	ended, err := self.Authenticator.RevokeTokens(username, except)
 	if err != nil {
 		log.Errorf("failed to revoke the API tokens of %q after %s: %s", username, reason, err)
 		return
@@ -381,7 +382,7 @@ type ListSessionsArguments struct {
 }
 
 // ListSessions returns this account's signed-in browsers, newest first.
-func (self *graph) ListSessions(ctx context.Context, arguments ListSessionsArguments) ([]*Session, error) {
+func (self *IdentityResolver) ListSessions(ctx context.Context, arguments ListSessionsArguments) ([]*Session, error) {
 	if _, err := self.requireSignedIn(ctx); err != nil {
 		return nil, err
 	}
@@ -390,7 +391,7 @@ func (self *graph) ListSessions(ctx context.Context, arguments ListSessionsArgum
 	if err != nil {
 		return nil, err
 	}
-	stored, err := self.authenticator.ListSessions(username, arguments.IncludeRevoked != nil && *arguments.IncludeRevoked)
+	stored, err := self.Authenticator.ListSessions(username, arguments.IncludeRevoked != nil && *arguments.IncludeRevoked)
 	if err != nil {
 		return nil, err
 	}
@@ -399,7 +400,7 @@ func (self *graph) ListSessions(ctx context.Context, arguments ListSessionsArgum
 	// is in an HttpOnly cookie, so the page cannot read its own.
 	var current string
 	if request := api.ContextRequest(ctx); request != nil {
-		current = self.authenticator.CurrentSessionID(request)
+		current = self.Authenticator.CurrentSessionID(request)
 	}
 
 	sessions := make([]*Session, 0, len(stored))
@@ -426,7 +427,7 @@ type RevokeSessionArguments struct {
 }
 
 // RevokeSession ends one signed-in browser.
-func (self *graph) RevokeSession(ctx context.Context, arguments RevokeSessionArguments) error {
+func (self *IdentityResolver) RevokeSession(ctx context.Context, arguments RevokeSessionArguments) error {
 	if _, err := self.requireSignedIn(ctx); err != nil {
 		return err
 	}
@@ -435,7 +436,7 @@ func (self *graph) RevokeSession(ctx context.Context, arguments RevokeSessionArg
 	if err != nil {
 		return err
 	}
-	if err := self.authenticator.RevokeSession(username, arguments.SessionID); err != nil {
+	if err := self.Authenticator.RevokeSession(username, arguments.SessionID); err != nil {
 		return err
 	}
 	log.Noticef("%s revoked session %s", username, arguments.SessionID)
@@ -452,7 +453,7 @@ func (self *graph) RevokeSession(ctx context.Context, arguments RevokeSessionArg
 //
 // The caller is signed out too. Anything else would mean keeping one browser
 // alive for whoever asked to sign them all out, which is not what they asked.
-func (self *graph) RevokeAllSessions(ctx context.Context) (*SessionState, error) {
+func (self *IdentityResolver) RevokeAllSessions(ctx context.Context) (*SessionState, error) {
 	if _, err := self.requireSignedIn(ctx); err != nil {
 		return nil, err
 	}
@@ -461,7 +462,7 @@ func (self *graph) RevokeAllSessions(ctx context.Context) (*SessionState, error)
 	if err != nil {
 		return nil, err
 	}
-	ended, err := self.authenticator.RevokeSessions(username, "")
+	ended, err := self.Authenticator.RevokeSessions(username, "")
 	if err != nil {
 		return nil, err
 	}
@@ -470,7 +471,7 @@ func (self *graph) RevokeAllSessions(ctx context.Context) (*SessionState, error)
 	// Signing out everywhere is what a person reaches for after losing a
 	// device, and a phone or a laptop holds a token rather than a session.
 	self.revokeTokensOf(api.ContextRequest(ctx), username, "signing out everywhere")
-	return &SessionState{AuthenticationRequired: self.authenticator.Required()}, nil
+	return &SessionState{AuthenticationRequired: self.Authenticator.Required()}, nil
 }
 
 // SSOProviderInfo is what the sign-in page knows about a provider: enough
@@ -480,9 +481,9 @@ type SSOProviderInfo struct {
 	Name string `json:"name"`
 }
 
-func (self *graph) ssoProviders() []*SSOProviderInfo {
+func (self *IdentityResolver) ssoProviders() []*SSOProviderInfo {
 	providers := []*SSOProviderInfo{}
-	for _, provider := range self.config.Current().SSO.Providers {
+	for _, provider := range self.Config.Current().SSO.Providers {
 		providers = append(providers, &SSOProviderInfo{ID: provider.ID, Name: provider.Name})
 	}
 	return providers

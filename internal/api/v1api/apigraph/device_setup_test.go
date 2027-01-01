@@ -164,6 +164,7 @@ func TestDeviceProfileFailureRollsBackBothCredentials(test *testing.T) {
 	test.Parallel()
 	fixture := newSetupProfileFixture(test)
 	fixture.world.ceremonies = &failingDeviceProfileStore{Store: fixture.world.ceremonies}
+	fixture.world.initializeIdentity()
 	dbtest.RunTransactionOn(test, fixture.database, func(transaction db.Transaction) {
 		user, err := transaction.GetUser(fixture.owner.User.ID)
 		if err != nil {
