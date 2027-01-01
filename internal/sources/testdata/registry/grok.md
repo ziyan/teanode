@@ -40,7 +40,7 @@ records:
       - "({{settings.exclude}})"
       - |
         (($summary | fromjson? | objects) // {}) as $meta
-        | ($meta.info.cwd // "") as $directory
+        | ($meta["info"].cwd // "") as $directory
         | select($exclude == "()" or ($directory != "" and ($directory | test($exclude) | not)))
         | [inputs | fromjson? | objects | select(.method == "session/update")
            | .params.update as $update
