@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/graphtest"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
 	"github.com/ziyan/teanode/internal/models"
@@ -33,7 +34,7 @@ func numberOfText(test *testing.T, text string) int64 {
 func TestAnItemShowsItNeedsANewKeyUntilItIsRekeyed(test *testing.T) {
 	test.Parallel()
 	world := newPasswordsWorld(test)
-	ada, ben := newPasswordsDevice(test, world.ada), newPasswordsDevice(test, world.ben)
+	ada, ben := graphtest.NewPasswordsDevice(test, world.ada), graphtest.NewPasswordsDevice(test, world.ben)
 	world.setUp(test, ada)
 	world.setUp(test, ben)
 	item := world.save(test, ada, "login")
@@ -42,7 +43,7 @@ func TestAnItemShowsItNeedsANewKeyUntilItIsRekeyed(test *testing.T) {
 		test.Fatalf("a new item: %v", item)
 	}
 
-	shared := world.run(test, world.ada, setPasswordItemSharesQuery, sharesInput(id, []any{map[string]any{"granteeUserId": world.ben.ID}}, []any{shareSetKeyInput(id, world.ben, ben)}))["SetPasswordItemShares"].(map[string]any)
+	shared := world.run(test, world.ada, graphtest.SetPasswordItemSharesQuery, graphtest.SharesInput(id, []any{map[string]any{"granteeUserId": world.ben.ID}}, []any{shareSetKeyInput(id, world.ben, ben)}))["SetPasswordItemShares"].(map[string]any)
 	if shared["needsNewKey"] != false {
 		test.Fatalf("sharing: %v", shared)
 	}
@@ -50,13 +51,13 @@ func TestAnItemShowsItNeedsANewKeyUntilItIsRekeyed(test *testing.T) {
 	if benView["needsNewKey"] != false {
 		test.Fatalf("the reader sees the owner's mark: %v", benView)
 	}
-	unshared := world.run(test, world.ada, setPasswordItemSharesQuery, sharesInput(id, nil, nil))["SetPasswordItemShares"].(map[string]any)
+	unshared := world.run(test, world.ada, graphtest.SetPasswordItemSharesQuery, graphtest.SharesInput(id, nil, nil))["SetPasswordItemShares"].(map[string]any)
 	if unshared["needsNewKey"] != true {
 		test.Fatalf("removing a grantee: %v", unshared)
 	}
 	// A save keeps the mark; a re-key clears it.
-	input := ada.namedItemInput(id, "login", unshared["revision"])
-	saved := world.run(test, world.ada, savePasswordItemQuery, map[string]any{"input": input})["SavePasswordItem"].(map[string]any)
+	input := ada.NamedItemInput(id, "login", unshared["revision"])
+	saved := world.run(test, world.ada, graphtest.SavePasswordItemQuery, map[string]any{"input": input})["SavePasswordItem"].(map[string]any)
 	if saved["needsNewKey"] != true {
 		test.Fatalf("a save cleared the mark: %v", saved)
 	}
@@ -66,7 +67,7 @@ func TestAnItemShowsItNeedsANewKeyUntilItIsRekeyed(test *testing.T) {
 	}
 
 	// The listing carries the mark, deleted items too; a restore keeps it.
-	world.run(test, world.ada, setPasswordItemSharesQuery, sharesInput(id, []any{map[string]any{"granteeCircleId": world.home}}, nil))
+	world.run(test, world.ada, graphtest.SetPasswordItemSharesQuery, graphtest.SharesInput(id, []any{map[string]any{"granteeCircleId": world.home}}, nil))
 	world.run(test, world.ada, addPasswordShareKeysQuery, map[string]any{"keys": []any{shareKeyInputFor(id, rekeyed["itemKey"].(string), world.ben, ben)}})
 	deleted := world.run(test, world.ada, deletePasswordItemQuery, map[string]any{"id": id})["DeletePasswordItem"].(map[string]any)
 	if deleted["needsNewKey"] != true || deleted["deletedAt"] == nil {
@@ -99,7 +100,7 @@ func TestAnItemShowsItNeedsANewKeyUntilItIsRekeyed(test *testing.T) {
 
 // shareKeyInputFor is shareKeyInput for an item whose current key, as the item
 // view shows it, is itemKey ("" for none, as a re-key sends).
-func shareKeyInputFor(itemId, itemKey string, recipient *models.User, device *passwordsDevice) map[string]any {
+func shareKeyInputFor(itemId, itemKey string, recipient *models.User, device *graphtest.PasswordsDevice) map[string]any {
 	key := shareKeyInput(itemId, recipient, device)
 	if itemKey == "" {
 		delete(key, "itemKey")
@@ -116,23 +117,23 @@ func shareKeyInputFor(itemId, itemKey string, recipient *models.User, device *pa
 func TestShareKeysNameTheItemKeyAndNeverReplaceAWorkingKey(test *testing.T) {
 	test.Parallel()
 	world := newPasswordsWorld(test)
-	ada, ben := newPasswordsDevice(test, world.ada), newPasswordsDevice(test, world.ben)
+	ada, ben := graphtest.NewPasswordsDevice(test, world.ada), graphtest.NewPasswordsDevice(test, world.ben)
 	world.setUp(test, ada)
 	world.setUp(test, ben)
 	id := world.save(test, ada, "login")["id"].(string)
-	world.run(test, world.ada, setPasswordItemSharesQuery, sharesInput(id, []any{map[string]any{"granteeUserId": world.ben.ID}}, []any{shareSetKeyInput(id, world.ben, ben)}))
+	world.run(test, world.ada, graphtest.SetPasswordItemSharesQuery, graphtest.SharesInput(id, []any{map[string]any{"granteeUserId": world.ben.ID}}, []any{shareSetKeyInput(id, world.ben, ben)}))
 	working := world.list(test, world.ben, nil)["items"].([]any)[0].(map[string]any)["itemKey"]
 
 	garbage := shareKeyInput(id, world.ben, ben)
-	garbage["itemKeyByRecipientKey"] = sealedForKeyPairOf("garbage")
+	garbage["itemKeyByRecipientKey"] = graphtest.SealedForKeyPairOf("garbage")
 	data, failures := world.callWithCredential(test, world.ada, models.CredentialToken, addPasswordShareKeysQuery, map[string]any{"keys": []any{garbage}})
 	if len(failures) > 0 || data["AddPasswordShareKeys"] != float64(0) {
 		test.Fatalf("a second key for ben: %v %v", data, failures)
 	}
 	garbageSet := shareSetKeyInput(id, world.ben, ben)
-	garbageSet["itemKeyByRecipientKey"] = sealedForKeyPairOf("garbage two")
-	if _, failures := world.callWithCredential(test, world.ada, models.CredentialToken, setPasswordItemSharesQuery,
-		sharesInput(id, []any{map[string]any{"granteeUserId": world.ben.ID}}, []any{garbageSet})); len(failures) > 0 {
+	garbageSet["itemKeyByRecipientKey"] = graphtest.SealedForKeyPairOf("garbage two")
+	if _, failures := world.callWithCredential(test, world.ada, models.CredentialToken, graphtest.SetPasswordItemSharesQuery,
+		graphtest.SharesInput(id, []any{map[string]any{"granteeUserId": world.ben.ID}}, []any{garbageSet})); len(failures) > 0 {
 		test.Fatalf("sharing again with the same grantee: %v", failures)
 	}
 	if after := world.list(test, world.ben, nil)["items"].([]any)[0].(map[string]any)["itemKey"]; after != working {
@@ -144,7 +145,7 @@ func TestShareKeysNameTheItemKeyAndNeverReplaceAWorkingKey(test *testing.T) {
 	if message := world.refusal(test, world.ada, addPasswordShareKeysQuery, map[string]any{"keys": []any{missing}}); !strings.Contains(message, "itemKey") {
 		test.Fatalf("a key with no itemKey: %s", message)
 	}
-	stale := shareKeyInputFor(id, sealedOf("an older item key"), world.ben, ben)
+	stale := shareKeyInputFor(id, graphtest.SealedOf("an older item key"), world.ben, ben)
 	before := lastRevisionOf(test, world)
 	if message := world.refusal(test, world.ada, addPasswordShareKeysQuery, map[string]any{"keys": []any{stale}}); !strings.Contains(message, "changed on another device") {
 		test.Fatalf("a key sealed from an older item key: %s", message)
@@ -160,13 +161,13 @@ func TestShareKeysNameTheItemKeyAndNeverReplaceAWorkingKey(test *testing.T) {
 func TestAddingShareKeysBurnsRevisionsOnlyForWhatChanged(test *testing.T) {
 	test.Parallel()
 	world := newPasswordsWorld(test)
-	ada, ben := newPasswordsDevice(test, world.ada), newPasswordsDevice(test, world.ben)
+	ada, ben := graphtest.NewPasswordsDevice(test, world.ada), graphtest.NewPasswordsDevice(test, world.ben)
 	world.setUp(test, ada)
 	const itemCount = 25
 	keys := []any{}
 	for index := 0; index < itemCount; index++ {
 		id := world.save(test, ada, "login")["id"].(string)
-		world.run(test, world.ada, setPasswordItemSharesQuery, sharesInput(id, []any{map[string]any{"granteeCircleId": world.home}}, nil))
+		world.run(test, world.ada, graphtest.SetPasswordItemSharesQuery, graphtest.SharesInput(id, []any{map[string]any{"granteeCircleId": world.home}}, nil))
 		keys = append(keys, shareKeyInput(id, world.ben, ben))
 	}
 	world.setUp(test, ben)
@@ -197,19 +198,19 @@ func TestAChangeToSeveralItemsCountsOneWriteForEach(test *testing.T) {
 	test.Cleanup(func() { passwordWritesBurst = previous })
 
 	world := newPasswordsWorld(test)
-	ada, ben := newPasswordsDevice(test, world.ada), newPasswordsDevice(test, world.ben)
+	ada, ben := graphtest.NewPasswordsDevice(test, world.ada), graphtest.NewPasswordsDevice(test, world.ben)
 	world.setUp(test, ada)
 	world.setUp(test, ben)
 	ids := []string{}
 	for range 4 {
 		// A token's allowance is counted apart from the person's taps, and a
 		// token cannot add a grantee: the saves are the token's, the shares a tap's.
-		data, failures := world.callWithCredential(test, world.ada, models.CredentialToken, savePasswordItemQuery, map[string]any{"input": ada.itemInput("login", nil)})
+		data, failures := world.callWithCredential(test, world.ada, models.CredentialToken, graphtest.SavePasswordItemQuery, map[string]any{"input": ada.ItemInput("login", nil)})
 		if len(failures) > 0 {
 			test.Fatalf("a save: %v", failures)
 		}
 		id := data["SavePasswordItem"].(map[string]any)["id"].(string)
-		world.run(test, world.ada, setPasswordItemSharesQuery, sharesInput(id, []any{map[string]any{"granteeUserId": world.ben.ID}}, nil))
+		world.run(test, world.ada, graphtest.SetPasswordItemSharesQuery, graphtest.SharesInput(id, []any{map[string]any{"granteeUserId": world.ben.ID}}, nil))
 		ids = append(ids, id)
 	}
 	// The four saves used half of the token's eight; four are left.
@@ -235,7 +236,7 @@ func TestAChangeToSeveralItemsCountsOneWriteForEach(test *testing.T) {
 func TestARefusedShareDrawsNoRevisionNumber(test *testing.T) {
 	test.Parallel()
 	world := newPasswordsWorld(test)
-	ada, ben, cora := newPasswordsDevice(test, world.ada), newPasswordsDevice(test, world.ben), newPasswordsDevice(test, world.cora)
+	ada, ben, cora := graphtest.NewPasswordsDevice(test, world.ada), graphtest.NewPasswordsDevice(test, world.ben), graphtest.NewPasswordsDevice(test, world.cora)
 	world.setUp(test, ada)
 	world.setUp(test, ben)
 	world.setUp(test, cora)
@@ -243,12 +244,12 @@ func TestARefusedShareDrawsNoRevisionNumber(test *testing.T) {
 	before := lastRevisionOf(test, world)
 	grantees := []any{map[string]any{"granteeUserId": world.ben.ID}}
 	staleKey := shareSetKeyInput(id, world.ben, ben)
-	staleKey["recipientPublicKey"] = newPasswordsPublicKey(test)
+	staleKey["recipientPublicKey"] = graphtest.NewPasswordsPublicKey(test)
 	for name, keys := range map[string][]any{
 		"a key for somebody the share does not reach": {shareSetKeyInput(id, world.cora, cora)},
 		"a key for an old public key":                 {staleKey},
 	} {
-		world.refusal(test, world.ada, setPasswordItemSharesQuery, sharesInput(id, grantees, keys))
+		world.refusal(test, world.ada, graphtest.SetPasswordItemSharesQuery, graphtest.SharesInput(id, grantees, keys))
 		if after := lastRevisionOf(test, world); after != before {
 			test.Fatalf("%s drew revision numbers: %s then %s", name, before, after)
 		}
@@ -263,13 +264,13 @@ func TestARefusedShareDrawsNoRevisionNumber(test *testing.T) {
 func TestRevisionsPassTheThirtyTwoBitRange(test *testing.T) {
 	test.Parallel()
 	world := newPasswordsWorld(test)
-	ada := newPasswordsDevice(test, world.ada)
+	ada := graphtest.NewPasswordsDevice(test, world.ada)
 	world.setUp(test, ada)
 	world.save(test, ada, "login")
 	dbtest.Exec(test, world.database, `SELECT setval('password_item_revision', 2147483646)`)
 	var revision float64
 	for step := 0; step < 3; step++ {
-		saved := world.run(test, world.ada, savePasswordItemQuery, map[string]any{"input": ada.itemInput("login", nil)})["SavePasswordItem"].(map[string]any)
+		saved := world.run(test, world.ada, graphtest.SavePasswordItemQuery, map[string]any{"input": ada.ItemInput("login", nil)})["SavePasswordItem"].(map[string]any)
 		revision = saved["revision"].(float64)
 	}
 	if revision != 2147483649 {
@@ -285,8 +286,8 @@ func TestRevisionsPassTheThirtyTwoBitRange(test *testing.T) {
 	}
 	// A save based on that revision is accepted.
 	last := since["items"].([]any)[1].(map[string]any)
-	input := ada.namedItemInput(last["id"].(string), "login", last["revision"])
-	if saved := world.run(test, world.ada, savePasswordItemQuery, map[string]any{"input": input})["SavePasswordItem"].(map[string]any); saved["revision"].(float64) != revision+1 {
+	input := ada.NamedItemInput(last["id"].(string), "login", last["revision"])
+	if saved := world.run(test, world.ada, graphtest.SavePasswordItemQuery, map[string]any{"input": input})["SavePasswordItem"].(map[string]any); saved["revision"].(float64) != revision+1 {
 		test.Fatalf("a save based on a 64-bit revision: %v", saved)
 	}
 }
@@ -296,7 +297,7 @@ func TestRevisionsPassTheThirtyTwoBitRange(test *testing.T) {
 func TestPasswordsAreListedOnceAtATime(test *testing.T) {
 	test.Parallel()
 	world := newPasswordsWorld(test)
-	ada, ben := newPasswordsDevice(test, world.ada), newPasswordsDevice(test, world.ben)
+	ada, ben := graphtest.NewPasswordsDevice(test, world.ada), graphtest.NewPasswordsDevice(test, world.ben)
 	world.setUp(test, ada)
 	world.setUp(test, ben)
 	world.save(test, ada, "login")
@@ -335,9 +336,9 @@ func TestPasswordsAreListedOnceAtATime(test *testing.T) {
 func TestTurnedAwayUnlockTriesWriteOneAuditRowInFiveMinutes(test *testing.T) {
 	test.Parallel()
 	world := newPasswordsWorld(test)
-	ada := newPasswordsDevice(test, world.ada)
+	ada := graphtest.NewPasswordsDevice(test, world.ada)
 	world.setUp(test, ada)
-	wrongProof, _ := proofOf("a wrong secret")
+	wrongProof, _ := graphtest.ProofOf("a wrong secret")
 	count := func() string {
 		return dbtest.QueryString(test, world.database, `SELECT count(*)::text FROM audit_event WHERE resource_type = 'passwords' AND resource_id = '`+world.ada.ID+`' AND after->>'event' = 'unlock_rate_limited'`)
 	}
@@ -369,13 +370,13 @@ func TestTurnedAwayUnlockTriesWriteOneAuditRowInFiveMinutes(test *testing.T) {
 func TestATokenSaveRightAfterAnEditKeepsTheEdit(test *testing.T) {
 	test.Parallel()
 	world := newPasswordsWorld(test)
-	ada := newPasswordsDevice(test, world.ada)
+	ada := graphtest.NewPasswordsDevice(test, world.ada)
 	world.setUp(test, ada)
-	id := passwordItemIdOfNumber(world.ada, 1)
+	id := graphtest.PasswordItemIDOfNumber(world.ada, 1)
 	put := func(credential models.CredentialKind, text string, base any) any {
-		input := ada.namedItemInput(id, "login", base)
-		input["encryptedFields"] = sealedOf(text)
-		data, failures := world.callWithCredential(test, world.ada, credential, savePasswordItemQuery, map[string]any{"input": input})
+		input := ada.NamedItemInput(id, "login", base)
+		input["encryptedFields"] = graphtest.SealedOf(text)
+		data, failures := world.callWithCredential(test, world.ada, credential, graphtest.SavePasswordItemQuery, map[string]any{"input": input})
 		if len(failures) > 0 {
 			test.Fatalf("%v", failures)
 		}
@@ -387,7 +388,7 @@ func TestATokenSaveRightAfterAnEditKeepsTheEdit(test *testing.T) {
 	revision = put(models.CredentialToken, "garbage", revision)
 	put(models.CredentialToken, "more garbage", revision)
 	held := func(text string) bool {
-		return dbtest.QueryString(test, world.database, `SELECT count(*)::text FROM password_item_version WHERE item_id = '`+id+`' AND encrypted_fields = '`+sealedOf(text)+`'`) == "1"
+		return dbtest.QueryString(test, world.database, `SELECT count(*)::text FROM password_item_version WHERE item_id = '`+id+`' AND encrypted_fields = '`+graphtest.SealedOf(text)+`'`) == "1"
 	}
 	if !held("new password the person just chose") || !held("first password") || held("garbage") {
 		test.Fatalf("kept: first %v, edit %v, garbage %v", held("first password"), held("new password the person just chose"), held("garbage"))
@@ -402,7 +403,7 @@ func TestATokenSaveRightAfterAnEditKeepsTheEdit(test *testing.T) {
 func TestADocumentThatSavesThenSharesDoesNotDeadlockWithLeavingACircle(test *testing.T) {
 	test.Parallel()
 	world := newPasswordsWorld(test)
-	ada, ben := newPasswordsDevice(test, world.ada), newPasswordsDevice(test, world.ben)
+	ada, ben := graphtest.NewPasswordsDevice(test, world.ada), graphtest.NewPasswordsDevice(test, world.ben)
 	world.setUp(test, ada)
 	world.setUp(test, ben)
 	existing := world.save(test, ada, "login")["id"].(string)
@@ -414,9 +415,9 @@ func TestADocumentThatSavesThenSharesDoesNotDeadlockWithLeavingACircle(test *tes
 		name := fmt.Sprintf("i%d", index)
 		fmt.Fprintf(&declarations, "$%s: PasswordItemInput!, ", name)
 		fmt.Fprintf(&body, "a%d: SavePasswordItem(input: $%s) { id } ", index, name)
-		variables[name] = ada.namedItemInput(fmt.Sprintf("%08x-0000-4000-8000-%012d", 5, index), "login", nil)
+		variables[name] = ada.NamedItemInput(fmt.Sprintf("%08x-0000-4000-8000-%012d", 5, index), "login", nil)
 	}
-	variables["shares"] = sharesInput(existing, []any{map[string]any{"granteeUserId": world.ben.ID}}, nil)["input"]
+	variables["shares"] = graphtest.SharesInput(existing, []any{map[string]any{"granteeUserId": world.ben.ID}}, nil)["input"]
 	document := "mutation (" + declarations.String() + "$shares: PasswordItemSharesInput!) { " + body.String() + " z: SetPasswordItemShares(input: $shares) { id } }"
 
 	done := make(chan []string, 1)

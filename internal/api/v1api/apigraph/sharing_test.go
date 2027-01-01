@@ -11,19 +11,20 @@ import (
 	"github.com/ziyan/teanode/internal/models"
 )
 
-// sharingWorld is a passwordsWorld in which ada, ben and cora also keep an
+// sharingWorld is a healthWorld in which ada, ben and cora also keep an
 // agent that is on, and may use location, photos and the agent; ada and ben
 // may use Health too. Ada and ben share the circle home; cora is in none of
 // theirs, and may not use Health.
 // Ada has a page of memory, an album and a skill to share.
 type sharingWorld struct {
-	*passwordsWorld
+	*healthWorld
 	albumId string
 }
 
 func newSharingWorld(test *testing.T) *sharingWorld {
 	test.Helper()
-	world := &sharingWorld{passwordsWorld: newPasswordsWorld(test)}
+	world := &sharingWorld{healthWorld: &healthWorld{calendarShareWorld: newCalendarShareWorld(test)}}
+	graphtest.GrantPasswords(test, world.database, world.ada, world.ben, world.cora)
 	dbtest.RunTransactionOn(test, world.database, func(tx db.Transaction) {
 		for _, user := range []*models.User{world.ada, world.ben, world.cora} {
 			permissions := []models.Permission{models.PermissionLocationUse, models.PermissionPhotosUse, models.PermissionAgentUse}
@@ -148,13 +149,13 @@ func (self *sharingWorld) shareEverything(test *testing.T) {
 			test.Fatalf("ShareSkill: %s", err)
 		}
 	})
-	ada, ben := newPasswordsDevice(test, self.ada), newPasswordsDevice(test, self.ben)
-	self.setUp(test, ada)
-	self.setUp(test, ben)
-	itemId := self.save(test, ada, "login")["id"].(string)
-	self.run(test, self.ada, setPasswordItemSharesQuery, sharesInput(itemId, []any{map[string]any{"granteeUserId": self.ben.ID}}, []any{map[string]any{
-		"itemKey": sealedOf("item key of " + itemId), "recipientUserId": self.ben.ID,
-		"itemKeyByRecipientKey": sealedForKeyPairOf("item key for " + self.ben.Username), "recipientPublicKey": ben.publicKey}}))
+	ada, ben := graphtest.NewPasswordsDevice(test, self.ada), graphtest.NewPasswordsDevice(test, self.ben)
+	self.run(test, ada.Person, graphtest.SetUpPasswordsQuery, map[string]any{"input": ada.SetupInput()})
+	self.run(test, ben.Person, graphtest.SetUpPasswordsQuery, map[string]any{"input": ben.SetupInput()})
+	itemId := self.run(test, ada.Person, graphtest.SavePasswordItemQuery, map[string]any{"input": ada.ItemInput("login", nil)})["SavePasswordItem"].(map[string]any)["id"].(string)
+	self.run(test, self.ada, graphtest.SetPasswordItemSharesQuery, graphtest.SharesInput(itemId, []any{map[string]any{"granteeUserId": self.ben.ID}}, []any{map[string]any{
+		"itemKey": graphtest.SealedOf("item key of " + itemId), "recipientUserId": self.ben.ID,
+		"itemKeyByRecipientKey": graphtest.SealedForKeyPairOf("item key for " + self.ben.Username), "recipientPublicKey": ben.PublicKey}}))
 }
 
 // Every kind appears on both sides: what ada shares in her list, what ben
