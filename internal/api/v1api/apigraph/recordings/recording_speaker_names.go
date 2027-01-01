@@ -1,9 +1,10 @@
-package apigraph
+package recordings
 
 import (
 	"context"
 	"strings"
 
+	"github.com/ziyan/teanode/internal/api"
 	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
@@ -42,7 +43,7 @@ const (
 // person has named, then the people in their agent's memory, then their
 // contacts, each name once. Everything read is the person's own, and for the
 // agent only the address books the person gave it.
-func (self *graph) SuggestRecordingSpeakerNames(ctx context.Context, arguments SuggestRecordingSpeakerNamesArguments) ([]*RecordingSpeakerNameSuggestion, error) {
+func (self *RecordingResolver) SuggestRecordingSpeakerNames(ctx context.Context, arguments SuggestRecordingSpeakerNamesArguments) ([]*RecordingSpeakerNameSuggestion, error) {
 	userId, err := self.recordingSpeakerOwner(ctx)
 	if err != nil {
 		return nil, err
@@ -70,10 +71,10 @@ func (self *graph) SuggestRecordingSpeakerNames(ctx context.Context, arguments S
 		isOffered[key] = true
 		suggestions = append(suggestions, &RecordingSpeakerNameSuggestion{ConfirmedName: name, SpeakerNameSource: speakerNameSource, AddressBookID: addressBookId, ContactID: contactId})
 	}
-	transaction := self.transaction(ctx)
+	transaction := api.ContextTransaction(ctx)
 	identities, err := transaction.ListRecordingSpeakerIdentitiesInUse(userId)
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	// Only the books the agent was given show it which contact a voice is.
 	grantedAddressBookIds, err := graphaccess.AgentGrantedAddressBookIDs(ctx, userId)
@@ -89,12 +90,12 @@ func (self *graph) SuggestRecordingSpeakerNames(ctx context.Context, arguments S
 	}
 	assistant, err := transaction.GetAgentByUser(userId)
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	if assistant != nil {
 		people, err := transaction.ListAgentNodesOfKind(assistant.ID, models.NodePerson, searchText, pageSize*2)
 		if err != nil {
-			return nil, translateError(err)
+			return nil, graphaccess.TranslateError(err)
 		}
 		for _, person := range people {
 			offer(person.Name, "memory", "", "")
@@ -102,7 +103,7 @@ func (self *graph) SuggestRecordingSpeakerNames(ctx context.Context, arguments S
 	}
 	addressBooks, err := transaction.ListAddressBooks(userId)
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	isAgent := db.PrincipalFromContext(ctx).ActorKind == models.AuditActorAgent
 	for _, addressBook := range addressBooks {
@@ -113,7 +114,7 @@ func (self *graph) SuggestRecordingSpeakerNames(ctx context.Context, arguments S
 		}
 		contacts, err := transaction.ListContacts(addressBook.ID, searchText, pageSize*2)
 		if err != nil {
-			return nil, translateError(err)
+			return nil, graphaccess.TranslateError(err)
 		}
 		for _, contact := range contacts {
 			offer(contact.Name, "contact", addressBook.ID, contact.ID)

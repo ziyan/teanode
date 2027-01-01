@@ -1,4 +1,4 @@
-package apigraph
+package recordings_test
 
 import (
 	"bytes"
@@ -14,6 +14,7 @@ import (
 
 	"github.com/gorilla/mux"
 	"github.com/ziyan/teanode/internal/api"
+	recordingapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/recordings"
 	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
@@ -33,11 +34,11 @@ func (unreadRecordingBody) Close() error { return nil }
 
 func TestRecordingUploadAuthorizesBeforeReadingMedia(test *testing.T) {
 	test.Parallel()
-	resolver := &graph{}
+	resolver := newResolver(test, nil, nil, nil, nil)
 	request := mux.SetURLVars(httptest.NewRequest(http.MethodPut, "/", nil), map[string]string{"mediaId": "invented", "partIndex": "0"})
 	request.Body = unreadRecordingBody{}
 	response := httptest.NewRecorder()
-	resolver.recordingPartView(response, request)
+	recordingapi.RecordingPartView(resolver)(response, request)
 	if response.Code != http.StatusUnauthorized {
 		test.Fatal("anonymous upload was not refused")
 	}
@@ -63,7 +64,7 @@ func TestRecordingHTTPUploadReceiptsPlaybackAndCookieProtection(test *testing.T)
 			test.Fatal(err)
 		}
 	})
-	resolver := &graph{database: database, storage: spool, config: config.NewMemoryStore(config.Default())}
+	resolver := newResolver(test, database, config.NewMemoryStore(config.Default()), spool, nil)
 	owner, err := database.GetUserByUsername("recording-owner")
 	if err != nil {
 		test.Fatal(err)
@@ -75,11 +76,11 @@ func TestRecordingHTTPUploadReceiptsPlaybackAndCookieProtection(test *testing.T)
 	sha256Text := hex.EncodeToString(digest[:])
 	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
 		ctx := api.ContextWithTransaction(api.ContextWithPrincipal(test.Context(), &api.Principal{User: owner, Permissions: models.NewEffectivePermissions([]models.Grant{{Permission: models.PermissionAgentUse}})}), transaction)
-		source, err = resolver.CreateRecording(ctx, CreateRecordingArguments{ClientRecordingID: "local-source", RecordingOrigin: models.RecordingOriginAudioImport})
+		source, err = resolver.CreateRecording(ctx, recordingapi.CreateRecordingArguments{ClientRecordingID: "local-source", RecordingOrigin: models.RecordingOriginAudioImport})
 		if err != nil {
 			test.Fatal(err)
 		}
-		media, err = resolver.CreateRecordingMedia(ctx, CreateRecordingMediaArguments{RecordingID: source.ID, ClientMediaID: "local-file", OriginalFilename: "fixture.wav", OriginalContentType: "audio/wav", OriginalSizeBytes: int64(len(content)), OriginalSHA256: sha256Text})
+		media, err = resolver.CreateRecordingMedia(ctx, recordingapi.CreateRecordingMediaArguments{RecordingID: source.ID, ClientMediaID: "local-file", OriginalFilename: "fixture.wav", OriginalContentType: "audio/wav", OriginalSizeBytes: int64(len(content)), OriginalSHA256: sha256Text})
 		if err != nil {
 			test.Fatal(err)
 		}
@@ -109,7 +110,7 @@ func TestRecordingHTTPUploadReceiptsPlaybackAndCookieProtection(test *testing.T)
 		request.Header.Set("Content-Type", "application/octet-stream")
 		request.Header.Set("X-Recording-Part-SHA256", sha256Text)
 		response := httptest.NewRecorder()
-		resolver.recordingPartView(response, request)
+		recordingapi.RecordingPartView(resolver)(response, request)
 		if response.Code != testCase.expectedStatus {
 			test.Fatal("invalid upload part was accepted", response.Code)
 		}
@@ -118,14 +119,14 @@ func TestRecordingHTTPUploadReceiptsPlaybackAndCookieProtection(test *testing.T)
 	upload.Header.Set("Content-Type", "application/octet-stream")
 	upload.Header.Set("X-Recording-Part-SHA256", sha256Text)
 	response := httptest.NewRecorder()
-	resolver.recordingPartView(response, upload)
+	recordingapi.RecordingPartView(resolver)(response, upload)
 	if response.Code != http.StatusOK || !strings.Contains(response.Body.String(), "storedAt") {
 		test.Fatal("durable upload failed", response.Code, response.Body.String())
 	}
 	otherUpload := requestAs("recording-other", http.MethodPut, nil)
 	otherUpload.Body = unreadRecordingBody{}
 	response = httptest.NewRecorder()
-	resolver.recordingPartView(response, otherUpload)
+	recordingapi.RecordingPartView(resolver)(response, otherUpload)
 	if response.Code != http.StatusNotFound {
 		test.Fatal("cross-account upload read the body or exposed media", response.Code)
 	}
@@ -133,32 +134,32 @@ func TestRecordingHTTPUploadReceiptsPlaybackAndCookieProtection(test *testing.T)
 	cookieRequest.AddCookie(&http.Cookie{Name: web.SessionCookieName, Value: "fixture-cookie"})
 	cookieRequest.Header.Set("Content-Type", "text/plain")
 	response = httptest.NewRecorder()
-	resolver.recordingCompleteView(response, cookieRequest)
+	recordingapi.RecordingCompleteView(resolver)(response, cookieRequest)
 	if response.Code != http.StatusUnsupportedMediaType || response.Body.String() != "this address takes application/json\n" {
 		test.Fatalf("cross-origin cookie answer: status %d, text %q", response.Code, response.Body.String())
 	}
 	complete := requestAs("recording-owner", http.MethodPost, nil)
 	complete.Header.Set("Content-Type", "application/json")
 	response = httptest.NewRecorder()
-	resolver.recordingCompleteView(response, complete)
+	recordingapi.RecordingCompleteView(resolver)(response, complete)
 	if response.Code != http.StatusOK {
 		test.Fatal("media completion failed", response.Code, response.Body.String())
 	}
 	completionJson := response.Body.String()
 	retryResponse := httptest.NewRecorder()
-	resolver.recordingCompleteView(retryResponse, complete)
+	recordingapi.RecordingCompleteView(resolver)(retryResponse, complete)
 	if retryResponse.Code != http.StatusOK || retryResponse.Body.String() != completionJson {
 		test.Fatal("completion retry changed the durable receipt", retryResponse.Body.String())
 	}
 	playback := requestAs("recording-owner", http.MethodGet, nil)
 	playback.Header.Set("Range", "bytes=3-8")
 	response = httptest.NewRecorder()
-	resolver.recordingMediaView(response, playback)
+	recordingapi.RecordingMediaView(resolver)(response, playback)
 	if response.Code != http.StatusPartialContent || response.Body.String() != string(content[3:9]) || response.Header().Get("Content-Range") != fmt.Sprintf("bytes 3-8/%d", len(content)) || response.Header().Get("Cache-Control") != "private, no-store" {
 		test.Fatal("private range playback failed", response.Code, response.Body.String())
 	}
 	response = httptest.NewRecorder()
-	resolver.recordingMediaView(response, requestAs("recording-other", http.MethodGet, nil))
+	recordingapi.RecordingMediaView(resolver)(response, requestAs("recording-other", http.MethodGet, nil))
 	if response.Code != http.StatusNotFound {
 		test.Fatal("cross-account playback was accepted", response.Code)
 	}
@@ -168,7 +169,7 @@ func TestRecordingHTTPUploadReceiptsPlaybackAndCookieProtection(test *testing.T)
 		}
 	})
 	response = httptest.NewRecorder()
-	resolver.recordingMediaView(response, playback)
+	recordingapi.RecordingMediaView(resolver)(response, playback)
 	if response.Code != http.StatusGone {
 		test.Fatal("deleted source stayed playable", response.Code)
 	}
@@ -223,16 +224,16 @@ func TestRecordingAttachmentImportIsOwnedDurableAndIdempotent(test *testing.T) {
 			test.Fatal(err)
 		}
 	})
-	resolver := &graph{database: database, storage: files, config: config.NewMemoryStore(config.Default())}
-	importAs := func(userId string) (*RecordingView, error) {
-		var recordingView *RecordingView
+	resolver := newResolver(test, database, config.NewMemoryStore(config.Default()), files, nil)
+	importAs := func(userId string) (*recordingapi.RecordingView, error) {
+		var recordingView *recordingapi.RecordingView
 		err := database.Transaction(func(transaction db.Transaction) error {
 			owner, err := transaction.GetUser(userId)
 			if err != nil {
 				return err
 			}
 			ctx := api.ContextWithTransaction(api.ContextWithPrincipal(test.Context(), &api.Principal{User: owner, Permissions: models.NewEffectivePermissions([]models.Grant{{Permission: models.PermissionAgentUse}})}), transaction)
-			recordingView, err = resolver.ImportRecordingAttachment(ctx, ImportRecordingAttachmentArguments{AgentAttachmentID: attachment.ID, ClientRecordingID: "stable-attachment", RecordingTitle: "Imported fixture"})
+			recordingView, err = resolver.ImportRecordingAttachment(ctx, recordingapi.ImportRecordingAttachmentArguments{AgentAttachmentID: attachment.ID, ClientRecordingID: "stable-attachment", RecordingTitle: "Imported fixture"})
 			return err
 		})
 		return recordingView, err

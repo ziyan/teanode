@@ -1,31 +1,32 @@
-package apigraph
+package recordings_test
 
 import (
 	"context"
 	"testing"
 
 	"github.com/ziyan/teanode/internal/api"
+	recordingapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/recordings"
 	"github.com/ziyan/teanode/internal/models"
 )
 
 func TestRecordingWorkerOperationsRequireAccountGrant(test *testing.T) {
 	test.Parallel()
-	resolver := &graph{}
+	resolver := newResolver(test, nil, nil, nil, nil)
 	operations := []func(context.Context) error{
 		func(ctx context.Context) error {
-			_, err := resolver.ReadRecordingTranscript(ctx, ReadRecordingTranscriptArguments{})
+			_, err := resolver.ReadRecordingTranscript(ctx, recordingapi.ReadRecordingTranscriptArguments{})
 			return err
 		},
 		func(ctx context.Context) error {
-			_, err := resolver.RequestRecordingTranscription(ctx, RequestRecordingTranscriptionArguments{})
+			_, err := resolver.RequestRecordingTranscription(ctx, recordingapi.RequestRecordingTranscriptionArguments{})
 			return err
 		},
 		func(ctx context.Context) error {
-			_, err := resolver.CancelRecordingTranscription(ctx, RecordingTranscriptArguments{})
+			_, err := resolver.CancelRecordingTranscription(ctx, recordingapi.RecordingTranscriptArguments{})
 			return err
 		},
 		func(ctx context.Context) error {
-			_, err := resolver.ImportRecordingAttachment(ctx, ImportRecordingAttachmentArguments{})
+			_, err := resolver.ImportRecordingAttachment(ctx, recordingapi.ImportRecordingAttachmentArguments{})
 			return err
 		},
 	}

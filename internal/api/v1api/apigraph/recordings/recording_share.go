@@ -1,4 +1,4 @@
-package apigraph
+package recordings
 
 import (
 	"context"
@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/models"
 )
 
@@ -80,19 +81,19 @@ type ListRecordingSharesArguments struct {
 	RecordingID string `json:"recordingId"`
 }
 
-func (self *graph) ListRecordingShares(ctx context.Context, arguments ListRecordingSharesArguments) ([]*RecordingShareView, error) {
+func (self *RecordingResolver) ListRecordingShares(ctx context.Context, arguments ListRecordingSharesArguments) ([]*RecordingShareView, error) {
 	owner, err := self.recordingAccount(ctx)
 	if err != nil {
 		return nil, err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	source, err := tx.GetRecording(owner.ID, arguments.RecordingID)
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	shares, err := tx.ListRecordingShares(source.ID)
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	views := make([]*RecordingShareView, 0, len(shares))
 	for _, share := range shares {
@@ -117,7 +118,7 @@ type ShareRecordingArguments struct {
 	RecordingShareLevel string `json:"recordingShareLevel"`
 }
 
-func (self *graph) ShareRecording(ctx context.Context, arguments ShareRecordingArguments) (*RecordingShareView, error) {
+func (self *RecordingResolver) ShareRecording(ctx context.Context, arguments ShareRecordingArguments) (*RecordingShareView, error) {
 	owner, err := self.recordingAccount(ctx)
 	if err != nil {
 		return nil, err
@@ -130,12 +131,12 @@ func (self *graph) ShareRecording(ctx context.Context, arguments ShareRecordingA
 	if (granteeUserId == "") == (granteeCircleId == "") {
 		return nil, fmt.Errorf("%w: share with one person or one circle", api.ErrInvalidArguments)
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	recordingId := strings.TrimSpace(arguments.RecordingID)
 	// What the grantee was given before, to tell whether this is more.
 	earlier, err := tx.ListRecordingShares(recordingId)
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	saved, err := tx.ShareRecording(owner.ID, &models.RecordingShare{
 		RecordingID: recordingId, GranteeUserID: granteeUserId, GranteeCircleID: granteeCircleId,
@@ -146,10 +147,10 @@ func (self *graph) ShareRecording(ctx context.Context, arguments ShareRecordingA
 		// caller is not in, a recording that is not theirs: all of them answer
 		// as nothing found, because which of them it was is not the caller's
 		// to learn.
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	if isRecordingShareWider(earlier, saved) {
-		if err := self.tellAboutShare(ctx, owner, models.ShareReceivedNote{
+		if err := self.TellAboutShare(ctx, owner, models.ShareReceivedNote{
 			SharerName: owner.DisplayName(), ShareKind: models.ShareKindRecording, ShareLevel: string(saved.RecordingShareLevel),
 			ShareSubjectID: saved.RecordingID,
 		}, granteeUserId, granteeCircleId); err != nil {
@@ -175,15 +176,15 @@ type UnshareRecordingArguments struct {
 	RecordingShareID string `json:"recordingShareId"`
 }
 
-func (self *graph) UnshareRecording(ctx context.Context, arguments UnshareRecordingArguments) (bool, error) {
-	principal, err := self.requireShareOwner(ctx)
+func (self *RecordingResolver) UnshareRecording(ctx context.Context, arguments UnshareRecordingArguments) (bool, error) {
+	principal, err := graphaccess.RequireShareOwner(ctx)
 	if err != nil {
 		return false, err
 	}
 	// The share is the recording's owner's to take back; anyone else is told
 	// there is no such share.
-	if err := self.transaction(ctx).DeleteRecordingShare(principal.User.ID, strings.TrimSpace(arguments.RecordingShareID)); err != nil {
-		return false, translateError(err)
+	if err := api.ContextTransaction(ctx).DeleteRecordingShare(principal.User.ID, strings.TrimSpace(arguments.RecordingShareID)); err != nil {
+		return false, graphaccess.TranslateError(err)
 	}
 	return true, nil
 }
@@ -196,7 +197,7 @@ type ListSharedRecordingsArguments struct {
 	PageSize int `json:"pageSize"`
 }
 
-func (self *graph) ListSharedRecordings(ctx context.Context, arguments ListSharedRecordingsArguments) ([]*models.SharedRecording, error) {
+func (self *RecordingResolver) ListSharedRecordings(ctx context.Context, arguments ListSharedRecordingsArguments) ([]*models.SharedRecording, error) {
 	if err := requireNotAgentCommand(ctx); err != nil {
 		return nil, err
 	}
@@ -208,8 +209,8 @@ func (self *graph) ListSharedRecordings(ctx context.Context, arguments ListShare
 	if pageSize == 0 {
 		pageSize = 50
 	}
-	shared, err := self.transaction(ctx).ListSharedRecordings(reader.ID, "", strings.TrimSpace(arguments.BeforeRecordingID), pageSize)
-	return shared, translateError(err)
+	shared, err := api.ContextTransaction(ctx).ListSharedRecordings(reader.ID, "", strings.TrimSpace(arguments.BeforeRecordingID), pageSize)
+	return shared, graphaccess.TranslateError(err)
 }
 
 type ReadSharedRecordingArguments struct {
@@ -223,7 +224,7 @@ type ReadSharedRecordingArguments struct {
 	PageSize int `json:"pageSize"`
 }
 
-func (self *graph) ReadSharedRecording(ctx context.Context, arguments ReadSharedRecordingArguments) (*models.SharedRecording, error) {
+func (self *RecordingResolver) ReadSharedRecording(ctx context.Context, arguments ReadSharedRecordingArguments) (*models.SharedRecording, error) {
 	if err := requireNotAgentCommand(ctx); err != nil {
 		return nil, err
 	}
@@ -235,6 +236,6 @@ func (self *graph) ReadSharedRecording(ctx context.Context, arguments ReadShared
 	if pageSize == 0 {
 		pageSize = 50
 	}
-	shared, err := self.transaction(ctx).ReadSharedRecording(reader.ID, strings.TrimSpace(arguments.RecordingID), arguments.PassageOffset, pageSize)
-	return shared, translateError(err)
+	shared, err := api.ContextTransaction(ctx).ReadSharedRecording(reader.ID, strings.TrimSpace(arguments.RecordingID), arguments.PassageOffset, pageSize)
+	return shared, graphaccess.TranslateError(err)
 }

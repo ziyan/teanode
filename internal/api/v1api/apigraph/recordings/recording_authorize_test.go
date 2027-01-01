@@ -1,63 +1,64 @@
-package apigraph
+package recordings_test
 
 import (
 	"context"
 	"testing"
 
 	"github.com/ziyan/teanode/internal/api"
+	recordingapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/recordings"
 	"github.com/ziyan/teanode/internal/models"
 )
 
 func TestRecordingOperationsRefuseAnonymousAndMissingGrant(test *testing.T) {
 	test.Parallel()
-	resolver := &graph{}
+	resolver := newResolver(test, nil, nil, nil, nil)
 	operations := map[string]func(context.Context) error{
 		"read-playback": func(ctx context.Context) error {
-			_, err := resolver.ReadRecordingPlayback(ctx, RecordingPlaybackArguments{})
+			_, err := resolver.ReadRecordingPlayback(ctx, recordingapi.RecordingPlaybackArguments{})
 			return err
 		},
 		"prepare-playback": func(ctx context.Context) error {
-			_, err := resolver.PrepareRecordingPlayback(ctx, RecordingPlaybackArguments{})
+			_, err := resolver.PrepareRecordingPlayback(ctx, recordingapi.RecordingPlaybackArguments{})
 			return err
 		},
 		"timeline": func(ctx context.Context) error {
-			_, err := resolver.ReadRecordingTranscriptTimeline(ctx, ReadRecordingTranscriptTimelineArguments{})
+			_, err := resolver.ReadRecordingTranscriptTimeline(ctx, recordingapi.ReadRecordingTranscriptTimelineArguments{})
 			return err
 		},
 		"text": func(ctx context.Context) error {
-			_, err := resolver.CorrectRecordingTranscriptText(ctx, CorrectRecordingTranscriptTextArguments{})
+			_, err := resolver.CorrectRecordingTranscriptText(ctx, recordingapi.CorrectRecordingTranscriptTextArguments{})
 			return err
 		},
 		"transcript": func(ctx context.Context) error {
-			_, err := resolver.ReadRecordingTranscript(ctx, ReadRecordingTranscriptArguments{})
+			_, err := resolver.ReadRecordingTranscript(ctx, recordingapi.ReadRecordingTranscriptArguments{})
 			return err
 		},
 		"request": func(ctx context.Context) error {
-			_, err := resolver.RequestRecordingTranscription(ctx, RequestRecordingTranscriptionArguments{})
+			_, err := resolver.RequestRecordingTranscription(ctx, recordingapi.RequestRecordingTranscriptionArguments{})
 			return err
 		},
 		"cancel": func(ctx context.Context) error {
-			_, err := resolver.CancelRecordingTranscription(ctx, RecordingTranscriptArguments{})
+			_, err := resolver.CancelRecordingTranscription(ctx, recordingapi.RecordingTranscriptArguments{})
 			return err
 		},
 		"retry": func(ctx context.Context) error {
-			_, err := resolver.RetryRecordingTranscription(ctx, RecordingTranscriptArguments{})
+			_, err := resolver.RetryRecordingTranscription(ctx, recordingapi.RecordingTranscriptArguments{})
 			return err
 		},
 		"attachment": func(ctx context.Context) error {
-			_, err := resolver.ImportRecordingAttachment(ctx, ImportRecordingAttachmentArguments{})
+			_, err := resolver.ImportRecordingAttachment(ctx, recordingapi.ImportRecordingAttachmentArguments{})
 			return err
 		},
 		"metadata": func(ctx context.Context) error {
-			_, err := resolver.UpdateRecordingMetadata(ctx, UpdateRecordingMetadataArguments{})
+			_, err := resolver.UpdateRecordingMetadata(ctx, recordingapi.UpdateRecordingMetadataArguments{})
 			return err
 		},
 		"speakers": func(ctx context.Context) error {
-			_, err := resolver.ReadRecordingSpeakers(ctx, RecordingArguments{})
+			_, err := resolver.ReadRecordingSpeakers(ctx, recordingapi.RecordingArguments{})
 			return err
 		},
 		"learning": func(ctx context.Context) error {
-			_, err := resolver.ReadRecordingLearning(ctx, RecordingArguments{})
+			_, err := resolver.ReadRecordingLearning(ctx, recordingapi.RecordingArguments{})
 			return err
 		},
 	}

@@ -34,7 +34,7 @@ internal/api/v1api/apigraph/passwords_round3_test.go	1	poll for password and cir
 internal/api/v1api/apigraph/passwords_round5_test.go	2	poll for a database lock and slow reader deadline
 internal/api/v1api/apigraph/passwords_round7_test.go	1	keep token reader behind slow listing
 internal/api/v1api/apigraph/person_card_test.go	2	poll for shared album and memory page updates
-internal/api/v1api/apigraph/recording_live_test.go	1	poll for live recording transcription
+internal/api/v1api/apigraph/recordings/recording_live_test.go	1	poll for live recording transcription
 internal/api/v1api/apigraph/socket_credential_test.go	1	poll for socket credential refusal with a deadline
 internal/avatar/avatar_test.go	1	poll for concurrent picture decoders
 internal/browser/passwords_script_test.go	1	watch for a late leak to another site

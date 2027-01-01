@@ -1,4 +1,4 @@
-package apigraph
+package recordings_test
 
 import (
 	"bytes"
@@ -11,6 +11,7 @@ import (
 
 	"github.com/gorilla/mux"
 	"github.com/ziyan/teanode/internal/api"
+	recordingapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/recordings"
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
@@ -58,7 +59,7 @@ func TestRecordingPlaybackHTTPAndQueryKeepOwnershipAndRanges(test *testing.T) {
 	if _, _, err := store.Complete(test.Context(), ownerId, media.ID); err != nil {
 		test.Fatal(err)
 	}
-	resolver := &graph{database: database, storage: files, config: config.NewMemoryStore(config.Default())}
+	resolver := newResolver(test, database, config.NewMemoryStore(config.Default()), files, nil)
 	requestAs := func(username, method, rangeHeader, ifRange string) *http.Request {
 		request := httptest.NewRequest(method, "/", nil)
 		if username != "" {
@@ -76,7 +77,7 @@ func TestRecordingPlaybackHTTPAndQueryKeepOwnershipAndRanges(test *testing.T) {
 				return err
 			}
 			ctx := api.ContextWithTransaction(api.ContextWithPrincipal(test.Context(), &api.Principal{User: owner, Permissions: models.NewEffectivePermissions([]models.Grant{{Permission: models.PermissionAgentUse}})}), transaction)
-			playback, err = resolver.ReadRecordingPlayback(ctx, RecordingPlaybackArguments{RecordingMediaID: media.ID})
+			playback, err = resolver.ReadRecordingPlayback(ctx, recordingapi.RecordingPlaybackArguments{RecordingMediaID: media.ID})
 			return err
 		})
 		return playback, err
@@ -88,7 +89,7 @@ func TestRecordingPlaybackHTTPAndQueryKeepOwnershipAndRanges(test *testing.T) {
 		test.Fatal("foreign query exposed original")
 	}
 	response := httptest.NewRecorder()
-	resolver.recordingPlaybackView(response, requestAs("playback-owner", http.MethodGet, "", ""))
+	recordingapi.RecordingPlaybackView(resolver)(response, requestAs("playback-owner", http.MethodGet, "", ""))
 	if response.Code != http.StatusNotFound {
 		test.Fatal("GET implicitly prepared media", response.Code)
 	}
@@ -125,7 +126,7 @@ func TestRecordingPlaybackHTTPAndQueryKeepOwnershipAndRanges(test *testing.T) {
 		{http.MethodGet, "bytes=-4", "", http.StatusPartialContent, content[60:]},
 	} {
 		response := httptest.NewRecorder()
-		resolver.recordingPlaybackView(response, requestAs("playback-owner", testCase.method, testCase.rangeHeader, testCase.ifRange))
+		recordingapi.RecordingPlaybackView(resolver)(response, requestAs("playback-owner", testCase.method, testCase.rangeHeader, testCase.ifRange))
 		if response.Code != testCase.responseStatus || !bytes.Equal(response.Body.Bytes(), testCase.bodyBytes) || response.Header().Get("ETag") != etag || response.Header().Get("Content-Type") != "audio/wav" || response.Header().Get("Cache-Control") != "private, no-store" {
 			test.Fatal("preview range or headers changed", response.Code, response.Header())
 		}
@@ -141,7 +142,7 @@ func TestRecordingPlaybackHTTPAndQueryKeepOwnershipAndRanges(test *testing.T) {
 		{"", "", http.StatusUnauthorized}, {"playback-other", "", http.StatusNotFound}, {"playback-owner", "bytes=0-1,3-4", http.StatusRequestedRangeNotSatisfiable},
 	} {
 		response := httptest.NewRecorder()
-		resolver.recordingPlaybackView(response, requestAs(testCase.username, http.MethodGet, testCase.rangeHeader, ""))
+		recordingapi.RecordingPlaybackView(resolver)(response, requestAs(testCase.username, http.MethodGet, testCase.rangeHeader, ""))
 		if response.Code != testCase.responseStatus {
 			test.Fatal("preview authorization or range failed", response.Code)
 		}
@@ -152,7 +153,7 @@ func TestRecordingPlaybackHTTPAndQueryKeepOwnershipAndRanges(test *testing.T) {
 		}
 	})
 	response = httptest.NewRecorder()
-	resolver.recordingPlaybackView(response, requestAs("playback-owner", http.MethodGet, "", ""))
+	recordingapi.RecordingPlaybackView(resolver)(response, requestAs("playback-owner", http.MethodGet, "", ""))
 	if response.Code != http.StatusGone {
 		test.Fatal("deleted recording preview remained accessible", response.Code)
 	}
