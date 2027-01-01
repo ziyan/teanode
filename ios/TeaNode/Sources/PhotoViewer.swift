@@ -85,6 +85,7 @@ struct PhotoViewer: View {
         NavigationStack {
             viewerContent
                 .navigationBarTitleDisplayMode(.inline)
+                .photoExportInset(model)
                 .toolbar { toolbarContent }
                 .toolbarVisibility(areBarsVisible ? .visible : .hidden, for: .navigationBar, .bottomBar)
                 // The picture is on black, as in the Photos app, so the bars are dark over it
@@ -262,7 +263,7 @@ struct PhotoViewer: View {
             }
             .sharedBackgroundVisibility(.hidden)
         }
-        if let current, !current.isTrashed, moreMenuHasItems(for: current) {
+        if model.photoExport == nil, let current, !current.isTrashed, moreMenuHasItems(for: current) {
             ToolbarItem(placement: .primaryAction) {
                 Menu {
                     if current.isOwnedByCaller {
@@ -290,7 +291,7 @@ struct PhotoViewer: View {
                 }
             }
         }
-        if let current {
+        if model.photoExport == nil, let current {
             if current.isTrashed {
                 // check-tab-bars: allow, the viewer is a full screen cover, with no tab bar under it
                 ToolbarItem(placement: .bottomBar) {
@@ -325,7 +326,7 @@ struct PhotoViewer: View {
                 // save it to the phone and see its Info in the capsule, keep it at the right.
                 // Favorites and the Trash are its owner's.
                 ToolbarItem(placement: .bottomBar) {
-                    PhotoShareLink(photo: current, connection: model.connection)
+                    PhotoShareButton(photo: current, model: model)
                         .labelStyle(.iconOnly)
                 }
                 ToolbarSpacer(.flexible, placement: .bottomBar)
@@ -349,7 +350,7 @@ struct PhotoViewer: View {
                 // capsule with Favorite, Info and Add to album, the Trash at the right. Saving to
                 // the phone, the album cover and taking it out of an album are under More.
                 ToolbarItem(placement: .bottomBar) {
-                    PhotoShareLink(photo: current, connection: model.connection)
+                    PhotoShareButton(photo: current, model: model)
                         .labelStyle(.iconOnly)
                 }
                 ToolbarSpacer(.flexible, placement: .bottomBar)
@@ -394,12 +395,12 @@ struct PhotoViewer: View {
     /// version, a Live Photo's video together with its picture.
     @ViewBuilder
     private func saveChoices(for photo: Photo) -> some View {
-        Button("Save original", systemImage: "photo") { Task { await model.saveToPhotos(photo) } }
+        Button("Save original", systemImage: "photo") { model.saveToPhotos(photo) }
         if photo.hasEditedFile {
-            Button("Save edited version", systemImage: "slider.horizontal.3") { Task { await model.saveToPhotos(photo, saving: .edited) } }
+            Button("Save edited version", systemImage: "slider.horizontal.3") { model.saveToPhotos(photo, saving: .edited) }
         }
         if photo.hasLiveVideoFile {
-            Button("Save as Live Photo", systemImage: "livephoto") { Task { await model.saveToPhotos(photo, saving: .livePhoto) } }
+            Button("Save as Live Photo", systemImage: "livephoto") { model.saveToPhotos(photo, saving: .livePhoto) }
         }
     }
 
@@ -419,7 +420,7 @@ struct PhotoViewer: View {
             }
         } else {
             Button("Save to the Photos app", systemImage: "square.and.arrow.down") {
-                Task { await model.saveToPhotos(photo) }
+                model.saveToPhotos(photo)
             }
         }
     }
@@ -439,7 +440,7 @@ struct PhotoViewer: View {
             }
         } else {
             Button("Save to the Photos app", systemImage: "square.and.arrow.down") {
-                Task { await model.saveToPhotos(photo) }
+                model.saveToPhotos(photo)
             }
         }
     }
@@ -1489,132 +1490,6 @@ struct PhotoInfoView: View {
 
 // MARK: Sharing and saving
 
-/// PhotoShareLink shares the photo's file. The file is read from the server
-/// only when the person picks where to send it. A photo that was edited, or
-/// is a Live Photo, has a menu instead, to share its original, its edited
-/// version or its video.
-struct PhotoShareLink: View {
-    let photo: Photo
-    let connection: Connection
-
-    var body: some View {
-        if photo.hasEditedFile || photo.hasLiveVideoFile {
-            Menu {
-                originalLink(label: "Share original")
-                if photo.hasEditedFile {
-                    ShareLink(item: PhotoShareFile(connection: connection, photo: photo, role: "edited"), preview: SharePreview(photo.filename)) {
-                        Label("Share edited version", systemImage: "slider.horizontal.3")
-                    }
-                }
-                if photo.hasLiveVideoFile {
-                    ShareLink(item: PhotoShareFile(connection: connection, photo: photo, role: "liveVideo"), preview: SharePreview(photo.filename)) {
-                        Label("Share Live Photo video", systemImage: "livephoto")
-                    }
-                }
-            } label: {
-                Label("Share", systemImage: "square.and.arrow.up")
-            }
-        } else {
-            originalLink(label: "Share")
-        }
-    }
-
-    @ViewBuilder
-    private func originalLink(label: LocalizedStringKey) -> some View {
-        if photo.isVideo {
-            ShareLink(item: PhotoShareMovie(connection: connection, photo: photo), preview: SharePreview(photo.filename)) {
-                Label(label, systemImage: "square.and.arrow.up")
-            }
-        } else {
-            ShareLink(item: PhotoShareImage(connection: connection, photo: photo), preview: SharePreview(photo.filename)) {
-                Label(label, systemImage: "square.and.arrow.up")
-            }
-        }
-    }
-}
-
-/// PhotosShareLink shares the files of several photos at once. Pictures and
-/// videos go together, so each is handed on as a file of any kind.
-struct PhotosShareLink: View {
-    let photos: [Photo]
-    let connection: Connection
-
-    var body: some View {
-        ShareLink(
-            items: photos.map { PhotoShareFile(connection: connection, photo: $0) },
-            preview: { SharePreview($0.photo.filename) }
-        ) {
-            Label("Share", systemImage: "square.and.arrow.up")
-        }
-    }
-}
-
-/// PhotoShareFile is one photo's file, of whatever kind, handed to the share
-/// sheet: the original (and the preview when that cannot be read) or, when a
-/// role is given, "edited" or "liveVideo" and nothing else.
-struct PhotoShareFile: Transferable, Sendable {
-    let connection: Connection
-    let photo: Photo
-    let role: String?
-
-    init(connection: Connection, photo: Photo) {
-        self.connection = connection
-        self.photo = photo
-        role = nil
-    }
-
-    init(connection: Connection, photo: Photo, role: String) {
-        self.connection = connection
-        self.photo = photo
-        self.role = role
-    }
-
-    static var transferRepresentation: some TransferRepresentation {
-        FileRepresentation(exportedContentType: .item) { item in
-            let download: PhotoDownload
-            if let role = item.role {
-                download = try await item.connection.downloadPhotoFile(item.photo, role: role)
-            } else {
-                download = try await item.connection.downloadPhotoFile(item.photo)
-            }
-            return PhotoShareFile.hand(over: download)
-        }
-    }
-
-    /// The file for the share sheet, which copies it. The folder it is in is
-    /// removed after a while, once the sheet has had its time.
-    static func hand(over download: PhotoDownload) -> SentTransferredFile {
-        PhotoTemporaryFiles.removeLater(download)
-        return SentTransferredFile(download.fileURL, allowAccessingOriginalFile: false)
-    }
-}
-
-/// PhotoShareImage is a picture handed to the share sheet as a file.
-struct PhotoShareImage: Transferable, Sendable {
-    let connection: Connection
-    let photo: Photo
-
-    static var transferRepresentation: some TransferRepresentation {
-        FileRepresentation(exportedContentType: .image) { item in
-            let download = try await item.connection.downloadPhotoFile(item.photo)
-            return PhotoShareFile.hand(over: download)
-        }
-    }
-}
-
-/// PhotoShareMovie is a video handed to the share sheet as a file.
-struct PhotoShareMovie: Transferable, Sendable {
-    let connection: Connection
-    let photo: Photo
-
-    static var transferRepresentation: some TransferRepresentation {
-        FileRepresentation(exportedContentType: .movie) { item in
-            let download = try await item.connection.downloadPhotoFile(item.photo)
-            return PhotoShareFile.hand(over: download)
-        }
-    }
-}
-
 /// PhotoLibrarySaver adds a file to the phone's Photos. It asks only to add,
 /// never to read the library.
 enum PhotoLibrarySaver {
@@ -1623,6 +1498,7 @@ enum PhotoLibrarySaver {
         guard status == .authorized || status == .limited else {
             throw TeaNodeError.refused(String(localized: "TeaNode is not allowed to add to your Photos. Allow it in Settings, under Photos."))
         }
+        try Task.checkCancellation()
         try await PHPhotoLibrary.shared().performChanges {
             let request = PHAssetCreationRequest.forAsset()
             request.addResource(with: isVideo ? .video : .photo, fileURL: fileURL, options: nil)
@@ -1635,6 +1511,7 @@ enum PhotoLibrarySaver {
         guard status == .authorized || status == .limited else {
             throw TeaNodeError.refused(String(localized: "TeaNode is not allowed to add to your Photos. Allow it in Settings, under Photos."))
         }
+        try Task.checkCancellation()
         try await PHPhotoLibrary.shared().performChanges {
             let request = PHAssetCreationRequest.forAsset()
             request.addResource(with: .photo, fileURL: pictureURL, options: nil)

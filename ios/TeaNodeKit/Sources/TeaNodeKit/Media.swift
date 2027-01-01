@@ -110,8 +110,11 @@ extension Connection {
     /// Reads what a signed address serves, which needs no sign-in, into a
     /// file named filename in a folder of its own, with a download task so
     /// that the bytes never sit in memory. The caller removes the folder.
-    func downloadFile(from address: URL, filename: String) async throws -> URL {
-        let (temporaryURL, response) = try await transport.download(URLRequest(url: address))
+    func downloadFile(from address: URL, filename: String, fileSize: Int = 0, progress: @escaping PhotoDownloads.Progress = { _ in }) async throws -> URL {
+        let (temporaryURL, response) = try await transport.download(URLRequest(url: address)) { received, expected in
+            let total = expected > 0 ? expected : Int64(fileSize)
+            if total > 0 { progress(min(1, Double(received) / Double(total))) }
+        }
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
         do {
             guard response.statusCode == 200 else {

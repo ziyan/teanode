@@ -162,10 +162,12 @@ struct PhotoSelectionToolbar: ToolbarContent {
     }
 
     var body: some ToolbarContent {
-        if isEveryPhotoOwn {
-            ownBar
-        } else {
-            othersBar
+        if model.photoExport == nil {
+            if isEveryPhotoOwn {
+                ownBar
+            } else {
+                othersBar
+            }
         }
     }
 
@@ -201,7 +203,7 @@ struct PhotoSelectionToolbar: ToolbarContent {
         ToolbarSpacer(.flexible, placement: .bottomBar)
         removeFromAlbumItem
         ToolbarItem(placement: .bottomBar) {
-            PhotosShareLink(photos: selectedPhotos, connection: model.connection)
+            Button("Share", systemImage: "square.and.arrow.up") { model.share(selectedPhotos) }
         }
     }
 
@@ -234,7 +236,7 @@ struct PhotoSelectionToolbar: ToolbarContent {
         }
         ToolbarSpacer(.flexible, placement: .bottomBar)
         ToolbarItem(placement: .bottomBar) {
-            PhotosShareLink(photos: selectedPhotos, connection: model.connection)
+            Button("Share", systemImage: "square.and.arrow.up") { model.share(selectedPhotos) }
                 .disabled(isEmpty)
         }
         ToolbarSpacer(.flexible, placement: .bottomBar)
@@ -600,7 +602,8 @@ struct PhotoAlbumScreen: View {
             .navigationSubtitle(isSelecting ? "" : (album.map { PhotoAlbumWords.photoCount($0.photoCount) } ?? ""))
             .navigationBarTitleDisplayMode(.inline)
             // Select mode has a bar of its own at the bottom.
-            .toolbarVisibility(isSelecting ? .hidden : .automatic, for: .tabBar)
+            .photoExportInset(model)
+            .toolbarVisibility(isSelecting || model.photoExport != nil ? .hidden : .automatic, for: .tabBar)
             .toolbar { toolbarContent }
             .task { await model.load(key) }
             .task(id: model.hasWaitingPhotos(in: key)) {

@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
 import XCTest
 
 @testable import TeaNodeKit
@@ -340,3 +343,213 @@ final class PhotoDownloadTests: XCTestCase {
         XCTAssertNil(PhotoDownload.fileExtension(forContentType: "application/octet-stream"))
     }
 }
+
+// A suspended file response lets both callers register before either can finish.
+private actor PhotoExportServer: HTTPTransport {
+    private let detail: String
+    private var revision = "first"
+    private var fileCount = 0
+    private var shouldFail = false
+    private var suspended: [CheckedContinuation<Void, Never>] = []
+    private var shouldPause = false
+    private var activeCount = 0
+    private var peakCount = 0
+
+    init(detail: String) { self.detail = detail }
+
+    func pause() { shouldPause = true }
+    func resume() {
+        shouldPause = false
+        for waiter in suspended { waiter.resume() }
+        suspended.removeAll()
+    }
+    func failNext() { shouldFail = true }
+    func edit() { revision = "second" }
+    func requests() -> Int { fileCount }
+    func peak() -> Int { peakCount }
+
+    func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
+        let url = try XCTUnwrap(request.url)
+        let body: String
+        if url.path.hasSuffix("/graphql") {
+            let query = String(decoding: request.httpBody ?? Data(), as: UTF8.self)
+            if query.contains("PhotoPlaybackAddress") {
+                body = #"{"data":{"PhotoPlaybackAddress":"/example/file"}}"#
+            } else {
+                let editedFile = #",{"photoFileRole":"edited","blobSha256":"\#(revision)","contentType":"image/heic","fileSizeBytes":9,"originalFilename":"sample.heic","fileUrl":"/example/edited"}"#
+                body = detail.replacingOccurrences(of: #"],"photoPreviews""#, with: editedFile + #"],"photoPreviews""#)
+            }
+        } else {
+            fileCount += 1
+            activeCount += 1
+            peakCount = max(peakCount, activeCount)
+            defer { activeCount -= 1 }
+            if shouldPause { await withCheckedContinuation { suspended.append($0) } }
+            try Task.checkCancellation()
+            if shouldFail {
+                shouldFail = false
+                throw URLError(.networkConnectionLost)
+            }
+            body = revision
+        }
+        return (Data(body.utf8), HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil)!)
+    }
+}
+
+extension PhotoDownloadTests {
+    private func client(_ server: PhotoExportServer, username: String = "first") throws -> Connection {
+        let account = Account(server: try ServerAddress(parsing: "assistant.example.com"), clientId: "test-client",
+            accessToken: "test", refreshToken: "", expiresAt: Date().addingTimeInterval(3600), username: username)
+        return Connection(account: account, transport: server)
+    }
+
+    func testCancellingOnePhotoWaiterKeepsTheOtherAndReusesTheResult() async throws {
+        let server = PhotoExportServer(detail: detailAnswer())
+        let connection = try client(server)
+        let photo = try decodedPhoto()
+        await server.pause()
+        let first = Task { try await connection.downloadPhotoFile(photo) }
+        for _ in 0..<1000 {
+            if await server.requests() > 0 { break }
+            try await Task.sleep(for: .milliseconds(1))
+        }
+        let joined = expectation(description: "second caller joined")
+        joined.assertForOverFulfill = false
+        let second = Task { try await connection.downloadPhotoFile(photo) { _ in joined.fulfill() } }
+        await fulfillment(of: [joined], timeout: 2)
+        first.cancel()
+        do {
+            _ = try await first.value
+            XCTFail("The cancelled share must stop waiting")
+        } catch is CancellationError {}
+        await server.resume()
+        let shared = try await second.value
+        let saved = try await connection.downloadPhotoFile(photo, role: "original")
+        XCTAssertEqual(shared.fileURL, saved.fileURL)
+        let requestCount = await server.requests()
+        XCTAssertEqual(requestCount, 1)
+        XCTAssertEqual(try String(contentsOf: saved.fileURL, encoding: .utf8), "first")
+    }
+
+    func testFailedPhotoDownloadCanBeRetried() async throws {
+        let server = PhotoExportServer(detail: detailAnswer())
+        let connection = try client(server)
+        let photo = try decodedPhoto()
+        await server.failNext()
+        do {
+            _ = try await connection.downloadPhotoFile(photo)
+            XCTFail("A network error must reach the caller")
+        } catch let failure as URLError {
+            XCTAssertEqual(failure.code, .networkConnectionLost)
+        }
+        _ = try await connection.downloadPhotoFile(photo)
+        let requestCount = await server.requests()
+        XCTAssertEqual(requestCount, 2)
+    }
+
+    func testPhotoExportsBelongToOneSignIn() async throws {
+        let server = PhotoExportServer(detail: detailAnswer())
+        let first = try client(server)
+        let second = try client(server, username: "second")
+        let photo = try decodedPhoto()
+        let old = try await first.downloadPhotoFile(photo)
+        let current = try await second.downloadPhotoFile(photo)
+        XCTAssertNotEqual(old.fileURL, current.fileURL)
+        await first.endPhotoDownloads()
+        XCTAssertFalse(FileManager.default.fileExists(atPath: old.fileURL.path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: current.fileURL.path))
+        do {
+            _ = try await first.downloadPhotoFile(photo)
+            XCTFail("A signed-out connection cannot export")
+        } catch TeaNodeError.signedOut {}
+        let requestCount = await server.requests()
+        XCTAssertEqual(requestCount, 2)
+    }
+
+    func testEditedPhotoUsesItsCurrentRevisionEvenWhenSizeAndNameMatch() async throws {
+        let server = PhotoExportServer(detail: detailAnswer())
+        let connection = try client(server)
+        let photo = try decodedPhoto()
+        let first = try await connection.downloadPhotoFile(photo, role: "edited")
+        let repeated = try await connection.downloadPhotoFile(photo, role: "edited")
+        XCTAssertEqual(first.fileURL, repeated.fileURL)
+        await server.edit()
+        let updated = try await connection.downloadPhotoFile(photo, role: "edited")
+        XCTAssertNotEqual(first.fileURL, updated.fileURL)
+        XCTAssertEqual(try String(contentsOf: updated.fileURL, encoding: .utf8), "second")
+        let requestCount = await server.requests()
+        XCTAssertEqual(requestCount, 2)
+    }
+
+    func testExpiredPhotoIsDownloadedAgainWithoutRemovingAnActiveReadersFile() async throws {
+        let downloads = PhotoDownloads(lifetime: .zero)
+        let key = PhotoDownloads.Key(photoId: "sample", role: "original", version: "first")
+        let fetch: PhotoDownloads.Fetch = { _ in
+            let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let file = folder.appendingPathComponent("sample.mov")
+            try Data("sample".utf8).write(to: file)
+            return PhotoDownload(fileURL: file, filename: "sample.mov", isOriginal: true)
+        }
+        let first = try await downloads.file(key, progress: { _ in }, fetch: fetch)
+        let next = try await downloads.file(key, progress: { _ in }, fetch: fetch)
+        XCTAssertNotEqual(first.fileURL, next.fileURL)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: first.fileURL.path))
+    }
+}
+
+extension PhotoDownloadTests {
+    func testAtMostTwoSimultaneousPhotoDownloads() async throws {
+        let server = PhotoExportServer(detail: detailAnswer())
+        let connection = try client(server)
+        await server.pause()
+        let photos = try (1...5).map { index in
+            try JSONDecoder().decode(Photo.self, from: Data(photoJSON.replacingOccurrences(of: "p1", with: "photo\(index)").utf8))
+        }
+        let tasks = photos.map { photo in Task { try await connection.downloadPhotoFile(photo) } }
+        for _ in 0..<1000 {
+            if await server.requests() >= 2 { break }
+            try await Task.sleep(for: .milliseconds(1))
+        }
+        await server.resume()
+        for task in tasks { _ = try await task.value }
+        let peak = await server.peak()
+        let total = await server.requests()
+        XCTAssertEqual(peak, 2)
+        XCTAssertEqual(total, photos.count)
+    }
+}
+
+#if canImport(Darwin)
+    private final class PhotoFileProtocol: URLProtocol, @unchecked Sendable {
+        override class func canInit(with request: URLRequest) -> Bool { true }
+        override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+        override func startLoading() {
+            let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: ["Content-Length": "8192"])!
+            client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+            client?.urlProtocol(self, didLoad: Data(repeating: 1, count: 4096))
+            // Separate the chunks so URLSession does not coalesce the progress notifications.
+            Thread.sleep(forTimeInterval: 0.5)
+            client?.urlProtocol(self, didLoad: Data(repeating: 2, count: 4096))
+            client?.urlProtocolDidFinishLoading(self)
+        }
+        override func stopLoading() {}
+    }
+
+    extension PhotoDownloadTests {
+        func testDownloadReportsBytesBeforeCompletion() async throws {
+            let configuration = URLSessionConfiguration.ephemeral
+            configuration.protocolClasses = [PhotoFileProtocol.self]
+            let transport = URLSessionTransport(session: URLSession(configuration: configuration))
+            let halfway = expectation(description: "halfway")
+            halfway.assertForOverFulfill = false
+            let url = try XCTUnwrap(URL(string: "https://example.com/photo"))
+            let (file, _) = try await transport.download(URLRequest(url: url)) { received, expected in
+                if received == 4096, expected == 8192 { halfway.fulfill() }
+            }
+            defer { try? FileManager.default.removeItem(at: file) }
+            XCTAssertEqual(try Data(contentsOf: file).count, 8192)
+            await fulfillment(of: [halfway], timeout: 2)
+        }
+    }
+#endif

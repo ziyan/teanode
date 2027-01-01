@@ -318,17 +318,24 @@ final class CodingSessionMenuTests: XCTestCase {
         let second = app.images["Platform 2"]
         XCTAssertTrue(first.waitForExistence(timeout: Self.firstScreenTimeout))
         XCTAssertTrue(first.wait(for: \.isHittable, toEqual: true, timeout: 5))
-        let startX = first.frame.minX
+        let card = app.staticTexts["Open-source maps add indoor floors"]
+        XCTAssertTrue(card.exists)
+        XCTAssertTrue(second.exists)
+        let cardX = card.frame.minX
         let stripY = first.frame.midY
-        // A full card swipe in either direction must move only the pictures.
-        for (distance, destination) in [(-220.0, second), (220.0, first)] {
+        // The strip scrolls freely, so measure movement relative to the card.
+        for distance in [-220.0, 220.0] {
+            let before = second.frame.minX - card.frame.minX
             let start = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: app.frame.midX - distance / 2, dy: stripY))
             start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: distance, dy: 0)),
                         withVelocity: .slow, thenHoldForDuration: 0.3)
-            XCTAssertTrue(destination.waitForExistence(timeout: 5))
-            let settled = XCTNSPredicateExpectation(
-                predicate: NSPredicate { _, _ in MainActor.assumeIsolated { abs(destination.frame.minX - startX) <= 30 } }, object: nil)
-            XCTAssertEqual(XCTWaiter.wait(for: [settled], timeout: 5), .completed, "at \(destination.frame.minX), not \(startX)")
+            XCTAssertTrue(card.exists)
+            XCTAssertFalse(app.buttons["Undo"].exists)
+            XCTAssertTrue(second.exists)
+            let currentCardX = card.frame.minX
+            XCTAssertEqual(currentCardX, cardX, accuracy: 2)
+            let movement = second.frame.minX - currentCardX - before
+            XCTAssertGreaterThan(distance < 0 ? -movement : movement, 20)
         }
     }
 

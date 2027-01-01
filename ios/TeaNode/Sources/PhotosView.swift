@@ -206,6 +206,7 @@ final class PhotosModel {
     private(set) var listings: [PhotoListKey: PhotoListing] = [:]
     private(set) var failureTexts: [PhotoListKey: String] = [:]
     private(set) var library: PhotoLibrary?
+    var photoExport: PhotoExport?
     private(set) var savingPhotoIds: Set<String> = []
     /// The albums, the one changed most recently first; nil until read.
     private(set) var albums: [PhotoAlbum]?
@@ -267,6 +268,13 @@ final class PhotosModel {
 
     init(connection: Connection) {
         self.connection = connection
+        #if DEBUG
+            if DemoServer.isRequested, let screen = DemoServer.screen, ["photos-share-progress", "photos-save-progress", "photos-grid-progress"].contains(screen) {
+                let transfer = PhotoExport(fileCount: 1, isSaving: screen == "photos-save-progress")
+                transfer.received(0.42, at: 0)
+                photoExport = transfer
+            }
+        #endif
     }
 
     /// What to show for an error, as every other screen of the app says it:
@@ -697,38 +705,6 @@ final class PhotosModel {
         case original, edited, livePhoto
     }
 
-    /// Adds a photo to the phone's own Photos app: the original file, or the
-    /// large preview when the server has no original for the person. A failed
-    /// read is told, never answered with a smaller copy.
-    func saveToPhotos(_ photo: Photo, saving phoneSave: PhoneSave = .original) async {
-        guard !savingPhotoIds.contains(photo.id) else { return }
-        savingPhotoIds.insert(photo.id)
-        defer { savingPhotoIds.remove(photo.id) }
-        do {
-            switch phoneSave {
-            case .original:
-                let download = try await connection.downloadPhotoFile(photo)
-                defer { try? FileManager.default.removeItem(at: download.fileURL.deletingLastPathComponent()) }
-                try await PhotoLibrarySaver.save(fileURL: download.fileURL, isVideo: photo.isVideo)
-                doneText = download.isOriginal ? String(localized: "Saved to the Photos app") : String(localized: "Saved a smaller copy to the Photos app")
-            case .edited:
-                let download = try await connection.downloadPhotoFile(photo, role: "edited")
-                defer { try? FileManager.default.removeItem(at: download.fileURL.deletingLastPathComponent()) }
-                try await PhotoLibrarySaver.save(fileURL: download.fileURL, isVideo: photo.isVideo)
-                doneText = String(localized: "Saved the edited version to the Photos app")
-            case .livePhoto:
-                let picture = try await connection.downloadPhotoFile(photo, role: "original")
-                defer { try? FileManager.default.removeItem(at: picture.fileURL.deletingLastPathComponent()) }
-                let video = try await connection.downloadPhotoFile(photo, role: "liveVideo")
-                defer { try? FileManager.default.removeItem(at: video.fileURL.deletingLastPathComponent()) }
-                try await PhotoLibrarySaver.saveLivePhoto(pictureURL: picture.fileURL, videoURL: video.fileURL)
-                doneText = String(localized: "Saved the Live Photo to the Photos app")
-            }
-        } catch {
-            problemText = describe(error)
-        }
-    }
-
     // MARK: Photos that are somebody else's, and dates
 
     /// Keeps photos of a shared album as photos of the person's own. The
@@ -1111,7 +1087,7 @@ struct PhotosScreen: View {
         self.model = model
         #if DEBUG
             // `-TeaNodeScreen photos-select` starts in Select mode with two photos chosen.
-            if DemoServer.isRequested, DemoServer.screen == "photos-select" {
+            if DemoServer.isRequested, ["photos-select", "photos-share-progress"].contains(DemoServer.screen ?? "") {
                 _isSelecting = State(initialValue: true)
                 _selectedPhotoIds = State(initialValue: ["demo-02", "demo-05"])
             }
@@ -1162,7 +1138,7 @@ struct PhotosScreen: View {
     /// What the bar at the bottom floats over the list: the switch, and under
     /// the library the Search button. It gives way to the search field and to the
     /// bar of Select mode.
-    private var isBottomBarShown: Bool { isScaleOffered && !isSearchPresented }
+    private var isBottomBarShown: Bool { isScaleOffered && !isSearchPresented && model.photoExport == nil }
 
     /// Whether the tab bar holds the switch rather than the screen: on a phone,
     /// where the bar can collapse and take it in beside its tabs.
@@ -1197,7 +1173,8 @@ struct PhotosScreen: View {
                 .navigationTitle(isSelecting ? selectionTitle : model.section.title)
                 .navigationSubtitle(subtitleText)
                 // Select mode has a bar of its own at the bottom.
-                .toolbarVisibility(isSelecting ? .hidden : .automatic, for: .tabBar)
+                .photoExportInset(model)
+                .toolbarVisibility(isSelecting || model.photoExport != nil ? .hidden : .automatic, for: .tabBar)
                 .titleMenu {
                     if !isSelecting {
                         Picker("Collections", selection: $model.section) {
@@ -1404,7 +1381,7 @@ struct PhotosScreen: View {
             // `photos-viewer-failed` opens Info over a photo that could not be made ready.
             .task(id: [model.photos(in: .library).first?.id, model.photos(in: .collection(.documents)).first?.id]) {
                 let screen = DemoServer.screen
-                guard DemoServer.isRequested, ["photos-viewer", "photos-viewer-described", "photos-viewer-info", "photos-viewer-hidden", "photos-video-viewer", "photos-viewer-failed", "photos-change-date", "photos-location", "photos-document-viewer"].contains(screen ?? ""), !isDemoViewerOpened else { return }
+                guard DemoServer.isRequested, ["photos-viewer", "photos-save-progress", "photos-viewer-described", "photos-viewer-info", "photos-viewer-hidden", "photos-video-viewer", "photos-viewer-failed", "photos-change-date", "photos-location", "photos-document-viewer"].contains(screen ?? ""), !isDemoViewerOpened else { return }
                 let photoId: String?
                 switch screen {
                 case "photos-viewer-failed": photoId = model.photos(in: .library).first(where: \.isFailed)?.id
@@ -1928,7 +1905,7 @@ struct PhotoCell: View {
         .buttonStyle(.plain)
         .accessibilityLabel(accessibilityText)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
-        .contextMenu { if isMenuAvailable { menu } }
+        .contextMenu { if isMenuAvailable && model.photoExport == nil { menu } }
         .confirmationDialog("Move this photo to the Trash?", isPresented: $isConfirmingTrash, titleVisibility: .visible) {
             Button("Move to Trash", role: .destructive) { Task { await model.moveToTrash(photo) } }
         }
@@ -2017,8 +1994,8 @@ struct PhotoCell: View {
             // Somebody else's photo, seen through an album: keep it, save it to
             // the phone, or share it; the rest is its owner's to do.
             Button("Save to my library", systemImage: "photo.badge.plus") { Task { await model.saveToLibrary([photo]) } }
-            Button("Save to the Photos app", systemImage: "square.and.arrow.down") { Task { await model.saveToPhotos(photo) } }
-            PhotoShareLink(photo: photo, connection: model.connection)
+            Button("Save to the Photos app", systemImage: "square.and.arrow.down") { model.saveToPhotos(photo) }
+            PhotoShareButton(photo: photo, model: model)
             // Another person's photo comes out of an album only for whoever manages it.
             if let albumId = listKey.albumId, model.canRemove(photo, fromAlbumIn: listKey) {
                 Button("Remove from album", systemImage: "rectangle.stack.badge.minus") {
@@ -2042,8 +2019,8 @@ struct PhotoCell: View {
                     Task { await model.remove([photo], fromAlbum: albumId) }
                 }
             }
-            Button("Save to the Photos app", systemImage: "square.and.arrow.down") { Task { await model.saveToPhotos(photo) } }
-            PhotoShareLink(photo: photo, connection: model.connection)
+            Button("Save to the Photos app", systemImage: "square.and.arrow.down") { model.saveToPhotos(photo) }
+            PhotoShareButton(photo: photo, model: model)
             Button("Move to Trash", systemImage: "trash", role: .destructive) { isConfirmingTrash = true }
                 .tint(.red)
         }
