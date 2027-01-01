@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/recordlink"
@@ -193,9 +194,6 @@ type AgentEvidenceRecordView struct {
 // carries; ListAgentRecordLinks reads on from there.
 const recordLinksOnPage = 50
 
-// recordLinkPageMost is the most one ListAgentRecordLinks answers with.
-const recordLinkPageMost = 200
-
 // evidenceRecordsMost is how many pieces of evidence a page read looks
 // up records for.
 const evidenceRecordsMost = 200
@@ -261,8 +259,8 @@ func (self *graph) ListAgentRecordLinks(ctx context.Context, arguments ListAgent
 	}
 	rows := recordlink.GroupPassages(stored)
 	first := arguments.First
-	if first == 0 || first > recordLinkPageMost {
-		first = recordLinkPageMost
+	if first == 0 || first > graphaccess.RecordLinkPageMost {
+		first = graphaccess.RecordLinkPageMost
 	}
 	result := &AgentRecordLinksResult{RecordLinkCount: len(rows)}
 	end := min(arguments.Offset+first, len(rows))
@@ -307,7 +305,7 @@ func (self *graph) ReadRecordMemoryLinks(ctx context.Context, arguments ReadReco
 	}
 	tx := self.transaction(ctx)
 	links, err := tx.ListAgentRecordBacklinks(found.ID, recordKind, strings.TrimSpace(arguments.RecordID),
-		arguments.PassageStartMS, arguments.PassageEndMS, recordLinkPageMost)
+		arguments.PassageStartMS, arguments.PassageEndMS, graphaccess.RecordLinkPageMost)
 	if err != nil {
 		return nil, err
 	}

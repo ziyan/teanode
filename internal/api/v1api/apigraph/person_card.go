@@ -960,7 +960,7 @@ func (self *graph) readPersonCardMemory(ctx context.Context, subject *personCard
 		return section, nil
 	}
 	tx := self.transaction(ctx)
-	links, err := tx.ListAgentRecordBacklinks(found.ID, models.RecordContact, subject.contact.ID, 0, 0, recordLinkPageMost)
+	links, err := tx.ListAgentRecordBacklinks(found.ID, models.RecordContact, subject.contact.ID, 0, 0, graphaccess.RecordLinkPageMost)
 	if err != nil {
 		return nil, err
 	}
@@ -978,7 +978,7 @@ func (self *graph) readPersonCardMemory(ctx context.Context, subject *personCard
 	}
 	// The pages that say they are about the contact, and the pages that
 	// link to it, each once.
-	nodes, err := tx.ListAgentNodesOfContact(found.ID, subject.contact.ID, recordLinkPageMost)
+	nodes, err := tx.ListAgentNodesOfContact(found.ID, subject.contact.ID, graphaccess.RecordLinkPageMost)
 	if err != nil {
 		return nil, err
 	}

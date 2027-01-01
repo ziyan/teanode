@@ -56,7 +56,7 @@ func newSkillShareWorld(t *testing.T) *skillShareWorld {
 	}
 	world := &skillShareWorld{pageShareWorld: newPageShareWorld(t)}
 	dbtest.RunTransactionOn(t, world.database, func(tx db.Transaction) {
-		found, err := tx.GetAgentByUser(world.ada.ID)
+		found, err := tx.GetAgentByUser(world.Ada.ID)
 		if err != nil || found == nil {
 			t.Fatalf("GetAgentByUser: %v %v", found, err)
 		}
@@ -93,7 +93,7 @@ func (self *skillShareWorld) shareQuery(toolNames string, granteeId string, extr
 // shareWithBen makes a share that asks every time, so that every call waits.
 func (self *skillShareWorld) shareWithBen(t *testing.T) string {
 	t.Helper()
-	data := self.call(t, self.ada, self.shareQuery(`["pay"]`, self.ben.ID, `, isApprovalRequired: true`))
+	data := self.Call(t, self.Ada, self.shareQuery(`["pay"]`, self.Ben.ID, `, isApprovalRequired: true`))
 	return data["ShareSkill"].(map[string]any)["id"].(string)
 }
 
@@ -101,7 +101,7 @@ func (self *skillShareWorld) shareWithBen(t *testing.T) string {
 func (self *skillShareWorld) waitingCall(t *testing.T, shareId string) string {
 	t.Helper()
 	outcome, err := self.worker.RunShared(context.Background(), &agent.SharedCall{
-		ShareID: shareId, ToolName: "pay", GranteeUserID: self.ben.ID, RequestReason: "the weekly groceries",
+		ShareID: shareId, ToolName: "pay", GranteeUserID: self.Ben.ID, RequestReason: "the weekly groceries",
 		Arguments: map[string]any{"action": "card", "merchant": "Example Store", "amount_minor": 2500, "currency": "usd"},
 	})
 	if err != nil || outcome.Call.CallState != models.SkillShareCallWaitingForApproval {
@@ -123,41 +123,41 @@ func TestOnlyTheOwnerSharesASkillWithinACircle(t *testing.T) {
 	world := newSkillShareWorld(t)
 
 	for name, query := range map[string]string{
-		"somebody in no circle with her": world.shareQuery(`["pay"]`, world.cora.ID, `, isApprovalRequired: true`),
+		"somebody in no circle with her": world.shareQuery(`["pay"]`, world.Cora.ID, `, isApprovalRequired: true`),
 		"nobody":                         world.shareQuery(`["pay"]`, "nobody-has-this-id", `, isApprovalRequired: true`),
-		"a skill that is not installed":  strings.Replace(world.shareQuery(`["pay"]`, world.ben.ID, `, isApprovalRequired: true`), `"payments"`, `"nothing"`, 1),
+		"a skill that is not installed":  strings.Replace(world.shareQuery(`["pay"]`, world.Ben.ID, `, isApprovalRequired: true`), `"payments"`, `"nothing"`, 1),
 	} {
-		if said := world.refused(t, world.ada, query); !strings.Contains(strings.ToLower(said), "not found") {
+		if said := world.Refused(t, world.Ada, query); !strings.Contains(strings.ToLower(said), "not found") {
 			t.Errorf("%s: a refusal says not found: %q", name, said)
 		}
 	}
 	// Someone who cannot use circles cannot share at all.
-	world.refused(t, world.eve, world.shareQuery(`["pay"]`, world.ben.ID, `, isApprovalRequired: true`))
+	world.Refused(t, world.Eve, world.shareQuery(`["pay"]`, world.Ben.ID, `, isApprovalRequired: true`))
 
 	// What is wrong with the request is said.
 	for name, test := range map[string]struct{ query, expected string }{
-		"a tool that pays with no bound":          {world.shareQuery(`["pay"]`, world.ben.ID, ``), "limit"},
-		"a tool the skill lacks":                  {world.shareQuery(`["wire"]`, world.ben.ID, `, isApprovalRequired: true`), "wire"},
-		"no tools":                                {world.shareQuery(`[]`, world.ben.ID, `, isApprovalRequired: true`), "which"},
-		"a limit with no currency":                {world.shareQuery(`["pay"]`, world.ben.ID, `, paymentLimitMinor: 500`), "currency"},
-		"a currency that is not one":              {world.shareQuery(`["pay"]`, world.ben.ID, `, paymentLimitMinor: 500, currencyCode: "dollars"`), "three letters"},
-		"a limit of nothing":                      {world.shareQuery(`["pay"]`, world.ben.ID, `, paymentLimitMinor: 0, currencyCode: "usd"`), "above zero"},
-		"a payment limit above the monthly limit": {world.shareQuery(`["pay"]`, world.ben.ID, `, paymentLimitMinor: 50000, monthlyLimitMinor: 10000, currencyCode: "usd"`), skills.PaymentLimitAboveMonthlyWords},
+		"a tool that pays with no bound":          {world.shareQuery(`["pay"]`, world.Ben.ID, ``), "limit"},
+		"a tool the skill lacks":                  {world.shareQuery(`["wire"]`, world.Ben.ID, `, isApprovalRequired: true`), "wire"},
+		"no tools":                                {world.shareQuery(`[]`, world.Ben.ID, `, isApprovalRequired: true`), "which"},
+		"a limit with no currency":                {world.shareQuery(`["pay"]`, world.Ben.ID, `, paymentLimitMinor: 500`), "currency"},
+		"a currency that is not one":              {world.shareQuery(`["pay"]`, world.Ben.ID, `, paymentLimitMinor: 500, currencyCode: "dollars"`), "three letters"},
+		"a limit of nothing":                      {world.shareQuery(`["pay"]`, world.Ben.ID, `, paymentLimitMinor: 0, currencyCode: "usd"`), "above zero"},
+		"a payment limit above the monthly limit": {world.shareQuery(`["pay"]`, world.Ben.ID, `, paymentLimitMinor: 50000, monthlyLimitMinor: 10000, currencyCode: "usd"`), skills.PaymentLimitAboveMonthlyWords},
 	} {
-		if said := world.refused(t, world.ada, test.query); !strings.Contains(strings.ToLower(said), test.expected) {
+		if said := world.Refused(t, world.Ada, test.query); !strings.Contains(strings.ToLower(said), test.expected) {
 			t.Errorf("%s: %q does not mention %q", name, said, test.expected)
 		}
 	}
 
-	data := world.call(t, world.ada, world.shareQuery(`["pay"]`, world.ben.ID, `, paymentLimitMinor: 10000, monthlyLimitMinor: 40000, currencyCode: "USD"`))
+	data := world.Call(t, world.Ada, world.shareQuery(`["pay"]`, world.Ben.ID, `, paymentLimitMinor: 10000, monthlyLimitMinor: 40000, currencyCode: "USD"`))
 	share := data["ShareSkill"].(map[string]any)
-	if share["granteeUsername"] != world.ben.Username || share["paymentLimitMinor"].(float64) != 10000 || share["currencyCode"] != "usd" ||
+	if share["granteeUsername"] != world.Ben.Username || share["paymentLimitMinor"].(float64) != 10000 || share["currencyCode"] != "usd" ||
 		share["isOwnedByCaller"] != true || share["isApprovalRequired"] != false {
 		t.Errorf("the share: %v", share)
 	}
 
 	// Sharing again changes the terms of the same share.
-	again := world.call(t, world.ada, world.shareQuery(`["pay", "spend_requests"]`, world.ben.ID, `, isApprovalRequired: true`))["ShareSkill"].(map[string]any)
+	again := world.Call(t, world.Ada, world.shareQuery(`["pay", "spend_requests"]`, world.Ben.ID, `, isApprovalRequired: true`))["ShareSkill"].(map[string]any)
 	if again["id"] != share["id"] || len(again["toolNames"].([]any)) != 2 || again["isApprovalRequired"] != true {
 		t.Errorf("sharing again: %v", again)
 	}
@@ -167,7 +167,7 @@ func TestOnlyTheOwnerSharesASkillWithinACircle(t *testing.T) {
 			t.Fatal(err)
 		}
 	})
-	world.refused(t, world.ada, world.shareQuery(`["pay"]`, world.ben.ID, `, isApprovalRequired: true`))
+	world.Refused(t, world.Ada, world.shareQuery(`["pay"]`, world.Ben.ID, `, isApprovalRequired: true`))
 }
 
 // The owner lists the shares she made and ben the ones made to him; nobody else
@@ -178,39 +178,39 @@ func TestSkillSharesAndTheirCallsAreSeenByTheTwoPeopleAndNoOneElse(t *testing.T)
 	shareId := world.shareWithBen(t)
 	callId := world.waitingCall(t, shareId)
 
-	for user, expectOwned := range map[*models.User]bool{world.ada: true, world.ben: false} {
-		listed := world.call(t, user, `query { ListSkillShares `+skillShareFields+` }`)["ListSkillShares"].([]any)
+	for user, expectOwned := range map[*models.User]bool{world.Ada: true, world.Ben: false} {
+		listed := world.Call(t, user, `query { ListSkillShares `+skillShareFields+` }`)["ListSkillShares"].([]any)
 		if len(listed) != 1 || listed[0].(map[string]any)["isOwnedByCaller"] != expectOwned || listed[0].(map[string]any)["waitingCallCount"].(float64) != 1 {
 			t.Errorf("%s is shown %v", user.Username, listed)
 		}
-		calls := world.call(t, user, fmt.Sprintf(`query { ListSkillShareCalls(shareId: %q) %s }`, shareId, skillShareCallFields))["ListSkillShareCalls"].([]any)
+		calls := world.Call(t, user, fmt.Sprintf(`query { ListSkillShareCalls(shareId: %q) %s }`, shareId, skillShareCallFields))["ListSkillShareCalls"].([]any)
 		if len(calls) != 1 || calls[0].(map[string]any)["id"] != callId || calls[0].(map[string]any)["requestReason"] != "the weekly groceries" ||
 			calls[0].(map[string]any)["callState"] != "waiting_for_approval" || calls[0].(map[string]any)["amountMinor"].(float64) != 2500 ||
 			calls[0].(map[string]any)["amountArgumentName"] != "amount_minor" {
 			t.Errorf("%s is shown the calls %v", user.Username, calls)
 		}
 	}
-	for _, stranger := range []*models.User{world.cora, world.eve} {
+	for _, stranger := range []*models.User{world.Cora, world.Eve} {
 		listed, _ := world.ask(t, stranger, `query { ListSkillShares `+skillShareFields+` }`)
 		if rows, _ := listed["ListSkillShares"].([]any); len(rows) != 0 {
 			t.Errorf("%s is shown %v", stranger.Username, rows)
 		}
-		world.refused(t, stranger, fmt.Sprintf(`query { ListSkillShareCalls(shareId: %q) %s }`, shareId, skillShareCallFields))
+		world.Refused(t, stranger, fmt.Sprintf(`query { ListSkillShareCalls(shareId: %q) %s }`, shareId, skillShareCallFields))
 	}
-	world.refused(t, world.ada, `query { ListSkillShareCalls(shareId: "nothing-like-it") `+skillShareCallFields+` }`)
-	world.refused(t, world.ada, fmt.Sprintf(`query { ListSkillShareCalls(shareId: %q, callState: "invented") %s }`, shareId, skillShareCallFields))
-	only := world.call(t, world.ada, fmt.Sprintf(`query { ListSkillShareCalls(shareId: %q, callState: "ran") %s }`, shareId, skillShareCallFields))
+	world.Refused(t, world.Ada, `query { ListSkillShareCalls(shareId: "nothing-like-it") `+skillShareCallFields+` }`)
+	world.Refused(t, world.Ada, fmt.Sprintf(`query { ListSkillShareCalls(shareId: %q, callState: "invented") %s }`, shareId, skillShareCallFields))
+	only := world.Call(t, world.Ada, fmt.Sprintf(`query { ListSkillShareCalls(shareId: %q, callState: "ran") %s }`, shareId, skillShareCallFields))
 	if rows := only["ListSkillShareCalls"].([]any); len(rows) != 0 {
 		t.Errorf("a state narrows the calls: %v", rows)
 	}
 
-	world.refused(t, world.ben, fmt.Sprintf(`mutation { UnshareSkill(shareId: %q) }`, shareId))
-	world.refused(t, world.cora, fmt.Sprintf(`mutation { UnshareSkill(shareId: %q) }`, shareId))
-	world.call(t, world.ada, fmt.Sprintf(`mutation { UnshareSkill(shareId: %q) }`, shareId))
-	if listed := world.call(t, world.ben, `query { ListSkillShares `+skillShareFields+` }`)["ListSkillShares"].([]any); len(listed) != 0 {
+	world.Refused(t, world.Ben, fmt.Sprintf(`mutation { UnshareSkill(shareId: %q) }`, shareId))
+	world.Refused(t, world.Cora, fmt.Sprintf(`mutation { UnshareSkill(shareId: %q) }`, shareId))
+	world.Call(t, world.Ada, fmt.Sprintf(`mutation { UnshareSkill(shareId: %q) }`, shareId))
+	if listed := world.Call(t, world.Ben, `query { ListSkillShares `+skillShareFields+` }`)["ListSkillShares"].([]any); len(listed) != 0 {
 		t.Errorf("ben is still shown a share taken back: %v", listed)
 	}
-	world.refused(t, world.ada, fmt.Sprintf(`mutation { UnshareSkill(shareId: %q) }`, shareId))
+	world.Refused(t, world.Ada, fmt.Sprintf(`mutation { UnshareSkill(shareId: %q) }`, shareId))
 }
 
 // Only the owner answers, as a person: not the person it is shared with, not a
@@ -222,16 +222,16 @@ func TestOnlyTheOwnerAsAPersonAnswersACall(t *testing.T) {
 	shareId := world.shareWithBen(t)
 	callId := world.waitingCall(t, shareId)
 
-	for _, user := range []*models.User{world.ben, world.cora, world.eve} {
-		if said := world.refused(t, user, world.answer(callId, true)); !strings.Contains(strings.ToLower(said), "not found") {
+	for _, user := range []*models.User{world.Ben, world.Cora, world.Eve} {
+		if said := world.Refused(t, user, world.answer(callId, true)); !strings.Contains(strings.ToLower(said), "not found") {
 			t.Errorf("%s: a refusal says not found: %q", user.Username, said)
 		}
 	}
-	world.refused(t, world.ada, world.answer("no-such-call", true))
+	world.Refused(t, world.Ada, world.answer("no-such-call", true))
 
 	// Her own agent, through the operations its tools use.
 	operations := &agentOperations{
-		graph: world.graph, user: world.ada,
+		graph: world.graph, user: world.Ada,
 		permissions: models.NewEffectivePermissions([]models.Grant{{Permission: models.PermissionAgentUse}, {Permission: models.PermissionCircleUse}}),
 	}
 	for _, isApproved := range []bool{true, false} {
@@ -250,13 +250,13 @@ func TestOnlyTheOwnerAsAPersonAnswersACall(t *testing.T) {
 	if world.computer.ran.Load() != 0 {
 		t.Fatalf("a refused answer ran %d commands", world.computer.ran.Load())
 	}
-	calls := world.call(t, world.ada, fmt.Sprintf(`query { ListSkillShareCalls(shareId: %q) %s }`, shareId, skillShareCallFields))["ListSkillShareCalls"].([]any)
+	calls := world.Call(t, world.Ada, fmt.Sprintf(`query { ListSkillShareCalls(shareId: %q) %s }`, shareId, skillShareCallFields))["ListSkillShareCalls"].([]any)
 	if calls[0].(map[string]any)["callState"] != "waiting_for_approval" {
 		t.Errorf("the call after the refusals: %v", calls[0])
 	}
 
 	// And she does, as herself.
-	approved := world.call(t, world.ada, world.answer(callId, true))["AnswerSkillShareCall"].(map[string]any)
+	approved := world.Call(t, world.Ada, world.answer(callId, true))["AnswerSkillShareCall"].(map[string]any)
 	if approved["callState"] != "ran" || approved["answerNote"] != "ok" || world.computer.ran.Load() != 1 {
 		t.Errorf("the owner's approval: %v (%d commands)", approved, world.computer.ran.Load())
 	}
@@ -277,7 +277,7 @@ func TestTwoAnswersToACallRunItOnce(t *testing.T) {
 		group.Add(1)
 		go func() {
 			defer group.Done()
-			_, failures := world.ask(t, world.ada, world.answer(callId, true))
+			_, failures := world.ask(t, world.Ada, world.answer(callId, true))
 			switch {
 			case len(failures) == 0:
 				took.Add(1)
@@ -304,10 +304,10 @@ func TestApprovingNeedsTheOwnersComputer(t *testing.T) {
 	callId := world.waitingCall(t, shareId)
 	world.worker.DetachComputer(world.adaAgent.ID, nil)
 
-	if said := world.refused(t, world.ada, world.answer(callId, true)); !strings.Contains(said, "not connected") {
+	if said := world.Refused(t, world.Ada, world.answer(callId, true)); !strings.Contains(said, "not connected") {
 		t.Errorf("approving with the computer away: %q", said)
 	}
-	declined := world.call(t, world.ada, world.answer(callId, false))["AnswerSkillShareCall"].(map[string]any)
+	declined := world.Call(t, world.Ada, world.answer(callId, false))["AnswerSkillShareCall"].(map[string]any)
 	if declined["callState"] != "declined" || world.computer.ran.Load() != 0 {
 		t.Errorf("declining: %v (%d commands)", declined, world.computer.ran.Load())
 	}
@@ -321,15 +321,15 @@ func TestLeavingTheCircleEndsASkillShare(t *testing.T) {
 	world := newSkillShareWorld(t)
 	shareId := world.shareWithBen(t)
 	world.waitingCall(t, shareId)
-	world.call(t, world.ben, fmt.Sprintf(`mutation { LeaveCircle(circleId: %q) }`, world.home))
+	world.Call(t, world.Ben, fmt.Sprintf(`mutation { LeaveCircle(circleId: %q) }`, world.Home))
 
-	for _, user := range []*models.User{world.ada, world.ben} {
-		if listed := world.call(t, user, `query { ListSkillShares `+skillShareFields+` }`)["ListSkillShares"].([]any); len(listed) != 0 {
+	for _, user := range []*models.User{world.Ada, world.Ben} {
+		if listed := world.Call(t, user, `query { ListSkillShares `+skillShareFields+` }`)["ListSkillShares"].([]any); len(listed) != 0 {
 			t.Errorf("%s is still shown %v", user.Username, listed)
 		}
 	}
 	dbtest.RunTransactionOn(t, world.database, func(tx db.Transaction) {
-		ben, _ := tx.GetAgentByUser(world.ben.ID)
+		ben, _ := tx.GetAgentByUser(world.Ben.ID)
 		if offered := world.worker.SharedSkillTools(context.Background(), ben); len(offered) != 0 {
 			t.Errorf("ben is still offered %d tools", len(offered))
 		}
@@ -349,17 +349,17 @@ func TestSavingASkillMakesSharesThatNoLongerQualifyAskEveryTime(t *testing.T) {
 	}
 	// The balance tool pays nothing in this version, so it is shared with no
 	// limit; pay is shared with a limit.
-	world.call(t, world.ada, world.shareQuery(`["balance"]`, world.ben.ID, ``))
+	world.Call(t, world.Ada, world.shareQuery(`["balance"]`, world.Ben.ID, ``))
 	dbtest.RunTransactionOn(t, world.database, func(tx db.Transaction) {
-		circle, err := tx.CreateCircle(&models.Circle{Name: "Club", CircleKind: models.CircleKindFriends}, world.ada.ID)
+		circle, err := tx.CreateCircle(&models.Circle{Name: "Club", CircleKind: models.CircleKindFriends}, world.Ada.ID)
 		if err != nil {
 			t.Fatalf("CreateCircle: %s", err)
 		}
-		if _, err := tx.AddCircleMember(circle.ID, world.cora.ID, models.MemberRoleMember, world.ada.ID); err != nil {
+		if _, err := tx.AddCircleMember(circle.ID, world.Cora.ID, models.MemberRoleMember, world.Ada.ID); err != nil {
 			t.Fatalf("AddCircleMember: %s", err)
 		}
-		if _, err := tx.ShareSkill(world.ada.ID, &models.SkillShare{
-			SkillName: "payments", ToolNames: []string{"pay"}, GranteeUserID: world.cora.ID,
+		if _, err := tx.ShareSkill(world.Ada.ID, &models.SkillShare{
+			SkillName: "payments", ToolNames: []string{"pay"}, GranteeUserID: world.Cora.ID,
 			PaymentLimitMinor: new(int64(500)), MonthlyLimitMinor: new(int64(100)), CurrencyCode: "usd",
 		}); err != nil {
 			t.Fatalf("ShareSkill: %s", err)
@@ -428,7 +428,7 @@ func TestSavingASkillMakesSharesThatNoLongerQualifyAskEveryTime(t *testing.T) {
 // it.
 func (self *skillShareWorld) shareOf(t *testing.T) map[string]any {
 	t.Helper()
-	listed := self.call(t, self.ada, `query { ListSkillShares `+skillShareFields+` }`)["ListSkillShares"].([]any)
+	listed := self.Call(t, self.Ada, `query { ListSkillShares `+skillShareFields+` }`)["ListSkillShares"].([]any)
 	if len(listed) != 1 {
 		t.Fatalf("the owner is shown %d shares: %v", len(listed), listed)
 	}
@@ -444,41 +444,41 @@ func TestLendingMoneyIsOnlyAcceptedFromATap(t *testing.T) {
 	t.Parallel()
 	world := newSkillShareWorld(t)
 	limits := func(payment, monthly int, extra string) string {
-		return world.shareQuery(`["pay"]`, world.ben.ID, fmt.Sprintf(`, paymentLimitMinor: %d, monthlyLimitMinor: %d, currencyCode: "usd"%s`, payment, monthly, extra))
+		return world.shareQuery(`["pay"]`, world.Ben.ID, fmt.Sprintf(`, paymentLimitMinor: %d, monthlyLimitMinor: %d, currencyCode: "usd"%s`, payment, monthly, extra))
 	}
-	askEveryTime := world.shareQuery(`["pay"]`, world.ben.ID, `, isApprovalRequired: true`)
+	askEveryTime := world.shareQuery(`["pay"]`, world.Ben.ID, `, isApprovalRequired: true`)
 
 	// Creating a share with limits: refused to what is not a tap, and nothing
 	// is stored.
 	for name, credentialKind := range map[string]models.CredentialKind{"a command line token": models.CredentialToken, "no credential": ""} {
-		_, failures := world.askWith(t, world.ada, credentialKind, limits(10000, 40000, ""))
+		_, failures := world.askWith(t, world.Ada, credentialKind, limits(10000, 40000, ""))
 		if said := strings.Join(failures, "; "); !strings.Contains(said, api.TapRequiredPhrase) {
 			t.Errorf("%s was not told where to do it: %q", name, said)
 		}
 	}
-	if listed := world.call(t, world.ada, `query { ListSkillShares `+skillShareFields+` }`)["ListSkillShares"].([]any); len(listed) != 0 {
+	if listed := world.Call(t, world.Ada, `query { ListSkillShares `+skillShareFields+` }`)["ListSkillShares"].([]any); len(listed) != 0 {
 		t.Fatalf("a refused request stored a share: %v", listed)
 	}
 
 	// The refusal says what is accepted from here, whether or not the tool
 	// pays: a share that is not asking every time is made where a person taps.
-	_, readOnlyFailures := world.askWith(t, world.ada, models.CredentialToken, world.shareQuery(`["spend_requests"]`, world.ben.ID, ``))
+	_, readOnlyFailures := world.askWith(t, world.Ada, models.CredentialToken, world.shareQuery(`["spend_requests"]`, world.Ben.ID, ``))
 	if said := strings.Join(readOnlyFailures, "; "); !strings.Contains(said, api.TapRequiredPhrase) || !strings.Contains(said, "only with every call asking you") {
 		t.Errorf("a share of a tool that pays nothing was not refused in the words of the rule: %q", said)
 	}
 
 	// Asking every time takes nothing, from anywhere.
-	if data, failures := world.askWith(t, world.ada, models.CredentialToken, askEveryTime); len(failures) > 0 {
+	if data, failures := world.askWith(t, world.Ada, models.CredentialToken, askEveryTime); len(failures) > 0 {
 		t.Fatalf("a share that asks every time from a command line token: %v %v", data, failures)
 	}
 	// Turning that off, with limits, is lending.
-	world.askWith(t, world.ada, models.CredentialToken, limits(10000, 40000, ""))
+	world.askWith(t, world.Ada, models.CredentialToken, limits(10000, 40000, ""))
 	if share := world.shareOf(t); share["isApprovalRequired"] != true {
 		t.Errorf("a command line token turned asking every time off: %v", share)
 	}
 	// The phone app and the dashboard may.
 	for _, credentialKind := range []models.CredentialKind{models.CredentialApp, models.CredentialSession} {
-		if data, failures := world.askWith(t, world.ada, credentialKind, limits(10000, 40000, "")); len(failures) > 0 {
+		if data, failures := world.askWith(t, world.Ada, credentialKind, limits(10000, 40000, "")); len(failures) > 0 {
 			t.Fatalf("%s lent: %v %v", credentialKind, data, failures)
 		}
 	}
@@ -491,10 +491,10 @@ func TestLendingMoneyIsOnlyAcceptedFromATap(t *testing.T) {
 	for name, query := range map[string]string{
 		"a higher payment limit": limits(20000, 40000, ""),
 		"a higher monthly limit": limits(10000, 90000, ""),
-		"no monthly limit":       world.shareQuery(`["pay"]`, world.ben.ID, `, paymentLimitMinor: 10000, currencyCode: "usd"`),
-		"another tool":           world.shareQuery(`["pay", "spend_requests"]`, world.ben.ID, `, paymentLimitMinor: 10000, monthlyLimitMinor: 40000, currencyCode: "usd"`),
+		"no monthly limit":       world.shareQuery(`["pay"]`, world.Ben.ID, `, paymentLimitMinor: 10000, currencyCode: "usd"`),
+		"another tool":           world.shareQuery(`["pay", "spend_requests"]`, world.Ben.ID, `, paymentLimitMinor: 10000, monthlyLimitMinor: 40000, currencyCode: "usd"`),
 	} {
-		_, failures := world.askWith(t, world.ada, models.CredentialToken, query)
+		_, failures := world.askWith(t, world.Ada, models.CredentialToken, query)
 		if said := strings.Join(failures, "; "); !strings.Contains(said, api.TapRequiredPhrase) {
 			t.Errorf("%s from a command line token: %q", name, said)
 		}
@@ -504,7 +504,7 @@ func TestLendingMoneyIsOnlyAcceptedFromATap(t *testing.T) {
 	}
 
 	// Lowering takes away, so it is open.
-	if data, failures := world.askWith(t, world.ada, models.CredentialToken, limits(5000, 40000, "")); len(failures) > 0 {
+	if data, failures := world.askWith(t, world.Ada, models.CredentialToken, limits(5000, 40000, "")); len(failures) > 0 {
 		t.Fatalf("lowering a limit from a command line token: %v %v", data, failures)
 	}
 	if share := world.shareOf(t); share["paymentLimitMinor"].(float64) != 5000 {
@@ -512,7 +512,7 @@ func TestLendingMoneyIsOnlyAcceptedFromATap(t *testing.T) {
 	}
 	// And so does asking every time, from the agent's own operations too.
 	operations := &agentOperations{
-		graph: world.graph, user: world.ada,
+		graph: world.graph, user: world.Ada,
 		permissions: models.NewEffectivePermissions([]models.Grant{{Permission: models.PermissionAgentUse}, {Permission: models.PermissionCircleUse}}),
 	}
 	var shared map[string]any
@@ -537,7 +537,7 @@ func TestApprovingACallIsOnlyAcceptedFromATap(t *testing.T) {
 
 	callId := world.waitingCall(t, shareId)
 	for name, credentialKind := range map[string]models.CredentialKind{"a command line token": models.CredentialToken, "no credential": ""} {
-		_, failures := world.askWith(t, world.ada, credentialKind, world.answer(callId, true))
+		_, failures := world.askWith(t, world.Ada, credentialKind, world.answer(callId, true))
 		if said := strings.Join(failures, "; "); !strings.Contains(said, api.TapRequiredPhrase) {
 			t.Errorf("%s approving: %q", name, said)
 		}
@@ -549,20 +549,20 @@ func TestApprovingACallIsOnlyAcceptedFromATap(t *testing.T) {
 		t.Fatalf("the call is not waiting any more: %v", waiting)
 	}
 	// The phone app approves.
-	data, failures := world.askWith(t, world.ada, models.CredentialApp, world.answer(callId, true))
+	data, failures := world.askWith(t, world.Ada, models.CredentialApp, world.answer(callId, true))
 	if len(failures) > 0 || data["AnswerSkillShareCall"].(map[string]any)["callState"] != "ran" || world.computer.ran.Load() != 1 {
 		t.Fatalf("the app's approval: %v %v (%d commands)", data, failures, world.computer.ran.Load())
 	}
 
 	// A command line token declines.
 	declinedCall := world.waitingCall(t, shareId)
-	data, failures = world.askWith(t, world.ada, models.CredentialToken, world.answer(declinedCall, false))
+	data, failures = world.askWith(t, world.Ada, models.CredentialToken, world.answer(declinedCall, false))
 	if len(failures) > 0 || data["AnswerSkillShareCall"].(map[string]any)["callState"] != "declined" {
 		t.Fatalf("declining from a command line token: %v %v", data, failures)
 	}
 	// The dashboard approves.
 	sessionCall := world.waitingCall(t, shareId)
-	data, failures = world.askWith(t, world.ada, models.CredentialSession, world.answer(sessionCall, true))
+	data, failures = world.askWith(t, world.Ada, models.CredentialSession, world.answer(sessionCall, true))
 	if len(failures) > 0 || data["AnswerSkillShareCall"].(map[string]any)["callState"] != "ran" || world.computer.ran.Load() != 2 {
 		t.Fatalf("the dashboard's approval: %v %v (%d commands)", data, failures, world.computer.ran.Load())
 	}
@@ -580,58 +580,58 @@ func TestTheOwnersRecordOfCallsSurvivesTheShareEnding(t *testing.T) {
 	world := newSkillShareWorld(t)
 	shareId := world.shareWithBen(t)
 	ranId := world.waitingCall(t, shareId)
-	world.call(t, world.ada, world.answer(ranId, true))
+	world.Call(t, world.Ada, world.answer(ranId, true))
 	waitingId := world.waitingCall(t, shareId)
 	world.worker.Wait()
 
 	// The other person leaves the circle they shared; the share ends with it.
-	world.call(t, world.ben, fmt.Sprintf(`mutation { LeaveCircle(circleId: %q) }`, world.home))
-	if listed := world.call(t, world.ada, `query { ListSkillShares `+skillShareFields+` }`)["ListSkillShares"].([]any); len(listed) != 0 {
+	world.Call(t, world.Ben, fmt.Sprintf(`mutation { LeaveCircle(circleId: %q) }`, world.Home))
+	if listed := world.Call(t, world.Ada, `query { ListSkillShares `+skillShareFields+` }`)["ListSkillShares"].([]any); len(listed) != 0 {
 		t.Fatalf("the share is still listed: %v", listed)
 	}
 	listEnded := func(user *models.User, extra string) []any {
 		t.Helper()
-		return world.call(t, user, `query { ListSkillShareCalls(isShareEnded: true `+extra+`) { id skillName toolName callState amountMinor isShareEnded skillShareId granteeUsername ownerName } }`)["ListSkillShareCalls"].([]any)
+		return world.Call(t, user, `query { ListSkillShareCalls(isShareEnded: true `+extra+`) { id skillName toolName callState amountMinor isShareEnded skillShareId granteeUsername ownerName } }`)["ListSkillShareCalls"].([]any)
 	}
-	ended := listEnded(world.ada, "")
+	ended := listEnded(world.Ada, "")
 	states := map[string]string{}
 	for _, each := range ended {
 		call := each.(map[string]any)
 		states[call["id"].(string)] = call["callState"].(string)
-		if call["isShareEnded"] != true || call["skillShareId"] != "" || call["skillName"] != "payments" || call["granteeUsername"] != world.ben.Username || call["ownerName"] == "" {
+		if call["isShareEnded"] != true || call["skillShareId"] != "" || call["skillName"] != "payments" || call["granteeUsername"] != world.Ben.Username || call["ownerName"] == "" {
 			t.Errorf("an ended call does not say what it was a call of: %v", call)
 		}
 	}
 	if len(ended) != 2 || states[ranId] != "ran" || states[waitingId] != "expired" {
 		t.Fatalf("the owner is shown %v", states)
 	}
-	if only := listEnded(world.ada, `, callState: "ran"`); len(only) != 1 {
+	if only := listEnded(world.Ada, `, callState: "ran"`); len(only) != 1 {
 		t.Errorf("a state narrows the ended calls: %v", only)
 	}
-	if theirs := listEnded(world.ben, ""); len(theirs) != 2 {
+	if theirs := listEnded(world.Ben, ""); len(theirs) != 2 {
 		t.Errorf("the other person is shown %v", theirs)
 	}
-	if rows := listEnded(world.cora, ""); len(rows) != 0 {
+	if rows := listEnded(world.Cora, ""); len(rows) != 0 {
 		t.Errorf("a stranger is shown %v", rows)
 	}
-	world.refused(t, world.eve, `query { ListSkillShareCalls(isShareEnded: true) { id } }`)
+	world.Refused(t, world.Eve, `query { ListSkillShareCalls(isShareEnded: true) { id } }`)
 	// The ended calls are not a share's calls, and say so when asked wrongly.
-	world.refused(t, world.ada, fmt.Sprintf(`query { ListSkillShareCalls(shareId: %q) %s }`, shareId, skillShareCallFields))
-	world.refused(t, world.ada, fmt.Sprintf(`query { ListSkillShareCalls(shareId: %q, isShareEnded: true) %s }`, shareId, skillShareCallFields))
-	world.refused(t, world.ada, `query { ListSkillShareCalls `+skillShareCallFields+` }`)
+	world.Refused(t, world.Ada, fmt.Sprintf(`query { ListSkillShareCalls(shareId: %q) %s }`, shareId, skillShareCallFields))
+	world.Refused(t, world.Ada, fmt.Sprintf(`query { ListSkillShareCalls(shareId: %q, isShareEnded: true) %s }`, shareId, skillShareCallFields))
+	world.Refused(t, world.Ada, `query { ListSkillShareCalls `+skillShareCallFields+` }`)
 	// Nothing waits any more, so nothing can be approved.
-	world.refused(t, world.ada, world.answer(waitingId, true))
+	world.Refused(t, world.Ada, world.answer(waitingId, true))
 
 	// The two share a circle again and a new share carries on the month.
-	world.call(t, world.ada, fmt.Sprintf(`mutation { InviteToCircle(circleId: %q, username: %q, memberRole: "member") }`, world.home, world.ben.Username))
-	for _, each := range world.call(t, world.ben, `query { ListCircleInvitations { id } }`)["ListCircleInvitations"].([]any) {
-		world.call(t, world.ben, fmt.Sprintf(`mutation { AnswerCircleInvitation(invitationId: %q, isAccepted: true) { id } }`, each.(map[string]any)["id"]))
+	world.Call(t, world.Ada, fmt.Sprintf(`mutation { InviteToCircle(circleId: %q, username: %q, memberRole: "member") }`, world.Home, world.Ben.Username))
+	for _, each := range world.Call(t, world.Ben, `query { ListCircleInvitations { id } }`)["ListCircleInvitations"].([]any) {
+		world.Call(t, world.Ben, fmt.Sprintf(`mutation { AnswerCircleInvitation(invitationId: %q, isAccepted: true) { id } }`, each.(map[string]any)["id"]))
 	}
-	data := world.call(t, world.ada, world.shareQuery(`["pay"]`, world.ben.ID, `, paymentLimitMinor: 10000, monthlyLimitMinor: 40000, currencyCode: "usd"`))
+	data := world.Call(t, world.Ada, world.shareQuery(`["pay"]`, world.Ben.ID, `, paymentLimitMinor: 10000, monthlyLimitMinor: 40000, currencyCode: "usd"`))
 	if data["ShareSkill"].(map[string]any)["id"] == shareId {
 		t.Fatal("the new share has the old identifier")
 	}
-	listed := world.call(t, world.ada, `query { ListSkillShares { monthTotalMinor } }`)["ListSkillShares"].([]any)
+	listed := world.Call(t, world.Ada, `query { ListSkillShares { monthTotalMinor } }`)["ListSkillShares"].([]any)
 	if len(listed) != 1 || listed[0].(map[string]any)["monthTotalMinor"].(float64) != 2500 {
 		t.Errorf("the new share's month so far: %v; want the 2500 the ended share spent", listed)
 	}
