@@ -1,4 +1,4 @@
-package cmd
+package cmd_test
 
 import (
 	"io"
@@ -6,6 +6,9 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/ziyan/teanode/internal/cmd/agent"
+	"github.com/ziyan/teanode/internal/cmd/cmdtest"
 )
 
 // A theme read from the terminal shows the night's reflections under
@@ -34,7 +37,7 @@ func TestReflectionsAreShownApartWithTheirCitations(test *testing.T) {
 	}))
 	test.Cleanup(server.Close)
 
-	page := runAgainst(test, server, "memory", "get", "themes/allotments")
+	page := cmdtest.RunAgainst(test, agent.NewCommand(), server, "memory", "get", "themes/allotments")
 	heading := strings.Index(page, "Reflections:")
 	reflection := strings.Index(page, "#2 Both plots flood every spring.  (pattern)\n   citing places/plot-east#3, places/plot-west")
 	fact := strings.Index(page, "#1 The plots share a water butt.")
@@ -45,7 +48,7 @@ func TestReflectionsAreShownApartWithTheirCitations(test *testing.T) {
 		test.Errorf("the reflection is shown twice:\n%s", page)
 	}
 
-	dreamLog := runAgainst(test, server, "dream", "log")
+	dreamLog := cmdtest.RunAgainst(test, agent.NewCommand(), server, "dream", "log")
 	for _, count := range []string{"3 themes made", "1 themes updated", "4 reflections written"} {
 		if !strings.Contains(dreamLog, count) {
 			test.Errorf("the dream log does not say %q:\n%s", count, dreamLog)

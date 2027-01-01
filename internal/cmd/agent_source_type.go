@@ -14,7 +14,7 @@ import (
 // Source types: how a knowledge source is read, installed from a registry
 // that signs what it publishes, or added from an operator's own file.
 
-func newAgentSourceTypeCommand() *cli.Command {
+func NewAgentSourceTypeCommand() *cli.Command {
 	return &cli.Command{
 		Name:  "source-type",
 		Usage: "the kinds of knowledge source this server can read, installed from the source types registry",

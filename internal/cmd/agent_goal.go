@@ -10,9 +10,9 @@ import (
 	"github.com/ziyan/teanode/internal/client"
 )
 
-// newAgentGoalCommand builds "teanode agent goal": what your agent keeps at
+// NewAgentGoalCommand builds "teanode agent goal": what your agent keeps at
 // in the background, to list, read, start, change, answer, pause and close.
-func newAgentGoalCommand() *cli.Command {
+func NewAgentGoalCommand() *cli.Command {
 	return &cli.Command{
 		Name:  "goal",
 		Usage: "what your agent keeps at in the background, at times you choose or at its own pace",

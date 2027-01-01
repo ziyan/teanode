@@ -15,7 +15,7 @@ import (
 // settings tool's prices_show and prices_check actions. Both need
 // server:manage.
 
-func newAgentPricesCommand() *cli.Command {
+func NewAgentPricesCommand() *cli.Command {
 	return &cli.Command{
 		Name:  "prices",
 		Usage: "the model prices checked against the provider's bill, for an operator; needs server:manage",

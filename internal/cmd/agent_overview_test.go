@@ -1,7 +1,6 @@
-package cmd
+package cmd_test
 
 import (
-	"bytes"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -9,7 +8,8 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/urfave/cli/v3"
+	"github.com/ziyan/teanode/internal/cmd/agent"
+	"github.com/ziyan/teanode/internal/cmd/cmdtest"
 )
 
 // overviewServer answers the documents the overview commands send, and
@@ -65,22 +65,6 @@ func overviewServer(test *testing.T) (*httptest.Server, func() []string) {
 	}
 }
 
-// runAgainst runs the agent command against a server and says what it
-// printed.
-func runAgainst(test *testing.T, server *httptest.Server, arguments ...string) string {
-	test.Helper()
-	var written bytes.Buffer
-	command := &cli.Command{
-		Name: "fixture", Writer: &written,
-		Flags:    []cli.Flag{&cli.StringFlag{Name: "url", Value: server.URL}, &cli.StringFlag{Name: "token", Value: "fixture-token"}},
-		Commands: []*cli.Command{NewAgentCommand()},
-	}
-	if err := command.Run(test.Context(), append([]string{"fixture", "agent"}, arguments...)); err != nil {
-		test.Fatalf("%v: %s", arguments, err)
-	}
-	return written.String()
-}
-
 // A page read from the terminal shows its overview under its opening; the
 // overview command shows it alone, or asks for it to be written again; and
 // the dream log counts the overviews a night wrote.
@@ -88,7 +72,7 @@ func TestTheOverviewIsShownAndCanBeAskedForAgain(test *testing.T) {
 	test.Parallel()
 	server, rewritten := overviewServer(test)
 
-	page := runAgainst(test, server, "memory", "get", "projects/example-app")
+	page := cmdtest.RunAgainst(test, agent.NewCommand(), server, "memory", "get", "projects/example-app")
 	opening := strings.Index(page, "A planting calendar made from seed catalogues.")
 	overview := strings.Index(page, "An app that reads seed catalogues.")
 	facts := strings.Index(page, "#1 Written in Go.")
@@ -99,7 +83,7 @@ func TestTheOverviewIsShownAndCanBeAskedForAgain(test *testing.T) {
 		test.Errorf("the overview says when it was written:\n%s", page)
 	}
 
-	alone := runAgainst(test, server, "memory", "overview", "projects/example-app")
+	alone := cmdtest.RunAgainst(test, agent.NewCommand(), server, "memory", "overview", "projects/example-app")
 	if !strings.Contains(alone, "## What it is") || strings.Contains(alone, "Written in Go.") {
 		test.Errorf("the overview command shows the overview and nothing else:\n%s", alone)
 	}
@@ -107,7 +91,7 @@ func TestTheOverviewIsShownAndCanBeAskedForAgain(test *testing.T) {
 		test.Errorf("the overview command says what the overview covers:\n%s", alone)
 	}
 
-	asked := runAgainst(test, server, "memory", "overview", "projects/example-app", "--rewrite")
+	asked := cmdtest.RunAgainst(test, agent.NewCommand(), server, "memory", "overview", "projects/example-app", "--rewrite")
 	if got := rewritten(); len(got) != 1 || got[0] != "projects/example-app" {
 		test.Errorf("--rewrite asks for that page to be written again: %v", got)
 	}
@@ -115,7 +99,7 @@ func TestTheOverviewIsShownAndCanBeAskedForAgain(test *testing.T) {
 		test.Errorf("--rewrite says when it happens:\n%s", asked)
 	}
 
-	dreamLog := runAgainst(test, server, "dream", "log")
+	dreamLog := cmdtest.RunAgainst(test, agent.NewCommand(), server, "dream", "log")
 	if !strings.Contains(dreamLog, "7 overviews written") {
 		test.Errorf("the dream log counts the overviews written:\n%s", dreamLog)
 	}

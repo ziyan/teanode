@@ -29,6 +29,10 @@ Fixtures, standalone scripts and third-party dependencies have no row.
 | `internal` | Tests package dependencies and the package list on this page. |
 | `internal/cmd` | Implements client commands, profiles, sign-in and terminal output. |
 | `internal/cmd/access` | Manages groups, membership and roles. |
+| `internal/cmd/agent` | Assembles agent commands and manages settings, sources and administration. |
+| `internal/cmd/agent/chat` | Handles conversations, messages, runs, ideas and voice. |
+| `internal/cmd/agent/feed` | Manages feed cards, alerts, follows and waiting items. |
+| `internal/cmd/agent/integrations` | Connects tools, skills, providers, browser tabs and phones. |
 | `internal/cmd/alias` | Manages mail routing aliases. |
 | `internal/cmd/api` | Inspects and calls operations on the server API. |
 | `internal/cmd/app` | Lists and disconnects authorized applications. |
@@ -36,7 +40,7 @@ Fixtures, standalone scripts and third-party dependencies have no row.
 | `internal/cmd/auth` | Signs in to servers and manages saved profiles. |
 | `internal/cmd/calendar` | Lists and edits calendars and events. |
 | `internal/cmd/circle` | Manages circles, members and invitations. |
-| `internal/cmd/cmdtest` | Captures command output for tests. |
+| `internal/cmd/cmdtest` | Captures output and runs commands against test servers. |
 | `internal/cmd/contact` | Manages contacts and address books. |
 | `internal/cmd/credential` | Manages credentials for sending mail. |
 | `internal/cmd/delivery` | Inspects mail deliveries and the delivery queue. |
