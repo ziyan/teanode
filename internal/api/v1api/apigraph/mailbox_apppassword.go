@@ -7,6 +7,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/api"
 	"github.com/ziyan/teanode/internal/api/v1api/contracts"
+	"github.com/ziyan/teanode/internal/mailbox"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/util/errorprefix"
 	"github.com/ziyan/teanode/internal/util/security"
@@ -147,16 +148,16 @@ func (self *graph) DeleteMailboxAppPassword(ctx context.Context, arguments Delet
 	if appPassword == nil {
 		return api.ErrNotFound
 	}
-	mailbox, err := tx.GetMailbox(appPassword.MailboxID)
+	box, err := tx.GetMailbox(appPassword.MailboxID)
 	if err != nil {
 		return err
 	}
-	if mailbox == nil || principal.User == nil || mailbox.UserID != principal.User.ID {
+	if box == nil || principal.User == nil || box.UserID != principal.User.ID || mailbox.IsOutOfAgentReach(ctx, principal.User.ID, box) {
 		return api.ErrNotFound
 	}
 	if err := tx.DeleteAppPassword(appPassword.ID); err != nil {
 		return translateError(err)
 	}
-	log.Noticef("%s removed app password %q from mailbox %q", operatorName(ctx), appPassword.Name, mailbox.ID)
+	log.Noticef("%s removed app password %q from mailbox %q", operatorName(ctx), appPassword.Name, box.ID)
 	return nil
 }
