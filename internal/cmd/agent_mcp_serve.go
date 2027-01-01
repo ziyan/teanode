@@ -62,6 +62,7 @@ func runAgentMcpServe(ctx context.Context, command *cli.Command) error {
 func pipeMcp(ctx context.Context, connection *client.Client, in io.Reader, out io.Writer, complaints io.Writer) error {
 	reader := bufio.NewReaderSize(in, mcpLineBytes)
 	writer := bufio.NewWriter(out)
+	isGrok := false
 
 	for {
 		line, err := readMcpLine(reader)
@@ -73,6 +74,23 @@ func pipeMcp(ctx context.Context, connection *client.Client, in io.Reader, out i
 		}
 		if strings.TrimSpace(string(line)) == "" {
 			continue
+		}
+		var request struct {
+			Method     string `json:"method"`
+			Parameters struct {
+				ClientInfo struct {
+					Name string `json:"name"`
+				} `json:"clientInfo"`
+			} `json:"params"`
+		}
+		if json.Unmarshal(line, &request) == nil && request.Method == "initialize" {
+			isGrok = strings.HasPrefix(request.Parameters.ClientInfo.Name, "grok-shell-")
+		}
+		if isGrok && request.Method == "tools/call" {
+			line, err = renameGrokTools(line, false)
+			if err != nil {
+				return err
+			}
 		}
 		answer, err := forwardMcp(ctx, connection, line)
 		if err != nil {
@@ -89,6 +107,12 @@ func pipeMcp(ctx context.Context, connection *client.Client, in io.Reader, out i
 			// would put a message on the pipe the harness is not
 			// expecting and cannot match to a request.
 			continue
+		}
+		if isGrok && request.Method == "tools/list" {
+			answer, err = renameGrokTools(answer, true)
+			if err != nil {
+				return err
+			}
 		}
 		if _, err := writer.Write(answer); err != nil {
 			return err

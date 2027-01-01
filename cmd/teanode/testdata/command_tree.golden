@@ -1,4 +1,4 @@
-teanode url token profile/p insecure read-only log-level/l help/h version/v cf2fdb22b3ca4e36c623d00e0b68a508a5e8026413efc685c6b4c9e86dea4f49
+teanode url token profile/p insecure read-only log-level/l help/h version/v f26b534baca8e536e13477135afb05a607dc9ee949067c9bf2e7d92984faf6f1
   auth help/h f981a525ca9a657822f0986e6d2d36beb2ebbeae2e69cea77d5139e3979262f7
     login url name token no-browser lifetime insecure read-only help/h b86f492f069b7f316a2d5f5c27b032cd50bfa9c3032961e90de8b642fa948c43
       help 592b2d9ffb0eb61b8aed17ddb133c39db4f3477fd0b9ee353d38d928ce381b92
@@ -1475,16 +1475,18 @@ teanode url token profile/p insecure read-only log-level/l help/h version/v cf2f
         help e7dcf04890e2f9ab0a28bfb0b2441548e46e2cf9e457bd28c36bb59fd91f69ea
       help 2481d13d186c5cddb73219cf8a6f249c13b6e4434ad1c098bf7a438870cf4f2f
     help fe713877f7fc14b37c1d802997bdd2cc2e072bd2641a611412ec7a92943538cd
-  hook help/h 5d1434a8f70ffa710ee7840cba9f21f8f988181e93e1ff88c8cb652397d6103b
+  hook help/h 15bfc54c478eddcc1ffcf6c8e7c5b403f55f7d375cec76c420797fc4b5308c13
     claude-code computer everywhere help/h b03d887a9fe55863732e62e22ee8bc7a1e666e440130a863a175536fecaa7d3f
       help 4c7fa284fcbfc542f553c037bd055e582e23fb6d4e40f8a6bb1a4ce14a034c0a
     codex computer everywhere help/h c9c0f6e51290ac77f6a9a9b1a43aa610be1541d2d4bdef7da7d4c50f335434ce
       help 5a32e1c64dba211f9188a0f91957f274463c875d34dd7478c42b83302e2c0bfb
+    antigravity computer everywhere help/h e088470431ba278054fd8ad330742ef3ade94c690251a1e64fb75f32df6bfef7
+      help 74e2a52314b9edcc60d7076853907b3f00a68fae63fe758ca3fa8c16eaabf5a9
     status-line help/h 0b22ff319297e6dd0fa3303118efb9a554d877ada6db71778cad5b60e9484c38
       help 824d82f3275adb10ea7730d50b19469b82cd2590823c7edea9df82f661c26699
-    install computer everywhere help/h 6b9ecb0e9c833187a4fa9e2abe8e71f93c864da2bc0e383606b51dc766714bef
+    install computer everywhere help/h ead74974534edffffbceaea08fcd9bd616e3c548696a1af8b4d584f388bcc9ad
       help e945b560e20bad31846410bf2962f3294937b703a3464ed3c005be4b748b37ad
-    uninstall help/h 3b11b4456193a96f1cde07fe65ac5fce61d4e1e6513f0d6387f532a8683a491a
+    uninstall help/h cc1e1b669a1a9b469eb8ec1803f5980c83adcad0567dba5af38cb64a0f6fb644
       help e9e73be7eb2e90af03a48253c361013fd14d5220920dc4edb96efc9557d790df
     capture computer assistant help/h 1edcffbf032975ab851c38d5e9e5abc4feaf2337093ad056a3087ff87c45f8ae
       help d3a4ca7f4973e9614d500d86847f00a75178818a15db5036815c6ab8bcc69f0e

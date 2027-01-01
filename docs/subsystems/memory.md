@@ -1408,6 +1408,9 @@ reader assume the meaning was searched.
 
 ## In the person's coding sessions
 
+For Antigravity's two memory hooks and Grok's MCP access, see
+[coding sessions](coding-sessions.md#memory-into-sessions).
+
 A Claude Code or Codex session sees this memory only if something puts it
 in front of it; a tool the model has to decide to call is rarely called. The
 hooks `teanode hook install` adds to those tools (`internal/cmd/hook.go`)

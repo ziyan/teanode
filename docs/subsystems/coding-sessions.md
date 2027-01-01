@@ -1,6 +1,6 @@
 # Coding sessions
 
-The person's Claude Code and Codex sessions meet the agent in three places,
+Coding sessions meet the agent in three places,
 each built on something that exists for its own reasons. This page says how
 they fit together; the detail is in the sections it points to.
 
@@ -22,7 +22,7 @@ the third: `coding-team.md`.
 | its conversation read as turns | yes | yes | yes, on Linux | yes |
 | its agents | yes | yes | not yet | not yet |
 | questions answered from anywhere | yes | yes | folder trust and recognized permission menus | folder trust and recognized numbered choices |
-| shown what memory knows (`teanode hook`) | yes | yes | not yet | no, see below |
+| shown what memory knows (`teanode hook`) | yes | yes | yes | no, see below |
 | its conversations read into memory | yes | yes | not yet | not yet |
 | account and plan limits | yes | yes | yes | yes, as of when it was last open |
 
@@ -40,6 +40,12 @@ cannot be shown what memory knows that way. It can look it up itself with the
 `memory` tool over MCP. Grok names its session to each hook in
 `GROK_SESSION_ID`, and there TeaNode's hook does nothing: it would only hold up
 the prompt, and have the session read in as one of Claude Code's.
+
+Grok reserves double underscores in tool names. When Grok starts
+`teanode agent mcp serve`, the command recognizes its `grok-shell-` client
+name during initialization. For this connection it prefixes names containing
+`__` or starting with `tn-` with `tn-` and writes each underscore as `_u`.
+It reverses this on calls. Other clients keep the original names.
 
 Where each keeps its conversations, and whether it ever deletes them:
 
@@ -63,6 +69,13 @@ directory). A source asked to read again now goes ahead of the computer's
 other sources.
 
 ## Memory into sessions
+
+`teanode hook install antigravity` adds a named group to
+`~/.gemini/config/hooks.json` and installs the team skill for the CLI.
+`SessionStart` supplies checkout memory. `PreInvocation` recalls memory
+when the latest prompt changes. Both return system messages through
+`injectSteps`. The hooks file is shared across Antigravity surfaces.
+`teanode hook uninstall antigravity` removes TeaNode's handlers and skill.
 
 `teanode hook install claude-code|codex` (`internal/cmd/hook.go`) adds hooks
 for five events: `SessionStart` (30 seconds), `UserPromptSubmit` (15), `Stop`
