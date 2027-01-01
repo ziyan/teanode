@@ -1,4 +1,4 @@
-package apigraph
+package organizer
 
 import (
 	"context"
@@ -155,15 +155,15 @@ func (self *shoppingEventHub) listSubscribers() []*shoppingEventSubscriber {
 // ShoppingEvents tells the viewer each time a list they reach changes. Whether
 // the viewer reaches the list is decided again for every event, so a list
 // whose share ended is not followed from that moment.
-func (self *graph) ShoppingEvents(ctx context.Context) (<-chan *ShoppingEventView, error) {
+func (self *OrganizerResolver) ShoppingEvents(ctx context.Context) (<-chan *ShoppingEventView, error) {
 	var viewer *models.User
-	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
+	if err := self.Database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
 		viewer, err = self.shoppingPerson(api.ContextWithTransaction(ctx, tx))
 		return err
 	}); err != nil {
 		return nil, err
 	}
-	received, release, err := self.shoppingEvents.subscribe(self.database, viewer.ID)
+	received, release, err := self.shoppingEvents.subscribe(self.Database, viewer.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -190,14 +190,14 @@ func (self *graph) ShoppingEvents(ctx context.Context) (<-chan *ShoppingEventVie
 
 // shoppingPictureView serves an item's picture to a signed-in person the
 // item's list reaches.
-func (self *graph) shoppingPictureView(response http.ResponseWriter, request *http.Request) {
+func (self *OrganizerResolver) shoppingPictureView(response http.ResponseWriter, request *http.Request) {
 	username := api.UsernameFromRequest(request)
 	if username == "" || username == config.LocalUsername {
 		http.Error(response, "not signed in", http.StatusUnauthorized)
 		return
 	}
 	var item *models.ShoppingItem
-	if err := self.database.TransactionContext(request.Context(), func(tx db.Transaction) error {
+	if err := self.Database.TransactionContext(request.Context(), func(tx db.Transaction) error {
 		user, err := tx.GetUserByUsername(username)
 		if err != nil {
 			return err
@@ -207,7 +207,7 @@ func (self *graph) shoppingPictureView(response http.ResponseWriter, request *ht
 		}
 		// The checks the photo routes make: a session somebody took over is
 		// still that person's to use, and the person may keep shopping lists.
-		if _, err := self.impersonatorOf(request, user); err != nil {
+		if _, err := self.ImpersonatorOf(request, user); err != nil {
 			return db.ErrNotFound
 		}
 		permissions, err := tx.EffectivePermissions(user.ID)
@@ -241,7 +241,7 @@ func (self *graph) shoppingPictureView(response http.ResponseWriter, request *ht
 		response.WriteHeader(http.StatusNotModified)
 		return
 	}
-	content, err := self.storage.GetFile(request.Context(), item.PictureFileID)
+	content, err := self.Storage.GetFile(request.Context(), item.PictureFileID)
 	if err != nil {
 		if errors.Is(err, storage.ErrNotFound) {
 			http.Error(response, "no such picture", http.StatusNotFound)

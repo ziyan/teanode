@@ -1,4 +1,4 @@
-package apigraph
+package organizer
 
 import (
 	"context"
@@ -8,6 +8,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/agent"
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/linkpreview"
 	"github.com/ziyan/teanode/internal/models"
@@ -453,8 +454,8 @@ type AddShoppingItemFromReceiptLineArguments struct {
 }
 
 // shoppingPerson is the signed-in person who may keep shopping lists.
-func (self *graph) shoppingPerson(ctx context.Context) (*models.User, error) {
-	principal, err := self.requirePermission(ctx, models.PermissionShoppingUse)
+func (self *OrganizerResolver) shoppingPerson(ctx context.Context) (*models.User, error) {
+	principal, err := graphaccess.RequirePermission(ctx, models.PermissionShoppingUse)
 	if err != nil {
 		return nil, err
 	}
@@ -468,12 +469,12 @@ func (self *graph) shoppingPerson(ctx context.Context) (*models.User, error) {
 // operations the model does for them (reading a list, finding a picture,
 // matching a receipt): those spend the server's model budget, so they need
 // agent:use and an agent that is on and not switched off by an operator.
-func (self *graph) shoppingAgentPerson(ctx context.Context, needed string) (*models.User, *models.Agent, error) {
+func (self *OrganizerResolver) shoppingAgentPerson(ctx context.Context, needed string) (*models.User, *models.Agent, error) {
 	user, err := self.shoppingPerson(ctx)
 	if err != nil {
 		return nil, nil, err
 	}
-	_, owner, err := self.requireAgentPerson(ctx)
+	_, owner, err := self.RequireAgentPerson(ctx)
 	if errors.Is(err, agent.ErrUnavailable) {
 		return nil, nil, fmt.Errorf("%w: %s needs your agent; turn it on first", api.ErrInvalidArguments, needed)
 	}
@@ -485,13 +486,13 @@ func (self *graph) shoppingAgentPerson(ctx context.Context, needed string) (*mod
 
 // announceShopping tells the instances, once the change is committed, that
 // these lists changed, and that they no longer reach endedFor.
-func (self *graph) announceShopping(tx db.Transaction, shoppingListIds []string, endedForUserIds ...string) {
+func (self *OrganizerResolver) announceShopping(tx db.Transaction, shoppingListIds []string, endedForUserIds ...string) {
 	tx.AfterCommit(func() {
 		for _, listId := range shoppingListIds {
 			if listId == "" {
 				continue
 			}
-			if err := self.database.NotifyShoppingEvent(listId, endedForUserIds...); err != nil {
+			if err := self.Database.NotifyShoppingEvent(listId, endedForUserIds...); err != nil {
 				log.Warningf("cannot announce a change to a shopping list: %s", err)
 			}
 		}
@@ -529,24 +530,24 @@ func withPicturePath(item *models.ShoppingItem) *models.ShoppingItem {
 	return item
 }
 
-func (self *graph) ListShoppingLists(ctx context.Context) ([]*models.ShoppingList, error) {
+func (self *OrganizerResolver) ListShoppingLists(ctx context.Context) ([]*models.ShoppingList, error) {
 	user, err := self.shoppingPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	lists, err := self.transaction(ctx).ListShoppingLists(user.ID)
-	return lists, translateError(err)
+	lists, err := api.ContextTransaction(ctx).ListShoppingLists(user.ID)
+	return lists, graphaccess.TranslateError(err)
 }
 
-func (self *graph) GetShoppingList(ctx context.Context, arguments GetShoppingListArguments) (*ShoppingListPageView, error) {
+func (self *OrganizerResolver) GetShoppingList(ctx context.Context, arguments GetShoppingListArguments) (*ShoppingListPageView, error) {
 	user, err := self.shoppingPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	list, err := tx.GetShoppingList(user.ID, arguments.ShoppingListID)
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	states := []models.ShoppingItemState{}
 	for _, state := range arguments.ShoppingItemStates {
@@ -562,11 +563,11 @@ func (self *graph) GetShoppingList(ctx context.Context, arguments GetShoppingLis
 	}
 	items, total, err := tx.ListShoppingItems(user.ID, list.ID, states, arguments.SearchText, arguments.Offset, pageSize)
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	trips, err := tx.ListOpenShoppingTrips(user.ID)
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	onList := []*models.ShoppingTrip{}
 	for _, trip := range trips {
@@ -580,48 +581,48 @@ func (self *graph) GetShoppingList(ctx context.Context, arguments GetShoppingLis
 	return &ShoppingListPageView{ShoppingList: list, ShoppingItems: withPicturePaths(items...), TotalCount: int(total), ShoppingTrips: onList}, nil
 }
 
-func (self *graph) GetShoppingItem(ctx context.Context, arguments ShoppingItemArguments) (*models.ShoppingItem, error) {
+func (self *OrganizerResolver) GetShoppingItem(ctx context.Context, arguments ShoppingItemArguments) (*models.ShoppingItem, error) {
 	user, err := self.shoppingPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	item, err := self.transaction(ctx).GetShoppingItem(user.ID, arguments.ShoppingItemID)
+	item, err := api.ContextTransaction(ctx).GetShoppingItem(user.ID, arguments.ShoppingItemID)
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	return withPicturePath(item), nil
 }
 
-func (self *graph) ListShoppingListShares(ctx context.Context, arguments ShoppingListArguments) ([]*models.ShoppingListShare, error) {
+func (self *OrganizerResolver) ListShoppingListShares(ctx context.Context, arguments ShoppingListArguments) ([]*models.ShoppingListShare, error) {
 	user, err := self.shoppingPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	shares, err := self.transaction(ctx).ListShoppingListShares(user.ID, arguments.ShoppingListID)
-	return shares, translateError(err)
+	shares, err := api.ContextTransaction(ctx).ListShoppingListShares(user.ID, arguments.ShoppingListID)
+	return shares, graphaccess.TranslateError(err)
 }
 
-func (self *graph) ListShoppingStores(ctx context.Context) ([]*models.ShoppingStore, error) {
+func (self *OrganizerResolver) ListShoppingStores(ctx context.Context) ([]*models.ShoppingStore, error) {
 	user, err := self.shoppingPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	stores, err := self.transaction(ctx).ListShoppingStores(user.ID)
-	return stores, translateError(err)
+	stores, err := api.ContextTransaction(ctx).ListShoppingStores(user.ID)
+	return stores, graphaccess.TranslateError(err)
 }
 
-func (self *graph) ListShoppingStoreItems(ctx context.Context, arguments ListShoppingStoreItemsArguments) (*ShoppingStoreView, error) {
+func (self *OrganizerResolver) ListShoppingStoreItems(ctx context.Context, arguments ListShoppingStoreItemsArguments) (*ShoppingStoreView, error) {
 	user, err := self.shoppingPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	isAnyStoreIncluded := arguments.IsAnyStoreIncluded == nil || *arguments.IsAnyStoreIncluded
 	storeName := strings.TrimSpace(arguments.StoreName)
 	// Every list with items here, for the buttons, whichever are included.
 	everything, err := tx.ListShoppingStoreItems(user.ID, storeName, nil, isAnyStoreIncluded)
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	isIncluded := map[string]bool{}
 	for _, id := range arguments.ShoppingListIDs {
@@ -646,7 +647,7 @@ func (self *graph) ListShoppingStoreItems(ctx context.Context, arguments ListSho
 		if byList[id] == nil {
 			found, err := tx.GetShoppingList(user.ID, id)
 			if err != nil {
-				return nil, translateError(err)
+				return nil, graphaccess.TranslateError(err)
 			}
 			list := &ShoppingStoreListView{ShoppingListID: found.ID, ListName: found.ListName, IsIncluded: true}
 			byList[id] = list
@@ -669,11 +670,11 @@ func (self *graph) ListShoppingStoreItems(ctx context.Context, arguments ListSho
 	}
 	trips, err := tx.ListOpenShoppingTrips(user.ID)
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	muted, err := tx.ListShoppingStoreMuteKeys(user.ID)
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	isReminded := true
 	for _, key := range muted {
@@ -684,51 +685,51 @@ func (self *graph) ListShoppingStoreItems(ctx context.Context, arguments ListSho
 	return &ShoppingStoreView{StoreName: storeName, IsReminded: isReminded, ShoppingItems: withPicturePaths(items...), ShoppingLists: lists, ShoppingTrips: trips}, nil
 }
 
-func (self *graph) ListOpenShoppingTrips(ctx context.Context) ([]*models.ShoppingTrip, error) {
+func (self *OrganizerResolver) ListOpenShoppingTrips(ctx context.Context) ([]*models.ShoppingTrip, error) {
 	user, err := self.shoppingPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	trips, err := self.transaction(ctx).ListOpenShoppingTrips(user.ID)
-	return trips, translateError(err)
+	trips, err := api.ContextTransaction(ctx).ListOpenShoppingTrips(user.ID)
+	return trips, graphaccess.TranslateError(err)
 }
 
-func (self *graph) GetResumableShoppingTrip(ctx context.Context) (*models.ShoppingTrip, error) {
+func (self *OrganizerResolver) GetResumableShoppingTrip(ctx context.Context) (*models.ShoppingTrip, error) {
 	user, err := self.shoppingPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	trip, err := self.transaction(ctx).GetResumableShoppingTrip(user.ID)
-	return trip, translateError(err)
+	trip, err := api.ContextTransaction(ctx).GetResumableShoppingTrip(user.ID)
+	return trip, graphaccess.TranslateError(err)
 }
 
-func (self *graph) ListSimilarShoppingItems(ctx context.Context, arguments ListSimilarShoppingItemsArguments) ([]*models.ShoppingItem, error) {
+func (self *OrganizerResolver) ListSimilarShoppingItems(ctx context.Context, arguments ListSimilarShoppingItemsArguments) ([]*models.ShoppingItem, error) {
 	user, err := self.shoppingPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	items, err := self.transaction(ctx).ListSimilarShoppingItems(user.ID, arguments.ShoppingListID, arguments.ItemDescription)
+	items, err := api.ContextTransaction(ctx).ListSimilarShoppingItems(user.ID, arguments.ShoppingListID, arguments.ItemDescription)
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	return withPicturePaths(items...), nil
 }
 
-func (self *graph) ListShoppingItemPrices(ctx context.Context, arguments ShoppingItemArguments) ([]*models.ShoppingItemPrice, error) {
+func (self *OrganizerResolver) ListShoppingItemPrices(ctx context.Context, arguments ShoppingItemArguments) ([]*models.ShoppingItemPrice, error) {
 	user, err := self.shoppingPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	prices, err := self.transaction(ctx).ListShoppingItemPrices(user.ID, arguments.ShoppingItemID)
-	return prices, translateError(err)
+	prices, err := api.ContextTransaction(ctx).ListShoppingItemPrices(user.ID, arguments.ShoppingItemID)
+	return prices, graphaccess.TranslateError(err)
 }
 
-func (self *graph) ListShoppingReceiptMatches(ctx context.Context, arguments ShoppingReceiptArguments) (*ShoppingReceiptView, error) {
+func (self *OrganizerResolver) ListShoppingReceiptMatches(ctx context.Context, arguments ShoppingReceiptArguments) (*ShoppingReceiptView, error) {
 	user, err := self.shoppingPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	owner, err := tx.GetAgentByUser(user.ID)
 	if err != nil {
 		return nil, err
@@ -738,14 +739,14 @@ func (self *graph) ListShoppingReceiptMatches(ctx context.Context, arguments Sho
 	}
 	receipt, err := tx.GetFinanceReceipt(owner.ID, arguments.FinanceReceiptID)
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	if receipt == nil {
 		return nil, api.ErrNotFound
 	}
 	matches, err := tx.ListShoppingReceiptMatches(user.ID, receipt.ID)
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	view := &ShoppingReceiptView{
 		FinanceReceiptID: receipt.ID, MerchantName: receipt.MerchantName, PurchasedOn: receipt.PurchasedOn, TotalAmount: receipt.TotalAmount,
@@ -758,7 +759,7 @@ func (self *graph) ListShoppingReceiptMatches(ctx context.Context, arguments Sho
 		byLine[match.FinanceReceiptLineID] = append(byLine[match.FinanceReceiptLineID], match)
 		item, err := tx.GetShoppingItem(user.ID, match.ShoppingItemID)
 		if err != nil {
-			return nil, translateError(err)
+			return nil, graphaccess.TranslateError(err)
 		}
 		items[item.ID] = withPicturePath(item)
 		if match.ReceiptMatchState == models.ReceiptMatchStateApplied {
@@ -781,7 +782,7 @@ func (self *graph) ListShoppingReceiptMatches(ctx context.Context, arguments Sho
 	if len(touchedListIds) > 0 {
 		candidates, err := tx.ListShoppingReceiptCandidates(user.ID, receipt.MerchantName)
 		if err != nil {
-			return nil, translateError(err)
+			return nil, graphaccess.TranslateError(err)
 		}
 		for _, item := range candidates {
 			if touchedListIds[item.ShoppingListID] && item.ShoppingItemState == models.ShoppingItemStateNeeded {
@@ -792,8 +793,8 @@ func (self *graph) ListShoppingReceiptMatches(ctx context.Context, arguments Sho
 	return view, nil
 }
 
-func (self *graph) PreviewShoppingImport(ctx context.Context, arguments PreviewShoppingImportArguments) (*ShoppingImportView, error) {
-	worker := self.agentWorker()
+func (self *OrganizerResolver) PreviewShoppingImport(ctx context.Context, arguments PreviewShoppingImportArguments) (*ShoppingImportView, error) {
+	worker := self.AgentWorker()
 	if worker == nil {
 		return nil, fmt.Errorf("%w: reading a list needs the agent, which this server does not run", api.ErrInvalidArguments)
 	}
@@ -802,13 +803,13 @@ func (self *graph) PreviewShoppingImport(ctx context.Context, arguments PreviewS
 	var user *models.User
 	var owner *models.Agent
 	shoppingListId := strings.TrimSpace(arguments.ShoppingListID)
-	if err := self.readInPhase(ctx, func(phaseContext context.Context) (err error) {
+	if err := self.ReadInPhase(ctx, func(phaseContext context.Context) (err error) {
 		if user, owner, err = self.shoppingAgentPerson(phaseContext, "reading a list"); err != nil {
 			return err
 		}
 		if shoppingListId != "" {
-			if _, err := self.transaction(phaseContext).GetShoppingListAccess(user.ID, shoppingListId); err != nil {
-				return translateError(err)
+			if _, err := api.ContextTransaction(phaseContext).GetShoppingListAccess(user.ID, shoppingListId); err != nil {
+				return graphaccess.TranslateError(err)
 			}
 		}
 		return nil
@@ -820,7 +821,7 @@ func (self *graph) PreviewShoppingImport(ctx context.Context, arguments PreviewS
 		return nil, fmt.Errorf("%w: no model is set up to read a list", api.ErrInvalidArguments)
 	}
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	view := &ShoppingImportView{ShoppingItems: []*ShoppingImportItemView{}}
 	for _, item := range read {
@@ -836,12 +837,12 @@ func (self *graph) PreviewShoppingImport(ctx context.Context, arguments PreviewS
 	if shoppingListId == "" {
 		return view, nil
 	}
-	if err := self.readInPhase(ctx, func(phaseContext context.Context) error {
-		tx := self.transaction(phaseContext)
+	if err := self.ReadInPhase(ctx, func(phaseContext context.Context) error {
+		tx := api.ContextTransaction(phaseContext)
 		for _, itemView := range view.ShoppingItems {
 			merged, err := tx.FindShoppingItemToMerge(user.ID, shoppingListId, itemView.ItemDescription, itemView.StoreName)
 			if err != nil {
-				return translateError(err)
+				return graphaccess.TranslateError(err)
 			}
 			if merged != nil {
 				itemView.MergedShoppingItemID, itemView.MergedShoppingItemState, itemView.MergedNeededQuantity = merged.ID, string(merged.ShoppingItemState), merged.NeededQuantity
@@ -854,29 +855,29 @@ func (self *graph) PreviewShoppingImport(ctx context.Context, arguments PreviewS
 	return view, nil
 }
 
-func (self *graph) CreateShoppingList(ctx context.Context, arguments CreateShoppingListArguments) (*models.ShoppingList, error) {
+func (self *OrganizerResolver) CreateShoppingList(ctx context.Context, arguments CreateShoppingListArguments) (*models.ShoppingList, error) {
 	user, err := self.shoppingPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	list, err := tx.CreateShoppingList(user.ID, arguments.ListName)
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	self.announceShopping(tx, []string{list.ID})
 	return list, nil
 }
 
-func (self *graph) RenameShoppingList(ctx context.Context, arguments RenameShoppingListArguments) (*models.ShoppingList, error) {
+func (self *OrganizerResolver) RenameShoppingList(ctx context.Context, arguments RenameShoppingListArguments) (*models.ShoppingList, error) {
 	user, err := self.shoppingPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	list, err := tx.RenameShoppingList(user.ID, arguments.ShoppingListID, arguments.ListName)
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	self.announceShopping(tx, []string{list.ID})
 	return list, nil
@@ -884,17 +885,17 @@ func (self *graph) RenameShoppingList(ctx context.Context, arguments RenameShopp
 
 // removeShoppingPicturesAfterCommit deletes the files of pictures whose items
 // are gone, once their removal is committed.
-func (self *graph) removeShoppingPicturesAfterCommit(tx db.Transaction, items []*models.ShoppingItem) {
+func (self *OrganizerResolver) removeShoppingPicturesAfterCommit(tx db.Transaction, items []*models.ShoppingItem) {
 	pictureFileIds := []string{}
 	for _, item := range items {
 		if item.PictureFileID != "" {
 			pictureFileIds = append(pictureFileIds, item.PictureFileID)
 		}
 	}
-	if len(pictureFileIds) == 0 || self.storage == nil {
+	if len(pictureFileIds) == 0 || self.Storage == nil {
 		return
 	}
-	store := self.storage
+	store := self.Storage
 	tx.AfterCommit(func() {
 		for _, pictureFileId := range pictureFileIds {
 			if err := store.DeleteFile(context.Background(), pictureFileId); err != nil {
@@ -904,29 +905,29 @@ func (self *graph) removeShoppingPicturesAfterCommit(tx db.Transaction, items []
 	})
 }
 
-func (self *graph) DeleteShoppingList(ctx context.Context, arguments ShoppingListArguments) (bool, error) {
+func (self *OrganizerResolver) DeleteShoppingList(ctx context.Context, arguments ShoppingListArguments) (bool, error) {
 	user, err := self.shoppingPerson(ctx)
 	if err != nil {
 		return false, err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	access, err := tx.GetShoppingListAccess(user.ID, arguments.ShoppingListID)
 	if err != nil {
-		return false, translateError(err)
+		return false, graphaccess.TranslateError(err)
 	}
 	if !access.IsOwner {
 		return false, api.ErrNotFound
 	}
 	readers, err := tx.ListShoppingListReaderUserIDs(arguments.ShoppingListID)
 	if err != nil {
-		return false, translateError(err)
+		return false, graphaccess.TranslateError(err)
 	}
 	// Its items' pictures go with it, read before the rows do.
 	items := []*models.ShoppingItem{}
 	for offset := 0; ; offset += 500 {
 		page, total, err := tx.ListShoppingItems(user.ID, arguments.ShoppingListID, nil, "", offset, 500)
 		if err != nil {
-			return false, translateError(err)
+			return false, graphaccess.TranslateError(err)
 		}
 		items = append(items, page...)
 		if len(page) == 0 || int64(offset+len(page)) >= total {
@@ -934,7 +935,7 @@ func (self *graph) DeleteShoppingList(ctx context.Context, arguments ShoppingLis
 		}
 	}
 	if err := tx.DeleteShoppingList(user.ID, arguments.ShoppingListID); err != nil {
-		return false, translateError(err)
+		return false, graphaccess.TranslateError(err)
 	}
 	self.removeShoppingPicturesAfterCommit(tx, items)
 	self.announceShopping(tx, []string{arguments.ShoppingListID}, readers...)
@@ -942,7 +943,7 @@ func (self *graph) DeleteShoppingList(ctx context.Context, arguments ShoppingLis
 	return true, nil
 }
 
-func (self *graph) ShareShoppingList(ctx context.Context, arguments ShareShoppingListArguments) (*models.ShoppingListShare, error) {
+func (self *OrganizerResolver) ShareShoppingList(ctx context.Context, arguments ShareShoppingListArguments) (*models.ShoppingListShare, error) {
 	user, err := self.shoppingPerson(ctx)
 	if err != nil {
 		return nil, err
@@ -951,10 +952,10 @@ func (self *graph) ShareShoppingList(ctx context.Context, arguments ShareShoppin
 	if (granteeUserId == "") == (granteeCircleId == "") {
 		return nil, fmt.Errorf("%w: share with one person or one circle", api.ErrInvalidArguments)
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	earlier, err := tx.ListShoppingListShares(user.ID, arguments.ShoppingListID)
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	share, err := tx.ShareShoppingList(user.ID, &models.ShoppingListShare{
 		ShoppingListID: arguments.ShoppingListID, GranteeUserID: granteeUserId, GranteeCircleID: granteeCircleId,
@@ -963,7 +964,7 @@ func (self *graph) ShareShoppingList(ctx context.Context, arguments ShareShoppin
 		// Not a circle in common, a person who does not exist, a circle the
 		// caller is not in, a list that is not theirs: all answer as nothing
 		// found, because which of them it was is not the caller's to learn.
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	isNew := true
 	for _, before := range earlier {
@@ -972,7 +973,7 @@ func (self *graph) ShareShoppingList(ctx context.Context, arguments ShareShoppin
 		}
 	}
 	if isNew {
-		if err := self.tellAboutShare(ctx, user, models.ShareReceivedNote{
+		if err := self.TellAboutShare(ctx, user, models.ShareReceivedNote{
 			SharerName: user.DisplayName(), ShareKind: models.ShareKindShopping, ShareSubject: share.ListName, ShareSubjectID: share.ShoppingListID,
 		}, granteeUserId, granteeCircleId); err != nil {
 			return nil, err
@@ -983,18 +984,18 @@ func (self *graph) ShareShoppingList(ctx context.Context, arguments ShareShoppin
 	return share, nil
 }
 
-func (self *graph) UnshareShoppingList(ctx context.Context, arguments UnshareShoppingListArguments) (bool, error) {
+func (self *OrganizerResolver) UnshareShoppingList(ctx context.Context, arguments UnshareShoppingListArguments) (bool, error) {
 	// Like every kind's way to stop a share, it needs no permission of the
 	// kind, so a person whose role lost shopping:use can still take back what
 	// they shared (requireShareOwner).
-	principal, err := self.requireShareOwner(ctx)
+	principal, err := graphaccess.RequireShareOwner(ctx)
 	if err != nil {
 		return false, err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	shares, err := tx.ListShoppingListSharesBy(principal.User.ID)
 	if err != nil {
-		return false, translateError(err)
+		return false, graphaccess.TranslateError(err)
 	}
 	listId := ""
 	for _, share := range shares {
@@ -1005,15 +1006,15 @@ func (self *graph) UnshareShoppingList(ctx context.Context, arguments UnshareSho
 	before := []string{}
 	if listId != "" {
 		if before, err = tx.ListShoppingListReaderUserIDs(listId); err != nil {
-			return false, translateError(err)
+			return false, graphaccess.TranslateError(err)
 		}
 	}
 	if err := tx.DeleteShoppingListShare(principal.User.ID, arguments.ShoppingListShareID); err != nil {
-		return false, translateError(err)
+		return false, graphaccess.TranslateError(err)
 	}
 	after, err := tx.ListShoppingListReaderUserIDs(listId)
 	if err != nil {
-		return false, translateError(err)
+		return false, graphaccess.TranslateError(err)
 	}
 	isStill := map[string]bool{}
 	for _, id := range after {
@@ -1029,24 +1030,24 @@ func (self *graph) UnshareShoppingList(ctx context.Context, arguments UnshareSho
 	return true, nil
 }
 
-func (self *graph) SetShoppingListReminder(ctx context.Context, arguments SetShoppingListReminderArguments) (bool, error) {
+func (self *OrganizerResolver) SetShoppingListReminder(ctx context.Context, arguments SetShoppingListReminderArguments) (bool, error) {
 	user, err := self.shoppingPerson(ctx)
 	if err != nil {
 		return false, err
 	}
-	if err := self.transaction(ctx).SetShoppingListReminder(user.ID, arguments.ShoppingListID, arguments.IsReminded); err != nil {
-		return false, translateError(err)
+	if err := api.ContextTransaction(ctx).SetShoppingListReminder(user.ID, arguments.ShoppingListID, arguments.IsReminded); err != nil {
+		return false, graphaccess.TranslateError(err)
 	}
 	return true, nil
 }
 
-func (self *graph) SetShoppingStoreReminder(ctx context.Context, arguments SetShoppingStoreReminderArguments) (bool, error) {
+func (self *OrganizerResolver) SetShoppingStoreReminder(ctx context.Context, arguments SetShoppingStoreReminderArguments) (bool, error) {
 	user, err := self.shoppingPerson(ctx)
 	if err != nil {
 		return false, err
 	}
-	if err := self.transaction(ctx).SetShoppingStoreReminder(user.ID, arguments.StoreName, arguments.IsReminded); err != nil {
-		return false, translateError(err)
+	if err := api.ContextTransaction(ctx).SetShoppingStoreReminder(user.ID, arguments.StoreName, arguments.IsReminded); err != nil {
+		return false, graphaccess.TranslateError(err)
 	}
 	return true, nil
 }
@@ -1056,7 +1057,7 @@ func (self *graph) SetShoppingStoreReminder(ctx context.Context, arguments SetSh
 // and the rest can be asked for one at a time.
 const shoppingPicturesQueuedMost = 60
 
-func (self *graph) AddShoppingItems(ctx context.Context, arguments AddShoppingItemsArguments) ([]*ShoppingItemAddedView, error) {
+func (self *OrganizerResolver) AddShoppingItems(ctx context.Context, arguments AddShoppingItemsArguments) ([]*ShoppingItemAddedView, error) {
 	user, err := self.shoppingPerson(ctx)
 	if err != nil {
 		return nil, err
@@ -1069,14 +1070,14 @@ func (self *graph) AddShoppingItems(ctx context.Context, arguments AddShoppingIt
 			UnitPriceAmount: input.UnitPriceAmount, CurrencyCode: input.CurrencyCode,
 		})
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	stored, isMerged, err := tx.AddShoppingItems(user.ID, arguments.ShoppingListID, given)
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	views := make([]*ShoppingItemAddedView, 0, len(stored))
 	queuedCount := 0
-	worker := self.agentWorker()
+	worker := self.AgentWorker()
 	// The pictures are searched on the person's agent, only when they may use
 	// it and it is on, since each search spends the server's model budget.
 	var owner *models.Agent
@@ -1098,40 +1099,40 @@ func (self *graph) AddShoppingItems(ctx context.Context, arguments AddShoppingIt
 	return views, nil
 }
 
-func (self *graph) UpdateShoppingItem(ctx context.Context, arguments UpdateShoppingItemArguments) (*models.ShoppingItem, error) {
+func (self *OrganizerResolver) UpdateShoppingItem(ctx context.Context, arguments UpdateShoppingItemArguments) (*models.ShoppingItem, error) {
 	user, err := self.shoppingPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	item, err := tx.UpdateShoppingItem(user.ID, arguments.ShoppingItemID, &models.ShoppingItemChange{
 		ItemDescription: arguments.ItemDescription, ItemDetails: arguments.ItemDetails, StoreName: arguments.StoreName,
 		IsStoreBrand: arguments.IsStoreBrand, AisleName: arguments.AisleName, NeededQuantity: arguments.NeededQuantity, QuantityUnit: arguments.QuantityUnit,
 	})
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	self.announceShopping(tx, []string{item.ShoppingListID})
 	return withPicturePath(item), nil
 }
 
-func (self *graph) RemoveShoppingItems(ctx context.Context, arguments RemoveShoppingItemsArguments) (int, error) {
+func (self *OrganizerResolver) RemoveShoppingItems(ctx context.Context, arguments RemoveShoppingItemsArguments) (int, error) {
 	user, err := self.shoppingPerson(ctx)
 	if err != nil {
 		return 0, err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	removed := []*models.ShoppingItem{}
 	for _, shoppingItemId := range arguments.ShoppingItemIDs {
 		item, err := tx.GetShoppingItem(user.ID, shoppingItemId)
 		if err != nil {
-			return 0, translateError(err)
+			return 0, graphaccess.TranslateError(err)
 		}
 		removed = append(removed, item)
 	}
 	listIds, err := tx.RemoveShoppingItems(user.ID, arguments.ShoppingItemIDs)
 	if err != nil {
-		return 0, translateError(err)
+		return 0, graphaccess.TranslateError(err)
 	}
 	self.removeShoppingPicturesAfterCommit(tx, removed)
 	self.announceShopping(tx, listIds)
@@ -1139,24 +1140,24 @@ func (self *graph) RemoveShoppingItems(ctx context.Context, arguments RemoveShop
 }
 
 // changedShoppingItem announces an item's change and answers it.
-func (self *graph) changedShoppingItem(tx db.Transaction, item *models.ShoppingItem, err error) (*models.ShoppingItem, error) {
+func (self *OrganizerResolver) changedShoppingItem(tx db.Transaction, item *models.ShoppingItem, err error) (*models.ShoppingItem, error) {
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	self.announceShopping(tx, []string{item.ShoppingListID})
 	return withPicturePath(item), nil
 }
 
-func (self *graph) CheckShoppingItem(ctx context.Context, arguments CheckShoppingItemArguments) (*models.ShoppingItem, error) {
+func (self *OrganizerResolver) CheckShoppingItem(ctx context.Context, arguments CheckShoppingItemArguments) (*models.ShoppingItem, error) {
 	user, err := self.shoppingPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	item, startedTrip, changedListIds, err := tx.CheckShoppingItem(user.ID, arguments.ShoppingItemID, arguments.IsChecked, arguments.StoreName)
 	if err == nil && startedTrip != nil {
 		self.announceShopping(tx, uniqueShoppingListIds(startedTrip.ShoppingListIDs, changedListIds))
-		if notifier := self.phoneNotifier(); notifier != nil {
+		if notifier := self.PhoneNotifier(); notifier != nil {
 			detached := context.WithoutCancel(ctx)
 			tx.AfterCommit(func() { notifier.NotifyShoppingStarted(detached, user, startedTrip) })
 		}
@@ -1164,70 +1165,70 @@ func (self *graph) CheckShoppingItem(ctx context.Context, arguments CheckShoppin
 	return self.changedShoppingItem(tx, item, err)
 }
 
-func (self *graph) SetShoppingItemNeed(ctx context.Context, arguments SetShoppingItemNeedArguments) (*models.ShoppingItem, error) {
+func (self *OrganizerResolver) SetShoppingItemNeed(ctx context.Context, arguments SetShoppingItemNeedArguments) (*models.ShoppingItem, error) {
 	user, err := self.shoppingPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	item, err := tx.SetShoppingItemNeed(user.ID, arguments.ShoppingItemID, arguments.IsNeeded, arguments.NeededQuantity)
 	return self.changedShoppingItem(tx, item, err)
 }
 
-func (self *graph) CheckOffShoppingItem(ctx context.Context, arguments CheckOffShoppingItemArguments) (*models.ShoppingItem, error) {
+func (self *OrganizerResolver) CheckOffShoppingItem(ctx context.Context, arguments CheckOffShoppingItemArguments) (*models.ShoppingItem, error) {
 	user, err := self.shoppingPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	item, err := tx.CheckOffShoppingItem(user.ID, arguments.ShoppingItemID, arguments.IsCheckedOff)
 	return self.changedShoppingItem(tx, item, err)
 }
 
-func (self *graph) SetShoppingItemOutOfStock(ctx context.Context, arguments SetShoppingItemOutOfStockArguments) (*models.ShoppingItem, error) {
+func (self *OrganizerResolver) SetShoppingItemOutOfStock(ctx context.Context, arguments SetShoppingItemOutOfStockArguments) (*models.ShoppingItem, error) {
 	user, err := self.shoppingPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	item, err := tx.SetShoppingItemOutOfStock(user.ID, arguments.ShoppingItemID, arguments.IsOutOfStock, arguments.StoreName)
 	return self.changedShoppingItem(tx, item, err)
 }
 
-func (self *graph) RecordShoppingItemPrice(ctx context.Context, arguments RecordShoppingItemPriceArguments) (*models.ShoppingItemPrice, error) {
+func (self *OrganizerResolver) RecordShoppingItemPrice(ctx context.Context, arguments RecordShoppingItemPriceArguments) (*models.ShoppingItemPrice, error) {
 	user, err := self.shoppingPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	price, err := tx.RecordShoppingItemPrice(user.ID, &models.ShoppingItemPrice{
 		ShoppingItemID: arguments.ShoppingItemID, UnitPriceAmount: arguments.UnitPriceAmount, StoreName: arguments.StoreName,
 		ObservedOn: arguments.ObservedOn, CurrencyCode: arguments.CurrencyCode, PriceSource: models.ShoppingPriceSourcePerson,
 	})
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	item, err := tx.GetShoppingItemByID(price.ShoppingItemID)
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	self.announceShopping(tx, []string{item.ShoppingListID})
 	return price, nil
 }
 
-func (self *graph) FindShoppingItemPicture(ctx context.Context, arguments ShoppingItemArguments) (bool, error) {
+func (self *OrganizerResolver) FindShoppingItemPicture(ctx context.Context, arguments ShoppingItemArguments) (bool, error) {
 	user, owner, err := self.shoppingAgentPerson(ctx, "finding a picture")
 	if err != nil {
 		return false, err
 	}
-	worker := self.agentWorker()
+	worker := self.AgentWorker()
 	if worker == nil {
 		return false, fmt.Errorf("%w: finding a picture needs the agent, which this server does not run", api.ErrInvalidArguments)
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	item, err := tx.GetShoppingItem(user.ID, arguments.ShoppingItemID)
 	if err != nil {
-		return false, translateError(err)
+		return false, graphaccess.TranslateError(err)
 	}
 	if item.PictureSource == models.ShoppingPictureSourceUpload {
 		return false, fmt.Errorf("%w: the item has a picture somebody gave it; remove that picture first to find one on the web", api.ErrInvalidArguments)
@@ -1238,15 +1239,15 @@ func (self *graph) FindShoppingItemPicture(ctx context.Context, arguments Shoppi
 	return true, nil
 }
 
-func (self *graph) SetShoppingItemPicture(ctx context.Context, arguments SetShoppingItemPictureArguments) (*models.ShoppingItem, error) {
+func (self *OrganizerResolver) SetShoppingItemPicture(ctx context.Context, arguments SetShoppingItemPictureArguments) (*models.ShoppingItem, error) {
 	user, err := self.shoppingPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	item, err := tx.GetShoppingItem(user.ID, arguments.ShoppingItemID)
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	pictureFileId := ""
 	if attachmentId := strings.TrimSpace(arguments.AgentAttachmentID); attachmentId != "" {
@@ -1264,7 +1265,7 @@ func (self *graph) SetShoppingItemPicture(ctx context.Context, arguments SetShop
 		if !agent.IsImageAttachment(attachment.ContentType) {
 			return nil, fmt.Errorf("%w: %s is not a picture", api.ErrInvalidArguments, attachment.Name)
 		}
-		content, err := self.storage.GetFile(ctx, attachment.ID)
+		content, err := self.Storage.GetFile(ctx, attachment.ID)
 		if err != nil {
 			return nil, err
 		}
@@ -1273,17 +1274,17 @@ func (self *graph) SetShoppingItemPicture(ctx context.Context, arguments SetShop
 			return nil, fmt.Errorf("%w: %s cannot be read as a picture", api.ErrInvalidArguments, attachment.Name)
 		}
 		pictureFileId = fmt.Sprintf("shopping-picture-%s-%s", item.ID, attachment.ID)
-		if err := self.storage.PutFile(ctx, pictureFileId, picture.Content); err != nil {
+		if err := self.Storage.PutFile(ctx, pictureFileId, picture.Content); err != nil {
 			return nil, err
 		}
 	}
 	source := models.ShoppingPictureSourceUpload
 	previousFileId, err := tx.SetShoppingItemPicture(item.ID, pictureFileId, "", source, "")
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	if previousFileId != "" && previousFileId != pictureFileId {
-		storage := self.storage
+		storage := self.Storage
 		tx.AfterCommit(func() {
 			if err := storage.DeleteFile(context.Background(), previousFileId); err != nil {
 				log.Warningf("cannot remove a shopping item's old picture: %s", err)
@@ -1294,65 +1295,65 @@ func (self *graph) SetShoppingItemPicture(ctx context.Context, arguments SetShop
 	return self.changedShoppingItem(tx, changed, err)
 }
 
-func (self *graph) StartShopping(ctx context.Context, arguments StartShoppingArguments) (*models.ShoppingTrip, error) {
+func (self *OrganizerResolver) StartShopping(ctx context.Context, arguments StartShoppingArguments) (*models.ShoppingTrip, error) {
 	user, err := self.shoppingPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	trip, boughtListIds, err := tx.StartShoppingTrip(user.ID, arguments.StoreName, arguments.ShoppingListIDs)
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	self.announceShopping(tx, uniqueShoppingListIds(trip.ShoppingListIDs, boughtListIds))
-	if notifier := self.phoneNotifier(); notifier != nil {
+	if notifier := self.PhoneNotifier(); notifier != nil {
 		detached := context.WithoutCancel(ctx)
 		tx.AfterCommit(func() { notifier.NotifyShoppingStarted(detached, user, trip) })
 	}
 	return trip, nil
 }
 
-func (self *graph) FinishShopping(ctx context.Context, arguments FinishShoppingArguments) (*models.ShoppingTrip, error) {
+func (self *OrganizerResolver) FinishShopping(ctx context.Context, arguments FinishShoppingArguments) (*models.ShoppingTrip, error) {
 	user, err := self.shoppingPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	trip, boughtListIds, err := tx.FinishShoppingTrip(user.ID, arguments.ShoppingTripID)
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	self.announceShopping(tx, uniqueShoppingListIds(trip.ShoppingListIDs, boughtListIds))
 	return trip, nil
 }
 
-func (self *graph) ResumeShopping(ctx context.Context, arguments ResumeShoppingArguments) (*models.ShoppingTrip, error) {
+func (self *OrganizerResolver) ResumeShopping(ctx context.Context, arguments ResumeShoppingArguments) (*models.ShoppingTrip, error) {
 	user, err := self.shoppingPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	trip, changedListIds, err := tx.ResumeShoppingTrip(user.ID, arguments.ShoppingTripID)
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	self.announceShopping(tx, uniqueShoppingListIds(trip.ShoppingListIDs, changedListIds))
 	return trip, nil
 }
 
-func (self *graph) MatchShoppingReceipt(ctx context.Context, arguments ShoppingReceiptArguments) (bool, error) {
+func (self *OrganizerResolver) MatchShoppingReceipt(ctx context.Context, arguments ShoppingReceiptArguments) (bool, error) {
 	_, owner, err := self.shoppingAgentPerson(ctx, "matching a receipt")
 	if err != nil {
 		return false, err
 	}
-	worker := self.agentWorker()
+	worker := self.AgentWorker()
 	if worker == nil {
 		return false, fmt.Errorf("%w: matching a receipt needs the agent, which this server does not run", api.ErrInvalidArguments)
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	receipt, err := tx.GetFinanceReceipt(owner.ID, arguments.FinanceReceiptID)
 	if err != nil {
-		return false, translateError(err)
+		return false, graphaccess.TranslateError(err)
 	}
 	if receipt == nil {
 		return false, api.ErrNotFound
@@ -1363,54 +1364,54 @@ func (self *graph) MatchShoppingReceipt(ctx context.Context, arguments ShoppingR
 	return true, nil
 }
 
-func (self *graph) DecideShoppingReceiptMatch(ctx context.Context, arguments DecideShoppingReceiptMatchArguments) (*models.ShoppingReceiptMatch, error) {
+func (self *OrganizerResolver) DecideShoppingReceiptMatch(ctx context.Context, arguments DecideShoppingReceiptMatchArguments) (*models.ShoppingReceiptMatch, error) {
 	user, err := self.shoppingPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	match, listId, err := tx.DecideShoppingReceiptMatch(user.ID, arguments.ShoppingReceiptMatchID, arguments.IsApplied)
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	self.announceShopping(tx, []string{listId})
 	return match, nil
 }
 
-func (self *graph) MatchShoppingReceiptLine(ctx context.Context, arguments MatchShoppingReceiptLineArguments) (*models.ShoppingReceiptMatch, error) {
+func (self *OrganizerResolver) MatchShoppingReceiptLine(ctx context.Context, arguments MatchShoppingReceiptLineArguments) (*models.ShoppingReceiptMatch, error) {
 	user, err := self.shoppingPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	match, listId, err := tx.MatchShoppingReceiptLine(user.ID, arguments.FinanceReceiptLineID, arguments.ShoppingItemID)
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	self.announceShopping(tx, []string{listId})
 	return match, nil
 }
 
-func (self *graph) UndoShoppingReceipt(ctx context.Context, arguments ShoppingReceiptArguments) (bool, error) {
+func (self *OrganizerResolver) UndoShoppingReceipt(ctx context.Context, arguments ShoppingReceiptArguments) (bool, error) {
 	user, err := self.shoppingPerson(ctx)
 	if err != nil {
 		return false, err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	listIds, err := tx.UndoShoppingReceipt(user.ID, arguments.FinanceReceiptID)
 	if err != nil {
-		return false, translateError(err)
+		return false, graphaccess.TranslateError(err)
 	}
 	self.announceShopping(tx, listIds)
 	return true, nil
 }
 
-func (self *graph) AddShoppingItemFromReceiptLine(ctx context.Context, arguments AddShoppingItemFromReceiptLineArguments) (*models.ShoppingItem, error) {
+func (self *OrganizerResolver) AddShoppingItemFromReceiptLine(ctx context.Context, arguments AddShoppingItemFromReceiptLineArguments) (*models.ShoppingItem, error) {
 	user, err := self.shoppingPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	item, err := tx.AddShoppingItemFromReceiptLine(user.ID, arguments.FinanceReceiptLineID, arguments.ShoppingListID)
 	return self.changedShoppingItem(tx, item, err)
 }

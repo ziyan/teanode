@@ -1,4 +1,4 @@
-package apigraph
+package organizer_test
 
 import (
 	"fmt"
@@ -6,16 +6,53 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gorilla/mux"
+	"github.com/ziyan/teanode/internal/api/v1api/apigraph"
+	organizerapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/organizer"
+	"github.com/ziyan/teanode/internal/api/v1api/graphtest"
+
+	"github.com/ziyan/teanode/internal/api"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
 	"github.com/ziyan/teanode/internal/models"
 )
 
+type shoppingWorld struct {
+	database db.Database
+	graph    *organizerapi.OrganizerResolver
+	graphtest.Client
+	ada, ben, cora, dave *models.User
+	home                 string
+}
+
+func (self *shoppingWorld) call(t *testing.T, user *models.User, query string) map[string]any {
+	t.Helper()
+	return self.Run(t, user, query, nil)
+}
+func (self *shoppingWorld) refused(t *testing.T, user *models.User, query string) string {
+	t.Helper()
+	return self.Refusal(t, user, query, nil)
+}
+
 // newShoppingWorld is the calendar share world (ada and ben in the circle
 // Home, cora and dave elsewhere) with shopping lists allowed for all of them.
-func newShoppingWorld(t *testing.T) *calendarShareWorld {
+func newShoppingWorld(t *testing.T) *shoppingWorld {
 	t.Helper()
-	world := newCalendarShareWorld(t)
+	server := graphtest.NewServer(t)
+	component, err := apigraph.New(server.Database, server.Config, server.Files, nil, nil, nil, nil, server.Authenticator, nil, &api.Settings{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	router := mux.NewRouter()
+	if err := component.AddRoutes(router); err != nil {
+		t.Fatal(err)
+	}
+	world := &shoppingWorld{database: server.Database, graph: component.(interface {
+		TestOrganizerResolver() *organizerapi.OrganizerResolver
+	}).TestOrganizerResolver(), Client: graphtest.Client{Handler: router}}
+	people := graphtest.NewSharing(t, world.database, world.call)
+	world.ada, world.ben, world.cora, world.dave = people.Ada, people.Ben, people.Cora, people.Dave
+	world.home = people.Home
 	dbtest.RunTransactionOn(t, world.database, func(tx db.Transaction) {
 		role, err := tx.CreateRole(&models.Role{Name: "shopping role", Permissions: []models.Permission{models.PermissionShoppingUse}})
 		if err != nil {
@@ -62,18 +99,18 @@ func TestAShoppingListIsSharedAndCheckedOffLive(t *testing.T) {
 
 	world.refused(t, world.ben, fmt.Sprintf(`query { GetShoppingList(shoppingListId: %q) { totalCount } }`, listId))
 
-	hub := &world.graph.shoppingEvents
-	adaEvents, releaseAda, err := hub.subscribe(world.database, world.ada.ID)
+	subscribe := organizerapi.SubscribeForTest(world.graph)
+	adaEvents, releaseAda, err := subscribe(world.database, world.ada.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer releaseAda()
-	coraEvents, releaseCora, err := hub.subscribe(world.database, world.cora.ID)
+	coraEvents, releaseCora, err := subscribe(world.database, world.cora.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer releaseCora()
-	benEvents, releaseBen, err := hub.subscribe(world.database, world.ben.ID)
+	benEvents, releaseBen, err := subscribe(world.database, world.ben.ID)
 	if err != nil {
 		t.Fatal(err)
 	}

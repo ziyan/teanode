@@ -1,4 +1,4 @@
-package apigraph
+package organizer
 
 import (
 	"context"
@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/calendar"
 	calendarcommands "github.com/ziyan/teanode/internal/calendar/commands"
 	"github.com/ziyan/teanode/internal/models"
@@ -114,15 +115,15 @@ func reminderView(object *models.CalendarObject) (*ReminderView, error) {
 	return view, nil
 }
 
-func (self *graph) ListReminders(ctx context.Context, arguments ListRemindersArguments) ([]*ReminderView, error) {
-	if err := self.requireService(models.ServiceReminders); err != nil {
+func (self *OrganizerResolver) ListReminders(ctx context.Context, arguments ListRemindersArguments) ([]*ReminderView, error) {
+	if err := self.RequireService(models.ServiceReminders); err != nil {
 		return nil, err
 	}
-	principal, err := self.requireCalendarPerson(ctx)
+	principal, err := self.RequireCalendarPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	list, err := tx.EnsureCalendar(principal.User.ID, models.CalendarReminders, nil)
 	if err != nil {
 		return nil, err
@@ -177,8 +178,8 @@ func doneTime(view *ReminderView) time.Time {
 	return view.ModifiedAt
 }
 
-func (self *graph) SaveReminder(ctx context.Context, arguments SaveReminderArguments) (*ReminderView, error) {
-	principal, err := self.requireCalendarPerson(ctx)
+func (self *OrganizerResolver) SaveReminder(ctx context.Context, arguments SaveReminderArguments) (*ReminderView, error) {
+	principal, err := self.RequireCalendarPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -196,35 +197,35 @@ func (self *graph) SaveReminder(ctx context.Context, arguments SaveReminderArgum
 	if strings.TrimSpace(arguments.ReminderID) == "" && (arguments.Title == nil || strings.TrimSpace(*arguments.Title) == "") {
 		return nil, fmt.Errorf("%w: a reminder needs something to say", api.ErrInvalidArguments)
 	}
-	kept, err := calendarcommands.New(self.transaction(ctx)).SaveReminder(ctx, principal, arguments.ReminderID, fields)
+	kept, err := calendarcommands.New(api.ContextTransaction(ctx)).SaveReminder(ctx, principal, arguments.ReminderID, fields)
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	return reminderView(kept)
 }
 
-func (self *graph) SetReminderDone(ctx context.Context, arguments SetReminderDoneArguments) (*ReminderView, error) {
-	principal, err := self.requireCalendarPerson(ctx)
+func (self *OrganizerResolver) SetReminderDone(ctx context.Context, arguments SetReminderDoneArguments) (*ReminderView, error) {
+	principal, err := self.RequireCalendarPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
 	if strings.TrimSpace(arguments.ReminderID) == "" {
 		return nil, fmt.Errorf("%w: which reminder", api.ErrInvalidArguments)
 	}
-	kept, err := calendarcommands.New(self.transaction(ctx)).SaveReminder(ctx, principal, arguments.ReminderID, &calendar.ReminderFields{IsDone: &arguments.IsDone})
+	kept, err := calendarcommands.New(api.ContextTransaction(ctx)).SaveReminder(ctx, principal, arguments.ReminderID, &calendar.ReminderFields{IsDone: &arguments.IsDone})
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	return reminderView(kept)
 }
 
-func (self *graph) DeleteReminder(ctx context.Context, arguments DeleteReminderArguments) (bool, error) {
-	principal, err := self.requireCalendarPerson(ctx)
+func (self *OrganizerResolver) DeleteReminder(ctx context.Context, arguments DeleteReminderArguments) (bool, error) {
+	principal, err := self.RequireCalendarPerson(ctx)
 	if err != nil {
 		return false, err
 	}
-	if err := calendarcommands.New(self.transaction(ctx)).DeleteReminder(ctx, principal, arguments.ReminderID); err != nil {
-		return false, translateError(err)
+	if err := calendarcommands.New(api.ContextTransaction(ctx)).DeleteReminder(ctx, principal, arguments.ReminderID); err != nil {
+		return false, graphaccess.TranslateError(err)
 	}
 	return true, nil
 }

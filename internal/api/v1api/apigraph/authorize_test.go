@@ -47,6 +47,7 @@ var authorizing = map[string]bool{
 	// A message the caller may see, and a mailbox, folder or items they own.
 	"requireReadableMail": true,
 	"requireMailbox":      true,
+	"RequireMailbox":      true,
 	"requireFolder":       true,
 	"requireItems":        true,
 	// requirePermission(agent:use), plus the caller's agent, which the Ask
@@ -85,6 +86,7 @@ var authorizing = map[string]bool{
 	// through its calendar, so there is no third helper here: an event is
 	// named within a calendar and the calendar is checked first.
 	"requireCalendarPerson": true,
+	"RequireCalendarPerson": true,
 	"requireOwnCalendar":    true,
 	// requireSignedIn and the calendar service, without calendar:use: for
 	// listing and ending the shares a person made, which they may do after

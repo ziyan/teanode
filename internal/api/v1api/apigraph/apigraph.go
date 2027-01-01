@@ -26,6 +26,7 @@ import (
 	journalapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/journal"
 	locationapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/location"
 	memoryapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/memory"
+	organizerapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/organizer"
 	passwordapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/passwords"
 	photoapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/photos"
 	recordingapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/recordings"
@@ -54,6 +55,7 @@ type graph struct {
 	*chatapi.ChatResolver
 	*locationapi.LocationResolver
 	*memoryapi.MemoryResolver
+	*organizerapi.OrganizerResolver
 	*passwordapi.PasswordsResolver
 	*sourcesapi.SourcesResolver
 	*recordingapi.RecordingResolver
@@ -90,17 +92,9 @@ type graph struct {
 	// work behind a load balancer.
 	ceremonies ceremony.Store
 
-	// shoppingEvents is the one listener for shopping list changes, fanned
-	// out to the lists open on this instance.
-	shoppingEvents shoppingEventHub
-
 	// linkPreviews is what the previews of links need: the fetcher and its
 	// limits (link_preview.go).
 	linkPreviews linkPreviewState
-
-	// watchedStores keeps the branches of stores found near a position, for
-	// the phone to watch (shopping_watch.go).
-	watchedStores watchedStoreCache
 }
 
 // New builds the GraphQL component, generating the schema by reflection over
@@ -128,6 +122,7 @@ func New(database db.Database, configuration config.Store, messages storage.Stor
 	self.initializePhotos()
 	self.initializeLocation()
 	self.initializeMemory()
+	self.initializeOrganizer()
 	self.initializeSources()
 	self.initializeRecordings()
 	self.initializeChat()
@@ -210,7 +205,7 @@ func (self *graph) AddRoutes(router *mux.Router) error {
 	// served from here (link_preview.go).
 	router.Path(api.PathLinkPreviewImage).Methods(http.MethodGet, http.MethodHead).HandlerFunc(self.linkPreviewImageView)
 	router.Path(api.PathFeedMedia).Methods(http.MethodGet, http.MethodHead).HandlerFunc(feedapi.MediaHandler(self.FeedResolver))
-	router.Path(api.PathShoppingPicture).Methods(http.MethodGet, http.MethodHead).HandlerFunc(self.shoppingPictureView)
+	router.Path(api.PathShoppingPicture).Methods(http.MethodGet, http.MethodHead).HandlerFunc(organizerapi.ShoppingPictureView(self.OrganizerResolver))
 	// The map style host's files, fetched here for the signed-in browser
 	// (location_map.go).
 	router.PathPrefix(api.PathMap + "/").Methods(http.MethodGet).HandlerFunc(locationapi.MapView(self.LocationResolver))
