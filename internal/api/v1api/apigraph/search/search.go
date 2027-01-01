@@ -1,4 +1,4 @@
-package apigraph
+package search
 
 import (
 	"context"
@@ -14,10 +14,7 @@ import (
 	"github.com/ziyan/teanode/internal/agent"
 	"github.com/ziyan/teanode/internal/agent/indexed"
 	"github.com/ziyan/teanode/internal/api"
-	contactapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/contacts"
-	locationapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/location"
-	photoapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/photos"
-	turnsapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/turns"
+	"github.com/ziyan/teanode/internal/api/v1api/contracts"
 	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/mailbox"
@@ -130,9 +127,9 @@ const maximumWordsLength = 200
 // asks no model: it holds no transaction of its own across its work, because
 // every area reads in a transaction of its own, side by side, and a
 // transaction shared between them could only be used by one at a time.
-func (self *graph) SearchEverything(ctx context.Context, arguments SearchEverythingArguments) (*SearchEverythingView, error) {
-	if err := self.readInPhase(ctx, func(phaseContext context.Context) error {
-		_, err := self.requireSignedIn(phaseContext)
+func (self *SearchResolver) SearchEverything(ctx context.Context, arguments SearchEverythingArguments) (*SearchEverythingView, error) {
+	if err := self.ReadInPhase(ctx, func(phaseContext context.Context) error {
+		_, err := graphaccess.RequireSignedIn(phaseContext)
 		return err
 	}); err != nil {
 		return nil, err
@@ -194,10 +191,10 @@ func (self *graph) SearchEverything(ctx context.Context, arguments SearchEveryth
 // by side and a permission taken away is seen by the next search. The
 // transaction is bound to the area's context, so that an area out of time has
 // its queries cancelled.
-func (self *graph) searchInPhase(find search.Func) search.Func {
+func (self *SearchResolver) searchInPhase(find search.Func) search.Func {
 	return func(ctx context.Context, words string, limit int) ([]*search.Result, error) {
 		var results []*search.Result
-		err := self.readInPhase(ctx, func(phaseContext context.Context) (err error) {
+		err := self.ReadInPhase(ctx, func(phaseContext context.Context) (err error) {
 			results, err = find(phaseContext, words, limit)
 			return err
 		})
@@ -205,11 +202,11 @@ func (self *graph) searchInPhase(find search.Func) search.Func {
 	}
 }
 
-// refusedAsUnavailable turns what the helpers that decide access answer to a
+// RefusedAsUnavailable turns what the helpers that decide access answer to a
 // caller who may not use an area (not found, not signed in, the service off,
 // no agent that is on) into search.ErrNotAvailable, which leaves the area out.
 // Any other error is returned as it is, and is a failure of the area.
-func refusedAsUnavailable(err error) error {
+func RefusedAsUnavailable(err error) error {
 	var unavailableService *models.ServiceUnavailableError
 	if errors.Is(err, api.ErrNotFound) || errors.Is(err, api.ErrNotLoggedIn) || errors.Is(err, agent.ErrUnavailable) || errors.As(err, &unavailableService) {
 		return fmt.Errorf("%w: %s", search.ErrNotAvailable, errorprefix.ForPerson(err))
@@ -222,8 +219,8 @@ func refusedAsUnavailable(err error) error {
 // one-line snippet shows as they are.
 var markdownMarks = regexp.MustCompile(`(?m)^[ \t]*(#{1,6}[ \t]+|[-*+][ \t]+|\d+\.[ \t]+|>[ \t]?)`)
 
-// snippetOf is the start of a longer text on one line, for a result to show.
-func snippetOf(text string) string {
+// SnippetOf is the start of a longer text on one line, for a result to show.
+func SnippetOf(text string) string {
 	text = strings.Join(strings.Fields(markdownMarks.ReplaceAllString(text, "")), " ")
 	if utf8.RuneCountInString(text) <= snippetLength {
 		return text
@@ -231,8 +228,8 @@ func snippetOf(text string) string {
 	return string([]rune(text)[:snippetLength]) + "…"
 }
 
-// firstNonEmpty is the first of the texts that says something.
-func firstNonEmpty(texts ...string) string {
+// FirstNonEmpty is the first of the texts that says something.
+func FirstNonEmpty(texts ...string) string {
 	for _, text := range texts {
 		if strings.TrimSpace(text) != "" {
 			return strings.TrimSpace(text)
@@ -245,18 +242,18 @@ func firstNonEmpty(texts ...string) string {
 // title, their summary and what was said in them. The chats between people
 // are not searched here: listing them makes the rows they are listed from
 // (SyncChatsOf), and a search writes nothing.
-func (self *graph) searchChats(ctx context.Context, words string, limit int) ([]*search.Result, error) {
-	principal, found, err := self.requireConversationPerson(ctx)
+func (self *SearchResolver) searchChats(ctx context.Context, words string, limit int) ([]*search.Result, error) {
+	principal, found, err := self.RequireConversationPerson(ctx)
 	if err != nil {
-		return nil, refusedAsUnavailable(err)
+		return nil, RefusedAsUnavailable(err)
 	}
-	if !turnsapi.CanUseAgentConversations(principal, found) {
+	if !self.CanUseAgentConversations(principal, found) {
 		return nil, search.ErrNotAvailable
 	}
 	// What was said in a private turn is searched only on the person's own
 	// screen: from the command line, or by the agent, it would say which
 	// words a note or a made-up password holds.
-	conversations, err := self.transaction(ctx).SearchAgentConversations(found.ID, words, limit, principal.IsPersonsTap())
+	conversations, err := api.ContextTransaction(ctx).SearchAgentConversations(found.ID, words, limit, principal.IsPersonsTap())
 	if err != nil {
 		return nil, err
 	}
@@ -272,7 +269,7 @@ func (self *graph) searchChats(ctx context.Context, words string, limit int) ([]
 		}
 		results = append(results, &search.Result{
 			TargetID: conversation.ID, TitleText: titleText,
-			DetailText: snippetOf(conversation.Summary), HappenedAt: &lastAt, IsMain: isMain,
+			DetailText: SnippetOf(conversation.Summary), HappenedAt: &lastAt, IsMain: isMain,
 		})
 	}
 	return results, nil
@@ -280,18 +277,18 @@ func (self *graph) searchChats(ctx context.Context, words string, limit int) ([]
 
 // searchMail is the whole of each of the caller's mailboxes, as the mail page
 // searches one: every folder of it, and not the notes a phone keeps there.
-func (self *graph) searchMail(ctx context.Context, words string, limit int) ([]*search.Result, error) {
-	if err := self.requireService(models.ServiceMailboxes); err != nil {
-		return nil, refusedAsUnavailable(err)
+func (self *SearchResolver) searchMail(ctx context.Context, words string, limit int) ([]*search.Result, error) {
+	if err := self.RequireService(models.ServiceMailboxes); err != nil {
+		return nil, RefusedAsUnavailable(err)
 	}
-	principal, err := self.requirePermission(ctx, models.PermissionMailRead)
+	principal, err := graphaccess.RequirePermission(ctx, models.PermissionMailRead)
 	if err != nil {
-		return nil, refusedAsUnavailable(err)
+		return nil, RefusedAsUnavailable(err)
 	}
 	if principal.User == nil {
 		return nil, search.ErrNotAvailable
 	}
-	mailboxes, err := self.transaction(ctx).ListMailboxes(principal.User.ID)
+	mailboxes, err := api.ContextTransaction(ctx).ListMailboxes(principal.User.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -310,7 +307,7 @@ func (self *graph) searchMail(ctx context.Context, words string, limit int) ([]*
 		if mailbox.IsOutOfAgentReach(ctx, principal.User.ID, listed) {
 			continue
 		}
-		page, err := self.ListMailboxThreads(ctx, ListMailboxThreadsArguments{MailboxID: &listed.ID, Search: &words, First: &asked})
+		page, err := self.ReadMailboxThreads(ctx, contracts.ListMailboxThreadsArguments{MailboxID: &listed.ID, Search: &words, First: &asked})
 		if err != nil {
 			return nil, err
 		}
@@ -336,7 +333,7 @@ func (self *graph) searchMail(ctx context.Context, words string, limit int) ([]*
 			receivedAt := mail.ReceivedAt
 			threads = append(threads, found{receivedAt: receivedAt, result: &search.Result{
 				TargetID: thread.Item.ID, TitleText: strings.TrimSpace(mail.Subject),
-				DetailText: firstNonEmpty(mail.FromName, mail.From), HappenedAt: &receivedAt,
+				DetailText: FirstNonEmpty(mail.FromName, mail.From), HappenedAt: &receivedAt,
 			}})
 		}
 	}
@@ -351,12 +348,12 @@ func (self *graph) searchMail(ctx context.Context, words string, limit int) ([]*
 
 // searchContacts is every address book of the caller's (of the agent's, the
 // ones given to it), by name, organization, address or number.
-func (self *graph) searchContacts(ctx context.Context, words string, limit int) ([]*search.Result, error) {
-	principal, err := contactapi.RequireAddressBookPerson(ctx, self.ContactsResolver)
+func (self *SearchResolver) searchContacts(ctx context.Context, words string, limit int) ([]*search.Result, error) {
+	principal, err := self.RequireAddressBookPerson(ctx)
 	if err != nil {
-		return nil, refusedAsUnavailable(err)
+		return nil, RefusedAsUnavailable(err)
 	}
-	books, err := self.transaction(ctx).ListAddressBooks(principal.User.ID)
+	books, err := api.ContextTransaction(ctx).ListAddressBooks(principal.User.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -367,11 +364,11 @@ func (self *graph) searchContacts(ctx context.Context, words string, limit int) 
 		if addressbook.IsOutOfAgentReach(ctx, principal.User.ID, listed) {
 			continue
 		}
-		book, err := contactapi.RequireOwnAddressBook(ctx, self.ContactsResolver, listed.ID)
+		book, err := self.RequireOwnAddressBook(ctx, listed.ID)
 		if err != nil {
-			return nil, refusedAsUnavailable(err)
+			return nil, RefusedAsUnavailable(err)
 		}
-		found, err := self.transaction(ctx).ListContacts(book.ID, words, limit)
+		found, err := api.ContextTransaction(ctx).ListContacts(book.ID, words, limit)
 		if err != nil {
 			return nil, err
 		}
@@ -387,7 +384,7 @@ func (self *graph) searchContacts(ctx context.Context, words string, limit int) 
 			detail = append(detail, contact.Emails[0])
 		}
 		results = append(results, &search.Result{
-			TargetID: contact.ID, TitleText: firstNonEmpty(contact.Name, contact.Organization, strings.Join(contact.Emails, ", "), strings.Join(contact.Phones, ", ")),
+			TargetID: contact.ID, TitleText: FirstNonEmpty(contact.Name, contact.Organization, strings.Join(contact.Emails, ", "), strings.Join(contact.Phones, ", ")),
 			DetailText: strings.Join(nonEmptyOf(detail...), ", "),
 		})
 	}
@@ -409,12 +406,12 @@ func nonEmptyOf(texts ...string) []string {
 // name, a camera, an album, a description or the words read in the picture.
 // ListPhotos would also read the words' meaning from an embedding model, and a
 // search across everything costs no model call.
-func (self *graph) searchPhotos(ctx context.Context, words string, limit int) ([]*search.Result, error) {
-	principal, err := photoapi.RequirePhotosPerson(ctx, self.PhotoResolver)
+func (self *SearchResolver) searchPhotos(ctx context.Context, words string, limit int) ([]*search.Result, error) {
+	principal, err := self.RequirePhotosPerson(ctx)
 	if err != nil {
-		return nil, refusedAsUnavailable(err)
+		return nil, RefusedAsUnavailable(err)
 	}
-	photos, err := self.transaction(ctx).ListPhotos(principal.User.ID, &db.PhotoFilter{SearchText: words, PageSize: limit})
+	photos, err := api.ContextTransaction(ctx).ListPhotos(principal.User.ID, &db.PhotoFilter{SearchText: words, PageSize: limit})
 	if err != nil {
 		return nil, err
 	}
@@ -426,8 +423,8 @@ func (self *graph) searchPhotos(ctx context.Context, words string, limit int) ([
 		}
 		// A photo that has been described but has no file name or place is
 		// known by its description.
-		title := firstNonEmpty(photo.OriginalFilename, photo.PlaceName)
-		detail := firstNonEmpty(snippetOf(photo.PhotoDescription), photo.PlaceName)
+		title := FirstNonEmpty(photo.OriginalFilename, photo.PlaceName)
+		detail := FirstNonEmpty(SnippetOf(photo.PhotoDescription), photo.PlaceName)
 		if title == "" {
 			title, detail = detail, ""
 		} else if detail == title {
@@ -440,12 +437,12 @@ func (self *graph) searchPhotos(ctx context.Context, words string, limit int) ([
 
 // searchMemory is the pages and facts of the caller's agent's memory, by the
 // words. A fact is shown as the page it is on, once.
-func (self *graph) searchMemory(ctx context.Context, words string, limit int) ([]*search.Result, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *SearchResolver) searchMemory(ctx context.Context, words string, limit int) ([]*search.Result, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
-		return nil, refusedAsUnavailable(err)
+		return nil, RefusedAsUnavailable(err)
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	nodes, facts, err := tx.SearchAgentGraphFrom(found.ID, words, 0, limit)
 	if err != nil {
 		return nil, err
@@ -460,8 +457,8 @@ func (self *graph) searchMemory(ctx context.Context, words string, limit int) ([
 		modifiedAt := node.ModifiedAt
 		seen[node.Path] = true
 		results = append(results, &search.Result{
-			TargetID: node.Path, TitleText: firstNonEmpty(node.Name, node.Path),
-			DetailText: snippetOf(node.Summary), HappenedAt: &modifiedAt,
+			TargetID: node.Path, TitleText: FirstNonEmpty(node.Name, node.Path),
+			DetailText: SnippetOf(node.Summary), HappenedAt: &modifiedAt,
 		})
 	}
 	for _, each := range learned {
@@ -475,8 +472,8 @@ func (self *graph) searchMemory(ctx context.Context, words string, limit int) ([
 			happenedAt = &modifiedAt
 		}
 		results = append(results, &search.Result{
-			TargetID: each.Path, TitleText: firstNonEmpty(each.Name, each.Path),
-			DetailText: snippetOf(each.Fact.Text), HappenedAt: happenedAt,
+			TargetID: each.Path, TitleText: FirstNonEmpty(each.Name, each.Path),
+			DetailText: SnippetOf(each.Fact.Text), HappenedAt: happenedAt,
 		})
 	}
 	return results[:min(len(results), limit)], nil
@@ -486,14 +483,14 @@ func (self *graph) searchMemory(ctx context.Context, words string, limit int) ([
 // transcripts and chats it has read, found as passages and shown as the
 // document each is in, once. By the words alone, as the knowledge search is on
 // a server with no embedding model.
-func (self *graph) searchDocuments(ctx context.Context, words string, limit int) ([]*search.Result, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *SearchResolver) searchDocuments(ctx context.Context, words string, limit int) ([]*search.Result, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
-		return nil, refusedAsUnavailable(err)
+		return nil, RefusedAsUnavailable(err)
 	}
 	// Several passages of one document rank near each other, so more are
 	// asked for than will be shown.
-	passages, err := indexed.Search(ctx, self.transaction(ctx), nil, found.ID, indexed.Query{Words: words, Limit: min(limit*3, indexed.SearchMost)})
+	passages, err := indexed.Search(ctx, api.ContextTransaction(ctx), nil, found.ID, indexed.Query{Words: words, Limit: min(limit*3, indexed.SearchMost)})
 	if err != nil {
 		return nil, err
 	}
@@ -505,23 +502,23 @@ func (self *graph) searchDocuments(ctx context.Context, words string, limit int)
 		}
 		seen[passage.DocumentID] = true
 		results = append(results, &search.Result{
-			TargetID: passage.DocumentID, TitleText: firstNonEmpty(passage.Title, passage.ExternalID),
-			DetailText: snippetOf(passage.Text), HappenedAt: passage.HappenedAt,
+			TargetID: passage.DocumentID, TitleText: FirstNonEmpty(passage.Title, passage.ExternalID),
+			DetailText: SnippetOf(passage.Text), HappenedAt: passage.HappenedAt,
 		})
 	}
 	return results[:min(len(results), limit)], nil
 }
 
 // searchRecordings is the caller's recordings by title and summary.
-func (self *graph) searchRecordings(ctx context.Context, words string, limit int) ([]*search.Result, error) {
-	principal, err := self.requirePermission(ctx, models.PermissionAgentUse)
+func (self *SearchResolver) searchRecordings(ctx context.Context, words string, limit int) ([]*search.Result, error) {
+	principal, err := graphaccess.RequirePermission(ctx, models.PermissionAgentUse)
 	if err != nil {
-		return nil, refusedAsUnavailable(err)
+		return nil, RefusedAsUnavailable(err)
 	}
 	if principal.User == nil {
 		return nil, search.ErrNotAvailable
 	}
-	recordings, err := self.transaction(ctx).ListRecordings(principal.User.ID, "", words, limit)
+	recordings, err := api.ContextTransaction(ctx).ListRecordings(principal.User.ID, "", words, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -533,7 +530,7 @@ func (self *graph) searchRecordings(ctx context.Context, words string, limit int
 		}
 		results = append(results, &search.Result{
 			TargetID: recording.ID, TitleText: strings.TrimSpace(recording.RecordingTitle),
-			DetailText: snippetOf(recording.RecordingSummary), HappenedAt: &happenedAt,
+			DetailText: SnippetOf(recording.RecordingSummary), HappenedAt: &happenedAt,
 		})
 	}
 	return results, nil
@@ -541,24 +538,24 @@ func (self *graph) searchRecordings(ctx context.Context, words string, limit int
 
 // searchPlaces is the caller's own places by name and address. Another
 // person's places, which ListPlaces reaches by a share, are not searched.
-func (self *graph) searchPlaces(ctx context.Context, words string, limit int) ([]*search.Result, error) {
+func (self *SearchResolver) searchPlaces(ctx context.Context, words string, limit int) ([]*search.Result, error) {
 	principal, err := graphaccess.RequireLocationPerson(ctx)
 	if err != nil {
-		return nil, refusedAsUnavailable(err)
+		return nil, RefusedAsUnavailable(err)
 	}
-	reach, err := locationapi.ReachLocation(ctx, principal, "", models.LocationShareLevelHistory)
+	reach, err := self.ReachLocation(ctx, principal, "", models.LocationShareLevelHistory)
 	if err != nil {
-		return nil, refusedAsUnavailable(err)
+		return nil, RefusedAsUnavailable(err)
 	}
-	places, _, err := self.transaction(ctx).ListPlaces(reach.User.ID, db.PlaceFilter{Query: words, LimitCount: limit})
+	places, _, err := api.ContextTransaction(ctx).ListPlaces(reach.User.ID, db.PlaceFilter{Query: words, LimitCount: limit})
 	if err != nil {
 		return nil, err
 	}
 	results := make([]*search.Result, 0, len(places))
 	for _, place := range places {
 		results = append(results, &search.Result{
-			TargetID: place.ID, TitleText: firstNonEmpty(place.PlaceName, place.OSMName, place.AddressText),
-			DetailText: firstNonEmpty(place.AddressText, string(place.PlaceLabel)),
+			TargetID: place.ID, TitleText: FirstNonEmpty(place.PlaceName, place.OSMName, place.AddressText),
+			DetailText: FirstNonEmpty(place.AddressText, string(place.PlaceLabel)),
 		})
 	}
 	return results, nil
@@ -567,17 +564,17 @@ func (self *graph) searchPlaces(ctx context.Context, words string, limit int) ([
 // searchFinance is the caller's agent's finance transactions, by description
 // and merchant, with the copies of a transaction left out as the list leaves
 // them. Left out altogether where the server offers no finance provider.
-func (self *graph) searchFinance(ctx context.Context, words string, limit int) ([]*search.Result, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *SearchResolver) searchFinance(ctx context.Context, words string, limit int) ([]*search.Result, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
-		return nil, refusedAsUnavailable(err)
+		return nil, RefusedAsUnavailable(err)
 	}
-	if err := self.requireFinanceOffered(); err != nil {
+	if err := self.RequireFinanceOffered(); err != nil {
 		return nil, search.ErrNotAvailable
 	}
-	page, err := self.transaction(ctx).ListFinanceTransactions(found.ID, &db.FinanceTransactionFilter{Text: words, IsDuplicateExcluded: true, Limit: limit})
+	page, err := api.ContextTransaction(ctx).ListFinanceTransactions(found.ID, &db.FinanceTransactionFilter{Text: words, IsDuplicateExcluded: true, Limit: limit})
 	if err != nil {
-		return nil, financeError(err)
+		return nil, self.FinanceError(err)
 	}
 	results := make([]*search.Result, 0, len(page.FinanceTransactions))
 	for _, transaction := range page.FinanceTransactions {
@@ -588,7 +585,7 @@ func (self *graph) searchFinance(ctx context.Context, words string, limit int) (
 			}
 		}
 		results = append(results, &search.Result{
-			TargetID: transaction.ID, TitleText: firstNonEmpty(transaction.MerchantName, transaction.Description),
+			TargetID: transaction.ID, TitleText: FirstNonEmpty(transaction.MerchantName, transaction.Description),
 			DetailText: strings.TrimSpace(transaction.Amount + " " + transaction.CurrencyCode), HappenedAt: happenedAt,
 		})
 	}

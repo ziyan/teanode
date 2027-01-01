@@ -1,4 +1,4 @@
-package apigraph
+package search
 
 import "testing"
 
@@ -11,8 +11,8 @@ func TestASnippetLeavesOutTheMarksOfMarkdownLines(test *testing.T) {
 		"A line with # inside, kept":        "A line with # inside, kept",
 		"#hashtag stays":                    "#hashtag stays",
 	} {
-		if got := snippetOf(text); got != want {
-			test.Errorf("snippetOf(%q) = %q, want %q", text, got, want)
+		if got := SnippetOf(text); got != want {
+			test.Errorf("SnippetOf(%q) = %q, want %q", text, got, want)
 		}
 	}
 }
