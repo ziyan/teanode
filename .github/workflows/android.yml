@@ -1,9 +1,14 @@
 name: Android
 
-# The Android app's tests and screenshots, on every pull request that touches
-# it. Builds for testers are sent from a person's machine by
+# The Android app's tests and screenshots, on pull requests and main pushes
+# that touch it. Builds for testers are sent from a person's machine by
 # android/scripts/distribute-integration.sh, which holds the release key.
 on:
+  push:
+    branches: [main]
+    paths:
+      - "android/**"
+      - ".github/workflows/android.yml"
   pull_request:
     paths:
       - "android/**"
@@ -32,6 +37,24 @@ jobs:
           distribution: temurin
           java-version: "21"
       - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: external
+      - name: Restore Gradle downloads
+        id: gradle
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            ~/.gradle/wrapper/dists
+            ~/.gradle/caches/modules-2
+          key: android-gradle-${{ runner.os }}-${{ hashFiles('android/**/*.gradle.kts', 'android/gradle/libs.versions.toml', 'android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: android-gradle-${{ runner.os }}-
+      - name: Restore Robolectric SDKs
+        id: robolectric
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.m2/repository/org/robolectric/android-all-instrumented
+          key: android-robolectric-${{ runner.os }}-${{ hashFiles('android/gradle/libs.versions.toml', 'android/app/build.gradle.kts') }}
+          restore-keys: android-robolectric-${{ runner.os }}-
       - name: Tests, screenshots and a debug build
         run: ./gradlew --no-daemon :kit:test :app:testDebugUnitTest :app:assembleDebug
       - name: Keep the screenshots
@@ -41,3 +64,21 @@ jobs:
           name: android-screenshots
           path: android/app/build/outputs/roborazzi/
           if-no-files-found: ignore
+      - name: Save Gradle downloads
+        if: >-
+          success() && github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+          steps.gradle.outputs.cache-primary-key != '' && steps.gradle.outputs.cache-hit != 'true'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            ~/.gradle/wrapper/dists
+            ~/.gradle/caches/modules-2
+          key: ${{ steps.gradle.outputs.cache-primary-key }}
+      - name: Save Robolectric SDKs
+        if: >-
+          success() && github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+          steps.robolectric.outputs.cache-primary-key != '' && steps.robolectric.outputs.cache-hit != 'true'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.m2/repository/org/robolectric/android-all-instrumented
+          key: ${{ steps.robolectric.outputs.cache-primary-key }}

@@ -34,17 +34,22 @@ jobs:
 
       # ~/go/bin holds golangci-lint, which the Makefile installs on demand
       # and whose version it checks.
-      - name: Cache what has already been compiled
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      - id: version
+        run: .github/scripts/go-cache.sh key lint
+      - name: Restore the lint cache
+        id: compiled
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: |
             ~/.cache/go-build
             ~/.cache/golangci-lint
             ~/go/bin
-          key: go-lint-${{ runner.os }}-${{ hashFiles('go.mod', 'vendor/modules.txt', 'Makefile') }}-${{ github.sha }}
+          key: ${{ steps.version.outputs.key }}
           restore-keys: |
-            go-lint-${{ runner.os }}-${{ hashFiles('go.mod', 'vendor/modules.txt', 'Makefile') }}-
+            ${{ steps.version.outputs.prefix }}
             go-lint-${{ runner.os }}-
+      - name: Prepare the lint cache
+        run: .github/scripts/go-cache.sh prepare lint
 
       - name: Check formatting
         run: make check
@@ -55,7 +60,24 @@ jobs:
       # The naming checks are deliberately absent: they are a local-only
       # check, so a contributor without them installed is never blocked.
       - name: Lint
+        id: checked
         run: make lint-ci
+
+      - name: Trim the lint cache
+        id: trim
+        if: >-
+          success() && github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+          steps.checked.outcome == 'success' && steps.compiled.outputs.cache-hit != 'true'
+        run: .github/scripts/go-cache.sh trim lint
+      - name: Save the lint cache
+        if: steps.trim.outcome == 'success'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/.cache/golangci-lint
+            ~/go/bin
+          key: ${{ steps.version.outputs.key }}
 
   # The server's tests, the packages that take the longest each on a machine
   # of its own. scripts/test-group.bash says what a group is, and its last one
@@ -128,14 +150,19 @@ jobs:
 
       # What the compiler already did for the race detector. One group saves
       # it for all of them: "rest" compiles nearly every package.
-      - name: Take what has already been compiled
+      - id: version
+        run: .github/scripts/go-cache.sh key race
+      - name: Restore the race cache
+        id: compiled
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: ~/.cache/go-build
-          key: go-race-${{ runner.os }}-${{ hashFiles('go.mod', 'vendor/modules.txt') }}-${{ github.sha }}
+          key: ${{ steps.version.outputs.key }}
           restore-keys: |
-            go-race-${{ runner.os }}-${{ hashFiles('go.mod', 'vendor/modules.txt') }}-
+            ${{ steps.version.outputs.prefix }}
             go-race-${{ runner.os }}-
+      - name: Prepare the race cache
+        run: .github/scripts/go-cache.sh prepare race
 
       # The descriptions of the settings, which are read from the comments.
       - name: Generate
@@ -151,6 +178,7 @@ jobs:
       # is right almost always, and the exception, a test that passes
       # intermittently, is exactly the one worth running.
       - name: Test
+        id: checked
         env:
           TEANODE_TEST_DATABASE_HOST: 127.0.0.1
           TEANODE_TEST_VECTOR: ${{ matrix.vector }}
@@ -158,12 +186,18 @@ jobs:
           tests="$(scripts/test-group.bash ${{ matrix.group }})"
           go test -mod=vendor -race -count=1 -timeout 30m $tests
 
-      - name: Keep what was compiled
-        if: matrix.group == 'rest'
+      - name: Trim the race cache
+        id: trim
+        if: >-
+          success() && github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+          matrix.group == 'rest' && steps.checked.outcome == 'success' && steps.compiled.outputs.cache-hit != 'true'
+        run: .github/scripts/go-cache.sh trim race
+      - name: Save the race cache
+        if: steps.trim.outcome == 'success'
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: ~/.cache/go-build
-          key: go-race-${{ runner.os }}-${{ hashFiles('go.mod', 'vendor/modules.txt') }}-${{ github.sha }}
+          key: ${{ steps.version.outputs.key }}
 
   dashboard:
     name: Dashboard
