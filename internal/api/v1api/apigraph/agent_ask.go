@@ -13,6 +13,7 @@ import (
 	"github.com/ziyan/teanode/internal/agent"
 	"github.com/ziyan/teanode/internal/api"
 	locationapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/location"
+	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/avatar"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
@@ -517,7 +518,7 @@ func (self *graph) ListAgentConversations(ctx context.Context, arguments ListAge
 		if chats, err = tx.ListChatConversations(found.ID); err != nil {
 			return nil, err
 		}
-		if err := describeChatConversations(tx, principal.User.ID, chats); err != nil {
+		if err := graphaccess.DescribeChatConversations(tx, principal.User.ID, chats); err != nil {
 			return nil, err
 		}
 	}
@@ -775,7 +776,7 @@ func (self *graph) readChatConversation(ctx context.Context, user *models.User, 
 	if err != nil {
 		return nil, err
 	}
-	describeChatAuthors(messages, users, user.ID)
+	graphaccess.DescribeChatAuthors(messages, users, user.ID)
 	// A message of the member's own agent in the conversation is drawn as in
 	// any other, and as the reader's.
 	own := []*models.AgentMessage{}
@@ -794,7 +795,7 @@ func (self *graph) readChatConversation(ctx context.Context, user *models.User, 
 			message.IsAgentWork = true
 		}
 	}
-	view, err := self.chatConversationOf(ctx, user.ID, conversation)
+	view, err := graphaccess.ChatConversationOf(ctx, user.ID, conversation)
 	if err != nil {
 		return nil, err
 	}
@@ -1052,7 +1053,7 @@ func (self *graph) AskAgent(ctx context.Context, arguments AskAgentArguments) (*
 		if err := requireConversationUse(principal, found, chat); err != nil {
 			return nil, err
 		}
-		session, err := chatSessionOf(tx, principal.User, found, chat)
+		session, err := graphaccess.ChatSessionOf(tx, principal.User, found, chat)
 		if err != nil {
 			return nil, err
 		}
@@ -1099,7 +1100,7 @@ func (self *graph) AskAgent(ctx context.Context, arguments AskAgentArguments) (*
 	if len(drawerId) > drawerIdLength {
 		return nil, fmt.Errorf("%w: a drawer id is at most %d characters", api.ErrInvalidArguments, drawerIdLength)
 	}
-	if err := checkEffort(arguments.Effort); err != nil {
+	if err := graphaccess.CheckEffort(arguments.Effort); err != nil {
 		return nil, err
 	}
 	// The files, which must be this agent's own and not yet another
@@ -1394,12 +1395,12 @@ func (self *graph) reactToChatMessage(ctx context.Context, principal *api.Princi
 	if chat != nil {
 		member = chat.Member(principal.User.ID)
 	}
-	if member == nil || !isReadableByMember(message, member) {
+	if member == nil || !graphaccess.IsReadableByMember(message, member) {
 		return false, api.ErrNotFound
 	}
 	// A reaction is said to the others like a message: not by someone who
 	// left, nor between two who no longer share a circle.
-	if err := self.requireChatWritable(tx, &chatSession{User: principal.User, Agent: found, Chat: chat, Member: member}); err != nil {
+	if err := graphaccess.RequireChatWritable(tx, &chatSession{User: principal.User, Agent: found, Chat: chat, Member: member}); err != nil {
 		return false, err
 	}
 	reactorName := principal.User.DisplayName()
@@ -1603,7 +1604,7 @@ func (self *graph) UpdateAgentConversation(ctx context.Context, arguments Update
 		return nil, translateError(err)
 	}
 	if updated.IsChat() {
-		return self.chatConversationOf(ctx, principal.User.ID, updated)
+		return graphaccess.ChatConversationOf(ctx, principal.User.ID, updated)
 	}
 	return updated, nil
 }

@@ -8,8 +8,8 @@ import (
 
 	"github.com/ziyan/teanode/internal/agent"
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/chat"
-	"github.com/ziyan/teanode/internal/llm"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/util/security"
 )
@@ -55,7 +55,7 @@ func (self *graph) SetChatAgentReading(ctx context.Context, arguments SetChatAge
 	self.publishChatEvents(ctx, session.Chat.ID, func(*models.ChatMember) agent.Event {
 		return agent.Event{Kind: agent.EventMembers}
 	})
-	return self.chatConversationOf(ctx, session.User.ID, session.Conversation)
+	return graphaccess.ChatConversationOf(ctx, session.User.ID, session.Conversation)
 }
 
 func (self *graph) SetChatAgentAskableByOthers(ctx context.Context, arguments SetChatAgentAskableByOthersArguments) (*models.AgentConversation, error) {
@@ -72,7 +72,7 @@ func (self *graph) SetChatAgentAskableByOthers(ctx context.Context, arguments Se
 	self.publishChatEvents(ctx, session.Chat.ID, func(*models.ChatMember) agent.Event {
 		return agent.Event{Kind: agent.EventMembers}
 	})
-	return self.chatConversationOf(ctx, session.User.ID, session.Conversation)
+	return graphaccess.ChatConversationOf(ctx, session.User.ID, session.Conversation)
 }
 
 // addressedAgentsOf are the agents a message addresses: those named, and the
@@ -238,19 +238,10 @@ func effortOf(turn chat.AgentTurn, arguments AskAgentArguments) (string, error) 
 	if turn.AgentTurnKind == chat.AgentTurnMember {
 		return "", nil
 	}
-	if err := checkEffort(arguments.Effort); err != nil {
+	if err := graphaccess.CheckEffort(arguments.Effort); err != nil {
 		return "", err
 	}
 	return arguments.Effort, nil
-}
-
-// checkEffort refuses an effort that is not low, medium, high or empty.
-func checkEffort(effort string) error {
-	switch effort {
-	case "", llm.EffortLow, llm.EffortMedium, llm.EffortHigh:
-		return nil
-	}
-	return fmt.Errorf("%w: effort is low, medium or high", api.ErrInvalidArguments)
 }
 
 func firstError(first, second error) error {

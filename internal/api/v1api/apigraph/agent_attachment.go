@@ -17,6 +17,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/agent"
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
@@ -109,7 +110,7 @@ func (self *graph) canReadChatAttachment(attachment *models.AgentAttachment, use
 			return err
 		}
 		member := chat.Member(user.ID)
-		isReadable = member != nil && isReadableByMember(message, member)
+		isReadable = member != nil && graphaccess.IsReadableByMember(message, member)
 		return nil
 	})
 	return isReadable, err

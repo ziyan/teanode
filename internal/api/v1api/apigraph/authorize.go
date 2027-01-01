@@ -303,24 +303,7 @@ func (self *graph) requireChatMember(ctx context.Context, conversationId string)
 	if conversation == nil || !conversation.IsChat() || conversation.AgentID != found.ID {
 		return nil, api.ErrNotFound
 	}
-	return chatSessionOf(tx, user, found, conversation)
-}
-
-// chatSessionOf is the caller's place in the chat their conversation is for,
-// or not found when they have none.
-func chatSessionOf(tx db.Transaction, user *models.User, found *models.Agent, conversation *models.AgentConversation) (*chatSession, error) {
-	chat, err := tx.GetChat(conversation.ChatID)
-	if err != nil {
-		return nil, err
-	}
-	if chat == nil {
-		return nil, api.ErrNotFound
-	}
-	member := chat.Member(user.ID)
-	if member == nil {
-		return nil, api.ErrNotFound
-	}
-	return &chatSession{User: user, Agent: found, Conversation: conversation, Chat: chat, Member: member}, nil
+	return graphaccess.ChatSessionOf(tx, user, found, conversation)
 }
 
 // requireChatMessage is requireChatMember for a message: it must be one the
@@ -346,7 +329,7 @@ func (self *graph) requireChatMessage(ctx context.Context, messageId string) (*c
 		return nil, nil, api.ErrNotFound
 	}
 	member := chat.Member(user.ID)
-	if member == nil || !isReadableByMember(message, member) {
+	if member == nil || !graphaccess.IsReadableByMember(message, member) {
 		return nil, nil, api.ErrNotFound
 	}
 	conversation, err := tx.EnsureChatConversation(found.ID, chat.ID)
@@ -354,15 +337,6 @@ func (self *graph) requireChatMessage(ctx context.Context, messageId string) (*c
 		return nil, nil, err
 	}
 	return &chatSession{User: user, Agent: found, Conversation: conversation, Chat: chat, Member: member}, message, nil
-}
-
-// isReadableByMember says whether a message was written while the member
-// was in the chat: after they joined, and before they left if they did.
-func isReadableByMember(message *models.ChatMessage, member *models.ChatMember) bool {
-	if message.CreatedAt.Before(member.JoinedAt) {
-		return false
-	}
-	return member.RemovedAt == nil || !message.CreatedAt.After(*member.RemovedAt)
 }
 
 // requireConversationPerson is the caller for the operations on conversations,

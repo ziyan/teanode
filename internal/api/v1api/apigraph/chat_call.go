@@ -10,6 +10,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/agent"
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/avatar"
 	"github.com/ziyan/teanode/internal/call"
 	"github.com/ziyan/teanode/internal/db"
@@ -589,7 +590,7 @@ func (self *graph) StartChatCall(ctx context.Context, arguments StartChatCallArg
 		return nil, err
 	}
 	tx := self.transaction(ctx)
-	if err := self.requireChatWritable(tx, session); err != nil {
+	if err := graphaccess.RequireChatWritable(tx, session); err != nil {
 		return nil, err
 	}
 	if going, err := tx.GetGoingChatCall(session.Chat.ID); err != nil {
@@ -681,7 +682,7 @@ func (self *graph) JoinChatCall(ctx context.Context, arguments AnswerChatCallArg
 		return nil, err
 	}
 	tx := self.transaction(ctx)
-	if err := self.requireChatWritable(tx, session); err != nil {
+	if err := graphaccess.RequireChatWritable(tx, session); err != nil {
 		return nil, err
 	}
 	member := chatCall.Member(session.User.ID)
