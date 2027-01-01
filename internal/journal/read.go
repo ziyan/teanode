@@ -175,7 +175,7 @@ type CodingSession struct {
 	Title      string
 	Directory  string
 
-	// Assistant is claude-code or codex.
+	// Assistant names the coding source type.
 	Assistant string
 	StartedAt time.Time
 

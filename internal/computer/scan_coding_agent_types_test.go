@@ -19,6 +19,11 @@ import (
 // source of it would.
 func scanRegistryType(t *testing.T, name, folder string, known map[string]string, key string) *ScanResult {
 	t.Helper()
+	return scanRegistryExcluding(t, name, folder, known, key, "")
+}
+
+func scanRegistryExcluding(t *testing.T, name, folder string, known map[string]string, key, exclude string) *ScanResult {
+	t.Helper()
 	if _, err := exec.LookPath("jq"); err != nil {
 		t.Skip("the coding agent types run jq")
 	}
@@ -31,7 +36,7 @@ func scanRegistryType(t *testing.T, name, folder string, known map[string]string
 	}
 	result, err := RunScan(context.Background(), &Options{Home: filepath.Dir(folder)}, &ScanArguments{
 		Format: FormatTyped, SourceType: string(kind), SourceKey: key,
-		Settings: map[string]any{"path": folder}, Known: known, KnownID: key + "-" + filepath.Base(t.TempDir()),
+		Settings: map[string]any{"path": folder, "exclude": exclude}, Known: known, KnownID: key + "-" + filepath.Base(t.TempDir()),
 	})
 	if err != nil {
 		t.Fatalf("RunScan: %s", err)
@@ -294,5 +299,58 @@ func TestTheCodexTypeKeepsOnlyWhatWasSaid(t *testing.T) {
 	}
 	if unit.Metadata["channel"] != "Why the build is slow" || unit.Metadata["branch"] != "faster-build" {
 		t.Fatalf("a session is named by its latest name: %+v", unit.Metadata)
+	}
+}
+
+func TestConversationSourcesKeepOnlyVisibleMessages(t *testing.T) {
+	for _, assistant := range []string{"Antigravity", "Grok"} {
+		t.Run(assistant, func(t *testing.T) {
+			folder := t.TempDir()
+			files := map[string]string{
+				"brain/session/.system_generated/logs/transcript_full.jsonl": antigravityHistory + "{",
+				"sessions/group/session/updates.jsonl":                       grokHistory + "{",
+				"sessions/group/session/summary.json":                        `{"info":{"cwd":"/work/orchard"},"head_branch":"harvest"}`,
+			}
+			writeFiles(t, folder, files)
+			sourceType := strings.ToLower(assistant)
+			pages, units := entriesByKind(scanRegistryType(t, sourceType, folder, nil, sourceType))
+			if len(pages) != 0 || len(units) != 1 {
+				t.Fatalf("expected one conversation: %+v %+v", pages, units)
+			}
+			unit := units[0]
+			if !unit.IsKeptWhenGone || unit.HappenedAt == nil || !strings.Contains(unit.ExternalID, "#line-") {
+				t.Fatalf("missing conversation identity or time: %+v", unit)
+			}
+			_, again := entriesByKind(scanRegistryType(t, sourceType, folder, map[string]string{unit.ExternalID: unit.Hash}, sourceType))
+			if len(again) != 1 || !again[0].Unchanged {
+				t.Errorf("repeat scan: %+v", again)
+			}
+			if excluded := scanRegistryExcluding(t, sourceType, folder, nil, sourceType, "orchard|brain/"); len(excluded.Entries) != 0 {
+				t.Errorf("excluded: %+v", excluded.Entries)
+			}
+			if unit.Metadata["assistant"] != assistant || unit.Metadata["channel"] != "Count the plums." || !strings.Contains(unit.Text, "@you: Count the plums.") || !strings.Contains(unit.Text, assistant+": Seven plums.") {
+				t.Fatalf("conversation: %+v", unit)
+			}
+			if assistant == "Grok" && (unit.Metadata["directory"] != "/work/orchard" || unit.Metadata["branch"] != "harvest") {
+				t.Errorf("missing summary: %+v", unit.Metadata)
+			}
+			for _, hidden := range []string{"ADDITIONAL_METADATA", "Two baskets.", "three plums", "first.txt", "second.txt", "hook_execution"} {
+				if strings.Contains(unit.Text, hidden) {
+					t.Errorf("included %q in %q", hidden, unit.Text)
+				}
+			}
+		})
+	}
+}
+
+func TestConversationSourceWithoutSummary(t *testing.T) {
+	folder := t.TempDir()
+	writeFiles(t, folder, map[string]string{"sessions/group/session/updates.jsonl": grokHistory})
+	if excluded := scanRegistryExcluding(t, "grok", folder, nil, "grok", "private"); len(excluded.Entries) != 0 {
+		t.Fatal("unknown directory included with exclusion")
+	}
+	_, units := entriesByKind(scanRegistryType(t, "grok", folder, nil, "grok"))
+	if len(units) != 1 || !strings.Contains(units[0].Text, "Seven plums.") {
+		t.Fatalf("missing session: %+v", units)
 	}
 }

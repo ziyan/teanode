@@ -6,6 +6,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -57,17 +58,21 @@ func matchFiles(ctx context.Context, directory, pattern string) ([]map[string]an
 		if each == directory {
 			return nil
 		}
-		if strings.HasPrefix(entry.Name(), ".") {
-			if entry.IsDir() {
-				return filepath.SkipDir
-			}
-			return nil
-		}
 		relative, err := filepath.Rel(directory, each)
 		if err != nil {
 			return err
 		}
 		relative = filepath.ToSlash(relative)
+		if strings.HasPrefix(entry.Name(), ".") {
+			// A hidden directory must be named literally at its depth, never by a wildcard.
+			if !entry.IsDir() {
+				return nil
+			}
+			depth := strings.Count(relative, "/")
+			if depth >= len(wanted) || wanted[depth] != entry.Name() || slices.Contains(wanted[:depth], "**") {
+				return filepath.SkipDir
+			}
+		}
 		if entry.IsDir() {
 			if !couldMatch(wanted, strings.Split(relative, "/")) {
 				return filepath.SkipDir

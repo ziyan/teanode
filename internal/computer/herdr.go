@@ -1270,6 +1270,9 @@ func (self *Herdr) subagents(ctx context.Context, arguments *HerdrArguments) (*H
 
 // subagentsOf reads the agents of a session already looked at.
 func (self *Herdr) subagentsOf(ctx context.Context, session *HerdrSession, offset int) (*HerdrSubagentsResult, error) {
+	if session.CodingAgentKind == CodingAgentKindAntigravity || session.CodingAgentKind == CodingAgentKindGrok {
+		return nil, fmt.Errorf("computer: %s subagents are not shown yet because their links to the parent session are unverified", CodingAgentName(session.CodingAgentKind))
+	}
 	if session.TranscriptPath == "" {
 		return &HerdrSubagentsResult{HerdrSession: session, Subagents: []*HerdrSubagent{}}, nil
 	}

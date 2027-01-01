@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math/big"
 	"net/mail"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -75,7 +76,7 @@ func isOtherwiseRead(source *models.AgentKnowledgeSource) bool {
 	return false
 }
 
-// codingAssistantOf is claude-code or codex for a chat document a coding
+// codingAssistantOf returns the source type for a chat document a coding
 // tool's reader filed, and empty for any other. The readers name the tool
 // as the person knows it ("Claude Code").
 func codingAssistantOf(document *models.AgentDocument) string {
@@ -85,8 +86,7 @@ func codingAssistantOf(document *models.AgentDocument) string {
 	text, _ := document.Metadata["assistant"].(string)
 	text = strings.ToLower(strings.TrimSpace(text))
 	text = strings.NewReplacer(" ", "-", "_", "-").Replace(text)
-	switch text {
-	case "claude-code", "codex":
+	if slices.Contains(models.CodingAssistantTypes, text) {
 		return text
 	}
 	return ""

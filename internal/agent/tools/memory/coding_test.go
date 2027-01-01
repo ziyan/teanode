@@ -78,12 +78,17 @@ func TestCaptureAsksForTheTranscriptsToBeReadNow(t *testing.T) {
 		t.Errorf("it says the sessions are being read: %s", result.Content)
 	}
 
+	for _, assistant := range []string{"antigravity", "grok"} {
+		if _, err := tool.Run(ctx, &tools.Call{Arguments: []byte(`{"action":"capture","assistant":"` + assistant + `","computer":"desk"}`)}); err != nil || run.capturedAssistant != assistant {
+			t.Errorf("capture %s: got %q, %v", assistant, run.capturedAssistant, err)
+		}
+	}
 	run.isCaptureAsked = false
 	result, err = tool.Run(ctx, &tools.Call{ID: "c2", Arguments: []byte(`{"action":"capture","assistant":"claude-code","computer":"laptop"}`)})
 	if err != nil || !strings.Contains(result.Content, "nothing") {
 		t.Errorf("no source is said plainly: %v %v", result, err)
 	}
 	if _, err := tool.Run(ctx, &tools.Call{ID: "c3", Arguments: []byte(`{"action":"capture","assistant":"gemini","computer":"laptop"}`)}); err == nil {
-		t.Error("an assistant that is not claude-code or codex is refused")
+		t.Error("an unknown assistant is refused")
 	}
 }

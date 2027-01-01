@@ -217,8 +217,8 @@ func newAgentGraphCommands() []*cli.Command {
 		},
 		{
 			Name:      "capture",
-			Usage:     "read a computer's new Claude Code or Codex sessions now, so the latest answer is searchable within a minute rather than at the source's next pass; what the hooks ask after each answer",
-			ArgsUsage: "<claude-code|codex>",
+			Usage:     "read new coding sessions from an enabled source now so the latest answer is searchable",
+			ArgsUsage: "<" + strings.Join(models.CodingAssistantTypes, "|") + ">",
 			Flags: []cli.Flag{JSONFlag(),
 				&cli.StringFlag{Name: "computer", Usage: "the computer whose sessions to read, as attached; this one's host name by default", Sources: cli.EnvVars("TEANODE_COMPUTER_NAME")},
 			},

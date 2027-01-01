@@ -2002,3 +2002,12 @@ func TestInterruptChecksTheCodexTurnInTheSamePane(t *testing.T) {
 		t.Fatalf("pressed %q", pressed)
 	}
 }
+
+func TestUnverifiedSubagentsAreNotReportedAsAnEmptyList(t *testing.T) {
+	for _, kind := range []string{CodingAgentKindAntigravity, CodingAgentKindGrok} {
+		_, err := new(Herdr).subagentsOf(t.Context(), &HerdrSession{CodingAgentKind: kind}, 0)
+		if err == nil || !strings.Contains(err.Error(), CodingAgentName(kind)+" subagents are not shown") {
+			t.Errorf("%s: %v", kind, err)
+		}
+	}
+}

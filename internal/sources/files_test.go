@@ -340,3 +340,14 @@ records:
 		}
 	}
 }
+
+func TestHiddenDirectoryMustBeNamed(t *testing.T) {
+	root := t.TempDir()
+	writeTree(t, root, map[string]string{"session/.logs/posts": "", "session/.logs/.other": "", ".private/.logs/posts": ""})
+	for pattern, want := range map[string]int{"**": 0, "*/*/posts": 0, "*/.*/posts": 0, "*/.logs/*": 1} {
+		files, err := matchFiles(t.Context(), root, pattern)
+		if err != nil || len(files) != want {
+			t.Errorf("%s: got %v, %v", pattern, files, err)
+		}
+	}
+}

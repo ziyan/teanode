@@ -71,10 +71,11 @@ export const CAPTURE_CODING_SESSION = `mutation ($computerName: String!, $assist
 }`
 
 // codingAssistantOf is the source type reading a coding agent's transcripts;
-// null where there is none yet, as for Antigravity and Grok.
+// null for an unknown tool.
 function codingAssistantOf(codingAgentKind: string): string | null {
   if (codingAgentKind === 'claude') return 'claude-code'
-  if (codingAgentKind === 'codex') return 'codex'
+  if (codingAgentKind === 'agy') return 'antigravity'
+  if (codingAgentKind === 'codex' || codingAgentKind === 'grok') return codingAgentKind
   return null
 }
 

@@ -174,6 +174,8 @@ private struct CodingActionsMenuButton: View {
                     Menu {
                         Button { onReadSessions(computer, "claude-code", "Claude Code") } label: { Text(verbatim: "Claude Code") }
                         Button { onReadSessions(computer, "codex", "Codex") } label: { Text(verbatim: "Codex") }
+                        Button { onReadSessions(computer, "antigravity", "Antigravity") } label: { Text(verbatim: "Antigravity") }
+                        Button { onReadSessions(computer, "grok", "Grok") } label: { Text(verbatim: "Grok") }
                     } label: {
                         Text(verbatim: computer)
                     }
