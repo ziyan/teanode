@@ -6,6 +6,12 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.269.1] - 2027-01-01
+
+### Fixed
+
+- `teanode agent knowledge read` can read the default 6,000 characters without hitting the GraphQL list limit. (#1133)
+
 ## [0.269.0] - 2027-01-01
 
 ### Added
