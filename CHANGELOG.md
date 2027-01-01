@@ -6,6 +6,12 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.268.3] - 2027-01-01
+
+### Fixed
+
+- Journal days with many coding sessions open faster. (#1103)
+
 ## [0.268.2] - 2027-01-01
 
 ### Changed
