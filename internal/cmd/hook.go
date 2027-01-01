@@ -312,7 +312,9 @@ func showPromptRecall(ctx context.Context, command *cli.Command, event *hookEven
 		if state.LastPromptKey == promptKey {
 			return nil
 		}
+		// PreInvocation repeats even when the recall server is unreachable.
 		state.LastPromptKey = promptKey
+		saveHookState(event.SessionID, state)
 	}
 	connection, err := openHookClient(command)
 	if err != nil {
@@ -323,7 +325,7 @@ func showPromptRecall(ctx context.Context, command *cli.Command, event *hookEven
 	if err != nil {
 		return err
 	}
-	if shown.Text == "" && !event.isAntigravity {
+	if shown.Text == "" {
 		return nil
 	}
 	state.remember(shown)

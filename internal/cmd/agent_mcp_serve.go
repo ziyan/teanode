@@ -62,7 +62,7 @@ func runAgentMcpServe(ctx context.Context, command *cli.Command) error {
 func pipeMcp(ctx context.Context, connection *client.Client, in io.Reader, out io.Writer, complaints io.Writer) error {
 	reader := bufio.NewReaderSize(in, mcpLineBytes)
 	writer := bufio.NewWriter(out)
-	isGrok := false
+	var grokNames grokToolNames
 
 	for {
 		line, err := readMcpLine(reader)
@@ -84,10 +84,13 @@ func pipeMcp(ctx context.Context, connection *client.Client, in io.Reader, out i
 			} `json:"params"`
 		}
 		if json.Unmarshal(line, &request) == nil && request.Method == "initialize" {
-			isGrok = strings.HasPrefix(request.Parameters.ClientInfo.Name, "grok-shell-")
+			grokNames = nil
+			if strings.HasPrefix(request.Parameters.ClientInfo.Name, "grok-shell-") {
+				grokNames = grokToolNames{}
+			}
 		}
-		if isGrok && request.Method == "tools/call" {
-			line, err = renameGrokTools(line, false)
+		if grokNames != nil && request.Method == "tools/call" {
+			line, err = grokNames.rename(line, false)
 			if err != nil {
 				return err
 			}
@@ -108,8 +111,8 @@ func pipeMcp(ctx context.Context, connection *client.Client, in io.Reader, out i
 			// expecting and cannot match to a request.
 			continue
 		}
-		if isGrok && request.Method == "tools/list" {
-			answer, err = renameGrokTools(answer, true)
+		if grokNames != nil && request.Method == "tools/list" {
+			answer, err = grokNames.rename(answer, true)
 			if err != nil {
 				return err
 			}

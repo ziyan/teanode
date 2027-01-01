@@ -3,35 +3,48 @@ package cmd
 import (
 	"bytes"
 	"encoding/json"
-	"strings"
+	"regexp"
+	"strconv"
 )
 
-// Grok reserves double underscores. Escape the prefix itself so even a tool
-// already named like another tool's alias keeps its own address.
-const grokToolPrefix = "tn-"
+// Grok permits 256 characters. Keep aliases within the shorter function
+// name budget even when qualified by the usual server name.
+const grokAliasLength = 64 - len("teanode__")
 
-func grokToolName(name string) string {
-	if strings.Contains(name, "__") || strings.HasPrefix(name, grokToolPrefix) {
-		return grokToolPrefix + strings.ReplaceAll(name, "_", "_u")
-	}
-	return name
-}
+var grokReserved = regexp.MustCompile(`^_+|_{2,}|[^A-Za-z0-9_-]+`)
 
-func originalToolName(alias string) string {
-	encoded, ok := strings.CutPrefix(alias, grokToolPrefix)
-	if !ok {
-		return alias
+// Each pipe has its own catalog. Reserve accepted names before allocating
+// aliases so a literal hyphen and a replaced delimiter never share a tool.
+type grokToolNames map[string]string
+
+func (self grokToolNames) list(tools []any) {
+	clear(self)
+	for _, entry := range tools {
+		tool, _ := entry.(map[string]any)
+		if name, ok := tool["name"].(string); ok && !grokReserved.MatchString(name) {
+			self[name] = name
+		}
 	}
-	name := strings.ReplaceAll(encoded, "_u", "_")
-	if grokToolName(name) != alias {
-		return alias
+	for _, entry := range tools {
+		tool, _ := entry.(map[string]any)
+		name, ok := tool["name"].(string)
+		if !ok || !grokReserved.MatchString(name) {
+			continue
+		}
+		base := grokReserved.ReplaceAllString(name, "-")
+		alias := base[:min(len(base), grokAliasLength)]
+		for number := 2; self[alias] != ""; number++ {
+			suffix := "-" + strconv.Itoa(number)
+			alias = base[:min(len(base), grokAliasLength-len(suffix))] + suffix
+		}
+		self[alias] = name
+		tool["name"] = alias
 	}
-	return name
 }
 
 // Only the names on the stdio connection change. Keep extension fields and
 // numeric arguments intact, including integers larger than a float can hold.
-func renameGrokTools(encoded []byte, isCatalog bool) ([]byte, error) {
+func (self grokToolNames) rename(encoded []byte, isCatalog bool) ([]byte, error) {
 	decoder := json.NewDecoder(bytes.NewReader(encoded))
 	decoder.UseNumber()
 	var envelope map[string]any
@@ -40,23 +53,19 @@ func renameGrokTools(encoded []byte, isCatalog bool) ([]byte, error) {
 	}
 	if isCatalog {
 		result, _ := envelope["result"].(map[string]any)
-		tools, _ := result["tools"].([]any)
-		if len(tools) == 0 {
+		tools, ok := result["tools"].([]any)
+		if !ok {
 			return encoded, nil
 		}
-		for _, entry := range tools {
-			tool, _ := entry.(map[string]any)
-			if name, ok := tool["name"].(string); ok {
-				tool["name"] = grokToolName(name)
-			}
-		}
+		self.list(tools)
 	} else {
 		parameters, _ := envelope["params"].(map[string]any)
 		name, _ := parameters["name"].(string)
-		if !strings.HasPrefix(name, grokToolPrefix) {
+		original, known := self[name]
+		if !known || original == name {
 			return encoded, nil
 		}
-		parameters["name"] = originalToolName(name)
+		parameters["name"] = original
 	}
 	return json.Marshal(envelope)
 }

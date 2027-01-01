@@ -43,9 +43,9 @@ the prompt, and have the session read in as one of Claude Code's.
 
 Grok reserves double underscores in tool names. When Grok starts
 `teanode agent mcp serve`, the command recognizes its `grok-shell-` client
-name during initialization. For this connection it prefixes names containing
-`__` or starting with `tn-` with `tn-` and writes each underscore as `_u`.
-It reverses this on calls. Other clients keep the original names.
+name during initialization. It replaces reserved separators with
+hyphens and adds a number if the name is taken. The connection remembers
+which tool each alias calls. Names Grok accepts stay unchanged.
 
 Where each keeps its conversations, and whether it ever deletes them:
 
@@ -73,7 +73,7 @@ other sources.
 `teanode hook install antigravity` adds a named group to
 `~/.gemini/config/hooks.json` and installs the team skill for the CLI.
 `SessionStart` supplies checkout memory. `PreInvocation` recalls memory
-when the latest prompt changes. Both return system messages through
+once per changed prompt, even if the server is unreachable. Both return system messages through
 `injectSteps`. The hooks file is shared across Antigravity surfaces.
 `teanode hook uninstall antigravity` removes TeaNode's handlers and skill.
 
