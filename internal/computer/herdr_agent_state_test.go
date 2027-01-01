@@ -45,12 +45,54 @@ func TestGrokPermissionReviewAndTurnEnd(t *testing.T) {
 	pending := request(time.Now().Add(-time.Minute))
 	writeFile(t, eventsPath, pending)
 	check(HerdrSessionStateAsking, true)
-	fake.setAgent("w1:p1", CodingAgentKindGrok, "working", "plum", "")
+	question := listForTest(t, herdr)[0].Question
+	if question == nil {
+		t.Fatal("missing pending permission")
+	}
+	fingerprint := question.QuestionFingerprint
+	fake.setAgent("w1:p1", CodingAgentKindGrok, "working", "plum", grokPermissionScreen)
 	resolved := pending + `{"type":"permission_resolved","decision":"allow","wait_ms":4000}` + "\n"
 	writeFile(t, eventsPath, resolved)
 	check(HerdrSessionStateWorking, false)
+	_, err := RunHerdr(context.Background(), herdr, "herdr_answer", &HerdrArguments{PaneID: "w1:p1", QuestionFingerprint: fingerprint, OptionNumbers: []int{1}})
+	if pressed, _, _ := fake.recorded(); err == nil || len(pressed) > 0 {
+		t.Fatalf("late answer pressed %v: %v", pressed, err)
+	}
 	writeFile(t, eventsPath, resolved+`{"type":"turn_ended"}`+"\n")
 	check(HerdrSessionStateIdle, false)
+}
+
+func TestGrokPhasesAndPartialEvent(t *testing.T) {
+	t.Parallel()
+	home := t.TempDir()
+	path := filepath.Join(home, ".grok", "sessions", "orchard", "plum", "events.jsonl")
+	now := time.Now()
+	phase := fmt.Sprintf(`{"type":"phase_changed","phase":"permission_prompt","ts":%q}`, now.Format(time.RFC3339Nano))
+	writeFile(t, path, phase+"\n"+`{"type":`)
+	if readGrokActivity(home, "plum", "", now.Add(2*time.Second)) != grokReviewing || readGrokActivity(home, "plum", "", now.Add(time.Minute)) != grokWaiting {
+		t.Error("partial event should not hide the permission phase")
+	}
+	writeFile(t, path, phase+"\n"+`{"type":"phase_changed","phase":"tool_execution"}`)
+	if readGrokActivity(home, "plum", "", now.Add(time.Minute)) != grokWorking {
+		t.Error("tool execution should end the wait")
+	}
+}
+
+func TestGrokPermissionAnswer(t *testing.T) {
+	t.Parallel()
+	home := t.TempDir()
+	fake := startFakeHerdr(t, home)
+	fake.setAgent("w1:p1", CodingAgentKindGrok, "blocked", "", grokPermissionScreen)
+	fake.afterKeys = func(paneId string, keys []string) { fake.screens[paneId] = "" }
+	herdr := NewHerdr(home)
+	question := listForTest(t, herdr)[0].Question
+	if question == nil || len(question.Options) != 2 || question.HerdrQuestionKind != HerdrQuestionKindToolApproval {
+		t.Fatalf("expected only numbered choices, got %+v", question)
+	}
+	_, err := RunHerdr(context.Background(), herdr, "herdr_answer", &HerdrArguments{PaneID: "w1:p1", QuestionFingerprint: question.QuestionFingerprint, OptionNumbers: []int{2}})
+	if pressed, _, _ := fake.recorded(); err != nil || !slices.Equal(pressed, []string{"2"}) {
+		t.Errorf("pressed %v: %v", pressed, err)
+	}
 }
 
 func TestAgentBlockedWithoutRecognizedOptions(t *testing.T) {
@@ -104,11 +146,29 @@ Grok Build`, "n"},
 	}
 }
 
+func TestAgentInputPreventsSending(t *testing.T) {
+	t.Parallel()
+	for kind, screen := range map[string]string{
+		CodingAgentKindAntigravity: testRule + "> pick pears\n" + testRule,
+		CodingAgentKindGrok:        "╭────╮\n│ ❯ pick pears │\n╰────╯",
+	} {
+		home := t.TempDir()
+		fake := startFakeHerdr(t, home)
+		fake.setAgent("w1:p1", kind, "idle", "", screen)
+		fake.coloredScreens["w1:p1"] = screen
+		_, err := RunHerdr(context.Background(), NewHerdr(home), "herdr_send", &HerdrArguments{PaneID: "w1:p1", Text: "next", ShouldKeepDraft: true})
+		if pressed, typed, prompted := fake.recorded(); err == nil || !strings.Contains(err.Error(), "unfinished") || len(pressed)+len(typed)+len(prompted) != 0 {
+			t.Errorf("%s sent into a draft: %v %v %v %v", kind, pressed, typed, prompted, err)
+		}
+	}
+}
+
 func TestAgentInputBoxes(t *testing.T) {
 	t.Parallel()
 	for _, each := range []struct{ kind, screen, want string }{
 		{CodingAgentKindAntigravity, testRule + "> pick pears\n  tomorrow\n" + testRule, "pick pears\ntomorrow"},
 		{CodingAgentKindAntigravity, testRule + "> earlier\n\nDone\n" + testRule + ">\n" + testRule, ""},
+		{CodingAgentKindGrok, "│ ❯ pick pears │", "pick pears"},
 		{CodingAgentKindGrok, "╭────╮\n│ ❯ pick pears │\n│   tomorrow │\n╰────╯", "pick pears\ntomorrow"},
 		{CodingAgentKindGrok, "╭────╮\n│ ❯ \x1b[2mhint\x1b[0m │\n╰────╯", ""},
 	} {

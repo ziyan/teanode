@@ -172,6 +172,7 @@ type HerdrSession struct {
 	// was seen of the pane before stands.
 	isScreenUnread         bool
 	isCodexQuestionWaiting bool
+	grokActivity           grokActivity
 }
 
 // HerdrArguments are what every herdr action may be given.
@@ -687,7 +688,7 @@ func (self *Herdr) recordLocked(session *HerdrSession, told *[]*HerdrEvent) {
 		// waiting, so it is neither told answered nor told again.
 		if appearance := self.appearances[session.PaneID]; appearance != nil {
 			appearance.missCount++
-			if appearance.missCount >= 2 || appearance.isAnswerPressed {
+			if appearance.missCount >= 2 || appearance.isAnswerPressed || session.grokActivity == grokWorking || session.grokActivity == grokIdle {
 				delete(self.appearances, session.PaneID)
 				self.saveAppearancesLocked()
 			} else if previous := self.sessions[session.PaneID]; previous != nil && previous.Question != nil {
@@ -798,6 +799,12 @@ func (self *Herdr) observe(ctx context.Context, agent *herdrAgent, reports map[s
 	if hook == hookStateWorking && self.wasInterruptedSince(agent.PaneID, reports[session.CodingSessionID]) {
 		hook = hookStateNone
 	}
+	if agent.Agent == CodingAgentKindGrok {
+		session.grokActivity = readGrokActivity(self.home, session.CodingSessionID, session.TranscriptPath, time.Now())
+		if session.grokActivity == grokWaiting {
+			delete(self.screens, agent.PaneID)
+		}
+	}
 	screen, err := self.visibleScreen(ctx, agent, hook, lifecycle)
 	if err == nil {
 		if agent.Agent == CodingAgentKindCodex {
@@ -814,8 +821,12 @@ func (self *Herdr) observe(ctx context.Context, agent *herdrAgent, reports map[s
 				}
 			}
 		}
-		if !session.isCodexQuestionWaiting {
+		if !session.isCodexQuestionWaiting && session.grokActivity != grokReviewing {
 			session.Question = recognizeQuestion(agent.Agent, screen)
+			// The menu may still be painted after Grok records the decision.
+			if (session.grokActivity == grokWorking || session.grokActivity == grokIdle) && session.Question != nil && session.Question.HerdrQuestionKind == HerdrQuestionKindToolApproval && !session.Question.isGrokTrust {
+				session.Question = nil
+			}
 		}
 	} else {
 		session.isScreenUnread = true
@@ -826,6 +837,14 @@ func (self *Herdr) observe(ctx context.Context, agent *herdrAgent, reports map[s
 	switch {
 	case session.Question != nil || session.isCodexQuestionWaiting:
 		session.HerdrSessionState = HerdrSessionStateAsking
+	case session.grokActivity == grokReviewing:
+		session.HerdrSessionState = HerdrSessionStateWorking
+	case agent.AgentStatus == "blocked" || session.grokActivity == grokWaiting:
+		session.HerdrSessionState = HerdrSessionStateAsking
+	case session.grokActivity == grokWorking:
+		session.HerdrSessionState = HerdrSessionStateWorking
+	case session.grokActivity == grokIdle:
+		session.HerdrSessionState = HerdrSessionStateIdle
 	case hook == hookStateWorking:
 		session.HerdrSessionState = HerdrSessionStateWorking
 	case hook == hookStateIdle:
@@ -1350,18 +1369,23 @@ func (self *Herdr) send(ctx context.Context, arguments *HerdrArguments) (*HerdrS
 	// Claude Code and Codex both read it while they work. One that asks
 	// would take it as the answer.
 	switch {
+	case session.Question == nil && (session.HerdrAgentStatus == "blocked" || session.grokActivity == grokWaiting):
+		return nil, fmt.Errorf("computer: %s shows something waiting for an answer that was not recognized; look at its screen", session.named())
 	case session.HerdrSessionState == HerdrSessionStateAsking:
 		return nil, fmt.Errorf("computer: %s is asking a question; answer it first", session.named())
-	case session.HerdrAgentStatus == "blocked":
-		return nil, fmt.Errorf("computer: %s shows something waiting for an answer that was not recognized; look at its screen", session.named())
 	}
-	if session.CodingAgentKind == CodingAgentKindCodex {
+	if session.CodingAgentKind == CodingAgentKindCodex || session.CodingAgentKind == CodingAgentKindAntigravity || session.CodingAgentKind == CodingAgentKindGrok {
 		screen, err := self.client.readAgent(ctx, session.PaneID, "visible", 0)
 		if err != nil {
 			return nil, fmt.Errorf("computer: cannot check what %s is waiting for: %w", session.named(), err)
 		}
-		editor := codexQuestionEditorOnScreen(screen)
-		if editor.isExpanded || editor.questionCount > 0 || recognizeQuestion(session.CodingAgentKind, screen) != nil {
+		if session.CodingAgentKind == CodingAgentKindCodex {
+			editor := codexQuestionEditorOnScreen(screen)
+			if editor.isExpanded || editor.questionCount > 0 {
+				return nil, fmt.Errorf("computer: %s is asking a question; answer it first", session.named())
+			}
+		}
+		if recognizeQuestion(session.CodingAgentKind, screen) != nil {
 			return nil, fmt.Errorf("computer: %s is asking a question; answer it first", session.named())
 		}
 	}
@@ -1984,6 +2008,9 @@ func (self *Herdr) answer(ctx context.Context, arguments *HerdrArguments) (*Herd
 		return nil, err
 	}
 	question := session.Question
+	if session.isScreenUnread && (session.CodingAgentKind == CodingAgentKindGrok || session.CodingAgentKind == CodingAgentKindAntigravity) {
+		return nil, errors.New("computer: cannot read the question now; check the screen before answering")
+	}
 	if question == nil {
 		return nil, fmt.Errorf("computer: %s is not asking anything now; this question was already answered or has changed", session.named())
 	}
@@ -2166,6 +2193,16 @@ func answerSteps(question *HerdrQuestion, optionNumbers []int, freeText string) 
 			return nil, "", errors.New("computer: the option holds control characters, which would press keys rather than type; answer it at the keyboard")
 		}
 		return []herdrStep{{text: typed}, {keys: []string{"enter"}}}, answeredWith, nil
+	}
+	if question.isGrokTrust {
+		if len(chosen) != 1 {
+			return nil, "", errors.New("computer: choose one trust option")
+		}
+		key := "n"
+		if chosen[0].OptionNumber == 1 {
+			key = "y"
+		}
+		return []herdrStep{{keys: []string{key}}}, answeredWith, nil
 	}
 	if question.IsNumberless {
 		if len(chosen) != 1 || chosen[0].HerdrOptionKind != HerdrOptionKindChoice {
