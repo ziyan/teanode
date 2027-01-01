@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
 )
@@ -145,7 +146,7 @@ func (self *graph) ReadRecordingSpeakers(ctx context.Context, arguments Recordin
 	if err != nil {
 		return nil, translateError(err)
 	}
-	grantedAddressBookIds, err := self.agentGrantedAddressBookIds(ctx, userId)
+	grantedAddressBookIds, err := graphaccess.AgentGrantedAddressBookIDs(ctx, userId)
 	if err != nil {
 		return nil, err
 	}
@@ -157,27 +158,6 @@ func (self *graph) ReadRecordingSpeakers(ctx context.Context, arguments Recordin
 	return &RecordingSpeakersView{SourceGeneration: source.SourceGeneration, SpeakerIdentities: identities, SpeakerCorrections: corrections, VoiceReferences: references}, nil
 }
 
-// agentGrantedAddressBookIds is the address books of the person's that the
-// caller may read for this: nil for the person themselves, who may read every
-// one, and for their agent the books they gave it. A speaker's contact and a
-// person's card both keep to it.
-func (self *graph) agentGrantedAddressBookIds(ctx context.Context, userId string) (map[string]bool, error) {
-	if db.PrincipalFromContext(ctx).ActorKind != models.AuditActorAgent {
-		return nil, nil
-	}
-	addressBooks, err := self.transaction(ctx).ListAddressBooks(userId)
-	if err != nil {
-		return nil, translateError(err)
-	}
-	grantedAddressBookIds := map[string]bool{}
-	for _, addressBook := range addressBooks {
-		if addressBook.AgentGranted {
-			grantedAddressBookIds[addressBook.ID] = true
-		}
-	}
-	return grantedAddressBookIds, nil
-}
-
 // requireRecordingSpeakerContactBook refuses a contact in an address book the
 // caller may not use for this, as one that is not there: the agent may only
 // tie a speaker to a contact of a book the person gave it. Whether the book is
@@ -186,7 +166,7 @@ func (self *graph) requireRecordingSpeakerContactBook(ctx context.Context, userI
 	if addressBookId == "" {
 		return nil
 	}
-	grantedAddressBookIds, err := self.agentGrantedAddressBookIds(ctx, userId)
+	grantedAddressBookIds, err := graphaccess.AgentGrantedAddressBookIDs(ctx, userId)
 	if err != nil {
 		return err
 	}
@@ -202,7 +182,7 @@ func (self *graph) requireRecordingSpeakerContactBook(ctx context.Context, userI
 // speaker is named by its identity, or by its confirmed name when that is all
 // the call has; a name not yet given is free.
 func (self *graph) requireRecordingSpeakerTieKept(ctx context.Context, userId, speakerIdentityId, confirmedName string) error {
-	grantedAddressBookIds, err := self.agentGrantedAddressBookIds(ctx, userId)
+	grantedAddressBookIds, err := graphaccess.AgentGrantedAddressBookIDs(ctx, userId)
 	if err != nil || grantedAddressBookIds == nil {
 		return err
 	}

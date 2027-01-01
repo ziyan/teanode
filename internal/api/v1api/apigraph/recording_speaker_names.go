@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 
+	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
 )
@@ -75,7 +76,7 @@ func (self *graph) SuggestRecordingSpeakerNames(ctx context.Context, arguments S
 		return nil, translateError(err)
 	}
 	// Only the books the agent was given show it which contact a voice is.
-	grantedAddressBookIds, err := self.agentGrantedAddressBookIds(ctx, userId)
+	grantedAddressBookIds, err := graphaccess.AgentGrantedAddressBookIDs(ctx, userId)
 	if err != nil {
 		return nil, err
 	}

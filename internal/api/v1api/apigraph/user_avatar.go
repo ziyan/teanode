@@ -13,6 +13,7 @@ import (
 	"github.com/gorilla/mux"
 
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/avatar"
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
@@ -263,7 +264,7 @@ func (self *graph) avatarView(response http.ResponseWriter, request *http.Reques
 	// since a changed picture is a new address (?v=) and never needs this
 	// copy to expire.
 	response.Header().Set("Cache-Control", "private, max-age=86400")
-	if matchesTag(request.Header.Get("If-None-Match"), tag) {
+	if graphaccess.MatchesTag(request.Header.Get("If-None-Match"), tag) {
 		response.WriteHeader(http.StatusNotModified)
 		return
 	}

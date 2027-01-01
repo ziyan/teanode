@@ -8,6 +8,7 @@ import (
 	"github.com/gorilla/mux"
 
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/contacts"
 	"github.com/ziyan/teanode/internal/db"
@@ -105,7 +106,7 @@ func (self *graph) contactPhotoView(response http.ResponseWriter, request *http.
 	// The card's own version names the picture: a picture cannot change
 	// without the card changing, so a browser that has it never asks again.
 	tag := `"` + found.ETag + `"`
-	if matchesTag(request.Header.Get("If-None-Match"), tag) {
+	if graphaccess.MatchesTag(request.Header.Get("If-None-Match"), tag) {
 		// The headers a cached entry needs to stay fresh go on the 304 as
 		// well, which RFC 9110 asks for: without them a store can lose the
 		// validator it was keeping.
@@ -140,27 +141,4 @@ func (self *graph) contactPhotoView(response http.ResponseWriter, request *http.
 	if _, err := response.Write(picture); err != nil {
 		log.Debugf("a contact's picture could not be written: %s", err)
 	}
-}
-
-// matchesTag says whether an If-None-Match names the version being served.
-//
-// The header may be a list, and a proxy may have weakened the validator by
-// marking it W/; comparing the whole string against one tag made every one of
-// those revalidate in full, every time.
-func matchesTag(given, tag string) bool {
-	given = strings.TrimSpace(given)
-	if given == "" {
-		return false
-	}
-	if given == "*" {
-		return true
-	}
-	for _, candidate := range strings.Split(given, ",") {
-		candidate = strings.TrimSpace(candidate)
-		candidate = strings.TrimPrefix(candidate, "W/")
-		if candidate == tag {
-			return true
-		}
-	}
-	return false
 }

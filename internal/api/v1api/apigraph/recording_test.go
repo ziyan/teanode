@@ -14,6 +14,7 @@ import (
 
 	"github.com/gorilla/mux"
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
@@ -184,13 +185,13 @@ func TestRecordingByteRangesAreBounded(test *testing.T) {
 	}{
 		{"bytes=0-9", 0, 10}, {"bytes=9-", 9, 1}, {"bytes=-4", 6, 4}, {"bytes=-40", 0, 10}, {"bytes=2-100", 2, 8},
 	} {
-		offsetBytes, sizeBytes, err := recordingByteRange(testCase.rangeHeader, 10)
+		offsetBytes, sizeBytes, err := graphaccess.ByteRange(testCase.rangeHeader, 10)
 		if err != nil || offsetBytes != testCase.offsetBytes || sizeBytes != testCase.sizeBytes {
 			test.Fatal("incorrect media range", testCase.rangeHeader, err)
 		}
 	}
 	for _, rangeHeader := range []string{"bytes=10-", "bytes=4-2", "bytes=0-1,4-5", "bytes=-0", "bytes=--1", "items=0-2", "bytes=0-9223372036854775808"} {
-		if _, _, err := recordingByteRange(rangeHeader, 10); !errors.Is(err, db.ErrInvalidArguments) {
+		if _, _, err := graphaccess.ByteRange(rangeHeader, 10); !errors.Is(err, db.ErrInvalidArguments) {
 			test.Fatal("invalid range was accepted", rangeHeader, err)
 		}
 	}
