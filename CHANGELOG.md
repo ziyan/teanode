@@ -6,6 +6,12 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.269.7] - 2027-01-01
+
+### Changed
+
+- Coding now hides accounts until they report usage or a stop. Their sessions stay visible. (#1165)
+
 ## [0.269.6] - 2027-01-01
 
 ### Fixed
