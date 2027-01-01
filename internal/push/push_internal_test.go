@@ -188,15 +188,17 @@ func TestOnlyTheRelayThatSealedARegistrationCanUseIt(test *testing.T) {
 	other, _ := NewSealer("ABCDE12345", otherKey)
 	replaced, _ := NewSealer("FGHIJ67890", otherKey)
 	now := time.Now()
-	sealed, err := sealer.Seal(&Registration{DeviceToken: testDeviceToken, IsSandbox: true, PushType: PushTypeAlert, CreatedAt: now})
+	// A space keeps the token distinguishable from the base64 text.
+	const deviceToken = "test device token"
+	sealed, err := sealer.Seal(&Registration{DeviceToken: deviceToken, IsSandbox: true, PushType: PushTypeAlert, CreatedAt: now})
 	if err != nil {
 		test.Fatalf("Seal: %s", err)
 	}
-	if strings.Contains(sealed, testDeviceToken) {
+	if strings.Contains(sealed, deviceToken) {
 		test.Error("the device token can be read in the sealed registration")
 	}
 	opened, err := sealer.Open(sealed, now)
-	if err != nil || opened.DeviceToken != testDeviceToken || !opened.IsSandbox {
+	if err != nil || opened.DeviceToken != deviceToken || !opened.IsSandbox {
 		test.Errorf("Open: %v %v", opened, err)
 	}
 	if _, err := other.Open(sealed, now); !errors.Is(err, ErrRefused) {
@@ -291,7 +293,7 @@ func TestContentIsReadableOnlyWithThePhonesKey(test *testing.T) {
 	if err != nil {
 		test.Fatalf("EncryptContent: %s", err)
 	}
-	if strings.Contains(delivery.Sealed, "meeting") {
+	if strings.Contains(delivery.Sealed, "the meeting") {
 		test.Error("the content can be read in what the relay is sent")
 	}
 	payload := struct{ Sealed string }{delivery.Sealed}
