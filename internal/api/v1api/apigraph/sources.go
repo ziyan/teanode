@@ -1,6 +1,7 @@
 package apigraph
 
 import (
+	connectionsapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/connections"
 	memoryapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/memory"
 	sourcesapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/sources"
 )
@@ -29,7 +30,7 @@ func (self *graph) initializeSources() {
 		Writing:               self.writing,
 		PersonYesterday:       personYesterday,
 		OperatorName:          operatorName,
-		SkillMatches:          skillMatches,
+		SkillMatches:          connectionsapi.SkillMatches,
 		WriteJSON:             writeJson,
 	}
 }

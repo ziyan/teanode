@@ -1,4 +1,4 @@
-package apigraph
+package connections
 
 import (
 	"context"
@@ -55,14 +55,14 @@ const mcpToolResultCharacters = mcpserve.ResultCharacters - 256
 // identifiers, not files; files go up the way they always did.
 const mcpRequestBytes = 1 << 20
 
-func (self *graph) mcpView(response http.ResponseWriter, request *http.Request) {
+func (self *ConnectionsResolver) mcpView(response http.ResponseWriter, request *http.Request) {
 	owner, person, permissions, ok := self.mcpPerson(response, request)
 	if !ok {
 		return
 	}
-	worker := self.agentWorker()
+	worker := self.AgentWorker()
 	if worker == nil {
-		writeJson(response, http.StatusServiceUnavailable, map[string]string{"error": "this server has no agent running"})
+		self.WriteJSON(response, http.StatusServiceUnavailable, map[string]string{"error": "this server has no agent running"})
 		return
 	}
 	// The API as this person, which is what every tool reaches through:
@@ -70,24 +70,24 @@ func (self *graph) mcpView(response http.ResponseWriter, request *http.Request) 
 	// them with the agent as the actor. Built here rather than asked of
 	// the worker, because the caller is themselves -- the worker's factory
 	// is for the operator speaking as somebody else.
-	impersonator, err := self.impersonatorOf(request, owner)
+	impersonator, err := self.ImpersonatorOf(request, owner)
 	if err != nil {
-		writeJson(response, http.StatusUnauthorized, map[string]string{"error": "not signed in"})
+		self.WriteJSON(response, http.StatusUnauthorized, map[string]string{"error": "not signed in"})
 		return
 	}
-	operations := self.newAgentOperations(owner, permissions, impersonator)
+	operations := self.NewAgentOperations(owner, permissions, impersonator)
 
 	request.Body = http.MaxBytesReader(response, request.Body, mcpRequestBytes)
 	var message mcp.Request
 	if err := json.NewDecoder(request.Body).Decode(&message); err != nil {
-		writeJson(response, http.StatusBadRequest, &mcp.Response{
+		self.WriteJSON(response, http.StatusBadRequest, &mcp.Response{
 			JSONRPC: "2.0",
 			Error:   &mcp.Error{Code: -32700, Message: "the body is not a JSON-RPC message"},
 		})
 		return
 	}
 	if refusal := mcpLoop(&message); refusal != nil {
-		writeJson(response, http.StatusOK, refusal)
+		self.WriteJSON(response, http.StatusOK, refusal)
 		return
 	}
 
@@ -95,17 +95,21 @@ func (self *graph) mcpView(response http.ResponseWriter, request *http.Request) 
 	// A long answer's rest is held for whoever asked: the account, and the
 	// program within it, so that one program cannot read on in what
 	// another was answered.
-	server := mcpserve.New("teanode", version.Version(), &mcpCatalog{
+	catalog := &mcpCatalog{
 		graph: self, worker: worker, owner: owner, person: person, operations: operations,
-		caller: caller, origin: self.originOf(request),
-	}).WithResults(self.mcpResults, owner.ID+"/"+caller.programId)
+		caller: caller, origin: self.OriginOf(request),
+	}
+	server := mcpserve.New("teanode", version.Version(), mcpserve.ToolFunctions{
+		ListTools: catalog.list,
+		CallTool:  catalog.callAndRecord,
+	}).WithResults(self.MCPResults, owner.ID+"/"+caller.programId)
 	answer := server.Handle(request.Context(), &message)
 	if answer == nil {
 		// A notification. Accepted, with nothing to say back.
 		response.WriteHeader(http.StatusAccepted)
 		return
 	}
-	writeJson(response, http.StatusOK, answer)
+	self.WriteJSON(response, http.StatusOK, answer)
 }
 
 // mcpLoop refuses this server's own client.
@@ -147,27 +151,27 @@ func mcpLoop(message *mcp.Request) *mcp.Response {
 // reaching here without a username means the credential is the server's
 // own console rather than an account -- which has no agent and no mail,
 // and nothing to offer a harness.
-func (self *graph) mcpPerson(response http.ResponseWriter, request *http.Request) (*models.User, *models.Agent, *models.EffectivePermissions, bool) {
+func (self *ConnectionsResolver) mcpPerson(response http.ResponseWriter, request *http.Request) (*models.User, *models.Agent, *models.EffectivePermissions, bool) {
 	username := api.UsernameFromRequest(request)
 	if username == "" || username == config.LocalUsername {
-		writeJson(response, http.StatusUnauthorized, map[string]string{
+		self.WriteJSON(response, http.StatusUnauthorized, map[string]string{
 			"error": "this endpoint needs an API token belonging to an account",
 		})
 		return nil, nil, nil, false
 	}
-	user, err := self.database.GetUserByUsername(username)
+	user, err := self.Database.GetUserByUsername(username)
 	if err != nil {
 		log.Errorf("reading the account %q failed: %s", username, err)
-		writeJson(response, http.StatusInternalServerError, map[string]string{"error": "the account could not be read"})
+		self.WriteJSON(response, http.StatusInternalServerError, map[string]string{"error": "the account could not be read"})
 		return nil, nil, nil, false
 	}
 	if user == nil || user.Disabled() {
-		writeJson(response, http.StatusUnauthorized, map[string]string{"error": "not signed in"})
+		self.WriteJSON(response, http.StatusUnauthorized, map[string]string{"error": "not signed in"})
 		return nil, nil, nil, false
 	}
 	var person *models.Agent
 	var permissions *models.EffectivePermissions
-	if err := self.database.Transaction(func(tx db.Transaction) error {
+	if err := self.Database.Transaction(func(tx db.Transaction) error {
 		found, err := tx.EffectivePermissions(user.ID)
 		if err != nil {
 			return err
@@ -179,7 +183,7 @@ func (self *graph) mcpPerson(response http.ResponseWriter, request *http.Request
 		person, err = tx.GetAgentByUser(user.ID)
 		return err
 	}); err != nil || person == nil || !person.Active() {
-		writeJson(response, http.StatusForbidden, map[string]string{
+		self.WriteJSON(response, http.StatusForbidden, map[string]string{
 			"error": "you have no agent for a harness to use",
 		})
 		return nil, nil, nil, false
@@ -189,7 +193,7 @@ func (self *graph) mcpPerson(response http.ResponseWriter, request *http.Request
 
 // mcpCatalog is the person's tools, as the protocol wants them.
 type mcpCatalog struct {
-	graph      *graph
+	graph      *ConnectionsResolver
 	worker     *agent.Agent
 	owner      *models.User
 	person     *models.Agent
@@ -247,18 +251,18 @@ type mcpCaller struct {
 // taken to be a program's: withholding tools from somebody who should have
 // had them costs a retry with a token minted by hand, and the other mistake
 // costs a credential nobody can see.
-func (self *graph) callerOf(request *http.Request) mcpCaller {
+func (self *ConnectionsResolver) callerOf(request *http.Request) mcpCaller {
 	scheme, value, found := strings.Cut(request.Header.Get("Authorization"), " ")
 	if !found || !strings.EqualFold(strings.TrimSpace(scheme), "Bearer") {
 		return mcpCaller{name: "a signed-in browser"}
 	}
-	tokenId, ok := self.authenticator.TokenIDOf(strings.TrimSpace(value))
+	tokenId, ok := self.Authenticator.TokenIDOf(strings.TrimSpace(value))
 	if !ok {
 		// Not an API token: the console's own credential, which is not a
 		// program's.
 		return mcpCaller{name: "the server console"}
 	}
-	token, _, err := self.database.GetToken(tokenId)
+	token, _, err := self.Database.GetToken(tokenId)
 	if err != nil || token == nil {
 		return mcpCaller{name: "an unknown program", isProgramHeld: true}
 	}
@@ -273,17 +277,7 @@ func (self *graph) callerOf(request *http.Request) mcpCaller {
 	return mcpCaller{name: name, isProgramHeld: token.ClientID != "", programId: programId}
 }
 
-// originOf is the address a request reached this server by: https behind a
-// proxy that terminates it, as the discovery documents write it.
-func (self *graph) originOf(request *http.Request) string {
-	scheme := "http"
-	if api.IsSecure(request, self.config.Current().Server.TrustedProxies) {
-		scheme = "https"
-	}
-	return scheme + "://" + request.Host
-}
-
-func (self *mcpCatalog) List(ctx context.Context) ([]mcp.Tool, error) {
+func (self *mcpCatalog) list(ctx context.Context) ([]mcp.Tool, error) {
 	offered := self.worker.DirectTools(ctx, self.person, self.operations)
 	// The question put in words goes first, because it is the one thing
 	// here that is not in the agent's own catalog and the one a caller
@@ -312,12 +306,12 @@ func (self *mcpCatalog) List(ctx context.Context) ([]mcp.Tool, error) {
 	return listed, nil
 }
 
-// Call runs a tool and files what happened where the person can read it.
+// callAndRecord runs a tool and files what happened where the person can read it.
 //
 // Not a question through teanode_ask: that is a turn in a conversation, which
 // already holds the question and the answer where the person reads them, and
 // a run beside it only said the same thing twice.
-func (self *mcpCatalog) Call(ctx context.Context, name string, arguments json.RawMessage) (mcpserve.Answer, error) {
+func (self *mcpCatalog) callAndRecord(ctx context.Context, name string, arguments json.RawMessage) (mcpserve.Answer, error) {
 	answer, isSecret, err := self.call(ctx, name, arguments)
 	if name != mcpAskName {
 		recorded := answer.Text

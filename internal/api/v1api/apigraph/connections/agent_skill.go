@@ -1,4 +1,4 @@
-package apigraph
+package connections
 
 import (
 	"context"
@@ -8,6 +8,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/agent"
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/skills"
@@ -146,7 +147,7 @@ type SetAgentSkillScopeArguments struct {
 	Scope string `json:"scope"`
 }
 
-func (self *graph) skillView(row *models.AgentSkill) *AgentSkillView {
+func (self *ConnectionsResolver) skillView(row *models.AgentSkill) *AgentSkillView {
 	view := &AgentSkillView{
 		Name: row.Name, Description: row.Description, Version: row.Version,
 		Publisher: row.Publisher, URL: row.URL, Enabled: row.Enabled,
@@ -183,12 +184,12 @@ func (self *graph) skillView(row *models.AgentSkill) *AgentSkillView {
 	return view
 }
 
-func (self *graph) ListAgentSkills(ctx context.Context) ([]*AgentSkillView, error) {
-	if _, err := self.requirePermission(ctx, models.PermissionAgentUse); err != nil {
+func (self *ConnectionsResolver) ListAgentSkills(ctx context.Context) ([]*AgentSkillView, error) {
+	if _, err := graphaccess.RequirePermission(ctx, models.PermissionAgentUse); err != nil {
 		return nil, err
 	}
 	var installed []*models.AgentSkill
-	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
+	if err := self.Database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
 		installed, err = tx.ListAgentSkills()
 		return err
 	}); err != nil {
@@ -201,8 +202,8 @@ func (self *graph) ListAgentSkills(ctx context.Context) ([]*AgentSkillView, erro
 	return views, nil
 }
 
-func (self *graph) SearchAgentSkills(ctx context.Context, arguments SearchAgentSkillsArguments) ([]*AgentSkillOffer, error) {
-	if _, err := self.requirePermission(ctx, models.PermissionServerManage); err != nil {
+func (self *ConnectionsResolver) SearchAgentSkills(ctx context.Context, arguments SearchAgentSkillsArguments) ([]*AgentSkillOffer, error) {
+	if _, err := graphaccess.RequirePermission(ctx, models.PermissionServerManage); err != nil {
 		return nil, err
 	}
 	registry := &skills.Registry{}
@@ -211,7 +212,7 @@ func (self *graph) SearchAgentSkills(ctx context.Context, arguments SearchAgentS
 		return nil, err
 	}
 	var installed []*models.AgentSkill
-	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
+	if err := self.Database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
 		installed, err = tx.ListAgentSkills()
 		return err
 	}); err != nil {
@@ -228,7 +229,7 @@ func (self *graph) SearchAgentSkills(ctx context.Context, arguments SearchAgentS
 		if err := registry.Verify(entry); err != nil {
 			continue
 		}
-		if words != "" && !skillMatches(entry, words) {
+		if words != "" && !SkillMatches(entry, words) {
 			continue
 		}
 		offer := &AgentSkillOffer{
@@ -244,7 +245,8 @@ func (self *graph) SearchAgentSkills(ctx context.Context, arguments SearchAgentS
 	return offers, nil
 }
 
-func skillMatches(entry *skills.Entry, words string) bool {
+// SkillMatches also filters the source type registry.
+func SkillMatches(entry *skills.Entry, words string) bool {
 	if strings.Contains(strings.ToLower(entry.Name), words) || strings.Contains(strings.ToLower(entry.Description), words) {
 		return true
 	}
@@ -256,8 +258,8 @@ func skillMatches(entry *skills.Entry, words string) bool {
 	return false
 }
 
-func (self *graph) InstallAgentSkill(ctx context.Context, arguments InstallAgentSkillArguments) (*AgentSkillView, error) {
-	if _, err := self.requirePermission(ctx, models.PermissionServerManage); err != nil {
+func (self *ConnectionsResolver) InstallAgentSkill(ctx context.Context, arguments InstallAgentSkillArguments) (*AgentSkillView, error) {
+	if _, err := graphaccess.RequirePermission(ctx, models.PermissionServerManage); err != nil {
 		return nil, err
 	}
 	name := strings.ToLower(strings.TrimSpace(arguments.Name))
@@ -284,7 +286,7 @@ func (self *graph) InstallAgentSkill(ctx context.Context, arguments InstallAgent
 	}
 	var stored *models.AgentSkill
 	var nowAsk []*models.SkillShare
-	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) error {
+	if err := self.Database.TransactionContext(ctx, func(tx db.Transaction) error {
 		// A skill an operator switched off stays off when it is updated;
 		// only a new one arrives switched on.
 		enabled := true
@@ -326,7 +328,7 @@ func (self *graph) InstallAgentSkill(ctx context.Context, arguments InstallAgent
 	}
 	self.forgetSkills()
 	if len(nowAsk) > 0 {
-		if worker := self.agentWorker(); worker != nil {
+		if worker := self.AgentWorker(); worker != nil {
 			worker.TellSkillSharesNowAsk(entry.Name, nowAsk)
 		}
 	}
@@ -368,12 +370,12 @@ func holdSharesToSkill(tx db.Transaction, saved *skills.Skill) ([]*models.SkillS
 	return changed, nil
 }
 
-func (self *graph) RemoveAgentSkill(ctx context.Context, arguments AgentSkillArguments) (bool, error) {
-	if _, err := self.requirePermission(ctx, models.PermissionServerManage); err != nil {
+func (self *ConnectionsResolver) RemoveAgentSkill(ctx context.Context, arguments AgentSkillArguments) (bool, error) {
+	if _, err := graphaccess.RequirePermission(ctx, models.PermissionServerManage); err != nil {
 		return false, err
 	}
 	var found *models.AgentSkill
-	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
+	if err := self.Database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
 		if found, err = tx.GetAgentSkill(arguments.Name); err != nil || found == nil {
 			return err
 		}
@@ -396,8 +398,8 @@ func (self *graph) RemoveAgentSkill(ctx context.Context, arguments AgentSkillArg
 // each person's own, and is usually right; but the same skill serves a
 // household with one camera system and an office where twenty people each
 // have their own, and only the operator here knows which this is.
-func (self *graph) SetAgentSkillScope(ctx context.Context, arguments SetAgentSkillScopeArguments) (*AgentSkillView, error) {
-	if _, err := self.requirePermission(ctx, models.PermissionServerManage); err != nil {
+func (self *ConnectionsResolver) SetAgentSkillScope(ctx context.Context, arguments SetAgentSkillScopeArguments) (*AgentSkillView, error) {
+	if _, err := graphaccess.RequirePermission(ctx, models.PermissionServerManage); err != nil {
 		return nil, err
 	}
 	settled, err := skills.SettledScope(arguments.Scope)
@@ -405,7 +407,7 @@ func (self *graph) SetAgentSkillScope(ctx context.Context, arguments SetAgentSki
 		return nil, fmt.Errorf("%w: %s", api.ErrInvalidArguments, errorprefix.ForPerson(err))
 	}
 	var stored *models.AgentSkill
-	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) error {
+	if err := self.Database.TransactionContext(ctx, func(tx db.Transaction) error {
 		found, err := tx.GetAgentSkill(arguments.Name)
 		if err != nil {
 			return err
@@ -423,12 +425,12 @@ func (self *graph) SetAgentSkillScope(ctx context.Context, arguments SetAgentSki
 	return self.skillView(stored), nil
 }
 
-func (self *graph) SetAgentSkillEnabled(ctx context.Context, arguments SetAgentSkillEnabledArguments) (*AgentSkillView, error) {
-	if _, err := self.requirePermission(ctx, models.PermissionServerManage); err != nil {
+func (self *ConnectionsResolver) SetAgentSkillEnabled(ctx context.Context, arguments SetAgentSkillEnabledArguments) (*AgentSkillView, error) {
+	if _, err := graphaccess.RequirePermission(ctx, models.PermissionServerManage); err != nil {
 		return nil, err
 	}
 	var stored *models.AgentSkill
-	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) error {
+	if err := self.Database.TransactionContext(ctx, func(tx db.Transaction) error {
 		found, err := tx.GetAgentSkill(arguments.Name)
 		if err != nil {
 			return err
@@ -448,8 +450,8 @@ func (self *graph) SetAgentSkillEnabled(ctx context.Context, arguments SetAgentS
 
 // forgetSkills tells the worker to read the rows again, so a skill just
 // installed is offered on the next turn rather than within the minute.
-func (self *graph) forgetSkills() {
-	if worker := self.agentWorker(); worker != nil {
+func (self *ConnectionsResolver) forgetSkills() {
+	if worker := self.AgentWorker(); worker != nil {
 		worker.ForgetSkills()
 	}
 }
@@ -484,14 +486,14 @@ type ClearAgentSkillSecretArguments struct {
 
 // ListAgentSkillSecrets is every value the installed skills ask this
 // person for, and whether they have filled it in.
-func (self *graph) ListAgentSkillSecrets(ctx context.Context) ([]*AgentSkillSecretView, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *ConnectionsResolver) ListAgentSkillSecrets(ctx context.Context) ([]*AgentSkillSecretView, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
 	var installed []*models.AgentSkill
 	var stored []*models.AgentSkillSecret
-	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
+	if err := self.Database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
 		if installed, err = tx.ListAgentSkills(); err != nil {
 			return err
 		}
@@ -524,8 +526,8 @@ func (self *graph) ListAgentSkillSecrets(ctx context.Context) ([]*AgentSkillSecr
 }
 
 // SetAgentSkillSecret keeps one of this person's values, sealed.
-func (self *graph) SetAgentSkillSecret(ctx context.Context, arguments SetAgentSkillSecretArguments) (*AgentSkillSecretView, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *ConnectionsResolver) SetAgentSkillSecret(ctx context.Context, arguments SetAgentSkillSecretArguments) (*AgentSkillSecretView, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -533,7 +535,7 @@ func (self *graph) SetAgentSkillSecret(ctx context.Context, arguments SetAgentSk
 	if key == "" || strings.TrimSpace(arguments.Value) == "" {
 		return nil, fmt.Errorf("%w: a key and a value are needed", api.ErrInvalidArguments)
 	}
-	worker := self.agentWorker()
+	worker := self.AgentWorker()
 	if worker == nil {
 		return nil, agent.ErrUnavailable
 	}
@@ -556,7 +558,7 @@ func (self *graph) SetAgentSkillSecret(ctx context.Context, arguments SetAgentSk
 	if err != nil {
 		return nil, err
 	}
-	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) error {
+	if err := self.Database.TransactionContext(ctx, func(tx db.Transaction) error {
 		return tx.PutAgentSkillSecret(&models.AgentSkillSecret{
 			AgentID: found.ID, Skill: wanted.Skill, Key: key, Value: sealed,
 		})
@@ -568,8 +570,8 @@ func (self *graph) SetAgentSkillSecret(ctx context.Context, arguments SetAgentSk
 }
 
 // ClearAgentSkillSecret forgets one of this person's values.
-func (self *graph) ClearAgentSkillSecret(ctx context.Context, arguments ClearAgentSkillSecretArguments) (bool, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *ConnectionsResolver) ClearAgentSkillSecret(ctx context.Context, arguments ClearAgentSkillSecretArguments) (bool, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return false, err
 	}
@@ -581,7 +583,7 @@ func (self *graph) ClearAgentSkillSecret(ctx context.Context, arguments ClearAge
 	// Whether there was anything to forget, so that clearing a key that
 	// was never set does not read as having cleared one that was.
 	forgotten := false
-	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) error {
+	if err := self.Database.TransactionContext(ctx, func(tx db.Transaction) error {
 		stored, err := tx.ListAgentSkillSecrets(found.ID)
 		if err != nil {
 			return err

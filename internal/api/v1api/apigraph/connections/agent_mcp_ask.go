@@ -1,4 +1,4 @@
-package apigraph
+package connections
 
 import (
 	"context"
@@ -89,12 +89,12 @@ func (self *mcpCatalog) ask(ctx context.Context, arguments json.RawMessage) (str
 	question := strings.TrimSpace(call.Question)
 
 	var conversation *models.AgentConversation
-	if err := self.graph.database.Transaction(func(tx db.Transaction) (err error) {
+	if err := self.graph.Database.Transaction(func(tx db.Transaction) (err error) {
 		if strings.TrimSpace(call.Conversation) == "" && self.caller.programId != "" {
 			conversation, err = programConversation(tx, self.person, self.caller)
 			return err
 		}
-		conversation, err = self.graph.ownConversation(tx, self.person, call.Conversation, false)
+		conversation, err = self.graph.OwnConversation(tx, self.person, call.Conversation, false)
 		return err
 	}); err != nil || conversation == nil {
 		return "", errorprefix.Errorf("apigraph: there is no conversation of yours with that name")

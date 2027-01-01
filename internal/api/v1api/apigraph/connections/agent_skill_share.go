@@ -1,4 +1,4 @@
-package apigraph
+package connections
 
 import (
 	"context"
@@ -10,6 +10,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/agent"
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/avatar"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
@@ -244,20 +245,20 @@ const approveOnTheDashboard = api.TapRequiredPhrase + ": lending money, and appr
 // lower an earlier share, whether or not the tools pay.
 const shareOnTheDashboard = api.TapRequiredPhrase + ": from a command line or an API token a skill is shared only with every call asking you, or with no more than an earlier share of it allowed; any other share is made where a person taps"
 
-func describeSkillShare(share *models.SkillShare, callerUserId string) *SkillShareView {
+func (self *ConnectionsResolver) describeSkillShare(share *models.SkillShare, callerUserId string) *SkillShareView {
 	return &SkillShareView{
 		ID: share.ID, SkillName: share.SkillName, ToolNames: share.ToolNames,
 		OwnerUserID: share.OwnerUserID, OwnerUsername: share.OwnerUsername, OwnerName: share.OwnerName,
-		OwnerAvatarURL: avatarUrl(share.OwnerUser), OwnerAvatarColorIndex: avatar.InitialColorIndex(share.OwnerUserID),
+		OwnerAvatarURL: self.AvatarURL(share.OwnerUser), OwnerAvatarColorIndex: avatar.InitialColorIndex(share.OwnerUserID),
 		GranteeUserID: share.GranteeUserID, GranteeUsername: share.GranteeUsername, GranteeName: share.GranteeName,
-		GranteeAvatarURL: avatarUrl(share.GranteeUser), GranteeAvatarColorIndex: avatar.InitialColorIndex(share.GranteeUserID),
+		GranteeAvatarURL: self.AvatarURL(share.GranteeUser), GranteeAvatarColorIndex: avatar.InitialColorIndex(share.GranteeUserID),
 		PaymentLimitMinor: share.PaymentLimitMinor, MonthlyLimitMinor: share.MonthlyLimitMinor,
 		CurrencyCode: share.CurrencyCode, IsApprovalRequired: share.IsApprovalRequired,
 		IsOwnedByCaller: share.OwnerUserID == callerUserId, CreatedAt: share.CreatedAt,
 	}
 }
 
-func describeSkillShareCall(call *models.SkillShareCall, share *models.SkillShare) *SkillShareCallView {
+func (self *ConnectionsResolver) describeSkillShareCall(call *models.SkillShareCall, share *models.SkillShare) *SkillShareCallView {
 	arguments, _ := json.Marshal(call.ToolArguments)
 	// A call of a share that has ended is named by the call itself, which
 	// carries what it was a call of.
@@ -270,7 +271,7 @@ func describeSkillShareCall(call *models.SkillShareCall, share *models.SkillShar
 	view := &SkillShareCallView{
 		ID: call.ID, SkillShareID: call.SkillShareID, IsShareEnded: call.IsShareEnded(), SkillName: share.SkillName,
 		GranteeUserID: share.GranteeUserID, GranteeUsername: share.GranteeUsername, GranteeName: share.GranteeName,
-		GranteeAvatarURL: avatarUrl(share.GranteeUser), GranteeAvatarColorIndex: avatar.InitialColorIndex(share.GranteeUserID),
+		GranteeAvatarURL: self.AvatarURL(share.GranteeUser), GranteeAvatarColorIndex: avatar.InitialColorIndex(share.GranteeUserID),
 		OwnerName: share.OwnerName,
 		ToolName:  call.ToolName, ToolArguments: string(arguments), RequestReason: call.RequestReason,
 		AmountMinor: call.AmountMinor, CurrencyCode: call.CurrencyCode, CallState: string(call.CallState),
@@ -286,8 +287,8 @@ func describeSkillShareCall(call *models.SkillShareCall, share *models.SkillShar
 // nameAmountArguments says on each call which of its arguments the skill
 // declares the amount is read from, by the skill as it is installed now. A
 // call of a skill that has been taken off, or whose tool is gone, names none.
-func (self *graph) nameAmountArguments(ctx context.Context, views []*SkillShareCallView) error {
-	tx := self.transaction(ctx)
+func (self *ConnectionsResolver) nameAmountArguments(ctx context.Context, views []*SkillShareCallView) error {
+	tx := api.ContextTransaction(ctx)
 	installed := map[string]*skills.Skill{}
 	for _, view := range views {
 		skill, isKnown := installed[view.SkillName]
@@ -315,8 +316,8 @@ func (self *graph) nameAmountArguments(ctx context.Context, views []*SkillShareC
 
 // skillShareOfParty is the share, when the user is its owner or the person it
 // is shared with; anyone else, and a share that does not exist, is not found.
-func (self *graph) skillShareOfParty(ctx context.Context, user *models.User, shareId string) (*models.SkillShare, error) {
-	share, err := self.transaction(ctx).GetSkillShare(strings.TrimSpace(shareId))
+func (self *ConnectionsResolver) skillShareOfParty(ctx context.Context, user *models.User, shareId string) (*models.SkillShare, error) {
+	share, err := api.ContextTransaction(ctx).GetSkillShare(strings.TrimSpace(shareId))
 	if err != nil {
 		return nil, err
 	}
@@ -326,12 +327,12 @@ func (self *graph) skillShareOfParty(ctx context.Context, user *models.User, sha
 	return share, nil
 }
 
-func (self *graph) ListSkillShares(ctx context.Context) ([]*SkillShareView, error) {
-	user, err := self.requireCirclePerson(ctx)
+func (self *ConnectionsResolver) ListSkillShares(ctx context.Context) ([]*SkillShareView, error) {
+	user, err := self.RequireCirclePerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	mine, err := tx.ListSkillSharesBy(user.ID)
 	if err != nil {
 		return nil, err
@@ -342,7 +343,7 @@ func (self *graph) ListSkillShares(ctx context.Context) ([]*SkillShareView, erro
 	}
 	views := make([]*SkillShareView, 0, len(mine)+len(withMe))
 	for _, share := range append(mine, withMe...) {
-		view := describeSkillShare(share, user.ID)
+		view := self.describeSkillShare(share, user.ID)
 		waiting, err := tx.ListSkillShareCalls(share.ID, models.SkillShareCallWaitingForApproval, 500)
 		if err != nil {
 			return nil, err
@@ -359,8 +360,8 @@ func (self *graph) ListSkillShares(ctx context.Context) ([]*SkillShareView, erro
 	return views, nil
 }
 
-func (self *graph) ListSkillShareCalls(ctx context.Context, arguments ListSkillShareCallsArguments) ([]*SkillShareCallView, error) {
-	user, err := self.requireCirclePerson(ctx)
+func (self *ConnectionsResolver) ListSkillShareCalls(ctx context.Context, arguments ListSkillShareCallsArguments) ([]*SkillShareCallView, error) {
+	user, err := self.RequireCirclePerson(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -376,13 +377,13 @@ func (self *graph) ListSkillShareCalls(ctx context.Context, arguments ListSkillS
 		if strings.TrimSpace(arguments.ShareID) != "" {
 			return nil, fmt.Errorf("%w: a share that has ended has no identifier to name; leave shareId out", api.ErrInvalidArguments)
 		}
-		calls, err := self.transaction(ctx).ListEndedSkillShareCalls(user.ID, callState, limit)
+		calls, err := api.ContextTransaction(ctx).ListEndedSkillShareCalls(user.ID, callState, limit)
 		if err != nil {
 			return nil, err
 		}
 		views := make([]*SkillShareCallView, 0, len(calls))
 		for _, call := range calls {
-			views = append(views, describeSkillShareCall(call, nil))
+			views = append(views, self.describeSkillShareCall(call, nil))
 		}
 		if err := self.nameAmountArguments(ctx, views); err != nil {
 			return nil, err
@@ -396,13 +397,13 @@ func (self *graph) ListSkillShareCalls(ctx context.Context, arguments ListSkillS
 	if err != nil {
 		return nil, err
 	}
-	calls, err := self.transaction(ctx).ListSkillShareCalls(share.ID, callState, limit)
+	calls, err := api.ContextTransaction(ctx).ListSkillShareCalls(share.ID, callState, limit)
 	if err != nil {
 		return nil, err
 	}
 	views := make([]*SkillShareCallView, 0, len(calls))
 	for _, call := range calls {
-		views = append(views, describeSkillShareCall(call, share))
+		views = append(views, self.describeSkillShareCall(call, share))
 	}
 	if err := self.nameAmountArguments(ctx, views); err != nil {
 		return nil, err
@@ -410,18 +411,18 @@ func (self *graph) ListSkillShareCalls(ctx context.Context, arguments ListSkillS
 	return views, nil
 }
 
-func (self *graph) ShareSkill(ctx context.Context, arguments ShareSkillArguments) (*SkillShareView, error) {
-	principal, err := self.requirePermission(ctx, models.PermissionAgentUse)
+func (self *ConnectionsResolver) ShareSkill(ctx context.Context, arguments ShareSkillArguments) (*SkillShareView, error) {
+	principal, err := graphaccess.RequirePermission(ctx, models.PermissionAgentUse)
 	if err != nil {
 		return nil, err
 	}
 	if principal.User == nil {
 		return nil, api.ErrNotLoggedIn
 	}
-	if _, err := self.requirePermission(ctx, models.PermissionCircleUse); err != nil {
+	if _, err := graphaccess.RequirePermission(ctx, models.PermissionCircleUse); err != nil {
 		return nil, err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	skillName := strings.ToLower(strings.TrimSpace(arguments.SkillName))
 	row, err := tx.GetAgentSkill(skillName)
 	if err != nil {
@@ -482,22 +483,22 @@ func (self *graph) ShareSkill(ctx context.Context, arguments ShareSkillArguments
 		// A person who shares no circle with the caller, one who does not
 		// exist: both answer as nothing found, because which it was is not
 		// the caller's to learn.
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	if replaced == nil || !terms.OpensNothingBeyond(replaced) {
-		if err := self.tellAboutShare(ctx, principal.User, models.ShareReceivedNote{
+		if err := self.TellAboutShare(ctx, principal.User, models.ShareReceivedNote{
 			SharerName: principal.User.DisplayName(), ShareKind: models.ShareKindSkill, ShareSubject: skill.Name, ShareSubjectID: skill.Name,
 		}, saved.GranteeUserID, ""); err != nil {
 			return nil, err
 		}
 	}
 	log.Noticef("%s shared the %s skill with someone", principal.User.Username, skill.Name)
-	return describeSkillShare(saved, principal.User.ID), nil
+	return self.describeSkillShare(saved, principal.User.ID), nil
 }
 
 // ownSkillShare is the share the owner already made of this skill with this
 // person, or nil.
-func (self *graph) ownSkillShare(tx db.Transaction, ownerUserId string, terms *models.SkillShare) (*models.SkillShare, error) {
+func (self *ConnectionsResolver) ownSkillShare(tx db.Transaction, ownerUserId string, terms *models.SkillShare) (*models.SkillShare, error) {
 	shares, err := tx.ListSkillSharesBy(ownerUserId)
 	if err != nil {
 		return nil, err
@@ -510,12 +511,12 @@ func (self *graph) ownSkillShare(tx db.Transaction, ownerUserId string, terms *m
 	return nil, nil
 }
 
-func (self *graph) UnshareSkill(ctx context.Context, arguments UnshareSkillArguments) (bool, error) {
-	principal, err := self.requireShareOwner(ctx)
+func (self *ConnectionsResolver) UnshareSkill(ctx context.Context, arguments UnshareSkillArguments) (bool, error) {
+	principal, err := graphaccess.RequireShareOwner(ctx)
 	if err != nil {
 		return false, err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	share, err := tx.GetSkillShare(strings.TrimSpace(arguments.ShareID))
 	if err != nil {
 		return false, err
@@ -526,13 +527,13 @@ func (self *graph) UnshareSkill(ctx context.Context, arguments UnshareSkillArgum
 		return false, api.ErrNotFound
 	}
 	if err := tx.DeleteSkillShare(share.ID); err != nil {
-		return false, translateError(err)
+		return false, graphaccess.TranslateError(err)
 	}
 	return true, nil
 }
 
-func (self *graph) AnswerSkillShareCall(ctx context.Context, arguments AnswerSkillShareCallArguments) (*SkillShareCallView, error) {
-	principal, err := self.requirePermission(ctx, models.PermissionAgentUse)
+func (self *ConnectionsResolver) AnswerSkillShareCall(ctx context.Context, arguments AnswerSkillShareCallArguments) (*SkillShareCallView, error) {
+	principal, err := graphaccess.RequirePermission(ctx, models.PermissionAgentUse)
 	if err != nil {
 		return nil, err
 	}
@@ -554,7 +555,7 @@ func (self *graph) AnswerSkillShareCall(ctx context.Context, arguments AnswerSki
 	if arguments.IsApproved && !principal.IsPersonsTap() {
 		return nil, fmt.Errorf("%w: %s", api.ErrPermissionDenied, approveOnTheDashboard)
 	}
-	worker := self.agentWorker()
+	worker := self.AgentWorker()
 	if worker == nil {
 		return nil, agent.ErrUnavailable
 	}
@@ -564,13 +565,13 @@ func (self *graph) AnswerSkillShareCall(ctx context.Context, arguments AnswerSki
 	if err != nil {
 		return nil, err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	share, err := tx.GetSkillShare(answered.SkillShareID)
 	if err != nil || share == nil {
 		return nil, api.ErrNotFound
 	}
 	log.Noticef("%s %s a call of a skill they shared", principal.User.Username, map[bool]string{true: "approved", false: "declined"}[arguments.IsApproved])
-	view := describeSkillShareCall(answered, share)
+	view := self.describeSkillShareCall(answered, share)
 	if err := self.nameAmountArguments(ctx, []*SkillShareCallView{view}); err != nil {
 		return nil, err
 	}
@@ -581,7 +582,7 @@ func (self *graph) AnswerSkillShareCall(ctx context.Context, arguments AnswerSki
 // it. A call answered meanwhile, by the owner somewhere else or by the clock, is
 // refused and not run again; the screen reads the call to see how it was
 // answered.
-func (self *graph) answerSkillShareCall(ctx context.Context, worker *agent.Agent, ownerUserId string, arguments AnswerSkillShareCallArguments) (*models.SkillShareCall, error) {
+func (self *ConnectionsResolver) answerSkillShareCall(ctx context.Context, worker *agent.Agent, ownerUserId string, arguments AnswerSkillShareCallArguments) (*models.SkillShareCall, error) {
 	answered, err := worker.AnswerSharedCall(ctx, ownerUserId, strings.TrimSpace(arguments.CallID), arguments.IsApproved, arguments.AnswerNote)
 	switch {
 	case err == nil:
@@ -593,7 +594,7 @@ func (self *graph) answerSkillShareCall(ctx context.Context, worker *agent.Agent
 	case errors.Is(err, agent.ErrSharedOwnerAway):
 		return nil, fmt.Errorf("%w: %s", api.ErrInvalidArguments, errorprefix.ForPerson(err))
 	}
-	if translated := translateError(err); translated != err {
+	if translated := graphaccess.TranslateError(err); translated != err {
 		return nil, translated
 	}
 	// The owner's computer is not connected, or the call could not be tried:

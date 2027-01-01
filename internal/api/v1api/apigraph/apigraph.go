@@ -20,6 +20,7 @@ import (
 	"github.com/ziyan/teanode/internal/api"
 	chatapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/chat"
 	"github.com/ziyan/teanode/internal/api/v1api/apigraph/computers"
+	connectionsapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/connections"
 	feedapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/feed"
 	healthapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/health"
 	locationapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/location"
@@ -31,7 +32,6 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/dns"
 	"github.com/ziyan/teanode/internal/mailer"
-	"github.com/ziyan/teanode/internal/mcpserve"
 	"github.com/ziyan/teanode/internal/place"
 	"github.com/ziyan/teanode/internal/storage"
 	"github.com/ziyan/teanode/internal/upgrade"
@@ -45,6 +45,7 @@ var log = logging.MustGetLogger("apigraph")
 
 type graph struct {
 	*computers.ComputersResolver
+	*connectionsapi.ConnectionsResolver
 	*feedapi.FeedResolver
 	*healthapi.HealthResolver
 	*chatapi.ChatResolver
@@ -85,12 +86,6 @@ type graph struct {
 	// work behind a load balancer.
 	ceremonies ceremony.Store
 
-	// mcpResults holds the rest of a tool's long answer over MCP until the
-	// caller reads on with result_more, in the database, so the next request
-	// may reach any instance; see agent_mcp.go. Nil in a test that built the
-	// graph by hand.
-	mcpResults *mcpserve.ResultStore
-
 	// shoppingEvents is the one listener for shopping list changes, fanned
 	// out to the lists open on this instance.
 	shoppingEvents shoppingEventHub
@@ -123,9 +118,9 @@ func New(database db.Database, configuration config.Store, messages storage.Stor
 		ceremonies:    ceremonies,
 		settings:      settings,
 		started:       time.Now(),
-		mcpResults:    mcpserve.NewResultStore(database),
 	}
 
+	self.initializeConnections()
 	self.initializeFeed()
 	self.initializeComputers()
 	self.HealthResolver = &healthapi.HealthResolver{Config: configuration, TellAboutShare: self.tellAboutShare}
@@ -165,7 +160,7 @@ func (self *graph) AddRoutes(router *mux.Router) error {
 	router.Path(api.PathGraphQL).Methods(http.MethodGet).HandlerFunc(self.webSocketView)
 	router.Path(api.PathGraphQL).Methods(http.MethodPost).HandlerFunc(locationapi.WithLocation(self.LocationResolver, self.graphView))
 	// The Model Context Protocol, for a harness using the person's tools.
-	router.Path(api.PathAgentMCP).Methods(http.MethodPost).HandlerFunc(self.mcpView)
+	router.Path(api.PathAgentMCP).Methods(http.MethodPost).HandlerFunc(connectionsapi.MCPView(self.ConnectionsResolver))
 	router.Path(api.PathAgentTab).Methods(http.MethodGet).HandlerFunc(computers.TabView(self.ComputersResolver))
 	router.Path(api.PathAgentTabView).Methods(http.MethodGet).HandlerFunc(computers.TabViewerView(self.ComputersResolver))
 	router.Path(api.PathAgentVoice).Methods(http.MethodGet).HandlerFunc(self.voiceView)
