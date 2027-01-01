@@ -36,7 +36,7 @@ func (self *teamView) addProgress(progress []*models.CodingProgress) {
 
 // ReportCodingProgress keeps how far a session says it is, or with
 // progressFraction nil takes that away.
-func (self *Team) ReportCodingProgress(ctx context.Context, agentId, computerName, paneId string, progressFraction *float64, progressText string) (*TeamSession, error) {
+func (self *Team) ReportCodingProgress(ctx context.Context, agentId, computerName, paneId, codingSessionId string, progressFraction *float64, progressText string) (*TeamSession, error) {
 	if progressFraction != nil && (math.IsNaN(*progressFraction) || *progressFraction < 0 || *progressFraction > 1) {
 		return nil, teamRefusal("progress is a number from 0 to 1: 0.6 when a little over half is done, 1 when all of it is")
 	}
@@ -48,11 +48,11 @@ func (self *Team) ReportCodingProgress(ctx context.Context, agentId, computerNam
 	case count > progressCharacters:
 		return nil, teamRefusal("the status is %d characters and may have %d: only what stage the work is at and what it waits for, such as \"implemented, waiting for the tests\"", count, progressCharacters)
 	}
-	view, err := self.viewTeam(ctx, agentId)
+	view, err := self.viewTeamForCaller(ctx, agentId, computerName)
 	if err != nil {
 		return nil, err
 	}
-	session, err := view.find(computerName, paneId)
+	session, err := view.caller(computerName, paneId, codingSessionId)
 	if err != nil {
 		return nil, err
 	}

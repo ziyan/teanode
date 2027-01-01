@@ -783,3 +783,34 @@ func onComputer(computerName string) string {
 	}
 	return " on " + computerName
 }
+
+// caller keeps an automatic conversation id out of the name and pane lookup.
+// Explicit session selectors still use the same names as the team overview.
+func (self *teamView) caller(computerName, paneId, codingSessionId string) (*TeamSession, error) {
+	if codingSessionId == "" && computerName == "" {
+		return self.find("", paneId)
+	}
+	if strings.TrimSpace(computerName) == "" || !self.isAnswering(computerName) {
+		return nil, teamRefusal("I cannot verify this computer's sessions. Check its attached name and connection.")
+	}
+	if codingSessionId == "" {
+		return self.find(computerName, paneId)
+	}
+	var found *TeamSession
+	for _, session := range self.sessions {
+		if !strings.EqualFold(session.ComputerName, computerName) || session.CodingSessionID != codingSessionId {
+			continue
+		}
+		if found != nil {
+			return nil, teamRefusal("More than one pane has this conversation. Check the sessions on this computer.")
+		}
+		found = session
+	}
+	if found == nil || found.PaneID == "" || (paneId != "" && paneId != found.PaneID) {
+		return nil, teamRefusal("I cannot match this conversation to a session on this computer. Check the session in the team overview.")
+	}
+	if project := self.projectOf[found]; found.IsLead && project != nil && project.LeadCodingSessionID != "" && project.LeadCodingSessionID != found.CodingSessionID {
+		return nil, teamRefusal("This pane now has a different conversation. Confirm the project lead before reporting.")
+	}
+	return found, nil
+}

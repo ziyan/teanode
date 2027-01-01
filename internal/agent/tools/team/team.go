@@ -342,7 +342,7 @@ func run(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 		}
 		return plain(client.CodingWatchesText(watches)), nil
 	case "progress":
-		session, err := client.ReportCodingProgress(ctx, operations, asked.Computer, asked.Session, asked.ProgressFraction, asked.ProgressText)
+		session, err := client.ReportCodingProgress(ctx, operations, asked.Computer, asked.Session, "", asked.ProgressFraction, asked.ProgressText)
 		if err != nil {
 			return nil, err
 		}

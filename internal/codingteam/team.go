@@ -244,10 +244,10 @@ type teamView struct {
 
 // teamReportOf is one computer's report, asked now unless one was a moment
 // ago. The bool says it answered.
-func (self *Team) teamReportOf(ctx context.Context, agentId string, attached *Computer, now time.Time) (*keptTeamReport, bool) {
+func (self *Team) teamReportOf(ctx context.Context, agentId string, attached *Computer, now time.Time, refresh bool) (*keptTeamReport, bool) {
 	key := agentId + "\x00" + attached.Name
 	kept := self.lastTeamReport(key)
-	if kept != nil && now.Sub(kept.observedAt) < teamReportKept {
+	if !refresh && kept != nil && now.Sub(kept.observedAt) < teamReportKept {
 		return kept, true
 	}
 	fresh := &keptTeamReport{isTooOld: !attached.HasFeature(computer.FeatureCodingTeam)}
@@ -311,6 +311,11 @@ func (self *Team) forgetTeamReports(agentId string) {
 
 // viewTeam asks every computer at once and puts each session in its project.
 func (self *Team) viewTeam(ctx context.Context, agentId string) (*teamView, error) {
+	return self.viewTeamForCaller(ctx, agentId, "")
+}
+
+// Ask the caller's computer again before attributing work to a conversation.
+func (self *Team) viewTeamForCaller(ctx context.Context, agentId, computerName string) (*teamView, error) {
 	view := &teamView{observedAt: time.Now(), projectOf: map[*TeamSession]*models.CodingProject{}}
 	var progress []*models.CodingProgress
 	var open []*models.CodingAssignment
@@ -335,7 +340,7 @@ func (self *Team) viewTeam(ctx context.Context, agentId string) (*teamView, erro
 		go func() {
 			defer deferutil.Recover()
 			defer waitGroup.Done()
-			reports[index], isAnswering[index] = self.teamReportOf(ctx, agentId, one, view.observedAt)
+			reports[index], isAnswering[index] = self.teamReportOf(ctx, agentId, one, view.observedAt, strings.EqualFold(computerName, one.Name))
 		}()
 	}
 	waitGroup.Wait()

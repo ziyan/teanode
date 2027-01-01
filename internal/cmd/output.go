@@ -293,10 +293,6 @@ func Indent(text, prefix string) string {
 	return strings.Join(lines, "\n")
 }
 
-func indent(text, prefix string) string {
-	return Indent(text, prefix)
-}
-
 // DescribeStorageBytes writes a size in 1024-based units, one decimal from a
 // megabyte up, as the server's own warning does.
 func DescribeStorageBytes(sizeBytes int64) string {

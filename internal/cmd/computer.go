@@ -119,7 +119,31 @@ func computerTarget(command *cli.Command) (*target, error) {
 	return resolved, nil
 }
 
+// A long-lived daemon and its commands do not belong to the session that started it.
+func clearStartingSession() error {
+	for _, entry := range os.Environ() {
+		name, _, _ := strings.Cut(entry, "=")
+		upperName := strings.ToUpper(name)
+		switch upperName {
+		case "CODEX_SESSION_ID", "CODEX_THREAD_ID", "CLAUDE_CODE_SESSION_ID", "CLAUDECODE",
+			grokSessionVariable, "GROK_CONVERSATION_ID", "AGY_SESSION_ID", "AGY_CONVERSATION_ID",
+			"ANTIGRAVITY_SESSION_ID", "ANTIGRAVITY_CONVERSATION_ID", "GEMINI_SESSION_ID":
+		default:
+			if !strings.HasPrefix(upperName, "HERDR_") {
+				continue
+			}
+		}
+		if err := os.Unsetenv(name); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func runComputerDaemon(ctx context.Context, command *cli.Command) error {
+	if err := clearStartingSession(); err != nil {
+		return err
+	}
 	resolved, err := computerTarget(command)
 	if err != nil {
 		return err
@@ -192,6 +216,9 @@ func runComputerDaemon(ctx context.Context, command *cli.Command) error {
 }
 
 func runComputerStart(ctx context.Context, command *cli.Command) error {
+	if err := clearStartingSession(); err != nil {
+		return err
+	}
 	if _, err := computerTarget(command); err != nil {
 		return err
 	}

@@ -117,6 +117,11 @@ func ResolveCommandTarget(command *cli.Command) (*target, error) {
 	return resolveTarget(root.String("url"), root.String("token"), root.String("profile"), root.Bool("insecure"), root.Bool("read-only"))
 }
 
+// ResolveComputerTarget requires a personal profile for a computer or terminal.
+func ResolveComputerTarget(command *cli.Command) (*target, error) {
+	return computerTarget(command)
+}
+
 // OpenClient connects to the server this command should act on.
 //
 // Changes go through the running server rather than into the database

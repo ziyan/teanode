@@ -657,7 +657,7 @@ func (self *transaction) CountAgentSourceDocuments(sourceId string) (documents, 
 		return 0, 0, err
 	}
 	if err := self.tx.Table(`"agent_chunk"`).
-		Where(`"document_id" IN (SELECT "id" FROM "agent_document" WHERE "source_id" = ?)`, sourceId).
+		Where(`"agent_id" = (SELECT "agent_id" FROM "agent_source" WHERE "id" = ?) AND "source_id" = ?`, sourceId, sourceId).
 		Count(&chunkCount).Error; err != nil {
 		return 0, 0, err
 	}

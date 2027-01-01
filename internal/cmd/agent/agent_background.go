@@ -1,4 +1,4 @@
-package cmd
+package agent
 
 import (
 	"context"
@@ -8,12 +8,13 @@ import (
 	"github.com/urfave/cli/v3"
 
 	"github.com/ziyan/teanode/internal/client"
+	"github.com/ziyan/teanode/internal/cmd"
 )
 
-// NewAgentBackgroundCommand builds "teanode agent background": the surveys
+// newBackgroundCommand builds "teanode agent background": the surveys
 // and subagents your agent started and did not wait for, and the surveys
 // 'teanode agent survey' starts, to list, read and stop.
-func NewAgentBackgroundCommand() *cli.Command {
+func newBackgroundCommand() *cli.Command {
 	return &cli.Command{
 		Name:  "background",
 		Usage: "the surveys and subagents your agent runs in the background",
@@ -27,7 +28,7 @@ func NewAgentBackgroundCommand() *cli.Command {
 				Usage: "the work running, queued or finished lately, newest first",
 				Flags: []cli.Flag{
 					&cli.IntFlag{Name: "first", Usage: "how many; 100 at most"},
-					JSONFlag(),
+					cmd.JSONFlag(),
 				},
 				Action: runAgentBackgroundList,
 			},
@@ -35,14 +36,14 @@ func NewAgentBackgroundCommand() *cli.Command {
 				Name:      "show",
 				Usage:     "print one's result: a survey's report or a subagent's answer, and the runs it made",
 				ArgsUsage: "<id>",
-				Flags:     []cli.Flag{JSONFlag()},
+				Flags:     []cli.Flag{cmd.JSONFlag()},
 				Action:    runAgentBackgroundShow,
 			},
 			{
 				Name:      "stop",
 				Usage:     "stop one that is queued or running",
 				ArgsUsage: "<id>",
-				Flags:     []cli.Flag{JSONFlag()},
+				Flags:     []cli.Flag{cmd.JSONFlag()},
 				Action:    runAgentBackgroundStop,
 			},
 		},
@@ -52,18 +53,18 @@ func NewAgentBackgroundCommand() *cli.Command {
 func runAgentBackgroundList(ctx context.Context, command *cli.Command) error {
 	first := int(command.Int("first"))
 	if first < 0 {
-		return usage("--first is a count, and not below zero")
+		return cmd.Usage("--first is a count, and not below zero")
 	}
-	connection, err := OpenClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return err
 	}
 	works, err := client.ListAgentBackgroundWork(ctx, connection, first)
 	if err != nil {
-		return describeError(command, err)
+		return cmd.Describe(command, err)
 	}
 	if command.Bool("json") {
-		return PrintJSON(works)
+		return cmd.PrintJSON(works)
 	}
 	if len(works) == 0 {
 		_, _ = fmt.Fprintln(command.Writer, "no background work")
@@ -75,34 +76,34 @@ func runAgentBackgroundList(ctx context.Context, command *cli.Command) error {
 			work.WorkKind,
 			backgroundWorkState(work),
 			work.CreatedAt.Local().Format("2006-01-02 15:04"),
-			ForTerminal(work.Title))
+			cmd.ForTerminal(work.Title))
 	}
 	return nil
 }
 
 func runAgentBackgroundShow(ctx context.Context, command *cli.Command) error {
 	if command.Args().Len() < 1 {
-		return usage("which? usage: teanode agent background show <id>")
+		return cmd.Usage("which? usage: teanode agent background show <id>")
 	}
-	connection, err := OpenClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return err
 	}
 	work, err := client.GetAgentBackgroundWork(ctx, connection, command.Args().Get(0))
 	if err != nil {
-		return describeError(command, err)
+		return cmd.Describe(command, err)
 	}
 	if command.Bool("json") {
-		return PrintJSON(work)
+		return cmd.PrintJSON(work)
 	}
 	// The result to standard output as it is, and what this program says
 	// about it to standard error, so that a report can be piped on.
 	if work.ResultText != "" {
-		_, _ = fmt.Fprintln(command.Writer, strings.TrimSpace(ForTerminal(work.ResultText)))
+		_, _ = fmt.Fprintln(command.Writer, strings.TrimSpace(cmd.ForTerminal(work.ResultText)))
 	}
-	_, _ = fmt.Fprintf(command.ErrWriter, "%s: %s, %s\n", work.ID, ForTerminal(work.Title), backgroundWorkState(work))
+	_, _ = fmt.Fprintf(command.ErrWriter, "%s: %s, %s\n", work.ID, cmd.ForTerminal(work.Title), backgroundWorkState(work))
 	if work.ErrorMessage != "" {
-		_, _ = fmt.Fprintf(command.ErrWriter, "%s\n", ForTerminal(work.ErrorMessage))
+		_, _ = fmt.Fprintf(command.ErrWriter, "%s\n", cmd.ForTerminal(work.ErrorMessage))
 	}
 	if len(work.RunIDs) > 0 {
 		_, _ = fmt.Fprintf(command.ErrWriter, "The runs, each openable with 'teanode agent run show': %s\n", strings.Join(work.RunIDs, ", "))
@@ -112,18 +113,18 @@ func runAgentBackgroundShow(ctx context.Context, command *cli.Command) error {
 
 func runAgentBackgroundStop(ctx context.Context, command *cli.Command) error {
 	if command.Args().Len() < 1 {
-		return usage("which? usage: teanode agent background stop <id>")
+		return cmd.Usage("which? usage: teanode agent background stop <id>")
 	}
-	connection, err := OpenClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return err
 	}
 	work, err := client.StopAgentBackgroundWork(ctx, connection, command.Args().Get(0))
 	if err != nil {
-		return describeError(command, err)
+		return cmd.Describe(command, err)
 	}
 	if command.Bool("json") {
-		return PrintJSON(work)
+		return cmd.PrintJSON(work)
 	}
 	_, _ = fmt.Fprintf(command.Writer, "%s: %s\n", work.ID, backgroundWorkState(work))
 	return nil

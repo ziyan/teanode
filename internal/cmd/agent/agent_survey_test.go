@@ -1,4 +1,4 @@
-package cmd_test
+package agent
 
 import (
 	"bytes"
@@ -14,8 +14,6 @@ import (
 
 	"github.com/urfave/cli/v3"
 
-	"github.com/ziyan/teanode/internal/cmd"
-	"github.com/ziyan/teanode/internal/cmd/agent"
 	"github.com/ziyan/teanode/internal/cmd/cmdtest"
 )
 
@@ -74,10 +72,10 @@ const finishedSurvey = `{"id":"work-1","workKind":"survey","workStatus":"done","
 // finished, rather than holding one request open, then prints the report
 // and the runs it made.
 func TestTheSurveyCommandStartsASurveyAndWaitsForItsReport(test *testing.T) {
-	cmd.SetSurveyPollEvery(test, 10*time.Millisecond)
+	setSurveyPollEvery(test, 10*time.Millisecond)
 	server, asked := backgroundWorkServer(test, 2, finishedSurvey)
 
-	printed := cmdtest.RunAgainst(test, agent.NewCommand(), server, "survey", "--scope", "themes/orchard-work", "what are the strengths of the orchards?")
+	printed := cmdtest.RunAgainst(test, NewCommand(), server, "survey", "--scope", "themes/orchard-work", "what are the strengths of the orchards?")
 	if !strings.HasPrefix(printed, "## Strengths") || !strings.Contains(printed, "Covered: `projects/orchard-north`.") ||
 		!strings.Contains(printed, "'teanode agent run show': run-1, run-2") {
 		test.Errorf("the survey printed %q", printed)
@@ -96,10 +94,10 @@ func TestTheSurveyCommandStartsASurveyAndWaitsForItsReport(test *testing.T) {
 // With --no-wait it prints the id and returns; a survey of everything
 // sends no scope; one that failed says why.
 func TestTheSurveyCommandReturnsAtOnceOrSaysWhyItFailed(test *testing.T) {
-	cmd.SetSurveyPollEvery(test, 10*time.Millisecond)
+	setSurveyPollEvery(test, 10*time.Millisecond)
 	server, asked := backgroundWorkServer(test, 0, `{"id":"work-1","workKind":"survey","workStatus":"failed","errorMessage":"nothing in that scope has an overview yet","createdAt":"2026-09-29T10:00:00Z"}`)
 
-	if printed := cmdtest.RunAgainst(test, agent.NewCommand(), server, "survey", "--no-wait", "what", "is", "everything?"); strings.TrimSpace(printed) != "work-1" {
+	if printed := cmdtest.RunAgainst(test, NewCommand(), server, "survey", "--no-wait", "what", "is", "everything?"); strings.TrimSpace(printed) != "work-1" {
 		test.Errorf("--no-wait printed %q", printed)
 	}
 	if sent := asked(); len(sent) != 1 || sent[0]["question"] != "what is everything?" {
@@ -112,7 +110,7 @@ func TestTheSurveyCommandReturnsAtOnceOrSaysWhyItFailed(test *testing.T) {
 	command := &cli.Command{
 		Name: "fixture", Writer: &written,
 		Flags:    []cli.Flag{&cli.StringFlag{Name: "url", Value: server.URL}, &cli.StringFlag{Name: "token", Value: "fixture-token"}},
-		Commands: []*cli.Command{agent.NewCommand()},
+		Commands: []*cli.Command{NewCommand()},
 	}
 	err := command.Run(test.Context(), []string{"fixture", "agent", "survey", "what went wrong?"})
 	if err == nil || !strings.Contains(err.Error(), "failed") || !strings.Contains(err.Error(), "nothing in that scope has an overview yet") {
@@ -124,16 +122,16 @@ func TestTheSurveyCommandReturnsAtOnceOrSaysWhyItFailed(test *testing.T) {
 // stopped by its id.
 func TestTheBackgroundCommandListsAndStops(test *testing.T) {
 	server, asked := backgroundWorkServer(test, 0, finishedSurvey)
-	listed := cmdtest.RunAgainst(test, agent.NewCommand(), server, "background", "list")
+	listed := cmdtest.RunAgainst(test, NewCommand(), server, "background", "list")
 	lines := strings.Split(strings.TrimSpace(listed), "\n")
 	if len(lines) != 2 || !strings.HasPrefix(lines[0], "work-2  subagent  running") || !strings.Contains(lines[1], "work-1  survey  finished") ||
 		!strings.HasSuffix(lines[1], "Survey: the orchards") {
 		test.Errorf("listed %q", listed)
 	}
-	if stopped := cmdtest.RunAgainst(test, agent.NewCommand(), server, "background", "stop", "work-2"); strings.TrimSpace(stopped) != "work-2: stopped" {
+	if stopped := cmdtest.RunAgainst(test, NewCommand(), server, "background", "stop", "work-2"); strings.TrimSpace(stopped) != "work-2: stopped" {
 		test.Errorf("stopped %q", stopped)
 	}
-	if shown := cmdtest.RunAgainst(test, agent.NewCommand(), server, "background", "show", "work-1"); !strings.HasPrefix(shown, "## Strengths") {
+	if shown := cmdtest.RunAgainst(test, NewCommand(), server, "background", "show", "work-1"); !strings.HasPrefix(shown, "## Strengths") {
 		test.Errorf("shown %q", shown)
 	}
 	if sent := asked(); sent[1]["id"] != "work-2" || sent[2]["id"] != "work-1" {
@@ -148,7 +146,7 @@ func runSurveyAgainst(ctx context.Context, server *httptest.Server, question str
 	command := &cli.Command{
 		Name: "fixture", Writer: &written, ErrWriter: &said,
 		Flags:    []cli.Flag{&cli.StringFlag{Name: "url", Value: server.URL}, &cli.StringFlag{Name: "token", Value: "fixture-token"}},
-		Commands: []*cli.Command{agent.NewCommand()},
+		Commands: []*cli.Command{NewCommand()},
 	}
 	err := command.Run(ctx, []string{"fixture", "agent", "survey", question})
 	return written.String(), said.String(), err
@@ -157,7 +155,7 @@ func runSurveyAgainst(ctx context.Context, server *httptest.Server, question str
 // A read the proxy in front of a restarting server fails is asked again,
 // and the report is printed with the survey's id once it has finished.
 func TestTheSurveyCommandAsksAgainAfterAPassingFailure(test *testing.T) {
-	cmd.SurveyWaitFor(test, 10*time.Millisecond, time.Minute)
+	surveyWaitFor(test, 10*time.Millisecond, time.Minute)
 	inner, _ := backgroundWorkServer(test, 1, finishedSurvey)
 	var mutex sync.Mutex
 	readCount := 0
@@ -209,14 +207,14 @@ func TestTheSurveyCommandAsksAgainAfterAPassingFailure(test *testing.T) {
 // either way names the survey and how to read it later; a failure that
 // is not a passing one ends the wait at once, naming it too.
 func TestTheSurveyCommandNamesTheSurveyWhenItStopsWaiting(test *testing.T) {
-	cmd.SurveyWaitFor(test, 10*time.Millisecond, 50*time.Millisecond)
+	surveyWaitFor(test, 10*time.Millisecond, 50*time.Millisecond)
 	server, _ := backgroundWorkServer(test, 1000, finishedSurvey)
 	_, _, err := runSurveyAgainst(test.Context(), server, "what is everything?")
 	if err == nil || !strings.Contains(err.Error(), "stopped waiting after") || !strings.Contains(err.Error(), "'teanode agent background show work-1'") {
 		test.Errorf("the bound: %v", err)
 	}
 
-	cmd.SurveyWaitFor(test, 10*time.Millisecond, time.Minute)
+	surveyWaitFor(test, 10*time.Millisecond, time.Minute)
 	ctx, cancel := context.WithTimeout(test.Context(), 100*time.Millisecond)
 	defer cancel()
 	_, _, err = runSurveyAgainst(ctx, server, "what is everything?")
@@ -238,4 +236,19 @@ func TestTheSurveyCommandNamesTheSurveyWhenItStopsWaiting(test *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "the agent is off") || !strings.Contains(err.Error(), "work-1") {
 		test.Errorf("a refusal: %v", err)
 	}
+}
+
+func setSurveyPollEvery(test *testing.T, pollEvery time.Duration) {
+	test.Helper()
+	polled := surveyPollEvery
+	surveyPollEvery = pollEvery
+	test.Cleanup(func() { surveyPollEvery = polled })
+}
+
+// surveyWaitFor sets how the survey command waits, for one test.
+func surveyWaitFor(test *testing.T, pollEvery, waitLongest time.Duration) {
+	test.Helper()
+	polled, retried, waited := surveyPollEvery, surveyRetryLongest, surveyWaitLongest
+	surveyPollEvery, surveyRetryLongest, surveyWaitLongest = pollEvery, 4*pollEvery, waitLongest
+	test.Cleanup(func() { surveyPollEvery, surveyRetryLongest, surveyWaitLongest = polled, retried, waited })
 }

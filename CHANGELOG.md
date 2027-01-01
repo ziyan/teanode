@@ -6,6 +6,18 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.268.2] - 2027-01-01
+
+### Changed
+
+- Counting indexed passages at the end of a knowledge source scan takes less time on large sources. (#1102)
+
+## [0.268.1] - 2027-01-01
+
+### Fixed
+
+- Shell commands no longer inherit the starting session. Team commands explain how to select a session when the caller is unknown, and project watches survive a cleared conversation. (#1096)
+
 ## [0.268.0] - 2027-01-01
 
 ### Added

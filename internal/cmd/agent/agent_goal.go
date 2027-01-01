@@ -1,4 +1,4 @@
-package cmd
+package agent
 
 import (
 	"context"
@@ -8,11 +8,12 @@ import (
 	"github.com/urfave/cli/v3"
 
 	"github.com/ziyan/teanode/internal/client"
+	"github.com/ziyan/teanode/internal/cmd"
 )
 
-// NewAgentGoalCommand builds "teanode agent goal": what your agent keeps at
+// newGoalCommand builds "teanode agent goal": what your agent keeps at
 // in the background, to list, read, start, change, answer, pause and close.
-func NewAgentGoalCommand() *cli.Command {
+func newGoalCommand() *cli.Command {
 	return &cli.Command{
 		Name:  "goal",
 		Usage: "what your agent keeps at in the background, at times you choose or at its own pace",
@@ -30,7 +31,7 @@ func NewAgentGoalCommand() *cli.Command {
 				Usage: "the goals, the most recently active first",
 				Flags: []cli.Flag{
 					&cli.StringSliceFlag{Name: "state", Usage: "only goals in this state: working, waiting, paused, met or dropped; may be given more than once"},
-					JSONFlag(),
+					cmd.JSONFlag(),
 				},
 				Action: runAgentGoalList,
 			},
@@ -38,14 +39,14 @@ func NewAgentGoalCommand() *cli.Command {
 				Name:      "show",
 				Usage:     "one goal: what it is for, where it stands, what happened on it and what it made",
 				ArgsUsage: "<goal-id>",
-				Flags:     []cli.Flag{JSONFlag()},
+				Flags:     []cli.Flag{cmd.JSONFlag()},
 				Action:    runAgentGoalShow,
 			},
 			{
 				Name:      "start",
 				Usage:     "start a goal: a title of a few words, then what it is for and what done looks like; - reads it from stdin",
 				ArgsUsage: "<title> <description | ->",
-				Flags:     []cli.Flag{JSONFlag(), goalEmojiFlag(), goalTimeFlag(), onMailFlag(), goalNotifyFlag()},
+				Flags:     []cli.Flag{cmd.JSONFlag(), goalEmojiFlag(), goalTimeFlag(), onMailFlag(), goalNotifyFlag()},
 				Action:    runAgentGoalStart,
 			},
 			{
@@ -53,7 +54,7 @@ func NewAgentGoalCommand() *cli.Command {
 				Usage:     "change a goal: only what you give changes",
 				ArgsUsage: "<goal-id>",
 				Flags: []cli.Flag{
-					JSONFlag(),
+					cmd.JSONFlag(),
 					&cli.StringFlag{Name: "title", Usage: "what it is called"},
 					goalEmojiFlag(),
 					&cli.StringFlag{Name: "description", Usage: "what it is for, and for a goal with times what to do at each; - reads it from stdin"},
@@ -69,21 +70,21 @@ func NewAgentGoalCommand() *cli.Command {
 				Name:      "tell",
 				Usage:     "answer a goal that waits for you, or tell it something it should know",
 				ArgsUsage: "<goal-id> <text>",
-				Flags:     []cli.Flag{JSONFlag()},
+				Flags:     []cli.Flag{cmd.JSONFlag()},
 				Action:    runAgentGoalTell,
 			},
 			{
 				Name:      "run",
 				Usage:     "give a goal a turn now, out of its times",
 				ArgsUsage: "<goal-id>",
-				Flags:     []cli.Flag{JSONFlag()},
+				Flags:     []cli.Flag{cmd.JSONFlag()},
 				Action:    runAgentGoalRun,
 			},
 			{
 				Name:      "pause",
 				Usage:     "switch a goal off for now, keeping it",
 				ArgsUsage: "<goal-id>",
-				Flags:     []cli.Flag{JSONFlag()},
+				Flags:     []cli.Flag{cmd.JSONFlag()},
 				Action: func(ctx context.Context, command *cli.Command) error {
 					return runAgentGoalState(ctx, command, "paused")
 				},
@@ -92,7 +93,7 @@ func NewAgentGoalCommand() *cli.Command {
 				Name:      "resume",
 				Usage:     "take a goal that is paused, met or dropped up again",
 				ArgsUsage: "<goal-id>",
-				Flags:     []cli.Flag{JSONFlag()},
+				Flags:     []cli.Flag{cmd.JSONFlag()},
 				Action: func(ctx context.Context, command *cli.Command) error {
 					return runAgentGoalState(ctx, command, "working")
 				},
@@ -101,14 +102,14 @@ func NewAgentGoalCommand() *cli.Command {
 				Name:      "done",
 				Usage:     "mark a goal met",
 				ArgsUsage: "<goal-id>",
-				Flags:     []cli.Flag{JSONFlag()},
+				Flags:     []cli.Flag{cmd.JSONFlag()},
 				Action:    func(ctx context.Context, command *cli.Command) error { return runAgentGoalState(ctx, command, "met") },
 			},
 			{
 				Name:      "drop",
 				Usage:     "stop a goal",
 				ArgsUsage: "<goal-id>",
-				Flags:     []cli.Flag{JSONFlag()},
+				Flags:     []cli.Flag{cmd.JSONFlag()},
 				Action: func(ctx context.Context, command *cli.Command) error {
 					return runAgentGoalState(ctx, command, "dropped")
 				},
@@ -142,7 +143,7 @@ func onMailFlag() cli.Flag {
 func mailConditionsOf(command *cli.Command) ([]client.MailboxRuleCondition, error) {
 	conditions := []client.MailboxRuleCondition{}
 	for _, specification := range command.StringSlice("on-mail") {
-		condition, err := ParseMailboxCondition(specification)
+		condition, err := cmd.ParseMailboxCondition(specification)
 		if err != nil {
 			return nil, err
 		}
@@ -179,16 +180,16 @@ func goalWhen(goal *client.AgentGoal) string {
 }
 
 func runAgentGoalList(ctx context.Context, command *cli.Command) error {
-	connection, err := OpenClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return err
 	}
 	goals, err := client.ListAgentGoals(ctx, connection, command.StringSlice("state"))
 	if err != nil {
-		return describeError(command, err)
+		return cmd.Describe(command, err)
 	}
 	if command.Bool("json") {
-		return PrintJSON(goals)
+		return cmd.PrintJSON(goals)
 	}
 	if len(goals) == 0 {
 		_, _ = fmt.Fprintln(command.Writer, "no goals")
@@ -196,33 +197,33 @@ func runAgentGoalList(ctx context.Context, command *cli.Command) error {
 	}
 	rows := make([][]string, 0, len(goals))
 	for _, goal := range goals {
-		rows = append(rows, []string{goal.ConversationID, goalStateWords(goal.GoalState), ForTerminal(goal.GoalEmoji + " " + goal.GoalTitle), ForTerminal(goalWhen(goal)), ForTerminal(goal.GoalStatus)})
+		rows = append(rows, []string{goal.ConversationID, goalStateWords(goal.GoalState), cmd.ForTerminal(goal.GoalEmoji + " " + goal.GoalTitle), cmd.ForTerminal(goalWhen(goal)), cmd.ForTerminal(goal.GoalStatus)})
 	}
-	return PrintTable([]string{"id", "state", "goal", "when", "status"}, rows)
+	return cmd.PrintTable([]string{"id", "state", "goal", "when", "status"}, rows)
 }
 
 func runAgentGoalShow(ctx context.Context, command *cli.Command) error {
 	if command.Args().Len() < 1 {
-		return usage("which? usage: teanode agent goal show <goal-id>")
+		return cmd.Usage("which? usage: teanode agent goal show <goal-id>")
 	}
-	connection, err := OpenClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return err
 	}
 	goal, err := client.GetAgentGoal(ctx, connection, command.Args().Get(0))
 	if err != nil {
-		return describeError(command, err)
+		return cmd.Describe(command, err)
 	}
 	if command.Bool("json") {
-		return PrintJSON(goal)
+		return cmd.PrintJSON(goal)
 	}
 	writer := command.Writer
-	_, _ = fmt.Fprintf(writer, "%s %s (%s)\n", ForTerminal(goal.GoalEmoji), ForTerminal(goal.GoalTitle), goalStateWords(goal.GoalState))
+	_, _ = fmt.Fprintf(writer, "%s %s (%s)\n", cmd.ForTerminal(goal.GoalEmoji), cmd.ForTerminal(goal.GoalTitle), goalStateWords(goal.GoalState))
 	if goal.GoalStatus != "" {
-		_, _ = fmt.Fprintf(writer, "%s\n", ForTerminal(goal.GoalStatus))
+		_, _ = fmt.Fprintf(writer, "%s\n", cmd.ForTerminal(goal.GoalStatus))
 	}
-	_, _ = fmt.Fprintf(writer, "\n%s\n", ForTerminal(goal.GoalDescription))
-	_, _ = fmt.Fprintf(writer, "\nWhen: %s\n", ForTerminal(goalWhen(goal)))
+	_, _ = fmt.Fprintf(writer, "\n%s\n", cmd.ForTerminal(goal.GoalDescription))
+	_, _ = fmt.Fprintf(writer, "\nWhen: %s\n", cmd.ForTerminal(goalWhen(goal)))
 	if goal.GoalNextAt != nil && goal.GoalState == "working" {
 		_, _ = fmt.Fprintf(writer, "Next turn: %s\n", goal.GoalNextAt.Local().Format("2006-01-02 15:04"))
 	}
@@ -232,18 +233,18 @@ func runAgentGoalShow(ctx context.Context, command *cli.Command) error {
 	if len(goal.BackgroundWork)+len(goal.Artifacts) > 0 {
 		_, _ = fmt.Fprintln(writer, "\nWhat it made:")
 		for _, work := range goal.BackgroundWork {
-			_, _ = fmt.Fprintf(writer, "  background %s %s: %s (%s)\n", work.WorkKind, work.ID, ForTerminal(work.Title), backgroundWorkState(work))
+			_, _ = fmt.Fprintf(writer, "  background %s %s: %s (%s)\n", work.WorkKind, work.ID, cmd.ForTerminal(work.Title), backgroundWorkState(work))
 		}
 		for _, artifact := range goal.Artifacts {
-			_, _ = fmt.Fprintf(writer, "  %s %s: %s\n", strings.ReplaceAll(artifact.GoalArtifactKind, "_", " "), ForTerminal(artifact.ArtifactReference), ForTerminal(artifact.ArtifactTitle))
+			_, _ = fmt.Fprintf(writer, "  %s %s: %s\n", strings.ReplaceAll(artifact.GoalArtifactKind, "_", " "), cmd.ForTerminal(artifact.ArtifactReference), cmd.ForTerminal(artifact.ArtifactTitle))
 		}
 	}
 	if len(goal.Activity) > 0 {
 		_, _ = fmt.Fprintln(writer, "\nWhat happened, newest first:")
 		for _, activity := range goal.Activity {
-			_, _ = fmt.Fprintf(writer, "  %s  %s\n", activity.CreatedAt.Local().Format("2006-01-02 15:04"), ForTerminal(activity.ActivityHeadline))
+			_, _ = fmt.Fprintf(writer, "  %s  %s\n", activity.CreatedAt.Local().Format("2006-01-02 15:04"), cmd.ForTerminal(activity.ActivityHeadline))
 			if detail := strings.TrimSpace(activity.ActivityDetail); detail != "" {
-				_, _ = fmt.Fprintf(writer, "      %s\n", ForTerminal(strings.ReplaceAll(detail, "\n", "\n      ")))
+				_, _ = fmt.Fprintf(writer, "      %s\n", cmd.ForTerminal(strings.ReplaceAll(detail, "\n", "\n      ")))
 			}
 		}
 	}
@@ -264,9 +265,9 @@ func goalCardEngagementLine(cardEngagement *client.GoalCardEngagement) string {
 
 func runAgentGoalStart(ctx context.Context, command *cli.Command) error {
 	if command.Args().Len() < 2 {
-		return usage("give a title and what the goal is for: teanode agent goal start <title> <description | ->")
+		return cmd.Usage("give a title and what the goal is for: teanode agent goal start <title> <description | ->")
 	}
-	description, err := readValue(command, strings.Join(command.Args().Slice()[1:], " "))
+	description, err := cmd.ReadAgentValue(command, strings.Join(command.Args().Slice()[1:], " "))
 	if err != nil {
 		return err
 	}
@@ -284,24 +285,24 @@ func runAgentGoalStart(ctx context.Context, command *cli.Command) error {
 		notify := command.Bool("notify")
 		change.IsGoalNotifiedWhenPosted = &notify
 	}
-	connection, err := OpenClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return err
 	}
 	goal, err := client.StartAgentGoal(ctx, connection, change)
 	if err != nil {
-		return describeError(command, err)
+		return cmd.Describe(command, err)
 	}
 	if command.Bool("json") {
-		return PrintJSON(goal)
+		return cmd.PrintJSON(goal)
 	}
-	_, _ = fmt.Fprintf(command.Writer, "%s  started: %s (%s)\n", goal.ConversationID, ForTerminal(goal.GoalTitle), ForTerminal(goalWhen(goal)))
+	_, _ = fmt.Fprintf(command.Writer, "%s  started: %s (%s)\n", goal.ConversationID, cmd.ForTerminal(goal.GoalTitle), cmd.ForTerminal(goalWhen(goal)))
 	return nil
 }
 
 func runAgentGoalSet(ctx context.Context, command *cli.Command) error {
 	if command.Args().Len() < 1 {
-		return usage("which goal? usage: teanode agent goal set <goal-id> [--title ...] [--description ...] [--time ...] [--on-mail ...]")
+		return cmd.Usage("which goal? usage: teanode agent goal set <goal-id> [--title ...] [--description ...] [--time ...] [--on-mail ...]")
 	}
 	change := &client.AgentGoalChange{}
 	if command.IsSet("title") {
@@ -309,7 +310,7 @@ func runAgentGoalSet(ctx context.Context, command *cli.Command) error {
 		change.GoalTitle = &title
 	}
 	if command.IsSet("description") {
-		description, err := readValue(command, command.String("description"))
+		description, err := cmd.ReadAgentValue(command, command.String("description"))
 		if err != nil {
 			return err
 		}
@@ -317,7 +318,7 @@ func runAgentGoalSet(ctx context.Context, command *cli.Command) error {
 	}
 	switch {
 	case command.Bool("no-times") && command.IsSet("time"):
-		return usage("give --time or --no-times, not both")
+		return cmd.Usage("give --time or --no-times, not both")
 	case command.Bool("no-times"):
 		change.GoalTimes = []string{}
 	case command.IsSet("time"):
@@ -325,7 +326,7 @@ func runAgentGoalSet(ctx context.Context, command *cli.Command) error {
 	}
 	switch {
 	case command.Bool("no-mail") && command.IsSet("on-mail"):
-		return usage("give --on-mail or --no-mail, not both")
+		return cmd.Usage("give --on-mail or --no-mail, not both")
 	case command.Bool("no-mail"):
 		change.GoalMailConditions = []client.MailboxRuleCondition{}
 	case command.IsSet("on-mail"):
@@ -344,56 +345,56 @@ func runAgentGoalSet(ctx context.Context, command *cli.Command) error {
 		change.IsGoalNotifiedWhenPosted = &notify
 	}
 	if change.GoalTitle == nil && change.GoalDescription == nil && change.GoalEmoji == nil && change.GoalTimes == nil && change.GoalMailConditions == nil && change.IsGoalNotifiedWhenPosted == nil {
-		return usage("nothing to change: give --title, --emoji, --description, --time, --no-times, --on-mail, --no-mail or --notify")
+		return cmd.Usage("nothing to change: give --title, --emoji, --description, --time, --no-times, --on-mail, --no-mail or --notify")
 	}
-	connection, err := OpenClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return err
 	}
 	goal, err := client.UpdateAgentGoal(ctx, connection, command.Args().Get(0), change)
 	if err != nil {
-		return describeError(command, err)
+		return cmd.Describe(command, err)
 	}
 	if command.Bool("json") {
-		return PrintJSON(goal)
+		return cmd.PrintJSON(goal)
 	}
-	_, _ = fmt.Fprintf(command.Writer, "%s  changed: %s (%s)\n", goal.ConversationID, ForTerminal(goal.GoalTitle), ForTerminal(goalWhen(goal)))
+	_, _ = fmt.Fprintf(command.Writer, "%s  changed: %s (%s)\n", goal.ConversationID, cmd.ForTerminal(goal.GoalTitle), cmd.ForTerminal(goalWhen(goal)))
 	return nil
 }
 
 func runAgentGoalRun(ctx context.Context, command *cli.Command) error {
 	if command.Args().Len() < 1 {
-		return usage("which goal? give its id")
+		return cmd.Usage("which goal? give its id")
 	}
-	connection, err := OpenClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return err
 	}
 	goal, err := client.RunAgentGoal(ctx, connection, command.Args().Get(0))
 	if err != nil {
-		return describeError(command, err)
+		return cmd.Describe(command, err)
 	}
 	if command.Bool("json") {
-		return PrintJSON(goal)
+		return cmd.PrintJSON(goal)
 	}
-	_, _ = fmt.Fprintf(command.Writer, "%s  takes a turn now: %s\n", goal.ConversationID, ForTerminal(goal.GoalTitle))
+	_, _ = fmt.Fprintf(command.Writer, "%s  takes a turn now: %s\n", goal.ConversationID, cmd.ForTerminal(goal.GoalTitle))
 	return nil
 }
 
 func runAgentGoalTell(ctx context.Context, command *cli.Command) error {
 	if command.Args().Len() < 2 {
-		return usage("which goal, and what to tell it: teanode agent goal tell <goal-id> <text>")
+		return cmd.Usage("which goal, and what to tell it: teanode agent goal tell <goal-id> <text>")
 	}
-	connection, err := OpenClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return err
 	}
 	goal, err := client.TellAgentGoal(ctx, connection, command.Args().Get(0), strings.Join(command.Args().Slice()[1:], " "))
 	if err != nil {
-		return describeError(command, err)
+		return cmd.Describe(command, err)
 	}
 	if command.Bool("json") {
-		return PrintJSON(goal)
+		return cmd.PrintJSON(goal)
 	}
 	_, _ = fmt.Fprintf(command.Writer, "%s  told; it goes on in a minute\n", goal.ConversationID)
 	return nil
@@ -401,20 +402,20 @@ func runAgentGoalTell(ctx context.Context, command *cli.Command) error {
 
 func runAgentGoalState(ctx context.Context, command *cli.Command, goalState string) error {
 	if command.Args().Len() < 1 {
-		return usage("which goal? give its id")
+		return cmd.Usage("which goal? give its id")
 	}
-	connection, err := OpenClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return err
 	}
 	goal, err := client.SetAgentGoalState(ctx, connection, command.Args().Get(0), goalState)
 	if err != nil {
-		return describeError(command, err)
+		return cmd.Describe(command, err)
 	}
 	if command.Bool("json") {
-		return PrintJSON(goal)
+		return cmd.PrintJSON(goal)
 	}
-	_, _ = fmt.Fprintf(command.Writer, "%s  %s: %s\n", goal.ConversationID, goalStateWords(goal.GoalState), ForTerminal(goal.GoalTitle))
+	_, _ = fmt.Fprintf(command.Writer, "%s  %s: %s\n", goal.ConversationID, goalStateWords(goal.GoalState), cmd.ForTerminal(goal.GoalTitle))
 	return nil
 }
 
