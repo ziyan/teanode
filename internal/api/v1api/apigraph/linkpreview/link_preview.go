@@ -1,4 +1,4 @@
-package apigraph
+package linkpreview
 
 import (
 	"context"
@@ -14,7 +14,6 @@ import (
 	"github.com/gorilla/mux"
 
 	"github.com/ziyan/teanode/internal/api"
-	turnsapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/turns"
 	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
@@ -141,34 +140,34 @@ type LinkPreviewView struct {
 	ImageHeightPixels *int    `json:"imageHeightPixels"`
 }
 
-var _ LinkPreviewQuery = &graph{}
+var _ LinkPreviewQuery = &LinkPreviewResolver{}
 
-// linkPreviewState is what a graph needs to answer: the fetcher, which a test
+// linkPreviewState is what a resolver needs to answer: the fetcher, which a test
 // replaces, and the limits.
 type linkPreviewState struct {
-	fetcher *linkpreview.Fetcher
+	Fetcher *linkpreview.Fetcher
 
 	limitsOnce  sync.Once
 	limitsValue *ratelimit.Registry
 
 	pruneMutex sync.Mutex
-	prunedAt   time.Time
+	PrunedAt   time.Time
 }
 
-func (self *graph) linkPreviewFetcher() *linkpreview.Fetcher {
-	if self.linkPreviews.fetcher == nil {
+func (self *LinkPreviewResolver) linkPreviewFetcher() *linkpreview.Fetcher {
+	if self.LinkPreviews.Fetcher == nil {
 		return linkpreview.NewFetcher()
 	}
-	return self.linkPreviews.fetcher
+	return self.LinkPreviews.Fetcher
 }
 
 // linkPreviewLimits are the limits on the pages one account has fetched,
 // made the first time they are wanted.
-func (self *graph) linkPreviewLimits() *ratelimit.Registry {
-	self.linkPreviews.limitsOnce.Do(func() {
-		self.linkPreviews.limitsValue = ratelimit.NewRegistry(float64(linkPreviewFetchesPerMinute)/60, linkPreviewFetchesPerMinute, 10000, 5*time.Minute)
+func (self *LinkPreviewResolver) linkPreviewLimits() *ratelimit.Registry {
+	self.LinkPreviews.limitsOnce.Do(func() {
+		self.LinkPreviews.limitsValue = ratelimit.NewRegistry(float64(linkPreviewFetchesPerMinute)/60, linkPreviewFetchesPerMinute, 10000, 5*time.Minute)
 	})
-	return self.linkPreviews.limitsValue
+	return self.LinkPreviews.limitsValue
 }
 
 // linkPreviewAsked is one link of a question.
@@ -182,7 +181,7 @@ type linkPreviewAsked struct {
 	key string
 }
 
-func (self *graph) ReadLinkPreviews(ctx context.Context, arguments ReadLinkPreviewsArguments) ([]*LinkPreviewView, error) {
+func (self *LinkPreviewResolver) ReadLinkPreviews(ctx context.Context, arguments ReadLinkPreviewsArguments) ([]*LinkPreviewView, error) {
 	if len(arguments.URLs) == 0 || len(arguments.URLs) > linkPreviewMostUrls {
 		return nil, fmt.Errorf("%w: give between 1 and %d links", api.ErrInvalidArguments, linkPreviewMostUrls)
 	}
@@ -201,19 +200,19 @@ func (self *graph) ReadLinkPreviews(ctx context.Context, arguments ReadLinkPrevi
 
 	var limitKey string
 	cached := map[string]*db.LinkPreview{}
-	if err := self.readInPhase(ctx, func(phaseContext context.Context) error {
+	if err := self.ReadInPhase(ctx, func(phaseContext context.Context) error {
 		// The conversation is resolved as ReadAgentConversation resolves it.
-		principal, found, err := self.requireConversationPerson(phaseContext)
+		principal, found, err := self.RequireConversationPerson(phaseContext)
 		if err != nil {
 			return err
 		}
-		tx := self.transaction(phaseContext)
+		tx := api.ContextTransaction(phaseContext)
 		if strings.TrimSpace(arguments.ConversationID) == "" {
-			if err := requireConversationUse(principal, found, &models.AgentConversation{Kind: models.AgentConversationMain}); err != nil {
+			if err := self.RequireConversationUse(principal, found, &models.AgentConversation{Kind: models.AgentConversationMain}); err != nil {
 				return err
 			}
 		}
-		conversation, other, owner, err := turnsapi.ConversationFor(tx, principal, found, arguments.ConversationID, true)
+		conversation, other, owner, err := self.ConversationFor(tx, principal, found, arguments.ConversationID, true)
 		if err != nil {
 			return err
 		}
@@ -222,12 +221,12 @@ func (self *graph) ReadLinkPreviews(ctx context.Context, arguments ReadLinkPrevi
 		if conversation.IsChat() && other != nil {
 			return api.ErrNotFound
 		}
-		if err := requireConversationUse(principal, found, conversation); err != nil {
+		if err := self.RequireConversationUse(principal, found, conversation); err != nil {
 			return err
 		}
 		// Reading the links of another person's conversation is reading it.
 		if other != nil {
-			if err := turnsapi.RecordObservedRead(phaseContext, self.TurnsResolver, tx, principal, conversation, owner); err != nil {
+			if err := self.RecordObservedRead(phaseContext, tx, principal, conversation, owner); err != nil {
 				return err
 			}
 		}
@@ -354,7 +353,7 @@ func newLinkPreviewView(found *linkPreviewAsked, kept *db.LinkPreview) *LinkPrev
 // fetchLinkPreview reads a page and its picture, and keeps what it found, or
 // that it found nothing. The fetch is not tied to the question that caused it:
 // a reader who scrolls on leaves the next one the page.
-func (self *graph) fetchLinkPreview(ctx context.Context, key string) (*db.LinkPreview, error) {
+func (self *LinkPreviewResolver) fetchLinkPreview(ctx context.Context, key string) (*db.LinkPreview, error) {
 	fetchContext, cancel := context.WithTimeout(context.WithoutCancel(ctx), linkPreviewFetchTimeout)
 	defer cancel()
 
@@ -384,7 +383,7 @@ func (self *graph) fetchLinkPreview(ctx context.Context, key string) (*db.LinkPr
 				log.Debugf("cannot keep the picture of a page: %s", err)
 			} else {
 				imageFileId = fmt.Sprintf("link-preview-%d", time.Now().UnixNano())
-				if err := self.storage.PutFile(fetchContext, imageFileId, image.Content); err != nil {
+				if err := self.Storage.PutFile(fetchContext, imageFileId, image.Content); err != nil {
 					return nil, err
 				}
 				preview.ImageFileID = imageFileId
@@ -394,7 +393,7 @@ func (self *graph) fetchLinkPreview(ctx context.Context, key string) (*db.LinkPr
 		}
 	}
 
-	if err := self.database.TransactionContext(fetchContext, func(transaction db.Transaction) error {
+	if err := self.Database.TransactionContext(fetchContext, func(transaction db.Transaction) error {
 		replacedImageFileId, err := transaction.SaveLinkPreview(preview)
 		if err != nil {
 			return err
@@ -409,23 +408,23 @@ func (self *graph) fetchLinkPreview(ctx context.Context, key string) (*db.LinkPr
 	return preview, nil
 }
 
-func (self *graph) deleteLinkPreviewImage(ctx context.Context, imageFileId string) {
+func (self *LinkPreviewResolver) deleteLinkPreviewImage(ctx context.Context, imageFileId string) {
 	if imageFileId == "" {
 		return
 	}
-	if err := self.storage.DeleteFile(ctx, imageFileId); err != nil {
+	if err := self.Storage.DeleteFile(ctx, imageFileId); err != nil {
 		log.Warningf("cannot remove the file %s of a link preview: %s", imageFileId, err)
 	}
 }
 
 // pruneLinkPreviews removes the oldest rows past linkPreviewKeptFor, and their
 // pictures, at most once an interval and a batch at a time.
-func (self *graph) pruneLinkPreviews(ctx context.Context, now time.Time) {
-	if !self.linkPreviews.takePruneTurn(now) {
+func (self *LinkPreviewResolver) pruneLinkPreviews(ctx context.Context, now time.Time) {
+	if !self.LinkPreviews.takePruneTurn(now) {
 		return
 	}
 
-	if err := self.database.TransactionContext(ctx, func(transaction db.Transaction) error {
+	if err := self.Database.TransactionContext(ctx, func(transaction db.Transaction) error {
 		old, err := transaction.ListLinkPreviewsFetchedBefore(now.Add(-linkPreviewKeptFor), linkPreviewPruneBatch)
 		if err != nil || len(old) == 0 {
 			return err
@@ -454,10 +453,10 @@ func (self *graph) pruneLinkPreviews(ctx context.Context, now time.Time) {
 func (self *linkPreviewState) takePruneTurn(now time.Time) bool {
 	self.pruneMutex.Lock()
 	defer self.pruneMutex.Unlock()
-	if now.Sub(self.prunedAt) < linkPreviewPruneInterval {
+	if now.Sub(self.PrunedAt) < linkPreviewPruneInterval {
 		return false
 	}
-	self.prunedAt = now
+	self.PrunedAt = now
 	return true
 }
 
@@ -465,7 +464,7 @@ func (self *linkPreviewState) takePruneTurn(now time.Time) bool {
 // reader. It is public web content, fetched without anything of anyone's, so
 // who may see it is anybody who may sign in; the name is not a guess a stranger
 // can make, and the row must name it.
-func (self *graph) linkPreviewImageView(response http.ResponseWriter, request *http.Request) {
+func (self *LinkPreviewResolver) linkPreviewImageView(response http.ResponseWriter, request *http.Request) {
 	username := api.UsernameFromRequest(request)
 	if username == "" {
 		http.Error(response, "not signed in", http.StatusUnauthorized)
@@ -473,7 +472,7 @@ func (self *graph) linkPreviewImageView(response http.ResponseWriter, request *h
 	}
 	if username != config.LocalUsername {
 		var user *models.User
-		if err := self.database.TransactionContext(request.Context(), func(transaction db.Transaction) (err error) {
+		if err := self.Database.TransactionContext(request.Context(), func(transaction db.Transaction) (err error) {
 			user, err = transaction.GetUserByUsername(username)
 			return err
 		}); err != nil {
@@ -488,7 +487,7 @@ func (self *graph) linkPreviewImageView(response http.ResponseWriter, request *h
 
 	imageFileId := mux.Vars(request)["imageFileId"]
 	var preview *db.LinkPreview
-	if err := self.database.TransactionContext(request.Context(), func(transaction db.Transaction) (err error) {
+	if err := self.Database.TransactionContext(request.Context(), func(transaction db.Transaction) (err error) {
 		preview, err = transaction.GetLinkPreviewByImageFile(imageFileId)
 		return err
 	}); err != nil {
@@ -510,7 +509,7 @@ func (self *graph) linkPreviewImageView(response http.ResponseWriter, request *h
 		response.WriteHeader(http.StatusNotModified)
 		return
 	}
-	content, err := self.storage.GetFile(request.Context(), imageFileId)
+	content, err := self.Storage.GetFile(request.Context(), imageFileId)
 	if err != nil {
 		if !errors.Is(err, storage.ErrNotFound) {
 			log.Errorf("cannot read the file %s of a link preview: %s", imageFileId, err)

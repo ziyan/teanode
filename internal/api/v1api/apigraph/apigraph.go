@@ -30,6 +30,7 @@ import (
 	healthapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/health"
 	identityapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/identity"
 	journalapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/journal"
+	previewapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/linkpreview"
 	locationapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/location"
 	mailapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/mail"
 	memoryapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/memory"
@@ -68,6 +69,7 @@ type graph struct {
 	*calendarapi.CalendarResolver
 	*chatapi.ChatResolver
 	*contactapi.ContactsResolver
+	*previewapi.LinkPreviewResolver
 	*locationapi.LocationResolver
 	*mailapi.MailResolver
 	*memoryapi.MemoryResolver
@@ -109,10 +111,6 @@ type graph struct {
 	// default; in Redis when one is configured, which is what makes both
 	// work behind a load balancer.
 	ceremonies ceremony.Store
-
-	// linkPreviews is what the previews of links need: the fetcher and its
-	// limits (link_preview.go).
-	linkPreviews linkPreviewState
 }
 
 // New builds the GraphQL component, generating the schema by reflection over
@@ -134,6 +132,7 @@ func New(database db.Database, configuration config.Store, messages storage.Stor
 
 	self.initializeIdentity()
 	self.initializeTurns()
+	self.initializeLinkPreviews()
 	self.initializeAssistant()
 	self.initializeFinance()
 	self.initializeSystem()
@@ -229,7 +228,7 @@ func (self *graph) AddRoutes(router *mux.Router) error {
 	// carry through a listing.
 	router.Path(api.PathAvatarUser).Methods(http.MethodGet, http.MethodHead).HandlerFunc(self.avatarView)
 	// The picture of a link preview, fetched from the linked page once and
-	// served from here (link_preview.go).
+	// served from here (linkpreview/link_preview.go).
 	router.Path(api.PathLinkPreviewImage).Methods(http.MethodGet, http.MethodHead).HandlerFunc(self.linkPreviewImageView)
 	router.Path(api.PathFeedMedia).Methods(http.MethodGet, http.MethodHead).HandlerFunc(feedapi.MediaHandler(self.FeedResolver))
 	router.Path(api.PathShoppingPicture).Methods(http.MethodGet, http.MethodHead).HandlerFunc(organizerapi.ShoppingPictureView(self.OrganizerResolver))

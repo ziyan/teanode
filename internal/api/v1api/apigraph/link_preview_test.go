@@ -71,7 +71,7 @@ func newLinkPreviewSite(t *testing.T) *linkPreviewSite {
 // with a conversation whose first message, the person's own, holds the links.
 func (self *avatarWorld) useLinkPreviewSite(t *testing.T, site *linkPreviewSite, links ...string) {
 	t.Helper()
-	self.graph.linkPreviews.fetcher = linkpreview.NewFetcherWith(site.Client())
+	self.graph.LinkPreviews.Fetcher = linkpreview.NewFetcherWith(site.Client())
 	self.router.Path(api.PathLinkPreviewImage).Methods(http.MethodGet, http.MethodHead).HandlerFunc(self.graph.linkPreviewImageView)
 	dbtest.RunTransactionOn(t, self.database, func(tx db.Transaction) {
 		asker, err := tx.CreateUser(&models.User{Username: "link-asker"})
@@ -286,7 +286,7 @@ func TestAnAddressInsideTheNetworkIsRefusedByDefault(t *testing.T) {
 	site := newLinkPreviewSite(t)
 	world.useLinkPreviewSite(t, site, site.URL+"/page")
 	// What useLinkPreviewSite put there is the guarded fetcher's to refuse.
-	world.graph.linkPreviews.fetcher = nil
+	world.graph.LinkPreviews.Fetcher = nil
 
 	preview := world.readLinkPreviews(t, site.URL+"/page")[0]
 	if preview["isAvailable"] != false {
@@ -345,7 +345,7 @@ func TestOldLinkPreviewsAreRemovedWithTheirPictures(t *testing.T) {
 	}
 
 	// Another link is fetched later than an hour after the last removal.
-	world.graph.linkPreviews.prunedAt = time.Now().Add(-2 * time.Hour)
+	world.graph.LinkPreviews.PrunedAt = time.Now().Add(-2 * time.Hour)
 	world.readLinkPreviews(t, site.URL+"/other-page")
 	if err := world.database.Transaction(func(tx db.Transaction) error {
 		kept, err := tx.GetLinkPreviewByImageFile(imageFileId)

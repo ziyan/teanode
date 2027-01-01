@@ -171,6 +171,8 @@ test inventory against each exact base.
   operations permission test with the parent code they exercise.
 - [x] Move recordings with 27 tests.
 - [x] Move chat with 57 tests.
+- [x] Move link previews with the fetcher, limiter, image route and pruning.
+  All 15 tests use the shared avatar fixture and assembled graph.
 - [x] Move memory with 30 tests. The nine source operations and the
   paging test spanning both searches moved with sources.
 - [x] Move photos with 55 tests. Keep the user deletion and search tests
