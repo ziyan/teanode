@@ -11,6 +11,8 @@ import (
 	"time"
 
 	"github.com/ziyan/teanode/internal/agent"
+	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/graphtest"
 	"github.com/ziyan/teanode/internal/codingteam"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
@@ -22,22 +24,20 @@ import (
 // one used already, takes nothing.
 func TestAFileUploadedForTheMainChatIsPostedOnce(test *testing.T) {
 	test.Parallel()
-	world := newPhotoWorld(test)
-	world.withAssistant()
-	userId := world.person("upload-sender", models.PermissionAgentUse)
-	person := world.giveAgent(userId, true)
+	world, worker := newUploadWorld(test)
+	userId := world.Person("upload-sender", models.PermissionAgentUse)
+	person := world.GiveAgent(userId, true)
 	var waiting *models.AgentAttachment
-	dbtest.RunTransactionOn(test, world.database, func(tx db.Transaction) {
+	dbtest.RunTransactionOn(test, world.Database, func(tx db.Transaction) {
 		var err error
 		if waiting, err = tx.CreateAgentAttachment(&models.AgentAttachment{AgentID: person.ID, MessageID: models.AttachmentMessageUpload, Name: "notes.html", ContentType: "text/html"}); err != nil {
 			test.Fatal(err)
 		}
 	})
-	worker := world.graph.settings.Agent.(*agent.Agent)
 	if err := worker.SendFileToMainChat(test.Context(), person.ID, waiting.ID, "Notes from the build", "Example Coder"); err != nil {
 		test.Fatalf("SendFileToMainChat: %s", err)
 	}
-	link := worker.UploadLinkFrom(world.server.URL, waiting.ID)
+	link := worker.UploadLinkFrom(world.Server.URL, waiting.ID)
 	put := func(address string, content []byte) int {
 		test.Helper()
 		request, err := http.NewRequest(http.MethodPut, address, bytes.NewReader(content))
@@ -64,12 +64,12 @@ func TestAFileUploadedForTheMainChatIsPostedOnce(test *testing.T) {
 	if status := put(link, []byte("<p>again</p>")); status != http.StatusConflict {
 		test.Errorf("a second upload answered %d", status)
 	}
-	content, err := world.files.GetFile(test.Context(), waiting.ID)
+	content, err := world.Files.GetFile(test.Context(), waiting.ID)
 	if err != nil || string(content) != "<p>the notes</p>" {
 		test.Fatalf("the bytes kept are %q, %v", content, err)
 	}
 	var messages []*models.AgentMessage
-	dbtest.RunTransactionOn(test, world.database, func(tx db.Transaction) {
+	dbtest.RunTransactionOn(test, world.Database, func(tx db.Transaction) {
 		main, err := tx.MainAgentConversation(person.ID, "drawer")
 		if err != nil {
 			test.Fatal(err)
@@ -116,12 +116,11 @@ func TestAPageSentToTheMainChatOpensInItsSandbox(test *testing.T) {
 // before; the card shows the file at the address that hands it back.
 func TestAFileUploadedForTheFeedIsACardOnceItArrives(test *testing.T) {
 	test.Parallel()
-	world := newPhotoWorld(test)
-	world.withAssistant()
-	userId := world.person("feed-sender", models.PermissionAgentUse)
-	person := world.giveAgent(userId, true)
+	world, worker := newUploadWorld(test)
+	userId := world.Person("feed-sender", models.PermissionAgentUse)
+	person := world.GiveAgent(userId, true)
 	var waiting *models.AgentAttachment
-	dbtest.RunTransactionOn(test, world.database, func(tx db.Transaction) {
+	dbtest.RunTransactionOn(test, world.Database, func(tx db.Transaction) {
 		var err error
 		if waiting, err = tx.CreateAgentAttachment(&models.AgentAttachment{AgentID: person.ID, MessageID: models.AttachmentMessageUploadFeed, Name: "chart.png", ContentType: "image/png", Caption: "The week's chart", SentBy: "Example Coder"}); err != nil {
 			test.Fatal(err)
@@ -130,7 +129,7 @@ func TestAFileUploadedForTheFeedIsACardOnceItArrives(test *testing.T) {
 	cards := func() []*models.AgentFeedItem {
 		test.Helper()
 		var items []*models.AgentFeedItem
-		dbtest.RunTransactionOn(test, world.database, func(tx db.Transaction) {
+		dbtest.RunTransactionOn(test, world.Database, func(tx db.Transaction) {
 			var err error
 			if items, _, err = tx.ListAgentFeedItems(userId, nil, 10, false, time.Now()); err != nil {
 				test.Fatal(err)
@@ -141,8 +140,7 @@ func TestAFileUploadedForTheFeedIsACardOnceItArrives(test *testing.T) {
 	if len(cards()) != 0 {
 		test.Fatal("a card was posted before the file arrived")
 	}
-	worker := world.graph.settings.Agent.(*agent.Agent)
-	request, err := http.NewRequest(http.MethodPut, worker.UploadLinkFrom(world.server.URL, waiting.ID), bytes.NewReader([]byte("\x89PNG a picture")))
+	request, err := http.NewRequest(http.MethodPut, worker.UploadLinkFrom(world.Server.URL, waiting.ID), bytes.NewReader([]byte("\x89PNG a picture")))
 	if err != nil {
 		test.Fatal(err)
 	}
@@ -163,7 +161,7 @@ func TestAFileUploadedForTheFeedIsACardOnceItArrives(test *testing.T) {
 		test.Errorf("the card's file is drawn as %+v", views)
 	}
 	var kept *models.AgentAttachment
-	dbtest.RunTransactionOn(test, world.database, func(tx db.Transaction) {
+	dbtest.RunTransactionOn(test, world.Database, func(tx db.Transaction) {
 		if kept, err = tx.GetAgentAttachment(waiting.ID); err != nil {
 			test.Fatal(err)
 		}
@@ -177,10 +175,8 @@ func TestAFileUploadedForTheFeedIsACardOnceItArrives(test *testing.T) {
 // and only a picture is.
 func TestAProjectsPictureIsShownOnceItArrives(test *testing.T) {
 	test.Parallel()
-	world := newPhotoWorld(test)
-	world.withAssistant()
-	person := world.giveAgent(world.person("lead", models.PermissionAgentUse), true)
-	worker := world.graph.settings.Agent.(*agent.Agent)
+	world, worker := newUploadWorld(test)
+	person := world.GiveAgent(world.Person("lead", models.PermissionAgentUse), true)
 	var project *models.CodingProject
 	var encoded bytes.Buffer
 	if err := png.Encode(&encoded, image.NewRGBA(image.Rect(0, 0, 2, 2))); err != nil {
@@ -190,7 +186,7 @@ func TestAProjectsPictureIsShownOnceItArrives(test *testing.T) {
 	names := map[string]string{"broken.png": "not a picture", "notes.png": "<p>not a picture</p>", "beds.png": encoded.String(), "short.png": encoded.String()[:encoded.Len()-8]}
 	for _, name := range []string{"beds.png", "notes.png", "broken.png", "short.png"} {
 		var waiting *models.AgentAttachment
-		dbtest.RunTransactionOn(test, world.database, func(tx db.Transaction) {
+		dbtest.RunTransactionOn(test, world.Database, func(tx db.Transaction) {
 			var err error
 			if project == nil {
 				if project, err = tx.CreateCodingProject(&models.CodingProject{AgentID: person.ID, ProjectName: "Garden", ProjectKey: "GAR", QuestionAsker: models.CodingQuestionAskerLead, CommandPromptPolicy: models.CodingCommandPromptAsk}); err != nil {
@@ -208,7 +204,7 @@ func TestAProjectsPictureIsShownOnceItArrives(test *testing.T) {
 		if _, err := worker.Team().ReportCodingProject(test.Context(), person.ID, &codingteam.CodingProjectReport{ProjectSaid: "GAR", PictureAttachmentID: &waiting.ID}); err != nil {
 			test.Fatal(err)
 		}
-		request, err := http.NewRequest(http.MethodPut, worker.UploadLinkFrom(world.server.URL, waiting.ID), strings.NewReader(names[name]))
+		request, err := http.NewRequest(http.MethodPut, worker.UploadLinkFrom(world.Server.URL, waiting.ID), strings.NewReader(names[name]))
 		if err != nil {
 			test.Fatal(err)
 		}
@@ -221,7 +217,7 @@ func TestAProjectsPictureIsShownOnceItArrives(test *testing.T) {
 		if name == "beds.png" {
 			want, shown = http.StatusOK, waiting.ID
 		}
-		dbtest.RunTransactionOn(test, world.database, func(tx db.Transaction) {
+		dbtest.RunTransactionOn(test, world.Database, func(tx db.Transaction) {
 			if project, err = tx.GetCodingProject(person.ID, project.ID); err != nil {
 				test.Fatal(err)
 			}
@@ -230,4 +226,18 @@ func TestAProjectsPictureIsShownOnceItArrives(test *testing.T) {
 			test.Errorf("%s answered %d and shows %q", name, response.StatusCode, project.PictureAttachmentID)
 		}
 	}
+}
+
+func newUploadWorld(test *testing.T) (*graphtest.Media, *agent.Agent) {
+	test.Helper()
+	world := graphtest.NewMedia(test)
+	worker := world.NewWorker()
+	settings := &api.Settings{}
+	component, err := New(world.Database, world.Config, world.Files, nil, nil, nil, nil, nil, nil, settings)
+	if err != nil {
+		test.Fatal(err)
+	}
+	settings.Agent = worker
+	world.Serve(component)
+	return world, worker
 }

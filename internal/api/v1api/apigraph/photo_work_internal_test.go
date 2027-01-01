@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/graphtest"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
 	"github.com/ziyan/teanode/internal/models"
@@ -47,7 +48,7 @@ func (self *photoWorld) withSchema() {
 type watchedFiles struct {
 	storage.Storage
 	files    storage.StreamFiles
-	database *queryTransactionDatabase
+	database *graphtest.QueryTransactionDatabase
 
 	mutex sync.Mutex
 	// openDuringReads has the count of open transactions at each read.
@@ -65,7 +66,7 @@ func (self *watchedFiles) OpenFileRange(ctx context.Context, id string, offsetBy
 		func() {
 			self.mutex.Lock()
 			defer self.mutex.Unlock()
-			self.openDuringReads = append(self.openDuringReads, self.database.activeCount.Load())
+			self.openDuringReads = append(self.openDuringReads, self.database.ActiveCount.Load())
 		}()
 	}
 	return self.files.OpenFileRange(ctx, id, offsetBytes, sizeBytes)
@@ -81,7 +82,7 @@ func savingWorld(test *testing.T, username string) (*photoWorld, *watchedFiles, 
 	test.Helper()
 	world := newPhotoWorld(test)
 	watched := &watchedFiles{Storage: world.files, files: world.files.(storage.StreamFiles)}
-	watched.database = &queryTransactionDatabase{Database: world.database}
+	watched.database = &graphtest.QueryTransactionDatabase{Database: world.database}
 	world.graph.database, world.graph.storage = watched.database, watched
 	world.withSchema()
 	ownerId := world.person(username, models.PermissionPhotosUse)
