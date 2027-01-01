@@ -1,4 +1,4 @@
-package apigraph
+package system
 
 import (
 	"context"
@@ -7,6 +7,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/storageusage"
 	"github.com/ziyan/teanode/internal/util/errorprefix"
@@ -149,8 +151,8 @@ type StorageGrowthView struct {
 
 const storageDateLayout = "2006-01-02"
 
-func (self *graph) StorageUsage(ctx context.Context, arguments StorageUsageArguments) (*StorageUsageView, error) {
-	if _, err := self.requirePermission(ctx, models.PermissionServerManage); err != nil {
+func (self *SystemResolver) StorageUsage(ctx context.Context, arguments StorageUsageArguments) (*StorageUsageView, error) {
+	if _, err := graphaccess.RequirePermission(ctx, models.PermissionServerManage); err != nil {
 		return nil, err
 	}
 	breakdownBy := StorageBreakdownArea
@@ -161,7 +163,7 @@ func (self *graph) StorageUsage(ctx context.Context, arguments StorageUsageArgum
 		return nil, errorprefix.Errorf("apigraph: by must be %s, %s or %s", StorageBreakdownArea, StorageBreakdownKind, StorageBreakdownPerson)
 	}
 
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	now := time.Now()
 	snapshot, err := storageusage.Measure(tx, breakdownBy == StorageBreakdownPerson)
 	if err != nil {
@@ -208,7 +210,7 @@ func (self *graph) StorageUsage(ctx context.Context, arguments StorageUsageArgum
 		view.UsageRows = []StorageUsageRow{}
 	}
 
-	configuration := self.config.Current()
+	configuration := self.Config.Current()
 	isFilesCounted := !storageusage.IsObjectStoreOnly(configuration)
 
 	since := now.AddDate(0, 0, -storageusage.ProjectionWindowDays)

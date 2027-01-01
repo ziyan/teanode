@@ -1,4 +1,4 @@
-package apigraph
+package system
 
 import (
 	"slices"
@@ -24,7 +24,7 @@ func TestTheSynthesizeModelIsSavedAndReadBack(t *testing.T) {
 	if err := applyAgentSettings(configuration, &AgentParameters{Models: &AgentModelsParameters{Scan: &scanModel}}); err != nil {
 		t.Fatal(err)
 	}
-	settings := describeAgentSettings(configuration)
+	settings := DescribeAgentSettings(configuration)
 	if settings.Models.Synthesize != synthesizeModel || settings.Models.Scan != scanModel {
 		t.Errorf("read back synthesize %q and scan %q", settings.Models.Synthesize, settings.Models.Scan)
 	}
@@ -47,7 +47,7 @@ func TestTheQuickModelIsSavedAndReadBack(t *testing.T) {
 	if err := applyAgentSettings(configuration, &AgentParameters{Models: &AgentModelsParameters{Fast: &fastModel}}); err != nil {
 		t.Fatal(err)
 	}
-	settings := describeAgentSettings(configuration)
+	settings := DescribeAgentSettings(configuration)
 	if settings.Models.Quick != quickModel || settings.Models.Fast != fastModel {
 		t.Errorf("read back quick %q and fast %q", settings.Models.Quick, settings.Models.Fast)
 	}

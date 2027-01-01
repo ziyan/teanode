@@ -1,4 +1,4 @@
-package apigraph
+package system
 
 import (
 	"context"
@@ -7,7 +7,8 @@ import (
 
 	"github.com/ziyan/teanode/internal/agent"
 	agenttools "github.com/ziyan/teanode/internal/agent/tools"
-	turnsapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/turns"
+	"github.com/ziyan/teanode/internal/api/v1api/contracts"
+	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/llm"
 	"github.com/ziyan/teanode/internal/models"
@@ -135,24 +136,24 @@ type AgentProviderSettings struct {
 
 	// Models are the models this provider offers, each with its own
 	// settings. The model pickers list these.
-	Models []*AgentModelEntry `json:"models"`
+	Models []*contracts.AgentModelEntry `json:"models"`
 }
 
-// modelEntrySettings is a provider's entries as they are read back, never
+// ModelEntrySettings is a provider's entries as they are read back, never
 // nil so a client can count them, with the roles that use each.
-func modelEntrySettings(agent *config.Agent, provider *config.AgentProvider) []*AgentModelEntry {
-	settings := []*AgentModelEntry{}
+func ModelEntrySettings(agent *config.Agent, provider *config.AgentProvider) []*contracts.AgentModelEntry {
+	settings := []*contracts.AgentModelEntry{}
 	for index := range provider.ModelEntries {
 		entry := &provider.ModelEntries[index]
 		isEnabled := entry.IsEnabled()
-		var pricing *AgentPricing
+		var pricing *contracts.AgentPricing
 		if entry.Pricing != nil {
-			pricing = &AgentPricing{
+			pricing = &contracts.AgentPricing{
 				Input: entry.Pricing.Input, Output: entry.Pricing.Output, CacheRead: entry.Pricing.CacheRead,
 				CacheWrite: entry.Pricing.CacheWrite, AudioInput: entry.Pricing.AudioInput,
 			}
 		}
-		settings = append(settings, &AgentModelEntry{
+		settings = append(settings, &contracts.AgentModelEntry{
 			Model:         entry.Model,
 			Name:          entry.Name,
 			ContextWindow: entry.ContextWindow,
@@ -164,8 +165,8 @@ func modelEntrySettings(agent *config.Agent, provider *config.AgentProvider) []*
 	return settings
 }
 
-// configEntry is an entry as the configuration holds it.
-func configEntry(entry *AgentModelEntry) config.AgentModelEntry {
+// ConfigEntry is an entry as the configuration holds it.
+func ConfigEntry(entry *contracts.AgentModelEntry) config.AgentModelEntry {
 	isEnabled := entry.IsEnabled == nil || *entry.IsEnabled
 	var pricing *config.AgentPricing
 	if entry.Pricing != nil {
@@ -348,7 +349,7 @@ type AgentToolsSettings struct {
 	// Catalog is every tool the policy can name, with its family and risk,
 	// so the operator sets each one rather than typing names from memory.
 	// Tools a connected server adds are not here; their family is.
-	Catalog []*AgentToolView `json:"catalog"`
+	Catalog []*contracts.AgentToolView `json:"catalog"`
 }
 
 // AgentVoiceSettings is talking to the agent: whether it is on, which
@@ -411,7 +412,7 @@ type AgentMCPServerSettings struct {
 	Enabled               bool     `json:"enabled"`
 }
 
-func describeAgentSettings(configuration *config.Configuration) *AgentSettings {
+func DescribeAgentSettings(configuration *config.Configuration) *AgentSettings {
 	agent := &configuration.Agent
 	settings := &AgentSettings{
 		Enabled:      agent.Enabled,
@@ -421,8 +422,8 @@ func describeAgentSettings(configuration *config.Configuration) *AgentSettings {
 		// What the operator has allowed, without the browser's own older
 		// list folded in: this is the box they edit, and showing it holding
 		// entries they did not put there is how a list edits itself.
-		AllowPrivateAddresses: nonNil(agent.AllowPrivateAddresses),
-		SkipCertificateCheck:  nonNil(agent.SkipCertificateCheck),
+		AllowPrivateAddresses: NonNil(agent.AllowPrivateAddresses),
+		SkipCertificateCheck:  NonNil(agent.SkipCertificateCheck),
 		Providers:             []*AgentProviderSettings{},
 		Models: &AgentModelsSettings{
 			Transcription: agent.Models.Transcription,
@@ -437,7 +438,7 @@ func describeAgentSettings(configuration *config.Configuration) *AgentSettings {
 			Ask:           agent.Models.Ask,
 			Schedule:      agent.Models.Schedule,
 			Compact:       agent.Models.Compact,
-			Choices:       nonNil(agent.Models.Choices),
+			Choices:       NonNil(agent.Models.Choices),
 
 			Scan:                agent.Models.Scan,
 			Synthesize:          agent.Models.Synthesize,
@@ -472,8 +473,8 @@ func describeAgentSettings(configuration *config.Configuration) *AgentSettings {
 		Retention: &AgentRetentionSettings{},
 		Search:    &AgentSearchSettings{Kind: agent.Search.Kind, HasAPIKey: agent.Search.APIKey != ""},
 		Tools: &AgentToolsSettings{
-			Disabled: nonNil(agenttools.Rename(agent.Tools.Disabled)),
-			Confirm:  nonNil(agenttools.Rename(agent.Tools.Confirm)),
+			Disabled: NonNil(agenttools.Rename(agent.Tools.Disabled)),
+			Confirm:  NonNil(agenttools.Rename(agent.Tools.Confirm)),
 			Catalog:  toolCatalog(),
 		},
 		Voice: &AgentVoiceSettings{
@@ -494,17 +495,17 @@ func describeAgentSettings(configuration *config.Configuration) *AgentSettings {
 			Enabled:               agent.Browser.Enabled,
 			CDPEndpoint:           agent.Browser.CDPEndpoint,
 			AttachTabs:            agent.Browser.AttachTabs == nil || *agent.Browser.AttachTabs,
-			AllowPrivateAddresses: nonNil(agent.Browser.AllowPrivateAddresses),
+			AllowPrivateAddresses: NonNil(agent.Browser.AllowPrivateAddresses),
 		},
 		MCPServers: []*AgentMCPServerSettings{},
 		Finance: &AgentFinanceSettings{
-			OfferedProviders: nonNil(agent.Finance.OfferedProviders),
+			OfferedProviders: NonNil(agent.Finance.OfferedProviders),
 			Plaid: &AgentPlaidSettings{
 				Environment:  agent.Finance.Plaid.Environment,
 				ClientID:     agent.Finance.Plaid.ClientID,
 				HasSecret:    agent.Finance.Plaid.Secret != "",
-				CountryCodes: nonNil(agent.Finance.Plaid.CountryCodes),
-				Products:     nonNil(agent.Finance.Plaid.Products),
+				CountryCodes: NonNil(agent.Finance.Plaid.CountryCodes),
+				Products:     NonNil(agent.Finance.Plaid.Products),
 			},
 		},
 		Push: &AgentPushSettings{
@@ -550,7 +551,7 @@ func describeAgentSettings(configuration *config.Configuration) *AgentSettings {
 			PricingCacheWrite: provider.Pricing.CacheWrite,
 			PricingAudioInput: provider.Pricing.AudioInput,
 			ModelPricing:      []*AgentModelPricingSettings{},
-			Models:            modelEntrySettings(agent, &provider),
+			Models:            ModelEntrySettings(agent, &provider),
 		})
 	}
 	for _, server := range agent.MCP.Servers {
@@ -564,7 +565,7 @@ func describeAgentSettings(configuration *config.Configuration) *AgentSettings {
 			EffectiveTransport:    server.ResolvedTransport(),
 			URL:                   server.URL,
 			Command:               server.Command,
-			Arguments:             nonNil(server.Arguments),
+			Arguments:             NonNil(server.Arguments),
 			EnvNames:              envNames,
 			WorkingDirectory:      server.WorkingDirectory,
 			Auth:                  server.Auth,
@@ -572,14 +573,14 @@ func describeAgentSettings(configuration *config.Configuration) *AgentSettings {
 			HasAuthorization:      server.Authorization != "",
 			OAuthClientID:         server.OAuth.ClientID,
 			HasOAuthClientSecret:  server.OAuth.ClientSecret != "",
-			OAuthScopes:           nonNil(server.OAuth.Scopes),
+			OAuthScopes:           NonNil(server.OAuth.Scopes),
 			OAuthAuthorizationURL: server.OAuth.AuthorizationURL,
 			OAuthTokenURL:         server.OAuth.TokenURL,
 			OAuthRedirect:         server.OAuth.ResolvedRedirect(),
 			Headless:              server.Headless,
 			Location:              server.ResolvedLocation(),
-			ReadOnly:              nonNil(server.ReadOnly),
-			Disabled:              nonNil(server.Disabled),
+			ReadOnly:              NonNil(server.ReadOnly),
+			Disabled:              NonNil(server.Disabled),
 			Timeout:               server.Timeout.String(),
 			Enabled:               server.IsEnabled(),
 		})
@@ -587,7 +588,7 @@ func describeAgentSettings(configuration *config.Configuration) *AgentSettings {
 	return settings
 }
 
-func nonNil(values []string) []string {
+func NonNil(values []string) []string {
 	if values == nil {
 		return []string{}
 	}
@@ -668,7 +669,7 @@ type AgentProviderParameters struct {
 	// Models replaces the provider's entries when given. Left out, the
 	// provider keeps the ones it has, so a save that only changes a key or
 	// a price does not take its models away.
-	Models []*AgentModelEntry `json:"models" graphapi:"nullable"`
+	Models []*contracts.AgentModelEntry `json:"models" graphapi:"nullable"`
 }
 
 // AgentModelsParameters assign work to models; each given field replaces
@@ -928,7 +929,7 @@ func applyAgentSettings(configuration *config.Configuration, parameters *AgentPa
 				provider.ModelEntries = nil
 				for _, entry := range given.Models {
 					if entry != nil {
-						provider.ModelEntries = append(provider.ModelEntries, configEntry(entry))
+						provider.ModelEntries = append(provider.ModelEntries, ConfigEntry(entry))
 					}
 				}
 			}
@@ -1203,11 +1204,11 @@ func trimmed(values []string) []string {
 	return result
 }
 
-func (self *graph) TestAgentProvider(ctx context.Context, arguments TestAgentProviderArguments) ([]*AgentModel, error) {
-	if _, err := self.requirePermission(ctx, models.PermissionServerManage); err != nil {
+func (self *SystemResolver) TestAgentProvider(ctx context.Context, arguments TestAgentProviderArguments) ([]*AgentModel, error) {
+	if _, err := graphaccess.RequirePermission(ctx, models.PermissionServerManage); err != nil {
 		return nil, err
 	}
-	configuration := self.config.Current()
+	configuration := self.Config.Current()
 	declared := configuration.Agent.Provider(strings.TrimSpace(arguments.Name))
 	if declared == nil {
 		return nil, errorprefix.Errorf("apigraph: no provider called %q is declared; save the settings first", arguments.Name)
@@ -1215,11 +1216,11 @@ func (self *graph) TestAgentProvider(ctx context.Context, arguments TestAgentPro
 	return listProviderModels(ctx, declared)
 }
 
-func (self *graph) ListAgentModels(ctx context.Context) ([]*AgentModel, error) {
-	if _, err := self.requirePermission(ctx, models.PermissionServerManage); err != nil {
+func (self *SystemResolver) ListAgentModels(ctx context.Context) ([]*AgentModel, error) {
+	if _, err := graphaccess.RequirePermission(ctx, models.PermissionServerManage); err != nil {
 		return nil, err
 	}
-	configuration := self.config.Current()
+	configuration := self.Config.Current()
 	result := []*AgentModel{}
 	for index := range configuration.Agent.Providers {
 		declared := &configuration.Agent.Providers[index]
@@ -1282,13 +1283,13 @@ func listProviderModels(ctx context.Context, declared *config.AgentProvider) ([]
 // toolCatalog is every tool built into this release. The tools the
 // installed skills declare are added by withSkillTools, which needs the
 // worker and so cannot be done here.
-func toolCatalog() []*AgentToolView {
+func toolCatalog() []*contracts.AgentToolView {
 	tools := agent.FullCatalog().All()
-	views := make([]*AgentToolView, 0, len(tools))
+	views := make([]*contracts.AgentToolView, 0, len(tools))
 	for _, tool := range tools {
-		views = append(views, &AgentToolView{
+		views = append(views, &contracts.AgentToolView{
 			Name: tool.Name, Family: string(tool.Family), Risk: string(tool.Risk),
-			Description: turnsapi.LeadSentence(tool.Description),
+			Description: graphaccess.LeadSentence(tool.Description),
 			Confirms:    tool.Risk == agent.RiskDestructive || tool.Risk == agent.RiskOutward,
 			Core:        tool.Core, Actions: agent.ActionsOf(tool),
 		})
@@ -1319,8 +1320,8 @@ type AgentPlanWindowSettings struct {
 
 // withPlanUsage adds to each provider paid for by subscription how much of
 // its allowance its plan last said was used.
-func (self *graph) withPlanUsage(settings *AgentSettings) {
-	worker := self.agentWorker()
+func (self *SystemResolver) withPlanUsage(settings *AgentSettings) {
+	worker := self.AgentWorker()
 	if worker == nil || settings == nil {
 		return
 	}
@@ -1347,8 +1348,8 @@ func (self *graph) withPlanUsage(settings *AgentSettings) {
 // account out of credit. A rate limit on one model is left out: the provider
 // still takes requests for its other models, and such a limit lasts seconds
 // or minutes.
-func (self *graph) withProviderLimits(settings *AgentSettings) {
-	worker := self.agentWorker()
+func (self *SystemResolver) withProviderLimits(settings *AgentSettings) {
+	worker := self.AgentWorker()
 	if worker == nil || settings == nil {
 		return
 	}
@@ -1370,15 +1371,15 @@ func (self *graph) withProviderLimits(settings *AgentSettings) {
 // withSkillTools adds what the installed skills declare to the catalog the
 // tool policy is written against. Without them an operator could install a
 // skill and then not find its tools in the policy they are subject to.
-func (self *graph) withSkillTools(ctx context.Context, settings *AgentSettings) {
-	worker := self.agentWorker()
+func (self *SystemResolver) withSkillTools(ctx context.Context, settings *AgentSettings) {
+	worker := self.AgentWorker()
 	if worker == nil || settings == nil || settings.Tools == nil {
 		return
 	}
 	for _, tool := range worker.SkillTools(ctx) {
-		settings.Tools.Catalog = append(settings.Tools.Catalog, &AgentToolView{
+		settings.Tools.Catalog = append(settings.Tools.Catalog, &contracts.AgentToolView{
 			Name: tool.Name, Family: string(tool.Family), Risk: string(tool.Risk),
-			Description: turnsapi.LeadSentence(tool.Description),
+			Description: graphaccess.LeadSentence(tool.Description),
 			Confirms:    tool.Risk == agent.RiskDestructive || tool.Risk == agent.RiskOutward,
 			Core:        tool.Core, Actions: agent.ActionsOf(tool),
 		})

@@ -1,4 +1,4 @@
-package apigraph
+package system
 
 import (
 	"fmt"

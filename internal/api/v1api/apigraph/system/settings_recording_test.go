@@ -1,4 +1,4 @@
-package apigraph
+package system
 
 import (
 	"testing"
@@ -20,7 +20,7 @@ func TestRemovedLimitsAreIgnoredAndAnswerEmptyWhileTheBudgetRoundTrips(test *tes
 	if err != nil {
 		test.Fatalf("an older app's save was refused: %s", err)
 	}
-	limits := describeAgentSettings(configuration).Limits
+	limits := DescribeAgentSettings(configuration).Limits
 	if limits.DailyCostPerAgent != 30 || limits.MonthlyCostPerServer != 500 || limits.DailyTokensPerAgent != 7 || limits.MonthlyTokensPerServer != 11 {
 		test.Fatalf("the budget did not round-trip: %+v", limits)
 	}
@@ -39,13 +39,13 @@ func TestRecordingTranscriptionModelIsExplicitAndCanBeDisabled(test *testing.T) 
 	if err := applyAgentSettings(configuration, &AgentParameters{Models: &AgentModelsParameters{Transcription: new("fixture:diarized")}}); err != nil {
 		test.Fatal(err)
 	}
-	if describeAgentSettings(configuration).Models.Transcription != "fixture:diarized" {
+	if DescribeAgentSettings(configuration).Models.Transcription != "fixture:diarized" {
 		test.Fatal("explicit transcription setting lost")
 	}
 	if err := applyAgentSettings(configuration, &AgentParameters{Models: &AgentModelsParameters{Transcription: new("")}}); err != nil {
 		test.Fatal(err)
 	}
-	if describeAgentSettings(configuration).Models.Transcription != "" {
+	if DescribeAgentSettings(configuration).Models.Transcription != "" {
 		test.Fatal("disabling transcription fell back to another model")
 	}
 }

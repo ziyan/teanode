@@ -1,4 +1,4 @@
-package apigraph
+package system
 
 import (
 	"context"
@@ -11,6 +11,8 @@ import (
 	"strings"
 
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/contracts"
+	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/llm"
 	"github.com/ziyan/teanode/internal/models"
@@ -66,8 +68,8 @@ type AssistantSetupMutation interface {
 	SetUpAssistant(context.Context, SetUpAssistantArguments) (*AssistantSetup, error)
 }
 
-func (self *graph) SetUpAssistant(ctx context.Context, arguments SetUpAssistantArguments) (*AssistantSetup, error) {
-	principal, err := self.requirePermission(ctx, models.PermissionServerManage)
+func (self *SystemResolver) SetUpAssistant(ctx context.Context, arguments SetUpAssistantArguments) (*AssistantSetup, error) {
+	principal, err := graphaccess.RequirePermission(ctx, models.PermissionServerManage)
 	if err != nil {
 		return nil, err
 	}
@@ -124,7 +126,7 @@ func (self *graph) SetUpAssistant(ctx context.Context, arguments SetUpAssistantA
 
 	result := &AssistantSetup{Provider: name, DefaultModel: name + ":" + defaultModel}
 	isChanged := false
-	if err := self.config.Update(func(configuration *config.Configuration) error {
+	if err := self.Config.Update(func(configuration *config.Configuration) error {
 		// Update runs this again when the configuration changed under it,
 		// so nothing from an earlier attempt is kept.
 		result.EmbeddingModel, result.FastModel = "", ""
@@ -185,13 +187,13 @@ func (self *graph) SetUpAssistant(ctx context.Context, arguments SetUpAssistantA
 	}); err != nil {
 		return nil, err
 	}
-	result.NeedsRestart = isChanged || self.agentWorker() == nil
+	result.NeedsRestart = isChanged || self.AgentWorker() == nil
 
 	// Somebody who may run the server but not use an agent still sets one up
 	// for everybody else; theirs is simply not turned on.
 	if principal.Permissions.Has(models.PermissionAgentUse) {
 		enabled := true
-		if _, err := self.UpdateAgent(ctx, UpdateAgentArguments{Enabled: &enabled}); err != nil {
+		if _, err := self.UpdateOwnAgent(ctx, contracts.UpdateAgentArguments{Enabled: &enabled}); err != nil {
 			return nil, err
 		}
 		result.IsAgentOn = true

@@ -1,12 +1,13 @@
-package apigraph
+package system
 
 import (
 	"context"
-	"github.com/ziyan/teanode/internal/models"
 	"strings"
 
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/config"
+	"github.com/ziyan/teanode/internal/models"
 )
 
 type SettingsQuery interface {
@@ -248,17 +249,17 @@ type AntispamSettings struct {
 	BayesLearnedHam  int64 `json:"bayesLearnedHam"`
 }
 
-func (self *graph) GetSettings(ctx context.Context) (*Settings, error) {
-	if _, err := self.requirePermission(ctx, models.PermissionServerManage); err != nil {
+func (self *SystemResolver) GetSettings(ctx context.Context) (*Settings, error) {
+	if _, err := graphaccess.RequirePermission(ctx, models.PermissionServerManage); err != nil {
 		return nil, err
 	}
-	settings := describeSettings(self.config.Current())
+	settings := describeSettings(self.Config.Current())
 
 	// The learned counts come from the database rather than the
 	// configuration, and are what tells an operator whether the classifier
 	// has seen enough to say anything yet.
 	if settings.Antispam != nil {
-		spam, ham, err := self.database.CountSpamTraining()
+		spam, ham, err := self.Database.CountSpamTraining()
 		if err != nil {
 			return nil, err
 		}
@@ -270,7 +271,7 @@ func (self *graph) GetSettings(ctx context.Context) (*Settings, error) {
 	self.withSkillTools(ctx, settings.Agent)
 	self.withPlanUsage(settings.Agent)
 	self.withProviderLimits(settings.Agent)
-	self.withReportedContextWindows(settings.Agent)
+	self.WithReportedContextWindows(settings.Agent)
 	return settings, nil
 }
 
@@ -350,7 +351,7 @@ func describeSettings(configuration *config.Configuration) *Settings {
 		},
 	}
 	describeServerSettings(configuration, settings)
-	settings.Agent = describeAgentSettings(configuration)
+	settings.Agent = DescribeAgentSettings(configuration)
 	return settings
 }
 
@@ -526,12 +527,12 @@ type UpdateSettingsArguments struct {
 	Agent    *AgentParameters    `json:"agent"`
 }
 
-func (self *graph) UpdateSettings(ctx context.Context, arguments UpdateSettingsArguments) (*Settings, error) {
-	if _, err := self.requirePermission(ctx, models.PermissionServerManage); err != nil {
+func (self *SystemResolver) UpdateSettings(ctx context.Context, arguments UpdateSettingsArguments) (*Settings, error) {
+	if _, err := graphaccess.RequirePermission(ctx, models.PermissionServerManage); err != nil {
 		return nil, err
 	}
 
-	if err := self.config.Update(func(configuration *config.Configuration) error {
+	if err := self.Config.Update(func(configuration *config.Configuration) error {
 		if parameters := arguments.S3; parameters != nil {
 			s3 := &configuration.Storage.S3
 			applyBool(&s3.Enabled, parameters.Enabled)
@@ -662,7 +663,7 @@ func (self *graph) UpdateSettings(ctx context.Context, arguments UpdateSettingsA
 	// they all do. What does need a restart is reported by the pending list,
 	// which watches the configuration rather than guessing from this call.
 	log.Noticef("%s changed the settings", api.ContextAuthenticatedUsername(ctx))
-	return describeSettings(self.config.Current()), nil
+	return describeSettings(self.Config.Current()), nil
 }
 
 func applyBool(target *bool, value *bool) {

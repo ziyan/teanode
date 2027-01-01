@@ -991,21 +991,12 @@ func (self *TurnsResolver) ListAgentTools(ctx context.Context) ([]*contracts.Age
 		// are said beside it instead.
 		views = append(views, &contracts.AgentToolView{
 			Name: tool.Name, Family: string(tool.Family), Risk: string(tool.Risk),
-			Description: LeadSentence(tool.Description),
+			Description: graphaccess.LeadSentence(tool.Description),
 			Confirms:    agent.NeedsConfirmation(tool, nil, &configuration.Agent.Tools, found),
 			Core:        tool.Core, Actions: agent.ActionsOf(tool),
 		})
 	}
 	return views, nil
-}
-
-// LeadSentence is the first line of a description, which for a merged tool is
-// what it is rather than what each of its actions does.
-func LeadSentence(description string) string {
-	if index := strings.Index(description, "\n"); index > 0 {
-		return strings.TrimSpace(description[:index])
-	}
-	return strings.TrimSpace(description)
 }
 
 func (self *TurnsResolver) AskAgent(ctx context.Context, arguments contracts.AskAgentArguments) (*contracts.AgentTurnView, error) {

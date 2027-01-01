@@ -1,13 +1,14 @@
-package apigraph
+package system
 
 import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/ziyan/teanode/internal/models"
 	"time"
 
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
+	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/upgrade"
 	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
@@ -97,15 +98,15 @@ type GetUpgradeArguments struct {
 	Check *bool `json:"check"`
 }
 
-func (self *graph) GetUpgrade(ctx context.Context, arguments GetUpgradeArguments) (*Upgrade, error) {
-	if _, err := self.requirePermission(ctx, models.PermissionServerManage); err != nil {
+func (self *SystemResolver) GetUpgrade(ctx context.Context, arguments GetUpgradeArguments) (*Upgrade, error) {
+	if _, err := graphaccess.RequirePermission(ctx, models.PermissionServerManage); err != nil {
 		return nil, err
 	}
-	if self.upgrade == nil {
+	if self.Upgrade == nil {
 		return nil, fmt.Errorf("%w: this server was not started with upgrades", api.ErrNotFound)
 	}
 
-	answer := describeUpgrade(self.upgrade.Status())
+	answer := describeUpgrade(self.Upgrade.Status())
 	if arguments.Check != nil && *arguments.Check {
 		// Started, not waited for. This request runs inside a database
 		// transaction, and a thirty-second call to somebody else's endpoint
@@ -120,7 +121,7 @@ func (self *graph) GetUpgrade(ctx context.Context, arguments GetUpgradeArguments
 		// going to move it, waits until its own deadline and then shows the
 		// same answer with no explanation. It guessed twice from two
 		// different timestamps and both guesses were wrong somewhere.
-		answer.Checking = self.upgrade.CheckSoon()
+		answer.Checking = self.Upgrade.CheckSoon()
 	}
 	return answer, nil
 }
@@ -133,11 +134,11 @@ type ApplyUpgradeArguments struct {
 	Version *string `json:"version"`
 }
 
-func (self *graph) ApplyUpgrade(ctx context.Context, arguments ApplyUpgradeArguments) (*Upgrade, error) {
-	if _, err := self.requirePermission(ctx, models.PermissionServerManage); err != nil {
+func (self *SystemResolver) ApplyUpgrade(ctx context.Context, arguments ApplyUpgradeArguments) (*Upgrade, error) {
+	if _, err := graphaccess.RequirePermission(ctx, models.PermissionServerManage); err != nil {
 		return nil, err
 	}
-	if self.upgrade == nil {
+	if self.Upgrade == nil {
 		return nil, fmt.Errorf("%w: this server was not started with upgrades", api.ErrNotFound)
 	}
 
@@ -155,7 +156,7 @@ func (self *graph) ApplyUpgrade(ctx context.Context, arguments ApplyUpgradeArgum
 	if arguments.Version != nil {
 		expected = *arguments.Version
 	}
-	status, err := self.upgrade.Start(expected)
+	status, err := self.Upgrade.Start(expected)
 	if err != nil {
 		// Both are answers rather than failures: this deployment cannot
 		// upgrade itself, or one is already going. A caller should see the

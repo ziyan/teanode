@@ -1,12 +1,13 @@
-package apigraph
+package system
 
 import (
 	"context"
 	"fmt"
-	"github.com/ziyan/teanode/internal/models"
 	"time"
 
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
+	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/version"
 )
 
@@ -73,23 +74,23 @@ type RestartServerResult struct {
 	Supervision string `json:"supervision"`
 }
 
-func (self *graph) GetServerStatus(ctx context.Context) (*ServerStatus, error) {
-	if _, err := self.requirePermission(ctx, models.PermissionServerManage); err != nil {
+func (self *SystemResolver) GetServerStatus(ctx context.Context) (*ServerStatus, error) {
+	if _, err := graphaccess.RequirePermission(ctx, models.PermissionServerManage); err != nil {
 		return nil, err
 	}
 	return self.describeServer(), nil
 }
 
-func (self *graph) describeServer() *ServerStatus {
+func (self *SystemResolver) describeServer() *ServerStatus {
 	status := &ServerStatus{
-		Instance:      self.settings.BackendID,
+		Instance:      self.Settings.BackendID,
 		Version:       version.Version(),
 		Commit:        version.Commit(),
-		StartedAt:     self.started,
-		UptimeSeconds: int64(time.Since(self.started).Seconds()),
+		StartedAt:     self.Started,
+		UptimeSeconds: int64(time.Since(self.Started).Seconds()),
 		Supervision:   string(api.SupervisionUnknown),
 	}
-	if restarter := self.settings.Restarter; restarter != nil {
+	if restarter := self.Settings.Restarter; restarter != nil {
 		status.PendingRestart = restarter.Pending()
 		status.Supervision = string(restarter.Supervision())
 		status.Restarting = restarter.Requested()
@@ -97,11 +98,11 @@ func (self *graph) describeServer() *ServerStatus {
 	return status
 }
 
-func (self *graph) RestartServer(ctx context.Context) (*RestartServerResult, error) {
-	if _, err := self.requirePermission(ctx, models.PermissionServerManage); err != nil {
+func (self *SystemResolver) RestartServer(ctx context.Context) (*RestartServerResult, error) {
+	if _, err := graphaccess.RequirePermission(ctx, models.PermissionServerManage); err != nil {
 		return nil, err
 	}
-	restarter := self.settings.Restarter
+	restarter := self.Settings.Restarter
 	if restarter == nil {
 		return nil, fmt.Errorf("%w: it was not started in a way that allows it", api.ErrRestartUnavailable)
 	}
@@ -116,7 +117,7 @@ func (self *graph) RestartServer(ctx context.Context) (*RestartServerResult, err
 
 	return &RestartServerResult{
 		Started:     started,
-		Instance:    self.settings.BackendID,
+		Instance:    self.Settings.BackendID,
 		Supervision: string(restarter.Supervision()),
 	}, nil
 }
