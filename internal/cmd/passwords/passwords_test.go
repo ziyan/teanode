@@ -863,9 +863,16 @@ func TestPasswordsTapOnlyCommandsRefuseAtOnce(test *testing.T) {
 // A new passphrase opens the same items, and the old one no longer opens
 // anything.
 func TestPasswordsChangePassphraseAndRecoveryKey(test *testing.T) {
+	original := derivePassphraseKey
+	derivePassphraseKey = passwords.DerivePassphraseKey
+	test.Cleanup(func() { derivePassphraseKey = original })
+
 	useConfigurationDirectory(test)
 	fake := newFakePasswordsServer(test)
 	oldRecoveryKey := fake.setUpAs(testToken, testPassphrase)
+	if _, err := fake.run(testToken, "wrong passphrase\n", "unlock", "--passphrase-stdin"); err == nil || !strings.Contains(err.Error(), "That passphrase is not right.") {
+		test.Fatalf("unlock with wrong passphrase: %v", err)
+	}
 	fake.mustRun(testToken, testPassphrase+"\n", "unlock", "--passphrase-stdin")
 	fake.mustRun(testToken, "", "add", "example.com", "--password", "still-here-example")
 	fake.mustRun(testToken, "", "lock")
