@@ -1,4 +1,4 @@
-package apigraph
+package journal_test
 
 import (
 	"fmt"
@@ -102,7 +102,7 @@ func TestReadJournalDayHoldsTheSourcesTheReaderMayRead(t *testing.T) {
 	t.Parallel()
 	world, day, _ := newJournalDayWorld(t)
 
-	data := world.run(t, world.ada, readJournalDayQuery, map[string]any{"day": day})
+	data := world.Run(t, world.ada, readJournalDayQuery, map[string]any{"day": day})
 	view := asMap(t, data["ReadJournalDay"])
 	if view["day"] != day || view["isToday"] != false || view["weekday"] != "wednesday" || view["unavailableSections"] == nil || len(asList(t, view["unavailableSections"])) != 0 {
 		t.Errorf("the day: %v", view)
@@ -143,7 +143,7 @@ func TestReadJournalDayHoldsTheSourcesTheReaderMayRead(t *testing.T) {
 
 	// Ben keeps a journal and has no permission for most of what a day reads:
 	// those sections are named, and the ones he has are not.
-	data = world.run(t, world.ben, readJournalDayQuery, map[string]any{"day": day})
+	data = world.Run(t, world.ben, readJournalDayQuery, map[string]any{"day": day})
 	view = asMap(t, data["ReadJournalDay"])
 	unavailable := fmt.Sprint(view["unavailableSections"])
 	for _, section := range []string{"codingSessions", "documents", "conversations", "mail", "recordings", "photos", "visits", "transactions", "notes", "memoryPages"} {
@@ -170,19 +170,19 @@ func TestReadJournalDayRefusesWhatIsNotADayOrIsAhead(t *testing.T) {
 		day      string
 		sentence string
 	}{"not a day": {"last tuesday", "YYYY-MM-DD"}, "a day ahead": {tomorrow, ""}} {
-		if failure := world.refusal(t, world.ada, readJournalDayQuery, map[string]any{"day": attempt.day}); !strings.Contains(failure, attempt.sentence) {
+		if failure := world.Refusal(t, world.ada, readJournalDayQuery, map[string]any{"day": attempt.day}); !strings.Contains(failure, attempt.sentence) {
 			t.Errorf("%s: %q does not say %q", name, failure, attempt.sentence)
 		}
 	}
 	// Today is read, and is today.
 	today := journal.Today(world.ada, time.Now())
-	view := asMap(t, world.run(t, world.ada, readJournalDayQuery, map[string]any{"day": today})["ReadJournalDay"])
+	view := asMap(t, world.Run(t, world.ada, readJournalDayQuery, map[string]any{"day": today})["ReadJournalDay"])
 	if view["isToday"] != true {
 		t.Errorf("today: %v", view["isToday"])
 	}
 	// Dave may keep Health and not a journal.
-	world.refusal(t, world.dave, readJournalDayQuery, map[string]any{"day": today})
-	world.refusal(t, world.cora, readJournalPeriodQuery, map[string]any{"periodKind": "week", "day": today})
+	world.Refusal(t, world.dave, readJournalDayQuery, map[string]any{"day": today})
+	world.Refusal(t, world.cora, readJournalPeriodQuery, map[string]any{"periodKind": "week", "day": today})
 }
 
 // The narrative's mentions are found again for the reader, those of a source
@@ -215,7 +215,7 @@ func TestReadJournalDayFindsMentionsAndKnowsWhenTheNarrativeIsStale(t *testing.T
 			}
 		}
 	})
-	view := asMap(t, world.run(t, world.ada, readJournalDayQuery, map[string]any{"day": day})["ReadJournalDay"])
+	view := asMap(t, world.Run(t, world.ada, readJournalDayQuery, map[string]any{"day": day})["ReadJournalDay"])
 	narrative := asMap(t, view["narrative"])
 	references := asList(t, narrative["references"])
 	if narrative["headline"] != "A quiet day" || len(references) != 3 || narrative["isStale"] != false {
@@ -228,7 +228,7 @@ func TestReadJournalDayFindsMentionsAndKnowsWhenTheNarrativeIsStale(t *testing.T
 		t.Errorf("a record that is gone and a kind that is not: %v %v", photo, kind)
 	}
 	// Ben may not read contacts, so a mention of one is words and no more.
-	benView := asMap(t, world.run(t, world.ben, readJournalDayQuery, map[string]any{"day": day})["ReadJournalDay"])
+	benView := asMap(t, world.Run(t, world.ben, readJournalDayQuery, map[string]any{"day": day})["ReadJournalDay"])
 	if first := asMap(t, asList(t, asMap(t, benView["narrative"])["references"])[0]); first["isUnavailable"] != true || first["title"] != "" {
 		t.Errorf("a mention of a source the reader may not read: %v", first)
 	}
@@ -251,7 +251,7 @@ func TestReadJournalDayFindsMentionsAndKnowsWhenTheNarrativeIsStale(t *testing.T
 			t.Fatal(err)
 		}
 	})
-	view = asMap(t, world.run(t, world.ada, readJournalDayQuery, map[string]any{"day": day})["ReadJournalDay"])
+	view = asMap(t, world.Run(t, world.ada, readJournalDayQuery, map[string]any{"day": day})["ReadJournalDay"])
 	if narrative := asMap(t, view["narrative"]); narrative["isStale"] != true {
 		t.Errorf("a day with a late message is stale: %v", narrative)
 	}
@@ -284,7 +284,7 @@ func TestReadJournalPeriodAddsUpTheDaysThatWereKept(t *testing.T) {
 			t.Fatal(err)
 		}
 	})
-	week := asMap(t, world.run(t, world.ada, readJournalPeriodQuery, map[string]any{"periodKind": "week", "day": "2026-03-04"})["ReadJournalPeriod"])
+	week := asMap(t, world.Run(t, world.ada, readJournalPeriodQuery, map[string]any{"periodKind": "week", "day": "2026-03-04"})["ReadJournalPeriod"])
 	if week["periodStart"] != "2026-03-01" || week["periodEnd"] != "2026-03-07" || week["isCurrent"] != false || week["dayCount"] != float64(2) ||
 		asMap(t, week["lookingBack"])["original"] != "A good week." || fmt.Sprint(week["moodCounts"]) != "[0 0 0 0 1]" {
 		t.Errorf("the week: %v", week)
@@ -295,7 +295,7 @@ func TestReadJournalPeriodAddsUpTheDaysThatWereKept(t *testing.T) {
 	if totals := asMap(t, week["totals"]); totals["photoCount"] != float64(4) || totals["stepCount"] != float64(10000) || totals["placeCount"] != float64(1) || totals["mainPlaceName"] != "Harbor Cafe" {
 		t.Errorf("the week's totals: %v", totals)
 	}
-	year := asMap(t, world.run(t, world.ada, readJournalPeriodQuery, map[string]any{"periodKind": "year", "day": "2026-03-04"})["ReadJournalPeriod"])
+	year := asMap(t, world.Run(t, world.ada, readJournalPeriodQuery, map[string]any{"periodKind": "year", "day": "2026-03-04"})["ReadJournalPeriod"])
 	months := asList(t, year["months"])
 	march := asMap(t, months[2])
 	if len(months) != 12 || len(asList(t, year["days"])) != 0 || march["periodStart"] != "2026-03-01" || len(asList(t, march["dayMoods"])) != 31 || asList(t, march["dayMoods"])[3] != float64(5) || march["photoCount"] != float64(6) {
@@ -303,10 +303,10 @@ func TestReadJournalPeriodAddsUpTheDaysThatWereKept(t *testing.T) {
 	}
 	// A week that has not begun is not there; a period kind that is not one is refused.
 	future := time.Now().AddDate(0, 0, 21).Format(journal.DayLayout)
-	world.refusal(t, world.ada, readJournalPeriodQuery, map[string]any{"periodKind": "week", "day": future})
-	world.refusal(t, world.ada, readJournalPeriodQuery, map[string]any{"periodKind": "decade", "day": "2026-03-04"})
+	world.Refusal(t, world.ada, readJournalPeriodQuery, map[string]any{"periodKind": "week", "day": future})
+	world.Refusal(t, world.ada, readJournalPeriodQuery, map[string]any{"periodKind": "decade", "day": "2026-03-04"})
 	// The current month is current.
-	if month := asMap(t, world.run(t, world.ada, readJournalPeriodQuery, map[string]any{"periodKind": "month", "day": journal.Today(world.ada, time.Now())})["ReadJournalPeriod"]); month["isCurrent"] != true {
+	if month := asMap(t, world.Run(t, world.ada, readJournalPeriodQuery, map[string]any{"periodKind": "month", "day": journal.Today(world.ada, time.Now())})["ReadJournalPeriod"]); month["isCurrent"] != true {
 		t.Errorf("this month: %v", month)
 	}
 }

@@ -1,4 +1,4 @@
-package apigraph
+package journal
 
 import (
 	"context"
@@ -10,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/journal"
 	"github.com/ziyan/teanode/internal/models"
@@ -96,12 +97,12 @@ func journalTouchUpView(tx db.Transaction, userId string, target models.JournalT
 	return &JournalTouchUpView{Day: target.Day, Words: words}, nil
 }
 
-func (self *graph) SetJournalWords(ctx context.Context, arguments SetJournalWordsArguments) (*JournalDayView, error) {
+func (self *JournalResolver) SetJournalWords(ctx context.Context, arguments SetJournalWordsArguments) (*JournalDayView, error) {
 	principal, err := self.requireJournalPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	now, tx := time.Now(), self.transaction(ctx)
+	now, tx := time.Now(), api.ContextTransaction(ctx)
 	target, err := journalTargetOf(tx, principal.User, arguments.Day, "", now)
 	if err != nil {
 		return nil, err
@@ -132,12 +133,12 @@ func (self *graph) SetJournalWords(ctx context.Context, arguments SetJournalWord
 	return storedJournalDayView(ctx, tx, principal, journal.ShownDay(row, options), now)
 }
 
-func (self *graph) SetJournalMood(ctx context.Context, arguments SetJournalMoodArguments) (*JournalDayView, error) {
+func (self *JournalResolver) SetJournalMood(ctx context.Context, arguments SetJournalMoodArguments) (*JournalDayView, error) {
 	principal, err := self.requireJournalPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	now, tx := time.Now(), self.transaction(ctx)
+	now, tx := time.Now(), api.ContextTransaction(ctx)
 	target, err := journalTargetOf(tx, principal.User, arguments.Day, "", now)
 	if err != nil {
 		return nil, err
@@ -157,12 +158,12 @@ func (self *graph) SetJournalMood(ctx context.Context, arguments SetJournalMoodA
 	return storedJournalDayView(ctx, tx, principal, journal.ShownDay(row, options), now)
 }
 
-func (self *graph) SetJournalLookingBack(ctx context.Context, arguments SetJournalLookingBackArguments) (*JournalPeriodView, error) {
+func (self *JournalResolver) SetJournalLookingBack(ctx context.Context, arguments SetJournalLookingBackArguments) (*JournalPeriodView, error) {
 	principal, err := self.requireJournalPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	now, tx := time.Now(), self.transaction(ctx)
+	now, tx := time.Now(), api.ContextTransaction(ctx)
 	target, err := journalPeriodTargetOf(tx, principal.User, arguments.Day, arguments.PeriodKind, now)
 	if err != nil {
 		return nil, err
@@ -188,12 +189,12 @@ func (self *graph) SetJournalLookingBack(ctx context.Context, arguments SetJourn
 	return storedJournalPeriodView(ctx, tx, principal, row, now)
 }
 
-func (self *graph) TouchUpJournalWords(ctx context.Context, arguments TouchUpJournalWordsArguments) (*JournalTouchUpView, error) {
+func (self *JournalResolver) TouchUpJournalWords(ctx context.Context, arguments TouchUpJournalWordsArguments) (*JournalTouchUpView, error) {
 	principal, err := self.requireJournalPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	now, tx := time.Now(), self.transaction(ctx)
+	now, tx := time.Now(), api.ContextTransaction(ctx)
 	target, err := journalTargetOf(tx, principal.User, arguments.Day, arguments.PeriodKind, now)
 	if err != nil {
 		return nil, err
@@ -207,12 +208,12 @@ func (self *graph) TouchUpJournalWords(ctx context.Context, arguments TouchUpJou
 	return journalTouchUpView(tx, principal.User.ID, target)
 }
 
-func (self *graph) StopJournalTouchUp(ctx context.Context, arguments JournalTargetArguments) (*JournalTouchUpView, error) {
+func (self *JournalResolver) StopJournalTouchUp(ctx context.Context, arguments JournalTargetArguments) (*JournalTouchUpView, error) {
 	principal, err := self.requireJournalPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	target, err := journalTargetOf(tx, principal.User, arguments.Day, arguments.PeriodKind, time.Now())
 	if err != nil {
 		return nil, err
@@ -223,12 +224,12 @@ func (self *graph) StopJournalTouchUp(ctx context.Context, arguments JournalTarg
 	return journalTouchUpView(tx, principal.User.ID, target)
 }
 
-func (self *graph) CorrectJournalNarrative(ctx context.Context, arguments CorrectJournalNarrativeArguments) (*JournalNarrativeView, error) {
+func (self *JournalResolver) CorrectJournalNarrative(ctx context.Context, arguments CorrectJournalNarrativeArguments) (*JournalNarrativeView, error) {
 	principal, err := self.requireJournalPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	now, tx := time.Now(), self.transaction(ctx)
+	now, tx := time.Now(), api.ContextTransaction(ctx)
 	target, err := journalTargetOf(tx, principal.User, arguments.Day, arguments.PeriodKind, now)
 	if err != nil {
 		return nil, err
@@ -254,12 +255,12 @@ func (self *graph) CorrectJournalNarrative(ctx context.Context, arguments Correc
 	return view, nil
 }
 
-func (self *graph) RemoveJournalCorrection(ctx context.Context, arguments RemoveJournalCorrectionArguments) (*JournalNarrativeView, error) {
+func (self *JournalResolver) RemoveJournalCorrection(ctx context.Context, arguments RemoveJournalCorrectionArguments) (*JournalNarrativeView, error) {
 	principal, err := self.requireJournalPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	now, tx := time.Now(), self.transaction(ctx)
+	now, tx := time.Now(), api.ContextTransaction(ctx)
 	target, err := journalTargetOf(tx, principal.User, arguments.Day, arguments.PeriodKind, now)
 	if err != nil {
 		return nil, err
@@ -273,12 +274,12 @@ func (self *graph) RemoveJournalCorrection(ctx context.Context, arguments Remove
 	return storedJournalNarrativeView(ctx, tx, principal, target, now)
 }
 
-func (self *graph) WriteJournalNarrative(ctx context.Context, arguments JournalTargetArguments) (*JournalNarrativeView, error) {
+func (self *JournalResolver) WriteJournalNarrative(ctx context.Context, arguments JournalTargetArguments) (*JournalNarrativeView, error) {
 	principal, err := self.requireJournalPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	now, tx := time.Now(), self.transaction(ctx)
+	now, tx := time.Now(), api.ContextTransaction(ctx)
 	target, err := journalTargetOf(tx, principal.User, arguments.Day, arguments.PeriodKind, now)
 	if err != nil {
 		return nil, err
@@ -294,12 +295,12 @@ func (self *graph) WriteJournalNarrative(ctx context.Context, arguments JournalT
 	return storedJournalNarrativeView(ctx, tx, principal, target, now)
 }
 
-func (self *graph) DeleteJournalNarrative(ctx context.Context, arguments JournalTargetArguments) (*JournalNarrativeView, error) {
+func (self *JournalResolver) DeleteJournalNarrative(ctx context.Context, arguments JournalTargetArguments) (*JournalNarrativeView, error) {
 	principal, err := self.requireJournalPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	now, tx := time.Now(), self.transaction(ctx)
+	now, tx := time.Now(), api.ContextTransaction(ctx)
 	target, err := journalTargetOf(tx, principal.User, arguments.Day, arguments.PeriodKind, now)
 	if err != nil {
 		return nil, err
@@ -310,12 +311,12 @@ func (self *graph) DeleteJournalNarrative(ctx context.Context, arguments Journal
 	return storedJournalNarrativeView(ctx, tx, principal, target, now)
 }
 
-func (self *graph) PinJournalRecord(ctx context.Context, arguments PinJournalRecordArguments) (*JournalLinkView, error) {
+func (self *JournalResolver) PinJournalRecord(ctx context.Context, arguments PinJournalRecordArguments) (*JournalLinkView, error) {
 	principal, err := self.requireJournalPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	now, tx := time.Now(), self.transaction(ctx)
+	now, tx := time.Now(), api.ContextTransaction(ctx)
 	target, err := journalTargetOf(tx, principal.User, arguments.Day, "", now)
 	if err != nil {
 		return nil, err
@@ -348,26 +349,26 @@ func (self *graph) PinJournalRecord(ctx context.Context, arguments PinJournalRec
 	return describeJournalLink(link, resolved), nil
 }
 
-func (self *graph) RemoveJournalLink(ctx context.Context, arguments RemoveJournalLinkArguments) (bool, error) {
+func (self *JournalResolver) RemoveJournalLink(ctx context.Context, arguments RemoveJournalLinkArguments) (bool, error) {
 	principal, err := self.requireJournalPerson(ctx)
 	if err != nil {
 		return false, err
 	}
-	if err := self.transaction(ctx).RemoveJournalLink(principal.User.ID, strings.TrimSpace(arguments.LinkID)); err != nil {
+	if err := api.ContextTransaction(ctx).RemoveJournalLink(principal.User.ID, strings.TrimSpace(arguments.LinkID)); err != nil {
 		return false, journalFailure(err)
 	}
 	return true, nil
 }
 
-func (self *graph) UpdateJournalSettings(ctx context.Context, arguments UpdateJournalSettingsArguments) (*JournalSettingsView, error) {
+func (self *JournalResolver) UpdateJournalSettings(ctx context.Context, arguments UpdateJournalSettingsArguments) (*JournalSettingsView, error) {
 	principal, err := self.requireJournalPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	settings, err := tx.GetJournalSettings(principal.User.ID)
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	if arguments.IsWeatherOn != nil {
 		settings.IsWeatherOn = *arguments.IsWeatherOn
@@ -387,12 +388,12 @@ func (self *graph) UpdateJournalSettings(ctx context.Context, arguments UpdateJo
 	return self.journalSettingsView(ctx, principal.User)
 }
 
-func (self *graph) EraseJournal(ctx context.Context) (*EraseJournalView, error) {
+func (self *JournalResolver) EraseJournal(ctx context.Context) (*EraseJournalView, error) {
 	principal, err := self.requireJournalPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	dayCount, periodCount, linkCount, err := self.transaction(ctx).EraseJournal(principal.User.ID)
+	dayCount, periodCount, linkCount, err := api.ContextTransaction(ctx).EraseJournal(principal.User.ID)
 	if err != nil {
 		return nil, journalFailure(err)
 	}

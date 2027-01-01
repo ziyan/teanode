@@ -111,6 +111,7 @@ Fixtures, standalone scripts and third-party dependencies have no row.
 | `internal/api/v1api/apigraph/sources` | Resolves knowledge sources, collections, source types, secrets and indexed documents. |
 | `internal/api/v1api/apigraph/connections` | Resolves connected servers, tool reach, skills, skill sharing and MCP requests. |
 | `internal/api/v1api/apigraph/health` | Resolves health readings, summaries, settings and sharing. |
+| `internal/api/v1api/apigraph/journal` | Resolves journal entries and settings. |
 | `internal/api/v1api/apigraph/location` | Resolves positions, places, visits, travel and location sharing. |
 | `internal/api/v1api/apigraph/passwords` | Resolves Passwords operations and limits listings and changes. |
 | `internal/api/v1api/apigraph/recordings` | Resolves recordings, playback, transcripts and sharing. |
