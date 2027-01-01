@@ -1,4 +1,4 @@
-package cmd_test
+package memory_test
 
 import (
 	"io"

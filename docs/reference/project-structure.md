@@ -33,6 +33,8 @@ Fixtures, standalone scripts and third-party dependencies have no row.
 | `internal/cmd/agent/chat` | Handles conversations, messages, runs, ideas and voice. |
 | `internal/cmd/agent/feed` | Manages feed cards, alerts, follows and waiting items. |
 | `internal/cmd/agent/integrations` | Connects tools, skills, providers, browser tabs and phones. |
+| `internal/cmd/agent/knowledge` | Manages knowledge sources, their types and document search. |
+| `internal/cmd/agent/memory` | Manages graph pages, shares, recall, evaluation and dreams. |
 | `internal/cmd/alias` | Manages mail routing aliases. |
 | `internal/cmd/api` | Inspects and calls operations on the server API. |
 | `internal/cmd/app` | Lists and disconnects authorized applications. |

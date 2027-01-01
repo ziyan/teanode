@@ -1,4 +1,4 @@
-package cmd
+package memory
 
 import (
 	"testing"
@@ -214,7 +214,7 @@ func TestGradingAQuestionSet(t *testing.T) {
 func TestTheExampleQuestionSetIsReadable(t *testing.T) {
 	t.Parallel()
 
-	questions, err := readQuestionSet("../../docs/evaluation/memory-questions.json")
+	questions, err := readQuestionSet("../../../../docs/evaluation/memory-questions.json")
 	if err != nil {
 		t.Fatalf("the example set does not read: %s", err)
 	}

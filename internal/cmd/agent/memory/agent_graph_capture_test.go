@@ -1,4 +1,4 @@
-package agent
+package memory_test
 
 import (
 	"encoding/json"

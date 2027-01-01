@@ -1,4 +1,4 @@
-package cmd
+package memory
 
 import (
 	"encoding/json"
@@ -51,7 +51,7 @@ func TestPageSharingParity(test *testing.T) {
 	}
 
 	commands := map[string]*cli.Command{}
-	for _, subcommand := range NewAgentMemoryCommand().Commands {
+	for _, subcommand := range NewMemoryCommand().Commands {
 		commands[subcommand.Name] = subcommand
 	}
 	actions := map[string]bool{}
@@ -169,7 +169,7 @@ func runMemoryCommand(test *testing.T, server *httptest.Server, arguments ...str
 	command := &cli.Command{
 		Name:     "fixture",
 		Flags:    []cli.Flag{&cli.StringFlag{Name: "url", Value: server.URL}, &cli.StringFlag{Name: "token", Value: "fixture-token"}},
-		Commands: []*cli.Command{NewAgentMemoryCommand()},
+		Commands: []*cli.Command{NewMemoryCommand()},
 	}
 	var err error
 	output := cmdtest.CaptureStandardOutput(test, func() {

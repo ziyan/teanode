@@ -1,4 +1,5 @@
-package cmd
+// Package memory manages graph pages, recall, evaluation and dreams.
+package memory
 
 import (
 	"context"
@@ -13,11 +14,10 @@ import (
 
 	"github.com/urfave/cli/v3"
 
-	"github.com/ziyan/teanode/internal/agent/indexed"
 	"github.com/ziyan/teanode/internal/agent/reading"
 	"github.com/ziyan/teanode/internal/client"
+	"github.com/ziyan/teanode/internal/cmd"
 	"github.com/ziyan/teanode/internal/models"
-	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // The graph from a terminal.
@@ -34,7 +34,7 @@ func newAgentGraphCommands() []*cli.Command {
 			Usage:     "the pages, as a tree",
 			ArgsUsage: "[path]",
 			Flags: []cli.Flag{
-				JSONFlag(),
+				cmd.JSONFlag(),
 				&cli.IntFlag{Name: "depth", Usage: "how many levels below the path", Value: 3},
 				&cli.IntFlag{Name: "first", Usage: "how many pages to ask for; the tree is cut at this and says so", Value: indexPages},
 			},
@@ -45,7 +45,7 @@ func newAgentGraphCommands() []*cli.Command {
 			Usage:     "one page: what it says, its facts, and what it is linked to",
 			ArgsUsage: "<path>",
 			Flags: []cli.Flag{
-				JSONFlag(),
+				cmd.JSONFlag(),
 				&cli.IntFlag{Name: "link-limit", Usage: "how many of the page's links to show; every one when left out"},
 				&cli.IntFlag{Name: "link-offset", Usage: "how many of the page's links to skip, for the next part of them"},
 				&cli.StringFlag{Name: "owner", Usage: "read a page another person shared with you instead of one of your own: their username, from 'teanode agent memory shared'"},
@@ -57,7 +57,7 @@ func newAgentGraphCommands() []*cli.Command {
 			Usage:     "how the thing a page is about works, as the last dream wrote it from the page and the pages under and beside it",
 			ArgsUsage: "<path>",
 			Flags: []cli.Flag{
-				JSONFlag(),
+				cmd.JSONFlag(),
 				&cli.BoolFlag{Name: "rewrite", Usage: "have the next dream write it again, whether or not what it is written from has changed"},
 			},
 			Action: runAgentGraphOverview,
@@ -67,7 +67,7 @@ func newAgentGraphCommands() []*cli.Command {
 			Usage:     "find pages and facts by words",
 			ArgsUsage: "<words>",
 			Flags: []cli.Flag{
-				JSONFlag(),
+				cmd.JSONFlag(),
 				&cli.IntFlag{Name: "first", Usage: "how many", Value: 40},
 				&cli.IntFlag{Name: "offset", Usage: "how many pages and facts to pass over, to read the next page of results"},
 			},
@@ -78,7 +78,7 @@ func newAgentGraphCommands() []*cli.Command {
 			Usage:     "put a fact on a page; the page is made if it is missing",
 			ArgsUsage: "<path> <fact | ->",
 			Flags: []cli.Flag{
-				JSONFlag(),
+				cmd.JSONFlag(),
 				&cli.StringFlag{Name: "kind", Usage: "fact, preference, decision, event or howto", Value: "fact"},
 				&cli.StringFlag{Name: "happened", Usage: "when it was true: 2023-06, 2023-06-14"},
 				&cli.StringFlag{Name: "applies-to", Usage: "which runs read it, comma-separated: triage, reply, research, summaries"},
@@ -91,7 +91,7 @@ func newAgentGraphCommands() []*cli.Command {
 			Usage:     "write what a page says",
 			ArgsUsage: "<path> <summary | ->",
 			Flags: []cli.Flag{
-				JSONFlag(),
+				cmd.JSONFlag(),
 				&cli.StringFlag{Name: "kind", Usage: "person, project, organization, place, thing, topic, folder or period"},
 				&cli.StringFlag{Name: "name", Usage: "what it is called"},
 				&cli.StringSliceFlag{Name: "alias", Usage: "another name the page is known by, so that words find it; repeatable, and what you give replaces the aliases that are there"},
@@ -113,7 +113,7 @@ func newAgentGraphCommands() []*cli.Command {
 			ArgsUsage: "<path>",
 			Flags: []cli.Flag{
 				&cli.IntFlag{Name: "number", Usage: "the fact's number on the page"},
-				ForceFlag(),
+				cmd.ForceFlag(),
 			},
 			Action: runAgentGraphForget,
 		},
@@ -150,7 +150,7 @@ func newAgentGraphCommands() []*cli.Command {
 			Usage:     "the records of your own a page is linked to: contact card, mail, events, transactions, receipts, recording passages",
 			ArgsUsage: "<path>",
 			Flags: []cli.Flag{
-				JSONFlag(),
+				cmd.JSONFlag(),
 				&cli.IntFlag{Name: "first", Usage: "how many, up to 200 at a time"},
 				&cli.IntFlag{Name: "offset", Usage: "how many to skip, for the next part"},
 			},
@@ -160,7 +160,7 @@ func newAgentGraphCommands() []*cli.Command {
 			Name:  "backlinks",
 			Usage: "the pages linked to one of your records, such as a mail message or a passage of a recording",
 			Flags: []cli.Flag{
-				JSONFlag(),
+				cmd.JSONFlag(),
 				&cli.StringFlag{Name: "record", Required: true, Usage: recordReferenceUsage},
 			},
 			Action: runAgentGraphRecordBacklinks,
@@ -188,7 +188,7 @@ func newAgentGraphCommands() []*cli.Command {
 			Usage:     "what has happened to a page: every change, and who made it",
 			ArgsUsage: "<path>",
 			Flags: []cli.Flag{
-				JSONFlag(),
+				cmd.JSONFlag(),
 				&cli.IntFlag{Name: "first", Usage: "how many", Value: 50},
 			},
 			Action: runAgentGraphHistory,
@@ -197,7 +197,7 @@ func newAgentGraphCommands() []*cli.Command {
 			Name:      "recall",
 			Usage:     "what a question would carry into a turn: the pages recall would expand and the facts on each. Nothing is said to a model, and nothing is marked as used",
 			ArgsUsage: "<question>",
-			Flags: []cli.Flag{JSONFlag(),
+			Flags: []cli.Flag{cmd.JSONFlag(),
 				&cli.BoolFlag{Name: "explain", Usage: "say why as well: what each search found, where each page and fact ranked in each, and what carried it or kept it out"},
 				&cli.StringSliceFlag{Name: "search", Usage: "follow a retrieval plan, as a live turn follows its depth judgement's: a focused search beside the question's own words; at most two. No model is asked for a plan"},
 				&cli.BoolFlag{Name: "broad", Usage: "follow a retrieval plan for a question about a whole area: pages whose overview sections it matched count twice"},
@@ -208,7 +208,7 @@ func newAgentGraphCommands() []*cli.Command {
 			Name:      "checkout",
 			Usage:     "what a coding session in a directory is shown by the hooks (teanode hook): the checkout's page and the last session there; with --prompt, what that prompt would recall. Nothing is marked as used",
 			ArgsUsage: "[directory]",
-			Flags: []cli.Flag{JSONFlag(),
+			Flags: []cli.Flag{cmd.JSONFlag(),
 				&cli.StringFlag{Name: "prompt", Usage: "what a prompt typed there would recall, rather than what a session starting there is shown"},
 				&cli.StringFlag{Name: "computer", Usage: "the computer the directory is on, as attached; this one's host name by default", Sources: cli.EnvVars("TEANODE_COMPUTER_NAME")},
 				&cli.BoolFlag{Name: "everywhere", Usage: "with --prompt, recall from all of memory rather than the checkout's project and what it links to"},
@@ -219,7 +219,7 @@ func newAgentGraphCommands() []*cli.Command {
 			Name:      "capture",
 			Usage:     "read new coding sessions from an enabled source now so the latest answer is searchable",
 			ArgsUsage: "<" + strings.Join(models.CodingAssistantTypes, "|") + ">",
-			Flags: []cli.Flag{JSONFlag(),
+			Flags: []cli.Flag{cmd.JSONFlag(),
 				&cli.StringFlag{Name: "computer", Usage: "the computer whose sessions to read, as attached; this one's host name by default", Sources: cli.EnvVars("TEANODE_COMPUTER_NAME")},
 			},
 			Action: runAgentGraphCapture,
@@ -228,7 +228,7 @@ func newAgentGraphCommands() []*cli.Command {
 			Name:      "evaluate",
 			Usage:     "replay a set of questions through recall and say which ones got the facts they needed",
 			ArgsUsage: "<file>",
-			Flags: []cli.Flag{JSONFlag(),
+			Flags: []cli.Flag{cmd.JSONFlag(),
 				&cli.StringFlag{Name: "mode", Value: "basic", Usage: "basic: each question's own search alone; planned: follow the retrieval plan a question in the file carries, as a live turn follows its depth judgement's. No model is asked for a plan"},
 			},
 			Action: runAgentGraphEvaluate,
@@ -238,7 +238,7 @@ func newAgentGraphCommands() []*cli.Command {
 			Usage: "answer a set of questions from memory, from the sources, or both, and grade each answer against the expected one; " +
 				"two model calls a question and source, priced as runs of kind evaluate",
 			ArgsUsage: "<file>",
-			Flags: []cli.Flag{JSONFlag(),
+			Flags: []cli.Flag{cmd.JSONFlag(),
 				&cli.StringFlag{Name: "from", Value: "memory,sources,both", Usage: "what to answer from: memory, sources, both, or a turn of the agent itself (agent, or agent@low, agent@medium, agent@high to set how hard it thinks); a comma list of them"},
 				&cli.BoolFlag{Name: "stored", Usage: "grade against the memory check's questions on the server instead of a file, as the weekly run does; see 'agent memory check runs'"},
 			},
@@ -249,7 +249,7 @@ func newAgentGraphCommands() []*cli.Command {
 			Usage: "ask the depth judgement what retrieval plan a live turn would follow for each question, and write the questions back with it, " +
 				"for evaluate --mode planned and answers --from memory@planned; one call to the fast model a question, priced as a run of kind evaluate",
 			ArgsUsage: "<file>",
-			Flags: []cli.Flag{JSONFlag(),
+			Flags: []cli.Flag{cmd.JSONFlag(),
 				&cli.BoolFlag{Name: "stored", Usage: "plan the memory check's confirmed and corrected questions on the server instead of a file's"},
 				&cli.StringFlag{Name: "output", Usage: "the question file to write; the plans are printed alone when it is not given"},
 			},
@@ -262,13 +262,13 @@ func newAgentGraphCommands() []*cli.Command {
 				{
 					Name:   "list",
 					Usage:  "the questions on record, newest first",
-					Flags:  []cli.Flag{JSONFlag(), &cli.StringFlag{Name: "state", Usage: "asked, confirmed, corrected, dropped or unsure; all by default"}},
+					Flags:  []cli.Flag{cmd.JSONFlag(), &cli.StringFlag{Name: "state", Usage: "asked, confirmed, corrected, dropped or unsure; all by default"}},
 					Action: runAgentMemoryCheckList,
 				},
 				{
 					Name:   "runs",
 					Usage:  "the runs that graded your agent against the questions, newest first, with the score from each source",
-					Flags:  []cli.Flag{JSONFlag(), &cli.IntFlag{Name: "first", Usage: "how many", Value: 10}},
+					Flags:  []cli.Flag{cmd.JSONFlag(), &cli.IntFlag{Name: "first", Usage: "how many", Value: 10}},
 					Action: runAgentMemoryCheckRuns,
 				},
 				{
@@ -283,7 +283,7 @@ func newAgentGraphCommands() []*cli.Command {
 			Name:  "learned",
 			Usage: "what the agent has filed lately, newest first",
 			Flags: []cli.Flag{
-				JSONFlag(),
+				cmd.JSONFlag(),
 				&cli.IntFlag{Name: "days", Usage: "how far back", Value: 1},
 				&cli.IntFlag{Name: "first", Usage: "how many", Value: 100},
 			},
@@ -292,135 +292,7 @@ func newAgentGraphCommands() []*cli.Command {
 	}
 }
 
-func newAgentKnowledgeCommand() *cli.Command {
-	return &cli.Command{
-		Name:  "knowledge",
-		Usage: "the places your agent reads: a checkout, a chat archive, your notes",
-		Commands: []*cli.Command{
-			{
-				Name:   "list",
-				Usage:  "the sources, with how far each has got",
-				Flags:  []cli.Flag{JSONFlag()},
-				Action: runKnowledgeList,
-			},
-			{
-				Name:      "search",
-				Usage:     "find passages in what has been indexed: your code, your chat, your notes",
-				ArgsUsage: "<words>",
-				Flags: []cli.Flag{
-					JSONFlag(),
-					&cli.IntFlag{Name: "first", Usage: "how many passages", Value: indexed.SearchLimit},
-					&cli.IntFlag{Name: "offset", Usage: "how many passages to pass over, to read the next page of results"},
-					&cli.StringFlag{Name: "source", Usage: "narrow to one source, by name or identifier"},
-					&cli.StringFlag{Name: "directory", Usage: "narrow to what a source of files read under one directory, as a search's 'where these are' names them; search a large tree once, then inside the directory most hits are in"},
-					&cli.StringFlag{Name: "computer", Usage: "with --directory, the computer it is on, where sources on several have that path"},
-				},
-				Action: runKnowledgeSearch,
-			},
-			{
-				Name:      "read",
-				Usage:     "read one of those documents, by the identifier a search prints",
-				ArgsUsage: "<document-id>",
-				Flags: []cli.Flag{
-					JSONFlag(),
-					&cli.IntFlag{Name: "from", Usage: "where in the document to start, in characters"},
-					&cli.IntFlag{Name: "first", Usage: "how many characters", Value: indexed.ReadLimit},
-				},
-				Action: runKnowledgeRead,
-			},
-			{
-				Name:      "add",
-				Usage:     "point the agent at a directory on one of your computers, or add a source of an installed type",
-				ArgsUsage: "<name> [path]",
-				Flags: []cli.Flag{
-					JSONFlag(),
-					&cli.StringFlag{Name: "type", Usage: "an installed source type (teanode agent source-type list); its settings are given with --setting"},
-					&cli.StringSliceFlag{Name: "setting", Usage: "one of the type's settings, name=value; a list is comma-separated (repeatable)"},
-					&cli.StringFlag{Name: "computer", Usage: "which of your computers it is on"},
-					&cli.StringFlag{Name: "kind", Usage: "computer, archive or sent", Value: "computer"},
-					&cli.StringFlag{Name: "format", Usage: "files, journal or records", Value: "files"},
-					&cli.StringFlag{Name: "under", Usage: "where in the graph what it finds is filed, such as projects"},
-					&cli.StringFlag{Name: "cron", Usage: "how often to read it, five fields in your zone"},
-					&cli.StringFlag{Name: "mailbox", Usage: "for a sent source: which mailbox"},
-				},
-				Action: runKnowledgeAdd,
-			},
-			{
-				Name:      "set",
-				Usage:     "change a source that already exists, leaving everything you do not give alone",
-				ArgsUsage: "<source-id-or-name>",
-				Flags: []cli.Flag{
-					JSONFlag(),
-					&cli.StringFlag{Name: "name", Usage: "what to call it"},
-					&cli.StringFlag{Name: "path", Usage: "the directory it reads"},
-					&cli.StringFlag{Name: "under", Usage: "where in the graph what it finds is filed, such as projects"},
-					&cli.StringFlag{Name: "cron", Usage: "how often to read it, five fields in your zone"},
-					&cli.StringFlag{Name: "format", Usage: "files, journal or records"},
-					&cli.StringFlag{Name: "mailbox", Usage: "for a sent source: which mailbox"},
-					&cli.StringFlag{Name: "type", Usage: "read it as another installed source type"},
-					&cli.StringFlag{Name: "computer", Usage: "read it on another of your computers"},
-					&cli.StringSliceFlag{Name: "setting", Usage: "change one of its type's settings, name=value; the others stay as they are (repeatable)"},
-					&cli.BoolFlag{Name: "read-every-checkout", Usage: "read the files of checkouts barely any of which is your work, not only their profile"},
-					&cli.IntFlag{Name: "commits-per-pass", Usage: "how many commits one pass over the tree carries, shared among its checkouts; 0 is the program's own pace"},
-					&cli.IntFlag{Name: "own-commits-at-least", Usage: "how many commits of your own a checkout needs before its files are read, however long its history; 0 lets the program work it out, which asks more of a long one"},
-				},
-				Action: runKnowledgeSet,
-			},
-			{
-				Name:  "secret",
-				Usage: "the secrets a source's type asks for, such as a token for a service; yours, one set for each source",
-				Commands: []*cli.Command{
-					{
-						Name:      "list",
-						Usage:     "what a source asks for, and whether each is filled in",
-						ArgsUsage: "<source-id-or-name>",
-						Flags:     []cli.Flag{JSONFlag()},
-						Action:    runKnowledgeSecretList,
-					},
-					{
-						Name:      "set",
-						Usage:     "keep one value for a source; with no value it is read without echoing",
-						ArgsUsage: "<source-id-or-name> <key> [value]",
-						Action:    runKnowledgeSecretSet,
-					},
-					{
-						Name:      "clear",
-						Usage:     "forget one value of a source",
-						ArgsUsage: "<source-id-or-name> <key>",
-						Action:    runKnowledgeSecretClear,
-					},
-				},
-			},
-			{
-				Name:      "pause",
-				Usage:     "stop reading a source for now, keeping everything it found; resume puts it back",
-				ArgsUsage: "<source-id-or-name>",
-				Action:    runKnowledgePause,
-			},
-			{
-				Name:      "resume",
-				Usage:     "read a paused source again",
-				ArgsUsage: "<source-id-or-name>",
-				Action:    runKnowledgeResume,
-			},
-			{
-				Name:      "sync",
-				Usage:     "read a source again now",
-				ArgsUsage: "<source-id-or-name>",
-				Action:    runKnowledgeSync,
-			},
-			{
-				Name:      "remove",
-				Usage:     "stop reading a source, and forget what it found; asks first",
-				ArgsUsage: "<source-id-or-name>",
-				Flags:     []cli.Flag{ForceFlag()},
-				Action:    runKnowledgeRemove,
-			},
-		},
-	}
-}
-
-func newAgentDreamCommand() *cli.Command {
+func NewDreamCommand() *cli.Command {
 	return &cli.Command{
 		Name:  "dream",
 		Usage: "what your agent dreams: the runs that read, file and rehearse, and when",
@@ -428,14 +300,14 @@ func newAgentDreamCommand() *cli.Command {
 			{
 				Name:   "log",
 				Usage:  "the dreams, newest first",
-				Flags:  []cli.Flag{JSONFlag(), &cli.IntFlag{Name: "first", Usage: "how many", Value: 14}},
+				Flags:  []cli.Flag{cmd.JSONFlag(), &cli.IntFlag{Name: "first", Usage: "how many", Value: 14}},
 				Action: runDreamLog,
 			},
 			{
 				Name:      "runs",
 				Usage:     "the runs one dream made, newest first: every call it made to a model, each openable with 'agent run show'",
 				ArgsUsage: "<dream id>",
-				Flags:     []cli.Flag{JSONFlag()},
+				Flags:     []cli.Flag{cmd.JSONFlag()},
 				Action:    runDreamRuns,
 			},
 			{
@@ -458,7 +330,7 @@ func newAgentDreamCommand() *cli.Command {
 			{
 				Name:   "progress",
 				Usage:  "how far the reading has got: what is read, what waits, and how long the rest takes at the pace of the last dreams",
-				Flags:  []cli.Flag{JSONFlag()},
+				Flags:  []cli.Flag{cmd.JSONFlag()},
 				Action: runDreamProgress,
 			},
 		},
@@ -466,13 +338,13 @@ func newAgentDreamCommand() *cli.Command {
 }
 
 func runDreamReread(ctx context.Context, command *cli.Command) error {
-	connection, err := OpenClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return err
 	}
 	put, err := client.RereadAgentDocuments(ctx, connection, int(command.Int("minutes")))
 	if err != nil {
-		return describeError(command, err)
+		return cmd.Describe(command, err)
 	}
 	_, _ = fmt.Fprintf(command.Writer, "%d document(s) are waiting to be read again\n", put)
 	return nil
@@ -487,12 +359,12 @@ func runDreamBootstrap(ctx context.Context, command *cli.Command) error {
 	default:
 		return fmt.Errorf("on or off? teanode agent dream bootstrap on")
 	}
-	connection, err := OpenClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return err
 	}
 	if err := client.DreamAgentNow(ctx, connection, &on); err != nil {
-		return describeError(command, err)
+		return cmd.Describe(command, err)
 	}
 	if on {
 		_, _ = fmt.Fprintln(command.Writer, "bootstrapping: a dream starts within the minute and runs again until nothing waits to be read; it switches itself off then")
@@ -503,12 +375,12 @@ func runDreamBootstrap(ctx context.Context, command *cli.Command) error {
 }
 
 func runDreamNow(ctx context.Context, command *cli.Command) error {
-	connection, err := OpenClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return err
 	}
 	if err := client.DreamAgentNow(ctx, connection, nil); err != nil {
-		return describeError(command, err)
+		return cmd.Describe(command, err)
 	}
 	_, _ = fmt.Fprintln(command.Writer, "the dream starts within the minute")
 	return nil
@@ -517,7 +389,7 @@ func runDreamNow(ctx context.Context, command *cli.Command) error {
 // --- the graph --------------------------------------------------------
 
 func runAgentGraphIndex(ctx context.Context, command *cli.Command) error {
-	connection, err := OpenClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -528,10 +400,10 @@ func runAgentGraphIndex(ctx context.Context, command *cli.Command) error {
 	}
 	nodes, err := client.AgentGraphIndex(ctx, connection, under, first)
 	if err != nil {
-		return describeError(command, err)
+		return cmd.Describe(command, err)
 	}
 	if command.Bool("json") {
-		return PrintJSON(nodes)
+		return cmd.PrintJSON(nodes)
 	}
 	depth := command.Int("depth")
 	rootDepth := 0
@@ -627,33 +499,33 @@ func runAgentGraphOverview(ctx context.Context, command *cli.Command) error {
 		return fmt.Errorf("which page? teanode agent memory overview projects/example-app")
 	}
 	path := command.Args().First()
-	connection, err := OpenClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return err
 	}
 	if command.Bool("rewrite") {
 		if err := client.RewriteAgentOverview(ctx, connection, path); err != nil {
-			return describeError(command, err)
+			return cmd.Describe(command, err)
 		}
 		if command.Bool("json") {
-			return PrintJSON(map[string]any{"path": path, "isRewriteAsked": true})
+			return cmd.PrintJSON(map[string]any{"path": path, "isRewriteAsked": true})
 		}
 		_, _ = fmt.Fprintf(command.Writer, "the next dream writes the overview of %s again; the one it has stays until then\n", path)
 		return nil
 	}
 	page, err := client.AgentGraphPageOf(ctx, connection, path)
 	if err != nil {
-		return describeError(command, err)
+		return cmd.Describe(command, err)
 	}
 	if page == nil || page.Node == nil {
 		return fmt.Errorf("there is no page at %s", path)
 	}
 	state, err := client.GetAgentOverviewState(ctx, connection, path)
 	if err != nil {
-		return describeError(command, err)
+		return cmd.Describe(command, err)
 	}
 	if command.Bool("json") {
-		return PrintJSON(map[string]any{"path": page.Node.Path, "overview": page.Node.Overview, "overviewWrittenAt": page.Node.OverviewWrittenAt,
+		return cmd.PrintJSON(map[string]any{"path": page.Node.Path, "overview": page.Node.Overview, "overviewWrittenAt": page.Node.OverviewWrittenAt,
 			"overviewState": state})
 	}
 	if strings.TrimSpace(page.Node.Overview) == "" {
@@ -701,7 +573,7 @@ func runAgentGraphGet(ctx context.Context, command *cli.Command) error {
 	if command.Args().Len() < 1 {
 		return fmt.Errorf("which page? teanode agent memory get people/alice-chen")
 	}
-	connection, err := OpenClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -711,13 +583,13 @@ func runAgentGraphGet(ctx context.Context, command *cli.Command) error {
 	linkOffset, linkLimit := int(command.Int("link-offset")), int(command.Int("link-limit"))
 	page, err := client.AgentGraphPageWithLinks(ctx, connection, command.Args().First(), linkOffset, linkLimit)
 	if err != nil {
-		return describeError(command, err)
+		return cmd.Describe(command, err)
 	}
 	if page == nil || page.Node == nil {
 		return fmt.Errorf("there is no page at %s", command.Args().First())
 	}
 	if command.Bool("json") {
-		return PrintJSON(page)
+		return cmd.PrintJSON(page)
 	}
 	node := page.Node
 	header := node.Path
@@ -837,16 +709,16 @@ func runAgentGraphSearch(ctx context.Context, command *cli.Command) error {
 	if command.Args().Len() < 1 {
 		return fmt.Errorf("search for what? teanode agent memory search \"the boat\"")
 	}
-	connection, err := OpenClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return err
 	}
 	found, err := client.SearchAgentGraph(ctx, connection, strings.Join(command.Args().Slice(), " "), int(command.Int("first")), int(command.Int("offset")))
 	if err != nil {
-		return describeError(command, err)
+		return cmd.Describe(command, err)
 	}
 	if command.Bool("json") {
-		return PrintJSON(found)
+		return cmd.PrintJSON(found)
 	}
 	if found == nil || (len(found.Nodes) == 0 && len(found.Facts) == 0) {
 		_, _ = fmt.Fprintln(command.Writer, "nothing about that")
@@ -864,31 +736,21 @@ func runAgentGraphSearch(ctx context.Context, command *cli.Command) error {
 	}
 	if found.NextOffset > 0 {
 		_, _ = fmt.Fprintf(command.Writer, "\n… %s and %s match; search again with --offset %d\n",
-			countMore(found.MoreNodeCount, found.IsMoreNodeCountLowerBound, "pages"),
-			countMore(found.MoreFactCount, found.IsMoreFactCountLowerBound, "facts"), found.NextOffset)
+			cmd.CountMore(found.MoreNodeCount, found.IsMoreNodeCountLowerBound, "pages"),
+			cmd.CountMore(found.MoreFactCount, found.IsMoreFactCountLowerBound, "facts"), found.NextOffset)
 	}
 	return nil
-}
-
-// countMore is "12 more facts", or "at least 12 more facts" where the
-// search stopped counting.
-func countMore(count int, isLowerBound bool, what string) string {
-	more := fmt.Sprintf("%d more %s", count, what)
-	if isLowerBound {
-		more = "at least " + more
-	}
-	return more
 }
 
 func runAgentGraphNote(ctx context.Context, command *cli.Command) error {
 	if command.Args().Len() < 2 {
 		return fmt.Errorf("give a page and the fact: teanode agent memory note people/alice-chen \"Runs the platform team\"")
 	}
-	text, err := readValue(command, strings.Join(command.Args().Slice()[1:], " "))
+	text, err := cmd.ReadAgentValue(command, strings.Join(command.Args().Slice()[1:], " "))
 	if err != nil {
 		return err
 	}
-	connection, err := OpenClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -900,7 +762,7 @@ func runAgentGraphNote(ctx context.Context, command *cli.Command) error {
 	if happened := command.String("happened"); happened != "" {
 		fields["happened"] = happened
 	}
-	if audiences := splitList(command.String("applies-to")); len(audiences) > 0 {
+	if audiences := cmd.SplitList(command.String("applies-to")); len(audiences) > 0 {
 		fields["audiences"] = audiences
 	}
 	if number := command.Int("number"); number > 0 {
@@ -908,10 +770,10 @@ func runAgentGraphNote(ctx context.Context, command *cli.Command) error {
 	}
 	fact, err := client.SaveAgentFact(ctx, connection, fields)
 	if err != nil {
-		return describeError(command, err)
+		return cmd.Describe(command, err)
 	}
 	if command.Bool("json") {
-		return PrintJSON(fact)
+		return cmd.PrintJSON(fact)
 	}
 	_, _ = fmt.Fprintf(command.Writer, "%s#%d %s\n", command.Args().First(), fact.Number, fact.Text)
 	return nil
@@ -923,13 +785,13 @@ func runAgentGraphPage(ctx context.Context, command *cli.Command) error {
 	}
 	summary := ""
 	if command.Args().Len() > 1 {
-		read, err := readValue(command, strings.Join(command.Args().Slice()[1:], " "))
+		read, err := cmd.ReadAgentValue(command, strings.Join(command.Args().Slice()[1:], " "))
 		if err != nil {
 			return err
 		}
 		summary = read
 	}
-	connection, err := OpenClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -955,10 +817,10 @@ func runAgentGraphPage(ctx context.Context, command *cli.Command) error {
 	}
 	node, err := client.SaveAgentNode(ctx, connection, fields)
 	if err != nil {
-		return describeError(command, err)
+		return cmd.Describe(command, err)
 	}
 	if command.Bool("json") {
-		return PrintJSON(node)
+		return cmd.PrintJSON(node)
 	}
 	_, _ = fmt.Fprintf(command.Writer, "wrote %s\n", node.Path)
 	return nil
@@ -968,7 +830,7 @@ func runAgentGraphMove(ctx context.Context, command *cli.Command) error {
 	if command.Args().Len() < 2 {
 		return fmt.Errorf("give a page and where it goes: teanode agent memory move notes/marigold things")
 	}
-	connection, err := OpenClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -979,14 +841,14 @@ func runAgentGraphMove(ctx context.Context, command *cli.Command) error {
 	if number := command.Int("number"); number > 0 {
 		fact, err := client.MoveAgentFact(ctx, connection, path, int(number), to)
 		if err != nil {
-			return describeError(command, err)
+			return cmd.Describe(command, err)
 		}
 		_, _ = fmt.Fprintf(command.Writer, "%s#%d is now %s#%d\n", path, number, to, fact.Number)
 		return nil
 	}
 	node, err := client.MoveAgentNode(ctx, connection, path, to)
 	if err != nil {
-		return describeError(command, err)
+		return cmd.Describe(command, err)
 	}
 	_, _ = fmt.Fprintf(command.Writer, "%s is now %s\n", path, node.Path)
 	return nil
@@ -996,13 +858,13 @@ func runAgentGraphMerge(ctx context.Context, command *cli.Command) error {
 	if command.Args().Len() < 2 {
 		return fmt.Errorf("merge what into what? teanode agent memory merge people/ziyan self")
 	}
-	connection, err := OpenClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return err
 	}
 	into, err := client.MergeAgentNodes(ctx, connection, command.Args().First(), command.Args().Get(1))
 	if err != nil {
-		return describeError(command, err)
+		return cmd.Describe(command, err)
 	}
 	_, _ = fmt.Fprintf(command.Writer, "%s is now part of %s\n", command.Args().First(), into.Path)
 	return nil
@@ -1018,13 +880,13 @@ func runAgentGraphLink(ctx context.Context, command *cli.Command) error {
 	if command.Args().Len() < 2 {
 		return fmt.Errorf("link what to what? teanode agent memory link people/alice-chen projects/portal --relation works_on")
 	}
-	connection, err := OpenClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return err
 	}
 	from, to := command.Args().First(), command.Args().Get(1)
 	if err := client.LinkAgentNodes(ctx, connection, from, to, command.String("relation"), command.String("note")); err != nil {
-		return describeError(command, err)
+		return cmd.Describe(command, err)
 	}
 	_, _ = fmt.Fprintf(command.Writer, "%s %s %s\n", from, command.String("relation"), to)
 	return nil
@@ -1042,14 +904,14 @@ func runAgentGraphLinkRecord(ctx context.Context, command *cli.Command, referenc
 	if err != nil {
 		return err
 	}
-	connection, err := OpenClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return err
 	}
 	path := command.Args().First()
 	link, err := client.LinkAgentRecord(ctx, connection, path, string(recordKind), recordId, command.String("relation"), startMs, endMs, command.String("transcript-run"), command.String("note"))
 	if err != nil {
-		return describeError(command, err)
+		return cmd.Describe(command, err)
 	}
 	_, _ = fmt.Fprintf(command.Writer, "%s %s %s\n", path, link.RecordRelation, describeRecordLink(link))
 	return nil
@@ -1075,7 +937,7 @@ func runAgentGraphConfirmRecords(ctx context.Context, command *cli.Command) erro
 			return err
 		}
 	}
-	connection, err := OpenClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -1084,7 +946,7 @@ func runAgentGraphConfirmRecords(ctx context.Context, command *cli.Command) erro
 	for offset := 0; ; {
 		part, err := client.ListAgentRecordLinks(ctx, connection, path, 200, offset)
 		if err != nil {
-			return describeError(command, err)
+			return cmd.Describe(command, err)
 		}
 		for _, link := range part.RecordLinks {
 			if link.LinkStatus != string(models.EdgeProposed) {
@@ -1103,7 +965,7 @@ func runAgentGraphConfirmRecords(ctx context.Context, command *cli.Command) erro
 			if isPassage {
 				passageCount, err := client.ConfirmAgentRecord(ctx, connection, path, link.RecordKind, link.RecordID, link.RecordRelation, startMs, endMs)
 				if err != nil {
-					return describeError(command, err)
+					return cmd.Describe(command, err)
 				}
 				confirmed += passageCount
 				row := *link
@@ -1113,7 +975,7 @@ func runAgentGraphConfirmRecords(ctx context.Context, command *cli.Command) erro
 			}
 			stated, err := client.LinkAgentRecord(ctx, connection, path, link.RecordKind, link.RecordID, link.RecordRelation, link.PassageStartMS, link.PassageEndMS, link.TranscriptRunID, "")
 			if err != nil {
-				return describeError(command, err)
+				return cmd.Describe(command, err)
 			}
 			confirmed++
 			_, _ = fmt.Fprintf(command.Writer, "%s %s %s\n", path, stated.RecordRelation, describeRecordLink(stated))
@@ -1180,14 +1042,14 @@ func runAgentGraphUnlink(ctx context.Context, command *cli.Command) error {
 		if command.IsSet("relation") {
 			relation = command.String("relation")
 		}
-		connection, err := OpenClient(command)
+		connection, err := cmd.OpenClient(command)
 		if err != nil {
 			return err
 		}
 		path := command.Args().First()
 		wasLinked, err := client.UnlinkAgentRecord(ctx, connection, path, string(recordKind), recordId, relation, startMs, endMs)
 		if err != nil {
-			return describeError(command, err)
+			return cmd.Describe(command, err)
 		}
 		if !wasLinked {
 			return fmt.Errorf("%s is not linked to %s", path, reference)
@@ -1198,13 +1060,13 @@ func runAgentGraphUnlink(ctx context.Context, command *cli.Command) error {
 	if command.Args().Len() < 2 {
 		return fmt.Errorf("unlink what from what? teanode agent memory unlink people/alice-chen projects/portal --relation works_on")
 	}
-	connection, err := OpenClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return err
 	}
 	from, to := command.Args().First(), command.Args().Get(1)
 	if err := client.UnlinkAgentNodes(ctx, connection, from, to, command.String("relation")); err != nil {
-		return describeError(command, err)
+		return cmd.Describe(command, err)
 	}
 	_, _ = fmt.Fprintf(command.Writer, "%s and %s are no longer joined by %s\n", from, to, command.String("relation"))
 	return nil
@@ -1214,17 +1076,17 @@ func runAgentGraphRecordLinks(ctx context.Context, command *cli.Command) error {
 	if command.Args().Len() < 1 {
 		return fmt.Errorf("which page? teanode agent memory links people/alice-chen")
 	}
-	connection, err := OpenClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return err
 	}
 	path := command.Args().First()
 	links, err := client.ListAgentRecordLinks(ctx, connection, path, int(command.Int("first")), int(command.Int("offset")))
 	if err != nil {
-		return describeError(command, err)
+		return cmd.Describe(command, err)
 	}
 	if command.Bool("json") {
-		return PrintJSON(links)
+		return cmd.PrintJSON(links)
 	}
 	if len(links.RecordLinks) == 0 {
 		_, _ = fmt.Fprintf(command.Writer, "%s is not linked to any of your records\n", path)
@@ -1248,16 +1110,16 @@ func runAgentGraphRecordBacklinks(ctx context.Context, command *cli.Command) err
 	if err != nil {
 		return err
 	}
-	connection, err := OpenClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return err
 	}
 	links, err := client.ReadRecordMemoryLinks(ctx, connection, string(recordKind), recordId, startMs, endMs)
 	if err != nil {
-		return describeError(command, err)
+		return cmd.Describe(command, err)
 	}
 	if command.Bool("json") {
-		return PrintJSON(links)
+		return cmd.PrintJSON(links)
 	}
 	if len(links) == 0 {
 		_, _ = fmt.Fprintf(command.Writer, "no page is linked to %s\n", command.String("record"))
@@ -1281,7 +1143,7 @@ func runAgentGraphContact(ctx context.Context, command *cli.Command) error {
 	if command.Args().Len() < 1 || (!wantsClear && command.Args().Len() < 2) {
 		return fmt.Errorf("which page and which card? teanode agent memory contact people/alice-chen <contact-id>, or --clear")
 	}
-	connection, err := OpenClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -1290,7 +1152,7 @@ func runAgentGraphContact(ctx context.Context, command *cli.Command) error {
 		contactId = ""
 	}
 	if err := client.SetAgentNodeContact(ctx, connection, path, contactId); err != nil {
-		return describeError(command, err)
+		return cmd.Describe(command, err)
 	}
 	if contactId == "" {
 		_, _ = fmt.Fprintf(command.Writer, "%s no longer names a contact card\n", path)
@@ -1319,23 +1181,23 @@ func runAgentGraphForget(ctx context.Context, command *cli.Command) error {
 	// nothing and a script finds out what it needs from the first line
 	// rather than after authenticating.
 	if number <= 0 {
-		if err := Confirm(command, fmt.Sprintf("This forgets %s and every page and fact under it, and cannot be undone.", path)); err != nil {
+		if err := cmd.Confirm(command, fmt.Sprintf("This forgets %s and every page and fact under it, and cannot be undone.", path)); err != nil {
 			return err
 		}
 	}
-	connection, err := OpenClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return err
 	}
 	if number > 0 {
 		if err := client.DeleteAgentFact(ctx, connection, path, number); err != nil {
-			return describeError(command, err)
+			return cmd.Describe(command, err)
 		}
 		_, _ = fmt.Fprintf(command.Writer, "forgot %s#%d\n", path, number)
 		return nil
 	}
 	if err := client.DeleteAgentNode(ctx, connection, path); err != nil {
-		return describeError(command, err)
+		return cmd.Describe(command, err)
 	}
 	_, _ = fmt.Fprintf(command.Writer, "forgot %s and everything under it\n", path)
 	return nil
@@ -1349,16 +1211,16 @@ func runAgentGraphHistory(ctx context.Context, command *cli.Command) error {
 	if path == "" {
 		return fmt.Errorf("which page?")
 	}
-	connection, err := OpenClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return err
 	}
 	revisions, err := client.ListAgentPageHistory(ctx, connection, path, int(command.Int("first")))
 	if err != nil {
-		return describeError(command, err)
+		return cmd.Describe(command, err)
 	}
 	if command.Bool("json") {
-		return PrintJSON(revisions)
+		return cmd.PrintJSON(revisions)
 	}
 	if len(revisions) == 0 {
 		_, _ = fmt.Fprintln(command.Writer, "nothing has happened to that page yet")
@@ -1379,20 +1241,20 @@ func runAgentGraphHistory(ctx context.Context, command *cli.Command) error {
 			was,
 		})
 	}
-	return PrintTable([]string{"#", "when", "what happened", "was"}, rows)
+	return cmd.PrintTable([]string{"#", "when", "what happened", "was"}, rows)
 }
 
 func runAgentGraphLearned(ctx context.Context, command *cli.Command) error {
-	connection, err := OpenClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return err
 	}
 	facts, err := client.ListAgentLearned(ctx, connection, int(command.Int("days")), int(command.Int("first")))
 	if err != nil {
-		return describeError(command, err)
+		return cmd.Describe(command, err)
 	}
 	if command.Bool("json") {
-		return PrintJSON(facts)
+		return cmd.PrintJSON(facts)
 	}
 	if len(facts) == 0 {
 		_, _ = fmt.Fprintln(command.Writer, "nothing filed in that time")
@@ -1411,435 +1273,7 @@ func runAgentGraphLearned(ctx context.Context, command *cli.Command) error {
 			quote,
 		})
 	}
-	return PrintTable([]string{"filed", "where", "what", "from"}, rows)
-}
-
-// --- knowledge --------------------------------------------------------
-
-func runKnowledgeList(ctx context.Context, command *cli.Command) error {
-	connection, err := OpenClient(command)
-	if err != nil {
-		return err
-	}
-	sources, err := client.ListAgentKnowledgeSources(ctx, connection)
-	if err != nil {
-		return describeError(command, err)
-	}
-	if command.Bool("json") {
-		return PrintJSON(sources)
-	}
-	if len(sources) == 0 {
-		_, _ = fmt.Fprintln(command.Writer, "nothing is indexed yet. teanode agent knowledge add <name> <path> --computer <name>")
-		return nil
-	}
-	rows := make([][]string, 0, len(sources))
-	for _, source := range sources {
-		rows = append(rows, knowledgeSourceRow(source))
-	}
-	return PrintTable(knowledgeSourceHeaders, rows)
-}
-
-var knowledgeSourceHeaders = []string{"id", "name", "kind", "where", "state", "documents", "passages", ""}
-
-// knowledgeSourceRow is one source as the list prints it, so that a
-// source printed on its own after a change reads the same as the line it
-// will be in the list.
-func knowledgeSourceRow(source *client.AgentKnowledgeSource) []string {
-	state := "idle"
-	switch {
-	case !source.Enabled:
-		state = "off"
-	case source.More:
-		state = "reading"
-	case source.LastError != "":
-		state = "waiting"
-	}
-	where := source.Specification.Path
-	if source.Specification.Format == models.FormatTyped || where == "" {
-		where = source.Specification.Type
-	}
-	if source.Specification.Computer != "" {
-		where += " on " + source.Specification.Computer
-	}
-	if source.Specification.Type != "" && source.Specification.Format != models.FormatTyped {
-		where += " (" + source.Specification.Type + ")"
-	}
-	note := source.LastError
-	// Whose commits it could not place comes first: it is the one
-	// that makes everything downstream quietly empty, and the one a
-	// person can fix in a minute by marking their own card.
-	if note == "" && len(source.UnknownAuthors) > 0 {
-		note = "commits by " + strings.Join(source.UnknownAuthors, ", ") +
-			"; none of them is you — teanode contact me <id>"
-	}
-	// Then what it read less of than the path it was given: the checkouts
-	// under it too little of whose history is the person's own, kept to
-	// what git says about them. Said with the way to disagree, because a
-	// program that quietly reads less than it was pointed at is one
-	// nobody can argue with.
-	if note == "" && source.CheckoutsKeptToProfile > 0 {
-		note = plural(source.CheckoutsKeptToProfile, "checkout", "checkouts") +
-			" barely any of which is your work: kept to their profile, " +
-			plural(source.FilesKeptToProfile, "file", "files") +
-			" not read — --own-commits-at-least sets the bar, --read-every-checkout removes it"
-	}
-	return []string{
-		source.ID, source.Name, source.Kind, where, state,
-		strconv.Itoa(source.DocumentCount), strconv.Itoa(source.ChunkCount), note,
-	}
-}
-
-// runKnowledgeSearch searches what the sources indexed.
-//
-// The same search the agent's knowledge tool runs, printed the way the
-// tool reads it: an identifier looked up exactly first, then the
-// passages, each under the document it came from. A passage is somebody
-// else's text -- a commit message, a chat post -- so it goes through
-// ForTerminal before it is written out.
-func runKnowledgeSearch(ctx context.Context, command *cli.Command) error {
-	if command.Args().Len() < 1 {
-		return fmt.Errorf("search for what? teanode agent knowledge search \"the migration that failed\"")
-	}
-	if command.String("computer") != "" && command.String("directory") == "" {
-		return usage("--computer says which computer's --directory to search; give the directory too")
-	}
-	connection, err := OpenClient(command)
-	if err != nil {
-		return err
-	}
-	found, err := client.SearchAgentDocuments(ctx, connection, &client.AgentDocumentQuery{
-		Words: strings.Join(command.Args().Slice(), " "), First: int(command.Int("first")), Offset: int(command.Int("offset")),
-		SourceID: command.String("source"), Directory: command.String("directory"), ComputerName: command.String("computer"),
-	})
-	if err != nil {
-		return describeError(command, err)
-	}
-	if command.Bool("json") {
-		return PrintJSON(found)
-	}
-	if found == nil || (len(found.Passages) == 0 && len(found.Definitions) == 0) {
-		if command.Int("offset") > 0 {
-			_, _ = fmt.Fprintf(command.Writer, "no passages past the first %d\n", command.Int("offset"))
-			return nil
-		}
-		_, _ = fmt.Fprintln(command.Writer, "nothing in what has been indexed is about that")
-		return nil
-	}
-	if len(found.Definitions) > 0 {
-		_, _ = fmt.Fprintln(command.Writer, "Defined in:")
-		for _, definition := range found.Definitions {
-			_, _ = fmt.Fprintf(command.Writer, "  %s (%s) — %s:%d  [%s]\n",
-				ForTerminal(definition.Symbol), ForTerminal(definition.Kind),
-				ForTerminal(definition.ExternalID), definition.Line, definition.DocumentID)
-		}
-		_, _ = fmt.Fprintln(command.Writer)
-	}
-	if len(found.Directories) > 0 {
-		_, _ = fmt.Fprintln(command.Writer, "Where these are (--directory searches inside one):")
-		for _, hits := range found.Directories {
-			_, _ = fmt.Fprintf(command.Writer, "  %s — %s, %s\n", ForTerminal(hits.Directory), plural(hits.PassageCount, "1 passage", "%d passages"), ForTerminal(hits.Source))
-		}
-		_, _ = fmt.Fprintln(command.Writer)
-	}
-	for _, passage := range found.Passages {
-		heading := ForTerminal(passage.Title)
-		if passage.Author != "" {
-			heading += " — " + ForTerminal(passage.Author)
-		}
-		if passage.HappenedAt != nil {
-			heading += " — " + passage.HappenedAt.Format("2 Jan 2006")
-		}
-		if passage.Source != "" {
-			heading += " — " + ForTerminal(passage.Source)
-		}
-		_, _ = fmt.Fprintf(command.Writer, "%s  [%s#%d]\n", heading, passage.DocumentID, passage.Number)
-		_, _ = fmt.Fprintln(command.Writer, indent(ForTerminal(passage.Text), "  "))
-		_, _ = fmt.Fprintln(command.Writer)
-	}
-	if !found.Meaningful {
-		_, _ = fmt.Fprintln(command.Writer, "(found by words alone; this deployment cannot search by meaning)")
-	}
-	if found.NextOffset > 0 {
-		_, _ = fmt.Fprintf(command.Writer, "… %s; search again with --offset %d\n",
-			countMore(found.MoreCount, found.IsMoreCountLowerBound, "passages"), found.NextOffset)
-	}
-	if found.IsSearchPartial {
-		_, _ = fmt.Fprintln(command.Writer, "This search looked at part of the matching passages. Narrow it to one source or use more specific words.")
-	}
-	return nil
-}
-
-// runKnowledgeRead reads one indexed document, a slice at a time.
-func runKnowledgeRead(ctx context.Context, command *cli.Command) error {
-	if command.Args().Len() < 1 {
-		return fmt.Errorf("read which? give the identifier a search printed: teanode agent knowledge read <document-id>")
-	}
-	connection, err := OpenClient(command)
-	if err != nil {
-		return err
-	}
-	extract, err := client.ReadAgentDocument(ctx, connection,
-		command.Args().First(), int(command.Int("from")), int(command.Int("first")))
-	if err != nil {
-		return describeError(command, err)
-	}
-	if command.Bool("json") {
-		return PrintJSON(extract)
-	}
-	if extract == nil {
-		return fmt.Errorf("there is no document %q", command.Args().First())
-	}
-	_, _ = fmt.Fprintln(command.Writer, ForTerminal(extract.Title))
-	if extract.URL != "" {
-		_, _ = fmt.Fprintln(command.Writer, ForTerminal(extract.URL))
-	}
-	if extract.Author != "" {
-		_, _ = fmt.Fprintln(command.Writer, "by "+ForTerminal(extract.Author))
-	}
-	if extract.Source != "" {
-		_, _ = fmt.Fprintln(command.Writer, "from "+ForTerminal(extract.Source))
-	}
-	_, _ = fmt.Fprintln(command.Writer)
-	_, _ = fmt.Fprintln(command.Writer, ForTerminal(extract.Text))
-	if extract.Next > 0 {
-		_, _ = fmt.Fprintf(command.Writer, "\n… %d characters more: teanode agent knowledge read %s --from %d\n",
-			extract.Total-extract.Next, extract.DocumentID, extract.Next)
-	}
-	return nil
-}
-
-func runKnowledgeAdd(ctx context.Context, command *cli.Command) error {
-	if command.Args().Len() < 1 {
-		return fmt.Errorf("give it a name and a path: teanode agent knowledge add work ~/projects --computer laptop")
-	}
-	connection, err := OpenClient(command)
-	if err != nil {
-		return err
-	}
-	fields := map[string]any{
-		"name":   command.Args().First(),
-		"kind":   command.String("kind"),
-		"format": command.String("format"),
-	}
-	if sourceType := command.String("type"); sourceType != "" {
-		// The type says the kind and the format; its settings say the rest.
-		settings, err := knowledgeSettings(command.StringSlice("setting"))
-		if err != nil {
-			return err
-		}
-		fields = map[string]any{"name": command.Args().First(), "type": sourceType, "settings": settings}
-	}
-	if command.Args().Len() > 1 {
-		fields["path"] = command.Args().Get(1)
-	}
-	for flag, name := range map[string]string{
-		"computer": "computer", "under": "rootPath", "cron": "cron", "mailbox": "mailboxId",
-	} {
-		if value := command.String(flag); value != "" {
-			fields[name] = value
-		}
-	}
-	source, err := client.SaveAgentKnowledgeSource(ctx, connection, fields)
-	if err != nil {
-		return describeError(command, err)
-	}
-	if command.Bool("json") {
-		return PrintJSON(source)
-	}
-	what := command.Args().Get(1)
-	if what == "" {
-		what = source.Specification.Type
-	}
-	_, _ = fmt.Fprintf(command.Writer, "indexing %s as %q; the first pass starts within the minute\n", what, source.Name)
-	// A records folder is empty until something fills it, and a person who
-	// adds one and waits for documents that never come has no way of
-	// knowing that from the source's page. Say here what has to happen
-	// next, and where the shape of a record is written down.
-	if source.Specification.Format == models.FormatRecords {
-		_, _ = fmt.Fprintln(command.Writer, "write records as JSON lines under that folder; a refresh script there runs before each scan (see docs/subsystems/memory.md)")
-	}
-	return nil
-}
-
-// runKnowledgeSet changes a source that already exists.
-//
-// Until now the only way to move a source's directory, file what it finds
-// somewhere else, or read it at another hour was to remove it and add it
-// again -- and removing one forgets every document and chunk it ever
-// produced, which for a checkout or a chat archive is hours of reading
-// and the embedding bill that went with it. Only the flags given are
-// sent, and the API leaves a field it is not given alone, so changing the
-// cron cannot quietly reset where what it finds is filed.
-func runKnowledgeSet(ctx context.Context, command *cli.Command) error {
-	connection, source, err := knowledgeSourceNamed(ctx, command)
-	if err != nil {
-		return err
-	}
-	fields := map[string]any{"sourceId": source.ID}
-	for flag, name := range map[string]string{
-		"name": "name", "path": "path", "under": "rootPath",
-		"cron": "cron", "format": "format", "mailbox": "mailboxId", "computer": "computer",
-	} {
-		if value := command.String(flag); value != "" {
-			fields[name] = value
-		}
-	}
-	// A flag that is a yes or a no cannot be told apart from one nobody
-	// gave by its value, so it is sent only when it was actually typed:
-	// otherwise `set work --cron ...` would quietly turn this off.
-	if command.IsSet("read-every-checkout") {
-		fields["readEveryCheckout"] = command.Bool("read-every-checkout")
-	}
-	// The same, for a number whose zero means something: nobody typing
-	// --name should have the pace of the history put back to the
-	// program's own.
-	if command.IsSet("commits-per-pass") {
-		fields["commitsPerPass"] = command.Int("commits-per-pass")
-	}
-	if command.IsSet("own-commits-at-least") {
-		fields["ownCommitsAtLeast"] = command.Int("own-commits-at-least")
-	}
-	if sourceType := command.String("type"); sourceType != "" {
-		fields["type"] = sourceType
-	}
-	if given := command.StringSlice("setting"); len(given) > 0 {
-		// The settings the source has, with the ones given changed: the
-		// server keeps them whole, so the ones not given are sent as
-		// they are.
-		settings := map[string]any{}
-		// Another type's settings mean nothing to this one.
-		sameType := command.String("type") == "" || command.String("type") == source.Specification.Type
-		if sameType && len(source.Specification.Settings) > 0 {
-			if err := json.Unmarshal(source.Specification.Settings, &settings); err != nil {
-				return err
-			}
-		}
-		changed, err := knowledgeSettings(given)
-		if err != nil {
-			return err
-		}
-		// Only what the type declares now: a setting an update of the
-		// type renamed or dropped would otherwise make the save refused.
-		typeName := command.String("type")
-		if typeName == "" {
-			typeName = source.Specification.Type
-		}
-		if installed, err := client.ListAgentSourceTypes(ctx, connection); err == nil {
-			for _, sourceType := range installed {
-				if sourceType.Name != typeName {
-					continue
-				}
-				declared := map[string]bool{}
-				for _, setting := range sourceType.Settings {
-					declared[setting.Name] = true
-				}
-				for name := range settings {
-					if !declared[name] {
-						delete(settings, name)
-					}
-				}
-			}
-		}
-		if settings == nil {
-			// A source without settings yet stores them as null.
-			settings = map[string]any{}
-		}
-		for name, value := range changed {
-			settings[name] = value
-		}
-		fields["settings"] = settings
-	}
-	if len(fields) == 1 {
-		return fmt.Errorf("what should change? --name, --path, --under, --cron, --format, --mailbox, --type, --setting, --computer, --read-every-checkout, --commits-per-pass or --own-commits-at-least")
-	}
-	changed, err := client.SaveAgentKnowledgeSource(ctx, connection, fields)
-	if err != nil {
-		return describeError(command, err)
-	}
-	if command.Bool("json") {
-		return PrintJSON(changed)
-	}
-	return PrintTable(knowledgeSourceHeaders, [][]string{knowledgeSourceRow(changed)})
-}
-
-func runKnowledgeSync(ctx context.Context, command *cli.Command) error {
-	connection, source, err := knowledgeSourceNamed(ctx, command)
-	if err != nil {
-		return err
-	}
-	if err := client.SyncAgentKnowledgeSource(ctx, connection, source.ID); err != nil {
-		return describeError(command, err)
-	}
-	_, _ = fmt.Fprintf(command.Writer, "reading %s again; it starts within the minute\n", source.Name)
-	return nil
-}
-
-// Pausing is what a person wants when a source turns out to be far larger
-// than they meant, and the only way to stop it used to be to forget
-// everything it had found. Everything stays; it just is not read again
-// until resumed.
-func runKnowledgePause(ctx context.Context, command *cli.Command) error {
-	return setKnowledgeEnabled(ctx, command, false, "paused %s; nothing it found is lost, and resume reads it again\n")
-}
-
-func runKnowledgeResume(ctx context.Context, command *cli.Command) error {
-	return setKnowledgeEnabled(ctx, command, true, "reading %s again; it starts within the minute\n")
-}
-
-func setKnowledgeEnabled(ctx context.Context, command *cli.Command, enabled bool, said string) error {
-	connection, source, err := knowledgeSourceNamed(ctx, command)
-	if err != nil {
-		return err
-	}
-	if _, err := client.SaveAgentKnowledgeSource(ctx, connection, map[string]any{
-		"sourceId": source.ID, "enabled": enabled,
-	}); err != nil {
-		return describeError(command, err)
-	}
-	_, _ = fmt.Fprintf(command.Writer, said, source.Name)
-	return nil
-}
-
-func runKnowledgeRemove(ctx context.Context, command *cli.Command) error {
-	connection, source, err := knowledgeSourceNamed(ctx, command)
-	if err != nil {
-		return err
-	}
-	// Removing a source throws away every document and chunk it ever
-	// found, which for a checkout or a chat archive is hours of reading
-	// and the embedding bill that went with it. `pause` is what somebody
-	// who only wants it to stop reading is after.
-	if err := Confirm(command, fmt.Sprintf("This stops reading %s and forgets everything it found; reading it again costs what the first pass cost. Pause keeps it.", source.Name)); err != nil {
-		return err
-	}
-	if err := client.DeleteAgentKnowledgeSource(ctx, connection, source.ID); err != nil {
-		return describeError(command, err)
-	}
-	_, _ = fmt.Fprintf(command.Writer, "stopped reading %s, and forgot what it found\n", source.Name)
-	return nil
-}
-
-// knowledgeSourceNamed finds a source by its identifier or its name,
-// because a person types the name and a script has the identifier.
-func knowledgeSourceNamed(ctx context.Context, command *cli.Command) (*client.Client, *client.AgentKnowledgeSource, error) {
-	if command.Args().Len() < 1 {
-		return nil, nil, fmt.Errorf("which source? teanode agent knowledge list")
-	}
-	connection, err := OpenClient(command)
-	if err != nil {
-		return nil, nil, err
-	}
-	sources, err := client.ListAgentKnowledgeSources(ctx, connection)
-	if err != nil {
-		return nil, nil, describeError(command, err)
-	}
-	wanted := command.Args().First()
-	for _, source := range sources {
-		if source.ID == wanted || strings.EqualFold(source.Name, wanted) {
-			return connection, source, nil
-		}
-	}
-	return nil, nil, fmt.Errorf("there is no source %q; teanode agent knowledge list", wanted)
+	return cmd.PrintTable([]string{"filed", "where", "what", "from"}, rows)
 }
 
 // --- the nightly run --------------------------------------------------
@@ -1851,13 +1285,13 @@ func runDreamRuns(ctx context.Context, command *cli.Command) error {
 	if dreamId == "" {
 		return fmt.Errorf("which dream? give its id, as `teanode agent dream log --json` shows it")
 	}
-	connection, err := OpenClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return err
 	}
 	dreams, err := client.ListAgentDreams(ctx, connection, 200)
 	if err != nil {
-		return describeError(command, err)
+		return cmd.Describe(command, err)
 	}
 	jobId := ""
 	for _, dream := range dreams {
@@ -1870,49 +1304,49 @@ func runDreamRuns(ctx context.Context, command *cli.Command) error {
 	}
 	runs, total, err := client.ListAgentRuns(ctx, connection, 200, 0, jobId)
 	if err != nil {
-		return describeError(command, err)
+		return cmd.Describe(command, err)
 	}
 	if int64(len(runs)) < total {
 		_, _ = fmt.Fprintf(command.Writer, "the first %d of %d\n", len(runs), total)
 	}
 	if command.Bool("json") {
-		return PrintJSON(runs)
+		return cmd.PrintJSON(runs)
 	}
 	rows := make([][]string, 0, len(runs))
 	for _, run := range runs {
 		rows = append(rows, []string{run.ID, run.LastAt.Local().Format("15:04:05"),
 			fmt.Sprintf("%d/%d", run.Usage.PromptTokens+run.Usage.CacheReadTokens, run.Usage.CompletionTokens), fmt.Sprintf("%.4f", run.Usage.Cost), run.Title})
 	}
-	return PrintTable([]string{"id", "when", "tokens in/out", "cost", "what"}, rows)
+	return cmd.PrintTable([]string{"id", "when", "tokens in/out", "cost", "what"}, rows)
 }
 
 func runDreamProgress(ctx context.Context, command *cli.Command) error {
-	connection, err := OpenClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return err
 	}
 	progress, err := client.ReadAgentReadingProgress(ctx, connection)
 	if err != nil {
-		return describeError(command, err)
+		return cmd.Describe(command, err)
 	}
 	if command.Bool("json") {
-		return PrintJSON(progress)
+		return cmd.PrintJSON(progress)
 	}
 	_, _ = fmt.Fprintln(command.Writer, (&reading.Progress{Waiting: progress.Waiting, Read: progress.Read, PerHour: progress.PerHour, HoursLeft: progress.HoursLeft, Bootstrapping: progress.Bootstrapping}).Describe())
 	return nil
 }
 
 func runDreamLog(ctx context.Context, command *cli.Command) error {
-	connection, err := OpenClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return err
 	}
 	dreams, err := client.ListAgentDreams(ctx, connection, int(command.Int("first")))
 	if err != nil {
-		return describeError(command, err)
+		return cmd.Describe(command, err)
 	}
 	if command.Bool("json") {
-		return PrintJSON(dreams)
+		return cmd.PrintJSON(dreams)
 	}
 	if len(dreams) == 0 {
 		_, _ = fmt.Fprintln(command.Writer, "it has not dreamed yet")
@@ -2233,116 +1667,6 @@ func knownQuestionKind(kind string) bool {
 	return false
 }
 
-// surveyPollEvery is how often the command asks whether a survey it
-// started has finished; a read that failed for a passing reason is tried
-// again after twice as long each time, up to surveyRetryLongest; and
-// after surveyWaitLongest the command stops waiting and says how to look
-// again. A survey is bounded at about twenty minutes on the server, so a
-// wait that long is a server that has not been answering. Variables so
-// that a test need not wait.
-var (
-	surveyPollEvery    = 3 * time.Second
-	surveyRetryLongest = time.Minute
-	surveyWaitLongest  = 30 * time.Minute
-)
-
-func newAgentSurveyCommand() *cli.Command {
-	return &cli.Command{
-		Name: "survey",
-		Usage: "answer a broad question about a whole area of what your agent knows -- a theme, a page and what is under it, or everything -- " +
-			"by asking each overview in it for its part and combining the parts into a report with citations; " +
-			"minutes, about one model call a page and one more, priced as runs of kind survey",
-		Description: "The survey runs on the server as background work. This command starts it and asks every few\n" +
-			"seconds whether it has finished, so no request is held open for the minutes it takes. A read that\n" +
-			"fails for a passing reason is tried again; after thirty minutes it stops waiting. Stopping the\n" +
-			"command leaves the survey running, to be read with 'teanode agent background show <id>'.",
-		ArgsUsage: "<question>",
-		Flags: []cli.Flag{JSONFlag(),
-			&cli.StringFlag{Name: "scope", Usage: "the page to survey under, such as themes/<one> or projects/<one>; everything when left out"},
-			&cli.BoolFlag{Name: "no-wait", Usage: "print the id of the survey and return; 'teanode agent background show <id>' reads it"},
-		},
-		Action: runAgentSurvey,
-	}
-}
-
-func runAgentSurvey(ctx context.Context, command *cli.Command) error {
-	question := strings.TrimSpace(strings.Join(command.Args().Slice(), " "))
-	if question == "" {
-		return fmt.Errorf("ask something: teanode agent survey \"what are the strengths and weaknesses of these projects?\"")
-	}
-	connection, err := OpenClient(command)
-	if err != nil {
-		return err
-	}
-	work, err := client.StartAgentSurvey(ctx, connection, question, strings.TrimSpace(command.String("scope")))
-	if err != nil {
-		return describeError(command, err)
-	}
-	if work == nil {
-		return fmt.Errorf("the server started no survey")
-	}
-	if command.Bool("no-wait") {
-		if command.Bool("json") {
-			return PrintJSON(work)
-		}
-		_, _ = fmt.Fprintf(command.Writer, "%s\n", work.ID)
-		return nil
-	}
-	work, err = waitForSurvey(ctx, command, connection, work.ID)
-	if err != nil {
-		return err
-	}
-	if command.Bool("json") {
-		return PrintJSON(work)
-	}
-	if work.WorkStatus != "done" {
-		return fmt.Errorf("the survey %s %s: %s", work.ID, backgroundWorkState(work), work.ErrorMessage)
-	}
-	_, _ = fmt.Fprintln(command.Writer, strings.TrimSpace(ForTerminal(work.ResultText)))
-	if len(work.RunIDs) > 0 {
-		_, _ = fmt.Fprintf(command.Writer, "\nThe runs, each openable with 'teanode agent run show': %s\n", strings.Join(work.RunIDs, ", "))
-	}
-	_, _ = fmt.Fprintf(command.Writer, "The survey is %s; 'teanode agent background show %s' reads it again.\n", work.ID, work.ID)
-	return nil
-}
-
-// waitForSurvey asks for a survey until it has finished. A read that
-// fails for a passing reason -- the server restarting behind its proxy, a
-// network that dropped -- is tried again, less often each time, since the
-// survey goes on on the server regardless. Every way out other than the
-// survey finishing names it, so that it can be looked at again.
-func waitForSurvey(ctx context.Context, command *cli.Command, connection *client.Client, workId string) (*client.AgentBackgroundWork, error) {
-	lookAgain := fmt.Sprintf("'teanode agent background show %s' reads it", workId)
-	giveUpAt := time.Now().Add(surveyWaitLongest)
-	wait := surveyPollEvery
-	for {
-		work, err := client.GetAgentBackgroundWork(ctx, connection, workId)
-		switch {
-		case ctx.Err() != nil:
-			return nil, fmt.Errorf("stopped waiting; the survey goes on as %s, and %s", workId, lookAgain)
-		case err == nil && work == nil:
-			return nil, fmt.Errorf("the server has no survey %s any more", workId)
-		case err == nil && work.IsFinished():
-			return work, nil
-		case err == nil:
-			wait = surveyPollEvery
-		case client.IsTransient(err):
-			wait = min(2*wait, surveyRetryLongest)
-			_, _ = fmt.Fprintf(command.ErrWriter, "cannot read the survey %s just now, trying again in %s: %s\n", workId, wait, errorprefix.ForPerson(err))
-		default:
-			return nil, describeError(command, fmt.Errorf("cannot read the survey %s, which may go on; %s: %w", workId, lookAgain, err))
-		}
-		if time.Now().Add(wait).After(giveUpAt) {
-			return nil, fmt.Errorf("stopped waiting after %s; the survey %s may go on, and %s", surveyWaitLongest, workId, lookAgain)
-		}
-		select {
-		case <-ctx.Done():
-			return nil, fmt.Errorf("stopped waiting; the survey goes on as %s, and %s", workId, lookAgain)
-		case <-time.After(wait):
-		}
-	}
-}
-
 // runAgentGraphRecall is one question through the same recall a turn
 // uses, printed rather than graded.
 //
@@ -2357,7 +1681,7 @@ func runAgentGraphRecall(ctx context.Context, command *cli.Command) error {
 	if question == "" {
 		return fmt.Errorf("ask something: teanode agent memory recall \"when does the portal ship?\"")
 	}
-	connection, err := OpenClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -2367,14 +1691,14 @@ func runAgentGraphRecall(ctx context.Context, command *cli.Command) error {
 	}
 	recalled, err := client.RecallAgentMemory(ctx, connection, question, plan)
 	if err != nil {
-		return describeError(command, err)
+		return cmd.Describe(command, err)
 	}
 	var carried []*client.AgentRecalledPage
 	if recalled != nil {
 		carried = recalled.Pages
 	}
 	if command.Bool("json") {
-		return PrintJSON(carried)
+		return cmd.PrintJSON(carried)
 	}
 	if len(carried) == 0 {
 		_, _ = fmt.Fprintln(command.Writer, "that question carries nothing from the graph")
@@ -2415,10 +1739,10 @@ func retrievalPlanOf(command *cli.Command) *client.AgentRetrievalPlan {
 func explainAgentGraphRecall(ctx context.Context, command *cli.Command, connection *client.Client, question string, plan *client.AgentRetrievalPlan) error {
 	recalled, err := client.ExplainAgentRecall(ctx, connection, question, plan)
 	if err != nil {
-		return describeError(command, err)
+		return cmd.Describe(command, err)
 	}
 	if command.Bool("json") {
-		return PrintJSON(recalled)
+		return cmd.PrintJSON(recalled)
 	}
 	if recalled == nil || recalled.Explanation == nil {
 		_, _ = fmt.Fprintln(command.Writer, "that question carries nothing from the graph")
@@ -2484,7 +1808,7 @@ func runAgentGraphEvaluate(ctx context.Context, command *cli.Command) error {
 	if err != nil {
 		return err
 	}
-	connection, err := OpenClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -2500,7 +1824,7 @@ func runAgentGraphEvaluate(ctx context.Context, command *cli.Command) error {
 		}
 		recalled, err := client.RecallAgentMemory(ctx, connection, question.Question, plan)
 		if err != nil {
-			return describeError(command, err)
+			return cmd.Describe(command, err)
 		}
 		if recalled != nil && recalled.RetrievalMode == "planned" {
 			report.PlannedCount++
@@ -2525,7 +1849,7 @@ func runAgentGraphEvaluate(ctx context.Context, command *cli.Command) error {
 	report.Totals = totalsByKind(report.Questions)
 
 	if command.Bool("json") {
-		if err := PrintJSON(report); err != nil {
+		if err := cmd.PrintJSON(report); err != nil {
 			return err
 		}
 		return missedQuestions(report)
@@ -2538,7 +1862,7 @@ func runAgentGraphEvaluate(ctx context.Context, command *cli.Command) error {
 		}
 		rows = append(rows, []string{result.Kind, result.ID, outcome, result.Failed})
 	}
-	if err := PrintTable([]string{"kind", "id", "", "what it missed"}, rows); err != nil {
+	if err := cmd.PrintTable([]string{"kind", "id", "", "what it missed"}, rows); err != nil {
 		return err
 	}
 	_, _ = fmt.Fprintln(command.Writer)
@@ -2621,7 +1945,7 @@ func runAgentGraphAnswers(ctx context.Context, command *cli.Command) error {
 			return fmt.Errorf("--from %q: memory, sources, both, memory@planned or both@planned (following each question's plan; see agent memory plan), or the agent's own turn: agent, agent@low, agent@medium, agent@high", source)
 		}
 	}
-	connection, err := OpenClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -2657,7 +1981,7 @@ func runAgentGraphAnswers(ctx context.Context, command *cli.Command) error {
 			}
 			evaluated, err := client.EvaluateAgentAnswer(ctx, connection, question.Question, question.ExpectedAnswer, question.OutdatedAnswer, answerFrom, plan)
 			if err != nil {
-				return describeError(command, err)
+				return cmd.Describe(command, err)
 			}
 			result := &answerResult{
 				ID: question.ID, Kind: question.Kind, AnswerFrom: source,
@@ -2687,7 +2011,7 @@ func runAgentGraphAnswers(ctx context.Context, command *cli.Command) error {
 		ordered = append(ordered, total)
 	}
 	if command.Bool("json") {
-		return PrintJSON(map[string]any{"answers": results, "totals": ordered})
+		return cmd.PrintJSON(map[string]any{"answers": results, "totals": ordered})
 	}
 	_, _ = fmt.Fprintln(command.Writer)
 	for _, total := range ordered {
@@ -2790,95 +2114,6 @@ func dreamsLeft(backlog, digested int, finished bool) (int, bool) {
 	return (backlog + digested - 1) / digested, true
 }
 
-// knowledgeSettings reads --setting name=value flags. Every value goes as
-// text; the server reads it as the type says, a list from a line with
-// commas in it and a number or a flag from its spelling.
-func knowledgeSettings(pairs []string) (map[string]any, error) {
-	settings := map[string]any{}
-	for _, pair := range pairs {
-		name, value, found := strings.Cut(pair, "=")
-		if !found || strings.TrimSpace(name) == "" {
-			return nil, fmt.Errorf("%q is not name=value", pair)
-		}
-		settings[strings.TrimSpace(name)] = value
-	}
-	return settings, nil
-}
-
-func runKnowledgeSecretList(ctx context.Context, command *cli.Command) error {
-	connection, source, err := knowledgeSourceNamed(ctx, command)
-	if err != nil {
-		return err
-	}
-	asked, err := client.ListAgentKnowledgeSourceSecrets(ctx, connection, source.ID)
-	if err != nil {
-		return describeError(command, err)
-	}
-	if command.Bool("json") {
-		return PrintJSON(asked)
-	}
-	if len(asked) == 0 {
-		_, _ = fmt.Fprintf(command.Writer, "%s asks for no secrets\n", source.Name)
-		return nil
-	}
-	rows := make([][]string, 0, len(asked))
-	for _, secret := range asked {
-		secretState := "not set"
-		if secret.IsSet {
-			secretState = "set"
-		} else if secret.IsOptional {
-			secretState = "not set, optional"
-		}
-		rows = append(rows, []string{secret.Key, secretState, secret.Description})
-	}
-	return PrintTable([]string{"key", "state", "what it is"}, rows)
-}
-
-func runKnowledgeSecretSet(ctx context.Context, command *cli.Command) error {
-	if command.Args().Len() < 2 {
-		return fmt.Errorf("give the source and the key: teanode agent knowledge secret set feed token")
-	}
-	// A value on the command line is in the shell's history; with none
-	// given it is read from the terminal without echoing, or from standard
-	// input when there is no terminal.
-	given := command.Args().Get(2)
-	if given == "" || given == "-" {
-		typed, err := ReadSecret("value: ")
-		if err != nil {
-			return err
-		}
-		given = typed
-	}
-	if strings.TrimSpace(given) == "" {
-		return fmt.Errorf("give a value, or use `teanode agent knowledge secret clear` to take one away")
-	}
-	connection, source, err := knowledgeSourceNamed(ctx, command)
-	if err != nil {
-		return err
-	}
-	secret, err := client.SetAgentKnowledgeSourceSecret(ctx, connection, source.ID, command.Args().Get(1), given)
-	if err != nil {
-		return describeError(command, err)
-	}
-	_, _ = fmt.Fprintf(command.Writer, "kept %s for %s\n", secret.Key, source.Name)
-	return nil
-}
-
-func runKnowledgeSecretClear(ctx context.Context, command *cli.Command) error {
-	if command.Args().Len() < 2 {
-		return fmt.Errorf("give the source and the key")
-	}
-	connection, source, err := knowledgeSourceNamed(ctx, command)
-	if err != nil {
-		return err
-	}
-	if err := client.ClearAgentKnowledgeSourceSecret(ctx, connection, source.ID, command.Args().Get(1)); err != nil {
-		return describeError(command, err)
-	}
-	_, _ = fmt.Fprintf(command.Writer, "forgot %s for %s\n", command.Args().Get(1), source.Name)
-	return nil
-}
-
 // plannedQuestion is one question's judged plan, as plan prints it.
 type plannedQuestion struct {
 	ID          string                     `json:"id"`
@@ -2890,7 +2125,7 @@ type plannedQuestion struct {
 }
 
 func runAgentGraphPlan(ctx context.Context, command *cli.Command) error {
-	connection, err := OpenClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -2898,7 +2133,7 @@ func runAgentGraphPlan(ctx context.Context, command *cli.Command) error {
 	if command.Bool("stored") {
 		stored, err := client.ListAgentEvaluationQuestions(ctx, connection, []string{"confirmed", "corrected"})
 		if err != nil {
-			return describeError(command, err)
+			return cmd.Describe(command, err)
 		}
 		for _, question := range stored {
 			kind := question.QuestionKind
@@ -2928,7 +2163,7 @@ func runAgentGraphPlan(ctx context.Context, command *cli.Command) error {
 		question := &questions[index]
 		judged, err := client.JudgeAgentRetrievalPlan(ctx, connection, question.Question)
 		if err != nil {
-			return describeError(command, err)
+			return cmd.Describe(command, err)
 		}
 		// A question the judgement gave no plan keeps none: a live turn
 		// answers it with the question's own search alone.
@@ -2963,7 +2198,7 @@ func runAgentGraphPlan(ctx context.Context, command *cli.Command) error {
 		}
 	}
 	if command.Bool("json") {
-		return PrintJSON(planned)
+		return cmd.PrintJSON(planned)
 	}
 	withPlan := 0
 	for _, question := range planned {
@@ -2976,7 +2211,7 @@ func runAgentGraphPlan(ctx context.Context, command *cli.Command) error {
 }
 
 func runAgentMemoryCheckList(ctx context.Context, command *cli.Command) error {
-	connection, err := OpenClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -2986,10 +2221,10 @@ func runAgentMemoryCheckList(ctx context.Context, command *cli.Command) error {
 	}
 	questions, err := client.ListAgentEvaluationQuestions(ctx, connection, states)
 	if err != nil {
-		return describeError(command, err)
+		return cmd.Describe(command, err)
 	}
 	if command.Bool("json") {
-		return PrintJSON(questions)
+		return cmd.PrintJSON(questions)
 	}
 	if len(questions) == 0 {
 		_, _ = fmt.Fprintln(command.Writer, "no questions on record yet")
@@ -3006,7 +2241,7 @@ func runAgentMemoryCheckList(ctx context.Context, command *cli.Command) error {
 		}
 		rows = append(rows, []string{question.CreatedAt.Format("2006-01-02"), question.QuestionState, question.QuestionKind, question.QuestionText, answer})
 	}
-	return PrintTable([]string{"ASKED", "STATE", "KIND", "QUESTION", "ANSWER"}, rows)
+	return cmd.PrintTable([]string{"ASKED", "STATE", "KIND", "QUESTION", "ANSWER"}, rows)
 }
 
 func runAgentMemoryCheckImport(ctx context.Context, command *cli.Command) error {
@@ -3030,45 +2265,45 @@ func runAgentMemoryCheckImport(ctx context.Context, command *cli.Command) error 
 	if len(imported) == 0 {
 		return fmt.Errorf("no question in the file has an expectedAnswer; see docs/evaluation/README.md")
 	}
-	connection, err := OpenClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return err
 	}
 	addedCount, err := client.ImportAgentEvaluationQuestions(ctx, connection, imported)
 	if err != nil {
-		return describeError(command, err)
+		return cmd.Describe(command, err)
 	}
 	_, _ = fmt.Fprintf(command.Writer, "%d question(s) added, %d already on record\n", addedCount, len(imported)-addedCount)
 	return nil
 }
 
 func runAgentMemoryCheckEvaluate(ctx context.Context, command *cli.Command) error {
-	connection, err := OpenClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return err
 	}
 	run, err := client.EvaluateAgentMemoryNow(ctx, connection)
 	if err != nil {
-		return describeError(command, err)
+		return cmd.Describe(command, err)
 	}
 	if command.Bool("json") {
-		return PrintJSON(run)
+		return cmd.PrintJSON(run)
 	}
 	_, _ = fmt.Fprintf(command.Writer, "run %s started %s; its scores are in 'teanode agent memory check runs' when it finishes\n", run.ID, run.StartedAt.Format("15:04"))
 	return nil
 }
 
 func runAgentMemoryCheckRuns(ctx context.Context, command *cli.Command) error {
-	connection, err := OpenClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return err
 	}
 	runs, err := client.ListAgentEvaluationRuns(ctx, connection, int(command.Int("first")))
 	if err != nil {
-		return describeError(command, err)
+		return cmd.Describe(command, err)
 	}
 	if command.Bool("json") {
-		return PrintJSON(runs)
+		return cmd.PrintJSON(runs)
 	}
 	if len(runs) == 0 {
 		_, _ = fmt.Fprintln(command.Writer, "no runs yet")
@@ -3090,7 +2325,7 @@ func runAgentMemoryCheckRuns(ctx context.Context, command *cli.Command) error {
 		}
 		rows = append(rows, []string{run.ID, finished, fmt.Sprint(run.QuestionCount), strings.Join(scores, ", "), fmt.Sprintf("%.2f", run.Cost)})
 	}
-	return PrintTable([]string{"RUN", "FINISHED", "QUESTIONS", "SCORES", "COST"}, rows)
+	return cmd.PrintTable([]string{"RUN", "FINISHED", "QUESTIONS", "SCORES", "COST"}, rows)
 }
 
 // runAgentGraphCapture asks the computer's sources of a coding tool's
@@ -3100,17 +2335,17 @@ func runAgentGraphCapture(ctx context.Context, command *cli.Command) error {
 	if !slices.Contains(models.CodingAssistantTypes, assistant) {
 		return fmt.Errorf("say whose sessions to read: %s", strings.Join(models.CodingAssistantTypes, " or "))
 	}
-	connection, err := OpenClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return err
 	}
-	computerName := computerNameOf(command)
+	computerName := cmd.ComputerNameOf(command)
 	isAsked, err := client.CaptureAgentCodingSession(ctx, connection, computerName, assistant)
 	if err != nil {
-		return describeError(command, err)
+		return cmd.Describe(command, err)
 	}
 	if command.Bool("json") {
-		return PrintJSON(map[string]any{"isAsked": isAsked, "computerName": computerName, "assistant": assistant})
+		return cmd.PrintJSON(map[string]any{"isAsked": isAsked, "computerName": computerName, "assistant": assistant})
 	}
 	if !isAsked {
 		_, _ = fmt.Fprintf(command.Root().Writer, "Nothing: no enabled %s source reads sessions on %s.\n", assistant, computerName)
@@ -3134,11 +2369,11 @@ func runAgentGraphCheckout(ctx context.Context, command *cli.Command) error {
 	if err != nil {
 		return err
 	}
-	connection, err := OpenClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return err
 	}
-	place := codingPlaceAt(ctx, command, directory, "")
+	place := cmd.CodingPlaceAt(ctx, command, directory, "")
 	var shown *client.AgentCodingContext
 	if prompt := command.String("prompt"); prompt != "" {
 		shown, err = client.RecallAgentCodingMemory(ctx, connection, place, prompt, nil, nil, command.Bool("everywhere"))
@@ -3146,10 +2381,10 @@ func runAgentGraphCheckout(ctx context.Context, command *cli.Command) error {
 		shown, err = client.ReadAgentCodingContext(ctx, connection, place)
 	}
 	if err != nil {
-		return describeError(command, err)
+		return cmd.Describe(command, err)
 	}
 	if command.Bool("json") {
-		return PrintJSON(shown)
+		return cmd.PrintJSON(shown)
 	}
 	if shown.Text == "" {
 		_, _ = fmt.Fprintln(command.Root().Writer, "Nothing: memory knows no checkout holding this directory, or the prompt recalls nothing from its project.")
@@ -3157,6 +2392,6 @@ func runAgentGraphCheckout(ctx context.Context, command *cli.Command) error {
 	}
 	// Through ForTerminal: the block quotes what was said in a session,
 	// which is somebody else's text as far as the terminal is concerned.
-	_, _ = fmt.Fprintln(command.Root().Writer, ForTerminal(shown.Text))
+	_, _ = fmt.Fprintln(command.Root().Writer, cmd.ForTerminal(shown.Text))
 	return nil
 }

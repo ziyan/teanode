@@ -57,7 +57,3 @@ func SplitList(value string) []string {
 	}
 	return items
 }
-
-func splitList(value string) []string {
-	return SplitList(value)
-}

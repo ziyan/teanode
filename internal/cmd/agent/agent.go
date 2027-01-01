@@ -18,6 +18,8 @@ import (
 	"github.com/ziyan/teanode/internal/cmd/agent/chat"
 	"github.com/ziyan/teanode/internal/cmd/agent/feed"
 	"github.com/ziyan/teanode/internal/cmd/agent/integrations"
+	"github.com/ziyan/teanode/internal/cmd/agent/knowledge"
+	"github.com/ziyan/teanode/internal/cmd/agent/memory"
 	"github.com/ziyan/teanode/internal/models"
 )
 
@@ -40,10 +42,10 @@ func NewCommand() *cli.Command {
 			chat.NewRunCommand(),
 			chat.NewFailedTurnsCommand(),
 			chat.NewToolsCommand(),
-			cmd.NewAgentMemoryCommand(),
-			cmd.NewAgentSurveyCommand(),
-			cmd.NewAgentBackgroundCommand(),
-			cmd.NewAgentGoalCommand(),
+			memory.NewMemoryCommand(),
+			newSurveyCommand(),
+			newBackgroundCommand(),
+			newGoalCommand(),
 			feed.NewFeedCommand(),
 			feed.NewWaitingCommand(),
 			integrations.NewTabCommand(),
@@ -52,15 +54,15 @@ func NewCommand() *cli.Command {
 			chat.NewIdeaCommand(),
 			feed.NewAlertCommand(),
 			feed.NewFollowCommand(),
-			cmd.NewAgentSourceTypeCommand(),
-			cmd.NewAgentKnowledgeCommand(),
-			cmd.NewAgentDreamCommand(),
-			cmd.NewAgentFeedbackCommand(),
+			knowledge.NewSourceTypeCommand(),
+			knowledge.NewKnowledgeCommand(),
+			memory.NewDreamCommand(),
+			memory.NewFeedbackCommand(),
 			integrations.NewMCPCommand(),
 			integrations.NewSignInCommand(),
 			newAgentSettingsCommand(),
 			newAgentSourceCommand(),
-			cmd.NewAgentPricesCommand(),
+			newPricesCommand(),
 			{
 				Name:  "speak-first",
 				Usage: "have your agent start a conversation now, as it would on its own: onboarding, phone_tour, trip, memory_check or idea",

@@ -10,6 +10,7 @@ commands, flags, defaults and help.
 - [x] Move shopping, search, notes and reminders. Share output capture in tests.
 - [x] Move calendar, contacts, circles, sharing, photos, recordings, finance and passwords.
 - [x] Move mail, mailbox, delivery, reports, audit, templates, layout and domain administration.
+- [x] Move agent memory and knowledge. Keep surveys, goals, prices and background work in the agent parent.
 - [x] Move accounts, access, sign-in, settings, services, sync, server management,
   upgrade, API, links and version.
 - [x] Move agent chat, feed and integrations, with the ordered agent constructor.
@@ -90,9 +91,9 @@ test compares contacts and photos, so it now runs in `cmd/teanode`.
 The client uses `internal/cmd/instance` for the running server. Both programs
 use `internal/cmd/version`. Groups and roles share `internal/cmd/access`.
 
-The agent parent assembles the full tree. Its tests cover command wiring
-across families. The survey timing helpers are test-only exports until the
-graph commands move. Remove those exports and the forwarding functions for
+The agent parent assembles the full tree and tests wiring across families.
+When moving hooks, move the bodies of `codingPlaceAt` and `computerNameOf`
+into their exported helpers. We removed the forwarding functions for
 knowledge, survey, dream, `readValue`, `plural`, `splitList` and `indent` when
 moving graph commands. Remove `describeStorageBytes` with computer commands,
 move the body of `computerTarget` into `ResolveComputerTarget`, and remove
