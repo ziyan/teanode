@@ -52,7 +52,9 @@ func mcpEndpoint(test *testing.T) (*graph, *models.User, *models.User) {
 		Configuration: func() *config.Configuration { return configuration },
 		Instance:      "test", Tick: time.Hour,
 	})
-	return &graph{database: database, config: config.NewMemoryStore(configuration), settings: &api.Settings{Agent: worker}}, person, reader
+	endpoint := &graph{database: database, config: config.NewMemoryStore(configuration), settings: &api.Settings{Agent: worker}}
+	endpoint.initializeFeed()
+	return endpoint, person, reader
 }
 
 // post sends one JSON-RPC message, as username when it is not empty.

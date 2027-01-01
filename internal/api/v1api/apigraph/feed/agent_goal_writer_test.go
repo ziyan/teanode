@@ -1,10 +1,11 @@
-package apigraph
+package feed_test
 
 import (
 	"context"
 	"testing"
 
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/apigraph/feed"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
 	"github.com/ziyan/teanode/internal/models"
@@ -13,10 +14,10 @@ import (
 // asCredential runs one step as the person, signed in with the credential
 // kind given, in a transaction of its own: the dashboard's session is a tap on
 // a screen, a command line token is not.
-func (self *financeFixture) asCredential(test *testing.T, credentialKind models.CredentialKind, run func(ctx context.Context, tx db.Transaction)) {
+func (self *feedWorld) asCredential(test *testing.T, credentialKind models.CredentialKind, run func(ctx context.Context, tx db.Transaction)) {
 	test.Helper()
-	principal := &api.Principal{User: self.owner, Permissions: models.NewEffectivePermissions([]models.Grant{{Permission: models.PermissionAgentUse}}), CredentialKind: credentialKind}
-	dbtest.RunTransactionOn(test, self.database, func(tx db.Transaction) {
+	principal := &api.Principal{User: self.Person, Permissions: models.NewEffectivePermissions([]models.Grant{{Permission: models.PermissionAgentUse}}), CredentialKind: credentialKind}
+	dbtest.RunTransactionOn(test, self.Database, func(tx db.Transaction) {
 		run(api.ContextWithTransaction(api.ContextWithPrincipal(context.Background(), principal), tx), tx)
 	})
 }
@@ -36,7 +37,7 @@ func goalWriterOf(test *testing.T, tx db.Transaction, goalId string) string {
 // from one the agent made, and its turns must not use Passwords. A tap on the
 // dashboard or in the phone app is the person's.
 func TestAGoalFromTheCommandLineIsTheAgents(t *testing.T) {
-	fixture := newFinanceFixture(t, false)
+	fixture := newFeedWorld(t, nil)
 	var theirsId string
 	for name, test := range map[string]struct {
 		credentialKind models.CredentialKind
@@ -48,7 +49,7 @@ func TestAGoalFromTheCommandLineIsTheAgents(t *testing.T) {
 		"a request with none": {"", models.WrittenByAgent},
 	} {
 		fixture.asCredential(t, test.credentialKind, func(ctx context.Context, tx db.Transaction) {
-			started, err := fixture.resolver.StartAgentGoal(ctx, StartAgentGoalArguments{GoalTitle: name, GoalDescription: "Tell me what is on today.", GoalTimes: []string{"0 8 * * *"}})
+			started, err := fixture.resolver.StartAgentGoal(ctx, feed.StartAgentGoalArguments{GoalTitle: name, GoalDescription: "Tell me what is on today.", GoalTimes: []string{"0 8 * * *"}})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -63,7 +64,7 @@ func TestAGoalFromTheCommandLineIsTheAgents(t *testing.T) {
 	// Pausing the person's goal from the command line takes it from them, as
 	// rewording it does.
 	fixture.asCredential(t, models.CredentialToken, func(ctx context.Context, tx db.Transaction) {
-		if _, err := fixture.resolver.SetAgentGoalState(ctx, SetAgentGoalStateArguments{ConversationID: theirsId, GoalState: "paused"}); err != nil {
+		if _, err := fixture.resolver.SetAgentGoalState(ctx, feed.SetAgentGoalStateArguments{ConversationID: theirsId, GoalState: "paused"}); err != nil {
 			t.Fatal(err)
 		}
 		if got := goalWriterOf(t, tx, theirsId); got != models.WrittenByAgent {
@@ -78,11 +79,11 @@ func TestAGoalFromTheCommandLineIsTheAgents(t *testing.T) {
 // Renaming it is neither, and the person pausing their own goal leaves it
 // theirs.
 func TestChangingAGoalKeepsOrTakesItsWriter(t *testing.T) {
-	fixture := newFinanceFixture(t, false)
+	fixture := newFeedWorld(t, nil)
 	start := func(credentialKind models.CredentialKind) string {
 		var goalId string
 		fixture.asCredential(t, credentialKind, func(ctx context.Context, tx db.Transaction) {
-			started, err := fixture.resolver.StartAgentGoal(ctx, StartAgentGoalArguments{GoalTitle: "Morning", GoalDescription: "Tell me what is on today.", GoalTimes: []string{"0 8 * * *"}})
+			started, err := fixture.resolver.StartAgentGoal(ctx, feed.StartAgentGoalArguments{GoalTitle: "Morning", GoalDescription: "Tell me what is on today.", GoalTimes: []string{"0 8 * * *"}})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -93,7 +94,7 @@ func TestChangingAGoalKeepsOrTakesItsWriter(t *testing.T) {
 	words := "Tell me what is on today and tomorrow."
 	sameWords := "Tell me what is on today."
 	notify := true
-	for name, change := range map[string]UpdateAgentGoalArguments{
+	for name, change := range map[string]feed.UpdateAgentGoalArguments{
 		"its words":          {GoalDescription: &words},
 		"its time":           {GoalTimes: []string{"30 7 * * *"}},
 		"the mail it waits":  {GoalMailConditions: []models.MailboxRuleCondition{{Field: "any"}}},
@@ -130,7 +131,7 @@ func TestChangingAGoalKeepsOrTakesItsWriter(t *testing.T) {
 	theirsId := start(models.CredentialSession)
 	fixture.asCredential(t, models.CredentialToken, func(ctx context.Context, tx db.Transaction) {
 		renamed := "Early"
-		if _, err := fixture.resolver.UpdateAgentGoal(ctx, UpdateAgentGoalArguments{ConversationID: theirsId, GoalTitle: &renamed}); err != nil {
+		if _, err := fixture.resolver.UpdateAgentGoal(ctx, feed.UpdateAgentGoalArguments{ConversationID: theirsId, GoalTitle: &renamed}); err != nil {
 			t.Fatal(err)
 		}
 		if got := goalWriterOf(t, tx, theirsId); got != models.WrittenByPerson {
@@ -138,7 +139,7 @@ func TestChangingAGoalKeepsOrTakesItsWriter(t *testing.T) {
 		}
 	})
 	fixture.asCredential(t, models.CredentialSession, func(ctx context.Context, tx db.Transaction) {
-		if _, err := fixture.resolver.SetAgentGoalState(ctx, SetAgentGoalStateArguments{ConversationID: theirsId, GoalState: "paused"}); err != nil {
+		if _, err := fixture.resolver.SetAgentGoalState(ctx, feed.SetAgentGoalStateArguments{ConversationID: theirsId, GoalState: "paused"}); err != nil {
 			t.Fatal(err)
 		}
 		if got := goalWriterOf(t, tx, theirsId); got != models.WrittenByPerson {

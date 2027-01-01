@@ -1,4 +1,4 @@
-package apigraph
+package feed_test
 
 import (
 	"context"
@@ -7,6 +7,7 @@ import (
 
 	agentpackage "github.com/ziyan/teanode/internal/agent"
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/apigraph/feed"
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
@@ -38,7 +39,7 @@ func TestAGoalHasOneEmojiThatCanBeChosenAndChanged(t *testing.T) {
 		Configuration: func() *config.Configuration { return configuration },
 		Instance:      "test", Tick: time.Hour,
 	})
-	resolver := &graph{database: database, config: config.NewMemoryStore(configuration), settings: &api.Settings{Agent: worker}}
+	resolver := newEndpoint(t, database, config.NewMemoryStore(configuration), nil, &api.Settings{Agent: worker})
 	principal := &api.Principal{User: person, Permissions: models.NewEffectivePermissions([]models.Grant{{Permission: models.PermissionAgentUse}})}
 	within := func(function func(ctx context.Context)) {
 		dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
@@ -49,38 +50,38 @@ func TestAGoalHasOneEmojiThatCanBeChosenAndChanged(t *testing.T) {
 
 	var chosenId, givenId string
 	within(func(ctx context.Context) {
-		chosen, err := resolver.StartAgentGoal(ctx, StartAgentGoalArguments{GoalTitle: "Plan the autumn trip", GoalDescription: "Find flights and a hotel."})
+		chosen, err := resolver.StartAgentGoal(ctx, feed.StartAgentGoalArguments{GoalTitle: "Plan the autumn trip", GoalDescription: "Find flights and a hotel."})
 		if err != nil || chosen.GoalEmoji != "✈️" {
 			t.Fatalf("started with none: %+v %v", chosen, err)
 		}
 		chosenId = chosen.ConversationID
-		given, err := resolver.StartAgentGoal(ctx, StartAgentGoalArguments{GoalTitle: "Plan the autumn trip", GoalDescription: "Find flights and a hotel.", GoalEmoji: text("🍂")})
+		given, err := resolver.StartAgentGoal(ctx, feed.StartAgentGoalArguments{GoalTitle: "Plan the autumn trip", GoalDescription: "Find flights and a hotel.", GoalEmoji: text("🍂")})
 		if err != nil || given.GoalEmoji != "🍂" {
 			t.Fatalf("started with one: %+v %v", given, err)
 		}
 		givenId = given.ConversationID
 		for _, refused := range []string{"trip", "🍂🍂", "🍂 x"} {
-			if _, err := resolver.StartAgentGoal(ctx, StartAgentGoalArguments{GoalTitle: "Refused", GoalDescription: "Nothing.", GoalEmoji: text(refused)}); err == nil {
+			if _, err := resolver.StartAgentGoal(ctx, feed.StartAgentGoalArguments{GoalTitle: "Refused", GoalDescription: "Nothing.", GoalEmoji: text(refused)}); err == nil {
 				t.Errorf("started with the emoji %q", refused)
 			}
 		}
 	})
 
 	within(func(ctx context.Context) {
-		changed, err := resolver.UpdateAgentGoal(ctx, UpdateAgentGoalArguments{ConversationID: givenId, GoalEmoji: text("🌱")})
+		changed, err := resolver.UpdateAgentGoal(ctx, feed.UpdateAgentGoalArguments{ConversationID: givenId, GoalEmoji: text("🌱")})
 		if err != nil || changed.GoalEmoji != "🌱" || changed.GoalTitle != "Plan the autumn trip" {
 			t.Fatalf("changed: %+v %v", changed, err)
 		}
-		if _, err := resolver.UpdateAgentGoal(ctx, UpdateAgentGoalArguments{ConversationID: givenId, GoalEmoji: text("seed")}); err == nil {
+		if _, err := resolver.UpdateAgentGoal(ctx, feed.UpdateAgentGoalArguments{ConversationID: givenId, GoalEmoji: text("seed")}); err == nil {
 			t.Errorf("changed to text that is not an emoji")
 		}
 		// An empty one asks for a fresh choice from the words.
-		fresh, err := resolver.UpdateAgentGoal(ctx, UpdateAgentGoalArguments{ConversationID: givenId, GoalTitle: text("Weekly grocery list"), GoalEmoji: text("")})
+		fresh, err := resolver.UpdateAgentGoal(ctx, feed.UpdateAgentGoalArguments{ConversationID: givenId, GoalTitle: text("Weekly grocery list"), GoalEmoji: text("")})
 		if err != nil || fresh.GoalEmoji != "🛒" {
 			t.Fatalf("chosen afresh: %+v %v", fresh, err)
 		}
 		// Changing something else leaves the emoji.
-		renamed, err := resolver.UpdateAgentGoal(ctx, UpdateAgentGoalArguments{ConversationID: givenId, GoalTitle: text("Pantry list")})
+		renamed, err := resolver.UpdateAgentGoal(ctx, feed.UpdateAgentGoalArguments{ConversationID: givenId, GoalTitle: text("Pantry list")})
 		if err != nil || renamed.GoalEmoji != "🛒" {
 			t.Fatalf("renamed: %+v %v", renamed, err)
 		}
@@ -97,7 +98,7 @@ func TestAGoalHasOneEmojiThatCanBeChosenAndChanged(t *testing.T) {
 		}
 	})
 	within(func(ctx context.Context) {
-		read, err := resolver.GetAgentGoal(ctx, GetAgentGoalArguments{ConversationID: chosenId})
+		read, err := resolver.GetAgentGoal(ctx, feed.GetAgentGoalArguments{ConversationID: chosenId})
 		if err != nil || read.GoalEmoji != "✈️" {
 			t.Fatalf("read with none stored: %+v %v", read, err)
 		}

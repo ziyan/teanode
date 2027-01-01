@@ -1,4 +1,4 @@
-package apigraph
+package feed
 
 import (
 	"context"
@@ -123,8 +123,8 @@ type UnmuteAgentAlertArguments struct {
 	MuteID string `json:"muteId"`
 }
 
-func (self *graph) ListAgentAlerts(ctx context.Context, arguments ListAgentAlertsArguments) ([]*agent.AlertView, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *FeedResolver) ListAgentAlerts(ctx context.Context, arguments ListAgentAlertsArguments) ([]*agent.AlertView, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -132,39 +132,39 @@ func (self *graph) ListAgentAlerts(ctx context.Context, arguments ListAgentAlert
 	if first <= 0 {
 		first = 20
 	}
-	return agent.ListAlertViews(self.transaction(ctx), found.ID, min(first, 100))
+	return agent.ListAlertViews(api.ContextTransaction(ctx), found.ID, min(first, 100))
 }
 
-func (self *graph) ListAgentAlertMutes(ctx context.Context) ([]*models.AgentAlertMute, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *FeedResolver) ListAgentAlertMutes(ctx context.Context) ([]*models.AgentAlertMute, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return self.transaction(ctx).ListAgentAlertMutes(found.ID)
+	return api.ContextTransaction(ctx).ListAgentAlertMutes(found.ID)
 }
 
-func (self *graph) MuteAgentAlert(ctx context.Context, arguments MuteAgentAlertArguments) (*models.AgentAlertMute, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *FeedResolver) MuteAgentAlert(ctx context.Context, arguments MuteAgentAlertArguments) (*models.AgentAlertMute, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
 	if strings.TrimSpace(arguments.AlertID) == "" && strings.TrimSpace(arguments.MuteTarget) == "" {
 		return nil, fmt.Errorf("%w: name an alert, or what to mute", api.ErrInvalidArguments)
 	}
-	mute, err := agent.MuteAlert(self.writing(ctx), found, arguments.AlertID, models.AlertMuteScope(strings.TrimSpace(arguments.MuteScope)), arguments.MuteTarget)
+	mute, err := agent.MuteAlert(self.Writing(ctx), found, arguments.AlertID, models.AlertMuteScope(strings.TrimSpace(arguments.MuteScope)), arguments.MuteTarget)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %s", api.ErrInvalidArguments, errorprefix.ForPerson(err))
 	}
-	log.Noticef("%s muted alerts about %s %q", operatorName(ctx), mute.MuteScope, mute.MuteTarget)
+	log.Noticef("%s muted alerts about %s %q", self.OperatorName(ctx), mute.MuteScope, mute.MuteTarget)
 	return mute, nil
 }
 
-func (self *graph) UnmuteAgentAlert(ctx context.Context, arguments UnmuteAgentAlertArguments) (bool, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *FeedResolver) UnmuteAgentAlert(ctx context.Context, arguments UnmuteAgentAlertArguments) (bool, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return false, err
 	}
-	isDeleted, err := self.writing(ctx).DeleteAgentAlertMute(found.ID, strings.TrimSpace(arguments.MuteID))
+	isDeleted, err := self.Writing(ctx).DeleteAgentAlertMute(found.ID, strings.TrimSpace(arguments.MuteID))
 	if err != nil {
 		return false, err
 	}
@@ -174,36 +174,36 @@ func (self *graph) UnmuteAgentAlert(ctx context.Context, arguments UnmuteAgentAl
 	return true, nil
 }
 
-func (self *graph) ListAgentFollowUps(ctx context.Context, arguments ListAgentFollowUpsArguments) ([]*models.AgentFollowUp, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *FeedResolver) ListAgentFollowUps(ctx context.Context, arguments ListAgentFollowUpsArguments) ([]*models.AgentFollowUp, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return agent.ListFollowUps(self.transaction(ctx), found.ID, arguments.IsOpenOnly == nil || *arguments.IsOpenOnly)
+	return agent.ListFollowUps(api.ContextTransaction(ctx), found.ID, arguments.IsOpenOnly == nil || *arguments.IsOpenOnly)
 }
 
-func (self *graph) StopAgentFollowUp(ctx context.Context, arguments StopAgentFollowUpArguments) (*models.AgentFollowUp, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *FeedResolver) StopAgentFollowUp(ctx context.Context, arguments StopAgentFollowUpArguments) (*models.AgentFollowUp, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	followUp, err := agent.StopFollowUp(self.writing(ctx), found.ID, arguments.FollowUpID)
+	followUp, err := agent.StopFollowUp(self.Writing(ctx), found.ID, arguments.FollowUpID)
 	if err != nil {
 		return nil, err
 	}
 	if followUp == nil {
 		return nil, api.ErrNotFound
 	}
-	log.Noticef("%s stopped following %s %q", operatorName(ctx), followUp.FollowUpKind, followUp.FollowUpTitle)
+	log.Noticef("%s stopped following %s %q", self.OperatorName(ctx), followUp.FollowUpKind, followUp.FollowUpTitle)
 	return followUp, nil
 }
 
-func (self *graph) AddAgentFollowUp(ctx context.Context, arguments AddAgentFollowUpArguments) (*models.AgentFollowUp, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *FeedResolver) AddAgentFollowUp(ctx context.Context, arguments AddAgentFollowUpArguments) (*models.AgentFollowUp, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	followUp, err := agent.AddFollowUp(self.writing(ctx), found.ID, agent.NewFollowUp{
+	followUp, err := agent.AddFollowUp(self.Writing(ctx), found.ID, agent.NewFollowUp{
 		FollowUpKind: models.AgentFollowUpKind(arguments.FollowUpKind), FollowUpTitle: arguments.FollowUpTitle, DueOn: arguments.DueOn,
 		Payee: arguments.Payee, Amount: arguments.Amount, CurrencyCode: arguments.CurrencyCode,
 		Carrier: arguments.Carrier, TrackingNumber: arguments.TrackingNumber, Place: arguments.Place,
@@ -211,19 +211,19 @@ func (self *graph) AddAgentFollowUp(ctx context.Context, arguments AddAgentFollo
 	if err != nil {
 		return nil, fmt.Errorf("%w: %s", api.ErrInvalidArguments, errorprefix.ForPerson(err))
 	}
-	log.Noticef("%s follows %s %q", operatorName(ctx), followUp.FollowUpKind, followUp.FollowUpTitle)
+	log.Noticef("%s follows %s %q", self.OperatorName(ctx), followUp.FollowUpKind, followUp.FollowUpTitle)
 	return followUp, nil
 }
 
-func (self *graph) BackfillAgentFollowUps(ctx context.Context) (*agent.FollowUpBackfillView, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *FeedResolver) BackfillAgentFollowUps(ctx context.Context) (*agent.FollowUpBackfillView, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	queuedMessageCount, err := agent.BackfillFollowUps(self.writing(ctx), found, time.Now(), true)
+	queuedMessageCount, err := agent.BackfillFollowUps(self.Writing(ctx), found, time.Now(), true)
 	if err != nil {
 		return nil, err
 	}
-	log.Noticef("%s had their agent look back over past mail for follow-ups, %d messages queued", operatorName(ctx), queuedMessageCount)
+	log.Noticef("%s had their agent look back over past mail for follow-ups, %d messages queued", self.OperatorName(ctx), queuedMessageCount)
 	return &agent.FollowUpBackfillView{QueuedMessageCount: queuedMessageCount}, nil
 }

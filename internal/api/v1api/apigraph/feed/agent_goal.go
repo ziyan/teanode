@@ -1,4 +1,4 @@
-package apigraph
+package feed
 
 import (
 	"context"
@@ -176,8 +176,8 @@ type AgentGoalView struct {
 	Artifacts      []*models.AgentGoalArtifact `json:"artifacts"`
 }
 
-func (self *graph) ListAgentGoals(ctx context.Context, arguments ListAgentGoalsArguments) ([]*AgentGoalView, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *FeedResolver) ListAgentGoals(ctx context.Context, arguments ListAgentGoalsArguments) ([]*AgentGoalView, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -189,7 +189,7 @@ func (self *graph) ListAgentGoals(ctx context.Context, arguments ListAgentGoalsA
 		}
 		goalStates = append(goalStates, wanted)
 	}
-	goals, err := self.transaction(ctx).ListAgentGoals(found.ID, goalStates, 0)
+	goals, err := api.ContextTransaction(ctx).ListAgentGoals(found.ID, goalStates, 0)
 	if err != nil {
 		return nil, err
 	}
@@ -200,24 +200,24 @@ func (self *graph) ListAgentGoals(ctx context.Context, arguments ListAgentGoalsA
 	return views, nil
 }
 
-func (self *graph) GetAgentGoal(ctx context.Context, arguments GetAgentGoalArguments) (*AgentGoalView, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *FeedResolver) GetAgentGoal(ctx context.Context, arguments GetAgentGoalArguments) (*AgentGoalView, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
 	return self.goalWithDetails(ctx, found, arguments.ConversationID)
 }
 
-func (self *graph) StartAgentGoal(ctx context.Context, arguments StartAgentGoalArguments) (*AgentGoalView, error) {
-	principal, found, err := self.requireAgentPerson(ctx)
+func (self *FeedResolver) StartAgentGoal(ctx context.Context, arguments StartAgentGoalArguments) (*AgentGoalView, error) {
+	principal, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	worker := self.agentWorker()
+	worker := self.AgentWorker()
 	if worker == nil {
 		return nil, agent.ErrUnavailable
 	}
-	started, err := worker.StartGoal(self.transaction(ctx), found, principal.User, &agent.GoalStart{
+	started, err := worker.StartGoal(api.ContextTransaction(ctx), found, principal.User, &agent.GoalStart{
 		GoalTitle: arguments.GoalTitle, GoalDescription: arguments.GoalDescription, OriginConversationID: arguments.OriginConversationID,
 		GoalEmoji: stringOrEmpty(arguments.GoalEmoji),
 		GoalTimes: arguments.GoalTimes, GoalMailConditions: arguments.GoalMailConditions,
@@ -230,12 +230,12 @@ func (self *graph) StartAgentGoal(ctx context.Context, arguments StartAgentGoalA
 	return goalView(started), nil
 }
 
-func (self *graph) UpdateAgentGoal(ctx context.Context, arguments UpdateAgentGoalArguments) (*AgentGoalView, error) {
-	principal, found, err := self.requireAgentPerson(ctx)
+func (self *FeedResolver) UpdateAgentGoal(ctx context.Context, arguments UpdateAgentGoalArguments) (*AgentGoalView, error) {
+	principal, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	worker := self.agentWorker()
+	worker := self.AgentWorker()
 	if worker == nil {
 		return nil, agent.ErrUnavailable
 	}
@@ -249,23 +249,23 @@ func (self *graph) UpdateAgentGoal(ctx context.Context, arguments UpdateAgentGoa
 	if arguments.GoalMailConditions != nil {
 		change.GoalMailConditions = &arguments.GoalMailConditions
 	}
-	changed, err := worker.UpdateGoal(self.transaction(ctx), found, principal.User, arguments.ConversationID, change)
+	changed, err := worker.UpdateGoal(api.ContextTransaction(ctx), found, principal.User, arguments.ConversationID, change)
 	if err != nil {
 		return nil, translateGoalError(err)
 	}
 	return goalView(changed), nil
 }
 
-func (self *graph) RunAgentGoal(ctx context.Context, arguments RunAgentGoalArguments) (*AgentGoalView, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *FeedResolver) RunAgentGoal(ctx context.Context, arguments RunAgentGoalArguments) (*AgentGoalView, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	worker := self.agentWorker()
+	worker := self.AgentWorker()
 	if worker == nil {
 		return nil, agent.ErrUnavailable
 	}
-	changed, err := worker.RunGoalNow(self.transaction(ctx), found, arguments.ConversationID)
+	changed, err := worker.RunGoalNow(api.ContextTransaction(ctx), found, arguments.ConversationID)
 	if err != nil {
 		return nil, translateGoalError(err)
 	}
@@ -292,32 +292,32 @@ func translateGoalError(err error) error {
 	return fmt.Errorf("%w: %s", api.ErrInvalidArguments, errorprefix.ForPerson(err))
 }
 
-func (self *graph) TellAgentGoal(ctx context.Context, arguments TellAgentGoalArguments) (*AgentGoalView, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *FeedResolver) TellAgentGoal(ctx context.Context, arguments TellAgentGoalArguments) (*AgentGoalView, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	worker := self.agentWorker()
+	worker := self.AgentWorker()
 	if worker == nil {
 		return nil, agent.ErrUnavailable
 	}
-	told, err := worker.TellGoal(self.transaction(ctx), found, arguments.ConversationID, arguments.Text)
+	told, err := worker.TellGoal(api.ContextTransaction(ctx), found, arguments.ConversationID, arguments.Text)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %s", api.ErrInvalidArguments, errorprefix.ForPerson(err))
 	}
 	return goalView(told), nil
 }
 
-func (self *graph) SetAgentGoalState(ctx context.Context, arguments SetAgentGoalStateArguments) (*AgentGoalView, error) {
-	principal, found, err := self.requireAgentPerson(ctx)
+func (self *FeedResolver) SetAgentGoalState(ctx context.Context, arguments SetAgentGoalStateArguments) (*AgentGoalView, error) {
+	principal, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	worker := self.agentWorker()
+	worker := self.AgentWorker()
 	if worker == nil {
 		return nil, agent.ErrUnavailable
 	}
-	changed, err := worker.SetGoalState(self.transaction(ctx), found, principal.User, arguments.ConversationID, models.AgentGoalState(strings.ToLower(strings.TrimSpace(arguments.GoalState))))
+	changed, err := worker.SetGoalState(api.ContextTransaction(ctx), found, principal.User, arguments.ConversationID, models.AgentGoalState(strings.ToLower(strings.TrimSpace(arguments.GoalState))))
 	if err != nil {
 		return nil, fmt.Errorf("%w: %s", api.ErrInvalidArguments, errorprefix.ForPerson(err))
 	}
@@ -325,7 +325,7 @@ func (self *graph) SetAgentGoalState(ctx context.Context, arguments SetAgentGoal
 	// the agent's, as a change to what it says does.
 	if goalWriter(principal) == models.WrittenByAgent && (changed.GoalState == models.GoalWorking || changed.GoalState == models.GoalPaused) &&
 		models.KnownWriter(changed.GoalWrittenBy) != models.WrittenByAgent {
-		if changed, err = self.transaction(ctx).UpdateAgentConversation(changed.ID, func(goal *models.AgentConversation) error {
+		if changed, err = api.ContextTransaction(ctx).UpdateAgentConversation(changed.ID, func(goal *models.AgentConversation) error {
 			goal.GoalWrittenBy = models.WrittenByAgent
 			return nil
 		}); err != nil {
@@ -342,8 +342,8 @@ func (self *graph) SetAgentGoalState(ctx context.Context, arguments SetAgentGoal
 
 // goalWithDetails is one of the agent's goals with its activity and what
 // it made.
-func (self *graph) goalWithDetails(ctx context.Context, found *models.Agent, conversationId string) (*AgentGoalView, error) {
-	tx := self.transaction(ctx)
+func (self *FeedResolver) goalWithDetails(ctx context.Context, found *models.Agent, conversationId string) (*AgentGoalView, error) {
+	tx := api.ContextTransaction(ctx)
 	goal, err := tx.GetAgentConversation(strings.TrimSpace(conversationId))
 	if err != nil {
 		return nil, err
@@ -378,7 +378,7 @@ func (self *graph) goalWithDetails(ctx context.Context, found *models.Agent, con
 	}
 	for _, work := range works {
 		if work.ConversationID == goal.ID {
-			view.BackgroundWork = append(view.BackgroundWork, backgroundWorkView(work))
+			view.BackgroundWork = append(view.BackgroundWork, self.backgroundWorkView(work))
 		}
 	}
 	return view, nil

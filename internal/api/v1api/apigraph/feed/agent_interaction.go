@@ -1,4 +1,4 @@
-package apigraph
+package feed
 
 import (
 	"context"
@@ -9,6 +9,7 @@ import (
 	"github.com/ziyan/teanode/internal/agent"
 	"github.com/ziyan/teanode/internal/agent/tools/askuser"
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
 )
@@ -42,8 +43,8 @@ type AgentWaitingView struct {
 	Interactions []*models.AgentInteraction `json:"interactions"`
 }
 
-func (self *graph) ReadAgentWaiting(ctx context.Context, arguments ReadAgentWaitingArguments) (*AgentWaitingView, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *FeedResolver) ReadAgentWaiting(ctx context.Context, arguments ReadAgentWaitingArguments) (*AgentWaitingView, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if errors.Is(err, agent.ErrUnavailable) {
 		// An agent that is off is waiting for nothing; the drawer asks
 		// anyway, since it opens for chats with the agent off.
@@ -59,7 +60,7 @@ func (self *graph) ReadAgentWaiting(ctx context.Context, arguments ReadAgentWait
 	if first > 50 {
 		first = 50
 	}
-	interactions, total, err := self.transaction(ctx).ListAgentWaitingInteractions(found.ID, first)
+	interactions, total, err := api.ContextTransaction(ctx).ListAgentWaitingInteractions(found.ID, first)
 	if err != nil {
 		return nil, err
 	}
@@ -75,8 +76,8 @@ type ListAgentInteractionsArguments struct {
 // running a turn is given to reach it before the card is taken as left.
 const interactionForwardWait = 3 * time.Second
 
-func (self *graph) ListAgentInteractions(ctx context.Context, arguments ListAgentInteractionsArguments) ([]*models.AgentInteraction, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *FeedResolver) ListAgentInteractions(ctx context.Context, arguments ListAgentInteractionsArguments) ([]*models.AgentInteraction, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if errors.Is(err, agent.ErrUnavailable) {
 		// Read beside every conversation the drawer opens, a chat among
 		// them, which it opens with the agent off: no agent, no cards.
@@ -85,8 +86,8 @@ func (self *graph) ListAgentInteractions(ctx context.Context, arguments ListAgen
 	if err != nil {
 		return nil, err
 	}
-	tx := self.transaction(ctx)
-	conversation, err := self.ownConversation(tx, found, arguments.ConversationID, true)
+	tx := api.ContextTransaction(ctx)
+	conversation, err := self.OwnConversation(tx, found, arguments.ConversationID, true)
 	if errors.Is(err, api.ErrNotFound) {
 		// Read beside the conversation itself, which may be somebody
 		// else's that an operator is reading: nothing of theirs is
@@ -99,7 +100,7 @@ func (self *graph) ListAgentInteractions(ctx context.Context, arguments ListAgen
 	return tx.ListOpenAgentInteractions(conversation.ID)
 }
 
-// answerInteraction gives a card the person's word. The turn waiting on it
+// AnswerInteraction gives a card the person's word. The turn waiting on it
 // takes it where it still waits; a card whose turn has ended is resolved
 // here and a new turn carries the answer on. A call with no kept card goes
 // to its run as it always did.
@@ -108,14 +109,14 @@ func (self *graph) ListAgentInteractions(ctx context.Context, arguments ListAgen
 // once, rather than in the request's: a claim held open until the request
 // ended kept the turn's own claim waiting on it, and a turn started before
 // the claim committed would have gone on if the commit failed.
-func (self *graph) answerInteraction(ctx context.Context, found *models.Agent, worker *agent.Agent, callId, answer string, command agent.RunCommand) (bool, error) {
-	principal, _, err := self.requireAgentPerson(ctx)
+func AnswerInteraction(ctx context.Context, resolver *FeedResolver, found *models.Agent, worker *agent.Agent, callId, answer string, command agent.RunCommand) (bool, error) {
+	principal, _, err := resolver.RequireAgentPerson(ctx)
 	if err != nil {
 		return false, err
 	}
 	readCard := func() (*models.AgentInteraction, error) {
 		var interaction *models.AgentInteraction
-		err := self.database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
+		err := resolver.Database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
 			interaction, err = tx.GetAgentInteractionByCall(found.ID, command.RunID, callId)
 			return err
 		})
@@ -126,7 +127,7 @@ func (self *graph) answerInteraction(ctx context.Context, found *models.Agent, w
 		return false, err
 	}
 	if interaction == nil {
-		return self.commandAgentRun(ctx, found, worker, command)
+		return resolver.CommandAgentRun(ctx, found, worker, command)
 	}
 	if interaction.ResolvedAt != nil {
 		return false, fmt.Errorf("%w: this was already answered", api.ErrInvalidArguments)
@@ -160,7 +161,7 @@ func (self *graph) answerInteraction(ctx context.Context, found *models.Agent, w
 	}
 	var conversation *models.AgentConversation
 	isClaimed := false
-	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
+	if err := resolver.Database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
 		if isClaimed, err = tx.ClaimAgentInteraction(interaction.ID, answer); err != nil || !isClaimed {
 			return err
 		}
@@ -178,10 +179,10 @@ func (self *graph) answerInteraction(ctx context.Context, found *models.Agent, w
 	if _, err := worker.ResumeInteraction(&agent.ResumeSettings{
 		Interaction: interaction, Answer: answer, Agent: found, Owner: principal.User,
 		IsAnswerFromPersonsTap: principal.IsPersonsTap(),
-		Operations:             self.newAgentOperations(principal.User, principal.Permissions, principal.Impersonator),
+		Operations:             resolver.NewAgentOperations(principal.User, principal.Permissions, principal.Impersonator),
 		Conversation:           conversation,
 	}, askuser.ChatAboutIt); err != nil {
-		return false, translateError(err)
+		return false, graphaccess.TranslateError(err)
 	}
 	return true, nil
 }

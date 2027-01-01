@@ -165,7 +165,11 @@ consumers. Use a draft per area, pairing only small ones. Compare the schema and
 test inventory against each exact base.
 
 - [x] Extract contracts shared across areas.
-- [ ] Move computers, feed, memory, sources, connections and turns.
+- [x] Move location with its 82 tests.
+- [x] Move computers with its eight tests.
+- [x] Move feed with 22 tests. Keep the two settings tests and the
+  operations permission test with the parent code they exercise.
+- [ ] Move memory, sources, connections and turns.
 - [ ] Move assistant, finance, system, identity, accounts and routing.
 - [ ] Repeat the measurements and report remaining wiring.
 

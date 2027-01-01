@@ -20,6 +20,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/api"
 	"github.com/ziyan/teanode/internal/api/v1api/apigraph/computers"
+	feedapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/feed"
 	healthapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/health"
 	locationapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/location"
 	"github.com/ziyan/teanode/internal/config"
@@ -41,6 +42,7 @@ var log = logging.MustGetLogger("apigraph")
 
 type graph struct {
 	*computers.ComputersResolver
+	*feedapi.FeedResolver
 	*healthapi.HealthResolver
 	*locationapi.LocationResolver
 
@@ -107,11 +109,7 @@ type graph struct {
 	// to the tabs and phones of the people on them; chatCallSignals holds
 	// the media server's offers until each device reads them
 	// (chat_call_events.go).
-	chatCallEvents chatCallEventHub
-	// agentFeedEvents is the one listener for changes to the agent's feed,
-	// fanned out to the tabs and phones of the person each is for
-	// (agent_feed_events.go).
-	agentFeedEvents agentFeedEventHub
+	chatCallEvents  chatCallEventHub
 	chatCallSignals chatCallSignals
 
 	// linkPreviews is what the previews of links need: the fetcher and its
@@ -145,6 +143,7 @@ func New(database db.Database, configuration config.Store, messages storage.Stor
 		mcpResults:    mcpserve.NewResultStore(database),
 	}
 
+	self.initializeFeed()
 	self.initializeComputers()
 	self.HealthResolver = &healthapi.HealthResolver{Config: configuration, TellAboutShare: self.tellAboutShare}
 	self.initializeLocation()
@@ -225,7 +224,7 @@ func (self *graph) AddRoutes(router *mux.Router) error {
 	// The picture of a link preview, fetched from the linked page once and
 	// served from here (link_preview.go).
 	router.Path(api.PathLinkPreviewImage).Methods(http.MethodGet, http.MethodHead).HandlerFunc(self.linkPreviewImageView)
-	router.Path(api.PathFeedMedia).Methods(http.MethodGet, http.MethodHead).HandlerFunc(self.feedMediaView)
+	router.Path(api.PathFeedMedia).Methods(http.MethodGet, http.MethodHead).HandlerFunc(feedapi.MediaHandler(self.FeedResolver))
 	router.Path(api.PathShoppingPicture).Methods(http.MethodGet, http.MethodHead).HandlerFunc(self.shoppingPictureView)
 	// The map style host's files, fetched here for the signed-in browser
 	// (location_map.go).

@@ -1,4 +1,4 @@
-package apigraph
+package feed
 
 import (
 	"context"
@@ -9,6 +9,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/agent"
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/codingteam"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
@@ -509,8 +510,8 @@ const (
 	feedPageDefault = 30
 	feedPageMost    = 100
 
-	// feedChangeMost is how many cards one dismissal or restore names.
-	feedChangeMost = 500
+	// FeedChangeMost is how many cards one dismissal or restore names.
+	FeedChangeMost = 500
 )
 
 // feedItemView is a card as the API answers, with the name of the goal that
@@ -536,7 +537,7 @@ func feedItemView(tx db.Transaction, item *models.AgentFeedItem) (*AgentFeedItem
 		FeedItemID: item.ID, FeedItemKind: string(item.FeedItemKind), FeedSourceKind: string(item.FeedSourceKind), FeedSourceID: item.FeedSourceID,
 		FeedSourceTitle: sourceTitle, RunConversationID: item.RunConversationID,
 		Title: item.Title, Body: item.Body, PictureSymbol: item.PictureSymbol,
-		FactRows: item.FactRows, SourceLinks: item.SourceLinks, RecordReferences: item.RecordReferences, FeedMedia: feedMediaViews(item), ChartBlocks: feedChartBlocks(item), Choices: item.Choices,
+		FactRows: item.FactRows, SourceLinks: item.SourceLinks, RecordReferences: item.RecordReferences, FeedMedia: FeedMediaViews(item), ChartBlocks: feedChartBlocks(item), Choices: item.Choices,
 		IsResolved: item.IsResolved(), ResolvedAt: item.ResolvedAt, ResolutionNote: item.ResolutionNote, ResolvedByKind: string(item.ResolvedByKind), PostNotes: feedPostNotes(item),
 		ChosenChoiceKey: chosenChoiceKey, ChosenAt: item.ChosenAt,
 		OutcomeText: item.OutcomeText, IsOutcomePending: agent.IsFeedOutcomePending(item, time.Now()),
@@ -564,9 +565,9 @@ func feedPostNotes(item *models.AgentFeedItem) []string {
 	return item.PostNotes
 }
 
-// feedMediaViews are the card's pictures and videos that have something to
+// FeedMediaViews are the card's pictures and videos that have something to
 // show, with the addresses they are served from.
-func feedMediaViews(item *models.AgentFeedItem) []*AgentFeedMediaView {
+func FeedMediaViews(item *models.AgentFeedItem) []*AgentFeedMediaView {
 	views := []*AgentFeedMediaView{}
 	for _, entry := range item.FeedMedia {
 		if !entry.IsShown() {
@@ -626,7 +627,7 @@ func unreadAlone(item *models.AgentFeedItem) int {
 }
 
 // ownFeedItem is a card of the caller's agent, or not found.
-func (self *graph) ownFeedItem(tx db.Transaction, found *models.Agent, feedItemId string) (*models.AgentFeedItem, error) {
+func (self *FeedResolver) ownFeedItem(tx db.Transaction, found *models.Agent, feedItemId string) (*models.AgentFeedItem, error) {
 	item, err := tx.GetAgentFeedItem(strings.TrimSpace(feedItemId))
 	if err != nil {
 		return nil, err
@@ -637,8 +638,8 @@ func (self *graph) ownFeedItem(tx db.Transaction, found *models.Agent, feedItemI
 	return item, nil
 }
 
-func (self *graph) ListAgentFeed(ctx context.Context, arguments ListAgentFeedArguments) (*AgentFeedPageView, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *FeedResolver) ListAgentFeed(ctx context.Context, arguments ListAgentFeedArguments) (*AgentFeedPageView, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -655,7 +656,7 @@ func (self *graph) ListAgentFeed(ctx context.Context, arguments ListAgentFeedArg
 		return nil, fmt.Errorf("%w: that is not the cursor of a page of the feed", api.ErrInvalidArguments)
 	}
 	now := time.Now()
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	isDismissedOnly := arguments.IsDismissedOnly != nil && *arguments.IsDismissedOnly
 	var items []*models.AgentFeedItem
 	var next *models.FeedCursor
@@ -703,8 +704,8 @@ func (self *graph) ListAgentFeed(ctx context.Context, arguments ListAgentFeedArg
 	return page, nil
 }
 
-func (self *graph) ListAgentFeedStack(ctx context.Context, arguments ListAgentFeedStackArguments) (*AgentFeedPageView, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *FeedResolver) ListAgentFeedStack(ctx context.Context, arguments ListAgentFeedStackArguments) (*AgentFeedPageView, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -729,7 +730,7 @@ func (self *graph) ListAgentFeedStack(ctx context.Context, arguments ListAgentFe
 		}
 	}
 	now := time.Now()
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	items, next, err := tx.ListAgentFeedStackItems(found.UserID, stackKey, offset, limit, nil, now)
 	if err != nil {
 		return nil, err
@@ -753,12 +754,12 @@ func (self *graph) ListAgentFeedStack(ctx context.Context, arguments ListAgentFe
 	return page, nil
 }
 
-func (self *graph) GetAgentFeedItem(ctx context.Context, arguments AgentFeedItemArguments) (*AgentFeedItemView, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *FeedResolver) GetAgentFeedItem(ctx context.Context, arguments AgentFeedItemArguments) (*AgentFeedItemView, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	item, err := self.ownFeedItem(tx, found, arguments.FeedItemID)
 	if err != nil {
 		return nil, err
@@ -766,23 +767,23 @@ func (self *graph) GetAgentFeedItem(ctx context.Context, arguments AgentFeedItem
 	return feedItemView(tx, item)
 }
 
-func (self *graph) ChooseAgentFeedItem(ctx context.Context, arguments ChooseAgentFeedItemArguments) (*AgentFeedItemView, error) {
-	principal, found, err := self.requireAgentPerson(ctx)
+func (self *FeedResolver) ChooseAgentFeedItem(ctx context.Context, arguments ChooseAgentFeedItemArguments) (*AgentFeedItemView, error) {
+	principal, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	worker := self.agentWorker()
+	worker := self.AgentWorker()
 	if worker == nil {
 		return nil, agent.ErrUnavailable
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	item, err := self.ownFeedItem(tx, found, arguments.FeedItemID)
 	if err != nil {
 		return nil, err
 	}
 	answeringConversationId := ""
 	if arguments.RunConversationID != nil && strings.TrimSpace(*arguments.RunConversationID) != "" {
-		conversation, err := self.ownConversation(tx, found, *arguments.RunConversationID, true)
+		conversation, err := self.OwnConversation(tx, found, *arguments.RunConversationID, true)
 		if err != nil {
 			return nil, err
 		}
@@ -790,71 +791,71 @@ func (self *graph) ChooseAgentFeedItem(ctx context.Context, arguments ChooseAgen
 	}
 	chosen, err := worker.ChooseFeedItem(ctx, &agent.FeedChoiceSettings{
 		Agent: found, Owner: principal.User,
-		Operations:   self.newAgentOperations(principal.User, principal.Permissions, principal.Impersonator),
+		Operations:   self.NewAgentOperations(principal.User, principal.Permissions, principal.Impersonator),
 		IsPersonsTap: principal.IsPersonsTap(), IsOperatorActingAsPerson: principal.IsImpersonation(),
 		Item: item, ChoiceKey: strings.TrimSpace(arguments.ChoiceKey),
 		AnsweringConversationID: answeringConversationId,
 	})
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	return feedItemView(tx, chosen)
 }
 
-func (self *graph) LikeAgentFeedItem(ctx context.Context, arguments LikeAgentFeedItemArguments) (*AgentFeedItemView, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *FeedResolver) LikeAgentFeedItem(ctx context.Context, arguments LikeAgentFeedItemArguments) (*AgentFeedItemView, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	worker := self.agentWorker()
+	worker := self.AgentWorker()
 	if worker == nil {
 		return nil, agent.ErrUnavailable
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	item, err := self.ownFeedItem(tx, found, arguments.FeedItemID)
 	if err != nil {
 		return nil, err
 	}
 	liked, err := worker.LikeFeedItem(ctx, found.ID, item, arguments.IsLiked)
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	return feedItemView(tx, liked)
 }
 
-func (self *graph) ShowLessLikeAgentFeedItem(ctx context.Context, arguments AgentFeedItemArguments) (*AgentFeedItemView, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *FeedResolver) ShowLessLikeAgentFeedItem(ctx context.Context, arguments AgentFeedItemArguments) (*AgentFeedItemView, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	worker := self.agentWorker()
+	worker := self.AgentWorker()
 	if worker == nil {
 		return nil, agent.ErrUnavailable
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	item, err := self.ownFeedItem(tx, found, arguments.FeedItemID)
 	if err != nil {
 		return nil, err
 	}
 	dismissed, err := worker.ShowLessLikeFeedItem(ctx, found.ID, item)
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	return feedItemView(tx, dismissed)
 }
 
-func (self *graph) DismissAgentFeedItems(ctx context.Context, arguments DismissAgentFeedItemsArguments) ([]string, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *FeedResolver) DismissAgentFeedItems(ctx context.Context, arguments DismissAgentFeedItemsArguments) ([]string, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	selection := &db.FeedDismissSelection{}
 	givenCount := 0
 	if len(arguments.FeedItemIDs) > 0 {
 		givenCount++
-		if len(arguments.FeedItemIDs) > feedChangeMost {
-			return nil, fmt.Errorf("%w: at most %d cards at once", api.ErrInvalidArguments, feedChangeMost)
+		if len(arguments.FeedItemIDs) > FeedChangeMost {
+			return nil, fmt.Errorf("%w: at most %d cards at once", api.ErrInvalidArguments, FeedChangeMost)
 		}
 		// Every card must be the caller's own, or none is dismissed.
 		for _, feedItemId := range arguments.FeedItemIDs {
@@ -895,15 +896,15 @@ func (self *graph) DismissAgentFeedItems(ctx context.Context, arguments DismissA
 	return dismissedIds, nil
 }
 
-func (self *graph) RestoreAgentFeedItems(ctx context.Context, arguments RestoreAgentFeedItemsArguments) ([]string, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *FeedResolver) RestoreAgentFeedItems(ctx context.Context, arguments RestoreAgentFeedItemsArguments) ([]string, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	if len(arguments.FeedItemIDs) > feedChangeMost {
-		return nil, fmt.Errorf("%w: at most %d cards at once", api.ErrInvalidArguments, feedChangeMost)
+	if len(arguments.FeedItemIDs) > FeedChangeMost {
+		return nil, fmt.Errorf("%w: at most %d cards at once", api.ErrInvalidArguments, FeedChangeMost)
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	feedItemIds := make([]string, 0, len(arguments.FeedItemIDs))
 	for _, feedItemId := range arguments.FeedItemIDs {
 		item, err := self.ownFeedItem(tx, found, feedItemId)
@@ -926,18 +927,18 @@ func (self *graph) RestoreAgentFeedItems(ctx context.Context, arguments RestoreA
 	return restoredIds, nil
 }
 
-func (self *graph) WithdrawAgentFeedItem(ctx context.Context, arguments WithdrawAgentFeedItemArguments) (bool, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *FeedResolver) WithdrawAgentFeedItem(ctx context.Context, arguments WithdrawAgentFeedItemArguments) (bool, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return false, err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	item, err := self.ownFeedItem(tx, found, arguments.FeedItemID)
 	if err != nil {
 		return false, err
 	}
 	if err := agent.CheckFeedWithdrawal(item); err != nil {
-		return false, translateError(err)
+		return false, graphaccess.TranslateError(err)
 	}
 	if item.InteractionID != "" && !item.IsChosen() {
 		if _, err := tx.ClaimAgentInteraction(item.InteractionID, models.InteractionStopped); err != nil {
@@ -948,10 +949,10 @@ func (self *graph) WithdrawAgentFeedItem(ctx context.Context, arguments Withdraw
 		return false, err
 	}
 	// The pictures go with the card, once the deletion is committed.
-	if pictureFileIds := agent.FeedPictureFileIDs(item); len(pictureFileIds) > 0 && self.storage != nil {
+	if pictureFileIds := agent.FeedPictureFileIDs(item); len(pictureFileIds) > 0 && self.Storage != nil {
 		tx.AfterCommit(func() {
 			for _, fileId := range pictureFileIds {
-				if err := self.storage.DeleteFile(context.Background(), fileId); err != nil {
+				if err := self.Storage.DeleteFile(context.Background(), fileId); err != nil {
 					log.Warningf("cannot remove the picture %s of a withdrawn card: %s", fileId, err)
 				}
 			}
@@ -964,14 +965,14 @@ func (self *graph) WithdrawAgentFeedItem(ctx context.Context, arguments Withdraw
 }
 
 // announceFeedChange tells the open feeds once the request commits.
-func (self *graph) announceFeedChange(tx db.Transaction, item *models.AgentFeedItem, change models.FeedChange) error {
+func (self *FeedResolver) announceFeedChange(tx db.Transaction, item *models.AgentFeedItem, change models.FeedChange) error {
 	unreadCount, err := tx.CountUnreadAgentFeedItems(item.UserID, time.Now())
 	if err != nil {
 		return err
 	}
 	event := &models.FeedEvent{UserID: item.UserID, FeedItemID: item.ID, FeedChange: change, UnreadCount: unreadCount}
 	tx.AfterCommit(func() {
-		if err := self.database.NotifyFeedEvent(event); err != nil {
+		if err := self.Database.NotifyFeedEvent(event); err != nil {
 			log.Warningf("cannot tell the open feeds of a change: %s", err)
 		}
 	})
@@ -981,9 +982,9 @@ func (self *graph) announceFeedChange(tx db.Transaction, item *models.AgentFeedI
 // feedResolver is who the call is: the goal whose own turn it is when the call
 // names that goal's conversation, the agent when its tool made the call, and
 // the person otherwise.
-func (self *graph) feedResolver(ctx context.Context, tx db.Transaction, principal *api.Principal, found *models.Agent, runConversationId *string) (*agent.FeedResolver, error) {
+func (self *FeedResolver) feedResolver(ctx context.Context, tx db.Transaction, principal *api.Principal, found *models.Agent, runConversationId *string) (*agent.FeedResolver, error) {
 	if runConversationId != nil && strings.TrimSpace(*runConversationId) != "" {
-		conversation, err := self.ownConversation(tx, found, *runConversationId, true)
+		conversation, err := self.OwnConversation(tx, found, *runConversationId, true)
 		if err != nil {
 			return nil, err
 		}
@@ -997,12 +998,12 @@ func (self *graph) feedResolver(ctx context.Context, tx db.Transaction, principa
 	return &agent.FeedResolver{Kind: models.FeedResolverPerson, ID: principal.User.ID}, nil
 }
 
-func (self *graph) ResolveAgentFeedItem(ctx context.Context, arguments ResolveAgentFeedItemArguments) (*AgentFeedItemView, error) {
-	principal, found, err := self.requireAgentPerson(ctx)
+func (self *FeedResolver) ResolveAgentFeedItem(ctx context.Context, arguments ResolveAgentFeedItemArguments) (*AgentFeedItemView, error) {
+	principal, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	item, err := self.ownFeedItem(tx, found, arguments.FeedItemID)
 	if err != nil {
 		return nil, err
@@ -1017,7 +1018,7 @@ func (self *graph) ResolveAgentFeedItem(ctx context.Context, arguments ResolveAg
 	}
 	resolved, err := agent.ResolveFeedItem(tx, resolver, item, resolutionNote, time.Now())
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	if err := self.announceFeedChange(tx, resolved, models.FeedChangeResolved); err != nil {
 		return nil, err
@@ -1025,12 +1026,12 @@ func (self *graph) ResolveAgentFeedItem(ctx context.Context, arguments ResolveAg
 	return feedItemView(tx, resolved)
 }
 
-func (self *graph) UnresolveAgentFeedItem(ctx context.Context, arguments UnresolveAgentFeedItemArguments) (*AgentFeedItemView, error) {
-	principal, found, err := self.requireAgentPerson(ctx)
+func (self *FeedResolver) UnresolveAgentFeedItem(ctx context.Context, arguments UnresolveAgentFeedItemArguments) (*AgentFeedItemView, error) {
+	principal, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	item, err := self.ownFeedItem(tx, found, arguments.FeedItemID)
 	if err != nil {
 		return nil, err
@@ -1041,7 +1042,7 @@ func (self *graph) UnresolveAgentFeedItem(ctx context.Context, arguments Unresol
 	}
 	unresolved, err := agent.UnresolveFeedItem(tx, resolver, item, time.Now())
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	if err := self.announceFeedChange(tx, unresolved, models.FeedChangeUnresolved); err != nil {
 		return nil, err
@@ -1049,8 +1050,8 @@ func (self *graph) UnresolveAgentFeedItem(ctx context.Context, arguments Unresol
 	return feedItemView(tx, unresolved)
 }
 
-func (self *graph) MarkAgentFeedRead(ctx context.Context, arguments MarkAgentFeedReadArguments) (int, error) {
-	principal, found, err := self.requireAgentPerson(ctx)
+func (self *FeedResolver) MarkAgentFeedRead(ctx context.Context, arguments MarkAgentFeedReadArguments) (int, error) {
+	principal, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return 0, err
 	}
@@ -1058,15 +1059,15 @@ func (self *graph) MarkAgentFeedRead(ctx context.Context, arguments MarkAgentFee
 	if principal.IsImpersonation() {
 		return 0, nil
 	}
-	return self.transaction(ctx).MarkAgentFeedItemsRead(found.UserID, arguments.FeedItemIDs, time.Now())
+	return api.ContextTransaction(ctx).MarkAgentFeedItemsRead(found.UserID, arguments.FeedItemIDs, time.Now())
 }
 
-func (self *graph) DiscussAgentFeedItem(ctx context.Context, arguments AgentFeedItemArguments) (string, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *FeedResolver) DiscussAgentFeedItem(ctx context.Context, arguments AgentFeedItemArguments) (string, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return "", err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	item, err := self.ownFeedItem(tx, found, arguments.FeedItemID)
 	if err != nil {
 		return "", err
@@ -1074,26 +1075,26 @@ func (self *graph) DiscussAgentFeedItem(ctx context.Context, arguments AgentFeed
 	if _, err := tx.MarkAgentFeedItemsRead(found.UserID, []string{item.ID}, time.Now()); err != nil {
 		return "", err
 	}
-	conversation, err := self.mainConversation(tx, found)
+	conversation, err := self.MainConversation(tx, found)
 	if err != nil {
 		return "", err
 	}
 	return conversation.ID, nil
 }
 
-func (self *graph) PostAgentFeedItem(ctx context.Context, arguments PostAgentFeedItemArguments) (*AgentFeedItemView, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *FeedResolver) PostAgentFeedItem(ctx context.Context, arguments PostAgentFeedItemArguments) (*AgentFeedItemView, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	worker := self.agentWorker()
+	worker := self.AgentWorker()
 	if worker == nil {
 		return nil, agent.ErrUnavailable
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	// The conversation of the turn that posts must be the caller's own.
 	if arguments.RunConversationID != "" {
-		if _, err := self.ownConversation(tx, found, arguments.RunConversationID, true); err != nil {
+		if _, err := self.OwnConversation(tx, found, arguments.RunConversationID, true); err != nil {
 			return nil, err
 		}
 	}
@@ -1109,7 +1110,7 @@ func (self *graph) PostAgentFeedItem(ctx context.Context, arguments PostAgentFee
 		stored, _, err = worker.PostFeedItem(ctx, &agent.FeedPost{AgentID: found.ID, Item: item, InteractionConversationID: arguments.RunConversationID})
 	}
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	return feedItemView(tx, stored)
 }
@@ -1190,17 +1191,17 @@ func applyFeedPost(item *models.AgentFeedItem, arguments *PostAgentFeedItemArgum
 }
 
 // AgentFeedChanged follows the caller's feed.
-func (self *graph) AgentFeedChanged(ctx context.Context) (<-chan *AgentFeedChangeView, error) {
+func (self *FeedResolver) AgentFeedChanged(ctx context.Context) (<-chan *AgentFeedChangeView, error) {
 	// A subscription has no transaction of its own, so the lookup opens one,
 	// as the other subscriptions do.
 	var found *models.Agent
-	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
-		_, found, err = self.requireAgentPerson(api.ContextWithTransaction(ctx, tx))
+	if err := self.Database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
+		_, found, err = self.RequireAgentPerson(api.ContextWithTransaction(ctx, tx))
 		return err
 	}); err != nil {
 		return nil, err
 	}
-	received, release, err := self.agentFeedEvents.subscribe(self.database, found.UserID)
+	received, release, err := self.agentFeedEvents.subscribe(self.Database, found.UserID)
 	if err != nil {
 		return nil, err
 	}
