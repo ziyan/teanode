@@ -3,7 +3,11 @@ package codingteam
 import (
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/ziyan/teanode/internal/computer"
+	"github.com/ziyan/teanode/internal/db"
+	"github.com/ziyan/teanode/internal/db/dbtest"
 	"github.com/ziyan/teanode/internal/models"
 )
 
@@ -82,5 +86,46 @@ func TestAReplacementInTheSameDirectoryCannotReportAsTheLead(t *testing.T) {
 	fixture.world.change(func() { fixture.world.session("p1").CodingSessionID = "replacement" })
 	if _, err := fixture.worker.ReportCodingProgress(t.Context(), fixture.agent.ID, "laptop", "", "replacement", pointerTo(0.3), "checking"); err == nil {
 		t.Error("the new conversation reported on the previous lead's project")
+	}
+}
+
+func TestProjectWatchFollowsTheLeadAfterClear(t *testing.T) {
+	fixture := newTeamFixture(t)
+	fixture.change(t, &CodingProjectChange{IsLeadKeptRunning: pointerTo(true)})
+	for _, target := range []string{"", "Oven"} {
+		if _, err := fixture.worker.WatchCodingTeam(t.Context(), fixture.agent.ID, &CodingWatchAsk{PaneID: "Planner", TargetPaneID: target}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	now := time.Now()
+	fixture.look(now)
+	fixture.world.change(func() { fixture.world.session("p1").CodingSessionID = "new-conversation" })
+	fixture.look(now.Add(2 * time.Minute))
+	dbtest.RunTransactionOn(t, fixture.database, func(tx db.Transaction) {
+		watches, err := tx.ListCodingWatches(fixture.agent.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		found := false
+		for _, watch := range watches {
+			if watch.WatchKind == models.CodingWatchSession {
+				t.Error("the new conversation inherited a personal watch")
+			}
+			if watch.WatchKind == models.CodingWatchProject && watch.ProjectID == fixture.project.ID && watch.WatcherCodingSessionID == "new-conversation" {
+				found = true
+			}
+		}
+		if !found {
+			t.Error("the lead lost its project watch")
+		}
+	})
+	fixture.world.change(func() {
+		fixture.world.session("p2").HerdrSessionState = computer.HerdrSessionStateIdle
+		fixture.world.reports["p2"].LastAgentText = "Ready to check."
+		fixture.world.reports["p2"].LastAgentTextAt = &now
+	})
+	fixture.look(now.Add(3 * time.Minute))
+	if typed := fixture.world.said(); len(typed) != 1 || !strings.HasPrefix(typed[0], "p1: ") || !strings.Contains(typed[0], "Ready to check.") {
+		t.Fatalf("expected the new lead conversation to hear the update once: %q", typed)
 	}
 }

@@ -24,7 +24,12 @@ const paneVariable = "HERDR_PANE_ID"
 // Codex runs the commands of all its sessions in one process, which has the pane
 // it was itself started in, so its own name for the session goes first.
 func ownSession() string {
-	return cmp.Or(os.Getenv("CODEX_SESSION_ID"), os.Getenv("CODEX_THREAD_ID"), os.Getenv(paneVariable))
+	return cmp.Or(codexSession(), os.Getenv(paneVariable))
+}
+
+// A subagent has its own thread within the parent session.
+func codexSession() string {
+	return cmp.Or(strings.TrimSpace(os.Getenv("CODEX_SESSION_ID")), strings.TrimSpace(os.Getenv("CODEX_THREAD_ID")))
 }
 
 // A pane inherited from a shared process is not proof of the caller's identity.
@@ -39,7 +44,8 @@ func teamCaller(command *cli.Command) (computerName, pane, codingSessionId strin
 	if explicit := strings.TrimSpace(command.String("session")); explicit != "" {
 		return computerName, explicit, "", nil
 	}
-	for _, variable := range []string{"CODEX_SESSION_ID", "CODEX_THREAD_ID", "CLAUDE_CODE_SESSION_ID", grokSessionVariable} {
+	codingSessionId = codexSession()
+	for _, variable := range []string{"CLAUDE_CODE_SESSION_ID", grokSessionVariable} {
 		candidate := strings.TrimSpace(os.Getenv(variable))
 		if candidate == "" {
 			continue
@@ -50,7 +56,7 @@ func teamCaller(command *cli.Command) (computerName, pane, codingSessionId strin
 		codingSessionId = candidate
 	}
 	if codingSessionId == "" {
-		return "", "", "", fmt.Errorf("cannot identify this conversation. Say which session with --session")
+		return "", "", "", fmt.Errorf("cannot tell which session this is, so use --session or the team tool")
 	}
 	return computerName, "", codingSessionId, nil
 }

@@ -14,7 +14,7 @@ func TestTeamCommandsIdentifyTheCallerSeparatelyFromTheTarget(t *testing.T) {
 	t.Setenv("CLAUDE_CODE_SESSION_ID", "")
 	t.Setenv(grokSessionVariable, "")
 	t.Setenv("CODEX_SESSION_ID", "conversation-1")
-	t.Setenv("CODEX_THREAD_ID", "conversation-1")
+	t.Setenv("CODEX_THREAD_ID", "child-thread")
 	t.Setenv("HERDR_PANE_ID", "w1:p2")
 	for _, arguments := range [][]string{{"progress", "0.4", "checking"}, {"ask", "Which path?"}, {"report", "checking"}, {"watch", "--computer", "garden", "tree"}} {
 		t.Run(arguments[0], func(t *testing.T) {
@@ -50,12 +50,16 @@ func TestTeamCallerRefusesAnInheritedPaneAndConflictingIDs(t *testing.T) {
 		t.Setenv(name, "")
 	}
 	t.Setenv("HERDR_PANE_ID", "w1:p1")
+	root := &cli.Command{Name: "fixture", Commands: []*cli.Command{NewTeamCommand()}}
+	if err := root.Run(t.Context(), []string{"fixture", "team", "progress", "0.4", "checking"}); err == nil || err.Error() != "cannot tell which session this is, so use --session or the team tool" {
+		t.Errorf("progress: %v", err)
+	}
 	command := &cli.Command{}
 	if _, _, _, err := teamCaller(command); err == nil {
 		t.Error("used an inherited pane without a conversation")
 	}
 	t.Setenv("CODEX_SESSION_ID", "conversation-a")
-	t.Setenv("CODEX_THREAD_ID", "conversation-b")
+	t.Setenv("CLAUDE_CODE_SESSION_ID", "conversation-b")
 	if _, _, _, err := teamCaller(command); err == nil {
 		t.Error("guessed between different conversations")
 	}

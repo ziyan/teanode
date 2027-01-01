@@ -115,7 +115,7 @@ func (self *Team) WatchCodingTeam(ctx context.Context, agentId string, ask *Codi
 			return err
 		}
 		for _, each := range all {
-			if !isWatchOf(each, watcher) || each.WatchKind == models.CodingWatchGoals || each.WatchKind == models.CodingWatchNote {
+			if !view.ownsWatch(each, watcher) || each.WatchKind == models.CodingWatchGoals || each.WatchKind == models.CodingWatchNote {
 				continue
 			}
 			// The same one again starts from now.
@@ -148,6 +148,15 @@ func (self *Team) WatchCodingTeam(ctx context.Context, agentId string, ask *Codi
 func isSameWatch(first, second *models.CodingWatch) bool {
 	return first.WatchKind == second.WatchKind && first.ProjectID == second.ProjectID && first.TargetPaneID == second.TargetPaneID && first.ChangeURL == second.ChangeURL &&
 		strings.EqualFold(first.TargetComputerName, second.TargetComputerName)
+}
+
+// The lead can clear its conversation before the next tick records the new id.
+func (self *teamView) ownsWatch(watch *models.CodingWatch, session *TeamSession) bool {
+	if watch.WatchKind == models.CodingWatchProject {
+		project := self.projectOf[session]
+		return session.IsLead && project != nil && project.ID == watch.ProjectID
+	}
+	return isWatchOf(watch, session)
 }
 
 // isWatchOf says a watch is a session's: of the conversation that asked for it,
@@ -331,7 +340,7 @@ watchLoop:
 	for _, watch := range watches {
 		var watcher *TeamSession
 		for _, session := range view.sessions {
-			if !isWatchOf(watch, session) {
+			if !view.ownsWatch(watch, session) {
 				continue
 			}
 			if watcher != nil {
@@ -345,6 +354,16 @@ watchLoop:
 				self.keepWatchLook(ctx, agentId, &watchLook{watch: watch, isOver: true}, now)
 			}
 			continue
+		}
+		if watch.WatchKind == models.CodingWatchProject {
+			if watcher.CodingSessionID == "" && watch.WatcherCodingSessionID != "" {
+				continue
+			}
+			if watch.WatcherCodingSessionID != watcher.CodingSessionID || watch.WatcherPaneID != watcher.PaneID || watch.WatcherComputerName != watcher.ComputerName {
+				watch.WatcherComputerName, watch.WatcherPaneID = watcher.ComputerName, watcher.PaneID
+				watch.WatcherCodingSessionID, watch.WatcherName = watcher.CodingSessionID, watcher.SessionName
+				self.keepWatchLook(ctx, agentId, &watchLook{watch: watch, seenStates: watch.SeenStates}, now)
+			}
 		}
 		if watcher.HerdrSessionState == computer.HerdrSessionStateAsking {
 			continue
@@ -418,6 +437,10 @@ func (self *Team) keepWatchLook(ctx context.Context, agentId string, look *watch
 		}
 		_, err := tx.UpdateCodingWatch(agentId, look.watch.ID, func(watch *models.CodingWatch) error {
 			watch.SeenStates, watch.LastToldAt = look.seenStates, look.watch.LastToldAt
+			if watch.WatchKind == models.CodingWatchProject {
+				watch.WatcherComputerName, watch.WatcherPaneID = look.watch.WatcherComputerName, look.watch.WatcherPaneID
+				watch.WatcherCodingSessionID, watch.WatcherName = look.watch.WatcherCodingSessionID, look.watch.WatcherName
+			}
 			return nil
 		})
 		return err

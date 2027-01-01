@@ -197,11 +197,16 @@ For `ask`, `report`, `progress` and `watch`, the command sends its computer
 and conversation ID. Set `TEANODE_COMPUTER_NAME` if the attached name differs
 from the host name. The server checks for one live match on that computer.
 A shared process can inherit another pane, and a pane can be reused.
+A subagent uses its parent session ID when it has a separate thread.
+The computer daemon drops the starting session and pane from its environment
+so its shell and background commands cannot speak for that session.
 
 If the command cannot identify the conversation, check the team overview
-and use `--session` to select a session on this computer. For `watch`,
-`--computer` names the computer being watched. A hook gets a team role
+and use `--session` to select a session on this computer, or use the team tool.
+For `watch`, `--computer` names the computer being watched. A hook gets a team role
 only when its conversation agrees with the session on that computer.
+A project watch follows the lead after a clear. Personal watches stay with
+the conversation that requested them.
 
 "Keep the lead running" opens the lead again, with its conversation, when its
 pane is gone.
