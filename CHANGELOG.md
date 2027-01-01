@@ -6,6 +6,13 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.266.1] - 2027-01-01
+
+### Fixed
+
+- The team report names Grok and Antigravity accounts even when no plan name is available. (#1087)
+- See when Grok is working or waiting, answer recognized Grok and Antigravity prompts, and keep unfinished messages intact when TeaNode sends with draft protection. (#1087)
+
 ## [0.266.0] - 2027-01-01
 
 ### Added
