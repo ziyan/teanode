@@ -6,6 +6,12 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.269.0] - 2027-01-01
+
+### Added
+
+- `teanode team watch` and the team tool can notify a coding session when a GitHub Actions run or GitLab pipeline ends, including the branch, outcome and up to ten failed job names. Update `teanode computer` to use run watches. (#1109)
+
 ## [0.268.4] - 2027-01-01
 
 ### Fixed
