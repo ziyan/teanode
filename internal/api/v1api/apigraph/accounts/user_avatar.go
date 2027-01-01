@@ -1,4 +1,4 @@
-package apigraph
+package accounts
 
 import (
 	"context"
@@ -22,11 +22,11 @@ import (
 	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
-// avatarUrl is where a person's picture is served, or nil when they have
+// AvatarURL is where a person's picture is served, or nil when they have
 // none. The time it changed is in the address: a browser keeps the picture
 // for a day without asking, and a new picture has to be a new address for
 // that to be safe.
-func avatarUrl(user *models.User) *string {
+func AvatarURL(user *models.User) *string {
 	return api.UserAvatarURL(user)
 }
 
@@ -59,8 +59,8 @@ func canSeeAvatar(tx db.Transaction, principal *api.Principal, userId string) (b
 // caller's own when no account is named, otherwise the one named. Changing
 // somebody else's needs user:manage, the same rule UpdateUser applies to
 // somebody else's name, and a refusal answers not found.
-func (self *graph) requireAvatarOwner(ctx context.Context, userId *string) (string, error) {
-	principal, err := self.requireSignedIn(ctx)
+func (self *AccountsResolver) requireAvatarOwner(ctx context.Context, userId *string) (string, error) {
+	principal, err := graphaccess.RequireSignedIn(ctx)
 	if err != nil {
 		return "", err
 	}
@@ -77,7 +77,7 @@ func (self *graph) requireAvatarOwner(ctx context.Context, userId *string) (stri
 		return "", api.ErrInvalidArguments
 	}
 	if target != ownId {
-		if _, err := self.requirePermission(ctx, models.PermissionUserManage); err != nil {
+		if _, err := graphaccess.RequirePermission(ctx, models.PermissionUserManage); err != nil {
 			return "", err
 		}
 	}
@@ -92,7 +92,7 @@ type SetUserAvatarArguments struct {
 	Content string `json:"content"`
 }
 
-func (self *graph) SetUserAvatar(ctx context.Context, arguments SetUserAvatarArguments) (*User, error) {
+func (self *AccountsResolver) SetUserAvatar(ctx context.Context, arguments SetUserAvatarArguments) (*User, error) {
 	userId, err := self.requireAvatarOwner(ctx, arguments.UserID)
 	if err != nil {
 		return nil, err
@@ -121,7 +121,7 @@ func (self *graph) SetUserAvatar(ctx context.Context, arguments SetUserAvatarArg
 		return nil, err
 	}
 
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	existing, err := tx.GetUser(userId)
 	if err != nil {
 		return nil, err
@@ -134,7 +134,7 @@ func (self *graph) SetUserAvatar(ctx context.Context, arguments SetUserAvatarArg
 	// address is never handed bytes that do not match its version.
 	now := time.Now()
 	fileId := fmt.Sprintf("avatar-user-%s-%d", userId, now.UnixNano())
-	if err := self.storage.PutFile(ctx, fileId, normalized); err != nil {
+	if err := self.Storage.PutFile(ctx, fileId, normalized); err != nil {
 		return nil, err
 	}
 	replacedFileId := ""
@@ -146,13 +146,13 @@ func (self *graph) SetUserAvatar(ctx context.Context, arguments SetUserAvatarArg
 	})
 	if err != nil {
 		self.deleteAvatarFile(ctx, fileId)
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	// The old bytes go once the row naming the new ones is committed: a
 	// commit that failed would otherwise leave the account naming a file
 	// that is gone.
 	tx.AfterCommit(func() { self.deleteAvatarFile(context.WithoutCancel(ctx), replacedFileId) })
-	log.Noticef("%s set the picture of the account %q", operatorName(ctx), updated.Username)
+	log.Noticef("%s set the picture of the account %q", self.OperatorName(ctx), updated.Username)
 	return describeUser(updated), nil
 }
 
@@ -161,13 +161,13 @@ type RemoveUserAvatarArguments struct {
 	UserID *string `json:"userId"`
 }
 
-func (self *graph) RemoveUserAvatar(ctx context.Context, arguments RemoveUserAvatarArguments) (*User, error) {
+func (self *AccountsResolver) RemoveUserAvatar(ctx context.Context, arguments RemoveUserAvatarArguments) (*User, error) {
 	userId, err := self.requireAvatarOwner(ctx, arguments.UserID)
 	if err != nil {
 		return nil, err
 	}
 	removedFileId := ""
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	updated, err := tx.UpdateUser(userId, func(user *models.User) error {
 		removedFileId = user.AvatarFileID
 		user.AvatarFileID = ""
@@ -175,21 +175,21 @@ func (self *graph) RemoveUserAvatar(ctx context.Context, arguments RemoveUserAva
 		return nil
 	})
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	tx.AfterCommit(func() { self.deleteAvatarFile(context.WithoutCancel(ctx), removedFileId) })
-	log.Noticef("%s removed the picture of the account %q", operatorName(ctx), updated.Username)
+	log.Noticef("%s removed the picture of the account %q", self.OperatorName(ctx), updated.Username)
 	return describeUser(updated), nil
 }
 
 // deleteAvatarFile removes bytes no row names any more. A failure is logged
 // and not returned: the row is already right, and what is left behind costs
 // only the space.
-func (self *graph) deleteAvatarFile(ctx context.Context, fileId string) {
+func (self *AccountsResolver) deleteAvatarFile(ctx context.Context, fileId string) {
 	if fileId == "" {
 		return
 	}
-	if err := self.storage.DeleteFile(ctx, fileId); err != nil && !errors.Is(err, storage.ErrNotFound) {
+	if err := self.Storage.DeleteFile(ctx, fileId); err != nil && !errors.Is(err, storage.ErrNotFound) {
 		log.Warningf("failed to remove the picture file %s: %s", fileId, err)
 	}
 }
@@ -205,7 +205,7 @@ var avatarSidePixelsServed = map[int]bool{64: true, avatar.SidePixels: true}
 // answer a plain image request from a page that cannot add headers of its own.
 // Whoever may not see it, and whoever has no picture, is told the same thing,
 // so the address does not say which accounts exist.
-func (self *graph) avatarView(response http.ResponseWriter, request *http.Request) {
+func (self *AccountsResolver) avatarView(response http.ResponseWriter, request *http.Request) {
 	username := api.UsernameFromRequest(request)
 	if username == "" {
 		http.Error(response, "not signed in", http.StatusUnauthorized)
@@ -213,7 +213,7 @@ func (self *graph) avatarView(response http.ResponseWriter, request *http.Reques
 	}
 	var user *models.User
 	if username != config.LocalUsername {
-		found, err := self.database.GetUserByUsername(username)
+		found, err := self.Database.GetUserByUsername(username)
 		if err != nil {
 			http.Error(response, "cannot read that just now", http.StatusInternalServerError)
 			return
@@ -238,8 +238,8 @@ func (self *graph) avatarView(response http.ResponseWriter, request *http.Reques
 
 	var principal *api.Principal
 	var owner *models.User
-	if err := self.database.TransactionContext(request.Context(), func(tx db.Transaction) (err error) {
-		if principal, err = self.resolvePrincipal(tx, username, user); err != nil {
+	if err := self.Database.TransactionContext(request.Context(), func(tx db.Transaction) (err error) {
+		if principal, err = self.ResolvePrincipal(tx, username, user); err != nil {
 			return err
 		}
 		isAllowed, err := canSeeAvatar(tx, principal, userId)
@@ -269,7 +269,7 @@ func (self *graph) avatarView(response http.ResponseWriter, request *http.Reques
 		return
 	}
 
-	content, err := self.storage.GetFile(request.Context(), owner.AvatarFileID)
+	content, err := self.Storage.GetFile(request.Context(), owner.AvatarFileID)
 	if err != nil {
 		if !errors.Is(err, storage.ErrNotFound) {
 			log.Errorf("cannot read the picture file %s: %s", owner.AvatarFileID, err)

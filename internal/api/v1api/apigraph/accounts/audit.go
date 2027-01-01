@@ -1,10 +1,12 @@
-package apigraph
+package accounts
 
 import (
 	"context"
 	"encoding/json"
 	"time"
 
+	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
 )
@@ -54,7 +56,7 @@ type AuditEventPage struct {
 // Everything is read in a handful of queries rather than one per row: a
 // hundred events over twenty aliases is twenty lookups if it is done per row
 // and one if it is done per kind.
-func (self *graph) describeAuditResources(tx db.Transaction, events []*models.AuditEvent) error {
+func (self *AccountsResolver) describeAuditResources(tx db.Transaction, events []*models.AuditEvent) error {
 	wanted := map[models.AuditResourceType]map[string]bool{}
 	for _, event := range events {
 		if event.ResourceID == "" {
@@ -235,8 +237,8 @@ func labelFromSnapshot(resourceType models.AuditResourceType, sides ...json.RawM
 	return ""
 }
 
-func (self *graph) ListAuditEvents(ctx context.Context, arguments ListAuditEventsArguments) (*AuditEventPage, error) {
-	if _, err := self.requirePermission(ctx, models.PermissionAuditRead); err != nil {
+func (self *AccountsResolver) ListAuditEvents(ctx context.Context, arguments ListAuditEventsArguments) (*AuditEventPage, error) {
+	if _, err := graphaccess.RequirePermission(ctx, models.PermissionAuditRead); err != nil {
 		return nil, err
 	}
 	options := &db.AuditOptions{Limit: 50}
@@ -256,7 +258,7 @@ func (self *graph) ListAuditEvents(ctx context.Context, arguments ListAuditEvent
 	if arguments.Offset != nil && *arguments.Offset > 0 {
 		options.Offset = *arguments.Offset
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	events, err := tx.ListAuditEvents(options)
 	if err != nil {
 		return nil, err
