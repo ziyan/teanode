@@ -1,12 +1,15 @@
-package apigraph
+package computers
 
 import (
+	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
+
 	"context"
 	"fmt"
 	"time"
 
 	"github.com/ziyan/teanode/internal/agent"
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/contracts"
 	"github.com/ziyan/teanode/internal/codingteam"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
@@ -216,8 +219,8 @@ type ReportCodingProjectArguments struct {
 // CodingProjectReported is the project as it stands now, and where to send the
 // picture's bytes, null without one.
 type CodingProjectReported struct {
-	Project       *models.CodingProject `json:"project"`
-	PictureUpload *AgentFileUpload      `json:"pictureUpload" graphapi:"nullable"`
+	Project       *models.CodingProject      `json:"project"`
+	PictureUpload *contracts.AgentFileUpload `json:"pictureUpload" graphapi:"nullable"`
 }
 
 // AskCodingQuestionArguments are a question, and who asks it: a session, by
@@ -332,12 +335,12 @@ type codingCaller struct {
 
 // requireCodingPerson is the caller, who may use an agent and is a person with
 // an account; or the refusal, which onTeam answers with.
-func (self *graph) requireCodingPerson(ctx context.Context) *codingCaller {
-	principal, found, err := self.requireAgentPerson(ctx)
+func (self *ComputersResolver) requireCodingPerson(ctx context.Context) *codingCaller {
+	principal, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return &codingCaller{refusal: err}
 	}
-	worker := self.agentWorker()
+	worker := self.AgentWorker()
 	if worker == nil {
 		return &codingCaller{refusal: agent.ErrUnavailable}
 	}
@@ -352,24 +355,24 @@ func onTeam[Result any](caller *codingCaller, run func(worker *codingteam.Team, 
 	}
 	result, err := run(caller.worker.Team(), caller.principal, caller.agentId)
 	if err != nil {
-		return none, translateError(err)
+		return none, graphaccess.TranslateError(err)
 	}
 	return result, nil
 }
 
-func (self *graph) GetCodingTeam(ctx context.Context) (*codingteam.CodingTeam, error) {
+func (self *ComputersResolver) GetCodingTeam(ctx context.Context) (*codingteam.CodingTeam, error) {
 	return onTeam(self.requireCodingPerson(ctx), func(worker *codingteam.Team, _ *api.Principal, agentId string) (*codingteam.CodingTeam, error) {
 		return worker.CodingTeam(ctx, agentId)
 	})
 }
 
-func (self *graph) GetCodingProject(ctx context.Context, arguments GetCodingProjectArguments) (*codingteam.CodingProjectPage, error) {
+func (self *ComputersResolver) GetCodingProject(ctx context.Context, arguments GetCodingProjectArguments) (*codingteam.CodingProjectPage, error) {
 	return onTeam(self.requireCodingPerson(ctx), func(worker *codingteam.Team, _ *api.Principal, agentId string) (*codingteam.CodingProjectPage, error) {
 		return worker.CodingProjectPage(ctx, agentId, arguments.Project, arguments.Since, arguments.IsKeptWorkEnough)
 	})
 }
 
-func (self *graph) ListCodingQuestions(ctx context.Context, arguments ListCodingQuestionsArguments) ([]*codingteam.TeamQuestion, error) {
+func (self *ComputersResolver) ListCodingQuestions(ctx context.Context, arguments ListCodingQuestionsArguments) ([]*codingteam.TeamQuestion, error) {
 	status := models.CodingQuestionStatus(arguments.QuestionStatus)
 	switch status {
 	case "":
@@ -383,7 +386,7 @@ func (self *graph) ListCodingQuestions(ctx context.Context, arguments ListCoding
 	})
 }
 
-func (self *graph) ListCodingPrompts(ctx context.Context, arguments ListCodingPromptsArguments) (*CodingPromptPage, error) {
+func (self *ComputersResolver) ListCodingPrompts(ctx context.Context, arguments ListCodingPromptsArguments) (*CodingPromptPage, error) {
 	limit := arguments.Limit
 	if limit <= 0 || limit > 200 {
 		limit = 50
@@ -394,7 +397,7 @@ func (self *graph) ListCodingPrompts(ctx context.Context, arguments ListCodingPr
 	})
 }
 
-func (self *graph) SaveCodingProject(ctx context.Context, arguments SaveCodingProjectArguments) (*models.CodingProject, error) {
+func (self *ComputersResolver) SaveCodingProject(ctx context.Context, arguments SaveCodingProjectArguments) (*models.CodingProject, error) {
 	return onTeam(self.requireCodingPerson(ctx), func(worker *codingteam.Team, principal *api.Principal, agentId string) (*models.CodingProject, error) {
 		isPersonsTap := principal.IsPersonsTap() && db.PrincipalFromContext(ctx).ActorKind != models.AuditActorAgent
 		return worker.SaveCodingProject(ctx, agentId, arguments.Project, &codingteam.CodingProjectChange{
@@ -407,19 +410,19 @@ func (self *graph) SaveCodingProject(ctx context.Context, arguments SaveCodingPr
 	})
 }
 
-func (self *graph) DeleteCodingProject(ctx context.Context, arguments CodingProjectArguments) (bool, error) {
+func (self *ComputersResolver) DeleteCodingProject(ctx context.Context, arguments CodingProjectArguments) (bool, error) {
 	return onTeam(self.requireCodingPerson(ctx), func(worker *codingteam.Team, _ *api.Principal, agentId string) (bool, error) {
 		return true, worker.DeleteCodingProject(ctx, agentId, arguments.Project)
 	})
 }
 
-func (self *graph) OrderCodingProjects(ctx context.Context, arguments OrderCodingProjectsArguments) ([]*models.CodingProject, error) {
+func (self *ComputersResolver) OrderCodingProjects(ctx context.Context, arguments OrderCodingProjectsArguments) ([]*models.CodingProject, error) {
 	return onTeam(self.requireCodingPerson(ctx), func(worker *codingteam.Team, _ *api.Principal, agentId string) ([]*models.CodingProject, error) {
 		return worker.OrderCodingProjects(ctx, agentId, arguments.Projects)
 	})
 }
 
-func (self *graph) MarkCodingProjectLooked(ctx context.Context, arguments CodingProjectArguments) (bool, error) {
+func (self *ComputersResolver) MarkCodingProjectLooked(ctx context.Context, arguments CodingProjectArguments) (bool, error) {
 	return onTeam(self.requireCodingPerson(ctx), func(worker *codingteam.Team, principal *api.Principal, agentId string) (bool, error) {
 		// An operator signed in as the person is not the person looking.
 		if principal.IsImpersonation() {
@@ -429,14 +432,14 @@ func (self *graph) MarkCodingProjectLooked(ctx context.Context, arguments Coding
 	})
 }
 
-func (self *graph) PublishCodingFacts(ctx context.Context, arguments PublishCodingFactsArguments) (*models.CodingProject, error) {
+func (self *ComputersResolver) PublishCodingFacts(ctx context.Context, arguments PublishCodingFactsArguments) (*models.CodingProject, error) {
 	return onTeam(self.requireCodingPerson(ctx), func(worker *codingteam.Team, _ *api.Principal, agentId string) (*models.CodingProject, error) {
 		return worker.PublishCodingFacts(ctx, agentId, arguments.Project, arguments.FactRows)
 	})
 }
 
-func (self *graph) ReportCodingProject(ctx context.Context, arguments ReportCodingProjectArguments) (*CodingProjectReported, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *ComputersResolver) ReportCodingProject(ctx context.Context, arguments ReportCodingProjectArguments) (*CodingProjectReported, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -447,7 +450,7 @@ func (self *graph) ReportCodingProject(ctx context.Context, arguments ReportCodi
 		if arguments.PictureName != nil {
 			attachmentId := ""
 			if *arguments.PictureName != "" {
-				upload, err := self.makeAgentUpload(ctx, found, &models.AgentAttachment{MessageID: models.AttachmentMessageUploadCodingProject, Name: *arguments.PictureName})
+				upload, err := self.MakeAgentUpload(ctx, found, &models.AgentAttachment{MessageID: models.AttachmentMessageUploadCodingProject, Name: *arguments.PictureName})
 				if err != nil {
 					return nil, err
 				}
@@ -464,7 +467,7 @@ func (self *graph) ReportCodingProject(ctx context.Context, arguments ReportCodi
 	})
 }
 
-func (self *graph) AskCodingQuestion(ctx context.Context, arguments AskCodingQuestionArguments) (*codingteam.CodingQuestionResult, error) {
+func (self *ComputersResolver) AskCodingQuestion(ctx context.Context, arguments AskCodingQuestionArguments) (*codingteam.CodingQuestionResult, error) {
 	return onTeam(self.requireCodingPerson(ctx), func(worker *codingteam.Team, _ *api.Principal, agentId string) (*codingteam.CodingQuestionResult, error) {
 		return worker.AskCodingQuestion(ctx, agentId, &codingteam.CodingQuestionAsk{
 			CodingSessionID: arguments.CodingSessionID,
@@ -488,25 +491,25 @@ func answeredFrom(ctx context.Context, principal *api.Principal) string {
 	return "a program with the person's token"
 }
 
-func (self *graph) AnswerCodingQuestion(ctx context.Context, arguments AnswerCodingQuestionArguments) (*codingteam.CodingQuestionResult, error) {
+func (self *ComputersResolver) AnswerCodingQuestion(ctx context.Context, arguments AnswerCodingQuestionArguments) (*codingteam.CodingQuestionResult, error) {
 	return onTeam(self.requireCodingPerson(ctx), func(worker *codingteam.Team, principal *api.Principal, agentId string) (*codingteam.CodingQuestionResult, error) {
 		return worker.AnswerCodingQuestion(ctx, agentId, arguments.Question, arguments.AnswerText, answeredFrom(ctx, principal))
 	})
 }
 
-func (self *graph) PostponeCodingQuestion(ctx context.Context, arguments CodingQuestionArguments) (*codingteam.CodingQuestionResult, error) {
+func (self *ComputersResolver) PostponeCodingQuestion(ctx context.Context, arguments CodingQuestionArguments) (*codingteam.CodingQuestionResult, error) {
 	return onTeam(self.requireCodingPerson(ctx), func(worker *codingteam.Team, _ *api.Principal, agentId string) (*codingteam.CodingQuestionResult, error) {
 		return worker.PostponeCodingQuestion(ctx, agentId, arguments.Question)
 	})
 }
 
-func (self *graph) WithdrawCodingQuestion(ctx context.Context, arguments CodingQuestionArguments) (*codingteam.CodingQuestionResult, error) {
+func (self *ComputersResolver) WithdrawCodingQuestion(ctx context.Context, arguments CodingQuestionArguments) (*codingteam.CodingQuestionResult, error) {
 	return onTeam(self.requireCodingPerson(ctx), func(worker *codingteam.Team, _ *api.Principal, agentId string) (*codingteam.CodingQuestionResult, error) {
 		return worker.WithdrawCodingQuestion(ctx, agentId, arguments.Question)
 	})
 }
 
-func (self *graph) AssignCodingWork(ctx context.Context, arguments AssignCodingWorkArguments) (*models.CodingAssignment, error) {
+func (self *ComputersResolver) AssignCodingWork(ctx context.Context, arguments AssignCodingWorkArguments) (*models.CodingAssignment, error) {
 	return onTeam(self.requireCodingPerson(ctx), func(worker *codingteam.Team, _ *api.Principal, agentId string) (*models.CodingAssignment, error) {
 		return worker.AssignCodingWork(ctx, agentId, &codingteam.CodingAssign{
 			ComputerName: arguments.Computer, PaneID: arguments.Pane, TaskName: arguments.TaskName, GoalText: arguments.GoalText,
@@ -517,7 +520,7 @@ func (self *graph) AssignCodingWork(ctx context.Context, arguments AssignCodingW
 	})
 }
 
-func (self *graph) OpenCodingSession(ctx context.Context, arguments OpenCodingSessionArguments) (*AgentHerdrSessionView, error) {
+func (self *ComputersResolver) OpenCodingSession(ctx context.Context, arguments OpenCodingSessionArguments) (*AgentHerdrSessionView, error) {
 	return onTeam(self.requireCodingPerson(ctx), func(worker *codingteam.Team, _ *api.Principal, agentId string) (*AgentHerdrSessionView, error) {
 		opened, err := worker.OpenCodingSession(ctx, agentId, &codingteam.CodingOpen{ProjectID: arguments.Project, ComputerName: arguments.Computer, Directory: arguments.Directory,
 			CodingAgentKind: arguments.CodingAgentKind, AgentName: arguments.AgentName, ShouldSkipPermissions: arguments.ShouldSkipPermissions, SenderPaneID: arguments.FromPane})
@@ -528,19 +531,19 @@ func (self *graph) OpenCodingSession(ctx context.Context, arguments OpenCodingSe
 	})
 }
 
-func (self *graph) RetireCodingSession(ctx context.Context, arguments RetireCodingSessionArguments) (*models.CodingAssignment, error) {
+func (self *ComputersResolver) RetireCodingSession(ctx context.Context, arguments RetireCodingSessionArguments) (*models.CodingAssignment, error) {
 	return onTeam(self.requireCodingPerson(ctx), func(worker *codingteam.Team, _ *api.Principal, agentId string) (*models.CodingAssignment, error) {
 		return worker.RetireCodingSession(ctx, agentId, arguments.Computer, arguments.Pane, arguments.FromPane)
 	})
 }
 
-func (self *graph) CancelCodingAssignment(ctx context.Context, arguments CancelCodingAssignmentArguments) (*models.CodingAssignment, error) {
+func (self *ComputersResolver) CancelCodingAssignment(ctx context.Context, arguments CancelCodingAssignmentArguments) (*models.CodingAssignment, error) {
 	return onTeam(self.requireCodingPerson(ctx), func(worker *codingteam.Team, _ *api.Principal, agentId string) (*models.CodingAssignment, error) {
 		return worker.CancelCodingAssignment(ctx, agentId, arguments.AssignmentID)
 	})
 }
 
-func (self *graph) WatchCodingTeam(ctx context.Context, arguments WatchCodingTeamArguments) ([]*models.CodingWatch, error) {
+func (self *ComputersResolver) WatchCodingTeam(ctx context.Context, arguments WatchCodingTeamArguments) ([]*models.CodingWatch, error) {
 	return onTeam(self.requireCodingPerson(ctx), func(worker *codingteam.Team, _ *api.Principal, agentId string) ([]*models.CodingWatch, error) {
 		return worker.WatchCodingTeam(ctx, agentId, &codingteam.CodingWatchAsk{
 			CodingSessionID: arguments.CodingSessionID,
@@ -550,13 +553,13 @@ func (self *graph) WatchCodingTeam(ctx context.Context, arguments WatchCodingTea
 	})
 }
 
-func (self *graph) ReportCodingProgress(ctx context.Context, arguments ReportCodingProgressArguments) (*codingteam.TeamSession, error) {
+func (self *ComputersResolver) ReportCodingProgress(ctx context.Context, arguments ReportCodingProgressArguments) (*codingteam.TeamSession, error) {
 	return onTeam(self.requireCodingPerson(ctx), func(worker *codingteam.Team, _ *api.Principal, agentId string) (*codingteam.TeamSession, error) {
 		return worker.ReportCodingProgress(ctx, agentId, arguments.Computer, arguments.Pane, arguments.CodingSessionID, arguments.ProgressFraction, arguments.ProgressText)
 	})
 }
 
-func (self *graph) AskCodingLead(ctx context.Context, arguments AskCodingLeadArguments) (*codingteam.TeamSession, error) {
+func (self *ComputersResolver) AskCodingLead(ctx context.Context, arguments AskCodingLeadArguments) (*codingteam.TeamSession, error) {
 	return onTeam(self.requireCodingPerson(ctx), func(worker *codingteam.Team, _ *api.Principal, agentId string) (*codingteam.TeamSession, error) {
 		return worker.AskCodingLead(ctx, agentId, arguments.Project, arguments.Text)
 	})

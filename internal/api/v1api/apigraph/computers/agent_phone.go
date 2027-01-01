@@ -1,4 +1,4 @@
-package apigraph
+package computers
 
 import (
 	"context"
@@ -10,6 +10,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/agent"
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/push"
 )
@@ -137,9 +138,9 @@ type AgentPhoneArguments struct {
 const (
 	phoneNameLongest  = 64
 	phoneModelLongest = 32
-	// pushRegistrationLongest bounds a sealed registration, which is a few
+	// PushRegistrationLongest bounds a sealed registration, which is a few
 	// hundred characters, whichever token it is for.
-	pushRegistrationLongest = 2048
+	PushRegistrationLongest = 2048
 )
 
 func phoneView(phone *models.AgentPhone) *AgentPhoneView {
@@ -155,18 +156,18 @@ func phoneView(phone *models.AgentPhone) *AgentPhoneView {
 	}
 }
 
-func (self *graph) ListAgentPhones(ctx context.Context) (*AgentPhoneList, error) {
-	_, found, err := self.requireConversationPerson(ctx)
+func (self *ComputersResolver) ListAgentPhones(ctx context.Context) (*AgentPhoneList, error) {
+	_, found, err := self.RequireConversationPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	phones, err := self.transaction(ctx).ListAgentPhones(found.ID)
+	phones, err := api.ContextTransaction(ctx).ListAgentPhones(found.ID)
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	list := &AgentPhoneList{
 		Phones:            make([]*AgentPhoneView, 0, len(phones)),
-		IsPushEnabled:     self.config.Current().Agent.Push.IsEnabled(),
+		IsPushEnabled:     self.Config.Current().Agent.Push.IsEnabled(),
 		NotificationKinds: models.NotificationKinds,
 	}
 	for _, phone := range phones {
@@ -175,8 +176,8 @@ func (self *graph) ListAgentPhones(ctx context.Context) (*AgentPhoneList, error)
 	return list, nil
 }
 
-func (self *graph) RegisterAgentPhone(ctx context.Context, arguments RegisterAgentPhoneArguments) (*AgentPhoneView, error) {
-	_, found, err := self.requireConversationPerson(ctx)
+func (self *ComputersResolver) RegisterAgentPhone(ctx context.Context, arguments RegisterAgentPhoneArguments) (*AgentPhoneView, error) {
+	_, found, err := self.RequireConversationPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -188,11 +189,11 @@ func (self *graph) RegisterAgentPhone(ctx context.Context, arguments RegisterAge
 		return nil, err
 	}
 	pushRegistration := strings.TrimSpace(arguments.PushRegistration)
-	if len(pushRegistration) > pushRegistrationLongest {
+	if len(pushRegistration) > PushRegistrationLongest {
 		return nil, fmt.Errorf("%w: that is not a push registration", api.ErrInvalidArguments)
 	}
 	voipPushRegistration := strings.TrimSpace(arguments.VoIPPushRegistration)
-	if len(voipPushRegistration) > pushRegistrationLongest {
+	if len(voipPushRegistration) > PushRegistrationLongest {
 		return nil, fmt.Errorf("%w: that is not a VoIP push registration", api.ErrInvalidArguments)
 	}
 	phonePlatform := models.PhonePlatformIOS
@@ -209,11 +210,11 @@ func (self *graph) RegisterAgentPhone(ctx context.Context, arguments RegisterAge
 		}
 		// Sealed with the server secret, which a server with no agent has as
 		// well: a phone is told of a chat whatever the agent configuration.
-		if sealedKey, err = agent.SealConnectionSecret(self.config.Current(), key); err != nil {
+		if sealedKey, err = agent.SealConnectionSecret(self.Config.Current(), key); err != nil {
 			return nil, err
 		}
 	}
-	phone, err := self.transaction(ctx).PutAgentPhone(&models.AgentPhone{
+	phone, err := api.ContextTransaction(ctx).PutAgentPhone(&models.AgentPhone{
 		AgentID: found.ID, ClientID: clientId,
 		PhoneName:        api.DisplayName(arguments.PhoneName, phoneNameLongest),
 		PhoneModel:       api.DisplayName(arguments.PhoneModel, phoneModelLongest),
@@ -221,7 +222,7 @@ func (self *graph) RegisterAgentPhone(ctx context.Context, arguments RegisterAge
 		PushRegistration: pushRegistration, VoIPPushRegistration: voipPushRegistration, PayloadKey: sealedKey,
 	})
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	return phoneView(phone), nil
 }
@@ -229,17 +230,17 @@ func (self *graph) RegisterAgentPhone(ctx context.Context, arguments RegisterAge
 // callingAppClient is the OAuth client of the token a request was made with,
 // when it is one an app was issued by connecting rather than one minted by
 // hand.
-func (self *graph) callingAppClient(ctx context.Context) (string, error) {
+func (self *ComputersResolver) callingAppClient(ctx context.Context) (string, error) {
 	request := api.ContextRequest(ctx)
 	scheme, value, isFound := strings.Cut(request.Header.Get("Authorization"), " ")
 	if !isFound || !strings.EqualFold(strings.TrimSpace(scheme), "Bearer") {
 		return "", fmt.Errorf("%w: a phone registers from the TeaNode app, with the sign-in it was given", api.ErrInvalidArguments)
 	}
-	tokenId, ok := self.authenticator.TokenIDOf(strings.TrimSpace(value))
+	tokenId, ok := self.Authenticator.TokenIDOf(strings.TrimSpace(value))
 	if !ok {
 		return "", fmt.Errorf("%w: a phone registers with the token it was given", api.ErrInvalidArguments)
 	}
-	token, _, err := self.database.GetToken(tokenId)
+	token, _, err := self.Database.GetToken(tokenId)
 	if err != nil {
 		return "", err
 	}
@@ -253,14 +254,14 @@ func (self *graph) callingAppClient(ctx context.Context) (string, error) {
 // use the agent, or one who may chat, whose agent may be switched off or not
 // exist yet: a phone hangs from the person's agent row and is told of what
 // happens in their chats as well as of what their agent says.
-func (self *graph) requirePhone(ctx context.Context, phoneId string) (*models.Agent, *models.AgentPhone, error) {
-	_, found, err := self.requireConversationPerson(ctx)
+func (self *ComputersResolver) requirePhone(ctx context.Context, phoneId string) (*models.Agent, *models.AgentPhone, error) {
+	_, found, err := self.RequireConversationPerson(ctx)
 	if err != nil {
 		return nil, nil, err
 	}
-	phone, err := self.transaction(ctx).GetAgentPhone(found.ID, strings.TrimSpace(phoneId))
+	phone, err := api.ContextTransaction(ctx).GetAgentPhone(found.ID, strings.TrimSpace(phoneId))
 	if err != nil {
-		return nil, nil, translateError(err)
+		return nil, nil, graphaccess.TranslateError(err)
 	}
 	if phone == nil {
 		return nil, nil, fmt.Errorf("%w: no phone of yours has that id", api.ErrNotFound)
@@ -268,7 +269,7 @@ func (self *graph) requirePhone(ctx context.Context, phoneId string) (*models.Ag
 	return found, phone, nil
 }
 
-func (self *graph) UpdateAgentPhone(ctx context.Context, arguments UpdateAgentPhoneArguments) (*AgentPhoneView, error) {
+func (self *ComputersResolver) UpdateAgentPhone(ctx context.Context, arguments UpdateAgentPhoneArguments) (*AgentPhoneView, error) {
 	found, phone, err := self.requirePhone(ctx, arguments.PhoneID)
 	if err != nil {
 		return nil, err
@@ -294,46 +295,46 @@ func (self *graph) UpdateAgentPhone(ctx context.Context, arguments UpdateAgentPh
 	}
 	voipPushRegistration := phone.VoIPPushRegistration
 	if arguments.VoIPPushRegistration != nil {
-		if voipPushRegistration = strings.TrimSpace(*arguments.VoIPPushRegistration); len(voipPushRegistration) > pushRegistrationLongest {
+		if voipPushRegistration = strings.TrimSpace(*arguments.VoIPPushRegistration); len(voipPushRegistration) > PushRegistrationLongest {
 			return nil, fmt.Errorf("%w: that is not a VoIP push registration", api.ErrInvalidArguments)
 		}
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	if err := tx.UpdateAgentPhoneSettings(found.ID, phone.ID, name, kinds); err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	if arguments.VoIPPushRegistration != nil {
 		if err := tx.SetAgentPhoneVoIPPushRegistration(phone.ID, voipPushRegistration); err != nil {
-			return nil, translateError(err)
+			return nil, graphaccess.TranslateError(err)
 		}
 	}
 	phone.PhoneName, phone.NotificationKinds, phone.VoIPPushRegistration = name, kinds, voipPushRegistration
 	return phoneView(phone), nil
 }
 
-func (self *graph) RemoveAgentPhone(ctx context.Context, arguments AgentPhoneArguments) (bool, error) {
+func (self *ComputersResolver) RemoveAgentPhone(ctx context.Context, arguments AgentPhoneArguments) (bool, error) {
 	found, phone, err := self.requirePhone(ctx, arguments.PhoneID)
 	if err != nil {
 		return false, err
 	}
-	if err := self.transaction(ctx).DeleteAgentPhone(found.ID, phone.ID); err != nil {
-		return false, translateError(err)
+	if err := api.ContextTransaction(ctx).DeleteAgentPhone(found.ID, phone.ID); err != nil {
+		return false, graphaccess.TranslateError(err)
 	}
 	// Signed out as well: a phone removed here must not go on acting as
 	// the person. Every token its client holds, since a refresh replaces
 	// the one it connected with.
-	if _, err := self.database.RevokeClientTokens(found.UserID, phone.ClientID, time.Now()); err != nil {
+	if _, err := self.Database.RevokeClientTokens(found.UserID, phone.ClientID, time.Now()); err != nil {
 		return false, err
 	}
 	return true, nil
 }
 
-func (self *graph) TestAgentPhone(ctx context.Context, arguments AgentPhoneArguments) (*AgentPhoneView, error) {
+func (self *ComputersResolver) TestAgentPhone(ctx context.Context, arguments AgentPhoneArguments) (*AgentPhoneView, error) {
 	found, phone, err := self.requirePhone(ctx, arguments.PhoneID)
 	if err != nil {
 		return nil, err
 	}
-	notifier := self.phoneNotifier()
+	notifier := self.PhoneNotifier()
 	if notifier == nil {
 		return nil, agent.ErrUnavailable
 	}
@@ -349,7 +350,7 @@ func (self *graph) TestAgentPhone(ctx context.Context, arguments AgentPhoneArgum
 	}); err != nil {
 		return nil, fmt.Errorf("%w: %w", api.ErrInvalidArguments, err)
 	}
-	updated, err := self.transaction(ctx).GetAgentPhone(found.ID, phone.ID)
+	updated, err := api.ContextTransaction(ctx).GetAgentPhone(found.ID, phone.ID)
 	if err != nil || updated == nil {
 		return phoneView(phone), nil
 	}

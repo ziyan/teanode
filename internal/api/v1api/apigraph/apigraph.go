@@ -19,6 +19,7 @@ import (
 	"github.com/op/go-logging"
 
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/apigraph/computers"
 	healthapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/health"
 	locationapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/location"
 	"github.com/ziyan/teanode/internal/config"
@@ -39,6 +40,7 @@ import (
 var log = logging.MustGetLogger("apigraph")
 
 type graph struct {
+	*computers.ComputersResolver
 	*healthapi.HealthResolver
 	*locationapi.LocationResolver
 
@@ -143,6 +145,7 @@ func New(database db.Database, configuration config.Store, messages storage.Stor
 		mcpResults:    mcpserve.NewResultStore(database),
 	}
 
+	self.initializeComputers()
 	self.HealthResolver = &healthapi.HealthResolver{Config: configuration, TellAboutShare: self.tellAboutShare}
 	self.initializeLocation()
 	graphApi := graphapi.New()
@@ -176,12 +179,12 @@ func (self *graph) AddRoutes(router *mux.Router) error {
 	router.Path(api.PathGraphQL).Methods(http.MethodPost).HandlerFunc(locationapi.WithLocation(self.LocationResolver, self.graphView))
 	// The Model Context Protocol, for a harness using the person's tools.
 	router.Path(api.PathAgentMCP).Methods(http.MethodPost).HandlerFunc(self.mcpView)
-	router.Path(api.PathAgentTab).Methods(http.MethodGet).HandlerFunc(self.tabView)
-	router.Path(api.PathAgentTabView).Methods(http.MethodGet).HandlerFunc(self.tabViewerView)
+	router.Path(api.PathAgentTab).Methods(http.MethodGet).HandlerFunc(computers.TabView(self.ComputersResolver))
+	router.Path(api.PathAgentTabView).Methods(http.MethodGet).HandlerFunc(computers.TabViewerView(self.ComputersResolver))
 	router.Path(api.PathAgentVoice).Methods(http.MethodGet).HandlerFunc(self.voiceView)
 	router.Path(api.PathAgentVoiceSample).Methods(http.MethodGet).HandlerFunc(self.voiceSampleView)
 	router.Path(api.PathAgentVoiceRead).Methods(http.MethodPost).HandlerFunc(self.voiceReadView)
-	router.Path(api.PathAgentComputer).Methods(http.MethodGet).HandlerFunc(self.computerView)
+	router.Path(api.PathAgentComputer).Methods(http.MethodGet).HandlerFunc(computers.ComputerView(self.ComputersResolver))
 	// Files for a draft go up as multipart bodies, not inside a query: a
 	// browser can stream them and show how far along each is.
 	router.Path(api.PathDraftAttachments).Methods(http.MethodPut).HandlerFunc(self.draftAttachmentsView)
@@ -206,7 +209,7 @@ func (self *graph) AddRoutes(router *mux.Router) error {
 	router.Path(api.PathAgentAttachmentUpload).Methods(http.MethodPut).HandlerFunc(self.agentAttachmentUploadView)
 	// A picture or a file of a coding session's turns, read from its
 	// computer when it is looked at.
-	router.Path(api.PathAgentHerdrFile).Methods(http.MethodGet, http.MethodHead).HandlerFunc(self.agentHerdrFileView)
+	router.Path(api.PathAgentHerdrFile).Methods(http.MethodGet, http.MethodHead).HandlerFunc(computers.HerdrFileHandler(self.ComputersResolver))
 	// And the file behind a document a knowledge source indexed, so that
 	// a page citing a screenshot can show the screenshot.
 	router.Path(api.PathAgentDocumentFile).Methods(http.MethodGet).HandlerFunc(self.agentDocumentFileView)

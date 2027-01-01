@@ -5,17 +5,12 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/gorilla/mux"
-
-	"github.com/ziyan/teanode/internal/agent"
 	"github.com/ziyan/teanode/internal/api"
-	"github.com/ziyan/teanode/internal/api/v1api/apioauth"
+	"github.com/ziyan/teanode/internal/api/v1api/graphtest"
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
@@ -23,169 +18,15 @@ import (
 	"github.com/ziyan/teanode/internal/web"
 )
 
-// signInWorld is a server with one person, its OAuth endpoints and its graph,
-// for following a program from registering to holding a token.
-type signInWorld struct {
-	graph         *graph
-	authenticator web.Authenticator
-	database      db.Database
-	router        *mux.Router
-	person        *models.User
-
-	// host is what the dashboard was reached as: loopback unless a test
-	// says otherwise, since a connect code is made only over https or on
-	// the server's own machine.
-	host string
-}
-
-func newSignInWorld(t *testing.T) *signInWorld {
+func newSignInWorld(t *testing.T) *graphtest.SignInWorld {
 	t.Helper()
-	database, release := dbtest.AcquireDatabase(t)
-	t.Cleanup(release)
-	world := &signInWorld{host: "127.0.0.1:10081", database: database}
-	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
-		user, err := tx.CreateUser(&models.User{Username: "fixture-pairing-person"})
+	return graphtest.NewSignInWorld(t, func(database db.Database, store config.Store, authenticator web.Authenticator, settings *api.Settings) (http.Handler, error) {
+		component, err := New(database, store, nil, nil, nil, nil, nil, authenticator, nil, settings)
 		if err != nil {
-			t.Fatalf("CreateUser: %s", err)
+			return nil, err
 		}
-		world.person = user
+		return http.HandlerFunc(component.(*graph).graphView), nil
 	})
-	directory := t.TempDir()
-	if err := os.WriteFile(filepath.Join(directory, "teanode1.key"), []byte("not a real key"), 0o600); err != nil {
-		t.Fatalf("WriteFile: %s", err)
-	}
-	configuration := config.Example()
-	configuration.Server.DataDirectory = directory
-	store := config.NewMemoryStore(configuration)
-	t.Cleanup(func() { _ = store.Close() })
-	if err := config.EnsureSecrets(store); err != nil {
-		t.Fatalf("EnsureSecrets: %s", err)
-	}
-	authenticator, err := web.NewAuthenticator(store, database)
-	if err != nil {
-		t.Fatalf("NewAuthenticator: %s", err)
-	}
-	worker := agent.New(&agent.Settings{Database: database, Configuration: store.Current, Instance: "test", Tick: time.Hour})
-	component, err := New(database, store, nil, nil, nil, nil, nil, authenticator, nil, &api.Settings{Agent: worker})
-	if err != nil {
-		t.Fatalf("New: %s", err)
-	}
-	discovery, err := apioauth.New(store, database, authenticator)
-	if err != nil {
-		t.Fatalf("apioauth.New: %s", err)
-	}
-	world.router = mux.NewRouter()
-	if err := discovery.AddRoutes(world.router); err != nil {
-		t.Fatalf("AddRoutes: %s", err)
-	}
-	world.graph, world.authenticator = component.(*graph), authenticator
-	return world
-}
-
-// post sends a form to an OAuth endpoint and reads the JSON answer.
-func (self *signInWorld) post(t *testing.T, path string, form url.Values) (int, map[string]any) {
-	t.Helper()
-	request := httptest.NewRequest(http.MethodPost, path, strings.NewReader(form.Encode()))
-	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	request.RemoteAddr = "192.0.2.10:4000"
-	response := httptest.NewRecorder()
-	self.router.ServeHTTP(response, request)
-	answer := map[string]any{}
-	_ = json.Unmarshal(response.Body.Bytes(), &answer)
-	return response.Code, answer
-}
-
-// register registers a program with these return addresses.
-func (self *signInWorld) register(t *testing.T, redirects ...string) string {
-	t.Helper()
-	body, _ := json.Marshal(map[string]any{"client_name": "a test app", "redirect_uris": redirects})
-	request := httptest.NewRequest(http.MethodPost, api.PathOAuthRegister, strings.NewReader(string(body)))
-	request.RemoteAddr = "192.0.2.10:4000"
-	response := httptest.NewRecorder()
-	self.router.ServeHTTP(response, request)
-	if response.Code != http.StatusCreated {
-		t.Fatalf("registering %v: %d %s", redirects, response.Code, response.Body.String())
-	}
-	var registered struct {
-		ClientID string `json:"client_id"`
-	}
-	_ = json.Unmarshal(response.Body.Bytes(), &registered)
-	return registered.ClientID
-}
-
-// ask sends GraphQL as the signed-in person and returns the data and the
-// error messages.
-func (self *signInWorld) ask(t *testing.T, query string) (map[string]any, []string) {
-	t.Helper()
-	return self.askWith(t, models.CredentialSession, query)
-}
-
-// askWith is ask with the credential the request signed in with.
-func (self *signInWorld) askWith(t *testing.T, credentialKind models.CredentialKind, query string) (map[string]any, []string) {
-	t.Helper()
-	body, _ := json.Marshal(graphRequest{Query: query})
-	request := httptest.NewRequest(http.MethodPost, api.PathGraphQL, strings.NewReader(string(body)))
-	request.Header.Set("Content-Type", "application/json")
-	request.Header.Set(api.AuthenticatedUsernameHeader, self.person.Username)
-	request.Header.Set(api.CredentialKindHeader, string(credentialKind))
-	request.Host = self.host
-	response := httptest.NewRecorder()
-	self.graph.graphView(response, request)
-	var outcome struct {
-		Data   map[string]any `json:"data"`
-		Errors []struct {
-			Message string `json:"message"`
-		} `json:"errors"`
-	}
-	_ = json.Unmarshal(response.Body.Bytes(), &outcome)
-	var messages []string
-	for _, failure := range outcome.Errors {
-		messages = append(messages, failure.Message)
-	}
-	return outcome.Data, messages
-}
-
-// worksOnTheAPI says whether a token is taken at the GraphQL endpoint.
-func (self *signInWorld) worksOnTheApi(token string) bool {
-	request := httptest.NewRequest(http.MethodPost, api.PathGraphQL, nil)
-	request.Header.Set("Authorization", "Bearer "+token)
-	username, ok := self.authenticator.Authenticate(request)
-	return ok && username == self.person.Username
-}
-
-// credentialOf is what a request carrying the token signs in with.
-func (self *signInWorld) credentialOf(token string) models.CredentialKind {
-	request := httptest.NewRequest(http.MethodPost, api.PathGraphQL, nil)
-	request.Header.Set("Authorization", "Bearer "+token)
-	identity, _ := self.authenticator.AuthenticateIdentity(request)
-	return identity.CredentialKind
-}
-
-// connectCode makes a connect code as the person and returns the secret the
-// link carries.
-func (self *signInWorld) connectCode(t *testing.T) string {
-	t.Helper()
-	return self.connectCodeWith(t, models.CredentialSession)
-}
-
-// connectCodeWith is connectCode made with another credential.
-func (self *signInWorld) connectCodeWith(t *testing.T, credentialKind models.CredentialKind) string {
-	t.Helper()
-	data, errors := self.askWith(t, credentialKind, `mutation { CreateOAuthConnectCode { connectLink qrCodeSvg expiresAt } }`)
-	if len(errors) > 0 {
-		t.Fatalf("CreateOAuthConnectCode: %v", errors)
-	}
-	made, _ := data["CreateOAuthConnectCode"].(map[string]any)
-	link, _ := made["connectLink"].(string)
-	if !strings.HasPrefix(link, api.AppConnectLink+"#") || !strings.HasPrefix(made["qrCodeSvg"].(string), "<svg") {
-		t.Fatalf("the code came back as %v", made)
-	}
-	// The secret and the server travel after the "#", which no browser sends.
-	fragment, err := url.ParseQuery(strings.TrimPrefix(link, api.AppConnectLink+"#"))
-	if err != nil || fragment.Get("server") == "" || len(fragment.Get("code")) < 32 {
-		t.Fatalf("the link carries %v (%v)", fragment, err)
-	}
-	return fragment.Get("code")
 }
 
 // A phone app scans a code made where the person is signed in, and gets a
@@ -193,12 +34,12 @@ func (self *signInWorld) connectCodeWith(t *testing.T, credentialKind models.Cre
 func TestAnAppConnectsWithACodeAndGetsTheWholeAPI(test *testing.T) {
 	test.Parallel()
 	world := newSignInWorld(test)
-	appClient := world.register(test, "com.example.app:/oauth")
-	webClient := world.register(test, "https://app.example.com/callback")
-	code := world.connectCode(test)
+	appClient := world.Register(test, "com.example.app:/oauth")
+	webClient := world.Register(test, "https://app.example.com/callback")
+	code := world.ConnectCode(test)
 
 	exchange := func(clientId string) map[string]any {
-		_, answer := world.post(test, api.PathOAuthToken, url.Values{
+		_, answer := world.Post(test, api.PathOAuthToken, url.Values{
 			"grant_type": {"urn:teanode:params:oauth:grant-type:connect-code"}, "client_id": {clientId},
 			"connect_code": {code}, "device_name": {"a test\u202ephone"},
 		})
@@ -214,7 +55,7 @@ func TestAnAppConnectsWithACodeAndGetsTheWholeAPI(test *testing.T) {
 	if token == "" || answer["scope"] != "api" || answer["refresh_token"] == "" {
 		test.Fatalf("the app was answered %v", answer)
 	}
-	if !world.worksOnTheApi(token) {
+	if !world.WorksOnTheAPI(token) {
 		test.Error("the connected token is not taken by the API")
 	}
 	if again := exchange(appClient); again["error"] != "invalid_grant" {
@@ -227,8 +68,8 @@ func TestAnAppConnectsWithACodeAndGetsTheWholeAPI(test *testing.T) {
 func TestNoCodeIsMadeOverPlainHTTP(test *testing.T) {
 	test.Parallel()
 	world := newSignInWorld(test)
-	world.host = "mail.example.com"
-	if _, errors := world.ask(test, `mutation { CreateOAuthConnectCode { connectLink } }`); len(errors) == 0 {
+	world.Host = "mail.example.com"
+	if _, errors := world.Ask(test, `mutation { CreateOAuthConnectCode { connectLink } }`); len(errors) == 0 {
 		test.Error("a code was made for a dashboard reached over plain http")
 	}
 }
@@ -241,15 +82,15 @@ func TestNoCodeIsMadeOverPlainHTTP(test *testing.T) {
 func TestTheConsentPageNeverGrantsTheWholeAPI(test *testing.T) {
 	test.Parallel()
 	world := newSignInWorld(test)
-	appClient := world.register(test, "com.example.app:/oauth")
+	appClient := world.Register(test, "com.example.app:/oauth")
 	const challenge = "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"
-	data, errors := world.ask(test, `mutation { ApproveOAuthAuthorization(clientId: "`+appClient+`", redirectUri: "com.example.app:/oauth", codeChallenge: "`+challenge+`") { redirectUrl } }`)
+	data, errors := world.Ask(test, `mutation { ApproveOAuthAuthorization(clientId: "`+appClient+`", redirectUri: "com.example.app:/oauth", codeChallenge: "`+challenge+`") { redirectUrl } }`)
 	if len(errors) > 0 {
 		test.Fatalf("ApproveOAuthAuthorization: %v", errors)
 	}
 	approved, _ := data["ApproveOAuthAuthorization"].(map[string]any)
 	redirect, _ := url.Parse(approved["redirectUrl"].(string))
-	_, answer := world.post(test, api.PathOAuthToken, url.Values{
+	_, answer := world.Post(test, api.PathOAuthToken, url.Values{
 		"grant_type": {"authorization_code"}, "client_id": {appClient}, "redirect_uri": {"com.example.app:/oauth"},
 		"code": {redirect.Query().Get("code")}, "code_verifier": {"dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"},
 	})
@@ -257,7 +98,7 @@ func TestTheConsentPageNeverGrantsTheWholeAPI(test *testing.T) {
 	if token == "" || answer["scope"] != "mcp" {
 		test.Fatalf("the app's consent was answered %v", answer)
 	}
-	if world.worksOnTheApi(token) {
+	if world.WorksOnTheAPI(token) {
 		test.Error("a token from the consent page was taken by the whole API")
 	}
 }
@@ -269,14 +110,14 @@ func TestTheConsentPageNeverGrantsTheWholeAPI(test *testing.T) {
 func TestAnInstalledAppNamingTheAPISignsInToTheWholeAccount(test *testing.T) {
 	test.Parallel()
 	world := newSignInWorld(test)
-	appClient := world.register(test, "com.example.app:/oauth")
+	appClient := world.Register(test, "com.example.app:/oauth")
 	const challenge = "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"
-	resource := "https://" + world.host + api.Prefix
-	read, errors := world.ask(test, `query { ReadOAuthAuthorizationRequest(clientId: "`+appClient+`", redirectUri: "com.example.app:/oauth", resource: "`+resource+`") { isWholeAccount } }`)
+	resource := "https://" + world.Host + api.Prefix
+	read, errors := world.Ask(test, `query { ReadOAuthAuthorizationRequest(clientId: "`+appClient+`", redirectUri: "com.example.app:/oauth", resource: "`+resource+`") { isWholeAccount } }`)
 	if len(errors) > 0 || read["ReadOAuthAuthorizationRequest"].(map[string]any)["isWholeAccount"] != true {
 		test.Fatalf("the page must say it is the whole account: %v %v", read, errors)
 	}
-	data, errors := world.ask(test, `mutation { ApproveOAuthAuthorization(clientId: "`+appClient+`", redirectUri: "com.example.app:/oauth", codeChallenge: "`+challenge+`", resource: "`+resource+`") { redirectUrl } }`)
+	data, errors := world.Ask(test, `mutation { ApproveOAuthAuthorization(clientId: "`+appClient+`", redirectUri: "com.example.app:/oauth", codeChallenge: "`+challenge+`", resource: "`+resource+`") { redirectUrl } }`)
 	if len(errors) > 0 {
 		test.Fatalf("ApproveOAuthAuthorization: %v", errors)
 	}
@@ -285,17 +126,17 @@ func TestAnInstalledAppNamingTheAPISignsInToTheWholeAccount(test *testing.T) {
 	if redirect.Scheme != "com.example.app" {
 		test.Fatalf("the approval must return to the app on this device, not %q", redirect)
 	}
-	_, answer := world.post(test, api.PathOAuthToken, url.Values{
+	_, answer := world.Post(test, api.PathOAuthToken, url.Values{
 		"grant_type": {"authorization_code"}, "client_id": {appClient}, "redirect_uri": {"com.example.app:/oauth"},
 		"code": {redirect.Query().Get("code")}, "code_verifier": {"dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"},
 	})
 	token, _ := answer["access_token"].(string)
-	if token == "" || answer["scope"] != "api" || !world.worksOnTheApi(token) {
+	if token == "" || answer["scope"] != "api" || !world.WorksOnTheAPI(token) {
 		test.Fatalf("the app's sign-in was answered %v", answer)
 	}
 
-	webClient := world.register(test, "https://harness.example.com/callback")
-	if _, errors := world.ask(test, `mutation { ApproveOAuthAuthorization(clientId: "`+webClient+`", redirectUri: "https://harness.example.com/callback", codeChallenge: "`+challenge+`", resource: "`+resource+`") { redirectUrl } }`); len(errors) == 0 {
+	webClient := world.Register(test, "https://harness.example.com/callback")
+	if _, errors := world.Ask(test, `mutation { ApproveOAuthAuthorization(clientId: "`+webClient+`", redirectUri: "https://harness.example.com/callback", codeChallenge: "`+challenge+`", resource: "`+resource+`") { redirectUrl } }`); len(errors) == 0 {
 		test.Error("a program on the web was given the whole account")
 	}
 }
@@ -305,7 +146,7 @@ func TestAnInstalledAppNamingTheAPISignsInToTheWholeAccount(test *testing.T) {
 func TestAnImpersonatorCannotSignAnAppIn(test *testing.T) {
 	test.Parallel()
 	world := newSignInWorld(test)
-	dbtest.RunTransactionOn(test, world.database, func(tx db.Transaction) {
+	dbtest.RunTransactionOn(test, world.Database, func(tx db.Transaction) {
 		operator, err := tx.CreateUser(&models.User{Username: "an-operator"})
 		if err != nil {
 			test.Fatalf("CreateUser: %s", err)
@@ -318,17 +159,17 @@ func TestAnImpersonatorCannotSignAnAppIn(test *testing.T) {
 			test.Fatalf("CreateGroup: %s", err)
 		}
 	})
-	appClient := world.register(test, "com.example.app:/oauth")
-	resource := "https://" + world.host + api.Prefix
+	appClient := world.Register(test, "com.example.app:/oauth")
+	resource := "https://" + world.Host + api.Prefix
 	query := `mutation { ApproveOAuthAuthorization(clientId: "` + appClient + `", redirectUri: "com.example.app:/oauth", codeChallenge: "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM", resource: "` + resource + `") { redirectUrl } }`
 	body, _ := json.Marshal(graphRequest{Query: query})
 	request := httptest.NewRequest(http.MethodPost, api.PathGraphQL, strings.NewReader(string(body)))
 	request.Header.Set("Content-Type", "application/json")
-	request.Header.Set(api.AuthenticatedUsernameHeader, world.person.Username)
+	request.Header.Set(api.AuthenticatedUsernameHeader, world.Person.Username)
 	request.Header.Set(api.ImpersonatorUsernameHeader, "an-operator")
-	request.Host = world.host
+	request.Host = world.Host
 	response := httptest.NewRecorder()
-	world.graph.graphView(response, request)
+	world.Graph.ServeHTTP(response, request)
 	if !strings.Contains(response.Body.String(), "signed in by the person themselves") {
 		test.Fatalf("an impersonator signed an app in: %s", response.Body.String())
 	}
@@ -343,24 +184,24 @@ func TestAnImpersonatorCannotSignAnAppIn(test *testing.T) {
 func TestOnlyASignInMadeAtATapGivesTheAppItsMark(test *testing.T) {
 	test.Parallel()
 	world := newSignInWorld(test)
-	appClient := world.register(test, teaNodeAppRedirectAddress)
+	appClient := world.Register(test, teaNodeAppRedirectAddress)
 	const challenge = "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"
-	resource := "https://" + world.host + api.Prefix
+	resource := "https://" + world.Host + api.Prefix
 
 	connect := func(credentialKind models.CredentialKind) map[string]any {
-		_, answer := world.post(test, api.PathOAuthToken, url.Values{
+		_, answer := world.Post(test, api.PathOAuthToken, url.Values{
 			"grant_type": {"urn:teanode:params:oauth:grant-type:connect-code"}, "client_id": {appClient},
-			"connect_code": {world.connectCodeWith(test, credentialKind)}, "device_name": {"a test phone"},
+			"connect_code": {world.ConnectCodeWith(test, credentialKind)}, "device_name": {"a test phone"},
 		})
 		return answer
 	}
 	consent := func(credentialKind models.CredentialKind) map[string]any {
-		data, failures := world.askWith(test, credentialKind, `mutation { ApproveOAuthAuthorization(clientId: "`+appClient+`", redirectUri: "`+teaNodeAppRedirectAddress+`", codeChallenge: "`+challenge+`", resource: "`+resource+`") { redirectUrl } }`)
+		data, failures := world.AskWith(test, credentialKind, `mutation { ApproveOAuthAuthorization(clientId: "`+appClient+`", redirectUri: "`+teaNodeAppRedirectAddress+`", codeChallenge: "`+challenge+`", resource: "`+resource+`") { redirectUrl } }`)
 		if len(failures) > 0 {
 			test.Fatalf("ApproveOAuthAuthorization: %v", failures)
 		}
 		redirect, _ := url.Parse(data["ApproveOAuthAuthorization"].(map[string]any)["redirectUrl"].(string))
-		_, answer := world.post(test, api.PathOAuthToken, url.Values{
+		_, answer := world.Post(test, api.PathOAuthToken, url.Values{
 			"grant_type": {"authorization_code"}, "client_id": {appClient}, "redirect_uri": {teaNodeAppRedirectAddress},
 			"code": {redirect.Query().Get("code")}, "code_verifier": {"dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"},
 		})
@@ -380,18 +221,18 @@ func TestOnlyASignInMadeAtATapGivesTheAppItsMark(test *testing.T) {
 	} {
 		answer := test2.signIn(test2.made)
 		token, _ := answer["access_token"].(string)
-		if token == "" || !world.worksOnTheApi(token) {
+		if token == "" || !world.WorksOnTheAPI(token) {
 			test.Errorf("%s: the sign-in was answered %v", name, answer)
 			continue
 		}
-		if got := world.credentialOf(token); got != test2.expected {
+		if got := world.CredentialOf(token); got != test2.expected {
 			test.Errorf("%s: the token signs in as %q, expected %q", name, got, test2.expected)
 		}
-		_, renewed := world.post(test, api.PathOAuthToken, url.Values{
+		_, renewed := world.Post(test, api.PathOAuthToken, url.Values{
 			"grant_type": {"refresh_token"}, "client_id": {appClient}, "refresh_token": {answer["refresh_token"].(string)},
 		})
 		renewedToken, _ := renewed["access_token"].(string)
-		if got := world.credentialOf(renewedToken); renewedToken == "" || got != test2.expected {
+		if got := world.CredentialOf(renewedToken); renewedToken == "" || got != test2.expected {
 			test.Errorf("%s: the renewal signs in as %q, expected %q (%v)", name, got, test2.expected, renewed)
 		}
 	}
@@ -405,34 +246,34 @@ func TestAnotherAppsConsentIsNotAPersonsTap(test *testing.T) {
 	test.Parallel()
 	world := newSignInWorld(test)
 	const challenge = "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"
-	resource := "https://" + world.host + api.Prefix
+	resource := "https://" + world.Host + api.Prefix
 	for name, redirect := range map[string]string{
 		"an app of another scheme":                "com.example.app:/oauth",
 		"the TeaNode scheme with another path":    "com.teanode.app:/other",
 		"another scheme that starts the same way": "com.teanode.app.evil:/oauth",
 	} {
-		appClient := world.register(test, redirect)
-		data, failures := world.askWith(test, models.CredentialSession, `mutation { ApproveOAuthAuthorization(clientId: "`+appClient+`", redirectUri: "`+redirect+`", codeChallenge: "`+challenge+`", resource: "`+resource+`") { redirectUrl } }`)
+		appClient := world.Register(test, redirect)
+		data, failures := world.AskWith(test, models.CredentialSession, `mutation { ApproveOAuthAuthorization(clientId: "`+appClient+`", redirectUri: "`+redirect+`", codeChallenge: "`+challenge+`", resource: "`+resource+`") { redirectUrl } }`)
 		if len(failures) > 0 {
 			test.Fatalf("%s: ApproveOAuthAuthorization: %v", name, failures)
 		}
 		approved, _ := url.Parse(data["ApproveOAuthAuthorization"].(map[string]any)["redirectUrl"].(string))
-		_, answer := world.post(test, api.PathOAuthToken, url.Values{
+		_, answer := world.Post(test, api.PathOAuthToken, url.Values{
 			"grant_type": {"authorization_code"}, "client_id": {appClient}, "redirect_uri": {redirect},
 			"code": {approved.Query().Get("code")}, "code_verifier": {"dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"},
 		})
 		token, _ := answer["access_token"].(string)
-		if token == "" || !world.worksOnTheApi(token) {
+		if token == "" || !world.WorksOnTheAPI(token) {
 			test.Errorf("%s: the sign-in was answered %v", name, answer)
 			continue
 		}
-		if got := world.credentialOf(token); got != models.CredentialToken {
+		if got := world.CredentialOf(token); got != models.CredentialToken {
 			test.Errorf("%s: the token signs in as %q, expected %q", name, got, models.CredentialToken)
 		}
-		_, renewed := world.post(test, api.PathOAuthToken, url.Values{
+		_, renewed := world.Post(test, api.PathOAuthToken, url.Values{
 			"grant_type": {"refresh_token"}, "client_id": {appClient}, "refresh_token": {answer["refresh_token"].(string)},
 		})
-		if got := world.credentialOf(renewed["access_token"].(string)); got != models.CredentialToken {
+		if got := world.CredentialOf(renewed["access_token"].(string)); got != models.CredentialToken {
 			test.Errorf("%s: the renewal signs in as %q, expected %q", name, got, models.CredentialToken)
 		}
 	}
@@ -473,24 +314,24 @@ func TestOnlyTheTeaNodeAppCollectsTheAppMarkWithAConnectCode(test *testing.T) {
 		if redirect == teaNodeAppRedirectAddress {
 			expected = models.CredentialApp
 		}
-		appClient := world.register(test, redirect)
-		_, answer := world.post(test, api.PathOAuthToken, url.Values{
+		appClient := world.Register(test, redirect)
+		_, answer := world.Post(test, api.PathOAuthToken, url.Values{
 			"grant_type": {"urn:teanode:params:oauth:grant-type:connect-code"}, "client_id": {appClient},
-			"connect_code": {world.connectCode(test)}, "device_name": {"a test phone"},
+			"connect_code": {world.ConnectCode(test)}, "device_name": {"a test phone"},
 		})
 		token, _ := answer["access_token"].(string)
-		if token == "" || !world.worksOnTheApi(token) {
+		if token == "" || !world.WorksOnTheAPI(token) {
 			test.Errorf("%s: the sign-in was answered %v", name, answer)
 			continue
 		}
-		if got := world.credentialOf(token); got != expected {
+		if got := world.CredentialOf(token); got != expected {
 			test.Errorf("%s: the token signs in as %q, expected %q", name, got, expected)
 		}
-		_, renewed := world.post(test, api.PathOAuthToken, url.Values{
+		_, renewed := world.Post(test, api.PathOAuthToken, url.Values{
 			"grant_type": {"refresh_token"}, "client_id": {appClient}, "refresh_token": {answer["refresh_token"].(string)},
 		})
 		renewedToken, _ := renewed["access_token"].(string)
-		if got := world.credentialOf(renewedToken); renewedToken == "" || got != expected {
+		if got := world.CredentialOf(renewedToken); renewedToken == "" || got != expected {
 			test.Errorf("%s: the renewal signs in as %q, expected %q (%v)", name, got, expected, renewed)
 		}
 	}
@@ -502,19 +343,19 @@ func TestOnlyTheTeaNodeAppCollectsTheAppMarkWithAConnectCode(test *testing.T) {
 func TestARenewalDropsTheAppMarkOfAClientThatIsNotTheTeaNodeApp(test *testing.T) {
 	test.Parallel()
 	world := newSignInWorld(test)
-	otherClient := world.register(test, "com.example.app:/oauth")
-	_, value, refresh, err := world.authenticator.IssueAuthorizedToken(world.person.ID, "a test app", otherClient, "", models.ClientKindApp, time.Hour)
+	otherClient := world.Register(test, "com.example.app:/oauth")
+	_, value, refresh, err := world.Authenticator.IssueAuthorizedToken(world.Person.ID, "a test app", otherClient, "", models.ClientKindApp, time.Hour)
 	if err != nil {
 		test.Fatalf("IssueAuthorizedToken: %s", err)
 	}
-	if got := world.credentialOf(value); got != models.CredentialApp {
+	if got := world.CredentialOf(value); got != models.CredentialApp {
 		test.Fatalf("the token set up for the test signs in as %q, expected %q", got, models.CredentialApp)
 	}
-	_, renewed := world.post(test, api.PathOAuthToken, url.Values{
+	_, renewed := world.Post(test, api.PathOAuthToken, url.Values{
 		"grant_type": {"refresh_token"}, "client_id": {otherClient}, "refresh_token": {refresh},
 	})
 	renewedToken, _ := renewed["access_token"].(string)
-	if got := world.credentialOf(renewedToken); renewedToken == "" || got != models.CredentialToken {
+	if got := world.CredentialOf(renewedToken); renewedToken == "" || got != models.CredentialToken {
 		test.Errorf("the renewal signs in as %q, expected %q (%v)", got, models.CredentialToken, renewed)
 	}
 }
@@ -525,13 +366,13 @@ func TestARenewalDropsTheAppMarkOfAClientThatIsNotTheTeaNodeApp(test *testing.T)
 func TestTheConsentRequestSaysWhichProgramIsTheTeaNodeApp(test *testing.T) {
 	test.Parallel()
 	world := newSignInWorld(test)
-	resource := "https://" + world.host + api.Prefix
+	resource := "https://" + world.Host + api.Prefix
 	for name, redirect := range map[string]string{
 		"the TeaNode app":          teaNodeAppRedirectAddress,
 		"an app of another scheme": "com.example.app:/oauth",
 	} {
-		appClient := world.register(test, redirect)
-		data, failures := world.ask(test, `query { ReadOAuthAuthorizationRequest(clientId: "`+appClient+`", redirectUri: "`+redirect+`", resource: "`+resource+`") { isWholeAccount isTeaNodeApp } }`)
+		appClient := world.Register(test, redirect)
+		data, failures := world.Ask(test, `query { ReadOAuthAuthorizationRequest(clientId: "`+appClient+`", redirectUri: "`+redirect+`", resource: "`+resource+`") { isWholeAccount isTeaNodeApp } }`)
 		if len(failures) > 0 {
 			test.Fatalf("%s: ReadOAuthAuthorizationRequest: %v", name, failures)
 		}

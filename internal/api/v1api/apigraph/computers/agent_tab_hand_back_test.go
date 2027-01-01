@@ -1,4 +1,4 @@
-package apigraph
+package computers_test
 
 import (
 	"context"
@@ -10,6 +10,8 @@ import (
 
 	agentpackage "github.com/ziyan/teanode/internal/agent"
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/apigraph"
+	"github.com/ziyan/teanode/internal/api/v1api/apigraph/computers"
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
@@ -86,13 +88,13 @@ func TestHandingBackAnswersOnlyTheNewestRequestOrTheOneNamed(t *testing.T) {
 	// The turns the answers resume finish before the database goes.
 	defer worker.Wait()
 	// The schema, for the API calls those turns make.
-	component, err := New(nil, nil, nil, nil, nil, nil, nil, nil, nil, &api.Settings{})
+	component, err := apigraph.New(database, config.NewMemoryStore(configuration), nil, nil, nil, nil, nil, nil, nil, &api.Settings{Agent: worker})
 	if err != nil {
 		t.Fatalf("the schema does not build: %s", err)
 	}
-	resolver := &graph{database: database, config: config.NewMemoryStore(configuration), settings: &api.Settings{Agent: worker}, schema: component.(*graph).schema}
+	resolver := component.(computers.AgentTabMutation)
 	principal := &api.Principal{User: person, Permissions: models.NewEffectivePermissions([]models.Grant{{Permission: models.PermissionAgentUse}})}
-	handBack := func(arguments HandBackAgentTabArguments) bool {
+	handBack := func(arguments computers.HandBackAgentTabArguments) bool {
 		var isHandedBack bool
 		dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
 			ctx := api.ContextWithTransaction(api.ContextWithPrincipal(context.Background(), principal), tx)
@@ -119,14 +121,14 @@ func TestHandingBackAnswersOnlyTheNewestRequestOrTheOneNamed(t *testing.T) {
 
 	// Ids that name no open take-over card answer nothing: a question's
 	// run, or a call nobody made.
-	if handBack(HandBackAgentTabArguments{RunID: question.RunID}) || handBack(HandBackAgentTabArguments{CallID: "call-nobody-made"}) {
+	if handBack(computers.HandBackAgentTabArguments{RunID: question.RunID}) || handBack(computers.HandBackAgentTabArguments{CallID: "call-nobody-made"}) {
 		t.Fatal("ids naming no request said they handed back")
 	}
 	if answerOf(older) != "" || answerOf(newer) != "" || answerOf(question) != "" {
 		t.Fatal("ids naming no request answered one")
 	}
 
-	if !handBack(HandBackAgentTabArguments{Note: "Typed the code"}) {
+	if !handBack(computers.HandBackAgentTabArguments{Note: "Typed the code"}) {
 		t.Fatal("handing back with a request open said there was nothing to hand back")
 	}
 	if answer := answerOf(newer); answer != models.InteractionHandedBack+"\nTyped the code" {
@@ -140,7 +142,7 @@ func TestHandingBackAnswersOnlyTheNewestRequestOrTheOneNamed(t *testing.T) {
 	}
 
 	// Named by its call alone, the older one is answered.
-	handBack(HandBackAgentTabArguments{CallID: older.CallID})
+	handBack(computers.HandBackAgentTabArguments{CallID: older.CallID})
 	if answer := answerOf(older); !strings.HasPrefix(answer, models.InteractionHandedBack) {
 		t.Fatalf("the request named was answered %q", answer)
 	}
@@ -148,7 +150,7 @@ func TestHandingBackAnswersOnlyTheNewestRequestOrTheOneNamed(t *testing.T) {
 		t.Fatalf("a question was answered %q", answer)
 	}
 	// Nothing left to answer, and nobody held the tab.
-	if handBack(HandBackAgentTabArguments{}) {
+	if handBack(computers.HandBackAgentTabArguments{}) {
 		t.Fatal("handing back with nothing open and nothing held said it handed back")
 	}
 }

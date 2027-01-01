@@ -1,4 +1,4 @@
-package apigraph
+package computers
 
 import (
 	"context"
@@ -96,12 +96,12 @@ const (
 	backgroundReadMostBytes = 256 << 10
 )
 
-func (self *graph) ListAgentBackgroundCommands(ctx context.Context, arguments ListAgentBackgroundCommandsArguments) ([]*AgentBackgroundCommandView, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *ComputersResolver) ListAgentBackgroundCommands(ctx context.Context, arguments ListAgentBackgroundCommandsArguments) ([]*AgentBackgroundCommandView, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	worker := self.agentWorker()
+	worker := self.AgentWorker()
 	if worker == nil {
 		return []*AgentBackgroundCommandView{}, nil
 	}
@@ -120,12 +120,12 @@ func (self *graph) ListAgentBackgroundCommands(ctx context.Context, arguments Li
 	return views, nil
 }
 
-func (self *graph) ReadAgentBackgroundCommand(ctx context.Context, arguments ReadAgentBackgroundCommandArguments) (*AgentBackgroundCommandView, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *ComputersResolver) ReadAgentBackgroundCommand(ctx context.Context, arguments ReadAgentBackgroundCommandArguments) (*AgentBackgroundCommandView, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	worker := self.agentWorker()
+	worker := self.AgentWorker()
 	if worker == nil {
 		return nil, agent.ErrUnavailable
 	}
@@ -143,12 +143,12 @@ func (self *graph) ReadAgentBackgroundCommand(ctx context.Context, arguments Rea
 	return backgroundCommandView(command), nil
 }
 
-func (self *graph) StopAgentBackgroundCommand(ctx context.Context, arguments StopAgentBackgroundCommandArguments) (*AgentBackgroundCommandView, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *ComputersResolver) StopAgentBackgroundCommand(ctx context.Context, arguments StopAgentBackgroundCommandArguments) (*AgentBackgroundCommandView, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	worker := self.agentWorker()
+	worker := self.AgentWorker()
 	if worker == nil {
 		return nil, agent.ErrUnavailable
 	}
