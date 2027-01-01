@@ -1,4 +1,4 @@
-package apigraph
+package calendar_test
 
 import (
 	"context"
@@ -8,6 +8,9 @@ import (
 	"time"
 
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/apigraph"
+	"github.com/ziyan/teanode/internal/api/v1api/graphtest"
+	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
 	"github.com/ziyan/teanode/internal/mailer"
@@ -15,6 +18,18 @@ import (
 	"github.com/ziyan/teanode/internal/util/errorprefix"
 	"github.com/ziyan/teanode/internal/util/mailparse"
 )
+
+type calendarGraph interface {
+	apigraph.Query
+	apigraph.Mutation
+}
+type SaveCalendarEventArguments = apigraph.SaveCalendarEventArguments
+type CalendarRequestArguments = apigraph.CalendarRequestArguments
+type CalendarEventArguments = apigraph.CalendarEventArguments
+type AnswerMailInvitationArguments = apigraph.AnswerMailInvitationArguments
+type DeleteCalendarEventArguments = apigraph.DeleteCalendarEventArguments
+type CalendarEventView = apigraph.CalendarEventView
+type SaveCalendarArguments = apigraph.SaveCalendarArguments
 
 type eventAcceptanceMailer struct {
 	mailer.Mailer
@@ -25,7 +40,7 @@ type eventAcceptanceMailer struct {
 
 func (self *eventAcceptanceMailer) AcceptSubmission(_ context.Context, transaction db.Transaction, envelope *mailparse.Envelope, message *mailer.Message) (*models.Mail, error) {
 	if envelope.MailboxID == "" {
-		return nil, errorprefix.New("apigraph: invitation has no sending mailbox")
+		return nil, errorprefix.New("calendar_test: invitation has no sending mailbox")
 	}
 	self.acceptCount++
 	stored, err := transaction.CreateMail(&models.Mail{Subject: message.Subject}, nil)
@@ -39,9 +54,10 @@ func (self *eventAcceptanceMailer) AcceptSubmission(_ context.Context, transacti
 	return stored, nil
 }
 
-func calendarEventFixture(test *testing.T) (db.Database, *graph, *api.Principal, SaveCalendarEventArguments, *eventAcceptanceMailer) {
+func calendarEventFixture(test *testing.T) (db.Database, calendarGraph, *api.Principal, SaveCalendarEventArguments, *eventAcceptanceMailer) {
 	test.Helper()
-	database, resolver, principal, _, _ := submissionApiFixture(test)
+	fixture := graphtest.NewSubmission(test)
+	database, principal := fixture.Database, fixture.Principal
 	principal.Permissions = models.NewEffectivePermissions([]models.Grant{{Permission: models.PermissionCalendarUse}, {Permission: models.PermissionMailSend}})
 	arguments := SaveCalendarEventArguments{Summary: new("Fixture meeting"), StartsAt: new("2030-01-02T10:00:00Z"), EndsAt: new("2030-01-02T11:00:00Z"), Attendees: new([]string{"guest@example.net"})}
 	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
@@ -52,7 +68,11 @@ func calendarEventFixture(test *testing.T) (db.Database, *graph, *api.Principal,
 		arguments.CalendarID = storedCalendar.ID
 	})
 	sender := &eventAcceptanceMailer{}
-	resolver.mailer = sender
+	component, err := apigraph.New(database, config.NewMemoryStore(config.Default()), nil, nil, nil, sender, nil, nil, nil, nil)
+	if err != nil {
+		test.Fatal(err)
+	}
+	resolver := component.(calendarGraph)
 	return database, resolver, principal, arguments, sender
 }
 
@@ -80,7 +100,7 @@ func TestCalendarEventAndInvitationAcceptanceRollBackTogether(test *testing.T) {
 	for _, failurePoint := range []string{"acceptance", "parent", "none"} {
 		test.Run(failurePoint, func(test *testing.T) {
 			database, resolver, principal, arguments, sender := calendarEventFixture(test)
-			interrupted := errorprefix.New("apigraph: fixture interrupted")
+			interrupted := errorprefix.New("calendar_test: fixture interrupted")
 			if failurePoint == "acceptance" {
 				sender.acceptError = interrupted
 			}

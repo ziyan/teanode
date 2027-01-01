@@ -1,10 +1,14 @@
-package apigraph
+package calendar_test
 
 import (
 	"fmt"
 	"strings"
 	"testing"
 
+	"github.com/gorilla/mux"
+
+	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/apigraph"
 	"github.com/ziyan/teanode/internal/api/v1api/graphtest"
 	"github.com/ziyan/teanode/internal/calendar"
 	"github.com/ziyan/teanode/internal/db"
@@ -16,7 +20,8 @@ import (
 // calendars: ada and ben in one circle, cora in none of ada's, and dave in a
 // circle of his own.
 type calendarShareWorld struct {
-	*avatarWorld
+	database db.Database
+	graphtest.Client
 	ada, ben, cora, dave *models.User
 	home                 string
 	adaCalendar          string
@@ -24,7 +29,16 @@ type calendarShareWorld struct {
 
 func newCalendarShareWorld(t *testing.T) *calendarShareWorld {
 	t.Helper()
-	world := &calendarShareWorld{avatarWorld: newAvatarWorld(t)}
+	server := graphtest.NewServer(t)
+	component, err := apigraph.New(server.Database, server.Config, server.Files, nil, nil, nil, nil, server.Authenticator, nil, &api.Settings{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	router := mux.NewRouter()
+	if err := component.AddRoutes(router); err != nil {
+		t.Fatal(err)
+	}
+	world := &calendarShareWorld{database: server.Database, Client: graphtest.Client{Handler: router}}
 	people := graphtest.NewSharing(t, world.database, world.call)
 	world.ada, world.ben, world.cora, world.dave = people.Ada, people.Ben, people.Cora, people.Dave
 	world.home, world.adaCalendar = people.Home, people.AdaCalendar
@@ -33,7 +47,7 @@ func newCalendarShareWorld(t *testing.T) *calendarShareWorld {
 
 func (self *calendarShareWorld) call(t *testing.T, user *models.User, query string) map[string]any {
 	t.Helper()
-	data, failures := self.ask(t, user, query)
+	data, failures := self.CallWith(t, user, query, nil)
 	if len(failures) > 0 {
 		t.Fatalf("%s: %v\n%s", user.Username, failures, query)
 	}
@@ -43,15 +57,11 @@ func (self *calendarShareWorld) call(t *testing.T, user *models.User, query stri
 // refused returns what a refusal said, and fails when there was none.
 func (self *calendarShareWorld) refused(t *testing.T, user *models.User, query string) string {
 	t.Helper()
-	data, failures := self.ask(t, user, query)
+	data, failures := self.CallWith(t, user, query, nil)
 	if len(failures) == 0 {
 		t.Fatalf("%s was not refused: %v\n%s", user.Username, data, query)
 	}
 	return strings.Join(failures, "; ")
-}
-
-func (self *calendarShareWorld) join(t *testing.T, admin *models.User, circleId string, invited *models.User) {
-	graphtest.Join(self.call, t, admin, circleId, invited)
 }
 
 func (self *calendarShareWorld) share(t *testing.T, owner *models.User, calendarId string, grantee string, shareLevel string) map[string]any {

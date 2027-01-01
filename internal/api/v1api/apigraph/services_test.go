@@ -23,7 +23,11 @@ func TestDisabledCollectionsDoNotProvisionAndSyncNeedsNoMailbox(test *testing.T)
 	configuration.Services = config.AssistantServices()
 	store := config.NewMemoryStore(configuration)
 	defer func() { _ = store.Close() }()
-	resolver := &graph{database: database, config: store}
+	component, err := New(database, store, nil, nil, nil, nil, nil, nil, nil, nil)
+	if err != nil {
+		test.Fatal(err)
+	}
+	resolver := component.(*graph)
 	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
 		user, err := transaction.GetUser(userId)
 		if err != nil {

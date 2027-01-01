@@ -1,4 +1,4 @@
-package apigraph
+package calendar
 
 import (
 	"context"
@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/calendar"
 	calendarcommands "github.com/ziyan/teanode/internal/calendar/commands"
 	"github.com/ziyan/teanode/internal/db"
@@ -80,7 +81,7 @@ type AnswerMailInvitationArguments struct {
 	Answer string `json:"answer"`
 }
 
-func (self *graph) GetMailInvitation(ctx context.Context, arguments MailInvitationArguments) (*MailInvitationView, error) {
+func (self *CalendarResolver) GetMailInvitation(ctx context.Context, arguments MailInvitationArguments) (*MailInvitationView, error) {
 	invitation, _, err := self.invitationFor(ctx, arguments.ItemID)
 	if err != nil {
 		return nil, err
@@ -93,12 +94,12 @@ func (self *graph) GetMailInvitation(ctx context.Context, arguments MailInvitati
 
 // invitationFor is the row a message has, if it has one, refused unless the
 // caller may read that mailbox.
-func (self *graph) invitationFor(ctx context.Context, itemId string) (*models.CalendarInvitation, *models.Mailbox, error) {
-	items, mailbox, err := self.requireItems(ctx, models.PermissionMailRead, []string{strings.TrimSpace(itemId)})
+func (self *CalendarResolver) invitationFor(ctx context.Context, itemId string) (*models.CalendarInvitation, *models.Mailbox, error) {
+	items, mailbox, err := self.RequireItems(ctx, models.PermissionMailRead, []string{strings.TrimSpace(itemId)})
 	if err != nil {
 		return nil, nil, err
 	}
-	invitation, err := self.transaction(ctx).GetCalendarInvitationForItem(mailbox.ID, items[0].ID)
+	invitation, err := api.ContextTransaction(ctx).GetCalendarInvitationForItem(mailbox.ID, items[0].ID)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -112,7 +113,7 @@ func (self *graph) invitationFor(ctx context.Context, itemId string) (*models.Ca
 	return invitation, mailbox, nil
 }
 
-func (self *graph) invitationView(ctx context.Context, invitation *models.CalendarInvitation) (*MailInvitationView, error) {
+func (self *CalendarResolver) invitationView(ctx context.Context, invitation *models.CalendarInvitation) (*MailInvitationView, error) {
 	view := &MailInvitationView{
 		ID: invitation.ID, Status: string(invitation.Status), Method: invitation.Method,
 		UID: invitation.UID, Because: invitation.Error, Organizer: invitation.Organizer,
@@ -122,7 +123,7 @@ func (self *graph) invitationView(ctx context.Context, invitation *models.Calend
 	if invitation.CalendarID == "" || invitation.ObjectID == "" {
 		return view, nil
 	}
-	object, err := self.transaction(ctx).GetCalendarObject(invitation.CalendarID, invitation.ObjectID)
+	object, err := api.ContextTransaction(ctx).GetCalendarObject(invitation.CalendarID, invitation.ObjectID)
 	if err != nil {
 		return nil, err
 	}
@@ -164,8 +165,8 @@ func (self *graph) invitationView(ctx context.Context, invitation *models.Calend
 
 // addressesOf is the addresses that deliver to one mailbox, lowercased, so
 // that "which of these attendees is me" can be answered.
-func (self *graph) addressesOf(ctx context.Context, mailboxId string) (map[string]bool, error) {
-	mailbox, err := self.transaction(ctx).GetMailbox(mailboxId)
+func (self *CalendarResolver) addressesOf(ctx context.Context, mailboxId string) (map[string]bool, error) {
+	mailbox, err := api.ContextTransaction(ctx).GetMailbox(mailboxId)
 	if err != nil {
 		return nil, err
 	}
@@ -179,8 +180,8 @@ func (self *graph) addressesOf(ctx context.Context, mailboxId string) (map[strin
 	return theirs, nil
 }
 
-func (self *graph) AnswerMailInvitation(ctx context.Context, arguments AnswerMailInvitationArguments) (*MailInvitationView, error) {
-	principal, err := self.requireCalendarPerson(ctx)
+func (self *CalendarResolver) AnswerMailInvitation(ctx context.Context, arguments AnswerMailInvitationArguments) (*MailInvitationView, error) {
+	principal, err := self.RequireCalendarPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -241,43 +242,43 @@ func (self *graph) AnswerMailInvitation(ctx context.Context, arguments AnswerMai
 			return self.sendInvitationReply(api.ContextWithTransaction(ctx, transaction), stored, speaking, answer)
 		})
 		if err != nil {
-			return calendarcommands.RequestResult{}, translateError(err)
+			return calendarcommands.RequestResult{}, graphaccess.TranslateError(err)
 		}
 
 		return calendarcommands.RequestResult{ObjectID: invitation.ObjectID, IsMailSendRequired: true}, nil
 	}
 	if arguments.RequestID == "" {
-		_, err = executeAnswer(ctx, self.transaction(ctx))
+		_, err = executeAnswer(ctx, api.ContextTransaction(ctx))
 	} else {
 		// Every RSVP requires sending permission, including a replay that sends nothing.
-		if _, err := self.requirePermission(ctx, models.PermissionMailSend); err != nil {
+		if _, err := graphaccess.RequirePermission(ctx, models.PermissionMailSend); err != nil {
 			return nil, err
 		}
 		requestContent, err := json.Marshal(arguments)
 		if err != nil {
 			return nil, err
 		}
-		_, err = calendarcommands.New(self.transaction(ctx)).ExecuteRequest(ctx, principal, calendarcommands.RequestIdentity{RequestID: arguments.RequestID, CalendarID: invitation.CalendarID, Operation: "answer", Content: requestContent}, executeAnswer)
+		_, err = calendarcommands.New(api.ContextTransaction(ctx)).ExecuteRequest(ctx, principal, calendarcommands.RequestIdentity{RequestID: arguments.RequestID, CalendarID: invitation.CalendarID, Operation: "answer", Content: requestContent}, executeAnswer)
 		if err != nil {
-			return nil, translateError(err)
+			return nil, graphaccess.TranslateError(err)
 		}
 	}
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 
 	return self.invitationView(ctx, invitation)
 }
 
 // sendInvitationReply tells the organizer what was said.
-func (self *graph) sendInvitationReply(ctx context.Context, object *models.CalendarObject,
+func (self *CalendarResolver) sendInvitationReply(ctx context.Context, object *models.CalendarObject,
 	speaking, answer string) error {
-	if self.mailer == nil {
+	if self.Mailer == nil {
 		return errorprefix.Errorf("apigraph: this server cannot send mail")
 	}
 	// Answering an invitation writes to the organizer, so it asks for the
 	// permission to send, the way everything else that sends does.
-	if _, err := self.requirePermission(ctx, models.PermissionMailSend); err != nil {
+	if _, err := graphaccess.RequirePermission(ctx, models.PermissionMailSend); err != nil {
 		return err
 	}
 	parsed, err := calendar.Parse([]byte(object.Data))
@@ -323,6 +324,6 @@ func (self *graph) sendInvitationReply(ctx context.Context, object *models.Calen
 	if err != nil {
 		return err
 	}
-	_, err = self.mailer.AcceptSubmission(ctx, self.transaction(ctx), envelope, message)
+	_, err = self.Mailer.AcceptSubmission(ctx, api.ContextTransaction(ctx), envelope, message)
 	return err
 }

@@ -1,4 +1,4 @@
-package apigraph
+package calendar_test
 
 import (
 	"errors"
@@ -13,7 +13,7 @@ import (
 	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
-func invitationAnswerFixture(test *testing.T) (db.Database, *graph, *api.Principal, string, *models.CalendarObject, *eventAcceptanceMailer) {
+func invitationAnswerFixture(test *testing.T) (db.Database, calendarGraph, *api.Principal, string, *models.CalendarObject, *eventAcceptanceMailer) {
 	test.Helper()
 	database, resolver, principal, eventArguments, sender := calendarEventFixture(test)
 	principal.Permissions = models.NewEffectivePermissions([]models.Grant{{Permission: models.PermissionCalendarUse}, {Permission: models.PermissionMailRead}, {Permission: models.PermissionMailSend}})
@@ -70,7 +70,7 @@ func TestInvitationAnswerAndReplyAcceptanceCommitTogether(test *testing.T) {
 			if failurePoint == "permission" {
 				principal.Permissions = models.NewEffectivePermissions([]models.Grant{{Permission: models.PermissionCalendarUse}, {Permission: models.PermissionMailRead}})
 			}
-			interrupted := errorprefix.New("apigraph: fixture interrupted")
+			interrupted := errorprefix.New("calendar_test: fixture interrupted")
 			if failurePoint == "acceptance" {
 				sender.acceptError = interrupted
 			}

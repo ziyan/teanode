@@ -1,4 +1,4 @@
-package apigraph
+package calendar
 
 import (
 	"context"
@@ -297,29 +297,14 @@ func weekStartOf(found *models.Calendar) string {
 // about, and is far more than any page here draws.
 const longestWindow = 5 * 366 * 24 * time.Hour
 
-// requireCalendarPerson is the caller, if they may keep a calendar.
-func (self *graph) requireCalendarPerson(ctx context.Context) (*api.Principal, error) {
-	if !self.isServiceEnabled(models.ServiceCalendar) && !self.isServiceEnabled(models.ServiceReminders) {
-		return nil, &models.ServiceUnavailableError{Service: models.ServiceCalendar}
-	}
-	principal, err := self.requirePermission(ctx, models.PermissionCalendarUse)
-	if err != nil {
-		return nil, err
-	}
-	if principal.User == nil {
-		return nil, api.ErrNotLoggedIn
-	}
-	return principal, nil
-}
-
 // requireCalendarShareEnder is the caller, if they may end what they shared.
 // It asks for no calendar:use, so that somebody whose role lost it can still
 // take back a share they made while they had it, and see what they shared.
-func (self *graph) requireCalendarShareEnder(ctx context.Context) (*api.Principal, error) {
-	if !self.isServiceEnabled(models.ServiceCalendar) {
+func (self *CalendarResolver) requireCalendarShareEnder(ctx context.Context) (*api.Principal, error) {
+	if !self.IsServiceEnabled(models.ServiceCalendar) {
 		return nil, &models.ServiceUnavailableError{Service: models.ServiceCalendar}
 	}
-	principal, err := self.requireSignedIn(ctx)
+	principal, err := graphaccess.RequireSignedIn(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -346,8 +331,8 @@ type calendarReach struct {
 // at what level", and the answer is the database's CalendarAccess. Nothing
 // here compares a calendar's UserID with the caller, which a circle's calendar
 // does not have.
-func (self *graph) reachCalendar(ctx context.Context, principal *api.Principal, calendarId string, atLeast models.ShareLevel) (*calendarReach, error) {
-	tx := self.transaction(ctx)
+func (self *CalendarResolver) reachCalendar(ctx context.Context, principal *api.Principal, calendarId string, atLeast models.ShareLevel) (*calendarReach, error) {
+	tx := api.ContextTransaction(ctx)
 	found, err := tx.GetCalendar(strings.TrimSpace(calendarId))
 	if err != nil {
 		return nil, err
@@ -362,7 +347,7 @@ func (self *graph) reachCalendar(ctx context.Context, principal *api.Principal, 
 	if !shareLevel.AtLeast(atLeast) {
 		return nil, api.ErrNotFound
 	}
-	if err := self.requireService(graphaccess.CalendarService(found.CalendarKind)); err != nil {
+	if err := self.RequireService(graphaccess.CalendarService(found.CalendarKind)); err != nil {
 		return nil, err
 	}
 	return &calendarReach{Calendar: found, ShareLevel: shareLevel, IsOwner: isOwner}, nil
@@ -375,27 +360,27 @@ func translateCalendarError(err error) error {
 	if errors.Is(err, calendarcommands.ErrRefused) {
 		return fmt.Errorf("%w: %s", api.ErrInvalidArguments, strings.TrimPrefix(errorprefix.ForPerson(err), errorprefix.ForPerson(calendarcommands.ErrRefused)+": "))
 	}
-	return translateError(err)
+	return graphaccess.TranslateError(err)
 }
 
-func (self *graph) ListCalendars(ctx context.Context) ([]*CalendarView, error) {
-	principal, err := self.requireCalendarPerson(ctx)
+func (self *CalendarResolver) ListCalendars(ctx context.Context) ([]*CalendarView, error) {
+	principal, err := self.RequireCalendarPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
 	var reachable []*models.ReachableCalendar
-	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) error {
+	if err := self.Database.TransactionContext(ctx, func(tx db.Transaction) error {
 		// Nobody should have to make a calendar before they can put
 		// something in it, and the CalDAV layout needs one to exist
 		// before a phone can be pointed at it.
-		if self.isServiceEnabled(models.ServiceCalendar) {
+		if self.IsServiceEnabled(models.ServiceCalendar) {
 			if _, err := tx.EnsureCalendar(principal.User.ID, models.CalendarEvents, &models.Calendar{Timezone: self.zoneFor(principal)}); err != nil {
 				return err
 			}
 		}
 		// And the reminders list beside it, so that the switch that gives
 		// it to the agent is there before anything has been put in it.
-		if self.isServiceEnabled(models.ServiceReminders) {
+		if self.IsServiceEnabled(models.ServiceReminders) {
 			if _, err := tx.EnsureCalendar(principal.User.ID, models.CalendarReminders, &models.Calendar{Timezone: self.zoneFor(principal)}); err != nil {
 				return err
 			}
@@ -410,14 +395,14 @@ func (self *graph) ListCalendars(ctx context.Context) ([]*CalendarView, error) {
 	}
 	views := make([]*CalendarView, 0, len(reachable))
 	for _, each := range reachable {
-		if !self.isServiceEnabled(graphaccess.CalendarService(each.Calendar.CalendarKind)) {
+		if !self.IsServiceEnabled(graphaccess.CalendarService(each.Calendar.CalendarKind)) {
 			continue
 		}
 		// How much is in it is told to whoever may read the events, and not
 		// to somebody who is only told when the owner is busy.
 		var count int64
 		if each.ShareLevel.CanRead() {
-			if count, err = self.transaction(ctx).CountCalendarObjects(each.Calendar.ID); err != nil {
+			if count, err = api.ContextTransaction(ctx).CountCalendarObjects(each.Calendar.ID); err != nil {
 				return nil, err
 			}
 		}
@@ -467,7 +452,7 @@ func spreadCalendarColors(views []*CalendarView) {
 // owner keeps their day in, the description and the title of the calendar are
 // not told to someone who sees only when they are busy: the title is replaced
 // by the owner's name.
-func (self *graph) calendarView(principal *api.Principal, each *models.ReachableCalendar, count int64) *CalendarView {
+func (self *CalendarResolver) calendarView(principal *api.Principal, each *models.ReachableCalendar, count int64) *CalendarView {
 	found := each.Calendar
 	view := &CalendarView{
 		ID: found.ID, Name: found.Name, Description: found.Description,
@@ -501,7 +486,7 @@ func (self *graph) calendarView(principal *api.Principal, each *models.Reachable
 	if owner != nil {
 		view.OwnerUsername = owner.Username
 		view.OwnerName = owner.DisplayName()
-		view.OwnerAvatarURL = avatarUrl(owner)
+		view.OwnerAvatarURL = api.UserAvatarURL(owner)
 	}
 	view.OwnerAvatarColorIndex = avatar.InitialColorIndex(found.UserID)
 	return view
@@ -522,15 +507,15 @@ const calendarColorCount = 8
 // account records one, and otherwise none, which means times are written in
 // UTC. Not the server's zone, which is a fact about a machine rather than
 // about anybody's day.
-func (self *graph) zoneFor(principal *api.Principal) string {
+func (self *CalendarResolver) zoneFor(principal *api.Principal) string {
 	if principal == nil || principal.User == nil {
 		return ""
 	}
 	return strings.TrimSpace(principal.User.Timezone)
 }
 
-func (self *graph) ListCalendarEvents(ctx context.Context, arguments ListCalendarEventsArguments) ([]*CalendarEventView, error) {
-	principal, err := self.requireCalendarPerson(ctx)
+func (self *CalendarResolver) ListCalendarEvents(ctx context.Context, arguments ListCalendarEventsArguments) ([]*CalendarEventView, error) {
+	principal, err := self.RequireCalendarPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -543,7 +528,7 @@ func (self *graph) ListCalendarEvents(ctx context.Context, arguments ListCalenda
 	if err != nil {
 		return nil, err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	if !reach.ShareLevel.CanRead() {
 		// Shared at busy: when the owner is busy, by the same judgments and
 		// the same merging as their own free-busy, and not one word of what
@@ -563,7 +548,7 @@ func (self *graph) ListCalendarEvents(ctx context.Context, arguments ListCalenda
 	}
 	occurrences, err := tx.ListOccurrences(found.ID, from, until)
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	// Read each event once, however many times it happens in the window.
 	objects := make(map[string]*models.CalendarObject, len(occurrences))
@@ -602,15 +587,15 @@ func (self *graph) ListCalendarEvents(ctx context.Context, arguments ListCalenda
 // busyPeriods is when the owner of a calendar is busy, merged: the events that
 // make them busy by calendar.MakesBusy, as calendar.FreeBusy merges them. The
 // owner's own free-busy over CalDAV is the same computation.
-func (self *graph) busyPeriods(ctx context.Context, found *models.Calendar, from, until time.Time) ([]calendar.Period, error) {
-	tx := self.transaction(ctx)
+func (self *CalendarResolver) busyPeriods(ctx context.Context, found *models.Calendar, from, until time.Time) ([]calendar.Period, error) {
+	tx := api.ContextTransaction(ctx)
 	theirs, err := calendarcommands.OwnerAddresses(tx, found.UserID)
 	if err != nil {
 		log.Warningf("cannot read the addresses of a calendar's owner: %s", err)
 	}
 	busy, err := calendarcommands.BusyOccurrences(tx, found.ID, theirs, from, until)
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	return calendar.FreeBusy(busy, from, until), nil
 }
@@ -639,8 +624,8 @@ func window(from, until string) (time.Time, time.Time, error) {
 	return opened, closed, nil
 }
 
-func (self *graph) GetCalendarEvent(ctx context.Context, arguments CalendarEventArguments) (*CalendarEventView, error) {
-	principal, err := self.requireCalendarPerson(ctx)
+func (self *CalendarResolver) GetCalendarEvent(ctx context.Context, arguments CalendarEventArguments) (*CalendarEventView, error) {
+	principal, err := self.RequireCalendarPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -650,7 +635,7 @@ func (self *graph) GetCalendarEvent(ctx context.Context, arguments CalendarEvent
 	if err != nil {
 		return nil, err
 	}
-	object, err := self.transaction(ctx).ReadCalendarObject(reach.Calendar.ID, strings.TrimSpace(arguments.ID), reach.ShareLevel)
+	object, err := api.ContextTransaction(ctx).ReadCalendarObject(reach.Calendar.ID, strings.TrimSpace(arguments.ID), reach.ShareLevel)
 	if err != nil {
 		return nil, err
 	}
@@ -703,7 +688,7 @@ func eventView(object *models.CalendarObject, whole bool) (*CalendarEventView, e
 	return view, nil
 }
 
-func (self *graph) SaveCalendarEvent(ctx context.Context, arguments SaveCalendarEventArguments) (*CalendarEventView, error) {
+func (self *CalendarResolver) SaveCalendarEvent(ctx context.Context, arguments SaveCalendarEventArguments) (*CalendarEventView, error) {
 	if arguments.RequestID == "" {
 		if arguments.ProposalItemID != "" || arguments.ProposalIndex != nil || arguments.ExpectedProposal != "" {
 			return nil, api.ErrInvalidArguments
@@ -711,7 +696,7 @@ func (self *graph) SaveCalendarEvent(ctx context.Context, arguments SaveCalendar
 		view, _, err := self.saveCalendarEvent(ctx, arguments)
 		return view, err
 	}
-	principal, err := self.requireCalendarPerson(ctx)
+	principal, err := self.RequireCalendarPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -720,7 +705,7 @@ func (self *graph) SaveCalendarEvent(ctx context.Context, arguments SaveCalendar
 		return nil, err
 	}
 	var saved *CalendarEventView
-	outcome, err := calendarcommands.New(self.transaction(ctx)).ExecuteRequest(ctx, principal, calendarcommands.RequestIdentity{RequestID: arguments.RequestID, CalendarID: arguments.CalendarID, Operation: "save", Content: requestContent}, func(ctx context.Context, transaction db.Transaction) (calendarcommands.RequestResult, error) {
+	outcome, err := calendarcommands.New(api.ContextTransaction(ctx)).ExecuteRequest(ctx, principal, calendarcommands.RequestIdentity{RequestID: arguments.RequestID, CalendarID: arguments.CalendarID, Operation: "save", Content: requestContent}, func(ctx context.Context, transaction db.Transaction) (calendarcommands.RequestResult, error) {
 		var isMailSendRequired bool
 		var err error
 		saved, isMailSendRequired, err = self.saveCalendarEvent(api.ContextWithTransaction(ctx, transaction), arguments)
@@ -746,9 +731,9 @@ func (self *graph) SaveCalendarEvent(ctx context.Context, arguments SaveCalendar
 	if err != nil {
 		return nil, err
 	}
-	object, err := self.transaction(ctx).ReadCalendarObject(reach.Calendar.ID, outcome.Receipt.ObjectID, reach.ShareLevel)
+	object, err := api.ContextTransaction(ctx).ReadCalendarObject(reach.Calendar.ID, outcome.Receipt.ObjectID, reach.ShareLevel)
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	if object == nil {
 		return nil, nil
@@ -756,8 +741,8 @@ func (self *graph) SaveCalendarEvent(ctx context.Context, arguments SaveCalendar
 	return eventView(object, true)
 }
 
-func (self *graph) saveCalendarEvent(ctx context.Context, arguments SaveCalendarEventArguments) (*CalendarEventView, bool, error) {
-	principal, err := self.requireCalendarPerson(ctx)
+func (self *CalendarResolver) saveCalendarEvent(ctx context.Context, arguments SaveCalendarEventArguments) (*CalendarEventView, bool, error) {
+	principal, err := self.RequireCalendarPerson(ctx)
 	if err != nil {
 		return nil, false, err
 	}
@@ -767,7 +752,7 @@ func (self *graph) saveCalendarEvent(ctx context.Context, arguments SaveCalendar
 	}
 	var proposalInsight *models.MailInsight
 	if arguments.ProposalItemID != "" {
-		proposalInsight, err = self.calendarProposal(ctx, arguments)
+		proposalInsight, err = self.CalendarProposal(ctx, arguments)
 		if err != nil {
 			return nil, false, err
 		}
@@ -775,12 +760,12 @@ func (self *graph) saveCalendarEvent(ctx context.Context, arguments SaveCalendar
 		return nil, false, api.ErrInvalidArguments
 	}
 	isMailSendRequired := false
-	kept, err := calendarcommands.New(self.transaction(ctx)).SaveEvent(ctx, principal, calendarcommands.EventRequest{CalendarID: arguments.CalendarID, ID: arguments.ID}, func(ctx context.Context, transaction db.Transaction, existing *models.CalendarObject) (*calendar.Parsed, error) {
+	kept, err := calendarcommands.New(api.ContextTransaction(ctx)).SaveEvent(ctx, principal, calendarcommands.EventRequest{CalendarID: arguments.CalendarID, ID: arguments.ID}, func(ctx context.Context, transaction db.Transaction, existing *models.CalendarObject) (*calendar.Parsed, error) {
 		parsed, err := buildSaved(&arguments, existing, organizer)
 		if err != nil {
 			return nil, fmt.Errorf("%w: %s", db.ErrInvalidArguments, errorprefix.ForPerson(err))
 		}
-		if len(parsed.Attendees) > 0 && !self.isServiceEnabled(models.ServiceMailboxes) {
+		if len(parsed.Attendees) > 0 && !self.IsServiceEnabled(models.ServiceMailboxes) {
 			return nil, &models.ServiceUnavailableError{Service: models.ServiceMailboxes}
 		}
 		return parsed, nil
@@ -796,8 +781,8 @@ func (self *graph) saveCalendarEvent(ctx context.Context, arguments SaveCalendar
 		return nil, false, translateCalendarError(err)
 	}
 	if proposalInsight != nil {
-		if err := self.transaction(ctx).SetMailProposalStatus(proposalInsight.MailboxID, proposalInsight.MailID, *arguments.ProposalIndex, models.MailProposalAccepted); err != nil {
-			return nil, false, translateError(err)
+		if err := api.ContextTransaction(ctx).SetMailProposalStatus(proposalInsight.MailboxID, proposalInsight.MailID, *arguments.ProposalIndex, models.MailProposalAccepted); err != nil {
+			return nil, false, graphaccess.TranslateError(err)
 		}
 	}
 	view, err := eventView(kept, true)
@@ -810,12 +795,12 @@ func (self *graph) saveCalendarEvent(ctx context.Context, arguments SaveCalendar
 // mail: an organizer at an address this server does not receive is a meeting
 // whose replies go nowhere. Empty when they have no mailbox, which makes an
 // event with guests refuse rather than send invitations nobody can answer.
-func (self *graph) organizerFor(ctx context.Context) (string, error) {
-	principal, err := self.requireCalendarPerson(ctx)
+func (self *CalendarResolver) organizerFor(ctx context.Context) (string, error) {
+	principal, err := self.RequireCalendarPerson(ctx)
 	if err != nil {
 		return "", err
 	}
-	mailboxes, err := self.transaction(ctx).ListMailboxes(principal.User.ID)
+	mailboxes, err := api.ContextTransaction(ctx).ListMailboxes(principal.User.ID)
 	if err != nil {
 		return "", err
 	}
@@ -835,7 +820,7 @@ func (self *graph) organizerFor(ctx context.Context) (string, error) {
 // event has really changed, and only the newly added ones when it has not.
 // Sending to everybody on every save would mean correcting a typo in the
 // notes putting an invitation in five people's mailboxes.
-func (self *graph) inviteTo(ctx context.Context, kept, before *models.CalendarObject, organizer string) (bool, error) {
+func (self *CalendarResolver) inviteTo(ctx context.Context, kept, before *models.CalendarObject, organizer string) (bool, error) {
 	if kept == nil || organizer == "" {
 		return false, nil
 	}
@@ -972,8 +957,8 @@ func moment(value *string, which string) (*time.Time, error) {
 	return &at, nil
 }
 
-func (self *graph) DeleteCalendarEvent(ctx context.Context, arguments DeleteCalendarEventArguments) (bool, error) {
-	principal, err := self.requireCalendarPerson(ctx)
+func (self *CalendarResolver) DeleteCalendarEvent(ctx context.Context, arguments DeleteCalendarEventArguments) (bool, error) {
+	principal, err := self.RequireCalendarPerson(ctx)
 	if err != nil {
 		return false, err
 	}
@@ -992,14 +977,14 @@ func (self *graph) DeleteCalendarEvent(ctx context.Context, arguments DeleteCale
 		return calendarcommands.RequestResult{ObjectID: arguments.ID, IsMailSendRequired: isMailSendRequired}, err
 	}
 	if arguments.RequestID == "" {
-		_, err = removeEvent(ctx, self.transaction(ctx))
+		_, err = removeEvent(ctx, api.ContextTransaction(ctx))
 	} else {
 		var requestContent []byte
 		requestContent, err = json.Marshal(arguments)
 		if err != nil {
 			return false, err
 		}
-		_, err = calendarcommands.New(self.transaction(ctx)).ExecuteRequest(ctx, principal, calendarcommands.RequestIdentity{RequestID: arguments.RequestID, CalendarID: arguments.CalendarID, Operation: "delete", Content: requestContent}, removeEvent)
+		_, err = calendarcommands.New(api.ContextTransaction(ctx)).ExecuteRequest(ctx, principal, calendarcommands.RequestIdentity{RequestID: arguments.RequestID, CalendarID: arguments.CalendarID, Operation: "delete", Content: requestContent}, removeEvent)
 	}
 	if err != nil {
 		return false, translateCalendarError(err)
@@ -1012,7 +997,7 @@ func (self *graph) DeleteCalendarEvent(ctx context.Context, arguments DeleteCale
 // Only when this person is the one who called it. Deleting an event somebody
 // else organized is leaving their meeting, not cancelling it, and sending a
 // cancellation would take it out of everybody else's calendar too.
-func (self *graph) callOff(ctx context.Context, object *models.CalendarObject, organizer string) (bool, error) {
+func (self *CalendarResolver) callOff(ctx context.Context, object *models.CalendarObject, organizer string) (bool, error) {
 	if object == nil || organizer == "" {
 		return false, nil
 	}
@@ -1047,12 +1032,12 @@ func (self *graph) callOff(ctx context.Context, object *models.CalendarObject, o
 	return true, self.sendCalendarMessage(ctx, organizer, asked, object, written, "CANCEL")
 }
 
-func (self *graph) SaveCalendar(ctx context.Context, arguments SaveCalendarArguments) (*CalendarView, error) {
-	principal, err := self.requireCalendarPerson(ctx)
+func (self *CalendarResolver) SaveCalendar(ctx context.Context, arguments SaveCalendarArguments) (*CalendarView, error) {
+	principal, err := self.RequireCalendarPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	outcome, err := calendarcommands.New(self.transaction(ctx)).Update(ctx, principal, calendarcommands.UpdateRequest{ID: arguments.ID, Name: arguments.Name, Description: arguments.Description, Colour: arguments.Colour, Timezone: arguments.Timezone, WeekStart: arguments.WeekStart})
+	outcome, err := calendarcommands.New(api.ContextTransaction(ctx)).Update(ctx, principal, calendarcommands.UpdateRequest{ID: arguments.ID, Name: arguments.Name, Description: arguments.Description, Colour: arguments.Colour, Timezone: arguments.Timezone, WeekStart: arguments.WeekStart})
 	if errors.Is(err, db.ErrInvalidArguments) {
 		return nil, fmt.Errorf("%w: %s", api.ErrInvalidArguments, errorprefix.ForPerson(err))
 	}
@@ -1066,7 +1051,7 @@ func (self *graph) SaveCalendar(ctx context.Context, arguments SaveCalendarArgum
 	if kept.CircleID != "" {
 		// A circle's calendar is every member's at edit, whichever admin
 		// changed it, and nobody's own.
-		circle, err := self.transaction(ctx).GetCircle(kept.CircleID)
+		circle, err := api.ContextTransaction(ctx).GetCircle(kept.CircleID)
 		if err != nil {
 			return nil, err
 		}
@@ -1084,9 +1069,9 @@ func (self *graph) SaveCalendar(ctx context.Context, arguments SaveCalendarArgum
 // is narrow on purpose: only to the addresses the event itself names, only
 // from an address of the person's own mailbox, and never to an address that
 // says in so many words that it does not take mail.
-func (self *graph) sendCalendarMessage(ctx context.Context, organizer string, asked []string,
+func (self *CalendarResolver) sendCalendarMessage(ctx context.Context, organizer string, asked []string,
 	object *models.CalendarObject, written []byte, method string) error {
-	if self.mailer == nil {
+	if self.Mailer == nil {
 		return errorprefix.Errorf("apigraph: this server cannot send mail")
 	}
 	// Sending is what this does, so it asks for the permission to send.
@@ -1097,7 +1082,7 @@ func (self *graph) sendCalendarMessage(ctx context.Context, organizer string, as
 	// calendar:use and no mail:send could put text of its own choosing in
 	// front of a hundred addresses per call, from this server's domains,
 	// signed and aligned.
-	if _, err := self.requirePermission(ctx, models.PermissionMailSend); err != nil {
+	if _, err := graphaccess.RequirePermission(ctx, models.PermissionMailSend); err != nil {
 		return err
 	}
 	to := make([]string, 0, len(asked))
@@ -1147,17 +1132,17 @@ func (self *graph) sendCalendarMessage(ctx context.Context, organizer string, as
 		return err
 	}
 
-	_, err = self.mailer.AcceptSubmission(ctx, self.transaction(ctx), envelope, message)
+	_, err = self.Mailer.AcceptSubmission(ctx, api.ContextTransaction(ctx), envelope, message)
 	return err
 }
 
 // calendarEnvelope resolves a currently owned sender for transactional calendar mail.
-func (self *graph) calendarEnvelope(ctx context.Context, organizer string) (*mailparse.Envelope, error) {
+func (self *CalendarResolver) calendarEnvelope(ctx context.Context, organizer string) (*mailparse.Envelope, error) {
 	principal := api.ContextPrincipal(ctx)
 	if principal == nil || principal.User == nil {
 		return nil, api.ErrNotFound
 	}
-	mailboxes, err := self.transaction(ctx).ListMailboxes(principal.User.ID)
+	mailboxes, err := api.ContextTransaction(ctx).ListMailboxes(principal.User.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -1183,7 +1168,7 @@ func (self *graph) calendarEnvelope(ctx context.Context, organizer string) (*mai
 			host = request.RemoteAddr
 		}
 		envelope.IP = net.ParseIP(host)
-		envelope.Location = self.locator.Locate(envelope.IP)
+		envelope.Location = self.Locator.Locate(envelope.IP)
 		envelope.TLS = request.TLS
 	}
 	return envelope, nil

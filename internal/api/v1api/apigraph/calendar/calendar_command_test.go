@@ -1,10 +1,11 @@
-package apigraph
+package calendar_test
 
 import (
 	"errors"
 	"testing"
 
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/apigraph"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
 	"github.com/ziyan/teanode/internal/models"
@@ -29,8 +30,12 @@ func TestCalendarMetadataPreservesAgentGrantAndCallerRollback(test *testing.T) {
 			test.Fatal(err)
 		}
 	})
-	resolver := &graph{database: database}
-	interrupted := errorprefix.New("apigraph: caller rolled back")
+	component, err := apigraph.New(database, nil, nil, nil, nil, nil, nil, nil, nil, nil)
+	if err != nil {
+		test.Fatal(err)
+	}
+	resolver := component.(calendarGraph)
+	interrupted := errorprefix.New("calendar_test: caller rolled back")
 	if err := database.TransactionContext(test.Context(), func(transaction db.Transaction) error {
 		ctx := api.ContextWithTransaction(api.ContextWithPrincipal(test.Context(), principal), transaction)
 		updated, err := resolver.SaveCalendar(ctx, SaveCalendarArguments{ID: storedCalendar.ID, Name: "Renamed", Description: "Changed description"})
