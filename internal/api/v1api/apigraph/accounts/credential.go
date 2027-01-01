@@ -1,4 +1,4 @@
-package apigraph
+package accounts
 
 import (
 	"context"
@@ -7,6 +7,8 @@ import (
 	"strings"
 
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/contracts"
+	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/util/errorprefix"
 	"github.com/ziyan/teanode/internal/util/security"
@@ -14,7 +16,7 @@ import (
 
 type CredentialQuery interface {
 	// List the Credentials that may send mail as a Domain
-	ListCredentials(ctx context.Context, arguments ListCredentialsArguments) ([]*Credential, error)
+	ListCredentials(ctx context.Context, arguments ListCredentialsArguments) ([]*contracts.Credential, error)
 
 	// Get the SMTP settings for a Credential, including its password.
 	//
@@ -30,7 +32,7 @@ type CredentialMutation interface {
 	CreateCredential(ctx context.Context, arguments CreateCredentialArguments) (*CreatedCredential, error)
 
 	// Change a Credential
-	UpdateCredential(ctx context.Context, arguments UpdateCredentialArguments) (*Credential, error)
+	UpdateCredential(ctx context.Context, arguments UpdateCredentialArguments) (*contracts.Credential, error)
 
 	// Remove a Credential
 	DeleteCredential(ctx context.Context, arguments DeleteCredentialArguments) error
@@ -39,7 +41,7 @@ type CredentialMutation interface {
 // CreatedCredential is a newly created Credential together with the SMTP
 // settings to enter into a mail client.
 type CreatedCredential struct {
-	Credential *Credential `json:"credential"`
+	Credential *contracts.Credential `json:"credential"`
 
 	// Host to connect to
 	Host string `json:"host"`
@@ -79,8 +81,8 @@ type GetCredentialSettingsArguments struct {
 	CredentialID string `json:"credentialId"`
 }
 
-func (self *graph) GetCredentialSettings(ctx context.Context, arguments GetCredentialSettingsArguments) (*CredentialSettings, error) {
-	domain, err := self.requireDomainPermission(ctx, models.PermissionDomainManage, arguments.DomainID)
+func (self *AccountsResolver) GetCredentialSettings(ctx context.Context, arguments GetCredentialSettingsArguments) (*CredentialSettings, error) {
+	domain, err := self.RequireDomainPermission(ctx, models.PermissionDomainManage, arguments.DomainID)
 	if err != nil {
 		return nil, err
 	}
@@ -88,11 +90,11 @@ func (self *graph) GetCredentialSettings(ctx context.Context, arguments GetCrede
 	if credential == nil {
 		return nil, api.ErrNotFound
 	}
-	username, password, err := security.EncodeCredential(credential.ID, credential.Key, self.settings.Secret)
+	username, password, err := security.EncodeCredential(credential.ID, credential.Key, self.Settings.Secret)
 	if err != nil {
 		return nil, err
 	}
-	configuration := self.config.Current()
+	configuration := self.Config.Current()
 	return &CredentialSettings{
 		Host:     configuration.SubmissionHost(),
 		Port:     configuration.SubmissionPort(),
@@ -106,14 +108,14 @@ type ListCredentialsArguments struct {
 	DomainID string `json:"domainId"`
 }
 
-func (self *graph) ListCredentials(ctx context.Context, arguments ListCredentialsArguments) ([]*Credential, error) {
-	domain, err := self.requireDomainPermission(ctx, models.PermissionDomainManage, arguments.DomainID)
+func (self *AccountsResolver) ListCredentials(ctx context.Context, arguments ListCredentialsArguments) ([]*contracts.Credential, error) {
+	domain, err := self.RequireDomainPermission(ctx, models.PermissionDomainManage, arguments.DomainID)
 	if err != nil {
 		return nil, err
 	}
-	credentials := make([]*Credential, 0, len(domain.Credentials))
+	credentials := make([]*contracts.Credential, 0, len(domain.Credentials))
 	for _, credential := range domain.Credentials {
-		credentials = append(credentials, describeCredential(credential))
+		credentials = append(credentials, self.DescribeCredential(credential))
 	}
 	return credentials, nil
 }
@@ -138,8 +140,8 @@ type CreateCredentialArguments struct {
 	CredentialParameters *CredentialParameters `json:"credentialParameters"`
 }
 
-func (self *graph) CreateCredential(ctx context.Context, arguments CreateCredentialArguments) (*CreatedCredential, error) {
-	domain, err := self.requireDomainPermission(ctx, models.PermissionDomainManage, arguments.DomainID)
+func (self *AccountsResolver) CreateCredential(ctx context.Context, arguments CreateCredentialArguments) (*CreatedCredential, error) {
+	domain, err := self.RequireDomainPermission(ctx, models.PermissionDomainManage, arguments.DomainID)
 	if err != nil {
 		return nil, err
 	}
@@ -147,18 +149,18 @@ func (self *graph) CreateCredential(ctx context.Context, arguments CreateCredent
 	if arguments.CredentialParameters != nil {
 		applyCredentialParameters(created, arguments.CredentialParameters)
 	}
-	stored, err := self.transaction(ctx).CreateCredential(created)
+	stored, err := api.ContextTransaction(ctx).CreateCredential(created)
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
-	username, password, err := security.EncodeCredential(stored.ID, stored.Key, self.settings.Secret)
+	username, password, err := security.EncodeCredential(stored.ID, stored.Key, self.Settings.Secret)
 	if err != nil {
 		return nil, err
 	}
-	configuration := self.config.Current()
-	log.Noticef("%s created a credential for %q", operatorName(ctx), domain.Domain)
+	configuration := self.Config.Current()
+	log.Noticef("%s created a credential for %q", self.OperatorName(ctx), domain.Domain)
 	return &CreatedCredential{
-		Credential: describeCredential(stored),
+		Credential: self.DescribeCredential(stored),
 		Host:       configuration.SubmissionHost(),
 		Port:       configuration.SubmissionPort(),
 		Username:   username,
@@ -175,41 +177,41 @@ type UpdateCredentialArguments struct {
 
 // requireCredential finds a credential the caller may manage: not found when
 // it does not exist or belongs to a domain they may not touch.
-func (self *graph) requireCredential(ctx context.Context, credentialId string) (*models.Credential, error) {
-	if _, err := self.requireSignedIn(ctx); err != nil {
+func (self *AccountsResolver) requireCredential(ctx context.Context, credentialId string) (*models.Credential, error) {
+	if _, err := graphaccess.RequireSignedIn(ctx); err != nil {
 		return nil, err
 	}
-	credential, err := self.transaction(ctx).GetCredential(credentialId)
+	credential, err := api.ContextTransaction(ctx).GetCredential(credentialId)
 	if err != nil {
 		return nil, err
 	}
 	if credential == nil {
 		return nil, api.ErrNotFound
 	}
-	if _, err := self.requireDomainPermission(ctx, models.PermissionDomainManage, credential.DomainID); err != nil {
+	if _, err := self.RequireDomainPermission(ctx, models.PermissionDomainManage, credential.DomainID); err != nil {
 		return nil, err
 	}
 	return credential, nil
 }
 
-func (self *graph) UpdateCredential(ctx context.Context, arguments UpdateCredentialArguments) (*Credential, error) {
+func (self *AccountsResolver) UpdateCredential(ctx context.Context, arguments UpdateCredentialArguments) (*contracts.Credential, error) {
 	if _, err := self.requireCredential(ctx, arguments.CredentialID); err != nil {
 		return nil, err
 	}
 	if arguments.CredentialParameters == nil {
 		return nil, api.ErrInvalidArguments
 	}
-	updated, err := self.transaction(ctx).UpdateCredential(arguments.CredentialID, func(credential *models.Credential) error {
+	updated, err := api.ContextTransaction(ctx).UpdateCredential(arguments.CredentialID, func(credential *models.Credential) error {
 		// The key is never changed here: the password derives from it, and
 		// rotating it silently would break a client that is still using it.
 		applyCredentialParameters(credential, arguments.CredentialParameters)
 		return nil
 	})
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
-	log.Noticef("%s changed credential %q", operatorName(ctx), updated.ID)
-	return describeCredential(updated), nil
+	log.Noticef("%s changed credential %q", self.OperatorName(ctx), updated.ID)
+	return self.DescribeCredential(updated), nil
 }
 
 type DeleteCredentialArguments struct {
@@ -217,15 +219,15 @@ type DeleteCredentialArguments struct {
 	CredentialID string `json:"credentialId"`
 }
 
-func (self *graph) DeleteCredential(ctx context.Context, arguments DeleteCredentialArguments) error {
+func (self *AccountsResolver) DeleteCredential(ctx context.Context, arguments DeleteCredentialArguments) error {
 	credential, err := self.requireCredential(ctx, arguments.CredentialID)
 	if err != nil {
 		return err
 	}
-	if err := self.transaction(ctx).DeleteCredential(credential.ID); err != nil {
-		return translateError(err)
+	if err := api.ContextTransaction(ctx).DeleteCredential(credential.ID); err != nil {
+		return graphaccess.TranslateError(err)
 	}
-	log.Noticef("%s removed credential %q", operatorName(ctx), credential.ID)
+	log.Noticef("%s removed credential %q", self.OperatorName(ctx), credential.ID)
 	return nil
 }
 

@@ -1,4 +1,4 @@
-package apigraph
+package accounts
 
 import (
 	"context"
@@ -8,7 +8,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/access"
 	"github.com/ziyan/teanode/internal/api"
-	photoapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/photos"
+	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/avatar"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/photo"
@@ -133,16 +133,16 @@ func describeUser(user *models.User) *User {
 		GroupIDs:          groupIds,
 		CreatedAt:         user.CreatedAt,
 
-		AvatarURL:        avatarUrl(user),
+		AvatarURL:        AvatarURL(user),
 		AvatarColorIndex: avatar.InitialColorIndex(user.ID),
 	}
 }
 
-func (self *graph) ListUsers(ctx context.Context) ([]*User, error) {
-	if _, err := self.requirePermission(ctx, models.PermissionUserManage); err != nil {
+func (self *AccountsResolver) ListUsers(ctx context.Context) ([]*User, error) {
+	if _, err := graphaccess.RequirePermission(ctx, models.PermissionUserManage); err != nil {
 		return nil, err
 	}
-	stored, err := self.transaction(ctx).ListUsers()
+	stored, err := api.ContextTransaction(ctx).ListUsers()
 	if err != nil {
 		return nil, err
 	}
@@ -153,8 +153,8 @@ func (self *graph) ListUsers(ctx context.Context) ([]*User, error) {
 	return users, nil
 }
 
-func (self *graph) GetCurrentUser(ctx context.Context) (*User, error) {
-	principal, err := self.requireSignedIn(ctx)
+func (self *AccountsResolver) GetCurrentUser(ctx context.Context) (*User, error) {
+	principal, err := graphaccess.RequireSignedIn(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -182,8 +182,8 @@ type CreateUserArguments struct {
 	GroupIDs *[]string `json:"groupIds"`
 }
 
-func (self *graph) CreateUser(ctx context.Context, arguments CreateUserArguments) (*User, error) {
-	if _, err := self.requirePermission(ctx, models.PermissionUserManage); err != nil {
+func (self *AccountsResolver) CreateUser(ctx context.Context, arguments CreateUserArguments) (*User, error) {
+	if _, err := graphaccess.RequirePermission(ctx, models.PermissionUserManage); err != nil {
 		return nil, err
 	}
 	username := strings.TrimSpace(arguments.Username)
@@ -204,7 +204,7 @@ func (self *graph) CreateUser(ctx context.Context, arguments CreateUserArguments
 	if arguments.Email != nil {
 		created.Email = strings.TrimSpace(*arguments.Email)
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	if arguments.GroupIDs != nil {
 		// Bounded by what the caller holds, exactly as updating an
 		// account's groups is. Putting somebody into a group is deciding
@@ -212,7 +212,7 @@ func (self *graph) CreateUser(ctx context.Context, arguments CreateUserArguments
 		// with no bound -- so the permission to manage accounts was the
 		// permission to make an administrator and sign in as them, which
 		// is the sentence the update path's own comment warns about.
-		principal, err := self.requirePermission(ctx, models.PermissionUserManage)
+		principal, err := graphaccess.RequirePermission(ctx, models.PermissionUserManage)
 		if err != nil {
 			return nil, err
 		}
@@ -238,14 +238,14 @@ func (self *graph) CreateUser(ctx context.Context, arguments CreateUserArguments
 	}
 	stored, err := tx.CreateUser(created)
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
-	if self.isServiceEnabled(models.ServiceMailboxes) {
+	if self.IsServiceEnabled(models.ServiceMailboxes) {
 		if _, err := access.EnsureMailbox(tx, stored); err != nil {
 			return nil, err
 		}
 	}
-	log.Noticef("%s created the account %q", operatorName(ctx), stored.Username)
+	log.Noticef("%s created the account %q", self.OperatorName(ctx), stored.Username)
 	return describeUser(stored), nil
 }
 
@@ -302,7 +302,7 @@ type UpdateUserArguments struct {
 	Pronoun *string `json:"pronoun"`
 }
 
-func (self *graph) UpdateUser(ctx context.Context, arguments UpdateUserArguments) (*User, error) {
+func (self *AccountsResolver) UpdateUser(ctx context.Context, arguments UpdateUserArguments) (*User, error) {
 	// A person may change their own account without being allowed to
 	// administer everybody's. /settings/profile is the page about you — what
 	// to call you, what you sign in with, where notifications go — and
@@ -312,7 +312,7 @@ func (self *graph) UpdateUser(ctx context.Context, arguments UpdateUserArguments
 	// Two fields stay administrative whoever asks: whether an account may
 	// sign in, and which groups it is in. Those are about what a person may
 	// do, and nobody grants themselves that.
-	principal, err := self.requireSignedIn(ctx)
+	principal, err := graphaccess.RequireSignedIn(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -324,7 +324,7 @@ func (self *graph) UpdateUser(ctx context.Context, arguments UpdateUserArguments
 		return nil, fmt.Errorf("%w: a person says their own pronoun", api.ErrPermissionDenied)
 	}
 	if !selfService(own, arguments) {
-		if principal, err = self.requirePermission(ctx, models.PermissionUserManage); err != nil {
+		if principal, err = graphaccess.RequirePermission(ctx, models.PermissionUserManage); err != nil {
 			return nil, err
 		}
 	}
@@ -341,7 +341,7 @@ func (self *graph) UpdateUser(ctx context.Context, arguments UpdateUserArguments
 	}
 	var pronoun models.Pronoun
 	if arguments.Pronoun != nil {
-		if pronoun, err = pronounArgument(*arguments.Pronoun); err != nil {
+		if pronoun, err = self.PronounArgument(*arguments.Pronoun); err != nil {
 			return nil, err
 		}
 	}
@@ -357,7 +357,7 @@ func (self *graph) UpdateUser(ctx context.Context, arguments UpdateUserArguments
 			}
 		}
 	}
-	updated, err := self.transaction(ctx).UpdateUser(arguments.UserID, func(user *models.User) error {
+	updated, err := api.ContextTransaction(ctx).UpdateUser(arguments.UserID, func(user *models.User) error {
 		if arguments.Username != nil {
 			user.Username = strings.TrimSpace(*arguments.Username)
 		}
@@ -401,9 +401,9 @@ func (self *graph) UpdateUser(ctx context.Context, arguments UpdateUserArguments
 		return nil
 	})
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
-	log.Noticef("%s changed the account %q", operatorName(ctx), updated.Username)
+	log.Noticef("%s changed the account %q", self.OperatorName(ctx), updated.Username)
 	return describeUser(updated), nil
 }
 
@@ -415,8 +415,8 @@ type SetUserPasswordArguments struct {
 	Password string `json:"password"`
 }
 
-func (self *graph) SetUserPassword(ctx context.Context, arguments SetUserPasswordArguments) (*User, error) {
-	principal, err := self.requirePermission(ctx, models.PermissionUserManage)
+func (self *AccountsResolver) SetUserPassword(ctx context.Context, arguments SetUserPasswordArguments) (*User, error) {
+	principal, err := graphaccess.RequirePermission(ctx, models.PermissionUserManage)
 	if err != nil {
 		return nil, err
 	}
@@ -425,9 +425,9 @@ func (self *graph) SetUserPassword(ctx context.Context, arguments SetUserPasswor
 	// administrator -- which made the permission to manage accounts the
 	// permission to hold every other one, by a shorter route than the groups.
 	if principal.User == nil || principal.User.ID != arguments.UserID {
-		held, err := self.transaction(ctx).EffectivePermissions(arguments.UserID)
+		held, err := api.ContextTransaction(ctx).EffectivePermissions(arguments.UserID)
 		if err != nil {
-			return nil, translateError(err)
+			return nil, graphaccess.TranslateError(err)
 		}
 		if !principal.Permissions.Covers(held) {
 			return nil, fmt.Errorf("%w: that account holds permissions you do not, so its password is not yours to set",
@@ -441,14 +441,14 @@ func (self *graph) SetUserPassword(ctx context.Context, arguments SetUserPasswor
 	if err != nil {
 		return nil, err
 	}
-	updated, err := self.transaction(ctx).UpdateUser(arguments.UserID, func(user *models.User) error {
+	updated, err := api.ContextTransaction(ctx).UpdateUser(arguments.UserID, func(user *models.User) error {
 		user.PasswordHash = string(hash)
 		return nil
 	})
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
-	log.Noticef("%s set the password for %q", operatorName(ctx), updated.Username)
+	log.Noticef("%s set the password for %q", self.OperatorName(ctx), updated.Username)
 	// An administrator resetting a password is taking the account back;
 	// whoever was signed in as it is signed out.
 	//
@@ -458,12 +458,12 @@ func (self *graph) SetUserPassword(ctx context.Context, arguments SetUserPasswor
 	// left the person being displaced with everything, while the mutation
 	// reported success. Deleting an account takes its tokens with it and
 	// disabling one stops them being accepted; a reset was the outlier.
-	if self.authenticator != nil {
-		if _, err := self.authenticator.RevokeSessions(updated.Username, ""); err != nil {
+	if self.Authenticator != nil {
+		if _, err := self.Authenticator.RevokeSessions(updated.Username, ""); err != nil {
 			log.Errorf("failed to end the sessions of %q after a password reset: %s", updated.Username, err)
 		}
 	}
-	if revoked, err := self.database.RevokeTokensByUser(updated.ID, time.Now(), ""); err != nil {
+	if revoked, err := self.Database.RevokeTokensByUser(updated.ID, time.Now(), ""); err != nil {
 		log.Errorf("failed to revoke the API tokens of %q after a password reset: %s", updated.Username, err)
 	} else if revoked > 0 {
 		log.Noticef("revoked %d API token(s) of %q with the password reset", revoked, updated.Username)
@@ -476,15 +476,15 @@ type DeleteUserArguments struct {
 	UserID string `json:"userId"`
 }
 
-func (self *graph) DeleteUser(ctx context.Context, arguments DeleteUserArguments) error {
-	principal, err := self.requirePermission(ctx, models.PermissionUserManage)
+func (self *AccountsResolver) DeleteUser(ctx context.Context, arguments DeleteUserArguments) error {
+	principal, err := graphaccess.RequirePermission(ctx, models.PermissionUserManage)
 	if err != nil {
 		return err
 	}
 	if arguments.UserID == principal.UserID() {
 		return api.ErrInvalidArguments
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	user, err := tx.GetUser(arguments.UserID)
 	if err != nil {
 		return err
@@ -500,8 +500,8 @@ func (self *graph) DeleteUser(ctx context.Context, arguments DeleteUserArguments
 	// photos' files are blobs, which the cleanup of unreferenced blobs deletes.
 	var photoStore *photo.Store
 	var photoObjectIds []string
-	if self.config != nil && self.storage != nil {
-		if store, err := photoapi.Store(self.PhotoResolver); err == nil {
+	if self.Config != nil && self.Storage != nil {
+		if store, err := self.PhotoStore(); err == nil {
 			photoStore = store
 			photoObjectIds, err = store.AccountObjects(ctx, user.ID)
 			if err != nil {
@@ -511,7 +511,7 @@ func (self *graph) DeleteUser(ctx context.Context, arguments DeleteUserArguments
 	}
 	if err := tx.DeleteUser(user.ID); err != nil {
 		// Passwords busy gets its own sentence, as for leaving a circle.
-		return translateCircleError(err)
+		return self.TranslateCircleError(err)
 	}
 	if photoStore != nil {
 		tx.AfterCommit(func() { photoStore.DeleteObjects(context.WithoutCancel(ctx), photoObjectIds) })
@@ -519,7 +519,7 @@ func (self *graph) DeleteUser(ctx context.Context, arguments DeleteUserArguments
 	// The picture's bytes: no row names them any more.
 	avatarFileId := user.AvatarFileID
 	tx.AfterCommit(func() { self.deleteAvatarFile(context.WithoutCancel(ctx), avatarFileId) })
-	log.Noticef("%s removed the account %q", operatorName(ctx), user.Username)
+	log.Noticef("%s removed the account %q", self.OperatorName(ctx), user.Username)
 	if count, err := tx.CountUsers(); err == nil && count == 0 {
 		log.Warningf("no accounts remain; this server is unclaimed and the next visitor can take it")
 	}
