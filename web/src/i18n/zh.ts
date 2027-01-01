@@ -1369,7 +1369,6 @@ export const zh: Catalog = {
   'coding.week': '本周',
   'coding.hours': '数小时',
   'coding.sessions': '会话',
-  'coding.usageUnknown': '未知',
   'coding.usageReset': '已重新开始，尚未使用',
   'coding.percentLeft': '剩余 {percent}%',
   'coding.stoppedUntil': '停用至 {time}',

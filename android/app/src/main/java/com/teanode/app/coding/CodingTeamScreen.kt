@@ -149,8 +149,8 @@ private fun CodingTeamList(team: CodingTeam, actions: TeamActions) {
     val laterCount = questionProjects.sumOf { project -> project.laterQuestionCount }
 
     LazyVerticalStaggeredGrid(StaggeredGridCells.Fixed(1), Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
-        if (team.accounts.isNotEmpty()) {
-            item(key = "accounts", span = StaggeredGridItemSpan.FullLine) { CodingAccountsOverview(team.accounts) { navigator.navigate(CODING_ACCOUNTS_ROUTE) } }
+        if (team.visibleAccounts.isNotEmpty()) {
+            item(key = "accounts", span = StaggeredGridItemSpan.FullLine) { CodingAccountsOverview(team.visibleAccounts) { navigator.navigate(CODING_ACCOUNTS_ROUTE) } }
         }
         if (team.computers.isNotEmpty()) {
             item(key = "computers", span = StaggeredGridItemSpan.FullLine) { CodingComputersOverview(team.computers) { navigator.navigate(CODING_COMPUTERS_ROUTE) } }
@@ -368,7 +368,7 @@ private fun emphasizedCounts(parts: List<Pair<Int, String>>, failingCount: Int? 
 internal fun CodingAccountsScreen(onBack: () -> Unit) {
     val navigator = LocalAppNavigator.current
     CodingTeamDetailScreen(stringResource(R.string.coding_team_accounts), onBack) { team ->
-        AccountsCard(team.accounts) { account -> navigator.navigate(codingAssignRoute(isHandoff = true, accountKey = account.accountKey)) }
+        AccountsCard(team.visibleAccounts) { account -> navigator.navigate(codingAssignRoute(isHandoff = true, accountKey = account.accountKey)) }
     }
 }
 
@@ -398,14 +398,13 @@ private fun CodingTeamDetailScreen(title: String, onBack: () -> Unit, content: @
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun UsageLine(label: String, window: CodingUsageWindow?, isLow: Boolean) {
+private fun UsageLine(label: String, window: CodingUsageWindow, isLow: Boolean) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         val leftText = when {
-            window == null -> stringResource(R.string.coding_team_usage_unknown)
             window.hasReset -> stringResource(R.string.coding_team_usage_reset)
             else -> stringResource(R.string.coding_team_percent_left, window.leftPercent)
         }
-        val resetsAt = window?.takeIf { usage -> !usage.hasReset }?.resetsAt
+        val resetsAt = window.takeIf { usage -> !usage.hasReset }?.resetsAt
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text("$label · $leftText", Modifier.padding(end = 8.dp), style = MaterialTheme.typography.bodyMedium)
             if (resetsAt != null) {
@@ -414,7 +413,7 @@ private fun UsageLine(label: String, window: CodingUsageWindow?, isLow: Boolean)
                 Text(text, style = MaterialTheme.typography.bodySmall, color = if (isStopped) askingColor else mutedColor())
             }
         }
-        if (window != null && !window.hasReset) UsageBar(window.leftPercent, isLow, leftText)
+        if (!window.hasReset) UsageBar(window.leftPercent, isLow, leftText)
     }
 }
 
@@ -444,7 +443,7 @@ private fun AccountsCard(accounts: List<TeamAccount>, onHandOff: (TeamAccount) -
                     account.computerNames.joinToString(", ") + " · " +
                         pluralStringResource(R.plurals.coding_team_session_count, account.sessionCount, account.sessionCount),
                 )
-                UsageLine(stringResource(R.string.coding_team_week), account.longWindow, account.isUsageLow)
+                account.longWindow?.let { window -> UsageLine(stringResource(R.string.coding_team_week), window, account.isUsageLow) }
                 account.shortWindow?.let { window -> UsageLine(stringResource(R.string.coding_team_hours), window, window.usedPercent >= 90) }
                 if (account.isRunningOut) {
                     WarningText(stringResource(R.string.coding_team_runs_out, account.accountName, account.computerNames.joinToString(", ")))

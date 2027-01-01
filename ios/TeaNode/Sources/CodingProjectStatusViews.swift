@@ -8,14 +8,14 @@ struct CodingAccountsOverview: View {
 
     var body: some View {
         CodingOverviewItems(title: "Accounts", explanation: "left: week outside, 5 hours inside", itemWidth: width, itemSpacing: 4) {
-            ForEach(team.accounts) { account in
+            ForEach(team.visibleAccounts) { account in
                 CodingAccountMiniView(account: account, accountLabelText: accountLabelText(for: account))
             }
         }
     }
 
     private func accountLabelText(for account: CodingAccount) -> String {
-        let sameToolAccounts = team.accounts.filter { $0.accountKey != account.accountKey && $0.codingAgentKind == account.codingAgentKind }
+        let sameToolAccounts = team.visibleAccounts.filter { $0.accountKey != account.accountKey && $0.codingAgentKind == account.codingAgentKind }
         if !account.planName.isEmpty, sameToolAccounts.allSatisfy({ $0.planName != account.planName }) { return account.planName }
         let organizationName = account.organizationName ?? ""
         if !organizationName.isEmpty, sameToolAccounts.allSatisfy({ $0.organizationName != organizationName }) { return organizationName }

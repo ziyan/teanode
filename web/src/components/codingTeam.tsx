@@ -351,6 +351,10 @@ export function allSessionsOf(team: CodingTeam): TeamSession[] {
   return [...team.projects.flatMap((project) => project.sessions), ...team.otherSessions]
 }
 
+export function visibleAccounts(accounts: TeamAccount[]): TeamAccount[] {
+  return accounts.filter((account) => account.usageWindows.length > 0 || account.isUsedUp || account.usedUpUntil != null)
+}
+
 // accountNameOf is what an account is called: its tool and its plan, the plan
 // exactly as the tool names it.
 export function accountNameOf(account: TeamAccount): string {
@@ -392,9 +396,8 @@ function UsageMeter({ percent, isLow, label }: { percent: number; isLow?: boolea
 // A plan has a long window, the week, and a short one, of hours.
 export const LONG_WINDOW_MINUTES = 2 * 24 * 60
 
-function UsageCell({ window: usage, isLow }: { window: CodingUsageWindow | undefined; isLow: boolean }) {
+function UsageCell({ window: usage, isLow }: { window: CodingUsageWindow; isLow: boolean }) {
   const { t, language } = useTranslation()
-  if (!usage) return <span className="muted">{t('coding.usageUnknown')}</span>
   // The window began again since it was last seen, and nothing said how much
   // of the new one is used.
   if (usage.hasReset) return <span className="muted">{t('coding.usageReset')}</span>
@@ -462,7 +465,7 @@ export function AccountsCard({
                       <span className="coding-sub muted">{account.computerNames.join(', ')}</span>
                     </td>
                     <td>
-                      <UsageCell window={long} isLow={account.isUsageLow} />
+                      {long ? <UsageCell window={long} isLow={account.isUsageLow} /> : null}
                     </td>
                     <td>{short ? <UsageCell window={short} isLow={short.usedPercent >= 90} /> : null}</td>
                     <td className="numeric">{account.sessionCount}</td>

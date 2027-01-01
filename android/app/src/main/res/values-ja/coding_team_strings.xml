@@ -46,7 +46,6 @@
     <string name="coding_team_week">週</string>
     <string name="coding_team_hours">数時間</string>
     <string name="coding_team_sessions">セッション</string>
-    <string name="coding_team_usage_unknown">不明</string>
     <string name="coding_team_usage_reset">リセット済み、まだ未使用</string>
     <string name="coding_team_percent_left">残り %1$d%%</string>
     <string name="coding_team_stopped_until">%1$s まで停止</string>

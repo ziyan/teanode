@@ -1419,7 +1419,6 @@ export const ja: Catalog = {
   'coding.week': '週',
   'coding.hours': '数時間',
   'coding.sessions': 'セッション',
-  'coding.usageUnknown': '不明',
   'coding.usageReset': 'リセット済み、まだ未使用',
   'coding.percentLeft': '残り {percent}%',
   'coding.stoppedUntil': '{time} まで停止',

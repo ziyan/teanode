@@ -47,7 +47,7 @@
             case "coding-handoff":
                 .assign(
                     CodingAssignStart(
-                        isHandoff: true, targetSessionId: team.sessions.first(where: \.isWorkStartAsked)?.id ?? "", account: team.accounts.first))
+                        isHandoff: true, targetSessionId: team.sessions.first(where: \.isWorkStartAsked)?.id ?? "", account: team.visibleAccounts.first))
             case "coding-project-open": team.projects.first.map(CodingTeamSheet.open)
             case "coding-project-settings": .project(team.projects.first?.project)
             case "coding-project-suggested": team.suggestedProjects.first.map(CodingTeamSheet.suggested)
@@ -213,6 +213,11 @@
 
         private static var teamAccounts: [[String: Any]] {
             [
+                [
+                    "accountKey": "grok-desk", "codingAgentKind": "grok", "accountEmail": "", "planName": "",
+                    "computerNames": ["desk"], "sessionCount": 1, "usageWindows": [],
+                    "isUsageLow": false, "isUsedUp": false, "usedUpUntil": NSNull(),
+                ] as [String: Any],
                 [
                     "accountKey": "claude-laptop", "codingAgentKind": "claude", "accountEmail": "robin@example.com", "planName": "Max",
                     "computerNames": ["laptop"], "sessionCount": 2,

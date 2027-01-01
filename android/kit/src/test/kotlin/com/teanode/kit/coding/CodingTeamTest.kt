@@ -16,6 +16,17 @@ import java.util.Locale
 
 class CodingTeamTest {
     @Test
+    fun visibleAccountsKeepOldUsageAndStopsWithoutWindows() {
+        val unknown = TeamAccount(accountKey = "unknown", sessionCount = 1)
+        val known = unknown.copy(accountKey = "known", usageWindows = listOf(CodingUsageWindow(windowMinutes = 300, hasReset = true)))
+        val stopped = unknown.copy(accountKey = "stopped", isUsedUp = true)
+        val timed = unknown.copy(accountKey = "timed", usedUpUntil = "2035-01-01T00:00:00Z")
+        val team = CodingTeam(accounts = listOf(unknown, known, stopped, timed))
+        assertEquals(listOf(known, stopped, timed), team.visibleAccounts)
+        assertTrue(CodingTeam(accounts = listOf(unknown)).visibleAccounts.isEmpty())
+    }
+
+    @Test
     fun projectRetriesWithoutMergeDetailsOnAnOlderServer() = runBlocking {
         val fake = FakeServer { request ->
             if (String(request.body!!).contains("mergedItems")) {

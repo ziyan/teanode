@@ -3,6 +3,20 @@ import XCTest
 @testable import TeaNodeKit
 
 final class CodingTeamTests: XCTestCase {
+    func testVisibleAccountsKeepOldUsageAndStopsWithoutWindows() {
+        func account(_ key: String, windows: [CodingUsageWindow] = [], isUsedUp: Bool = false, until: String? = nil) -> CodingAccount {
+            CodingAccount(accountKey: key, codingAgentKind: "codex", accountEmail: "", organizationName: nil,
+                          planName: "", computerNames: [], sessionCount: 1, usageWindows: windows,
+                          isUsageLow: false, isUsedUp: isUsedUp, usedUpUntil: until)
+        }
+        let oldWindow = CodingUsageWindow(windowMinutes: 300, usedPercent: 0, resetsAt: nil, hasReset: true)
+        let accounts = [account("unknown"), account("known", windows: [oldWindow]),
+                        account("stopped", isUsedUp: true), account("timed", until: "2035-01-01T00:00:00Z")]
+        let team = CodingTeam(observedAt: "", accounts: accounts, computers: [], projects: [], otherSessions: [],
+                              suggestedProjects: [], assignments: [])
+        XCTAssertEqual(team.visibleAccounts.map(\.accountKey), ["known", "stopped", "timed"])
+    }
+
     func testEachCodingAgentIsCalledByItsOwnName() {
         XCTAssertEqual(CodingTeam.agentKinds.map(CodingTeam.agentName), ["Claude Code", "Codex", "Antigravity", "Grok"])
         XCTAssertEqual(CodingTeam.agentName("example-agent"), "example-agent", "one the app does not know is not called Claude Code")

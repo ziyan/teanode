@@ -101761,22 +101761,6 @@
         }
       }
     },
-    "What is left is not known": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "残りは不明です"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "剩余量未知"
-          }
-        }
-      }
-    },
     "This week": {
       "localizations": {
         "ja": {
