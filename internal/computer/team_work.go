@@ -46,6 +46,7 @@ const (
 
 // RepositoryWork is a repository's open and lately merged work.
 type RepositoryWork struct {
+	AskedRun      *RepositoryRun      `json:"askedRun,omitempty"`
 	RepositoryURL string              `json:"repositoryUrl"`
 	OpenChanges   []*RepositoryChange `json:"openChanges"`
 	MergedChanges []*RepositoryChange `json:"mergedChanges"`

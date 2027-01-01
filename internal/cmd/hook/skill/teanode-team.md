@@ -11,10 +11,11 @@ description: Work as one of several coding sessions that TeaNode shows the perso
 
 ## Waiting: never look again and again
 
-Do not loop with `sleep`, watch a pull request's checks, or read another session's screen to see whether it is done. Each look spends the plan. Instead:
+Do not loop with `sleep`, poll a pull request, workflow run or pipeline, or read another session's screen to see whether it is done. Each look spends the plan. Instead:
 
     teanode team watch "<session>"            # told when it next stops, asks or is gone
-    teanode team watch https://<pull request>  # told when its checks finish, it has a conflict, it is merged or closed
+    teanode team watch https://<pull or merge request>  # told when its checks finish, it has a conflict, it is merged or closed
+    teanode team watch https://<GitHub Actions run or GitLab pipeline>  # once at the end, with failed jobs. Watch each rerun again.
     teanode team watch                         # a lead: told whenever any session of the project stops
     teanode team watch --stop                  # told no more
 

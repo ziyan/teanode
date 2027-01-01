@@ -1053,7 +1053,7 @@ one they run in, or `--session`. Every command that prints takes `--json`.
 | `teanode team open <project> [--agent claude or codex] [--computer NAME] [--directory DIRECTORY] [--name NAME] [--skip-permissions]` | open a session for a project, in the folder most of its sessions work in; its lead is told |
 | `teanode team retire <session> [--computer NAME]` | close a session once it is done with what it does; its lead is told |
 | `teanode team cancel <id>` | take back work not typed in yet, or a session's retiring |
-| `teanode team watch [session or page of a pull request] [--stop]` | be told in this session when what you wait for happens; without an argument, of every session of the project it leads |
+| `teanode team watch [session or request, run or pipeline URL] [--stop]` | wait for a session, pull or merge request, GitHub Actions run or GitLab pipeline. Runs report once with failed jobs. Watch each rerun again. With no argument, follow the sessions of the project you lead |
 | `teanode team progress <0 to 1> <status> [--session SESSION] [--clear]` | say how far the session this runs in is with its work, shown as a bar with the status under it, such as "implemented, waiting for the tests" |
 | `teanode team report [sentence] [--project P] [--progress 0..1] [--step STATE=NAME]... [--next TEXT] [--picture FILE] [--session SESSION]` | say how a whole project stands, from its lead: one sentence, how far it is, its main steps (`done`, `in_progress`, `waiting_for_person`, `not_started`), what is next and a picture. What is left out stays as it was |
 | `teanode team publish <project> [label=value]...` | show a project's own figures, which replace those shown |

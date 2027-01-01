@@ -18,7 +18,8 @@ func TestTeamCommandsIdentifyTheCallerSeparatelyFromTheTarget(t *testing.T) {
 	t.Setenv("CODEX_SESSION_ID", "conversation-1")
 	t.Setenv("CODEX_THREAD_ID", "child-thread")
 	t.Setenv("HERDR_PANE_ID", "w1:p2")
-	for _, arguments := range [][]string{{"progress", "0.4", "checking"}, {"ask", "Which path?"}, {"report", "checking"}, {"watch", "--computer", "garden", "tree"}} {
+	const runUrl = "https://github.com/example/garden/actions/runs/3"
+	for _, arguments := range [][]string{{"progress", "0.4", "checking"}, {"ask", "Which path?"}, {"report", "checking"}, {"watch", "--computer", "garden", "tree"}, {"watch", "--stop", runUrl}} {
 		t.Run(arguments[0], func(t *testing.T) {
 			requests := make(chan map[string]any, 1)
 			server := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
@@ -37,7 +38,11 @@ func TestTeamCommandsIdentifyTheCallerSeparatelyFromTheTarget(t *testing.T) {
 				if variables["computer"] != "orchard" || variables["codingSessionId"] != "conversation-1" || variables["pane"] != "" {
 					t.Errorf("caller computer %q, conversation %q, pane %q", variables["computer"], variables["codingSessionId"], variables["pane"])
 				}
-				if arguments[0] == "watch" && variables["targetComputer"] != "garden" {
+				if arguments[0] == "watch" && arguments[1] == "--stop" {
+					if variables["changeUrl"] != runUrl || variables["isStopped"] != true || variables["targetPane"] != "" {
+						t.Errorf("stop run: %+v", variables)
+					}
+				} else if arguments[0] == "watch" && variables["targetComputer"] != "garden" {
 					t.Errorf("target computer %q", variables["targetComputer"])
 				}
 			default:

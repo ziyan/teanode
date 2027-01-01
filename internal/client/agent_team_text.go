@@ -558,6 +558,8 @@ func CodingWatchesText(watches []*CodingWatch) string {
 			fmt.Fprintf(&text, "- every session of %s: when it stops, asks or is gone\n", watch.TargetName)
 		case "session":
 			fmt.Fprintf(&text, "- %s on %s: when it next stops, asks or is gone\n", watch.TargetName, watch.TargetComputerName)
+		case "run":
+			fmt.Fprintf(&text, "- %s: once when it ends, with failed jobs. Watch a rerun again.\n", watch.ChangeURL)
 		default:
 			fmt.Fprintf(&text, "- %s: when its checks finish, it has a conflict, or it is merged or closed\n", watch.ChangeURL)
 		}

@@ -119,9 +119,10 @@ func NewCommand() *cli.Command {
 				&cli.StringFlag{Name: "computer", Usage: "the session's computer, when its name is not enough"}, cmd.JSONFlag()}, Action: runTeamRetire},
 			{Name: "cancel", Usage: "take back work not typed in yet, or a session's retiring", ArgsUsage: "<id>", Flags: []cli.Flag{cmd.JSONFlag()}, Action: runTeamCancel},
 			{
-				Name: "watch", Usage: "be told in this session when what you wait for happens, instead of looking again and again", ArgsUsage: "[session or page of a pull request]",
+				Name: "watch", Usage: "be told in this session when what you wait for happens, instead of looking again and again", ArgsUsage: "[session or request, run or pipeline URL]",
 				Description: "TeaNode looks, and types one line into the session when there is news: another session stops, asks or is\n" +
-					"gone; a pull or merge request's checks finish, it has a conflict, or it is merged or closed. Without an\n" +
+					"gone; a pull or merge request's checks finish, it has a conflict, or it is merged or closed. A GitHub Actions run or\n" +
+					"GitLab pipeline is reported once when it ends, with the failed jobs. Watch a rerun again. Without an\n" +
 					"argument the lead of a project is told of every session of it, until --stop.",
 				Flags: []cli.Flag{
 					&cli.StringFlag{Name: "computer", Usage: "the computer of the session to be told of, when its name is not enough"},
@@ -356,7 +357,7 @@ func runTeamWatch(ctx context.Context, command *cli.Command) error {
 		return err
 	}
 	ask := &client.CodingWatchAsk{Computer: computerName, Pane: pane, CodingSessionID: codingSessionId, TargetComputer: command.String("computer"), IsStopped: command.Bool("stop")}
-	if said := strings.Join(command.Args().Slice(), " "); strings.HasPrefix(said, "https://") {
+	if said := strings.Join(command.Args().Slice(), " "); strings.Contains(said, "://") {
 		ask.ChangeURL = said
 	} else {
 		ask.TargetPane = said

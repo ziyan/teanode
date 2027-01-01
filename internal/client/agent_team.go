@@ -653,7 +653,7 @@ func CancelCodingAssignment(ctx context.Context, executor Executor, assignmentId
 	return executeTeam[*CodingAssignment](ctx, executor, "CancelCodingAssignment", map[string]any{"assignmentId": assignmentId})
 }
 
-// CodingWatchAsk says which session is told of what: a session, a change, or
+// CodingWatchAsk says which session is told of what: a session, a change, a run, or
 // with neither the project it leads.
 type CodingWatchAsk struct {
 	CodingSessionID string

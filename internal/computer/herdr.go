@@ -242,7 +242,8 @@ type HerdrArguments struct {
 	RepositoryURL string     `json:"repositoryUrl,omitempty"`
 	MergedSince   *time.Time `json:"mergedSince,omitempty"`
 	// ChangeNumber asks for that one pull or merge request instead.
-	ChangeNumber int `json:"changeNumber,omitempty"`
+	ChangeNumber int   `json:"changeNumber,omitempty"`
+	RunID        int64 `json:"runId,omitempty"`
 }
 
 // HerdrFile is one file a send carries.
@@ -1166,6 +1167,9 @@ func RunHerdr(ctx context.Context, herdr *Herdr, action string, arguments *Herdr
 	case "herdr_team":
 		return herdr.teamReport(ctx)
 	case "herdr_work":
+		if arguments.RunID > 0 {
+			return herdr.repositoryRun(ctx, arguments.RepositoryURL, arguments.RunID)
+		}
 		return herdr.repositoryWork(ctx, arguments.RepositoryURL, arguments.ChangeNumber, arguments.MergedSince)
 	}
 	return nil, fmt.Errorf("computer: %q is not something this program does", action)

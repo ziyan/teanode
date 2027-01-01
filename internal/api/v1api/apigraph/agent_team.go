@@ -107,7 +107,8 @@ type AgentTeamMutation interface {
 	// Have a session told when something it waits for happens, so that it
 	// need not look again and again: when another session stops, asks or is
 	// gone; when a pull or merge request's checks finish, it has a conflict,
-	// or it is merged or closed; or, with neither named, when any session of
+	// or it is merged or closed; once when a GitHub Actions run or GitLab pipeline
+	// ends (watch each rerun again); or, with neither named, when any session of
 	// the project it leads stops. Answers with all the session waits for.
 	// Needs agent:use.
 	WatchCodingTeam(ctx context.Context, arguments WatchCodingTeamArguments) ([]*models.CodingWatch, error)
@@ -299,7 +300,7 @@ type WatchCodingTeamArguments struct {
 	Pane            string `json:"pane"`
 	TargetComputer  string `json:"targetComputer" graphapi:"nullable"`
 	TargetPane      string `json:"targetPane" graphapi:"nullable"`
-	// ChangeURL is the page of a pull or merge request.
+	// ChangeURL is the page of a pull or merge request, GitHub Actions run or GitLab pipeline.
 	ChangeURL string `json:"changeUrl" graphapi:"nullable"`
 	// IsStopped takes the watch away; with nothing named, all of the session.
 	IsStopped bool `json:"isStopped" graphapi:"nullable"`
