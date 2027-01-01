@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/urfave/cli/v3"
@@ -133,10 +134,42 @@ func TestAntigravityReceivesMemoryOncePerPrompt(t *testing.T) {
 	}
 }
 
+func TestAntigravityDoesNotRetryFailedRecallOnEveryInvocation(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CACHE_HOME", home)
+	useTemporaryProfiles(t)
+	var requestCount atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
+		requestCount.Add(1)
+		http.Error(response, "unavailable", http.StatusServiceUnavailable)
+	}))
+	defer server.Close()
+	profiles, err := LoadProfiles()
+	if err != nil {
+		t.Fatal(err)
+	}
+	profiles.Set(&Profile{Name: "orchard", URL: server.URL, Token: "sample"})
+	if err := profiles.Save(); err != nil {
+		t.Fatal(err)
+	}
+	command := &cli.Command{Flags: []cli.Flag{&cli.StringFlag{Name: "profile", Value: "orchard"}}}
+	for index, prompt := range []string{"count the pears", "count the pears", "count the plums"} {
+		input := fmt.Sprintf(`{"conversationId":"orchard","hookEventName":"PreInvocation","cwd":%q,"lastUserInput":%q}`, home, prompt)
+		err := answerHook(t.Context(), command, "antigravity", strings.NewReader(input), io.Discard)
+		if (err == nil) != (index == 1) {
+			t.Errorf("invocation %d: %v", index, err)
+		}
+	}
+	if got := requestCount.Load(); got != 2 {
+		t.Errorf("got %d attempts for two prompts", got)
+	}
+}
+
 func TestGrokMcpToolNamesRoundTrip(t *testing.T) {
 	t.Parallel()
 	for _, clientName := range []string{"grok-shell-orchard", "other"} {
-		names := []string{"memory", "fruit__pick", "fruit_pick", "fruit___pick", "tn-fruit_u_upick", "fruit__pick__more"}
+		names := []string{"memory", "fruit__pick", "fruit_pick", "fruit___pick", "tn-fruit_u_upick", "fruit__pick__more", "fruit-pick", "fruit-pick-2", "fruit__" + strings.Repeat("a_", 21) + "b", "fruit__" + strings.Repeat("p", 70), "fruit__" + strings.Repeat("p", 71)}
 		catalog := make([]map[string]any, 0, len(names))
 		for _, name := range names {
 			catalog = append(catalog, map[string]any{"name": name, "description": "fruit__pick", "inputSchema": map[string]string{"type": "object"}})
@@ -166,10 +199,18 @@ func TestGrokMcpToolNamesRoundTrip(t *testing.T) {
 		}
 		seen := map[string]bool{}
 		var requests bytes.Buffer
-		requests.WriteString(initialize)
+		requests.WriteString(initialize + `{"id":2,"method":"tools/list"}` + "\n")
 		for index, tool := range response.Result.Tools {
 			if seen[tool.Name] || tool.Description != "fruit__pick" || clientName == "other" && tool.Name != names[index] || clientName != "other" && strings.Contains(tool.Name, "__") {
 				t.Fatalf("%s: unexpected tool %+v", clientName, tool)
+			}
+			if clientName != "other" {
+				if len("teanode__"+tool.Name) > 64 {
+					t.Errorf("qualified tool name too long: %q", tool.Name)
+				}
+				if !strings.Contains(names[index], "__") && tool.Name != names[index] {
+					t.Errorf("renamed accepted tool %q", names[index])
+				}
 			}
 			seen[tool.Name] = true
 			_, _ = fmt.Fprintf(&requests, `{"id":%d,"method":"tools/call","params":{"name":%q,"arguments":{"name":"fruit__pick","amount":9007199254740993}}}`+"\n", index+3, tool.Name)
@@ -180,7 +221,7 @@ func TestGrokMcpToolNamesRoundTrip(t *testing.T) {
 		if err := pipeMcp(t.Context(), connection, &requests, io.Discard, io.Discard); err != nil {
 			t.Fatal(err)
 		}
-		for index, body := range (*sent)[3:] {
+		for index, body := range (*sent)[4:] {
 			var call struct {
 				Params struct {
 					Name      string
