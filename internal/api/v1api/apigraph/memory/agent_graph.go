@@ -1,8 +1,7 @@
-package apigraph
+package memory
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"sort"
@@ -11,13 +10,11 @@ import (
 	"time"
 
 	"github.com/ziyan/teanode/internal/agent"
-	"github.com/ziyan/teanode/internal/agent/indexed"
 	"github.com/ziyan/teanode/internal/agent/reading"
-	"github.com/ziyan/teanode/internal/agent/tools"
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/contracts"
 	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/db"
-	"github.com/ziyan/teanode/internal/ingest"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/recordlink"
 	"github.com/ziyan/teanode/internal/util/errorprefix"
@@ -86,7 +83,7 @@ type AgentGraphQuery interface {
 
 	// What has been filed lately: what the agent page shows under
 	// "Learned". Needs agent:use.
-	ListAgentLearned(ctx context.Context, arguments ListAgentLearnedArguments) ([]*AgentLearnedFact, error)
+	ListAgentLearned(ctx context.Context, arguments ListAgentLearnedArguments) ([]*contracts.AgentLearnedFact, error)
 
 	// What has happened to one page, newest first: every change, who
 	// made it, and what it moved. Needs agent:use.
@@ -109,27 +106,6 @@ type AgentGraphQuery interface {
 	// written -- "work/mcx#3" -- so that a conversation can show the
 	// evidence an answer rests on. Needs agent:use.
 	AgentCitedAttachments(ctx context.Context, arguments AgentCitedAttachmentsArguments) ([]*AgentCitedAttachment, error)
-
-	// The places the person has pointed their agent at. Needs agent:use.
-	ListAgentKnowledgeSources(ctx context.Context) ([]*models.AgentKnowledgeSource, error)
-
-	// What became of the pictures and files each of those places
-	// carried: how many wait for a decision, how many the night decided
-	// against, how many it opened and read. Needs agent:use.
-	ListAgentSourceAttachments(ctx context.Context) ([]*AgentSourceAttachments, error)
-
-	// The files the night decided against opening, newest first, with
-	// the reason each was passed over. Needs agent:use.
-	ListAgentDeclinedAttachments(ctx context.Context, arguments ListAgentDeclinedAttachmentsArguments) ([]*AgentAttachmentFile, error)
-
-	// Passages from what those places indexed, by words: the same search
-	// the agent's knowledge tool runs, so that a person can look through
-	// their own documents without asking their agent to. Needs agent:use.
-	SearchAgentDocuments(ctx context.Context, arguments SearchAgentDocumentsArguments) (*indexed.Found, error)
-
-	// One of those documents, from an offset: the heading a search cites
-	// and as much of the text as was asked for. Needs agent:use.
-	ReadAgentDocument(ctx context.Context, arguments ReadAgentDocumentArguments) (*indexed.Extract, error)
 }
 
 // AgentGraphMutation changes it.
@@ -163,14 +139,6 @@ type AgentGraphMutation interface {
 	// Name the contact that is the caller themselves. Needs agent:use.
 	SetMyContact(ctx context.Context, arguments SetMyContactArguments) (bool, error)
 
-	// Add, change or remove a knowledge source. Needs agent:use.
-	SaveAgentKnowledgeSource(ctx context.Context, arguments SaveAgentKnowledgeSourceArguments) (*models.AgentKnowledgeSource, error)
-	DeleteAgentKnowledgeSource(ctx context.Context, arguments DeleteAgentKnowledgeSourceArguments) (bool, error)
-
-	// Read a source again now, rather than waiting for its time. Needs
-	// agent:use.
-	SyncAgentKnowledgeSource(ctx context.Context, arguments DeleteAgentKnowledgeSourceArguments) (bool, error)
-
 	// Dream now, whatever the agent's hours, rather than waiting for its
 	// next turn. Needs agent:use.
 	DreamAgentNow(ctx context.Context, arguments DreamAgentNowArguments) (bool, error)
@@ -186,11 +154,6 @@ type AgentGraphMutation interface {
 	// nothing is written to a conversation or to the graph. Needs
 	// agent:use.
 	EvaluateAgentAnswer(ctx context.Context, arguments EvaluateAgentAnswerArguments) (*AgentAnswerEvaluation, error)
-
-	// Put back into the night's queue everything marked read in the last
-	// so many minutes, for a night that marked what it never read. Says
-	// how many. Needs agent:use.
-	RereadAgentDocuments(ctx context.Context, arguments RereadAgentDocumentsArguments) (int, error)
 
 	// Join two pages, or take the join away. What the agent's memory
 	// tool does with `link`; here so the person can do it too. Needs
@@ -391,10 +354,6 @@ type AgentAnswerEvaluation struct {
 	AnswerDurationMS int     `json:"answerDurationMS"`
 }
 
-type RereadAgentDocumentsArguments struct {
-	Minutes int `json:"minutes"`
-}
-
 type LinkAgentNodesArguments struct {
 	Path     string `json:"path"`
 	To       string `json:"to"`
@@ -430,94 +389,6 @@ type SetMyContactArguments struct {
 	// ContactID is the address book entry that is the caller; empty
 	// clears it.
 	ContactID string `json:"contactId" graphapi:"nullable"`
-}
-
-type SaveAgentKnowledgeSourceArguments struct {
-	SourceID string  `json:"sourceId" graphapi:"nullable"`
-	Kind     string  `json:"kind" graphapi:"nullable"`
-	Name     string  `json:"name" graphapi:"nullable"`
-	Computer string  `json:"computer" graphapi:"nullable"`
-	Path     string  `json:"path" graphapi:"nullable"`
-	Format   string  `json:"format" graphapi:"nullable"`
-	RootPath string  `json:"rootPath" graphapi:"nullable"`
-	Cron     *string `json:"cron" graphapi:"nullable"`
-	Enabled  *bool   `json:"enabled" graphapi:"nullable"`
-
-	// MailboxID is which mailbox a sent source reads.
-	MailboxID string `json:"mailboxId" graphapi:"nullable"`
-
-	// Type is the installed source type to read this source as, and
-	// Settings what is filled in for it, as a JSON object. A type naming
-	// a reader built into TeaNode sets the kind, format and fields that
-	// reader takes from its settings; any other is read by running it on
-	// the computer. Settings not given keep what the source had.
-	Type     string          `json:"type" graphapi:"nullable"`
-	Settings json.RawMessage `json:"settings" graphapi:"nullable"`
-
-	// MaxAttachmentBytes is the largest file this source carries off the
-	// person's machine. Not given leaves it alone; zero puts it back to
-	// the server's own limit, which is what nearly every source wants.
-	MaxAttachmentBytes *int64 `json:"maxAttachmentBytes" graphapi:"nullable"`
-
-	// ReadEveryCheckout reads the files of every checkout under this
-	// source, including the ones barely any of whose history is the
-	// person's own work. Not given leaves it alone.
-	ReadEveryCheckout *bool `json:"readEveryCheckout" graphapi:"nullable"`
-
-	// CommitsPerPass is how many commits one pass over this source's
-	// tree carries. Not given leaves it alone; zero puts it back to the
-	// pace the program on the machine reads at.
-	CommitsPerPass *int `json:"commitsPerPass" graphapi:"nullable"`
-
-	// OwnCommitsAtLeast is the fewest commits of the person's own a
-	// checkout under this source must hold before its files are read.
-	// Not given leaves it alone; zero puts it back to the floor the
-	// program on the machine reads at.
-	OwnCommitsAtLeast *int `json:"ownCommitsAtLeast" graphapi:"nullable"`
-}
-
-type DeleteAgentKnowledgeSourceArguments struct {
-	SourceID string `json:"sourceId"`
-}
-
-// SearchAgentDocumentsArguments is what to look for in what was indexed.
-type SearchAgentDocumentsArguments struct {
-	// Query is words, a name, or an identifier out of a log: an
-	// identifier is looked up exactly as well as searched for.
-	Query string `json:"query"`
-
-	// First is how many passages; zero is indexed.SearchLimit.
-	First int `json:"first" graphapi:"nullable"`
-
-	// Offset is how many passages of the ranking to pass over, to read
-	// the page after one already shown; the result's nextOffset is the
-	// one to ask for next.
-	Offset int `json:"offset" graphapi:"nullable"`
-
-	// SourceID narrows the search to one source, by its identifier or by
-	// its name, because a person types the name and a script has the
-	// identifier.
-	SourceID string `json:"sourceId" graphapi:"nullable"`
-
-	// Directory narrows the search to what a source of files read under
-	// one directory, written as the source's path joined with the folder,
-	// the way the result's directories name them; ComputerName says which
-	// computer's, where several sources have that path.
-	Directory    string `json:"directory" graphapi:"nullable"`
-	ComputerName string `json:"computerName" graphapi:"nullable"`
-}
-
-// ReadAgentDocumentArguments is which document to read and how much of it.
-type ReadAgentDocumentArguments struct {
-	// DocumentID is the document, or the "document#passage" a search
-	// cites.
-	DocumentID string `json:"documentId"`
-
-	// From is where in the text to start, in characters, and First how
-	// many to return; zero is indexed.ReadLimit. A read that does not
-	// reach the end says where the next one starts.
-	From  int `json:"from" graphapi:"nullable"`
-	First int `json:"first" graphapi:"nullable"`
 }
 
 // AgentPageRevision is one change to a page, as somebody reads it.
@@ -575,7 +446,7 @@ type AgentGraphPageResult struct {
 	// evidence itself carries only an identifier, and a fact whose
 	// evidence is a screenshot is worth little to a person who cannot see
 	// the screenshot.
-	Attachments []*AgentAttachmentFile `json:"attachments"`
+	Attachments []*contracts.AgentAttachmentFile `json:"attachments"`
 
 	// Contact is the address book entry this page is about, for a person.
 	Contact *models.Contact `json:"contact" graphapi:"nullable"`
@@ -593,8 +464,8 @@ type AgentGraphPageResult struct {
 
 // AgentGraphSearchResult is what words found.
 type AgentGraphSearchResult struct {
-	Nodes []*models.AgentNode `json:"nodes"`
-	Facts []*AgentLearnedFact `json:"facts"`
+	Nodes []*models.AgentNode           `json:"nodes"`
+	Facts []*contracts.AgentLearnedFact `json:"facts"`
 
 	// MoreNodeCount and MoreFactCount are how many pages and facts the
 	// search found past these, which NextOffset reads; zero NextOffset is
@@ -612,7 +483,7 @@ type RecallAgentMemoryResult struct {
 	// RetrievalMode is basic, or planned when a plan was followed.
 	RetrievalMode string `json:"retrievalMode"`
 
-	Pages []*RecalledAgentPage `json:"pages"`
+	Pages []*contracts.RecalledAgentPage `json:"pages"`
 
 	// Explanation is why, when it was asked for.
 	Explanation *agent.RecallExplanation `json:"explanation" graphapi:"nullable"`
@@ -689,40 +560,6 @@ type AgentFoldedFact struct {
 	Into int               `json:"into"`
 }
 
-// AgentAttachmentFile is one picture or file a record came with, as a
-// person sees it rather than as it is stored.
-//
-// One type for both places a person meets these -- the evidence under a
-// fact, and the list of what the night decided against -- because they
-// are the same file and a reader should not have to learn it twice.
-type AgentAttachmentFile struct {
-	DocumentID string `json:"documentId"`
-
-	// Name is what the file was called where it came from, and
-	// ContentType what sort of file it is, which is what decides whether
-	// it is shown or offered to be saved.
-	Name        string `json:"name"`
-	ContentType string `json:"contentType"`
-	Bytes       int64  `json:"bytes"`
-
-	// Channel and Thread are where it was posted, from the record it
-	// arrived with: the two things that tell one screenshot from the
-	// fifty thousand beside it.
-	Channel string `json:"channel"`
-	Thread  string `json:"thread"`
-
-	// Path is where the bytes are served from, ready to put in an
-	// address. Empty for a document whose bytes were never kept, which is
-	// how a reader knows there is nothing to open.
-	Path string `json:"path"`
-
-	// Declined is why the night decided against opening it, and empty
-	// where it did not.
-	Declined string `json:"declined"`
-
-	HappenedAt *time.Time `json:"happenedAt"`
-}
-
 // AgentCitedAttachmentsArguments names the citations to resolve.
 type AgentCitedAttachmentsArguments struct {
 	// Citations are references as the agent writes them into an answer:
@@ -737,38 +574,18 @@ type AgentCitedAttachmentsArguments struct {
 // far more than it was read out of pictures, and a row per citation
 // saying "nothing" would be most of the answer.
 type AgentCitedAttachment struct {
-	Citation string                 `json:"citation"`
-	Files    []*AgentAttachmentFile `json:"files"`
-}
-
-// ListAgentDeclinedAttachmentsArguments names whose files to list.
-type ListAgentDeclinedAttachmentsArguments struct {
-	// SourceID is one source; empty is every source of the agent's.
-	SourceID string `json:"sourceId" graphapi:"nullable"`
-
-	// First is how many, newest first; zero is a hundred.
-	First int `json:"first" graphapi:"nullable"`
-}
-
-// AgentSourceAttachments is what became of one source's files.
-type AgentSourceAttachments struct {
-	SourceID string `json:"sourceId"`
-
-	// Undecided is waiting for the night to decide about it, Declined
-	// was decided against, and Described was opened and read.
-	Undecided int64 `json:"undecided"`
-	Declined  int64 `json:"declined"`
-	Described int64 `json:"described"`
+	Citation string                           `json:"citation"`
+	Files    []*contracts.AgentAttachmentFile `json:"files"`
 }
 
 // --- reading ----------------------------------------------------------
 
-func (self *graph) AgentGraphIndex(ctx context.Context, arguments AgentGraphIndexArguments) ([]*models.AgentNode, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *MemoryResolver) AgentGraphIndex(ctx context.Context, arguments AgentGraphIndexArguments) ([]*models.AgentNode, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	if err := tx.EnsureAgentRoots(found.ID); err != nil {
 		return nil, err
 	}
@@ -790,8 +607,8 @@ func (self *graph) AgentGraphIndex(ctx context.Context, arguments AgentGraphInde
 	return tx.ListAgentNodesUnder(found.ID, "", limit)
 }
 
-func (self *graph) AgentGraphPage(ctx context.Context, arguments AgentGraphPageReadArguments) (*AgentGraphPageResult, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *MemoryResolver) AgentGraphPage(ctx context.Context, arguments AgentGraphPageReadArguments) (*AgentGraphPageResult, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -799,7 +616,7 @@ func (self *graph) AgentGraphPage(ctx context.Context, arguments AgentGraphPageR
 	if path == "" {
 		return nil, errorprefix.Errorf("apigraph: which page?")
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	if err := tx.EnsureAgentRoots(found.ID); err != nil {
 		return nil, err
 	}
@@ -877,13 +694,13 @@ const citedDocumentsLimit = 500
 // hundred facts citing the same thread would otherwise be five hundred
 // queries. Everything that is not an attachment is dropped -- a fact
 // citing a chat unit or a conversation has nothing to show.
-func (self *graph) attachmentsCitedBy(tx db.Transaction, agentId string, facts []*models.AgentFact) ([]*AgentAttachmentFile, error) {
+func (self *MemoryResolver) attachmentsCitedBy(tx db.Transaction, agentId string, facts []*models.AgentFact) ([]*contracts.AgentAttachmentFile, error) {
 	documentIds := citedDocumentIds(facts)
 	files, err := attachmentFilesOf(tx, agentId, documentIds)
 	if err != nil {
 		return nil, err
 	}
-	attachments := []*AgentAttachmentFile{}
+	attachments := []*contracts.AgentAttachmentFile{}
 	for _, documentId := range documentIds {
 		if file := files[documentId]; file != nil {
 			attachments = append(attachments, file)
@@ -922,8 +739,8 @@ func citedDocumentIds(facts []*models.AgentFact) []string {
 // attachmentFilesOf is the files among these documents, as a person sees
 // them, by identifier. Anything that is not an attachment is left out: a
 // chat unit or a commit has nothing to show.
-func attachmentFilesOf(tx db.Transaction, agentId string, documentIds []string) (map[string]*AgentAttachmentFile, error) {
-	files := map[string]*AgentAttachmentFile{}
+func attachmentFilesOf(tx db.Transaction, agentId string, documentIds []string) (map[string]*contracts.AgentAttachmentFile, error) {
+	files := map[string]*contracts.AgentAttachmentFile{}
 	if len(documentIds) == 0 {
 		return files, nil
 	}
@@ -935,31 +752,9 @@ func attachmentFilesOf(tx db.Transaction, agentId string, documentIds []string) 
 		if document.Kind != models.DocumentAttachment {
 			continue
 		}
-		files[document.ID] = attachmentFileOf(document)
+		files[document.ID] = graphaccess.AttachmentFileOf(document)
 	}
 	return files, nil
-}
-
-// attachmentFileOf is one attachment document as a person sees it.
-func attachmentFileOf(document *models.AgentDocument) *AgentAttachmentFile {
-	file := &AgentAttachmentFile{
-		DocumentID:  document.ID,
-		Name:        document.Cite(),
-		ContentType: document.ContentType(),
-		Bytes:       document.Bytes,
-		Channel:     document.Channel(),
-		Thread:      document.Thread(),
-		Declined:    document.Declined(),
-		HappenedAt:  document.HappenedAt,
-	}
-	// An address only where there are bytes behind it: a document filed
-	// while the person's machine was busy has no key until the next pass
-	// of its source fills one in, and a link to nothing is worse than no
-	// link.
-	if document.StorageKey != "" {
-		file.Path = api.AgentDocumentFilePath(document.ID)
-	}
-	return file
 }
 
 // foldedOn is the page's facts that stand behind another fact, each with
@@ -969,7 +764,7 @@ func attachmentFileOf(document *models.AgentDocument) *AgentAttachmentFile {
 // in the dashboard shows a row identifier. A pointer at a fact that has
 // since gone is dropped rather than shown as #0: there is nothing left
 // to send the reader to.
-func (self *graph) foldedOn(tx db.Transaction, agentId, nodeId string) ([]*AgentFoldedFact, error) {
+func (self *MemoryResolver) foldedOn(tx db.Transaction, agentId, nodeId string) ([]*AgentFoldedFact, error) {
 	facts, err := tx.ListAgentFacts(agentId, nodeId, true, 500)
 	if err != nil {
 		return nil, err
@@ -993,7 +788,7 @@ func (self *graph) foldedOn(tx db.Transaction, agentId, nodeId string) ([]*Agent
 }
 
 // contactOfUser finds one of the person's contacts across their books.
-func (self *graph) contactOfUser(tx db.Transaction, userId, contactId string) (*models.Contact, error) {
+func (self *MemoryResolver) contactOfUser(tx db.Transaction, userId, contactId string) (*models.Contact, error) {
 	books, err := tx.ListAddressBooks(userId)
 	if err != nil {
 		return nil, err
@@ -1010,12 +805,12 @@ func (self *graph) contactOfUser(tx db.Transaction, userId, contactId string) (*
 	return nil, nil
 }
 
-func (self *graph) AgentGraphChildren(ctx context.Context, arguments AgentGraphChildrenArguments) (*AgentGraphChildrenResult, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *MemoryResolver) AgentGraphChildren(ctx context.Context, arguments AgentGraphChildrenArguments) (*AgentGraphChildrenResult, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	if err := tx.EnsureAgentRoots(found.ID); err != nil {
 		return nil, err
 	}
@@ -1076,10 +871,10 @@ func firstLine(text string) string {
 	return ""
 }
 
-// neighbourLimit bounds what an explorer draws around one page. A page
+// NeighbourLimit bounds what an explorer draws around one page. A page
 // with three hundred children is a folder, and a folder is browsed as a
 // list; the explorer shows the first few and says how many there are.
-const neighbourLimit = 24
+const NeighbourLimit = 24
 
 // pageOfLinks is a page's links from offset, limit of them or every one
 // past offset when limit is zero, how many there are, and the offset of
@@ -1098,8 +893,8 @@ func pageOfLinks(path string, edges []*models.AgentEdge, offset, limit int) ([]*
 	return edges, linkCount, 0
 }
 
-func (self *graph) AgentGraphNeighbours(ctx context.Context, arguments AgentGraphPageArguments) (*AgentGraphNeighboursResult, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *MemoryResolver) AgentGraphNeighbours(ctx context.Context, arguments AgentGraphPageArguments) (*AgentGraphNeighboursResult, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -1107,7 +902,7 @@ func (self *graph) AgentGraphNeighbours(ctx context.Context, arguments AgentGrap
 	if path == "" {
 		return nil, errorprefix.Errorf("apigraph: which page?")
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	if err := tx.EnsureAgentRoots(found.ID); err != nil {
 		return nil, err
 	}
@@ -1138,8 +933,8 @@ func (self *graph) AgentGraphNeighbours(ctx context.Context, arguments AgentGrap
 		return edges[one].Weight > edges[two].Weight
 	})
 	result.Links = len(edges)
-	if len(edges) > neighbourLimit {
-		edges = edges[:neighbourLimit]
+	if len(edges) > NeighbourLimit {
+		edges = edges[:NeighbourLimit]
 	}
 	far := make([]string, 0, len(edges))
 	for _, edge := range edges {
@@ -1170,13 +965,13 @@ func (self *graph) AgentGraphNeighbours(ctx context.Context, arguments AgentGrap
 			})
 		}
 	}
-	children, total, err := tx.ListAgentNodeChildrenPage(found.ID, node.ID, neighbourLimit, 0)
+	children, total, err := tx.ListAgentNodeChildrenPage(found.ID, node.ID, NeighbourLimit, 0)
 	if err != nil {
 		return nil, err
 	}
 	result.Children = int(total)
 	for _, child := range children {
-		if len(result.Neighbours) >= neighbourLimit*2 {
+		if len(result.Neighbours) >= NeighbourLimit*2 {
 			break
 		}
 		result.Neighbours = append(result.Neighbours, &AgentGraphNeighbour{Node: child, Relation: "", Outward: true})
@@ -1184,21 +979,21 @@ func (self *graph) AgentGraphNeighbours(ctx context.Context, arguments AgentGrap
 	return result, nil
 }
 
-func (self *graph) SearchAgentGraph(ctx context.Context, arguments SearchAgentGraphArguments) (*AgentGraphSearchResult, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *MemoryResolver) SearchAgentGraph(ctx context.Context, arguments SearchAgentGraphArguments) (*AgentGraphSearchResult, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
 	query := strings.TrimSpace(arguments.Query)
 	if query == "" {
-		return &AgentGraphSearchResult{Nodes: []*models.AgentNode{}, Facts: []*AgentLearnedFact{}}, nil
+		return &AgentGraphSearchResult{Nodes: []*models.AgentNode{}, Facts: []*contracts.AgentLearnedFact{}}, nil
 	}
 	limit := arguments.First
 	if limit <= 0 || limit > 200 {
 		limit = 40
 	}
 	offset := max(arguments.Offset, 0)
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	// Another page's worth past this one, so that the result can say how
 	// many more there are and not only that there are more.
 	counted := limit * 2
@@ -1224,18 +1019,18 @@ func (self *graph) SearchAgentGraph(ctx context.Context, arguments SearchAgentGr
 	return result, nil
 }
 
-func (self *graph) RecallAgentMemory(ctx context.Context, arguments RecallAgentMemoryArguments) (*RecallAgentMemoryResult, error) {
-	principal, found, err := self.requireRecallPerson(ctx)
+func (self *MemoryResolver) RecallAgentMemory(ctx context.Context, arguments RecallAgentMemoryArguments) (*RecallAgentMemoryResult, error) {
+	principal, found, err := self.RequireRecallPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	worker := self.agentWorker()
+	worker := self.AgentWorker()
 	if worker == nil {
 		return nil, agent.ErrUnavailable
 	}
 	question := strings.TrimSpace(arguments.Question)
 	if question == "" {
-		return &RecallAgentMemoryResult{Pages: []*RecalledAgentPage{}}, nil
+		return &RecallAgentMemoryResult{Pages: []*contracts.RecalledAgentPage{}}, nil
 	}
 	var plan *agent.RetrievalPlan
 	isBroad := arguments.IsBroad != nil && *arguments.IsBroad
@@ -1260,7 +1055,7 @@ func (self *graph) RecallAgentMemory(ctx context.Context, arguments RecallAgentM
 	if err != nil {
 		return nil, err
 	}
-	_, current, err := self.requireRecallPerson(ctx)
+	_, current, err := self.RequireRecallPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -1271,11 +1066,11 @@ func (self *graph) RecallAgentMemory(ctx context.Context, arguments RecallAgentM
 	if plan != nil && (len(plan.Searches) > 0 || plan.IsBroad) {
 		retrievalMode = agent.RetrievalModePlanned
 	}
-	result := &RecallAgentMemoryResult{RetrievalMode: retrievalMode, Pages: make([]*RecalledAgentPage, 0, len(recalled)), Explanation: explanation}
+	result := &RecallAgentMemoryResult{RetrievalMode: retrievalMode, Pages: make([]*contracts.RecalledAgentPage, 0, len(recalled)), Explanation: explanation}
 	for _, page := range recalled {
-		carried := &RecalledAgentPage{Path: page.Path, Summary: page.Summary, Overview: page.Overview, Facts: make([]*RecalledAgentFact, 0, len(page.Facts))}
+		carried := &contracts.RecalledAgentPage{Path: page.Path, Summary: page.Summary, Overview: page.Overview, Facts: make([]*contracts.RecalledAgentFact, 0, len(page.Facts))}
 		for _, fact := range page.Facts {
-			carried.Facts = append(carried.Facts, &RecalledAgentFact{Number: fact.Number, Text: fact.Text})
+			carried.Facts = append(carried.Facts, &contracts.RecalledAgentFact{Number: fact.Number, Text: fact.Text})
 		}
 		result.Pages = append(result.Pages, carried)
 	}
@@ -1290,12 +1085,12 @@ func (self *graph) RecallAgentMemory(ctx context.Context, arguments RecallAgentM
 // (isModelBackedQuery) and reads in short phases around the work. What a
 // query usually promises, that asking twice costs nothing, it does not
 // keep: a client must not retry it, or run it to prefetch.
-func (self *graph) SurveyAgentMemory(ctx context.Context, arguments SurveyAgentMemoryArguments) (*AgentSurveyView, error) {
-	principal, found, err := self.requireRecallPerson(ctx)
+func (self *MemoryResolver) SurveyAgentMemory(ctx context.Context, arguments SurveyAgentMemoryArguments) (*AgentSurveyView, error) {
+	principal, found, err := self.RequireRecallPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	worker := self.agentWorker()
+	worker := self.AgentWorker()
 	if worker == nil {
 		return nil, agent.ErrUnavailable
 	}
@@ -1309,7 +1104,7 @@ func (self *graph) SurveyAgentMemory(ctx context.Context, arguments SurveyAgentM
 	}
 	// Asked again after the minutes the survey took, so a grant revoked
 	// while it ran does not release what it found.
-	_, current, err := self.requireRecallPerson(ctx)
+	_, current, err := self.RequireRecallPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -1317,15 +1112,15 @@ func (self *graph) SurveyAgentMemory(ctx context.Context, arguments SurveyAgentM
 		return nil, agent.ErrUnavailable
 	}
 	return &AgentSurveyView{
-		Report: surveyed.Report, CoveredPaths: nonNil(surveyed.CoveredPaths),
-		FailedPaths: nonNil(surveyed.FailedPaths), RunIDs: nonNil(surveyed.RunIDs),
+		Report: surveyed.Report, CoveredPaths: self.NonNil(surveyed.CoveredPaths),
+		FailedPaths: self.NonNil(surveyed.FailedPaths), RunIDs: self.NonNil(surveyed.RunIDs),
 		EligiblePageCount:        surveyed.EligiblePageCount,
 		WithoutOverviewPageCount: surveyed.WithoutOverviewPageCount,
 	}, nil
 }
 
-func (self *graph) ListAgentLearned(ctx context.Context, arguments ListAgentLearnedArguments) ([]*AgentLearnedFact, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *MemoryResolver) ListAgentLearned(ctx context.Context, arguments ListAgentLearnedArguments) ([]*contracts.AgentLearnedFact, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -1340,7 +1135,7 @@ func (self *graph) ListAgentLearned(ctx context.Context, arguments ListAgentLear
 	if limit <= 0 || limit > 500 {
 		limit = 200
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	facts, err := tx.ListAgentFactsLearnedSince(found.ID, time.Now().AddDate(0, 0, -days), limit)
 	if err != nil {
 		return nil, err
@@ -1353,8 +1148,8 @@ func (self *graph) ListAgentLearned(ctx context.Context, arguments ListAgentLear
 // A page whose facts were written by a nightly run and a page the person
 // wrote themselves look identical until somebody asks this: it is the
 // only place the graph says where a sentence came from.
-func (self *graph) ListAgentPageHistory(ctx context.Context, arguments ListAgentPageHistoryArguments) ([]*AgentPageRevision, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *MemoryResolver) ListAgentPageHistory(ctx context.Context, arguments ListAgentPageHistoryArguments) ([]*AgentPageRevision, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -1366,7 +1161,7 @@ func (self *graph) ListAgentPageHistory(ctx context.Context, arguments ListAgent
 	if limit <= 0 || limit > 200 {
 		limit = 50
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	node, err := tx.GetAgentNode(found.ID, path)
 	if err != nil || node == nil {
 		return []*AgentPageRevision{}, err
@@ -1387,8 +1182,8 @@ func (self *graph) ListAgentPageHistory(ctx context.Context, arguments ListAgent
 	return rows, nil
 }
 
-func (self *graph) ListAgentDreams(ctx context.Context, arguments ListAgentDreamsArguments) ([]*models.AgentDream, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *MemoryResolver) ListAgentDreams(ctx context.Context, arguments ListAgentDreamsArguments) ([]*models.AgentDream, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -1396,7 +1191,7 @@ func (self *graph) ListAgentDreams(ctx context.Context, arguments ListAgentDream
 	if limit <= 0 || limit > 100 {
 		limit = 14
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	dreams, err := tx.ListAgentDreams(found.ID, limit)
 	if err != nil {
 		return nil, err
@@ -1407,7 +1202,7 @@ func (self *graph) ListAgentDreams(ctx context.Context, arguments ListAgentDream
 	if err != nil {
 		return nil, err
 	}
-	currency := self.config.Current().Agent.Currency
+	currency := self.Config.Current().Agent.Currency
 	for _, dream := range dreams {
 		dream.Cost, dream.Currency = costs[dream.ID], currency
 	}
@@ -1426,12 +1221,12 @@ type AgentDreamState struct {
 	StartedAt *time.Time `json:"startedAt" graphapi:"nullable"`
 }
 
-func (self *graph) AgentDreamState(ctx context.Context) (*AgentDreamState, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *MemoryResolver) AgentDreamState(ctx context.Context) (*AgentDreamState, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	jobs, err := self.transaction(ctx).ListAgentJobs(&db.AgentJobFilter{
+	jobs, err := api.ContextTransaction(ctx).ListAgentJobs(&db.AgentJobFilter{
 		AgentID:  found.ID,
 		Kinds:    []models.AgentJobKind{models.AgentJobDream},
 		Statuses: []models.AgentJobStatus{models.AgentJobQueued, models.AgentJobRunning},
@@ -1448,27 +1243,12 @@ func (self *graph) AgentDreamState(ctx context.Context) (*AgentDreamState, error
 	return state, nil
 }
 
-func (self *graph) AgentReadingProgress(ctx context.Context) (*reading.Progress, error) {
-	principal, found, err := self.requireAgentPerson(ctx)
+func (self *MemoryResolver) AgentReadingProgress(ctx context.Context) (*reading.Progress, error) {
+	principal, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return reading.For(self.transaction(ctx), self.config.Current(), found, principal.User)
-}
-
-func (self *graph) ListAgentKnowledgeSources(ctx context.Context) ([]*models.AgentKnowledgeSource, error) {
-	_, found, err := self.requireAgentPerson(ctx)
-	if err != nil {
-		return nil, err
-	}
-	sources, err := self.transaction(ctx).ListAgentSources(found.ID)
-	if err != nil {
-		return nil, err
-	}
-	if sources == nil {
-		sources = []*models.AgentKnowledgeSource{}
-	}
-	return sources, nil
+	return reading.For(api.ContextTransaction(ctx), self.Config.Current(), found, principal.User)
 }
 
 // citationsResolved is how many citations one call may look up.
@@ -1489,8 +1269,8 @@ const citationsResolved = 200
 // conversation can show the thing itself under the message. Nothing the
 // model does has to change, and it works for every citation already
 // written.
-func (self *graph) AgentCitedAttachments(ctx context.Context, arguments AgentCitedAttachmentsArguments) ([]*AgentCitedAttachment, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *MemoryResolver) AgentCitedAttachments(ctx context.Context, arguments AgentCitedAttachmentsArguments) ([]*AgentCitedAttachment, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if errors.Is(err, agent.ErrUnavailable) {
 		// Nothing is cited in a chat read with the agent off.
 		return []*AgentCitedAttachment{}, nil
@@ -1498,7 +1278,7 @@ func (self *graph) AgentCitedAttachments(ctx context.Context, arguments AgentCit
 	if err != nil {
 		return nil, err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	cited := []*AgentCitedAttachment{}
 	// One read per distinct page and per fact, and one for all the
 	// documents at the end: a transcript citing the same page twenty
@@ -1547,7 +1327,7 @@ func (self *graph) AgentCitedAttachments(ctx context.Context, arguments AgentCit
 		return nil, err
 	}
 	for _, citation := range order {
-		var behind []*AgentAttachmentFile
+		var behind []*contracts.AgentAttachmentFile
 		for _, documentId := range citedDocumentIds(facts[citation]) {
 			if file := files[documentId]; file != nil {
 				behind = append(behind, file)
@@ -1576,163 +1356,10 @@ func splitCitation(citation string) (string, int) {
 	return models.NormalizePath(citation[:hash]), number
 }
 
-// ListAgentSourceAttachments is what became of each source's files.
-//
-// Apart from the source itself because these are counted rather than
-// kept: a night deciding about a file writes the decision on the
-// document, and a number on the source's row would be one more thing to
-// keep right.
-func (self *graph) ListAgentSourceAttachments(ctx context.Context) ([]*AgentSourceAttachments, error) {
-	_, found, err := self.requireAgentPerson(ctx)
-	if err != nil {
-		return nil, err
-	}
-	counts, err := self.transaction(ctx).CountAgentAttachmentsBySource(found.ID)
-	if err != nil {
-		return nil, err
-	}
-	attachments := make([]*AgentSourceAttachments, 0, len(counts))
-	for sourceId, count := range counts {
-		attachments = append(attachments, &AgentSourceAttachments{
-			SourceID:  sourceId,
-			Undecided: count.Undecided,
-			Declined:  count.Declined,
-			Described: count.Described,
-		})
-	}
-	// In a settled order, so that a card refreshing itself does not
-	// reorder rows under somebody reading them.
-	sort.Slice(attachments, func(first, second int) bool {
-		return attachments[first].SourceID < attachments[second].SourceID
-	})
-	return attachments, nil
-}
-
-// ListAgentDeclinedAttachments is what the night passed over, and why.
-//
-// Shown rather than kept quiet: the decision is the agent's own judgement
-// about the person's files, and a judgement nobody can read is one nobody
-// can disagree with.
-func (self *graph) ListAgentDeclinedAttachments(ctx context.Context, arguments ListAgentDeclinedAttachmentsArguments) ([]*AgentAttachmentFile, error) {
-	_, found, err := self.requireAgentPerson(ctx)
-	if err != nil {
-		return nil, err
-	}
-	tx := self.transaction(ctx)
-	sourceId := strings.TrimSpace(arguments.SourceID)
-	if sourceId != "" {
-		// Their own source, so that an identifier from somewhere else
-		// lists nothing rather than somebody else's files.
-		source, err := tx.GetAgentSource(found.ID, sourceId)
-		if err != nil {
-			return nil, err
-		}
-		if source == nil {
-			return nil, api.ErrNotFound
-		}
-	}
-	limit := arguments.First
-	if limit <= 0 || limit > 500 {
-		limit = 100
-	}
-	documents, err := tx.ListAgentAttachmentsDeclined(found.ID, sourceId, limit)
-	if err != nil {
-		return nil, err
-	}
-	files := make([]*AgentAttachmentFile, 0, len(documents))
-	for _, document := range documents {
-		files = append(files, attachmentFileOf(document))
-	}
-	return files, nil
-}
-
-// SearchAgentDocuments is the knowledge tool's search, run for the person
-// rather than for their agent.
-//
-// It is indexed.Search either way: the tool prints the rows into a turn
-// and this hands them back as data, and neither can find something the
-// other cannot. What the deployment has decides how they are ranked --
-// with an embedding model, what the words find and what the question
-// means, fused; without one, the words alone, which the result says.
-func (self *graph) SearchAgentDocuments(ctx context.Context, arguments SearchAgentDocumentsArguments) (*indexed.Found, error) {
-	_, found, err := self.requireAgentPerson(ctx)
-	if err != nil {
-		return nil, err
-	}
-	tx := self.transaction(ctx)
-	var sourceIds []string
-	if named := strings.TrimSpace(arguments.SourceID); named != "" {
-		source, err := self.agentSourceNamed(tx, found.ID, named)
-		if err != nil {
-			return nil, err
-		}
-		sourceIds = []string{source.ID}
-	}
-	// Nil where agents are off, which searches by words rather than
-	// refusing: what was indexed is still theirs to look through.
-	var meaning indexed.Meaning
-	if worker := self.agentWorker(); worker != nil {
-		meaning = worker.KnowledgeMeaning(found.ID)
-	}
-	result, err := indexed.Search(ctx, tx, meaning, found.ID, indexed.Query{
-		Words: arguments.Query, SourceIDs: sourceIds, Limit: arguments.First, Offset: arguments.Offset,
-		Directory: arguments.Directory, ComputerName: arguments.ComputerName,
-	})
-	if errors.Is(err, indexed.ErrNoSourceHoldsDirectory) {
-		return nil, fmt.Errorf("%w: %s", api.ErrInvalidArguments, errorprefix.ForPerson(err))
-	}
-	return result, err
-}
-
-// ReadAgentDocument reads one of the caller's own documents.
-//
-// A document is found under the caller's agent, so an identifier out of
-// somebody else's search is not there: not found, not somebody else's
-// text.
-func (self *graph) ReadAgentDocument(ctx context.Context, arguments ReadAgentDocumentArguments) (*indexed.Extract, error) {
-	_, found, err := self.requireAgentPerson(ctx)
-	if err != nil {
-		return nil, err
-	}
-	extract, err := indexed.Read(self.transaction(ctx), found.ID, arguments.DocumentID, arguments.From, arguments.First)
-	if err != nil {
-		return nil, err
-	}
-	if extract == nil {
-		return nil, api.ErrNotFound
-	}
-	return extract, nil
-}
-
-// agentSourceNamed is a source by its identifier or by its name, which is
-// what the command line's --source takes.
-func (self *graph) agentSourceNamed(tx db.Transaction, agentId, wanted string) (*models.AgentKnowledgeSource, error) {
-	source, err := tx.GetAgentSourceByIDOrName(agentId, wanted)
-	if err != nil {
-		return nil, err
-	}
-	if source == nil {
-		return nil, api.ErrNotFound
-	}
-	return source, nil
-}
-
 // --- writing ----------------------------------------------------------
 
-// writing is the transaction for a change the person is making, marked as
-// theirs.
-//
-// It matters on every one of these: a page's history is only worth
-// keeping if it can tell a sentence the person wrote from one a nightly
-// run put there, and unmarked writes are recorded as the agent's.
-func (self *graph) writing(ctx context.Context) db.Transaction {
-	tx := self.transaction(ctx)
-	tx.AsActor(models.ActorPerson)
-	return tx
-}
-
-func (self *graph) SaveAgentNode(ctx context.Context, arguments SaveAgentNodeArguments) (*models.AgentNode, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *MemoryResolver) SaveAgentNode(ctx context.Context, arguments SaveAgentNodeArguments) (*models.AgentNode, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -1740,7 +1367,7 @@ func (self *graph) SaveAgentNode(ctx context.Context, arguments SaveAgentNodeArg
 	if path == "" {
 		return nil, errorprefix.Errorf("apigraph: a page needs a path")
 	}
-	tx := self.writing(ctx)
+	tx := self.Writing(ctx)
 	if err := tx.EnsureAgentRoots(found.ID); err != nil {
 		return nil, err
 	}
@@ -1776,12 +1403,12 @@ func (self *graph) SaveAgentNode(ctx context.Context, arguments SaveAgentNodeArg
 // JudgeAgentRetrievalPlan is a model-backed query: it reads the person in a
 // short phase of its own, asks the model with no transaction open, and
 // reads the person again before answering, as recall does.
-func (self *graph) JudgeAgentRetrievalPlan(ctx context.Context, arguments JudgeAgentRetrievalPlanArguments) (*AgentJudgedPlanView, error) {
-	principal, found, err := self.requireRecallPerson(ctx)
+func (self *MemoryResolver) JudgeAgentRetrievalPlan(ctx context.Context, arguments JudgeAgentRetrievalPlanArguments) (*AgentJudgedPlanView, error) {
+	principal, found, err := self.RequireRecallPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	worker := self.agentWorker()
+	worker := self.AgentWorker()
 	if worker == nil {
 		return nil, agent.ErrUnavailable
 	}
@@ -1789,19 +1416,19 @@ func (self *graph) JudgeAgentRetrievalPlan(ctx context.Context, arguments JudgeA
 	if err != nil {
 		return nil, err
 	}
-	_, current, err := self.requireRecallPerson(ctx)
+	_, current, err := self.RequireRecallPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
 	if current.ID != found.ID {
 		return nil, agent.ErrUnavailable
 	}
-	return &AgentJudgedPlanView{Depth: judged.Depth, DepthReason: judged.Reason, PlannedSearches: nonNil(judged.Plan.Searches),
-		IsBroad: judged.Plan.IsBroad, Cost: judged.Cost, Currency: self.config.Current().Agent.Currency}, nil
+	return &AgentJudgedPlanView{Depth: judged.Depth, DepthReason: judged.Reason, PlannedSearches: self.NonNil(judged.Plan.Searches),
+		IsBroad: judged.Plan.IsBroad, Cost: judged.Cost, Currency: self.Config.Current().Agent.Currency}, nil
 }
 
-func (self *graph) AgentOverviewState(ctx context.Context, arguments AgentGraphPageArguments) (*AgentOverviewStateView, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *MemoryResolver) AgentOverviewState(ctx context.Context, arguments AgentGraphPageArguments) (*AgentOverviewStateView, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -1809,7 +1436,7 @@ func (self *graph) AgentOverviewState(ctx context.Context, arguments AgentGraphP
 	if path == "" {
 		return nil, errorprefix.Errorf("apigraph: which page?")
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	node, err := tx.GetAgentNode(found.ID, path)
 	if err != nil {
 		return nil, err
@@ -1828,13 +1455,13 @@ func (self *graph) AgentOverviewState(ctx context.Context, arguments AgentGraphP
 		LinkCount: coverage.LinkCount, LinkShownCount: coverage.LinkShownCount}, nil
 }
 
-func (self *graph) RewriteAgentOverview(ctx context.Context, arguments RewriteAgentOverviewArguments) (bool, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *MemoryResolver) RewriteAgentOverview(ctx context.Context, arguments RewriteAgentOverviewArguments) (bool, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return false, err
 	}
 	path := models.NormalizePath(arguments.Path)
-	tx := self.writing(ctx)
+	tx := self.Writing(ctx)
 	node, err := tx.GetAgentNode(found.ID, path)
 	if err != nil {
 		return false, err
@@ -1848,17 +1475,17 @@ func (self *graph) RewriteAgentOverview(ctx context.Context, arguments RewriteAg
 	return true, nil
 }
 
-func (self *graph) MoveAgentNode(ctx context.Context, arguments MoveAgentNodeArguments) (*models.AgentNode, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *MemoryResolver) MoveAgentNode(ctx context.Context, arguments MoveAgentNodeArguments) (*models.AgentNode, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return self.writing(ctx).MoveAgentNode(found.ID,
+	return self.Writing(ctx).MoveAgentNode(found.ID,
 		models.NormalizePath(arguments.Path), models.NormalizePath(arguments.Under))
 }
 
-func (self *graph) DeleteAgentNode(ctx context.Context, arguments DeleteAgentNodeArguments) (bool, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *MemoryResolver) DeleteAgentNode(ctx context.Context, arguments DeleteAgentNodeArguments) (bool, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return false, err
 	}
@@ -1870,12 +1497,12 @@ func (self *graph) DeleteAgentNode(ctx context.Context, arguments DeleteAgentNod
 			return false, errorprefix.Errorf("apigraph: %s is one of the places things are filed, and cannot be removed", path)
 		}
 	}
-	removed, err := self.writing(ctx).DeleteAgentNode(found.ID, path)
+	removed, err := self.Writing(ctx).DeleteAgentNode(found.ID, path)
 	return removed > 0, err
 }
 
-func (self *graph) SaveAgentFact(ctx context.Context, arguments SaveAgentFactArguments) (*models.AgentFact, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *MemoryResolver) SaveAgentFact(ctx context.Context, arguments SaveAgentFactArguments) (*models.AgentFact, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -1884,7 +1511,7 @@ func (self *graph) SaveAgentFact(ctx context.Context, arguments SaveAgentFactArg
 	if path == "" || text == "" {
 		return nil, errorprefix.Errorf("apigraph: a fact needs a page and something to say")
 	}
-	tx := self.writing(ctx)
+	tx := self.Writing(ctx)
 	if err := tx.EnsureAgentRoots(found.ID); err != nil {
 		return nil, err
 	}
@@ -1980,7 +1607,7 @@ func (self *graph) SaveAgentFact(ctx context.Context, arguments SaveAgentFactArg
 	// nine ways is worse than saying it once. The older keeps its number,
 	// what came back is the fact that stands, and the page's history says
 	// what happened.
-	worker := self.agentWorker()
+	worker := self.AgentWorker()
 	if worker == nil {
 		return written, nil
 	}
@@ -2002,8 +1629,8 @@ func (self *graph) SaveAgentFact(ctx context.Context, arguments SaveAgentFactArg
 // type it again on the right page, which throws away the words it came
 // from and the day it was learned. Moving keeps both; only the number
 // changes, because a number belongs to the page it is on.
-func (self *graph) MoveAgentFact(ctx context.Context, arguments MoveAgentFactArguments) (*models.AgentFact, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *MemoryResolver) MoveAgentFact(ctx context.Context, arguments MoveAgentFactArguments) (*models.AgentFact, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -2011,7 +1638,7 @@ func (self *graph) MoveAgentFact(ctx context.Context, arguments MoveAgentFactArg
 	if path == "" || to == "" {
 		return nil, errorprefix.Errorf("apigraph: move a fact from where to where? give path and to")
 	}
-	tx := self.writing(ctx)
+	tx := self.Writing(ctx)
 	node, err := tx.GetAgentNode(found.ID, path)
 	if err != nil {
 		return nil, err
@@ -2044,12 +1671,12 @@ func (self *graph) MoveAgentFact(ctx context.Context, arguments MoveAgentFactArg
 // gets no other correction: it never sees whether what it filed was
 // wanted. What the person struck is shown to the next one as an example
 // of what not to keep.
-func (self *graph) DeleteAgentFact(ctx context.Context, arguments DeleteAgentFactArguments) (bool, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *MemoryResolver) DeleteAgentFact(ctx context.Context, arguments DeleteAgentFactArguments) (bool, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return false, err
 	}
-	tx := self.writing(ctx)
+	tx := self.Writing(ctx)
 	node, err := tx.GetAgentNode(found.ID, models.NormalizePath(arguments.Path))
 	if err != nil || node == nil {
 		return false, err
@@ -2066,12 +1693,12 @@ func (self *graph) DeleteAgentFact(ctx context.Context, arguments DeleteAgentFac
 	return true, tx.DeleteAgentFact(found.ID, fact.ID)
 }
 
-func (self *graph) SetMyContact(ctx context.Context, arguments SetMyContactArguments) (bool, error) {
-	person, _, err := self.requireAgentPerson(ctx)
+func (self *MemoryResolver) SetMyContact(ctx context.Context, arguments SetMyContactArguments) (bool, error) {
+	person, _, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return false, err
 	}
-	tx := self.writing(ctx)
+	tx := self.Writing(ctx)
 	contactId := strings.TrimSpace(arguments.ContactID)
 	if contactId != "" {
 		// Theirs, and one that exists: the card that is somebody is on
@@ -2088,238 +1715,14 @@ func (self *graph) SetMyContact(ctx context.Context, arguments SetMyContactArgum
 	return true, tx.SetUserContact(person.UserID(), contactId)
 }
 
-// --- sources ----------------------------------------------------------
-
-func (self *graph) SaveAgentKnowledgeSource(ctx context.Context, arguments SaveAgentKnowledgeSourceArguments) (*models.AgentKnowledgeSource, error) {
-	principal, found, err := self.requireAgentPerson(ctx)
-	if err != nil {
-		return nil, err
-	}
-	tx := self.writing(ctx)
-	source := &models.AgentKnowledgeSource{AgentID: found.ID, Enabled: true}
-	if arguments.SourceID != "" {
-		existing, err := tx.LockAgentSource(found.ID, arguments.SourceID)
-		if err != nil {
-			return nil, err
-		}
-		if existing == nil {
-			return nil, errorprefix.Errorf("apigraph: there is no source %q", arguments.SourceID)
-		}
-		source = existing
-		if source.Kind == models.SourceRecording && arguments.Name != "" && arguments.Name != source.Name {
-			return nil, fmt.Errorf("%w: a recording source keeps its internal name; change the recording title instead", api.ErrInvalidArguments)
-		}
-		// A finance source was made by its link and is described by it:
-		// what the person may change here is its name, its schedule and
-		// whether it is on. Anything else would leave a source whose
-		// credential no longer matches what it says it reads.
-		if source.Kind.IsMadeByLinking() {
-			for name, given := range map[string]bool{
-				"kind": arguments.Kind != "", "computer": arguments.Computer != "", "path": arguments.Path != "",
-				"format": arguments.Format != "", "rootPath": arguments.RootPath != "", "mailboxId": arguments.MailboxID != "",
-				"type": arguments.Type != "", "settings": len(arguments.Settings) > 0,
-				"maxAttachmentBytes": arguments.MaxAttachmentBytes != nil, "readEveryCheckout": arguments.ReadEveryCheckout != nil,
-				"commitsPerPass": arguments.CommitsPerPass != nil, "ownCommitsAtLeast": arguments.OwnCommitsAtLeast != nil,
-			} {
-				if given {
-					return nil, fmt.Errorf("%w: a %s source changes only its name, schedule and whether it is on, not %s", api.ErrInvalidArguments, source.Kind, name)
-				}
-			}
-		}
-	} else {
-		source.Kind = models.AgentKnowledgeKind(strings.TrimSpace(arguments.Kind))
-		source.Specification.Format = models.FormatFiles
-	}
-	isExistingLinkedSource := arguments.SourceID != "" && source.Kind.IsMadeByLinking()
-	// A source of a type is described by its settings alone: a path or a
-	// format set beside them would disagree with them, and the next save
-	// of the settings would put the old path back and sweep what was
-	// read from the new one.
-	if source.Specification.Type != "" || arguments.Type != "" {
-		for name, given := range map[string]bool{
-			"kind": arguments.Kind != "", "path": arguments.Path != "", "format": arguments.Format != "",
-			"mailboxId": arguments.MailboxID != "", "readEveryCheckout": arguments.ReadEveryCheckout != nil,
-			"commitsPerPass": arguments.CommitsPerPass != nil, "ownCommitsAtLeast": arguments.OwnCommitsAtLeast != nil,
-		} {
-			if given {
-				return nil, fmt.Errorf("%w: this source is of a type, so %s is one of its settings; change it there", api.ErrInvalidArguments, name)
-			}
-		}
-	}
-	if kind := models.AgentKnowledgeKind(strings.TrimSpace(arguments.Kind)); kind != "" {
-		source.Kind = kind
-	}
-	if arguments.Name != "" {
-		source.Name = arguments.Name
-	}
-	if arguments.Computer != "" {
-		source.Specification.Computer = arguments.Computer
-	}
-	if arguments.Path != "" {
-		source.Specification.Path = arguments.Path
-	}
-	if arguments.Format != "" {
-		source.Specification.Format = arguments.Format
-	}
-	if arguments.MailboxID != "" {
-		// Theirs, and one that exists. A source naming a mailbox is read
-		// by the ingest run with no check of its own -- it opens the Sent
-		// folder of whatever identifier it was handed -- so naming a
-		// stranger's here would file their sent mail into this agent's
-		// pages.
-		if _, err := self.requireMailbox(ctx, models.PermissionMailRead, arguments.MailboxID); err != nil {
-			return nil, err
-		}
-		source.Specification.MailboxID = arguments.MailboxID
-	}
-	if arguments.MaxAttachmentBytes != nil {
-		if *arguments.MaxAttachmentBytes < 0 {
-			return nil, errorprefix.Errorf("apigraph: the largest file this source may carry cannot be negative; zero is the server's own limit")
-		}
-		source.Specification.MaxAttachmentBytes = *arguments.MaxAttachmentBytes
-	}
-	if arguments.ReadEveryCheckout != nil {
-		source.Specification.ReadEveryCheckout = *arguments.ReadEveryCheckout
-	}
-	if arguments.CommitsPerPass != nil {
-		if *arguments.CommitsPerPass < 0 {
-			return nil, errorprefix.Errorf("apigraph: the commits one pass carries cannot be negative; zero is the pace the program on the machine reads at")
-		}
-		source.Specification.CommitsPerPass = *arguments.CommitsPerPass
-	}
-	if arguments.OwnCommitsAtLeast != nil {
-		if *arguments.OwnCommitsAtLeast < 0 {
-			return nil, errorprefix.Errorf("apigraph: the commits of your own a checkout needs cannot be negative; zero is the floor the program on the machine reads at")
-		}
-		source.Specification.OwnCommitsAtLeast = *arguments.OwnCommitsAtLeast
-	}
-	if arguments.Type != "" || (source.Specification.Type != "" && len(arguments.Settings) > 0) {
-		if err := self.applySourceType(ctx, tx, source, arguments.Type, arguments.Settings); err != nil {
-			return nil, err
-		}
-	}
-	if arguments.RootPath != "" {
-		source.RootPath = models.NormalizePath(arguments.RootPath)
-	}
-	if arguments.Cron != nil {
-		source.Cron = *arguments.Cron
-		if strings.TrimSpace(source.Cron) == "" {
-			source.NextRunAt = nil
-		} else if source.Kind == models.SourceRecording {
-			nextRun, err := tools.NextCron(source.Cron, time.Now(), agent.Location(principal.User))
-			if err != nil {
-				return nil, fmt.Errorf("%w: %s", api.ErrInvalidArguments, errorprefix.ForPerson(err))
-			}
-			source.NextRunAt = &nextRun
-		}
-	}
-	if arguments.Enabled != nil {
-		source.Enabled = *arguments.Enabled
-	}
-	if source.Name == "" {
-		source.Name = models.Slug(source.Specification.Path)
-		if source.Name == "" {
-			source.Name = source.Specification.Type
-		}
-		if source.Name == "" {
-			source.Name = string(source.Kind)
-		}
-	}
-	// Only when the source is new. An empty cron means "only when they
-	// ask" (migration 0068), and filling it in on every save made that
-	// impossible to keep: pausing a source, resuming it, or renaming it
-	// each handed it a nightly schedule it had been deliberately set
-	// without.
-	if arguments.SourceID == "" && source.Cron == "" {
-		source.Cron = "17 3 * * *"
-	}
-	// Due now when it is new or has just been switched on: the person
-	// asked for it, so the first pass should start rather than wait for
-	// the small hours.
-	if arguments.SourceID == "" || (arguments.Enabled != nil && *arguments.Enabled) {
-		now := time.Now()
-		source.NextRunAt = &now
-	}
-	// A finance source needs the credential its provider hands over at the
-	// end of a link, so it is made only by linking: a row without one would
-	// be a source that can never sync. Nor may another source become one.
-	// A chat source is made by a member's switch on the chat itself.
-	if source.Kind.IsMadeByLinking() && !isExistingLinkedSource {
-		if source.Kind == models.SourceRecording {
-			return nil, fmt.Errorf("%w: a recording source is created automatically from its transcript; change the recording title and metadata instead", api.ErrInvalidArguments)
-		}
-		if source.Kind == models.SourceChat {
-			return nil, fmt.Errorf("%w: a chat is remembered from the chat itself: turn on \"My agent remembers this chat\" in its members panel", api.ErrInvalidArguments)
-		}
-		if source.Kind == models.SourceLocation {
-			return nil, fmt.Errorf("%w: a location source is made by the TeaNode app on your phone when it records where you go", api.ErrInvalidArguments)
-		}
-		if source.Kind == models.SourcePhoto {
-			return nil, fmt.Errorf("%w: a photo source is made by itself when a photo of a whiteboard, notes or a document is kept", api.ErrInvalidArguments)
-		}
-		return nil, fmt.Errorf("%w: a %s source is made by linking an institution, from the Finance tab of the agent page, teanode finance link-plaid or link-simplefin, or the finance tool", api.ErrInvalidArguments, source.Kind)
-	}
-	return tx.PutAgentSource(source)
-}
-
-func (self *graph) DeleteAgentKnowledgeSource(ctx context.Context, arguments DeleteAgentKnowledgeSourceArguments) (bool, error) {
-	principal, found, err := self.requireAgentPerson(ctx)
+func (self *MemoryResolver) DreamAgentNow(ctx context.Context, arguments DreamAgentNowArguments) (bool, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return false, err
 	}
-	tx := self.writing(ctx)
-	source, err := tx.LockAgentSource(found.ID, arguments.SourceID)
-	if err != nil {
-		return false, err
-	}
-	if source == nil {
-		return false, api.ErrNotFound
-	}
-	// A finance source is ended at its provider first, best effort, so the
-	// operator stops paying for a link nobody can reach, and its assets
-	// keep their history as manual ones, closed on the day before, so net
-	// worth stops counting an account nothing values any more from today:
-	// an institution linked again today, through either provider, then
-	// counts each account once on the day of the move.
-	closedOn := personYesterday(principal)
-	if worker := self.agentWorker(); worker != nil {
-		if err := worker.BeforeDeletingSource(ctx, tx, source, closedOn); err != nil {
-			return false, err
-		}
-	} else if source.Kind == models.SourceFinance {
-		if _, err := tx.DetachAssetsOfSource(found.ID, source.ID, closedOn); err != nil {
-			return false, err
-		}
-	}
-	return true, tx.DeleteAgentSource(found.ID, source.ID)
-}
-
-func (self *graph) SyncAgentKnowledgeSource(ctx context.Context, arguments DeleteAgentKnowledgeSourceArguments) (bool, error) {
-	_, found, err := self.requireAgentPerson(ctx)
-	if err != nil {
-		return false, err
-	}
-	tx := self.writing(ctx)
-	source, err := tx.LockAgentSource(found.ID, arguments.SourceID)
-	if err != nil || source == nil {
-		return false, err
-	}
-	now := time.Now()
-	source.NextRunAt = &now
-	source.Enabled = true
-	ingest.RequestExactScan(source)
-	_, err = tx.PutAgentSource(source)
-	return err == nil, err
-}
-
-func (self *graph) DreamAgentNow(ctx context.Context, arguments DreamAgentNowArguments) (bool, error) {
-	_, found, err := self.requireAgentPerson(ctx)
-	if err != nil {
-		return false, err
-	}
-	tx := self.writing(ctx)
+	tx := self.Writing(ctx)
 	isAsked := arguments.Bootstrap == nil || *arguments.Bootstrap
-	if isAsked && !agent.FeatureAllowed(self.config.Current(), "dreaming") {
+	if isAsked && !agent.FeatureAllowed(self.Config.Current(), "dreaming") {
 		return false, fmt.Errorf("%w: dreaming is off on this server", api.ErrInvalidArguments)
 	}
 	if _, err = tx.UpdateAgent(found.ID, func(agent *models.Agent) error {
@@ -2341,7 +1744,7 @@ func (self *graph) DreamAgentNow(ctx context.Context, arguments DreamAgentNowArg
 	// to be interrupted by it later, they want it now. Clearing when the
 	// last night ran is kept for a server with no worker here, whose
 	// sweep then queues it at its next tick.
-	worker := self.agentWorker()
+	worker := self.AgentWorker()
 	if worker == nil {
 		return true, nil
 	}
@@ -2357,12 +1760,12 @@ func (self *graph) DreamAgentNow(ctx context.Context, arguments DreamAgentNowArg
 	return err == nil, err
 }
 
-func (self *graph) EvaluateAgentAnswer(ctx context.Context, arguments EvaluateAgentAnswerArguments) (*AgentAnswerEvaluation, error) {
-	principal, found, err := self.requireAgentPerson(ctx)
+func (self *MemoryResolver) EvaluateAgentAnswer(ctx context.Context, arguments EvaluateAgentAnswerArguments) (*AgentAnswerEvaluation, error) {
+	principal, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	worker := self.agentWorker()
+	worker := self.AgentWorker()
 	if worker == nil {
 		return nil, agent.ErrUnavailable
 	}
@@ -2378,13 +1781,13 @@ func (self *graph) EvaluateAgentAnswer(ctx context.Context, arguments EvaluateAg
 	return &AgentAnswerEvaluation{
 		AnswerText: evaluation.AnswerText, AnswerVerdict: evaluation.AnswerVerdict, VerdictReason: evaluation.VerdictReason,
 		FactCount: evaluation.FactCount, PassageCount: evaluation.PassageCount,
-		Cost: evaluation.Cost, Currency: self.config.Current().Agent.Currency,
+		Cost: evaluation.Cost, Currency: self.Config.Current().Agent.Currency,
 		AnswerDurationMS: int(evaluation.AnswerDurationMS),
 	}, nil
 }
 
-func (self *graph) LinkAgentNodes(ctx context.Context, arguments LinkAgentNodesArguments) (bool, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *MemoryResolver) LinkAgentNodes(ctx context.Context, arguments LinkAgentNodesArguments) (bool, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return false, err
 	}
@@ -2392,15 +1795,15 @@ func (self *graph) LinkAgentNodes(ctx context.Context, arguments LinkAgentNodesA
 	if err != nil {
 		return false, err
 	}
-	err = self.writing(ctx).PutAgentEdge(&models.AgentEdge{
+	err = self.Writing(ctx).PutAgentEdge(&models.AgentEdge{
 		AgentID: found.ID, FromID: fromNode.ID, ToID: toNode.ID, Relation: relation,
 		Note: strings.TrimSpace(arguments.Note),
 	})
 	return err == nil, err
 }
 
-func (self *graph) UnlinkAgentNodes(ctx context.Context, arguments LinkAgentNodesArguments) (bool, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *MemoryResolver) UnlinkAgentNodes(ctx context.Context, arguments LinkAgentNodesArguments) (bool, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return false, err
 	}
@@ -2408,13 +1811,13 @@ func (self *graph) UnlinkAgentNodes(ctx context.Context, arguments LinkAgentNode
 	if err != nil {
 		return false, err
 	}
-	err = self.writing(ctx).DeleteAgentEdge(found.ID, fromNode.ID, toNode.ID, relation)
+	err = self.Writing(ctx).DeleteAgentEdge(found.ID, fromNode.ID, toNode.ID, relation)
 	return err == nil, err
 }
 
 // endsOfLink is the two pages a link joins and what the join is called,
 // or why it cannot be made.
-func (self *graph) endsOfLink(ctx context.Context, agentId string, arguments LinkAgentNodesArguments) (*models.AgentNode, *models.AgentNode, models.AgentEdgeRelation, error) {
+func (self *MemoryResolver) endsOfLink(ctx context.Context, agentId string, arguments LinkAgentNodesArguments) (*models.AgentNode, *models.AgentNode, models.AgentEdgeRelation, error) {
 	from, to := models.NormalizePath(arguments.Path), models.NormalizePath(arguments.To)
 	if from == "" || to == "" {
 		return nil, nil, "", errorprefix.Errorf("apigraph: link what to what? give path and to")
@@ -2430,7 +1833,7 @@ func (self *graph) endsOfLink(ctx context.Context, agentId string, arguments Lin
 		}
 		return nil, nil, "", errorprefix.Errorf("apigraph: %q is not a relation; use one of %s", arguments.Relation, strings.Join(names, ", "))
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	fromNode, err := tx.GetAgentNode(agentId, from)
 	if err != nil {
 		return nil, nil, "", err
@@ -2448,8 +1851,8 @@ func (self *graph) endsOfLink(ctx context.Context, agentId string, arguments Lin
 	return fromNode, toNode, relation, nil
 }
 
-func (self *graph) MergeAgentNodes(ctx context.Context, arguments MergeAgentNodesArguments) (*models.AgentNode, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *MemoryResolver) MergeAgentNodes(ctx context.Context, arguments MergeAgentNodesArguments) (*models.AgentNode, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -2459,17 +1862,5 @@ func (self *graph) MergeAgentNodes(ctx context.Context, arguments MergeAgentNode
 			return nil, errorprefix.Errorf("apigraph: %s is one of the places things are filed, and cannot be merged away", path)
 		}
 	}
-	return self.writing(ctx).MergeAgentNodes(found.ID, path, models.NormalizePath(arguments.Into))
-}
-
-func (self *graph) RereadAgentDocuments(ctx context.Context, arguments RereadAgentDocumentsArguments) (int, error) {
-	_, found, err := self.requireAgentPerson(ctx)
-	if err != nil {
-		return 0, err
-	}
-	if arguments.Minutes <= 0 {
-		return 0, errorprefix.Errorf("apigraph: how far back? give minutes")
-	}
-	put, err := self.writing(ctx).UnmarkAgentDocumentsDigested(found.ID, time.Now().Add(-time.Duration(arguments.Minutes)*time.Minute))
-	return int(put), err
+	return self.Writing(ctx).MergeAgentNodes(found.ID, path, models.NormalizePath(arguments.Into))
 }

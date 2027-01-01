@@ -119,6 +119,7 @@ var authorizing = map[string]bool{
 	"requireAvatarOwner": true,
 	// requirePermission(circle:use), plus the caller's account; the circle,
 	// refused unless the caller is in it; and the same for an admin of it.
+	"RequireCirclePerson": true,
 	"requireCirclePerson": true,
 	"requireCircleMember": true,
 	"requireCircleAdmin":  true,

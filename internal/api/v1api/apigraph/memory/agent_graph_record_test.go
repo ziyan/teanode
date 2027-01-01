@@ -1,4 +1,4 @@
-package apigraph
+package memory_test
 
 import (
 	"context"
@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/apigraph"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
 	"github.com/ziyan/teanode/internal/models"
@@ -82,13 +83,13 @@ func TestLinkAgentRecordIsTheirOwnRecordsOnly(t *testing.T) {
 	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
-	resolver := &graph{database: database}
+	resolver := newEndpoint(t, database, nil, nil)
 
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
 		world := aRecordWorld(t, tx)
 		ctx := world.ownContext(tx)
 
-		view, err := resolver.LinkAgentRecord(ctx, LinkAgentRecordArguments{
+		view, err := resolver.LinkAgentRecord(ctx, apigraph.LinkAgentRecordArguments{
 			Path: "people/fixture-friend", RecordKind: "contact", RecordID: world.closedCard.ID, RecordRelation: "is_contact",
 		})
 		if err != nil {
@@ -98,7 +99,7 @@ func TestLinkAgentRecordIsTheirOwnRecordsOnly(t *testing.T) {
 			t.Errorf("the person's own link reads whole: %+v", view)
 		}
 
-		for name, arguments := range map[string]LinkAgentRecordArguments{
+		for name, arguments := range map[string]apigraph.LinkAgentRecordArguments{
 			"a stranger's card":        {Path: "people/fixture-friend", RecordKind: "contact", RecordID: world.strangerCard.ID, RecordRelation: "is_contact"},
 			"a card that is gone":      {Path: "people/fixture-friend", RecordKind: "contact", RecordID: "missing", RecordRelation: "is_contact"},
 			"a kind that is not":       {Path: "people/fixture-friend", RecordKind: "diary", RecordID: "x", RecordRelation: "about"},
@@ -123,13 +124,13 @@ func TestAPageShowsItsRecordLinksAndTheirBacklinks(t *testing.T) {
 	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
-	resolver := &graph{database: database}
+	resolver := newEndpoint(t, database, nil, nil)
 
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
 		world := aRecordWorld(t, tx)
 		ctx := world.ownContext(tx)
 		for _, recordId := range []string{world.ownCard.ID, world.closedCard.ID} {
-			if _, err := resolver.LinkAgentRecord(ctx, LinkAgentRecordArguments{Path: "people/fixture-friend", RecordKind: "contact", RecordID: recordId, RecordRelation: "about"}); err != nil {
+			if _, err := resolver.LinkAgentRecord(ctx, apigraph.LinkAgentRecordArguments{Path: "people/fixture-friend", RecordKind: "contact", RecordID: recordId, RecordRelation: "about"}); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -142,7 +143,7 @@ func TestAPageShowsItsRecordLinksAndTheirBacklinks(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		page, err := resolver.AgentGraphPage(ctx, AgentGraphPageReadArguments{Path: "people/fixture-friend"})
+		page, err := resolver.AgentGraphPage(ctx, apigraph.AgentGraphPageReadArguments{Path: "people/fixture-friend"})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -166,37 +167,37 @@ func TestAPageShowsItsRecordLinksAndTheirBacklinks(t *testing.T) {
 			t.Errorf("both cards, granted to the agent or not, are read by the person: %v", titles)
 		}
 
-		listed, err := resolver.ListAgentRecordLinks(ctx, ListAgentRecordLinksArguments{Path: "people/fixture-friend", First: 2})
+		listed, err := resolver.ListAgentRecordLinks(ctx, apigraph.ListAgentRecordLinksArguments{Path: "people/fixture-friend", First: 2})
 		if err != nil || len(listed.RecordLinks) != 2 || listed.NextOffset != 2 || listed.RecordLinkCount != 3 {
 			t.Fatalf("a part of the links and where the next starts: %+v %v", listed, err)
 		}
-		rest, _ := resolver.ListAgentRecordLinks(ctx, ListAgentRecordLinksArguments{Path: "people/fixture-friend", First: 2, Offset: 2})
+		rest, _ := resolver.ListAgentRecordLinks(ctx, apigraph.ListAgentRecordLinksArguments{Path: "people/fixture-friend", First: 2, Offset: 2})
 		if len(rest.RecordLinks) != 1 || rest.NextOffset != 0 {
 			t.Errorf("the last part ends the list: %+v", rest)
 		}
 
-		back, err := resolver.ReadRecordMemoryLinks(ctx, ReadRecordMemoryLinksArguments{RecordKind: "contact", RecordID: world.ownCard.ID})
+		back, err := resolver.ReadRecordMemoryLinks(ctx, apigraph.ReadRecordMemoryLinksArguments{RecordKind: "contact", RecordID: world.ownCard.ID})
 		if err != nil || len(back) != 1 || back[0].NodePath != "people/fixture-friend" || back[0].RecordTitle != "Granted Card" {
 			t.Fatalf("the pages that link to a card: %+v %v", back, err)
 		}
 		// The stranger has their own page and their own graph, and asking
 		// for the same record finds none of this person's links.
-		strangers, err := resolver.ReadRecordMemoryLinks(world.otherContext(tx), ReadRecordMemoryLinksArguments{RecordKind: "contact", RecordID: world.ownCard.ID})
+		strangers, err := resolver.ReadRecordMemoryLinks(world.otherContext(tx), apigraph.ReadRecordMemoryLinksArguments{RecordKind: "contact", RecordID: world.ownCard.ID})
 		if err != nil || len(strangers) != 0 {
 			t.Errorf("another person asking about this person's record: %+v %v", strangers, err)
 		}
-		if _, err := resolver.ListAgentRecordLinks(world.otherContext(tx), ListAgentRecordLinksArguments{Path: "people/fixture-friend"}); err != nil {
+		if _, err := resolver.ListAgentRecordLinks(world.otherContext(tx), apigraph.ListAgentRecordLinksArguments{Path: "people/fixture-friend"}); err != nil {
 			t.Errorf("a stranger reads the links of their own page of that name: %v", err)
 		}
-		if _, err := resolver.ReadRecordMemoryLinks(ctx, ReadRecordMemoryLinksArguments{RecordKind: "diary", RecordID: "x"}); err == nil {
+		if _, err := resolver.ReadRecordMemoryLinks(ctx, apigraph.ReadRecordMemoryLinksArguments{RecordKind: "diary", RecordID: "x"}); err == nil {
 			t.Errorf("an unknown kind was answered")
 		}
 
-		removed, err := resolver.UnlinkAgentRecord(ctx, UnlinkAgentRecordArguments{Path: "people/fixture-friend", RecordKind: "mail", RecordID: "item-gone"})
+		removed, err := resolver.UnlinkAgentRecord(ctx, apigraph.UnlinkAgentRecordArguments{Path: "people/fixture-friend", RecordKind: "mail", RecordID: "item-gone"})
 		if err != nil || !removed {
 			t.Errorf("a link to a record that is gone can be removed: %v %v", removed, err)
 		}
-		removed, _ = resolver.UnlinkAgentRecord(world.otherContext(tx), UnlinkAgentRecordArguments{Path: "people/fixture-friend", RecordKind: "contact", RecordID: world.ownCard.ID})
+		removed, _ = resolver.UnlinkAgentRecord(world.otherContext(tx), apigraph.UnlinkAgentRecordArguments{Path: "people/fixture-friend", RecordKind: "contact", RecordID: world.ownCard.ID})
 		if removed {
 			t.Errorf("a stranger removed this person's link")
 		}
@@ -210,22 +211,22 @@ func TestSetAgentNodeContact(t *testing.T) {
 	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
-	resolver := &graph{database: database}
+	resolver := newEndpoint(t, database, nil, nil)
 
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
 		world := aRecordWorld(t, tx)
 		ctx := world.ownContext(tx)
 
-		if _, err := resolver.SetAgentNodeContact(ctx, SetAgentNodeContactArguments{Path: "people/fixture-friend", ContactID: world.strangerCard.ID}); err == nil {
+		if _, err := resolver.SetAgentNodeContact(ctx, apigraph.SetAgentNodeContactArguments{Path: "people/fixture-friend", ContactID: world.strangerCard.ID}); err == nil {
 			t.Errorf("a stranger's card was named")
 		}
-		if _, err := resolver.SetAgentNodeContact(ctx, SetAgentNodeContactArguments{Path: models.PathSelf, ContactID: world.ownCard.ID}); err == nil {
+		if _, err := resolver.SetAgentNodeContact(ctx, apigraph.SetAgentNodeContactArguments{Path: models.PathSelf, ContactID: world.ownCard.ID}); err == nil {
 			t.Errorf("the self page takes its card from SetMyContact")
 		}
-		if _, err := resolver.SetAgentNodeContact(ctx, SetAgentNodeContactArguments{Path: "people/fixture-friend", ContactID: world.ownCard.ID}); err != nil {
+		if _, err := resolver.SetAgentNodeContact(ctx, apigraph.SetAgentNodeContactArguments{Path: "people/fixture-friend", ContactID: world.ownCard.ID}); err != nil {
 			t.Fatal(err)
 		}
-		page, _ := resolver.AgentGraphPage(ctx, AgentGraphPageReadArguments{Path: "people/fixture-friend"})
+		page, _ := resolver.AgentGraphPage(ctx, apigraph.AgentGraphPageReadArguments{Path: "people/fixture-friend"})
 		if page.Node.ContactID != world.ownCard.ID || page.Contact == nil || page.Contact.ID != world.ownCard.ID {
 			t.Errorf("the page names the card and reads it: %+v", page.Node)
 		}
@@ -233,17 +234,17 @@ func TestSetAgentNodeContact(t *testing.T) {
 			t.Errorf("an is_contact link was written alongside: %+v", page.RecordLinks)
 		}
 		// Naming another card moves the link.
-		if _, err := resolver.SetAgentNodeContact(ctx, SetAgentNodeContactArguments{Path: "people/fixture-friend", ContactID: world.closedCard.ID}); err != nil {
+		if _, err := resolver.SetAgentNodeContact(ctx, apigraph.SetAgentNodeContactArguments{Path: "people/fixture-friend", ContactID: world.closedCard.ID}); err != nil {
 			t.Fatal(err)
 		}
-		page, _ = resolver.AgentGraphPage(ctx, AgentGraphPageReadArguments{Path: "people/fixture-friend"})
+		page, _ = resolver.AgentGraphPage(ctx, apigraph.AgentGraphPageReadArguments{Path: "people/fixture-friend"})
 		if page.RecordLinkCount != 1 || page.RecordLinks[0].RecordID != world.closedCard.ID {
 			t.Errorf("the link followed the card: %+v", page.RecordLinks)
 		}
-		if _, err := resolver.SetAgentNodeContact(ctx, SetAgentNodeContactArguments{Path: "people/fixture-friend"}); err != nil {
+		if _, err := resolver.SetAgentNodeContact(ctx, apigraph.SetAgentNodeContactArguments{Path: "people/fixture-friend"}); err != nil {
 			t.Fatal(err)
 		}
-		page, _ = resolver.AgentGraphPage(ctx, AgentGraphPageReadArguments{Path: "people/fixture-friend"})
+		page, _ = resolver.AgentGraphPage(ctx, apigraph.AgentGraphPageReadArguments{Path: "people/fixture-friend"})
 		if page.Node.ContactID != "" || page.Contact != nil || page.RecordLinkCount != 0 {
 			t.Errorf("clearing takes the card and its link: %+v %d", page.Node, page.RecordLinkCount)
 		}
@@ -256,7 +257,7 @@ func TestFactEvidenceNamesTheRecordItWasReadFrom(t *testing.T) {
 	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
-	resolver := &graph{database: database}
+	resolver := newEndpoint(t, database, nil, nil)
 
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
 		world := aRecordWorld(t, tx)
@@ -275,7 +276,7 @@ func TestFactEvidenceNamesTheRecordItWasReadFrom(t *testing.T) {
 		}); err != nil {
 			t.Fatal(err)
 		}
-		page, err := resolver.AgentGraphPage(ctx, AgentGraphPageReadArguments{Path: "people/fixture-friend"})
+		page, err := resolver.AgentGraphPage(ctx, apigraph.AgentGraphPageReadArguments{Path: "people/fixture-friend"})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -301,7 +302,7 @@ func TestConfirmingAndRemovingAContactLinkMovesThePagesCard(t *testing.T) {
 	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
-	resolver := &graph{database: database}
+	resolver := newEndpoint(t, database, nil, nil)
 
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
 		world := aRecordWorld(t, tx)
@@ -313,45 +314,45 @@ func TestConfirmingAndRemovingAContactLinkMovesThePagesCard(t *testing.T) {
 		}); err != nil {
 			t.Fatal(err)
 		}
-		page, err := resolver.AgentGraphPage(ctx, AgentGraphPageReadArguments{Path: pagePath})
+		page, err := resolver.AgentGraphPage(ctx, apigraph.AgentGraphPageReadArguments{Path: pagePath})
 		if err != nil || page.Node.ContactID != "" {
 			t.Fatalf("a guess names no card: %+v %v", page.Node, err)
 		}
 
-		if _, err := resolver.LinkAgentRecord(ctx, LinkAgentRecordArguments{
+		if _, err := resolver.LinkAgentRecord(ctx, apigraph.LinkAgentRecordArguments{
 			Path: pagePath, RecordKind: "contact", RecordID: world.ownCard.ID, RecordRelation: "is_contact",
 		}); err != nil {
 			t.Fatal(err)
 		}
-		page, _ = resolver.AgentGraphPage(ctx, AgentGraphPageReadArguments{Path: pagePath})
+		page, _ = resolver.AgentGraphPage(ctx, apigraph.AgentGraphPageReadArguments{Path: pagePath})
 		if page.Node.ContactID != world.ownCard.ID || page.Contact == nil {
 			t.Fatalf("confirming the link names the card on the page: %+v", page.Node)
 		}
 
 		// Another relation to the same card is not the card's link.
-		if _, err := resolver.LinkAgentRecord(ctx, LinkAgentRecordArguments{
+		if _, err := resolver.LinkAgentRecord(ctx, apigraph.LinkAgentRecordArguments{
 			Path: pagePath, RecordKind: "contact", RecordID: world.ownCard.ID, RecordRelation: "about",
 		}); err != nil {
 			t.Fatal(err)
 		}
-		removed, err := resolver.UnlinkAgentRecord(ctx, UnlinkAgentRecordArguments{
+		removed, err := resolver.UnlinkAgentRecord(ctx, apigraph.UnlinkAgentRecordArguments{
 			Path: pagePath, RecordKind: "contact", RecordID: world.ownCard.ID, RecordRelation: "about",
 		})
 		if err != nil || !removed {
 			t.Fatalf("the about link goes: %v %v", removed, err)
 		}
-		page, _ = resolver.AgentGraphPage(ctx, AgentGraphPageReadArguments{Path: pagePath})
+		page, _ = resolver.AgentGraphPage(ctx, apigraph.AgentGraphPageReadArguments{Path: pagePath})
 		if page.Node.ContactID != world.ownCard.ID || page.RecordLinkCount != 1 {
 			t.Errorf("removing an about link leaves the card: %+v %d", page.Node, page.RecordLinkCount)
 		}
 
-		removed, err = resolver.UnlinkAgentRecord(ctx, UnlinkAgentRecordArguments{
+		removed, err = resolver.UnlinkAgentRecord(ctx, apigraph.UnlinkAgentRecordArguments{
 			Path: pagePath, RecordKind: "contact", RecordID: world.ownCard.ID, RecordRelation: "is_contact",
 		})
 		if err != nil || !removed {
 			t.Fatalf("the is_contact link goes: %v %v", removed, err)
 		}
-		page, _ = resolver.AgentGraphPage(ctx, AgentGraphPageReadArguments{Path: pagePath})
+		page, _ = resolver.AgentGraphPage(ctx, apigraph.AgentGraphPageReadArguments{Path: pagePath})
 		if page.Node.ContactID != "" || page.Contact != nil || page.RecordLinkCount != 0 {
 			t.Errorf("removing the is_contact link takes the card: %+v %d", page.Node, page.RecordLinkCount)
 		}
@@ -369,13 +370,13 @@ func TestSwappingAPagesCardDoesNotDismissTheOldOne(t *testing.T) {
 	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
-	resolver := &graph{database: database}
+	resolver := newEndpoint(t, database, nil, nil)
 
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
 		world := aRecordWorld(t, tx)
 		ctx := world.ownContext(tx)
 		for _, card := range []*models.Contact{world.ownCard, world.closedCard} {
-			if _, err := resolver.SetAgentNodeContact(ctx, SetAgentNodeContactArguments{Path: "people/fixture-friend", ContactID: card.ID}); err != nil {
+			if _, err := resolver.SetAgentNodeContact(ctx, apigraph.SetAgentNodeContactArguments{Path: "people/fixture-friend", ContactID: card.ID}); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -392,7 +393,7 @@ func TestLinkingAPassageChecksItsTranscriptRun(t *testing.T) {
 	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
-	resolver := &graph{database: database}
+	resolver := newEndpoint(t, database, nil, nil)
 
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
 		world := aRecordWorld(t, tx)
@@ -428,7 +429,7 @@ func TestLinkingAPassageChecksItsTranscriptRun(t *testing.T) {
 		_, otherRun := runOf("second-fixture")
 
 		link := func(transcriptRunId string) error {
-			_, err := resolver.LinkAgentRecord(ctx, LinkAgentRecordArguments{
+			_, err := resolver.LinkAgentRecord(ctx, apigraph.LinkAgentRecordArguments{
 				Path: "people/fixture-friend", RecordKind: "recording_passage", RecordID: recording.ID, RecordRelation: "spoke_in",
 				TranscriptRunID: transcriptRunId, PassageStartMS: 1000, PassageEndMS: 2000,
 			})
@@ -459,7 +460,7 @@ func TestAPageListsARecordingOnceHoweverManyPassagesLinkIt(t *testing.T) {
 	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
-	resolver := &graph{database: database}
+	resolver := newEndpoint(t, database, nil, nil)
 
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
 		world := aRecordWorld(t, tx)
@@ -487,14 +488,14 @@ func TestAPageListsARecordingOnceHoweverManyPassagesLinkIt(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		list, err := resolver.ListAgentRecordLinks(ctx, ListAgentRecordLinksArguments{Path: "people/fixture-friend"})
+		list, err := resolver.ListAgentRecordLinks(ctx, apigraph.ListAgentRecordLinksArguments{Path: "people/fixture-friend"})
 		if err != nil {
 			t.Fatal(err)
 		}
 		if list.RecordLinkCount != 4 || len(list.RecordLinks) != 4 {
 			t.Fatalf("a recording per relation and the card are four rows, got %d (%d shown)", list.RecordLinkCount, len(list.RecordLinks))
 		}
-		var spoke *AgentRecordLinkView
+		var spoke *apigraph.AgentRecordLinkView
 		for _, view := range list.RecordLinks {
 			if view.RecordID == "fixture-recording" && view.RecordRelation == models.RecordRelationSpokeIn {
 				spoke = view
@@ -510,7 +511,7 @@ func TestAPageListsARecordingOnceHoweverManyPassagesLinkIt(t *testing.T) {
 			t.Errorf("the row opens at the first passage and is still a guess: %d %s", spoke.PassageStartMS, spoke.LinkStatus)
 		}
 
-		page, err := resolver.AgentGraphPage(ctx, AgentGraphPageReadArguments{Path: "people/fixture-friend"})
+		page, err := resolver.AgentGraphPage(ctx, apigraph.AgentGraphPageReadArguments{Path: "people/fixture-friend"})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -519,20 +520,20 @@ func TestAPageListsARecordingOnceHoweverManyPassagesLinkIt(t *testing.T) {
 		}
 
 		// A range confirms one passage; none confirms the rest.
-		confirmed, err := resolver.ConfirmAgentRecord(ctx, ConfirmAgentRecordArguments{
+		confirmed, err := resolver.ConfirmAgentRecord(ctx, apigraph.ConfirmAgentRecordArguments{
 			Path: "people/fixture-friend", RecordKind: "recording_passage", RecordID: "fixture-recording",
 			RecordRelation: "spoke_in", PassageStartMS: 6100, PassageEndMS: 6600,
 		})
 		if err != nil || confirmed != 1 {
 			t.Fatalf("one passage confirmed: %d %v", confirmed, err)
 		}
-		confirmed, err = resolver.ConfirmAgentRecord(ctx, ConfirmAgentRecordArguments{
+		confirmed, err = resolver.ConfirmAgentRecord(ctx, apigraph.ConfirmAgentRecordArguments{
 			Path: "people/fixture-friend", RecordKind: "recording_passage", RecordID: "fixture-recording", RecordRelation: "spoke_in",
 		})
 		if err != nil || confirmed != 39 {
 			t.Fatalf("every other guess confirmed: %d %v", confirmed, err)
 		}
-		list, err = resolver.ListAgentRecordLinks(ctx, ListAgentRecordLinksArguments{Path: "people/fixture-friend"})
+		list, err = resolver.ListAgentRecordLinks(ctx, apigraph.ListAgentRecordLinksArguments{Path: "people/fixture-friend"})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -543,13 +544,13 @@ func TestAPageListsARecordingOnceHoweverManyPassagesLinkIt(t *testing.T) {
 		}
 
 		// Remove takes every passage of the recording in that relation.
-		wasRemoved, err := resolver.UnlinkAgentRecord(ctx, UnlinkAgentRecordArguments{
+		wasRemoved, err := resolver.UnlinkAgentRecord(ctx, apigraph.UnlinkAgentRecordArguments{
 			Path: "people/fixture-friend", RecordKind: "recording_passage", RecordID: "fixture-recording", RecordRelation: "spoke_in",
 		})
 		if err != nil || !wasRemoved {
 			t.Fatalf("remove: %v %v", wasRemoved, err)
 		}
-		list, err = resolver.ListAgentRecordLinks(ctx, ListAgentRecordLinksArguments{Path: "people/fixture-friend"})
+		list, err = resolver.ListAgentRecordLinks(ctx, apigraph.ListAgentRecordLinksArguments{Path: "people/fixture-friend"})
 		if err != nil || list.RecordLinkCount != 3 {
 			t.Fatalf("three rows are left, the other relation among them: %d %v", list.RecordLinkCount, err)
 		}

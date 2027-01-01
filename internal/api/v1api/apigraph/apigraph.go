@@ -24,6 +24,7 @@ import (
 	feedapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/feed"
 	healthapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/health"
 	locationapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/location"
+	memoryapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/memory"
 	recordingapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/recordings"
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
@@ -48,6 +49,7 @@ type graph struct {
 	*healthapi.HealthResolver
 	*chatapi.ChatResolver
 	*locationapi.LocationResolver
+	*memoryapi.MemoryResolver
 	*recordingapi.RecordingResolver
 
 	// photoAddresses remembers the street a provider named for a position, so
@@ -139,6 +141,7 @@ func New(database db.Database, configuration config.Store, messages storage.Stor
 	self.initializeComputers()
 	self.HealthResolver = &healthapi.HealthResolver{Config: configuration, TellAboutShare: self.tellAboutShare}
 	self.initializeLocation()
+	self.initializeMemory()
 	self.initializeRecordings()
 	self.initializeChat()
 	graphApi := graphapi.New()

@@ -169,7 +169,11 @@ test inventory against each exact base.
 - [x] Move computers with its eight tests.
 - [x] Move feed with 22 tests. Keep the two settings tests and the
   operations permission test with the parent code they exercise.
-- [ ] Move memory, sources, connections and turns.
+- [x] Move recordings with 27 tests in the rest group.
+- [x] Move chat with 57 tests in the rest group.
+- [x] Move memory with 30 tests. Keep the nine source operations and the
+  paging test that covers both searches in the parent until sources moves.
+- [ ] Move sources, connections and turns.
 - [ ] Move assistant, finance, system, identity, accounts and routing.
 - [ ] Repeat the measurements and report remaining wiring.
 

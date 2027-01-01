@@ -1,4 +1,4 @@
-package apigraph
+package memory
 
 import (
 	"context"
@@ -8,6 +8,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/agent"
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/avatar"
 	"github.com/ziyan/teanode/internal/models"
 )
@@ -187,10 +188,10 @@ const reachedPageCountMost = 1000
 // lists.
 const reachedPagePathsMost = 50
 
-func describeSharedPage(page *models.SharedPage) *SharedAgentPageView {
+func (self *MemoryResolver) describeSharedPage(page *models.SharedPage) *SharedAgentPageView {
 	view := &SharedAgentPageView{
 		OwnerUserID: page.OwnerUserID, OwnerUsername: page.OwnerUsername, OwnerName: page.OwnerName,
-		OwnerAvatarURL: avatarUrl(page.OwnerUser), OwnerAvatarColorIndex: avatar.InitialColorIndex(page.OwnerUserID),
+		OwnerAvatarURL: self.AvatarURL(page.OwnerUser), OwnerAvatarColorIndex: avatar.InitialColorIndex(page.OwnerUserID),
 		Path: page.Path, Name: page.Name, NodeKind: string(page.NodeKind), Aliases: page.Aliases,
 		Opening:       page.Opening,
 		IsQuoteShared: page.IsQuoteShared,
@@ -199,23 +200,23 @@ func describeSharedPage(page *models.SharedPage) *SharedAgentPageView {
 	return view
 }
 
-func describeSharedRoot(root *models.SharedRoot) *SharedAgentPageRootView {
+func (self *MemoryResolver) describeSharedRoot(root *models.SharedRoot) *SharedAgentPageRootView {
 	return &SharedAgentPageRootView{
 		OwnerUserID: root.OwnerUserID, OwnerUsername: root.OwnerUsername, OwnerName: root.OwnerName,
-		OwnerAvatarURL: avatarUrl(root.OwnerUser), OwnerAvatarColorIndex: avatar.InitialColorIndex(root.OwnerUserID),
+		OwnerAvatarURL: self.AvatarURL(root.OwnerUser), OwnerAvatarColorIndex: avatar.InitialColorIndex(root.OwnerUserID),
 		Path: root.Path, Name: root.Name, NodeKind: string(root.NodeKind),
 		Opening: root.Opening, IsQuoteShared: root.IsQuoteShared,
 	}
 }
 
-func describeAgentPageShare(share *models.AgentPageShare) *AgentPageShareView {
+func (self *MemoryResolver) describeAgentPageShare(share *models.AgentPageShare) *AgentPageShareView {
 	view := &AgentPageShareView{
 		ID: share.ID, Path: share.Path, IsQuoteShared: share.IsQuoteShared, CreatedAt: share.CreatedAt,
 		GranteeUsername: share.GranteeUsername, GranteeName: share.GranteeName, GranteeCircleName: share.GranteeCircleName,
 	}
 	if share.GranteeUserID != "" {
 		view.GranteeUserID = &share.GranteeUserID
-		view.GranteeAvatarURL = avatarUrl(share.GranteeUser)
+		view.GranteeAvatarURL = self.AvatarURL(share.GranteeUser)
 		view.GranteeAvatarColorIndex = avatar.InitialColorIndex(share.GranteeUserID)
 	}
 	if share.GranteeCircleID != "" {
@@ -224,22 +225,22 @@ func describeAgentPageShare(share *models.AgentPageShare) *AgentPageShareView {
 	return view
 }
 
-func (self *graph) ListAgentPageShares(ctx context.Context) ([]*AgentPageShareView, error) {
-	principal, err := self.requirePermission(ctx, models.PermissionAgentUse)
+func (self *MemoryResolver) ListAgentPageShares(ctx context.Context) ([]*AgentPageShareView, error) {
+	principal, err := graphaccess.RequirePermission(ctx, models.PermissionAgentUse)
 	if err != nil {
 		return nil, err
 	}
 	if principal.User == nil {
 		return nil, api.ErrNotLoggedIn
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	shares, err := tx.ListPageSharesBy(principal.User.ID)
 	if err != nil {
 		return nil, err
 	}
 	views := make([]*AgentPageShareView, 0, len(shares))
 	for _, share := range shares {
-		view := describeAgentPageShare(share)
+		view := self.describeAgentPageShare(share)
 		if node, err := tx.GetAgentNode(share.AgentID, share.Path); err != nil {
 			return nil, err
 		} else if node != nil {
@@ -266,8 +267,8 @@ type PreviewAgentPageShareArguments struct {
 	IsQuoteShared bool `json:"isQuoteShared" graphapi:"nullable"`
 }
 
-func (self *graph) PreviewAgentPageShare(ctx context.Context, arguments PreviewAgentPageShareArguments) (*AgentPageSharePreviewView, error) {
-	principal, err := self.requirePermission(ctx, models.PermissionAgentUse)
+func (self *MemoryResolver) PreviewAgentPageShare(ctx context.Context, arguments PreviewAgentPageShareArguments) (*AgentPageSharePreviewView, error) {
+	principal, err := graphaccess.RequirePermission(ctx, models.PermissionAgentUse)
 	if err != nil {
 		return nil, err
 	}
@@ -279,7 +280,7 @@ func (self *graph) PreviewAgentPageShare(ctx context.Context, arguments PreviewA
 	if path == "" || (granteeUserId == "") == (granteeCircleId == "") {
 		return nil, fmt.Errorf("%w: preview one page for one person or one circle", api.ErrInvalidArguments)
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	// A preview answers for the people the caller could share with and no
 	// others, so that asking is not a way to learn who is on this server.
 	if granteeUserId != "" {
@@ -332,25 +333,25 @@ func (self *graph) PreviewAgentPageShare(ctx context.Context, arguments PreviewA
 		return nil, err
 	}
 	preview := &AgentPageSharePreviewView{
-		Page: describeSharedPage(page), ReachedPageCount: min(reached, reachedPageCountMost),
+		Page: self.describeSharedPage(page), ReachedPageCount: min(reached, reachedPageCountMost),
 		ReachedPagePaths: reachedPaths, WithheldFactCount: withheldFactCount,
 	}
 	preview.IsReachedPageCountCut = reached > reachedPageCountMost
 	return preview, nil
 }
 
-func (self *graph) ListSharedAgentPages(ctx context.Context) ([]*SharedAgentPageRootView, error) {
-	user, err := self.requireCirclePerson(ctx)
+func (self *MemoryResolver) ListSharedAgentPages(ctx context.Context) ([]*SharedAgentPageRootView, error) {
+	user, err := self.RequireCirclePerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	roots, err := agent.SharedPagesFor(self.transaction(ctx), user.ID)
+	roots, err := agent.SharedPagesFor(api.ContextTransaction(ctx), user.ID)
 	if err != nil {
 		return nil, err
 	}
 	views := make([]*SharedAgentPageRootView, 0, len(roots))
 	for _, root := range roots {
-		views = append(views, describeSharedRoot(root))
+		views = append(views, self.describeSharedRoot(root))
 	}
 	return views, nil
 }
@@ -378,8 +379,8 @@ const (
 	maximumSharedSearchHits = 50
 )
 
-func (self *graph) SearchSharedAgentPages(ctx context.Context, arguments SearchSharedAgentPagesArguments) (*SharedAgentPageSearchView, error) {
-	user, err := self.requireCirclePerson(ctx)
+func (self *MemoryResolver) SearchSharedAgentPages(ctx context.Context, arguments SearchSharedAgentPagesArguments) (*SharedAgentPageSearchView, error) {
+	user, err := self.RequireCirclePerson(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -394,7 +395,7 @@ func (self *graph) SearchSharedAgentPages(ctx context.Context, arguments SearchS
 	// One more than is given back, so that the search says whether anything
 	// was left out. The owners' hits are interleaved before the cut, or an
 	// owner with many matches would fill the answer.
-	hits, err := agent.SearchSharedPages(self.transaction(ctx), user.ID, query, first+1)
+	hits, err := agent.SearchSharedPages(api.ContextTransaction(ctx), user.ID, query, first+1)
 	if err != nil {
 		return nil, err
 	}
@@ -420,19 +421,19 @@ type ReadSharedAgentPageArguments struct {
 	Path string `json:"path"`
 }
 
-func (self *graph) ReadSharedAgentPage(ctx context.Context, arguments ReadSharedAgentPageArguments) (*SharedAgentPageView, error) {
-	user, err := self.requireCirclePerson(ctx)
+func (self *MemoryResolver) ReadSharedAgentPage(ctx context.Context, arguments ReadSharedAgentPageArguments) (*SharedAgentPageView, error) {
+	user, err := self.RequireCirclePerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	page, err := agent.ReadSharedPage(self.transaction(ctx), user.ID, strings.TrimSpace(arguments.OwnerUserID), arguments.Path)
+	page, err := agent.ReadSharedPage(api.ContextTransaction(ctx), user.ID, strings.TrimSpace(arguments.OwnerUserID), arguments.Path)
 	if err != nil {
 		return nil, err
 	}
 	if page == nil {
 		return nil, api.ErrNotFound
 	}
-	return describeSharedPage(page), nil
+	return self.describeSharedPage(page), nil
 }
 
 type ShareAgentPageArguments struct {
@@ -452,22 +453,22 @@ type ShareAgentPageArguments struct {
 	IsQuoteShared bool `json:"isQuoteShared" graphapi:"nullable"`
 }
 
-func (self *graph) ShareAgentPage(ctx context.Context, arguments ShareAgentPageArguments) (*AgentPageShareView, error) {
-	principal, err := self.requirePermission(ctx, models.PermissionAgentUse)
+func (self *MemoryResolver) ShareAgentPage(ctx context.Context, arguments ShareAgentPageArguments) (*AgentPageShareView, error) {
+	principal, err := graphaccess.RequirePermission(ctx, models.PermissionAgentUse)
 	if err != nil {
 		return nil, err
 	}
 	if principal.User == nil {
 		return nil, api.ErrNotLoggedIn
 	}
-	if _, err := self.requirePermission(ctx, models.PermissionCircleUse); err != nil {
+	if _, err := graphaccess.RequirePermission(ctx, models.PermissionCircleUse); err != nil {
 		return nil, err
 	}
 	granteeUserId, granteeCircleId := strings.TrimSpace(arguments.GranteeUserID), strings.TrimSpace(arguments.GranteeCircleID)
 	if (granteeUserId == "") == (granteeCircleId == "") {
 		return nil, fmt.Errorf("%w: share with one person or one circle", api.ErrInvalidArguments)
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	// What the grantee was given before, to tell whether this is more.
 	earlier, err := tx.ListPageSharesBy(principal.User.ID)
 	if err != nil {
@@ -481,10 +482,10 @@ func (self *graph) ShareAgentPage(ctx context.Context, arguments ShareAgentPageA
 		// one who does not exist, a circle the caller is not in: all of them
 		// answer as nothing found, because which it was is not the caller's
 		// to learn.
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	log.Noticef("%s shared a page of their memory", principal.User.Username)
-	view := describeAgentPageShare(saved)
+	view := self.describeAgentPageShare(saved)
 	if node, err := tx.GetAgentNode(saved.AgentID, saved.Path); err != nil {
 		return nil, err
 	} else if node != nil {
@@ -495,7 +496,7 @@ func (self *graph) ShareAgentPage(ctx context.Context, arguments ShareAgentPageA
 		if subject == "" {
 			subject = saved.Path
 		}
-		if err := self.tellAboutShare(ctx, principal.User, models.ShareReceivedNote{
+		if err := self.TellAboutShare(ctx, principal.User, models.ShareReceivedNote{
 			SharerName: principal.User.DisplayName(), ShareKind: models.ShareKindMemoryPage, ShareSubject: subject, ShareSubjectID: saved.Path,
 			ShareScopes: models.PageShareScopes(saved.IsQuoteShared),
 		}, granteeUserId, granteeCircleId); err != nil {
@@ -521,12 +522,12 @@ type UnshareAgentPageArguments struct {
 	ShareID string `json:"shareId"`
 }
 
-func (self *graph) UnshareAgentPage(ctx context.Context, arguments UnshareAgentPageArguments) (bool, error) {
-	principal, err := self.requireShareOwner(ctx)
+func (self *MemoryResolver) UnshareAgentPage(ctx context.Context, arguments UnshareAgentPageArguments) (bool, error) {
+	principal, err := graphaccess.RequireShareOwner(ctx)
 	if err != nil {
 		return false, err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	share, err := tx.GetPageShare(strings.TrimSpace(arguments.ShareID))
 	if err != nil {
 		return false, err
@@ -537,7 +538,7 @@ func (self *graph) UnshareAgentPage(ctx context.Context, arguments UnshareAgentP
 		return false, api.ErrNotFound
 	}
 	if err := tx.DeletePageShare(share.ID); err != nil {
-		return false, translateError(err)
+		return false, graphaccess.TranslateError(err)
 	}
 	return true, nil
 }

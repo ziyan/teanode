@@ -1,4 +1,4 @@
-package apigraph
+package memory_test
 
 import (
 	"context"
@@ -8,6 +8,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/agent"
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/apigraph"
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
@@ -43,14 +44,14 @@ func TestAnOverviewAskedForAgainIsDueAndKept(t *testing.T) {
 			t.Fatalf("SetAgentNodeOverview: %s", err)
 		}
 	})
-	resolver := &graph{database: database, config: config.NewMemoryStore(config.Default()), settings: &api.Settings{}}
+	resolver := newEndpoint(t, database, config.NewMemoryStore(config.Default()), &api.Settings{})
 	principal := &api.Principal{User: person, Permissions: models.NewEffectivePermissions([]models.Grant{{Permission: models.PermissionAgentUse}})}
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
 		ctx := api.ContextWithTransaction(api.ContextWithPrincipal(context.Background(), principal), tx)
-		if isAsked, err := resolver.RewriteAgentOverview(ctx, RewriteAgentOverviewArguments{Path: "places/allotment"}); err != nil || !isAsked {
+		if isAsked, err := resolver.RewriteAgentOverview(ctx, apigraph.RewriteAgentOverviewArguments{Path: "places/allotment"}); err != nil || !isAsked {
 			t.Fatalf("RewriteAgentOverview: %v %s", isAsked, err)
 		}
-		if _, err := resolver.RewriteAgentOverview(ctx, RewriteAgentOverviewArguments{Path: "places/nowhere"}); err == nil {
+		if _, err := resolver.RewriteAgentOverview(ctx, apigraph.RewriteAgentOverviewArguments{Path: "places/nowhere"}); err == nil {
 			t.Errorf("a page that is not there is refused")
 		}
 	})
@@ -81,13 +82,13 @@ func TestASurveyIsRefusedWithoutTheAgentOrAQuestion(t *testing.T) {
 			t.Fatalf("CreateAgent: %s", err)
 		}
 	})
-	resolver := &graph{database: database, config: config.NewMemoryStore(config.Default()), settings: &api.Settings{}}
+	resolver := newEndpoint(t, database, config.NewMemoryStore(config.Default()), &api.Settings{})
 	allowed := &api.Principal{User: person, Permissions: models.NewEffectivePermissions([]models.Grant{{Permission: models.PermissionAgentUse}})}
-	if _, err := resolver.SurveyAgentMemory(api.ContextWithPrincipal(context.Background(), allowed), SurveyAgentMemoryArguments{Question: "What stands out?"}); !errors.Is(err, agent.ErrUnavailable) {
+	if _, err := resolver.SurveyAgentMemory(api.ContextWithPrincipal(context.Background(), allowed), apigraph.SurveyAgentMemoryArguments{Question: "What stands out?"}); !errors.Is(err, agent.ErrUnavailable) {
 		t.Errorf("a survey with no agent to run it: %v", err)
 	}
 	refused := &api.Principal{User: person, Permissions: models.NewEffectivePermissions(nil)}
-	if _, err := resolver.SurveyAgentMemory(api.ContextWithPrincipal(context.Background(), refused), SurveyAgentMemoryArguments{Question: "What stands out?"}); err == nil || errors.Is(err, agent.ErrUnavailable) {
+	if _, err := resolver.SurveyAgentMemory(api.ContextWithPrincipal(context.Background(), refused), apigraph.SurveyAgentMemoryArguments{Question: "What stands out?"}); err == nil || errors.Is(err, agent.ErrUnavailable) {
 		t.Errorf("a survey without agent:use: %v", err)
 	}
 }
