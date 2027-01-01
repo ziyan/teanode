@@ -6,6 +6,12 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.269.2] - 2027-01-01
+
+### Fixed
+
+- Your agent now searches only the mailboxes you gave it access to. (#1154)
+
 ## [0.269.1] - 2027-01-01
 
 ### Fixed
