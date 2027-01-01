@@ -23,7 +23,7 @@ go list -mod=vendor ./cmd/... ./internal/... |
                 path == api "/contacts" || path == api "/photos") return "api-1"
             if (inTree(path, api)) return "api-2"
             if (inTree(path, "internal/cmd") || inTree(path, "internal/agent/tools") ||
-                path == "internal/computer" || path == "internal/photo") return "commands"
+                path == "internal/computer") return "commands"
             return "rest"
         }
         BEGIN { api = "internal/api/v1api/apigraph" }
@@ -31,7 +31,8 @@ go list -mod=vendor ./cmd/... ./internal/... |
             path = substr($0, length(module) + 1)
             if (group(path) != selected) next
             # Start the longest package early so it can overlap the shorter ones.
-            if (path == api "/passwords" || path == api "/location" || path == "internal/computer") print
+            if (path == api "/passwords" || path == api "/location" ||
+                path == "internal/computer" || path == "internal/photo") print
             else packages[++packageCount] = $0
         }
         END { for (number = 1; number <= packageCount; number++) print packages[number] }
