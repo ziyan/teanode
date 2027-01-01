@@ -9,8 +9,8 @@ same observable API.
 - [x] Measure the current files, typed references and generated schema.
 - [x] Compare the schema and test inventory and resolve imported descriptions.
 - [x] Prove the boundary with Health. Stop for review.
-- [ ] Move the remaining families in separate reviewed steps. Recheck each step.
-- [ ] Remove transitional wiring and repeat the measurements.
+- [x] Move all remaining families in reviewed steps and verify each one.
+- [x] Review the remaining wiring and repeat the measurements.
 
 ## Baseline and proposed owners
 
@@ -171,6 +171,8 @@ test inventory against each exact base.
   operations permission test with the parent code they exercise.
 - [x] Move recordings with 27 tests.
 - [x] Move chat with 57 tests.
+- [x] Move link previews with the fetcher, limiter, image route and pruning.
+  All 15 tests use the shared avatar fixture and assembled graph.
 - [x] Move memory with 30 tests. The nine source operations and the
   paging test spanning both searches moved with sources.
 - [x] Move photos with 55 tests. Keep the user deletion and search tests
@@ -184,8 +186,29 @@ test inventory against each exact base.
   finance fixture and three upload tests that exercise the assembled
   chat, feed and project routes in the parent. The agent worker still
   owns each running turn and the lock on its run map.
-- [ ] Move assistant, finance, system, identity, accounts and routing.
-- [ ] Repeat the measurements and report remaining wiring.
+- [x] Move organizer with 13 tests.
+- [x] Move assistant with eight tests. The voice choice, model settings
+  and client document checks stay with the assembled graph. The provider
+  sign-in lock moves with the functions that acquire and release it.
+- [x] Move calendar with 31 tests.
+- [x] Move finance with 75 tests, including the three turn reference checks.
+  The 20 sharing tests stay with the assembled graph for agent operations,
+  person cards and notifications.
+- [x] Move system with 15 tests. The two service checks, provider sign-in
+  and assistant setup still exercise the assembled graph or parent wiring.
+- [x] Move identity with 17 tests. Ten tests of device setup, impersonation
+  and session tokens stay with the parent fixtures for mailboxes, sockets,
+  agent operations and the assembled graph.
+- [x] Move contacts with 65 tests.
+- [x] Move mail with 23 tests.
+- [x] Move accounts with four tests. Shared picture, measurement and
+  deletion tests stay with the assembled graph.
+- [x] Move routing with eight tests. Three tests of domain scope, submission
+  and schema validation stay with the parent graph.
+- [x] Move mailbox with 20 tests. Shared upload tests stay with the parent.
+- [x] Move search with the snippet test. The eight cross-area search tests
+  stay with the assembled graph.
+- [x] Repeat the measurements and report remaining wiring.
 
 With sources, the race-enabled test inventory counted 433 tests in each
 API group. The 55 photos tests split 27 and 28. All 866 names matched
@@ -282,11 +305,10 @@ dashboard and agent documents, parity with CLI and tools, the command
 golden, permission refusals, service gates, transaction scope, error text
 and subscription behavior. Compare the sorted multiset of test names
 across the subtree with the base. Check skipped tests and relative fixture
-paths. The two API groups split sorted, distinct test names across
-the entire resolver tree, including photos. A name used in two packages
-selects both tests in one group. The commands group runs the entire
-`internal/cmd` tree. The rest group excludes both trees.
-Verify every test runs once across CI groups with the race detector.
+paths. Compare the sorted package list from all six
+non-vector jobs against `go list -mod=vendor ./cmd/... ./internal/...`.
+Concatenate the two API jobs' race-enabled test inventories and compare
+the sorted names, keeping duplicates, with the full subtree inventory.
 Extend the error-text check to the subtree and move sleep
 inventory paths with tests. On a mismatch, stop that move, isolate the
 difference and revert or split the offending step before proceeding.
@@ -314,25 +336,218 @@ test database. Each trial appends a distinct comment to `health.go` or
 the unchanged `journal.go`, builds the server, runs the same 25 Health
 or 15 journal tests by name, then runs the full endpoint subtree.
 Tests use `-count=1 -v`. Restore the file between runs. Times are wall
-seconds including compilation and linking. Exclude warm-ups and interrupted
-runs. The timing base was the comparison branch. Its endpoint sources
+seconds for each command. We did not trace whether the server linked
+in these pilot runs. Exclude warm-ups and interrupted runs.
+The timing base was the comparison branch. Its endpoint sources
 matched main when the comparison merged.
 
 | Edit | Measurement | Tree | Trial 1 | Trial 2 | Trial 3 | Range | Median |
 | --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
-| Health | Rebuild | Before | 8.613 | 11.432 | 7.471 | 7.471 to 11.432 | 8.613 |
-| Health | Rebuild | After | 3.759 | 3.430 | 3.249 | 3.249 to 3.759 | 3.430 |
+| Health | Comment build | Before | 8.613 | 11.432 | 7.471 | 7.471 to 11.432 | 8.613 |
+| Health | Comment build | After | 3.759 | 3.430 | 3.249 | 3.249 to 3.759 | 3.430 |
 | Health | Area tests | Before | 13.149 | 16.736 | 14.128 | 13.149 to 16.736 | 14.128 |
 | Health | Area tests | After | 4.574 | 4.533 | 3.824 | 3.824 to 4.574 | 4.533 |
 | Health | Full suite | Before | 97.926 | 110.790 | 92.007 | 92.007 to 110.790 | 97.926 |
 | Health | Full suite | After | 115.118 | 99.683 | 94.298 | 94.298 to 115.118 | 99.683 |
-| Journal | Rebuild | Before | 7.363 | 7.736 | 8.726 | 7.363 to 8.726 | 7.736 |
-| Journal | Rebuild | After | 8.238 | 7.409 | 7.276 | 7.276 to 8.238 | 7.409 |
+| Journal | Comment build | Before | 7.363 | 7.736 | 8.726 | 7.363 to 8.726 | 7.736 |
+| Journal | Comment build | After | 8.238 | 7.409 | 7.276 | 7.276 to 8.238 | 7.409 |
 | Journal | Area tests | Before | 11.575 | 13.116 | 13.341 | 11.575 to 13.341 | 13.116 |
 | Journal | Area tests | After | 14.251 | 12.292 | 12.395 | 12.292 to 14.251 | 12.395 |
 | Journal | Full suite | Before | 95.702 | 94.379 | 99.856 | 94.379 to 99.856 | 95.702 |
 | Journal | Full suite | After | 101.054 | 92.743 | 102.937 | 92.743 to 102.937 | 101.054 |
 
-Health edits consistently improved for rebuilds and focused tests.
+After a Health comment edit, the build command and focused tests finished sooner.
 Journal and full-suite ranges overlap. These trials show no clear
-full-suite speedup. Stop here for review before moving any other area.
+full-suite speedup. The review approved moving the remaining areas.
+
+## Balancing the server jobs
+
+The three most recent successful main CI runs when we started were on
+`86a7601d5`, `30a03706c` and `d4b178c52`. For each run, sum the seconds in
+the Go package results by job, then repeat with the new assignments.
+For a resolver package, add both old halves to its new job. The table
+shows the median of each set of three totals, rounded to seconds. The
+last column uses the elapsed time of the original CI Test step, including
+compilation. Packages run concurrently, so the sums measure work, not
+elapsed time.
+
+| Job | Previous package seconds | Reassigned package seconds | Previous Test step (s) |
+| --- | ---: | ---: | ---: |
+| agent | 185 | 185 | 228 |
+| database | 315 | 315 | 338 |
+| api-1 | 257 | 407 | 205 |
+| api-2 | 434 | 398 | 282 |
+| commands | 65 | 410 | 83 |
+| rest | 759 | 419 | 355 |
+
+The largest estimated load stayed in rest and fell from 759 to 419
+package seconds. The slowest original Test step was rest at 355 seconds.
+The vector jobs for agent and database stay separate and unchanged.
+
+The first split put the parent, passwords, chat, contacts and photos in
+api-1 and all other resolver packages in api-2. This separates
+passwords and location and avoids building the whole API twice just to
+list names. The commands job took computer, photo and the agent tools
+tree. Computer, passwords and location start first in their respective
+jobs. New packages enter the group for their tree or fall through to rest.
+
+### Final CI adjustment
+
+Three green main runs with whole packages gave these Test step times in
+seconds. The three commit columns are individual runs. The vector variants
+still repeat agent and database separately.
+
+| Job | `c35b07cc4` | `c1cfae0e1` | `543ad235f` | Median |
+| --- | ---: | ---: | ---: | ---: |
+| agent | 217 | 229 | 224 | 224 |
+| database | 307 | 270 | 276 | 276 |
+| api-1 | 176 | 172 | 208 | 176 |
+| api-2 | 204 | 173 | 213 | 204 |
+| commands | 211 | 287 | 240 | 240 |
+| rest | 139 | 173 | 206 | 173 |
+
+Among the jobs that share packages, commands took 67 seconds longer than
+rest at the median. Move only `internal/photo` from commands to rest and
+start it first there. It took 26, 40 and 36 seconds in those runs. The
+API package `apigraph/photos` stays in api-1. Package times overlap, so
+moving a 36-second package need not save 36 seconds. The database job
+had the longest median Test step overall and runs a single package.
+
+One repeat on the same eight-processor machine timed the two affected
+jobs separately, including package selection. We warmed the race build cache
+first and ran each group with `go test -mod=vendor -race -count=1 -timeout 30m`
+and the vector extension off. These times compare the two assignments on
+that machine only.
+
+| Test step | Before (s) | After (s) |
+| --- | ---: | ---: |
+| commands | 76 | 63 |
+| rest | 54 | 57 |
+
+The longer step fell by 13 seconds. Rest got three seconds slower.
+This single pair does not establish a speedup for the whole CI run.
+
+## Final comparison
+
+- [x] Measure the parent of the Health move (`b3ab2cf79`).
+- [x] Repeat after Mailbox and Search on `543ad235f`.
+
+The largest production package fell from 72,993 lines in `apigraph` to
+7,482 in `finance`. The parent has 5,024 production lines. Its test files
+went from 51,314 lines to 9,443. These are physical Go lines per directory,
+including comments and blanks. The parent retains 144 of the 869 tests.
+
+The original inventory counted the endpoint and access alongside 25 feature
+areas. Link previews now have their own resolver because the fetcher,
+limiter, image route and pruning state belong together. That gives 26 area
+packages. All GraphQL operations live in those packages. The only exported
+method declared directly on `graph` is `AddRoutes`.
+
+Keep request execution, schema assembly, principal resolution, shared
+permission and service checks, transaction boundaries, request limits,
+socket handling and the agent operations factory in the parent. An area
+can call another through an injected function without importing it.
+Whole-schema, transport and cross-area tests exercise the assembled graph.
+
+### Wiring
+
+Before Health there were no area registrations. The final tree has three
+kinds of wiring.
+
+- `apigraph.go` uses 78 lines for 26 imports, 26 embedded pointers and
+  26 initializations. Three are direct assignments and 23 call helpers.
+- The 26 parent area files plus `contracts.go` total 2,486 lines, including
+  402 lines in the 23 initialization helpers. The files also keep aliases,
+  callbacks and shared helpers. This total is part of the parent count.
+- The 26 exported resolver struct declarations total 456 lines in their
+  area packages. Count each from the type declaration through its closing
+  brace, including fields, comments and blank lines.
+
+### Timed trials
+
+Use eight processors, Go 1.26.12, PostgreSQL 17, generated comments and
+warm caches. Run `make generate` first. Take the 25 Health and 15 Journal
+test names from the respective area test files and use the same two exact
+name lists on both trees. Before the split, both source files and both
+test selections are in the parent. Afterwards use the corresponding
+`health` and `journal` subdirectories. In each round run Health first, then
+Journal. Discard one warm-up round for each edit kind on each tree.
+Time each command separately and restore the original bytes before the
+next edit. Run the last command only for the comment trials.
+
+    root=./internal/api/v1api/apigraph
+    # Set package to the parent before the move and the area afterwards.
+    # Set names to the area test names joined with a vertical bar.
+    go build ./cmd/teanode-server
+    go test -count=1 -v -run "^($names)$" "$package"
+    go test -count=1 -v "$root/..."
+
+Report wall seconds and take the middle of three trials for each median.
+
+#### Comment edits
+
+Append a different one-line comment at the end of the file. The original
+runs used separate machines of the same size with the same software.
+In a separate warm-cache check with `go build -x ./cmd/teanode-server`,
+each comment compiled only the edited package on both trees. No importer
+compiled, the linker never ran and the server binary stayed byte for byte
+identical. These build times measure how quickly Go can reuse that binary.
+
+All six full runs on each tree completed without skips.
+The three additional tests on the final tree
+cover mailbox grants for agent commands and search, and error reporting
+for malformed mail. All 866 earlier names remain.
+
+Comparing all 779 schema rows across the two revisions found two changed
+descriptions. The separate watch feature in `e5790f1fe` updated
+`WatchCodingTeam` and its `changeUrl` argument to describe watching a
+build. No other schema value changed.
+
+| Edited file | Measurement | Tree | Trial 1 | Trial 2 | Trial 3 | Median |
+| --- | --- | --- | ---: | ---: | ---: | ---: |
+| `health.go` | Comment build | Before | 3.898 | 3.598 | 3.224 | 3.598 |
+| `health.go` | Comment build | After | 0.295 | 0.324 | 0.304 | 0.304 |
+| `health.go` | Area tests | Before | 11.327 | 10.903 | 10.294 | 10.903 |
+| `health.go` | Area tests | After | 3.327 | 5.018 | 3.467 | 3.467 |
+| `health.go` | Full suite | Before | 79.565 | 65.152 | 67.443 | 67.443 |
+| `health.go` | Full suite | After | 53.941 | 52.741 | 52.796 | 52.796 |
+| `journal.go` | Comment build | Before | 4.090 | 3.054 | 3.442 | 3.442 |
+| `journal.go` | Comment build | After | 0.322 | 0.336 | 0.305 | 0.322 |
+| `journal.go` | Area tests | Before | 12.149 | 9.683 | 9.733 | 9.733 |
+| `journal.go` | Area tests | After | 2.460 | 2.827 | 2.644 | 2.644 |
+| `journal.go` | Full suite | Before | 102.003 | 64.638 | 66.730 | 66.730 |
+| `journal.go` | Full suite | After | 51.117 | 56.221 | 49.380 | 51.117 |
+
+The full suite still runs every area. After a comment edit its median
+fell from about 67 seconds to 53 for Health and 51 for Journal.
+
+#### Edits that change the binary
+
+Use one machine for both trees. Add a distinct `trial` tag to the existing
+struct tag on `HealthPeriodView.StartDay` or `ListJournalDaysArguments.FromDay`.
+`journal.go` has no function bodies, so we used type edits in both files.
+This changes exported type information without changing the JSON or GraphQL
+tags. Check that each binary contains its trial string and has a new hash.
+
+Separate `go build -x` runs showed one link per tag edit on both trees.
+Before the split Go compiled `apigraph`, `apimail`, `v1api` and `server`.
+Afterwards it compiled the edited area and those same four packages.
+We timed ordinary builds without tracing.
+
+| Edited file | Measurement | Tree | Trial 1 | Trial 2 | Trial 3 | Median |
+| --- | --- | --- | ---: | ---: | ---: | ---: |
+| `health.go` | Rebuild and link | Before | 7.474 | 6.707 | 6.819 | 6.819 |
+| `health.go` | Rebuild and link | After | 5.176 | 5.118 | 5.067 | 5.118 |
+| `health.go` | Area tests | Before | 9.836 | 9.356 | 9.934 | 9.836 |
+| `health.go` | Area tests | After | 4.115 | 3.571 | 3.654 | 3.654 |
+| `journal.go` | Rebuild and link | Before | 7.268 | 6.932 | 7.069 | 7.069 |
+| `journal.go` | Rebuild and link | After | 5.038 | 5.232 | 5.669 | 5.232 |
+| `journal.go` | Area tests | Before | 9.705 | 8.777 | 9.411 | 9.411 |
+| `journal.go` | Area tests | After | 3.513 | 3.521 | 3.451 | 3.513 |
+
+With a link, Health builds took 1.701 seconds less (25%) and Journal
+builds took 1.837 seconds less (26%). The 0.304 and 0.322 second comment
+builds skip that work. Focused tests improved more, by about 63% for
+both areas. These trials measure changes to exported types. We did not
+time full tests for tag edits, clean builds, shared check edits or request
+latency.

@@ -234,7 +234,7 @@ func EnsureMailboxes(tx db.Transaction) (int, error) {
 // CanReadMail says whether a person may see a message: as the operator of
 // its domain, holding mail:audit over it, or as the owner of a mailbox
 // holding it, with mail:read.
-func CanReadMail(tx db.Transaction, user *models.User, permissions *models.EffectivePermissions, mail *models.Mail) (bool, error) {
+func CanReadMail(tx db.Transaction, user *models.User, permissions *models.EffectivePermissions, mail *models.Mail, outOfReach func(*models.Mailbox) bool) (bool, error) {
 	if mail == nil || permissions == nil {
 		return false, nil
 	}
@@ -254,7 +254,9 @@ func CanReadMail(tx db.Transaction, user *models.User, permissions *models.Effec
 	}
 	owned := map[string]bool{}
 	for _, mailbox := range mailboxes {
-		owned[mailbox.ID] = true
+		if !outOfReach(mailbox) {
+			owned[mailbox.ID] = true
+		}
 	}
 	for _, item := range items {
 		folder, err := tx.GetFolder(item.FolderID)

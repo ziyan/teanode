@@ -40,7 +40,7 @@ type CreateFolderRequest struct {
 func (self *Commands) CreateFolder(ctx context.Context, principal *access.Principal, request CreateFolderRequest) (*models.MailboxFolder, error) {
 	var created *models.MailboxFolder
 	err := self.transactions.TransactionContext(ctx, func(transaction db.Transaction) error {
-		if err := requireMailbox(transaction, principal, request.MailboxID); err != nil {
+		if err := requireMailbox(ctx, transaction, principal, request.MailboxID); err != nil {
 			return err
 		}
 		var err error
@@ -66,7 +66,7 @@ type UpdateFolderRequest struct {
 func (self *Commands) UpdateFolder(ctx context.Context, principal *access.Principal, request UpdateFolderRequest) (*models.MailboxFolder, error) {
 	var updated *models.MailboxFolder
 	err := self.transactions.TransactionContext(ctx, func(transaction db.Transaction) error {
-		folder, err := requireFolder(transaction, principal, request.FolderID)
+		folder, err := requireFolder(ctx, transaction, principal, request.FolderID)
 		if err != nil {
 			return err
 		}
@@ -94,7 +94,7 @@ func (self *Commands) UpdateFolder(ctx context.Context, principal *access.Princi
 func (self *Commands) SetFolderPinned(ctx context.Context, principal *access.Principal, folderId string, isPinned bool) (*models.MailboxFolder, error) {
 	var updated *models.MailboxFolder
 	err := self.transactions.TransactionContext(ctx, func(transaction db.Transaction) error {
-		folder, err := requireFolder(transaction, principal, folderId)
+		folder, err := requireFolder(ctx, transaction, principal, folderId)
 		if err != nil {
 			return err
 		}
@@ -122,14 +122,14 @@ func (self *Commands) SetFolderPinned(ctx context.Context, principal *access.Pri
 // DeleteFolder removes an owned custom folder and its contents as one command.
 func (self *Commands) DeleteFolder(ctx context.Context, principal *access.Principal, folderId string) error {
 	return self.transactions.TransactionContext(ctx, func(transaction db.Transaction) error {
-		if _, err := requireFolder(transaction, principal, folderId); err != nil {
+		if _, err := requireFolder(ctx, transaction, principal, folderId); err != nil {
 			return err
 		}
 		return transaction.DeleteFolder(folderId)
 	})
 }
 
-func requireMailbox(transaction db.Transaction, principal *access.Principal, mailboxId string) error {
+func requireMailbox(ctx context.Context, transaction db.Transaction, principal *access.Principal, mailboxId string) error {
 	if principal == nil || principal.User == nil || principal.Permissions == nil || !principal.Permissions.Has(models.PermissionMailboxManage) {
 		return db.ErrNotFound
 	}
@@ -137,13 +137,13 @@ func requireMailbox(transaction db.Transaction, principal *access.Principal, mai
 	if err != nil {
 		return err
 	}
-	if mailbox == nil || mailbox.UserID != principal.User.ID {
+	if mailbox == nil || mailbox.UserID != principal.User.ID || IsOutOfAgentReach(ctx, principal.User.ID, mailbox) {
 		return db.ErrNotFound
 	}
 	return nil
 }
 
-func requireFolder(transaction db.Transaction, principal *access.Principal, folderId string) (*models.MailboxFolder, error) {
+func requireFolder(ctx context.Context, transaction db.Transaction, principal *access.Principal, folderId string) (*models.MailboxFolder, error) {
 	if principal == nil || principal.User == nil || principal.Permissions == nil || !principal.Permissions.Has(models.PermissionMailboxManage) {
 		return nil, db.ErrNotFound
 	}
@@ -154,7 +154,7 @@ func requireFolder(transaction db.Transaction, principal *access.Principal, fold
 	if folder == nil {
 		return nil, db.ErrNotFound
 	}
-	if err := requireMailbox(transaction, principal, folder.MailboxID); err != nil {
+	if err := requireMailbox(ctx, transaction, principal, folder.MailboxID); err != nil {
 		return nil, err
 	}
 	return folder, nil

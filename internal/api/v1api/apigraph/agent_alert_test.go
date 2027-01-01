@@ -16,48 +16,10 @@ func alertApiFixture(t *testing.T) (db.Database, *graph, *api.Principal, *models
 	t.Helper()
 	database, store, principal, created := graphtest.NewListener(t)
 	resolver := &graph{database: database, config: store, settings: &api.Settings{}}
+	resolver.initializeAssistant()
 	resolver.initializeSources()
 	resolver.initializeTurns()
 	return database, resolver, principal, created
-}
-
-// A new agent alerts. The quiet hours, the day's most and the look around
-// are no longer used: an older app still sends them, and they are accepted
-// and ignored, so nothing it sends is refused and nothing changes.
-func TestAlertSettingsRoundTrip(t *testing.T) {
-	t.Parallel()
-	database, resolver, principal, created := alertApiFixture(t)
-	if !created.IsAlertsEnabled || created.AlertQuietStart != "" || created.AlertDailyMost != 0 {
-		t.Fatalf("a new agent alerts, with nothing else set: %+v", created)
-	}
-	isOff, quietStart, dailyMost := false, "21:30", 3
-	lookAroundWeekday, lookAroundTime := "saturday", "09:15"
-	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
-		view, err := resolver.UpdateAgent(graphtest.AsListener(principal, tx), UpdateAgentArguments{
-			IsAlertsEnabled: &isOff, AlertQuietStart: &quietStart, AlertDailyMost: &dailyMost,
-			LookAroundWeekday: &lookAroundWeekday, LookAroundTime: &lookAroundTime,
-		})
-		if err != nil {
-			t.Fatalf("UpdateAgent: %s", err)
-		}
-		if view.Agent.IsAlertsEnabled || view.Agent.AlertQuietStart != "" || view.Agent.AlertDailyMost != 0 ||
-			view.Agent.LookAroundWeekday != "" || view.Agent.LookAroundTime != "" {
-			t.Fatalf("the switch is kept and the retired fields are ignored: %+v", view.Agent)
-		}
-	})
-	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
-		stored, err := tx.GetAgent(created.ID)
-		if err != nil || stored.IsAlertsEnabled || stored.AlertQuietStart != "" || stored.AlertDailyMost != 0 || stored.LookAroundWeekday != "" {
-			t.Fatalf("and kept so: %+v %v", stored, err)
-		}
-	})
-	// What an old app sends that used to be refused is accepted now.
-	badNight, badMost := "late", -1
-	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
-		if _, err := resolver.UpdateAgent(graphtest.AsListener(principal, tx), UpdateAgentArguments{AlertQuietStart: &badNight, AlertDailyMost: &badMost}); err != nil {
-			t.Fatalf("retired fields are ignored, not validated: %s", err)
-		}
-	})
 }
 
 // A person chooses the voice their answers are read aloud in, one of the

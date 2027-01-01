@@ -8,9 +8,9 @@ import (
 	"testing"
 
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/graphtest"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
-	"github.com/ziyan/teanode/internal/finance"
 	"github.com/ziyan/teanode/internal/models"
 )
 
@@ -37,74 +37,11 @@ func newFinanceShareWorld(t *testing.T) *financeShareWorld {
 			}
 		}
 	})
-	world.checkingId, world.cardId = seedFinance(t, world.database, world.ada)
+	world.checkingId, world.cardId = graphtest.SeedFinance(t, world.database, world.ada)
 	return world
 }
 
-// seedFinance gives a person an agent that is on, a checking account with two
-// transactions and a credit card, and says the two accounts' identifiers.
-func seedFinance(t *testing.T, database db.Database, owner *models.User) (checkingId, cardId string) {
-	t.Helper()
-	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
-		agent, err := tx.EnsureAgent(owner.ID)
-		if err != nil {
-			t.Fatalf("EnsureAgent: %s", err)
-		}
-		if _, err := tx.UpdateAgent(agent.ID, func(found *models.Agent) error { found.Enabled = true; return nil }); err != nil {
-			t.Fatal(err)
-		}
-		source, err := tx.PutAgentSource(&models.AgentKnowledgeSource{
-			AgentID: agent.ID, Kind: models.SourceWeb, Name: "institution",
-			Specification: models.AgentKnowledgeSpecification{Start: "https://example.test/"},
-		})
-		if err != nil {
-			t.Fatal(err)
-		}
-		if _, err := tx.ApplyFinanceSync(agent.ID, source.ID, &finance.SyncResult{
-			Accounts: []finance.Account{
-				{
-					ProviderAccountID: "account-checking", AccountName: "Everyday Checking", AccountMask: "0001", AccountKind: finance.AccountKindDepository,
-					CurrencyCode: "USD", CurrentBalance: "1200.50", AvailableBalance: "1100.50", ProviderMetadata: []byte(`{"secretField":"provider-only-text"}`),
-				},
-				{
-					ProviderAccountID: "account-card", AccountName: "Travel Card", AccountKind: finance.AccountKindCredit, CurrencyCode: "USD",
-					CurrentBalance: "-340.25", AvailableBalance: "659.75",
-				},
-			},
-			Added: []finance.Transaction{
-				{
-					ProviderTransactionID: "t1", ProviderAccountID: "account-checking", PostedOn: "2026-09-10", Amount: "-42.17", CurrencyCode: "USD",
-					Description: "CORNER GROCER 0412 private memo", MerchantName: "Corner Grocer",
-				},
-				{
-					ProviderTransactionID: "t2", ProviderAccountID: "account-checking", PostedOn: "2026-09-01", Amount: "2500", CurrencyCode: "USD",
-					Description: "PAYROLL EXAMPLE CO",
-				},
-			},
-		}, "2026-09-15"); err != nil {
-			t.Fatal(err)
-		}
-		accounts, err := tx.ListFinanceAccounts(agent.ID, "")
-		if err != nil || len(accounts) != 2 {
-			t.Fatalf("ListFinanceAccounts: %+v %v", accounts, err)
-		}
-		for _, account := range accounts {
-			if account.AccountName == "Everyday Checking" {
-				checkingId = account.ID
-			} else {
-				cardId = account.ID
-			}
-		}
-	})
-	return checkingId, cardId
-}
-
 const (
-	shareFinanceQuery = `mutation ($financeAccountId: String!, $granteeUserId: String, $granteeCircleId: String, $financeShareLevel: String!) {
-  ShareFinanceAccount(financeAccountId: $financeAccountId, granteeUserId: $granteeUserId, granteeCircleId: $granteeCircleId, financeShareLevel: $financeShareLevel) {
-    id financeAccountId accountName accountMask granteeUserId granteeUsername granteeCircleId granteeCircleName financeShareLevel createdAt
-  }
-}`
 	unshareFinanceQuery = `mutation ($shareId: String!) { UnshareFinanceAccount(shareId: $shareId) }`
 	financeSharesQuery  = `query ($financeAccountId: String) { ListFinanceAccountShares(financeAccountId: $financeAccountId) { id financeAccountId accountName granteeUsername granteeCircleName financeShareLevel } }`
 	sharedAccountsQuery = `query ($ownerUserId: String) { ListSharedFinanceAccounts(ownerUserId: $ownerUserId) {
@@ -121,7 +58,7 @@ const (
 
 func (self *financeShareWorld) share(t *testing.T, credentialKind models.CredentialKind, accountId string, granteeUserId, granteeCircleId any, level string) (map[string]any, []string) {
 	t.Helper()
-	return self.callWithCredential(t, self.ada, credentialKind, shareFinanceQuery, map[string]any{
+	return self.callWithCredential(t, self.ada, credentialKind, graphtest.ShareFinanceQuery, map[string]any{
 		"financeAccountId": accountId, "granteeUserId": granteeUserId, "granteeCircleId": granteeCircleId, "financeShareLevel": level,
 	})
 }
@@ -259,7 +196,7 @@ func TestFinanceShareNeedsThePermissionAndTheOwner(t *testing.T) {
 		"accounts":     {sharedAccountsQuery, nil},
 		"spending":     {sharedSpendingQuery, map[string]any{"financeAccountId": world.checkingId}},
 		"transactions": {sharedTransactionsQuery, map[string]any{"financeAccountId": world.checkingId}},
-		"share":        {shareFinanceQuery, map[string]any{"financeAccountId": world.checkingId, "granteeUserId": world.ada.ID, "financeShareLevel": "balance"}},
+		"share":        {graphtest.ShareFinanceQuery, map[string]any{"financeAccountId": world.checkingId, "granteeUserId": world.ada.ID, "financeShareLevel": "balance"}},
 		"unshare":      {unshareFinanceQuery, map[string]any{"shareId": share["id"]}},
 	} {
 		if message := world.refusal(t, world.cora, call.query, call.variables); !strings.Contains(strings.ToLower(message), "not found") {
@@ -269,7 +206,7 @@ func TestFinanceShareNeedsThePermissionAndTheOwner(t *testing.T) {
 
 	// Ben has the permission and the share, and no account of his own to
 	// share. He cannot share ada's, nor take her share back.
-	_, failures := world.callWith(t, world.ben, shareFinanceQuery, map[string]any{
+	_, failures := world.callWith(t, world.ben, graphtest.ShareFinanceQuery, map[string]any{
 		"financeAccountId": world.checkingId, "granteeUserId": world.dave.ID, "financeShareLevel": "balance"})
 	if len(failures) == 0 {
 		t.Error("ben shared an account of ada's")
@@ -299,7 +236,7 @@ func TestFinanceShareNeedsThePermissionAndTheOwner(t *testing.T) {
 		"everyone": {"financeAccountId": world.checkingId, "granteeUserId": world.ben.ID, "granteeCircleId": world.home, "financeShareLevel": "balance"},
 		"stranger": {"financeAccountId": world.checkingId, "granteeUserId": world.cora.ID, "financeShareLevel": "balance"},
 	} {
-		if _, failures := world.callWith(t, world.ada, shareFinanceQuery, variables); len(failures) == 0 {
+		if _, failures := world.callWith(t, world.ada, graphtest.ShareFinanceQuery, variables); len(failures) == 0 {
 			t.Errorf("a share with %s was not refused", name)
 		}
 	}
@@ -387,7 +324,7 @@ func TestTheAgentCannotShareOrReadSharedFinance(t *testing.T) {
 			query     string
 			variables map[string]any
 		}{
-			"share":        {shareFinanceQuery, map[string]any{"financeAccountId": world.checkingId, "granteeUserId": world.dave.ID, "financeShareLevel": "balance"}},
+			"share":        {graphtest.ShareFinanceQuery, map[string]any{"financeAccountId": world.checkingId, "granteeUserId": world.dave.ID, "financeShareLevel": "balance"}},
 			"unshare":      {unshareFinanceQuery, map[string]any{"shareId": "anything"}},
 			"shares":       {financeSharesQuery, nil},
 			"accounts":     {sharedAccountsQuery, nil},

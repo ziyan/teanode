@@ -4,11 +4,11 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/ziyan/teanode/internal/access"
 	"github.com/ziyan/teanode/internal/agent"
 	"github.com/ziyan/teanode/internal/api"
 	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/db"
+	"github.com/ziyan/teanode/internal/mailbox"
 	"github.com/ziyan/teanode/internal/models"
 )
 
@@ -209,7 +209,7 @@ func (self *graph) requireReadableMail(ctx context.Context, mailId string) (*mod
 	if mail == nil {
 		return nil, api.ErrNotFound
 	}
-	allowed, err := access.CanReadMail(self.transaction(ctx), principal.User, principal.Permissions, mail)
+	allowed, err := mailbox.CanReadMail(ctx, self.transaction(ctx), principal.User, principal.Permissions, mail)
 	if err != nil {
 		return nil, err
 	}

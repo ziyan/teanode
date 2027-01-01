@@ -17,14 +17,19 @@ import (
 // one of them refuses when there is no operator.
 var authorizing = map[string]bool{
 	"requireSignedIn":         true,
+	"RequireSignedIn":         true,
 	"RequirePermission":       true,
 	"requirePermission":       true,
 	"requireAnyPermission":    true,
+	"RequireAnyPermission":    true,
+	"RequireManagement":       true,
 	"requireManagement":       true,
 	"requireDomainPermission": true,
+	"RequireDomainPermission": true,
 	// Resolves a domain filter into the domains to query, and refuses a caller
 	// who holds the permission over none of them on the way.
 	"domainsToList": true,
+	"DomainsToList": true,
 	// requireSignedIn, then agent:observe or agent:act: reading every
 	// person's agent conversations and runs.
 	"requireObserver": true,
@@ -47,10 +52,12 @@ var authorizing = map[string]bool{
 	"requireGroupReader": true,
 	// A message the caller may see, and a mailbox, folder or items they own.
 	"requireReadableMail": true,
+	"RequireReadableMail": true,
 	"requireMailbox":      true,
 	"RequireMailbox":      true,
 	"requireFolder":       true,
 	"requireItems":        true,
+	"RequireItems":        true,
 	// requirePermission(agent:use), plus the caller's agent, which the Ask
 	// operations all need and none of which may run without.
 	"RequireAgentPerson": true,
@@ -125,7 +132,9 @@ var authorizing = map[string]bool{
 	"RequireCirclePerson": true,
 	"requireCirclePerson": true,
 	"requireCircleMember": true,
+	"RequireCircleMember": true,
 	"requireCircleAdmin":  true,
+	"RequireCircleAdmin":  true,
 	// requirePermission(location:use), plus the caller's account. Whose
 	// location a call is about is then settled by ReachLocation, the one
 	// place that decides.

@@ -30,6 +30,7 @@ func TestDomainSendReplaysBeforeTemplateReadsAndPreservesAcceptanceAfterRetentio
 	defer closeDatabase()
 	sender := &domainApiMailer{}
 	resolver := &graph{mailer: sender, config: config.NewMemoryStore(config.Default())}
+	resolver.initializeRouting()
 	var arguments SendMailArguments
 	var principal *api.Principal
 	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {

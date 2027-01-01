@@ -18,20 +18,31 @@ import (
 	"github.com/op/go-logging"
 
 	"github.com/ziyan/teanode/internal/api"
+	accountsapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/accounts"
+	assistantapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/assistant"
 	calendarapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/calendar"
 	chatapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/chat"
 	"github.com/ziyan/teanode/internal/api/v1api/apigraph/computers"
 	connectionsapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/connections"
+	contactapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/contacts"
 	feedapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/feed"
+	financeapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/finance"
 	healthapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/health"
+	identityapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/identity"
 	journalapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/journal"
+	previewapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/linkpreview"
 	locationapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/location"
+	mailapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/mail"
+	mailboxapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/mailbox"
 	memoryapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/memory"
 	organizerapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/organizer"
 	passwordapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/passwords"
 	photoapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/photos"
 	recordingapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/recordings"
+	routingapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/routing"
+	searchapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/search"
 	sourcesapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/sources"
+	systemapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/system"
 	turnsapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/turns"
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
@@ -49,20 +60,31 @@ import (
 var log = logging.MustGetLogger("apigraph")
 
 type graph struct {
+	*accountsapi.AccountsResolver
+	*assistantapi.AssistantResolver
 	*computers.ComputersResolver
 	*connectionsapi.ConnectionsResolver
 	*feedapi.FeedResolver
+	*financeapi.FinanceResolver
 	*healthapi.HealthResolver
+	*identityapi.IdentityResolver
 	*journalapi.JournalResolver
 	*calendarapi.CalendarResolver
 	*chatapi.ChatResolver
+	*contactapi.ContactsResolver
+	*previewapi.LinkPreviewResolver
 	*locationapi.LocationResolver
+	*mailapi.MailResolver
+	*mailboxapi.MailboxResolver
 	*memoryapi.MemoryResolver
 	*organizerapi.OrganizerResolver
 	*passwordapi.PasswordsResolver
 	*sourcesapi.SourcesResolver
+	*systemapi.SystemResolver
 	*turnsapi.TurnsResolver
 	*recordingapi.RecordingResolver
+	*routingapi.RoutingResolver
+	*searchapi.SearchResolver
 	*photoapi.PhotoResolver
 
 	placeProviderFor func(*config.Configuration) (place.Provider, error)
@@ -95,10 +117,6 @@ type graph struct {
 	// default; in Redis when one is configured, which is what makes both
 	// work behind a load balancer.
 	ceremonies ceremony.Store
-
-	// linkPreviews is what the previews of links need: the fetcher and its
-	// limits (link_preview.go).
-	linkPreviews linkPreviewState
 }
 
 // New builds the GraphQL component, generating the schema by reflection over
@@ -118,20 +136,31 @@ func New(database db.Database, configuration config.Store, messages storage.Stor
 		started:       time.Now(),
 	}
 
+	self.initializeIdentity()
 	self.initializeTurns()
+	self.initializeLinkPreviews()
+	self.initializeAssistant()
+	self.initializeFinance()
+	self.initializeSystem()
 	self.initializeConnections()
 	self.initializeFeed()
 	self.initializeComputers()
 	self.HealthResolver = &healthapi.HealthResolver{Config: configuration, TellAboutShare: self.tellAboutShare}
 	self.JournalResolver = &journalapi.JournalResolver{Config: configuration}
 	self.initializePhotos()
+	self.initializeAccounts()
 	self.initializeCalendar()
 	self.initializeLocation()
+	self.initializeMail()
+	self.initializeMailbox()
 	self.initializeMemory()
 	self.initializeOrganizer()
 	self.initializeSources()
 	self.initializeRecordings()
+	self.initializeSearch()
+	self.initializeRouting()
 	self.initializeChat()
+	self.initializeContacts()
 	self.PasswordsResolver = &passwordapi.PasswordsResolver{Config: configuration}
 	graphApi := graphapi.New()
 	if worker := self.agentWorker(); worker != nil {
@@ -172,8 +201,8 @@ func (self *graph) AddRoutes(router *mux.Router) error {
 	router.Path(api.PathAgentComputer).Methods(http.MethodGet).HandlerFunc(computers.ComputerView(self.ComputersResolver))
 	// Files for a draft go up as multipart bodies, not inside a query: a
 	// browser can stream them and show how far along each is.
-	router.Path(api.PathDraftAttachments).Methods(http.MethodPut).HandlerFunc(self.draftAttachmentsView)
-	router.Path(api.PathNewDraftAttachments).Methods(http.MethodPost).HandlerFunc(self.draftAttachmentsView)
+	router.Path(api.PathDraftAttachments).Methods(http.MethodPut).HandlerFunc(mailboxapi.DraftAttachmentsView(self.MailboxResolver))
+	router.Path(api.PathNewDraftAttachments).Methods(http.MethodPost).HandlerFunc(mailboxapi.DraftAttachmentsView(self.MailboxResolver))
 	// And files for a conversation with the agent, the same way.
 	router.Path(api.PathRecordingPart).Methods(http.MethodPut).HandlerFunc(recordingapi.RecordingPartView(self.RecordingResolver))
 	router.Path(api.PathRecordingComplete).Methods(http.MethodPost).HandlerFunc(recordingapi.RecordingCompleteView(self.RecordingResolver))
@@ -200,15 +229,15 @@ func (self *graph) AddRoutes(router *mux.Router) error {
 	router.Path(api.PathAgentDocumentFile).Methods(http.MethodGet).HandlerFunc(sourcesapi.DocumentFileView(self.SourcesResolver))
 	// And a picture the agent put in an answer, fetched here rather than by
 	// the browser.
-	router.Path(api.PathAgentPicture).Methods(http.MethodGet).HandlerFunc(self.agentPictureView)
+	router.Path(api.PathAgentPicture).Methods(http.MethodGet).HandlerFunc(assistantapi.PictureView(self.AssistantResolver))
 	// A contact's picture, which is inside its card and far too large to
 	// carry through a listing.
-	router.Path(api.PathContactPhoto).Methods(http.MethodGet, http.MethodHead).HandlerFunc(self.contactPhotoView)
+	router.Path(api.PathContactPhoto).Methods(http.MethodGet, http.MethodHead).HandlerFunc(contactapi.ContactPhotoView(self.ContactsResolver))
 	// A person's picture, which is a file in storage and far too large to
 	// carry through a listing.
 	router.Path(api.PathAvatarUser).Methods(http.MethodGet, http.MethodHead).HandlerFunc(self.avatarView)
 	// The picture of a link preview, fetched from the linked page once and
-	// served from here (link_preview.go).
+	// served from here (linkpreview/link_preview.go).
 	router.Path(api.PathLinkPreviewImage).Methods(http.MethodGet, http.MethodHead).HandlerFunc(self.linkPreviewImageView)
 	router.Path(api.PathFeedMedia).Methods(http.MethodGet, http.MethodHead).HandlerFunc(feedapi.MediaHandler(self.FeedResolver))
 	router.Path(api.PathShoppingPicture).Methods(http.MethodGet, http.MethodHead).HandlerFunc(organizerapi.ShoppingPictureView(self.OrganizerResolver))
@@ -216,6 +245,6 @@ func (self *graph) AddRoutes(router *mux.Router) error {
 	// (location_map.go).
 	router.PathPrefix(api.PathMap + "/").Methods(http.MethodGet).HandlerFunc(locationapi.MapView(self.LocationResolver))
 	// A setup profile, downloaded once by the device that installs it.
-	router.Path(api.PathMailboxSetupProfile).Methods(http.MethodGet).HandlerFunc(self.setupProfileView)
+	router.Path(api.PathMailboxSetupProfile).Methods(http.MethodGet).HandlerFunc(mailboxapi.SetupProfileView(self.MailboxResolver))
 	return nil
 }

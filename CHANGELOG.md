@@ -6,6 +6,30 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.269.5] - 2027-01-01
+
+### Fixed
+
+- Chat search from the command line, MCP and agent tools no longer needs to read every message on the server. (#1163)
+
+## [0.269.4] - 2027-01-01
+
+### Fixed
+
+- Opening malformed mail no longer shows text from a broken header in an error or writes decoder details to the server log. (#1160)
+
+## [0.269.3] - 2027-01-01
+
+### Fixed
+
+- Commands run by your agent now respect mailbox grants and cannot grant the agent new access. (#1156)
+
+## [0.269.2] - 2027-01-01
+
+### Fixed
+
+- Your agent now searches only the mailboxes you gave it access to. (#1154)
+
 ## [0.269.1] - 2027-01-01
 
 ### Fixed

@@ -27,8 +27,7 @@ import (
 	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
-// derivePassphraseKey is passwords.DerivePassphraseKey. The tests remember its
-// answers, since it is slow by design and they unlock the same person often.
+// Tests substitute a faster derivation for valid counts except in the full passphrase change test.
 var derivePassphraseKey = passwords.DerivePassphraseKey
 
 // The part of `teanode passwords` that handles keys and items. Nothing the

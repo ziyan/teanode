@@ -1,0 +1,215 @@
+package mailbox_test
+
+import (
+	"context"
+	"crypto/tls"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/gorilla/mux"
+
+	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/apigraph"
+	mailboxapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/mailbox"
+	"github.com/ziyan/teanode/internal/api/v1api/graphtest"
+	"github.com/ziyan/teanode/internal/config"
+	"github.com/ziyan/teanode/internal/db"
+	"github.com/ziyan/teanode/internal/db/dbtest"
+	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/ceremony"
+)
+
+// setupProfileTestSecret stands in for the server secret. Invented; it seals
+// nothing outside these tests.
+var setupProfileTestSecret = []byte("an invented server secret for setup profile tests")
+
+// downloadSetupProfile fetches a setup profile by the path the resolver gave.
+func downloadSetupProfile(world *mailboxapi.MailboxResolver, path string) *httptest.ResponseRecorder {
+	router := mux.NewRouter()
+	router.Path(api.PathMailboxSetupProfile).Methods(http.MethodGet).HandlerFunc(mailboxapi.SetupProfileView(world))
+	response := httptest.NewRecorder()
+	router.ServeHTTP(response, httptest.NewRequest(http.MethodGet, path, nil))
+	return response
+}
+
+// setupProfileFixture is a database with a person who owns a mailbox with an
+// address, and a graph over it.
+type setupProfileFixture struct {
+	database      db.Database
+	configuration *config.Configuration
+	world         *mailboxapi.MailboxResolver
+	owner         *api.Principal
+	mailboxId     string
+}
+
+func newSetupProfileFixture(test *testing.T) *setupProfileFixture {
+	test.Helper()
+	profile := graphtest.NewSetupProfile(test)
+	fixture := &setupProfileFixture{database: profile.Database, configuration: profile.Configuration, owner: profile.Owner, mailboxId: profile.MailboxID}
+	component, err := apigraph.New(fixture.database, config.NewMemoryStore(fixture.configuration), nil, nil, nil, nil, nil, nil, ceremony.NewMemoryStore(), &api.Settings{Secret: setupProfileTestSecret})
+	if err != nil {
+		test.Fatal(err)
+	}
+	fixture.world = component.(interface {
+		TestMailboxResolver() *mailboxapi.MailboxResolver
+	}).TestMailboxResolver()
+	return fixture
+}
+
+// make asks for a profile as principal over request, in a transaction of its
+// own, and says how many app passwords the mailbox has afterwards.
+func (self *setupProfileFixture) make(test *testing.T, principal *api.Principal, request *http.Request, isDownloadOnly bool) (*mailboxapi.CreatedSetupProfile, int, error) {
+	test.Helper()
+	var created *mailboxapi.CreatedSetupProfile
+	var makeError error
+	appPasswordCount := 0
+	dbtest.RunTransactionOn(test, self.database, func(transaction db.Transaction) {
+		ctx := api.ContextWithRequest(api.ContextWithTransaction(api.ContextWithPrincipal(context.Background(), principal), transaction), request)
+		created, makeError = self.world.CreateMailboxSetupProfile(ctx, mailboxapi.CreateMailboxSetupProfileArguments{MailboxID: self.mailboxId, DeviceName: "Phone", IsDownloadOnly: &isDownloadOnly})
+		existing, err := transaction.ListAppPasswords(self.mailboxId)
+		if err != nil {
+			test.Fatal(err)
+		}
+		appPasswordCount = len(existing)
+	})
+	return created, appPasswordCount, makeError
+}
+
+// consoleRequest is the command line on the server: from loopback, to
+// loopback, over plain http.
+func consoleRequest() *http.Request {
+	request := httptest.NewRequest(http.MethodPost, api.PathGraphQL, nil)
+	request.Host = "127.0.0.1:10081"
+	request.RemoteAddr = "127.0.0.1:50000"
+	return request
+}
+
+// A profile holds a password and its address is how it is fetched, so it is
+// made only over https or on the server itself. The Host header alone is the
+// client's word: a proxy forwarding plain http can set it to 127.0.0.1.
+func TestASetupProfileIsRefusedOverPlainHTTP(test *testing.T) {
+	test.Parallel()
+	fixture := newSetupProfileFixture(test)
+	visitor := httptest.NewRequest(http.MethodPost, api.PathGraphQL, nil)
+	visitor.Host = "mail.example.com"
+	visitor.RemoteAddr = "192.0.2.10:4000"
+	rewritten := httptest.NewRequest(http.MethodPost, api.PathGraphQL, nil)
+	rewritten.Host = "127.0.0.1:10081"
+	rewritten.RemoteAddr = "192.0.2.10:4000"
+	for name, request := range map[string]*http.Request{"a visitor": visitor, "a proxy that rewrote the host": rewritten} {
+		_, appPasswordCount, err := fixture.make(test, fixture.owner, request, false)
+		if !errors.Is(err, api.ErrInvalidArguments) || !strings.Contains(err.Error(), "https") {
+			test.Fatalf("%s over plain http: %v", name, err)
+		}
+		if appPasswordCount != 0 {
+			test.Fatalf("%s over plain http spent an app password", name)
+		}
+	}
+}
+
+// Only the mailbox's owner, holding mailbox manage, makes one: anybody else
+// is told the mailbox is not there.
+func TestOnlyTheMailboxOwnerMakesASetupProfile(test *testing.T) {
+	test.Parallel()
+	fixture := newSetupProfileFixture(test)
+	strangerId := dbtest.CreateUser(test, fixture.database, "profile-stranger")
+	stranger := &api.Principal{User: &models.User{ID: strangerId}, Permissions: models.NewEffectivePermissions([]models.Grant{{Permission: models.PermissionMailboxManage}})}
+	if _, appPasswordCount, err := fixture.make(test, stranger, consoleRequest(), false); !errors.Is(err, api.ErrNotFound) || appPasswordCount != 0 {
+		test.Fatalf("somebody else's mailbox: %v, %d app passwords", err, appPasswordCount)
+	}
+	reader := &api.Principal{User: fixture.owner.User, Permissions: models.NewEffectivePermissions([]models.Grant{{Permission: models.PermissionMailRead}})}
+	if _, appPasswordCount, err := fixture.make(test, reader, consoleRequest(), false); !errors.Is(err, api.ErrNotFound) || appPasswordCount != 0 {
+		test.Fatalf("the owner without mailbox manage: %v, %d app passwords", err, appPasswordCount)
+	}
+}
+
+// A server that serves no IMAP has nothing for Mail to sign in to, and is
+// told so before an app password is spent.
+func TestASetupProfileNeedsAnIMAPPort(test *testing.T) {
+	test.Parallel()
+	fixture := newSetupProfileFixture(test)
+	fixture.configuration.Listen.IMAPS = ""
+	fixture.configuration.Listen.IMAP = ""
+	_, appPasswordCount, err := fixture.make(test, fixture.owner, consoleRequest(), false)
+	if !errors.Is(err, api.ErrInvalidArguments) || !strings.Contains(err.Error(), "IMAP") {
+		test.Fatalf("no IMAP port: %v", err)
+	}
+	if appPasswordCount != 0 {
+		test.Fatal("no IMAP port spent an app password")
+	}
+}
+
+// The command line on the server reaches it at 127.0.0.1, which a phone
+// cannot open: the link is built from the server's name instead, and without
+// one it is refused unless the caller downloads the file itself.
+func TestASetupProfileLinkIsOneTheDeviceCanOpen(test *testing.T) {
+	test.Parallel()
+	fixture := newSetupProfileFixture(test)
+	created, _, err := fixture.make(test, fixture.owner, consoleRequest(), false)
+	if err != nil {
+		test.Fatal(err)
+	}
+	if !strings.HasPrefix(created.DownloadLink, "https://mail.example.com/") {
+		test.Fatalf("the console's link must use the server's name, not %q", created.DownloadLink)
+	}
+	if until := time.Until(created.ExpiresAt); until <= 0 || until > ceremony.Lifetime {
+		test.Fatalf("it must expire within the ceremony lifetime, not in %s", until)
+	}
+
+	// The dashboard opened over https at a name: that name, which reached
+	// this server.
+	dashboard := httptest.NewRequest(http.MethodPost, api.PathGraphQL, nil)
+	dashboard.Host = "mail.example.net:8443"
+	dashboard.RemoteAddr = "192.0.2.10:4000"
+	dashboard.TLS = &tls.ConnectionState{}
+	created, _, err = fixture.make(test, fixture.owner, dashboard, false)
+	if err != nil {
+		test.Fatal(err)
+	}
+	if !strings.HasPrefix(created.DownloadLink, "https://mail.example.net:8443/") {
+		test.Fatalf("the dashboard's link must use the name it was opened at, not %q", created.DownloadLink)
+	}
+
+	fixture.configuration.Server.Name = ""
+	fixture.configuration.IMAP.Host = "imap.example.com"
+	fixture.configuration.SMTP.Submission.Host = "smtp.example.com"
+	_, appPasswordCount, err := fixture.make(test, fixture.owner, consoleRequest(), false)
+	if !errors.Is(err, api.ErrInvalidArguments) || !strings.Contains(err.Error(), "--output") {
+		test.Fatalf("a loopback link with no name to use instead: %v", err)
+	}
+	if appPasswordCount != 2 {
+		test.Fatalf("a refused link spent an app password: %d", appPasswordCount)
+	}
+	created, _, err = fixture.make(test, fixture.owner, consoleRequest(), true)
+	if err != nil {
+		test.Fatalf("a caller that downloads the file itself needs no name: %v", err)
+	}
+	if response := downloadSetupProfile(fixture.world, created.DownloadPath); response.Code != http.StatusOK {
+		test.Fatalf("downloading it through the API: %d", response.Code)
+	}
+}
+
+// Made through the resolver, the profile carries the new app password and
+// downloads once.
+func TestAMadeSetupProfileDownloadsOnce(test *testing.T) {
+	test.Parallel()
+	fixture := newSetupProfileFixture(test)
+	created, appPasswordCount, err := fixture.make(test, fixture.owner, consoleRequest(), false)
+	if err != nil {
+		test.Fatal(err)
+	}
+	if appPasswordCount != 1 || created.AppPassword == nil || created.AppPassword.Name != "Phone" {
+		test.Fatalf("one app password named for the device: %d, %+v", appPasswordCount, created.AppPassword)
+	}
+	first := downloadSetupProfile(fixture.world, created.DownloadPath)
+	if first.Code != http.StatusOK || !strings.Contains(first.Body.String(), "owner@example.com") || !strings.Contains(first.Body.String(), "mail.example.com") {
+		test.Fatalf("the first download must be the profile: %d %q", first.Code, first.Body.String())
+	}
+	if again := downloadSetupProfile(fixture.world, created.DownloadPath); again.Code != http.StatusNotFound {
+		test.Fatalf("a second download must fail, got %d", again.Code)
+	}
+}

@@ -18,12 +18,12 @@ func (self *sharingWorld) endAfterLosingThePermission(test *testing.T, shareKind
 	test.Helper()
 	graphtest.TakeRolePermissions(test, self.database, "Sharing role of "+self.ada.Username, models.PermissionCircleUse)
 	made, _ := self.sharing(test, self.ada)
-	if fmt.Sprint(kindsOf(made)) != fmt.Sprintf("[%s]", shareKind) {
-		test.Fatalf("ada shares %v", kindsOf(made))
+	if fmt.Sprint(graphtest.ShareKindsOf(made)) != fmt.Sprintf("[%s]", shareKind) {
+		test.Fatalf("ada shares %v", graphtest.ShareKindsOf(made))
 	}
 	self.call(test, self.ada, stopQuery(made[0]["shareId"].(string)))
 	if made, _ := self.sharing(test, self.ada); len(made) != 0 {
-		test.Errorf("ada still shares %v", kindsOf(made))
+		test.Errorf("ada still shares %v", graphtest.ShareKindsOf(made))
 	}
 }
 
@@ -46,12 +46,12 @@ func TestAPersonWhoLostHealthUseEndsTheirHealthShare(test *testing.T) {
 	world.refused(test, world.ada, fmt.Sprintf(`mutation { SetHealthShare(granteeUserId: %q, healthCategories: ["activity", "sleep", "heart"]) { id } }`, world.ben.ID))
 	world.refused(test, world.ada, fmt.Sprintf(`mutation { SetHealthShare(granteeUserId: %q, healthCategories: ["activity"]) { id } }`, world.cora.ID))
 	made, _ := world.sharing(test, world.ada)
-	if fmt.Sprint(kindsOf(made)) != "[health]" {
-		test.Fatalf("ada shares %v", kindsOf(made))
+	if fmt.Sprint(graphtest.ShareKindsOf(made)) != "[health]" {
+		test.Fatalf("ada shares %v", graphtest.ShareKindsOf(made))
 	}
 	world.call(test, world.ada, fmt.Sprintf(`mutation { SetHealthShare(granteeUserId: %q, healthCategories: []) { id } }`, world.ben.ID))
 	if made, _ := world.sharing(test, world.ada); len(made) != 0 {
-		test.Errorf("ada still shares %v", kindsOf(made))
+		test.Errorf("ada still shares %v", graphtest.ShareKindsOf(made))
 	}
 }
 
@@ -103,7 +103,7 @@ func TestEndingAShareStillNeedsToBeItsOwner(test *testing.T) {
 		world.refused(test, world.cora, fmt.Sprintf(stop, row["shareId"]))
 	}
 	if made, _ := world.sharing(test, world.ada); len(made) != 2 {
-		test.Errorf("ada shares %v", kindsOf(made))
+		test.Errorf("ada shares %v", graphtest.ShareKindsOf(made))
 	}
 }
 

@@ -100,27 +100,38 @@ Fixtures, standalone scripts and third-party dependencies have no row.
 | `internal/frontend` | Serves the dashboard embedded in the binary. |
 | `internal/api` | Defines the errors and request handling shared by API versions. |
 | `internal/api/v1api` | Mounts the versioned endpoints under /api/v1. |
-| `internal/api/v1api/apigraph` | Serves GraphQL operations, subscriptions and file uploads. |
-| `internal/api/v1api/contracts` | Defines the arguments and results shared by GraphQL areas. |
-| `internal/api/v1api/voicesocket` | Serializes voice and recording events on a socket. |
-| `internal/api/v1api/apigraph/feed` | Resolves feed cards, alerts, goals, ideas and background work. |
-| `internal/api/v1api/apigraph/computers` | Resolves computers, tabs, phones, coding sessions and teams. |
-| `internal/api/v1api/tabsocket` | Writes messages to the browser extension and dashboard viewers. |
+| `internal/api/v1api/apigraph` | Assembles the schema and routes, executes requests and subscriptions, and shares permission and transaction checks. |
+| `internal/api/v1api/apigraph/accounts` | Resolves users, pictures, groups, roles, audit events and delivery credentials. |
+| `internal/api/v1api/apigraph/assistant` | Resolves personal agent settings, administration, billed usage, provider sign-in, model entries, replies and pictures. |
 | `internal/api/v1api/apigraph/calendar` | Resolves calendars, events and invitations. |
 | `internal/api/v1api/apigraph/chat` | Resolves chats, messages and calls. |
+| `internal/api/v1api/apigraph/computers` | Resolves computers, tabs, phones, coding sessions and teams. |
+| `internal/api/v1api/apigraph/connections` | Resolves connected servers, tool reach, skills, skill sharing and MCP requests. |
+| `internal/api/v1api/apigraph/contacts` | Resolves address books, circles, person cards and sharing. |
+| `internal/api/v1api/apigraph/feed` | Resolves feed cards, alerts, goals, ideas and background work. |
+| `internal/api/v1api/apigraph/finance` | Resolves accounts, transactions, budgets, assets, tax documents and finance sharing. |
+| `internal/api/v1api/apigraph/health` | Resolves health readings, summaries, settings and sharing. |
+| `internal/api/v1api/apigraph/identity` | Resolves sign-in, delegation, credentials, consent and device setup. |
+| `internal/api/v1api/apigraph/journal` | Resolves journal entries and settings. |
+| `internal/api/v1api/apigraph/linkpreview` | Resolves conversation link previews and serves their cached pictures. |
+| `internal/api/v1api/apigraph/location` | Resolves positions, places, visits, travel and location sharing. |
+| `internal/api/v1api/apigraph/mail` | Resolves messages, their content and open tracking. |
+| `internal/api/v1api/apigraph/mailbox` | Resolves mailboxes, folders, drafts, messages, rules and subscriptions. |
 | `internal/api/v1api/apigraph/memory` | Resolves graph pages, memory, dreams, evaluations and page sharing. |
 | `internal/api/v1api/apigraph/organizer` | Resolves notes, reminders and shopping lists. |
-| `internal/api/v1api/apigraph/sources` | Resolves knowledge sources, collections, source types, secrets and indexed documents. |
-| `internal/api/v1api/apigraph/turns` | Resolves agent conversations, oversight, runs, attachments, presence and voice. |
-| `internal/api/v1api/apigraph/connections` | Resolves connected servers, tool reach, skills, skill sharing and MCP requests. |
-| `internal/api/v1api/apigraph/health` | Resolves health readings, summaries, settings and sharing. |
-| `internal/api/v1api/apigraph/journal` | Resolves journal entries and settings. |
-| `internal/api/v1api/apigraph/location` | Resolves positions, places, visits, travel and location sharing. |
-| `internal/api/v1api/apigraph/passwords` | Resolves Passwords operations and limits listings and changes. |
-| `internal/api/v1api/apigraph/recordings` | Resolves recordings, playback, transcripts and sharing. |
+| `internal/api/v1api/apigraph/passwords` | Handles vault items and sharing. Limits unlock attempts, listings and changes. |
 | `internal/api/v1api/apigraph/photos` | Resolves photo libraries, albums, faces and media. |
-| `internal/api/v1api/graphaccess` | Checks principals and translates database results for resolvers. |
-| `internal/api/v1api/graphtest` | Builds test servers and sharing fixtures for endpoint tests. |
+| `internal/api/v1api/apigraph/recordings` | Resolves recordings, playback, transcripts and sharing. |
+| `internal/api/v1api/apigraph/routing` | Resolves domains, aliases, sending, deliveries, reports, spam training, layouts and templates. |
+| `internal/api/v1api/apigraph/search` | Searches the services a person can use and returns matches grouped by area. |
+| `internal/api/v1api/apigraph/sources` | Resolves knowledge sources, collections, source types, secrets and indexed documents. |
+| `internal/api/v1api/apigraph/system` | Resolves server status, services, settings, storage and upgrades. |
+| `internal/api/v1api/apigraph/turns` | Resolves agent conversations, oversight, runs, attachments, presence and voice. |
+| `internal/api/v1api/contracts` | Defines the arguments and results shared by GraphQL areas. |
+| `internal/api/v1api/graphaccess` | Shares permission checks, error translation and helpers used by several resolver packages. |
+| `internal/api/v1api/graphtest` | Builds test servers, accounts and shared fixtures for endpoint tests. |
+| `internal/api/v1api/tabsocket` | Writes messages to the browser extension and dashboard viewers. |
+| `internal/api/v1api/voicesocket` | Serializes voice and recording events on a socket. |
 | `internal/api/v1api/apimail` | Serves stored messages and attachments in their original form. |
 | `internal/api/v1api/apimedia` | Stores and serves images used in mail templates. |
 | `internal/api/v1api/apioauth` | Publishes OAuth discovery information for clients seeking access. |
@@ -327,6 +338,12 @@ The client reaches the server through `internal/client`. The server wires servic
 together in `internal/cmd/server`. Handlers and tools call those services, which
 use the database and blob store. Shared record types and protocol helpers stay
 below the services that use them.
+
+For a GraphQL operation, start in the area under `internal/api/v1api/apigraph`.
+The parent supplies callbacks when an operation needs another area. Area
+implementations import neither the parent nor one another. Shared arguments
+and results live in `contracts`, and shared checks live in `graphaccess` or
+in the parent when they need the assembled graph.
 
 [TestImportDirections](../../internal/imports_test.go) lists the permitted imports
 for each package family it checks. See [package boundaries](../../CONTRIBUTING.md#package-boundaries)

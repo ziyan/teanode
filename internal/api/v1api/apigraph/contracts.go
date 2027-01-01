@@ -17,8 +17,10 @@ type (
 	AgentView                         = contracts.AgentView
 	AskAgentArguments                 = contracts.AskAgentArguments
 	CreateMailboxAppPasswordArguments = contracts.CreateMailboxAppPasswordArguments
+	CreatedAppPassword                = contracts.CreatedAppPassword
 	Credential                        = contracts.Credential
 	GrantAgentSourceArguments         = contracts.GrantAgentSourceArguments
+	MailProgramSettings               = contracts.MailProgramSettings
 	RecalledAgentFact                 = contracts.RecalledAgentFact
 	RecalledAgentPage                 = contracts.RecalledAgentPage
 	SendAgentFileArguments            = contracts.SendAgentFileArguments

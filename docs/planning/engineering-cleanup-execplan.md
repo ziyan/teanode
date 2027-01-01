@@ -294,6 +294,11 @@ server is deployed and looked at, since a move breaks what no test covers.
 
 ## Decision Log
 
+- Close the [endpoint split](apigraph-packages-execplan.md#final-comparison)
+  with 26 resolver packages. Keep request execution, shared checks and
+  cross-area wiring together in the parent. The package map lists the
+  owner of each area.
+
 - Continue the [endpoint split](apigraph-packages-execplan.md#after-the-health-review)
   for frequently changed areas after reviewing the Health trials. Share
   only types needed across areas. Compare the complete schema and test
