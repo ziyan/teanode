@@ -177,7 +177,9 @@ test inventory against each exact base.
   with the parent operations they exercise.
 - [x] Move sources with 13 tests. The collection test uses the parent service
   configuration. Two cancellation tests cover both GraphQL and MCP routes.
-- [ ] Move connections and turns.
+- [x] Move connections with 32 tests. Two operations tests and two document
+  checks stay beside the private operations and schema helpers they exercise.
+- [ ] Move turns.
 - [ ] Move assistant, finance, system, identity, accounts and routing.
 - [ ] Repeat the measurements and report remaining wiring.
 

@@ -1,4 +1,4 @@
-package apigraph
+package connections
 
 import (
 	"context"
@@ -8,6 +8,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/agent"
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/models"
 )
@@ -52,15 +53,15 @@ type SetAgentReachArguments struct {
 	ComputerName string `json:"computerName"`
 }
 
-func (self *graph) ListAgentReaches(ctx context.Context) ([]*AgentReachView, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *ConnectionsResolver) ListAgentReaches(ctx context.Context) ([]*AgentReachView, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		if errors.Is(err, agent.ErrUnavailable) {
 			return []*AgentReachView{}, nil
 		}
 		return nil, err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	reaches, err := tx.ListAgentReaches(found.ID)
 	if err != nil {
 		return nil, err
@@ -83,7 +84,7 @@ func (self *graph) ListAgentReaches(ctx context.Context) ([]*AgentReachView, err
 			ComputerName: set[models.AgentReachSkill+"\x00"+strings.ToLower(skill.Name)],
 		})
 	}
-	for _, server := range reachableServers(self.config.Current()) {
+	for _, server := range reachableServers(self.Config.Current()) {
 		views = append(views, &AgentReachView{
 			Kind: models.AgentReachServer, Name: server.Name,
 			ComputerName: set[models.AgentReachServer+"\x00"+strings.ToLower(server.Name)],
@@ -93,8 +94,8 @@ func (self *graph) ListAgentReaches(ctx context.Context) ([]*AgentReachView, err
 	return views, nil
 }
 
-func (self *graph) SetAgentReach(ctx context.Context, arguments SetAgentReachArguments) (*AgentReachView, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *ConnectionsResolver) SetAgentReach(ctx context.Context, arguments SetAgentReachArguments) (*AgentReachView, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -102,7 +103,7 @@ func (self *graph) SetAgentReach(ctx context.Context, arguments SetAgentReachArg
 	view := &AgentReachView{Kind: arguments.Kind, Name: name, ComputerName: strings.TrimSpace(arguments.ComputerName)}
 	switch arguments.Kind {
 	case models.AgentReachSkill:
-		skill, err := self.transaction(ctx).GetAgentSkill(name)
+		skill, err := api.ContextTransaction(ctx).GetAgentSkill(name)
 		if err != nil {
 			return nil, err
 		}
@@ -112,7 +113,7 @@ func (self *graph) SetAgentReach(ctx context.Context, arguments SetAgentReachArg
 		view.Name = skill.Name
 	case models.AgentReachServer:
 		var server *config.AgentMCPServer
-		for _, candidate := range reachableServers(self.config.Current()) {
+		for _, candidate := range reachableServers(self.Config.Current()) {
 			if strings.EqualFold(candidate.Name, name) {
 				server = candidate
 			}
@@ -125,15 +126,15 @@ func (self *graph) SetAgentReach(ctx context.Context, arguments SetAgentReachArg
 	default:
 		return nil, fmt.Errorf("%w: %q is neither a skill nor a server", api.ErrInvalidArguments, arguments.Kind)
 	}
-	if err := self.transaction(ctx).PutAgentReach(&models.AgentReach{
+	if err := api.ContextTransaction(ctx).PutAgentReach(&models.AgentReach{
 		AgentID: found.ID, Kind: view.Kind, Name: view.Name, ComputerName: view.ComputerName,
 	}); err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	// A server's sessions were opened through the old reach; the next call
 	// opens one through the new.
 	if view.Kind == models.AgentReachServer {
-		if worker := self.agentWorker(); worker != nil {
+		if worker := self.AgentWorker(); worker != nil {
 			worker.ForgetConnection(view.Name, found.ID)
 		}
 	}

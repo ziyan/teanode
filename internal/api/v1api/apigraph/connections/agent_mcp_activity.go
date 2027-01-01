@@ -1,4 +1,4 @@
-package apigraph
+package connections
 
 import (
 	"encoding/json"
@@ -54,7 +54,7 @@ const (
 func (self *mcpCatalog) record(name string, arguments json.RawMessage, answer string, failure error, isSecret bool) {
 	arguments, answer = keptOf(arguments, answer, failure, isSecret)
 	title, messages := mcpTranscript(self.caller.name, name, arguments, answer, failure)
-	err := self.graph.database.Transaction(func(tx db.Transaction) error {
+	err := self.graph.Database.Transaction(func(tx db.Transaction) error {
 		run, err := tx.CreateAgentConversation(&models.AgentConversation{
 			AgentID: self.person.ID,
 			Kind:    models.AgentConversationRun,

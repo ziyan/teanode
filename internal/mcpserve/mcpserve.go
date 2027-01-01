@@ -54,6 +54,20 @@ type Tools interface {
 	Call(ctx context.Context, name string, arguments json.RawMessage) (Answer, error)
 }
 
+// ToolFunctions implements Tools for a resolver whose exported methods are API operations.
+type ToolFunctions struct {
+	ListTools func(context.Context) ([]mcp.Tool, error)
+	CallTool  func(context.Context, string, json.RawMessage) (Answer, error)
+}
+
+func (self ToolFunctions) List(ctx context.Context) ([]mcp.Tool, error) {
+	return self.ListTools(ctx)
+}
+
+func (self ToolFunctions) Call(ctx context.Context, name string, arguments json.RawMessage) (Answer, error) {
+	return self.CallTool(ctx, name, arguments)
+}
+
 // Answer is what a tool said.
 type Answer struct {
 	Text string

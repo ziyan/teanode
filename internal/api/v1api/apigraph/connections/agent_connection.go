@@ -1,4 +1,4 @@
-package apigraph
+package connections
 
 import (
 	"context"
@@ -9,6 +9,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/agent"
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/mcp"
@@ -118,7 +119,7 @@ type pendingAuthorization struct {
 	ClientID string `json:"clientId,omitempty"`
 }
 
-func (self *graph) serverView(server *config.AgentMCPServer, connection *models.AgentConnection) *AgentServerView {
+func (self *ConnectionsResolver) serverView(server *config.AgentMCPServer, connection *models.AgentConnection) *AgentServerView {
 	view := &AgentServerView{Name: server.Name, Transport: server.ResolvedTransport(), Auth: server.ResolvedAuth(), Headless: server.Headless, Location: server.ResolvedLocation(), OAuthRedirect: server.OAuth.ResolvedRedirect(), Enabled: server.IsEnabled()}
 	if connection != nil {
 		view.Status = string(connection.Status)
@@ -128,16 +129,16 @@ func (self *graph) serverView(server *config.AgentMCPServer, connection *models.
 	return view
 }
 
-func (self *graph) ListAgentServers(ctx context.Context) ([]*AgentServerView, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *ConnectionsResolver) ListAgentServers(ctx context.Context) ([]*AgentServerView, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	configuration := self.config.Current()
+	configuration := self.Config.Current()
 	if !agent.FeatureAllowed(configuration, "connectedServers") {
 		return []*AgentServerView{}, nil
 	}
-	connections, err := self.transaction(ctx).ListAgentConnections(found.ID)
+	connections, err := api.ContextTransaction(ctx).ListAgentConnections(found.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -154,9 +155,9 @@ func (self *graph) ListAgentServers(ctx context.Context) ([]*AgentServerView, er
 }
 
 // requireServer is a declared server by name, and the worker.
-func (self *graph) requireServer(name string) (*agent.Agent, *config.AgentMCPServer, error) {
-	worker := self.agentWorker()
-	if worker == nil || !agent.FeatureAllowed(self.config.Current(), "connectedServers") {
+func (self *ConnectionsResolver) requireServer(name string) (*agent.Agent, *config.AgentMCPServer, error) {
+	worker := self.AgentWorker()
+	if worker == nil || !agent.FeatureAllowed(self.Config.Current(), "connectedServers") {
 		return nil, nil, agent.ErrUnavailable
 	}
 	server := worker.Server(strings.TrimSpace(name))
@@ -166,8 +167,8 @@ func (self *graph) requireServer(name string) (*agent.Agent, *config.AgentMCPSer
 	return worker, server, nil
 }
 
-func (self *graph) ConnectAgentServer(ctx context.Context, arguments ConnectAgentServerArguments) (*AgentServerView, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *ConnectionsResolver) ConnectAgentServer(ctx context.Context, arguments ConnectAgentServerArguments) (*AgentServerView, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -175,7 +176,7 @@ func (self *graph) ConnectAgentServer(ctx context.Context, arguments ConnectAgen
 	if err != nil {
 		return nil, err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	connection := &models.AgentConnection{AgentID: found.ID, ServerName: server.Name, Status: models.ConnectionConnected}
 	switch server.ResolvedAuth() {
 	case config.AgentMCPAuthUser:
@@ -198,13 +199,13 @@ func (self *graph) ConnectAgentServer(ctx context.Context, arguments ConnectAgen
 	// silent absence of tools later.
 	stored, err := tx.PutAgentConnection(connection)
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	if err := tx.Commit(); err != nil {
 		return nil, err
 	}
 	tools, probeErr := worker.Probe(ctx, server, found.ID)
-	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) error {
+	if err := self.Database.TransactionContext(ctx, func(tx db.Transaction) error {
 		if probeErr != nil {
 			stored.Status = models.ConnectionError
 			stored.LastError = errorprefix.ForPerson(probeErr)
@@ -221,12 +222,12 @@ func (self *graph) ConnectAgentServer(ctx context.Context, arguments ConnectAgen
 	}
 	view := self.serverView(server, stored)
 	view.Tools = tools
-	log.Noticef("%s connected the server %q for their agent", operatorName(ctx), server.Name)
+	log.Noticef("%s connected the server %q for their agent", self.OperatorName(ctx), server.Name)
 	return view, nil
 }
 
-func (self *graph) DisconnectAgentServer(ctx context.Context, arguments DisconnectAgentServerArguments) (*AgentServerView, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *ConnectionsResolver) DisconnectAgentServer(ctx context.Context, arguments DisconnectAgentServerArguments) (*AgentServerView, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -234,7 +235,7 @@ func (self *graph) DisconnectAgentServer(ctx context.Context, arguments Disconne
 	if err != nil {
 		return nil, err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	if err := tx.DeleteAgentConnection(found.ID, server.Name); err != nil {
 		return nil, err
 	}
@@ -242,8 +243,8 @@ func (self *graph) DisconnectAgentServer(ctx context.Context, arguments Disconne
 	return self.serverView(server, &models.AgentConnection{Status: models.ConnectionDisconnected}), nil
 }
 
-func (self *graph) BeginAgentServerOAuth(ctx context.Context, arguments BeginAgentServerOAuthArguments) (string, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *ConnectionsResolver) BeginAgentServerOAuth(ctx context.Context, arguments BeginAgentServerOAuthArguments) (string, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return "", err
 	}
@@ -277,7 +278,7 @@ func (self *graph) BeginAgentServerOAuth(ctx context.Context, arguments BeginAge
 	if err != nil {
 		return "", err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	existing, err := tx.GetAgentConnection(found.ID, server.Name)
 	if err != nil {
 		return "", err
@@ -287,13 +288,13 @@ func (self *graph) BeginAgentServerOAuth(ctx context.Context, arguments BeginAge
 		connection.Tokens = existing.Tokens
 	}
 	if _, err := tx.PutAgentConnection(connection); err != nil {
-		return "", translateError(err)
+		return "", graphaccess.TranslateError(err)
 	}
 	return authorization.URL, nil
 }
 
-func (self *graph) FinishAgentServerOAuth(ctx context.Context, arguments FinishAgentServerOAuthArguments) (*AgentServerView, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *ConnectionsResolver) FinishAgentServerOAuth(ctx context.Context, arguments FinishAgentServerOAuthArguments) (*AgentServerView, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -301,7 +302,7 @@ func (self *graph) FinishAgentServerOAuth(ctx context.Context, arguments FinishA
 	if err != nil {
 		return nil, err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	connection, err := tx.GetAgentConnection(found.ID, server.Name)
 	if err != nil {
 		return nil, err
@@ -345,9 +346,9 @@ func (self *graph) FinishAgentServerOAuth(ctx context.Context, arguments FinishA
 	connection.LastConnectedAt = &now
 	stored, err := tx.PutAgentConnection(connection)
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	worker.ForgetConnection(server.Name, found.ID)
-	log.Noticef("%s authorized the server %q for their agent", operatorName(ctx), server.Name)
+	log.Noticef("%s authorized the server %q for their agent", self.OperatorName(ctx), server.Name)
 	return self.serverView(server, stored), nil
 }

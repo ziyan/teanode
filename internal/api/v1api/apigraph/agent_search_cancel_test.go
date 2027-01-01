@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/ziyan/teanode/internal/api"
+	connectionsapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/connections"
 	"github.com/ziyan/teanode/internal/client"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
@@ -60,7 +61,7 @@ func slowKnowledgeSearch(test *testing.T) (*httptest.Server, db.Database) {
 		case api.PathGraphQL:
 			resolver.graphView(response, request)
 		case api.PathAgentMCP:
-			resolver.mcpView(response, request)
+			connectionsapi.MCPView(resolver.ConnectionsResolver)(response, request)
 		default:
 			http.NotFound(response, request)
 		}

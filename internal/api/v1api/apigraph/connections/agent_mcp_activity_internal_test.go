@@ -1,4 +1,4 @@
-package apigraph
+package connections
 
 import (
 	"encoding/json"
@@ -34,7 +34,7 @@ func TestADirectCallIsFiledAsWhoCalledWhat(test *testing.T) {
 // A failed call says so in its title, where a list is scanned.
 func TestAFailedCallSaysSoInItsTitle(test *testing.T) {
 	test.Parallel()
-	title, messages := mcpTranscript("An assistant", "todo", json.RawMessage(`{"action":"list"}`), "", errorprefix.New("apigraph: no list here"))
+	title, messages := mcpTranscript("An assistant", "todo", json.RawMessage(`{"action":"list"}`), "", errorprefix.New("connections: no list here"))
 	if !strings.HasSuffix(title, "(failed)") {
 		test.Errorf("the title %q does not say it failed", title)
 	}
