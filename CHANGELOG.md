@@ -6,6 +6,12 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.268.2] - 2027-01-01
+
+### Changed
+
+- Counting indexed passages at the end of a knowledge source scan takes less time on large sources. (#1102)
+
 ## [0.268.1] - 2027-01-01
 
 ### Fixed
