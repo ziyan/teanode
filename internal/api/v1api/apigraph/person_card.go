@@ -630,7 +630,7 @@ func (self *graph) fillPersonCardAccount(ctx context.Context, card *PersonCardVi
 			return false, err
 		}
 		if canMessage = existing != nil; !canMessage {
-			if _, err := self.chatContact(tx, caller, accountUserId); err == nil {
+			if _, err := graphaccess.ChatContact(tx, caller, accountUserId); err == nil {
 				canMessage = true
 			} else if !errors.Is(err, api.ErrNotFound) {
 				return false, err

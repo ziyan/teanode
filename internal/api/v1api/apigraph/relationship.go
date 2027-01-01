@@ -8,6 +8,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/agent"
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
@@ -63,7 +64,7 @@ func (self *graph) SetPersonRelationship(ctx context.Context, arguments SetPerso
 		return nil, err
 	}
 	tx := self.transaction(ctx)
-	other, err := self.chatContact(tx, user, arguments.UserID)
+	other, err := graphaccess.ChatContact(tx, user, arguments.UserID)
 	if err != nil {
 		return nil, err
 	}
@@ -109,7 +110,7 @@ func (self *graph) RemovePersonRelationship(ctx context.Context, arguments Remov
 	if err != nil {
 		return false, err
 	}
-	// Only a circle in common, and not what chatContact also asks: a
+	// Only a circle in common, and not what graphaccess.ChatContact also asks: a
 	// relationship with somebody since disabled, or who may no longer use
 	// circles, can still be taken away.
 	tx := self.transaction(ctx)
