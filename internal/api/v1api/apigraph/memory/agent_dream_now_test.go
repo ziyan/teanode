@@ -1,17 +1,17 @@
-package apigraph
+package memory_test
 
 import (
 	"context"
 	"testing"
 	"time"
 
+	agentpackage "github.com/ziyan/teanode/internal/agent"
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/apigraph"
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
 	"github.com/ziyan/teanode/internal/models"
-
-	agentpackage "github.com/ziyan/teanode/internal/agent"
 )
 
 // A dream asked for runs now: outside the agent's dream hours, and a
@@ -50,12 +50,12 @@ func TestADreamAskedForIsQueuedAtOnce(t *testing.T) {
 		Configuration: func() *config.Configuration { return configuration },
 		Instance:      "test", Tick: time.Hour,
 	})
-	resolver := &graph{database: database, config: config.NewMemoryStore(configuration), settings: &api.Settings{Agent: worker}}
+	resolver := newEndpoint(t, database, config.NewMemoryStore(configuration), &api.Settings{Agent: worker})
 	principal := &api.Principal{User: person, Permissions: models.NewEffectivePermissions([]models.Grant{{Permission: models.PermissionAgentUse}})}
 	ask := func() {
 		dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
 			ctx := api.ContextWithTransaction(api.ContextWithPrincipal(context.Background(), principal), tx)
-			if _, err := resolver.DreamAgentNow(ctx, DreamAgentNowArguments{}); err != nil {
+			if _, err := resolver.DreamAgentNow(ctx, apigraph.DreamAgentNowArguments{}); err != nil {
 				t.Fatalf("DreamAgentNow: %s", err)
 			}
 		})
@@ -128,11 +128,11 @@ func TestADreamIsListedWithWhatItCost(t *testing.T) {
 		}
 	})
 	configuration := config.Default()
-	resolver := &graph{database: database, config: config.NewMemoryStore(configuration)}
+	resolver := newEndpoint(t, database, config.NewMemoryStore(configuration), nil)
 	principal := &api.Principal{User: person, Permissions: models.NewEffectivePermissions([]models.Grant{{Permission: models.PermissionAgentUse}})}
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
 		ctx := api.ContextWithTransaction(api.ContextWithPrincipal(context.Background(), principal), tx)
-		dreams, err := resolver.ListAgentDreams(ctx, ListAgentDreamsArguments{First: 5})
+		dreams, err := resolver.ListAgentDreams(ctx, apigraph.ListAgentDreamsArguments{First: 5})
 		if err != nil {
 			t.Fatalf("ListAgentDreams: %s", err)
 		}

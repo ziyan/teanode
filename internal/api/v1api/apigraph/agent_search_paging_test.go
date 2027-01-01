@@ -72,7 +72,11 @@ func TestSearchesReadOnFromAnOffset(test *testing.T) {
 		User:        owner,
 		Permissions: models.NewEffectivePermissions([]models.Grant{{Permission: models.PermissionAgentUse}}),
 	}
-	resolver := &graph{database: database}
+	component, err := New(database, nil, nil, nil, nil, nil, nil, nil, nil, nil)
+	if err != nil {
+		test.Fatal(err)
+	}
+	resolver := component.(Query)
 	dbtest.RunTransactionOn(test, database, func(tx db.Transaction) {
 		ctx := api.ContextWithTransaction(api.ContextWithPrincipal(context.Background(), principal), tx)
 

@@ -1,6 +1,7 @@
 package graphaccess
 
 import (
+	"github.com/ziyan/teanode/internal/api"
 	"github.com/ziyan/teanode/internal/api/v1api/contracts"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
@@ -38,4 +39,26 @@ func FactsWithPaths(tx db.Transaction, agentId string, facts []*models.AgentFact
 		rows = append(rows, row)
 	}
 	return rows, nil
+}
+
+// AttachmentFileOf is one attachment document as a person sees it.
+func AttachmentFileOf(document *models.AgentDocument) *contracts.AgentAttachmentFile {
+	file := &contracts.AgentAttachmentFile{
+		DocumentID:  document.ID,
+		Name:        document.Cite(),
+		ContentType: document.ContentType(),
+		Bytes:       document.Bytes,
+		Channel:     document.Channel(),
+		Thread:      document.Thread(),
+		Declined:    document.Declined(),
+		HappenedAt:  document.HappenedAt,
+	}
+	// An address only where there are bytes behind it: a document filed
+	// while the person's machine was busy has no key until the next pass
+	// of its source fills one in, and a link to nothing is worse than no
+	// link.
+	if document.StorageKey != "" {
+		file.Path = api.AgentDocumentFilePath(document.ID)
+	}
+	return file
 }

@@ -1,4 +1,4 @@
-package apigraph
+package memory
 
 import "testing"
 

@@ -11,6 +11,7 @@ import (
 	"github.com/gorilla/mux"
 
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/graphtest"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
 	"github.com/ziyan/teanode/internal/models"
@@ -36,7 +37,7 @@ func TestAPictureIsFetchedOnlyWhenAToolShowedIt(test *testing.T) {
 
 	var conversation *models.AgentConversation
 	dbtest.RunTransactionOn(test, database, func(tx db.Transaction) {
-		owner, ownersAgent, _ := anAgentWithASource(test, tx, "picture-owner", "Alice Example")
+		owner, ownersAgent, _ := graphtest.AnAgentWithASource(test, tx, "picture-owner", "Alice Example")
 		grantAgentUse(test, tx, owner)
 		var err error
 		if conversation, err = tx.CreateAgentConversation(&models.AgentConversation{AgentID: ownersAgent.ID, Kind: models.AgentConversationMain, LastAt: time.Now()}); err != nil {
@@ -51,7 +52,7 @@ func TestAPictureIsFetchedOnlyWhenAToolShowedIt(test *testing.T) {
 		if _, err := tx.AppendAgentMessage(&models.AgentMessage{ConversationID: conversation.ID, Role: "assistant", Content: "![boxes](" + picture.URL + "/made-up.png?note=secret)"}); err != nil {
 			test.Fatalf("AppendAgentMessage: %s", err)
 		}
-		stranger, _, _ := anAgentWithASource(test, tx, "picture-stranger", "Carol Example")
+		stranger, _, _ := graphtest.AnAgentWithASource(test, tx, "picture-stranger", "Carol Example")
 		grantAgentUse(test, tx, stranger)
 	})
 

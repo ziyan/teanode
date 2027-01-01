@@ -1,4 +1,4 @@
-package apigraph
+package memory
 
 import (
 	"context"
@@ -198,12 +198,12 @@ const recordLinksOnPage = 50
 // up records for.
 const evidenceRecordsMost = 200
 
-func (self *graph) recordLinkReader(found *models.Agent) recordlink.Reader {
+func (self *MemoryResolver) recordLinkReader(found *models.Agent) recordlink.Reader {
 	return recordlink.Reader{UserID: found.UserID, AgentID: found.ID}
 }
 
 // recordLinkViews is these links with their records found for the person.
-func (self *graph) recordLinkViews(tx db.Transaction, found *models.Agent, links []*models.AgentRecordLink, pageNode *models.AgentNode) ([]*AgentRecordLinkView, error) {
+func (self *MemoryResolver) recordLinkViews(tx db.Transaction, found *models.Agent, links []*models.AgentRecordLink, pageNode *models.AgentNode) ([]*AgentRecordLinkView, error) {
 	views := make([]*AgentRecordLinkView, 0, len(links))
 	for _, link := range links {
 		resolved, err := recordlink.Resolve(tx, self.recordLinkReader(found), link)
@@ -233,8 +233,8 @@ func (self *graph) recordLinkViews(tx db.Transaction, found *models.Agent, links
 	return views, nil
 }
 
-func (self *graph) ListAgentRecordLinks(ctx context.Context, arguments ListAgentRecordLinksArguments) (*AgentRecordLinksResult, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *MemoryResolver) ListAgentRecordLinks(ctx context.Context, arguments ListAgentRecordLinksArguments) (*AgentRecordLinksResult, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -245,7 +245,7 @@ func (self *graph) ListAgentRecordLinks(ctx context.Context, arguments ListAgent
 	if path == "" {
 		return nil, errorprefix.Errorf("apigraph: which page?")
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	node, err := tx.GetAgentNode(found.ID, path)
 	if err != nil {
 		return nil, err
@@ -280,7 +280,7 @@ func (self *graph) ListAgentRecordLinks(ctx context.Context, arguments ListAgent
 
 // recordLinkRowViews is the rows of a page's links with their records
 // found for the person, a recording's passages counted in one row.
-func (self *graph) recordLinkRowViews(tx db.Transaction, found *models.Agent, rows []recordlink.Row, pageNode *models.AgentNode) ([]*AgentRecordLinkView, error) {
+func (self *MemoryResolver) recordLinkRowViews(tx db.Transaction, found *models.Agent, rows []recordlink.Row, pageNode *models.AgentNode) ([]*AgentRecordLinkView, error) {
 	views, err := self.recordLinkViews(tx, found, recordlink.RowLinks(rows), pageNode)
 	if err != nil {
 		return nil, err
@@ -291,8 +291,8 @@ func (self *graph) recordLinkRowViews(tx db.Transaction, found *models.Agent, ro
 	return views, nil
 }
 
-func (self *graph) ReadRecordMemoryLinks(ctx context.Context, arguments ReadRecordMemoryLinksArguments) ([]*AgentRecordLinkView, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *MemoryResolver) ReadRecordMemoryLinks(ctx context.Context, arguments ReadRecordMemoryLinksArguments) ([]*AgentRecordLinkView, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -303,7 +303,7 @@ func (self *graph) ReadRecordMemoryLinks(ctx context.Context, arguments ReadReco
 	if strings.TrimSpace(arguments.RecordID) == "" {
 		return nil, fmt.Errorf("%w: which record?", api.ErrInvalidArguments)
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	links, err := tx.ListAgentRecordBacklinks(found.ID, recordKind, strings.TrimSpace(arguments.RecordID),
 		arguments.PassageStartMS, arguments.PassageEndMS, graphaccess.RecordLinkPageMost)
 	if err != nil {
@@ -315,7 +315,7 @@ func (self *graph) ReadRecordMemoryLinks(ctx context.Context, arguments ReadReco
 // requireOwnRecord is the record a person names, found as theirs, or why
 // they cannot link it. Somebody else's record and one that does not exist
 // are refused alike.
-func (self *graph) requireOwnRecord(tx db.Transaction, found *models.Agent, recordKind models.AgentRecordKind, recordId string, detail models.AgentRecordDetail, startMs, endMs int64) error {
+func (self *MemoryResolver) requireOwnRecord(tx db.Transaction, found *models.Agent, recordKind models.AgentRecordKind, recordId string, detail models.AgentRecordDetail, startMs, endMs int64) error {
 	resolved, err := recordlink.ResolveRecord(tx, self.recordLinkReader(found), recordKind, recordId, detail, startMs, endMs)
 	if err != nil {
 		return err
@@ -326,8 +326,8 @@ func (self *graph) requireOwnRecord(tx db.Transaction, found *models.Agent, reco
 	return nil
 }
 
-func (self *graph) LinkAgentRecord(ctx context.Context, arguments LinkAgentRecordArguments) (*AgentRecordLinkView, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *MemoryResolver) LinkAgentRecord(ctx context.Context, arguments LinkAgentRecordArguments) (*AgentRecordLinkView, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -347,7 +347,7 @@ func (self *graph) LinkAgentRecord(ctx context.Context, arguments LinkAgentRecor
 	if err := link.Validate(); err != nil {
 		return nil, fmt.Errorf("%w: %s", api.ErrInvalidArguments, errorprefix.ForPerson(err))
 	}
-	tx := self.writing(ctx)
+	tx := self.Writing(ctx)
 	node, err := tx.GetAgentNode(found.ID, path)
 	if err != nil {
 		return nil, err
@@ -375,8 +375,8 @@ func (self *graph) LinkAgentRecord(ctx context.Context, arguments LinkAgentRecor
 	return views[0], nil
 }
 
-func (self *graph) UnlinkAgentRecord(ctx context.Context, arguments UnlinkAgentRecordArguments) (bool, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *MemoryResolver) UnlinkAgentRecord(ctx context.Context, arguments UnlinkAgentRecordArguments) (bool, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return false, err
 	}
@@ -389,7 +389,7 @@ func (self *graph) UnlinkAgentRecord(ctx context.Context, arguments UnlinkAgentR
 		return false, fmt.Errorf("%w: %q is not a relation to a record", api.ErrInvalidArguments, arguments.RecordRelation)
 	}
 	path := models.NormalizePath(arguments.Path)
-	tx := self.writing(ctx)
+	tx := self.Writing(ctx)
 	node, err := tx.GetAgentNode(found.ID, path)
 	if err != nil {
 		return false, err
@@ -402,8 +402,8 @@ func (self *graph) UnlinkAgentRecord(ctx context.Context, arguments UnlinkAgentR
 	return removed > 0, err
 }
 
-func (self *graph) ConfirmAgentRecord(ctx context.Context, arguments ConfirmAgentRecordArguments) (int, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *MemoryResolver) ConfirmAgentRecord(ctx context.Context, arguments ConfirmAgentRecordArguments) (int, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return 0, err
 	}
@@ -419,7 +419,7 @@ func (self *graph) ConfirmAgentRecord(ctx context.Context, arguments ConfirmAgen
 	if path == "" {
 		return 0, errorprefix.Errorf("apigraph: which page?")
 	}
-	tx := self.writing(ctx)
+	tx := self.Writing(ctx)
 	node, err := tx.GetAgentNode(found.ID, path)
 	if err != nil {
 		return 0, err
@@ -452,13 +452,13 @@ func (self *graph) ConfirmAgentRecord(ctx context.Context, arguments ConfirmAgen
 	return confirmed, nil
 }
 
-func (self *graph) SetAgentNodeContact(ctx context.Context, arguments SetAgentNodeContactArguments) (bool, error) {
-	person, found, err := self.requireAgentPerson(ctx)
+func (self *MemoryResolver) SetAgentNodeContact(ctx context.Context, arguments SetAgentNodeContactArguments) (bool, error) {
+	person, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return false, err
 	}
 	path := models.NormalizePath(arguments.Path)
-	tx := self.writing(ctx)
+	tx := self.Writing(ctx)
 	node, err := tx.GetAgentNode(found.ID, path)
 	if err != nil {
 		return false, err
@@ -511,7 +511,7 @@ func (self *graph) SetAgentNodeContact(ctx context.Context, arguments SetAgentNo
 // evidence of a document that is a sent message is mapped to the mail item
 // it was read from, since the document is a copy and the message is what a
 // person opens.
-func (self *graph) evidenceRecordsOf(tx db.Transaction, found *models.Agent, facts []*models.AgentFact) ([]*AgentEvidenceRecordView, error) {
+func (self *MemoryResolver) evidenceRecordsOf(tx db.Transaction, found *models.Agent, facts []*models.AgentFact) ([]*AgentEvidenceRecordView, error) {
 	views := []*AgentEvidenceRecordView{}
 	type pending struct {
 		fact     *models.AgentFact
@@ -585,7 +585,7 @@ func (self *graph) evidenceRecordsOf(tx db.Transaction, found *models.Agent, fac
 	return views, nil
 }
 
-func (self *graph) evidenceRecordView(tx db.Transaction, found *models.Agent, factId string, position int, recordKind models.AgentRecordKind, evidence models.Evidence) (*AgentEvidenceRecordView, error) {
+func (self *MemoryResolver) evidenceRecordView(tx db.Transaction, found *models.Agent, factId string, position int, recordKind models.AgentRecordKind, evidence models.Evidence) (*AgentEvidenceRecordView, error) {
 	detail := models.AgentRecordDetail{TranscriptRunID: evidence.TranscriptRunID}
 	resolved, err := recordlink.ResolveRecord(tx, self.recordLinkReader(found), recordKind, evidence.ID, detail, evidence.StartMS, evidence.EndMS)
 	if err != nil {

@@ -1,4 +1,4 @@
-package apigraph
+package memory
 
 import (
 	"context"
@@ -6,6 +6,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/agent"
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/models"
 )
 
@@ -70,12 +71,12 @@ type AnswerAgentQuestionArguments struct {
 	Answer string `json:"answer"`
 }
 
-func (self *graph) ListAgentMemories(ctx context.Context, arguments ListAgentMemoriesArguments) ([]*models.AgentMemory, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *MemoryResolver) ListAgentMemories(ctx context.Context, arguments ListAgentMemoriesArguments) ([]*models.AgentMemory, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	limit := arguments.First
 	if limit <= 0 || limit > 500 {
 		limit = 200
@@ -86,8 +87,8 @@ func (self *graph) ListAgentMemories(ctx context.Context, arguments ListAgentMem
 	return tx.ListAgentMemories(found.ID, models.AgentAudience(strings.TrimSpace(arguments.Audience)), limit)
 }
 
-func (self *graph) ListAgentCorrections(ctx context.Context, arguments ListAgentCorrectionsArguments) ([]*models.AgentFeedback, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *MemoryResolver) ListAgentCorrections(ctx context.Context, arguments ListAgentCorrectionsArguments) ([]*models.AgentFeedback, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -95,15 +96,15 @@ func (self *graph) ListAgentCorrections(ctx context.Context, arguments ListAgent
 	if limit <= 0 || limit > 500 {
 		limit = 100
 	}
-	return self.transaction(ctx).ListAgentFeedback(found.ID, nil, limit)
+	return api.ContextTransaction(ctx).ListAgentFeedback(found.ID, nil, limit)
 }
 
-func (self *graph) SaveAgentMemory(ctx context.Context, arguments SaveAgentMemoryArguments) (*models.AgentMemory, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *MemoryResolver) SaveAgentMemory(ctx context.Context, arguments SaveAgentMemoryArguments) (*models.AgentMemory, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	audiences := make([]models.AgentAudience, 0, len(arguments.AppliesTo))
 	for _, audience := range arguments.AppliesTo {
 		audiences = append(audiences, models.AgentAudience(strings.ToLower(strings.TrimSpace(audience))))
@@ -111,7 +112,7 @@ func (self *graph) SaveAgentMemory(ctx context.Context, arguments SaveAgentMemor
 	if arguments.MemoryID == "" {
 		memory, err := tx.CreateAgentMemory(&models.AgentMemory{AgentID: found.ID, Title: strings.TrimSpace(arguments.Title), Content: strings.TrimSpace(arguments.Content), Tags: arguments.Tags, AppliesTo: audiences, Pinned: arguments.Pinned != nil && *arguments.Pinned})
 		if err != nil {
-			return nil, translateError(err)
+			return nil, graphaccess.TranslateError(err)
 		}
 		return memory, nil
 	}
@@ -141,17 +142,17 @@ func (self *graph) SaveAgentMemory(ctx context.Context, arguments SaveAgentMemor
 		return nil
 	})
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	return memory, nil
 }
 
-func (self *graph) DeleteAgentMemory(ctx context.Context, arguments DeleteAgentMemoryArguments) (bool, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *MemoryResolver) DeleteAgentMemory(ctx context.Context, arguments DeleteAgentMemoryArguments) (bool, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return false, err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	existing, err := tx.GetAgentMemory(arguments.MemoryID)
 	if err != nil {
 		return false, err
@@ -162,14 +163,14 @@ func (self *graph) DeleteAgentMemory(ctx context.Context, arguments DeleteAgentM
 	return true, tx.DeleteAgentMemory(arguments.MemoryID)
 }
 
-func (self *graph) AnswerAgentQuestion(ctx context.Context, arguments AnswerAgentQuestionArguments) (bool, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *MemoryResolver) AnswerAgentQuestion(ctx context.Context, arguments AnswerAgentQuestionArguments) (bool, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return false, err
 	}
-	worker := self.agentWorker()
+	worker := self.AgentWorker()
 	if worker == nil {
 		return false, agent.ErrUnavailable
 	}
-	return self.answerInteraction(ctx, found, worker, arguments.CallID, arguments.Answer, agent.RunCommand{RunID: arguments.RunID, Action: agent.CommandAnswer, CallID: arguments.CallID, Answer: arguments.Answer})
+	return self.AnswerInteraction(ctx, found, worker, arguments.CallID, arguments.Answer, agent.RunCommand{RunID: arguments.RunID, Action: agent.CommandAnswer, CallID: arguments.CallID, Answer: arguments.Answer})
 }

@@ -1,4 +1,4 @@
-package apigraph
+package memory
 
 import (
 	"context"
@@ -85,8 +85,8 @@ type ImportedEvaluationQuestion struct {
 	OutdatedAnswer string `json:"outdatedAnswer" graphapi:"nullable"`
 }
 
-func (self *graph) ListAgentEvaluationQuestions(ctx context.Context, arguments ListAgentEvaluationQuestionsArguments) ([]*models.AgentEvaluationQuestion, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *MemoryResolver) ListAgentEvaluationQuestions(ctx context.Context, arguments ListAgentEvaluationQuestionsArguments) ([]*models.AgentEvaluationQuestion, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -94,15 +94,15 @@ func (self *graph) ListAgentEvaluationQuestions(ctx context.Context, arguments L
 	for _, state := range arguments.QuestionStates {
 		states = append(states, models.EvaluationQuestionState(strings.TrimSpace(state)))
 	}
-	return self.transaction(ctx).ListAgentEvaluationQuestions(found.ID, states)
+	return api.ContextTransaction(ctx).ListAgentEvaluationQuestions(found.ID, states)
 }
 
-func (self *graph) UpdateAgentEvaluationQuestion(ctx context.Context, arguments UpdateAgentEvaluationQuestionArguments) (*models.AgentEvaluationQuestion, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *MemoryResolver) UpdateAgentEvaluationQuestion(ctx context.Context, arguments UpdateAgentEvaluationQuestionArguments) (*models.AgentEvaluationQuestion, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	updated, err := self.writing(ctx).UpdateAgentEvaluationQuestion(found.ID, strings.TrimSpace(arguments.QuestionID), func(question *models.AgentEvaluationQuestion) error {
+	updated, err := self.Writing(ctx).UpdateAgentEvaluationQuestion(found.ID, strings.TrimSpace(arguments.QuestionID), func(question *models.AgentEvaluationQuestion) error {
 		if arguments.QuestionKind != nil {
 			question.QuestionKind = models.EvaluationQuestionKind(strings.TrimSpace(*arguments.QuestionKind))
 		}
@@ -134,12 +134,12 @@ func (self *graph) UpdateAgentEvaluationQuestion(ctx context.Context, arguments 
 	return updated, nil
 }
 
-func (self *graph) ImportAgentEvaluationQuestions(ctx context.Context, arguments ImportAgentEvaluationQuestionsArguments) (int, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *MemoryResolver) ImportAgentEvaluationQuestions(ctx context.Context, arguments ImportAgentEvaluationQuestionsArguments) (int, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return 0, err
 	}
-	tx := self.writing(ctx)
+	tx := self.Writing(ctx)
 	existing, err := tx.ListAgentEvaluationQuestions(found.ID, nil)
 	if err != nil {
 		return 0, err
@@ -168,20 +168,20 @@ func (self *graph) ImportAgentEvaluationQuestions(ctx context.Context, arguments
 	return addedCount, nil
 }
 
-func (self *graph) ListAgentEvaluationRuns(ctx context.Context, arguments ListAgentEvaluationRunsArguments) ([]*models.AgentEvaluationRun, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *MemoryResolver) ListAgentEvaluationRuns(ctx context.Context, arguments ListAgentEvaluationRunsArguments) ([]*models.AgentEvaluationRun, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return self.transaction(ctx).ListAgentEvaluationRuns(found.ID, arguments.First)
+	return api.ContextTransaction(ctx).ListAgentEvaluationRuns(found.ID, arguments.First)
 }
 
-func (self *graph) ListAgentEvaluationAnswers(ctx context.Context, arguments ListAgentEvaluationAnswersArguments) ([]*models.AgentEvaluationAnswer, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *MemoryResolver) ListAgentEvaluationAnswers(ctx context.Context, arguments ListAgentEvaluationAnswersArguments) ([]*models.AgentEvaluationAnswer, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	run, err := tx.GetAgentEvaluationRun(found.ID, strings.TrimSpace(arguments.RunID))
 	if err != nil {
 		return nil, err
@@ -192,16 +192,16 @@ func (self *graph) ListAgentEvaluationAnswers(ctx context.Context, arguments Lis
 	return tx.ListAgentEvaluationAnswers(run.ID)
 }
 
-func (self *graph) EvaluateAgentMemoryNow(ctx context.Context) (*models.AgentEvaluationRun, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *MemoryResolver) EvaluateAgentMemoryNow(ctx context.Context) (*models.AgentEvaluationRun, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	worker := self.agentWorker()
+	worker := self.AgentWorker()
 	if worker == nil {
 		return nil, fmt.Errorf("%w: no agent worker runs on this server", api.ErrInvalidArguments)
 	}
-	tx := self.writing(ctx)
+	tx := self.Writing(ctx)
 	questions, err := tx.ListAgentEvaluationQuestions(found.ID, []models.EvaluationQuestionState{models.EvaluationQuestionConfirmed, models.EvaluationQuestionCorrected})
 	if err != nil {
 		return nil, err
