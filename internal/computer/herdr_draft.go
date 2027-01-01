@@ -19,6 +19,29 @@ func promptInput(codingAgentKind, coloredScreen string) (input []screenLine, isP
 	lines := screenLinesOf(coloredScreen)
 	for index := len(lines) - 1; index >= 0; index-- {
 		shown := strings.TrimSpace(lines[index].shown)
+		if codingAgentKind == CodingAgentKindGrok {
+			inside, hasBorder := strings.CutPrefix(shown, "│")
+			if !hasBorder || !strings.HasPrefix(strings.TrimSpace(inside), "❯") {
+				continue
+			}
+			end := index
+			for ; end < len(lines) && strings.HasPrefix(strings.TrimSpace(lines[end].shown), "│"); end++ {
+				lines[end].typed = strings.TrimSuffix(strings.TrimPrefix(strings.TrimSpace(lines[end].typed), "│"), "│")
+			}
+			return lines[index:end], false
+		}
+		if codingAgentKind == CodingAgentKindAntigravity {
+			if index == 0 || !isScreenRule(lines[index-1].shown) || !strings.HasPrefix(shown, ">") {
+				continue
+			}
+			for end := index + 1; end < len(lines); end++ {
+				if isScreenRule(lines[end].shown) {
+					lines[index].typed = strings.TrimPrefix(strings.TrimSpace(lines[index].typed), ">")
+					return lines[index:end], false
+				}
+			}
+			continue
+		}
 		isShell := !isCodex && strings.HasPrefix(shown, "!")
 		if isCodex {
 			if !strings.HasPrefix(shown, "›") {

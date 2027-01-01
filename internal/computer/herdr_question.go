@@ -85,6 +85,7 @@ type HerdrQuestion struct {
 	IsNumberless       bool `json:"isNumberless,omitempty"`
 	CursorOptionNumber int  `json:"cursorOptionNumber,omitempty"`
 
+	isGrokTrust           bool
 	codexQueuedQuestionId string
 }
 
@@ -139,7 +140,23 @@ func recognizeQuestion(codingAgentKind, screenText string) *HerdrQuestion {
 	for len(lines) > 0 && strings.TrimSpace(lines[len(lines)-1]) == "" {
 		lines = lines[:len(lines)-1]
 	}
-	if question := recognizeNumbered(lines); question != nil {
+	if codingAgentKind == CodingAgentKindGrok {
+		for _, line := range lines[max(0, len(lines)-6):] {
+			if strings.HasPrefix(strings.TrimSpace(line), "│ ❯") {
+				return nil
+			}
+		}
+		if question := grokTrustQuestion(lines); question != nil {
+			return question
+		}
+		// Grok's final always-approve row has no number key.
+		for index := len(lines) - 1; index >= max(0, len(lines)-5); index-- {
+			if strings.Contains(lines[index], "always-approve mode") && strings.Contains(strings.Join(lines[max(0, index-8):index], " "), "No, reject") {
+				return recognizeNumbered(lines[:index], true)
+			}
+		}
+	}
+	if question := recognizeNumbered(lines, false); question != nil {
 		return question
 	}
 	return recognizeNumberless(lines)
@@ -234,11 +251,11 @@ func recognizeNumberless(lines []string) *HerdrQuestion {
 func hasNumberlessFooter(line string) bool {
 	collapsed := strings.Join(strings.Fields(line), " ")
 	return strings.Contains(strings.ToLower(collapsed), "to always deliver") || strings.Contains(collapsed, "Enter to confirm") || strings.Contains(collapsed, "enter to confirm") ||
-		strings.Contains(collapsed, "Enter to select") || strings.Contains(collapsed, "enter continue")
+		strings.Contains(collapsed, "Enter to select") || strings.Contains(collapsed, "enter continue") || strings.Contains(collapsed, "↑/↓ navigate · enter confirm")
 }
 
 // recognizeNumbered finds a form whose options are numbered.
-func recognizeNumbered(lines []string) *HerdrQuestion {
+func recognizeNumbered(lines []string, hasGrokFooter bool) *HerdrQuestion {
 	// The last option line, and the block of options it ends.
 	last := -1
 	for index := len(lines) - 1; index >= 0; index-- {
@@ -254,7 +271,7 @@ func recognizeNumbered(lines []string) *HerdrQuestion {
 	// last option kept apart. A composer under them means the list was
 	// printed and the agent waits for a prompt, not an answer.
 	below := strings.Join(lines[last+1:], " ")
-	if len(lines)-last > 8 || !hasFooter(below+" "+strings.Join(lines[max(last-30, 0):last], " ")) {
+	if len(lines)-last > 8 || !hasGrokFooter && !hasFooter(below+" "+strings.Join(lines[max(last-30, 0):last], " ")) {
 		return nil
 	}
 	// Up from the last option to the first: options, the lines indented
@@ -359,6 +376,8 @@ func recognizeNumbered(lines []string) *HerdrQuestion {
 	question.QuestionText = questionTextAbove(lines, first)
 	text := question.QuestionText
 	switch {
+	case hasGrokFooter || strings.Contains(text, "Requesting permission for:"):
+		question.HerdrQuestionKind = HerdrQuestionKindToolApproval
 	case strings.Contains(text, "Would you like to proceed?") && strings.Contains(text, "plan"):
 		question.HerdrQuestionKind = HerdrQuestionKindPlanApproval
 		// The plan's last option takes what the person types the same way,

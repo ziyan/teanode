@@ -85,7 +85,7 @@ type SuggestedProject struct {
 	SessionCount    int    `json:"sessionCount"`
 }
 
-// TeamAccount is a sign-in to Claude or Codex, wherever it is signed in.
+// TeamAccount is a sign-in to a coding agent, wherever it is signed in.
 type TeamAccount struct {
 	AccountKey       string                        `json:"accountKey"`
 	CodingAgentKind  string                        `json:"codingAgentKind"`

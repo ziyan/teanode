@@ -52,6 +52,9 @@ func (self *Herdr) findProcessSessions(ctx context.Context, agents []*herdrAgent
 			codingSessionId := ""
 			if agent.Agent == CodingAgentKindGrok {
 				codingSessionId = readGrokProcessSession(self.home, processId)
+				if codingSessionId != "" {
+					agent.grokStartedAt, _ = processStartedAt(processId)
+				}
 			} else {
 				codingSessionId = readAntigravityProcessSession(self.home, processId)
 			}

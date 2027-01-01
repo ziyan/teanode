@@ -1378,3 +1378,20 @@ func TestProjectNeighborPrefersFolderThenLeadOnTheChosenComputer(t *testing.T) {
 		}
 	}
 }
+
+func TestAutomaticYesLeavesAntigravityAndGrokToThePerson(t *testing.T) {
+	t.Parallel()
+	for _, each := range []struct{ kind, prompt, label string }{
+		{computer.CodingAgentKindAntigravity, "Accessing workspace:\n/example/orchard\nDo you trust the contents of this project?", "Yes, I trust this folder"},
+		{computer.CodingAgentKindGrok, "Do you trust the contents of this directory?\n/example/orchard", "Yes, proceed"},
+		{computer.CodingAgentKindAntigravity, "Requesting permission for: date\nRun this command?", "Yes"},
+		{computer.CodingAgentKindGrok, "Run this command?\ndate", "Yes, allow once"},
+		{computer.CodingAgentKindAntigravity, "Bash command\ndate", "Yes"},
+		{computer.CodingAgentKindGrok, "Would you like to run the following command?\n$ date", "Yes, proceed"},
+	} {
+		question := &computer.HerdrQuestion{HerdrQuestionKind: computer.HerdrQuestionKindToolApproval, QuestionText: each.prompt, Options: []computer.HerdrQuestionOption{{OptionNumber: 1, OptionLabel: each.label, HerdrOptionKind: computer.HerdrOptionKindChoice}}}
+		if _, ok := oneTimeYes(each.kind, question); ok {
+			t.Errorf("%s would automatically answer %q", each.kind, each.prompt)
+		}
+	}
+}
