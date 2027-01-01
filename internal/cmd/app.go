@@ -68,7 +68,7 @@ func runAppList(ctx context.Context, command *cli.Command) error {
 	for _, app := range apps {
 		rows = append(rows, []string{
 			app.ClientID, app.Name, strings.Join(app.RedirectHosts, ", "),
-			formatTime(app.LastUsed), formatTime(app.RenewableUntil),
+			FormatTime(app.LastUsed), FormatTime(app.RenewableUntil),
 		})
 	}
 	return PrintTable([]string{"CLIENT", "NAME", "RETURNS TO", "LAST USED", "RENEWS UNTIL"}, rows)

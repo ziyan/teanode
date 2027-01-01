@@ -465,13 +465,13 @@ func TestAPlaceLineNamesThePlaceTheWayThePersonWould(test *testing.T) {
 		"Exampleton":         {PlaceName: "Exampleton"},
 		"(not named yet)":    {},
 	} {
-		if got := placeLine(found); got != expected {
+		if got := PlaceLine(found); got != expected {
 			test.Errorf("%+v is %q, want %q", found, got, expected)
 		}
 	}
 }
 
-// A found row that is the person's own place is called the way placeLine
+// A found row that is the person's own place is called the way PlaceLine
 // calls a place.
 func TestAFoundPlaceLineNamesTheRowTheWayThePersonWould(test *testing.T) {
 	test.Parallel()

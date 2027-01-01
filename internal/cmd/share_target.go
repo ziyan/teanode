@@ -45,3 +45,24 @@ func ShareTarget(ctx context.Context, connection *client.Client, typed string) (
 	}
 	return target.UserID, target.CircleID, target.Description, nil
 }
+
+// CirclePersonNamed is the person the person typed: the username of somebody
+// who shares a circle with them.
+func CirclePersonNamed(ctx context.Context, connection *client.Client, typed string) (string, string, error) {
+	people, err := client.ListCirclePeople(ctx, connection)
+	if err != nil {
+		return "", "", err
+	}
+	for _, person := range people {
+		if strings.EqualFold(person.Username, typed) {
+			return person.UserID, person.Username, nil
+		}
+	}
+	return "", "", fmt.Errorf("%q is not somebody you share a circle with; 'teanode circle people' lists them", typed)
+}
+
+// CircleDescription is what a circle is called in a sentence: its name and
+// what it is for.
+func CircleDescription(circle *client.Circle) string {
+	return fmt.Sprintf("%s (%s)", ForTerminal(circle.Name), circle.CircleKind)
+}

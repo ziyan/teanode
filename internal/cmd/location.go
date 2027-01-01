@@ -339,75 +339,6 @@ func locationPointFlags(command *cli.Command) (latitude, longitude *float64, rad
 	return latitude, longitude, radius, nil
 }
 
-// timeWords is a duration as a person says it: "25 minutes", "3 hours", "2 days".
-func timeWords(duration time.Duration) string {
-	switch {
-	case duration < time.Minute:
-		return "under a minute"
-	case duration < time.Hour:
-		return CountWords(int(duration/time.Minute), "minute")
-	case duration < 48*time.Hour:
-		hours, minutes := int(duration/time.Hour), int(duration%time.Hour/time.Minute)
-		if minutes == 0 || hours >= 10 {
-			return CountWords(hours, "hour")
-		}
-		return fmt.Sprintf("%s %s", CountWords(hours, "hour"), CountWords(minutes, "minute"))
-	}
-	return CountWords(int(duration/(24*time.Hour)), "day")
-}
-
-// placeLine is a place as one cell, called by what the person would call it:
-// the name they gave it, with its label in brackets; else its label word
-// (Home, Work), with what the map calls it in parentheses; else the name the
-// map gave it, then its address, then its city.
-func placeLine(found *client.Place) string {
-	if found == nil {
-		return ""
-	}
-	mapName := found.OSMName
-	if mapName == "" {
-		mapName = found.AddressText
-	}
-	switch {
-	case found.IsNamedByPerson && found.PlaceName != "":
-		if found.PlaceLabel != "" {
-			return fmt.Sprintf("%s [%s]", found.PlaceName, found.PlaceLabel)
-		}
-		return found.PlaceName
-	case found.PlaceLabel != "":
-		label := strings.ToUpper(found.PlaceLabel[:1]) + found.PlaceLabel[1:]
-		if mapName != "" {
-			return fmt.Sprintf("%s (%s)", label, mapName)
-		}
-		return label
-	case mapName != "":
-		return mapName
-	case found.PlaceName != "":
-		return found.PlaceName
-	}
-	return "(not named yet)"
-}
-
-func timeCell(value *time.Time) string {
-	if value == nil {
-		return ""
-	}
-	return value.In(time.Local).Format("2006-01-02 15:04")
-}
-
-// pauseEndWords is when a pause ends, as a person says it: "until 15:00", with
-// the day when it is not today, or "until you resume".
-func pauseEndWords(endedAt *time.Time, now time.Time) string {
-	if endedAt == nil {
-		return "until you resume"
-	}
-	local := endedAt.In(time.Local)
-	if local.YearDay() == now.In(time.Local).YearDay() && local.Year() == now.In(time.Local).Year() {
-		return "until " + local.Format("15:04")
-	}
-	return "until " + local.Format("2006-01-02 15:04")
-}
-
 // pauseSpanWords is a pause in the list of visits: "paused 14:00 to 15:00", or
 // "paused from 2026-10-22 14:00" for one that has not ended.
 func pauseSpanWords(pause *client.LocationPause) string {
@@ -484,7 +415,7 @@ func runLocationNow(ctx context.Context, command *cli.Command) error {
 	}
 	if found.Pause != nil && found.LatestPoint == nil && found.OpenVisit == nil {
 		// Another person's, who paused: there is no position to show.
-		fmt.Println("Location paused " + pauseEndWords(found.Pause.EndedAt, time.Now()))
+		fmt.Println("Location paused " + PauseEndWords(found.Pause.EndedAt, time.Now()))
 		return nil
 	}
 	if found.LatestPoint == nil && found.OpenVisit == nil {
@@ -493,18 +424,18 @@ func runLocationNow(ctx context.Context, command *cli.Command) error {
 	}
 	fields := [][2]string{}
 	if found.Pause != nil {
-		fields = append(fields, [2]string{"recording", "Paused " + pauseEndWords(found.Pause.EndedAt, time.Now())})
+		fields = append(fields, [2]string{"recording", "Paused " + PauseEndWords(found.Pause.EndedAt, time.Now())})
 	}
 	if point := found.LatestPoint; point != nil {
 		fields = append(fields, [2]string{"position", fmt.Sprintf("%.5f, %.5f (within %.0f m), %s ago, from the %s",
-			point.LatitudeDegrees, point.LongitudeDegrees, point.AccuracyMeters, timeWords(time.Since(point.MeasuredAt)), point.LocationSource)})
+			point.LatitudeDegrees, point.LongitudeDegrees, point.AccuracyMeters, TimeWords(time.Since(point.MeasuredAt)), point.LocationSource)})
 	}
 	if visit := found.OpenVisit; visit != nil {
 		since := ""
 		if visit.ArrivedAt != nil {
-			since = fmt.Sprintf(", since %s (%s)", visit.ArrivedAt.In(time.Local).Format("15:04"), timeWords(time.Since(*visit.ArrivedAt)))
+			since = fmt.Sprintf(", since %s (%s)", visit.ArrivedAt.In(time.Local).Format("15:04"), TimeWords(time.Since(*visit.ArrivedAt)))
 		}
-		fields = append(fields, [2]string{"at", placeLine(visit.Place) + since}, [2]string{"place", visit.Place.ID})
+		fields = append(fields, [2]string{"at", PlaceLine(visit.Place) + since}, [2]string{"place", visit.Place.ID})
 	} else {
 		fields = append(fields, [2]string{"at", "no visit in progress"})
 	}
@@ -564,12 +495,12 @@ func runLocationVisits(ctx context.Context, command *cli.Command) error {
 	}
 	listed := make([]visitRow, 0, len(page.PlaceVisits)+len(page.Pauses))
 	for _, visit := range page.PlaceVisits {
-		left, duration := timeCell(visit.DepartedAt), ""
+		left, duration := TimeCell(visit.DepartedAt), ""
 		if visit.DepartedAt == nil {
 			left = "still there"
 		}
 		if visit.DurationSeconds != nil {
-			duration = timeWords(time.Duration(*visit.DurationSeconds) * time.Second)
+			duration = TimeWords(time.Duration(*visit.DurationSeconds) * time.Second)
 		}
 		photoCountText := ""
 		if visit.PhotoCount != nil && *visit.PhotoCount > 0 {
@@ -580,15 +511,15 @@ func runLocationVisits(ctx context.Context, command *cli.Command) error {
 		if userId == "" {
 			visitId = visit.ID
 		}
-		listed = append(listed, visitRow{visitStartedAt(visit), []string{timeCell(visit.ArrivedAt), left, duration, photoCountText, placeLine(visit.Place), visit.Place.ID, visitId}})
+		listed = append(listed, visitRow{visitStartedAt(visit), []string{TimeCell(visit.ArrivedAt), left, duration, photoCountText, PlaceLine(visit.Place), visit.Place.ID, visitId}})
 	}
 	for _, pause := range page.Pauses {
 		left, duration := "still paused", ""
 		if pause.EndedAt != nil {
-			left = timeCell(pause.EndedAt)
-			duration = timeWords(pause.EndedAt.Sub(pause.StartedAt))
+			left = TimeCell(pause.EndedAt)
+			duration = TimeWords(pause.EndedAt.Sub(pause.StartedAt))
 		}
-		listed = append(listed, visitRow{pause.StartedAt, []string{timeCell(&pause.StartedAt), left, duration, "", pauseSpanWords(pause), "", ""}})
+		listed = append(listed, visitRow{pause.StartedAt, []string{TimeCell(&pause.StartedAt), left, duration, "", pauseSpanWords(pause), "", ""}})
 	}
 	sort.SliceStable(listed, func(left, right int) bool { return listed[left].startedAt.After(listed[right].startedAt) })
 	rows := make([][]string, 0, len(listed))
@@ -664,7 +595,7 @@ func runLocationPause(ctx context.Context, command *cli.Command) error {
 	if command.Bool("json") {
 		return PrintJSON(pause)
 	}
-	fmt.Println("paused " + pauseEndWords(pause.EndedAt, time.Now()))
+	fmt.Println("paused " + PauseEndWords(pause.EndedAt, time.Now()))
 	return nil
 }
 
@@ -846,13 +777,13 @@ func runLocationPlaces(ctx context.Context, command *cli.Command) error {
 	for _, found := range page.Places {
 		last := ""
 		if found.LastVisitAt != nil {
-			last = timeCell(found.LastVisitAt)
+			last = TimeCell(found.LastVisitAt)
 		}
 		address := found.AddressText
 		if found.IsAddressTyped && address != "" {
 			address += " (typed)"
 		}
-		rows = append(rows, []string{placeLine(found), address, fmt.Sprintf("%d", found.VisitCount), last, fmt.Sprintf("%.0f m", found.RadiusMeters), found.ID})
+		rows = append(rows, []string{PlaceLine(found), address, fmt.Sprintf("%d", found.VisitCount), last, fmt.Sprintf("%.0f m", found.RadiusMeters), found.ID})
 	}
 	if err := PrintTable([]string{"place", "address", "visits", "last visit", "radius", "id"}, rows); err != nil {
 		return err
@@ -883,14 +814,14 @@ func runLocationPlace(ctx context.Context, command *cli.Command) error {
 	}
 	last := ""
 	if found.LastVisitAt != nil {
-		last = timeCell(found.LastVisitAt)
+		last = TimeCell(found.LastVisitAt)
 	}
 	address := found.AddressText
 	if found.IsAddressTyped && address != "" {
 		address += " (typed)"
 	}
 	return PrintTable([]string{"place", "address", "visits", "last visit", "radius", "id"}, [][]string{
-		{placeLine(found), address, fmt.Sprintf("%d", found.VisitCount), last, fmt.Sprintf("%.0f m", found.RadiusMeters), found.ID},
+		{PlaceLine(found), address, fmt.Sprintf("%d", found.VisitCount), last, fmt.Sprintf("%.0f m", found.RadiusMeters), found.ID},
 	})
 }
 
@@ -962,7 +893,7 @@ func whereFlags(ctx context.Context, command *cli.Command, connection *client.Cl
 	return found.LatestPoint.LatitudeDegrees, found.LatestPoint.LongitudeDegrees, nil
 }
 
-// foundPlaceLine is a found place as one cell, called the way placeLine calls
+// foundPlaceLine is a found place as one cell, called the way PlaceLine calls
 // a place: the person's own name with its label in brackets, else the label
 // word with the map's name in parentheses, else the map's name, then the
 // address.
@@ -1181,7 +1112,7 @@ func runLocationSave(ctx context.Context, command *cli.Command) error {
 	if command.Bool("json") {
 		return PrintJSON(saved)
 	}
-	fmt.Printf("%s (%s)\n", ForTerminal(placeLine(saved)), saved.ID)
+	fmt.Printf("%s (%s)\n", ForTerminal(PlaceLine(saved)), saved.ID)
 	if saved.IsAddressTyped {
 		fmt.Printf("address: %s (typed)\n", ForTerminal(saved.AddressText))
 	} else if words != "" {
@@ -1266,7 +1197,7 @@ func runLocationCheckIn(ctx context.Context, command *cli.Command) error {
 	if command.Bool("json") {
 		return PrintJSON(visit)
 	}
-	fmt.Printf("checked in at %s (%s)\n", ForTerminal(placeLine(visit.Place)), visit.Place.ID)
+	fmt.Printf("checked in at %s (%s)\n", ForTerminal(PlaceLine(visit.Place)), visit.Place.ID)
 	if latitude != nil && visit.Place.VisitCount <= 1 && !visit.Place.IsNamedByPerson && visit.Place.OSMName == "" && visit.Place.AddressText == "" {
 		fmt.Println("this made a new place here; it is named from OpenStreetMap shortly")
 	}
@@ -1359,11 +1290,11 @@ func runLocationPeople(ctx context.Context, command *cli.Command) error {
 			muteCell = notificationMuteWords(each.NotificationMute, time.Now())
 		}
 		if each.Pause != nil {
-			rows = append(rows, []string{each.Username, each.ShareLevel, "Location paused " + pauseEndWords(each.Pause.EndedAt, time.Now()), "", "", muteCell})
+			rows = append(rows, []string{each.Username, each.ShareLevel, "Location paused " + PauseEndWords(each.Pause.EndedAt, time.Now()), "", "", muteCell})
 			continue
 		}
 		if each.OpenVisit != nil {
-			where = placeLine(each.OpenVisit.Place)
+			where = PlaceLine(each.OpenVisit.Place)
 			if each.OpenVisit.ArrivedAt != nil {
 				since = "since " + each.OpenVisit.ArrivedAt.In(time.Local).Format("15:04")
 			}
@@ -1372,7 +1303,7 @@ func runLocationPeople(ctx context.Context, command *cli.Command) error {
 		}
 		seen := ""
 		if each.LatestPoint != nil {
-			seen = timeWords(time.Since(each.LatestPoint.MeasuredAt)) + " ago"
+			seen = TimeWords(time.Since(each.LatestPoint.MeasuredAt)) + " ago"
 		}
 		rows = append(rows, []string{each.Username, each.ShareLevel, where, since, seen, muteCell})
 	}
@@ -1574,14 +1505,14 @@ func runLocationTrips(ctx context.Context, command *cli.Command) error {
 	for _, trip := range page.Trips {
 		fromName, toName := "somewhere", "somewhere"
 		if trip.FromPlace != nil {
-			fromName = placeLine(trip.FromPlace)
+			fromName = PlaceLine(trip.FromPlace)
 		}
 		if trip.ToPlace != nil {
-			toName = placeLine(trip.ToPlace)
+			toName = PlaceLine(trip.ToPlace)
 		}
 		rows = append(rows, []string{
 			tripSpanWords(trip), fromName + " to " + toName, distanceWords(trip.DistanceMeters, isUsUnits),
-			timeWords(time.Duration(trip.DurationSeconds) * time.Second), tripLegWords(trip, isUsUnits), tripLegIdWords(trip),
+			TimeWords(time.Duration(trip.DurationSeconds) * time.Second), tripLegWords(trip, isUsUnits), tripLegIdWords(trip),
 		})
 	}
 	if err := PrintTable([]string{"time", "route", "distance", "duration", "legs", "leg ids"}, rows); err != nil {

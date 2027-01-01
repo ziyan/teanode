@@ -162,7 +162,7 @@ func runLayoutList(ctx context.Context, command *cli.Command) error {
 		for _, translation := range layout.Translations {
 			locales = append(locales, translation.Locale)
 		}
-		rows = append(rows, []string{layout.ID, layout.Comment, strings.Join(locales, ","), formatTime(&layout.ModifiedAt)})
+		rows = append(rows, []string{layout.ID, layout.Comment, strings.Join(locales, ","), FormatTime(&layout.ModifiedAt)})
 	}
 	return PrintTable([]string{"ID", "COMMENT", "LOCALES", "MODIFIED"}, rows)
 }
@@ -195,7 +195,7 @@ func runLayoutGet(ctx context.Context, command *cli.Command) error {
 		{"id", layout.ID},
 		{"domain", layout.DomainID},
 		{"locale", layout.Locale},
-		{"modified", formatTime(&layout.ModifiedAt)},
+		{"modified", FormatTime(&layout.ModifiedAt)},
 	}
 	if layout.Comment != "" {
 		fields = append(fields, [2]string{"comment", layout.Comment})

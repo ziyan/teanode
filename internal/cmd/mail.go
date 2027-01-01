@@ -227,7 +227,7 @@ func runMailList(ctx context.Context, command *cli.Command) error {
 	for _, message := range mails {
 		rows = append(rows, []string{
 			message.ID, message.ReceivedAt.Local().Format("2006-01-02 15:04"), domainName(names, message.DomainID),
-			message.Kind, message.Status, truncate(message.From, 30), truncate(message.Subject, 40),
+			message.Kind, message.Status, Truncate(message.From, 30), Truncate(message.Subject, 40),
 			deliverySummary(message.Deliveries),
 		})
 	}
@@ -504,8 +504,8 @@ func runMailOpens(ctx context.Context, command *cli.Command) error {
 		return nil
 	}
 	return PrintFields([][2]string{
-		{"opened", formatTime(opens.OpenedAt)},
-		{"last opened", formatTime(opens.LastOpenedAt)},
+		{"opened", FormatTime(opens.OpenedAt)},
+		{"last opened", FormatTime(opens.LastOpenedAt)},
 		{"times", fmt.Sprint(opens.OpenCount)},
 		{"from", opens.IP},
 		{"mail program", opens.UserAgent},
@@ -686,6 +686,6 @@ func runMailSubmission(ctx context.Context, command *cli.Command) error {
 		fmt.Println("no acceptance recorded yet; an in-flight send may still complete. Retry only with the same submission ID and unchanged content")
 		return nil
 	}
-	fmt.Printf("accepted %s at %s; 'teanode mail get %s' follows its delivery while the stored copy remains available\n", accepted.MailID, formatTime(&accepted.AcceptedAt), accepted.MailID)
+	fmt.Printf("accepted %s at %s; 'teanode mail get %s' follows its delivery while the stored copy remains available\n", accepted.MailID, FormatTime(&accepted.AcceptedAt), accepted.MailID)
 	return nil
 }

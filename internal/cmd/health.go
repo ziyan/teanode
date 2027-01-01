@@ -156,7 +156,7 @@ func healthPerson(ctx context.Context, command *cli.Command, connection *client.
 
 // healthDays reads the range of days, defaulting to the last 30 days ending today.
 func healthDays(command *cli.Command) (fromDay, toDay string, err error) {
-	fromDay, toDay, err = rangeOf(command)
+	fromDay, toDay, err = DateRange(command)
 	if err != nil {
 		return "", "", err
 	}
@@ -194,48 +194,6 @@ func healthPeriodLabel(period *client.HealthPeriodView) string {
 	return period.StartDay + " to " + period.EndDay
 }
 
-// healthValueCell is a nullable reading with its unit, empty when missing.
-func healthValueCell(healthType string, quantityValue *float64, quantityUnit string) string {
-	if quantityValue == nil {
-		return ""
-	}
-	return client.HealthValueWords(healthType, *quantityValue, quantityUnit)
-}
-
-// healthLatestWords is the latest day of a type as one cell: what the day
-// came to, in the way the type adds up.
-func healthLatestWords(healthType *client.HealthTypeView) string {
-	latest := healthType.LatestDaySummary
-	if latest == nil {
-		return ""
-	}
-	var latestWords string
-	switch {
-	case latest.SumValue != nil:
-		latestWords = healthValueCell(healthType.HealthType, latest.SumValue, healthType.QuantityUnit)
-	case latest.AverageValue != nil:
-		latestWords = "average " + healthValueCell(healthType.HealthType, latest.AverageValue, healthType.QuantityUnit)
-	case latest.DurationSeconds != nil:
-		latestWords = healthDurationCell(healthType.HealthType, latest.DurationSeconds, latest.CategorySeconds)
-	default:
-		latestWords = CountWords(latest.SampleCount, "reading")
-	}
-	return latest.SummaryDay + ": " + latestWords
-}
-
-// healthDurationCell is a time covered: for sleep the time asleep, the
-// night's total when the phone sent one, otherwise the time.
-func healthDurationCell(healthType string, durationSeconds *float64, categorySeconds client.HealthCategorySeconds) string {
-	if durationSeconds == nil {
-		return ""
-	}
-	seconds := *durationSeconds
-	if asleep, isPresent := categorySeconds.AsleepSeconds(); isPresent && healthType == health.SleepAnalysisType {
-		seconds = asleep
-	}
-	return client.HealthDurationWords(seconds)
-}
-
 func runHealthTypes(ctx context.Context, command *cli.Command) error {
 	connection, err := OpenClient(command)
 	if err != nil {
@@ -271,7 +229,7 @@ func runHealthTypes(ctx context.Context, command *cli.Command) error {
 		if ownerUserId != "" {
 			readings = ""
 		}
-		rows = append(rows, []string{each.HealthType, each.HealthCategory, each.TypeName, health.UnitWords(each.HealthType, each.QuantityUnit), days, readings, healthLatestWords(each)})
+		rows = append(rows, []string{each.HealthType, each.HealthCategory, each.TypeName, health.UnitWords(each.HealthType, each.QuantityUnit), days, readings, HealthLatestWords(each)})
 	}
 	if err := PrintTable([]string{"type", "category", "name", "unit", "days", "readings", "latest"}, rows); err != nil {
 		return err
@@ -595,10 +553,10 @@ func runHealthSettings(ctx context.Context, command *cli.Command) error {
 	}
 	fields := [][2]string{{"agent", agent}, {"readings kept", fmt.Sprint(settings.SampleCount)}}
 	if settings.LastReceivedAt != nil {
-		fields = append(fields, [2]string{"last received", timeCell(settings.LastReceivedAt)})
+		fields = append(fields, [2]string{"last received", TimeCell(settings.LastReceivedAt)})
 	}
 	if settings.HealthErasedAt != nil {
-		fields = append(fields, [2]string{"erased", timeCell(settings.HealthErasedAt)})
+		fields = append(fields, [2]string{"erased", TimeCell(settings.HealthErasedAt)})
 	}
 	for _, characteristic := range settings.Characteristics {
 		fields = append(fields, [2]string{health.CharacteristicName(characteristic.HealthType),

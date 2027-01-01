@@ -41,8 +41,8 @@ internal/browser/passwords_script_test.go	1	watch for a late leak to another sit
 internal/call/server_test.go	1	poll for RTP media to reach peers with a deadline
 internal/call/video_test.go	1	allow video frames to arrive on real media connection
 internal/client/recording_capture_test.go	1	poll for a broken stream with a deadline
-internal/cmd/passwords_signal_test.go	1	poll for clipboard cleanup after termination
-internal/cmd/passwords_test.go	1	poll for clipboard cleanup after copy
+internal/cmd/passwords/passwords_signal_test.go	1	poll for clipboard cleanup after termination
+internal/cmd/passwords/passwords_test.go	1	poll for clipboard cleanup after copy
 internal/computer/authorization_test.go	1	poll for authorization response
 internal/computer/session_test.go	2	poll for real terminal output and quiet screen
 internal/db/database_budget_test.go	1	keep budget syncs overlapping

@@ -29,7 +29,7 @@ secret and database address, and the programs open files nobody has checked.
 `internal/db/database_photo*.go` keeps the rows, migrations 0220 to 0224 make
 them, and `internal/api/v1api/apigraph/photo*.go` is what every client talks
 to. The dashboard is `web/src/pages/photos/` and `web/src/photos/`, the
-command line `internal/cmd/photo*.go`, the agent's tool
+command line `internal/cmd/photo/`, the agent's tool
 `internal/agent/tools/photo/`, and the iPhone `ios/TeaNode/Sources/Photo*.swift`
 with `ios/TeaNodeKit/Sources/TeaNodeKit/Photo*.swift`.
 

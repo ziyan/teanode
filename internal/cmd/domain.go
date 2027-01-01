@@ -168,7 +168,7 @@ func runDomainList(ctx context.Context, command *cli.Command) error {
 		}
 		rows = append(rows, []string{
 			domain.Domain, domain.Subdomain, strings.Join(domain.MailHosts, ","),
-			yesNo(domain.HasDKIMKey), records, domain.Comment,
+			YesNo(domain.HasDKIMKey), records, domain.Comment,
 		})
 	}
 	return PrintTable([]string{"DOMAIN", "SUBDOMAIN", "MAIL HOSTS", "DKIM KEY", "RECORDS PUBLISHED", "COMMENT"}, rows)
@@ -203,7 +203,7 @@ func printDomain(domain *client.Domain) error {
 		{"mail hosts", strings.Join(domain.MailHosts, ", ")},
 		{"link host", domain.LinkHostname},
 		{"dkim selector", domain.DKIMSelector},
-		{"dkim key", yesNo(domain.HasDKIMKey)},
+		{"dkim key", YesNo(domain.HasDKIMKey)},
 		{"spam threshold", fmt.Sprintf("%g", domain.SpamFilterScoreThreshold)},
 		{"aliases", fmt.Sprint(len(domain.Aliases))},
 		{"credentials", fmt.Sprint(len(domain.Credentials))},
@@ -241,11 +241,11 @@ func printRecords(records *client.RecordSet) error {
 		default:
 			state = "MISSING"
 		}
-		value := truncate(record.Expected, 60)
+		value := Truncate(record.Expected, 60)
 		if value == "" {
 			value = "nothing to publish yet"
 		}
-		rows = append(rows, []string{state, record.Type, record.Name, value, truncate(record.Purpose, 60)})
+		rows = append(rows, []string{state, record.Type, record.Name, value, Truncate(record.Purpose, 60)})
 	}
 	if err := PrintTable([]string{"STATE", "TYPE", "NAME", "VALUE", "PURPOSE"}, rows); err != nil {
 		return err
@@ -469,7 +469,7 @@ func runDomainLogoShow(ctx context.Context, command *cli.Command) error {
 	return PrintFields([][2]string{
 		{"file", domain.Logo.Filename},
 		{"title", domain.Logo.Title},
-		{"uploaded", formatTime(&domain.Logo.UploadedAt)},
+		{"uploaded", FormatTime(&domain.Logo.UploadedAt)},
 		{"served at", domain.Logo.PublicURL},
 	})
 }

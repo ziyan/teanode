@@ -24,14 +24,14 @@ func TestDescribedErrorKeepsVisibleText(t *testing.T) {
 
 func TestTruncateCountsCharacters(t *testing.T) {
 	t.Parallel()
-	if got := truncate("short", 10); got != "short" {
+	if got := Truncate("short", 10); got != "short" {
 		t.Errorf("short text should be untouched, got %q", got)
 	}
-	if got := truncate("  spaced   out  text ", 100); got != "spaced out text" {
+	if got := Truncate("  spaced   out  text ", 100); got != "spaced out text" {
 		t.Errorf("whitespace should collapse, got %q", got)
 	}
 	// Cut between letters, not inside a multi-byte one.
-	if got := truncate("こんにちは世界", 5); got != "こんにち…" {
+	if got := Truncate("こんにちは世界", 5); got != "こんにち…" {
 		t.Errorf("got %q", got)
 	}
 }
@@ -91,7 +91,7 @@ func TestOutputEscapesTerminalControlCharacters(t *testing.T) {
 	if ForTerminal("plain 日本語 text") != "plain 日本語 text" {
 		t.Error("ordinary text was changed")
 	}
-	if got := truncate("a\x1b[2Kb", 10); strings.Contains(got, "\x1b") {
+	if got := Truncate("a\x1b[2Kb", 10); strings.Contains(got, "\x1b") {
 		t.Errorf("truncate left an escape in %q", got)
 	}
 }

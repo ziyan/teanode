@@ -126,7 +126,7 @@ func runAgentPhoneList(ctx context.Context, command *cli.Command) error {
 		}
 		rows = append(rows, []string{
 			phone.ID, ForTerminal(phone.PhoneName), ForTerminal(phone.PhonePlatform), ForTerminal(phone.PhoneModelName), strings.Join(phone.NotificationKinds, ","),
-			reach, formatTime(phone.LastSeenAt),
+			reach, FormatTime(phone.LastSeenAt),
 		})
 	}
 	return PrintTable([]string{"ID", "NAME", "PLATFORM", "MODEL", "TOLD ABOUT", "NOTIFICATIONS", "LAST SEEN"}, rows)

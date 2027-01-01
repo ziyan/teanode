@@ -116,7 +116,7 @@ func PrintTable(headers []string, rows [][]string) error {
 	for _, row := range rows {
 		cells := make([]string, len(row))
 		for index, cell := range row {
-			cells[index] = forTableCell(cell)
+			cells[index] = ForTableCell(cell)
 		}
 		_, _ = fmt.Fprintln(writer, strings.Join(cells, "\t"))
 	}
@@ -131,12 +131,12 @@ func PrintTable(headers []string, rows [][]string) error {
 // what was in the message is visible rather than acted on. Tabs are kept;
 // the table writer aligns on them and they do nothing else.
 func ForTerminal(text string) string {
-	if !strings.ContainsFunc(text, isTerminalControl) {
+	if !strings.ContainsFunc(text, IsTerminalControl) {
 		return text
 	}
 	var builder strings.Builder
 	for _, character := range text {
-		if isTerminalControl(character) {
+		if IsTerminalControl(character) {
 			fmt.Fprintf(&builder, "\\x%02x", character)
 			continue
 		}
@@ -145,21 +145,21 @@ func ForTerminal(text string) string {
 	return builder.String()
 }
 
-// forTableCell is ForTerminal for one cell of a table, where a tab or a line
+// ForTableCell is ForTerminal for one cell of a table, where a tab or a line
 // break would also do something: a tab starts the next column and a line
 // break starts a row, so a name somebody else chose (an item shared with you)
 // could write a row of its own with whatever columns it likes. Each is shown
 // as its escape instead.
-func forTableCell(text string) string {
+func ForTableCell(text string) string {
 	return ForTerminal(cellEscapes.Replace(text))
 }
 
 var cellEscapes = strings.NewReplacer("\n", `\n`, "\r", `\r`, "\t", `\t`)
 
-// isTerminalControl is a character a terminal would act on: the C0 controls
+// IsTerminalControl is a character a terminal would act on: the C0 controls
 // other than tab and newline, delete, and the C1 controls, which include a
 // bare control sequence introducer.
-func isTerminalControl(character rune) bool {
+func IsTerminalControl(character rune) bool {
 	switch {
 	case character == '\t' || character == '\n':
 		return false
@@ -256,27 +256,27 @@ func oneOf(flag, value string, choices ...string) error {
 	return usage(fmt.Sprintf("--%s must be one of %s, not %q", flag, strings.Join(choices, ", "), value))
 }
 
-// formatTime renders a time for a table, or "never" for one that has not
+// FormatTime renders a time for a table, or "never" for one that has not
 // happened.
-func formatTime(value *time.Time) string {
+func FormatTime(value *time.Time) string {
 	if value == nil || value.IsZero() {
 		return "never"
 	}
 	return value.Local().Format(time.RFC3339)
 }
 
-// yesNo renders a boolean for a table.
-func yesNo(value bool) string {
+// YesNo renders a boolean for a table.
+func YesNo(value bool) string {
 	if value {
 		return "yes"
 	}
 	return "no"
 }
 
-// truncate shortens a cell so that a subject line does not push every other
+// Truncate shortens a cell so that a subject line does not push every other
 // column off the right of the terminal. Counted in characters, not bytes, so
 // a subject in Japanese is cut between letters rather than inside one.
-func truncate(text string, limit int) string {
+func Truncate(text string, limit int) string {
 	text = ForTerminal(strings.Join(strings.Fields(text), " "))
 	runes := []rune(text)
 	if len(runes) <= limit {

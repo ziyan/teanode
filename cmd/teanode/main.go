@@ -16,9 +16,17 @@ import (
 	"github.com/urfave/cli/v3"
 
 	"github.com/ziyan/teanode/internal/cmd"
+	"github.com/ziyan/teanode/internal/cmd/calendar"
+	"github.com/ziyan/teanode/internal/cmd/circle"
+	"github.com/ziyan/teanode/internal/cmd/contact"
+	"github.com/ziyan/teanode/internal/cmd/finance"
 	"github.com/ziyan/teanode/internal/cmd/note"
+	"github.com/ziyan/teanode/internal/cmd/passwords"
+	"github.com/ziyan/teanode/internal/cmd/photo"
+	"github.com/ziyan/teanode/internal/cmd/recording"
 	"github.com/ziyan/teanode/internal/cmd/reminder"
 	"github.com/ziyan/teanode/internal/cmd/search"
+	"github.com/ziyan/teanode/internal/cmd/sharing"
 	"github.com/ziyan/teanode/internal/cmd/shopping"
 	"github.com/ziyan/teanode/internal/version"
 )
@@ -89,19 +97,19 @@ func newCommand() *cli.Command {
 			cmd.NewServerCommand(),
 			cmd.NewUpgradeCommand(),
 			cmd.NewMailboxCommand(),
-			cmd.NewContactCommand(),
-			cmd.NewCalendarCommand(),
+			contact.NewCommand(),
+			calendar.NewCommand(),
 			cmd.NewLocationCommand(),
 			cmd.NewHealthCommand(),
 			cmd.NewJournalCommand(),
-			cmd.NewPasswordsCommand(),
-			cmd.NewCircleCommand(),
-			cmd.NewSharingCommand(),
+			passwords.NewCommand(),
+			circle.NewCommand(),
+			sharing.NewCommand(),
 			reminder.NewCommand(),
 			note.NewCommand(),
-			cmd.NewFinanceCommand(),
-			cmd.NewRecordingCommand(),
-			cmd.NewPhotoCommand(),
+			finance.NewCommand(),
+			recording.NewCommand(),
+			photo.NewCommand(),
 			shopping.NewCommand(),
 			search.NewCommand(),
 			cmd.NewLinkCommand(),

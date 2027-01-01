@@ -72,7 +72,7 @@ func runAgentWaitingList(ctx context.Context, command *cli.Command) error {
 		if len(interaction.InteractionChoices) > 0 {
 			text += " [" + strings.Join(interaction.InteractionChoices, " / ") + "]"
 		}
-		rows = append(rows, []string{interaction.InteractionKind, ForTerminal(text), formatTime(&interaction.CreatedAt), interaction.ID})
+		rows = append(rows, []string{interaction.InteractionKind, ForTerminal(text), FormatTime(&interaction.CreatedAt), interaction.ID})
 	}
 	if err := PrintTable([]string{"KIND", "WAITING ON", "SINCE", "ID"}, rows); err != nil {
 		return err

@@ -70,8 +70,8 @@ func runPasskeyList(ctx context.Context, command *cli.Command) error {
 	rows := make([][]string, 0, len(passkeys))
 	for _, passkey := range passkeys {
 		rows = append(rows, []string{
-			passkey.ID, passkey.Name, formatTime(&passkey.CreatedAt), formatTime(&passkey.UsedAt),
-			passkey.IP, strings.Join(passkey.Transports, ","), yesNo(passkey.BackupState),
+			passkey.ID, passkey.Name, FormatTime(&passkey.CreatedAt), FormatTime(&passkey.UsedAt),
+			passkey.IP, strings.Join(passkey.Transports, ","), YesNo(passkey.BackupState),
 		})
 	}
 	return PrintTable([]string{"ID", "NAME", "REGISTERED", "LAST USED", "FROM", "TRANSPORTS", "BACKED UP"}, rows)

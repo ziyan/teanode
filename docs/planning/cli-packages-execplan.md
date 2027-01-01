@@ -8,6 +8,7 @@ commands, flags, defaults and help.
 
 - [x] Capture the client tree and measure one edit before moving code.
 - [x] Move shopping, search, notes and reminders. Share output capture in tests.
+- [x] Move calendar, contacts, circles, sharing, photos, recordings, finance and passwords.
 - [ ] Move journal, health and location.
 - [ ] Move the remaining areas and their tests in reviewable groups.
 - [ ] Move the coordinated files last and repeat the measurements.
@@ -37,9 +38,10 @@ test prints the changed path and help on a mismatch. Prove the
 test fails on a changed default, then undo that edit. Never refresh the
 fixture during a move.
 
-Start with shopping, search, notes and reminders, then journal, health and location.
+Start with shopping, search, notes and reminders.
 Move calendar, contacts, circles, sharing, photos, recordings, finance and
-passwords next. Then move mail, mailbox, delivery, reports, audit, templates,
+passwords next. Follow with journal, health and location.
+Then move mail, mailbox, delivery, reports, audit, templates,
 layout and domain administration. Follow with accounts, access, sign-in,
 settings, services, sync, server management, upgrade, API, links and version.
 Split agent by subcommand family, including chat, memory, knowledge, feed
@@ -73,8 +75,12 @@ the file. Report wall time ranges and medians with database availability.
 The alias test listed only part of the client. It now walks the same list as
 the program in `cmd/teanode`, so it covers new packages automatically.
 
+Date ranges and currency formatting have callers outside finance. They stay
+in the shared package with their tests.
+
 The password tests use a package test entry point to reuse derived keys.
-Move it with those tests to preserve their cost.
+It moved with those tests to preserve their cost. The contact account parity
+test compares contacts and photos, so it now runs in `cmd/teanode`.
 
 ## Outcomes & Retrospective
 

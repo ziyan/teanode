@@ -94,7 +94,7 @@ func runAgentAlertList(ctx context.Context, command *cli.Command) error {
 		if alert.IsUrgent {
 			urgent = "urgent"
 		}
-		rows = append(rows, []string{alert.ID, formatTime(&alert.SentAt), urgent, alert.SubjectKey, alert.AlertText, strings.Join(about, "; ")})
+		rows = append(rows, []string{alert.ID, FormatTime(&alert.SentAt), urgent, alert.SubjectKey, alert.AlertText, strings.Join(about, "; ")})
 	}
 	return PrintTable([]string{"id", "sent", "", "subject key", "said", "about"}, rows)
 }
@@ -138,7 +138,7 @@ func runAgentAlertMutes(ctx context.Context, command *cli.Command) error {
 	}
 	rows := make([][]string, 0, len(mutes))
 	for _, mute := range mutes {
-		rows = append(rows, []string{mute.ID, mute.MuteScope, mute.MuteTarget, formatTime(&mute.CreatedAt)})
+		rows = append(rows, []string{mute.ID, mute.MuteScope, mute.MuteTarget, FormatTime(&mute.CreatedAt)})
 	}
 	return PrintTable([]string{"id", "scope", "target", "since"}, rows)
 }
