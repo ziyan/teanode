@@ -33,9 +33,10 @@ func skillFileOf(tool string) (string, error) {
 		return "", err
 	}
 	directory := ".claude"
-	if tool == "codex" {
+	switch tool {
+	case "codex":
 		directory = ".agents"
-	} else if tool == "antigravity" {
+	case "antigravity":
 		directory = filepath.Join(".gemini", "antigravity-cli")
 	}
 	return filepath.Join(home, directory, "skills", "teanode-team", "SKILL.md"), nil
