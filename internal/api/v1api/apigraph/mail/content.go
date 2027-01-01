@@ -18,6 +18,7 @@ import (
 	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/storage"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 	"github.com/ziyan/teanode/internal/util/mailparse"
 )
 
@@ -266,7 +267,15 @@ func RenderContent(mailId string, headers []string, body []byte) (*MailContent, 
 
 		decoded, err := readPart(header, reader)
 		if err != nil {
-			log.Warningf("failed to decode a part of mail %q: %s", mailId, err)
+			// Decoder errors can quote bytes from the message.
+			decoder := "part reader"
+			switch strings.ToLower(strings.TrimSpace(header.Get("Content-Transfer-Encoding"))) {
+			case "base64":
+				decoder = "base64"
+			case "quoted-printable":
+				decoder = "quoted-printable"
+			}
+			log.Warningf("failed to decode a part of mail %q (%s)", mailId, decoder)
 			return nil
 		}
 
@@ -311,7 +320,7 @@ func RenderContent(mailId string, headers []string, body []byte) (*MailContent, 
 		}
 		return nil
 	}); err != nil {
-		return nil, fmt.Errorf("apigraph: cannot read the message: %w", err)
+		return nil, errorprefix.New("apigraph: cannot read the message")
 	}
 
 	// An image the message brought with it is part of the message, so it is
