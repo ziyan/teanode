@@ -1,4 +1,4 @@
-package apigraph
+package recordings
 
 import (
 	"context"
@@ -85,10 +85,10 @@ func recordingLiveTimes(startMs, endMs, previousEndMs, appendedMs, streamStartMs
 }
 
 // recordingLiveView is the websocket a capture streams its microphone to.
-func (self *graph) recordingLiveView(response http.ResponseWriter, request *http.Request) {
-	configuration := self.config.Current()
+func (self *RecordingResolver) recordingLiveView(response http.ResponseWriter, request *http.Request) {
+	configuration := self.Config.Current()
 	provider := configuration.Agent.VoiceProvider()
-	if !configuration.Agent.Recording.IsLiveTranscriptionOn() || provider == nil || self.agentWorker() == nil {
+	if !configuration.Agent.Recording.IsLiveTranscriptionOn() || provider == nil || self.AgentWorker() == nil {
 		http.Error(response, "live transcription is off on this server", http.StatusForbidden)
 		return
 	}
@@ -111,7 +111,7 @@ func (self *graph) recordingLiveView(response http.ResponseWriter, request *http
 
 	// Who this is, and where on the timeline the stream begins, come with
 	// the first message.
-	_ = connection.SetReadDeadline(time.Now().Add(helloWait))
+	_ = connection.SetReadDeadline(time.Now().Add(self.HelloWait))
 	var hello struct {
 		VoiceEvent    string `json:"voiceEvent"`
 		Authorization string `json:"authorization"`
@@ -128,7 +128,7 @@ func (self *graph) recordingLiveView(response http.ResponseWriter, request *http
 	username := ""
 	switch {
 	case strings.TrimSpace(hello.Authorization) != "":
-		username = self.usernameOfToken(request, strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(hello.Authorization), "Bearer ")))
+		username = self.UsernameOfToken(request, strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(hello.Authorization), "Bearer ")))
 	case isFromThisServer:
 		username = sessionUsername
 	}
@@ -136,7 +136,7 @@ func (self *graph) recordingLiveView(response http.ResponseWriter, request *http
 		refuse("sign in first")
 		return
 	}
-	found, err := self.agentOfPerson(username)
+	found, err := self.AgentOfPerson(username)
 	if err != nil {
 		refuse(errorprefix.ForPerson(err))
 		return
@@ -147,13 +147,13 @@ func (self *graph) recordingLiveView(response http.ResponseWriter, request *http
 	// has not stopped. A recording that is not the caller's is not found,
 	// as it is nowhere else.
 	requireCapture := func() error {
-		return self.database.Transaction(func(tx db.Transaction) (err error) {
+		return self.Database.Transaction(func(tx db.Transaction) (err error) {
 			if owner == nil {
 				if owner, err = tx.GetUserByUsername(username); err != nil || owner == nil {
 					return errorprefix.Errorf("apigraph: sign in first")
 				}
 			}
-			if !self.config.Current().Agent.Recording.IsLiveTranscriptionOn() {
+			if !self.Config.Current().Agent.Recording.IsLiveTranscriptionOn() {
 				return errorprefix.Errorf("apigraph: live transcription was turned off")
 			}
 			recording, err := tx.GetRecording(owner.ID, recordingId)
@@ -163,7 +163,7 @@ func (self *graph) recordingLiveView(response http.ResponseWriter, request *http
 			if !db.IsRecordingCaptureLive(recording.RecordingCaptureState) {
 				return errorprefix.Errorf("apigraph: that recording is not being captured")
 			}
-			return agent.RequireBudget(tx, self.config.Current(), found, owner, time.Now())
+			return agent.RequireBudget(tx, self.Config.Current(), found, owner, time.Now())
 		})
 	}
 	if err := requireCapture(); err != nil {
@@ -171,7 +171,7 @@ func (self *graph) recordingLiveView(response http.ResponseWriter, request *http
 		return
 	}
 
-	ctx, cancel := context.WithTimeout(request.Context(), voiceSessionLongest)
+	ctx, cancel := context.WithTimeout(request.Context(), self.VoiceSessionLongest)
 	defer cancel()
 	model := configuration.Agent.Voice.EffectiveTranscriptionModel()
 	session, err := voice.Open(ctx, &voice.Settings{
@@ -223,7 +223,7 @@ func (self *graph) recordingLiveView(response http.ResponseWriter, request *http
 				}
 				_ = socket.Say(event)
 			}, func(usage *voice.Usage) {
-				agent.RecordUsage(self.database, found.ID, "", usageModel, "voice", llm.Usage{PromptTokens: usage.InputTokens, AudioInputTokens: usage.AudioInputTokens, CompletionTokens: usage.OutputTokens})
+				agent.RecordUsage(self.Database, found.ID, "", usageModel, "voice", llm.Usage{PromptTokens: usage.InputTokens, AudioInputTokens: usage.AudioInputTokens, CompletionTokens: usage.OutputTokens})
 			})
 		})
 	}()
@@ -243,13 +243,13 @@ func (self *graph) recordingLiveView(response http.ResponseWriter, request *http
 
 	checkedAt := time.Now()
 	for {
-		_ = connection.SetReadDeadline(time.Now().Add(voiceSilenceLongest))
+		_ = connection.SetReadDeadline(time.Now().Add(self.VoiceSilenceLongest))
 		messageType, messageBytes, err := connection.ReadMessage()
 		if err != nil {
 			return
 		}
 		if messageType == websocket.BinaryMessage {
-			if time.Since(checkedAt) > voiceBudgetRecheck {
+			if time.Since(checkedAt) > self.VoiceBudgetRecheck {
 				checkedAt = time.Now()
 				if err := requireCapture(); err != nil {
 					_ = socket.Say(&voice.Event{VoiceEvent: voice.EventError, ErrorMessage: errorprefix.ForPerson(err)})
@@ -277,12 +277,12 @@ func (self *graph) recordingLiveView(response http.ResponseWriter, request *http
 // saveRecordingLiveUtterance keeps one utterance for the timeline. A
 // capture that stopped while it was being transcribed refuses it, which is
 // right: the saved audio has it.
-func (self *graph) saveRecordingLiveUtterance(username, userId, recordingId string, event *voice.Event) {
+func (self *RecordingResolver) saveRecordingLiveUtterance(username, userId, recordingId string, event *voice.Event) {
 	utteranceId := event.UtteranceID
 	if len(utteranceId) > 128 {
 		utteranceId = utteranceId[:128]
 	}
-	if err := self.database.Transaction(func(tx db.Transaction) error {
+	if err := self.Database.Transaction(func(tx db.Transaction) error {
 		return tx.SaveRecordingLiveUtterance(userId, recordingId, &models.RecordingLiveUtterance{
 			UtteranceID: utteranceId, UtteranceStartMS: event.UtteranceStartMS, UtteranceEndMS: event.UtteranceEndMS, TranscriptText: event.TranscriptText,
 		})

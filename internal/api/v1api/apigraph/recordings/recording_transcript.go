@@ -1,9 +1,10 @@
-package apigraph
+package recordings
 
 import (
 	"context"
 	"github.com/ziyan/teanode/internal/agent"
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/models"
 )
 
@@ -48,8 +49,8 @@ type RecordingTranscriptView struct {
 	HasMoreSegments bool                                    `json:"hasMoreSegments"`
 }
 
-func (self *graph) recordingAccount(ctx context.Context) (*models.User, error) {
-	principal, err := self.requirePermission(ctx, models.PermissionAgentUse)
+func (self *RecordingResolver) recordingAccount(ctx context.Context) (*models.User, error) {
+	principal, err := graphaccess.RequirePermission(ctx, models.PermissionAgentUse)
 	if err != nil {
 		return nil, err
 	}
@@ -58,67 +59,67 @@ func (self *graph) recordingAccount(ctx context.Context) (*models.User, error) {
 	}
 	return principal.User, nil
 }
-func (self *graph) ReadRecordingTranscript(ctx context.Context, arguments ReadRecordingTranscriptArguments) (*RecordingTranscriptView, error) {
+func (self *RecordingResolver) ReadRecordingTranscript(ctx context.Context, arguments ReadRecordingTranscriptArguments) (*RecordingTranscriptView, error) {
 	owner, err := self.recordingAccount(ctx)
 	if err != nil {
 		return nil, err
 	}
-	transaction := self.transaction(ctx)
+	transaction := api.ContextTransaction(ctx)
 	transcriptRun, err := transaction.GetRecordingTranscriptRun(owner.ID, arguments.RecordingTranscriptRunID)
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	segments, segmentCount, err := transaction.ReadRecordingTranscriptPage(owner.ID, transcriptRun.ID, arguments.SegmentOffset, arguments.PageSize)
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	if err := transaction.ProjectRecordingTranscriptTextCorrections(owner.ID, segments); err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	if err := transaction.ProjectRecordingSpeakerCorrections(owner.ID, segments); err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	attempts, err := transaction.ListRecordingTranscriptionAttempts(owner.ID, transcriptRun.ID)
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	return &RecordingTranscriptView{TranscriptRun: transcriptRun, Segments: segments, Attempts: attempts, SegmentCount: segmentCount, HasMoreSegments: int64(arguments.SegmentOffset)+int64(len(segments)) < segmentCount}, nil
 }
-func (self *graph) RequestRecordingTranscription(ctx context.Context, arguments RequestRecordingTranscriptionArguments) (*models.RecordingTranscriptRun, error) {
+func (self *RecordingResolver) RequestRecordingTranscription(ctx context.Context, arguments RequestRecordingTranscriptionArguments) (*models.RecordingTranscriptRun, error) {
 	owner, err := self.recordingAccount(ctx)
 	if err != nil {
 		return nil, err
 	}
-	worker := self.agentWorker()
+	worker := self.AgentWorker()
 	if worker == nil {
 		return nil, agent.ErrUnavailable
 	}
-	transcriptRun, err := worker.Recordings().QueueRecordingTranscription(self.transaction(ctx), owner.ID, arguments.RecordingMediaID, arguments.ClientRunID, arguments.IsReprocessingRequested)
-	return transcriptRun, translateError(err)
+	transcriptRun, err := worker.Recordings().QueueRecordingTranscription(api.ContextTransaction(ctx), owner.ID, arguments.RecordingMediaID, arguments.ClientRunID, arguments.IsReprocessingRequested)
+	return transcriptRun, graphaccess.TranslateError(err)
 }
-func (self *graph) CancelRecordingTranscription(ctx context.Context, arguments RecordingTranscriptArguments) (*models.RecordingTranscriptRun, error) {
+func (self *RecordingResolver) CancelRecordingTranscription(ctx context.Context, arguments RecordingTranscriptArguments) (*models.RecordingTranscriptRun, error) {
 	owner, err := self.recordingAccount(ctx)
 	if err != nil {
 		return nil, err
 	}
-	transaction := self.transaction(ctx)
-	if worker := self.agentWorker(); worker != nil {
+	transaction := api.ContextTransaction(ctx)
+	if worker := self.AgentWorker(); worker != nil {
 		transcriptRun, err := worker.Recordings().CancelRecordingTranscription(transaction, owner.ID, arguments.RecordingTranscriptRunID)
-		return transcriptRun, translateError(err)
+		return transcriptRun, graphaccess.TranslateError(err)
 	}
 	transcriptRun, err := transaction.CancelRecordingTranscriptRun(owner.ID, arguments.RecordingTranscriptRunID)
-	return transcriptRun, translateError(err)
+	return transcriptRun, graphaccess.TranslateError(err)
 }
 
-func (self *graph) RetryRecordingTranscription(ctx context.Context, arguments RecordingTranscriptArguments) (*models.RecordingTranscriptRun, error) {
+func (self *RecordingResolver) RetryRecordingTranscription(ctx context.Context, arguments RecordingTranscriptArguments) (*models.RecordingTranscriptRun, error) {
 	owner, err := self.recordingAccount(ctx)
 	if err != nil {
 		return nil, err
 	}
-	worker := self.agentWorker()
+	worker := self.AgentWorker()
 	if worker == nil {
 		return nil, agent.ErrUnavailable
 	}
-	transcriptRun, err := worker.Recordings().RetryRecordingTranscription(self.transaction(ctx), owner.ID, arguments.RecordingTranscriptRunID)
-	return transcriptRun, translateError(err)
+	transcriptRun, err := worker.Recordings().RetryRecordingTranscription(api.ContextTransaction(ctx), owner.ID, arguments.RecordingTranscriptRunID)
+	return transcriptRun, graphaccess.TranslateError(err)
 }

@@ -1,4 +1,4 @@
-package apigraph
+package recordings_test
 
 import (
 	"errors"
@@ -7,6 +7,7 @@ import (
 	"github.com/graphql-go/graphql"
 	gqlparser "github.com/graphql-go/graphql/language/parser"
 	"github.com/ziyan/teanode/internal/api"
+	recordingapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/recordings"
 	"github.com/ziyan/teanode/internal/models"
 )
 
@@ -21,12 +22,12 @@ func TestRecordingTranscriptPassageOffsetSchemaAndAuthorization(test *testing.T)
 	if !validated.IsValid {
 		test.Fatal("passage lookup client document does not match built schema", validated.Errors)
 	}
-	resolver := &graph{}
-	if _, err := resolver.ReadRecordingTranscriptPassageOffset(test.Context(), ReadRecordingTranscriptPassageOffsetArguments{}); !errors.Is(err, api.ErrNotLoggedIn) {
+	resolver := newResolver(test, nil, nil, nil, nil)
+	if _, err := resolver.ReadRecordingTranscriptPassageOffset(test.Context(), recordingapi.ReadRecordingTranscriptPassageOffsetArguments{}); !errors.Is(err, api.ErrNotLoggedIn) {
 		test.Fatal("anonymous citation lookup was not refused", err)
 	}
 	principal := &api.Principal{User: &models.User{ID: "synthetic-passage-owner"}, Permissions: models.NewEffectivePermissions(nil)}
-	if _, err := resolver.ReadRecordingTranscriptPassageOffset(api.ContextWithPrincipal(test.Context(), principal), ReadRecordingTranscriptPassageOffsetArguments{}); !errors.Is(err, api.ErrNotFound) {
+	if _, err := resolver.ReadRecordingTranscriptPassageOffset(api.ContextWithPrincipal(test.Context(), principal), recordingapi.ReadRecordingTranscriptPassageOffsetArguments{}); !errors.Is(err, api.ErrNotFound) {
 		test.Fatal("citation lookup without agent permission was not refused", err)
 	}
 }
@@ -42,12 +43,12 @@ func TestRecordingResumeLearningSchemaAndAuthorization(test *testing.T) {
 	if !validated.IsValid {
 		test.Fatal("resume learning document does not match built schema", validated.Errors)
 	}
-	resolver := &graph{}
-	if _, err := resolver.ResumeRecordingLearning(test.Context(), ResumeRecordingLearningArguments{}); !errors.Is(err, api.ErrNotLoggedIn) {
+	resolver := newResolver(test, nil, nil, nil, nil)
+	if _, err := resolver.ResumeRecordingLearning(test.Context(), recordingapi.ResumeRecordingLearningArguments{}); !errors.Is(err, api.ErrNotLoggedIn) {
 		test.Fatal("anonymous resume was not refused", err)
 	}
 	principal := &api.Principal{User: &models.User{ID: "synthetic-learning-owner"}, Permissions: models.NewEffectivePermissions(nil)}
-	if _, err := resolver.ResumeRecordingLearning(api.ContextWithPrincipal(test.Context(), principal), ResumeRecordingLearningArguments{}); !errors.Is(err, api.ErrNotFound) {
+	if _, err := resolver.ResumeRecordingLearning(api.ContextWithPrincipal(test.Context(), principal), recordingapi.ResumeRecordingLearningArguments{}); !errors.Is(err, api.ErrNotFound) {
 		test.Fatal("resume without agent permission was not refused", err)
 	}
 }

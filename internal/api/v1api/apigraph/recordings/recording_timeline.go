@@ -1,8 +1,10 @@
-package apigraph
+package recordings
 
 import (
 	"context"
 
+	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
 )
@@ -34,15 +36,15 @@ type RecordingTranscriptTimelineView struct {
 	LiveUtterances []*models.RecordingLiveUtterance `json:"liveUtterances"`
 }
 
-func (self *graph) ReadRecordingTranscriptTimeline(ctx context.Context, arguments ReadRecordingTranscriptTimelineArguments) (*RecordingTranscriptTimelineView, error) {
+func (self *RecordingResolver) ReadRecordingTranscriptTimeline(ctx context.Context, arguments ReadRecordingTranscriptTimelineArguments) (*RecordingTranscriptTimelineView, error) {
 	owner, err := self.recordingAccount(ctx)
 	if err != nil {
 		return nil, err
 	}
-	transaction := self.transaction(ctx)
+	transaction := api.ContextTransaction(ctx)
 	source, err := transaction.GetRecording(owner.ID, arguments.RecordingID)
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	isUnnamedOnly := arguments.IsUnnamedOnly != nil && *arguments.IsUnnamedOnly
 	var segments []*models.RecordingTranscriptSegment
@@ -52,35 +54,35 @@ func (self *graph) ReadRecordingTranscriptTimeline(ctx context.Context, argument
 		// The whole timeline is read for each page of unnamed passages, so a
 		// page may be larger: the list is usually read in one or two.
 		if arguments.SegmentOffset < 0 || arguments.PageSize < 1 || arguments.PageSize > 1000 {
-			return nil, translateError(db.ErrInvalidArguments)
+			return nil, graphaccess.TranslateError(db.ErrInvalidArguments)
 		}
 		var unnamed []*models.RecordingTranscriptSegment
 		if unnamed, transcriptRuns, err = transaction.ReadUnnamedRecordingTranscriptSegments(owner.ID, source.ID); err != nil {
-			return nil, translateError(err)
+			return nil, graphaccess.TranslateError(err)
 		}
 		segmentCount = int64(len(unnamed))
 		start := min(arguments.SegmentOffset, len(unnamed))
 		segments = unnamed[start:min(start+arguments.PageSize, len(unnamed))]
 	} else {
 		if segments, transcriptRuns, segmentCount, err = transaction.ReadRecordingTranscriptTimelinePage(owner.ID, source.ID, arguments.SegmentOffset, arguments.PageSize); err != nil {
-			return nil, translateError(err)
+			return nil, graphaccess.TranslateError(err)
 		}
 		if err := transaction.ProjectRecordingTranscriptTextCorrections(owner.ID, segments); err != nil {
-			return nil, translateError(err)
+			return nil, graphaccess.TranslateError(err)
 		}
 		if err := transaction.ProjectRecordingSpeakerCorrections(owner.ID, segments); err != nil {
-			return nil, translateError(err)
+			return nil, graphaccess.TranslateError(err)
 		}
 	}
 	temporarySpeakers, err := transaction.ListRecordingTemporarySpeakers(owner.ID, source.ID)
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	labelMergedTemporarySpeakers(temporarySpeakers)
 	liveUtterances := []*models.RecordingLiveUtterance{}
 	if arguments.SegmentOffset == 0 && !isUnnamedOnly {
 		if liveUtterances, err = transaction.ListRecordingLiveUtterances(owner.ID, source.ID); err != nil {
-			return nil, translateError(err)
+			return nil, graphaccess.TranslateError(err)
 		}
 	}
 	return &RecordingTranscriptTimelineView{SourceGeneration: source.SourceGeneration, Segments: segments, TranscriptRuns: transcriptRuns, TemporarySpeakers: temporarySpeakers, SegmentCount: segmentCount, HasMoreSegments: int64(arguments.SegmentOffset)+int64(len(segments)) < segmentCount, LiveUtterances: liveUtterances}, nil

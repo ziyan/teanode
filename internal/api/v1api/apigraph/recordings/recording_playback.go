@@ -1,4 +1,4 @@
-package apigraph
+package recordings
 
 import (
 	"context"
@@ -39,25 +39,25 @@ func recordingPlaybackPath(playback *models.RecordingPlayback) *models.Recording
 	return playback
 }
 
-func (self *graph) ReadRecordingPlayback(ctx context.Context, arguments RecordingPlaybackArguments) (*models.RecordingPlayback, error) {
+func (self *RecordingResolver) ReadRecordingPlayback(ctx context.Context, arguments RecordingPlaybackArguments) (*models.RecordingPlayback, error) {
 	owner, err := self.recordingAccount(ctx)
 	if err != nil {
 		return nil, err
 	}
-	files, isStreaming := self.storage.(storage.StreamFiles)
+	files, isStreaming := self.Storage.(storage.StreamFiles)
 	if !isStreaming {
 		return nil, errorprefix.Errorf("apigraph: recording storage is unavailable")
 	}
-	playback, err := recording.New(self.database, files).ReadPlayback(ctx, owner.ID, arguments.RecordingMediaID)
-	return recordingPlaybackPath(playback), translateError(err)
+	playback, err := recording.New(self.Database, files).ReadPlayback(ctx, owner.ID, arguments.RecordingMediaID)
+	return recordingPlaybackPath(playback), graphaccess.TranslateError(err)
 }
 
-func (self *graph) PrepareRecordingPlayback(ctx context.Context, arguments RecordingPlaybackArguments) (*models.RecordingPlayback, error) {
+func (self *RecordingResolver) PrepareRecordingPlayback(ctx context.Context, arguments RecordingPlaybackArguments) (*models.RecordingPlayback, error) {
 	owner, err := self.recordingAccount(ctx)
 	if err != nil {
 		return nil, err
 	}
-	files, isStreaming := self.storage.(storage.StreamFiles)
+	files, isStreaming := self.Storage.(storage.StreamFiles)
 	if !isStreaming {
 		return nil, errorprefix.Errorf("apigraph: recording storage is unavailable")
 	}
@@ -67,14 +67,14 @@ func (self *graph) PrepareRecordingPlayback(ctx context.Context, arguments Recor
 	}
 	// Finish authorization before local decoding. Reservation and publication
 	// use separate transactions so failed storage remains discoverable for cleanup.
-	if err := self.transaction(ctx).Commit(); err != nil {
+	if err := api.ContextTransaction(ctx).Commit(); err != nil {
 		return nil, err
 	}
-	playback, err := recording.New(self.database, files).PreparePlayback(ctx, owner.ID, arguments.RecordingMediaID, limits.MaximumAccountBytes)
-	return recordingPlaybackPath(playback), translateError(err)
+	playback, err := recording.New(self.Database, files).PreparePlayback(ctx, owner.ID, arguments.RecordingMediaID, limits.MaximumAccountBytes)
+	return recordingPlaybackPath(playback), graphaccess.TranslateError(err)
 }
 
-func (self *graph) recordingPlaybackView(response http.ResponseWriter, request *http.Request) {
+func (self *RecordingResolver) recordingPlaybackView(response http.ResponseWriter, request *http.Request) {
 	owner, ctx, isAuthorized := self.recordingPerson(response, request)
 	if !isAuthorized {
 		return

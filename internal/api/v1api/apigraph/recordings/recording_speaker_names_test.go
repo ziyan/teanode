@@ -1,10 +1,11 @@
-package apigraph
+package recordings_test
 
 import (
 	"strings"
 	"testing"
 
 	"github.com/ziyan/teanode/internal/api"
+	recordingapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/recordings"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
 	"github.com/ziyan/teanode/internal/models"
@@ -44,15 +45,15 @@ func TestSpeakerNamesComeFromMemoryThenContactsOnce(test *testing.T) {
 			}
 		}
 	})
-	resolver := &graph{database: database}
-	var suggestions []*RecordingSpeakerNameSuggestion
+	resolver := newResolver(test, database, nil, nil, nil)
+	var suggestions []*recordingapi.RecordingSpeakerNameSuggestion
 	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
 		owner, err := transaction.GetUser(ownerId)
 		if err != nil {
 			test.Fatal(err)
 		}
 		ctx := api.ContextWithTransaction(api.ContextWithPrincipal(test.Context(), &api.Principal{User: owner, Permissions: models.NewEffectivePermissions([]models.Grant{{Permission: models.PermissionAgentUse}})}), transaction)
-		if suggestions, err = resolver.SuggestRecordingSpeakerNames(ctx, SuggestRecordingSpeakerNamesArguments{SearchText: "alm"}); err != nil {
+		if suggestions, err = resolver.SuggestRecordingSpeakerNames(ctx, recordingapi.SuggestRecordingSpeakerNamesArguments{SearchText: "alm"}); err != nil {
 			test.Fatal(err)
 		}
 	})
@@ -93,7 +94,7 @@ func TestSpeakerNamesForTheAgentSkipAddressBooksNotGranted(test *testing.T) {
 			}
 		}
 	})
-	resolver := &graph{database: database}
+	resolver := newResolver(test, database, nil, nil, nil)
 	suggest := func(searchText string, asAgent bool) []string {
 		var names []string
 		dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
@@ -105,7 +106,7 @@ func TestSpeakerNamesForTheAgentSkipAddressBooksNotGranted(test *testing.T) {
 			if asAgent {
 				ctx = db.ContextWithAuditPrincipal(ctx, db.AuditPrincipal{ActorKind: models.AuditActorAgent, UserID: ownerId})
 			}
-			suggestions, err := resolver.SuggestRecordingSpeakerNames(ctx, SuggestRecordingSpeakerNamesArguments{SearchText: searchText})
+			suggestions, err := resolver.SuggestRecordingSpeakerNames(ctx, recordingapi.SuggestRecordingSpeakerNamesArguments{SearchText: searchText})
 			if err != nil {
 				test.Fatal(err)
 			}

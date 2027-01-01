@@ -4,28 +4,11 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/ziyan/teanode/internal/api/v1api/graphtest"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
 	"github.com/ziyan/teanode/internal/models"
 )
-
-// takeRolePermissions leaves a role granting only what is given, as an
-// operator editing the role would.
-func takeRolePermissions(test *testing.T, database db.Database, roleName string, remaining ...models.Permission) {
-	test.Helper()
-	dbtest.RunTransactionOn(test, database, func(tx db.Transaction) {
-		role, err := tx.GetRoleByName(roleName)
-		if err != nil || role == nil {
-			test.Fatalf("GetRoleByName: %v %v", role, err)
-		}
-		if _, err := tx.UpdateRole(role.ID, func(current *models.Role) error {
-			current.Permissions = remaining
-			return nil
-		}); err != nil {
-			test.Fatalf("UpdateRole: %s", err)
-		}
-	})
-}
 
 // endAfterLosingThePermission has ada lose every permission but circle:use
 // after she shared, and checks that the Sharing page still lists the share
@@ -33,7 +16,7 @@ func takeRolePermissions(test *testing.T, database db.Database, roleName string,
 // from its identifier ends it.
 func (self *sharingWorld) endAfterLosingThePermission(test *testing.T, shareKind string, stopQuery func(shareId string) string) {
 	test.Helper()
-	takeRolePermissions(test, self.database, "Sharing role of "+self.ada.Username, models.PermissionCircleUse)
+	graphtest.TakeRolePermissions(test, self.database, "Sharing role of "+self.ada.Username, models.PermissionCircleUse)
 	made, _ := self.sharing(test, self.ada)
 	if fmt.Sprint(kindsOf(made)) != fmt.Sprintf("[%s]", shareKind) {
 		test.Fatalf("ada shares %v", kindsOf(made))
@@ -59,7 +42,7 @@ func TestAPersonWhoLostHealthUseEndsTheirHealthShare(test *testing.T) {
 	test.Parallel()
 	world := newSharingWorld(test)
 	world.call(test, world.ada, fmt.Sprintf(`mutation { SetHealthShare(granteeUserId: %q, healthCategories: ["activity", "sleep"]) { id } }`, world.ben.ID))
-	takeRolePermissions(test, world.database, "Sharing role of "+world.ada.Username, models.PermissionCircleUse)
+	graphtest.TakeRolePermissions(test, world.database, "Sharing role of "+world.ada.Username, models.PermissionCircleUse)
 	world.refused(test, world.ada, fmt.Sprintf(`mutation { SetHealthShare(granteeUserId: %q, healthCategories: ["activity", "sleep", "heart"]) { id } }`, world.ben.ID))
 	world.refused(test, world.ada, fmt.Sprintf(`mutation { SetHealthShare(granteeUserId: %q, healthCategories: ["activity"]) { id } }`, world.cora.ID))
 	made, _ := world.sharing(test, world.ada)
@@ -111,7 +94,7 @@ func TestEndingAShareStillNeedsToBeItsOwner(test *testing.T) {
 	world.call(test, world.ada, fmt.Sprintf(`mutation { ShareLocation(granteeUserId: %q, shareLevel: "current") { id } }`, world.ben.ID))
 	world.call(test, world.ada, fmt.Sprintf(`mutation { ShareAgentPage(path: "people/kim", granteeUserId: %q) { id } }`, world.ben.ID))
 	made, _ := world.sharing(test, world.ada)
-	takeRolePermissions(test, world.database, "Sharing role of "+world.cora.Username, models.PermissionCircleUse)
+	graphtest.TakeRolePermissions(test, world.database, "Sharing role of "+world.cora.Username, models.PermissionCircleUse)
 	for _, row := range made {
 		stop := map[string]string{
 			"location":    `mutation { UnshareLocation(shareId: %q) }`,
@@ -124,22 +107,11 @@ func TestEndingAShareStillNeedsToBeItsOwner(test *testing.T) {
 	}
 }
 
-func TestARecordingOwnerWhoLostAgentUseEndsTheShare(t *testing.T) {
-	t.Parallel()
-	world := newRecordingShareWorld(t)
-	shared := world.share(t, world.alex, fmt.Sprintf(`granteeUserId: %q`, world.sam.ID), "summary")
-	takeRolePermissions(t, world.database, world.alex.Username+" role", models.PermissionCircleUse)
-	world.refused(t, world.sam, fmt.Sprintf(`query { ReadSharedRecording(recordingId: %q, passageOffset: 0, pageSize: 10) { recordingTitle } }`, world.recordingId))
-	world.refused(t, world.sam, fmt.Sprintf(`mutation { UnshareRecording(recordingShareId: %q) }`, shared["id"]))
-	world.call(t, world.alex, fmt.Sprintf(`mutation { UnshareRecording(recordingShareId: %q) }`, shared["id"]))
-	world.refused(t, world.alex, fmt.Sprintf(`mutation { UnshareRecording(recordingShareId: %q) }`, shared["id"]))
-}
-
 func TestAFinanceOwnerWhoLostAgentUseEndsTheShare(t *testing.T) {
 	t.Parallel()
 	world := newFinanceShareWorld(t)
 	share := world.shareAsTap(t, world.checkingId, world.ben.ID, nil, "spending")
-	takeRolePermissions(t, world.database, world.ada.Username+" agent role", models.PermissionCircleUse)
+	graphtest.TakeRolePermissions(t, world.database, world.ada.Username+" agent role", models.PermissionCircleUse)
 	if _, failures := world.callWithCredential(t, world.ben, models.CredentialSession, unshareFinanceQuery, map[string]any{"shareId": share["id"]}); len(failures) == 0 {
 		t.Error("a reader ended the owner's share")
 	}

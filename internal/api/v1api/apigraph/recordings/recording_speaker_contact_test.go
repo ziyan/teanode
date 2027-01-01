@@ -1,4 +1,4 @@
-package apigraph
+package recordings_test
 
 import (
 	"context"
@@ -11,6 +11,7 @@ import (
 	"github.com/graphql-go/graphql"
 	gqlparser "github.com/graphql-go/graphql/language/parser"
 	"github.com/ziyan/teanode/internal/api"
+	recordingapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/recordings"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
 	"github.com/ziyan/teanode/internal/models"
@@ -40,7 +41,7 @@ func TestRecordingSpeakerContactDocumentsMatchTheBuiltSchema(test *testing.T) {
 
 type speakerContactWorld struct {
 	database     db.Database
-	resolver     *graph
+	resolver     *recordingapi.RecordingResolver
 	ownerId      string
 	strangerId   string
 	recordingId  string
@@ -60,7 +61,7 @@ func aSpeakerContactWorld(test *testing.T) *speakerContactWorld {
 	test.Helper()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	test.Cleanup(closeDatabase)
-	world := &speakerContactWorld{database: database, resolver: &graph{database: database}}
+	world := &speakerContactWorld{database: database, resolver: newResolver(test, database, nil, nil, nil)}
 	world.ownerId = dbtest.CreateUser(test, database, "speaker-contact-owner")
 	world.strangerId = dbtest.CreateUser(test, database, "speaker-contact-stranger")
 	content := []byte("fixture-audio")
@@ -185,7 +186,7 @@ func TestSettingASpeakerContactIsTheOwnersAndTheAgentsGrantedBooksOnly(test *tes
 		if err != nil {
 			test.Fatal(err)
 		}
-		view, err := world.resolver.CorrectRecordingSpeaker(ctx, CorrectRecordingSpeakerArguments{
+		view, err := world.resolver.CorrectRecordingSpeaker(ctx, recordingapi.CorrectRecordingSpeakerArguments{
 			RecordingID: world.recordingId, ExpectedSourceGeneration: source.SourceGeneration, ClientCorrectionID: "contact-naming",
 			ConfirmedName: "Participant One", RecordingTranscriptionAttemptID: world.attemptId, LocalSpeakerID: "speaker-one", PassageStartMS: -1, PassageEndMS: -1,
 			ContactAddressBookID: world.grantedBook, ContactID: world.grantedCard,
@@ -198,8 +199,8 @@ func TestSettingASpeakerContactIsTheOwnersAndTheAgentsGrantedBooksOnly(test *tes
 		}
 		identityId, generation = view.SpeakerIdentities[0].ID, view.SourceGeneration
 	})
-	set := func(ctx context.Context, addressBookId, contactId string) (*RecordingSpeakersView, error) {
-		return world.resolver.SetRecordingSpeakerContact(ctx, SetRecordingSpeakerContactArguments{RecordingID: world.recordingId, ExpectedSourceGeneration: generation, SpeakerIdentityID: identityId, AddressBookID: addressBookId, ContactID: contactId})
+	set := func(ctx context.Context, addressBookId, contactId string) (*recordingapi.RecordingSpeakersView, error) {
+		return world.resolver.SetRecordingSpeakerContact(ctx, recordingapi.SetRecordingSpeakerContactArguments{RecordingID: world.recordingId, ExpectedSourceGeneration: generation, SpeakerIdentityID: identityId, AddressBookID: addressBookId, ContactID: contactId})
 	}
 
 	world.run(test, false, func(ctx context.Context, transaction db.Transaction) {
@@ -219,7 +220,7 @@ func TestSettingASpeakerContactIsTheOwnersAndTheAgentsGrantedBooksOnly(test *tes
 			test.Errorf("the agent tied a speaker to a book it was not given: %v", err)
 		}
 		// What the person tied to a private book is not shown to the agent.
-		view, err := world.resolver.ReadRecordingSpeakers(ctx, RecordingArguments{RecordingID: world.recordingId})
+		view, err := world.resolver.ReadRecordingSpeakers(ctx, recordingapi.RecordingArguments{RecordingID: world.recordingId})
 		if err != nil {
 			test.Fatal(err)
 		}
@@ -275,10 +276,10 @@ func TestSpeakerNameSuggestionsSayWhichContactTheyAre(test *testing.T) {
 			test.Fatal(err)
 		}
 	})
-	suggest := func(asAgent bool) map[string]*RecordingSpeakerNameSuggestion {
-		offered := map[string]*RecordingSpeakerNameSuggestion{}
+	suggest := func(asAgent bool) map[string]*recordingapi.RecordingSpeakerNameSuggestion {
+		offered := map[string]*recordingapi.RecordingSpeakerNameSuggestion{}
 		world.run(test, asAgent, func(ctx context.Context, transaction db.Transaction) {
-			suggestions, err := world.resolver.SuggestRecordingSpeakerNames(ctx, SuggestRecordingSpeakerNamesArguments{})
+			suggestions, err := world.resolver.SuggestRecordingSpeakerNames(ctx, recordingapi.SuggestRecordingSpeakerNamesArguments{})
 			if err != nil {
 				test.Fatal(err)
 			}

@@ -1,4 +1,4 @@
-package apigraph
+package recordings
 
 import (
 	"context"
@@ -114,8 +114,8 @@ type DeleteRecordingVoiceReferenceArguments struct {
 	RecordingVoiceReferenceID string `json:"recordingVoiceReferenceId"`
 }
 
-func (self *graph) recordingSpeakerOwner(ctx context.Context) (string, error) {
-	principal, err := self.requirePermission(ctx, models.PermissionAgentUse)
+func (self *RecordingResolver) recordingSpeakerOwner(ctx context.Context) (string, error) {
+	principal, err := graphaccess.RequirePermission(ctx, models.PermissionAgentUse)
 	if err != nil {
 		return "", err
 	}
@@ -124,27 +124,27 @@ func (self *graph) recordingSpeakerOwner(ctx context.Context) (string, error) {
 	}
 	return principal.User.ID, nil
 }
-func (self *graph) ReadRecordingSpeakers(ctx context.Context, arguments RecordingArguments) (*RecordingSpeakersView, error) {
+func (self *RecordingResolver) ReadRecordingSpeakers(ctx context.Context, arguments RecordingArguments) (*RecordingSpeakersView, error) {
 	userId, err := self.recordingSpeakerOwner(ctx)
 	if err != nil {
 		return nil, err
 	}
-	transaction := self.transaction(ctx)
+	transaction := api.ContextTransaction(ctx)
 	source, err := transaction.GetRecording(userId, arguments.RecordingID)
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	identities, err := transaction.ListRecordingSpeakerIdentities(userId)
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	corrections, err := transaction.ListRecordingSpeakerCorrections(userId, source.ID)
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	references, err := transaction.ListRecordingVoiceReferences(userId, source.ID)
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	grantedAddressBookIds, err := graphaccess.AgentGrantedAddressBookIDs(ctx, userId)
 	if err != nil {
@@ -162,7 +162,7 @@ func (self *graph) ReadRecordingSpeakers(ctx context.Context, arguments Recordin
 // caller may not use for this, as one that is not there: the agent may only
 // tie a speaker to a contact of a book the person gave it. Whether the book is
 // the person's at all is checked where the tie is written.
-func (self *graph) requireRecordingSpeakerContactBook(ctx context.Context, userId, addressBookId string) error {
+func (self *RecordingResolver) requireRecordingSpeakerContactBook(ctx context.Context, userId, addressBookId string) error {
 	if addressBookId == "" {
 		return nil
 	}
@@ -181,14 +181,14 @@ func (self *graph) requireRecordingSpeakerContactBook(ctx context.Context, userI
 // person did not give it is not the agent's to untie or tie elsewhere. The
 // speaker is named by its identity, or by its confirmed name when that is all
 // the call has; a name not yet given is free.
-func (self *graph) requireRecordingSpeakerTieKept(ctx context.Context, userId, speakerIdentityId, confirmedName string) error {
+func (self *RecordingResolver) requireRecordingSpeakerTieKept(ctx context.Context, userId, speakerIdentityId, confirmedName string) error {
 	grantedAddressBookIds, err := graphaccess.AgentGrantedAddressBookIDs(ctx, userId)
 	if err != nil || grantedAddressBookIds == nil {
 		return err
 	}
-	identities, err := self.transaction(ctx).ListRecordingSpeakerIdentities(userId)
+	identities, err := api.ContextTransaction(ctx).ListRecordingSpeakerIdentities(userId)
 	if err != nil {
-		return translateError(err)
+		return graphaccess.TranslateError(err)
 	}
 	confirmedName = strings.TrimSpace(confirmedName)
 	for _, identity := range identities {
@@ -200,7 +200,7 @@ func (self *graph) requireRecordingSpeakerTieKept(ctx context.Context, userId, s
 	return nil
 }
 
-func (self *graph) CorrectRecordingSpeaker(ctx context.Context, arguments CorrectRecordingSpeakerArguments) (*RecordingSpeakersView, error) {
+func (self *RecordingResolver) CorrectRecordingSpeaker(ctx context.Context, arguments CorrectRecordingSpeakerArguments) (*RecordingSpeakersView, error) {
 	userId, err := self.recordingSpeakerOwner(ctx)
 	if err != nil {
 		return nil, err
@@ -214,24 +214,24 @@ func (self *graph) CorrectRecordingSpeaker(ctx context.Context, arguments Correc
 			return nil, err
 		}
 	}
-	_, err = self.transaction(ctx).CorrectRecordingSpeaker(userId, db.RecordingSpeakerCorrectionInput{ContactAddressBookID: contactAddressBookId, ContactID: contactId, RecordingID: arguments.RecordingID, ExpectedSourceGeneration: arguments.ExpectedSourceGeneration, ClientCorrectionID: arguments.ClientCorrectionID, ConfirmedName: arguments.ConfirmedName, IsAccountOwner: arguments.IsAccountOwner, RecordingTranscriptionAttemptID: arguments.RecordingTranscriptionAttemptID, LocalSpeakerID: arguments.LocalSpeakerID, PassageStartMS: arguments.PassageStartMS, PassageEndMS: arguments.PassageEndMS})
+	_, err = api.ContextTransaction(ctx).CorrectRecordingSpeaker(userId, db.RecordingSpeakerCorrectionInput{ContactAddressBookID: contactAddressBookId, ContactID: contactId, RecordingID: arguments.RecordingID, ExpectedSourceGeneration: arguments.ExpectedSourceGeneration, ClientCorrectionID: arguments.ClientCorrectionID, ConfirmedName: arguments.ConfirmedName, IsAccountOwner: arguments.IsAccountOwner, RecordingTranscriptionAttemptID: arguments.RecordingTranscriptionAttemptID, LocalSpeakerID: arguments.LocalSpeakerID, PassageStartMS: arguments.PassageStartMS, PassageEndMS: arguments.PassageEndMS})
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
-	if err := self.transaction(ctx).QueueRecordingKnowledgeSync(userId, arguments.RecordingID); err != nil {
-		return nil, translateError(err)
+	if err := api.ContextTransaction(ctx).QueueRecordingKnowledgeSync(userId, arguments.RecordingID); err != nil {
+		return nil, graphaccess.TranslateError(err)
 	}
 	if err := self.queueRecordingSummaryAfterEdit(ctx, userId, arguments.RecordingID); err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
-	self.transaction(ctx).AfterCommit(func() {
-		if worker := self.agentWorker(); worker != nil {
+	api.ContextTransaction(ctx).AfterCommit(func() {
+		if worker := self.AgentWorker(); worker != nil {
 			worker.Recordings().WakeRecordingSpeakerCuration(userId, arguments.RecordingID)
 		}
 	})
 	return self.ReadRecordingSpeakers(ctx, RecordingArguments{RecordingID: arguments.RecordingID})
 }
-func (self *graph) NameRecordingTemporarySpeaker(ctx context.Context, arguments NameRecordingTemporarySpeakerArguments) (bool, error) {
+func (self *RecordingResolver) NameRecordingTemporarySpeaker(ctx context.Context, arguments NameRecordingTemporarySpeakerArguments) (bool, error) {
 	userId, err := self.recordingSpeakerOwner(ctx)
 	if err != nil {
 		return false, err
@@ -245,17 +245,17 @@ func (self *graph) NameRecordingTemporarySpeaker(ctx context.Context, arguments 
 			return false, err
 		}
 	}
-	if err := self.transaction(ctx).NameRecordingTemporarySpeakerAsContact(userId, arguments.RecordingID, arguments.SpeakerLabel, arguments.ConfirmedName, arguments.IsAccountOwner, contactAddressBookId, contactId); err != nil {
-		return false, translateError(err)
+	if err := api.ContextTransaction(ctx).NameRecordingTemporarySpeakerAsContact(userId, arguments.RecordingID, arguments.SpeakerLabel, arguments.ConfirmedName, arguments.IsAccountOwner, contactAddressBookId, contactId); err != nil {
+		return false, graphaccess.TranslateError(err)
 	}
-	if err := self.transaction(ctx).QueueRecordingKnowledgeSync(userId, arguments.RecordingID); err != nil {
-		return false, translateError(err)
+	if err := api.ContextTransaction(ctx).QueueRecordingKnowledgeSync(userId, arguments.RecordingID); err != nil {
+		return false, graphaccess.TranslateError(err)
 	}
 	if err := self.queueRecordingSummaryAfterEdit(ctx, userId, arguments.RecordingID); err != nil {
-		return false, translateError(err)
+		return false, graphaccess.TranslateError(err)
 	}
-	self.transaction(ctx).AfterCommit(func() {
-		if worker := self.agentWorker(); worker != nil {
+	api.ContextTransaction(ctx).AfterCommit(func() {
+		if worker := self.AgentWorker(); worker != nil {
 			worker.Recordings().WakeRecordingSpeakerCuration(userId, arguments.RecordingID)
 		}
 	})
@@ -265,41 +265,41 @@ func (self *graph) NameRecordingTemporarySpeaker(ctx context.Context, arguments 
 // SeparateRecordingTemporarySpeaker gives a label that was found to be an
 // earlier speaker's voice back to itself: its passages read as its own label
 // again, and anything naming the earlier speaker wrote for it is taken off.
-func (self *graph) SeparateRecordingTemporarySpeaker(ctx context.Context, arguments SeparateRecordingTemporarySpeakerArguments) (bool, error) {
+func (self *RecordingResolver) SeparateRecordingTemporarySpeaker(ctx context.Context, arguments SeparateRecordingTemporarySpeakerArguments) (bool, error) {
 	userId, err := self.recordingSpeakerOwner(ctx)
 	if err != nil {
 		return false, err
 	}
-	if err := self.transaction(ctx).SeparateRecordingTemporarySpeaker(userId, arguments.RecordingID, arguments.SpeakerLabel); err != nil {
-		return false, translateError(err)
+	if err := api.ContextTransaction(ctx).SeparateRecordingTemporarySpeaker(userId, arguments.RecordingID, arguments.SpeakerLabel); err != nil {
+		return false, graphaccess.TranslateError(err)
 	}
-	if err := self.transaction(ctx).QueueRecordingKnowledgeSync(userId, arguments.RecordingID); err != nil {
-		return false, translateError(err)
+	if err := api.ContextTransaction(ctx).QueueRecordingKnowledgeSync(userId, arguments.RecordingID); err != nil {
+		return false, graphaccess.TranslateError(err)
 	}
 	if err := self.queueRecordingSummaryAfterEdit(ctx, userId, arguments.RecordingID); err != nil {
-		return false, translateError(err)
+		return false, graphaccess.TranslateError(err)
 	}
-	self.transaction(ctx).AfterCommit(func() {
-		if worker := self.agentWorker(); worker != nil {
+	api.ContextTransaction(ctx).AfterCommit(func() {
+		if worker := self.AgentWorker(); worker != nil {
 			worker.Recordings().WakeRecordingSpeakerCuration(userId, arguments.RecordingID)
 		}
 	})
 	return true, nil
 }
-func (self *graph) RenameRecordingSpeaker(ctx context.Context, arguments RenameRecordingSpeakerArguments) (*RecordingSpeakersView, error) {
+func (self *RecordingResolver) RenameRecordingSpeaker(ctx context.Context, arguments RenameRecordingSpeakerArguments) (*RecordingSpeakersView, error) {
 	userId, err := self.recordingSpeakerOwner(ctx)
 	if err != nil {
 		return nil, err
 	}
-	err = self.transaction(ctx).RenameRecordingSpeaker(userId, arguments.RecordingID, arguments.SpeakerIdentityID, arguments.ConfirmedName, arguments.ExpectedSourceGeneration)
+	err = api.ContextTransaction(ctx).RenameRecordingSpeaker(userId, arguments.RecordingID, arguments.SpeakerIdentityID, arguments.ConfirmedName, arguments.ExpectedSourceGeneration)
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	if err := self.queueRecordingSummaryAfterEdit(ctx, userId, arguments.RecordingID); err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
-	self.transaction(ctx).AfterCommit(func() {
-		if worker := self.agentWorker(); worker != nil {
+	api.ContextTransaction(ctx).AfterCommit(func() {
+		if worker := self.AgentWorker(); worker != nil {
 			worker.Recordings().WakeRecordingSpeakerCuration(userId, arguments.RecordingID)
 		}
 	})
@@ -309,7 +309,7 @@ func (self *graph) RenameRecordingSpeaker(ctx context.Context, arguments RenameR
 // SetRecordingSpeakerContact ties a confirmed name to one of the person's
 // contacts, or unties it when no contact is given. Only the person's own
 // address books count, and for their agent only those they gave it.
-func (self *graph) SetRecordingSpeakerContact(ctx context.Context, arguments SetRecordingSpeakerContactArguments) (*RecordingSpeakersView, error) {
+func (self *RecordingResolver) SetRecordingSpeakerContact(ctx context.Context, arguments SetRecordingSpeakerContactArguments) (*RecordingSpeakersView, error) {
 	userId, err := self.recordingSpeakerOwner(ctx)
 	if err != nil {
 		return nil, err
@@ -321,28 +321,28 @@ func (self *graph) SetRecordingSpeakerContact(ctx context.Context, arguments Set
 	if err := self.requireRecordingSpeakerTieKept(ctx, userId, arguments.SpeakerIdentityID, ""); err != nil {
 		return nil, err
 	}
-	if err := self.transaction(ctx).SetRecordingSpeakerContact(userId, arguments.RecordingID, arguments.SpeakerIdentityID, addressBookId, contactId, arguments.ExpectedSourceGeneration); err != nil {
-		return nil, translateError(err)
+	if err := api.ContextTransaction(ctx).SetRecordingSpeakerContact(userId, arguments.RecordingID, arguments.SpeakerIdentityID, addressBookId, contactId, arguments.ExpectedSourceGeneration); err != nil {
+		return nil, graphaccess.TranslateError(err)
 	}
 	return self.ReadRecordingSpeakers(ctx, RecordingArguments{RecordingID: arguments.RecordingID})
 }
-func (self *graph) RemoveRecordingSpeakerCorrection(ctx context.Context, arguments RemoveRecordingSpeakerCorrectionArguments) (*RecordingSpeakersView, error) {
+func (self *RecordingResolver) RemoveRecordingSpeakerCorrection(ctx context.Context, arguments RemoveRecordingSpeakerCorrectionArguments) (*RecordingSpeakersView, error) {
 	userId, err := self.recordingSpeakerOwner(ctx)
 	if err != nil {
 		return nil, err
 	}
-	err = self.transaction(ctx).RemoveRecordingSpeakerCorrection(userId, arguments.RecordingID, arguments.RecordingSpeakerCorrectionID, arguments.ExpectedSourceGeneration)
+	err = api.ContextTransaction(ctx).RemoveRecordingSpeakerCorrection(userId, arguments.RecordingID, arguments.RecordingSpeakerCorrectionID, arguments.ExpectedSourceGeneration)
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
-	if err := self.transaction(ctx).QueueRecordingKnowledgeSync(userId, arguments.RecordingID); err != nil {
-		return nil, translateError(err)
+	if err := api.ContextTransaction(ctx).QueueRecordingKnowledgeSync(userId, arguments.RecordingID); err != nil {
+		return nil, graphaccess.TranslateError(err)
 	}
 	if err := self.queueRecordingSummaryAfterEdit(ctx, userId, arguments.RecordingID); err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
-	self.transaction(ctx).AfterCommit(func() {
-		if worker := self.agentWorker(); worker != nil {
+	api.ContextTransaction(ctx).AfterCommit(func() {
+		if worker := self.AgentWorker(); worker != nil {
 			worker.Recordings().WakeRecordingSpeakerCuration(userId, arguments.RecordingID)
 		}
 	})
@@ -351,44 +351,44 @@ func (self *graph) RemoveRecordingSpeakerCorrection(ctx context.Context, argumen
 
 // UndoRecordingSpeakerNaming removes the whole naming one correction belongs
 // to: every passage the same request named goes back to its speaker label.
-func (self *graph) UndoRecordingSpeakerNaming(ctx context.Context, arguments RemoveRecordingSpeakerCorrectionArguments) (*RecordingSpeakersView, error) {
+func (self *RecordingResolver) UndoRecordingSpeakerNaming(ctx context.Context, arguments RemoveRecordingSpeakerCorrectionArguments) (*RecordingSpeakersView, error) {
 	userId, err := self.recordingSpeakerOwner(ctx)
 	if err != nil {
 		return nil, err
 	}
-	if _, err := self.transaction(ctx).UndoRecordingSpeakerNaming(userId, arguments.RecordingID, arguments.RecordingSpeakerCorrectionID, arguments.ExpectedSourceGeneration); err != nil {
-		return nil, translateError(err)
+	if _, err := api.ContextTransaction(ctx).UndoRecordingSpeakerNaming(userId, arguments.RecordingID, arguments.RecordingSpeakerCorrectionID, arguments.ExpectedSourceGeneration); err != nil {
+		return nil, graphaccess.TranslateError(err)
 	}
-	if err := self.transaction(ctx).QueueRecordingKnowledgeSync(userId, arguments.RecordingID); err != nil {
-		return nil, translateError(err)
+	if err := api.ContextTransaction(ctx).QueueRecordingKnowledgeSync(userId, arguments.RecordingID); err != nil {
+		return nil, graphaccess.TranslateError(err)
 	}
 	if err := self.queueRecordingSummaryAfterEdit(ctx, userId, arguments.RecordingID); err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
-	self.transaction(ctx).AfterCommit(func() {
-		if worker := self.agentWorker(); worker != nil {
+	api.ContextTransaction(ctx).AfterCommit(func() {
+		if worker := self.AgentWorker(); worker != nil {
 			worker.Recordings().WakeRecordingSpeakerCuration(userId, arguments.RecordingID)
 		}
 	})
 	return self.ReadRecordingSpeakers(ctx, RecordingArguments{RecordingID: arguments.RecordingID})
 }
-func (self *graph) DeleteRecordingVoiceReference(ctx context.Context, arguments DeleteRecordingVoiceReferenceArguments) (*RecordingSpeakersView, error) {
+func (self *RecordingResolver) DeleteRecordingVoiceReference(ctx context.Context, arguments DeleteRecordingVoiceReferenceArguments) (*RecordingSpeakersView, error) {
 	userId, err := self.recordingSpeakerOwner(ctx)
 	if err != nil {
 		return nil, err
 	}
-	err = self.transaction(ctx).RevokeRecordingVoiceReference(userId, arguments.RecordingID, arguments.RecordingVoiceReferenceID, arguments.ExpectedSourceGeneration)
+	err = api.ContextTransaction(ctx).RevokeRecordingVoiceReference(userId, arguments.RecordingID, arguments.RecordingVoiceReferenceID, arguments.ExpectedSourceGeneration)
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
-	if err := self.transaction(ctx).QueueRecordingKnowledgeSync(userId, arguments.RecordingID); err != nil {
-		return nil, translateError(err)
+	if err := api.ContextTransaction(ctx).QueueRecordingKnowledgeSync(userId, arguments.RecordingID); err != nil {
+		return nil, graphaccess.TranslateError(err)
 	}
 	if err := self.queueRecordingSummaryAfterEdit(ctx, userId, arguments.RecordingID); err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
-	self.transaction(ctx).AfterCommit(func() {
-		if worker := self.agentWorker(); worker != nil {
+	api.ContextTransaction(ctx).AfterCommit(func() {
+		if worker := self.AgentWorker(); worker != nil {
 			worker.Recordings().WakeRecordingSpeakerCuration(userId, arguments.RecordingID)
 		}
 	})
@@ -399,9 +399,9 @@ func (self *graph) DeleteRecordingVoiceReference(ctx context.Context, arguments 
 // few minutes after the person stops changing who said what or the words, so
 // it names the people they named. The edit stands whether or not that could
 // be queued: a failure is logged, never answered.
-func (self *graph) queueRecordingSummaryAfterEdit(ctx context.Context, userId, recordingId string) error {
-	if worker := self.agentWorker(); worker != nil {
-		if err := worker.Recordings().QueueRecordingSummaryAfterEdit(self.transaction(ctx), userId, recordingId); err != nil {
+func (self *RecordingResolver) queueRecordingSummaryAfterEdit(ctx context.Context, userId, recordingId string) error {
+	if worker := self.AgentWorker(); worker != nil {
+		if err := worker.Recordings().QueueRecordingSummaryAfterEdit(api.ContextTransaction(ctx), userId, recordingId); err != nil {
 			log.Warningf("cannot queue the summary of recording %q after an edit: %s", recordingId, err)
 		}
 	}

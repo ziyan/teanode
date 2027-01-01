@@ -46,6 +46,7 @@ func newPhotoWorld(test *testing.T) *photoWorld {
 	self := &photoWorld{test: test, database: media.Database, files: media.Files, config: media.Config, media: media}
 	self.graph = &graph{database: self.database, storage: self.files, config: self.config}
 	self.graph.initializeLocation()
+	self.graph.initializeRecordings()
 	self.graph.placeProviderFor = graphtest.TestPlaceProviderFor
 	media.Serve(self.graph)
 	self.server = media.Server

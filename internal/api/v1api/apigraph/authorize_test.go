@@ -17,6 +17,7 @@ import (
 // one of them refuses when there is no operator.
 var authorizing = map[string]bool{
 	"requireSignedIn":         true,
+	"RequirePermission":       true,
 	"requirePermission":       true,
 	"requireAnyPermission":    true,
 	"requireManagement":       true,

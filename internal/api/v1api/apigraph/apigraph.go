@@ -23,6 +23,7 @@ import (
 	feedapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/feed"
 	healthapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/health"
 	locationapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/location"
+	recordingapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/recordings"
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/dns"
@@ -45,6 +46,7 @@ type graph struct {
 	*feedapi.FeedResolver
 	*healthapi.HealthResolver
 	*locationapi.LocationResolver
+	*recordingapi.RecordingResolver
 
 	// photoAddresses remembers the street a provider named for a position, so
 	// that opening a photo again does not ask it again; see photo_place.go.
@@ -147,6 +149,7 @@ func New(database db.Database, configuration config.Store, messages storage.Stor
 	self.initializeComputers()
 	self.HealthResolver = &healthapi.HealthResolver{Config: configuration, TellAboutShare: self.tellAboutShare}
 	self.initializeLocation()
+	self.initializeRecordings()
 	graphApi := graphapi.New()
 	if worker := self.agentWorker(); worker != nil {
 		worker.SetOperationsFactory(self.operationsFor)
@@ -189,11 +192,11 @@ func (self *graph) AddRoutes(router *mux.Router) error {
 	router.Path(api.PathDraftAttachments).Methods(http.MethodPut).HandlerFunc(self.draftAttachmentsView)
 	router.Path(api.PathNewDraftAttachments).Methods(http.MethodPost).HandlerFunc(self.draftAttachmentsView)
 	// And files for a conversation with the agent, the same way.
-	router.Path(api.PathRecordingPart).Methods(http.MethodPut).HandlerFunc(self.recordingPartView)
-	router.Path(api.PathRecordingComplete).Methods(http.MethodPost).HandlerFunc(self.recordingCompleteView)
-	router.Path(api.PathRecordingMedia).Methods(http.MethodGet, http.MethodHead).HandlerFunc(self.recordingMediaView)
-	router.Path(api.PathRecordingPlayback).Methods(http.MethodGet, http.MethodHead).HandlerFunc(self.recordingPlaybackView)
-	router.Path(api.PathRecordingLive).Methods(http.MethodGet).HandlerFunc(self.recordingLiveView)
+	router.Path(api.PathRecordingPart).Methods(http.MethodPut).HandlerFunc(recordingapi.RecordingPartView(self.RecordingResolver))
+	router.Path(api.PathRecordingComplete).Methods(http.MethodPost).HandlerFunc(recordingapi.RecordingCompleteView(self.RecordingResolver))
+	router.Path(api.PathRecordingMedia).Methods(http.MethodGet, http.MethodHead).HandlerFunc(recordingapi.RecordingMediaView(self.RecordingResolver))
+	router.Path(api.PathRecordingPlayback).Methods(http.MethodGet, http.MethodHead).HandlerFunc(recordingapi.RecordingPlaybackView(self.RecordingResolver))
+	router.Path(api.PathRecordingLive).Methods(http.MethodGet).HandlerFunc(recordingapi.RecordingLiveView(self.RecordingResolver))
 	// Photos and videos for the library go up over the resumable upload
 	// protocol, and come back as previews and files for their owner.
 	router.Path(api.PathPhotoUploads).Methods(http.MethodOptions, http.MethodPost).HandlerFunc(self.photoUploadCollectionView)

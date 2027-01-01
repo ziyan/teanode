@@ -1,4 +1,4 @@
-package apigraph
+package recordings
 
 import (
 	"context"
@@ -22,13 +22,13 @@ import (
 
 // A recording remains playable when its agent is paused or unconfigured.
 // Permission and current account checks still precede reading any upload body.
-func (self *graph) recordingPerson(response http.ResponseWriter, request *http.Request) (*models.User, context.Context, bool) {
+func (self *RecordingResolver) recordingPerson(response http.ResponseWriter, request *http.Request) (*models.User, context.Context, bool) {
 	username := api.UsernameFromRequest(request)
 	if username == "" || username == config.LocalUsername {
 		http.Error(response, "not signed in", http.StatusUnauthorized)
 		return nil, nil, false
 	}
-	user, err := self.database.GetUserByUsername(username)
+	user, err := self.Database.GetUserByUsername(username)
 	if err != nil {
 		http.Error(response, "failed to read the account", http.StatusInternalServerError)
 		return nil, nil, false
@@ -37,7 +37,7 @@ func (self *graph) recordingPerson(response http.ResponseWriter, request *http.R
 		http.Error(response, "not signed in", http.StatusUnauthorized)
 		return nil, nil, false
 	}
-	err = self.database.TransactionContext(request.Context(), func(transaction db.Transaction) error {
+	err = self.Database.TransactionContext(request.Context(), func(transaction db.Transaction) error {
 		permissions, err := transaction.EffectivePermissions(user.ID)
 		if err != nil {
 			return err
@@ -51,12 +51,12 @@ func (self *graph) recordingPerson(response http.ResponseWriter, request *http.R
 		http.Error(response, "recordings are unavailable for this account", http.StatusForbidden)
 		return nil, nil, false
 	}
-	impersonator, err := self.impersonatorOf(request, user)
+	impersonator, err := self.ImpersonatorOf(request, user)
 	if err != nil {
 		http.Error(response, "not signed in", http.StatusUnauthorized)
 		return nil, nil, false
 	}
-	ctx := db.ContextWithAuditPrincipal(request.Context(), self.auditPrincipal(request, user, impersonator))
+	ctx := db.ContextWithAuditPrincipal(request.Context(), self.AuditPrincipal(request, user, impersonator))
 	return user, ctx, true
 }
 
@@ -76,16 +76,16 @@ func recordingHttpError(response http.ResponseWriter, err error) {
 	}
 }
 
-func (self *graph) recordingStore(response http.ResponseWriter) (*recording.Store, bool) {
-	files, isStreaming := self.storage.(storage.StreamFiles)
+func (self *RecordingResolver) recordingStore(response http.ResponseWriter) (*recording.Store, bool) {
+	files, isStreaming := self.Storage.(storage.StreamFiles)
 	if !isStreaming {
 		http.Error(response, "recording storage is unavailable", http.StatusServiceUnavailable)
 		return nil, false
 	}
-	return recording.New(self.database, files), true
+	return recording.New(self.Database, files), true
 }
 
-func (self *graph) recordingPartView(response http.ResponseWriter, request *http.Request) {
+func (self *RecordingResolver) recordingPartView(response http.ResponseWriter, request *http.Request) {
 	user, ctx, isAuthorized := self.recordingPerson(response, request)
 	if !isAuthorized {
 		return
@@ -101,7 +101,7 @@ func (self *graph) recordingPartView(response http.ResponseWriter, request *http
 		return
 	}
 	var media *models.RecordingMedia
-	err = self.database.TransactionContext(ctx, func(transaction db.Transaction) error {
+	err = self.Database.TransactionContext(ctx, func(transaction db.Transaction) error {
 		var err error
 		media, err = transaction.GetRecordingMedia(user.ID, mediaId)
 		return err
@@ -138,15 +138,15 @@ func (self *graph) recordingPartView(response http.ResponseWriter, request *http
 		return
 	}
 	response.Header().Set("Cache-Control", "no-store")
-	writeJson(response, http.StatusOK, receipt)
+	self.WriteJSON(response, http.StatusOK, receipt)
 }
 
-func (self *graph) recordingCompleteView(response http.ResponseWriter, request *http.Request) {
+func (self *RecordingResolver) recordingCompleteView(response http.ResponseWriter, request *http.Request) {
 	user, ctx, isAuthorized := self.recordingPerson(response, request)
 	if !isAuthorized {
 		return
 	}
-	if err := readableAsJson(request); err != nil {
+	if err := self.ReadableAsJSON(request); err != nil {
 		http.Error(response, errorprefix.ForPerson(err), http.StatusUnsupportedMediaType)
 		return
 	}
@@ -160,10 +160,10 @@ func (self *graph) recordingCompleteView(response http.ResponseWriter, request *
 		return
 	}
 	response.Header().Set("Cache-Control", "no-store")
-	writeJson(response, http.StatusOK, media)
+	self.WriteJSON(response, http.StatusOK, media)
 }
 
-func (self *graph) recordingMediaView(response http.ResponseWriter, request *http.Request) {
+func (self *RecordingResolver) recordingMediaView(response http.ResponseWriter, request *http.Request) {
 	user, ctx, isAuthorized := self.recordingPerson(response, request)
 	if !isAuthorized {
 		return
@@ -173,7 +173,7 @@ func (self *graph) recordingMediaView(response http.ResponseWriter, request *htt
 		return
 	}
 	var media *models.RecordingMedia
-	err := self.database.TransactionContext(ctx, func(transaction db.Transaction) error {
+	err := self.Database.TransactionContext(ctx, func(transaction db.Transaction) error {
 		var err error
 		media, err = transaction.GetRecordingMedia(user.ID, mux.Vars(request)["mediaId"])
 		return err

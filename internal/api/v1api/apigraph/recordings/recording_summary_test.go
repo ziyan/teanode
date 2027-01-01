@@ -1,4 +1,4 @@
-package apigraph
+package recordings_test
 
 import (
 	"testing"
@@ -6,6 +6,7 @@ import (
 	"github.com/graphql-go/graphql"
 	gqlparser "github.com/graphql-go/graphql/language/parser"
 	"github.com/ziyan/teanode/internal/api"
+	recordingapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/recordings"
 	"github.com/ziyan/teanode/internal/client"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
@@ -51,9 +52,9 @@ func TestUpdateRecordingMetadataWithoutATitleKeepsTheTitle(test *testing.T) {
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	ownerId := dbtest.CreateUser(test, database, "metadata-api-owner")
-	resolver := &graph{database: database}
+	resolver := newResolver(test, database, nil, nil, nil)
 	var recordingId string
-	update := func(arguments UpdateRecordingMetadataArguments) *models.Recording {
+	update := func(arguments recordingapi.UpdateRecordingMetadataArguments) *models.Recording {
 		var updated *models.Recording
 		if err := database.Transaction(func(transaction db.Transaction) error {
 			owner, err := transaction.GetUser(ownerId)
@@ -62,7 +63,7 @@ func TestUpdateRecordingMetadataWithoutATitleKeepsTheTitle(test *testing.T) {
 			}
 			ctx := api.ContextWithTransaction(api.ContextWithPrincipal(test.Context(), &api.Principal{User: owner, Permissions: models.NewEffectivePermissions([]models.Grant{{Permission: models.PermissionAgentUse}})}), transaction)
 			if recordingId == "" {
-				created, err := resolver.CreateRecording(ctx, CreateRecordingArguments{ClientRecordingID: "metadata-api", RecordingOrigin: models.RecordingOriginCapture})
+				created, err := resolver.CreateRecording(ctx, recordingapi.CreateRecordingArguments{ClientRecordingID: "metadata-api", RecordingOrigin: models.RecordingOriginCapture})
 				if err != nil {
 					return err
 				}
@@ -84,14 +85,14 @@ func TestUpdateRecordingMetadataWithoutATitleKeepsTheTitle(test *testing.T) {
 		return updated
 	}
 	typedTitle := "Typed title"
-	if updated := update(UpdateRecordingMetadataArguments{RecordingTitle: &typedTitle}); updated.RecordingTitleSource != models.RecordingTitleSourceUser {
+	if updated := update(recordingapi.UpdateRecordingMetadataArguments{RecordingTitle: &typedTitle}); updated.RecordingTitleSource != models.RecordingTitleSourceUser {
 		test.Fatalf("a typed title is a user title: %+v", updated)
 	}
-	if updated := update(UpdateRecordingMetadataArguments{}); updated.RecordingTitle != "Typed title" || updated.RecordingTitleSource != models.RecordingTitleSourceUser {
+	if updated := update(recordingapi.UpdateRecordingMetadataArguments{}); updated.RecordingTitle != "Typed title" || updated.RecordingTitleSource != models.RecordingTitleSourceUser {
 		test.Fatalf("an absent title changed the title: %+v", updated)
 	}
 	emptyTitle := ""
-	if updated := update(UpdateRecordingMetadataArguments{RecordingTitle: &emptyTitle}); updated.RecordingTitle != "" || updated.RecordingTitleSource != models.RecordingTitleSourceNone {
+	if updated := update(recordingapi.UpdateRecordingMetadataArguments{RecordingTitle: &emptyTitle}); updated.RecordingTitle != "" || updated.RecordingTitleSource != models.RecordingTitleSourceNone {
 		test.Fatalf("an empty title did not clear it: %+v", updated)
 	}
 }
