@@ -27,6 +27,9 @@ const (
 	// watchLookEvery is how often what is watched is looked at.
 	watchLookEvery = 10 * time.Second
 
+	// The only signed-in computer can be away during an update.
+	runRefusalWait = 10 * time.Minute
+
 	// watchBusyGap is how long a watcher at work is left alone between two
 	// messages; what happens meanwhile comes together.
 	watchBusyGap = 3 * time.Minute
@@ -476,21 +479,22 @@ func (self *Team) lookAtWatch(ctx context.Context, agentId string, view *teamVie
 		if page == nil || page.runId == 0 {
 			return nil
 		}
-		work, err := self.readRepositoryWork(ctx, agentId, computer.HerdrArguments{RepositoryURL: page.repositoryUrl, RunID: page.runId}, view.sessions, watch.CreatedAt, false)
+		work, err := self.readRepositoryWork(ctx, agentId, computer.HerdrArguments{RepositoryURL: page.repositoryUrl, RunID: page.runId}, view.sessions, watch.CreatedAt, now, false)
 		switch {
-		case errors.Is(err, ErrTeamRefused), err == nil && work.AskedRun == nil:
-			look.newsLines = []string{page.address + " " + updateForRun}
+		case errors.Is(err, ErrTeamRefused):
+			return look.runRefusal("update", now, updateForRun)
 		case err != nil:
 			log.Debugf("cannot read how %s stands: %s", watch.ChangeURL, err)
 			return nil
+		case work.AskedRun == nil:
+			return look.runRefusal("update", work.ReadAt, updateForRun)
 		case work.AskedRun.IsUnavailable:
-			look.newsLines = []string{page.address + " cannot be read. Check that it exists and that gh or glab is signed in with access"}
-		case work.AskedRun.Outcome == "":
-			return nil
-		default:
+			return look.runRefusal("unavailable", work.ReadAt, "cannot be read. Check that it exists and that gh or glab is signed in with access")
+		case work.AskedRun.Outcome != "":
 			look.newsLines = []string{runNews(page.address, work.AskedRun)}
+			look.isOver = true
 		}
-		look.isOver = true
+		// A running workflow clears any earlier refusal.
 		return look
 	case models.CodingWatchChange:
 		repositoryUrl, changeNumber := repositoryOfChange(watch.ChangeURL)
@@ -583,6 +587,23 @@ func (self *Team) lookAtWatch(ctx context.Context, agentId string, view *teamVie
 		}
 	}
 	return look
+}
+
+func (self *watchLook) runRefusal(kind string, readAt time.Time, explanation string) *watchLook {
+	address := self.watch.ChangeURL
+	prefix := kind + " once at "
+	seen := self.watch.SeenStates[address]
+	first, err := time.Parse(time.RFC3339Nano, strings.TrimPrefix(seen, prefix))
+	switch {
+	case err != nil:
+		self.seenStates[address] = prefix + readAt.UTC().Format(time.RFC3339Nano)
+	case readAt.Sub(first) < runRefusalWait:
+		self.seenStates[address] = seen
+	default:
+		self.newsLines = []string{address + " " + explanation}
+		self.isOver = true
+	}
+	return self
 }
 
 // lookAtSession notes how a session stands, and tells when it stopped since.

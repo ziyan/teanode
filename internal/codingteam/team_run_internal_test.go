@@ -1,6 +1,7 @@
 package codingteam
 
 import (
+	"context"
 	"errors"
 	"strings"
 	"testing"
@@ -111,7 +112,7 @@ func TestRunAndPullRequestWithTheSameNumber(t *testing.T) {
 		t.Fatal(err)
 	}
 	fixture.world.work = computer.RepositoryWork{AskedRun: &computer.RepositoryRun{Outcome: "success"}}
-	work, err := fixture.worker.readRepositoryWork(t.Context(), fixture.agent.ID, computer.HerdrArguments{RepositoryURL: kitchenRepository, RunID: 7}, nil, since, false)
+	work, err := fixture.worker.readRepositoryWork(t.Context(), fixture.agent.ID, computer.HerdrArguments{RepositoryURL: kitchenRepository, RunID: 7}, nil, since, time.Now(), false)
 	if err != nil || work.AskedRun == nil || work.AskedRun.Outcome != "success" {
 		t.Fatalf("read the pull request instead of the run: %+v %v", work, err)
 	}
@@ -132,8 +133,99 @@ func TestRunWatchRefusals(t *testing.T) {
 	fixture.world.work.AskedRun = &computer.RepositoryRun{IsUnavailable: true}
 	now := time.Now()
 	fixture.look(now)
-	fixture.look(now.Add(time.Minute))
+	fixture.look(now.Add(9 * time.Minute))
+	// A cached answer from minute nine cannot confirm the refusal at minute ten.
+	fixture.worker.Tick(fixture.worker.ctx, now.Add(10*time.Minute))
+	fixture.worker.waitGroup.Wait()
+	if typed := fixture.world.said(); len(typed) != 0 {
+		t.Fatalf("premature refusal: %q", typed)
+	}
+	fixture.look(now.Add(11 * time.Minute))
+	fixture.look(now.Add(12 * time.Minute))
 	if typed := fixture.world.said(); len(typed) != 1 || !strings.Contains(typed[0], "cannot be read") {
 		t.Fatalf("unreadable: %q", typed)
+	}
+}
+
+type runReaders struct {
+	Sessions
+	reader *Computer
+}
+
+func (self *runReaders) Computers(agentId string) []*Computer {
+	computers := self.Sessions.Computers(agentId)
+	if self.reader != nil {
+		computers = append(computers, self.reader)
+	}
+	return computers
+}
+
+func TestRunWatchSurvivesReaderRestart(t *testing.T) {
+	t.Parallel()
+	for _, old := range []bool{false, true} {
+		fixture := newTeamFixture(t)
+		readers := &runReaders{Sessions: fixture.world}
+		fixture.worker.sessions = readers
+		ask := &CodingWatchAsk{PaneID: "Sink", ChangeURL: kitchenRepository + "/actions/runs/3"}
+		if _, err := fixture.worker.WatchCodingTeam(t.Context(), fixture.agent.ID, ask); err != nil {
+			t.Fatal(err)
+		}
+		fixture.world.isRunReaderOld = old
+		fixture.world.work.AskedRun = &computer.RepositoryRun{IsUnavailable: true}
+		now := time.Now()
+		fixture.look(now)
+		readers.reader = &Computer{Name: "spare", HasFeature: canReadFeature, Ask: func(_ context.Context, _ string, arguments *computer.HerdrArguments, _ time.Duration, target any) error {
+			if arguments.RunID == 3 {
+				target.(*computer.RepositoryWork).AskedRun = &computer.RepositoryRun{Outcome: "success"}
+			}
+			return nil
+		}}
+		fixture.look(now.Add(2 * time.Minute))
+		if typed := fixture.world.said(); len(typed) != 1 || !strings.Contains(typed[0], "success") {
+			t.Fatalf("older reader %t: %q", old, typed)
+		}
+	}
+}
+
+func canReadFeature(name string) bool {
+	return name == computer.FeatureTeamRuns || name == computer.FeatureCodingTeam
+}
+
+func TestRunWatchNeedsFreshEvidenceAfterRecovery(t *testing.T) {
+	t.Parallel()
+	fixture := newTeamFixture(t)
+	ask := &CodingWatchAsk{PaneID: "Sink", ChangeURL: kitchenRepository + "/actions/runs/4"}
+	if _, err := fixture.worker.WatchCodingTeam(t.Context(), fixture.agent.ID, ask); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now()
+	fixture.world.isRunReaderOld = true
+	fixture.look(now)
+	fixture.world.isRunReaderOld = false
+	fixture.world.work.AskedRun = &computer.RepositoryRun{}
+	fixture.look(now.Add(4 * time.Minute))
+	fixture.world.isRunReaderOld = true
+	fixture.look(now.Add(10 * time.Minute))
+	if typed := fixture.world.said(); len(typed) != 0 {
+		t.Fatalf("old observation survived recovery: %q", typed)
+	}
+	fixture.look(now.Add(20 * time.Minute))
+	fixture.look(now.Add(21 * time.Minute))
+	if typed := fixture.world.said(); len(typed) != 1 || !strings.Contains(typed[0], "update") {
+		t.Fatalf("update: %q", typed)
+	}
+}
+
+func TestRunWatchTransientErrorIsNotARefusal(t *testing.T) {
+	t.Parallel()
+	fixture := newTeamFixture(t)
+	fixture.world.work.AskedRun = &computer.RepositoryRun{IsUnavailable: true}
+	fixture.worker.sessions = &runReaders{Sessions: fixture.world, reader: &Computer{Name: "spare", HasFeature: canReadFeature, Ask: func(context.Context, string, *computer.HerdrArguments, time.Duration, any) error {
+		return context.DeadlineExceeded
+	}}}
+	now := time.Now()
+	_, err := fixture.worker.readRepositoryWork(t.Context(), fixture.agent.ID, computer.HerdrArguments{RepositoryURL: kitchenRepository, RunID: 5}, nil, now, now, false)
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("lost transient error: %v", err)
 	}
 }
