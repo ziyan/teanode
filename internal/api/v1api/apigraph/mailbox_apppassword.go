@@ -48,13 +48,6 @@ func (self *graph) ListMailboxAppPasswords(ctx context.Context, arguments ListMa
 	return appPasswords, nil
 }
 
-type CreateMailboxAppPasswordArguments struct {
-	MailboxID string `json:"mailboxId"`
-
-	// What the device is called: "Phone", "Laptop Thunderbird"
-	Name string `json:"name"`
-}
-
 // CreatedAppPassword is an app password at the one moment its secret is known.
 type CreatedAppPassword struct {
 	AppPassword *models.MailboxAppPassword `json:"appPassword"`

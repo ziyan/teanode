@@ -44,7 +44,7 @@ func (self *graph) SaveAgentModelEntry(ctx context.Context, arguments SaveAgentM
 		return nil, err
 	}
 	providerName := strings.TrimSpace(arguments.ProviderName)
-	entry := arguments.Entry.configEntry()
+	entry := configEntry(&arguments.Entry)
 	if entry.Model == "" {
 		return nil, fmt.Errorf("%w: name the model by the id its provider knows it by", api.ErrInvalidArguments)
 	}

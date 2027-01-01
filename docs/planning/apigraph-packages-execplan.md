@@ -157,7 +157,33 @@ Record the result in the cleanup log at implementation time.
   area code directly. Keep full-schema, transport and cross-area assertions
   at the parent. Preserve the original requests, assertions and test names.
 
-## Order of work
+## After the Health review
+
+The pilot improved focused checks. It gave no clear full-suite speedup.
+Prioritize areas that change often. Move shared contracts before their
+consumers. Use a draft per area, pairing only small ones. Compare the schema and
+test inventory against each exact base.
+
+- [x] Extract contracts shared across areas.
+- [ ] Move computers, feed, memory, sources, connections and turns.
+- [ ] Move assistant, finance, system, identity, accounts and routing.
+- [ ] Repeat the measurements and report remaining wiring.
+
+Use one file per domain in `internal/api/v1api/contracts`. Keep definitions
+only, with aliases at the original import path. The first 18 shared types
+need five more field types to preserve their definitions. `AgentView`
+uses `AgentSource`, `AgentAllowed` and `AgentBudget`, `AgentModelEntry`
+uses `AgentPricing`, and `SharedFinanceAccountView` uses
+`SharedCreditUsageView`. Leave the rest with their owners. In particular,
+`AgentSettings` can stay with system by keeping the helper called only
+from settings there. The model conversion stays outside contracts, as do
+`agentOperations` and its factory.
+
+Keep the in-process operations factory in the parent. Inject its method
+value into area resolvers that make calls as a person. Voice and recording
+use one socket writer per connection. Its lock travels with the writer.
+
+## Original order of work
 
 1. On the untouched base, capture the snapshot and test inventory described
    below. Add an automated comparison before any move. Prove a changed

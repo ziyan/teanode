@@ -286,16 +286,6 @@ func (self *graph) requireChatPerson(ctx context.Context) (*models.User, *models
 	return user, found, nil
 }
 
-// chatSession is a chat as one of its members reaches it: who they are, their
-// own conversation for it, and the chat with their place in it.
-type chatSession struct {
-	User         *models.User
-	Agent        *models.Agent
-	Conversation *models.AgentConversation
-	Chat         *models.Chat
-	Member       *models.ChatMember
-}
-
 // requireChatMember checks that the caller may chat and that the conversation
 // is their own conversation for a chat they are, or were, in, and returns
 // the chat. Anything else, including another person's conversation and an

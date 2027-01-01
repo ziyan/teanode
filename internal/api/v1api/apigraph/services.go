@@ -19,26 +19,6 @@ type ServiceMutation interface {
 	UpdateServices(context.Context, UpdateServicesArguments) (*ServiceCapabilities, error)
 }
 
-type ServiceCapabilities struct {
-	IsMailRoutingEnabled bool `json:"isMailRoutingEnabled"`
-	IsMailboxEnabled     bool `json:"isMailboxEnabled"`
-	IsCalendarEnabled    bool `json:"isCalendarEnabled"`
-	IsRemindersEnabled   bool `json:"isRemindersEnabled"`
-	IsContactsEnabled    bool `json:"isContactsEnabled"`
-	IsPhotosEnabled      bool `json:"isPhotosEnabled"`
-	// IsPhotosChosen is true when an operator turned Photos on in setup, and
-	// false when it is on only because nothing was chosen (the default, which
-	// every new server has). Only a chosen Photos says the server was set up
-	// for it.
-	IsPhotosChosen           bool `json:"isPhotosChosen"`
-	IsAssistantEnabled       bool `json:"isAssistantEnabled"`
-	HasPendingServiceRestart bool `json:"hasPendingServiceRestart"`
-	HasCompletedSetup        bool `json:"hasCompletedSetup"`
-	// HasModelProvider says a provider and a default model are configured,
-	// which is what the assistant needs before it can be started.
-	HasModelProvider bool `json:"hasModelProvider"`
-}
-
 type UpdateServicesArguments struct {
 	MailServerName       *string `json:"mailServerName" graphapi:"nullable"`
 	IsMailRoutingEnabled *bool   `json:"isMailRoutingEnabled" graphapi:"nullable"`

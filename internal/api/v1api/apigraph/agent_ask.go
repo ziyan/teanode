@@ -10,8 +10,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/graphql-go/graphql"
-
 	"github.com/ziyan/teanode/internal/agent"
 	"github.com/ziyan/teanode/internal/api"
 	"github.com/ziyan/teanode/internal/avatar"
@@ -208,81 +206,6 @@ type AgentRunView struct {
 	Done   bool           `json:"done"`
 }
 
-// AgentToolView is one tool as the caller sees it.
-type AgentToolView struct {
-	Name        string `json:"name"`
-	Family      string `json:"family"`
-	Risk        string `json:"risk"`
-	Description string `json:"description"`
-	Confirms    bool   `json:"confirms"`
-	Core        bool   `json:"core"`
-
-	// Actions are the verbs a tool takes, for the tools that are one thing
-	// with several: one line of policy covers all of them, and a page that
-	// does not say which is a page that cannot be reasoned about.
-	Actions []string `json:"actions"`
-}
-
-// AskAgentArguments are one turn.
-type AskAgentArguments struct {
-	ConversationID string         `json:"conversationId" graphapi:"nullable"`
-	Message        string         `json:"message"`
-	Viewing        *agent.Viewing `json:"viewing" graphapi:"nullable"`
-	Surface        string         `json:"surface" graphapi:"nullable"`
-
-	// InterruptedAnswer is how much of a spoken answer the person heard
-	// before they talked over it.
-	InterruptedAnswer *agent.InterruptedAnswer `json:"interruptedAnswer" graphapi:"nullable"`
-
-	// ReadOnly leaves out every tool that changes anything: what a
-	// read-only profile of the command line asks for.
-	ReadOnly bool `json:"readOnly" graphapi:"nullable"`
-
-	// AttachmentIDs are files uploaded for this turn; References the
-	// threads the person pointed at.
-	AttachmentIDs []string                `json:"attachmentIds" graphapi:"nullable"`
-	References    []models.AgentReference `json:"references" graphapi:"nullable"`
-
-	// VoiceMessageAttachmentID is, in a chat, the recording to post as a
-	// voice message: an upload of the caller's made with the voice message
-	// parameter (api.AgentAttachmentVoiceMessageParameter). The message has
-	// no words, no other file, no addressed agent and no mention. Elsewhere
-	// it is refused.
-	VoiceMessageAttachmentID string `json:"voiceMessageAttachmentId" graphapi:"nullable"`
-
-	// Effort is how hard the model thinks before it answers: low, medium
-	// or high. Empty leaves it to the agent.
-	Effort string `json:"effort" graphapi:"nullable"`
-
-	// DrawerID names the open drawer that sent the turn, for the browser a
-	// location call asks (agent.AskSettings.DrawerID).
-	DrawerID string `json:"drawerId" graphapi:"nullable"`
-
-	// AddressedAgentIDs are, in a chat, the agents the message is for: those
-	// the composer's @ chose, and the agent of a message it replies to. An
-	// agent's name in the words addresses nothing. Elsewhere it is ignored.
-	AddressedAgentIDs []string `json:"addressedAgentIds" graphapi:"nullable"`
-
-	// ShouldAddressOwnAgent addresses the caller's own agent in a chat, for a
-	// client that does not know its id, such as the command line's
-	// --ask-agent.
-	ShouldAddressOwnAgent bool `json:"shouldAddressOwnAgent" graphapi:"nullable"`
-
-	// MentionedUserIDs are, in a chat, the members the message mentions by
-	// name, as the composer's @ chose them, and IsAllMentioned says it
-	// mentions everybody. A member told only of mentions is told of it.
-	// Mentioning a person is not addressing their agent: that is
-	// AddressedAgentIDs. Elsewhere both are ignored.
-	MentionedUserIDs []string `json:"mentionedUserIds" graphapi:"nullable"`
-	IsAllMentioned   bool     `json:"isAllMentioned" graphapi:"nullable"`
-}
-
-// AgentTurnView is the run to follow.
-type AgentTurnView struct {
-	RunID          string `json:"runId"`
-	ConversationID string `json:"conversationId"`
-}
-
 // ResolveAgentConfirmationArguments answer one card.
 type ResolveAgentConfirmationArguments struct {
 	RunID   string `json:"runId"`
@@ -334,137 +257,6 @@ type UpdateAgentConversationArguments struct {
 	ConversationID string `json:"conversationId"`
 	Title          string `json:"title" graphapi:"nullable"`
 	Archived       *bool  `json:"archived" graphapi:"nullable"`
-}
-
-// asJSONValues is what a map of variables looks like once it has been through
-// JSON: objects as maps, numbers as float64, and nothing that only a Go value
-// could be.
-func asJsonValues(variables map[string]any) (map[string]any, error) {
-	if len(variables) == 0 {
-		return variables, nil
-	}
-	written, err := json.Marshal(variables)
-	if err != nil {
-		return nil, errorprefix.Errorf("apigraph: those arguments cannot be sent: %w", err)
-	}
-	var asked map[string]any
-	if err := json.Unmarshal(written, &asked); err != nil {
-		return nil, errorprefix.Errorf("apigraph: those arguments cannot be sent: %w", err)
-	}
-	return asked, nil
-}
-
-// agentOperations is the API as the person, for the agent's tools. Every
-// call runs in its own transaction with the person's permissions resolved
-// afresh, and the audit trail names the person with the agent as the
-// actor.
-type agentOperations struct {
-	graph       *graph
-	user        *models.User
-	permissions *models.EffectivePermissions
-
-	// permissionLimit, when set, is what every call is held to besides
-	// the person's own permissions: work that must never do more than the
-	// turn that started it. See NarrowedTo.
-	permissionLimit *models.EffectivePermissions
-
-	// impersonator is the operator signed in as the person when the turn
-	// was asked for, named beside the agent on every audit row it writes.
-	impersonator *models.User
-}
-
-// IsOperatorActingAsPerson says an operator signed in as the person makes
-// these calls, not the person or a program of theirs.
-func (self *agentOperations) IsOperatorActingAsPerson() bool { return self.impersonator != nil }
-
-// NarrowedTo is these operations held to the limit as well: each call is
-// made with the person's permissions as they are at the call, less
-// whatever the limit does not allow.
-func (self *agentOperations) NarrowedTo(limit *models.EffectivePermissions) agent.Operations {
-	narrowed := *self
-	narrowed.permissions = self.permissions.Within(limit)
-	narrowed.permissionLimit = limit
-	if self.permissionLimit != nil {
-		narrowed.permissionLimit = self.permissionLimit.Within(limit)
-	}
-	return &narrowed
-}
-
-func (self *agentOperations) Execute(ctx context.Context, document string, variables map[string]any, result any) error {
-	// As the values a request would have arrived with. A tool calls this
-	// with whatever Go values it has to hand -- a slice of structs for a
-	// list of rules, say -- and the query engine checks an input object by
-	// asserting it is a map, so a struct is "not an object" to it and the
-	// whole call is refused. Over HTTP the same variables have been through
-	// JSON and are maps already, so this is the one door where it matters:
-	// every rule the agent tried to write failed on it, with an error about
-	// element numbers that named neither the tool nor the reason.
-	variables, err := asJsonValues(variables)
-	if err != nil {
-		return err
-	}
-	prepared, rejected := self.graph.prepareGraphRequest(&graphRequest{Query: document, Variables: variables})
-	if rejected != nil {
-		personGraphErrors(rejected)
-		return errors.New(rejected.Errors[0].Message)
-	}
-	ctx = api.ContextWithAuthenticatedUsername(ctx, self.user.Username)
-	auditPrincipal := db.AuditPrincipal{ActorKind: models.AuditActorAgent, UserID: self.user.ID}
-	if self.impersonator != nil {
-		auditPrincipal.ImpersonatorUserID = self.impersonator.ID
-	}
-	ctx = db.ContextWithAuditPrincipal(ctx, auditPrincipal)
-	var outcome *graphql.Result
-	if operation, err := selectGraphOperation(prepared.AST, prepared.OperationName); err == nil && hasOnlyTransactionFreeMutations(operation) {
-		// A mutation that does slow work reads and writes in short
-		// transactions of its own, as it does over HTTP; the agent's limits
-		// on what it may do are applied there.
-		prepared.Context = context.WithValue(ctx, queryExecutionKey{}, &queryExecution{
-			Username: self.user.Username, User: self.user, Impersonator: self.impersonator, PermissionLimit: self.permissionLimit,
-		})
-		if outcome = graphql.Execute(prepared); len(outcome.Errors) > 0 {
-			personGraphErrors(outcome)
-			return errors.New(outcome.Errors[0].Message)
-		}
-	} else if err := self.graph.database.TransactionContext(ctx, func(tx db.Transaction) error {
-		ctx := api.ContextWithTransaction(ctx, tx)
-		principal, err := self.graph.resolvePrincipal(tx, self.user.Username, self.user)
-		if err != nil {
-			return err
-		}
-		if principal == nil {
-			return api.ErrNotLoggedIn
-		}
-		// A turn an operator started while signed in as the person is still
-		// theirs: every refusal of a lasting credential reads this.
-		principal.Impersonator = self.impersonator
-		if self.permissionLimit != nil {
-			principal.Permissions = principal.Permissions.Within(self.permissionLimit)
-		}
-		ctx = api.ContextWithPrincipal(ctx, principal)
-		prepared.Context = ctx
-		outcome = graphql.Execute(prepared)
-		if len(outcome.Errors) > 0 {
-			personGraphErrors(outcome)
-			// A failed operation must not leave half of itself behind.
-			return errors.New(outcome.Errors[0].Message)
-		}
-		return nil
-	}); err != nil {
-		return err
-	}
-	if result == nil {
-		return nil
-	}
-	encoded, err := json.Marshal(outcome.Data)
-	if err != nil {
-		return err
-	}
-	return json.Unmarshal(encoded, result)
-}
-
-func (self *agentOperations) Permissions() *models.EffectivePermissions {
-	return self.permissions
 }
 
 // requireAgentPerson is the caller, their agent and the operations bound to
@@ -1291,7 +1083,7 @@ func (self *graph) AskAgent(ctx context.Context, arguments AskAgentArguments) (*
 		return nil, err
 	}
 	asking, person := found, principal.User
-	var operations agent.Operations = &agentOperations{graph: self, user: principal.User, permissions: principal.Permissions, impersonator: principal.Impersonator}
+	operations := self.newAgentOperations(principal.User, principal.Permissions, principal.Impersonator)
 	if other != nil {
 		asking, person = other, owner
 		if operations, err = worker.OperationsFor(ctx, owner); err != nil {

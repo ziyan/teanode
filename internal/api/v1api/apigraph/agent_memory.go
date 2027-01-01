@@ -2,14 +2,11 @@ package apigraph
 
 import (
 	"context"
-	"fmt"
 	"strings"
 
 	"github.com/ziyan/teanode/internal/agent"
 	"github.com/ziyan/teanode/internal/api"
-	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
-	"github.com/ziyan/teanode/internal/web"
 )
 
 // What the agent keeps between conversations, as the person sees and edits
@@ -175,26 +172,4 @@ func (self *graph) AnswerAgentQuestion(ctx context.Context, arguments AnswerAgen
 		return false, agent.ErrUnavailable
 	}
 	return self.answerInteraction(ctx, found, worker, arguments.CallID, arguments.Answer, agent.RunCommand{RunID: arguments.RunID, Action: agent.CommandAnswer, CallID: arguments.CallID, Answer: arguments.Answer})
-}
-
-// operationsFor is the API as a person, for a run nobody started from a
-// request: the agent's schedules.
-func (self *graph) operationsFor(ctx context.Context, owner *models.User) (agent.Operations, error) {
-	var permissions *models.EffectivePermissions
-	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
-		permissions, err = tx.EffectivePermissions(owner.ID)
-		return err
-	}); err != nil {
-		return nil, err
-	}
-	return NewAgentOperations(self, owner, permissions)
-}
-
-// NewAgentOperations runs in-process requests with the supplied agent permissions.
-func NewAgentOperations(component web.Component, owner *models.User, permissions *models.EffectivePermissions) (agent.Operations, error) {
-	built, isGraph := component.(*graph)
-	if !isGraph {
-		return nil, fmt.Errorf("apigraph: not the graph")
-	}
-	return &agentOperations{graph: built, user: owner, permissions: permissions}, nil
 }

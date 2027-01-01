@@ -14,6 +14,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/agent"
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/voicesocket"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/llm"
 	"github.com/ziyan/teanode/internal/models"
@@ -103,9 +104,9 @@ func (self *graph) recordingLiveView(response http.ResponseWriter, request *http
 	}
 	defer func() { _ = connection.Close() }()
 	connection.SetReadLimit(voice.MaximumFrameBytes + 1024)
-	socket := &voiceSocket{connection: connection}
+	socket := voicesocket.New(connection)
 	refuse := func(refusalReason string) {
-		_ = socket.say(&voice.Event{VoiceEvent: voice.EventRefused, ErrorMessage: refusalReason})
+		_ = socket.Say(&voice.Event{VoiceEvent: voice.EventRefused, ErrorMessage: refusalReason})
 	}
 
 	// Who this is, and where on the timeline the stream begins, come with
@@ -185,7 +186,7 @@ func (self *graph) recordingLiveView(response http.ResponseWriter, request *http
 		return
 	}
 	defer func() { _ = session.Close() }()
-	if err := socket.say(&voice.Event{VoiceEvent: voice.EventReady, SampleRate: voice.SampleRate}); err != nil {
+	if err := socket.Say(&voice.Event{VoiceEvent: voice.EventReady, SampleRate: voice.SampleRate}); err != nil {
 		return
 	}
 	started := time.Now()
@@ -220,7 +221,7 @@ func (self *graph) recordingLiveView(response http.ResponseWriter, request *http
 						self.saveRecordingLiveUtterance(username, owner.ID, recordingId, event)
 					}
 				}
-				_ = socket.say(event)
+				_ = socket.Say(event)
 			}, func(usage *voice.Usage) {
 				agent.RecordUsage(self.database, found.ID, "", usageModel, "voice", llm.Usage{PromptTokens: usage.InputTokens, AudioInputTokens: usage.AudioInputTokens, CompletionTokens: usage.OutputTokens})
 			})
@@ -231,10 +232,10 @@ func (self *graph) recordingLiveView(response http.ResponseWriter, request *http
 		select {
 		case err := <-read:
 			if err != nil {
-				_ = socket.say(&voice.Event{VoiceEvent: voice.EventError, ErrorMessage: "the transcription stopped: " + errorprefix.ForPerson(err)})
+				_ = socket.Say(&voice.Event{VoiceEvent: voice.EventError, ErrorMessage: "the transcription stopped: " + errorprefix.ForPerson(err)})
 			}
 		case <-ctx.Done():
-			_ = socket.say(&voice.Event{VoiceEvent: voice.EventError, ErrorMessage: "the session reached its end; stream again"})
+			_ = socket.Say(&voice.Event{VoiceEvent: voice.EventError, ErrorMessage: "the session reached its end; stream again"})
 		}
 		// Either way the socket ends with it, which ends the loop below.
 		_ = connection.Close()
@@ -251,12 +252,12 @@ func (self *graph) recordingLiveView(response http.ResponseWriter, request *http
 			if time.Since(checkedAt) > voiceBudgetRecheck {
 				checkedAt = time.Now()
 				if err := requireCapture(); err != nil {
-					_ = socket.say(&voice.Event{VoiceEvent: voice.EventError, ErrorMessage: errorprefix.ForPerson(err)})
+					_ = socket.Say(&voice.Event{VoiceEvent: voice.EventError, ErrorMessage: errorprefix.ForPerson(err)})
 					return
 				}
 			}
 			if err := session.Append(messageBytes); err != nil {
-				_ = socket.say(&voice.Event{VoiceEvent: voice.EventError, ErrorMessage: errorprefix.ForPerson(err)})
+				_ = socket.Say(&voice.Event{VoiceEvent: voice.EventError, ErrorMessage: errorprefix.ForPerson(err)})
 				return
 			}
 			continue

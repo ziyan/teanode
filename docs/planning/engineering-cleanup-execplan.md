@@ -294,6 +294,11 @@ server is deployed and looked at, since a move breaks what no test covers.
 
 ## Decision Log
 
+- Continue the [endpoint split](apigraph-packages-execplan.md#after-the-health-review)
+  for frequently changed areas after reviewing the Health trials. Share
+  only types needed across areas. Compare the complete schema and test
+  inventory for each group, and repeat the timings at the end.
+
 - Revisit the endpoint split with [one Health pilot](apigraph-packages-execplan.md).
   Move all 25 route tests with the resolver. Require an identical generated
   schema and test inventory. Review three trials and the extra wiring before

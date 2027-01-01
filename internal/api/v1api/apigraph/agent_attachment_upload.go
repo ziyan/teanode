@@ -142,25 +142,6 @@ func (self *graph) agentAttachmentUploadView(response http.ResponseWriter, reque
 	})
 }
 
-// SendAgentFileArguments name the file to send, and the line to send with
-// it.
-type SendAgentFileArguments struct {
-	Name        string `json:"name"`
-	ContentType string `json:"contentType" graphapi:"nullable"`
-	Caption     string `json:"caption" graphapi:"nullable"`
-}
-
-// AgentFileUpload is a file waiting for its bytes, and where to send them.
-type AgentFileUpload struct {
-	AttachmentID string `json:"attachmentId"`
-	Name         string `json:"name"`
-	// UploadURL takes one PUT of the bytes, signed for this file, within an
-	// hour of being made.
-	UploadURL string `json:"uploadUrl"`
-	// MaxBytes is the most the file may be.
-	MaxBytes int64 `json:"maxBytes"`
-}
-
 // SendAgentFileToMainChatSentBy is who a file the person sends themselves
 // is from, as the main chat or the card says.
 const SendAgentFileToMainChatSentBy = "you"

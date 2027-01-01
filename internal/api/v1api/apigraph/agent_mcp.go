@@ -75,7 +75,7 @@ func (self *graph) mcpView(response http.ResponseWriter, request *http.Request) 
 		writeJson(response, http.StatusUnauthorized, map[string]string{"error": "not signed in"})
 		return
 	}
-	var operations agenttools.Operations = &agentOperations{graph: self, user: owner, permissions: permissions, impersonator: impersonator}
+	operations := self.newAgentOperations(owner, permissions, impersonator)
 
 	request.Body = http.MaxBytesReader(response, request.Body, mcpRequestBytes)
 	var message mcp.Request
