@@ -1,4 +1,4 @@
-package apigraph
+package system
 
 import (
 	"encoding/json"
@@ -37,7 +37,7 @@ func TestFinanceSettingsKeepTheSecretAndNeverReturnIt(t *testing.T) {
 		t.Errorf("the country codes were saved as %v", plaid.CountryCodes)
 	}
 
-	settings := describeAgentSettings(configuration)
+	settings := DescribeAgentSettings(configuration)
 	if !settings.Finance.Plaid.HasSecret || settings.Finance.Plaid.ClientID != clientId {
 		t.Errorf("read back %+v", settings.Finance.Plaid)
 	}
@@ -74,7 +74,7 @@ func TestFinanceSettingsKeepTheSecretAndNeverReturnIt(t *testing.T) {
 	if err := applyAgentSettings(configuration, &AgentParameters{Finance: &AgentFinanceParameters{Plaid: &AgentPlaidParameters{Secret: &empty}}}); err != nil {
 		t.Fatal(err)
 	}
-	if configuration.Agent.Finance.Plaid.Secret != "" || describeAgentSettings(configuration).Finance.Plaid.HasSecret {
+	if configuration.Agent.Finance.Plaid.Secret != "" || DescribeAgentSettings(configuration).Finance.Plaid.HasSecret {
 		t.Error("an empty secret did not clear it")
 	}
 }
@@ -92,7 +92,7 @@ func TestTheCategorizeModelIsSavedAndReadBack(t *testing.T) {
 	if err := applyAgentSettings(configuration, &AgentParameters{Models: &AgentModelsParameters{Decide: &decideModel}}); err != nil {
 		t.Fatal(err)
 	}
-	settings := describeAgentSettings(configuration)
+	settings := DescribeAgentSettings(configuration)
 	if settings.Models.Categorize != categorizeModel || settings.Models.Decide != decideModel {
 		t.Errorf("read back categorize %q and decide %q", settings.Models.Categorize, settings.Models.Decide)
 	}

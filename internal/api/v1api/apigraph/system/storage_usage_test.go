@@ -1,4 +1,4 @@
-package apigraph
+package system
 
 import (
 	"context"
@@ -70,7 +70,7 @@ func TestOnlyTheOperatorSeesStorageAndItAddsUpTheFiles(test *testing.T) {
 	}
 	operator := &api.Principal{User: owner, Permissions: models.NewEffectivePermissions([]models.Grant{{Permission: models.PermissionServerManage}})}
 	person := &api.Principal{User: other, Permissions: models.NewEffectivePermissions([]models.Grant{{Permission: models.PermissionAgentUse}})}
-	resolver := &graph{database: database, config: config.NewMemoryStore(&config.Configuration{}), settings: &api.Settings{}}
+	resolver := &SystemResolver{Database: database, Config: config.NewMemoryStore(&config.Configuration{}), Settings: &api.Settings{}}
 
 	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
 		if _, err := resolver.StorageUsage(ownerContext(person, transaction), StorageUsageArguments{}); err == nil {
@@ -153,7 +153,7 @@ func TestTheTrendIsTheDailySamplesAndTheLineIsFittedThroughThem(test *testing.T)
 	// server could measure.
 	configuration := &config.Configuration{}
 	configuration.Storage.S3.Enabled = true
-	resolver := &graph{database: database, config: config.NewMemoryStore(configuration), settings: &api.Settings{}}
+	resolver := &SystemResolver{Database: database, Config: config.NewMemoryStore(configuration), Settings: &api.Settings{}}
 
 	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
 		ctx := api.ContextWithTransaction(api.ContextWithPrincipal(context.Background(), operator), transaction)

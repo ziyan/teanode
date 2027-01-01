@@ -1,7 +1,6 @@
 package apigraph
 
 import (
-	"github.com/ziyan/teanode/internal/api/v1api/graphtest"
 	"strings"
 	"testing"
 
@@ -10,6 +9,8 @@ import (
 	"github.com/graphql-go/graphql/language/source"
 
 	"github.com/ziyan/teanode/internal/api"
+	systemapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/system"
+	"github.com/ziyan/teanode/internal/api/v1api/graphtest"
 	"github.com/ziyan/teanode/internal/client"
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
@@ -27,11 +28,12 @@ func TestSettingsListModelEntriesWithTheirRoles(test *testing.T) {
 		world := graphtest.NewModelEntryWorld(test, transaction, userId, func(store config.Store) (any, any) {
 			resolver := &graph{config: store}
 			resolver.initializeAssistant()
+			resolver.initializeSystem()
 			var query Query = resolver
 			var mutation Mutation = resolver
 			return &query, &mutation
 		})
-		settings := describeAgentSettings(world.Store.Current())
+		settings := systemapi.DescribeAgentSettings(world.Store.Current())
 		alpha := settings.Providers[0]
 		if len(alpha.Models) != 3 || alpha.Models[0].Model != "alpha-large" || alpha.Models[0].Name != "Large" {
 			test.Fatalf("the models are %+v", alpha.Models)

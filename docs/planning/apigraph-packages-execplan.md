@@ -192,7 +192,9 @@ test inventory against each exact base.
 - [x] Move finance with 75 tests, including the three turn reference checks.
   The 20 sharing tests stay with the assembled graph for agent operations,
   person cards and notifications.
-- [ ] Move system, identity, accounts and routing.
+- [x] Move system with 15 tests. The two service checks, provider sign-in
+  and assistant setup still exercise the assembled graph or parent wiring.
+- [ ] Move identity, accounts and routing.
 - [ ] Repeat the measurements and report remaining wiring.
 
 With sources, the race-enabled test inventory counted 433 tests in each

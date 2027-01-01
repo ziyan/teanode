@@ -34,6 +34,7 @@ import (
 	photoapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/photos"
 	recordingapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/recordings"
 	sourcesapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/sources"
+	systemapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/system"
 	turnsapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/turns"
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
@@ -65,6 +66,7 @@ type graph struct {
 	*organizerapi.OrganizerResolver
 	*passwordapi.PasswordsResolver
 	*sourcesapi.SourcesResolver
+	*systemapi.SystemResolver
 	*turnsapi.TurnsResolver
 	*recordingapi.RecordingResolver
 	*photoapi.PhotoResolver
@@ -125,6 +127,7 @@ func New(database db.Database, configuration config.Store, messages storage.Stor
 	self.initializeTurns()
 	self.initializeAssistant()
 	self.initializeFinance()
+	self.initializeSystem()
 	self.initializeConnections()
 	self.initializeFeed()
 	self.initializeComputers()

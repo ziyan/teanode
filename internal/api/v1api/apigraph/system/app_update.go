@@ -1,4 +1,4 @@
-package apigraph
+package system
 
 import (
 	"context"
@@ -26,13 +26,13 @@ type GetAppUpdateArguments struct {
 // for everybody.
 var appUpdates = appupdate.New()
 
-func (self *graph) GetAppUpdate(ctx context.Context, arguments GetAppUpdateArguments) (*appupdate.Update, error) {
-	if _, err := self.requireAccount(ctx); err != nil {
+func (self *SystemResolver) GetAppUpdate(ctx context.Context, arguments GetAppUpdateArguments) (*appupdate.Update, error) {
+	if _, err := self.RequireAccount(ctx); err != nil {
 		return nil, err
 	}
 	// The operator who turned off looking for this server's own releases
 	// asked for it not to reach out, and this is the same kind of request.
-	if !self.config.Current().Upgrade.Enabled {
+	if !self.Config.Current().Upgrade.Enabled {
 		return nil, nil
 	}
 	update, err := appUpdates.Latest(ctx, arguments.UpdateChannel)

@@ -113,6 +113,7 @@ Fixtures, standalone scripts and third-party dependencies have no row.
 | `internal/api/v1api/apigraph/organizer` | Resolves notes, reminders and shopping lists. |
 | `internal/api/v1api/apigraph/sources` | Resolves knowledge sources, collections, source types, secrets and indexed documents. |
 | `internal/api/v1api/apigraph/finance` | Resolves accounts, transactions, budgets, assets, tax documents and finance sharing. |
+| `internal/api/v1api/apigraph/system` | Resolves server status, services, settings, storage and upgrades. |
 | `internal/api/v1api/apigraph/turns` | Resolves agent conversations, oversight, runs, attachments, presence and voice. |
 | `internal/api/v1api/apigraph/connections` | Resolves connected servers, tool reach, skills, skill sharing and MCP requests. |
 | `internal/api/v1api/apigraph/health` | Resolves health readings, summaries, settings and sharing. |
