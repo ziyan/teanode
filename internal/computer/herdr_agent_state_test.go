@@ -69,7 +69,7 @@ func TestGrokPhasesAndPartialEvent(t *testing.T) {
 	now := time.Now()
 	phase := fmt.Sprintf(`{"type":"phase_changed","phase":"permission_prompt","ts":%q}`, now.Format(time.RFC3339Nano))
 	writeFile(t, path, phase+"\n"+`{"type":`)
-	if readGrokActivity(home, "plum", "", now.Add(2*time.Second)) != grokReviewing || readGrokActivity(home, "plum", "", now.Add(time.Minute)) != grokWaiting {
+	if readGrokActivity(home, "plum", "", now.Add(9*time.Second)) != grokReviewing || readGrokActivity(home, "plum", "", now.Add(10*time.Second)) != grokWaiting {
 		t.Error("partial event should not hide the permission phase")
 	}
 	writeFile(t, path, phase+"\n"+`{"type":"phase_changed","phase":"tool_execution"}`)
@@ -174,6 +174,34 @@ func TestAgentInputBoxes(t *testing.T) {
 	} {
 		if got, _ := unsentText(each.kind, each.screen); got != each.want {
 			t.Errorf("%s draft %q, want %q", each.kind, got, each.want)
+		}
+	}
+}
+
+func TestGrokResumeIgnoresThePreviousProcess(t *testing.T) {
+	home := t.TempDir()
+	fake := startFakeHerdr(t, home)
+	startedAt := time.Now().Add(-time.Minute)
+	startCodexAt(t, startedAt)
+	fake.setAgent("w1:p1", CodingAgentKindGrok, "idle", "", "")
+	fake.processes = map[string][]map[string]any{"w1:p1": {{"pid": 300, "name": "grok"}}}
+	writeFile(t, filepath.Join(home, ".grok", "active_sessions.json"), `[{"session_id":"plum","pid":300}]`)
+	eventsPath := filepath.Join(home, ".grok", "sessions", "orchard", "plum", "events.jsonl")
+	herdr := NewHerdr(home)
+	for _, each := range []struct {
+		eventType string
+		offset    time.Duration
+		want      string
+	}{
+		{"turn_started", -time.Second, HerdrSessionStateIdle},
+		{"permission_requested", -time.Second, HerdrSessionStateIdle},
+		{"turn_started", time.Second, HerdrSessionStateWorking},
+		{"permission_requested", time.Second, HerdrSessionStateAsking},
+	} {
+		writeFile(t, eventsPath, fmt.Sprintf(`{"type":%q,"ts":%q}`, each.eventType, startedAt.Add(each.offset).Format(time.RFC3339Nano)))
+		session := listForTest(t, herdr)[0]
+		if session.CodingSessionID != "plum" || session.HerdrSessionState != each.want {
+			t.Errorf("%s at %s from start: session %q is %s, want %s", each.eventType, each.offset, session.CodingSessionID, session.HerdrSessionState, each.want)
 		}
 	}
 }

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 )
 
 type projectReader struct {
@@ -43,6 +44,21 @@ func TestProjectActivityWithAndWithoutMergedItems(t *testing.T) {
 			}
 		} else if len(reader.documents) != 2 || !strings.Contains(reader.documents[1], "mergedAts") || len(page.Activity.MergedItems) != 0 {
 			t.Fatalf("older server: %v", reader.documents)
+		}
+	}
+}
+
+func TestTeamAccountTextNamesTheAgentWithoutAPlan(t *testing.T) {
+	t.Parallel()
+	for _, each := range []struct{ kind, plan, want string }{
+		{"agy", "", "Antigravity"},
+		{"grok", "SuperGrok", "Grok SuperGrok"},
+		{"claude", "Max", "Claude Max"},
+		{"codex", "", "Codex"},
+	} {
+		account := &TeamAccount{CodingAgentKind: each.kind, PlanName: each.plan, ComputerNames: []string{"orchard"}}
+		if line := teamAccountText(account, time.Now()); !strings.HasPrefix(line, each.want+", on orchard;") {
+			t.Errorf("%s account: %q", each.kind, line)
 		}
 	}
 }
