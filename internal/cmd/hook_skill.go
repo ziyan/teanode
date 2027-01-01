@@ -17,7 +17,7 @@ import (
 )
 
 // What install puts beside the hooks: a skill that says how a session works in
-// a team, for both tools, and for Claude Code a status line, which is the only
+// a team, for coding agents, and for Claude Code a status line, which is the only
 // place it says how much of its plan is used.
 
 //go:embed skill/teanode-team.md
@@ -33,8 +33,11 @@ func skillFileOf(tool string) (string, error) {
 		return "", err
 	}
 	directory := ".claude"
-	if tool == "codex" {
+	switch tool {
+	case "codex":
 		directory = ".agents"
+	case "antigravity":
+		directory = filepath.Join(".gemini", "antigravity-cli")
 	}
 	return filepath.Join(home, directory, "skills", "teanode-team", "SKILL.md"), nil
 }

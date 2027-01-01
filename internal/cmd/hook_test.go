@@ -95,10 +95,10 @@ func TestWhatWasShownIsKept(t *testing.T) {
 func TestAHookPrintsAdditionalContext(t *testing.T) {
 	t.Parallel()
 	var output bytes.Buffer
-	if err := writeHookOutput(&output, "UserPromptSubmit", ""); err != nil || output.Len() != 0 {
+	if err := (&hookEvent{HookEventName: "UserPromptSubmit"}).writeContext(&output, ""); err != nil || output.Len() != 0 {
 		t.Fatalf("nothing to show prints nothing: %q %v", output.String(), err)
 	}
-	if err := writeHookOutput(&output, "UserPromptSubmit", "<teanode-memory>\nx\n</teanode-memory>"); err != nil {
+	if err := (&hookEvent{HookEventName: "UserPromptSubmit"}).writeContext(&output, "<teanode-memory>\nx\n</teanode-memory>"); err != nil {
 		t.Fatal(err)
 	}
 	var printed hookOutput

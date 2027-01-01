@@ -21,7 +21,7 @@ import (
 	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
-// The hooks a coding tool runs: Claude Code and Codex call `teanode hook
+// The hooks a coding tool runs: coding agents call `teanode hook
 // <tool>` at points in a session's life with the event as JSON on
 // standard input, and print what the command prints into the model's
 // context. A session is shown the memory of the checkout it starts in,
@@ -30,7 +30,7 @@ import (
 
 // hookTools are the coding tools hooks are installed in, by the name of
 // the source type that reads their transcripts.
-var hookTools = []string{"claude-code", "codex"}
+var hookTools = []string{"claude-code", "codex", "antigravity"}
 
 // hookEvents are the events a hook is installed for, and how long each
 // may take, in seconds. Codex gives SessionEnd three seconds at most,
@@ -77,15 +77,15 @@ func NewHookCommand() *cli.Command {
 		newHookStatusLineCommand(),
 		&cli.Command{
 			Name:      "install",
-			Usage:     "add the hooks to Claude Code's settings or Codex's hooks file, keeping every other hook there, and the skill for working in a team",
-			ArgsUsage: "<claude-code|codex>",
+			Usage:     "install memory hooks and the team skill, keeping other hooks",
+			ArgsUsage: "<claude-code|codex|antigravity>",
 			Flags:     []cli.Flag{computerFlag, everywhereFlag},
 			Action:    runHookInstall,
 		},
 		&cli.Command{
 			Name:      "uninstall",
 			Usage:     "take TeaNode's hooks and skill out of the tool, leaving every other",
-			ArgsUsage: "<claude-code|codex>",
+			ArgsUsage: "<claude-code|codex|antigravity>",
 			Action:    runHookUninstall,
 		},
 		&cli.Command{
@@ -100,23 +100,26 @@ func NewHookCommand() *cli.Command {
 	)
 	return &cli.Command{
 		Name:  "hook",
-		Usage: "show your coding sessions what your agent remembers: the hooks Claude Code and Codex run",
-		Description: "Once installed (teanode hook install claude-code, or codex), a session started in a checkout your agent has read " +
+		Usage: "show your coding sessions what your agent remembers: hooks for Claude Code, Codex and Antigravity",
+		Description: "Once hooks are installed, a session started in a checkout your agent has read " +
 			"is shown the checkout's page and where the last session there stopped; each prompt is shown what it " +
-			"recalls from that project; and each answer is read in within a minute. A hook that cannot reach the server shows nothing " +
+			"recalls from that project. A hook that cannot reach the server shows nothing " +
 			"and never stops the tool. 'teanode agent memory checkout' prints what a session would be shown.",
 		Commands: commands,
 	}
 }
 
 func toolName(tool string) string {
+	if tool == "antigravity" {
+		return "Antigravity"
+	}
 	if tool == "codex" {
 		return "Codex"
 	}
 	return "Claude Code"
 }
 
-// hookEvent is what both tools write on a hook's standard input; each
+// hookEvent is the common input of a coding tool hook. Each
 // event fills some of it.
 type hookEvent struct {
 	SessionID      string `json:"session_id"`
@@ -127,7 +130,8 @@ type hookEvent struct {
 	Source         string `json:"source"`
 
 	// paneID names the session to the server, empty outside herdr.
-	paneId string
+	paneId        string
+	isAntigravity bool
 }
 
 // namePane says which session the event is of. Codex runs the hooks of all its
@@ -166,7 +170,13 @@ func runHook(ctx context.Context, command *cli.Command, tool string) error {
 
 func answerHook(ctx context.Context, command *cli.Command, tool string, input io.Reader, output io.Writer) error {
 	var event hookEvent
-	if err := json.NewDecoder(input).Decode(&event); err != nil {
+	if tool == "antigravity" {
+		parsed, err := readAntigravityEvent(input)
+		if err != nil || parsed == nil {
+			return err
+		}
+		event = *parsed
+	} else if err := json.NewDecoder(input).Decode(&event); err != nil {
 		return fmt.Errorf("cannot read the event: %w", err)
 	}
 	// Grok runs the hooks it finds in Claude Code's settings, waits for them,
@@ -179,7 +189,7 @@ func answerHook(ctx context.Context, command *cli.Command, tool string, input io
 	switch event.HookEventName {
 	case "SessionStart":
 		return showSessionStart(ctx, command, &event, output)
-	case "UserPromptSubmit":
+	case "UserPromptSubmit", "PreInvocation":
 		return showPromptRecall(ctx, command, &event, output)
 	case "Stop", "PreCompact":
 		return startCapture(command, tool)
@@ -292,11 +302,20 @@ func showSessionStart(ctx context.Context, command *cli.Command, event *hookEven
 	}
 	state.remember(shown)
 	saveHookState(event.SessionID, state)
-	return writeHookOutput(output, event.HookEventName, shown.Text)
+	return event.writeContext(output, shown.Text)
 }
 
 func showPromptRecall(ctx context.Context, command *cli.Command, event *hookEvent, output io.Writer) error {
 	state := loadHookState(event.SessionID)
+	if event.isAntigravity {
+		promptKey := antigravityPromptKey(event.Prompt)
+		if state.LastPromptKey == promptKey {
+			return nil
+		}
+		// PreInvocation repeats even when the recall server is unreachable.
+		state.LastPromptKey = promptKey
+		saveHookState(event.SessionID, state)
+	}
 	connection, err := openHookClient(command)
 	if err != nil {
 		return err
@@ -311,15 +330,18 @@ func showPromptRecall(ctx context.Context, command *cli.Command, event *hookEven
 	}
 	state.remember(shown)
 	saveHookState(event.SessionID, state)
-	return writeHookOutput(output, event.HookEventName, shown.Text)
+	return event.writeContext(output, shown.Text)
 }
 
-func writeHookOutput(output io.Writer, eventName, text string) error {
+func (self *hookEvent) writeContext(output io.Writer, text string) error {
 	if strings.TrimSpace(text) == "" {
 		return nil
 	}
+	if self.isAntigravity {
+		return writeAntigravityContext(output, text)
+	}
 	var answer hookOutput
-	answer.HookSpecificOutput.HookEventName = eventName
+	answer.HookSpecificOutput.HookEventName = self.HookEventName
 	answer.HookSpecificOutput.AdditionalContext = text
 	return json.NewEncoder(output).Encode(answer)
 }
@@ -377,8 +399,9 @@ func runHookCapture(ctx context.Context, command *cli.Command) error {
 // and the facts it was shown since it started or was last compacted. They
 // are in the context the tool keeps, and every call reads it again.
 type hookState struct {
-	ShownPaths []string `json:"shownPaths"`
-	ShownFacts []string `json:"shownFacts"`
+	LastPromptKey string   `json:"lastPromptKey,omitempty"`
+	ShownPaths    []string `json:"shownPaths"`
+	ShownFacts    []string `json:"shownFacts"`
 }
 
 func (self *hookState) remember(shown *client.AgentCodingContext) {
@@ -516,6 +539,8 @@ func hookFileOf(tool string) (string, error) {
 		return filepath.Join(home, ".claude", "settings.json"), nil
 	case "codex":
 		return filepath.Join(home, ".codex", "hooks.json"), nil
+	case "antigravity":
+		return filepath.Join(home, ".gemini", "config", "hooks.json"), nil
 	}
 	return "", fmt.Errorf("the tool is one of %s", strings.Join(hookTools, ", "))
 }
@@ -580,15 +605,20 @@ func runHookInstall(ctx context.Context, command *cli.Command) error {
 	if err != nil {
 		return err
 	}
-	if err := editHookFile(file, func(hooks map[string]any) {
-		removeTeaNodeHooks(hooks, tool)
-		for _, event := range hookEvents {
-			entries, _ := hooks[event.name].([]any)
-			hooks[event.name] = append(entries, map[string]any{
-				"hooks": []any{map[string]any{"type": "command", "command": hookCommand, "timeout": event.timeoutSeconds}},
-			})
-		}
-	}); err != nil {
+	if tool == "antigravity" {
+		err = editAntigravityHooks(file, hookCommand)
+	} else {
+		err = editHookFile(file, func(hooks map[string]any) {
+			removeTeaNodeHooks(hooks, tool)
+			for _, event := range hookEvents {
+				entries, _ := hooks[event.name].([]any)
+				hooks[event.name] = append(entries, map[string]any{
+					"hooks": []any{map[string]any{"type": "command", "command": hookCommand, "timeout": event.timeoutSeconds}},
+				})
+			}
+		})
+	}
+	if err != nil {
 		return err
 	}
 	_, _ = fmt.Fprintf(command.Root().Writer, "Installed in %s: %s\n", file, hookCommand)
@@ -624,7 +654,12 @@ func runHookUninstall(ctx context.Context, command *cli.Command) error {
 	if err != nil {
 		return err
 	}
-	if err := editHookFile(file, func(hooks map[string]any) { removeTeaNodeHooks(hooks, tool) }); err != nil {
+	if tool == "antigravity" {
+		err = editAntigravityHooks(file, "")
+	} else {
+		err = editHookFile(file, func(hooks map[string]any) { removeTeaNodeHooks(hooks, tool) })
+	}
+	if err != nil {
 		return err
 	}
 	if err := uninstallTeamSkill(tool); err != nil {
@@ -643,7 +678,8 @@ func runHookUninstall(ctx context.Context, command *cli.Command) error {
 // a tool: it runs `hook <tool>` of a program named teanode.
 func isTeaNodeHook(hookCommand, tool string) bool {
 	words := shellWords(hookCommand)
-	if len(words) < 3 || !strings.HasPrefix(filepath.Base(words[0]), "teanode") {
+	executable, _ := os.Executable()
+	if len(words) < 3 || words[0] != executable && !strings.HasPrefix(filepath.Base(words[0]), "teanode") {
 		return false
 	}
 	for index := 1; index+1 < len(words); index++ {

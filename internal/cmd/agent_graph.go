@@ -3097,8 +3097,8 @@ func runAgentMemoryCheckRuns(ctx context.Context, command *cli.Command) error {
 // transcripts to read again now, as the hooks do after each answer.
 func runAgentGraphCapture(ctx context.Context, command *cli.Command) error {
 	assistant := command.Args().First()
-	if !slices.Contains(hookTools, assistant) {
-		return fmt.Errorf("say whose sessions to read: %s", strings.Join(hookTools, " or "))
+	if !slices.Contains(models.CodingAssistantTypes, assistant) {
+		return fmt.Errorf("say whose sessions to read: %s", strings.Join(models.CodingAssistantTypes, " or "))
 	}
 	connection, err := OpenClient(command)
 	if err != nil {
