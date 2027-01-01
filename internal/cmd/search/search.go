@@ -1,3 +1,4 @@
+// Package search searches across the records a person can read.
 package search
 
 import (
@@ -11,9 +12,6 @@ import (
 	"github.com/ziyan/teanode/internal/cmd"
 	"github.com/ziyan/teanode/internal/search"
 )
-
-// Search across everything: the same operation as the dashboard's search box
-// and the agent's search tool.
 
 // searchAreaCommands is where to go for more of each area: the command that
 // searches that area by itself, with the words to put after it.

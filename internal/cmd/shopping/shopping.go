@@ -1,3 +1,4 @@
+// Package shopping manages shopping lists, items and receipt matches.
 package shopping
 
 import (
@@ -15,10 +16,6 @@ import (
 	"github.com/ziyan/teanode/internal/cmd"
 	"github.com/ziyan/teanode/internal/models"
 )
-
-// Shopping lists: the same operations as the dashboard's Shopping page, the
-// iPhone app and the agent's shopping tool, under the same names. The live
-// feed (ShoppingEvents) is the dashboard's and the app's; a command reads once.
 
 const (
 	// maximumShoppingImportBytes is the most text of a list that import-preview

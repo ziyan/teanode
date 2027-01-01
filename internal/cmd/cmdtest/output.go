@@ -1,3 +1,4 @@
+// Package cmdtest captures command output for tests.
 package cmdtest
 
 import (

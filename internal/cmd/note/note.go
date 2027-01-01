@@ -1,3 +1,4 @@
+// Package note manages notes stored in a mailbox.
 package note
 
 import (
@@ -10,9 +11,6 @@ import (
 	"github.com/ziyan/teanode/internal/client"
 	"github.com/ziyan/teanode/internal/cmd"
 )
-
-// Notes: the ones a phone's Notes app keeps in the mailbox. The same
-// operations as the dashboard's notes view and the agent's note tool.
 
 // NewCommand builds "teanode note".
 func NewCommand() *cli.Command {

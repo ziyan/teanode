@@ -1,3 +1,4 @@
+// Package reminder manages reminders on the command line.
 package reminder
 
 import (
@@ -11,10 +12,6 @@ import (
 	"github.com/ziyan/teanode/internal/client"
 	"github.com/ziyan/teanode/internal/cmd"
 )
-
-// Reminders: the list beside the calendar that a phone's Reminders app
-// syncs. The same operations as the calendar page and the agent's reminder
-// tool.
 
 // NewCommand builds "teanode reminder".
 func NewCommand() *cli.Command {
