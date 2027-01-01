@@ -28,6 +28,7 @@ import com.teanode.app.screenshots.Look
 import com.teanode.app.screenshots.PHONE_QUALIFIERS
 import com.teanode.app.screenshots.WithFontScale
 import com.teanode.app.screenshots.photograph
+import com.teanode.app.screenshots.photographScreen
 import com.teanode.app.session.LocalConnection
 import com.teanode.kit.Connection
 import com.teanode.kit.HTTPRequest
@@ -71,7 +72,7 @@ class CodingScreenshotTest {
         draw(Look.Light) { CodingSection(CodingView.Sessions, onBack = {}) }
         composeRule.onNodeWithContentDescription("Coding actions").performClick()
         composeRule.waitForIdle()
-        composeRule.photograph("coding-list-menu-light")
+        composeRule.photographScreen("coding-list-menu-light")
     }
 
     @Test fun `the question stays in place while the turns load`() {
@@ -172,7 +173,7 @@ class CodingScreenshotTest {
         draw(Look.Light) { CodingSessionScreen("laptop/p1", {}) }
         composeRule.onNodeWithContentDescription("Actions").performClick()
         composeRule.waitForIdle()
-        composeRule.photograph("coding-session-actions-light")
+        composeRule.photographScreen("coding-session-actions-light")
     }
 
     @Test fun `session no longer open`() { draw(Look.Light) { CodingSessionScreen("laptop/gone", {}) }; composeRule.photograph("coding-session-gone-light") }

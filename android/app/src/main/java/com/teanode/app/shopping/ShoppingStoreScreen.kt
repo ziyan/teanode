@@ -17,6 +17,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CameraAlt
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.ShoppingCart
 import androidx.compose.material.icons.outlined.ViewList
@@ -113,7 +114,7 @@ fun ShoppingStoreScreen(storeName: String, listIds: List<String>, initialLayout:
                         onClick = { isMenuOpen = false; isSnappingAtDone = false; isChoosingReceiptSource = true },
                     )
                     DropdownMenuItem(
-                        text = { Text(stringResource(R.string.shopping_i_am_here)) }, enabled = storeName.isNotEmpty(),
+                        text = { Text(stringResource(R.string.shopping_i_am_here)) }, leadingIcon = { Icon(Icons.Outlined.LocationOn, null) }, enabled = storeName.isNotEmpty(),
                         trailingIcon = { Switch(state.isReminded, null, enabled = storeName.isNotEmpty()) },
                         onClick = { state.setReminder(!state.isReminded) },
                     )

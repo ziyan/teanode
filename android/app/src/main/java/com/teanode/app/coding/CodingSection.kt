@@ -17,10 +17,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.Computer
+import androidx.compose.material.icons.outlined.CreateNewFolder
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material.icons.outlined.QuestionMark
+import androidx.compose.material.icons.outlined.SwapVert
 import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material.icons.outlined.TextSnippet
 import androidx.compose.material.icons.outlined.Terminal
@@ -182,14 +185,17 @@ private fun CodingMenu(computerNames: List<String>, onReadNewSessions: (computer
             )
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.coding_team_assign_work)) },
+                leadingIcon = { Icon(Icons.Outlined.PersonAdd, null) },
                 onClick = { isOpen = false; navigator.navigate(codingAssignRoute()) },
             )
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.coding_team_new_project)) },
+                leadingIcon = { Icon(Icons.Outlined.CreateNewFolder, null) },
                 onClick = { isOpen = false; navigator.navigate(codingProjectSettingsRoute("")) },
             )
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.coding_team_edit_projects)) },
+                leadingIcon = { Icon(Icons.Outlined.SwapVert, null) },
                 onClick = { isOpen = false; navigator.navigate(CODING_PROJECTS_ROUTE) },
             )
             // The computers are named, then the coding agent to read: two steps, as the iPhone's nested menus are.

@@ -24,6 +24,7 @@ import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Group
+import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.NotificationsOff
 import androidx.compose.material.icons.outlined.AlternateEmail
 import androidx.compose.material.icons.outlined.PersonAdd
@@ -367,6 +368,14 @@ private fun ConversationRow(
                         for (level in ChatNotificationLevel.entries) {
                             DropdownMenuItem(
                                 text = { Text(notificationLevelName(level) + if (chat.level == level) "  ✓" else "") },
+                                leadingIcon = {
+                                    val notificationIcon = when (level) {
+                                        ChatNotificationLevel.All -> Icons.Outlined.Notifications
+                                        ChatNotificationLevel.Mentions -> Icons.Outlined.AlternateEmail
+                                        ChatNotificationLevel.Off -> Icons.Outlined.NotificationsOff
+                                    }
+                                    Icon(notificationIcon, null)
+                                },
                                 onClick = {
                                     isMenuOpen = false
                                     scope.launch { act { connection.setChatNotificationLevel(conversation.id, level) } }

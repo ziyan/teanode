@@ -155,6 +155,8 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.TextFields
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.PlainTooltip
@@ -697,6 +699,7 @@ private fun CodingActionsMenu(
         } else {
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.coding_show_tool_calls)) },
+                leadingIcon = { Icon(if (isShowingToolCalls) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility, null) },
                 trailingIcon = { Switch(checked = isShowingToolCalls, onCheckedChange = null) },
                 onClick = { isOpen = false; onToggleToolCalls() },
             )

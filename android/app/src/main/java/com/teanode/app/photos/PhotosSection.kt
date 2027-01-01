@@ -36,6 +36,8 @@ import androidx.compose.material.icons.outlined.CloudUpload
 import androidx.compose.material.icons.outlined.ArrowDropDown
 import androidx.compose.material.icons.outlined.People
 import androidx.compose.material.icons.outlined.PlaylistAdd
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.BottomAppBar
 import androidx.compose.material3.DropdownMenu
@@ -320,14 +322,21 @@ fun PhotosSection(
                     IconButton(onClick = { isMoreMenuOpen = true }) { Icon(Icons.Outlined.MoreVert, contentDescription = stringResource(R.string.photos_more)) }
                     DropdownMenu(expanded = isMoreMenuOpen, onDismissRequest = { isMoreMenuOpen = false }) {
                         if (section.collection != null && ((list?.totalCount ?: 0) > 0)) {
-                            DropdownMenuItem(text = { Text(stringResource(R.string.photos_select)) }, onClick = { isMoreMenuOpen = false; isSelecting = true })
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.photos_select)) }, leadingIcon = { Icon(Icons.Outlined.CheckCircle, null) },
+                                onClick = { isMoreMenuOpen = false; isSelecting = true },
+                            )
                         }
                         if (section == PhotoSectionChoice.Trash && ((list?.totalCount ?: 0) > 0)) {
-                            DropdownMenuItem(text = { Text(stringResource(R.string.photos_empty_trash)) }, onClick = { isMoreMenuOpen = false; isEmptyTrashConfirming = true })
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.photos_empty_trash)) }, leadingIcon = { Icon(Icons.Outlined.Delete, null) },
+                                onClick = { isMoreMenuOpen = false; isEmptyTrashConfirming = true },
+                            )
                         }
                         if (section == PhotoSectionChoice.People) {
                             DropdownMenuItem(
                                 text = { Text(if (isHiddenShown) stringResource(R.string.photos_hide_hidden) else stringResource(R.string.photos_show_hidden)) },
+                                leadingIcon = { Icon(if (isHiddenShown) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility, null) },
                                 onClick = { isMoreMenuOpen = false; isHiddenShown = !isHiddenShown },
                             )
                         }
