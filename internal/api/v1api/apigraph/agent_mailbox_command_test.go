@@ -94,13 +94,18 @@ func TestAgentCommandMailboxGrants(test *testing.T) {
 				test.Run(name, func(test *testing.T) {
 					isGranted := scenario.hasGrant && name == "Orchard"
 					canAccess := !scenario.isCommand || isGranted
-					var boxId, archiveId, threadId, mailId, itemId, deleteId, draftId string
+					var boxId, archiveId, threadId, mailId, itemId, deleteId, draftId, appPasswordId string
 					dbtest.RunTransactionOn(test, world.Database, func(tx db.Transaction) {
 						box, err := tx.CreateMailbox(&models.Mailbox{UserID: userId, Name: name})
 						if err != nil {
 							test.Fatal(err)
 						}
 						boxId = box.ID
+						appPassword, err := tx.CreateAppPassword(&models.MailboxAppPassword{MailboxID: boxId, Name: "Test reader", PasswordHash: "unused"})
+						if err != nil {
+							test.Fatal(err)
+						}
+						appPasswordId = appPassword.ID
 						if isGranted {
 							if _, err := tx.UpdateMailbox(boxId, func(box *models.Mailbox) error { box.Agent = &models.AgentMailbox{Granted: true}; return nil }); err != nil {
 								test.Fatal(err)
@@ -143,6 +148,7 @@ func TestAgentCommandMailboxGrants(test *testing.T) {
 						fmt.Sprintf(`mutation { SetMailboxItemFlags(itemIds:[%q],flagged:true) }`, itemId),
 						fmt.Sprintf(`mutation { MoveMailboxItems(itemIds:[%q],folderId:%q) { id } }`, itemId, archiveId),
 						fmt.Sprintf(`mutation { DeleteMailboxItems(itemIds:[%q]) }`, deleteId),
+						fmt.Sprintf(`mutation { DeleteMailboxAppPassword(appPasswordId:%q) }`, appPasswordId),
 						fmt.Sprintf(`mutation { CreateMailboxFolder(mailboxId:%q,name:"Packets") { id } }`, boxId),
 					} {
 						check(test, canAccess, operation)

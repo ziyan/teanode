@@ -675,7 +675,7 @@ func (self *AssistantResolver) GrantAgentMailbox(ctx context.Context, arguments 
 	if user == nil {
 		return nil, api.ErrNotLoggedIn
 	}
-	if request := api.ContextRequest(ctx); request != nil && request.Header.Get(api.AgentCommandHeader) != "" {
+	if db.PrincipalFromContext(ctx).ActorKind == models.AuditActorAgent {
 		return nil, api.ErrNotFound
 	}
 	tx := api.ContextTransaction(ctx)
