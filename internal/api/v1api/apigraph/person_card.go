@@ -10,6 +10,8 @@ import (
 	"time"
 
 	"github.com/ziyan/teanode/internal/api"
+	healthapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/health"
+	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/search"
@@ -694,11 +696,11 @@ func (self *graph) readPersonCardHealth(ctx context.Context, subject *personCard
 	if subject.accountUserId == "" || subject.isAgent {
 		return section, nil
 	}
-	principal, err := self.requireHealthPerson(ctx)
+	principal, err := graphaccess.RequireHealthPerson(ctx)
 	if err != nil {
 		return refusedPersonCardSection(section, err)
 	}
-	if _, err := self.reachHealth(ctx, principal, subject.accountUserId); errors.Is(err, api.ErrNotFound) {
+	if _, err := healthapi.Reach(ctx, principal, subject.accountUserId); errors.Is(err, api.ErrNotFound) {
 		section.SectionState = PersonCardSectionStateNotShared
 		return section, nil
 	} else if err != nil {

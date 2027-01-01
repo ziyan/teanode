@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/ziyan/teanode/internal/api/v1api/graphtest"
 	"github.com/ziyan/teanode/internal/calendar"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
@@ -24,38 +25,9 @@ type calendarShareWorld struct {
 func newCalendarShareWorld(t *testing.T) *calendarShareWorld {
 	t.Helper()
 	world := &calendarShareWorld{avatarWorld: newAvatarWorld(t)}
-	dbtest.RunTransactionOn(t, world.database, func(tx db.Transaction) {
-		create := func(username string) *models.User {
-			user, err := tx.CreateUser(&models.User{Username: username, Name: strings.ToUpper(username[:1]) + username[1:]})
-			if err != nil {
-				t.Fatalf("CreateUser: %s", err)
-			}
-			role, err := tx.CreateRole(&models.Role{Name: username + " role", Permissions: []models.Permission{
-				models.PermissionCircleUse, models.PermissionCalendarUse}})
-			if err != nil {
-				t.Fatalf("CreateRole: %s", err)
-			}
-			if _, err := tx.CreateGroup(&models.Group{Name: username + " group", UserIDs: []string{user.ID}, RoleIDs: []string{role.ID}}); err != nil {
-				t.Fatalf("CreateGroup: %s", err)
-			}
-			return user
-		}
-		world.ada, world.ben, world.cora, world.dave = create("share-ada"), create("share-ben"), create("share-cora"), create("share-dave")
-	})
-	world.home = world.makeCircle(t, world.ada, "Home")
-	world.join(t, world.ada, world.home, world.ben)
-	world.makeCircle(t, world.dave, "Dave's")
-	// ada's calendar, as the server makes it the first time she looks.
-	data := world.call(t, world.ada, `query { ListCalendars { id calendarKind shareLevel } }`)
-	for _, each := range data["ListCalendars"].([]any) {
-		listed := each.(map[string]any)
-		if listed["calendarKind"] == "events" {
-			world.adaCalendar = listed["id"].(string)
-		}
-	}
-	if world.adaCalendar == "" {
-		t.Fatal("ada has no calendar")
-	}
+	people := graphtest.NewSharing(t, world.database, world.call)
+	world.ada, world.ben, world.cora, world.dave = people.Ada, people.Ben, people.Cora, people.Dave
+	world.home, world.adaCalendar = people.Home, people.AdaCalendar
 	return world
 }
 
@@ -79,23 +51,11 @@ func (self *calendarShareWorld) refused(t *testing.T, user *models.User, query s
 }
 
 func (self *calendarShareWorld) makeCircle(t *testing.T, owner *models.User, name string) string {
-	t.Helper()
-	data := self.call(t, owner, fmt.Sprintf(`mutation { CreateCircle(name: %q, circleKind: "family") { id } }`, name))
-	return data["CreateCircle"].(map[string]any)["id"].(string)
+	return graphtest.MakeCircle(self.call, t, owner, name)
 }
 
 func (self *calendarShareWorld) join(t *testing.T, admin *models.User, circleId string, invited *models.User) {
-	t.Helper()
-	self.call(t, admin, fmt.Sprintf(`mutation { InviteToCircle(circleId: %q, username: %q, memberRole: "member") }`, circleId, invited.Username))
-	data := self.call(t, invited, `query { ListCircleInvitations { id circleId } }`)
-	for _, each := range data["ListCircleInvitations"].([]any) {
-		invitation := each.(map[string]any)
-		if invitation["circleId"] == circleId {
-			self.call(t, invited, fmt.Sprintf(`mutation { AnswerCircleInvitation(invitationId: %q, isAccepted: true) { id } }`, invitation["id"]))
-			return
-		}
-	}
-	t.Fatalf("%s has no invitation", invited.Username)
+	graphtest.Join(self.call, t, admin, circleId, invited)
 }
 
 func (self *calendarShareWorld) share(t *testing.T, owner *models.User, calendarId string, grantee string, shareLevel string) map[string]any {

@@ -2,12 +2,14 @@ package apigraph
 
 import (
 	"context"
+	"fmt"
 	"strings"
 
 	"github.com/ziyan/teanode/internal/agent"
 	"github.com/ziyan/teanode/internal/api"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/web"
 )
 
 // What the agent keeps between conversations, as the person sees and edits
@@ -185,5 +187,14 @@ func (self *graph) operationsFor(ctx context.Context, owner *models.User) (agent
 	}); err != nil {
 		return nil, err
 	}
-	return &agentOperations{graph: self, user: owner, permissions: permissions}, nil
+	return NewAgentOperations(self, owner, permissions)
+}
+
+// NewAgentOperations runs in-process requests with the supplied agent permissions.
+func NewAgentOperations(component web.Component, owner *models.User, permissions *models.EffectivePermissions) (agent.Operations, error) {
+	built, isGraph := component.(*graph)
+	if !isGraph {
+		return nil, fmt.Errorf("apigraph: not the graph")
+	}
+	return &agentOperations{graph: built, user: owner, permissions: permissions}, nil
 }

@@ -19,6 +19,7 @@ import (
 	"github.com/op/go-logging"
 
 	"github.com/ziyan/teanode/internal/api"
+	healthapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/health"
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/dns"
@@ -38,6 +39,7 @@ import (
 var log = logging.MustGetLogger("apigraph")
 
 type graph struct {
+	*healthapi.HealthResolver
 	// locations throttles how often an account's zone and language are
 	// written; see location.go.
 	locations locationTouches
@@ -155,6 +157,7 @@ func New(database db.Database, configuration config.Store, messages storage.Stor
 		mcpResults:    mcpserve.NewResultStore(database),
 	}
 
+	self.HealthResolver = &healthapi.HealthResolver{Config: configuration, TellAboutShare: self.tellAboutShare}
 	graphApi := graphapi.New()
 	if worker := self.agentWorker(); worker != nil {
 		worker.SetOperationsFactory(self.operationsFor)

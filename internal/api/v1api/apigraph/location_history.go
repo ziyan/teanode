@@ -13,6 +13,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/agent"
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/avatar"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
@@ -640,10 +641,6 @@ const (
 	// as reportPointsMost bounds its positions.
 	reportActivitiesMost = 500
 
-	// reportFutureMost is how far ahead of the server's clock a time may be:
-	// a phone's clock is not exactly this one's, but a day ahead is a bug.
-	reportFutureMost = 24 * time.Hour
-
 	// reportPastMost is how far behind the server's clock a time may be. A
 	// phone that was off for a year still sends its last readings, but a
 	// time decades back is a bug, and the trips of every day since would be
@@ -750,15 +747,7 @@ func (self *graph) reachLocation(ctx context.Context, principal *api.Principal, 
 // refusal keeps the words that say what was wrong, which translateError, made
 // for refusals nobody can fix, drops.
 func locationFailure(err error) error {
-	if errors.Is(err, db.ErrInvalidArguments) {
-		detail := strings.TrimPrefix(errorprefix.ForPerson(err), errorprefix.ForPerson(db.ErrInvalidArguments))
-		detail = strings.TrimPrefix(detail, ": ")
-		if detail == "" {
-			return api.ErrInvalidArguments
-		}
-		return fmt.Errorf("%w: %s", api.ErrInvalidArguments, detail)
-	}
-	return translateError(err)
+	return graphaccess.ArgumentFailure(err)
 }
 
 // placeProviderFailure is a failed question to the place provider as the
@@ -902,20 +891,7 @@ func describeFoundPlace(found *place.Found, placeId string, own *models.Place) *
 // pageOf reads the offset and limit a caller asked for, with the default and
 // the most a page may be.
 func pageOf(offset, limitCount *int, defaultLimit, mostLimit int) (int, int, error) {
-	pageOffset, pageLimit := 0, defaultLimit
-	if offset != nil {
-		if *offset < 0 {
-			return 0, 0, fmt.Errorf("%w: the offset cannot be negative", api.ErrInvalidArguments)
-		}
-		pageOffset = *offset
-	}
-	if limitCount != nil {
-		if *limitCount < 1 {
-			return 0, 0, fmt.Errorf("%w: ask for at least one result", api.ErrInvalidArguments)
-		}
-		pageLimit = min(*limitCount, mostLimit)
-	}
-	return pageOffset, pageLimit, nil
+	return graphaccess.PageOf(offset, limitCount, defaultLimit, mostLimit)
 }
 
 func nextOffsetOf(nextOffset int) *int {
@@ -1583,7 +1559,7 @@ func validateReport(arguments ReportLocationArguments, now time.Time) error {
 	if len(arguments.Visits) > reportVisitsMost {
 		return fmt.Errorf("%w: send at most %d visits at a time", api.ErrInvalidArguments, reportVisitsMost)
 	}
-	latest, earliest := now.Add(reportFutureMost), now.Add(-reportPastMost)
+	latest, earliest := now.Add(graphaccess.ReportFutureMost), now.Add(-reportPastMost)
 	for index, point := range arguments.Points {
 		switch {
 		case !place.IsOnEarth(point.LatitudeDegrees, point.LongitudeDegrees):

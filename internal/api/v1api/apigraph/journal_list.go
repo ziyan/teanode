@@ -8,6 +8,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/journal"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/util/errorprefix"
@@ -149,7 +150,7 @@ func (self *graph) journalSettingsView(ctx context.Context, user *models.User) (
 	if err != nil {
 		return nil, err
 	}
-	providerName, err := self.healthModelProviderName(ctx, user.ID)
+	providerName, err := graphaccess.ModelProviderName(ctx, self.config, user.ID)
 	if err != nil {
 		return nil, err
 	}

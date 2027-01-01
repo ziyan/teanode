@@ -94,6 +94,7 @@ var authorizing = map[string]bool{
 	// they may do after the permission was taken from their role. Each
 	// operation then deletes only rows the caller owns.
 	"requireShareOwner": true,
+	"RequireShareOwner": true,
 	// A person who may use the agent area (agent:use), which finance needs, and
 	// who is not their agent: requireFinanceReader for reading what others
 	// share and listing one's own shares, requireFinanceSharer, with the agent
@@ -124,8 +125,8 @@ var authorizing = map[string]bool{
 	"requireLocationPerson": true,
 	// requirePermission(health:use), plus the caller's account. Whose Health a
 	// call is about, and which categories of it, is then settled by
-	// reachHealth, the one place that decides.
-	"requireHealthPerson":  true,
+	// Reach, the one place that decides.
+	"RequireHealthPerson":  true,
 	"requireJournalPerson": true,
 	// requirePermission(passwords:use), plus the caller's account. What an
 	// item is, and whom it reaches, is then settled by the database, which
