@@ -82,3 +82,23 @@ func TestAPaneIsInTheConversationItsProcessHasOpen(t *testing.T) {
 		t.Errorf("Antigravity is in %q", found)
 	}
 }
+
+func TestCodingToolsShowFilesFromArgumentsAndResults(t *testing.T) {
+	t.Parallel()
+	project := t.TempDir()
+	writeFile(t, filepath.Join(project, "first.txt"), "three plums")
+	writeFile(t, filepath.Join(project, "basket.pdf"), "%PDF-1.7")
+	for kind, history := range map[string]string{CodingAgentKindAntigravity: antigravityHistory, CodingAgentKindGrok: grokHistory} {
+		history = strings.ReplaceAll(history, "/srv/fruit/first.txt", "first.txt")
+		history = strings.ReplaceAll(history, "three plums", "wrote basket.pdf")
+		turns, _, err := readTurnsFrom(strings.NewReader(history), int64(len(history)), kind, 20, 0)
+		if err != nil || len(turns) != 5 {
+			t.Fatalf("%s: %d turns, error %v", kind, len(turns), err)
+		}
+		NewHerdr(project).placeTurnFiles(&HerdrSession{WorkingDirectory: project}, turns)
+		files := turns[2].TurnFiles
+		if len(files) != 2 || files[0].FileName != "first.txt" || files[1].FileName != "basket.pdf" {
+			t.Errorf("%s: expected both files on the read call, got %v", kind, files)
+		}
+	}
+}
