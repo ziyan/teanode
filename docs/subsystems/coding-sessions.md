@@ -13,6 +13,35 @@ they fit together; the detail is in the sections it points to.
 Projects, leads, questions for the person, accounts and computers are built on
 the third: `coding-team.md`.
 
+## What works with which coding agent
+
+| | Claude Code | Codex | Antigravity (`agy`) | Grok (`grok`) |
+| --- | --- | --- | --- | --- |
+| named, listed, its screen read, typed into, closed | yes | yes | yes | yes |
+| opened, resumed, started without asking | yes | yes | yes | yes |
+| its conversation read as turns, and its agents | yes | yes | not yet | not yet |
+| questions answered from anywhere | yes | yes | where its form is numbered like theirs | where its form is numbered like theirs |
+| shown what memory knows (`teanode hook`) | yes | yes | not yet | no, see below |
+| its conversations read into memory | yes | yes | not yet | not yet |
+| account and plan limits | yes | yes | not yet | not yet |
+
+Grok runs the hooks it finds in Claude Code's settings, but drops what a
+`SessionStart` or `UserPromptSubmit` hook says to the model, so a Grok session
+cannot be shown what memory knows that way. It can look it up itself with the
+`memory` tool over MCP. Grok names its session to each hook in
+`GROK_SESSION_ID`, and there TeaNode's hook does nothing: it would only hold up
+the prompt, and have the session read in as one of Claude Code's.
+
+Where each keeps its conversations, and whether it ever deletes them:
+
+- Antigravity: `~/.gemini/antigravity-cli/conversations/<id>.db` and, as text,
+  `~/.gemini/antigravity-cli/brain/<id>/.system_generated/logs/transcript_full.jsonl`.
+  Nothing found in version 1.6.7 deletes them by itself; `agy conversations
+  clean` does when run.
+- Grok: `~/.grok/sessions/<directory>/<id>/`, with the conversation in
+  `updates.jsonl` and `chat_history.jsonl`. It deletes idle sessions only where
+  `storage.cleanup_ttl_days` is set, which it is not by default.
+
 ## Sessions into memory
 
 A source of type `claude-code` or `codex`, installed from the signed registry

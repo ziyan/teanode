@@ -104,8 +104,8 @@ func (self *Team) OpenCodingSession(ctx context.Context, agentId string, open *C
 		return nil, err
 	}
 	kind := cmp.Or(strings.TrimSpace(open.CodingAgentKind), computer.CodingAgentKindClaude)
-	if kind != computer.CodingAgentKindClaude && kind != computer.CodingAgentKindCodex {
-		return nil, teamRefusal("%q is not a coding agent TeaNode opens; say %s or %s", kind, computer.CodingAgentKindClaude, computer.CodingAgentKindCodex)
+	if !slices.Contains(computer.CodingAgentKinds, kind) {
+		return nil, teamRefusal("%q is not a coding agent TeaNode opens; say one of %s", kind, strings.Join(computer.CodingAgentKinds, ", "))
 	}
 	sessions := view.sessionsOf(project)
 	computerName, directory := strings.TrimSpace(open.ComputerName), homeAsTilde(strings.TrimSpace(open.Directory))
@@ -135,7 +135,7 @@ func (self *Team) OpenCodingSession(ctx context.Context, agentId string, open *C
 	}
 	self.forgetTeamReports(agentId)
 	self.noteToLead(ctx, view, project, open.SenderPaneID, fmt.Sprintf("a new %s session was opened for %s: %s, pane %s, in %s. Unless the person gives it work themselves, it is free for yours",
-		CodingAgentName(kind), project.ProjectName, opened.ComputerName, opened.PaneID, directory))
+		computer.CodingAgentName(kind), project.ProjectName, opened.ComputerName, opened.PaneID, directory))
 	return opened, nil
 }
 

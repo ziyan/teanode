@@ -1,5 +1,6 @@
 package com.teanode.app.coding
 
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,9 +20,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -48,6 +46,9 @@ import com.teanode.app.ui.components.LocalSnackbar
 import com.teanode.app.ui.components.TeaNodeDivider
 import com.teanode.app.ui.components.TeaNodeScreen
 import com.teanode.app.ui.components.TeaNodeSectionHeader
+import com.teanode.kit.coding.skipPermissionsFlagOf
+import com.teanode.kit.coding.codingAgentNameOf
+import com.teanode.kit.coding.codingAgentKinds
 import com.teanode.kit.coding.HerdrHooksSetup
 import com.teanode.kit.coding.codingContextPreview
 import com.teanode.kit.coding.openCodingSession
@@ -213,7 +214,7 @@ fun CodingPreviewScreen(onBack: () -> Unit) {
     }
 }
 
-/** Starts Claude Code or Codex in a new herdr pane, in a directory on one of the person's computers. */
+/** Starts a coding agent in a new herdr pane, in a directory on one of the person's computers. */
 @Composable
 fun CodingOpenScreen(onBack: () -> Unit, onOpened: (computer: String, paneId: String) -> Unit, projectId: String = "") {
     val connection = LocalConnection.current
@@ -280,10 +281,8 @@ fun CodingOpenScreen(onBack: () -> Unit, onOpened: (computer: String, paneId: St
                 }
             }
             Text(stringResource(R.string.coding_coding_agent), style = MaterialTheme.typography.labelLarge)
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                listOf("claude" to "Claude Code", "codex" to "Codex").forEachIndexed { index, (kind, name) ->
-                    SegmentedButton(selected = codingAgentKind == kind, onClick = { codingAgentKind = kind }, shape = SegmentedButtonDefaults.itemShape(index, 2)) { Text(name) }
-                }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                codingAgentKinds.forEach { kind -> FilterChip(selected = codingAgentKind == kind, onClick = { codingAgentKind = kind }, label = { Text(codingAgentNameOf(kind)) }) }
             }
             if (chosenFolder == null) {
                 OutlinedTextField(
@@ -298,7 +297,8 @@ fun CodingOpenScreen(onBack: () -> Unit, onOpened: (computer: String, paneId: St
             )
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    stringResource(if (codingAgentKind == "codex") R.string.coding_skip_approvals_codex else R.string.coding_skip_prompts_claude),
+                    if (codingAgentKind == "codex") stringResource(R.string.coding_skip_approvals_codex)
+                    else stringResource(R.string.coding_skip_prompts, skipPermissionsFlagOf(codingAgentKind)),
                     modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium,
                 )
                 Switch(shouldSkipPermissions, { shouldSkipPermissions = it })

@@ -3,6 +3,11 @@ import XCTest
 @testable import TeaNodeKit
 
 final class CodingTeamTests: XCTestCase {
+    func testEachCodingAgentIsCalledByItsOwnName() {
+        XCTAssertEqual(CodingTeam.agentKinds.map(CodingTeam.agentName), ["Claude Code", "Codex", "Antigravity", "Grok"])
+        XCTAssertEqual(CodingTeam.agentName("example-agent"), "example-agent", "one the app does not know is not called Claude Code")
+    }
+
     func testReturnFromCodingQuestions() {
         let waiting = CodingQuestionRoute.waiting
         let project = CodingQuestionRoute.project("garden")

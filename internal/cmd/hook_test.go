@@ -230,6 +230,20 @@ func TestTheHookReadsTheCheckoutFromGit(t *testing.T) {
 // The hook talks to the server its command names, whatever URL the coding
 // tool's environment carries: a shell that loaded a development server's
 // variables would otherwise send every prompt there.
+func TestAHookGrokRunsIsKnownByItsSession(t *testing.T) {
+	event := &hookEvent{SessionID: "session-1"}
+	if isGrokHook(event) {
+		t.Error("a hook is taken for Grok's without the session Grok names")
+	}
+	t.Setenv(grokSessionVariable, "session-1")
+	if !isGrokHook(event) {
+		t.Error("a hook Grok runs is not known")
+	}
+	if isGrokHook(&hookEvent{SessionID: "session-2"}) {
+		t.Error("another tool's session started from within Grok is taken for Grok's")
+	}
+}
+
 func TestTheHookTalksToTheProfileItNames(t *testing.T) {
 	t.Parallel()
 	root := &cli.Command{Flags: []cli.Flag{

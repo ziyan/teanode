@@ -41,7 +41,7 @@ public struct HerdrSession: Decodable, Hashable, Sendable, Identifiable {
     public let paneId: String
     /// The pane as the person finds it in herdr: workspace, tab, agent.
     public let paneName: String
-    /// "claude" or "codex".
+    /// One of `CodingTeam.agentKinds`, or another herdr knows.
     public let codingAgentKind: String
     public let codingSessionId: String
     public let currentTurnId: String?
@@ -67,7 +67,7 @@ public struct HerdrSession: Decodable, Hashable, Sendable, Identifiable {
     /// Two computers can each have a pane of the same id.
     public var id: String { "\(computer)/\(paneId)" }
 
-    public var codingAgentName: String { codingAgentKind == "codex" ? "Codex" : "Claude Code" }
+    public var codingAgentName: String { CodingTeam.agentName(codingAgentKind) }
 
     public var isWorking: Bool { herdrSessionState == "working" }
     public var isAsking: Bool { herdrSessionState == "asking" && question != nil }

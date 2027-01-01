@@ -86,7 +86,7 @@
     <string name="coding_directory">Directory</string>
     <string name="coding_name_in_herdr">Name in herdr</string>
     <string name="coding_skip_approvals_codex">Skip approvals and the sandbox (--yolo)</string>
-    <string name="coding_skip_prompts_claude">Skip permission prompts (--dangerously-skip-permissions)</string>
+    <string name="coding_skip_prompts">Skip permission prompts (%1$s)</string>
     <string name="coding_open">Open</string>
     <string name="coding_agents_none_title">No agents yet</string>
     <string name="coding_agents_none_description">This session has not started any agents for this request.</string>

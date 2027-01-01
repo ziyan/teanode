@@ -215,13 +215,14 @@ type HerdrArguments struct {
 	// IsRemoval takes the hooks out rather than putting them in.
 	IsRemoval bool `json:"isRemoval,omitempty"`
 	// Directory, CodingAgentKind and AgentName open a session: where, which
-	// coding agent ("claude" or "codex"), and what to call it; the
+	// coding agent (one of CodingAgentKinds), and what to call it; the
 	// directory's name when none is given.
 	Directory       string `json:"directory,omitempty"`
 	CodingAgentKind string `json:"codingAgentKind,omitempty"`
 	AgentName       string `json:"agentName,omitempty"`
 	// ShouldSkipPermissions starts it without asking before it acts: Claude
-	// Code with --dangerously-skip-permissions, Codex with --yolo.
+	// Code with --dangerously-skip-permissions, Codex with --yolo; see
+	// herdrSkipPermissionsFlags.
 	ShouldSkipPermissions bool `json:"shouldSkipPermissions,omitempty"`
 	// HerdrFiles are sent with the text: each is written on this computer
 	// and its path typed before the text, for the coding agent to open.
@@ -975,12 +976,9 @@ func (self *Herdr) session(ctx context.Context, paneId string) (*HerdrSession, e
 	return nil, fmt.Errorf("computer: %d panes are called %q; name one by its id: %s", len(named), paneId, strings.Join(ids, ", "))
 }
 
-// herdrAgentNames are what the coding agents are called to a person.
 // herdrStartEvery is how often open tries again to start a coding agent in
 // a pane whose shell is still starting; a variable so a test need not wait.
 var herdrStartEvery = 500 * time.Millisecond
-
-var herdrAgentNames = map[string]string{CodingAgentKindClaude: "Claude Code", CodingAgentKindCodex: "Codex"}
 
 // herdrPlacement is where a pane is in herdr: its workspace and tab, with
 // the labels and numbers herdr gives them.
@@ -1069,10 +1067,7 @@ func (self *Herdr) paneNames(ctx context.Context, agents []*herdrAgent) (map[str
 		case isNamedApart(agent):
 			parts = append(parts, strings.TrimSpace(agent.Name))
 		case len(inTab) > 1:
-			name := herdrAgentNames[agent.Agent]
-			if name == "" {
-				name = agent.Agent
-			}
+			name := CodingAgentName(agent.Agent)
 			sameKind, ordinal := 0, 0
 			// Those with a name of their own are told apart by it.
 			for _, other := range inTab {
@@ -1590,13 +1585,19 @@ type HerdrCloseResult struct {
 
 // herdrSkipPermissionsFlags start each coding agent without asking before
 // it acts.
-var herdrSkipPermissionsFlags = map[string]string{CodingAgentKindClaude: "--dangerously-skip-permissions", CodingAgentKindCodex: "--yolo"}
+var herdrSkipPermissionsFlags = map[string]string{
+	CodingAgentKindClaude: "--dangerously-skip-permissions", CodingAgentKindCodex: "--yolo",
+	CodingAgentKindAntigravity: "--dangerously-skip-permissions", CodingAgentKindGrok: "--always-approve",
+}
 
 // herdrResumeArguments are how each coding agent is told to go on with a
 // session of before, followed by the session's id.
-var herdrResumeArguments = map[string]string{CodingAgentKindClaude: "--resume", CodingAgentKindCodex: "resume"}
+var herdrResumeArguments = map[string]string{
+	CodingAgentKindClaude: "--resume", CodingAgentKindCodex: "resume",
+	CodingAgentKindAntigravity: "--conversation", CodingAgentKindGrok: "--resume",
+}
 
-// resumedSessionIDPattern is a session's id as both coding agents make them,
+// resumedSessionIDPattern is a session's id as the coding agents make them,
 // which is what may go on their command line.
 var resumedSessionIdPattern = regexp.MustCompile(`^[0-9a-fA-F][0-9a-fA-F-]{7,63}$`)
 
@@ -1660,8 +1661,8 @@ func (self *Herdr) open(ctx context.Context, arguments *HerdrArguments) (*HerdrS
 			kind = beside.CodingAgentKind
 		}
 	}
-	if kind != CodingAgentKindClaude && kind != CodingAgentKindCodex {
-		return nil, fmt.Errorf("computer: open which coding agent? %q is not claude or codex", kind)
+	if !slices.Contains(CodingAgentKinds, kind) {
+		return nil, fmt.Errorf("computer: open which coding agent? %q is not one of %s", kind, strings.Join(CodingAgentKinds, ", "))
 	}
 	if directory == "" {
 		return nil, errors.New("computer: open it in which directory?")
@@ -1689,7 +1690,7 @@ func (self *Herdr) open(ctx context.Context, arguments *HerdrArguments) (*HerdrS
 	if label == "" && workspaceId == "" {
 		label = filepath.Base(directory)
 	} else if label == "" {
-		label = herdrAgentNames[kind]
+		label = CodingAgentName(kind)
 	}
 	isTaken := map[string]bool{}
 	for _, agent := range agents {
@@ -1762,7 +1763,7 @@ func (self *Herdr) open(ctx context.Context, arguments *HerdrArguments) (*HerdrS
 	var refused *herdrError
 	isAsking := errors.As(err, &refused) && refused.Code == "agent_not_ready"
 	if err != nil && !isAsking {
-		return nil, fmt.Errorf("computer: cannot start %s in %s: %w", herdrAgentNames[kind], directory, err)
+		return nil, fmt.Errorf("computer: cannot start %s in %s: %w", CodingAgentName(kind), directory, err)
 	}
 	isStarted = true
 	// Herdr names the coding agent in a pane a moment after it starts;

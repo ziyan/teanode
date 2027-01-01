@@ -39,9 +39,31 @@ const (
 
 // The coding agents, as herdr names them.
 const (
-	CodingAgentKindClaude = "claude"
-	CodingAgentKindCodex  = "codex"
+	CodingAgentKindClaude      = "claude"
+	CodingAgentKindCodex       = "codex"
+	CodingAgentKindAntigravity = "agy"
+	CodingAgentKindGrok        = "grok"
 )
+
+// CodingAgentKinds are the coding agents TeaNode opens, in the order they are
+// offered.
+var CodingAgentKinds = []string{CodingAgentKindClaude, CodingAgentKindCodex, CodingAgentKindAntigravity, CodingAgentKindGrok}
+
+// CodingAgentName is what a coding agent is called to the person. One TeaNode
+// does not know keeps the name herdr has for it.
+func CodingAgentName(codingAgentKind string) string {
+	switch codingAgentKind {
+	case CodingAgentKindClaude:
+		return "Claude Code"
+	case CodingAgentKindCodex:
+		return "Codex"
+	case CodingAgentKindAntigravity:
+		return "Antigravity"
+	case CodingAgentKindGrok:
+		return "Grok"
+	}
+	return codingAgentKind
+}
 
 // HerdrQuestion is a question a coding agent waits on.
 type HerdrQuestion struct {

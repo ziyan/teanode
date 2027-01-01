@@ -120,14 +120,3 @@ func PaneNameOf(session *computer.HerdrSession) string {
 	}
 	return "pane " + session.PaneID
 }
-
-// CodingAgentName is what a coding agent is called to the person.
-func CodingAgentName(codingAgentKind string) string {
-	switch codingAgentKind {
-	case computer.CodingAgentKindClaude:
-		return "Claude Code"
-	case computer.CodingAgentKindCodex:
-		return "Codex"
-	}
-	return codingAgentKind
-}

@@ -395,11 +395,26 @@ public struct CodingTeam: Decodable, Hashable, Sendable {
     /// What the badge counts: the forms on screens and the questions shown.
     public var waitingCount: Int { askingSessions.count + shownQuestions.count }
 
+    /// The coding agents TeaNode opens, in the order they are offered.
+    public static let agentKinds = ["claude", "codex", "agy", "grok"]
+
+    /// What a coding agent is called. One the app does not know keeps the name herdr has for it.
     public static func agentName(_ codingAgentKind: String) -> String {
         switch codingAgentKind {
         case "claude": "Claude Code"
         case "codex": "Codex"
+        case "agy": "Antigravity"
+        case "grok": "Grok"
         default: codingAgentKind
+        }
+    }
+
+    /// The flag that starts a coding agent without asking before it acts.
+    public static func skipPermissionsFlag(_ codingAgentKind: String) -> String {
+        switch codingAgentKind {
+        case "codex": "--yolo"
+        case "grok": "--always-approve"
+        default: "--dangerously-skip-permissions"
         }
     }
 }

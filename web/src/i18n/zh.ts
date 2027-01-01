@@ -1558,10 +1558,10 @@ export const zh: Catalog = {
   'coding.promptsAnsweredOther': '自动允许了 {count} 个命令。',
   'herdr.title': 'herdr 会话',
   'herdr.hint':
-    '你在各台电脑的 herdr 里开着的 Claude Code 和 Codex 会话。你的助手会读取它们，在你看得到的地方输入，并把它们的提问带给你，让你在任何地方都能回答。',
+    '你在各台电脑的 herdr 里开着的编程会话。你的助手会读取它们，在你看得到的地方输入，并把它们的提问带给你，让你在任何地方都能回答。',
   'herdr.noComputer':
     '还没有接入的电脑在监视 herdr。请在运行 herdr 的电脑上，用最新的 teanode 运行 teanode computer start。',
-  'herdr.none': '{computers} 上运行着 herdr，但里面没有 Claude Code 或 Codex 会话。',
+  'herdr.none': '{computers} 上运行着 herdr，但里面没有编程会话。',
   'herdr.listFailed': '无法读取 herdr 会话。',
   'herdr.computerActions': '{computer} 的操作',
   'herdr.readNewSessions': '读取新会话',
@@ -1599,7 +1599,7 @@ export const zh: Catalog = {
   'herdr.typeAnswer': '输入回答',
   'herdr.sendAnswer': '回答',
   'herdr.questionDone': '已回答，或不再提问。',
-  'herdr.skipPermissionsClaude': '跳过权限确认 (--dangerously-skip-permissions)',
+  'herdr.skipPermissions': '跳过权限确认 ({flag})',
   'herdr.skipPermissionsCodex': '跳过审批和沙箱 (--yolo)',
   'herdr.open': '打开会话',
   'herdr.folder': '文件夹',

@@ -15,6 +15,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/agent/tools"
 	"github.com/ziyan/teanode/internal/client"
+	"github.com/ziyan/teanode/internal/computer"
 	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
@@ -37,7 +38,7 @@ func init() {
 				"text":                    tools.StringProperty("answer: the person's answer, in their words. ask_lead: what to say to the lead. ask: the question. assign and hand_off: the instruction, beyond the goal"),
 				"computer":                tools.StringProperty("the session's computer; needed only when two sessions have one name. open: where, when not where most of the project's sessions are"),
 				"session":                 tools.StringProperty("assign and hand_off: the session that gets the work, by its name or its pane. ask: the session that asks, when it is one. watch: the session to tell. progress: the session it is about. retire: the session to close"),
-				"coding_agent":            tools.EnumProperty("open: which one", "claude", "codex"),
+				"coding_agent":            tools.EnumProperty("open: which one; agy is Antigravity, and grok is Grok", computer.CodingAgentKinds...),
 				"directory":               tools.StringProperty("open: the folder, when not the one most of the project's sessions work in"),
 				"should_skip_permissions": tools.BooleanProperty("open: start it without asking before it acts; only when the person asks for it"),
 				"from_computer":           tools.StringProperty("hand_off: the computer of the session that gives its work away, when its name is not enough"),

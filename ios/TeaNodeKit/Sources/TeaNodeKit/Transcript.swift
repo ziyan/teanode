@@ -180,7 +180,7 @@ public struct CodingQuestion: Hashable, Sendable {
     public let computer: String
     public let paneId: String
     public let questionFingerprint: String
-    /// "claude" or "codex".
+    /// One of `CodingTeam.agentKinds`, or another herdr knows.
     public let codingAgentKind: String
     /// The session's name, or where it works.
     public let sessionName: String
@@ -196,7 +196,7 @@ public struct CodingQuestion: Hashable, Sendable {
         public let herdrOptionKind: String
     }
 
-    public var codingAgentName: String { codingAgentKind == "codex" ? "Codex" : "Claude Code" }
+    public var codingAgentName: String { CodingTeam.agentName(codingAgentKind) }
 
     /// The question's lines worth reading, without the countdown a coding
     /// agent draws under a request it will deny by itself, which is not part

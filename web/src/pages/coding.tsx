@@ -11,6 +11,7 @@ import { HerdrScreenKeys } from '../components/herdrScreenKeys'
 import { ConfirmDialog } from '../components/dialog'
 import { useVisiblePolling } from '../components/visiblePolling'
 import {
+  CODING_AGENTS,
   HERDR_DOCUMENTS,
   HERDR_SESSION_FILES_DOCUMENT,
   HerdrOpenDialog,
@@ -69,7 +70,7 @@ export const CAPTURE_CODING_SESSION = `mutation ($computerName: String!, $assist
 }`
 
 // codingAssistantOf is the source type reading a coding agent's transcripts;
-// null for a pane herdr has not yet told apart.
+// null where there is none yet, as for Antigravity and Grok.
 function codingAssistantOf(codingAgentKind: string): string | null {
   if (codingAgentKind === 'claude') return 'claude-code'
   if (codingAgentKind === 'codex') return 'codex'
@@ -888,7 +889,7 @@ function CodingSession({
     }
   }
 
-  const openBeside = async (codingAgentKind: 'claude' | 'codex') => {
+  const openBeside = async (codingAgentKind: string) => {
     try {
       const response = await graphql<{ OpenAgentHerdrSession: HerdrSession }>(HERDR_DOCUMENTS.OpenAgentHerdrSession, {
         computer: latest.computer,
@@ -904,8 +905,10 @@ function CodingSession({
   }
 
   const tabs = siblings.length > 0 ? [...siblings].sort(byTabOrder) : [latest]
-  const agentKinds: ('claude' | 'codex')[] =
-    latest.codingAgentKind === 'codex' ? ['codex', 'claude'] : ['claude', 'codex']
+  // The one this session is comes first.
+  const agentKinds = CODING_AGENTS.map((agent) => agent.kind).sort(
+    (left, right) => Number(right === latest.codingAgentKind) - Number(left === latest.codingAgentKind),
+  )
   const isWorking = latest.herdrSessionState === 'working'
   const viewChoices: { view: CodingView; label: string; icon: React.ReactNode }[] = [
     { view: 'turns', label: t('herdr.showTurns'), icon: <ListIcon size={16} /> },

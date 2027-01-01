@@ -6051,18 +6051,18 @@
         }
       }
     },
-    "Open one with the plus button, or start Claude Code or Codex in herdr on your computer.": {
+    "Open one with the plus button, or start a coding agent in herdr on your computer.": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "＋ボタンで開くか、コンピューターの herdr で Claude Code や Codex を起動してください。"
+            "value": "＋ボタンで開くか、コンピューターの herdr でコーディングエージェントを起動してください。"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "点击加号打开一个，或在电脑的 herdr 中启动 Claude Code 或 Codex。"
+            "value": "点击加号打开一个，或在电脑的 herdr 中启动编程助手。"
           }
         }
       }
@@ -6408,18 +6408,18 @@
         }
       }
     },
-    "Skip permission prompts (--dangerously-skip-permissions)": {
+    "Skip permission prompts (%@)": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "権限の確認を省く (--dangerously-skip-permissions)"
+            "value": "権限の確認を省く (%@)"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "跳过权限确认 (--dangerously-skip-permissions)"
+            "value": "跳过权限确认 (%@)"
           }
         }
       }

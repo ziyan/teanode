@@ -106,9 +106,9 @@ func init() {
 					"key_names":                  map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "press: the keys, one each, 20 at most: esc, enter, tab, shift+tab, up, down, left, right, space, backspace, f1 to f12, a single character, or one with ctrl+, alt+ or shift+, such as ctrl+c"},
 					"is_removal":                 tools.BooleanProperty("setup: take the hooks out rather than putting them in"),
 					"directory":                  tools.StringProperty("open: the directory to start the coding agent in, on that computer; ~ is the person's home"),
-					"coding_agent":               tools.EnumProperty("open: which coding agent to start", "claude", "codex"),
+					"coding_agent":               tools.EnumProperty("open: which coding agent to start; agy is Antigravity, and grok is Grok", deviceComputer.CodingAgentKinds...),
 					"agent_name":                 tools.StringProperty("open: what to call the session in herdr; the directory's name by default"),
-					"should_skip_permissions":    tools.BooleanProperty("open: start it without asking before it acts (Claude Code's --dangerously-skip-permissions, Codex's --yolo); only when the person asks for it"),
+					"should_skip_permissions":    tools.BooleanProperty("open: start it without asking before it acts (Claude Code's and Antigravity's --dangerously-skip-permissions, Codex's --yolo, Grok's --always-approve); only when the person asks for it"),
 				}, "action"),
 				Guidance: "herdr: list first, and read before you act on a session; start one with open only when the person wants a new session, and close only one they are done with. A question a session waits on is the person's: show it with its options, and answer only with what they chose, never your own pick. Before you send, say what you will type: the person may be typing in the same pane. After a send you will not wait on, watch the pane, end your turn, and you are woken when it finishes.",
 				RiskOf: func(arguments json.RawMessage) tools.Risk {

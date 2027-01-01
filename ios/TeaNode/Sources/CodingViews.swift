@@ -492,7 +492,7 @@ struct CodingScreen: View {
                 } else if list.sessions.isEmpty {
                     ContentUnavailableView(
                         "No coding sessions", systemImage: "chevron.left.forwardslash.chevron.right",
-                        description: Text("Open one with the plus button, or start Claude Code or Codex in herdr on your computer."))
+                        description: Text("Open one with the plus button, or start a coding agent in herdr on your computer."))
                 }
             } else if let failure = model.loadFailureText {
                 ContentUnavailableView("The coding sessions could not be read", systemImage: "wifi.exclamationmark", description: Text(failure))
@@ -889,8 +889,9 @@ private struct CodingSessionMenuButton: View {
     var body: some View {
         Menu {
             Menu {
-                Button { onOpenTab("claude") } label: { Text(verbatim: "Claude Code") }
-                Button { onOpenTab("codex") } label: { Text(verbatim: "Codex") }
+                ForEach(CodingTeam.agentKinds, id: \.self) { kind in
+                    Button { onOpenTab(kind) } label: { Text(verbatim: CodingTeam.agentName(kind)) }
+                }
             } label: {
                 Label("New tab", systemImage: "plus")
             }
@@ -2326,7 +2327,7 @@ struct CodingComposer: View {
     }
 }
 
-/// CodingOpenSheet starts Claude Code or Codex in a new herdr pane, in a
+/// CodingOpenSheet starts a coding agent in a new herdr pane, in a
 /// directory on one of the person's computers. For a project the folders its
 /// sessions work in are offered, so that none is typed.
 struct CodingOpenSheet: View {
@@ -2384,10 +2385,10 @@ struct CodingOpenSheet: View {
                 }
                 Section {
                     Picker("Coding agent", selection: $codingAgentKind) {
-                        Text(verbatim: "Claude Code").tag("claude")
-                        Text(verbatim: "Codex").tag("codex")
+                        ForEach(CodingTeam.agentKinds, id: \.self) { kind in
+                            Text(verbatim: CodingTeam.agentName(kind)).tag(kind)
+                        }
                     }
-                    .pickerStyle(.segmented)
                     if chosenFolder == nil {
                         TextField("Directory", text: $directory, prompt: Text(verbatim: "~/src/example"))
                             .monospaced()
@@ -2403,7 +2404,7 @@ struct CodingOpenSheet: View {
                         if codingAgentKind == "codex" {
                             Text("Skip approvals and the sandbox (--yolo)")
                         } else {
-                            Text("Skip permission prompts (--dangerously-skip-permissions)")
+                            Text("Skip permission prompts (\(CodingTeam.skipPermissionsFlag(codingAgentKind)))")
                         }
                     }
                 }

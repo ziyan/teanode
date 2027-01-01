@@ -81,6 +81,8 @@ import com.teanode.app.chats.openServerFileInAnotherApp
 import com.teanode.app.feed.FeedMediaImage
 import com.teanode.app.feed.ServerFileRow
 import com.teanode.app.feed.feedEpochMS
+import com.teanode.kit.coding.codingAgentNameOf
+import com.teanode.kit.coding.codingAgentKinds
 import com.teanode.kit.feed.fileTypeTextOf
 import com.teanode.kit.chats.AgentFile
 import com.teanode.kit.coding.HerdrRead
@@ -680,8 +682,9 @@ private fun CodingActionsMenu(
     IconButton(onClick = { isOpen = true }) { Icon(Icons.Outlined.MoreVert, contentDescription = stringResource(R.string.coding_session_actions)) }
     DropdownMenu(expanded = isOpen, onDismissRequest = { isOpen = false; isChoosingAgent = false }) {
         if (isChoosingAgent) {
-            DropdownMenuItem(text = { Text("Claude Code") }, onClick = { isOpen = false; isChoosingAgent = false; onOpenTab("claude") })
-            DropdownMenuItem(text = { Text("Codex") }, onClick = { isOpen = false; isChoosingAgent = false; onOpenTab("codex") })
+            codingAgentKinds.forEach { kind ->
+                DropdownMenuItem(text = { Text(codingAgentNameOf(kind)) }, onClick = { isOpen = false; isChoosingAgent = false; onOpenTab(kind) })
+            }
         } else {
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.coding_show_tool_calls)) },
