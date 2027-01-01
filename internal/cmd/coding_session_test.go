@@ -1,11 +1,6 @@
 package cmd
 
-import (
-	"context"
-	"testing"
-
-	"github.com/urfave/cli/v3"
-)
+import "testing"
 
 func TestACommandNamesTheCodingSessionItRunsIn(t *testing.T) {
 	for name, each := range map[string]struct{ codexSession, codexThread, pane, named string }{
@@ -21,21 +16,5 @@ func TestACommandNamesTheCodingSessionItRunsIn(t *testing.T) {
 		if named := OwnSession(); named != each.named {
 			t.Errorf("%s: %q, want %q", name, named, each.named)
 		}
-	}
-}
-
-func TestAHookOfCodexNamesItsSessionAndNotThePaneOfTheSharedProcess(t *testing.T) {
-	t.Setenv("HERDR_PANE_ID", "w1:p1")
-	for tool, named := range map[string]string{"codex": "session-1", "claude-code": "w1:p1"} {
-		event := &hookEvent{SessionID: "session-1", Directory: t.TempDir()}
-		event.namePane(tool)
-		if place := codingPlaceOf(context.Background(), &cli.Command{}, event); place.PaneID != named || place.SessionID != "session-1" {
-			t.Errorf("%s: %+v", tool, place)
-		}
-	}
-	t.Setenv("HERDR_PANE_ID", "")
-	event := &hookEvent{SessionID: "session-1"}
-	if event.namePane("codex"); event.paneId != "" {
-		t.Errorf("outside herdr: %q", event.paneId)
 	}
 }

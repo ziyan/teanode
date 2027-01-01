@@ -24,7 +24,7 @@ func MailboxFlag() cli.Flag {
 func RequireMailbox(ctx context.Context, command *cli.Command, connection *client.Client) (*client.MailboxView, error) {
 	views, err := client.ListMailboxes(ctx, connection)
 	if err != nil {
-		return nil, describeError(command, err)
+		return nil, Describe(command, err)
 	}
 	if len(views) == 0 {
 		// The console is not an account, so it owns no mailbox; saying "this
@@ -44,7 +44,7 @@ func RequireMailbox(ctx context.Context, command *cli.Command, connection *clien
 		for _, view := range views {
 			names = append(names, view.Mailbox.Name)
 		}
-		return nil, usage(fmt.Sprintf("which mailbox? this account has %s; name one with --mailbox", strings.Join(names, ", ")))
+		return nil, Usage(fmt.Sprintf("which mailbox? this account has %s; name one with --mailbox", strings.Join(names, ", ")))
 	}
 	for _, view := range views {
 		if view.Mailbox.ID == wanted || strings.EqualFold(view.Mailbox.Name, wanted) {

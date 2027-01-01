@@ -33,6 +33,7 @@ import (
 	"github.com/ziyan/teanode/internal/cmd/domain"
 	"github.com/ziyan/teanode/internal/cmd/finance"
 	"github.com/ziyan/teanode/internal/cmd/health"
+	"github.com/ziyan/teanode/internal/cmd/hook"
 	"github.com/ziyan/teanode/internal/cmd/instance"
 	"github.com/ziyan/teanode/internal/cmd/journal"
 	"github.com/ziyan/teanode/internal/cmd/layout"
@@ -147,7 +148,7 @@ func newCommand() *cli.Command {
 			search.NewCommand(),
 			link.NewCommand(),
 			agent.NewCommand(),
-			cmd.NewHookCommand(),
+			hook.NewCommand(),
 			computer.NewCommand(),
 			team.NewCommand(),
 			terminal.NewCommand(),

@@ -1,4 +1,4 @@
-package cmd
+package hook
 
 import (
 	"bytes"
@@ -14,6 +14,7 @@ import (
 	"github.com/urfave/cli/v3"
 
 	"github.com/ziyan/teanode/internal/client"
+	"github.com/ziyan/teanode/internal/cmd"
 )
 
 // Installing keeps every hook another program put in the file, and
@@ -213,7 +214,7 @@ func TestTheHookReadsTheCheckoutFromGit(t *testing.T) {
 	run("remote", "add", "origin", "git@git.example.com:garden/seedling.git")
 
 	command := &cli.Command{Flags: []cli.Flag{&cli.StringFlag{Name: "computer", Value: "workbench"}}}
-	place := codingPlaceAt(context.Background(), command, filepath.Join(root, "cmd"), "session")
+	place := cmd.CodingPlaceAt(context.Background(), command, filepath.Join(root, "cmd"), "session")
 	if resolved, _ := filepath.EvalSymlinks(root); place.CheckoutRoot != root && place.CheckoutRoot != resolved {
 		t.Fatalf("the checkout's top directory, space and all: %q", place.CheckoutRoot)
 	}
@@ -235,7 +236,7 @@ func TestAHookGrokRunsIsKnownByItsSession(t *testing.T) {
 	if isGrokHook(event) {
 		t.Error("a hook is taken for Grok's without the session Grok names")
 	}
-	t.Setenv(GrokSessionVariable, "session-1")
+	t.Setenv(cmd.GrokSessionVariable, "session-1")
 	if !isGrokHook(event) {
 		t.Error("a hook Grok runs is not known")
 	}
@@ -249,7 +250,7 @@ func TestTheHookTalksToTheProfileItNames(t *testing.T) {
 	root := &cli.Command{Flags: []cli.Flag{
 		&cli.StringFlag{Name: "url", Value: "http://127.0.0.1:9"},
 		&cli.StringFlag{Name: "token", Value: "from-the-environment"},
-		&cli.StringFlag{Name: "profile", Value: LocalProfileName},
+		&cli.StringFlag{Name: "profile", Value: cmd.LocalProfileName},
 		&cli.BoolFlag{Name: "insecure"}, &cli.BoolFlag{Name: "read-only"},
 	}}
 	resolved, err := hookTarget(root)
@@ -262,5 +263,21 @@ func TestTheHookTalksToTheProfileItNames(t *testing.T) {
 	arguments := globalArguments(root)
 	if slices.Contains(arguments, "--url") {
 		t.Fatalf("the capture is not handed the environment's URL: %v", arguments)
+	}
+}
+
+func TestAHookOfCodexNamesItsSessionAndNotThePaneOfTheSharedProcess(t *testing.T) {
+	t.Setenv("HERDR_PANE_ID", "w1:p1")
+	for tool, named := range map[string]string{"codex": "session-1", "claude-code": "w1:p1"} {
+		event := &hookEvent{SessionID: "session-1", Directory: t.TempDir()}
+		event.namePane(tool)
+		if place := codingPlaceOf(context.Background(), &cli.Command{}, event); place.PaneID != named || place.SessionID != "session-1" {
+			t.Errorf("%s: %+v", tool, place)
+		}
+	}
+	t.Setenv("HERDR_PANE_ID", "")
+	event := &hookEvent{SessionID: "session-1"}
+	if event.namePane("codex"); event.paneId != "" {
+		t.Errorf("outside herdr: %q", event.paneId)
 	}
 }

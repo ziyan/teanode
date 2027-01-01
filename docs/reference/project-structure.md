@@ -51,6 +51,7 @@ Fixtures, standalone scripts and third-party dependencies have no row.
 | `internal/cmd/domain` | Manages mail domains and their DNS records. |
 | `internal/cmd/finance` | Manages financial accounts, transactions and budgets. |
 | `internal/cmd/health` | Reads and manages health records. |
+| `internal/cmd/hook` | Installs and runs coding session hooks. |
 | `internal/cmd/instance` | Inspects and controls the running server through its API. |
 | `internal/cmd/journal` | Reads and manages journal entries. |
 | `internal/cmd/layout` | Manages and renders layouts for mail templates. |

@@ -17,7 +17,7 @@ func DateRange(command *cli.Command) (string, string, error) {
 	since := strings.TrimSpace(command.String("since"))
 	if month := strings.TrimSpace(command.String("month")); month != "" {
 		if from != "" || to != "" || since != "" {
-			return "", "", usage("give --month, or --from, --to and --since, not both")
+			return "", "", Usage("give --month, or --from, --to and --since, not both")
 		}
 		return monthDays(month)
 	}
@@ -25,7 +25,7 @@ func DateRange(command *cli.Command) (string, string, error) {
 		return from, to, nil
 	}
 	if from != "" {
-		return "", "", usage("give --from or --since, not both")
+		return "", "", Usage("give --from or --since, not both")
 	}
 	day, err := dayBack(since, time.Now())
 	if err != nil {
@@ -38,7 +38,7 @@ func DateRange(command *cli.Command) (string, string, error) {
 func monthDays(month string) (string, string, error) {
 	firstDay, err := time.Parse("2006-01", month)
 	if err != nil {
-		return "", "", usage(fmt.Sprintf("--month %q is not a month; give it as 2026-09", month))
+		return "", "", Usage(fmt.Sprintf("--month %q is not a month; give it as 2026-09", month))
 	}
 	return firstDay.Format(time.DateOnly), firstDay.AddDate(0, 1, -1).Format(time.DateOnly), nil
 }
@@ -48,7 +48,7 @@ func monthDays(month string) (string, string, error) {
 // once gave a range of one day with nothing said.
 func dayBack(span string, now time.Time) (string, error) {
 	if _, err := time.Parse(time.DateOnly, span); err == nil {
-		return "", usage(fmt.Sprintf("--since takes a span back from today, as 30d, 12w, 6m or 1y; for a range from the day %s give --from %s", span, span))
+		return "", Usage(fmt.Sprintf("--since takes a span back from today, as 30d, 12w, 6m or 1y; for a range from the day %s give --from %s", span, span))
 	}
 	if len(span) >= 2 {
 		count, err := strconv.Atoi(span[:len(span)-1])
@@ -65,7 +65,7 @@ func dayBack(span string, now time.Time) (string, error) {
 			}
 		}
 	}
-	return "", usage(fmt.Sprintf("--since %q is not a span; give days, weeks, months or years back from today, as 30d, 12w, 6m or 1y", span))
+	return "", Usage(fmt.Sprintf("--since %q is not a span; give days, weeks, months or years back from today, as 30d, 12w, 6m or 1y", span))
 }
 
 // ParseSince reads a date, timestamp or duration for a --since filter.

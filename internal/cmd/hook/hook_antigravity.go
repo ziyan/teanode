@@ -1,4 +1,4 @@
-package cmd
+package hook
 
 import (
 	"crypto/sha256"

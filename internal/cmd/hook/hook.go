@@ -1,4 +1,5 @@
-package cmd
+// Package hook installs and runs coding session hooks.
+package hook
 
 import (
 	"bytes"
@@ -17,6 +18,7 @@ import (
 	"github.com/urfave/cli/v3"
 
 	"github.com/ziyan/teanode/internal/client"
+	"github.com/ziyan/teanode/internal/cmd"
 	"github.com/ziyan/teanode/internal/localserver"
 	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
@@ -52,14 +54,10 @@ const (
 	// waiting on is not held up for memory.
 	hookPromptWait = 10 * time.Second
 	hookStartWait  = 20 * time.Second
-
-	// hookGitWait is how long asking git about the checkout may take: a
-	// checkout on a slow disk is not worth holding a prompt for.
-	hookGitWait = 2 * time.Second
 )
 
-// NewHookCommand is `teanode hook`.
-func NewHookCommand() *cli.Command {
+// NewCommand is `teanode hook`.
+func NewCommand() *cli.Command {
 	computerFlag := &cli.StringFlag{Name: "computer", Usage: "the name this computer is attached under, where it is not the host name", Sources: cli.EnvVars("TEANODE_COMPUTER_NAME")}
 	everywhereFlag := &cli.BoolFlag{Name: "everywhere", Usage: "recall from all of memory, not only the checkout's project and what it links to"}
 	commands := []*cli.Command{}
@@ -138,7 +136,7 @@ type hookEvent struct {
 // sessions in one process, whose pane is not theirs, so its session's own name is
 // taken.
 func (self *hookEvent) namePane(tool string) {
-	if self.paneId = os.Getenv(paneVariable); self.paneId != "" && tool == "codex" {
+	if self.paneId = os.Getenv(cmd.PaneVariable); self.paneId != "" && tool == "codex" {
 		self.paneId = self.SessionID
 	}
 }
@@ -203,7 +201,7 @@ func answerHook(ctx context.Context, command *cli.Command, tool string, input io
 // isGrokHook says whether Grok runs this hook. The event has to be of the
 // session named: Claude Code started from within Grok can inherit the variable.
 func isGrokHook(event *hookEvent) bool {
-	sessionId := os.Getenv(GrokSessionVariable)
+	sessionId := os.Getenv(cmd.GrokSessionVariable)
 	return sessionId != "" && sessionId == event.SessionID
 }
 
@@ -216,68 +214,23 @@ func openHookClient(command *cli.Command) (*client.Client, error) {
 	if err != nil {
 		return nil, err
 	}
-	return openTarget(resolved)
+	return cmd.OpenTarget(resolved)
 }
 
 // hookTarget is the server a hook talks to: the profile its command
 // names, else what any command would resolve.
-func hookTarget(command *cli.Command) (*target, error) {
+func hookTarget(command *cli.Command) (*cmd.Target, error) {
 	root := command.Root()
 	if profileName := root.String("profile"); profileName != "" {
-		return resolveTarget("", "", profileName, root.Bool("insecure"), root.Bool("read-only"))
+		return cmd.ResolveTarget("", "", profileName, root.Bool("insecure"), root.Bool("read-only"))
 	}
-	return resolveCommandTarget(command)
+	return cmd.ResolveCommandTarget(command)
 }
 
 func codingPlaceOf(ctx context.Context, command *cli.Command, event *hookEvent) *client.AgentCodingPlace {
-	place := codingPlaceAt(ctx, command, event.Directory, event.SessionID)
+	place := cmd.CodingPlaceAt(ctx, command, event.Directory, event.SessionID)
 	place.PaneID = event.paneId
 	return place
-}
-
-// codingPlaceAt is a directory on this computer and what git says about
-// the checkout it is in: its remotes, its commit and its top directory.
-// The server finds a checkout this computer never profiled by its remote,
-// since another computer's checkout at the same path may be another
-// repository, or this one at another commit.
-func codingPlaceAt(ctx context.Context, command *cli.Command, directory, sessionId string) *client.AgentCodingPlace {
-	home, _ := os.UserHomeDir()
-	place := &client.AgentCodingPlace{Directory: directory, ComputerName: computerNameOf(command), HomeDirectory: home, SessionID: sessionId, PaneID: OwnSession()}
-	gitContext, cancel := context.WithTimeout(ctx, hookGitWait)
-	defer cancel()
-	git := func(arguments ...string) string {
-		output, err := exec.CommandContext(gitContext, "git", append([]string{"-C", directory}, arguments...)...).Output()
-		if err != nil {
-			return ""
-		}
-		return string(output)
-	}
-	// A line each, not a word each: a checkout's path may have a space in it.
-	if lines := strings.Split(strings.TrimRight(git("rev-parse", "--show-toplevel", "HEAD"), "\n"), "\n"); len(lines) == 2 {
-		place.CheckoutRoot, place.Head = lines[0], lines[1]
-	}
-	// With -z each entry is the key, a newline and the value, ended by a
-	// NUL, so a value is read whole whatever it holds.
-	// Origin first: the server takes the first remote it knows as the
-	// checkout's repository, and another remote may be a different one.
-	for _, entry := range strings.Split(git("config", "-z", "--get-regexp", `^remote\..*\.url$`), "\x00") {
-		if key, remote, isEntry := strings.Cut(entry, "\n"); isEntry && remote != "" {
-			if key == "remote.origin.url" {
-				place.RemoteURLs = append([]string{remote}, place.RemoteURLs...)
-			} else {
-				place.RemoteURLs = append(place.RemoteURLs, remote)
-			}
-		}
-	}
-	return place
-}
-
-func computerNameOf(command *cli.Command) string {
-	if name := strings.TrimSpace(command.String("computer")); name != "" {
-		return name
-	}
-	name, _ := os.Hostname()
-	return name
 }
 
 func showSessionStart(ctx context.Context, command *cli.Command, event *hookEvent, output io.Writer) error {
@@ -357,7 +310,7 @@ func startCapture(command *cli.Command, tool string) error {
 	}
 	child := exec.Command(executable, arguments...)
 	child.Stdin, child.Stdout, child.Stderr = nil, nil, nil
-	Detach(child)
+	cmd.Detach(child)
 	if err := child.Start(); err != nil {
 		return err
 	}
@@ -386,7 +339,7 @@ func runHookCapture(ctx context.Context, command *cli.Command) error {
 		return nil
 	}
 	connection.SetTimeout(hookStartWait)
-	if _, err := client.CaptureAgentCodingSession(ctx, connection, computerNameOf(command), command.String("assistant")); err != nil {
+	if _, err := client.CaptureAgentCodingSession(ctx, connection, cmd.ComputerNameOf(command), command.String("assistant")); err != nil {
 		logHook("capture: %s", err)
 	}
 	return nil
@@ -545,7 +498,7 @@ func hookFileOf(tool string) (string, error) {
 func toolOf(command *cli.Command) (string, error) {
 	tool := command.Args().First()
 	if !slices.Contains(hookTools, tool) {
-		return "", usage("name the tool: " + strings.Join(hookTools, " or "))
+		return "", cmd.Usage("name the tool: " + strings.Join(hookTools, " or "))
 	}
 	return tool, nil
 }
@@ -562,14 +515,14 @@ func runHookInstall(ctx context.Context, command *cli.Command) error {
 	// The server is named in the hook, so a later sign-in to another
 	// server does not send this computer's prompts there, and so the hook
 	// does not depend on a token in the environment the tool runs in.
-	resolved, err := resolveCommandTarget(command)
+	resolved, err := cmd.ResolveCommandTarget(command)
 	if err != nil {
 		return err
 	}
 	profile := resolved.Profile
 	if profile == "" && resolved.URL != "" {
 		// Reached by --url with a token, from a profile already saved.
-		if profiles, err := LoadProfiles(); err == nil {
+		if profiles, err := cmd.LoadProfiles(); err == nil {
 			if saved := profiles.FindByURL(resolved.URL); saved != nil {
 				profile = saved.Name
 			}
@@ -579,12 +532,12 @@ func runHookInstall(ctx context.Context, command *cli.Command) error {
 		// Only where this computer runs a server: with no profile saved
 		// and none here, every hook would fail, silently.
 		if _, err := localserver.LoadConfiguration(); err != nil {
-			return usage("no server is signed in to here: sign in with teanode auth login --url <server> first")
+			return cmd.Usage("no server is signed in to here: sign in with teanode auth login --url <server> first")
 		}
-		profile = LocalProfileName
+		profile = cmd.LocalProfileName
 	}
 	if profile == "" {
-		return usage("the hooks name a saved profile, and " + resolved.URL + " is not one: sign in with teanode auth login --url " + resolved.URL + " first")
+		return cmd.Usage("the hooks name a saved profile, and " + resolved.URL + " is not one: sign in with teanode auth login --url " + resolved.URL + " first")
 	}
 	words := []string{executable, "--profile", profile, "hook", tool}
 	if name := command.String("computer"); name != "" {

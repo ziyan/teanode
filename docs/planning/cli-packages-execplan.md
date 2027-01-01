@@ -17,7 +17,7 @@ commands, flags, defaults and help.
 - [x] Move terminal.
 - [x] Move journal, health and location.
 - [x] Move agent memory, knowledge, team and computer.
-- [ ] Move hooks last and repeat the measurements.
+- [x] Move hooks last and repeat the measurements.
 
 ## Decision Log
 
@@ -92,15 +92,10 @@ The client uses `internal/cmd/instance` for the running server. Both programs
 use `internal/cmd/version`. Groups and roles share `internal/cmd/access`.
 
 The agent parent assembles the full tree and tests wiring across families.
-When moving hooks, move the bodies of `codingPlaceAt` and `computerNameOf`
-into their exported helpers. We removed the forwarding functions for
-knowledge, survey, dream, `readValue`, `plural`, `splitList` and `indent` when
-moving graph commands. Computer uses `DescribeStorageBytes` and shares
-`ResolveComputerTarget` with terminal. Remove
-`resolveCommandTarget` once computer and hook commands use the exported helper.
-
-The offline DKIM test shares database setup with the local profile and hook
-tests. It runs in the external test package for `internal/cmd` so the setup
+The checkout and profile helpers now have a single implementation shared by
+hooks and other commands. The offline DKIM and hook tests share database
+setup with the local profile
+tests. They run in the external test package for `internal/cmd` so the setup
 stays in test files and the shared package does not import commands.
 
 Health, journal and location keep their parity tests beside their commands.
@@ -114,3 +109,18 @@ declared tests. In three runs with eight processors, Go 1.26.12 and no test
 database, rebuilding took 2.73 to 4.79 seconds (median 3.27). The package
 tests took 26.26 to 27.54 seconds (median 26.64), including compilation and
 linking. The tree covers 1,678 commands including built-in help commands.
+
+After moving hooks, the largest package is `internal/cmd/passwords` at 5,767
+production lines. Shared `internal/cmd` has 2,241. With the same toolchain,
+processor count, warm caches and no test database, the shopping edit gave
+these wall times in seconds.
+
+| Measurement | Trial 1 | Trial 2 | Trial 3 | Range | Median |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Rebuild client | 0.654 | 0.669 | 0.526 | 0.526 to 0.669 | 0.654 |
+| Test edited package | 3.012 | 2.725 | 2.538 | 2.538 to 3.012 | 2.725 |
+
+The edited package now runs eight shopping tests. The old package ran 443
+tests across areas. These figures measure the cost of checking one edit.
+The full command suite still runs separately. The last move preserved all
+474 test names across the client and command packages and the golden file.

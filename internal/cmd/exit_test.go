@@ -18,7 +18,7 @@ func TestExitCode(t *testing.T) {
 	}{
 		{nil, 0},
 		{errors.New("something"), ExitFailure},
-		{usage("which domain?"), ExitUsage},
+		{Usage("which domain?"), ExitUsage},
 		{cli.Exit("No help topic for 'nope'", 3), ExitUsage},
 		{cli.Exit("unknown shell nope", 1), ExitUsage},
 		{errors.New(`could not parse "yes" as bool value from environment variable "TEANODE_FORCE" for flag force: parse error`), ExitUsage},
