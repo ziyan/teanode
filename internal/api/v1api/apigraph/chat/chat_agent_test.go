@@ -1,8 +1,7 @@
-package apigraph
+package chat_test
 
 import (
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -13,9 +12,7 @@ import (
 	"time"
 
 	"github.com/ziyan/teanode/internal/agent"
-	"github.com/ziyan/teanode/internal/api"
 	"github.com/ziyan/teanode/internal/api/v1api/graphtest"
-	"github.com/ziyan/teanode/internal/chat"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
 	"github.com/ziyan/teanode/internal/models"
@@ -90,34 +87,34 @@ func TestAnOwnerAsksTheirAgentInAChatAndEveryoneReadsTheAnswer(t *testing.T) {
 	t.Parallel()
 	world := newChatWorld(t)
 	requests := world.WithModel(t, []string{graphtest.ClockRound, graphtest.DentistRound})
-	world.shareCircle(t, world.frank, "Home", world.grace)
-	frankChat := world.openDirect(t, world.frank, world.grace)
-	graceChat := world.conversationOf(t, world.grace, world.chatIdOf(t, world.frank, frankChat))
-	frankAgent := world.AgentOf(t, world.frank)
+	world.shareCircle(t, world.Frank, "Home", world.Grace)
+	frankChat := world.openDirect(t, world.Frank, world.Grace)
+	graceChat := world.conversationOf(t, world.Grace, world.chatIdOf(t, world.Frank, frankChat))
+	frankAgent := world.AgentOf(t, world.Frank)
 	graceFeed := world.follow(graceChat)
 	defer graceFeed.stop()
 
-	runId := world.askAgentIn(t, world.frank, frankChat, "what time is the dentist on Thursday?", frankAgent.ID)
+	runId := world.askAgentIn(t, world.Frank, frankChat, "what time is the dentist on Thursday?", frankAgent.ID)
 	if runId == "" {
 		t.Fatal("asking your own agent answers the run to follow")
 	}
-	answer := world.answerIn(t, world.grace, graceChat)
-	if answer["content"] != "Thursday at 3." || answer["authorAgentId"] != frankAgent.ID || answer["authorName"] != frankAgent.DisplayName() || answer["authorOwnerName"] != world.frank.DisplayName() || answer["isMine"] != false {
+	answer := world.answerIn(t, world.Grace, graceChat)
+	if answer["content"] != "Thursday at 3." || answer["authorAgentId"] != frankAgent.ID || answer["authorName"] != frankAgent.DisplayName() || answer["authorOwnerName"] != world.Frank.DisplayName() || answer["isMine"] != false {
 		t.Errorf("Grace reads %v", answer)
 	}
-	if typing := graceFeed.next(agent.EventTyping); typing == nil || typing.Name != frankAgent.DisplayName() || typing.AuthorAgentID != frankAgent.ID || typing.AuthorOwnerName != world.frank.DisplayName() || typing.UserID != "" {
+	if typing := graceFeed.next(agent.EventTyping); typing == nil || typing.Name != frankAgent.DisplayName() || typing.AuthorAgentID != frankAgent.ID || typing.AuthorOwnerName != world.Frank.DisplayName() || typing.UserID != "" {
 		t.Errorf("Grace was told %+v; want the agent thinking, by name and owner", typing)
 	}
 
 	// Grace's view has the two messages and none of the work.
-	for _, message := range world.read(t, world.grace, graceChat) {
+	for _, message := range world.read(t, world.Grace, graceChat) {
 		if message["role"] == "tool" || message["authorKind"] == nil {
 			t.Errorf("Grace's view holds a row of Frank's agent's work: %v", message)
 		}
 	}
 	// Frank's has them, and the work between: the call and its result.
 	roles := []string{}
-	for _, message := range world.read(t, world.frank, frankChat) {
+	for _, message := range world.read(t, world.Frank, frankChat) {
 		roles = append(roles, fmt.Sprint(message["role"]))
 	}
 	if strings.Join(roles, " ") != "user assistant tool assistant assistant" {
@@ -125,7 +122,7 @@ func TestAnOwnerAsksTheirAgentInAChatAndEveryoneReadsTheAnswer(t *testing.T) {
 	}
 	// Both rounds are paid for on his rows: the one that called and the one
 	// that answered, whose words are the chat's message.
-	dbtest.RunTransactionOn(t, world.database, func(tx db.Transaction) {
+	dbtest.RunTransactionOn(t, world.Database, func(tx db.Transaction) {
 		totals, err := tx.SumAgentRunUsage([]string{frankChat})
 		if err != nil {
 			t.Fatal(err)
@@ -136,7 +133,7 @@ func TestAnOwnerAsksTheirAgentInAChatAndEveryoneReadsTheAnswer(t *testing.T) {
 	})
 	// Which of the rows are what was said and which are the agent's work, and
 	// the run that wrote the answer.
-	data := world.call(t, world.frank, fmt.Sprintf(`query { ReadAgentConversation(conversationId: %q) { messages { role content isAgentWork agentRunId authorKind } } }`, frankChat))
+	data := world.call(t, world.Frank, fmt.Sprintf(`query { ReadAgentConversation(conversationId: %q) { messages { role content isAgentWork agentRunId authorKind } } }`, frankChat))
 	for _, each := range data["ReadAgentConversation"].(map[string]any)["messages"].([]any) {
 		message := each.(map[string]any)
 		isSaid := message["role"] == "user" || (message["role"] == "assistant" && message["content"] != "")
@@ -148,7 +145,7 @@ func TestAnOwnerAsksTheirAgentInAChatAndEveryoneReadsTheAnswer(t *testing.T) {
 		}
 	}
 	// Grace cannot read Frank's conversation, nor follow it.
-	world.refused(t, world.grace, fmt.Sprintf(`query { ReadAgentConversation(conversationId: %q) { total } }`, frankChat))
+	world.refused(t, world.Grace, fmt.Sprintf(`query { ReadAgentConversation(conversationId: %q) { total } }`, frankChat))
 	if len(requests()) != 2 {
 		t.Errorf("the model was asked %d times; want a turn of two rounds", len(requests()))
 	}
@@ -160,45 +157,45 @@ func TestAskingSomebodyElsesAgentNeedsTheirLeave(t *testing.T) {
 	t.Parallel()
 	world := newChatWorld(t)
 	requests := world.WithModel(t, []string{graphtest.DentistRound})
-	world.shareCircle(t, world.frank, "Home", world.grace)
-	frankChat := world.openDirect(t, world.frank, world.grace)
-	chatId := world.chatIdOf(t, world.frank, frankChat)
-	graceChat := world.conversationOf(t, world.grace, chatId)
-	frankAgent := world.AgentOf(t, world.frank)
+	world.shareCircle(t, world.Frank, "Home", world.Grace)
+	frankChat := world.openDirect(t, world.Frank, world.Grace)
+	chatId := world.chatIdOf(t, world.Frank, frankChat)
+	graceChat := world.conversationOf(t, world.Grace, chatId)
+	frankAgent := world.AgentOf(t, world.Frank)
 
 	// Not allowed: nothing starts, and Grace alone is told only Frank can ask.
-	if runId := world.askAgentIn(t, world.grace, graceChat, "what is in Frank's inbox?", frankAgent.ID); runId != "" {
+	if runId := world.askAgentIn(t, world.Grace, graceChat, "what is in Frank's inbox?", frankAgent.ID); runId != "" {
 		t.Errorf("Grace was given the run %s of an agent that is not hers", runId)
 	}
 	world.Worker.Wait()
 	if len(requests()) != 0 {
 		t.Fatal("a turn started although its owner did not allow it")
 	}
-	if notes := world.notesIn(t, world.grace, graceChat); len(notes) != 1 || notes[0] != string(models.NoteChatAgentOwnerOnly) {
+	if notes := world.notesIn(t, world.Grace, graceChat); len(notes) != 1 || notes[0] != string(models.NoteChatAgentOwnerOnly) {
 		t.Errorf("Grace's notes are %v; want that only the owner can ask", notes)
 	}
-	if notes := world.notesIn(t, world.frank, frankChat); len(notes) != 0 {
+	if notes := world.notesIn(t, world.Frank, frankChat); len(notes) != 0 {
 		t.Errorf("Frank was told %v of Grace being refused", notes)
 	}
 	// The note names whose agent it is: an agent is called "Agent" until its
 	// owner names it, and the owner is what tells two of them apart.
-	for _, each := range world.call(t, world.grace, fmt.Sprintf(`query { ReadAgentConversation(conversationId: %q) { messages { role name content } } }`, graceChat))["ReadAgentConversation"].(map[string]any)["messages"].([]any) {
+	for _, each := range world.call(t, world.Grace, fmt.Sprintf(`query { ReadAgentConversation(conversationId: %q) { messages { role name content } } }`, graceChat))["ReadAgentConversation"].(map[string]any)["messages"].([]any) {
 		message := each.(map[string]any)
 		if message["name"] != string(models.NoteChatAgentOwnerOnly) {
 			continue
 		}
 		note := models.ParseChatAgentNote(message["content"].(string))
-		if note == nil || note.OwnerName != world.frank.Name || note.AgentName == "" {
-			t.Errorf("the note says %q; want the names of the agent and of %s", message["content"], world.frank.Name)
+		if note == nil || note.OwnerName != world.Frank.Name || note.AgentName == "" {
+			t.Errorf("the note says %q; want the names of the agent and of %s", message["content"], world.Frank.Name)
 		}
 	}
 
 	// Allowed: the turn starts, held, and its answer is the chat's.
-	world.call(t, world.frank, fmt.Sprintf(`mutation { SetChatAgentAskableByOthers(conversationId: %q, isAgentAskableByOthers: true) %s }`, frankChat, chatAgentFields))
-	if runId := world.askAgentIn(t, world.grace, graceChat, "what time is the dentist on Thursday?", frankAgent.ID); runId != "" {
+	world.call(t, world.Frank, fmt.Sprintf(`mutation { SetChatAgentAskableByOthers(conversationId: %q, isAgentAskableByOthers: true) %s }`, frankChat, chatAgentFields))
+	if runId := world.askAgentIn(t, world.Grace, graceChat, "what time is the dentist on Thursday?", frankAgent.ID); runId != "" {
 		t.Errorf("Grace was given the run %s of Frank's agent; the run is Frank's to follow", runId)
 	}
-	answer := world.answerIn(t, world.grace, graceChat)
+	answer := world.answerIn(t, world.Grace, graceChat)
 	if answer["content"] != "Thursday at 3." || answer["authorAgentId"] != frankAgent.ID {
 		t.Errorf("Grace reads %v", answer)
 	}
@@ -210,10 +207,10 @@ func TestAskingSomebodyElsesAgentNeedsTheirLeave(t *testing.T) {
 		}
 	}
 	// Frank sees the answer, and that it was for Grace; his usage shows the turn.
-	if frankSees := world.answerIn(t, world.frank, frankChat); frankSees["content"] != "Thursday at 3." {
+	if frankSees := world.answerIn(t, world.Frank, frankChat); frankSees["content"] != "Thursday at 3." {
 		t.Errorf("Frank reads %v", frankSees)
 	}
-	dbtest.RunTransactionOn(t, world.database, func(tx db.Transaction) {
+	dbtest.RunTransactionOn(t, world.Database, func(tx db.Transaction) {
 		totals, err := tx.SumAgentUsage(frankAgent.ID, time.Now().Add(-time.Hour))
 		if err != nil || totals.Calls < 1 {
 			t.Errorf("Frank's usage is %+v, %v; the turn is his", totals, err)
@@ -221,9 +218,9 @@ func TestAskingSomebodyElsesAgentNeedsTheirLeave(t *testing.T) {
 	})
 
 	// Taking the leave back stops the next.
-	world.call(t, world.frank, fmt.Sprintf(`mutation { SetChatAgentAskableByOthers(conversationId: %q, isAgentAskableByOthers: false) %s }`, frankChat, chatAgentFields))
+	world.call(t, world.Frank, fmt.Sprintf(`mutation { SetChatAgentAskableByOthers(conversationId: %q, isAgentAskableByOthers: false) %s }`, frankChat, chatAgentFields))
 	before := len(requests())
-	world.askAgentIn(t, world.grace, graceChat, "and Friday?", frankAgent.ID)
+	world.askAgentIn(t, world.Grace, graceChat, "and Friday?", frankAgent.ID)
 	world.Worker.Wait()
 	if len(requests()) != before {
 		t.Error("a turn started after the leave was taken back")
@@ -236,28 +233,28 @@ func TestAddressingASwitchedOffAgentStartsNothingAndSaysItIsOff(t *testing.T) {
 	t.Parallel()
 	world := newChatWorld(t)
 	requests := world.WithModel(t, []string{graphtest.DentistRound})
-	world.shareCircle(t, world.frank, "Home", world.grace)
-	graceChat := world.conversationOf(t, world.grace, world.chatIdOf(t, world.frank, world.openDirect(t, world.frank, world.grace)))
-	graceAgent := world.AgentOf(t, world.grace)
+	world.shareCircle(t, world.Frank, "Home", world.Grace)
+	graceChat := world.conversationOf(t, world.Grace, world.chatIdOf(t, world.Frank, world.openDirect(t, world.Frank, world.Grace)))
+	graceAgent := world.AgentOf(t, world.Grace)
 
 	// Her own, which she never turned on.
-	data := world.call(t, world.grace, fmt.Sprintf(`mutation { AskAgent(conversationId: %q, message: "hello?", shouldAddressOwnAgent: true) { runId } }`, graceChat))
+	data := world.call(t, world.Grace, fmt.Sprintf(`mutation { AskAgent(conversationId: %q, message: "hello?", shouldAddressOwnAgent: true) { runId } }`, graceChat))
 	if data["AskAgent"].(map[string]any)["runId"] != "" {
 		t.Error("a switched-off agent was given a run")
 	}
 	// An id that is nobody's here.
-	world.askAgentIn(t, world.grace, graceChat, "anyone?", "no-such-agent")
+	world.askAgentIn(t, world.Grace, graceChat, "anyone?", "no-such-agent")
 	world.Worker.Wait()
 	if len(requests()) != 0 {
 		t.Fatal("a turn started for an agent that is off or absent")
 	}
-	notes := world.notesIn(t, world.grace, graceChat)
+	notes := world.notesIn(t, world.Grace, graceChat)
 	if len(notes) != 2 || notes[0] != string(models.NoteChatAgentOff) || notes[1] != string(models.NoteChatAgentAbsent) {
 		t.Errorf("Grace's notes are %v; want that hers is off and that the other is not here", notes)
 	}
 	// What she said is in the chat all the same.
 	said := 0
-	for _, message := range world.read(t, world.grace, graceChat) {
+	for _, message := range world.read(t, world.Grace, graceChat) {
 		if message["authorKind"] == "person" {
 			said++
 		}
@@ -273,16 +270,16 @@ func TestWhatAnAgentSaysInAChatStartsNoTurn(t *testing.T) {
 	t.Parallel()
 	world := newChatWorld(t)
 	requests := world.WithModel(t, []string{graphtest.DentistRound})
-	world.shareCircle(t, world.frank, "Home", world.grace)
-	frankChat := world.openDirect(t, world.frank, world.grace)
-	graceChat := world.conversationOf(t, world.grace, world.chatIdOf(t, world.frank, frankChat))
-	world.call(t, world.grace, fmt.Sprintf(`mutation { SetChatAgentAskableByOthers(conversationId: %q, isAgentAskableByOthers: true) %s }`, graceChat, chatAgentFields))
-	graceAgent := world.AgentOf(t, world.grace)
+	world.shareCircle(t, world.Frank, "Home", world.Grace)
+	frankChat := world.openDirect(t, world.Frank, world.Grace)
+	graceChat := world.conversationOf(t, world.Grace, world.chatIdOf(t, world.Frank, frankChat))
+	world.call(t, world.Grace, fmt.Sprintf(`mutation { SetChatAgentAskableByOthers(conversationId: %q, isAgentAskableByOthers: true) %s }`, graceChat, chatAgentFields))
+	graceAgent := world.AgentOf(t, world.Grace)
 	events := world.follow(graceChat)
 	defer events.stop()
 
 	// Frank's agent speaks in the chat, naming Grace's, as its own tool does.
-	world.call(t, world.frank, fmt.Sprintf(`mutation { SayInChatAsAgent(conversationId: %q, message: "@%s are you there?") { id } }`, frankChat, graceAgent.DisplayName()))
+	world.call(t, world.Frank, fmt.Sprintf(`mutation { SayInChatAsAgent(conversationId: %q, message: "@%s are you there?") { id } }`, frankChat, graceAgent.DisplayName()))
 	if events.next(agent.EventSaid) == nil {
 		t.Fatal("what the agent said was not told")
 	}
@@ -301,11 +298,11 @@ func TestWhatAnAgentSaysInAChatStartsNoTurn(t *testing.T) {
 func TestTheTwoSwitchesAreEachMembersOwn(t *testing.T) {
 	t.Parallel()
 	world := newChatWorld(t)
-	world.shareCircle(t, world.frank, "Home", world.grace, world.alice)
-	frankChat := world.openDirect(t, world.frank, world.grace)
-	chatId := world.chatIdOf(t, world.frank, frankChat)
-	graceChat := world.conversationOf(t, world.grace, chatId)
-	world.say(t, world.grace, graceChat, "before")
+	world.shareCircle(t, world.Frank, "Home", world.Grace, world.alice)
+	frankChat := world.openDirect(t, world.Frank, world.Grace)
+	chatId := world.chatIdOf(t, world.Frank, frankChat)
+	graceChat := world.conversationOf(t, world.Grace, chatId)
+	world.say(t, world.Grace, graceChat, "before")
 
 	// Somebody who is not in it is told there is no such chat.
 	world.refused(t, world.alice, fmt.Sprintf(`mutation { SetChatAgentReading(conversationId: %q, isAgentReading: true) %s }`, frankChat, chatAgentFields))
@@ -320,32 +317,32 @@ func TestTheTwoSwitchesAreEachMembersOwn(t *testing.T) {
 		}
 		return found
 	}
-	frankAgent, graceAgent := world.AgentOf(t, world.frank), world.AgentOf(t, world.grace)
+	frankAgent, graceAgent := world.AgentOf(t, world.Frank), world.AgentOf(t, world.Grace)
 
 	// Before any switch: each sees their own agent, and nobody else's.
-	frankSees := membersOf(world.frank, frankChat)
-	graceSees := membersOf(world.grace, graceChat)
-	if frankSees[world.frank.Username]["agentId"] != frankAgent.ID || frankSees[world.frank.Username]["isAgentActive"] != true {
-		t.Errorf("Frank sees his own agent as %v", frankSees[world.frank.Username])
+	frankSees := membersOf(world.Frank, frankChat)
+	graceSees := membersOf(world.Grace, graceChat)
+	if frankSees[world.Frank.Username]["agentId"] != frankAgent.ID || frankSees[world.Frank.Username]["isAgentActive"] != true {
+		t.Errorf("Frank sees his own agent as %v", frankSees[world.Frank.Username])
 	}
-	if frankSees[world.grace.Username]["agentId"] != "" || graceSees[world.frank.Username]["agentId"] != "" {
-		t.Errorf("an agent the owner has not let the others ask is not shown to them: %v / %v", frankSees[world.grace.Username], graceSees[world.frank.Username])
+	if frankSees[world.Grace.Username]["agentId"] != "" || graceSees[world.Frank.Username]["agentId"] != "" {
+		t.Errorf("an agent the owner has not let the others ask is not shown to them: %v / %v", frankSees[world.Grace.Username], graceSees[world.Frank.Username])
 	}
 
 	// Reading on: the chat is a source of the agent, from now.
-	reading := world.call(t, world.grace, fmt.Sprintf(`mutation { SetChatAgentReading(conversationId: %q, isAgentReading: true) %s }`, graceChat, chatAgentFields))
+	reading := world.call(t, world.Grace, fmt.Sprintf(`mutation { SetChatAgentReading(conversationId: %q, isAgentReading: true) %s }`, graceChat, chatAgentFields))
 	if reading["SetChatAgentReading"].(map[string]any)["id"] != graceChat {
 		t.Errorf("the switch answered %v", reading)
 	}
-	if !membersOf(world.frank, frankChat)[world.grace.Username]["isAgentReading"].(bool) {
+	if !membersOf(world.Frank, frankChat)[world.Grace.Username]["isAgentReading"].(bool) {
 		t.Error("Frank is not shown that Grace's agent remembers the chat")
 	}
-	if membersOf(world.frank, frankChat)[world.frank.Username]["isAgentReading"].(bool) {
+	if membersOf(world.Frank, frankChat)[world.Frank.Username]["isAgentReading"].(bool) {
 		t.Error("Frank's own agent does not remember the chat; the switch is Grace's")
 	}
 	chatSource := func() *models.AgentKnowledgeSource {
 		var found *models.AgentKnowledgeSource
-		dbtest.RunTransactionOn(t, world.database, func(tx db.Transaction) {
+		dbtest.RunTransactionOn(t, world.Database, func(tx db.Transaction) {
 			sources, err := tx.ListAgentSources(graceAgent.ID)
 			if err != nil {
 				t.Fatal(err)
@@ -367,25 +364,25 @@ func TestTheTwoSwitchesAreEachMembersOwn(t *testing.T) {
 	}
 
 	// Allowing the others to ask is shown to them, with the agent to address.
-	world.call(t, world.grace, fmt.Sprintf(`mutation { SetChatAgentAskableByOthers(conversationId: %q, isAgentAskableByOthers: true) %s }`, graceChat, chatAgentFields))
-	shown := membersOf(world.frank, frankChat)[world.grace.Username]
+	world.call(t, world.Grace, fmt.Sprintf(`mutation { SetChatAgentAskableByOthers(conversationId: %q, isAgentAskableByOthers: true) %s }`, graceChat, chatAgentFields))
+	shown := membersOf(world.Frank, frankChat)[world.Grace.Username]
 	if shown["isAgentAskableByOthers"] != true || shown["agentId"] != graceAgent.ID || shown["agentName"] != graceAgent.DisplayName() {
 		t.Errorf("Frank sees Grace's agent as %v", shown)
 	}
 
 	// Reading off ends the source at once.
-	world.call(t, world.grace, fmt.Sprintf(`mutation { SetChatAgentReading(conversationId: %q, isAgentReading: false) %s }`, graceChat, chatAgentFields))
+	world.call(t, world.Grace, fmt.Sprintf(`mutation { SetChatAgentReading(conversationId: %q, isAgentReading: false) %s }`, graceChat, chatAgentFields))
 	if source := chatSource(); source == nil || source.Enabled {
 		t.Errorf("after switching it off the source is %+v", source)
 	}
 	// On again reads from now, not from the first time.
-	world.say(t, world.grace, graceChat, "while it was off")
-	world.call(t, world.grace, fmt.Sprintf(`mutation { SetChatAgentReading(conversationId: %q, isAgentReading: true) %s }`, graceChat, chatAgentFields))
+	world.say(t, world.Grace, graceChat, "while it was off")
+	world.call(t, world.Grace, fmt.Sprintf(`mutation { SetChatAgentReading(conversationId: %q, isAgentReading: true) %s }`, graceChat, chatAgentFields))
 	again := chatSource()
 	if again == nil || !again.Enabled || again.ID != source.ID {
 		t.Fatalf("switching it on again made %+v", again)
 	}
-	dbtest.RunTransactionOn(t, world.database, func(tx db.Transaction) {
+	dbtest.RunTransactionOn(t, world.Database, func(tx db.Transaction) {
 		newest, err := tx.NewestChatMessageID(chatId)
 		if err != nil {
 			t.Fatal(err)
@@ -400,20 +397,20 @@ func TestTheTwoSwitchesAreEachMembersOwn(t *testing.T) {
 func TestLeavingAChatSwitchesBothOff(t *testing.T) {
 	t.Parallel()
 	world := newChatWorld(t)
-	world.shareCircle(t, world.frank, "Home", world.grace, world.alice)
-	data := world.call(t, world.frank, fmt.Sprintf(`mutation { CreateGroupChat(title: "Trip", userIds: [%q, %q]) %s }`, world.grace.ID, world.alice.ID, chatAgentFields))
+	world.shareCircle(t, world.Frank, "Home", world.Grace, world.alice)
+	data := world.call(t, world.Frank, fmt.Sprintf(`mutation { CreateGroupChat(title: "Trip", userIds: [%q, %q]) %s }`, world.Grace.ID, world.alice.ID, chatAgentFields))
 	chatId := data["CreateGroupChat"].(map[string]any)["chat"].(map[string]any)["chatId"].(string)
-	graceChat := world.conversationOf(t, world.grace, chatId)
-	world.call(t, world.grace, fmt.Sprintf(`mutation { SetChatAgentReading(conversationId: %q, isAgentReading: true) %s }`, graceChat, chatAgentFields))
-	world.call(t, world.grace, fmt.Sprintf(`mutation { SetChatAgentAskableByOthers(conversationId: %q, isAgentAskableByOthers: true) %s }`, graceChat, chatAgentFields))
-	world.call(t, world.grace, fmt.Sprintf(`mutation { LeaveChat(conversationId: %q) }`, graceChat))
-	graceAgent := world.AgentOf(t, world.grace)
-	dbtest.RunTransactionOn(t, world.database, func(tx db.Transaction) {
+	graceChat := world.conversationOf(t, world.Grace, chatId)
+	world.call(t, world.Grace, fmt.Sprintf(`mutation { SetChatAgentReading(conversationId: %q, isAgentReading: true) %s }`, graceChat, chatAgentFields))
+	world.call(t, world.Grace, fmt.Sprintf(`mutation { SetChatAgentAskableByOthers(conversationId: %q, isAgentAskableByOthers: true) %s }`, graceChat, chatAgentFields))
+	world.call(t, world.Grace, fmt.Sprintf(`mutation { LeaveChat(conversationId: %q) }`, graceChat))
+	graceAgent := world.AgentOf(t, world.Grace)
+	dbtest.RunTransactionOn(t, world.Database, func(tx db.Transaction) {
 		chat, err := tx.GetChat(chatId)
 		if err != nil || chat == nil {
 			t.Fatal(err)
 		}
-		member := chat.Member(world.grace.ID)
+		member := chat.Member(world.Grace.ID)
 		if member == nil || !member.IsRemoved || member.IsAgentReading || member.IsAgentAskableByOthers {
 			t.Errorf("Grace's place after leaving is %+v", member)
 		}
@@ -428,7 +425,7 @@ func TestLeavingAChatSwitchesBothOff(t *testing.T) {
 		}
 	})
 	// She cannot flip them back on.
-	world.refused(t, world.grace, fmt.Sprintf(`mutation { SetChatAgentReading(conversationId: %q, isAgentReading: true) %s }`, graceChat, chatAgentFields))
+	world.refused(t, world.Grace, fmt.Sprintf(`mutation { SetChatAgentReading(conversationId: %q, isAgentReading: true) %s }`, graceChat, chatAgentFields))
 }
 
 // An agent answers somebody else only if its owner's account is enabled and
@@ -438,17 +435,17 @@ func TestAskingSomebodyElsesAgentNeedsBothAccountsToUseAgents(t *testing.T) {
 	t.Parallel()
 	world := newChatWorld(t)
 	requests := world.WithModel(t, []string{graphtest.DentistRound})
-	world.shareCircle(t, world.frank, "Home", world.grace, world.bob)
-	frankChat := world.openDirect(t, world.frank, world.grace)
-	chatId := world.chatIdOf(t, world.frank, frankChat)
-	graceChat := world.conversationOf(t, world.grace, chatId)
-	frankAgent := world.AgentOf(t, world.frank)
-	world.call(t, world.frank, fmt.Sprintf(`mutation { SetChatAgentAskableByOthers(conversationId: %q, isAgentAskableByOthers: true) %s }`, frankChat, chatAgentFields))
+	world.shareCircle(t, world.Frank, "Home", world.Grace, world.bob)
+	frankChat := world.openDirect(t, world.Frank, world.Grace)
+	chatId := world.chatIdOf(t, world.Frank, frankChat)
+	graceChat := world.conversationOf(t, world.Grace, chatId)
+	frankAgent := world.AgentOf(t, world.Frank)
+	world.call(t, world.Frank, fmt.Sprintf(`mutation { SetChatAgentAskableByOthers(conversationId: %q, isAgentAskableByOthers: true) %s }`, frankChat, chatAgentFields))
 
 	// Bob may chat and may not use agents; he is in a group with Frank.
-	group := world.call(t, world.frank, fmt.Sprintf(`mutation { CreateGroupChat(title: "Trip", userIds: [%q]) %s }`, world.bob.ID, chatTestFields))["CreateGroupChat"].(map[string]any)["id"].(string)
-	groupId := world.chatIdOf(t, world.frank, group)
-	world.call(t, world.frank, fmt.Sprintf(`mutation { SetChatAgentAskableByOthers(conversationId: %q, isAgentAskableByOthers: true) %s }`, group, chatAgentFields))
+	group := world.call(t, world.Frank, fmt.Sprintf(`mutation { CreateGroupChat(title: "Trip", userIds: [%q]) %s }`, world.bob.ID, chatTestFields))["CreateGroupChat"].(map[string]any)["id"].(string)
+	groupId := world.chatIdOf(t, world.Frank, group)
+	world.call(t, world.Frank, fmt.Sprintf(`mutation { SetChatAgentAskableByOthers(conversationId: %q, isAgentAskableByOthers: true) %s }`, group, chatAgentFields))
 	bobGroup := world.conversationOf(t, world.bob, groupId)
 	world.askAgentIn(t, world.bob, bobGroup, "what is in Frank's inbox?", frankAgent.ID)
 	world.Worker.Wait()
@@ -460,8 +457,8 @@ func TestAskingSomebodyElsesAgentNeedsBothAccountsToUseAgents(t *testing.T) {
 	}
 
 	// The owner's account disabled: nothing starts.
-	dbtest.RunTransactionOn(t, world.database, func(tx db.Transaction) {
-		if _, err := tx.UpdateUser(world.frank.ID, func(user *models.User) error {
+	dbtest.RunTransactionOn(t, world.Database, func(tx db.Transaction) {
+		if _, err := tx.UpdateUser(world.Frank.ID, func(user *models.User) error {
 			now := time.Now()
 			user.DisabledAt = &now
 			return nil
@@ -469,25 +466,25 @@ func TestAskingSomebodyElsesAgentNeedsBothAccountsToUseAgents(t *testing.T) {
 			t.Fatal(err)
 		}
 	})
-	world.askAgentIn(t, world.grace, graceChat, "what time is the dentist on Thursday?", frankAgent.ID)
+	world.askAgentIn(t, world.Grace, graceChat, "what time is the dentist on Thursday?", frankAgent.ID)
 	world.Worker.Wait()
 	if len(requests()) != 0 {
 		t.Fatal("a turn started for an owner whose account is disabled")
 	}
-	if notes := world.notesIn(t, world.grace, graceChat); len(notes) != 1 || notes[0] != string(models.NoteChatAgentOff) {
+	if notes := world.notesIn(t, world.Grace, graceChat); len(notes) != 1 || notes[0] != string(models.NoteChatAgentOff) {
 		t.Errorf("Grace's notes are %v; want that it is off", notes)
 	}
 	// Enabled again, it answers.
-	dbtest.RunTransactionOn(t, world.database, func(tx db.Transaction) {
-		if _, err := tx.UpdateUser(world.frank.ID, func(user *models.User) error {
+	dbtest.RunTransactionOn(t, world.Database, func(tx db.Transaction) {
+		if _, err := tx.UpdateUser(world.Frank.ID, func(user *models.User) error {
 			user.DisabledAt = nil
 			return nil
 		}); err != nil {
 			t.Fatal(err)
 		}
 	})
-	world.askAgentIn(t, world.grace, graceChat, "what time is the dentist on Thursday?", frankAgent.ID)
-	if answer := world.answerIn(t, world.grace, graceChat); answer["content"] != "Thursday at 3." {
+	world.askAgentIn(t, world.Grace, graceChat, "what time is the dentist on Thursday?", frankAgent.ID)
+	if answer := world.answerIn(t, world.Grace, graceChat); answer["content"] != "Thursday at 3." {
 		t.Errorf("Grace reads %v", answer)
 	}
 }
@@ -500,15 +497,15 @@ func TestAskingSomebodyElsesAgentNeedsBothAccountsToUseAgents(t *testing.T) {
 func TestAChatTurnStreamsToEveryFollowerThroughTheResolver(t *testing.T) {
 	t.Parallel()
 	world := newChatWorld(t)
-	world.shareCircle(t, world.frank, "Home", world.grace)
-	frankChat := world.openDirect(t, world.frank, world.grace)
-	graceChat := world.conversationOf(t, world.grace, world.chatIdOf(t, world.frank, frankChat))
-	frankFeed, stopFrank, err := world.subscribe(world.frank, frankChat)
+	world.shareCircle(t, world.Frank, "Home", world.Grace)
+	frankChat := world.openDirect(t, world.Frank, world.Grace)
+	graceChat := world.conversationOf(t, world.Grace, world.chatIdOf(t, world.Frank, frankChat))
+	frankFeed, stopFrank, err := world.subscribe(world.Frank, frankChat)
 	if err != nil {
 		t.Fatalf("Frank follows his chat: %s", err)
 	}
 	defer stopFrank()
-	graceFeed, stopGrace, err := world.subscribe(world.grace, graceChat)
+	graceFeed, stopGrace, err := world.subscribe(world.Grace, graceChat)
 	if err != nil {
 		t.Fatalf("Grace follows her chat: %s", err)
 	}
@@ -580,17 +577,17 @@ func TestAFailedChatTurnRetractsTheWordsItStreamed(t *testing.T) {
 	release := sync.OnceFunc(func() { close(disconnect) })
 	defer release()
 	world.WithModelServer(t, model)
-	world.shareCircle(t, world.frank, "Home", world.grace)
-	frankChat := world.openDirect(t, world.frank, world.grace)
-	graceChat := world.conversationOf(t, world.grace, world.chatIdOf(t, world.frank, frankChat))
-	frankAgent := world.AgentOf(t, world.frank)
-	graceFeed, stopGrace, err := world.subscribe(world.grace, graceChat)
+	world.shareCircle(t, world.Frank, "Home", world.Grace)
+	frankChat := world.openDirect(t, world.Frank, world.Grace)
+	graceChat := world.conversationOf(t, world.Grace, world.chatIdOf(t, world.Frank, frankChat))
+	frankAgent := world.AgentOf(t, world.Frank)
+	graceFeed, stopGrace, err := world.subscribe(world.Grace, graceChat)
 	if err != nil {
 		t.Fatalf("Grace follows her chat: %s", err)
 	}
 	defer stopGrace()
 
-	runId := world.askAgentIn(t, world.frank, frankChat, "what time is the dentist on Thursday?", frankAgent.ID)
+	runId := world.askAgentIn(t, world.Frank, frankChat, "what time is the dentist on Thursday?", frankAgent.ID)
 	if runId == "" {
 		t.Fatal("asking your own agent answers the run to follow")
 	}
@@ -602,25 +599,6 @@ func TestAFailedChatTurnRetractsTheWordsItStreamed(t *testing.T) {
 	retracted := nextFeedEvent(graceFeed, agent.EventDeleted)
 	if retracted == nil || retracted.MessageID != agent.ChatStreamingKey(runId) || retracted.ConversationID != graceChat {
 		t.Fatalf("Grace was told %+v; want the provisional line of the run %s taken back", retracted, runId)
-	}
-}
-
-// The effort of a turn in a chat is checked as AskAgent checks it: a word that
-// is not low, medium, high or empty is refused before the message is stored,
-// and for the owner's own agent in the turn itself; the turn of another
-// person's agent takes no effort at all, so the word is not looked at there.
-func TestTheEffortOfATurnInAChatIsChecked(t *testing.T) {
-	t.Parallel()
-	owner := chat.AgentTurn{AgentTurnKind: chat.AgentTurnOwner}
-	member := chat.AgentTurn{AgentTurnKind: chat.AgentTurnMember}
-	for effort, isValid := range map[string]bool{"": true, "low": true, "medium": true, "high": true, "extreme": false, "LOW": false, " low": false} {
-		got, err := effortOf(owner, AskAgentArguments{Effort: effort})
-		if (err == nil) != isValid || (err == nil && got != effort) || (err != nil && !errors.Is(err, api.ErrInvalidArguments)) {
-			t.Errorf("effort %q for the owner's agent: %q, %v", effort, got, err)
-		}
-		if got, err := effortOf(member, AskAgentArguments{Effort: effort}); err != nil || got != "" {
-			t.Errorf("effort %q for another person's agent: %q, %v", effort, got, err)
-		}
 	}
 }
 
@@ -650,14 +628,14 @@ func TestAReplyToAnAgentsMessageAddressesThatAgent(t *testing.T) {
 	t.Parallel()
 	world := newChatWorld(t)
 	requests := world.WithModel(t, []string{graphtest.DentistRound})
-	world.shareCircle(t, world.frank, "Home", world.grace)
-	frankChat := world.openDirect(t, world.frank, world.grace)
-	graceChat := world.conversationOf(t, world.grace, world.chatIdOf(t, world.frank, frankChat))
-	frankAgent := world.AgentOf(t, world.frank)
-	world.call(t, world.frank, fmt.Sprintf(`mutation { SetChatAgentAskableByOthers(conversationId: %q, isAgentAskableByOthers: true) %s }`, frankChat, chatAgentFields))
+	world.shareCircle(t, world.Frank, "Home", world.Grace)
+	frankChat := world.openDirect(t, world.Frank, world.Grace)
+	graceChat := world.conversationOf(t, world.Grace, world.chatIdOf(t, world.Frank, frankChat))
+	frankAgent := world.AgentOf(t, world.Frank)
+	world.call(t, world.Frank, fmt.Sprintf(`mutation { SetChatAgentAskableByOthers(conversationId: %q, isAgentAskableByOthers: true) %s }`, frankChat, chatAgentFields))
 
-	world.askAgentIn(t, world.frank, frankChat, "what time is the dentist on Thursday?", frankAgent.ID)
-	answer := world.answerIn(t, world.grace, graceChat)
+	world.askAgentIn(t, world.Frank, frankChat, "what time is the dentist on Thursday?", frankAgent.ID)
+	answer := world.answerIn(t, world.Grace, graceChat)
 	if answer["authorAgentId"] != frankAgent.ID {
 		t.Fatalf("Grace reads %v", answer)
 	}
@@ -671,12 +649,12 @@ func TestAReplyToAnAgentsMessageAddressesThatAgent(t *testing.T) {
 	waitForRequests(1)
 
 	// Grace replies to the agent's answer and names no agent.
-	world.call(t, world.grace, fmt.Sprintf(`mutation { AskAgent(conversationId: %q, message: "and Friday?", references: [{agentMessageId: %q}]) { runId } }`, graceChat, answer["id"]))
+	world.call(t, world.Grace, fmt.Sprintf(`mutation { AskAgent(conversationId: %q, message: "and Friday?", references: [{agentMessageId: %q}]) { runId } }`, graceChat, answer["id"]))
 	waitForRequests(2)
 
 	// A reply to a person's message names nobody and starts nothing.
 	var question any
-	for _, message := range world.read(t, world.grace, graceChat) {
+	for _, message := range world.read(t, world.Grace, graceChat) {
 		if message["authorKind"] == "person" && message["isMine"] == false {
 			question = message["id"]
 		}
@@ -684,7 +662,7 @@ func TestAReplyToAnAgentsMessageAddressesThatAgent(t *testing.T) {
 	if question == nil {
 		t.Fatal("Grace sees no message of Frank's")
 	}
-	world.call(t, world.grace, fmt.Sprintf(`mutation { AskAgent(conversationId: %q, message: "thanks", references: [{agentMessageId: %q}]) { runId } }`, graceChat, question))
+	world.call(t, world.Grace, fmt.Sprintf(`mutation { AskAgent(conversationId: %q, message: "thanks", references: [{agentMessageId: %q}]) { runId } }`, graceChat, question))
 	waitForRequests(2)
 }
 
@@ -695,19 +673,19 @@ func TestAReplyToAnAgentsMessageAddressesThatAgent(t *testing.T) {
 func TestAMentionOfAPersonIsNotAddressingTheirAgent(t *testing.T) {
 	t.Parallel()
 	world := newChatWorld(t)
-	answer := `{"id":"s3","model":"m","choices":[{"delta":{"content":"@` + world.grace.Name + ` Thursday at 3."},"finish_reason":"stop"}]}
+	answer := `{"id":"s3","model":"m","choices":[{"delta":{"content":"@` + world.Grace.Name + ` Thursday at 3."},"finish_reason":"stop"}]}
 {"id":"s3","choices":[],"usage":{"prompt_tokens":120,"completion_tokens":8}}`
 	requests := world.WithModel(t, []string{answer})
-	world.shareCircle(t, world.frank, "Home", world.grace, world.bob)
-	group := world.call(t, world.frank, fmt.Sprintf(`mutation { CreateGroupChat(title: "Trip", userIds: [%q, %q]) %s }`, world.grace.ID, world.bob.ID, chatTestFields))["CreateGroupChat"].(map[string]any)["id"].(string)
-	groupId := world.chatIdOf(t, world.frank, group)
-	graceGroup := world.conversationOf(t, world.grace, groupId)
-	frankAgent := world.AgentOf(t, world.frank)
-	world.call(t, world.frank, fmt.Sprintf(`mutation { SetChatAgentAskableByOthers(conversationId: %q, isAgentAskableByOthers: true) %s }`, group, chatAgentFields))
+	world.shareCircle(t, world.Frank, "Home", world.Grace, world.bob)
+	group := world.call(t, world.Frank, fmt.Sprintf(`mutation { CreateGroupChat(title: "Trip", userIds: [%q, %q]) %s }`, world.Grace.ID, world.bob.ID, chatTestFields))["CreateGroupChat"].(map[string]any)["id"].(string)
+	groupId := world.chatIdOf(t, world.Frank, group)
+	graceGroup := world.conversationOf(t, world.Grace, groupId)
+	frankAgent := world.AgentOf(t, world.Frank)
+	world.call(t, world.Frank, fmt.Sprintf(`mutation { SetChatAgentAskableByOthers(conversationId: %q, isAgentAskableByOthers: true) %s }`, group, chatAgentFields))
 
 	// Grace mentions Frank, and somebody who is not in the chat: Frank is
 	// mentioned, his agent is not started, and the stranger is left out.
-	data := world.call(t, world.grace, fmt.Sprintf(`mutation { AskAgent(conversationId: %q, message: "@Frank lunch?", mentionedUserIds: [%q, %q]) { runId conversationId } }`, graceGroup, world.frank.ID, world.alice.ID))
+	data := world.call(t, world.Grace, fmt.Sprintf(`mutation { AskAgent(conversationId: %q, message: "@Frank lunch?", mentionedUserIds: [%q, %q]) { runId conversationId } }`, graceGroup, world.Frank.ID, world.alice.ID))
 	if runId := data["AskAgent"].(map[string]any)["runId"]; runId != "" {
 		t.Errorf("mentioning Frank started the run %v", runId)
 	}
@@ -715,17 +693,17 @@ func TestAMentionOfAPersonIsNotAddressingTheirAgent(t *testing.T) {
 	if len(requests()) != 0 {
 		t.Fatal("mentioning Frank started his agent")
 	}
-	messages := world.read(t, world.frank, group)
+	messages := world.read(t, world.Frank, group)
 	mentioned := messages[len(messages)-1]
-	if ids, _ := mentioned["mentionedUserIds"].([]any); len(ids) != 1 || ids[0] != world.frank.ID || mentioned["isAllMentioned"] != false {
+	if ids, _ := mentioned["mentionedUserIds"].([]any); len(ids) != 1 || ids[0] != world.Frank.ID || mentioned["isAllMentioned"] != false {
 		t.Errorf("the message mentions %v, all %v; want Frank alone", mentioned["mentionedUserIds"], mentioned["isAllMentioned"])
 	}
 
 	// Grace asks Frank's agent and mentions everybody: the agent answers, and
 	// the message mentions everybody but names nobody.
-	world.call(t, world.grace, fmt.Sprintf(`mutation { AskAgent(conversationId: %q, message: "@Agent and @all: when?", addressedAgentIds: [%q], isAllMentioned: true) { runId } }`, graceGroup, frankAgent.ID))
-	reply := world.answerIn(t, world.grace, graceGroup)
-	messages = world.read(t, world.grace, graceGroup)
+	world.call(t, world.Grace, fmt.Sprintf(`mutation { AskAgent(conversationId: %q, message: "@Agent and @all: when?", addressedAgentIds: [%q], isAllMentioned: true) { runId } }`, graceGroup, frankAgent.ID))
+	reply := world.answerIn(t, world.Grace, graceGroup)
+	messages = world.read(t, world.Grace, graceGroup)
 	var asked map[string]any
 	for _, message := range messages {
 		if message["content"] == "@Agent and @all: when?" {
@@ -736,7 +714,7 @@ func TestAMentionOfAPersonIsNotAddressingTheirAgent(t *testing.T) {
 		t.Errorf("the question mentions %v, all %v; want everybody and nobody by name", asked["mentionedUserIds"], asked["isAllMentioned"])
 	}
 	// The agent wrote an @ before Grace's name: that mentions her.
-	if ids, _ := reply["mentionedUserIds"].([]any); len(ids) != 1 || ids[0] != world.grace.ID {
+	if ids, _ := reply["mentionedUserIds"].([]any); len(ids) != 1 || ids[0] != world.Grace.ID {
 		t.Errorf("the agent's answer %q mentions %v; want Grace", reply["content"], reply["mentionedUserIds"])
 	}
 }

@@ -1,4 +1,4 @@
-package apigraph
+package chat_test
 
 import (
 	"bytes"
@@ -15,6 +15,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/agent"
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/apigraph"
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
@@ -28,7 +29,7 @@ import (
 func (self *chatWorld) recording(t *testing.T, owner *models.User, durationMs int64) string {
 	t.Helper()
 	var attachmentId string
-	dbtest.RunTransactionOn(t, self.database, func(tx db.Transaction) {
+	dbtest.RunTransactionOn(t, self.Database, func(tx db.Transaction) {
 		ownerAgent, err := tx.EnsureAgent(owner.ID)
 		if err != nil {
 			t.Fatal(err)
@@ -96,7 +97,7 @@ func TestAVoiceMessageIsPostedAsOneRecordingWithNoWords(t *testing.T) {
 	}
 
 	// Other members fetch the file, and a player may ask for a range of it.
-	world.router.Path(api.PathAgentAttachment).Methods(http.MethodGet).HandlerFunc(world.graph.agentAttachmentView)
+
 	fetch := func(as *models.User, rangeHeader string) *httptest.ResponseRecorder {
 		request := httptest.NewRequest(http.MethodGet, strings.Replace(api.PathAgentAttachment, "{attachmentId}", recordingId, 1), nil)
 		request.Header.Set(api.AuthenticatedUsernameHeader, as.Username)
@@ -126,7 +127,7 @@ func TestAVoiceMessageIsPostedAsOneRecordingWithNoWords(t *testing.T) {
 	if quote := reply["references"].([]any)[0].(map[string]any)["quotedText"]; quote != "Voice message" {
 		t.Errorf("a reply to a voice message with no words quotes %q", quote)
 	}
-	dbtest.Exec(t, world.database, `UPDATE "chat_message" SET "transcript_state" = 'done', "transcript_text" = 'Leaving the bakery now' WHERE "id" = '`+voiceMessageId+`'`)
+	dbtest.Exec(t, world.Database, `UPDATE "chat_message" SET "transcript_state" = 'done', "transcript_text" = 'Leaving the bakery now' WHERE "id" = '`+voiceMessageId+`'`)
 	reply = world.read(t, world.alice, aliceChat)[1]
 	if quote := reply["references"].([]any)[0].(map[string]any)["quotedText"]; quote != "Leaving the bakery now" {
 		t.Errorf("a reply to a voice message quotes %q", quote)
@@ -181,7 +182,7 @@ func TestAVoiceMessageIsRefusedWhenItIsMoreThanOneRecording(t *testing.T) {
 	}
 
 	// Outside a chat it is refused in plain words.
-	if refusal := world.refused(t, world.frank, fmt.Sprintf(`mutation { AskAgent(message: "", voiceMessageAttachmentId: %q) { runId } }`, recordingId)); !strings.Contains(refusal, "voice message can only be sent in a chat") {
+	if refusal := world.refused(t, world.Frank, fmt.Sprintf(`mutation { AskAgent(message: "", voiceMessageAttachmentId: %q) { runId } }`, recordingId)); !strings.Contains(refusal, "voice message can only be sent in a chat") {
 		t.Errorf("outside a chat it was refused with %q", refusal)
 	}
 
@@ -225,18 +226,18 @@ func TestAVoiceMessageGetsItsWordsFromAnAgentInTheChat(t *testing.T) {
 		t.Fatalf("llm.Open: %s", err)
 	}
 	world.Worker = agent.New(&agent.Settings{
-		Database: world.database, Storage: world.files, Registry: registry, Configuration: func() *config.Configuration { return world.Configuration },
+		Database: world.Database, Storage: world.files, Registry: registry, Configuration: func() *config.Configuration { return world.Configuration },
 		Instance: "chat-test", Tick: time.Hour, Presence: world.Hub.Presence(), Phones: world.Hub.Phones(), ChatEvents: world.Hub,
 	})
 	t.Cleanup(world.Worker.Stop)
-	world.graph.settings.Agent = world.Worker
-	world.shareCircle(t, world.alice, "Home", world.frank)
-	frankChat := world.openDirect(t, world.frank, world.alice)
-	aliceChat := world.openDirect(t, world.alice, world.frank)
+	world.settings.Agent = world.Worker
+	world.shareCircle(t, world.alice, "Home", world.Frank)
+	frankChat := world.openDirect(t, world.Frank, world.alice)
+	aliceChat := world.openDirect(t, world.alice, world.Frank)
 	events := world.follow(aliceChat)
 	defer events.stop()
 
-	world.sendVoiceMessage(t, world.frank, frankChat, world.recording(t, world.frank, 4000))
+	world.sendVoiceMessage(t, world.Frank, frankChat, world.recording(t, world.Frank, 4000))
 	posted := events.next(agent.EventSaid)
 	if posted == nil || posted.Message.TranscriptState != models.VoiceTranscriptWaiting {
 		t.Fatalf("Alice was first told %+v", posted)
@@ -263,12 +264,12 @@ func TestAVoiceMessageGetsItsWordsFromAnAgentInTheChat(t *testing.T) {
 	// transcribed by asking: not by Alice, who has no agent to pay, but by
 	// Frank, whose agent does; the words are the message's.
 	offMessage := world.read(t, world.alice, aliceChat)[1]
-	dbtest.Exec(t, world.database, fmt.Sprintf(`UPDATE "chat_message" SET "transcript_state" = 'off', "transcript_text" = '' WHERE "id" = '%s'`, offMessage["id"]))
+	dbtest.Exec(t, world.Database, fmt.Sprintf(`UPDATE "chat_message" SET "transcript_state" = 'off', "transcript_text" = '' WHERE "id" = '%s'`, offMessage["id"]))
 	transcribe := fmt.Sprintf(`mutation { TranscribeChatVoiceMessage(messageId: %q) { id transcriptState transcriptText } }`, offMessage["id"])
 	if refusal := world.refused(t, world.alice, transcribe); !strings.Contains(refusal, "your agent cannot transcribe") {
 		t.Errorf("Alice's ask was refused with %q", refusal)
 	}
-	written := world.call(t, world.frank, transcribe)["TranscribeChatVoiceMessage"].(map[string]any)
+	written := world.call(t, world.Frank, transcribe)["TranscribeChatVoiceMessage"].(map[string]any)
 	if written["transcriptState"] != models.VoiceTranscriptDone || written["transcriptText"] != "Leaving the bakery now, see you at six" {
 		t.Fatalf("Frank's ask wrote %v", written)
 	}
@@ -276,7 +277,7 @@ func TestAVoiceMessageGetsItsWordsFromAnAgentInTheChat(t *testing.T) {
 		t.Errorf("Alice then reads %v", message)
 	}
 	// A message with words keeps them.
-	if again := world.call(t, world.frank, transcribe)["TranscribeChatVoiceMessage"].(map[string]any); again["transcriptState"] != models.VoiceTranscriptDone {
+	if again := world.call(t, world.Frank, transcribe)["TranscribeChatVoiceMessage"].(map[string]any); again["transcriptState"] != models.VoiceTranscriptDone {
 		t.Errorf("asked again: %v", again)
 	}
 }
@@ -291,7 +292,7 @@ func TestUploadingAVoiceMessagePreparesTheRecording(t *testing.T) {
 		t.Skip("ffmpeg is not installed")
 	}
 	world := newChatWorld(t)
-	world.router.Path(api.PathAgentAttachments).Methods(http.MethodPost).HandlerFunc(world.graph.agentAttachmentsView)
+
 	tone := func(seconds float64) []byte {
 		output, err := exec.Command("ffmpeg", "-v", "error", "-f", "lavfi", "-i", "sine=frequency=440:duration="+strconv.FormatFloat(seconds, 'f', 2, 64), "-c:a", "libopus", "-f", "webm", "pipe:1").Output()
 		if err != nil {
@@ -321,7 +322,7 @@ func TestUploadingAVoiceMessagePreparesTheRecording(t *testing.T) {
 	if response.Code != http.StatusOK {
 		t.Fatalf("the upload got %d: %s", response.Code, response.Body.String())
 	}
-	var result AgentAttachmentUploadResult
+	var result apigraph.AgentAttachmentUploadResult
 	if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil || len(result.Attachments) != 1 {
 		t.Fatalf("the upload answered %s", response.Body.String())
 	}
@@ -348,7 +349,7 @@ func TestUploadingAVoiceMessagePreparesTheRecording(t *testing.T) {
 
 	// Left out, the parameter leaves the file as it came.
 	plain := upload(world.bob, "", "recording.webm", tone(2))
-	var plainResult AgentAttachmentUploadResult
+	var plainResult apigraph.AgentAttachmentUploadResult
 	if err := json.Unmarshal(plain.Body.Bytes(), &plainResult); err != nil || len(plainResult.Attachments) != 1 || plainResult.Attachments[0].AudioDurationMS != 0 || plainResult.Attachments[0].Name != "recording.webm" {
 		t.Errorf("an ordinary upload answered %s", plain.Body.String())
 	}
@@ -361,7 +362,7 @@ func TestVoiceMessageAvailabilityDoesNotDependOnTheAgent(t *testing.T) {
 	t.Parallel()
 	world := newChatWorld(t)
 	want := voicemessage.IsAvailable()
-	for _, person := range []*models.User{world.frank, world.grace, world.bob} {
+	for _, person := range []*models.User{world.Frank, world.Grace, world.bob} {
 		data := world.call(t, person, `query { ReadAgentVoice { isVoiceAvailable isVoiceMessageAvailable } }`)
 		view := data["ReadAgentVoice"].(map[string]any)
 		if view["isVoiceMessageAvailable"] != want || view["isVoiceAvailable"] != false {

@@ -9,6 +9,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/agent"
 	"github.com/ziyan/teanode/internal/api"
+	chatapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/chat"
 	locationapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/location"
 	"github.com/ziyan/teanode/internal/avatar"
 	"github.com/ziyan/teanode/internal/db"
@@ -462,7 +463,7 @@ func (self *graph) DeleteCircle(ctx context.Context, arguments DeleteCircleArgum
 	tx := self.transaction(ctx)
 	// Everybody in the circle leaves its chat, and the group chats that were
 	// held together only by it: told who was in them, after.
-	snapshot, err := self.snapshotChatsOf(tx, circleMemberIds(circle)...)
+	snapshot, err := chatapi.SnapshotChatsOf(self.ChatResolver, tx, circleMemberIds(circle)...)
 	if err != nil {
 		return false, err
 	}
@@ -476,7 +477,7 @@ func (self *graph) DeleteCircle(ctx context.Context, arguments DeleteCircleArgum
 	if err := finishLocationReach(); err != nil {
 		return false, err
 	}
-	if err := self.publishMembersChangedSince(ctx, snapshot); err != nil {
+	if err := chatapi.PublishMembersChangedSince(ctx, self.ChatResolver, snapshot); err != nil {
 		return false, err
 	}
 	log.Noticef("%s deleted the circle %q", member.User.Username, circle.Name)
@@ -646,7 +647,7 @@ func (self *graph) AnswerCircleInvitation(ctx context.Context, arguments AnswerC
 	if joined == nil {
 		return nil, nil
 	}
-	if err := self.publishCircleChatMembersChanged(ctx, joined.ID); err != nil {
+	if err := chatapi.PublishCircleChatMembersChanged(ctx, self.ChatResolver, joined.ID); err != nil {
 		return nil, err
 	}
 	// The members who shared things with this circle are told that the
@@ -707,7 +708,7 @@ func (self *graph) SetCircleMemberRole(ctx context.Context, arguments SetCircleM
 	if err != nil {
 		return nil, translateCircleError(err)
 	}
-	if err := self.publishCircleChatMembersChanged(ctx, arguments.CircleID); err != nil {
+	if err := chatapi.PublishCircleChatMembersChanged(ctx, self.ChatResolver, arguments.CircleID); err != nil {
 		return nil, err
 	}
 	return self.circleFor(ctx, changed, member.UserID)
@@ -728,7 +729,7 @@ func (self *graph) RemoveCircleMember(ctx context.Context, arguments RemoveCircl
 		return nil, err
 	}
 	tx := self.transaction(ctx)
-	snapshot, err := self.snapshotChatsOf(tx, arguments.UserID)
+	snapshot, err := chatapi.SnapshotChatsOf(self.ChatResolver, tx, arguments.UserID)
 	if err != nil {
 		return nil, err
 	}
@@ -743,7 +744,7 @@ func (self *graph) RemoveCircleMember(ctx context.Context, arguments RemoveCircl
 	if err := finishLocationReach(); err != nil {
 		return nil, err
 	}
-	if err := self.publishMembersChangedSince(ctx, snapshot); err != nil {
+	if err := chatapi.PublishMembersChangedSince(ctx, self.ChatResolver, snapshot); err != nil {
 		return nil, err
 	}
 	if remaining == nil || remaining.Member(member.UserID) == nil {
@@ -762,7 +763,7 @@ func (self *graph) LeaveCircle(ctx context.Context, arguments LeaveCircleArgumen
 		return false, err
 	}
 	tx := self.transaction(ctx)
-	snapshot, err := self.snapshotChatsOf(tx, member.UserID)
+	snapshot, err := chatapi.SnapshotChatsOf(self.ChatResolver, tx, member.UserID)
 	if err != nil {
 		return false, err
 	}
@@ -776,7 +777,7 @@ func (self *graph) LeaveCircle(ctx context.Context, arguments LeaveCircleArgumen
 	if err := finishLocationReach(); err != nil {
 		return false, err
 	}
-	if err := self.publishMembersChangedSince(ctx, snapshot); err != nil {
+	if err := chatapi.PublishMembersChangedSince(ctx, self.ChatResolver, snapshot); err != nil {
 		return false, err
 	}
 	return true, nil
@@ -831,7 +832,7 @@ func (self *graph) AddCircleMember(ctx context.Context, arguments AddCircleMembe
 			return nil, err
 		}
 	}
-	if err := self.publishCircleChatMembersChanged(ctx, added.ID); err != nil {
+	if err := chatapi.PublishCircleChatMembersChanged(ctx, self.ChatResolver, added.ID); err != nil {
 		return nil, err
 	}
 	if !isAlreadyMember {

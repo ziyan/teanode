@@ -1,4 +1,4 @@
-package apigraph
+package chat_test
 
 import (
 	"context"
@@ -12,6 +12,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/agent"
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/apigraph"
 	"github.com/ziyan/teanode/internal/api/v1api/graphtest"
 	"github.com/ziyan/teanode/internal/chat"
 	"github.com/ziyan/teanode/internal/config"
@@ -31,7 +32,7 @@ import (
 func (self *chatWorld) subscribe(user *models.User, conversationId string) (<-chan *agent.Event, context.CancelFunc, error) {
 	principal := &api.Principal{User: user, Permissions: models.NewEffectivePermissions([]models.Grant{{Permission: models.PermissionCircleUse}, {Permission: models.PermissionAgentUse}})}
 	ctx, cancel := context.WithCancel(api.ContextWithPrincipal(context.Background(), principal))
-	events, err := self.graph.AgentConversationEvents(ctx, ReadAgentConversationEventsArguments{ConversationID: conversationId})
+	events, err := self.component.(apigraph.AgentSubscription).AgentConversationEvents(ctx, apigraph.ReadAgentConversationEventsArguments{ConversationID: conversationId})
 	if err != nil {
 		cancel()
 		return nil, nil, err
@@ -61,7 +62,7 @@ func nextFeedEvent(events <-chan *agent.Event, kind agent.EventKind) *agent.Even
 func TestAChatIsFollowedLiveOnAServerWithNoAgentWorker(t *testing.T) {
 	t.Parallel()
 	world := newChatWorldWithoutWorker(t)
-	if world.graph.agentWorker() != nil {
+	if world.resolver.AgentWorker() != nil {
 		t.Fatal("the world has a worker")
 	}
 	world.shareCircle(t, world.alice, "Home", world.bob, world.carol)
@@ -132,7 +133,7 @@ func TestAChatIsFollowedLiveOnAServerWithNoAgentWorker(t *testing.T) {
 	}
 	// What is not a chat is the agent's, and refused as unavailable without
 	// a worker, to a person whose agent is on.
-	if _, _, err := world.subscribe(world.frank, ""); err == nil || !strings.Contains(err.Error(), "agent: unavailable") {
+	if _, _, err := world.subscribe(world.Frank, ""); err == nil || !strings.Contains(err.Error(), "agent: unavailable") {
 		t.Errorf("Frank followed his main conversation with no worker: %v", err)
 	}
 
@@ -155,13 +156,13 @@ func TestAChatMessageReachesAPhoneOnAServerWithNoAgentWorker(t *testing.T) {
 	configuration.Server.Secret = "a secret for sealing in this test"
 	relay := &graphtest.ChatRelay{WaitGroup: &sync.WaitGroup{}}
 	world.Hub = chat.New(&chat.Settings{
-		Database: world.database, Configuration: func() *config.Configuration { return configuration }, Instance: "chat-test",
+		Database: world.Database, Configuration: func() *config.Configuration { return configuration }, Instance: "chat-test",
 		Phones: agent.NewPhoneNotifier(&agent.PhoneNotifierSettings{
-			Database: world.database, Configuration: func() *config.Configuration { return configuration },
+			Database: world.Database, Configuration: func() *config.Configuration { return configuration },
 			Context: context.Background(), WaitGroup: relay.WaitGroup, Sender: relay,
 		}),
 	})
-	world.graph.settings.Chat = world.Hub
+	world.settings.Chat = world.Hub
 
 	world.shareCircle(t, world.alice, "Home", world.bob)
 	aliceChat := world.openDirect(t, world.alice, world.bob)
@@ -173,7 +174,7 @@ func TestAChatMessageReachesAPhoneOnAServerWithNoAgentWorker(t *testing.T) {
 	if err != nil {
 		t.Fatalf("SealConnectionSecret: %s", err)
 	}
-	dbtest.RunTransactionOn(t, world.database, func(tx db.Transaction) {
+	dbtest.RunTransactionOn(t, world.Database, func(tx db.Transaction) {
 		bobAgent, err := tx.GetAgentByUser(world.bob.ID)
 		if err != nil || bobAgent == nil || bobAgent.Active() {
 			t.Fatalf("Bob's agent is %+v, %v; want one that is switched off", bobAgent, err)
@@ -184,7 +185,7 @@ func TestAChatMessageReachesAPhoneOnAServerWithNoAgentWorker(t *testing.T) {
 			t.Fatalf("PutAgentPhone: %s", err)
 		}
 	})
-	if _, err := world.database.CreateAuthorizedToken(&models.Token{
+	if _, err := world.Database.CreateAuthorizedToken(&models.Token{
 		ID: "a-token", UserID: world.bob.ID, Name: "A test phone", ClientID: "a-phone-client", ExpiresAt: time.Now().Add(time.Hour),
 	}, "a-key-hash", "a-refresh-hash"); err != nil {
 		t.Fatalf("CreateAuthorizedToken: %s", err)
@@ -251,14 +252,14 @@ func TestACircleInvitationReachesAPhoneWhenTheAgentIsOffAndThereIsNoWorker(t *te
 	configuration.Server.Secret = "a secret for sealing in this test"
 	relay := &graphtest.ChatRelay{WaitGroup: &sync.WaitGroup{}}
 	world.Hub = chat.New(&chat.Settings{
-		Database: world.database, Configuration: func() *config.Configuration { return configuration }, Instance: "chat-test",
+		Database: world.Database, Configuration: func() *config.Configuration { return configuration }, Instance: "chat-test",
 		Phones: agent.NewPhoneNotifier(&agent.PhoneNotifierSettings{
-			Database: world.database, Configuration: func() *config.Configuration { return configuration },
+			Database: world.Database, Configuration: func() *config.Configuration { return configuration },
 			Context: context.Background(), WaitGroup: relay.WaitGroup, Sender: relay,
 		}),
 	})
-	world.graph.settings.Chat = world.Hub
-	if world.graph.agentWorker() != nil {
+	world.settings.Chat = world.Hub
+	if world.resolver.AgentWorker() != nil {
 		t.Fatal("the world has a worker")
 	}
 
@@ -269,7 +270,7 @@ func TestACircleInvitationReachesAPhoneWhenTheAgentIsOffAndThereIsNoWorker(t *te
 		t.Fatalf("SealConnectionSecret: %s", err)
 	}
 	var agentId string
-	dbtest.RunTransactionOn(t, world.database, func(tx db.Transaction) {
+	dbtest.RunTransactionOn(t, world.Database, func(tx db.Transaction) {
 		invited, err := tx.CreateUser(&models.User{Username: "invited-with-agent-off", Name: "Invited"})
 		if err != nil {
 			t.Fatalf("CreateUser: %s", err)
@@ -293,7 +294,7 @@ func TestACircleInvitationReachesAPhoneWhenTheAgentIsOffAndThereIsNoWorker(t *te
 		}
 		world.erin = invited
 	})
-	if _, err := world.database.CreateAuthorizedToken(&models.Token{
+	if _, err := world.Database.CreateAuthorizedToken(&models.Token{
 		ID: "an-invited-token", UserID: world.erin.ID, Name: "A test phone", ClientID: "a-phone-client", ExpiresAt: time.Now().Add(time.Hour),
 	}, "a-key-hash", "a-refresh-hash"); err != nil {
 		t.Fatalf("CreateAuthorizedToken: %s", err)
@@ -313,7 +314,7 @@ func TestACircleInvitationReachesAPhoneWhenTheAgentIsOffAndThereIsNoWorker(t *te
 	if content.NotificationKind != models.NotificationCircle || content.Body != world.alice.DisplayName()+" invited you to Home" {
 		t.Errorf("the notification says %+v", content)
 	}
-	dbtest.RunTransactionOn(t, world.database, func(tx db.Transaction) {
+	dbtest.RunTransactionOn(t, world.Database, func(tx db.Transaction) {
 		main, err := tx.MainAgentConversation(agentId, "drawer")
 		if err != nil {
 			t.Fatal(err)

@@ -3,7 +3,6 @@ package apigraph
 import (
 	"context"
 	"fmt"
-	"strings"
 
 	"github.com/ziyan/teanode/internal/access"
 	"github.com/ziyan/teanode/internal/agent"
@@ -268,75 +267,6 @@ func (self *graph) requireCircleAdmin(ctx context.Context, circleId string) (*mo
 		return nil, nil, fmt.Errorf("%w: only an admin of this circle can do that", api.ErrPermissionDenied)
 	}
 	return circle, member, nil
-}
-
-// requireChatPerson checks that the caller is an account that may use
-// circles, and returns it with its agent, made switched off when there is none:
-// a person can chat with their agent off, and their conversations and phones
-// hang from the agent's row. The agent being on is not asked.
-func (self *graph) requireChatPerson(ctx context.Context) (*models.User, *models.Agent, error) {
-	user, err := self.requireCirclePerson(ctx)
-	if err != nil {
-		return nil, nil, err
-	}
-	found, err := self.transaction(ctx).EnsureAgent(user.ID)
-	if err != nil {
-		return nil, nil, err
-	}
-	return user, found, nil
-}
-
-// requireChatMember checks that the caller may chat and that the conversation
-// is their own conversation for a chat they are, or were, in, and returns
-// the chat. Anything else, including another person's conversation and an
-// operator asking for one, is not found: a chat is between its people.
-func (self *graph) requireChatMember(ctx context.Context, conversationId string) (*chatSession, error) {
-	user, found, err := self.requireChatPerson(ctx)
-	if err != nil {
-		return nil, err
-	}
-	tx := self.transaction(ctx)
-	conversation, err := tx.GetAgentConversation(strings.TrimSpace(conversationId))
-	if err != nil {
-		return nil, err
-	}
-	if conversation == nil || !conversation.IsChat() || conversation.AgentID != found.ID {
-		return nil, api.ErrNotFound
-	}
-	return graphaccess.ChatSessionOf(tx, user, found, conversation)
-}
-
-// requireChatMessage is requireChatMember for a message: it must be one the
-// caller can read, which is one written while they were in the chat.
-func (self *graph) requireChatMessage(ctx context.Context, messageId string) (*chatSession, *models.ChatMessage, error) {
-	user, found, err := self.requireChatPerson(ctx)
-	if err != nil {
-		return nil, nil, err
-	}
-	tx := self.transaction(ctx)
-	message, err := tx.GetChatMessage(strings.TrimSpace(messageId))
-	if err != nil {
-		return nil, nil, err
-	}
-	if message == nil {
-		return nil, nil, api.ErrNotFound
-	}
-	chat, err := tx.GetChat(message.ChatID)
-	if err != nil {
-		return nil, nil, err
-	}
-	if chat == nil {
-		return nil, nil, api.ErrNotFound
-	}
-	member := chat.Member(user.ID)
-	if member == nil || !graphaccess.IsReadableByMember(message, member) {
-		return nil, nil, api.ErrNotFound
-	}
-	conversation, err := tx.EnsureChatConversation(found.ID, chat.ID)
-	if err != nil {
-		return nil, nil, err
-	}
-	return &chatSession{User: user, Agent: found, Conversation: conversation, Chat: chat, Member: member}, message, nil
 }
 
 // requireConversationPerson is the caller for the operations on conversations,

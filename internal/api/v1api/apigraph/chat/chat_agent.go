@@ -1,4 +1,4 @@
-package apigraph
+package chat
 
 import (
 	"context"
@@ -8,6 +8,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/agent"
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/contracts"
 	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/chat"
 	"github.com/ziyan/teanode/internal/models"
@@ -40,7 +41,7 @@ type SetChatAgentAskableByOthersArguments struct {
 	IsAgentAskableByOthers bool `json:"isAgentAskableByOthers"`
 }
 
-func (self *graph) SetChatAgentReading(ctx context.Context, arguments SetChatAgentReadingArguments) (*models.AgentConversation, error) {
+func (self *ChatResolver) SetChatAgentReading(ctx context.Context, arguments SetChatAgentReadingArguments) (*models.AgentConversation, error) {
 	session, err := self.requireChatMember(ctx, arguments.ConversationID)
 	if err != nil {
 		return nil, err
@@ -48,8 +49,8 @@ func (self *graph) SetChatAgentReading(ctx context.Context, arguments SetChatAge
 	if session.Member.IsRemoved {
 		return nil, fmt.Errorf("%w: you are no longer in this chat", api.ErrInvalidArguments)
 	}
-	if _, err := self.transaction(ctx).SetChatAgentReading(session.Chat.ID, session.User.ID, arguments.IsAgentReading); err != nil {
-		return nil, translateError(err)
+	if _, err := api.ContextTransaction(ctx).SetChatAgentReading(session.Chat.ID, session.User.ID, arguments.IsAgentReading); err != nil {
+		return nil, graphaccess.TranslateError(err)
 	}
 	// The others see that this agent remembers the chat.
 	self.publishChatEvents(ctx, session.Chat.ID, func(*models.ChatMember) agent.Event {
@@ -58,7 +59,7 @@ func (self *graph) SetChatAgentReading(ctx context.Context, arguments SetChatAge
 	return graphaccess.ChatConversationOf(ctx, session.User.ID, session.Conversation)
 }
 
-func (self *graph) SetChatAgentAskableByOthers(ctx context.Context, arguments SetChatAgentAskableByOthersArguments) (*models.AgentConversation, error) {
+func (self *ChatResolver) SetChatAgentAskableByOthers(ctx context.Context, arguments SetChatAgentAskableByOthersArguments) (*models.AgentConversation, error) {
 	session, err := self.requireChatMember(ctx, arguments.ConversationID)
 	if err != nil {
 		return nil, err
@@ -66,8 +67,8 @@ func (self *graph) SetChatAgentAskableByOthers(ctx context.Context, arguments Se
 	if session.Member.IsRemoved {
 		return nil, fmt.Errorf("%w: you are no longer in this chat", api.ErrInvalidArguments)
 	}
-	if err := self.transaction(ctx).SetChatAgentAskableByOthers(session.Chat.ID, session.User.ID, arguments.IsAgentAskableByOthers); err != nil {
-		return nil, translateError(err)
+	if err := api.ContextTransaction(ctx).SetChatAgentAskableByOthers(session.Chat.ID, session.User.ID, arguments.IsAgentAskableByOthers); err != nil {
+		return nil, graphaccess.TranslateError(err)
 	}
 	self.publishChatEvents(ctx, session.Chat.ID, func(*models.ChatMember) agent.Event {
 		return agent.Event{Kind: agent.EventMembers}
@@ -77,7 +78,7 @@ func (self *graph) SetChatAgentAskableByOthers(ctx context.Context, arguments Se
 
 // addressedAgentsOf are the agents a message addresses: those named, and the
 // caller's own when asked for, once each.
-func addressedAgentsOf(session *chatSession, arguments AskAgentArguments) []string {
+func addressedAgentsOf(session *contracts.ChatSession, arguments contracts.AskAgentArguments) []string {
 	addressed := []string{}
 	for _, agentId := range arguments.AddressedAgentIDs {
 		if agentId = strings.TrimSpace(agentId); agentId != "" && !slices.Contains(addressed, agentId) {
@@ -95,8 +96,8 @@ func addressedAgentsOf(session *chatSession, arguments AskAgentArguments) []stri
 // that starts nothing. It answers the run of the author's own agent, for the
 // caller to follow, or empty. The turns of other people's agents are theirs
 // owners' to see, in their own view of the chat.
-func (self *graph) startChatTurns(ctx context.Context, worker *agent.Agent, session *chatSession, shown *models.AgentMessage, arguments AskAgentArguments, addressed []string) (string, error) {
-	tx := self.transaction(ctx)
+func (self *ChatResolver) startChatTurns(ctx context.Context, worker *agent.Agent, session *contracts.ChatSession, shown *models.AgentMessage, arguments contracts.AskAgentArguments, addressed []string) (string, error) {
+	tx := api.ContextTransaction(ctx)
 	principal := api.ContextPrincipal(ctx)
 	// An agent answers while its owner's account is enabled and may use
 	// agents, as well as while it is on; and somebody asks another member's
@@ -131,7 +132,7 @@ func (self *graph) startChatTurns(ctx context.Context, worker *agent.Agent, sess
 	decision := chat.DecideAgentTurns(chat.AgentMessageAuthor{UserID: session.User.ID, CanUseAgents: canUseAgents}, addressed, seats)
 
 	// What the author is told about the agents that start nothing.
-	hub := self.chatHub()
+	hub := self.ChatHub()
 	for _, note := range decision.Notes {
 		detail := note.AgentName
 		if note.NoteKind == models.NoteChatAgentOwnerOnly && note.OwnerName != "" {
@@ -174,7 +175,7 @@ func (self *graph) startChatTurns(ctx context.Context, worker *agent.Agent, sess
 		}
 		owner, ownerAgent, operations := session.User, session.Agent, agent.Operations(nil)
 		if turn.OwnerUserID == session.User.ID {
-			operations = self.newAgentOperations(session.User, principal.Permissions, principal.Impersonator)
+			operations = self.NewAgentOperations(session.User, principal.Permissions, principal.Impersonator)
 		} else {
 			if owner, err = tx.GetUser(turn.OwnerUserID); err != nil || owner == nil {
 				return "", firstError(err, api.ErrNotFound)
@@ -215,7 +216,7 @@ func (self *graph) startChatTurns(ctx context.Context, worker *agent.Agent, sess
 				log.Warningf("cannot start the turn of %s's agent in a chat: %s", owner.Username, err)
 				// The one who asked is told it did not start, in a note only
 				// they see.
-				if hub := self.chatHub(); hub != nil && settings.Chat.IsMemberTurn {
+				if hub := self.ChatHub(); hub != nil && settings.Chat.IsMemberTurn {
 					hub.PublishChatEvents([]agent.Event{{
 						Kind: agent.EventNote, ConversationID: askedConversationId, Note: models.NoteText(models.NoteFailed, ""),
 						NoteKind: string(models.NoteFailed),
@@ -234,7 +235,7 @@ func (self *graph) startChatTurns(ctx context.Context, worker *agent.Agent, sess
 // The effort is checked as AskAgent checks it, for the owner's own agent, so
 // that a word that is not an effort is refused here too and not handed on to
 // the model service.
-func effortOf(turn chat.AgentTurn, arguments AskAgentArguments) (string, error) {
+func effortOf(turn chat.AgentTurn, arguments contracts.AskAgentArguments) (string, error) {
 	if turn.AgentTurnKind == chat.AgentTurnMember {
 		return "", nil
 	}

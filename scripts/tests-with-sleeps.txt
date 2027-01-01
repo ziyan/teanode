@@ -23,7 +23,7 @@ internal/agent/tools/browser/signin_internal_test.go	2	let navigation settle bef
 internal/agent/turn_record_test.go	4	poll for turn record and keep instances overlapping
 internal/agent/voice_message_test.go	1	simulate transcription provider delay
 internal/api/v1api/apigraph/agent_voice_test.go	2	poll for voice socket transcription
-internal/api/v1api/apigraph/chat_test.go	2	poll for chat reply ordering
+internal/api/v1api/apigraph/chat/chat_test.go	2	poll for chat reply ordering
 internal/api/v1api/apigraph/computers/agent_tab_hand_back_test.go	1	poll for hand-back event
 internal/api/v1api/apigraph/health/health_report_test.go	1	cross the one-second erase boundary
 internal/api/v1api/apigraph/location/location_history_test.go	5	allow place naming and geocoding to finish

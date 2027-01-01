@@ -1,4 +1,4 @@
-package apigraph
+package chat
 
 import (
 	"context"
@@ -10,6 +10,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/agent"
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/contracts"
 	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/avatar"
 	"github.com/ziyan/teanode/internal/call"
@@ -17,7 +18,6 @@ import (
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/util/deferutil"
 	"github.com/ziyan/teanode/internal/util/errorprefix"
-	"github.com/ziyan/teanode/internal/web"
 )
 
 // Calls in chats. A person in a chat starts a call; everybody else in it is
@@ -287,23 +287,23 @@ const chatCallsListedMost = 200
 
 // callServer is the media server, nil when calls are off on this server or
 // its ports could not be opened.
-func (self *graph) callServer() *call.Server {
-	if self.settings == nil || self.settings.Calls == nil || !self.config.Current().Calls.Enabled {
+func (self *ChatResolver) callServer() *call.Server {
+	if self.Settings == nil || self.Settings.Calls == nil || !self.Config.Current().Calls.Enabled {
 		return nil
 	}
-	return self.settings.Calls
+	return self.Settings.Calls
 }
 
 var errCallsOff = fmt.Errorf("%w: calls are off on this server", api.ErrInvalidArguments)
 
 // requireChatCall finds a call the caller has a place in the chat of, as
 // their conversation for the chat shows it.
-func (self *graph) requireChatCall(ctx context.Context, callId string) (*chatSession, *models.ChatCall, error) {
+func (self *ChatResolver) requireChatCall(ctx context.Context, callId string) (*contracts.ChatSession, *models.ChatCall, error) {
 	user, found, err := self.requireChatPerson(ctx)
 	if err != nil {
 		return nil, nil, err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	chatCall, err := tx.GetChatCall(strings.TrimSpace(callId))
 	if err != nil {
 		return nil, nil, err
@@ -334,12 +334,12 @@ func (self *graph) requireChatCall(ctx context.Context, callId string) (*chatSes
 	if conversation == nil || conversation.AgentID != found.ID {
 		return nil, nil, api.ErrNotFound
 	}
-	return &chatSession{User: user, Agent: found, Conversation: conversation, Chat: chat, Member: member}, chatCall, nil
+	return &contracts.ChatSession{User: user, Agent: found, Conversation: conversation, Chat: chat, Member: member}, chatCall, nil
 }
 
 // requireGoingChatCall is requireChatCall for a change: the call must still
 // be going, and the caller still in its chat.
-func (self *graph) requireGoingChatCall(ctx context.Context, callId string) (*chatSession, *models.ChatCall, error) {
+func (self *ChatResolver) requireGoingChatCall(ctx context.Context, callId string) (*contracts.ChatSession, *models.ChatCall, error) {
 	session, chatCall, err := self.requireChatCall(ctx, callId)
 	if err != nil {
 		return nil, nil, err
@@ -354,7 +354,7 @@ func (self *graph) requireGoingChatCall(ctx context.Context, callId string) (*ch
 }
 
 // describeChatCall is a call as the person in session sees it.
-func describeChatCall(session *chatSession, chatCall *models.ChatCall, now time.Time) *ChatCallView {
+func describeChatCall(session *contracts.ChatSession, chatCall *models.ChatCall, now time.Time) *ChatCallView {
 	chatView := db.ChatViewOf(session.Chat, session.User.ID)
 	view := &ChatCallView{
 		ID: chatCall.ID, ConversationID: session.Conversation.ID, ChatTitle: chatView.Title,
@@ -391,7 +391,7 @@ func describeChatCall(session *chatSession, chatCall *models.ChatCall, now time.
 		if member := session.Chat.Member(part.UserID); member != nil {
 			memberView.Name = member.Name
 			if member.User != nil {
-				memberView.AvatarURL = avatarUrl(member.User)
+				memberView.AvatarURL = api.UserAvatarURL(member.User)
 			}
 		}
 		if part.UserID == session.User.ID {
@@ -423,21 +423,21 @@ func chatCallUserIds(chatCall *models.ChatCall, chat *models.Chat) []string {
 
 // notifyChatCall tells every tab and phone of the people in the call's chat,
 // on every instance, once the change is committed.
-func (self *graph) notifyChatCall(ctx context.Context, chatCall *models.ChatCall) {
-	tx := self.transaction(ctx)
+func (self *ChatResolver) notifyChatCall(ctx context.Context, chatCall *models.ChatCall) {
+	tx := api.ContextTransaction(ctx)
 	chat, err := tx.GetChat(chatCall.ChatID)
 	if err != nil {
 		log.Warningf("cannot read the chat of call %q: %s", chatCall.ID, err)
 	}
 	callId, userIds := chatCall.ID, chatCallUserIds(chatCall, chat)
 	tx.AfterCommit(func() {
-		if err := self.database.NotifyChatCallEvent(callId, userIds); err != nil {
+		if err := self.Database.NotifyChatCallEvent(callId, userIds); err != nil {
 			log.Warningf("cannot tell the people on call %q that it changed: %s", callId, err)
 		}
 	})
 }
 
-func (self *graph) ListChatCalls(ctx context.Context, arguments ListChatCallsArguments) ([]*ChatCallView, error) {
+func (self *ChatResolver) ListChatCalls(ctx context.Context, arguments ListChatCallsArguments) ([]*ChatCallView, error) {
 	session, err := self.requireChatMember(ctx, arguments.ConversationID)
 	if err != nil {
 		return nil, err
@@ -449,9 +449,9 @@ func (self *graph) ListChatCalls(ctx context.Context, arguments ListChatCallsArg
 	if first > chatCallsListedMost {
 		first = chatCallsListedMost
 	}
-	calls, err := self.transaction(ctx).ListChatCalls(session.Chat.ID, arguments.Before, first)
+	calls, err := api.ContextTransaction(ctx).ListChatCalls(session.Chat.ID, arguments.Before, first)
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	now := time.Now()
 	views := []*ChatCallView{}
@@ -465,7 +465,7 @@ func (self *graph) ListChatCalls(ctx context.Context, arguments ListChatCallsArg
 	return views, nil
 }
 
-func (self *graph) ReadChatCall(ctx context.Context, arguments ChatCallArguments) (*ChatCallDetailView, error) {
+func (self *ChatResolver) ReadChatCall(ctx context.Context, arguments ChatCallArguments) (*ChatCallDetailView, error) {
 	session, chatCall, err := self.requireChatCall(ctx, arguments.CallID)
 	if err != nil {
 		return nil, err
@@ -474,7 +474,7 @@ func (self *graph) ReadChatCall(ctx context.Context, arguments ChatCallArguments
 	if chatCall.RecordingID == "" || chatCall.TranscriptionAskedByUserID == "" {
 		return detail, nil
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	ownerId := chatCall.TranscriptionAskedByUserID
 	if ownerId != session.User.ID {
 		level, err := tx.GetRecordingShareLevel(session.User.ID, chatCall.RecordingID)
@@ -541,12 +541,12 @@ func chatCallTranscriptOf(tx db.Transaction, ownerId string, chatCall *models.Ch
 	return lines, nil
 }
 
-func (self *graph) ListGoingChatCalls(ctx context.Context) ([]*ChatCallView, error) {
+func (self *ChatResolver) ListGoingChatCalls(ctx context.Context) ([]*ChatCallView, error) {
 	user, _, err := self.requireChatPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	calls, err := self.transaction(ctx).ListGoingChatCallsOfUser(user.ID)
+	calls, err := api.ContextTransaction(ctx).ListGoingChatCallsOfUser(user.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -565,7 +565,7 @@ func (self *graph) ListGoingChatCalls(ctx context.Context) ([]*ChatCallView, err
 	return views, nil
 }
 
-func (self *graph) ReadGoingChatCall(ctx context.Context, arguments ReadGoingChatCallArguments) (*ChatCallView, error) {
+func (self *ChatResolver) ReadGoingChatCall(ctx context.Context, arguments ReadGoingChatCallArguments) (*ChatCallView, error) {
 	session, err := self.requireChatMember(ctx, arguments.ConversationID)
 	if err != nil {
 		return nil, err
@@ -573,14 +573,14 @@ func (self *graph) ReadGoingChatCall(ctx context.Context, arguments ReadGoingCha
 	if session.Member.IsRemoved {
 		return nil, nil
 	}
-	going, err := self.transaction(ctx).GetGoingChatCall(session.Chat.ID)
+	going, err := api.ContextTransaction(ctx).GetGoingChatCall(session.Chat.ID)
 	if err != nil || going == nil {
 		return nil, err
 	}
 	return describeChatCall(session, going, time.Now()), nil
 }
 
-func (self *graph) StartChatCall(ctx context.Context, arguments StartChatCallArguments) (*ChatCallView, error) {
+func (self *ChatResolver) StartChatCall(ctx context.Context, arguments StartChatCallArguments) (*ChatCallView, error) {
 	server := self.callServer()
 	if server == nil {
 		return nil, errCallsOff
@@ -589,7 +589,7 @@ func (self *graph) StartChatCall(ctx context.Context, arguments StartChatCallArg
 	if err != nil {
 		return nil, err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	if err := graphaccess.RequireChatWritable(tx, session); err != nil {
 		return nil, err
 	}
@@ -602,7 +602,7 @@ func (self *graph) StartChatCall(ctx context.Context, arguments StartChatCallArg
 	if err != nil {
 		return nil, err
 	}
-	chatCall, err := tx.CreateChatCall(session.Chat.ID, session.User.ID, self.settings.BackendID, rung)
+	chatCall, err := tx.CreateChatCall(session.Chat.ID, session.User.ID, self.Settings.BackendID, rung)
 	if errors.Is(err, db.ErrAlreadyExists) {
 		// Started by somebody else a moment ago.
 		if going, err := tx.GetGoingChatCall(session.Chat.ID); err == nil && going != nil {
@@ -610,7 +610,7 @@ func (self *graph) StartChatCall(ctx context.Context, arguments StartChatCallArg
 		}
 	}
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	if arguments.IsVideoOn {
 		if chatCall, err = tx.SetChatCallVideo(chatCall.ID, session.User.ID, true); err != nil {
@@ -623,7 +623,7 @@ func (self *graph) StartChatCall(ctx context.Context, arguments StartChatCallArg
 		ChatID: session.Chat.ID, AuthorUserID: session.User.ID, AuthorName: session.Member.Name, CallID: chatCall.ID,
 	})
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	line.Call = chatCall
 	self.publishCallLine(ctx, session, line)
@@ -635,7 +635,7 @@ func (self *graph) StartChatCall(ctx context.Context, arguments StartChatCallArg
 // chatCallRung are the people a new call rings: everybody else still in the
 // chat, or only the ones chosen, but never whoever turned the chat's
 // notifications off.
-func chatCallRung(session *chatSession, chosenUserIds []string) ([]string, error) {
+func chatCallRung(session *contracts.ChatSession, chosenUserIds []string) ([]string, error) {
 	for _, userId := range chosenUserIds {
 		member := session.Chat.Member(userId)
 		if userId == session.User.ID || member == nil || member.IsRemoved {
@@ -657,8 +657,8 @@ func chatCallRung(session *chatSession, chosenUserIds []string) ([]string, error
 
 // publishCallLine puts the call's line in the open chats of the members,
 // without telling their phones of a message: the call rings them itself.
-func (self *graph) publishCallLine(ctx context.Context, session *chatSession, line *models.ChatMessage) {
-	hub := self.chatHub()
+func (self *ChatResolver) publishCallLine(ctx context.Context, session *contracts.ChatSession, line *models.ChatMessage) {
+	hub := self.ChatHub()
 	if hub == nil {
 		return
 	}
@@ -670,10 +670,10 @@ func (self *graph) publishCallLine(ctx context.Context, session *chatSession, li
 		}
 		events = append(events, agent.Event{Kind: agent.EventSaid, ConversationID: member.ConversationID, MessageID: line.ID, Message: copyForMember(shown, member)})
 	}
-	self.transaction(ctx).AfterCommit(func() { hub.PublishChatEvents(events) })
+	api.ContextTransaction(ctx).AfterCommit(func() { hub.PublishChatEvents(events) })
 }
 
-func (self *graph) JoinChatCall(ctx context.Context, arguments AnswerChatCallArguments) (*ChatCallView, error) {
+func (self *ChatResolver) JoinChatCall(ctx context.Context, arguments AnswerChatCallArguments) (*ChatCallView, error) {
 	if self.callServer() == nil {
 		return nil, errCallsOff
 	}
@@ -681,14 +681,14 @@ func (self *graph) JoinChatCall(ctx context.Context, arguments AnswerChatCallArg
 	if err != nil {
 		return nil, err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	if err := graphaccess.RequireChatWritable(tx, session); err != nil {
 		return nil, err
 	}
 	member := chatCall.Member(session.User.ID)
 	wasRinging := member != nil && member.RingState == models.ChatCallRinging
 	if chatCall, err = tx.JoinChatCall(chatCall.ID, session.User.ID); err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	// The person's other phones stop ringing, when it rang them.
 	if wasRinging {
@@ -698,14 +698,14 @@ func (self *graph) JoinChatCall(ctx context.Context, arguments AnswerChatCallArg
 	return describeChatCall(session, chatCall, time.Now()), nil
 }
 
-func (self *graph) DeclineChatCall(ctx context.Context, arguments AnswerChatCallArguments) (*ChatCallView, error) {
+func (self *ChatResolver) DeclineChatCall(ctx context.Context, arguments AnswerChatCallArguments) (*ChatCallView, error) {
 	session, chatCall, err := self.requireGoingChatCall(ctx, arguments.CallID)
 	if err != nil {
 		return nil, err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	if chatCall, err = tx.DeclineChatCall(chatCall.ID, session.User.ID); err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	self.unringChatCall(ctx, chatCall, []string{session.User.ID}, strings.TrimSpace(arguments.AgentPhoneID))
 	// Nobody else is on it and nobody else is rung: everybody said no.
@@ -727,14 +727,14 @@ func isAnyoneRung(chatCall *models.ChatCall) bool {
 	return false
 }
 
-func (self *graph) LeaveChatCall(ctx context.Context, arguments ChatCallArguments) (*ChatCallView, error) {
+func (self *ChatResolver) LeaveChatCall(ctx context.Context, arguments ChatCallArguments) (*ChatCallView, error) {
 	session, chatCall, err := self.requireGoingChatCall(ctx, arguments.CallID)
 	if err != nil {
 		return nil, err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	if chatCall, err = tx.LeaveChatCall(chatCall.ID, session.User.ID); err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	if server := self.callServer(); server != nil {
 		callId, userId := chatCall.ID, session.User.ID
@@ -760,11 +760,11 @@ func (self *graph) LeaveChatCall(ctx context.Context, arguments ChatCallArgument
 
 // endChatCall ends a call and takes everybody off the media server once that
 // is committed; the transcript asked for, if any, is written after.
-func (self *graph) endChatCall(ctx context.Context, chatCall *models.ChatCall, endReason models.ChatCallEndReason) (*models.ChatCall, error) {
-	tx := self.transaction(ctx)
+func (self *ChatResolver) endChatCall(ctx context.Context, chatCall *models.ChatCall, endReason models.ChatCallEndReason) (*models.ChatCall, error) {
+	tx := api.ContextTransaction(ctx)
 	ended, err := tx.EndChatCall(chatCall.ID, endReason)
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	// Whoever's phone still rings stops; nobody else's is told.
 	self.unringChatCall(ctx, ended, ringingUserIds(chatCall), "")
@@ -774,7 +774,7 @@ func (self *graph) endChatCall(ctx context.Context, chatCall *models.ChatCall, e
 			server.End(callId)
 		}
 		if isTranscriptWaiting {
-			if worker := self.agentWorker(); worker != nil {
+			if worker := self.AgentWorker(); worker != nil {
 				worker.TranscribeChatCallSoon(callId)
 			}
 		}
@@ -782,7 +782,7 @@ func (self *graph) endChatCall(ctx context.Context, chatCall *models.ChatCall, e
 	return ended, nil
 }
 
-func (self *graph) JoinChatCallMedia(ctx context.Context, arguments JoinChatCallMediaArguments) (*ChatCallMediaView, error) {
+func (self *ChatResolver) JoinChatCallMedia(ctx context.Context, arguments JoinChatCallMediaArguments) (*ChatCallMediaView, error) {
 	server := self.callServer()
 	if server == nil {
 		return nil, errCallsOff
@@ -794,7 +794,7 @@ func (self *graph) JoinChatCallMedia(ctx context.Context, arguments JoinChatCall
 	if !chatCall.Member(session.User.ID).IsOn() {
 		return nil, fmt.Errorf("%w: join the call first", api.ErrInvalidArguments)
 	}
-	if chatCall.Instance != self.settings.BackendID {
+	if chatCall.Instance != self.Settings.BackendID {
 		return nil, fmt.Errorf("%w: this call is held by another instance of the server", api.ErrInvalidArguments)
 	}
 	if strings.TrimSpace(arguments.OfferSDP) == "" || len(arguments.OfferSDP) > chatCallDescriptionMostBytes {
@@ -812,7 +812,7 @@ func (self *graph) JoinChatCallMedia(ctx context.Context, arguments JoinChatCall
 // chatCallDescriptionMostBytes bounds an offer or an answer a device sends.
 const chatCallDescriptionMostBytes = 64 << 10
 
-func (self *graph) SetChatCallFeatured(ctx context.Context, arguments SetChatCallFeaturedArguments) (bool, error) {
+func (self *ChatResolver) SetChatCallFeatured(ctx context.Context, arguments SetChatCallFeaturedArguments) (bool, error) {
 	server := self.callServer()
 	if server == nil {
 		return false, errCallsOff
@@ -825,7 +825,7 @@ func (self *graph) SetChatCallFeatured(ctx context.Context, arguments SetChatCal
 	if featured != "" && chatCall.Member(featured) == nil {
 		return false, fmt.Errorf("%w: that person has no part in this call", api.ErrInvalidArguments)
 	}
-	if chatCall.Instance != self.settings.BackendID {
+	if chatCall.Instance != self.Settings.BackendID {
 		return false, fmt.Errorf("%w: this call is held by another instance of the server", api.ErrInvalidArguments)
 	}
 	if err := server.Feature(chatCall.ID, session.User.ID, featured); err != nil {
@@ -844,7 +844,7 @@ func signalView(signal call.Signal) *ChatCallSignalView {
 	return view
 }
 
-func (self *graph) AnswerChatCallMedia(ctx context.Context, arguments AnswerChatCallMediaArguments) (bool, error) {
+func (self *ChatResolver) AnswerChatCallMedia(ctx context.Context, arguments AnswerChatCallMediaArguments) (bool, error) {
 	server := self.callServer()
 	if server == nil {
 		return false, errCallsOff
@@ -862,31 +862,31 @@ func (self *graph) AnswerChatCallMedia(ctx context.Context, arguments AnswerChat
 	return true, nil
 }
 
-func (self *graph) SetChatCallVideo(ctx context.Context, arguments SetChatCallVideoArguments) (*ChatCallView, error) {
+func (self *ChatResolver) SetChatCallVideo(ctx context.Context, arguments SetChatCallVideoArguments) (*ChatCallView, error) {
 	session, chatCall, err := self.requireGoingChatCall(ctx, arguments.CallID)
 	if err != nil {
 		return nil, err
 	}
-	if chatCall, err = self.transaction(ctx).SetChatCallVideo(chatCall.ID, session.User.ID, arguments.IsVideoOn); err != nil {
-		return nil, translateError(err)
+	if chatCall, err = api.ContextTransaction(ctx).SetChatCallVideo(chatCall.ID, session.User.ID, arguments.IsVideoOn); err != nil {
+		return nil, graphaccess.TranslateError(err)
 	}
 	self.notifyChatCall(ctx, chatCall)
 	return describeChatCall(session, chatCall, time.Now()), nil
 }
 
-func (self *graph) SetChatCallMuted(ctx context.Context, arguments SetChatCallMutedArguments) (*ChatCallView, error) {
+func (self *ChatResolver) SetChatCallMuted(ctx context.Context, arguments SetChatCallMutedArguments) (*ChatCallView, error) {
 	session, chatCall, err := self.requireGoingChatCall(ctx, arguments.CallID)
 	if err != nil {
 		return nil, err
 	}
-	if chatCall, err = self.transaction(ctx).SetChatCallMuted(chatCall.ID, session.User.ID, arguments.IsMuted); err != nil {
-		return nil, translateError(err)
+	if chatCall, err = api.ContextTransaction(ctx).SetChatCallMuted(chatCall.ID, session.User.ID, arguments.IsMuted); err != nil {
+		return nil, graphaccess.TranslateError(err)
 	}
 	self.notifyChatCall(ctx, chatCall)
 	return describeChatCall(session, chatCall, time.Now()), nil
 }
 
-func (self *graph) AskChatCallTranscription(ctx context.Context, arguments ChatCallArguments) (*ChatCallView, error) {
+func (self *ChatResolver) AskChatCallTranscription(ctx context.Context, arguments ChatCallArguments) (*ChatCallView, error) {
 	session, chatCall, err := self.requireGoingChatCall(ctx, arguments.CallID)
 	if err != nil {
 		return nil, err
@@ -894,11 +894,11 @@ func (self *graph) AskChatCallTranscription(ctx context.Context, arguments ChatC
 	if !chatCall.Member(session.User.ID).IsOn() {
 		return nil, fmt.Errorf("%w: only somebody on the call may ask for it to be transcribed", api.ErrInvalidArguments)
 	}
-	if self.agentWorker() == nil {
+	if self.AgentWorker() == nil {
 		return nil, fmt.Errorf("%w: calls cannot be transcribed on this server: its agent is off", api.ErrInvalidArguments)
 	}
-	if chatCall, err = self.transaction(ctx).AskChatCallTranscription(chatCall.ID, session.User.ID); err != nil {
-		return nil, translateError(err)
+	if chatCall, err = api.ContextTransaction(ctx).AskChatCallTranscription(chatCall.ID, session.User.ID); err != nil {
+		return nil, graphaccess.TranslateError(err)
 	}
 	self.keepVoices(ctx, chatCall.ID)
 	self.notifyChatCall(ctx, chatCall)
@@ -908,19 +908,19 @@ func (self *graph) AskChatCallTranscription(ctx context.Context, arguments ChatC
 // keepVoices starts keeping everybody's microphone on the call for its
 // transcript, once the ask is committed. Only the instance holding the call
 // hears it; a call held elsewhere keeps nothing here.
-func (self *graph) keepVoices(ctx context.Context, callId string) {
-	if self.settings == nil || self.settings.CallRecorder == nil {
+func (self *ChatResolver) keepVoices(ctx context.Context, callId string) {
+	if self.Settings == nil || self.Settings.CallRecorder == nil {
 		return
 	}
-	recorder := self.settings.CallRecorder
-	self.transaction(ctx).AfterCommit(func() { recorder.Want(callId, true) })
+	recorder := self.Settings.CallRecorder
+	api.ContextTransaction(ctx).AfterCommit(func() { recorder.Want(callId, true) })
 }
 
 // ChatCallEvents reads each call the caller has a part in again when it
 // changes, and tells it as the caller sees it.
-func (self *graph) ChatCallEvents(ctx context.Context) (<-chan *ChatCallView, error) {
+func (self *ChatResolver) ChatCallEvents(ctx context.Context) (<-chan *ChatCallView, error) {
 	var userId string
-	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) error {
+	if err := self.Database.TransactionContext(ctx, func(tx db.Transaction) error {
 		user, _, err := self.requireChatPerson(api.ContextWithTransaction(ctx, tx))
 		if err != nil {
 			return err
@@ -930,7 +930,7 @@ func (self *graph) ChatCallEvents(ctx context.Context) (<-chan *ChatCallView, er
 	}); err != nil {
 		return nil, err
 	}
-	callIds, release, err := self.chatCallEvents.subscribe(self.database, userId)
+	callIds, release, err := self.chatCallEvents.subscribe(self.Database, userId)
 	if err != nil {
 		return nil, err
 	}
@@ -945,7 +945,7 @@ func (self *graph) ChatCallEvents(ctx context.Context) (<-chan *ChatCallView, er
 				return
 			case callId := <-callIds:
 				var view *ChatCallView
-				if err := self.database.TransactionContext(ctx, func(tx db.Transaction) error {
+				if err := self.Database.TransactionContext(ctx, func(tx db.Transaction) error {
 					session, chatCall, err := self.requireChatCall(api.ContextWithTransaction(ctx, tx), callId)
 					if err != nil {
 						return err
@@ -967,14 +967,14 @@ func (self *graph) ChatCallEvents(ctx context.Context) (<-chan *ChatCallView, er
 }
 
 // ChatCallSignals hands the caller's device the media server's offers.
-func (self *graph) ChatCallSignals(ctx context.Context, arguments ChatCallArguments) (<-chan *ChatCallSignalView, error) {
+func (self *ChatResolver) ChatCallSignals(ctx context.Context, arguments ChatCallArguments) (<-chan *ChatCallSignalView, error) {
 	var callId, userId string
-	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) error {
+	if err := self.Database.TransactionContext(ctx, func(tx db.Transaction) error {
 		session, chatCall, err := self.requireGoingChatCall(api.ContextWithTransaction(ctx, tx), arguments.CallID)
 		if err != nil {
 			return err
 		}
-		if chatCall.Instance != self.settings.BackendID {
+		if chatCall.Instance != self.Settings.BackendID {
 			return fmt.Errorf("%w: this call is held by another instance of the server", api.ErrInvalidArguments)
 		}
 		callId, userId = chatCall.ID, session.User.ID
@@ -1011,33 +1011,13 @@ func (self *graph) ChatCallSignals(ctx context.Context, arguments ChatCallArgume
 }
 
 // TickChatCalls stops the ringing of the calls on this instance that have
-// rung too long (graph.tickChatCalls). The server calls it every few seconds.
-func TickChatCalls(ctx context.Context, component web.Component, now time.Time) error {
-	built, isGraph := component.(*graph)
-	if !isGraph {
-		return fmt.Errorf("apigraph: not the graph")
-	}
-	return built.tickChatCalls(ctx, now)
-}
-
-// FailChatCallsLeftGoing ends the calls this instance held when it stopped
-// (graph.failChatCallsLeftGoing). The server calls it when it starts.
-func FailChatCallsLeftGoing(ctx context.Context, component web.Component) error {
-	built, isGraph := component.(*graph)
-	if !isGraph {
-		return fmt.Errorf("apigraph: not the graph")
-	}
-	return built.failChatCallsLeftGoing(ctx)
-}
-
-// tickChatCalls stops the ringing of the calls on this instance that have
 // rung for calls.ringSeconds: whoever has not answered missed it, and a call
 // nobody answered ends. Run every few seconds by the server.
-func (self *graph) tickChatCalls(ctx context.Context, now time.Time) error {
-	ringFor := time.Duration(self.config.Current().Calls.RingSeconds) * time.Second
+func TickChatCalls(ctx context.Context, resolver *ChatResolver, now time.Time) error {
+	ringFor := time.Duration(resolver.Config.Current().Calls.RingSeconds) * time.Second
 	var going []*models.ChatCall
-	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
-		going, err = tx.ListGoingChatCalls(self.settings.BackendID)
+	if err := resolver.Database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
+		going, err = tx.ListGoingChatCalls(resolver.Settings.BackendID)
 		return err
 	}); err != nil {
 		return err
@@ -1046,20 +1026,20 @@ func (self *graph) tickChatCalls(ctx context.Context, now time.Time) error {
 		if !isAnyoneRung(chatCall) || now.Sub(chatCall.StartedAt) < ringFor {
 			continue
 		}
-		if err := self.database.TransactionContext(ctx, func(tx db.Transaction) error {
+		if err := resolver.Database.TransactionContext(ctx, func(tx db.Transaction) error {
 			txContext := api.ContextWithTransaction(ctx, tx)
 			stopped, err := tx.StopRingingChatCall(chatCall.ID)
 			if err != nil {
 				return err
 			}
 			// The phones still ringing stop, the call answered or not.
-			self.unringChatCall(txContext, stopped, ringingUserIds(chatCall), "")
+			resolver.unringChatCall(txContext, stopped, ringingUserIds(chatCall), "")
 			if stopped.AnsweredAt == nil {
-				if stopped, err = self.endChatCall(txContext, stopped, models.ChatCallMissed); err != nil {
+				if stopped, err = resolver.endChatCall(txContext, stopped, models.ChatCallMissed); err != nil {
 					return err
 				}
 			}
-			self.notifyChatCall(txContext, stopped)
+			resolver.notifyChatCall(txContext, stopped)
 			return nil
 		}); err != nil && !errors.Is(err, db.ErrNotFound) {
 			log.Warningf("cannot stop call %q ringing: %s", chatCall.ID, err)
@@ -1068,24 +1048,24 @@ func (self *graph) tickChatCalls(ctx context.Context, now time.Time) error {
 	return nil
 }
 
-// failChatCallsLeftGoing ends the calls this instance held when it stopped:
+// FailChatCallsLeftGoing ends the calls this instance held when it stopped:
 // their audio and video were in its memory. Run when the server starts.
-func (self *graph) failChatCallsLeftGoing(ctx context.Context) error {
+func FailChatCallsLeftGoing(ctx context.Context, resolver *ChatResolver) error {
 	var going []*models.ChatCall
-	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
-		going, err = tx.ListGoingChatCalls(self.settings.BackendID)
+	if err := resolver.Database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
+		going, err = tx.ListGoingChatCalls(resolver.Settings.BackendID)
 		return err
 	}); err != nil {
 		return err
 	}
 	for _, chatCall := range going {
-		if err := self.database.TransactionContext(ctx, func(tx db.Transaction) error {
+		if err := resolver.Database.TransactionContext(ctx, func(tx db.Transaction) error {
 			txContext := api.ContextWithTransaction(ctx, tx)
-			ended, err := self.endChatCall(txContext, chatCall, models.ChatCallFailed)
+			ended, err := resolver.endChatCall(txContext, chatCall, models.ChatCallFailed)
 			if err != nil {
 				return err
 			}
-			self.notifyChatCall(txContext, ended)
+			resolver.notifyChatCall(txContext, ended)
 			return nil
 		}); err != nil && !errors.Is(err, db.ErrNotFound) {
 			log.Warningf("cannot end call %q left going: %s", chatCall.ID, err)
@@ -1098,11 +1078,11 @@ func (self *graph) failChatCallsLeftGoing(ctx context.Context) error {
 // failed without their leaving: a tab closed, a phone that lost its network
 // for good. The call ends when nobody is left on it, as when the last person
 // leaves.
-func (self *graph) deviceLost(callId, userId string) {
+func (self *ChatResolver) deviceLost(callId, userId string) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	self.chatCallSignals.forget(callId, userId)
-	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) error {
+	if err := self.Database.TransactionContext(ctx, func(tx db.Transaction) error {
 		txContext := api.ContextWithTransaction(ctx, tx)
 		chatCall, err := tx.LeaveChatCall(callId, userId)
 		if err != nil {

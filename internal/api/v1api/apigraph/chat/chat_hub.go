@@ -1,40 +1,15 @@
-package apigraph
+package chat
 
 import (
 	"context"
 	"slices"
 
 	"github.com/ziyan/teanode/internal/agent"
+	"github.com/ziyan/teanode/internal/api"
 	"github.com/ziyan/teanode/internal/chat"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
 )
-
-// chatHub is what carries a chat to its members, whatever the agent
-// configuration is, or nil in a test that has no chats. The hub is the one
-// the server made at start and handed to the settings.
-func (self *graph) chatHub() *chat.Hub {
-	if self.settings == nil || self.settings.Chat == nil {
-		return nil
-	}
-	hub, ok := self.settings.Chat.(*chat.Hub)
-	if !ok {
-		return nil
-	}
-	return hub
-}
-
-// phoneNotifier is what sends a notification to a phone, or nil when the graph
-// has neither a hub nor a worker. Both hold the same one in a running server.
-func (self *graph) phoneNotifier() *agent.PhoneNotifier {
-	if hub := self.chatHub(); hub != nil {
-		return hub.Phones()
-	}
-	if worker := self.agentWorker(); worker != nil {
-		return worker.Phones()
-	}
-	return nil
-}
 
 // eventsForMembers is an event for each member who is in the chat, addressed
 // to their own conversation; see chat.EventsForMembers.
@@ -68,8 +43,8 @@ func notifyChatMessage(hub *chat.Hub, message *models.AgentMessage, chatTitle st
 // screens that have the chat open read its members again, and a person taken
 // out of it learns they were. Without it a person who was added, removed or
 // who left was out of date until they reloaded.
-func (self *graph) publishMembersChanged(ctx context.Context, conversationIds ...string) {
-	hub := self.chatHub()
+func (self *ChatResolver) publishMembersChanged(ctx context.Context, conversationIds ...string) {
+	hub := self.ChatHub()
 	if hub == nil {
 		return
 	}
@@ -85,7 +60,7 @@ func (self *graph) publishMembersChanged(ctx context.Context, conversationIds ..
 	if len(events) == 0 {
 		return
 	}
-	self.transaction(ctx).AfterCommit(func() { hub.PublishChatEvents(events) })
+	api.ContextTransaction(ctx).AfterCommit(func() { hub.PublishChatEvents(events) })
 }
 
 // activeConversationsOf are the conversations of the people in the chat now.
@@ -104,8 +79,8 @@ func activeConversationsOf(chat *models.Chat) []string {
 
 // publishChatMembersChanged tells everybody in the chat now, and the people
 // named, who are in it no longer.
-func (self *graph) publishChatMembersChanged(ctx context.Context, chatId string, alsoUserIds ...string) error {
-	chat, err := self.transaction(ctx).GetChat(chatId)
+func (self *ChatResolver) publishChatMembersChanged(ctx context.Context, chatId string, alsoUserIds ...string) error {
+	chat, err := api.ContextTransaction(ctx).GetChat(chatId)
 	if err != nil || chat == nil {
 		return err
 	}
@@ -119,13 +94,13 @@ func (self *graph) publishChatMembersChanged(ctx context.Context, chatId string,
 	return nil
 }
 
-// publishCircleChatMembersChanged tells everybody in the circle's chat now.
-func (self *graph) publishCircleChatMembersChanged(ctx context.Context, circleId string) error {
-	chat, err := self.transaction(ctx).GetCircleChat(circleId)
+// PublishCircleChatMembersChanged tells everybody in the circle's chat now.
+func PublishCircleChatMembersChanged(ctx context.Context, resolver *ChatResolver, circleId string) error {
+	chat, err := api.ContextTransaction(ctx).GetCircleChat(circleId)
 	if err != nil {
 		return err
 	}
-	self.publishMembersChanged(ctx, activeConversationsOf(chat)...)
+	resolver.publishMembersChanged(ctx, activeConversationsOf(chat)...)
 	return nil
 }
 
@@ -138,7 +113,7 @@ type chatsBeforeLeaving struct {
 	chats   map[string][]string
 }
 
-func (self *graph) snapshotChatsOf(tx db.Transaction, userIds ...string) (*chatsBeforeLeaving, error) {
+func SnapshotChatsOf(resolver *ChatResolver, tx db.Transaction, userIds ...string) (*chatsBeforeLeaving, error) {
 	snapshot := &chatsBeforeLeaving{userIds: userIds, chats: map[string][]string{}}
 	for _, userId := range userIds {
 		chats, err := tx.ListChatsOf(userId)
@@ -152,10 +127,10 @@ func (self *graph) snapshotChatsOf(tx db.Transaction, userIds ...string) (*chats
 	return snapshot, nil
 }
 
-// publishMembersChangedSince tells the chats the snapshot's people were taken
+// PublishMembersChangedSince tells the chats the snapshot's people were taken
 // out of, or that went with them, who is in them now.
-func (self *graph) publishMembersChangedSince(ctx context.Context, snapshot *chatsBeforeLeaving) error {
-	tx := self.transaction(ctx)
+func PublishMembersChangedSince(ctx context.Context, resolver *ChatResolver, snapshot *chatsBeforeLeaving) error {
+	tx := api.ContextTransaction(ctx)
 	for chatId, before := range snapshot.chats {
 		chat, err := tx.GetChat(chatId)
 		if err != nil {
@@ -172,7 +147,7 @@ func (self *graph) publishMembersChangedSince(ctx context.Context, snapshot *cha
 		if !isChanged {
 			continue
 		}
-		self.publishMembersChanged(ctx, append(slices.Clone(before), activeConversationsOf(chat)...)...)
+		resolver.publishMembersChanged(ctx, append(slices.Clone(before), activeConversationsOf(chat)...)...)
 	}
 	return nil
 }

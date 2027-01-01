@@ -1,4 +1,4 @@
-package apigraph
+package chat_test
 
 import (
 	"context"
@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	chatapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/chat"
 	"github.com/ziyan/teanode/internal/avatar"
 	"github.com/ziyan/teanode/internal/call"
 	"github.com/ziyan/teanode/internal/db"
@@ -26,8 +27,8 @@ func newCallWorld(t *testing.T) *chatWorld {
 		t.Fatalf("call.New: %s", err)
 	}
 	t.Cleanup(func() { _ = server.Close() })
-	world.graph.settings.Calls = server
-	world.graph.settings.BackendID = "call-test"
+	world.settings.Calls = server
+	world.settings.BackendID = "call-test"
 	return world
 }
 
@@ -52,58 +53,58 @@ func memberOf(view map[string]any, user *models.User) map[string]any {
 func TestACallRingsIsJoinedAndEndsWhenEverybodyLeaves(t *testing.T) {
 	t.Parallel()
 	world := newCallWorld(t)
-	world.shareCircle(t, world.frank, "Neighbours", world.grace)
-	frankConversation := world.openDirect(t, world.frank, world.grace)
-	graceConversation := world.openDirect(t, world.grace, world.frank)
+	world.shareCircle(t, world.Frank, "Neighbours", world.Grace)
+	frankConversation := world.openDirect(t, world.Frank, world.Grace)
+	graceConversation := world.openDirect(t, world.Grace, world.Frank)
 
-	started := world.callView(t, world.frank, fmt.Sprintf(`StartChatCall(conversationId: %q)`, frankConversation))
+	started := world.callView(t, world.Frank, fmt.Sprintf(`StartChatCall(conversationId: %q)`, frankConversation))
 	callId := started["id"].(string)
 	if started["isGoing"] != true || started["isAskerOn"] != true || started["askerRingState"] != "none" || started["conversationId"] != frankConversation {
 		t.Fatalf("the call starts as %v", started)
 	}
-	if member := memberOf(started, world.grace); member == nil || member["ringState"] != "ringing" || member["isOn"] != false {
+	if member := memberOf(started, world.Grace); member == nil || member["ringState"] != "ringing" || member["isOn"] != false {
 		t.Errorf("Grace is %v", member)
 	}
-	if again := world.callView(t, world.frank, fmt.Sprintf(`StartChatCall(conversationId: %q)`, frankConversation)); again["id"] != callId {
+	if again := world.callView(t, world.Frank, fmt.Sprintf(`StartChatCall(conversationId: %q)`, frankConversation)); again["id"] != callId {
 		t.Errorf("a second start made another call: %v", again)
 	}
 
-	going := world.call(t, world.grace, `query { ListGoingChatCalls `+chatCallTestFields+` }`)["ListGoingChatCalls"].([]any)
+	going := world.call(t, world.Grace, `query { ListGoingChatCalls `+chatCallTestFields+` }`)["ListGoingChatCalls"].([]any)
 	if len(going) != 1 || going[0].(map[string]any)["askerRingState"] != "ringing" || going[0].(map[string]any)["conversationId"] != graceConversation {
 		t.Fatalf("Grace's going calls: %v", going)
 	}
-	banner := world.call(t, world.grace, fmt.Sprintf(`query { ReadGoingChatCall(conversationId: %q) %s }`, graceConversation, chatCallTestFields))["ReadGoingChatCall"]
-	if banner == nil || banner.(map[string]any)["id"] != callId || banner.(map[string]any)["startedByName"] != world.frank.Name {
+	banner := world.call(t, world.Grace, fmt.Sprintf(`query { ReadGoingChatCall(conversationId: %q) %s }`, graceConversation, chatCallTestFields))["ReadGoingChatCall"]
+	if banner == nil || banner.(map[string]any)["id"] != callId || banner.(map[string]any)["startedByName"] != world.Frank.Name {
 		t.Errorf("Grace's chat shows %v", banner)
 	}
 	if refused := world.refused(t, world.Heidi, fmt.Sprintf(`query { ReadChatCall(callId: %q) { call { id } } }`, callId)); refused == "" {
 		t.Error("somebody outside the chat read the call")
 	}
 
-	joined := world.callView(t, world.grace, fmt.Sprintf(`JoinChatCall(callId: %q)`, callId))
+	joined := world.callView(t, world.Grace, fmt.Sprintf(`JoinChatCall(callId: %q)`, callId))
 	if joined["askerRingState"] != "answered" || joined["isAskerOn"] != true || joined["answeredAt"] == nil {
 		t.Fatalf("after Grace joined: %v", joined)
 	}
-	if refused := world.refused(t, world.grace, fmt.Sprintf(`mutation { JoinChatCallMedia(callId: %q, offerSdp: "not an offer") { answerSdp } }`, callId)); refused == "" {
+	if refused := world.refused(t, world.Grace, fmt.Sprintf(`mutation { JoinChatCallMedia(callId: %q, offerSdp: "not an offer") { answerSdp } }`, callId)); refused == "" {
 		t.Error("a device joined with no offer")
 	}
-	video := world.callView(t, world.grace, fmt.Sprintf(`SetChatCallVideo(callId: %q, isVideoOn: true)`, callId))
-	if memberOf(video, world.grace)["isVideoOn"] != true {
+	video := world.callView(t, world.Grace, fmt.Sprintf(`SetChatCallVideo(callId: %q, isVideoOn: true)`, callId))
+	if memberOf(video, world.Grace)["isVideoOn"] != true {
 		t.Errorf("Grace's camera: %v", video)
 	}
 
-	if left := world.callView(t, world.grace, fmt.Sprintf(`LeaveChatCall(callId: %q)`, callId)); left["isGoing"] != true {
+	if left := world.callView(t, world.Grace, fmt.Sprintf(`LeaveChatCall(callId: %q)`, callId)); left["isGoing"] != true {
 		t.Fatalf("the call ended with Frank still on it: %v", left)
 	}
-	ended := world.callView(t, world.frank, fmt.Sprintf(`LeaveChatCall(callId: %q)`, callId))
+	ended := world.callView(t, world.Frank, fmt.Sprintf(`LeaveChatCall(callId: %q)`, callId))
 	if ended["isGoing"] != false || ended["endReason"] != "ended" {
 		t.Fatalf("after the last left: %v", ended)
 	}
-	if banner := world.call(t, world.grace, fmt.Sprintf(`query { ReadGoingChatCall(conversationId: %q) { id } }`, graceConversation))["ReadGoingChatCall"]; banner != nil {
+	if banner := world.call(t, world.Grace, fmt.Sprintf(`query { ReadGoingChatCall(conversationId: %q) { id } }`, graceConversation))["ReadGoingChatCall"]; banner != nil {
 		t.Errorf("an ended call is still shown going: %v", banner)
 	}
 
-	read := world.call(t, world.grace, fmt.Sprintf(`query { ReadAgentConversation(conversationId: %q) { messages { id content callId call { id endReason } } } }`, graceConversation))
+	read := world.call(t, world.Grace, fmt.Sprintf(`query { ReadAgentConversation(conversationId: %q) { messages { id content callId call { id endReason } } } }`, graceConversation))
 	var line map[string]any
 	for _, each := range read["ReadAgentConversation"].(map[string]any)["messages"].([]any) {
 		if message := each.(map[string]any); message["callId"] == callId {
@@ -113,7 +114,7 @@ func TestACallRingsIsJoinedAndEndsWhenEverybodyLeaves(t *testing.T) {
 	if line == nil || line["content"] != "" || line["call"].(map[string]any)["endReason"] != "ended" {
 		t.Errorf("the call's line in Grace's chat: %v", line)
 	}
-	listed := world.call(t, world.grace, fmt.Sprintf(`query { ListChatCalls(conversationId: %q) { id endReason } }`, graceConversation))["ListChatCalls"].([]any)
+	listed := world.call(t, world.Grace, fmt.Sprintf(`query { ListChatCalls(conversationId: %q) { id endReason } }`, graceConversation))["ListChatCalls"].([]any)
 	if len(listed) != 1 || listed[0].(map[string]any)["id"] != callId {
 		t.Errorf("Grace's list of calls: %v", listed)
 	}
@@ -126,10 +127,10 @@ func TestACallRingsIsJoinedAndEndsWhenEverybodyLeaves(t *testing.T) {
 func TestACallRingsTheChosenAndShowsPicturesAndMicrophones(t *testing.T) {
 	t.Parallel()
 	world := newCallWorld(t)
-	world.shareCircle(t, world.frank, "Choir", world.grace, world.alice)
-	frankConversation := world.listedCircleChat(t, world.frank)
-	dbtest.RunTransactionOn(t, world.database, func(tx db.Transaction) {
-		if _, err := tx.UpdateUser(world.grace.ID, func(user *models.User) error {
+	world.shareCircle(t, world.Frank, "Choir", world.Grace, world.alice)
+	frankConversation := world.listedCircleChat(t, world.Frank)
+	dbtest.RunTransactionOn(t, world.Database, func(tx db.Transaction) {
+		if _, err := tx.UpdateUser(world.Grace.ID, func(user *models.User) error {
 			updatedAt := time.Now()
 			user.AvatarFileID, user.AvatarUpdatedAt = "grace-picture", &updatedAt
 			return nil
@@ -138,22 +139,22 @@ func TestACallRingsTheChosenAndShowsPicturesAndMicrophones(t *testing.T) {
 		}
 	})
 
-	if refused := world.refused(t, world.frank, fmt.Sprintf(`mutation { StartChatCall(conversationId: %q, userIds: [%q]) { id } }`, frankConversation, world.frank.ID)); refused == "" {
+	if refused := world.refused(t, world.Frank, fmt.Sprintf(`mutation { StartChatCall(conversationId: %q, userIds: [%q]) { id } }`, frankConversation, world.Frank.ID)); refused == "" {
 		t.Error("Frank called himself")
 	}
-	started := world.callView(t, world.frank, fmt.Sprintf(`StartChatCall(conversationId: %q, userIds: [%q])`, frankConversation, world.grace.ID))
+	started := world.callView(t, world.Frank, fmt.Sprintf(`StartChatCall(conversationId: %q, userIds: [%q])`, frankConversation, world.Grace.ID))
 	callId := started["id"].(string)
-	if member := memberOf(started, world.grace); member == nil || member["ringState"] != "ringing" {
+	if member := memberOf(started, world.Grace); member == nil || member["ringState"] != "ringing" {
 		t.Errorf("Grace, who was chosen, is %v", member)
 	}
 	if member := memberOf(started, world.alice); member != nil && member["ringState"] == "ringing" {
 		t.Errorf("Alice, who was not chosen, is rung: %v", member)
 	}
-	grace := memberOf(started, world.grace)
-	if avatarUrl, _ := grace["avatarUrl"].(string); !strings.Contains(avatarUrl, world.grace.ID) {
+	grace := memberOf(started, world.Grace)
+	if avatarUrl, _ := grace["avatarUrl"].(string); !strings.Contains(avatarUrl, world.Grace.ID) {
 		t.Errorf("Grace's picture on the call is %v", grace["avatarUrl"])
 	}
-	if frank := memberOf(started, world.frank); frank["avatarUrl"] != nil || frank["avatarColorIndex"] != float64(avatar.InitialColorIndex(world.frank.ID)) {
+	if frank := memberOf(started, world.Frank); frank["avatarUrl"] != nil || frank["avatarColorIndex"] != float64(avatar.InitialColorIndex(world.Frank.ID)) {
 		t.Errorf("Frank, who has no picture, is drawn as %v", frank)
 	}
 
@@ -168,7 +169,7 @@ func TestACallRingsTheChosenAndShowsPicturesAndMicrophones(t *testing.T) {
 	}
 	// Featuring is a device's, so it waits for the device's media; and only
 	// somebody with a part in the call can be featured.
-	if refused := world.refused(t, world.alice, fmt.Sprintf(`mutation { SetChatCallFeatured(callId: %q, userId: %q) }`, callId, world.grace.ID)); refused == "" {
+	if refused := world.refused(t, world.alice, fmt.Sprintf(`mutation { SetChatCallFeatured(callId: %q, userId: %q) }`, callId, world.Grace.ID)); refused == "" {
 		t.Error("a device not connected to the call chose whom to feature")
 	}
 	if refused := world.refused(t, world.alice, fmt.Sprintf(`mutation { SetChatCallFeatured(callId: %q, userId: "nobody") }`, callId)); refused == "" {
@@ -186,26 +187,26 @@ func TestACallRingsTheChosenAndShowsPicturesAndMicrophones(t *testing.T) {
 func TestACallNobodyAnswersIsMissedAndOneDeclinedEnds(t *testing.T) {
 	t.Parallel()
 	world := newCallWorld(t)
-	world.shareCircle(t, world.frank, "Neighbours", world.grace)
-	frankConversation := world.openDirect(t, world.frank, world.grace)
+	world.shareCircle(t, world.Frank, "Neighbours", world.Grace)
+	frankConversation := world.openDirect(t, world.Frank, world.Grace)
 
-	started := world.callView(t, world.frank, fmt.Sprintf(`StartChatCall(conversationId: %q)`, frankConversation))
-	if err := world.graph.tickChatCalls(context.Background(), time.Now()); err != nil {
+	started := world.callView(t, world.Frank, fmt.Sprintf(`StartChatCall(conversationId: %q)`, frankConversation))
+	if err := chatapi.TickChatCalls(context.Background(), world.resolver, time.Now()); err != nil {
 		t.Fatalf("tickChatCalls: %s", err)
 	}
-	if still := world.call(t, world.grace, `query { ListGoingChatCalls { id } }`)["ListGoingChatCalls"].([]any); len(still) != 1 {
+	if still := world.call(t, world.Grace, `query { ListGoingChatCalls { id } }`)["ListGoingChatCalls"].([]any); len(still) != 1 {
 		t.Fatalf("a call stopped ringing at once: %v", still)
 	}
-	if err := world.graph.tickChatCalls(context.Background(), time.Now().Add(2*time.Minute)); err != nil {
+	if err := chatapi.TickChatCalls(context.Background(), world.resolver, time.Now().Add(2*time.Minute)); err != nil {
 		t.Fatalf("tickChatCalls: %s", err)
 	}
-	missed := world.call(t, world.grace, fmt.Sprintf(`query { ReadChatCall(callId: %q) { call %s } }`, started["id"], chatCallTestFields))["ReadChatCall"].(map[string]any)["call"].(map[string]any)
+	missed := world.call(t, world.Grace, fmt.Sprintf(`query { ReadChatCall(callId: %q) { call %s } }`, started["id"], chatCallTestFields))["ReadChatCall"].(map[string]any)["call"].(map[string]any)
 	if missed["isGoing"] != false || missed["endReason"] != "missed" || missed["askerRingState"] != "missed" {
 		t.Fatalf("after the ringing stopped: %v", missed)
 	}
 
-	again := world.callView(t, world.frank, fmt.Sprintf(`StartChatCall(conversationId: %q)`, frankConversation))
-	declined := world.callView(t, world.grace, fmt.Sprintf(`DeclineChatCall(callId: %q)`, again["id"]))
+	again := world.callView(t, world.Frank, fmt.Sprintf(`StartChatCall(conversationId: %q)`, frankConversation))
+	declined := world.callView(t, world.Grace, fmt.Sprintf(`DeclineChatCall(callId: %q)`, again["id"]))
 	if declined["isGoing"] != false || declined["endReason"] != "declined" || declined["askerRingState"] != "declined" {
 		t.Fatalf("after Grace declined: %v", declined)
 	}
@@ -216,20 +217,20 @@ func TestACallNobodyAnswersIsMissedAndOneDeclinedEnds(t *testing.T) {
 func TestATranscriptIsTurnedOnForEverybody(t *testing.T) {
 	t.Parallel()
 	world := newCallWorld(t)
-	world.shareCircle(t, world.frank, "Neighbours", world.grace)
-	frankConversation := world.openDirect(t, world.frank, world.grace)
-	started := world.callView(t, world.frank, fmt.Sprintf(`StartChatCall(conversationId: %q)`, frankConversation))
+	world.shareCircle(t, world.Frank, "Neighbours", world.Grace)
+	frankConversation := world.openDirect(t, world.Frank, world.Grace)
+	started := world.callView(t, world.Frank, fmt.Sprintf(`StartChatCall(conversationId: %q)`, frankConversation))
 	callId := started["id"].(string)
-	if refused := world.refused(t, world.grace, fmt.Sprintf(`mutation { AskChatCallTranscription(callId: %q) { id } }`, callId)); refused == "" {
+	if refused := world.refused(t, world.Grace, fmt.Sprintf(`mutation { AskChatCallTranscription(callId: %q) { id } }`, callId)); refused == "" {
 		t.Error("somebody not on the call asked for a transcript")
 	}
-	world.callView(t, world.grace, fmt.Sprintf(`JoinChatCall(callId: %q)`, callId))
-	asked := world.callView(t, world.frank, fmt.Sprintf(`AskChatCallTranscription(callId: %q)`, callId))
-	if asked["transcriptionAskedByUserId"] != world.frank.ID {
+	world.callView(t, world.Grace, fmt.Sprintf(`JoinChatCall(callId: %q)`, callId))
+	asked := world.callView(t, world.Frank, fmt.Sprintf(`AskChatCallTranscription(callId: %q)`, callId))
+	if asked["transcriptionAskedByUserId"] != world.Frank.ID {
 		t.Fatalf("after Frank asked: %v", asked)
 	}
-	again := world.callView(t, world.grace, fmt.Sprintf(`AskChatCallTranscription(callId: %q)`, callId))
-	if again["transcriptionAskedByUserId"] != world.frank.ID {
+	again := world.callView(t, world.Grace, fmt.Sprintf(`AskChatCallTranscription(callId: %q)`, callId))
+	if again["transcriptionAskedByUserId"] != world.Frank.ID {
 		t.Errorf("a second ask took it over: %v", again)
 	}
 }
@@ -239,20 +240,20 @@ func TestATranscriptIsTurnedOnForEverybody(t *testing.T) {
 func TestALostDeviceTakesItsPersonOffTheCall(t *testing.T) {
 	t.Parallel()
 	world := newCallWorld(t)
-	world.shareCircle(t, world.frank, "Neighbours", world.grace)
-	frankConversation := world.openDirect(t, world.frank, world.grace)
-	started := world.callView(t, world.frank, fmt.Sprintf(`StartChatCall(conversationId: %q)`, frankConversation))
+	world.shareCircle(t, world.Frank, "Neighbours", world.Grace)
+	frankConversation := world.openDirect(t, world.Frank, world.Grace)
+	started := world.callView(t, world.Frank, fmt.Sprintf(`StartChatCall(conversationId: %q)`, frankConversation))
 	callId := started["id"].(string)
-	world.callView(t, world.grace, fmt.Sprintf(`JoinChatCall(callId: %q)`, callId))
+	world.callView(t, world.Grace, fmt.Sprintf(`JoinChatCall(callId: %q)`, callId))
 
-	world.graph.deviceLost(callId, world.grace.ID)
+	chatapi.DeviceLost(world.resolver)(callId, world.Grace.ID)
 	read := func() map[string]any {
-		return world.call(t, world.frank, fmt.Sprintf(`query { ReadChatCall(callId: %q) { call %s } }`, callId, chatCallTestFields))["ReadChatCall"].(map[string]any)["call"].(map[string]any)
+		return world.call(t, world.Frank, fmt.Sprintf(`query { ReadChatCall(callId: %q) { call %s } }`, callId, chatCallTestFields))["ReadChatCall"].(map[string]any)["call"].(map[string]any)
 	}
-	if after := read(); after["isGoing"] != true || memberOf(after, world.grace)["isOn"] != false {
+	if after := read(); after["isGoing"] != true || memberOf(after, world.Grace)["isOn"] != false {
 		t.Fatalf("after Grace's device was lost: %v", after)
 	}
-	world.graph.deviceLost(callId, world.frank.ID)
+	chatapi.DeviceLost(world.resolver)(callId, world.Frank.ID)
 	if after := read(); after["isGoing"] != false || after["endReason"] != "ended" {
 		t.Fatalf("after the last device was lost: %v", after)
 	}
