@@ -1,4 +1,4 @@
-package apigraph
+package organizer_test
 
 import (
 	"context"
@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/apigraph"
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
@@ -19,9 +20,14 @@ import (
 	"github.com/ziyan/teanode/internal/util/mailparse"
 )
 
+type noteGraph interface {
+	apigraph.Query
+	apigraph.Mutation
+}
+
 // noteFixture is a person with one mailbox at an address of a configured
 // domain, a real mailer to compose with and storage in a temporary directory.
-func noteFixture(test *testing.T) (db.Database, *graph, *api.Principal, *models.Mailbox, storage.Storage) {
+func noteFixture(test *testing.T) (db.Database, noteGraph, *api.Principal, *models.Mailbox, storage.Storage) {
 	test.Helper()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	test.Cleanup(closeDatabase)
@@ -49,10 +55,16 @@ func noteFixture(test *testing.T) (db.Database, *graph, *api.Principal, *models.
 		test.Fatal(err)
 	}
 	test.Cleanup(func() { _ = spool.Close() })
-	resolver := &graph{database: database, config: config.NewMemoryStore(config.Default()), storage: spool}
-	if resolver.mailer, err = mailer.New(database, resolver.config, nil, nil); err != nil {
+	configuration := config.NewMemoryStore(config.Default())
+	sender, err := mailer.New(database, configuration, nil, nil)
+	if err != nil {
 		test.Fatal(err)
 	}
+	component, err := apigraph.New(database, configuration, spool, nil, nil, sender, nil, nil, nil, nil)
+	if err != nil {
+		test.Fatal(err)
+	}
+	resolver := component.(noteGraph)
 	return database, resolver, principal, mailbox, spool
 }
 
@@ -68,10 +80,10 @@ func TestSaveNoteReplacesThePreviousVersion(test *testing.T) {
 	test.Parallel()
 	database, resolver, principal, mailbox, spool := noteFixture(test)
 
-	var first *NoteView
+	var first *apigraph.NoteView
 	asPerson(test, database, principal, func(ctx context.Context) {
 		var err error
-		first, err = resolver.SaveNote(ctx, SaveNoteArguments{MailboxID: mailbox.ID, Text: new("Packing list\n- socks\n- towel")})
+		first, err = resolver.SaveNote(ctx, apigraph.SaveNoteArguments{MailboxID: mailbox.ID, Text: new("Packing list\n- socks\n- towel")})
 		if err != nil || first == nil {
 			test.Fatalf("save=%+v, %v", first, err)
 		}
@@ -80,10 +92,10 @@ func TestSaveNoteReplacesThePreviousVersion(test *testing.T) {
 		test.Fatalf("first=%+v", first)
 	}
 
-	var second *NoteView
+	var second *apigraph.NoteView
 	asPerson(test, database, principal, func(ctx context.Context) {
 		var err error
-		second, err = resolver.SaveNote(ctx, SaveNoteArguments{MailboxID: mailbox.ID, NoteID: first.ID, Text: new("Packing list\n- socks\n- towel\n- hat")})
+		second, err = resolver.SaveNote(ctx, apigraph.SaveNoteArguments{MailboxID: mailbox.ID, NoteID: first.ID, Text: new("Packing list\n- socks\n- towel\n- hat")})
 		if err != nil {
 			test.Fatal(err)
 		}
@@ -124,11 +136,11 @@ func TestSaveNoteReplacesThePreviousVersion(test *testing.T) {
 	}
 
 	asPerson(test, database, principal, func(ctx context.Context) {
-		listed, err := resolver.ListNotes(ctx, ListNotesArguments{MailboxID: mailbox.ID})
+		listed, err := resolver.ListNotes(ctx, apigraph.ListNotesArguments{MailboxID: mailbox.ID})
 		if err != nil || len(listed) != 1 || listed[0].Preview != "- socks - towel - hat" || listed[0].Text != "" {
 			test.Fatalf("list=%+v, %v", listed, err)
 		}
-		read, err := resolver.GetNote(ctx, GetNoteArguments{MailboxID: mailbox.ID, NoteID: first.ID})
+		read, err := resolver.GetNote(ctx, apigraph.GetNoteArguments{MailboxID: mailbox.ID, NoteID: first.ID})
 		if err != nil || read.Text != "Packing list\n- socks\n- towel\n- hat" {
 			test.Fatalf("read=%+v, %v", read, err)
 		}
@@ -138,17 +150,17 @@ func TestSaveNoteReplacesThePreviousVersion(test *testing.T) {
 func TestDeleteNoteRemovesEveryVersion(test *testing.T) {
 	test.Parallel()
 	database, resolver, principal, mailbox, _ := noteFixture(test)
-	var saved *NoteView
+	var saved *apigraph.NoteView
 	asPerson(test, database, principal, func(ctx context.Context) {
 		var err error
-		if saved, err = resolver.SaveNote(ctx, SaveNoteArguments{MailboxID: mailbox.ID, Text: new("Recipe\nflour")}); err != nil {
+		if saved, err = resolver.SaveNote(ctx, apigraph.SaveNoteArguments{MailboxID: mailbox.ID, Text: new("Recipe\nflour")}); err != nil {
 			test.Fatal(err)
 		}
 	})
 	// An older version the phone flagged and did not expunge.
 	addFlaggedVersion(test, database, saved.FolderID, saved.ID)
 	asPerson(test, database, principal, func(ctx context.Context) {
-		if isDeleted, err := resolver.DeleteNote(ctx, DeleteNoteArguments{MailboxID: mailbox.ID, NoteID: saved.ID}); err != nil || !isDeleted {
+		if isDeleted, err := resolver.DeleteNote(ctx, apigraph.DeleteNoteArguments{MailboxID: mailbox.ID, NoteID: saved.ID}); err != nil || !isDeleted {
 			test.Fatalf("delete=%v, %v", isDeleted, err)
 		}
 	})
@@ -163,10 +175,10 @@ func TestDeleteNoteRemovesEveryVersion(test *testing.T) {
 func TestTheDashboardDoesNotCountWhatIsFlaggedDeleted(test *testing.T) {
 	test.Parallel()
 	database, resolver, principal, mailbox, _ := noteFixture(test)
-	var saved *NoteView
+	var saved *apigraph.NoteView
 	asPerson(test, database, principal, func(ctx context.Context) {
 		var err error
-		if saved, err = resolver.SaveNote(ctx, SaveNoteArguments{MailboxID: mailbox.ID, Text: new("Shopping")}); err != nil {
+		if saved, err = resolver.SaveNote(ctx, apigraph.SaveNoteArguments{MailboxID: mailbox.ID, Text: new("Shopping")}); err != nil {
 			test.Fatal(err)
 		}
 	})
@@ -182,16 +194,16 @@ func TestTheDashboardDoesNotCountWhatIsFlaggedDeleted(test *testing.T) {
 				test.Fatalf("the dashboard counts %d in the notes folder, %d of them notes", folder.Total, folder.NoteCount)
 			}
 		}
-		page, err := resolver.ListMailboxItems(ctx, ListMailboxItemsArguments{FolderID: saved.FolderID})
+		page, err := resolver.ListMailboxItems(ctx, apigraph.ListMailboxItemsArguments{FolderID: saved.FolderID})
 		if err != nil || len(page.Items) != 1 || page.Total != 1 || page.Items[0].Deleted {
 			test.Fatalf("items=%+v, %v", page, err)
 		}
-		threads, err := resolver.ListMailboxThreads(ctx, ListMailboxThreadsArguments{FolderID: saved.FolderID})
+		threads, err := resolver.ListMailboxThreads(ctx, apigraph.ListMailboxThreadsArguments{FolderID: saved.FolderID})
 		if err != nil || len(threads.Threads) != 1 || threads.Total != 1 {
 			test.Fatalf("threads=%+v, %v", threads, err)
 		}
 		// A search of the whole mailbox is a search of its mail.
-		everywhere, err := resolver.ListMailboxItems(ctx, ListMailboxItemsArguments{MailboxID: &mailbox.ID})
+		everywhere, err := resolver.ListMailboxItems(ctx, apigraph.ListMailboxItemsArguments{MailboxID: &mailbox.ID})
 		if err != nil || len(everywhere.Items) != 0 {
 			test.Fatalf("mailbox-wide items=%+v, %v", everywhere, err)
 		}
@@ -279,18 +291,18 @@ func TestNotesLeaveOutTheTrashAndKeepOtherCopies(test *testing.T) {
 	const discarded = "0A1B2C3D-0000-4000-8000-00000000000A"
 	addStoredVersion(test, database, spool, trash.ID, discarded, nil, "<div>Thrown away</div>")
 
-	var saved *NoteView
+	var saved *apigraph.NoteView
 	asPerson(test, database, principal, func(ctx context.Context) {
 		var err error
 		// Asked to go in the junk, it goes where notes go instead.
-		if saved, err = resolver.SaveNote(ctx, SaveNoteArguments{MailboxID: mailbox.ID, Text: new("Garden"), FolderID: junk.ID}); err != nil {
+		if saved, err = resolver.SaveNote(ctx, apigraph.SaveNoteArguments{MailboxID: mailbox.ID, Text: new("Garden"), FolderID: junk.ID}); err != nil {
 			test.Fatal(err)
 		}
-		listed, err := resolver.ListNotes(ctx, ListNotesArguments{MailboxID: mailbox.ID})
+		listed, err := resolver.ListNotes(ctx, apigraph.ListNotesArguments{MailboxID: mailbox.ID})
 		if err != nil || len(listed) != 1 || listed[0].ID != saved.ID {
 			test.Fatalf("list=%+v, %v", listed, err)
 		}
-		if _, err := resolver.GetNote(ctx, GetNoteArguments{MailboxID: mailbox.ID, NoteID: discarded}); !errors.Is(err, api.ErrNotFound) {
+		if _, err := resolver.GetNote(ctx, apigraph.GetNoteArguments{MailboxID: mailbox.ID, NoteID: discarded}); !errors.Is(err, api.ErrNotFound) {
 			test.Fatalf("a note in the trash was read: %v", err)
 		}
 	})
@@ -311,7 +323,7 @@ func TestNotesLeaveOutTheTrashAndKeepOtherCopies(test *testing.T) {
 	addStoredVersion(test, database, spool, trash.ID, saved.ID, nil, "<div>Garden, binned</div>")
 
 	asPerson(test, database, principal, func(ctx context.Context) {
-		if _, err := resolver.SaveNote(ctx, SaveNoteArguments{MailboxID: mailbox.ID, NoteID: saved.ID, Text: new("Garden\nroses")}); err != nil {
+		if _, err := resolver.SaveNote(ctx, apigraph.SaveNoteArguments{MailboxID: mailbox.ID, NoteID: saved.ID, Text: new("Garden\nroses")}); err != nil {
 			test.Fatal(err)
 		}
 	})
@@ -339,10 +351,10 @@ func TestNotesLeaveOutTheTrashAndKeepOtherCopies(test *testing.T) {
 func TestTheCurrentVersionIsTheOneFiledLast(test *testing.T) {
 	test.Parallel()
 	database, resolver, principal, mailbox, spool := noteFixture(test)
-	var saved *NoteView
+	var saved *apigraph.NoteView
 	asPerson(test, database, principal, func(ctx context.Context) {
 		var err error
-		if saved, err = resolver.SaveNote(ctx, SaveNoteArguments{MailboxID: mailbox.ID, Text: new("Recipes\nsoup")}); err != nil {
+		if saved, err = resolver.SaveNote(ctx, apigraph.SaveNoteArguments{MailboxID: mailbox.ID, Text: new("Recipes\nsoup")}); err != nil {
 			test.Fatal(err)
 		}
 	})
@@ -350,7 +362,7 @@ func TestTheCurrentVersionIsTheOneFiledLast(test *testing.T) {
 	later := addStoredVersion(test, database, spool, saved.FolderID, saved.ID, nil, "<div>Recipes</div><div>soup and bread</div>")
 	dbtest.Exec(test, database, fmt.Sprintf(`UPDATE mail SET received_at = received_at - interval '1 year' WHERE id = '%s'`, later.MailID))
 	asPerson(test, database, principal, func(ctx context.Context) {
-		read, err := resolver.GetNote(ctx, GetNoteArguments{MailboxID: mailbox.ID, NoteID: saved.ID})
+		read, err := resolver.GetNote(ctx, apigraph.GetNoteArguments{MailboxID: mailbox.ID, NoteID: saved.ID})
 		if err != nil || read.Text != "Recipes\nsoup and bread" || read.ModifiedAt.Sub(later.AddedAt).Abs() >= time.Second {
 			test.Fatalf("read=%+v, %v", read, err)
 		}
@@ -362,20 +374,20 @@ func TestTheCurrentVersionIsTheOneFiledLast(test *testing.T) {
 func TestSaveNoteRefusesAChangeMadeSinceItWasRead(test *testing.T) {
 	test.Parallel()
 	database, resolver, principal, mailbox, spool := noteFixture(test)
-	var saved *NoteView
+	var saved *apigraph.NoteView
 	asPerson(test, database, principal, func(ctx context.Context) {
 		var err error
-		if saved, err = resolver.SaveNote(ctx, SaveNoteArguments{MailboxID: mailbox.ID, Text: new("Books\none")}); err != nil {
+		if saved, err = resolver.SaveNote(ctx, apigraph.SaveNoteArguments{MailboxID: mailbox.ID, Text: new("Books\none")}); err != nil {
 			test.Fatal(err)
 		}
 	})
 	read := saved.ModifiedAt.Format(time.RFC3339Nano)
 
 	// Saved against what it read, it is written.
-	var second *NoteView
+	var second *apigraph.NoteView
 	asPerson(test, database, principal, func(ctx context.Context) {
 		var err error
-		if second, err = resolver.SaveNote(ctx, SaveNoteArguments{MailboxID: mailbox.ID, NoteID: saved.ID, Text: new("Books\none\ntwo"), ExpectedModifiedAt: read}); err != nil {
+		if second, err = resolver.SaveNote(ctx, apigraph.SaveNoteArguments{MailboxID: mailbox.ID, NoteID: saved.ID, Text: new("Books\none\ntwo"), ExpectedModifiedAt: read}); err != nil {
 			test.Fatal(err)
 		}
 	})
@@ -384,19 +396,19 @@ func TestSaveNoteRefusesAChangeMadeSinceItWasRead(test *testing.T) {
 	edited := addStoredVersion(test, database, spool, saved.FolderID, saved.ID, nil, "<div>Books</div><div>one, from the phone</div>")
 	dbtest.Exec(test, database, fmt.Sprintf(`UPDATE mailbox_item SET added_at = added_at + interval '1 minute' WHERE id = '%s'`, edited.ID))
 	asPerson(test, database, principal, func(ctx context.Context) {
-		_, err := resolver.SaveNote(ctx, SaveNoteArguments{MailboxID: mailbox.ID, NoteID: saved.ID, Text: new("Books\nthree"), ExpectedModifiedAt: second.ModifiedAt.Format(time.RFC3339Nano)})
+		_, err := resolver.SaveNote(ctx, apigraph.SaveNoteArguments{MailboxID: mailbox.ID, NoteID: saved.ID, Text: new("Books\nthree"), ExpectedModifiedAt: second.ModifiedAt.Format(time.RFC3339Nano)})
 		if !errors.Is(err, api.ErrConflict) || !strings.Contains(err.Error(), "changed elsewhere") {
 			test.Fatalf("a save over a newer version=%v", err)
 		}
-		read, err := resolver.GetNote(ctx, GetNoteArguments{MailboxID: mailbox.ID, NoteID: saved.ID})
+		read, err := resolver.GetNote(ctx, apigraph.GetNoteArguments{MailboxID: mailbox.ID, NoteID: saved.ID})
 		if err != nil || read.Text != "Books\none, from the phone" {
 			test.Fatalf("the phone's change=%+v, %v", read, err)
 		}
 		// Without a version named, the last writer wins.
-		if _, err := resolver.SaveNote(ctx, SaveNoteArguments{MailboxID: mailbox.ID, NoteID: saved.ID, Text: new("Books\nfour")}); err != nil {
+		if _, err := resolver.SaveNote(ctx, apigraph.SaveNoteArguments{MailboxID: mailbox.ID, NoteID: saved.ID, Text: new("Books\nfour")}); err != nil {
 			test.Fatal(err)
 		}
-		if _, err := resolver.SaveNote(ctx, SaveNoteArguments{MailboxID: mailbox.ID, NoteID: saved.ID, Text: new("Books"), ExpectedModifiedAt: "yesterday"}); !errors.Is(err, api.ErrInvalidArguments) {
+		if _, err := resolver.SaveNote(ctx, apigraph.SaveNoteArguments{MailboxID: mailbox.ID, NoteID: saved.ID, Text: new("Books"), ExpectedModifiedAt: "yesterday"}); !errors.Is(err, api.ErrInvalidArguments) {
 			test.Fatalf("an unreadable time=%v", err)
 		}
 	})
@@ -409,7 +421,7 @@ func TestANoteWithPicturesIsNotEditable(test *testing.T) {
 	database, resolver, principal, mailbox, spool := noteFixture(test)
 	notesFolder := ""
 	asPerson(test, database, principal, func(ctx context.Context) {
-		saved, err := resolver.SaveNote(ctx, SaveNoteArguments{MailboxID: mailbox.ID, Text: new("Plain")})
+		saved, err := resolver.SaveNote(ctx, apigraph.SaveNoteArguments{MailboxID: mailbox.ID, Text: new("Plain")})
 		if err != nil || !saved.IsEditable {
 			test.Fatalf("a plain note=%+v, %v", saved, err)
 		}
@@ -422,11 +434,11 @@ func TestANoteWithPicturesIsNotEditable(test *testing.T) {
 		"--example\r\nContent-Type: text/html\r\n\r\n<div>Tickets</div>\r\n--example\r\nContent-Type: application/pdf\r\nContent-Disposition: attachment; filename=\"example.pdf\"\r\n\r\nexample\r\n--example--\r\n")
 	asPerson(test, database, principal, func(ctx context.Context) {
 		for _, noteId := range []string{pictured, attached} {
-			read, err := resolver.GetNote(ctx, GetNoteArguments{MailboxID: mailbox.ID, NoteID: noteId})
+			read, err := resolver.GetNote(ctx, apigraph.GetNoteArguments{MailboxID: mailbox.ID, NoteID: noteId})
 			if err != nil || read.IsEditable {
 				test.Fatalf("%s=%+v, %v", noteId, read, err)
 			}
-			_, err = resolver.SaveNote(ctx, SaveNoteArguments{MailboxID: mailbox.ID, NoteID: noteId, Text: new("Changed")})
+			_, err = resolver.SaveNote(ctx, apigraph.SaveNoteArguments{MailboxID: mailbox.ID, NoteID: noteId, Text: new("Changed")})
 			if !errors.Is(err, api.ErrInvalidArguments) || !strings.Contains(err.Error(), notes.UneditableReason) {
 				test.Fatalf("saving %s=%v", noteId, err)
 			}
@@ -440,12 +452,12 @@ func TestGetNoteHTMLIsFitForTheDashboard(test *testing.T) {
 	test.Parallel()
 	database, resolver, principal, mailbox, _ := noteFixture(test)
 	asPerson(test, database, principal, func(ctx context.Context) {
-		saved, err := resolver.SaveNote(ctx, SaveNoteArguments{MailboxID: mailbox.ID,
+		saved, err := resolver.SaveNote(ctx, apigraph.SaveNoteArguments{MailboxID: mailbox.ID,
 			HTML: new(`<style>body { display: none }</style><div class="compose" id="sign-in" onclick="steal()">Errands</div>`)})
 		if err != nil {
 			test.Fatal(err)
 		}
-		read, err := resolver.GetNote(ctx, GetNoteArguments{MailboxID: mailbox.ID, NoteID: saved.ID})
+		read, err := resolver.GetNote(ctx, apigraph.GetNoteArguments{MailboxID: mailbox.ID, NoteID: saved.ID})
 		if err != nil || !strings.Contains(read.HTML, "Errands") {
 			test.Fatalf("read=%+v, %v", read, err)
 		}
@@ -481,7 +493,7 @@ func TestGetMailboxThreadLeavesOutWhatIsFlaggedDeleted(test *testing.T) {
 		}
 	})
 	asPerson(test, database, principal, func(ctx context.Context) {
-		thread, err := resolver.GetMailboxThread(ctx, GetMailboxThreadArguments{ItemID: liveItemId})
+		thread, err := resolver.GetMailboxThread(ctx, apigraph.GetMailboxThreadArguments{ItemID: liveItemId})
 		if err != nil || len(thread.Items) != 1 || thread.Items[0].Item.ID != liveItemId {
 			test.Fatalf("thread=%+v, %v", thread, err)
 		}
@@ -518,10 +530,10 @@ func TestGetMailboxThreadOpensByThreadIDAfterTheMessageMoved(test *testing.T) {
 		test.Fatal("moving a message kept its item id")
 	}
 	asPerson(test, database, principal, func(ctx context.Context) {
-		if _, err := resolver.GetMailboxThread(ctx, GetMailboxThreadArguments{ItemID: oldItemId}); !errors.Is(err, api.ErrNotFound) {
+		if _, err := resolver.GetMailboxThread(ctx, apigraph.GetMailboxThreadArguments{ItemID: oldItemId}); !errors.Is(err, api.ErrNotFound) {
 			test.Fatalf("the old item id alone: %v", err)
 		}
-		for name, arguments := range map[string]GetMailboxThreadArguments{
+		for name, arguments := range map[string]apigraph.GetMailboxThreadArguments{
 			"the old item id and the thread id": {ItemID: oldItemId, ThreadID: threadId},
 			"the thread id alone":               {ThreadID: threadId},
 		} {
@@ -530,10 +542,10 @@ func TestGetMailboxThreadOpensByThreadIDAfterTheMessageMoved(test *testing.T) {
 				test.Fatalf("%s: thread=%+v, %v", name, thread, err)
 			}
 		}
-		if _, err := resolver.GetMailboxThread(ctx, GetMailboxThreadArguments{ThreadID: "examplethread-nobody"}); !errors.Is(err, api.ErrNotFound) {
+		if _, err := resolver.GetMailboxThread(ctx, apigraph.GetMailboxThreadArguments{ThreadID: "examplethread-nobody"}); !errors.Is(err, api.ErrNotFound) {
 			test.Fatalf("an unknown thread id: %v", err)
 		}
-		if _, err := resolver.GetMailboxThread(ctx, GetMailboxThreadArguments{}); !errors.Is(err, api.ErrInvalidArguments) {
+		if _, err := resolver.GetMailboxThread(ctx, apigraph.GetMailboxThreadArguments{}); !errors.Is(err, api.ErrInvalidArguments) {
 			test.Fatalf("no ids: %v", err)
 		}
 	})
@@ -542,7 +554,7 @@ func TestGetMailboxThreadOpensByThreadIDAfterTheMessageMoved(test *testing.T) {
 	otherId := dbtest.CreateUser(test, database, "other-reader")
 	stranger := &api.Principal{User: &models.User{ID: otherId}, Permissions: principal.Permissions}
 	asPerson(test, database, stranger, func(ctx context.Context) {
-		if _, err := resolver.GetMailboxThread(ctx, GetMailboxThreadArguments{ThreadID: threadId}); !errors.Is(err, api.ErrNotFound) {
+		if _, err := resolver.GetMailboxThread(ctx, apigraph.GetMailboxThreadArguments{ThreadID: threadId}); !errors.Is(err, api.ErrNotFound) {
 			test.Fatalf("another person's thread id: %v", err)
 		}
 	})

@@ -1,4 +1,4 @@
-package apigraph
+package organizer
 
 import (
 	"context"
@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/ziyan/teanode/internal/api"
-	locationapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/location"
 	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
@@ -144,7 +143,7 @@ func watchedStoreCacheKey(storeName string, cellLatitude, cellLongitude float64)
 
 // ListWatchedStores waits on the place provider, so it reads in phases of
 // its own (isModelBackedQuery), as SearchPlaces does.
-func (self *graph) ListWatchedStores(ctx context.Context, arguments ListWatchedStoresArguments) ([]*WatchedStoreView, error) {
+func (self *OrganizerResolver) ListWatchedStores(ctx context.Context, arguments ListWatchedStoresArguments) ([]*WatchedStoreView, error) {
 	type wantedStore struct {
 		storeName, storeKey string
 		neededCount         int
@@ -152,7 +151,7 @@ func (self *graph) ListWatchedStores(ctx context.Context, arguments ListWatchedS
 	var userId string
 	var center *place.Position
 	var wanted []wantedStore
-	if err := self.readInPhase(ctx, func(phaseContext context.Context) error {
+	if err := self.ReadInPhase(ctx, func(phaseContext context.Context) error {
 		user, err := self.shoppingPerson(phaseContext)
 		if err != nil {
 			return err
@@ -161,13 +160,13 @@ func (self *graph) ListWatchedStores(ctx context.Context, arguments ListWatchedS
 			return err
 		}
 		userId = user.ID
-		tx := self.transaction(phaseContext)
-		if center, err = locationapi.PositionAsked(tx, userId, arguments.LatitudeDegrees, arguments.LongitudeDegrees, ""); err != nil {
+		tx := api.ContextTransaction(phaseContext)
+		if center, err = self.PositionAsked(tx, userId, arguments.LatitudeDegrees, arguments.LongitudeDegrees, ""); err != nil {
 			return err
 		}
 		stores, err := tx.ListShoppingStores(userId)
 		if err != nil {
-			return translateError(err)
+			return graphaccess.TranslateError(err)
 		}
 		for _, store := range stores {
 			storeKey := models.ShoppingStoreKey(store.StoreName)
@@ -178,7 +177,7 @@ func (self *graph) ListWatchedStores(ctx context.Context, arguments ListWatchedS
 			// reminder counts them.
 			items, err := tx.ListShoppingItemsNeededAt(userId, storeKey, false)
 			if err != nil {
-				return translateError(err)
+				return graphaccess.TranslateError(err)
 			}
 			if len(items) > 0 {
 				wanted = append(wanted, wantedStore{storeName: store.StoreName, storeKey: storeKey, neededCount: len(items)})
@@ -200,7 +199,7 @@ func (self *graph) ListWatchedStores(ctx context.Context, arguments ListWatchedS
 	if len(wanted) > watchedStoresMost {
 		wanted = wanted[:watchedStoresMost]
 	}
-	provider, err := locationapi.PlaceProvider(self.LocationResolver)
+	provider, err := self.PlaceProvider()
 	if err != nil {
 		return nil, err
 	}
@@ -219,11 +218,11 @@ func (self *graph) ListWatchedStores(ctx context.Context, arguments ListWatchedS
 			// are searched without their asking: when the limit is reached,
 			// the branches found so far are still worth giving, and the rest
 			// are searched for the next time.
-			if locationapi.AllowPlaceLookup(self.LocationResolver, userId) != nil {
+			if self.AllowPlaceLookup(userId) != nil {
 				break
 			}
 			if found, err = provider.Search(ctx, watchedStoreQuery(store.storeName), searchLatitude, searchLongitude, searchRadiusMeters, watchedStoreFoundMost); err != nil {
-				return nil, locationapi.PlaceProviderFailure(err)
+				return nil, self.PlaceProviderFailure(err)
 			}
 			self.watchedStores.put(cacheKey, found, now)
 		}
@@ -261,11 +260,11 @@ func (self *graph) ListWatchedStores(ctx context.Context, arguments ListWatchedS
 	for _, view := range views {
 		references = append(references, db.OSMReference{OSMType: view.OSMType, OSMID: view.OSMID})
 	}
-	if err := self.readInPhase(ctx, func(phaseContext context.Context) error {
+	if err := self.ReadInPhase(ctx, func(phaseContext context.Context) error {
 		if _, err := graphaccess.RequireLocationPerson(phaseContext); err != nil {
 			return err
 		}
-		own, err := self.transaction(phaseContext).FindPlaceIDsByOSM(userId, references)
+		own, err := api.ContextTransaction(phaseContext).FindPlaceIDsByOSM(userId, references)
 		if err != nil {
 			return err
 		}
