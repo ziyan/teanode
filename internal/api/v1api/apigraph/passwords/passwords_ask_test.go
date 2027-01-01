@@ -1,11 +1,13 @@
-package apigraph
+package passwords_test
 
 import (
 	"context"
 	"testing"
 	"time"
 
+	"github.com/ziyan/teanode/internal/agent"
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/apigraph"
 	"github.com/ziyan/teanode/internal/api/v1api/graphtest"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
@@ -49,11 +51,11 @@ func TestOnlyThePersonsOwnTapStartsARunThatMayUsePasswords(t *testing.T) {
 		"an operator's phone speaking into theirs":  {principal: &api.Principal{User: world.Frank, Permissions: operatorGrants, CredentialKind: models.CredentialApp}, conversationId: conversation.ID, surface: "ios"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			var turn *AgentTurnView
+			var turn *apigraph.AgentTurnView
 			dbtest.RunTransactionOn(t, world.Database, func(tx db.Transaction) {
 				ctx := api.ContextWithTransaction(api.ContextWithPrincipal(context.Background(), test.principal), tx)
 				var err error
-				if turn, err = world.graph.AskAgent(ctx, AskAgentArguments{Message: "What is on tomorrow?", ConversationID: test.conversationId, Surface: test.surface}); err != nil {
+				if turn, err = world.graph.AskAgent(ctx, apigraph.AskAgentArguments{Message: "What is on tomorrow?", ConversationID: test.conversationId, Surface: test.surface}); err != nil {
 					t.Fatalf("AskAgent: %s", err)
 				}
 			})
@@ -107,7 +109,7 @@ func TestALateAnswerCarriesOnAsThePersonsRunOnlyWhenItWasTheirTap(t *testing.T) 
 			})
 			dbtest.RunTransactionOn(t, world.Database, func(tx db.Transaction) {
 				ctx := api.ContextWithTransaction(api.ContextWithPrincipal(context.Background(), test.principal), tx)
-				if isAnswered, err := world.graph.AnswerAgentQuestion(ctx, AnswerAgentQuestionArguments{RunID: card.RunID, CallID: card.CallID, Answer: "Work"}); err != nil || !isAnswered {
+				if isAnswered, err := world.graph.AnswerAgentQuestion(ctx, apigraph.AnswerAgentQuestionArguments{RunID: card.RunID, CallID: card.CallID, Answer: "Work"}); err != nil || !isAnswered {
 					t.Fatalf("AnswerAgentQuestion: %v %v", isAnswered, err)
 				}
 			})
@@ -121,4 +123,26 @@ func TestALateAnswerCarriesOnAsThePersonsRunOnlyWhenItWasTheirTap(t *testing.T) 
 			world.Worker.Wait()
 		})
 	}
+}
+
+type chatWorld struct {
+	*graphtest.Chat
+	graph      apigraph.Mutation
+	carolAgent *models.Agent
+}
+
+func newChatWorld(t *testing.T) *chatWorld {
+	t.Helper()
+	server := graphtest.NewServer(t)
+	settings := &api.Settings{}
+	component, err := apigraph.New(server.Database, server.Config, server.Files, nil, nil, nil, nil, server.Authenticator, nil, settings)
+	if err != nil {
+		t.Fatal(err)
+	}
+	people := graphtest.NewCirclePeople(t, server.Database)
+	shared := graphtest.NewChat(t, server.Database, settings, true)
+	shared.Operations = func(owner *models.User, permissions *models.EffectivePermissions) (agent.Operations, error) {
+		return apigraph.NewAgentOperations(component, owner, permissions)
+	}
+	return &chatWorld{Chat: shared, graph: component.(apigraph.Mutation), carolAgent: people.CarolAgent}
 }

@@ -29,10 +29,10 @@ internal/api/v1api/apigraph/health/health_report_test.go	1	cross the one-second 
 internal/api/v1api/apigraph/location/location_history_test.go	5	allow place naming and geocoding to finish
 internal/api/v1api/apigraph/location/location_pause_test.go	2	keep position report waiting behind a lock
 internal/api/v1api/apigraph/oversight_test.go	1	order failure notes by distinct timestamps
-internal/api/v1api/apigraph/passwords_response_test.go	1	keep response writer busy for concurrency check
-internal/api/v1api/apigraph/passwords_round3_test.go	1	poll for password and circle lock ordering
-internal/api/v1api/apigraph/passwords_round5_test.go	2	poll for a database lock and slow reader deadline
-internal/api/v1api/apigraph/passwords_round7_test.go	1	keep token reader behind slow listing
+internal/api/v1api/apigraph/passwords/passwords_response_test.go	1	keep response writer busy for concurrency check
+internal/api/v1api/apigraph/passwords/passwords_round3_test.go	1	poll for password and circle lock ordering
+internal/api/v1api/apigraph/passwords/passwords_round5_test.go	2	poll for a database lock and slow reader deadline
+internal/api/v1api/apigraph/passwords/passwords_round7_test.go	1	keep token reader behind slow listing
 internal/api/v1api/apigraph/person_card_test.go	2	poll for shared album and memory page updates
 internal/api/v1api/apigraph/recordings/recording_live_test.go	1	poll for live recording transcription
 internal/api/v1api/apigraph/socket_credential_test.go	1	poll for socket credential refusal with a deadline

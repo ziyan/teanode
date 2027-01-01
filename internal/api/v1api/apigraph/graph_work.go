@@ -8,6 +8,7 @@ import (
 	"github.com/graphql-go/graphql/language/ast"
 
 	"github.com/ziyan/teanode/internal/api"
+	passwordapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/passwords"
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
@@ -33,7 +34,7 @@ func checkGraphWork(schema *graphql.Schema, document *ast.Document, operation *a
 		}
 	}
 	workCount := 0
-	var passwordCounts passwordsDocumentCounts
+	var passwordCounts passwordapi.DocumentCounts
 	var walkSelections func(*ast.SelectionSet, graphql.Type, int) error
 	walkSelections = func(selections *ast.SelectionSet, parentType graphql.Type, multiplier int) error {
 		if selections == nil {
@@ -43,8 +44,8 @@ func checkGraphWork(schema *graphql.Schema, document *ast.Document, operation *a
 			switch selected := selection.(type) {
 			case *ast.Field:
 				// Passwords operations are not paged work, so the work count
-				// below does not see them (see passwordsDocumentCounts).
-				if err := passwordCounts.count(schema, parentType, selected.Name.Value); err != nil {
+				// below does not see them (see passwordapi.DocumentCounts).
+				if err := passwordapi.Count(&passwordCounts, schema, parentType, selected.Name.Value); err != nil {
 					return err
 				}
 				field := graphFieldDefinition(parentType, selected.Name.Value)

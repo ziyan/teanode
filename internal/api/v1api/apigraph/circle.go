@@ -11,6 +11,7 @@ import (
 	"github.com/ziyan/teanode/internal/api"
 	chatapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/chat"
 	locationapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/location"
+	passwordapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/passwords"
 	"github.com/ziyan/teanode/internal/api/v1api/contracts"
 	"github.com/ziyan/teanode/internal/avatar"
 	"github.com/ziyan/teanode/internal/db"
@@ -289,7 +290,7 @@ func translateCircleError(err error) error {
 	if errors.Is(err, db.ErrPasswordsBusy) {
 		// Ending the shares of Passwords that only the circle made possible
 		// waited for a lock and gave up; the member is still in.
-		return passwordsFailure(err)
+		return passwordapi.PasswordsFailure(err)
 	}
 	return translateError(err)
 }

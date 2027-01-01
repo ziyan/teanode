@@ -1,4 +1,4 @@
-package apigraph
+package passwords
 
 import (
 	"context"
@@ -609,8 +609,8 @@ var passwordItemIdPattern = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f
 
 // requirePasswordsPerson is the caller, if they may keep Passwords. The
 // console is not a person and has none.
-func (self *graph) requirePasswordsPerson(ctx context.Context) (*api.Principal, error) {
-	principal, err := self.requirePermission(ctx, models.PermissionPasswordsUse)
+func (self *PasswordsResolver) requirePasswordsPerson(ctx context.Context) (*api.Principal, error) {
+	principal, err := graphaccess.RequirePermission(ctx, models.PermissionPasswordsUse)
 	if err != nil {
 		return nil, err
 	}
@@ -628,9 +628,9 @@ func requirePasswordsTap(principal *api.Principal) error {
 	return nil
 }
 
-// passwordsFailure is an error from the database as the API reports it: the
+// PasswordsFailure is an error from the database as the API reports it: the
 // refusals Passwords makes keep the words that say what to do.
-func passwordsFailure(err error) error {
+func PasswordsFailure(err error) error {
 	switch {
 	case errors.Is(err, db.ErrPasswordRevisionStale):
 		return fmt.Errorf("%w: %s", api.ErrConflict, passwordsItemChangedSentence)
@@ -687,7 +687,7 @@ type passwordsLimiters struct {
 	listingMutex sync.Mutex
 }
 
-func (self *graph) passwordsLimiters() *passwordsLimiters {
+func (self *PasswordsResolver) passwordsLimiters() *passwordsLimiters {
 	self.passwordsLimits.once.Do(func() {
 		self.passwordsLimits.writes = ratelimit.NewRegistry(
 			passwordWritesPerHour/3600.0, passwordWritesBurst, 20000, time.Hour)
@@ -710,7 +710,7 @@ const passwordsListStaleAfter = 3 * time.Minute
 // function it answers gives the place back; the place is held until the answer
 // has been written, not only until the resolver returns, because the answer
 // stays in memory while a slow reader takes it.
-func (self *graph) takePasswordsListing(principal *api.Principal) (func(), error) {
+func (self *PasswordsResolver) takePasswordsListing(principal *api.Principal) (func(), error) {
 	limitKey := passwordsLimitKey(principal)
 	limiters := self.passwordsLimiters()
 	limiters.listingMutex.Lock()
@@ -750,7 +750,7 @@ func passwordsLimitKey(principal *api.Principal) string {
 // A call that changes several items counts one write for each item it names
 // (itemCount), not one for the call, so that naming a thousand items in one
 // call costs what a thousand calls do.
-func (self *graph) takePasswordsWrite(principal *api.Principal, itemCount int) error {
+func (self *PasswordsResolver) takePasswordsWrite(principal *api.Principal, itemCount int) error {
 	if itemCount < 1 {
 		itemCount = 1
 	}
@@ -861,7 +861,7 @@ func describePasswordItem(item *models.PasswordItem) *PasswordItemView {
 	return view
 }
 
-func (self *graph) describePasswordsSetup(tx db.Transaction, userId string) (*PasswordsSetupView, error) {
+func (self *PasswordsResolver) describePasswordsSetup(tx db.Transaction, userId string) (*PasswordsSetupView, error) {
 	setup, err := tx.GetPasswordsSetup(userId)
 	if err != nil {
 		return nil, err
@@ -909,7 +909,7 @@ const passwordsUnlockLockWait = 10 * time.Second
 // request's transaction ends, so that many tries at once cannot all be judged
 // before the first wrong one is counted. A database that cannot be reached
 // refuses the try.
-func (self *graph) checkPasswordsProof(ctx context.Context, tx db.Transaction, principal *api.Principal, proof string, isRecoveryKey bool) error {
+func (self *PasswordsResolver) checkPasswordsProof(ctx context.Context, tx db.Transaction, principal *api.Principal, proof string, isRecoveryKey bool) error {
 	userId := principal.User.ID
 	limiterKey := "passwords-unlock:" + passwordsLimitKey(principal)
 	if err := waitForPasswordsUnlockTurn(ctx, tx, limiterKey); err != nil {
@@ -1006,15 +1006,15 @@ func validatePasswordsPassphrase(accountKey, salt string, iterationCount int, pr
 	return nil
 }
 
-func (self *graph) ReadPasswordsSetup(ctx context.Context) (*PasswordsSetupView, error) {
+func (self *PasswordsResolver) ReadPasswordsSetup(ctx context.Context) (*PasswordsSetupView, error) {
 	principal, err := self.requirePasswordsPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return self.describePasswordsSetup(self.transaction(ctx), principal.User.ID)
+	return self.describePasswordsSetup(api.ContextTransaction(ctx), principal.User.ID)
 }
 
-func (self *graph) SetUpPasswords(ctx context.Context, arguments SetUpPasswordsArguments) (*PasswordsSetupView, error) {
+func (self *PasswordsResolver) SetUpPasswords(ctx context.Context, arguments SetUpPasswordsArguments) (*PasswordsSetupView, error) {
 	principal, err := self.requirePasswordsPerson(ctx)
 	if err != nil {
 		return nil, err
@@ -1035,25 +1035,25 @@ func (self *graph) SetUpPasswords(ctx context.Context, arguments SetUpPasswordsA
 	if !isSealedText(input.PrivateKeyByAccountKey, passwordsKeyMostBytes) {
 		return nil, passwordsInvalid("the private key must be the JSON a device sealed")
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	if _, err := tx.CreatePasswordsSetup(&models.PasswordSetup{
 		UserID: principal.User.ID, AccountKeyByPassphrase: input.AccountKeyByPassphrase, PassphraseSalt: input.PassphraseSalt,
 		PassphraseIterationCount: input.PassphraseIterationCount, PassphraseProofHash: input.PassphraseProofHash,
 		AccountKeyByRecoveryKey: input.AccountKeyByRecoveryKey, RecoveryKeyProofHash: input.RecoveryKeyProofHash,
 		PublicKey: input.PublicKey, PrivateKeyByAccountKey: input.PrivateKeyByAccountKey,
 	}); err != nil {
-		return nil, passwordsFailure(err)
+		return nil, PasswordsFailure(err)
 	}
 	return self.describePasswordsSetup(tx, principal.User.ID)
 }
 
-func (self *graph) UnlockPasswords(ctx context.Context, arguments UnlockPasswordsArguments) (*PasswordsUnlockView, error) {
+func (self *PasswordsResolver) UnlockPasswords(ctx context.Context, arguments UnlockPasswordsArguments) (*PasswordsUnlockView, error) {
 	principal, err := self.requirePasswordsPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
 	isRecoveryKey := arguments.IsRecoveryKey != nil && *arguments.IsRecoveryKey
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	// The audit event of a wrong proof, or of a try turned away, is written in
 	// the request's transaction, which commits whatever the answer is.
 	if err := self.checkPasswordsProof(ctx, tx, principal, arguments.Proof, isRecoveryKey); err != nil {
@@ -1076,7 +1076,7 @@ func (self *graph) UnlockPasswords(ctx context.Context, arguments UnlockPassword
 	return &PasswordsUnlockView{AccountKeyWrapped: accountKeyWrapped, PrivateKeyByAccountKey: setup.PrivateKeyByAccountKey, PublicKey: setup.PublicKey}, nil
 }
 
-func (self *graph) ChangePasswordsPassphrase(ctx context.Context, arguments ChangePasswordsPassphraseArguments) (*PasswordsSetupView, error) {
+func (self *PasswordsResolver) ChangePasswordsPassphrase(ctx context.Context, arguments ChangePasswordsPassphraseArguments) (*PasswordsSetupView, error) {
 	principal, err := self.requirePasswordsPerson(ctx)
 	if err != nil {
 		return nil, err
@@ -1088,7 +1088,7 @@ func (self *graph) ChangePasswordsPassphrase(ctx context.Context, arguments Chan
 	if err := validatePasswordsPassphrase(input.AccountKeyByPassphrase, input.PassphraseSalt, input.PassphraseIterationCount, input.PassphraseProofHash); err != nil {
 		return nil, err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	if err := self.checkPasswordsProof(ctx, tx, principal, input.Proof, input.IsRecoveryKey != nil && *input.IsRecoveryKey); err != nil {
 		return nil, err
 	}
@@ -1096,12 +1096,12 @@ func (self *graph) ChangePasswordsPassphrase(ctx context.Context, arguments Chan
 		AccountKeyByPassphrase: input.AccountKeyByPassphrase, PassphraseSalt: input.PassphraseSalt,
 		PassphraseIterationCount: input.PassphraseIterationCount, PassphraseProofHash: input.PassphraseProofHash,
 	}); err != nil {
-		return nil, passwordsFailure(err)
+		return nil, PasswordsFailure(err)
 	}
 	return self.describePasswordsSetup(tx, principal.User.ID)
 }
 
-func (self *graph) ReplacePasswordsRecoveryKey(ctx context.Context, arguments ReplacePasswordsRecoveryKeyArguments) (*PasswordsSetupView, error) {
+func (self *PasswordsResolver) ReplacePasswordsRecoveryKey(ctx context.Context, arguments ReplacePasswordsRecoveryKeyArguments) (*PasswordsSetupView, error) {
 	principal, err := self.requirePasswordsPerson(ctx)
 	if err != nil {
 		return nil, err
@@ -1113,17 +1113,17 @@ func (self *graph) ReplacePasswordsRecoveryKey(ctx context.Context, arguments Re
 	if err := validatePasswordsSecrets(input.AccountKeyByRecoveryKey, input.RecoveryKeyProofHash); err != nil {
 		return nil, err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	if err := self.checkPasswordsProof(ctx, tx, principal, input.Proof, false); err != nil {
 		return nil, err
 	}
 	if _, err := tx.ReplacePasswordsRecoveryKey(principal.User.ID, input.AccountKeyByRecoveryKey, input.RecoveryKeyProofHash); err != nil {
-		return nil, passwordsFailure(err)
+		return nil, PasswordsFailure(err)
 	}
 	return self.describePasswordsSetup(tx, principal.User.ID)
 }
 
-func (self *graph) UpdatePasswordsSettings(ctx context.Context, arguments UpdatePasswordsSettingsArguments) (*PasswordsSetupView, error) {
+func (self *PasswordsResolver) UpdatePasswordsSettings(ctx context.Context, arguments UpdatePasswordsSettingsArguments) (*PasswordsSetupView, error) {
 	principal, err := self.requirePasswordsPerson(ctx)
 	if err != nil {
 		return nil, err
@@ -1131,7 +1131,7 @@ func (self *graph) UpdatePasswordsSettings(ctx context.Context, arguments Update
 	if arguments.LockAfterMinutes < models.PasswordsLockAfterMinutesLeast || arguments.LockAfterMinutes > models.PasswordsLockAfterMinutesMost {
 		return nil, passwordsInvalid("lockAfterMinutes is from %d to %d", models.PasswordsLockAfterMinutesLeast, models.PasswordsLockAfterMinutesMost)
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	if _, err := requirePasswordsSetUp(tx, principal.User.ID); err != nil {
 		return nil, err
 	}
@@ -1141,12 +1141,12 @@ func (self *graph) UpdatePasswordsSettings(ctx context.Context, arguments Update
 	// by the database, on the row it has locked, so that the tap is not judged
 	// on a time another change is about to replace.
 	if _, err := tx.SetPasswordsLockAfterMinutes(principal.User.ID, arguments.LockAfterMinutes, principal.IsPersonsTap()); err != nil {
-		return nil, passwordsFailure(err)
+		return nil, PasswordsFailure(err)
 	}
 	return self.describePasswordsSetup(tx, principal.User.ID)
 }
 
-func (self *graph) ErasePasswords(ctx context.Context) (bool, error) {
+func (self *PasswordsResolver) ErasePasswords(ctx context.Context) (bool, error) {
 	principal, err := self.requirePasswordsPerson(ctx)
 	if err != nil {
 		return false, err
@@ -1154,13 +1154,13 @@ func (self *graph) ErasePasswords(ctx context.Context) (bool, error) {
 	if err := requirePasswordsTap(principal); err != nil {
 		return false, err
 	}
-	if _, err := self.transaction(ctx).ErasePasswords(principal.User.ID); err != nil {
-		return false, passwordsFailure(err)
+	if _, err := api.ContextTransaction(ctx).ErasePasswords(principal.User.ID); err != nil {
+		return false, PasswordsFailure(err)
 	}
 	return true, nil
 }
 
-func (self *graph) ListPasswordItems(ctx context.Context, arguments ListPasswordItemsArguments) (*PasswordItemListView, error) {
+func (self *PasswordsResolver) ListPasswordItems(ctx context.Context, arguments ListPasswordItemsArguments) (*PasswordItemListView, error) {
 	principal, err := self.requirePasswordsPerson(ctx)
 	if err != nil {
 		return nil, err
@@ -1177,9 +1177,9 @@ func (self *graph) ListPasswordItems(ctx context.Context, arguments ListPassword
 	if arguments.SinceRevision != nil && *arguments.SinceRevision > 0 {
 		sinceRevision = *arguments.SinceRevision
 	}
-	list, err := self.transaction(ctx).ListPasswordItems(principal.User.ID, sinceRevision)
+	list, err := api.ContextTransaction(ctx).ListPasswordItems(principal.User.ID, sinceRevision)
 	if err != nil {
-		return nil, passwordsFailure(err)
+		return nil, PasswordsFailure(err)
 	}
 	view := &PasswordItemListView{Items: make([]*PasswordItemView, 0, len(list.Items)), ItemIDs: list.ItemIDs, Revision: list.Revision}
 	if view.ItemIDs == nil {
@@ -1191,7 +1191,7 @@ func (self *graph) ListPasswordItems(ctx context.Context, arguments ListPassword
 	return view, nil
 }
 
-func (self *graph) ListPasswordRecipients(ctx context.Context, arguments ListPasswordRecipientsArguments) ([]*PasswordRecipientView, error) {
+func (self *PasswordsResolver) ListPasswordRecipients(ctx context.Context, arguments ListPasswordRecipientsArguments) ([]*PasswordRecipientView, error) {
 	principal, err := self.requirePasswordsPerson(ctx)
 	if err != nil {
 		return nil, err
@@ -1203,16 +1203,16 @@ func (self *graph) ListPasswordRecipients(ctx context.Context, arguments ListPas
 	if granteeUserId == principal.User.ID {
 		return nil, passwordsInvalid("ask about somebody else")
 	}
-	recipients, err := self.transaction(ctx).ListPasswordRecipients(principal.User.ID, granteeUserId, granteeCircleId)
+	recipients, err := api.ContextTransaction(ctx).ListPasswordRecipients(principal.User.ID, granteeUserId, granteeCircleId)
 	if err != nil {
 		// Not a circle in common, a person who does not exist, a circle the
 		// caller is not in: all the same answer.
-		return nil, passwordsFailure(err)
+		return nil, PasswordsFailure(err)
 	}
 	return describePasswordRecipients(recipients), nil
 }
 
-func (self *graph) ListWaitingPasswordShares(ctx context.Context) ([]*PasswordWaitingShareView, error) {
+func (self *PasswordsResolver) ListWaitingPasswordShares(ctx context.Context) ([]*PasswordWaitingShareView, error) {
 	principal, err := self.requirePasswordsPerson(ctx)
 	if err != nil {
 		return nil, err
@@ -1225,9 +1225,9 @@ func (self *graph) ListWaitingPasswordShares(ctx context.Context) ([]*PasswordWa
 		defer release()
 	}
 	limitPasswordsListWrite(ctx)
-	waiting, err := self.transaction(ctx).ListWaitingPasswordShares(principal.User.ID)
+	waiting, err := api.ContextTransaction(ctx).ListWaitingPasswordShares(principal.User.ID)
 	if err != nil {
-		return nil, passwordsFailure(err)
+		return nil, PasswordsFailure(err)
 	}
 	views := make([]*PasswordWaitingShareView, 0, len(waiting))
 	for _, share := range waiting {
@@ -1238,11 +1238,11 @@ func (self *graph) ListWaitingPasswordShares(ctx context.Context) ([]*PasswordWa
 	return views, nil
 }
 
-func (self *graph) ReadPasswordsAgentKey(ctx context.Context) (string, error) {
+func (self *PasswordsResolver) ReadPasswordsAgentKey(ctx context.Context) (string, error) {
 	if _, err := self.requirePasswordsPerson(ctx); err != nil {
 		return "", err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	key, err := tx.GetPasswordAgentKey()
 	if err != nil {
 		return "", err
@@ -1250,10 +1250,10 @@ func (self *graph) ReadPasswordsAgentKey(ctx context.Context) (string, error) {
 	if key != nil {
 		return key.PublicKey, nil
 	}
-	if self.config == nil {
+	if self.Config == nil {
 		return "", errorprefix.New("apigraph: the server has no secret to seal the agent key with")
 	}
-	box, err := secretbox.New(self.config.Current().Secret(), models.PasswordAgentKeyLabel)
+	box, err := secretbox.New(self.Config.Current().Secret(), models.PasswordAgentKeyLabel)
 	if err != nil {
 		return "", errorprefix.Errorf("apigraph: the agent key cannot be sealed: %w", err)
 	}
@@ -1275,7 +1275,7 @@ func (self *graph) ReadPasswordsAgentKey(ctx context.Context) (string, error) {
 	return stored.PublicKey, nil
 }
 
-func (self *graph) SavePasswordItem(ctx context.Context, arguments SavePasswordItemArguments) (*PasswordItemView, error) {
+func (self *PasswordsResolver) SavePasswordItem(ctx context.Context, arguments SavePasswordItemArguments) (*PasswordItemView, error) {
 	principal, err := self.requirePasswordsPerson(ctx)
 	if err != nil {
 		return nil, err
@@ -1296,7 +1296,7 @@ func (self *graph) SavePasswordItem(ctx context.Context, arguments SavePasswordI
 	if !isSealedText(input.ItemKey, passwordsKeyMostBytes) {
 		return nil, passwordsInvalid("itemKey must be the JSON a device sealed")
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	if _, err := requirePasswordsSetUp(tx, principal.User.ID); err != nil {
 		return nil, err
 	}
@@ -1306,22 +1306,22 @@ func (self *graph) SavePasswordItem(ctx context.Context, arguments SavePasswordI
 		IsSavedByPerson: principal.IsPersonsTap(),
 	}, input.BaseRevision)
 	if err != nil {
-		return nil, passwordsFailure(err)
+		return nil, PasswordsFailure(err)
 	}
 	return self.ownedPasswordItemView(tx, principal.User.ID, saved.ID)
 }
 
 // ownedPasswordItemView is the caller's item as the owner reads it, with its
 // shares.
-func (self *graph) ownedPasswordItemView(tx db.Transaction, ownerUserId, itemId string) (*PasswordItemView, error) {
+func (self *PasswordsResolver) ownedPasswordItemView(tx db.Transaction, ownerUserId, itemId string) (*PasswordItemView, error) {
 	item, err := tx.GetPasswordItem(ownerUserId, itemId)
 	if err != nil {
-		return nil, passwordsFailure(err)
+		return nil, PasswordsFailure(err)
 	}
 	return describePasswordItem(item), nil
 }
 
-func (self *graph) DeletePasswordItem(ctx context.Context, arguments PasswordItemIDArguments) (*PasswordItemView, error) {
+func (self *PasswordsResolver) DeletePasswordItem(ctx context.Context, arguments PasswordItemIDArguments) (*PasswordItemView, error) {
 	principal, err := self.requirePasswordsPerson(ctx)
 	if err != nil {
 		return nil, err
@@ -1329,14 +1329,14 @@ func (self *graph) DeletePasswordItem(ctx context.Context, arguments PasswordIte
 	if err := self.takePasswordsWrite(principal, 1); err != nil {
 		return nil, err
 	}
-	deleted, err := self.transaction(ctx).DeletePasswordItem(principal.User.ID, strings.TrimSpace(arguments.ID), principal.IsPersonsTap())
+	deleted, err := api.ContextTransaction(ctx).DeletePasswordItem(principal.User.ID, strings.TrimSpace(arguments.ID), principal.IsPersonsTap())
 	if err != nil {
-		return nil, passwordsFailure(err)
+		return nil, PasswordsFailure(err)
 	}
 	return describePasswordItem(deleted), nil
 }
 
-func (self *graph) PurgePasswordItem(ctx context.Context, arguments PasswordItemIDArguments) (bool, error) {
+func (self *PasswordsResolver) PurgePasswordItem(ctx context.Context, arguments PasswordItemIDArguments) (bool, error) {
 	principal, err := self.requirePasswordsPerson(ctx)
 	if err != nil {
 		return false, err
@@ -1349,13 +1349,13 @@ func (self *graph) PurgePasswordItem(ctx context.Context, arguments PasswordItem
 	if err := self.takePasswordsWrite(principal, 1); err != nil {
 		return false, err
 	}
-	if err := self.transaction(ctx).PurgePasswordItem(principal.User.ID, strings.TrimSpace(arguments.ID)); err != nil {
-		return false, passwordsFailure(err)
+	if err := api.ContextTransaction(ctx).PurgePasswordItem(principal.User.ID, strings.TrimSpace(arguments.ID)); err != nil {
+		return false, PasswordsFailure(err)
 	}
 	return true, nil
 }
 
-func (self *graph) RestorePasswordItem(ctx context.Context, arguments PasswordItemIDArguments) (*PasswordItemView, error) {
+func (self *PasswordsResolver) RestorePasswordItem(ctx context.Context, arguments PasswordItemIDArguments) (*PasswordItemView, error) {
 	principal, err := self.requirePasswordsPerson(ctx)
 	if err != nil {
 		return nil, err
@@ -1365,14 +1365,14 @@ func (self *graph) RestorePasswordItem(ctx context.Context, arguments PasswordIt
 	}
 	// Its old shares reach their recipients again: decided in the database as
 	// adding a grantee is, from the person's tap.
-	restored, err := self.transaction(ctx).RestorePasswordItem(principal.User.ID, strings.TrimSpace(arguments.ID), principal.IsPersonsTap())
+	restored, err := api.ContextTransaction(ctx).RestorePasswordItem(principal.User.ID, strings.TrimSpace(arguments.ID), principal.IsPersonsTap())
 	if err != nil {
-		return nil, passwordsFailure(err)
+		return nil, PasswordsFailure(err)
 	}
 	return describePasswordItem(restored), nil
 }
 
-func (self *graph) ListPasswordItemVersions(ctx context.Context, arguments ListPasswordItemVersionsArguments) ([]*PasswordItemVersionView, error) {
+func (self *PasswordsResolver) ListPasswordItemVersions(ctx context.Context, arguments ListPasswordItemVersionsArguments) ([]*PasswordItemVersionView, error) {
 	principal, err := self.requirePasswordsPerson(ctx)
 	if err != nil {
 		return nil, err
@@ -1382,9 +1382,9 @@ func (self *graph) ListPasswordItemVersions(ctx context.Context, arguments ListP
 	if err := requirePasswordsTap(principal); err != nil {
 		return nil, err
 	}
-	versions, err := self.transaction(ctx).ListPasswordItemVersions(principal.User.ID, strings.TrimSpace(arguments.ItemID))
+	versions, err := api.ContextTransaction(ctx).ListPasswordItemVersions(principal.User.ID, strings.TrimSpace(arguments.ItemID))
 	if err != nil {
-		return nil, passwordsFailure(err)
+		return nil, PasswordsFailure(err)
 	}
 	views := make([]*PasswordItemVersionView, 0, len(versions))
 	for _, version := range versions {
@@ -1396,7 +1396,7 @@ func (self *graph) ListPasswordItemVersions(ctx context.Context, arguments ListP
 	return views, nil
 }
 
-func (self *graph) RestorePasswordItemVersion(ctx context.Context, arguments RestorePasswordItemVersionArguments) (*PasswordItemView, error) {
+func (self *PasswordsResolver) RestorePasswordItemVersion(ctx context.Context, arguments RestorePasswordItemVersionArguments) (*PasswordItemView, error) {
 	principal, err := self.requirePasswordsPerson(ctx)
 	if err != nil {
 		return nil, err
@@ -1420,18 +1420,18 @@ func (self *graph) RestorePasswordItemVersion(ctx context.Context, arguments Res
 	if arguments.BaseRevision < 1 {
 		return nil, passwordsInvalid("baseRevision is the revision the device read")
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	if _, err := requirePasswordsSetUp(tx, principal.User.ID); err != nil {
 		return nil, err
 	}
 	restored, err := tx.RestorePasswordItemVersion(principal.User.ID, itemId, versionRevision, arguments.BaseRevision, principal.IsPersonsTap())
 	if err != nil {
-		return nil, passwordsFailure(err)
+		return nil, PasswordsFailure(err)
 	}
 	return describePasswordItem(restored), nil
 }
 
-func (self *graph) SetPasswordItemShares(ctx context.Context, arguments SetPasswordItemSharesArguments) (*PasswordItemView, error) {
+func (self *PasswordsResolver) SetPasswordItemShares(ctx context.Context, arguments SetPasswordItemSharesArguments) (*PasswordItemView, error) {
 	principal, err := self.requirePasswordsPerson(ctx)
 	if err != nil {
 		return nil, err
@@ -1459,7 +1459,7 @@ func (self *graph) SetPasswordItemShares(ctx context.Context, arguments SetPassw
 	if err != nil {
 		return nil, err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	// Adding somebody to who may be given an item's key is disclosing a
 	// password to them, a person's tap. Narrowing or keeping the same
 	// discloses nothing and is open to every sign-in. The database decides it,
@@ -1467,7 +1467,7 @@ func (self *graph) SetPasswordItemShares(ctx context.Context, arguments SetPassw
 	if _, err := tx.SetPasswordItemShares(principal.User.ID, itemId, grantees, keys, principal.IsPersonsTap()); err != nil {
 		// Not a circle in common, a person who does not exist, a circle the
 		// caller is not in, a key for somebody not reached: all not found.
-		return nil, passwordsFailure(err)
+		return nil, PasswordsFailure(err)
 	}
 	return self.ownedPasswordItemView(tx, principal.User.ID, itemId)
 }
@@ -1508,7 +1508,7 @@ func checkedPasswordShareKey(itemId, recipientUserId, itemKeyByRecipientKey, rec
 	}, nil
 }
 
-func (self *graph) AddPasswordShareKeys(ctx context.Context, arguments AddPasswordShareKeysArguments) (int, error) {
+func (self *PasswordsResolver) AddPasswordShareKeys(ctx context.Context, arguments AddPasswordShareKeysArguments) (int, error) {
 	principal, err := self.requirePasswordsPerson(ctx)
 	if err != nil {
 		return 0, err
@@ -1541,14 +1541,14 @@ func (self *graph) AddPasswordShareKeys(ctx context.Context, arguments AddPasswo
 		checked.ItemKeyByAccountKey = *key.ItemKey
 		keys = append(keys, checked)
 	}
-	stored, err := self.transaction(ctx).AddPasswordShareKeys(principal.User.ID, keys, principal.IsPersonsTap())
+	stored, err := api.ContextTransaction(ctx).AddPasswordShareKeys(principal.User.ID, keys, principal.IsPersonsTap())
 	if err != nil {
-		return 0, passwordsFailure(err)
+		return 0, PasswordsFailure(err)
 	}
 	return stored, nil
 }
 
-func (self *graph) SetPasswordItemUsableByAgent(ctx context.Context, arguments SetPasswordItemUsableByAgentArguments) (*PasswordItemView, error) {
+func (self *PasswordsResolver) SetPasswordItemUsableByAgent(ctx context.Context, arguments SetPasswordItemUsableByAgentArguments) (*PasswordItemView, error) {
 	principal, err := self.requirePasswordsPerson(ctx)
 	if err != nil {
 		return nil, err
@@ -1571,14 +1571,14 @@ func (self *graph) SetPasswordItemUsableByAgent(ctx context.Context, arguments S
 		}
 		itemKeyByAgentKey = *input.ItemKeyByAgentKey
 	}
-	updated, err := self.transaction(ctx).SetPasswordItemUsableByAgent(principal.User.ID, itemId, input.IsUsableByAgent, itemKeyByAgentKey)
+	updated, err := api.ContextTransaction(ctx).SetPasswordItemUsableByAgent(principal.User.ID, itemId, input.IsUsableByAgent, itemKeyByAgentKey)
 	if err != nil {
-		return nil, passwordsFailure(err)
+		return nil, PasswordsFailure(err)
 	}
 	return describePasswordItem(updated), nil
 }
 
-func (self *graph) RekeyPasswordItem(ctx context.Context, arguments RekeyPasswordItemArguments) (*PasswordItemView, error) {
+func (self *PasswordsResolver) RekeyPasswordItem(ctx context.Context, arguments RekeyPasswordItemArguments) (*PasswordItemView, error) {
 	principal, err := self.requirePasswordsPerson(ctx)
 	if err != nil {
 		return nil, err
@@ -1617,7 +1617,7 @@ func (self *graph) RekeyPasswordItem(ctx context.Context, arguments RekeyPasswor
 	if input.ItemKeyByAgentKey != nil && !isSealedKeyForKeyPairText(*input.ItemKeyByAgentKey) {
 		return nil, passwordsInvalid("itemKeyByAgentKey must be the JSON a device sealed for the agent key, from a 32 byte item key, or null")
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	if _, err := requirePasswordsSetUp(tx, principal.User.ID); err != nil {
 		return nil, err
 	}
@@ -1629,7 +1629,7 @@ func (self *graph) RekeyPasswordItem(ctx context.Context, arguments RekeyPasswor
 	if err != nil {
 		// Somebody else's item, a deleted one, a key for somebody the item
 		// does not reach: not found. A key for an old public key says so.
-		return nil, passwordsFailure(err)
+		return nil, PasswordsFailure(err)
 	}
 	return describePasswordItem(rekeyed), nil
 }

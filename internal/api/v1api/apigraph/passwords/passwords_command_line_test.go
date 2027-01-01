@@ -1,4 +1,4 @@
-package apigraph
+package passwords_test
 
 import (
 	"encoding/base64"
@@ -47,7 +47,8 @@ func TestPasswordsCommandLineAgainstTheRealServer(test *testing.T) {
 		}
 		request.Header.Set(api.AuthenticatedUsernameHeader, person.user.Username)
 		request.Header.Set(api.CredentialKindHeader, string(person.credentialKind))
-		world.graph.graphView(response, request)
+		request.URL.Path = api.PathGraphQL
+		world.Handler.ServeHTTP(response, request)
 	}))
 	defer server.Close()
 

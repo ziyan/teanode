@@ -1,4 +1,4 @@
-package apigraph
+package passwords_test
 
 import (
 	"bufio"
@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/ziyan/teanode/internal/api"
+	passwordapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/passwords"
 	"github.com/ziyan/teanode/internal/api/v1api/graphtest"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
@@ -53,18 +54,18 @@ func TestAKeySealedForARecipientOrTheAgentHasTheSizeOfAnItemKey(test *testing.T)
 	} {
 		key := shareSetKeyInput(id, world.ben, ben)
 		key["itemKeyByRecipientKey"] = sealed
-		if message := world.refusal(test, world.ada, graphtest.SetPasswordItemSharesQuery, graphtest.SharesInput(id, grantees, []any{key})); !strings.Contains(message, "invalid arguments") {
+		if message := world.Refusal(test, world.ada, graphtest.SetPasswordItemSharesQuery, graphtest.SharesInput(id, grantees, []any{key})); !strings.Contains(message, "invalid arguments") {
 			test.Errorf("sharing with %s: %s", name, message)
 		}
 		added := shareKeyInput(id, world.ben, ben)
 		added["itemKeyByRecipientKey"] = sealed
-		if message := world.refusal(test, world.ada, addPasswordShareKeysQuery, map[string]any{"keys": []any{added}}); !strings.Contains(message, "invalid arguments") {
+		if message := world.Refusal(test, world.ada, addPasswordShareKeysQuery, map[string]any{"keys": []any{added}}); !strings.Contains(message, "invalid arguments") {
 			test.Errorf("adding a key of %s: %s", name, message)
 		}
-		if message := world.refusal(test, world.ada, rekeyPasswordItemQuery, rekeyInput(id, 1, []any{added}, nil)); !strings.Contains(message, "invalid arguments") {
+		if message := world.Refusal(test, world.ada, rekeyPasswordItemQuery, rekeyInput(id, 1, []any{added}, nil)); !strings.Contains(message, "invalid arguments") {
 			test.Errorf("re-keying with %s: %s", name, message)
 		}
-		if message := world.refusal(test, world.ada, passwordAgentUseQuery, map[string]any{"input": map[string]any{"itemId": id, "isUsableByAgent": true, "itemKeyByAgentKey": sealed}}); !strings.Contains(message, "invalid arguments") {
+		if message := world.Refusal(test, world.ada, passwordAgentUseQuery, map[string]any{"input": map[string]any{"itemId": id, "isUsableByAgent": true, "itemKeyByAgentKey": sealed}}); !strings.Contains(message, "invalid arguments") {
 			test.Errorf("an agent copy of %s: %s", name, message)
 		}
 	}
@@ -73,8 +74,8 @@ func TestAKeySealedForARecipientOrTheAgentHasTheSizeOfAnItemKey(test *testing.T)
 		test.Fatalf("%s keys were stored", got)
 	}
 	// A key of the right size is stored, for a recipient and for the agent.
-	world.run(test, world.ada, graphtest.SetPasswordItemSharesQuery, graphtest.SharesInput(id, grantees, []any{shareSetKeyInput(id, world.ben, ben)}))
-	world.run(test, world.ada, passwordAgentUseQuery, map[string]any{"input": map[string]any{"itemId": id, "isUsableByAgent": true, "itemKeyByAgentKey": graphtest.SealedForKeyPairOf("item key for the agent")}})
+	world.Run(test, world.ada, graphtest.SetPasswordItemSharesQuery, graphtest.SharesInput(id, grantees, []any{shareSetKeyInput(id, world.ben, ben)}))
+	world.Run(test, world.ada, passwordAgentUseQuery, map[string]any{"input": map[string]any{"itemId": id, "isUsableByAgent": true, "itemKeyByAgentKey": graphtest.SealedForKeyPairOf("item key for the agent")}})
 }
 
 // Another person's shares make up most of a person's own list, and the person
@@ -91,15 +92,15 @@ func TestAShareCannotInflateTheRecipientsListBeyondTheFields(test *testing.T) {
 	for index := 0; index < itemCount; index++ {
 		input := ada.ItemInput("note", nil)
 		input["encryptedFields"] = sealedOfSize(fieldsBytes)
-		id := world.run(test, world.ada, graphtest.SavePasswordItemQuery, map[string]any{"input": input})["SavePasswordItem"].(map[string]any)["id"].(string)
+		id := world.Run(test, world.ada, graphtest.SavePasswordItemQuery, map[string]any{"input": input})["SavePasswordItem"].(map[string]any)["id"].(string)
 		key := shareSetKeyInput(id, world.ben, ben)
 		key["itemKeyByRecipientKey"] = graphtest.SealedForKeyPairOfSize("a key", 5000)
 		key["itemKey"] = input["itemKey"]
-		if message := world.refusal(test, world.ada, graphtest.SetPasswordItemSharesQuery, graphtest.SharesInput(id, []any{map[string]any{"granteeUserId": world.ben.ID}}, []any{key})); !strings.Contains(message, "invalid arguments") {
+		if message := world.Refusal(test, world.ada, graphtest.SetPasswordItemSharesQuery, graphtest.SharesInput(id, []any{map[string]any{"granteeUserId": world.ben.ID}}, []any{key})); !strings.Contains(message, "invalid arguments") {
 			test.Fatalf("a key of 5000 bytes: %s", message)
 		}
 		key["itemKeyByRecipientKey"] = graphtest.SealedForKeyPairOf("a key")
-		world.run(test, world.ada, graphtest.SetPasswordItemSharesQuery, graphtest.SharesInput(id, []any{map[string]any{"granteeUserId": world.ben.ID}}, []any{key}))
+		world.Run(test, world.ada, graphtest.SetPasswordItemSharesQuery, graphtest.SharesInput(id, []any{map[string]any{"granteeUserId": world.ben.ID}}, []any{key}))
 	}
 	list := world.list(test, world.ben, nil)
 	encoded, err := json.Marshal(list)
@@ -129,26 +130,26 @@ func TestTheListingPlaceIsKeptForTapsAndOtherCredentialsApart(test *testing.T) {
 	session := &api.Principal{User: world.ada, CredentialKind: models.CredentialSession}
 	app := &api.Principal{User: world.ada, CredentialKind: models.CredentialApp}
 
-	releaseToken, err := world.graph.takePasswordsListing(token)
+	releaseToken, err := passwordapi.TakePasswordsListing(world.graph, token)
 	if err != nil {
 		test.Fatal(err)
 	}
 	// The token's place is taken: the token's list and waiting list are turned
 	// away, the person's session and the phone app are not.
 	for name, query := range map[string]string{"list": listPasswordItemsQuery, "waiting": waitingPasswordSharesQuery} {
-		if _, failures := world.callWithCredential(test, world.ada, models.CredentialToken, query, nil); len(failures) == 0 || !strings.Contains(strings.Join(failures, "; "), "Try again in a moment") {
+		if _, failures := world.CallWithCredential(test, world.ada, models.CredentialToken, query, nil); len(failures) == 0 || !strings.Contains(strings.Join(failures, "; "), "Try again in a moment") {
 			test.Fatalf("the token's %s while it holds its place: %v", name, failures)
 		}
-		if _, failures := world.callWithCredential(test, world.ada, models.CredentialSession, query, nil); len(failures) > 0 {
+		if _, failures := world.CallWithCredential(test, world.ada, models.CredentialSession, query, nil); len(failures) > 0 {
 			test.Fatalf("the session's %s while a token holds its place: %v", name, failures)
 		}
 	}
-	releaseSession, err := world.graph.takePasswordsListing(session)
+	releaseSession, err := passwordapi.TakePasswordsListing(world.graph, session)
 	if err != nil {
 		test.Fatalf("the session's place while a token holds the token's: %v", err)
 	}
 	// The phone app is a tap too: it shares the session's place.
-	if _, err := world.graph.takePasswordsListing(app); err == nil {
+	if _, err := passwordapi.TakePasswordsListing(world.graph, app); err == nil {
 		test.Fatalf("the phone app took the place the session holds")
 	}
 	releaseSession()
@@ -156,14 +157,14 @@ func TestTheListingPlaceIsKeptForTapsAndOtherCredentialsApart(test *testing.T) {
 	// Another person has a place of their own, and a place given back is free.
 	ben := graphtest.NewPasswordsDevice(test, world.ben)
 	world.setUp(test, ben)
-	releaseAda, err := world.graph.takePasswordsListing(token)
+	releaseAda, err := passwordapi.TakePasswordsListing(world.graph, token)
 	if err != nil {
 		test.Fatal(err)
 	}
-	world.run(test, world.ben, waitingPasswordSharesQuery, nil)
+	world.Run(test, world.ben, waitingPasswordSharesQuery, nil)
 	releaseAda()
-	world.run(test, world.ada, waitingPasswordSharesQuery, nil)
-	world.run(test, world.ada, listPasswordItemsQuery, nil)
+	world.Run(test, world.ada, waitingPasswordSharesQuery, nil)
+	world.Run(test, world.ada, listPasswordItemsQuery, nil)
 }
 
 // A token that reads its list slowly held the person's own place, so that the
@@ -177,12 +178,13 @@ func TestATokenReadingSlowlyDoesNotHoldThePersonsListingPlace(test *testing.T) {
 	for step := 0; step < 70; step++ {
 		input := ada.ItemInput("note", nil)
 		input["encryptedFields"] = sealedOfSize(500 * 1024)
-		world.run(test, world.ada, graphtest.SavePasswordItemQuery, map[string]any{"input": input})
+		world.Run(test, world.ada, graphtest.SavePasswordItemQuery, map[string]any{"input": input})
 	}
 	server := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
 		request.Header.Set(api.AuthenticatedUsernameHeader, world.ada.Username)
 		request.Header.Set(api.CredentialKindHeader, request.Header.Get("X-Test-Kind"))
-		world.graph.graphView(response, request)
+		request.URL.Path = api.PathGraphQL
+		world.Handler.ServeHTTP(response, request)
 	}))
 	defer server.Close()
 	address := strings.TrimPrefix(server.URL, "http://")
@@ -240,25 +242,25 @@ func TestRestoringADeletedPasswordItemNeedsATap(test *testing.T) {
 	world.setUp(test, ada)
 	world.setUp(test, ben)
 	id := world.save(test, ada, "login")["id"].(string)
-	world.run(test, world.ada, graphtest.SetPasswordItemSharesQuery, graphtest.SharesInput(id, []any{map[string]any{"granteeUserId": world.ben.ID}}, []any{shareSetKeyInput(id, world.ben, ben)}))
-	world.run(test, world.ada, deletePasswordItemQuery, map[string]any{"id": id})
+	world.Run(test, world.ada, graphtest.SetPasswordItemSharesQuery, graphtest.SharesInput(id, []any{map[string]any{"granteeUserId": world.ben.ID}}, []any{shareSetKeyInput(id, world.ben, ben)}))
+	world.Run(test, world.ada, deletePasswordItemQuery, map[string]any{"id": id})
 	for _, kind := range []models.CredentialKind{models.CredentialToken, ""} {
-		if _, failures := world.callWithCredential(test, world.ada, kind, restorePasswordItemQuery, map[string]any{"id": id}); !isTapRefusal(strings.Join(failures, "; ")) {
+		if _, failures := world.CallWithCredential(test, world.ada, kind, restorePasswordItemQuery, map[string]any{"id": id}); !isTapRefusal(strings.Join(failures, "; ")) {
 			test.Fatalf("restoring with credential %q: %v", kind, failures)
 		}
 	}
 	if got := dbtest.QueryString(test, world.database, `SELECT (deleted_at IS NOT NULL)::text FROM password_item WHERE id = '`+id+`'`); got != "true" {
 		test.Fatalf("the item came back")
 	}
-	if waiting := world.run(test, world.ada, waitingPasswordSharesQuery, nil)["ListWaitingPasswordShares"].([]any); len(waiting) != 0 {
+	if waiting := world.Run(test, world.ada, waitingPasswordSharesQuery, nil)["ListWaitingPasswordShares"].([]any); len(waiting) != 0 {
 		test.Fatalf("ben waits on a deleted item: %v", waiting)
 	}
 	for _, kind := range []models.CredentialKind{models.CredentialSession, models.CredentialApp} {
-		restored, failures := world.callWithCredential(test, world.ada, kind, restorePasswordItemQuery, map[string]any{"id": id})
+		restored, failures := world.CallWithCredential(test, world.ada, kind, restorePasswordItemQuery, map[string]any{"id": id})
 		if len(failures) > 0 || restored["RestorePasswordItem"].(map[string]any)["deletedAt"] != nil {
 			test.Fatalf("restoring with credential %q: %v %v", kind, restored, failures)
 		}
-		world.run(test, world.ada, deletePasswordItemQuery, map[string]any{"id": id})
+		world.Run(test, world.ada, deletePasswordItemQuery, map[string]any{"id": id})
 	}
 }
 
@@ -292,10 +294,10 @@ func TestTheWaitingListIsCutAndSaysSo(test *testing.T) {
 	var lastId string
 	for index := 0; index < itemCount; index++ {
 		lastId = world.save(test, ada, "login")["id"].(string)
-		world.run(test, world.ada, graphtest.SetPasswordItemSharesQuery, graphtest.SharesInput(lastId, []any{map[string]any{"granteeCircleId": world.home}}, nil))
+		world.Run(test, world.ada, graphtest.SetPasswordItemSharesQuery, graphtest.SharesInput(lastId, []any{map[string]any{"granteeCircleId": world.home}}, nil))
 	}
 	const waitingQuery = `query { ListWaitingPasswordShares { itemId hasMoreWaiting recipient { userId publicKey hasKey hasTooMuchShared } } }`
-	waiting := world.run(test, world.ada, waitingQuery, nil)["ListWaitingPasswordShares"].([]any)
+	waiting := world.Run(test, world.ada, waitingQuery, nil)["ListWaitingPasswordShares"].([]any)
 	// Ben is in the circle too, and has not set up Passwords: he never waits.
 	if len(waiting) != 2000 {
 		test.Fatalf("the waiting list has %d entries, want 2000 of %d", len(waiting), memberCount*itemCount)
@@ -310,7 +312,7 @@ func TestTheWaitingListIsCutAndSaysSo(test *testing.T) {
 		test.Fatalf("the first entry is for %v, the newest item is %s", waiting[0].(map[string]any)["itemId"], lastId)
 	}
 	// Somebody with nothing waiting gets an empty list.
-	short := world.run(test, world.ben, waitingQuery, nil)["ListWaitingPasswordShares"].([]any)
+	short := world.Run(test, world.ben, waitingQuery, nil)["ListWaitingPasswordShares"].([]any)
 	if len(short) != 0 {
 		test.Fatalf("ben waits on %d: %v", len(short), short)
 	}

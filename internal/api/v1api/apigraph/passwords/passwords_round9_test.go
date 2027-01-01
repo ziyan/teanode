@@ -1,4 +1,4 @@
-package apigraph
+package passwords_test
 
 import (
 	"fmt"
@@ -41,7 +41,7 @@ func TestSavingAnItemLargerThanAnotherPersonMayHoldSaysSo(test *testing.T) {
 	world.setUp(test, ben)
 	saved := world.save(test, ada, "note")
 	itemId := saved["id"].(string)
-	shared := world.run(test, world.ada, graphtest.SetPasswordItemSharesQuery, graphtest.SharesInput(itemId,
+	shared := world.Run(test, world.ada, graphtest.SetPasswordItemSharesQuery, graphtest.SharesInput(itemId,
 		[]any{map[string]any{"granteeUserId": world.ben.ID}}, []any{shareSetKeyInput(itemId, world.ben, ben)}))["SetPasswordItemShares"].(map[string]any)
 	if recipient := shared["shares"].([]any)[0].(map[string]any)["recipients"].([]any)[0].(map[string]any); recipient["hasKey"] != true {
 		test.Fatalf("ben has no key: %v", recipient)
@@ -55,11 +55,11 @@ func TestSavingAnItemLargerThanAnotherPersonMayHoldSaysSo(test *testing.T) {
 
 	input := ada.NamedItemInput(itemId, "note", shared["revision"])
 	input["encryptedFields"] = sealedOfSize(500 * 1024)
-	message := world.refusal(test, world.ada, graphtest.SavePasswordItemQuery, map[string]any{"input": input})
+	message := world.Refusal(test, world.ada, graphtest.SavePasswordItemQuery, map[string]any{"input": input})
 	const want = "ben has too much shared with them: make this item smaller or stop sharing it with them"
 	if !strings.Contains(message, want) {
 		test.Fatalf("the save past the allowance: %s", message)
 	}
 	input["encryptedFields"] = graphtest.SealedOf("a small change")
-	world.run(test, world.ada, graphtest.SavePasswordItemQuery, map[string]any{"input": input})
+	world.Run(test, world.ada, graphtest.SavePasswordItemQuery, map[string]any{"input": input})
 }

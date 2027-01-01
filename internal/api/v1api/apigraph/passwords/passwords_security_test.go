@@ -1,4 +1,4 @@
-package apigraph
+package passwords_test
 
 import (
 	"encoding/base64"
@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	passwordapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/passwords"
 	"github.com/ziyan/teanode/internal/api/v1api/graphtest"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
@@ -53,8 +54,8 @@ func TestRekeyingAPasswordItemReplacesItsKeys(test *testing.T) {
 	id := world.save(test, ada, "login")["id"].(string)
 	other := world.save(test, ada, "login")
 	notUsedByAgent, otherRevision := other["id"].(string), other["revision"]
-	world.run(test, world.ada, graphtest.SetPasswordItemSharesQuery, graphtest.SharesInput(id, []any{map[string]any{"granteeUserId": world.ben.ID}}, []any{shareSetKeyInput(id, world.ben, ben)}))
-	usable := world.run(test, world.ada, passwordAgentUseQuery, map[string]any{"input": map[string]any{
+	world.Run(test, world.ada, graphtest.SetPasswordItemSharesQuery, graphtest.SharesInput(id, []any{map[string]any{"granteeUserId": world.ben.ID}}, []any{shareSetKeyInput(id, world.ben, ben)}))
+	usable := world.Run(test, world.ada, passwordAgentUseQuery, map[string]any{"input": map[string]any{
 		"itemId": id, "isUsableByAgent": true, "itemKeyByAgentKey": graphtest.SealedForKeyPairOf("agent copy under the old key")}})["SetPasswordItemUsableByAgent"].(map[string]any)
 	revision := usable["revision"]
 	if got := world.list(test, world.ben, nil)["items"].([]any); len(got) != 1 {
@@ -83,7 +84,7 @@ func TestRekeyingAPasswordItemReplacesItsKeys(test *testing.T) {
 		"somebody who is not the owner":                    {world.ben, rekeyInput(id, revision, nil, nil), "not found"},
 		"an item that is not there":                        {world.ada, rekeyInput("00000000-0000-4000-8000-00000000ffff", revision, nil, nil), "not found"},
 	} {
-		if message := world.refusal(test, attempt.person, rekeyPasswordItemQuery, attempt.input); !strings.Contains(message, attempt.want) {
+		if message := world.Refusal(test, attempt.person, rekeyPasswordItemQuery, attempt.input); !strings.Contains(message, attempt.want) {
 			test.Errorf("%s: %s", name, message)
 		}
 	}
@@ -95,7 +96,7 @@ func TestRekeyingAPasswordItemReplacesItsKeys(test *testing.T) {
 	}
 
 	// A token may re-key (it widens nothing). Keeping the agent: a new copy.
-	data, failures := world.callWithCredential(test, world.ada, models.CredentialToken, rekeyPasswordItemQuery,
+	data, failures := world.CallWithCredential(test, world.ada, models.CredentialToken, rekeyPasswordItemQuery,
 		rekeyInput(id, revision, []any{shareKeyInput(id, world.ben, ben)}, newAgentCopy))
 	if len(failures) > 0 {
 		test.Fatalf("a token re-keying: %v", failures)
@@ -121,7 +122,7 @@ func TestRekeyingAPasswordItemReplacesItsKeys(test *testing.T) {
 	})
 
 	// Without a key for ben he waits; a null agent copy ends the agent's use.
-	rekeyed = world.run(test, world.ada, rekeyPasswordItemQuery, rekeyInput(id, rekeyed["revision"], nil, nil))["RekeyPasswordItem"].(map[string]any)
+	rekeyed = world.Run(test, world.ada, rekeyPasswordItemQuery, rekeyInput(id, rekeyed["revision"], nil, nil))["RekeyPasswordItem"].(map[string]any)
 	if rekeyed["isUsableByAgent"] != false {
 		test.Fatalf("the agent still uses it: %v", rekeyed)
 	}
@@ -131,7 +132,7 @@ func TestRekeyingAPasswordItemReplacesItsKeys(test *testing.T) {
 	if got := world.list(test, world.ben, nil)["items"].([]any); len(got) != 0 {
 		test.Fatalf("ben reads without a key: %v", got)
 	}
-	waiting := world.run(test, world.ada, waitingPasswordSharesQuery, nil)["ListWaitingPasswordShares"].([]any)
+	waiting := world.Run(test, world.ada, waitingPasswordSharesQuery, nil)["ListWaitingPasswordShares"].([]any)
 	if len(waiting) != 1 || waiting[0].(map[string]any)["itemId"] != id || waiting[0].(map[string]any)["recipient"].(map[string]any)["userId"] != world.ben.ID {
 		test.Fatalf("ben waits: %v", waiting)
 	}
@@ -161,11 +162,11 @@ func TestRekeyingAPasswordItemReplacesItsKeys(test *testing.T) {
 
 	// A deleted item can be re-keyed, so that a restore can follow; it takes
 	// no key for anybody.
-	deleted := world.run(test, world.ada, deletePasswordItemQuery, map[string]any{"id": id})["DeletePasswordItem"].(map[string]any)
-	if message := world.refusal(test, world.ada, rekeyPasswordItemQuery, rekeyInput(id, deleted["revision"], []any{shareKeyInput(id, world.ben, ben)}, nil)); !strings.Contains(message, "not found") {
+	deleted := world.Run(test, world.ada, deletePasswordItemQuery, map[string]any{"id": id})["DeletePasswordItem"].(map[string]any)
+	if message := world.Refusal(test, world.ada, rekeyPasswordItemQuery, rekeyInput(id, deleted["revision"], []any{shareKeyInput(id, world.ben, ben)}, nil)); !strings.Contains(message, "not found") {
 		test.Fatalf("a key for a deleted item: %s", message)
 	}
-	rekeyedDeleted := world.run(test, world.ada, rekeyPasswordItemQuery, rekeyInput(id, deleted["revision"], nil, nil))["RekeyPasswordItem"].(map[string]any)
+	rekeyedDeleted := world.Run(test, world.ada, rekeyPasswordItemQuery, rekeyInput(id, deleted["revision"], nil, nil))["RekeyPasswordItem"].(map[string]any)
 	if rekeyedDeleted["deletedAt"] == nil || rekeyedDeleted["itemKey"] != graphtest.SealedOf("new item key of "+id) {
 		test.Fatalf("a deleted item re-keyed: %v", rekeyedDeleted)
 	}
@@ -185,7 +186,7 @@ func TestGarbageSavedByATokenDoesNotEraseTheOriginal(test *testing.T) {
 	for index := 0; index < 25; index++ {
 		input := ada.NamedItemInput(id, "login", revision)
 		input["encryptedFields"] = graphtest.SealedOf(fmt.Sprintf("garbage %d", index))
-		data, failures := world.callWithCredential(test, world.ada, models.CredentialToken, graphtest.SavePasswordItemQuery, map[string]any{"input": input})
+		data, failures := world.CallWithCredential(test, world.ada, models.CredentialToken, graphtest.SavePasswordItemQuery, map[string]any{"input": input})
 		if len(failures) > 0 {
 			test.Fatalf("save %d: %v", index, failures)
 		}
@@ -209,24 +210,24 @@ func TestLengtheningHowLongPasswordsStayUnlockedNeedsATap(test *testing.T) {
 	ada := graphtest.NewPasswordsDevice(test, world.ada)
 	world.setUp(test, ada)
 
-	_, failures := world.callWithCredential(test, world.ada, models.CredentialToken, passwordsSettingsQuery, map[string]any{"lockAfterMinutes": 10080})
+	_, failures := world.CallWithCredential(test, world.ada, models.CredentialToken, passwordsSettingsQuery, map[string]any{"lockAfterMinutes": 10080})
 	if !isTapRefusal(strings.Join(failures, "; ")) {
 		test.Fatalf("a token lengthening the time: %v", failures)
 	}
-	if setup := world.run(test, world.ada, readPasswordsSetupQuery, nil)["ReadPasswordsSetup"].(map[string]any); setup["lockAfterMinutes"] != float64(15) {
+	if setup := world.Run(test, world.ada, readPasswordsSetupQuery, nil)["ReadPasswordsSetup"].(map[string]any); setup["lockAfterMinutes"] != float64(15) {
 		test.Fatalf("a refused change changed the time: %v", setup)
 	}
-	if updated := world.run(test, world.ada, passwordsSettingsQuery, map[string]any{"lockAfterMinutes": 120})["UpdatePasswordsSettings"].(map[string]any); updated["lockAfterMinutes"] != float64(120) {
+	if updated := world.Run(test, world.ada, passwordsSettingsQuery, map[string]any{"lockAfterMinutes": 120})["UpdatePasswordsSettings"].(map[string]any); updated["lockAfterMinutes"] != float64(120) {
 		test.Fatalf("a tap lengthening the time: %v", updated)
 	}
 	for _, minutes := range []int{120, 5} {
-		data, failures := world.callWithCredential(test, world.ada, models.CredentialToken, passwordsSettingsQuery, map[string]any{"lockAfterMinutes": minutes})
+		data, failures := world.CallWithCredential(test, world.ada, models.CredentialToken, passwordsSettingsQuery, map[string]any{"lockAfterMinutes": minutes})
 		if len(failures) > 0 || data["UpdatePasswordsSettings"].(map[string]any)["lockAfterMinutes"] != float64(minutes) {
 			test.Fatalf("a token keeping or shortening the time to %d: %v %v", minutes, data, failures)
 		}
 	}
 	// Back up past what it is now: a token is refused again.
-	if _, failures := world.callWithCredential(test, world.ada, models.CredentialToken, passwordsSettingsQuery, map[string]any{"lockAfterMinutes": 6}); !isTapRefusal(strings.Join(failures, "; ")) {
+	if _, failures := world.CallWithCredential(test, world.ada, models.CredentialToken, passwordsSettingsQuery, map[string]any{"lockAfterMinutes": 6}); !isTapRefusal(strings.Join(failures, "; ")) {
 		test.Fatalf("a token lengthening the time by a minute: %v", failures)
 	}
 }
@@ -243,7 +244,7 @@ func TestPasswordsRefuseMoreThanTheBytesAPersonMayKeep(test *testing.T) {
 	saveNote := func() (map[string]any, []string) {
 		input := ada.ItemInput("note", nil)
 		input["encryptedFields"] = sealedOfSize(500000)
-		return world.callWithCredential(test, world.ada, models.CredentialToken, graphtest.SavePasswordItemQuery, map[string]any{"input": input})
+		return world.CallWithCredential(test, world.ada, models.CredentialToken, graphtest.SavePasswordItemQuery, map[string]any{"input": input})
 	}
 	// The first note goes through the API. Copies of it fill the room to within
 	// a few notes of the limit with one SQL statement, and the API takes over
@@ -279,15 +280,15 @@ func TestPasswordsRefuseMoreThanTheBytesAPersonMayKeep(test *testing.T) {
 	// Somebody else's room is their own.
 	input := ben.ItemInput("note", nil)
 	input["encryptedFields"] = sealedOfSize(500000)
-	world.run(test, world.ben, graphtest.SavePasswordItemQuery, map[string]any{"input": input})
+	world.Run(test, world.ben, graphtest.SavePasswordItemQuery, map[string]any{"input": input})
 
 	// Deleting an item makes room for a new note at once, and restoring the
 	// deleted one takes that room back, so it is refused while the room is full.
-	world.run(test, world.ada, deletePasswordItemQuery, map[string]any{"id": firstId})
+	world.Run(test, world.ada, deletePasswordItemQuery, map[string]any{"id": firstId})
 	input = ada.ItemInput("note", nil)
 	input["encryptedFields"] = sealedOfSize(500000)
-	world.run(test, world.ada, graphtest.SavePasswordItemQuery, map[string]any{"input": input})
-	if message := world.refusal(test, world.ada, restorePasswordItemQuery, map[string]any{"id": firstId}); !strings.Contains(message, "Passwords is full") {
+	world.Run(test, world.ada, graphtest.SavePasswordItemQuery, map[string]any{"input": input})
+	if message := world.Refusal(test, world.ada, restorePasswordItemQuery, map[string]any{"id": firstId}); !strings.Contains(message, "Passwords is full") {
 		test.Fatalf("a restore with no room: %s", message)
 	}
 }
@@ -308,7 +309,7 @@ func TestDeletedPasswordItemsAndKeptVersionsHaveTheirOwnAllowance(test *testing.
 	save := func(person *models.User, device *graphtest.PasswordsDevice, id string, base any, size int, credentialKind models.CredentialKind) (map[string]any, []string) {
 		input := device.NamedItemInput(id, "note", base)
 		input["encryptedFields"] = sealedOfSize(size)
-		return world.callWithCredential(test, person, credentialKind, graphtest.SavePasswordItemQuery, map[string]any{"input": input})
+		return world.CallWithCredential(test, person, credentialKind, graphtest.SavePasswordItemQuery, map[string]any{"input": input})
 	}
 	rowBytes := func(person *models.User, isDeleted bool) int64 {
 		condition := "deleted_at IS NULL"
@@ -360,9 +361,9 @@ func TestDeletedPasswordItemsAndKeptVersionsHaveTheirOwnAllowance(test *testing.
 			test.Fatalf("round %d: the person's items hold %d bytes, past the %d limit", round, held, models.PasswordsBytesMost)
 		}
 		world.deletePasswordItemsInBulk(test, copyIds)
-		world.run(test, world.ada, deletePasswordItemQuery, map[string]any{"id": itemId(round, 0)})
+		world.Run(test, world.ada, deletePasswordItemQuery, map[string]any{"id": itemId(round, 0)})
 		for index := copiedCount; index < fullAt; index++ {
-			world.run(test, world.ada, deletePasswordItemQuery, map[string]any{"id": itemId(round, index)})
+			world.Run(test, world.ada, deletePasswordItemQuery, map[string]any{"id": itemId(round, index)})
 		}
 		if held := rowBytes(world.ada, false); held != 0 {
 			test.Fatalf("round %d: the person's items still hold %d bytes after deleting them all", round, held)
@@ -380,7 +381,7 @@ func TestDeletedPasswordItemsAndKeptVersionsHaveTheirOwnAllowance(test *testing.
 		test.Fatalf("a token saving a new note into the free room: %v", failures)
 	}
 	if message := strings.Join(func() []string {
-		_, failures := world.callWithCredential(test, world.ada, models.CredentialToken, deletePasswordItemQuery, map[string]any{"id": itemId(9, 0)})
+		_, failures := world.CallWithCredential(test, world.ada, models.CredentialToken, deletePasswordItemQuery, map[string]any{"id": itemId(9, 0)})
 		return failures
 	}(), "; "); !strings.Contains(message, "keeping too many deleted items") {
 		test.Fatalf("a token's delete with the allowance full: %q", message)
@@ -406,12 +407,12 @@ func TestDeletedPasswordItemsAndKeptVersionsHaveTheirOwnAllowance(test *testing.
 	// Deleting forever is the person's tap. A token cannot, and an item that
 	// is not deleted is refused; each purged item frees its bytes.
 	if message := strings.Join(func() []string {
-		_, failures := world.callWithCredential(test, world.ada, models.CredentialToken, purgePasswordItemQuery, map[string]any{"id": itemId(0, 0)})
+		_, failures := world.CallWithCredential(test, world.ada, models.CredentialToken, purgePasswordItemQuery, map[string]any{"id": itemId(0, 0)})
 		return failures
 	}(), "; "); !isTapRefusal(message) {
 		test.Fatalf("a token deleting forever: %q", message)
 	}
-	if message := world.refusal(test, world.ada, purgePasswordItemQuery, map[string]any{"id": itemId(9, 0)}); !strings.Contains(message, "only a deleted item") {
+	if message := world.Refusal(test, world.ada, purgePasswordItemQuery, map[string]any{"id": itemId(9, 0)}); !strings.Contains(message, "only a deleted item") {
 		test.Fatalf("deleting forever an item that is not deleted: %q", message)
 	}
 	// The first and the last note of each round are deleted forever through the
@@ -420,7 +421,7 @@ func TestDeletedPasswordItemsAndKeptVersionsHaveTheirOwnAllowance(test *testing.
 	for round := 0; round < 2; round++ {
 		for _, index := range []int{0, fullCounts[round] - 1} {
 			beforeOne := rowBytes(world.ada, true)
-			world.run(test, world.ada, purgePasswordItemQuery, map[string]any{"id": itemId(round, index)})
+			world.Run(test, world.ada, purgePasswordItemQuery, map[string]any{"id": itemId(round, index)})
 			if freed := beforeOne - rowBytes(world.ada, true); freed < size {
 				test.Fatalf("deleting note %d of round %d forever freed %d bytes", index, round, freed)
 			}
@@ -434,10 +435,10 @@ func TestDeletedPasswordItemsAndKeptVersionsHaveTheirOwnAllowance(test *testing.
 	if freed := before - rowBytes(world.ada, true); freed < int64(fullCounts[0]+fullCounts[1]-2)*size {
 		test.Fatalf("the purged items freed %d bytes", freed)
 	}
-	if _, failures := world.callWithCredential(test, world.ada, models.CredentialToken, deletePasswordItemQuery, map[string]any{"id": itemId(9, 0)}); len(failures) > 0 {
+	if _, failures := world.CallWithCredential(test, world.ada, models.CredentialToken, deletePasswordItemQuery, map[string]any{"id": itemId(9, 0)}); len(failures) > 0 {
 		test.Fatalf("a token's delete after the allowance was emptied: %v", failures)
 	}
-	if message := world.refusal(test, world.cora, purgePasswordItemQuery, map[string]any{"id": itemId(1, 0)}); isTapRefusal(message) {
+	if message := world.Refusal(test, world.cora, purgePasswordItemQuery, map[string]any{"id": itemId(1, 0)}); isTapRefusal(message) {
 		test.Fatalf("somebody else's item is refused for want of a tap, not as not found: %q", message)
 	}
 
@@ -456,7 +457,7 @@ func TestDeletedPasswordItemsAndKeptVersionsHaveTheirOwnAllowance(test *testing.
 		noteIds = append(noteIds, id)
 		input := ben.NamedItemInput(id, "note", nil)
 		input["encryptedFields"] = sealedOfSize(size)
-		revisions[id] = world.run(test, world.ben, graphtest.SavePasswordItemQuery, map[string]any{"input": input})["SavePasswordItem"].(map[string]any)["revision"]
+		revisions[id] = world.Run(test, world.ben, graphtest.SavePasswordItemQuery, map[string]any{"input": input})["SavePasswordItem"].(map[string]any)["revision"]
 	}
 	versionBytesEach := numberOfText(test, dbtest.QueryString(test, world.database, `SELECT item_bytes::text FROM password_item WHERE id = '`+noteIds[0]+`'`))
 	world.addKeptVersionsInBulk(test, noteIds, int(models.PasswordsKeptBytesMost/versionBytesEach-12)/len(noteIds))
@@ -501,11 +502,11 @@ func TestRefusedPasswordSavesDrawNoRevisionNumber(test *testing.T) {
 	for range 5 {
 		// Somebody else's item, new or changed; an old revision; a new item
 		// that claims a revision; a change of kind.
-		world.refusal(test, world.ben, graphtest.SavePasswordItemQuery, map[string]any{"input": ben.NamedItemInput(id, "login", nil)})
-		world.refusal(test, world.ben, graphtest.SavePasswordItemQuery, map[string]any{"input": ben.NamedItemInput(id, "login", revision)})
-		world.refusal(test, world.ada, graphtest.SavePasswordItemQuery, map[string]any{"input": ada.NamedItemInput(id, "login", 999999)})
-		world.refusal(test, world.ada, graphtest.SavePasswordItemQuery, map[string]any{"input": ada.NamedItemInput(graphtest.PasswordItemIDOfNumber(world.ada, 500), "login", 999999)})
-		world.refusal(test, world.ada, graphtest.SavePasswordItemQuery, map[string]any{"input": ada.NamedItemInput(id, "note", revision)})
+		world.Refusal(test, world.ben, graphtest.SavePasswordItemQuery, map[string]any{"input": ben.NamedItemInput(id, "login", nil)})
+		world.Refusal(test, world.ben, graphtest.SavePasswordItemQuery, map[string]any{"input": ben.NamedItemInput(id, "login", revision)})
+		world.Refusal(test, world.ada, graphtest.SavePasswordItemQuery, map[string]any{"input": ada.NamedItemInput(id, "login", 999999)})
+		world.Refusal(test, world.ada, graphtest.SavePasswordItemQuery, map[string]any{"input": ada.NamedItemInput(graphtest.PasswordItemIDOfNumber(world.ada, 500), "login", 999999)})
+		world.Refusal(test, world.ada, graphtest.SavePasswordItemQuery, map[string]any{"input": ada.NamedItemInput(id, "note", revision)})
 	}
 	if after := lastRevisionOf(test, world); after != before {
 		test.Fatalf("refused saves drew revision numbers: %s then %s", before, after)
@@ -517,9 +518,9 @@ func TestRefusedPasswordSavesDrawNoRevisionNumber(test *testing.T) {
 // what the person may do on their dashboard, nor one person what another may
 // do. Reads are not limited.
 func TestWritesToPasswordsAreLimitedForEachPerson(test *testing.T) {
-	previous := passwordWritesBurst
-	passwordWritesBurst = 5
-	test.Cleanup(func() { passwordWritesBurst = previous })
+	previous := *passwordapi.PasswordWritesBurst
+	*passwordapi.PasswordWritesBurst = 5
+	test.Cleanup(func() { *passwordapi.PasswordWritesBurst = previous })
 
 	world := newPasswordsWorld(test)
 	ada, ben := graphtest.NewPasswordsDevice(test, world.ada), graphtest.NewPasswordsDevice(test, world.ben)
@@ -528,7 +529,7 @@ func TestWritesToPasswordsAreLimitedForEachPerson(test *testing.T) {
 	var lastId string
 	for range 5 {
 		input := ada.ItemInput("login", nil)
-		data, failures := world.callWithCredential(test, world.ada, models.CredentialToken, graphtest.SavePasswordItemQuery, map[string]any{"input": input})
+		data, failures := world.CallWithCredential(test, world.ada, models.CredentialToken, graphtest.SavePasswordItemQuery, map[string]any{"input": input})
 		if len(failures) > 0 {
 			test.Fatalf("a save within the limit: %v", failures)
 		}
@@ -547,7 +548,7 @@ func TestWritesToPasswordsAreLimitedForEachPerson(test *testing.T) {
 		"agent use":  {passwordAgentUseQuery, map[string]any{"input": map[string]any{"itemId": lastId, "isUsableByAgent": false}}},
 		"re-key":     {rekeyPasswordItemQuery, rekeyInput(lastId, 1, nil, nil)},
 	} {
-		_, failures := world.callWithCredential(test, world.ada, models.CredentialToken, attempt.query, attempt.variables)
+		_, failures := world.CallWithCredential(test, world.ada, models.CredentialToken, attempt.query, attempt.variables)
 		if message := strings.Join(failures, "; "); !strings.Contains(message, "too many attempts") || !strings.Contains(message, "Too many changes to Passwords") {
 			test.Errorf("a %s over the limit: %q", name, message)
 		}
@@ -557,13 +558,13 @@ func TestWritesToPasswordsAreLimitedForEachPerson(test *testing.T) {
 	}
 	// Reads are not counted, the person's own taps have their own allowance,
 	// and so does another person.
-	if _, failures := world.callWithCredential(test, world.ada, models.CredentialToken, listPasswordItemsQuery, nil); len(failures) > 0 {
+	if _, failures := world.CallWithCredential(test, world.ada, models.CredentialToken, listPasswordItemsQuery, nil); len(failures) > 0 {
 		test.Fatalf("a read over the write limit: %v", failures)
 	}
 	for range 5 {
 		world.save(test, ada, "login")
 	}
-	world.refusal(test, world.ada, graphtest.SavePasswordItemQuery, map[string]any{"input": ada.ItemInput("login", nil)})
+	world.Refusal(test, world.ada, graphtest.SavePasswordItemQuery, map[string]any{"input": ada.ItemInput("login", nil)})
 	for range 5 {
 		world.save(test, ben, "login")
 	}
@@ -580,24 +581,24 @@ func TestWrongProofsFromATokenDoNotLockOutThePersonsTaps(test *testing.T) {
 	wrongProof, _ := graphtest.ProofOf("a wrong secret")
 	rightProof, _ := graphtest.ProofOf(ada.UnlockProof)
 
-	for range passwordUnlockFailuresBurst {
-		_, failures := world.callWithCredential(test, world.ada, models.CredentialToken, unlockPasswordsQuery, map[string]any{"proof": wrongProof})
+	for range passwordapi.PasswordUnlockFailuresBurst {
+		_, failures := world.CallWithCredential(test, world.ada, models.CredentialToken, unlockPasswordsQuery, map[string]any{"proof": wrongProof})
 		if message := strings.Join(failures, "; "); !strings.Contains(message, "That passphrase is not right.") {
 			test.Fatalf("a wrong proof from a token: %s", message)
 		}
 	}
-	_, failures := world.callWithCredential(test, world.ada, models.CredentialToken, unlockPasswordsQuery, map[string]any{"proof": rightProof})
+	_, failures := world.CallWithCredential(test, world.ada, models.CredentialToken, unlockPasswordsQuery, map[string]any{"proof": rightProof})
 	if !strings.Contains(strings.Join(failures, "; "), "too many attempts") {
 		test.Fatalf("the token after its tries: %v", failures)
 	}
-	if unlock := world.run(test, world.ada, unlockPasswordsQuery, map[string]any{"proof": rightProof})["UnlockPasswords"].(map[string]any); unlock["publicKey"] != ada.PublicKey {
+	if unlock := world.Run(test, world.ada, unlockPasswordsQuery, map[string]any{"proof": rightProof})["UnlockPasswords"].(map[string]any); unlock["publicKey"] != ada.PublicKey {
 		test.Fatalf("the person's tap after the token's wrong tries: %v", unlock)
 	}
 	// The taps run out on their own, and the token's bucket is untouched by it.
-	for range passwordUnlockFailuresBurst {
-		world.refusal(test, world.ada, unlockPasswordsQuery, map[string]any{"proof": wrongProof})
+	for range passwordapi.PasswordUnlockFailuresBurst {
+		world.Refusal(test, world.ada, unlockPasswordsQuery, map[string]any{"proof": wrongProof})
 	}
-	if message := world.refusal(test, world.ada, unlockPasswordsQuery, map[string]any{"proof": rightProof}); !strings.Contains(message, "too many attempts") {
+	if message := world.Refusal(test, world.ada, unlockPasswordsQuery, map[string]any{"proof": rightProof}); !strings.Contains(message, "too many attempts") {
 		test.Fatalf("the taps after their tries: %s", message)
 	}
 }
