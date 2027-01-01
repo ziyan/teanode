@@ -134,14 +134,14 @@ func (self *graph) requireMailbox(ctx context.Context, permission models.Permiss
 	if err != nil {
 		return nil, err
 	}
-	mailbox, err := self.transaction(ctx).GetMailbox(mailboxId)
+	box, err := self.transaction(ctx).GetMailbox(mailboxId)
 	if err != nil {
 		return nil, err
 	}
-	if mailbox == nil || principal.User == nil || mailbox.UserID != principal.User.ID {
+	if box == nil || principal.User == nil || box.UserID != principal.User.ID || mailbox.IsOutOfAgentReach(ctx, principal.User.ID, box) {
 		return nil, api.ErrNotFound
 	}
-	return mailbox, nil
+	return box, nil
 }
 
 // requireFolder is requireMailbox by way of a folder.
@@ -831,9 +831,12 @@ func (self *graph) findThread(ctx context.Context, threadId string) (*models.Mai
 		return nil, nil, err
 	}
 	isDeleted := false
-	for _, mailbox := range mailboxes {
+	for _, box := range mailboxes {
+		if mailbox.IsOutOfAgentReach(ctx, principal.User.ID, box) {
+			continue
+		}
 		found, err := tx.ListItems("", &db.ItemOptions{
-			MailboxID:  mailbox.ID,
+			MailboxID:  box.ID,
 			ThreadID:   threadId,
 			ByReceived: true,
 			Limit:      threadLimit,
@@ -843,7 +846,7 @@ func (self *graph) findThread(ctx context.Context, threadId string) (*models.Mai
 			return nil, nil, err
 		}
 		if len(found) > 0 {
-			return mailbox, found, nil
+			return box, found, nil
 		}
 	}
 	return nil, nil, api.ErrNotFound

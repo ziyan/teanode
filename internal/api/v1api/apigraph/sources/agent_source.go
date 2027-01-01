@@ -45,6 +45,9 @@ func (self *SourcesResolver) GrantAgentSource(ctx context.Context, arguments con
 	if user == nil {
 		return nil, api.ErrNotLoggedIn
 	}
+	if request := api.ContextRequest(ctx); arguments.Granted && request != nil && request.Header.Get(api.AgentCommandHeader) != "" {
+		return nil, api.ErrNotFound
+	}
 	tx := api.ContextTransaction(ctx)
 	found, err := tx.GetAgentByUser(user.ID)
 	if err != nil {

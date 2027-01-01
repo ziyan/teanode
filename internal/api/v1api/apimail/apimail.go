@@ -17,10 +17,10 @@ import (
 	"github.com/gorilla/mux"
 	"github.com/op/go-logging"
 
-	"github.com/ziyan/teanode/internal/access"
 	"github.com/ziyan/teanode/internal/api"
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
+	"github.com/ziyan/teanode/internal/mailbox"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/storage"
 	"github.com/ziyan/teanode/internal/util/mailparse"
@@ -215,7 +215,7 @@ func (self *mail) load(request *http.Request, mailId string) ([]string, []byte, 
 		if stored == nil {
 			return api.ErrNotFound
 		}
-		allowed, err := self.canRead(tx, username, stored)
+		allowed, err := self.canRead(request, tx, username, stored)
 		if err != nil {
 			return err
 		}
@@ -233,7 +233,7 @@ func (self *mail) load(request *http.Request, mailId string) ([]string, []byte, 
 // canRead is the same answer the GraphQL resolvers give: the operator of the
 // message's domain, or the owner of a mailbox holding it. The console, and a
 // server with no accounts, may read anything.
-func (self *mail) canRead(tx db.Transaction, username string, stored *models.Mail) (bool, error) {
+func (self *mail) canRead(request *http.Request, tx db.Transaction, username string, stored *models.Mail) (bool, error) {
 	if username == "" || username == config.LocalUsername {
 		return true, nil
 	}
@@ -251,7 +251,11 @@ func (self *mail) canRead(tx db.Transaction, username string, stored *models.Mai
 	if !self.config.Current().Services.IsEnabled(models.ServiceMailboxes) || !self.runningServices.IsEnabled(models.ServiceMailboxes) {
 		return stored.DomainID != "" && permissions.HasOverDomain(models.PermissionMailAudit, stored.DomainID), nil
 	}
-	return access.CanReadMail(tx, user, permissions, stored)
+	ctx := request.Context()
+	if request.Header.Get(api.AgentCommandHeader) != "" {
+		ctx = db.ContextWithAuditPrincipal(ctx, db.AuditPrincipal{ActorKind: models.AuditActorAgent, UserID: user.ID})
+	}
+	return mailbox.CanReadMail(ctx, tx, user, permissions, stored)
 }
 
 func (self *mail) fail(response http.ResponseWriter, mailId string, err error) {

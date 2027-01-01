@@ -798,7 +798,7 @@ func (self *graph) requireDraftOwner(ctx context.Context, permission models.Perm
 	if err != nil {
 		return nil, err
 	}
-	if mailbox == nil || principal.User == nil || mailbox.UserID != principal.User.ID {
+	if mailbox == nil || principal.User == nil || mailbox.UserID != principal.User.ID || mailboxcommands.IsOutOfAgentReach(ctx, principal.User.ID, mailbox) {
 		return nil, api.ErrNotFound
 	}
 	return mailbox, nil
