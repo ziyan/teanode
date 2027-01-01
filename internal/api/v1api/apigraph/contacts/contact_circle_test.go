@@ -1,7 +1,8 @@
-package apigraph
+package contacts_test
 
 import (
 	"fmt"
+	contactapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/contacts"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -152,12 +153,12 @@ func TestTheContactPictureOfACircleCardIsServedToMembersOnly(t *testing.T) {
 	ownBooks := world.call(t, world.carol, `query { ListAddressBooks { id } }`)["ListAddressBooks"].([]any)
 	ownSaved := world.call(t, world.carol, fmt.Sprintf(`mutation { SaveContact(addressBookId: %q, card: %q) { id } }`, ownBooks[0].(map[string]any)["id"], strings.ReplaceAll(card, "kim", "own")))["SaveContact"].(map[string]any)
 
-	resolver := &graph{database: world.database}
+	resolver := &contactapi.ContactsResolver{Database: world.database}
 	fetch := func(username, contactId, query string) *httptest.ResponseRecorder {
 		request := httptest.NewRequest(http.MethodGet, "/"+query, nil)
 		request.Header.Set(api.AuthenticatedUsernameHeader, username)
 		response := httptest.NewRecorder()
-		resolver.contactPhotoView(response, mux.SetURLVars(request, map[string]string{"contactId": contactId}))
+		contactapi.ContactPhotoView(resolver)(response, mux.SetURLVars(request, map[string]string{"contactId": contactId}))
 		return response
 	}
 	for _, username := range []string{world.alice.Username, world.bob.Username} {

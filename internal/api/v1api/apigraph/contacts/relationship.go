@@ -1,4 +1,4 @@
-package apigraph
+package contacts
 
 import (
 	"context"
@@ -33,8 +33,8 @@ type RelationshipTerm struct {
 	Word string `json:"word"`
 }
 
-func (self *graph) ListRelationshipTerms(ctx context.Context) ([]*RelationshipTerm, error) {
-	if _, err := self.requireCirclePerson(ctx); err != nil {
+func (self *ContactsResolver) ListRelationshipTerms(ctx context.Context) ([]*RelationshipTerm, error) {
+	if _, err := self.RequireCirclePerson(ctx); err != nil {
 		return nil, err
 	}
 	terms := models.RelationshipTerms()
@@ -58,12 +58,12 @@ type SetPersonRelationshipArguments struct {
 	RelationshipTerm string `json:"relationshipTerm"`
 }
 
-func (self *graph) SetPersonRelationship(ctx context.Context, arguments SetPersonRelationshipArguments) (*CircleMember, error) {
-	user, err := self.requireCirclePerson(ctx)
+func (self *ContactsResolver) SetPersonRelationship(ctx context.Context, arguments SetPersonRelationshipArguments) (*CircleMember, error) {
+	user, err := self.RequireCirclePerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	other, err := graphaccess.ChatContact(tx, user, arguments.UserID)
 	if err != nil {
 		return nil, err
@@ -78,7 +78,7 @@ func (self *graph) SetPersonRelationship(ctx context.Context, arguments SetPerso
 	}
 	relationship, err := tx.SetPersonRelationship(user.ID, other.ID, term.RelationshipKind, term.TermGender)
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	// What the caller now is to the other person, worded as the other
 	// person will see it. Saying the same again tells nobody, and anything
@@ -105,15 +105,15 @@ type RemovePersonRelationshipArguments struct {
 	UserID string `json:"userId"`
 }
 
-func (self *graph) RemovePersonRelationship(ctx context.Context, arguments RemovePersonRelationshipArguments) (bool, error) {
-	user, err := self.requireCirclePerson(ctx)
+func (self *ContactsResolver) RemovePersonRelationship(ctx context.Context, arguments RemovePersonRelationshipArguments) (bool, error) {
+	user, err := self.RequireCirclePerson(ctx)
 	if err != nil {
 		return false, err
 	}
 	// Only a circle in common, and not what graphaccess.ChatContact also asks: a
 	// relationship with somebody since disabled, or who may no longer use
 	// circles, can still be taken away.
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	other, err := tx.GetUser(strings.TrimSpace(arguments.UserID))
 	if err != nil {
 		return false, err
@@ -147,8 +147,8 @@ func (self *graph) RemovePersonRelationship(ctx context.Context, arguments Remov
 // tellAboutRelationship writes the note to the other person in this
 // transaction and sends their phones the notification once it commits, unless
 // the caller told them already within the day (RelationshipNoticeInterval).
-func (self *graph) tellAboutRelationship(ctx context.Context, tellerUserId, toldUserId string, noteKind models.AgentNoteKind, detail string) error {
-	tx := self.transaction(ctx)
+func (self *ContactsResolver) tellAboutRelationship(ctx context.Context, tellerUserId, toldUserId string, noteKind models.AgentNoteKind, detail string) error {
+	tx := api.ContextTransaction(ctx)
 	isTold, err := tx.TakeRelationshipNotice(tellerUserId, toldUserId, time.Now(), models.RelationshipNoticeInterval)
 	if err != nil || !isTold {
 		return err
@@ -157,18 +157,8 @@ func (self *graph) tellAboutRelationship(ctx context.Context, tellerUserId, told
 	if err != nil {
 		return err
 	}
-	if notifier := self.phoneNotifier(); notifier != nil && agentId != "" {
+	if notifier := self.PhoneNotifier(); notifier != nil && agentId != "" {
 		tx.AfterCommit(func() { notifier.NotifyRelationship(agentId, noteKind, detail) })
 	}
 	return nil
-}
-
-// pronounArgument reads the pronoun a person gave for themselves: he, she or
-// they, or empty to say nothing.
-func pronounArgument(pronoun string) (models.Pronoun, error) {
-	parsed := models.Pronoun(strings.ToLower(strings.TrimSpace(pronoun)))
-	if parsed != "" && !parsed.IsValid() {
-		return "", fmt.Errorf("%w: the pronoun is he, she or they, or empty", api.ErrInvalidArguments)
-	}
-	return parsed, nil
 }

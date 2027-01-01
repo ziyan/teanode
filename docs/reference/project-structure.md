@@ -115,6 +115,7 @@ Fixtures, standalone scripts and third-party dependencies have no row.
 | `internal/api/v1api/apigraph/finance` | Resolves accounts, transactions, budgets, assets, tax documents and finance sharing. |
 | `internal/api/v1api/apigraph/turns` | Resolves agent conversations, oversight, runs, attachments, presence and voice. |
 | `internal/api/v1api/apigraph/connections` | Resolves connected servers, tool reach, skills, skill sharing and MCP requests. |
+| `internal/api/v1api/apigraph/contacts` | Resolves address books, circles, person cards and sharing. |
 | `internal/api/v1api/apigraph/health` | Resolves health readings, summaries, settings and sharing. |
 | `internal/api/v1api/apigraph/journal` | Resolves journal entries and settings. |
 | `internal/api/v1api/apigraph/location` | Resolves positions, places, visits, travel and location sharing. |

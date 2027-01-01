@@ -1,4 +1,4 @@
-package apigraph
+package contacts
 
 import (
 	"context"
@@ -10,9 +10,8 @@ import (
 	"time"
 
 	"github.com/ziyan/teanode/internal/api"
-	healthapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/health"
-	locationapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/location"
-	photoapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/photos"
+	"github.com/ziyan/teanode/internal/api/v1api/contracts"
+
 	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
@@ -127,12 +126,12 @@ type PersonCardLocationSection struct {
 
 	// Location is their shared location, with its share level, latest point
 	// and the visit they are in; null unless shown.
-	Location *LocationView `json:"location"`
+	Location *contracts.LocationView `json:"location"`
 
 	// TodayVisits are their visits today, in the caller's time zone, newest
 	// first, when they share where they have been; empty at the current-only
 	// level.
-	TodayVisits []*PlaceVisitView `json:"todayVisits"`
+	TodayVisits []*contracts.PlaceVisitView `json:"todayVisits"`
 
 	// HasMoreTodayVisits says there were more visits today than these.
 	HasMoreTodayVisits bool `json:"hasMoreTodayVisits"`
@@ -145,8 +144,8 @@ type PersonCardHealthSection struct {
 	// HealthTypes are the kinds they share that have a day summary, each
 	// with its latest day, steps first, then by the Health app's categories.
 	// A client says "today" only when LatestDaySummary.SummaryDay is today.
-	HealthTypes []*HealthTypeView `json:"healthTypes"`
-	HasMore     bool              `json:"hasMore"`
+	HealthTypes []*contracts.HealthTypeView `json:"healthTypes"`
+	HasMore     bool                        `json:"hasMore"`
 }
 
 // PersonCardFinanceSection is the finance accounts they share with the caller,
@@ -163,8 +162,8 @@ type PersonCardFinanceSection struct {
 	AllFinanceShareLevel string `json:"allFinanceShareLevel,omitempty" graphapi:"nullable"`
 
 	// FinanceAccounts are the accounts they share, oldest first.
-	FinanceAccounts []*SharedFinanceAccountView `json:"financeAccounts"`
-	HasMore         bool                        `json:"hasMore"`
+	FinanceAccounts []*contracts.SharedFinanceAccountView `json:"financeAccounts"`
+	HasMore         bool                                  `json:"hasMore"`
 }
 
 // PersonCardPhotosSection is photos of them in the caller's library, and the
@@ -322,7 +321,7 @@ func personCardItemLimitOf(asked int) int {
 // the person is found in one transaction and every section reads in another of
 // its own, side by side, and a transaction shared between them could only be
 // used by one at a time.
-func (self *graph) ReadPersonCard(ctx context.Context, arguments ReadPersonCardArguments) (*PersonCardView, error) {
+func (self *ContactsResolver) ReadPersonCard(ctx context.Context, arguments ReadPersonCardArguments) (*PersonCardView, error) {
 	userId := strings.TrimSpace(arguments.UserID)
 	addressBookId, contactId := strings.TrimSpace(arguments.AddressBookID), strings.TrimSpace(arguments.ContactID)
 	isAccount, isContact := userId != "", addressBookId != "" || contactId != ""
@@ -335,11 +334,11 @@ func (self *graph) ReadPersonCard(ctx context.Context, arguments ReadPersonCardA
 	itemLimit := personCardItemLimitOf(arguments.ItemLimit)
 	var card *PersonCardView
 	var subject *personCardSubject
-	if err := self.readInPhase(ctx, func(phaseContext context.Context) (err error) {
+	if err := self.ReadInPhase(ctx, func(phaseContext context.Context) (err error) {
 		// The caller is known only inside a phase. Who the person is decides
 		// more, in findPersonCardSubject; this turns away a caller without a
 		// session before any of it is read.
-		if _, err := self.requireSignedIn(phaseContext); err != nil {
+		if _, err := graphaccess.RequireSignedIn(phaseContext); err != nil {
 			return err
 		}
 		card, subject, err = self.findPersonCardSubject(phaseContext, userId, addressBookId, contactId)
@@ -405,10 +404,10 @@ func (self *graph) ReadPersonCard(ctx context.Context, arguments ReadPersonCardA
 // caller's permissions read afresh in it, under the time a section has. A
 // section that fails or runs out of time is logged and answered as failed, so
 // that the rest of the card still shows.
-func personCardSection[Section any](self *graph, ctx context.Context, sectionName string, read func(phaseContext context.Context) (*Section, error), failed *Section) *Section {
+func personCardSection[Section any](self *ContactsResolver, ctx context.Context, sectionName string, read func(phaseContext context.Context) (*Section, error), failed *Section) *Section {
 	section, err := readPersonCardSection(ctx, personCardSectionTimeout, func(sectionContext context.Context) (*Section, error) {
 		var section *Section
-		err := self.readInPhase(sectionContext, func(phaseContext context.Context) (err error) {
+		err := self.ReadInPhase(sectionContext, func(phaseContext context.Context) (err error) {
 			section, err = read(phaseContext)
 			return err
 		})
@@ -457,15 +456,15 @@ func readPersonCardSection[Section any](ctx context.Context, timeout time.Durati
 }
 
 func newPersonCardLocationSection(sectionState PersonCardSectionState) *PersonCardLocationSection {
-	return &PersonCardLocationSection{SectionState: sectionState, TodayVisits: []*PlaceVisitView{}}
+	return &PersonCardLocationSection{SectionState: sectionState, TodayVisits: []*contracts.PlaceVisitView{}}
 }
 
 func newPersonCardHealthSection(sectionState PersonCardSectionState) *PersonCardHealthSection {
-	return &PersonCardHealthSection{SectionState: sectionState, HealthTypes: []*HealthTypeView{}}
+	return &PersonCardHealthSection{SectionState: sectionState, HealthTypes: []*contracts.HealthTypeView{}}
 }
 
 func newPersonCardFinanceSection(sectionState PersonCardSectionState) *PersonCardFinanceSection {
-	return &PersonCardFinanceSection{SectionState: sectionState, FinanceAccounts: []*SharedFinanceAccountView{}}
+	return &PersonCardFinanceSection{SectionState: sectionState, FinanceAccounts: []*contracts.SharedFinanceAccountView{}}
 }
 
 func newPersonCardPhotosSection(sectionState PersonCardSectionState) *PersonCardPhotosSection {
@@ -488,16 +487,16 @@ func newPersonCardMemorySection(sectionState PersonCardSectionState) *PersonCard
 // the helpers that decide access answer to them (not found, not signed in, the
 // service off, no agent that is on), which a card leaves out of the part as
 // unavailable rather than failed.
-func isRefusedAsUnavailable(err error) bool {
-	return errors.Is(refusedAsUnavailable(err), search.ErrNotAvailable)
+func (self *ContactsResolver) isRefusedAsUnavailable(err error) bool {
+	return errors.Is(self.RefusedAsUnavailable(err), search.ErrNotAvailable)
 }
 
 // findPersonCardSubject is who the card is of, and the part of the card that
 // needs no section: the person, the contact, the circles the two share and
 // whether a chat can be opened. Anybody the caller has no way to know is not
 // found.
-func (self *graph) findPersonCardSubject(ctx context.Context, userId, addressBookId, contactId string) (*PersonCardView, *personCardSubject, error) {
-	principal, err := self.requireSignedIn(ctx)
+func (self *ContactsResolver) findPersonCardSubject(ctx context.Context, userId, addressBookId, contactId string) (*PersonCardView, *personCardSubject, error) {
+	principal, err := graphaccess.RequireSignedIn(ctx)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -505,7 +504,7 @@ func (self *graph) findPersonCardSubject(ctx context.Context, userId, addressBoo
 		return nil, nil, api.ErrNotFound
 	}
 	caller := principal.User
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	card := &PersonCardView{SharedCircles: []*PersonCardCircleView{}}
 	subject := &personCardSubject{caller: caller, callerLocation: time.UTC, isAgent: db.PrincipalFromContext(ctx).ActorKind == models.AuditActorAgent}
 	grantedAddressBookIds, err := graphaccess.AgentGrantedAddressBookIDs(ctx, caller.ID)
@@ -523,7 +522,7 @@ func (self *graph) findPersonCardSubject(ctx context.Context, userId, addressBoo
 		if userId == caller.ID {
 			return nil, nil, fmt.Errorf("%w: a card is of somebody else", api.ErrInvalidArguments)
 		}
-		if _, err := self.requireCirclePerson(ctx); err != nil {
+		if _, err := self.RequireCirclePerson(ctx); err != nil {
 			return nil, nil, err
 		}
 		isFound, err := self.fillPersonCardAccount(ctx, card, subject, userId)
@@ -542,7 +541,7 @@ func (self *graph) findPersonCardSubject(ctx context.Context, userId, addressBoo
 			if subject.contact != nil && grantedAddressBookIds != nil && !grantedAddressBookIds[subject.contact.AddressBookID] {
 				subject.contact = nil
 			}
-		} else if !isRefusedAsUnavailable(err) {
+		} else if !self.isRefusedAsUnavailable(err) {
 			return nil, nil, err
 		}
 	} else {
@@ -564,11 +563,11 @@ func (self *graph) findPersonCardSubject(ctx context.Context, userId, addressBoo
 		// A contact linked to an account the caller still shares a circle
 		// with is that account's card too, for a caller who may use circles.
 		if contact.AccountUserID != "" {
-			if _, err := self.requireCirclePerson(ctx); err == nil {
+			if _, err := self.RequireCirclePerson(ctx); err == nil {
 				if _, err := self.fillPersonCardAccount(ctx, card, subject, contact.AccountUserID); err != nil {
 					return nil, nil, err
 				}
-			} else if !isRefusedAsUnavailable(err) {
+			} else if !self.isRefusedAsUnavailable(err) {
 				return nil, nil, err
 			}
 		}
@@ -586,8 +585,8 @@ func (self *graph) findPersonCardSubject(ctx context.Context, userId, addressBoo
 // caller's circles show them, the circles the two share, and whether a chat
 // with them can be opened. It says false, and leaves the card as it was, when
 // the two share no circle.
-func (self *graph) fillPersonCardAccount(ctx context.Context, card *PersonCardView, subject *personCardSubject, accountUserId string) (bool, error) {
-	tx := self.transaction(ctx)
+func (self *ContactsResolver) fillPersonCardAccount(ctx context.Context, card *PersonCardView, subject *personCardSubject, accountUserId string) (bool, error) {
+	tx := api.ContextTransaction(ctx)
 	caller := subject.caller
 	people, err := tx.ListCirclePeople(caller.ID)
 	if err != nil {
@@ -625,7 +624,7 @@ func (self *graph) fillPersonCardAccount(ctx context.Context, card *PersonCardVi
 	// either of its people, and a new one only with somebody who can use
 	// circles.
 	canMessage := false
-	if _, err := self.requireCirclePerson(ctx); err == nil {
+	if _, err := self.RequireCirclePerson(ctx); err == nil {
 		existing, err := tx.GetDirectChat(caller.ID, accountUserId)
 		if err != nil {
 			return false, err
@@ -655,16 +654,16 @@ func personCardDay(moment time.Time, location *time.Location) (time.Time, time.T
 
 // readPersonCardLocation is where they are, and their visits today when they
 // share where they have been, each as Location shows it.
-func (self *graph) readPersonCardLocation(ctx context.Context, subject *personCardSubject, itemLimit int) (*PersonCardLocationSection, error) {
+func (self *ContactsResolver) readPersonCardLocation(ctx context.Context, subject *personCardSubject, itemLimit int) (*PersonCardLocationSection, error) {
 	section := newPersonCardLocationSection(PersonCardSectionStateUnavailable)
 	if subject.accountUserId == "" {
 		return section, nil
 	}
 	principal, err := graphaccess.RequireLocationPerson(ctx)
 	if err != nil {
-		return refusedPersonCardSection(section, err)
+		return refusedPersonCardSection(self, section, err)
 	}
-	reach, err := locationapi.ReachLocation(ctx, principal, subject.accountUserId, models.LocationShareLevelCurrent)
+	reach, err := self.ReachLocation(ctx, principal, subject.accountUserId, models.LocationShareLevelCurrent)
 	if errors.Is(err, api.ErrNotFound) {
 		section.SectionState = PersonCardSectionStateNotShared
 		return section, nil
@@ -672,7 +671,7 @@ func (self *graph) readPersonCardLocation(ctx context.Context, subject *personCa
 	if err != nil {
 		return nil, err
 	}
-	if section.Location, err = locationapi.DescribeLocation(self.transaction(ctx), reach); err != nil {
+	if section.Location, err = self.DescribeLocation(api.ContextTransaction(ctx), reach); err != nil {
 		return nil, err
 	}
 	section.SectionState = PersonCardSectionStateShown
@@ -681,7 +680,7 @@ func (self *graph) readPersonCardLocation(ctx context.Context, subject *personCa
 	}
 	dayStart, dayEnd := personCardDay(time.Now(), subject.callerLocation)
 	asked := itemLimit
-	visits, err := self.ListLocationVisits(ctx, ListLocationVisitsArguments{UserID: subject.accountUserId, From: &dayStart, Until: &dayEnd, LimitCount: &asked})
+	visits, err := self.ReadLocationVisits(ctx, contracts.ListLocationVisitsArguments{UserID: subject.accountUserId, From: &dayStart, Until: &dayEnd, LimitCount: &asked})
 	if err != nil {
 		return nil, err
 	}
@@ -691,7 +690,7 @@ func (self *graph) readPersonCardLocation(ctx context.Context, subject *personCa
 
 // readPersonCardHealth is the kinds of health they share that have a day
 // summary, as the Health page lists them, with the steps first.
-func (self *graph) readPersonCardHealth(ctx context.Context, subject *personCardSubject, itemLimit int) (*PersonCardHealthSection, error) {
+func (self *ContactsResolver) readPersonCardHealth(ctx context.Context, subject *personCardSubject, itemLimit int) (*PersonCardHealthSection, error) {
 	section := newPersonCardHealthSection(PersonCardSectionStateUnavailable)
 	// The agent reads the person's own Health only, and only when they let
 	// it (canAgentReadHealth); what others share is for the person to see.
@@ -700,19 +699,19 @@ func (self *graph) readPersonCardHealth(ctx context.Context, subject *personCard
 	}
 	principal, err := graphaccess.RequireHealthPerson(ctx)
 	if err != nil {
-		return refusedPersonCardSection(section, err)
+		return refusedPersonCardSection(self, section, err)
 	}
-	if _, err := healthapi.Reach(ctx, principal, subject.accountUserId); errors.Is(err, api.ErrNotFound) {
+	if err := self.ReachHealth(ctx, principal, subject.accountUserId); errors.Is(err, api.ErrNotFound) {
 		section.SectionState = PersonCardSectionStateNotShared
 		return section, nil
 	} else if err != nil {
 		return nil, err
 	}
-	listed, err := self.ListHealthTypes(ctx, ListHealthTypesArguments{OwnerUserID: subject.accountUserId})
+	listed, err := self.ReadHealthTypes(ctx, contracts.ListHealthTypesArguments{OwnerUserID: subject.accountUserId})
 	if err != nil {
 		return nil, err
 	}
-	kept := make([]*HealthTypeView, 0, len(listed))
+	kept := make([]*contracts.HealthTypeView, 0, len(listed))
 	for _, each := range listed {
 		if each.LatestDaySummary != nil {
 			kept = append(kept, each)
@@ -731,16 +730,16 @@ func (self *graph) readPersonCardHealth(ctx context.Context, subject *personCard
 // readPersonCardFinance is the finance accounts they share with the caller, as
 // their levels show them. Never for the person's agent: what others share is
 // for the person to see, and a merchant's name is text an outsider wrote.
-func (self *graph) readPersonCardFinance(ctx context.Context, subject *personCardSubject, itemLimit int) (*PersonCardFinanceSection, error) {
+func (self *ContactsResolver) readPersonCardFinance(ctx context.Context, subject *personCardSubject, itemLimit int) (*PersonCardFinanceSection, error) {
 	section := newPersonCardFinanceSection(PersonCardSectionStateUnavailable)
 	if subject.accountUserId == "" || subject.isAgent {
 		return section, nil
 	}
-	principal, err := self.requireFinanceReader(ctx)
+	principal, err := self.RequireFinanceReader(ctx)
 	if err != nil {
-		return refusedPersonCardSection(section, err)
+		return refusedPersonCardSection(self, section, err)
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	reached, err := tx.ListReachedFinanceAccounts(principal.User.ID, subject.accountUserId)
 	if err != nil {
 		return nil, err
@@ -758,9 +757,9 @@ func (self *graph) readPersonCardFinance(ctx context.Context, subject *personCar
 	}
 	section.SectionState, section.HasMore = PersonCardSectionStateShown, len(reached) > itemLimit
 	for _, each := range reached[:min(len(reached), itemLimit)] {
-		view, err := describeSharedFinanceAccount(each)
+		view, err := self.DescribeSharedFinanceAccount(each)
 		if err != nil {
-			return nil, financeError(err)
+			return nil, self.FinanceError(err)
 		}
 		section.FinanceAccounts = append(section.FinanceAccounts, view)
 	}
@@ -770,13 +769,13 @@ func (self *graph) readPersonCardFinance(ctx context.Context, subject *personCar
 // readPersonCardPhotos is recent photos of them in the caller's library, found
 // by the face group their contact names, and the albums they own that are
 // shared with the caller.
-func (self *graph) readPersonCardPhotos(ctx context.Context, subject *personCardSubject, itemLimit int) (*PersonCardPhotosSection, error) {
+func (self *ContactsResolver) readPersonCardPhotos(ctx context.Context, subject *personCardSubject, itemLimit int) (*PersonCardPhotosSection, error) {
 	section := newPersonCardPhotosSection(PersonCardSectionStateUnavailable)
-	principal, err := photoapi.RequirePhotosPerson(ctx, self.PhotoResolver)
+	principal, err := self.RequirePhotosPerson(ctx)
 	if err != nil {
-		return refusedPersonCardSection(section, err)
+		return refusedPersonCardSection(self, section, err)
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	switch {
 	case !subject.isContactUsable:
 	case subject.contact == nil:
@@ -786,12 +785,12 @@ func (self *graph) readPersonCardPhotos(ctx context.Context, subject *personCard
 			PageSize: itemLimit + 1, ContactID: subject.contact.ID, ContactAddressBookID: subject.contact.AddressBookID,
 		})
 		if err != nil {
-			return nil, translateError(err)
+			return nil, graphaccess.TranslateError(err)
 		}
 		section.HasMorePhotos = len(photos) > itemLimit
 		photos = photos[:min(len(photos), itemLimit)]
-		if err := self.withFilesAndPreviews(ctx, principal.User.ID, photos, ""); err != nil {
-			return nil, translateError(err)
+		if err := self.WithFilesAndPreviews(ctx, principal.User.ID, photos, ""); err != nil {
+			return nil, graphaccess.TranslateError(err)
 		}
 		section.PhotosState, section.Photos = PersonCardSectionStateShown, photos
 	}
@@ -801,9 +800,9 @@ func (self *graph) readPersonCardPhotos(ctx context.Context, subject *personCard
 	}
 	albums, err := tx.ListPhotoAlbums(principal.User.ID)
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
-	photoapi.WithCoverAddresses(albums...)
+	self.WithCoverAddresses(albums...)
 	shared := make([]*models.PhotoAlbum, 0, len(albums))
 	for _, album := range albums {
 		if album.OwnerUserID != nil && *album.OwnerUserID == subject.accountUserId && !album.IsOwnedByCaller {
@@ -818,14 +817,14 @@ func (self *graph) readPersonCardPhotos(ctx context.Context, subject *personCard
 
 // readPersonCardMail is the caller's recent mail from or to any address on
 // their contact for the person, across all their mailboxes.
-func (self *graph) readPersonCardMail(ctx context.Context, subject *personCardSubject, itemLimit int) (*PersonCardMailSection, error) {
+func (self *ContactsResolver) readPersonCardMail(ctx context.Context, subject *personCardSubject, itemLimit int) (*PersonCardMailSection, error) {
 	section := newPersonCardMailSection(PersonCardSectionStateUnavailable)
-	if err := self.requireService(models.ServiceMailboxes); err != nil {
-		return refusedPersonCardSection(section, err)
+	if err := self.RequireService(models.ServiceMailboxes); err != nil {
+		return refusedPersonCardSection(self, section, err)
 	}
-	principal, err := self.requirePermission(ctx, models.PermissionMailRead)
+	principal, err := graphaccess.RequirePermission(ctx, models.PermissionMailRead)
 	if err != nil {
-		return refusedPersonCardSection(section, err)
+		return refusedPersonCardSection(self, section, err)
 	}
 	if principal.User == nil || !subject.isContactUsable {
 		return section, nil
@@ -834,7 +833,7 @@ func (self *graph) readPersonCardMail(ctx context.Context, subject *personCardSu
 		section.SectionState = PersonCardSectionStateNeedsContact
 		return section, nil
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	// The agent reads only the mailboxes the person granted it.
 	var mailboxIds []string
 	if subject.isAgent {
@@ -906,7 +905,7 @@ func (self *graph) readPersonCardMail(ctx context.Context, subject *personCardSu
 			IsFromPerson: each.IsFromAddress, IsUnread: !each.Item.Seen, ReceivedAt: mail.ReceivedAt,
 		}
 		if insight := insights[each.MailboxID+"\x00"+each.Item.MailID]; insight != nil {
-			view.Snippet = snippetOf(insight.Summary)
+			view.Snippet = self.SnippetOf(insight.Summary)
 		}
 		section.Mails = append(section.Mails, view)
 	}
@@ -916,11 +915,11 @@ func (self *graph) readPersonCardMail(ctx context.Context, subject *personCardSu
 
 // readPersonCardRecordings is the caller's recordings with a passage spoken by
 // a speaker they tied to their contact for the person.
-func (self *graph) readPersonCardRecordings(ctx context.Context, subject *personCardSubject, itemLimit int) (*PersonCardRecordingSection, error) {
+func (self *ContactsResolver) readPersonCardRecordings(ctx context.Context, subject *personCardSubject, itemLimit int) (*PersonCardRecordingSection, error) {
 	section := newPersonCardRecordingSection(PersonCardSectionStateUnavailable)
-	principal, err := self.requirePermission(ctx, models.PermissionAgentUse)
+	principal, err := graphaccess.RequirePermission(ctx, models.PermissionAgentUse)
 	if err != nil {
-		return refusedPersonCardSection(section, err)
+		return refusedPersonCardSection(self, section, err)
 	}
 	if principal.User == nil || !subject.isContactUsable {
 		return section, nil
@@ -929,7 +928,7 @@ func (self *graph) readPersonCardRecordings(ctx context.Context, subject *person
 		section.SectionState = PersonCardSectionStateNeedsContact
 		return section, nil
 	}
-	spoken, hasMore, err := self.transaction(ctx).ListRecordingsSpokenByContact(principal.User.ID, subject.contact.AddressBookID, subject.contact.ID, itemLimit)
+	spoken, hasMore, err := api.ContextTransaction(ctx).ListRecordingsSpokenByContact(principal.User.ID, subject.contact.AddressBookID, subject.contact.ID, itemLimit)
 	if err != nil {
 		return nil, err
 	}
@@ -947,11 +946,11 @@ func (self *graph) readPersonCardRecordings(ctx context.Context, subject *person
 // readPersonCardMemory is the pages of the caller's memory that are linked to
 // their contact for the person, the page that is about the person first and
 // then the page changed last.
-func (self *graph) readPersonCardMemory(ctx context.Context, subject *personCardSubject, itemLimit int) (*PersonCardMemorySection, error) {
+func (self *ContactsResolver) readPersonCardMemory(ctx context.Context, subject *personCardSubject, itemLimit int) (*PersonCardMemorySection, error) {
 	section := newPersonCardMemorySection(PersonCardSectionStateUnavailable)
-	_, found, err := self.requireAgentPerson(ctx)
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
-		return refusedPersonCardSection(section, err)
+		return refusedPersonCardSection(self, section, err)
 	}
 	if !subject.isContactUsable {
 		return section, nil
@@ -960,7 +959,7 @@ func (self *graph) readPersonCardMemory(ctx context.Context, subject *personCard
 		section.SectionState = PersonCardSectionStateNeedsContact
 		return section, nil
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	links, err := tx.ListAgentRecordBacklinks(found.ID, models.RecordContact, subject.contact.ID, 0, 0, graphaccess.RecordLinkPageMost)
 	if err != nil {
 		return nil, err
@@ -1022,8 +1021,8 @@ func (self *graph) readPersonCardMemory(ctx context.Context, subject *personCard
 	section.SectionState, section.HasMore = PersonCardSectionStateShown, len(nodes) > itemLimit
 	for _, node := range nodes[:min(len(nodes), itemLimit)] {
 		section.Pages = append(section.Pages, &PersonCardMemoryPage{
-			NodePath: node.Path, NodeName: firstNonEmpty(node.Name, node.Path), NodeKind: node.Kind,
-			Summary: snippetOf(node.Summary), UpdatedAt: node.ModifiedAt, IsMatchedByName: isMatchedByName,
+			NodePath: node.Path, NodeName: self.FirstNonEmpty(node.Name, node.Path), NodeKind: node.Kind,
+			Summary: self.SnippetOf(node.Summary), UpdatedAt: node.ModifiedAt, IsMatchedByName: isMatchedByName,
 		})
 	}
 	return section, nil
@@ -1032,11 +1031,11 @@ func (self *graph) readPersonCardMemory(ctx context.Context, subject *personCard
 // isTiedToAnotherContact says a page is about another of the caller's
 // contacts. A tie to a contact that is gone (deleted, or an address book read
 // in again under new identifiers) ties it to nobody.
-func (self *graph) isTiedToAnotherContact(ctx context.Context, subject *personCardSubject, node *models.AgentNode) (bool, error) {
+func (self *ContactsResolver) isTiedToAnotherContact(ctx context.Context, subject *personCardSubject, node *models.AgentNode) (bool, error) {
 	if node.ContactID == "" || node.ContactID == subject.contact.ID {
 		return false, nil
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	books, err := tx.ListAddressBooks(subject.caller.ID)
 	if err != nil {
 		return false, err
@@ -1056,8 +1055,8 @@ func (self *graph) isTiedToAnotherContact(ctx context.Context, subject *personCa
 // refusedPersonCardSection is the section a card shows for a part of the app
 // the caller may not use: left out, as unavailable. Any other error is a
 // failure of the section.
-func refusedPersonCardSection[Section any](section *Section, err error) (*Section, error) {
-	if isRefusedAsUnavailable(err) {
+func refusedPersonCardSection[Section any](resolver *ContactsResolver, section *Section, err error) (*Section, error) {
+	if resolver.isRefusedAsUnavailable(err) {
 		return section, nil
 	}
 	return nil, err

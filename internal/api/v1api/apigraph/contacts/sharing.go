@@ -1,4 +1,4 @@
-package apigraph
+package contacts
 
 import (
 	"context"
@@ -26,14 +26,6 @@ import (
 // UnshareFinanceAccount), and none of them asks for the kind's permission
 // (requireShareOwner). What is new here is the other side: DeclineShare, which
 // ends a share that was made to the caller by name.
-
-// requireShareOwner is the caller, if they may end what they shared. It asks
-// for no permission of the kind, so that somebody whose role lost it can still
-// take back a share they made while they had it, which the Sharing page keeps
-// listing. Each operation that uses it deletes only rows the caller owns.
-func (self *graph) requireShareOwner(ctx context.Context) (*api.Principal, error) {
-	return graphaccess.RequireShareOwner(ctx)
-}
 
 // SharingQuery reads what is shared.
 type SharingQuery interface {
@@ -173,13 +165,13 @@ type DeclineShareArguments struct {
 // finance is not the agent's to read (requireFinanceNotAgent), so the person's
 // agent is not shown it either, on either side. A kind whose service is off is
 // left out on both.
-func (self *graph) canListShareKind(ctx context.Context, principal *api.Principal, shareKind models.ShareKind, isReceived bool) bool {
+func (self *ContactsResolver) canListShareKind(ctx context.Context, principal *api.Principal, shareKind models.ShareKind, isReceived bool) bool {
 	canUse := func(permission models.Permission) bool {
 		return !isReceived || principal.Permissions.Has(permission)
 	}
 	switch shareKind {
 	case models.ShareKindCalendar:
-		return self.isServiceEnabled(models.ServiceCalendar) && canUse(models.PermissionCalendarUse)
+		return self.IsServiceEnabled(models.ServiceCalendar) && canUse(models.PermissionCalendarUse)
 	case models.ShareKindLocation:
 		return canUse(models.PermissionLocationUse)
 	case models.ShareKindHealth:
@@ -187,11 +179,11 @@ func (self *graph) canListShareKind(ctx context.Context, principal *api.Principa
 	case models.ShareKindMemoryPage, models.ShareKindSkill:
 		return true
 	case models.ShareKindPhotoAlbum:
-		return self.isServiceEnabled(models.ServicePhotos) && canUse(models.PermissionPhotosUse)
+		return self.IsServiceEnabled(models.ServicePhotos) && canUse(models.PermissionPhotosUse)
 	case models.ShareKindRecording:
 		return canUse(models.PermissionAgentUse)
 	case models.ShareKindFinance:
-		return requireFinanceNotAgent(ctx) == nil && canUse(models.PermissionAgentUse)
+		return self.RequireFinanceNotAgent(ctx) == nil && canUse(models.PermissionAgentUse)
 	case models.ShareKindPasswords:
 		return canUse(models.PermissionPasswordsUse)
 	case models.ShareKindShopping:
@@ -202,7 +194,7 @@ func (self *graph) canListShareKind(ctx context.Context, principal *api.Principa
 
 // sharesMadeBy are the rows of what the person shares, of one kind, read
 // through the kind's own listing.
-func (self *graph) sharesMadeBy(tx db.Transaction, user *models.User, shareKind models.ShareKind) ([]*models.ShareRow, error) {
+func (self *ContactsResolver) sharesMadeBy(tx db.Transaction, user *models.User, shareKind models.ShareKind) ([]*models.ShareRow, error) {
 	rows := []*models.ShareRow{}
 	switch shareKind {
 	case models.ShareKindCalendar:
@@ -322,7 +314,7 @@ func (self *graph) sharesMadeBy(tx db.Transaction, user *models.User, shareKind 
 
 // sharesReachingFor are the rows of what is shared with the person, of one
 // kind, read through the kind's own listing of the shares that reach them.
-func (self *graph) sharesReachingFor(tx db.Transaction, user *models.User, shareKind models.ShareKind) ([]*models.ShareRow, error) {
+func (self *ContactsResolver) sharesReachingFor(tx db.Transaction, user *models.User, shareKind models.ShareKind) ([]*models.ShareRow, error) {
 	rows := []*models.ShareRow{}
 	switch shareKind {
 	case models.ShareKindCalendar:
@@ -491,7 +483,7 @@ func describeSharingReceived(row *models.ShareRow) *SharingReceivedView {
 		ShareKind: string(row.ShareKind), ShareID: row.ShareID, SubjectID: row.SubjectID, SubjectName: row.SubjectName,
 		SubjectMask: row.SubjectMask, ShareLevel: row.ShareLevel, ShareScopes: nonNilStrings(row.ShareScopes), PasswordItemCount: row.ItemCount,
 		OwnerUserID: row.OwnerUserID, OwnerUsername: row.OwnerUsername, OwnerName: row.OwnerName,
-		OwnerAvatarURL: avatarUrl(row.OwnerUser), OwnerAvatarColorIndex: avatar.InitialColorIndex(row.OwnerUserID),
+		OwnerAvatarURL: api.UserAvatarURL(row.OwnerUser), OwnerAvatarColorIndex: avatar.InitialColorIndex(row.OwnerUserID),
 		GranteeCircleName: row.GranteeCircleName, IsDirect: isDirect,
 		CanDecline: canDecline, CreatedAt: row.CreatedAt,
 	}
@@ -540,15 +532,15 @@ func sortShareRowsForList(rows []*models.ShareRow, isReceived bool) {
 	})
 }
 
-func (self *graph) ListSharing(ctx context.Context) (*SharingView, error) {
-	principal, err := self.requirePermission(ctx, models.PermissionCircleUse)
+func (self *ContactsResolver) ListSharing(ctx context.Context) (*SharingView, error) {
+	principal, err := graphaccess.RequirePermission(ctx, models.PermissionCircleUse)
 	if err != nil {
 		return nil, err
 	}
 	if principal.User == nil {
 		return nil, api.ErrNotLoggedIn
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	view := &SharingView{SharesMade: []*SharingMadeView{}, SharesReceived: []*SharingReceivedView{}}
 	madeRows, receivedRows := []*models.ShareRow{}, []*models.ShareRow{}
 	for _, shareKind := range models.ShareKinds {
@@ -578,14 +570,14 @@ func (self *graph) ListSharing(ctx context.Context) (*SharingView, error) {
 	return view, nil
 }
 
-func (self *graph) DeclineShare(ctx context.Context, arguments DeclineShareArguments) (bool, error) {
-	user, err := self.requireCirclePerson(ctx)
+func (self *ContactsResolver) DeclineShare(ctx context.Context, arguments DeclineShareArguments) (bool, error) {
+	user, err := self.RequireCirclePerson(ctx)
 	if err != nil {
 		return false, err
 	}
 	shareKind := models.ShareKind(strings.ToLower(strings.TrimSpace(arguments.ShareKind)))
 	shareId := strings.TrimSpace(arguments.ShareID)
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	switch shareKind {
 	case models.ShareKindCalendar:
 		share, err := tx.GetCalendarShare(shareId)
@@ -598,12 +590,12 @@ func (self *graph) DeclineShare(ctx context.Context, arguments DeclineShareArgum
 			return false, api.ErrNotFound
 		}
 		if err := tx.DeleteCalendarShare(share.ID); err != nil {
-			return false, translateError(err)
+			return false, graphaccess.TranslateError(err)
 		}
 	case models.ShareKindLocation:
 		ownerUserId, err := tx.DeclineLocationShare(user.ID, shareId)
 		if err != nil {
-			return false, translateError(err)
+			return false, graphaccess.TranslateError(err)
 		}
 		// The caller's map would keep the last position it was shown, so the
 		// listeners are told as they are when an owner takes a share back.
@@ -614,14 +606,14 @@ func (self *graph) DeclineShare(ctx context.Context, arguments DeclineShareArgum
 		if level == "" {
 			callerUserId := user.ID
 			tx.AfterCommit(func() {
-				if err := self.database.NotifyLocationEvent(ownerUserId, callerUserId); err != nil {
+				if err := self.Database.NotifyLocationEvent(ownerUserId, callerUserId); err != nil {
 					log.Warningf("cannot tell the listeners that a location share was declined: %s", err)
 				}
 			})
 		}
 	case models.ShareKindHealth:
 		if err := tx.DeclineHealthShare(user.ID, shareId); err != nil {
-			return false, translateError(err)
+			return false, graphaccess.TranslateError(err)
 		}
 	case models.ShareKindMemoryPage:
 		share, err := tx.GetPageShare(shareId)
@@ -632,7 +624,7 @@ func (self *graph) DeclineShare(ctx context.Context, arguments DeclineShareArgum
 			return false, api.ErrNotFound
 		}
 		if err := tx.DeletePageShare(share.ID); err != nil {
-			return false, translateError(err)
+			return false, graphaccess.TranslateError(err)
 		}
 	case models.ShareKindSkill:
 		share, err := tx.GetSkillShare(shareId)
@@ -643,24 +635,24 @@ func (self *graph) DeclineShare(ctx context.Context, arguments DeclineShareArgum
 			return false, api.ErrNotFound
 		}
 		if err := tx.DeleteSkillShare(share.ID); err != nil {
-			return false, translateError(err)
+			return false, graphaccess.TranslateError(err)
 		}
 	case models.ShareKindPhotoAlbum:
 		if err := tx.DeclinePhotoAlbumShare(user.ID, shareId); err != nil {
-			return false, translateError(err)
+			return false, graphaccess.TranslateError(err)
 		}
 	case models.ShareKindRecording:
 		if err := tx.DeclineRecordingShare(user.ID, shareId); err != nil {
-			return false, translateError(err)
+			return false, graphaccess.TranslateError(err)
 		}
 	case models.ShareKindFinance:
 		// Declining discloses nothing, so the agent may decline too.
 		if err := tx.DeclineFinanceShare(user.ID, shareId); err != nil {
-			return false, translateError(err)
+			return false, graphaccess.TranslateError(err)
 		}
 	case models.ShareKindShopping:
 		if err := tx.DeclineShoppingListShare(user.ID, shareId); err != nil {
-			return false, translateError(err)
+			return false, graphaccess.TranslateError(err)
 		}
 	case models.ShareKindPasswords:
 		return false, fmt.Errorf("%w: passwords shared with you are removed by the person who shared them, on their Passwords page", api.ErrInvalidArguments)

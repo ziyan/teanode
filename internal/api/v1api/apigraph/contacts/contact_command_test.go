@@ -1,7 +1,8 @@
-package apigraph
+package contacts_test
 
 import (
 	"errors"
+	"github.com/ziyan/teanode/internal/api/v1api/apigraph"
 	"testing"
 
 	"github.com/ziyan/teanode/internal/api"
@@ -25,15 +26,19 @@ func TestContactResolverJoinsCallerTransaction(test *testing.T) {
 			test.Fatal(err)
 		}
 	})
-	resolver := &graph{database: database}
-	interrupted := errorprefix.New("apigraph: caller rolled back")
+	component, err := apigraph.New(database, nil, nil, nil, nil, nil, nil, nil, nil, nil)
+	if err != nil {
+		test.Fatal(err)
+	}
+	resolver := component.(apigraph.AddressBookMutation)
+	interrupted := errorprefix.New("contacts_test: caller rolled back")
 	if err := database.TransactionContext(test.Context(), func(transaction db.Transaction) error {
 		ctx := api.ContextWithTransaction(api.ContextWithPrincipal(test.Context(), principal), transaction)
-		created, err := resolver.SaveContact(ctx, SaveContactArguments{AddressBookID: book.ID, Name: new("Fixture contact"), Note: new("Kept note")})
+		created, err := resolver.SaveContact(ctx, apigraph.SaveContactArguments{AddressBookID: book.ID, Name: new("Fixture contact"), Note: new("Kept note")})
 		if err != nil {
 			return err
 		}
-		updated, err := resolver.SaveContact(ctx, SaveContactArguments{ID: created.ID, Name: new("Updated contact")})
+		updated, err := resolver.SaveContact(ctx, apigraph.SaveContactArguments{ID: created.ID, Name: new("Updated contact")})
 		if err != nil {
 			return err
 		}
@@ -67,11 +72,15 @@ func TestRenamingAddressBookPreservesAgentGrantAndCallerRollback(test *testing.T
 			test.Fatal(err)
 		}
 	})
-	resolver := &graph{database: database}
-	interrupted := errorprefix.New("apigraph: caller rolled back")
+	component, err := apigraph.New(database, nil, nil, nil, nil, nil, nil, nil, nil, nil)
+	if err != nil {
+		test.Fatal(err)
+	}
+	resolver := component.(apigraph.AddressBookMutation)
+	interrupted := errorprefix.New("contacts_test: caller rolled back")
 	if err := database.TransactionContext(test.Context(), func(transaction db.Transaction) error {
 		ctx := api.ContextWithTransaction(api.ContextWithPrincipal(test.Context(), principal), transaction)
-		updated, err := resolver.SaveAddressBook(ctx, SaveAddressBookArguments{ID: book.ID, Name: "Renamed", Description: "Changed description"})
+		updated, err := resolver.SaveAddressBook(ctx, apigraph.SaveAddressBookArguments{ID: book.ID, Name: "Renamed", Description: "Changed description"})
 		if err != nil {
 			return err
 		}

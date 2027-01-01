@@ -1,10 +1,11 @@
-package apigraph
+package contacts_test
 
 import (
 	"fmt"
 	"strings"
 	"testing"
 
+	"github.com/ziyan/teanode/internal/api/v1api/apigraph"
 	"github.com/ziyan/teanode/internal/api/v1api/graphtest"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
@@ -15,7 +16,7 @@ const personCardFinanceFields = `finance { sectionState hasMore financeAccounts 
 
 func (self *personCardWorld) financeCardOf(test *testing.T, viewer, person *models.User) map[string]any {
 	test.Helper()
-	data := self.run(test, viewer, fmt.Sprintf(`query { ReadPersonCard(userId: %q) { %s } }`, person.ID, personCardFinanceFields), nil)
+	data := self.client.Run(test, viewer, fmt.Sprintf(`query { ReadPersonCard(userId: %q) { %s } }`, person.ID, personCardFinanceFields), nil)
 	return data["ReadPersonCard"].(map[string]any)
 }
 
@@ -51,7 +52,7 @@ func TestReadPersonCardShowsTheFinanceTheyShareButNotToTheAgent(test *testing.T)
 		cardAccount["accountKind"] != "credit" || cardAccount["financeShareLevel"] != "balance" || cardAccount["creditUsage"] == nil {
 		test.Errorf("each as its level shows it: %v", accounts)
 	}
-	limited := world.run(test, world.ben, fmt.Sprintf(`query { ReadPersonCard(userId: %q, itemLimit: 1) { %s } }`, world.ada.ID, personCardFinanceFields), nil)
+	limited := world.client.Run(test, world.ben, fmt.Sprintf(`query { ReadPersonCard(userId: %q, itemLimit: 1) { %s } }`, world.ada.ID, personCardFinanceFields), nil)
 	if kept := graphtest.PersonCardSection(limited["ReadPersonCard"].(map[string]any), "finance"); len(kept["financeAccounts"].([]any)) != 1 || kept["hasMore"] != true {
 		test.Errorf("one account kept, and the card says there is more: %v", kept)
 	}
@@ -62,9 +63,12 @@ func TestReadPersonCardShowsTheFinanceTheyShareButNotToTheAgent(test *testing.T)
 	}
 
 	// The agent of the person reads the same card and is shown none of it.
-	operations := &agentOperations{graph: world.graph, user: world.ben, permissions: &models.EffectivePermissions{Everywhere: []models.Permission{
+	operations, err := apigraph.NewAgentOperations(world.component, world.ben, &models.EffectivePermissions{Everywhere: []models.Permission{
 		models.PermissionAgentUse, models.PermissionCircleUse,
-	}}}
+	}})
+	if err != nil {
+		test.Fatal(err)
+	}
 	var found struct {
 		ReadPersonCard map[string]any `json:"ReadPersonCard"`
 	}

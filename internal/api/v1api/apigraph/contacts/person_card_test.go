@@ -1,26 +1,24 @@
-package apigraph
+package contacts_test
 
 import (
-	"context"
-	"errors"
 	"fmt"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/ziyan/teanode/internal/api/v1api/apigraph"
 	"github.com/ziyan/teanode/internal/api/v1api/graphtest"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
 	"github.com/ziyan/teanode/internal/models"
-	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // personCardWorld is the health world (ada and ben in one circle, cora in none
 // of ada's, dave in a circle of his own), where ada, ben and dave may also use
 // everything a card reads: Location, Contacts, Mail, Photos and the agent.
 type personCardWorld struct {
-	*healthWorld
+	*peopleWorld
 
 	// addressBooks are the address books made so far, by owner.
 	addressBooks map[string]string
@@ -28,7 +26,8 @@ type personCardWorld struct {
 
 func newPersonCardWorld(test *testing.T) *personCardWorld {
 	test.Helper()
-	world := &personCardWorld{healthWorld: newHealthWorld(test), addressBooks: map[string]string{}}
+	world := &personCardWorld{peopleWorld: newPeopleWorld(test), addressBooks: map[string]string{}}
+	graphtest.GrantHealth(test, world.database, world.ada, world.ben, world.dave)
 	graphtest.GrantPersonCard(test, world.database, world.ada, world.ben, world.dave)
 	return world
 }
@@ -48,14 +47,14 @@ const personCardFields = `
 // readCard is a person's card as another reads it.
 func (self *personCardWorld) readCard(test *testing.T, viewer *models.User, arguments string) map[string]any {
 	test.Helper()
-	data := self.run(test, viewer, `query { ReadPersonCard(`+arguments+`) {`+personCardFields+`} }`, nil)
+	data := self.client.Run(test, viewer, `query { ReadPersonCard(`+arguments+`) {`+personCardFields+`} }`, nil)
 	return data["ReadPersonCard"].(map[string]any)
 }
 
 // refusedCard is what a card that was refused said.
 func (self *personCardWorld) refusedCard(test *testing.T, viewer *models.User, arguments string) string {
 	test.Helper()
-	return self.refusal(test, viewer, `query { ReadPersonCard(`+arguments+`) {`+personCardFields+`} }`, nil)
+	return self.client.Refusal(test, viewer, `query { ReadPersonCard(`+arguments+`) {`+personCardFields+`} }`, nil)
 }
 
 // cardOf is the card of an account.
@@ -213,10 +212,10 @@ func TestReadPersonCardAShareThatIsOffIsNotShared(test *testing.T) {
 	now := time.Now().UTC()
 	arrivedAt := laterOf(now.Add(-30*time.Minute), now.Truncate(24*time.Hour))
 	departedAt := laterOf(now.Add(-10*time.Minute), arrivedAt.Add(time.Second))
-	world.run(test, world.ada, fmt.Sprintf(`mutation { ReportLocation(points: [%s], visits: [%s]) { newPointCount } }`,
+	world.client.Run(test, world.ada, fmt.Sprintf(`mutation { ReportLocation(points: [%s], visits: [%s]) { newPointCount } }`,
 		graphtest.PointInput(40.0005, -75.0003, graphtest.Ago(5*time.Minute)),
 		graphtest.VisitInput("card-visit", 40.0005, -75.0003, arrivedAt.Format(time.RFC3339), departedAt.Format(time.RFC3339))), nil)
-	world.run(test, world.ada, graphtest.ReportHealthQuery, map[string]any{"daySummaries": []any{
+	world.client.Run(test, world.ada, graphtest.ReportHealthQuery, map[string]any{"daySummaries": []any{
 		graphtest.DaySummaryInput("stepCount", time.Now().UTC().Format("2006-01-02"), map[string]any{"quantityUnit": "count", "sumValue": 1234}),
 	}})
 	dbtest.RunTransactionOn(test, world.database, func(transaction db.Transaction) {
@@ -258,13 +257,13 @@ func TestReadPersonCardAShareThatIsOffIsNotShared(test *testing.T) {
 	}
 	// Her pause is what the card shows, with no position, at either level;
 	// the visits she made before it are still her history to read.
-	world.run(test, world.ada, `mutation { PauseLocation { id } }`, nil)
+	world.client.Run(test, world.ada, `mutation { PauseLocation { id } }`, nil)
 	location = graphtest.PersonCardSection(world.cardOf(test, world.ben, world.ada), "location")
 	shown := location["location"].(map[string]any)
 	if shown["shareLevel"] != "history" || shown["pause"] == nil || shown["latestPoint"] != nil || shown["openVisit"] != nil || len(location["todayVisits"].([]any)) != 1 {
 		test.Errorf("a pause is shown instead of where she is: %v", location)
 	}
-	world.run(test, world.ada, `mutation { ResumeLocation }`, nil)
+	world.client.Run(test, world.ada, `mutation { ResumeLocation }`, nil)
 	if shown = graphtest.PersonCardSection(world.cardOf(test, world.ben, world.ada), "location")["location"].(map[string]any); shown["pause"] != nil || shown["latestPoint"] == nil {
 		test.Errorf("resuming shows where she is again: %v", shown)
 	}
@@ -660,7 +659,7 @@ func TestReadPersonCardAsTheAgentKeepsToWhatThePersonGaveIt(test *testing.T) {
 	test.Parallel()
 	world := newPersonCardWorld(test)
 	bookId, _ := world.keepContact(test, world.ben, "Ada", []string{"ada@example.org"}, world.ada.ID)
-	world.run(test, world.ada, graphtest.ReportHealthQuery, map[string]any{"daySummaries": []any{
+	world.client.Run(test, world.ada, graphtest.ReportHealthQuery, map[string]any{"daySummaries": []any{
 		graphtest.DaySummaryInput("stepCount", time.Now().UTC().Format("2006-01-02"), map[string]any{"quantityUnit": "count", "sumValue": 1234}),
 	}})
 	var mailboxId string
@@ -687,10 +686,13 @@ func TestReadPersonCardAsTheAgentKeepsToWhatThePersonGaveIt(test *testing.T) {
 			test.Fatal(err)
 		}
 	})
-	operations := &agentOperations{graph: world.graph, user: world.ben, permissions: &models.EffectivePermissions{Everywhere: []models.Permission{
+	operations, err := apigraph.NewAgentOperations(world.component, world.ben, &models.EffectivePermissions{Everywhere: []models.Permission{
 		models.PermissionLocationUse, models.PermissionContactsUse, models.PermissionMailRead, models.PermissionPhotosUse,
 		models.PermissionAgentUse, models.PermissionCircleUse, models.PermissionHealthUse,
-	}}}
+	}})
+	if err != nil {
+		test.Fatal(err)
+	}
 	ask := func() map[string]any {
 		var found struct {
 			ReadPersonCard map[string]any `json:"ReadPersonCard"`
@@ -737,75 +739,6 @@ func TestReadPersonCardAsTheAgentKeepsToWhatThePersonGaveIt(test *testing.T) {
 	}
 }
 
-// The item limit is 3 by default, at most 10, and the card says when a section
-// has more.
-func TestPersonCardItemLimit(test *testing.T) {
-	test.Parallel()
-	for asked, want := range map[int]int{-1: 3, 0: 3, 1: 1, 7: 7, 10: 10, 11: 10, 500: 10} {
-		if got := personCardItemLimitOf(asked); got != want {
-			test.Errorf("itemLimit %d is %d, not %d", asked, got, want)
-		}
-	}
-}
-
-// A section that fails, panics or does not answer in time is reported alone:
-// the read stops waiting at its time, and what it reads late is not used.
-func TestAPersonCardSectionThatIsSlowOrBrokenFailsAlone(test *testing.T) {
-	section, err := readPersonCardSection(context.Background(), time.Second, func(context.Context) (*string, error) {
-		answer := "read"
-		return &answer, nil
-	})
-	if err != nil || section == nil || *section != "read" {
-		test.Fatalf("a section that answers: %v %v", section, err)
-	}
-
-	released := make(chan struct{})
-	defer close(released)
-	startedAt := time.Now()
-	section, err = readPersonCardSection(context.Background(), 100*time.Millisecond, func(ctx context.Context) (*string, error) {
-		// One that ignores its context, as a query that does not stop might.
-		<-released
-		late := "late"
-		return &late, nil
-	})
-	if section != nil || !errors.Is(err, context.DeadlineExceeded) || time.Since(startedAt) > 2*time.Second {
-		test.Errorf("a section out of time: %v %v after %s", section, err, time.Since(startedAt))
-	}
-
-	if section, err = readPersonCardSection(context.Background(), time.Second, func(context.Context) (*string, error) {
-		return nil, errorprefix.New("apigraph: the query failed")
-	}); section != nil || err == nil {
-		test.Errorf("a section that fails: %v %v", section, err)
-	}
-	if section, err = readPersonCardSection(context.Background(), time.Second, func(context.Context) (*string, error) {
-		panic("apigraph: something broke")
-	}); section != nil || err == nil || !strings.Contains(err.Error(), "something broke") {
-		test.Errorf("a section that panics: %v %v", section, err)
-	}
-}
-
-// Today is the caller's day, from midnight to midnight in their time zone,
-// whatever the server's is.
-func TestPersonCardDayIsTheCallersDay(test *testing.T) {
-	test.Parallel()
-	now := time.Date(2026, time.March, 10, 23, 30, 0, 0, time.UTC)
-	for name, expected := range map[string][2]string{
-		"UTC":                {"2026-03-10T00:00:00Z", "2026-03-11T00:00:00Z"},
-		"Pacific/Kiritimati": {"2026-03-11T00:00:00+14:00", "2026-03-12T00:00:00+14:00"},
-		"Pacific/Pago_Pago":  {"2026-03-10T00:00:00-11:00", "2026-03-11T00:00:00-11:00"},
-	} {
-		location, err := time.LoadLocation(name)
-		if err != nil {
-			test.Fatal(err)
-		}
-		start, end := personCardDay(now, location)
-		if start.Format(time.RFC3339) != expected[0] || end.Format(time.RFC3339) != expected[1] {
-			test.Errorf("%s: %s to %s, want %v", name, start.Format(time.RFC3339), end.Format(time.RFC3339), expected)
-		}
-	}
-}
-
-// laterOf is the later of two times.
 func laterOf(first, second time.Time) time.Time {
 	if first.After(second) {
 		return first

@@ -1,7 +1,6 @@
 package apigraph
 
 import (
-	"fmt"
 	"strings"
 	"testing"
 
@@ -45,15 +44,4 @@ func (self *calendarShareWorld) refused(t *testing.T, user *models.User, query s
 		t.Fatalf("%s was not refused: %v\n%s", user.Username, data, query)
 	}
 	return strings.Join(failures, "; ")
-}
-
-func (self *calendarShareWorld) join(t *testing.T, admin *models.User, circleId string, invited *models.User) {
-	graphtest.Join(self.call, t, admin, circleId, invited)
-}
-
-func (self *calendarShareWorld) share(t *testing.T, owner *models.User, calendarId string, grantee string, shareLevel string) map[string]any {
-	t.Helper()
-	data := self.call(t, owner, fmt.Sprintf(`mutation { ShareCalendar(calendarId: %q, %s, shareLevel: %q) { id shareLevel granteeUsername granteeCircleName } }`,
-		calendarId, grantee, shareLevel))
-	return data["ShareCalendar"].(map[string]any)
 }

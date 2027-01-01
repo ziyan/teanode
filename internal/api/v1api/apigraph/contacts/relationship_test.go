@@ -1,4 +1,4 @@
-package apigraph
+package contacts_test
 
 import (
 	"fmt"
