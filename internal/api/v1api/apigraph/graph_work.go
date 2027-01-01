@@ -118,6 +118,10 @@ func graphPageSize(field *graphql.FieldDefinition, selected *ast.Field, variable
 		if definition.Name() != "first" && definition.Name() != "pagination" {
 			continue
 		}
+		// ReadAgentDocument counts characters in first, which indexed.Read caps.
+		if field.Name == "ReadAgentDocument" && definition.Name() == "first" {
+			continue
+		}
 		argumentValue := definition.DefaultValue
 		for _, argument := range selected.Arguments {
 			if argument.Name.Value == definition.Name() {

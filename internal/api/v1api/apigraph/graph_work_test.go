@@ -2,13 +2,19 @@ package apigraph
 
 import (
 	"math"
+	"net/http"
 	"strings"
 	"testing"
 
 	"github.com/graphql-go/graphql"
 	"github.com/graphql-go/graphql/language/ast"
 
+	"github.com/ziyan/teanode/internal/api/v1api/graphtest"
+	"github.com/ziyan/teanode/internal/client"
 	"github.com/ziyan/teanode/internal/config"
+	"github.com/ziyan/teanode/internal/db"
+	"github.com/ziyan/teanode/internal/db/dbtest"
+	"github.com/ziyan/teanode/internal/models"
 )
 
 func TestGraphPageSizeBoundsIntegerConversion(test *testing.T) {
@@ -97,4 +103,57 @@ func TestGraphWorkBoundsPaginationAndExpansion(test *testing.T) {
 			}
 		})
 	}
+	test.Run("document characters", func(test *testing.T) {
+		world := newAvatarWorld(test)
+		selected := &ast.Field{Arguments: []*ast.Argument{{
+			Name:  &ast.Name{Value: "first"},
+			Value: &ast.IntValue{Value: "7"},
+		}}}
+		schema := world.graph.schema
+		for _, root := range []*graphql.Object{schema.QueryType(), schema.MutationType(), schema.SubscriptionType()} {
+			if root == nil {
+				continue
+			}
+			for name, field := range root.Fields() {
+				for _, argument := range field.Args {
+					if argument.Name() != "first" {
+						continue
+					}
+					want := 7
+					if name == "ReadAgentDocument" {
+						want = 1
+					}
+					if size, err := graphPageSize(field, selected, nil, 1000); err != nil || size != want {
+						test.Errorf("%s(first: 7) costs %d, want %d: %v", name, size, want, err)
+					}
+				}
+			}
+		}
+		var owner *models.User
+		var documentId string
+		passage := strings.Repeat("山", 6000)
+		dbtest.RunTransactionOn(test, world.database, func(tx db.Transaction) {
+			person, agent, source := graphtest.AnAgentWithASource(test, tx, "document-reader", "Document Reader")
+			owner = person
+			graphtest.GrantAgentUse(test, tx, owner)
+			document, err := tx.PutAgentDocument(&models.AgentDocument{AgentID: agent.ID, SourceID: source.ID, ExternalID: "chapter", Kind: models.DocumentFile, Title: "Chapter"})
+			if err != nil {
+				test.Fatal(err)
+			}
+			documentId = document.ID
+			if err := tx.ReplaceAgentChunks(document, []*models.AgentChunk{{Text: passage + "end"}}); err != nil {
+				test.Fatal(err)
+			}
+		})
+		endpoint := graphtest.Client{Handler: http.HandlerFunc(world.graph.graphView)}
+		refusal := endpoint.Refusal(test, owner, `{ ListAgentMemories(first: 1001) { id } }`, nil)
+		if !strings.Contains(refusal, "maximum list item count") {
+			test.Fatalf("list refusal: %s", refusal)
+		}
+		response := endpoint.Run(test, owner, client.DocumentReadAgentDocument, map[string]any{"documentId": documentId, "first": 6000})
+		extract := response["ReadAgentDocument"].(map[string]any)
+		if extract["text"] != passage || extract["next"] != float64(6000) {
+			test.Errorf("expected 6000 characters and next offset 6000, got offset %v", extract["next"])
+		}
+	})
 }
