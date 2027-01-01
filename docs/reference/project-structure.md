@@ -103,6 +103,8 @@ Fixtures, standalone scripts and third-party dependencies have no row.
 | `internal/api/v1api/apigraph` | Serves GraphQL operations, subscriptions and file uploads. |
 | `internal/api/v1api/contracts` | Defines the arguments and results shared by GraphQL areas. |
 | `internal/api/v1api/voicesocket` | Serializes voice and recording events on a socket. |
+| `internal/api/v1api/apigraph/computers` | Resolves computers, tabs, phones, coding sessions and teams. |
+| `internal/api/v1api/tabsocket` | Writes messages to the browser extension and dashboard viewers. |
 | `internal/api/v1api/apigraph/health` | Resolves health readings, summaries, settings and sharing. |
 | `internal/api/v1api/apigraph/location` | Resolves positions, places, visits, travel and location sharing. |
 | `internal/api/v1api/graphaccess` | Checks principals and translates database results for resolvers. |

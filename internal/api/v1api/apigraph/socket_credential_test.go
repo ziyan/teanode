@@ -11,6 +11,7 @@ import (
 
 	agentpackage "github.com/ziyan/teanode/internal/agent"
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/apigraph/computers"
 	"github.com/ziyan/teanode/internal/api/v1api/graphtest"
 	"github.com/ziyan/teanode/internal/computer"
 	"github.com/ziyan/teanode/internal/config"
@@ -46,6 +47,7 @@ func newSocketWorld(t *testing.T) *socketWorld {
 	world.resolver = &graph{
 		database: world.database, config: store, settings: &api.Settings{Agent: worker}, authenticator: world.authenticator,
 	}
+	world.resolver.initializeComputers()
 	stored, value, err := world.authenticator.IssueToken(world.person.Username, "fixture", time.Hour)
 	if err != nil {
 		t.Fatalf("IssueToken: %s", err)
@@ -133,9 +135,9 @@ func TestARevokedTokenClosesTheDeviceSockets(t *testing.T) {
 	world := newSocketWorld(t)
 
 	t.Run("the extension's tab socket", func(t *testing.T) {
-		server := world.serve(t, world.resolver.tabView)
+		server := world.serve(t, computers.TabView(world.resolver.ComputersResolver))
 		connection := dialSocket(t, server, nil)
-		_ = connection.WriteJSON(map[string]any{"type": "hello", "protocol": tabProtocol, "token": world.token, "hasTab": false})
+		_ = connection.WriteJSON(map[string]any{"type": "hello", "protocol": computers.TabProtocol, "token": world.token, "hasTab": false})
 		if said := readSocket(t, connection); said["type"] != "welcome" {
 			t.Fatalf("the token was told %v", said)
 		}
@@ -145,7 +147,7 @@ func TestARevokedTokenClosesTheDeviceSockets(t *testing.T) {
 
 	world = newSocketWorld(t)
 	t.Run("the attached computer's socket", func(t *testing.T) {
-		server := world.serve(t, world.resolver.computerView)
+		server := world.serve(t, computers.ComputerView(world.resolver.ComputersResolver))
 		connection := dialSocket(t, server, nil)
 		_ = connection.WriteJSON(map[string]any{"type": "hello", "protocol": computer.Protocol, "token": world.token, "name": "fixture"})
 		if said := readSocket(t, connection); said["type"] != "welcome" {
@@ -157,7 +159,7 @@ func TestARevokedTokenClosesTheDeviceSockets(t *testing.T) {
 
 	world = newSocketWorld(t)
 	t.Run("the dashboard's browser page with a token", func(t *testing.T) {
-		server := world.serve(t, world.resolver.tabViewerView)
+		server := world.serve(t, computers.TabViewerView(world.resolver.ComputersResolver))
 		connection := dialSocket(t, server, nil)
 		_ = connection.WriteJSON(map[string]any{"type": "hello", "token": world.token})
 		if said := readSocket(t, connection); said["type"] != "state" {
@@ -169,7 +171,7 @@ func TestARevokedTokenClosesTheDeviceSockets(t *testing.T) {
 
 	world = newSocketWorld(t)
 	t.Run("the dashboard's browser page with a session", func(t *testing.T) {
-		server := world.serve(t, world.resolver.tabViewerView)
+		server := world.serve(t, computers.TabViewerView(world.resolver.ComputersResolver))
 		header := http.Header{}
 		header.Set("Origin", server.URL)
 		header.Set("Cookie", world.login(t, world.person).String())
@@ -222,12 +224,12 @@ func TestARevokedTokenClosesAGraphSocket(t *testing.T) {
 // hello that relies on one, however it is dressed, is refused.
 func TestTheTabSocketTakesNoCookie(t *testing.T) {
 	world := newSocketWorld(t)
-	server := world.serve(t, world.resolver.tabView)
+	server := world.serve(t, computers.TabView(world.resolver.ComputersResolver))
 	header := http.Header{}
 	header.Set("Origin", "https://elsewhere.example")
 	header.Set("Cookie", world.login(t, world.person).String()+"; csrftoken=matching")
 	connection := dialSocket(t, server, header)
-	_ = connection.WriteJSON(map[string]any{"type": "hello", "protocol": tabProtocol, "csrf": "matching", "hasTab": false})
+	_ = connection.WriteJSON(map[string]any{"type": "hello", "protocol": computers.TabProtocol, "csrf": "matching", "hasTab": false})
 	if said := readSocket(t, connection); said["type"] != "refused" {
 		t.Fatalf("a hello carried by a cookie was told %v", said)
 	}
@@ -237,7 +239,7 @@ func TestTheTabSocketTakesNoCookie(t *testing.T) {
 // no more than a request body; a page of a scan comes after.
 func TestTheComputerSocketIsSmallUntilItIsSignedIn(t *testing.T) {
 	world := newSocketWorld(t)
-	server := world.serve(t, world.resolver.computerView)
+	server := world.serve(t, computers.ComputerView(world.resolver.ComputersResolver))
 
 	connection := dialSocket(t, server, nil)
 	_ = connection.WriteMessage(websocket.TextMessage, []byte(strings.Repeat("x", maximumRequestSize+1)))

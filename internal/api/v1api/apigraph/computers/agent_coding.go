@@ -1,4 +1,4 @@
-package apigraph
+package computers
 
 import (
 	"context"
@@ -9,6 +9,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/agent"
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/contracts"
 	"github.com/ziyan/teanode/internal/models"
 )
 
@@ -111,7 +112,7 @@ type AgentCodingContext struct {
 	// where that is not the session's checkout as it stands.
 	ReadFrom string `json:"readFrom" graphapi:"nullable"`
 	// Pages are the pages shown and the facts shown from each.
-	Pages []*RecalledAgentPage `json:"pages"`
+	Pages []*contracts.RecalledAgentPage `json:"pages"`
 	// Lessons are the lessons shown, a line each.
 	Lessons []string `json:"lessons"`
 	// LastSession is the previous session in the directory; only when a
@@ -138,8 +139,8 @@ type AgentCodingSession struct {
 	LastAnswer string `json:"lastAnswer" graphapi:"nullable"`
 }
 
-func (self *graph) ReadAgentCodingContext(ctx context.Context, arguments ReadAgentCodingContextArguments) (*AgentCodingContext, error) {
-	principal, found, err := self.requireRecallPerson(ctx)
+func (self *ComputersResolver) ReadAgentCodingContext(ctx context.Context, arguments ReadAgentCodingContextArguments) (*AgentCodingContext, error) {
+	principal, found, err := self.RequireRecallPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -150,8 +151,8 @@ func (self *graph) ReadAgentCodingContext(ctx context.Context, arguments ReadAge
 	return self.codingContext(ctx, principal, found, request, false)
 }
 
-func (self *graph) RecallAgentCodingMemory(ctx context.Context, arguments RecallAgentCodingMemoryArguments) (*AgentCodingContext, error) {
-	principal, found, err := self.requireRecallPerson(ctx)
+func (self *ComputersResolver) RecallAgentCodingMemory(ctx context.Context, arguments RecallAgentCodingMemoryArguments) (*AgentCodingContext, error) {
+	principal, found, err := self.RequireRecallPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -167,8 +168,8 @@ func (self *graph) RecallAgentCodingMemory(ctx context.Context, arguments Recall
 // short read phase: it does the agent's work outside that phase (recall
 // embeds the prompt), and checks again before releasing what it found, as
 // RecallAgentMemory does.
-func (self *graph) codingContext(ctx context.Context, principal *api.Principal, found *models.Agent, request *agent.CodingRequest, isPrompt bool) (*AgentCodingContext, error) {
-	worker := self.agentWorker()
+func (self *ComputersResolver) codingContext(ctx context.Context, principal *api.Principal, found *models.Agent, request *agent.CodingRequest, isPrompt bool) (*AgentCodingContext, error) {
+	worker := self.AgentWorker()
 	if worker == nil {
 		return nil, agent.ErrUnavailable
 	}
@@ -185,7 +186,7 @@ func (self *graph) codingContext(ctx context.Context, principal *api.Principal, 
 	if err != nil {
 		return nil, err
 	}
-	_, current, err := self.requireRecallPerson(ctx)
+	_, current, err := self.RequireRecallPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -198,12 +199,12 @@ func (self *graph) codingContext(ctx context.Context, principal *api.Principal, 
 func codingContextOf(shown *agent.CodingContext) *AgentCodingContext {
 	result := &AgentCodingContext{
 		ProjectPath: shown.ProjectPath, CheckoutDirectory: shown.CheckoutDirectory, ReadFrom: shown.ReadFrom,
-		Pages: make([]*RecalledAgentPage, 0, len(shown.Pages)), Lessons: shown.Lessons, ShownPaths: shown.ShownPaths, ShownFacts: shown.ShownFacts, Text: shown.Text,
+		Pages: make([]*contracts.RecalledAgentPage, 0, len(shown.Pages)), Lessons: shown.Lessons, ShownPaths: shown.ShownPaths, ShownFacts: shown.ShownFacts, Text: shown.Text,
 	}
 	for _, page := range shown.Pages {
-		carried := &RecalledAgentPage{Path: page.Path, Summary: page.Summary, Overview: page.Overview, Facts: make([]*RecalledAgentFact, 0, len(page.Facts))}
+		carried := &contracts.RecalledAgentPage{Path: page.Path, Summary: page.Summary, Overview: page.Overview, Facts: make([]*contracts.RecalledAgentFact, 0, len(page.Facts))}
 		for _, fact := range page.Facts {
-			carried.Facts = append(carried.Facts, &RecalledAgentFact{Number: fact.Number, Text: fact.Text})
+			carried.Facts = append(carried.Facts, &contracts.RecalledAgentFact{Number: fact.Number, Text: fact.Text})
 		}
 		result.Pages = append(result.Pages, carried)
 	}
@@ -216,8 +217,8 @@ func codingContextOf(shown *agent.CodingContext) *AgentCodingContext {
 	return result
 }
 
-func (self *graph) CaptureAgentCodingSession(ctx context.Context, arguments CaptureAgentCodingSessionArguments) (bool, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *ComputersResolver) CaptureAgentCodingSession(ctx context.Context, arguments CaptureAgentCodingSessionArguments) (bool, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return false, err
 	}
@@ -227,5 +228,5 @@ func (self *graph) CaptureAgentCodingSession(ctx context.Context, arguments Capt
 	if strings.TrimSpace(arguments.ComputerName) == "" {
 		return false, fmt.Errorf("%w: a computer name is needed", api.ErrInvalidArguments)
 	}
-	return agent.CaptureCodingSession(self.writing(ctx), found.ID, arguments.ComputerName, arguments.Assistant)
+	return agent.CaptureCodingSession(self.Writing(ctx), found.ID, arguments.ComputerName, arguments.Assistant)
 }

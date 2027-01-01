@@ -1,4 +1,4 @@
-package apigraph
+package computers
 
 import (
 	"bytes"
@@ -91,21 +91,21 @@ func (self *herdrFilesKept) removeLocked(element *list.Element) {
 	self.byteCount -= len(kept.file.FileContent)
 }
 
-func (self *graph) agentHerdrFileView(response http.ResponseWriter, request *http.Request) {
-	_, found, ok := self.agentAttachmentPersonFor(response, request, false)
+func (self *ComputersResolver) agentHerdrFileView(response http.ResponseWriter, request *http.Request) {
+	_, found, ok := self.AgentAttachmentPersonFor(response, request, false)
 	if !ok {
 		return
 	}
-	worker := self.agentWorker()
+	worker := self.AgentWorker()
 	if worker == nil {
-		writeJson(response, http.StatusServiceUnavailable, map[string]string{"error": errorprefix.ForPerson(agent.ErrUnavailable)})
+		self.WriteJSON(response, http.StatusServiceUnavailable, map[string]string{"error": errorprefix.ForPerson(agent.ErrUnavailable)})
 		return
 	}
 	query := request.URL.Query()
 	computerName, paneId, reference := query.Get("computer"), query.Get("paneId"), query.Get("reference")
 	isThumbnail := query.Get("thumbnail") == "1"
 	if paneId == "" || reference == "" {
-		writeJson(response, http.StatusBadRequest, map[string]string{"error": "name the pane and the file"})
+		self.WriteJSON(response, http.StatusBadRequest, map[string]string{"error": "name the pane and the file"})
 		return
 	}
 	key := fmt.Sprintf("%s\x00%s\x00%s\x00%s\x00%t", found.ID, computerName, paneId, reference, isThumbnail)
@@ -114,7 +114,7 @@ func (self *graph) agentHerdrFileView(response http.ResponseWriter, request *htt
 	if file == nil {
 		read, err := worker.ReadHerdrFile(request.Context(), found.ID, computerName, paneId, reference, isThumbnail)
 		if err != nil {
-			writeJson(response, http.StatusNotFound, map[string]string{"error": errorprefix.ForPerson(err)})
+			self.WriteJSON(response, http.StatusNotFound, map[string]string{"error": errorprefix.ForPerson(err)})
 			return
 		}
 		file = read

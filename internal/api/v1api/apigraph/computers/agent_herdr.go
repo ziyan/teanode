@@ -1,4 +1,4 @@
-package apigraph
+package computers
 
 import (
 	"context"
@@ -444,13 +444,13 @@ type AgentHerdrSetupView struct {
 	HookEventNames []string `json:"hookEventNames"`
 }
 
-func (self *graph) ListAgentHerdrSessions(ctx context.Context, arguments ListAgentHerdrSessionsArguments) (*AgentHerdrListView, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *ComputersResolver) ListAgentHerdrSessions(ctx context.Context, arguments ListAgentHerdrSessionsArguments) (*AgentHerdrListView, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
 	view := &AgentHerdrListView{ComputerNames: []string{}, FailedComputerNames: []string{}, Sessions: []*AgentHerdrSessionView{}}
-	worker := self.agentWorker()
+	worker := self.AgentWorker()
 	if worker == nil {
 		return view, nil
 	}
@@ -477,12 +477,12 @@ func (self *graph) ListAgentHerdrSessions(ctx context.Context, arguments ListAge
 	return view, nil
 }
 
-func (self *graph) ReadAgentHerdrSession(ctx context.Context, arguments ReadAgentHerdrSessionArguments) (*AgentHerdrReadView, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *ComputersResolver) ReadAgentHerdrSession(ctx context.Context, arguments ReadAgentHerdrSessionArguments) (*AgentHerdrReadView, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	worker := self.agentWorker()
+	worker := self.AgentWorker()
 	if worker == nil {
 		return nil, agent.ErrUnavailable
 	}
@@ -524,12 +524,12 @@ func herdrTurnFileView(computerName, paneId string, file *computer.HerdrTurnFile
 	return view
 }
 
-func (self *graph) ReadAgentHerdrFile(ctx context.Context, arguments ReadAgentHerdrFileArguments) (*AgentHerdrFileView, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *ComputersResolver) ReadAgentHerdrFile(ctx context.Context, arguments ReadAgentHerdrFileArguments) (*AgentHerdrFileView, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	worker := self.agentWorker()
+	worker := self.AgentWorker()
 	if worker == nil {
 		return nil, agent.ErrUnavailable
 	}
@@ -543,12 +543,12 @@ func (self *graph) ReadAgentHerdrFile(ctx context.Context, arguments ReadAgentHe
 	}, nil
 }
 
-func (self *graph) ReadAgentHerdrSubagents(ctx context.Context, arguments ReadAgentHerdrSubagentsArguments) (*AgentHerdrSubagentsView, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *ComputersResolver) ReadAgentHerdrSubagents(ctx context.Context, arguments ReadAgentHerdrSubagentsArguments) (*AgentHerdrSubagentsView, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	worker := self.agentWorker()
+	worker := self.AgentWorker()
 	if worker == nil {
 		return nil, agent.ErrUnavailable
 	}
@@ -572,12 +572,12 @@ func (self *graph) ReadAgentHerdrSubagents(ctx context.Context, arguments ReadAg
 	return view, nil
 }
 
-func (self *graph) ReadAgentHerdrScreen(ctx context.Context, arguments ReadAgentHerdrScreenArguments) (*AgentHerdrScreenView, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *ComputersResolver) ReadAgentHerdrScreen(ctx context.Context, arguments ReadAgentHerdrScreenArguments) (*AgentHerdrScreenView, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	worker := self.agentWorker()
+	worker := self.AgentWorker()
 	if worker == nil {
 		return nil, agent.ErrUnavailable
 	}
@@ -588,12 +588,12 @@ func (self *graph) ReadAgentHerdrScreen(ctx context.Context, arguments ReadAgent
 	return &AgentHerdrScreenView{HerdrSession: herdrSessionView(screen.ComputerName, screen.HerdrSession), ScreenText: screen.ScreenText}, nil
 }
 
-func (self *graph) SendAgentHerdrSession(ctx context.Context, arguments SendAgentHerdrSessionArguments) (*AgentHerdrSessionView, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *ComputersResolver) SendAgentHerdrSession(ctx context.Context, arguments SendAgentHerdrSessionArguments) (*AgentHerdrSessionView, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	worker := self.agentWorker()
+	worker := self.AgentWorker()
 	if worker == nil {
 		return nil, agent.ErrUnavailable
 	}
@@ -604,12 +604,12 @@ func (self *graph) SendAgentHerdrSession(ctx context.Context, arguments SendAgen
 	return herdrSessionView(sent.ComputerName, sent.HerdrSession.HerdrSession), nil
 }
 
-func (self *graph) WaitAgentHerdrSession(ctx context.Context, arguments WaitAgentHerdrSessionArguments) (*AgentHerdrWaitView, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *ComputersResolver) WaitAgentHerdrSession(ctx context.Context, arguments WaitAgentHerdrSessionArguments) (*AgentHerdrWaitView, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	worker := self.agentWorker()
+	worker := self.AgentWorker()
 	if worker == nil {
 		return nil, agent.ErrUnavailable
 	}
@@ -620,12 +620,12 @@ func (self *graph) WaitAgentHerdrSession(ctx context.Context, arguments WaitAgen
 	return &AgentHerdrWaitView{HerdrSession: herdrSessionView(waited.ComputerName, waited.HerdrSession), IsTimedOut: waited.IsTimedOut}, nil
 }
 
-func (self *graph) AnswerAgentHerdrQuestion(ctx context.Context, arguments AnswerAgentHerdrQuestionArguments) (*AgentHerdrAnswerView, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *ComputersResolver) AnswerAgentHerdrQuestion(ctx context.Context, arguments AnswerAgentHerdrQuestionArguments) (*AgentHerdrAnswerView, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	worker := self.agentWorker()
+	worker := self.AgentWorker()
 	if worker == nil {
 		return nil, agent.ErrUnavailable
 	}
@@ -638,12 +638,12 @@ func (self *graph) AnswerAgentHerdrQuestion(ctx context.Context, arguments Answe
 	}, nil
 }
 
-func (self *graph) WatchAgentHerdrSession(ctx context.Context, arguments WatchAgentHerdrSessionArguments) (*AgentHerdrSessionView, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *ComputersResolver) WatchAgentHerdrSession(ctx context.Context, arguments WatchAgentHerdrSessionArguments) (*AgentHerdrSessionView, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	worker := self.agentWorker()
+	worker := self.AgentWorker()
 	if worker == nil {
 		return nil, agent.ErrUnavailable
 	}
@@ -659,12 +659,12 @@ func (self *graph) WatchAgentHerdrSession(ctx context.Context, arguments WatchAg
 	return herdrSessionView(session.ComputerName, session.HerdrSession), nil
 }
 
-func (self *graph) OpenAgentHerdrSession(ctx context.Context, arguments OpenAgentHerdrSessionArguments) (*AgentHerdrSessionView, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *ComputersResolver) OpenAgentHerdrSession(ctx context.Context, arguments OpenAgentHerdrSessionArguments) (*AgentHerdrSessionView, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	worker := self.agentWorker()
+	worker := self.AgentWorker()
 	if worker == nil {
 		return nil, agent.ErrUnavailable
 	}
@@ -675,12 +675,12 @@ func (self *graph) OpenAgentHerdrSession(ctx context.Context, arguments OpenAgen
 	return herdrSessionView(session.ComputerName, session.HerdrSession), nil
 }
 
-func (self *graph) FocusAgentHerdrSession(ctx context.Context, arguments FocusAgentHerdrSessionArguments) (*AgentHerdrSessionView, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *ComputersResolver) FocusAgentHerdrSession(ctx context.Context, arguments FocusAgentHerdrSessionArguments) (*AgentHerdrSessionView, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	worker := self.agentWorker()
+	worker := self.AgentWorker()
 	if worker == nil {
 		return nil, agent.ErrUnavailable
 	}
@@ -691,12 +691,12 @@ func (self *graph) FocusAgentHerdrSession(ctx context.Context, arguments FocusAg
 	return herdrSessionView(focused.ComputerName, focused.HerdrSession), nil
 }
 
-func (self *graph) InterruptAgentHerdrSession(ctx context.Context, arguments InterruptAgentHerdrSessionArguments) (*AgentHerdrSessionView, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *ComputersResolver) InterruptAgentHerdrSession(ctx context.Context, arguments InterruptAgentHerdrSessionArguments) (*AgentHerdrSessionView, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	worker := self.agentWorker()
+	worker := self.AgentWorker()
 	if worker == nil {
 		return nil, agent.ErrUnavailable
 	}
@@ -707,12 +707,12 @@ func (self *graph) InterruptAgentHerdrSession(ctx context.Context, arguments Int
 	return herdrSessionView(interrupted.ComputerName, interrupted.HerdrSession), nil
 }
 
-func (self *graph) PressAgentHerdrKeys(ctx context.Context, arguments PressAgentHerdrKeysArguments) (*AgentHerdrScreenView, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *ComputersResolver) PressAgentHerdrKeys(ctx context.Context, arguments PressAgentHerdrKeysArguments) (*AgentHerdrScreenView, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	worker := self.agentWorker()
+	worker := self.AgentWorker()
 	if worker == nil {
 		return nil, agent.ErrUnavailable
 	}
@@ -723,12 +723,12 @@ func (self *graph) PressAgentHerdrKeys(ctx context.Context, arguments PressAgent
 	return &AgentHerdrScreenView{HerdrSession: herdrSessionView(screen.ComputerName, screen.HerdrSession), ScreenText: screen.ScreenText}, nil
 }
 
-func (self *graph) CloseAgentHerdrSession(ctx context.Context, arguments CloseAgentHerdrSessionArguments) (*AgentHerdrSessionView, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *ComputersResolver) CloseAgentHerdrSession(ctx context.Context, arguments CloseAgentHerdrSessionArguments) (*AgentHerdrSessionView, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	worker := self.agentWorker()
+	worker := self.AgentWorker()
 	if worker == nil {
 		return nil, agent.ErrUnavailable
 	}
@@ -739,12 +739,12 @@ func (self *graph) CloseAgentHerdrSession(ctx context.Context, arguments CloseAg
 	return herdrSessionView(closed.ComputerName, closed.HerdrSession), nil
 }
 
-func (self *graph) SetUpAgentHerdrHooks(ctx context.Context, arguments SetUpAgentHerdrHooksArguments) (*AgentHerdrSetupView, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *ComputersResolver) SetUpAgentHerdrHooks(ctx context.Context, arguments SetUpAgentHerdrHooksArguments) (*AgentHerdrSetupView, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	worker := self.agentWorker()
+	worker := self.AgentWorker()
 	if worker == nil {
 		return nil, agent.ErrUnavailable
 	}

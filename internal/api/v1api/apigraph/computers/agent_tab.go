@@ -1,4 +1,4 @@
-package apigraph
+package computers
 
 import (
 	"context"
@@ -7,14 +7,14 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/gorilla/websocket"
 
 	"github.com/ziyan/teanode/internal/agent"
+	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/tabsocket"
 	"github.com/ziyan/teanode/internal/browser"
-	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
@@ -25,7 +25,7 @@ import (
 // a socket opened from any page, so it proves nothing here. The server carries the agent's requests across and the
 // extension's answers back; the page stays on the person's screen.
 
-// tabProtocol is the newest version the extension may speak. 2 says who it
+// TabProtocol is the newest version the extension may speak. 2 says who it
 // is with a token in the hello and always comes with a tab attached; 3
 // connects whenever the extension is signed in and says with hasTab whether
 // there is a tab to act in, so the agent can open one in the person's
@@ -34,31 +34,10 @@ import (
 // with each update; 5 also fills a login or a one-time code the server hands
 // it, for the agent's sign-in with Passwords. An extension still speaking 2,
 // 3 or 4 is welcomed in its own, and only cannot be watched or fill.
-const tabProtocol = 5
+const TabProtocol = 5
 
 // tabProtocolOldest is the oldest version still taken.
 const tabProtocolOldest = 2
-
-// tabSocket is the websocket as the relay sends to it.
-type tabSocket struct {
-	connection *websocket.Conn
-	mutex      sync.Mutex
-}
-
-// Send writes a message. A write that fails closes the connection: a
-// websocket that failed a write fails every one after it, and one whose
-// reads still worked stayed attached, so every request to it waited for a
-// reconnect that the closing is what brings.
-func (self *tabSocket) Send(message []byte) error {
-	self.mutex.Lock()
-	defer self.mutex.Unlock()
-	_ = self.connection.SetWriteDeadline(time.Now().Add(10 * time.Second))
-	if err := self.connection.WriteMessage(websocket.TextMessage, message); err != nil {
-		_ = self.connection.Close()
-		return err
-	}
-	return nil
-}
 
 // AgentTabQuery says whether a tab is attached.
 type AgentTabQuery interface {
@@ -101,16 +80,16 @@ type AgentTabView struct {
 	IsTakenOver bool `json:"isTakenOver"`
 }
 
-func (self *graph) ReadAgentTab(ctx context.Context) (*AgentTabView, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *ComputersResolver) ReadAgentTab(ctx context.Context) (*AgentTabView, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	configuration := self.config.Current()
+	configuration := self.Config.Current()
 	allowed := configuration.Agent.Browser.AttachTabs == nil || *configuration.Agent.Browser.AttachTabs
 	view := &AgentTabView{Allowed: allowed && agent.FeatureAllowed(configuration, "browser")}
 	view.Tabs = []agent.TabListing{}
-	if worker := self.agentWorker(); worker != nil {
+	if worker := self.AgentWorker(); worker != nil {
 		view.Attached, view.Title, view.URL = worker.TabAttached(found.ID)
 		view.Connected = worker.BrowserConnected(found.ID)
 		if view.Connected {
@@ -121,12 +100,12 @@ func (self *graph) ReadAgentTab(ctx context.Context) (*AgentTabView, error) {
 	return view, nil
 }
 
-func (self *graph) HandBackAgentTab(ctx context.Context, arguments HandBackAgentTabArguments) (bool, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *ComputersResolver) HandBackAgentTab(ctx context.Context, arguments HandBackAgentTabArguments) (bool, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return false, err
 	}
-	worker := self.agentWorker()
+	worker := self.AgentWorker()
 	if worker == nil {
 		return false, agent.ErrUnavailable
 	}
@@ -135,7 +114,7 @@ func (self *graph) HandBackAgentTab(ctx context.Context, arguments HandBackAgent
 	// one: an older one, in another conversation or left from days ago,
 	// asked for something else, and answering it would start that work
 	// again in the person's browser.
-	waiting, _, err := self.transaction(ctx).ListAgentWaitingInteractions(found.ID, 50)
+	waiting, _, err := api.ContextTransaction(ctx).ListAgentWaitingInteractions(found.ID, 50)
 	if err != nil {
 		return false, err
 	}
@@ -151,7 +130,7 @@ func (self *graph) HandBackAgentTab(ctx context.Context, arguments HandBackAgent
 		if (arguments.RunID != "" && interaction.RunID != arguments.RunID) || (arguments.CallID != "" && interaction.CallID != arguments.CallID) {
 			continue
 		}
-		isAnswered, err := self.answerInteraction(ctx, found, worker, interaction.CallID, answer, agent.RunCommand{RunID: interaction.RunID, Action: agent.CommandAnswer, CallID: interaction.CallID, Answer: answer})
+		isAnswered, err := self.AnswerInteraction(ctx, found, worker, interaction.CallID, answer, agent.RunCommand{RunID: interaction.RunID, Action: agent.CommandAnswer, CallID: interaction.CallID, Answer: answer})
 		if err != nil {
 			log.Warningf("cannot answer the take-over card %s with a hand-back: %s", interaction.ID, err)
 		}
@@ -161,9 +140,9 @@ func (self *graph) HandBackAgentTab(ctx context.Context, arguments HandBackAgent
 }
 
 // tabView is the extension's websocket.
-func (self *graph) tabView(response http.ResponseWriter, request *http.Request) {
-	configuration := self.config.Current()
-	worker := self.agentWorker()
+func (self *ComputersResolver) tabView(response http.ResponseWriter, request *http.Request) {
+	configuration := self.Config.Current()
+	worker := self.AgentWorker()
 	if worker == nil || !agent.FeatureAllowed(configuration, "browser") || (configuration.Agent.Browser.AttachTabs != nil && !*configuration.Agent.Browser.AttachTabs) {
 		http.Error(response, "attaching a tab is off on this server", http.StatusForbidden)
 		return
@@ -178,9 +157,9 @@ func (self *graph) tabView(response http.ResponseWriter, request *http.Request) 
 	// A size limit as well as the deadline below: the library's default is
 	// no limit at all, and this socket is reached before the sender has
 	// said who they are.
-	connection.SetReadLimit(maximumRequestSize)
+	connection.SetReadLimit(self.MaximumRequestSize)
 	defer func() { _ = connection.Close() }()
-	socket := &tabSocket{connection: connection}
+	socket := tabsocket.NewExtension(connection)
 	refuse := func(reason string) {
 		refused, _ := json.Marshal(map[string]any{"type": "refused", "reason": reason})
 		_ = socket.Send(refused)
@@ -188,7 +167,7 @@ func (self *graph) tabView(response http.ResponseWriter, request *http.Request) 
 	var found *models.Agent
 	username := ""
 	attached := false
-	var credential *socketCredential
+	var credential SocketCredential
 	defer func() {
 		if attached {
 			worker.DetachTab(found.ID, socket)
@@ -201,7 +180,7 @@ func (self *graph) tabView(response http.ResponseWriter, request *http.Request) 
 		if attached {
 			_ = connection.SetReadDeadline(time.Now().Add(5 * time.Minute))
 		} else {
-			_ = connection.SetReadDeadline(time.Now().Add(helloWait))
+			_ = connection.SetReadDeadline(time.Now().Add(self.HelloWait))
 		}
 		_, data, err := connection.ReadMessage()
 		if err != nil {
@@ -247,21 +226,21 @@ func (self *graph) tabView(response http.ResponseWriter, request *http.Request) 
 			if attached {
 				continue
 			}
-			if message.Protocol < tabProtocolOldest || message.Protocol > tabProtocol {
-				refuse(fmt.Sprintf("this server speaks protocol %d to %d; update the extension", tabProtocolOldest, tabProtocol))
+			if message.Protocol < tabProtocolOldest || message.Protocol > TabProtocol {
+				refuse(fmt.Sprintf("this server speaks protocol %d to %d; update the extension", tabProtocolOldest, TabProtocol))
 				return
 			}
 			if message.Token == "" {
 				refuse("sign in first: the hello carried no token")
 				return
 			}
-			username = self.usernameOfToken(request, message.Token)
+			username = self.UsernameOfToken(request, message.Token)
 			if username == "" {
 				refuse("the token is not one this server takes; sign in again")
 				return
 			}
 			var err error
-			found, err = self.agentOfPerson(username)
+			found, err = self.AgentOfPerson(username)
 			if err != nil {
 				refuse(errorprefix.ForPerson(err))
 				return
@@ -282,7 +261,7 @@ func (self *graph) tabView(response http.ResponseWriter, request *http.Request) 
 				worker.UpdateTabList(found.ID, tabListingsOf(*message.Tabs))
 			}
 			attached = true
-			credential = self.newSocketCredential(request, message.Token, username)
+			credential = self.NewSocketCredential(request, message.Token, username)
 			welcome, _ := json.Marshal(map[string]any{"type": "welcome", "protocol": message.Protocol})
 			_ = socket.Send(welcome)
 			if hasTab {
@@ -368,58 +347,3 @@ func tabListingsOf(listed []extensionTabListing) []agent.TabListing {
 // of a tab is a JPEG of at most 1280 pixels a side, in base64, which the
 // extension keeps under three megabytes.
 const tabFrameReadLimit = 4 << 20
-
-// helloWait is how long a socket has to say who it is.
-const helloWait = 15 * time.Second
-
-// usernameOfToken is whose a token is, verified exactly as an Authorization
-// header would be: the request it came on, with that header set, is put to
-// the authenticator. Empty when the token is not one this server takes, or
-// is the server's own local token, which is nobody.
-func (self *graph) usernameOfToken(request *http.Request, token string) string {
-	if self.authenticator == nil {
-		return ""
-	}
-	carrier := request.Clone(request.Context())
-	carrier.Header = http.Header{}
-	carrier.Header.Set("Authorization", "Bearer "+token)
-	// Where the token is used from is recorded on it; that is read from
-	// these, which the socket's request carries.
-	for _, name := range []string{"X-Forwarded-For", "X-Real-IP", "User-Agent"} {
-		if value := request.Header.Get(name); value != "" {
-			carrier.Header.Set(name, value)
-		}
-	}
-	username, ok := self.authenticator.Authenticate(carrier)
-	if !ok || username == "" || username == localUsername {
-		return ""
-	}
-	return username
-}
-
-// agentOfPerson is the agent a device attaches to: the person must exist,
-// be allowed to use an agent, and have one that is on.
-func (self *graph) agentOfPerson(username string) (*models.Agent, error) {
-	if username == "" || username == localUsername {
-		return nil, errorprefix.Errorf("apigraph: sign in first")
-	}
-	user, err := self.database.GetUserByUsername(username)
-	if err != nil || user == nil || user.Disabled() {
-		return nil, errorprefix.Errorf("apigraph: sign in first")
-	}
-	var found *models.Agent
-	if err := self.database.Transaction(func(tx db.Transaction) error {
-		permissions, err := tx.EffectivePermissions(user.ID)
-		if err != nil {
-			return err
-		}
-		if !permissions.Has(models.PermissionAgentUse) {
-			return errorprefix.Errorf("apigraph: no agent")
-		}
-		found, err = tx.GetAgentByUser(user.ID)
-		return err
-	}); err != nil || found == nil || !found.Active() {
-		return nil, errorprefix.Errorf("apigraph: you have no agent to attach to")
-	}
-	return found, nil
-}

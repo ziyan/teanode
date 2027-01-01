@@ -1,4 +1,4 @@
-package apigraph
+package computers
 
 import (
 	"context"
@@ -11,6 +11,7 @@ import (
 	"github.com/gorilla/websocket"
 
 	"github.com/ziyan/teanode/internal/agent"
+	"github.com/ziyan/teanode/internal/api/v1api/tabsocket"
 	"github.com/ziyan/teanode/internal/computer"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/util/errorprefix"
@@ -60,14 +61,14 @@ type AgentComputerView struct {
 	Since       time.Time `json:"since"`
 }
 
-func (self *graph) ReadAgentComputers(ctx context.Context) (*AgentComputersView, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *ComputersResolver) ReadAgentComputers(ctx context.Context) (*AgentComputersView, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	configuration := self.config.Current()
+	configuration := self.Config.Current()
 	view := &AgentComputersView{Allowed: agent.FeatureAllowed(configuration, "computer"), Computers: []AgentComputerView{}}
-	if worker := self.agentWorker(); worker != nil {
+	if worker := self.AgentWorker(); worker != nil {
 		for _, computer := range worker.ComputersAttached(found.ID) {
 			view.Computers = append(view.Computers, AgentComputerView{Name: computer.Name, System: computer.System, Description: computer.Description, Since: computer.Since})
 		}
@@ -76,9 +77,9 @@ func (self *graph) ReadAgentComputers(ctx context.Context) (*AgentComputersView,
 }
 
 // computerView is the program's websocket.
-func (self *graph) computerView(response http.ResponseWriter, request *http.Request) {
-	configuration := self.config.Current()
-	worker := self.agentWorker()
+func (self *ComputersResolver) computerView(response http.ResponseWriter, request *http.Request) {
+	configuration := self.Config.Current()
+	worker := self.AgentWorker()
 	if worker == nil || !agent.FeatureAllowed(configuration, "computer") {
 		http.Error(response, "attaching a computer is off on this server", http.StatusForbidden)
 		return
@@ -91,9 +92,9 @@ func (self *graph) computerView(response http.ResponseWriter, request *http.Requ
 	// The small limit until the hello is accepted: until then the sender is
 	// a stranger, and a page of a scan is something only an attached
 	// computer sends.
-	connection.SetReadLimit(maximumRequestSize)
+	connection.SetReadLimit(self.MaximumRequestSize)
 	defer func() { _ = connection.Close() }()
-	socket := &tabSocket{connection: connection}
+	socket := tabsocket.NewExtension(connection)
 	refuse := func(reason string) {
 		refused, _ := json.Marshal(map[string]any{"type": "refused", "reason": reason})
 		_ = socket.Send(refused)
@@ -101,7 +102,7 @@ func (self *graph) computerView(response http.ResponseWriter, request *http.Requ
 	var found *models.Agent
 	username, name := "", ""
 	attached := false
-	var credential *socketCredential
+	var credential SocketCredential
 	defer func() {
 		if attached {
 			worker.DetachComputer(found.ID, socket)
@@ -112,7 +113,7 @@ func (self *graph) computerView(response http.ResponseWriter, request *http.Requ
 		if attached {
 			_ = connection.SetReadDeadline(time.Now().Add(5 * time.Minute))
 		} else {
-			_ = connection.SetReadDeadline(time.Now().Add(helloWait))
+			_ = connection.SetReadDeadline(time.Now().Add(self.HelloWait))
 		}
 		_, data, err := connection.ReadMessage()
 		if err != nil {
@@ -160,12 +161,12 @@ func (self *graph) computerView(response http.ResponseWriter, request *http.Requ
 				refuse(fmt.Sprintf("this server speaks protocol %d; update teanode", computerProtocol))
 				return
 			}
-			username = self.usernameOfToken(request, message.Token)
+			username = self.UsernameOfToken(request, message.Token)
 			if username == "" {
 				refuse("the token is not one this server takes; sign in again with teanode auth login")
 				return
 			}
-			found, err = self.agentOfPerson(username)
+			found, err = self.AgentOfPerson(username)
 			if err != nil {
 				refuse(errorprefix.ForPerson(err))
 				return
@@ -177,7 +178,7 @@ func (self *graph) computerView(response http.ResponseWriter, request *http.Requ
 				Features: message.Features,
 			})
 			attached = true
-			credential = self.newSocketCredential(request, message.Token, username)
+			credential = self.NewSocketCredential(request, message.Token, username)
 			connection.SetReadLimit(computerAnswerSize)
 			welcome, _ := json.Marshal(map[string]any{"type": "welcome", "protocol": computerProtocol, "username": username})
 			_ = socket.Send(welcome)

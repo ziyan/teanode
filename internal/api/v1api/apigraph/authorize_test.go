@@ -50,6 +50,7 @@ var authorizing = map[string]bool{
 	"requireItems":        true,
 	// requirePermission(agent:use), plus the caller's agent, which the Ask
 	// operations all need and none of which may run without.
+	"RequireAgentPerson": true,
 	"requireAgentPerson": true,
 	// requireAgentPerson, kept with the worker for onTeam, which answers with
 	// its refusal before anything runs.
@@ -66,6 +67,7 @@ var authorizing = map[string]bool{
 	"recordingSpeakerOwner": true,
 	// The same agent permission check in a short transaction, with current
 	// account state loaded for HTTP query execution.
+	"RequireRecallPerson": true,
 	"requireRecallPerson": true,
 	// The mailbox holding a draft, refused unless the caller owns it.
 	"requireDraftOwner": true,
@@ -148,6 +150,7 @@ var authorizing = map[string]bool{
 	// a conversation with the agent: circle:use for a chat, agent:use and an
 	// agent that is on for any other, settled once the conversation is known
 	// by requireConversationUse.
+	"RequireConversationPerson": true,
 	"requireConversationPerson": true,
 	// requireItems(mail:read), plus the invitation the message carried --
 	// which is nothing at all unless the caller may read that mailbox.
