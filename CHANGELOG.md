@@ -6,6 +6,12 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.267.1] - 2027-01-01
+
+### Fixed
+
+- Keep your place in a coding session when new turns arrive on Android and the dashboard. (#1095)
+
 ## [0.267.0] - 2027-01-01
 
 ### Added
