@@ -6,6 +6,12 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.266.0] - 2027-01-01
+
+### Added
+
+- Read Grok conversations and, on Linux, Antigravity conversations as turns with tool results and files. See both agents' weekly usage in the team report. (#1085)
+
 ## [0.265.0] - 2027-01-01
 
 ### Added
