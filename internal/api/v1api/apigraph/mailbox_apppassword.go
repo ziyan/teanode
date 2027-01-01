@@ -49,17 +49,6 @@ func (self *graph) ListMailboxAppPasswords(ctx context.Context, arguments ListMa
 	return appPasswords, nil
 }
 
-// CreatedAppPassword is an app password at the one moment its secret is known.
-type CreatedAppPassword struct {
-	AppPassword *models.MailboxAppPassword `json:"appPassword"`
-
-	// The password to type into the mail program. Not stored; only its hash is.
-	Password string `json:"password"`
-
-	// The login name to go with it: one of the mailbox's addresses.
-	Username string `json:"username"`
-}
-
 // maximumAppPasswords is how many a mailbox may hold: one per device, with
 // room to spare.
 const maximumAppPasswords = 20
