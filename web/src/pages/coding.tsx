@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 
+import { joinCodingTurns } from './codingTranscript'
 import { graphql } from '../api'
 import { IconButton } from '../components/iconButton'
 import { PageHeadingActions, useHeadingActionSlot } from '../components/breadcrumb'
@@ -124,14 +125,14 @@ function showToolCallsByPreference(): boolean {
 // person jumps to the latest page.
 function withNewestTurns(history: ExpandedHistory, newestPage: SessionRead): ExpandedHistory {
   if (history.newestPage === newestPage) return history
-  const firstId = newestPage.turns[0]?.turnId
-  const boundary = firstId ? history.turns.findIndex((turn) => turn.turnId === firstId) : -1
-  if (boundary < 0) return history
+  const turns = joinCodingTurns(history.turns, newestPage.turns, true)
+  if (!turns) return history
+  const boundary = turns.length - newestPage.turns.length
   return {
     ...history,
     newestPage,
-    turns: [...history.turns.slice(0, boundary), ...newestPage.turns],
-    isTruncated: boundary > 0 ? history.isTruncated : newestPage.isTruncated,
+    turns,
+    isTruncated: newestPage.isTruncated && (boundary === 0 || history.isTruncated),
     nextOffset: newestPage.nextOffset === undefined ? undefined : newestPage.nextOffset + boundary,
   }
 }
@@ -1068,6 +1069,18 @@ function CodingSession({
           onScroll={(event) => {
             const element = event.currentTarget
             isAtEnd.current = element.scrollHeight - element.scrollTop - element.clientHeight < AT_END_PX
+            if (view !== 'turns' || !shown) return
+            // Protect the first page too, before the next poll can drop its oldest turn.
+            if (!isAtEnd.current && !visibleExpandedHistory) {
+              setExpandedHistory({ ...shown, newestPage: shown, historyKey })
+            } else if (
+              isAtEnd.current &&
+              !olderRequest.current &&
+              visibleExpandedHistory?.newestPage === shown &&
+              visibleExpandedHistory.turns.length === shown.turns.length
+            ) {
+              setExpandedHistory(null)
+            }
           }}
         >
           {shown === null ? (

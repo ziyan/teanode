@@ -101,6 +101,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -129,6 +130,8 @@ import com.teanode.kit.coding.CodingQuestion
 import com.teanode.kit.coding.HerdrSession
 import com.teanode.kit.coding.HerdrSubagents
 import com.teanode.kit.coding.HerdrTurn
+import com.teanode.kit.coding.joinCodingTurns
+import com.teanode.kit.coding.shouldFollowCodingEnd
 import com.teanode.kit.coding.answerCodingQuestion
 import com.teanode.kit.coding.closeHerdrSession
 import com.teanode.kit.coding.focusHerdrSession
@@ -179,13 +182,18 @@ private const val MOST_FILE_BYTES = 25 * 1024 * 1024
 internal class PendingFile(val id: Int, val name: String, val contentType: String, val data: ByteArray)
 
 /** Recorded turns are oldest first. Earlier pages are retained when the newest page refreshes. */
-private class CodingHistory {
+internal class CodingHistory {
     var turns by mutableStateOf<List<HerdrTurn>>(emptyList())
         private set
     var canReadEarlier by mutableStateOf(false)
         private set
     var isReadingEarlier by mutableStateOf(false)
     var nextOffset = 0
+        private set
+    var isReadingBack: () -> Boolean = { false }
+    var followRequest by mutableIntStateOf(0)
+        private set
+    var unseenPage by mutableStateOf<HerdrRead?>(null)
         private set
     var hasReadEarlier = false
         private set
@@ -195,6 +203,8 @@ private class CodingHistory {
     val oldestTurnId: String? get() = turns.firstOrNull()?.turnId?.ifEmpty { null }
 
     fun reset() {
+        unseenPage = null
+        followRequest = 0
         turns = emptyList()
         canReadEarlier = false
         isReadingEarlier = false
@@ -203,23 +213,24 @@ private class CodingHistory {
         codingSessionId = ""
     }
 
-    fun showLatest(latest: HerdrRead) {
-        val newestFirstId = latest.turns.firstOrNull()?.turnId.orEmpty()
-        val hasExpandedHistory = hasReadEarlier && latest.herdrSession.codingSessionId == codingSessionId
-        val overlapIndex = if (hasExpandedHistory && newestFirstId.isNotEmpty()) {
-            turns.indexOfFirst { turn -> turn.turnId == newestFirstId }
-        } else {
-            -1
+    fun showLatest(latest: HerdrRead, shouldJump: Boolean = false) {
+        // Measure the old page before adding rows changes which item is last.
+        val isSameSession = !shouldJump && latest.herdrSession.codingSessionId == codingSessionId
+        val shouldFollowLatest = !isSameSession || !isReadingBack()
+        val joined = joinCodingTurns(
+            if (isSameSession) turns else emptyList(), latest.turns,
+            isReadingEarlier = isSameSession && (hasReadEarlier || unseenPage != null || !shouldFollowLatest),
+        )
+        if (joined == null) {
+            unseenPage = latest
+            return
         }
-        if (hasExpandedHistory && overlapIndex < 0) {
-            // Keep the reader's current pages and their earlier cursor until a newer read reaches them.
-            val previousTurnIds = turns.mapNotNull { turn -> turn.turnId.ifEmpty { null } }.toHashSet()
-            if (latest.isTruncated || latest.turns.none { turn -> turn.turnId in previousTurnIds }) return
-        }
+        if (shouldFollowLatest && (shouldJump || turns.lastOrNull() != joined.lastOrNull())) followRequest++
+        unseenPage = null
         codingSessionId = latest.herdrSession.codingSessionId
-        turns = turns.take(overlapIndex.coerceAtLeast(0)) + latest.turns
-        if (overlapIndex < 0) {
-            hasReadEarlier = false
+        turns = joined
+        hasReadEarlier = joined.size > latest.turns.size
+        if (!hasReadEarlier || !latest.isTruncated) {
             canReadEarlier = latest.isTruncated
             nextOffset = latest.nextOffset
         }
@@ -321,7 +332,7 @@ internal fun CodingSessionScreen(initialId: String, onBack: () -> Unit, initialP
                     if (!isCurrent()) return
                     // If many new turns arrived while earlier pages were open, fill the gap before joining the newest page to them.
                     var latest = read
-                    if (history.hasReadEarlier && read.herdrSession.codingSessionId == history.codingSessionId) {
+                    if (readingPart == CodingPart.Files && history.hasReadEarlier && read.herdrSession.codingSessionId == history.codingSessionId) {
                         val shownTurnIds = history.turns.mapNotNull { turn -> turn.turnId.ifEmpty { null } }.toHashSet()
                         while (shownTurnIds.isNotEmpty() && latest.isTruncated && latest.turns.none { turn -> turn.turnId in shownTurnIds }) {
                             val beforeTurnId = latest.turns.firstOrNull()?.turnId?.ifEmpty { null } ?: break
@@ -714,7 +725,7 @@ private fun CodingActionsMenu(
 // The transcript
 
 @Composable
-private fun CodingTranscript(
+internal fun CodingTranscript(
     session: HerdrSession,
     history: CodingHistory,
     isRead: Boolean,
@@ -728,22 +739,35 @@ private fun CodingTranscript(
     // The question is already usable while the turns above it are still on the way.
     val hasQuestion = session.isAsking && session.question != null
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = if (hasQuestion) itemCount - 1 else 0)
-    var hasShownTranscript by remember { mutableStateOf(false) }
+    var lastFollowRequest by remember { mutableIntStateOf(-1) }
     var lastQuestionFingerprint by remember { mutableStateOf<String?>(null) }
     // The turn whose words were held, and the words opened to select part of them: the sheets are the list's, not a
     // row's, so neither closes when its turn scrolls away.
     var holdingTurn by remember { mutableStateOf<HerdrTurn?>(null) }
     var selectingText by remember { mutableStateOf<String?>(null) }
-    // New turns keep the view at the end only when the person was there; one reading earlier turns is not pulled away.
-    val isAtEnd by remember { androidx.compose.runtime.derivedStateOf { val last = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0; last >= listState.layoutInfo.totalItemsCount - 2 } }
+    val slackPx = with(LocalDensity.current) { 8.dp.roundToPx() }
+    fun shouldFollow(isNewQuestion: Boolean): Boolean {
+        val layout = listState.layoutInfo
+        val last = layout.visibleItemsInfo.lastOrNull()
+        return shouldFollowCodingEnd(
+            last?.index ?: -1, layout.totalItemsCount, last?.let { it.offset + it.size } ?: 0,
+            layout.viewportEndOffset, slackPx, listState.isScrollInProgress, isNewQuestion,
+        )
+    }
+    DisposableEffect(history, listState, slackPx) {
+        history.isReadingBack = { !shouldFollow(false) }
+        onDispose { history.isReadingBack = { false } }
+    }
     val questionFingerprint = session.question?.questionFingerprint
-    LaunchedEffect(turns.lastOrNull(), questionFingerprint, session.isWorking, isRead) {
+    LaunchedEffect(history.followRequest, questionFingerprint, isRead) {
+        if (!isRead) return@LaunchedEffect
         val isNewQuestion = questionFingerprint != null && lastQuestionFingerprint != questionFingerprint
-        if (isRead && (!hasShownTranscript || isAtEnd || isNewQuestion)) {
-            listState.scrollToItem(itemCount - 1)
-            hasShownTranscript = true
-        }
+        val shouldFollowPage = lastFollowRequest != history.followRequest
         lastQuestionFingerprint = questionFingerprint
+        lastFollowRequest = history.followRequest
+        if (!listState.isScrollInProgress && (shouldFollowPage || (isNewQuestion && shouldFollow(true)))) {
+            listState.scrollToItem(itemCount - 1)
+        }
     }
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
@@ -776,6 +800,13 @@ private fun CodingTranscript(
                 CodingTurnView(turn, onWantToolDetail = { onWantToolDetail(turn) }, onHold = { held -> holdingTurn = held })
             }
             item {
+                history.unseenPage?.let { page ->
+                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        OutlinedButton(onClick = {
+                            history.showLatest(page, shouldJump = true)
+                        }) { Text(stringResource(R.string.coding_show_latest)) }
+                    }
+                }
                 if (!isRead && hasQuestion) LoadingState()
                 if (session.isWorking && isRead) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {

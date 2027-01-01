@@ -30,7 +30,10 @@ import com.teanode.kit.Connection
 import com.teanode.kit.HTTPRequest
 import com.teanode.kit.HTTPResponse
 import com.teanode.kit.HTTPTransport
+import com.teanode.kit.coding.HerdrTurn
+import com.teanode.kit.coding.readHerdrSession
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -178,6 +181,32 @@ class CodingScreenshotTest {
         composeRule.onNodeWithText("Created", substring = true).assertExists()
         composeRule.onNodeWithText("Updated", substring = true).assertExists()
         composeRule.photograph("coding-files-light")
+    }
+
+    @Test fun `a refresh holds the first visible turn until the reader opens a disconnected page`() {
+        val sample = runBlocking {
+            Connection(DemoServer.account, DemoServer.transport()).readHerdrSession("laptop", "p1", 50, false)
+        }
+        fun page(start: Int) = sample.copy(
+            turns = List(50) { index -> HerdrTurn("person", "Request ${start + index}", turnId = "turn-${start + index}") },
+            isTruncated = true,
+        )
+        val history = CodingHistory()
+        history.showLatest(page(1))
+        draw(Look.Light) {
+            CodingTranscript(sample.herdrSession, history, true, { 0 }, {}, { _, _, _ -> })
+        }
+        val transcript = composeRule.onNodeWithTag("coding-transcript")
+        transcript.performScrollToIndex(1)
+        val first = composeRule.onNodeWithText("Request 1")
+        val before = first.assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        composeRule.runOnIdle { history.showLatest(page(2)) }
+        assertEquals(before, first.assertIsDisplayed().fetchSemanticsNode().boundsInRoot)
+        composeRule.runOnIdle { history.showLatest(page(101)) }
+        assertEquals(before, first.assertIsDisplayed().fetchSemanticsNode().boundsInRoot)
+        transcript.performScrollToIndex(history.turns.size + 1)
+        composeRule.onNodeWithText("Show the latest").performClick()
+        composeRule.onNodeWithText("Request 150").assertIsDisplayed()
     }
 
     @Test fun `earlier turns are reachable with tool calls hidden`() {

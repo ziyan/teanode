@@ -43,6 +43,7 @@
     <string name="coding_part_agents">エージェント</string>
     <string name="coding_part_screen">画面</string>
     <string name="coding_choose_what_to_show">表示する内容を選択</string>
+    <string name="coding_show_latest">最新のやり取りを表示</string>
     <string name="coding_show_earlier_turns">以前のやり取りを表示</string>
     <string name="coding_show_earlier_files">以前のファイルを表示</string>
     <string name="coding_show_tool_calls">ツールの呼び出しを表示</string>
