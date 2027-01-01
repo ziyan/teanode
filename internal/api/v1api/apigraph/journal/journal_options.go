@@ -1,4 +1,4 @@
-package apigraph
+package journal
 
 import (
 	"context"
@@ -19,7 +19,7 @@ import (
 // and Health only while the person lets the agent read Health data, as the
 // agent's own tools do. That covers the stored numbers and a mood from Apple
 // Health too (journal.ShownDay).
-func (self *graph) journalReadOptions(ctx context.Context, tx db.Transaction, principal *api.Principal) (journal.ReadOptions, error) {
+func (self *JournalResolver) journalReadOptions(ctx context.Context, tx db.Transaction, principal *api.Principal) (journal.ReadOptions, error) {
 	if !isJournalReadByAgent(ctx) {
 		return journal.OptionsFor(principal.Permissions, true), nil
 	}

@@ -1,4 +1,4 @@
-package apigraph
+package journal
 
 import (
 	"context"
@@ -30,8 +30,8 @@ const (
 
 // requireJournalPerson is the caller, if they may keep a journal. The console
 // is not a person and has none.
-func (self *graph) requireJournalPerson(ctx context.Context) (*api.Principal, error) {
-	principal, err := self.requirePermission(ctx, models.PermissionJournalUse)
+func (self *JournalResolver) requireJournalPerson(ctx context.Context) (*api.Principal, error) {
+	principal, err := graphaccess.RequirePermission(ctx, models.PermissionJournalUse)
 	if err != nil {
 		return nil, err
 	}
@@ -70,7 +70,7 @@ func journalDayBound(name, day string) error {
 	return nil
 }
 
-func (self *graph) ListJournalDays(ctx context.Context, arguments ListJournalDaysArguments) (*JournalDayPageView, error) {
+func (self *JournalResolver) ListJournalDays(ctx context.Context, arguments ListJournalDaysArguments) (*JournalDayPageView, error) {
 	principal, err := self.requireJournalPerson(ctx)
 	if err != nil {
 		return nil, err
@@ -90,7 +90,7 @@ func (self *graph) ListJournalDays(ctx context.Context, arguments ListJournalDay
 	if untilDay == "" || untilDay > today {
 		untilDay = today
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	days, totalCount, err := tx.ListJournalDays(principal.User.ID, fromDay, untilDay, arguments.Offset, journalPageSize(arguments.First, journalDaysDefault, journalDaysMost))
 	if err != nil {
 		return nil, journalFailure(err)
@@ -110,7 +110,7 @@ func (self *graph) ListJournalDays(ctx context.Context, arguments ListJournalDay
 	return view, nil
 }
 
-func (self *graph) SearchJournal(ctx context.Context, arguments SearchJournalArguments) (*JournalSearchPageView, error) {
+func (self *JournalResolver) SearchJournal(ctx context.Context, arguments SearchJournalArguments) (*JournalSearchPageView, error) {
 	principal, err := self.requireJournalPerson(ctx)
 	if err != nil {
 		return nil, err
@@ -122,7 +122,7 @@ func (self *graph) SearchJournal(ctx context.Context, arguments SearchJournalArg
 	if arguments.Offset < 0 {
 		return nil, fmt.Errorf("%w: the offset is not negative", api.ErrInvalidArguments)
 	}
-	hits, totalCount, err := self.transaction(ctx).SearchJournal(principal.User.ID, query, arguments.Offset, journalPageSize(arguments.First, journalHitsDefault, journalHitsMost))
+	hits, totalCount, err := api.ContextTransaction(ctx).SearchJournal(principal.User.ID, query, arguments.Offset, journalPageSize(arguments.First, journalHitsDefault, journalHitsMost))
 	if err != nil {
 		return nil, journalFailure(err)
 	}
@@ -140,17 +140,17 @@ func (self *graph) SearchJournal(ctx context.Context, arguments SearchJournalArg
 
 // journalSettingsView is what the caller decided about their journal and
 // what the server adds to it.
-func (self *graph) journalSettingsView(ctx context.Context, user *models.User) (*JournalSettingsView, error) {
-	tx := self.transaction(ctx)
+func (self *JournalResolver) journalSettingsView(ctx context.Context, user *models.User) (*JournalSettingsView, error) {
+	tx := api.ContextTransaction(ctx)
 	settings, err := tx.GetJournalSettings(user.ID)
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	weekStart, err := journalWeekStartOf(tx, user.ID)
 	if err != nil {
 		return nil, err
 	}
-	providerName, err := graphaccess.ModelProviderName(ctx, self.config, user.ID)
+	providerName, err := graphaccess.ModelProviderName(ctx, self.Config, user.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -160,7 +160,7 @@ func (self *graph) journalSettingsView(ctx context.Context, user *models.User) (
 	}, nil
 }
 
-func (self *graph) ReadJournalSettings(ctx context.Context) (*JournalSettingsView, error) {
+func (self *JournalResolver) ReadJournalSettings(ctx context.Context) (*JournalSettingsView, error) {
 	principal, err := self.requireJournalPerson(ctx)
 	if err != nil {
 		return nil, err

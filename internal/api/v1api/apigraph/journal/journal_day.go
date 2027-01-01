@@ -1,4 +1,4 @@
-package apigraph
+package journal
 
 import (
 	"context"
@@ -69,7 +69,7 @@ func chosenReasons(links []*models.JournalLink) map[string]string {
 	return reasons
 }
 
-func (self *graph) ReadJournalDay(ctx context.Context, arguments ReadJournalDayArguments) (*JournalDayView, error) {
+func (self *JournalResolver) ReadJournalDay(ctx context.Context, arguments ReadJournalDayArguments) (*JournalDayView, error) {
 	principal, err := self.requireJournalPerson(ctx)
 	if err != nil {
 		return nil, err
@@ -77,7 +77,7 @@ func (self *graph) ReadJournalDay(ctx context.Context, arguments ReadJournalDayA
 	if _, err := journal.ParseDay(arguments.Day); err != nil {
 		return nil, fmt.Errorf("%w: day: %s", api.ErrInvalidArguments, errorprefix.ForPerson(err))
 	}
-	now, tx := time.Now(), self.transaction(ctx)
+	now, tx := time.Now(), api.ContextTransaction(ctx)
 	today := journal.Today(principal.User, now)
 	if arguments.Day > today {
 		return nil, api.ErrNotFound
@@ -282,7 +282,7 @@ func describeJournalHealth(health *journal.Health) *JournalHealthView {
 	return view
 }
 
-func (self *graph) ReadJournalPeriod(ctx context.Context, arguments ReadJournalPeriodArguments) (*JournalPeriodView, error) {
+func (self *JournalResolver) ReadJournalPeriod(ctx context.Context, arguments ReadJournalPeriodArguments) (*JournalPeriodView, error) {
 	principal, err := self.requireJournalPerson(ctx)
 	if err != nil {
 		return nil, err
@@ -294,7 +294,7 @@ func (self *graph) ReadJournalPeriod(ctx context.Context, arguments ReadJournalP
 	if _, err := journal.ParseDay(arguments.Day); err != nil {
 		return nil, fmt.Errorf("%w: day: %s", api.ErrInvalidArguments, errorprefix.ForPerson(err))
 	}
-	now, tx := time.Now(), self.transaction(ctx)
+	now, tx := time.Now(), api.ContextTransaction(ctx)
 	weekStart, err := journalWeekStartOf(tx, principal.User.ID)
 	if err != nil {
 		return nil, err

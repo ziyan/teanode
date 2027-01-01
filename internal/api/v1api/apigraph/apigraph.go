@@ -22,6 +22,7 @@ import (
 	"github.com/ziyan/teanode/internal/api/v1api/apigraph/computers"
 	feedapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/feed"
 	healthapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/health"
+	journalapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/journal"
 	locationapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/location"
 	memoryapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/memory"
 	photoapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/photos"
@@ -47,6 +48,7 @@ type graph struct {
 	*computers.ComputersResolver
 	*feedapi.FeedResolver
 	*healthapi.HealthResolver
+	*journalapi.JournalResolver
 	*chatapi.ChatResolver
 	*locationapi.LocationResolver
 	*memoryapi.MemoryResolver
@@ -129,6 +131,7 @@ func New(database db.Database, configuration config.Store, messages storage.Stor
 	self.initializeFeed()
 	self.initializeComputers()
 	self.HealthResolver = &healthapi.HealthResolver{Config: configuration, TellAboutShare: self.tellAboutShare}
+	self.JournalResolver = &journalapi.JournalResolver{Config: configuration}
 	self.initializePhotos()
 	self.initializeLocation()
 	self.initializeMemory()

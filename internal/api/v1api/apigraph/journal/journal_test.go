@@ -1,4 +1,4 @@
-package apigraph
+package journal_test
 
 import (
 	"context"
@@ -8,30 +8,52 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gorilla/mux"
 	"github.com/graphql-go/graphql"
 	"github.com/graphql-go/graphql/language/parser"
 	"github.com/graphql-go/graphql/language/source"
 
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/apigraph"
+	journalapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/journal"
+	"github.com/ziyan/teanode/internal/api/v1api/graphtest"
 	"github.com/ziyan/teanode/internal/client"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
 	"github.com/ziyan/teanode/internal/journal"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/graphapi"
 )
 
 // journalWorld is the health world with the journal given to ada and ben, a
 // working agent for ada only, a contact of ada's to pin and a contact of
 // ben's she cannot. Dave may keep Health and not a journal.
 type journalWorld struct {
-	*healthWorld
+	database db.Database
+	graph    apigraph.JournalMutation
+	graphtest.Client
+	ada, ben, cora, dave   *models.User
 	adaAgent               *models.Agent
 	adaContact, benContact *models.Contact
 }
 
 func newJournalWorld(t *testing.T) *journalWorld {
 	t.Helper()
-	world := &journalWorld{healthWorld: newHealthWorld(t)}
+	server := graphtest.NewServer(t)
+	component, err := apigraph.New(server.Database, server.Config, server.Files, nil, nil, nil, nil, server.Authenticator, nil, &api.Settings{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	router := mux.NewRouter()
+	if err := component.AddRoutes(router); err != nil {
+		t.Fatal(err)
+	}
+	world := &journalWorld{database: server.Database, graph: component.(apigraph.JournalMutation), Client: graphtest.Client{Handler: router}}
+	people := graphtest.NewSharing(t, world.database, func(t *testing.T, user *models.User, query string) map[string]any {
+		return world.Run(t, user, query, nil)
+	})
+	world.ada, world.ben, world.cora, world.dave = people.Ada, people.Ben, people.Cora, people.Dave
+	graphtest.GrantHealth(t, world.database, world.ada, world.ben, world.dave)
 	dbtest.RunTransactionOn(t, world.database, func(tx db.Transaction) {
 		role, err := tx.CreateRole(&models.Role{Name: "journal role", Permissions: []models.Permission{models.PermissionJournalUse, models.PermissionContactsUse, models.PermissionShoppingUse}})
 		if err != nil {
@@ -179,7 +201,7 @@ func TestJournalWordsAndMoodMakeTheDay(t *testing.T) {
 	t.Parallel()
 	world := newJournalWorld(t)
 
-	data := world.run(t, world.ada, setJournalWordsQuery, map[string]any{"day": "2026-03-04", "words": "Rowed on the harbor."})
+	data := world.Run(t, world.ada, setJournalWordsQuery, map[string]any{"day": "2026-03-04", "words": "Rowed on the harbor."})
 	day := asMap(t, data["SetJournalWords"])
 	if day["day"] != "2026-03-04" || day["isToday"] != false || day["weekday"] != "wednesday" || day["weekStart"] != "2026-03-01" || day["timeZone"] == "" {
 		t.Errorf("the day: %v", day)
@@ -201,7 +223,7 @@ func TestJournalWordsAndMoodMakeTheDay(t *testing.T) {
 		t.Errorf("a day with no mood or weather: %v", day)
 	}
 
-	data = world.run(t, world.ada, setJournalMoodQuery, map[string]any{"day": "2026-03-04", "moodLevel": 4, "moodWords": "  Sunny afternoon "})
+	data = world.Run(t, world.ada, setJournalMoodQuery, map[string]any{"day": "2026-03-04", "moodLevel": 4, "moodWords": "  Sunny afternoon "})
 	mood := asMap(t, asMap(t, data["SetJournalMood"])["mood"])
 	if mood["moodLevel"] != float64(4) || mood["moodWords"] != "Sunny afternoon" || mood["moodSource"] != "person" {
 		t.Errorf("the mood: %v", mood)
@@ -211,7 +233,7 @@ func TestJournalWordsAndMoodMakeTheDay(t *testing.T) {
 	}
 
 	// The timeline has it, with the start of the words, and ben's is empty.
-	data = world.run(t, world.ada, listJournalDaysQuery, nil)
+	data = world.Run(t, world.ada, listJournalDaysQuery, nil)
 	page := asMap(t, data["ListJournalDays"])
 	days := asList(t, page["days"])
 	if len(days) != 1 || page["totalCount"] != float64(1) || page["firstDay"] != "2026-03-04" || page["today"] != journal.Today(world.ada, time.Now()) {
@@ -221,12 +243,12 @@ func TestJournalWordsAndMoodMakeTheDay(t *testing.T) {
 	if summary["day"] != "2026-03-04" || summary["wordsExcerpt"] != "Rowed on the harbor." || summary["hasWords"] != true || asMap(t, summary["mood"])["moodLevel"] != float64(4) {
 		t.Errorf("a day on the timeline: %v", summary)
 	}
-	if page := asMap(t, world.run(t, world.ben, listJournalDaysQuery, nil)["ListJournalDays"]); len(asList(t, page["days"])) != 0 || page["totalCount"] != float64(0) {
+	if page := asMap(t, world.Run(t, world.ben, listJournalDaysQuery, nil)["ListJournalDays"]); len(asList(t, page["days"])) != 0 || page["totalCount"] != float64(0) {
 		t.Errorf("ben's timeline has ada's day: %v", page)
 	}
 
 	// Clearing the mood.
-	data = world.run(t, world.ada, setJournalMoodQuery, map[string]any{"day": "2026-03-04", "moodLevel": nil})
+	data = world.Run(t, world.ada, setJournalMoodQuery, map[string]any{"day": "2026-03-04", "moodLevel": nil})
 	if asMap(t, data["SetJournalMood"])["mood"] != nil {
 		t.Errorf("the mood was not cleared: %v", data)
 	}
@@ -241,17 +263,17 @@ func TestJournalWordsAndMoodMakeTheDay(t *testing.T) {
 		"a day after today":    {setJournalWordsQuery, map[string]any{"day": tomorrow, "words": "Ahead."}, "after today"},
 		"a day that is no day": {setJournalWordsQuery, map[string]any{"day": "next tuesday", "words": "Ahead."}, "YYYY-MM-DD"},
 		"a mood of 6":          {setJournalMoodQuery, map[string]any{"day": "2026-03-04", "moodLevel": 6}, "1 (awful) to 5 (great)"},
-		"words too long":       {setJournalWordsQuery, map[string]any{"day": "2026-03-04", "words": strings.Repeat("é", journalWordsCharactersMost+1)}, "at most"},
+		"words too long":       {setJournalWordsQuery, map[string]any{"day": "2026-03-04", "words": strings.Repeat("é", journalapi.TestWordsCharactersMost+1)}, "at most"},
 	} {
-		if failure := world.refusal(t, world.ada, attempt.query, attempt.variables); !strings.Contains(failure, attempt.sentence) {
+		if failure := world.Refusal(t, world.ada, attempt.query, attempt.variables); !strings.Contains(failure, attempt.sentence) {
 			t.Errorf("%s: %q does not say %q", name, failure, attempt.sentence)
 		}
 	}
 	// Dave may keep Health and not a journal; cora keeps nothing.
 	for _, person := range []*models.User{world.dave, world.cora} {
-		world.refusal(t, person, setJournalWordsQuery, map[string]any{"day": "2026-03-04", "words": "No."})
-		world.refusal(t, person, listJournalDaysQuery, nil)
-		world.refusal(t, person, readJournalSettingsQuery, nil)
+		world.Refusal(t, person, setJournalWordsQuery, map[string]any{"day": "2026-03-04", "words": "No."})
+		world.Refusal(t, person, listJournalDaysQuery, nil)
+		world.Refusal(t, person, readJournalSettingsQuery, nil)
 	}
 }
 
@@ -260,18 +282,18 @@ func TestJournalWordsAndMoodMakeTheDay(t *testing.T) {
 func TestJournalWordsRefuseASaveBasedOnAnOlderVersion(t *testing.T) {
 	t.Parallel()
 	world := newJournalWorld(t)
-	first := asMap(t, asMap(t, world.run(t, world.ada, setJournalWordsQuery, map[string]any{"day": "2026-03-04", "words": "One."})["SetJournalWords"])["words"])
-	second := asMap(t, asMap(t, world.run(t, world.ada, setJournalWordsQuery, map[string]any{
+	first := asMap(t, asMap(t, world.Run(t, world.ada, setJournalWordsQuery, map[string]any{"day": "2026-03-04", "words": "One."})["SetJournalWords"])["words"])
+	second := asMap(t, asMap(t, world.Run(t, world.ada, setJournalWordsQuery, map[string]any{
 		"day": "2026-03-04", "words": "Two.", "baseModifiedAt": first["modifiedAt"],
 	})["SetJournalWords"])["words"])
 	if second["original"] != "Two." {
 		t.Fatalf("a save based on the version read: %v", second)
 	}
-	failure := world.refusal(t, world.ada, setJournalWordsQuery, map[string]any{"day": "2026-03-04", "words": "Three.", "baseModifiedAt": first["modifiedAt"]})
+	failure := world.Refusal(t, world.ada, setJournalWordsQuery, map[string]any{"day": "2026-03-04", "words": "Three.", "baseModifiedAt": first["modifiedAt"]})
 	if !strings.Contains(failure, "saved elsewhere") || !strings.Contains(failure, "conflict") {
 		t.Errorf("a conflict: %q", failure)
 	}
-	reread := asMap(t, asMap(t, world.run(t, world.ada, setJournalWordsQuery, map[string]any{"day": "2026-03-04", "words": "Four.", "baseModifiedAt": second["modifiedAt"]})["SetJournalWords"])["words"])
+	reread := asMap(t, asMap(t, world.Run(t, world.ada, setJournalWordsQuery, map[string]any{"day": "2026-03-04", "words": "Four.", "baseModifiedAt": second["modifiedAt"]})["SetJournalWords"])["words"])
 	if reread["original"] != "Four." {
 		t.Errorf("the words after a refused save: %v", reread)
 	}
@@ -284,7 +306,7 @@ func TestJournalTouchUpQueuesOneJobAndKeepsTheRequest(t *testing.T) {
 	t.Parallel()
 	world := newJournalWorld(t)
 
-	failure := world.refusal(t, world.ada, touchUpJournalQuery, map[string]any{"day": "2026-03-04"})
+	failure := world.Refusal(t, world.ada, touchUpJournalQuery, map[string]any{"day": "2026-03-04"})
 	if !strings.Contains(failure, "no words to touch up") {
 		t.Errorf("touching up a day with nothing written: %q", failure)
 	}
@@ -292,8 +314,8 @@ func TestJournalTouchUpQueuesOneJobAndKeepsTheRequest(t *testing.T) {
 		t.Errorf("a refused request queued a job")
 	}
 
-	saved := asMap(t, asMap(t, world.run(t, world.ada, setJournalWordsQuery, map[string]any{"day": "2026-03-04", "words": "went to teh harbour"})["SetJournalWords"])["words"])
-	data := world.run(t, world.ada, touchUpJournalQuery, map[string]any{"day": "2026-03-04", "how": "fix the spelling"})
+	saved := asMap(t, asMap(t, world.Run(t, world.ada, setJournalWordsQuery, map[string]any{"day": "2026-03-04", "words": "went to teh harbour"})["SetJournalWords"])["words"])
+	data := world.Run(t, world.ada, touchUpJournalQuery, map[string]any{"day": "2026-03-04", "how": "fix the spelling"})
 	touchUp := asMap(t, data["TouchUpJournalWords"])
 	words := asMap(t, touchUp["words"])
 	if touchUp["day"] != "2026-03-04" || touchUp["periodKind"] != "" || words["original"] != "went to teh harbour" || words["isTouchUpOn"] != true ||
@@ -303,9 +325,9 @@ func TestJournalTouchUpQueuesOneJobAndKeepsTheRequest(t *testing.T) {
 	if count := world.journalJobCount(t); count != 1 {
 		t.Fatalf("%d journal jobs after asking", count)
 	}
-	world.run(t, world.ada, touchUpJournalQuery, map[string]any{"day": "2026-03-04"})
+	world.Run(t, world.ada, touchUpJournalQuery, map[string]any{"day": "2026-03-04"})
 	// Changing the words asks again, and it is the one job.
-	data = world.run(t, world.ada, setJournalWordsQuery, map[string]any{"day": "2026-03-04", "words": "went to the harbour", "baseModifiedAt": saved["modifiedAt"]})
+	data = world.Run(t, world.ada, setJournalWordsQuery, map[string]any{"day": "2026-03-04", "words": "went to the harbour", "baseModifiedAt": saved["modifiedAt"]})
 	if words := asMap(t, asMap(t, data["SetJournalWords"])["words"]); words["touchUpPending"] != true || words["original"] != "went to the harbour" || words["touchUpHow"] != "fix the spelling" {
 		t.Errorf("the words changed while touching up is on: %v", words)
 	}
@@ -314,21 +336,21 @@ func TestJournalTouchUpQueuesOneJobAndKeepsTheRequest(t *testing.T) {
 	}
 
 	// The same for a week's looking back; it is named by its first day.
-	world.run(t, world.ada, setJournalLookingBackQuery, map[string]any{"periodKind": "week", "day": "2026-03-05", "lookingBack": "A good week."})
-	data = world.run(t, world.ada, touchUpJournalQuery, map[string]any{"day": "2026-03-05", "periodKind": "week"})
+	world.Run(t, world.ada, setJournalLookingBackQuery, map[string]any{"periodKind": "week", "day": "2026-03-05", "lookingBack": "A good week."})
+	data = world.Run(t, world.ada, touchUpJournalQuery, map[string]any{"day": "2026-03-05", "periodKind": "week"})
 	if touchUp := asMap(t, data["TouchUpJournalWords"]); touchUp["day"] != "2026-03-01" || touchUp["periodKind"] != "week" || asMap(t, touchUp["words"])["original"] != "A good week." {
 		t.Errorf("touching up a week: %v", touchUp)
 	}
 
 	// Turning it off.
-	data = world.run(t, world.ada, stopJournalTouchUpQuery, map[string]any{"day": "2026-03-04"})
+	data = world.Run(t, world.ada, stopJournalTouchUpQuery, map[string]any{"day": "2026-03-04"})
 	if words := asMap(t, asMap(t, data["StopJournalTouchUp"])["words"]); words["isTouchUpOn"] != false || words["touchedUp"] != "" || words["original"] != "went to the harbour" {
 		t.Errorf("after turning touching up off: %v", words)
 	}
 
 	// An agent that does nothing: the request is kept and answered, and no job is queued.
-	world.run(t, world.ben, setJournalWordsQuery, map[string]any{"day": "2026-03-04", "words": "ben's words"})
-	data = world.run(t, world.ben, touchUpJournalQuery, map[string]any{"day": "2026-03-04"})
+	world.Run(t, world.ben, setJournalWordsQuery, map[string]any{"day": "2026-03-04", "words": "ben's words"})
+	data = world.Run(t, world.ben, touchUpJournalQuery, map[string]any{"day": "2026-03-04"})
 	if words := asMap(t, asMap(t, data["TouchUpJournalWords"])["words"]); words["isTouchUpOn"] != true || words["touchUpPending"] != true {
 		t.Errorf("ben's request: %v", words)
 	}
@@ -346,7 +368,7 @@ func TestJournalLookingBackBelongsToThePeriodContainingTheDay(t *testing.T) {
 		"month": {"2026-03-01", "2026-03-31"},
 		"year":  {"2026-01-01", "2026-12-31"},
 	} {
-		data := world.run(t, world.ada, setJournalLookingBackQuery, map[string]any{"periodKind": periodKind, "day": "2026-03-05", "lookingBack": "Looking back at the " + periodKind + "."})
+		data := world.Run(t, world.ada, setJournalLookingBackQuery, map[string]any{"periodKind": periodKind, "day": "2026-03-05", "lookingBack": "Looking back at the " + periodKind + "."})
 		period := asMap(t, data["SetJournalLookingBack"])
 		if period["periodKind"] != periodKind || period["periodStart"] != want[0] || period["periodEnd"] != want[1] || period["isCurrent"] != (want[0] <= today && today <= want[1]) ||
 			asMap(t, period["lookingBack"])["original"] != "Looking back at the "+periodKind+"." {
@@ -363,11 +385,11 @@ func TestJournalLookingBackBelongsToThePeriodContainingTheDay(t *testing.T) {
 	}
 
 	// Ada's calendar starts weeks on Sunday; ben has none, and his start on Monday.
-	data := world.run(t, world.ben, setJournalLookingBackQuery, map[string]any{"periodKind": "week", "day": "2026-03-05", "lookingBack": "A Monday week."})
+	data := world.Run(t, world.ben, setJournalLookingBackQuery, map[string]any{"periodKind": "week", "day": "2026-03-05", "lookingBack": "A Monday week."})
 	if period := asMap(t, data["SetJournalLookingBack"]); period["periodStart"] != "2026-03-02" || period["periodEnd"] != "2026-03-08" {
 		t.Errorf("a week for a person with no calendar: %v", period)
 	}
-	if settings := asMap(t, world.run(t, world.ben, readJournalSettingsQuery, nil)["ReadJournalSettings"]); settings["weekStartsOn"] != "monday" {
+	if settings := asMap(t, world.Run(t, world.ben, readJournalSettingsQuery, nil)["ReadJournalSettings"]); settings["weekStartsOn"] != "monday" {
 		t.Errorf("ben's settings: %v", settings)
 	}
 
@@ -376,14 +398,14 @@ func TestJournalLookingBackBelongsToThePeriodContainingTheDay(t *testing.T) {
 		"no period at all":            {"periodKind": "", "day": "2026-03-05", "lookingBack": "No."},
 		"a day that is not a day":     {"periodKind": "week", "day": "soon", "lookingBack": "No."},
 	} {
-		if failure := world.refusal(t, world.ada, setJournalLookingBackQuery, variables); !strings.Contains(failure, "invalid arguments") {
+		if failure := world.Refusal(t, world.ada, setJournalLookingBackQuery, variables); !strings.Contains(failure, "invalid arguments") {
 			t.Errorf("%s: %q", name, failure)
 		}
 	}
 	// The conflict check is the words' check.
-	first := asMap(t, asMap(t, world.run(t, world.ada, setJournalLookingBackQuery, map[string]any{"periodKind": "month", "day": "2026-04-05", "lookingBack": "April."})["SetJournalLookingBack"])["lookingBack"])
-	world.run(t, world.ada, setJournalLookingBackQuery, map[string]any{"periodKind": "month", "day": "2026-04-05", "lookingBack": "April, again.", "baseModifiedAt": first["modifiedAt"]})
-	if failure := world.refusal(t, world.ada, setJournalLookingBackQuery, map[string]any{"periodKind": "month", "day": "2026-04-05", "lookingBack": "Lost.", "baseModifiedAt": first["modifiedAt"]}); !strings.Contains(failure, "conflict") {
+	first := asMap(t, asMap(t, world.Run(t, world.ada, setJournalLookingBackQuery, map[string]any{"periodKind": "month", "day": "2026-04-05", "lookingBack": "April."})["SetJournalLookingBack"])["lookingBack"])
+	world.Run(t, world.ada, setJournalLookingBackQuery, map[string]any{"periodKind": "month", "day": "2026-04-05", "lookingBack": "April, again.", "baseModifiedAt": first["modifiedAt"]})
+	if failure := world.Refusal(t, world.ada, setJournalLookingBackQuery, map[string]any{"periodKind": "month", "day": "2026-04-05", "lookingBack": "Lost.", "baseModifiedAt": first["modifiedAt"]}); !strings.Contains(failure, "conflict") {
 		t.Errorf("a conflict on a month: %q", failure)
 	}
 }
@@ -406,7 +428,7 @@ func TestJournalCorrectionsAndWritingTheNarrative(t *testing.T) {
 		}
 	})
 
-	data := world.run(t, world.ada, correctJournalQuery, map[string]any{"day": "2026-03-04", "correctionText": "  It was Sam at lunch. "})
+	data := world.Run(t, world.ada, correctJournalQuery, map[string]any{"day": "2026-03-04", "correctionText": "  It was Sam at lunch. "})
 	narrative := asMap(t, data["CorrectJournalNarrative"])
 	corrections := asList(t, narrative["corrections"])
 	if narrative["narrativePending"] != true || len(corrections) != 1 || asMap(t, corrections[0])["correctionText"] != "It was Sam at lunch." {
@@ -428,7 +450,7 @@ func TestJournalCorrectionsAndWritingTheNarrative(t *testing.T) {
 
 	// The same words again, but for case and spacing, add nothing and ask
 	// for no writing.
-	data = world.run(t, world.ada, correctJournalQuery, map[string]any{"day": "2026-03-04", "correctionText": "it was  Sam at lunch."})
+	data = world.Run(t, world.ada, correctJournalQuery, map[string]any{"day": "2026-03-04", "correctionText": "it was  Sam at lunch."})
 	narrative = asMap(t, data["CorrectJournalNarrative"])
 	if corrections := asList(t, narrative["corrections"]); narrative["isCorrectionAlreadyKept"] != true || len(corrections) != 1 {
 		t.Errorf("a correction already kept: %v", narrative)
@@ -437,41 +459,41 @@ func TestJournalCorrectionsAndWritingTheNarrative(t *testing.T) {
 		t.Errorf("%d journal jobs after a correction already kept", count)
 	}
 
-	world.run(t, world.ada, correctJournalQuery, map[string]any{"day": "2026-03-04", "correctionText": "Second."})
-	data = world.run(t, world.ada, removeCorrectionQuery, map[string]any{"day": "2026-03-04", "correctionIndex": 0})
+	world.Run(t, world.ada, correctJournalQuery, map[string]any{"day": "2026-03-04", "correctionText": "Second."})
+	data = world.Run(t, world.ada, removeCorrectionQuery, map[string]any{"day": "2026-03-04", "correctionIndex": 0})
 	if remaining := asList(t, asMap(t, data["RemoveJournalCorrection"])["corrections"]); len(remaining) != 1 || asMap(t, remaining[0])["correctionText"] != "Second." {
 		t.Errorf("after removing the first: %v", remaining)
 	}
-	if failure := world.refusal(t, world.ada, removeCorrectionQuery, map[string]any{"day": "2026-03-04", "correctionIndex": 5}); !strings.Contains(failure, "not found") {
+	if failure := world.Refusal(t, world.ada, removeCorrectionQuery, map[string]any{"day": "2026-03-04", "correctionIndex": 5}); !strings.Contains(failure, "not found") {
 		t.Errorf("removing a correction that is not there: %q", failure)
 	}
 
 	// However many corrections there are, each is kept.
 	const correctionCount = 25
 	for index := 0; index < correctionCount-1; index++ {
-		if _, failures := world.callWith(t, world.ada, correctJournalQuery, map[string]any{"day": "2026-03-04", "correctionText": fmt.Sprintf("Correction %d.", index)}); len(failures) > 0 {
+		if _, failures := world.CallWith(t, world.ada, correctJournalQuery, map[string]any{"day": "2026-03-04", "correctionText": fmt.Sprintf("Correction %d.", index)}); len(failures) > 0 {
 			t.Fatalf("correction %d beyond the one already there: %q", index, failures[0])
 		}
 	}
-	world.refusal(t, world.ada, correctJournalQuery, map[string]any{"day": "2026-03-04", "correctionText": "   "})
+	world.Refusal(t, world.ada, correctJournalQuery, map[string]any{"day": "2026-03-04", "correctionText": "   "})
 
 	// Writing it again, and today's so far, which the person may ask for.
-	data = world.run(t, world.ada, writeNarrativeQuery, map[string]any{"day": "2026-03-03"})
+	data = world.Run(t, world.ada, writeNarrativeQuery, map[string]any{"day": "2026-03-03"})
 	if asMap(t, data["WriteJournalNarrative"])["narrativePending"] != true {
 		t.Errorf("writing a day: %v", data)
 	}
 	today := journal.Today(world.ada, time.Now())
-	data = world.run(t, world.ada, writeNarrativeQuery, map[string]any{"day": today})
+	data = world.Run(t, world.ada, writeNarrativeQuery, map[string]any{"day": today})
 	if asMap(t, data["WriteJournalNarrative"])["narrativePending"] != true {
 		t.Errorf("writing today so far: %v", data)
 	}
-	data = world.run(t, world.ada, writeNarrativeQuery, map[string]any{"day": today, "periodKind": "month"})
+	data = world.Run(t, world.ada, writeNarrativeQuery, map[string]any{"day": today, "periodKind": "month"})
 	if asMap(t, data["WriteJournalNarrative"])["narrativePending"] != true {
 		t.Errorf("writing the month that contains today: %v", data)
 	}
 
 	// Deleting the narrative keeps what the person said was wrong.
-	data = world.run(t, world.ada, deleteNarrativeQuery, map[string]any{"day": "2026-03-04"})
+	data = world.Run(t, world.ada, deleteNarrativeQuery, map[string]any{"day": "2026-03-04"})
 	deleted := asMap(t, data["DeleteJournalNarrative"])
 	if deleted["headline"] != "" || deleted["narrative"] != "" || len(asList(t, deleted["references"])) != 0 || len(asList(t, deleted["corrections"])) != correctionCount {
 		t.Errorf("a deleted narrative: %v", deleted)
@@ -486,14 +508,14 @@ func TestJournalPinsOnlyReadableRecordsAndHidesChoices(t *testing.T) {
 	t.Parallel()
 	world := newJournalWorld(t)
 
-	data := world.run(t, world.ada, pinJournalQuery, map[string]any{"day": "2026-03-04", "recordKind": "contact", "recordId": world.adaContact.ID, "linkReason": " Lunch "})
+	data := world.Run(t, world.ada, pinJournalQuery, map[string]any{"day": "2026-03-04", "recordKind": "contact", "recordId": world.adaContact.ID, "linkReason": " Lunch "})
 	pin := asMap(t, data["PinJournalRecord"])
 	record := asMap(t, pin["record"])
 	if pin["linkSource"] != "person" || pin["linkReason"] != "Lunch" || pin["isHidden"] != false || record["title"] != "Sam Harbor" ||
 		record["reference"] != "contact:"+world.adaContact.ID || record["isUnavailable"] != false || record["dashboardPath"] == "" {
 		t.Errorf("a pin: %v", pin)
 	}
-	again := asMap(t, world.run(t, world.ada, pinJournalQuery, map[string]any{"day": "2026-03-04", "recordKind": "contact", "recordId": world.adaContact.ID})["PinJournalRecord"])
+	again := asMap(t, world.Run(t, world.ada, pinJournalQuery, map[string]any{"day": "2026-03-04", "recordKind": "contact", "recordId": world.adaContact.ID})["PinJournalRecord"])
 	if again["linkId"] != pin["linkId"] {
 		t.Errorf("the same record pinned twice is two pins: %v", again)
 	}
@@ -505,13 +527,13 @@ func TestJournalPinsOnlyReadableRecordsAndHidesChoices(t *testing.T) {
 		"no record":               {"day": "2026-03-04", "recordKind": "contact", "recordId": " "},
 		"a day that is not there": {"day": "2999-01-01", "recordKind": "contact", "recordId": world.adaContact.ID},
 	} {
-		if _, failures := world.callWith(t, world.ada, pinJournalQuery, variables); len(failures) == 0 {
+		if _, failures := world.CallWith(t, world.ada, pinJournalQuery, variables); len(failures) == 0 {
 			t.Errorf("pinning %s was allowed", name)
 		}
 	}
 	// Ben pins his own, and nobody's else.
-	world.run(t, world.ben, pinJournalQuery, map[string]any{"day": "2026-03-04", "recordKind": "contact", "recordId": world.benContact.ID})
-	world.refusal(t, world.ben, pinJournalQuery, map[string]any{"day": "2026-03-04", "recordKind": "contact", "recordId": world.adaContact.ID})
+	world.Run(t, world.ben, pinJournalQuery, map[string]any{"day": "2026-03-04", "recordKind": "contact", "recordId": world.benContact.ID})
+	world.Refusal(t, world.ben, pinJournalQuery, map[string]any{"day": "2026-03-04", "recordKind": "contact", "recordId": world.adaContact.ID})
 
 	// The day shows the pin, and the agent's choice once there is one.
 	dbtest.RunTransactionOn(t, world.database, func(tx db.Transaction) {
@@ -522,7 +544,7 @@ func TestJournalPinsOnlyReadableRecordsAndHidesChoices(t *testing.T) {
 			t.Fatal(err)
 		}
 	})
-	day := asMap(t, world.run(t, world.ada, setJournalMoodQuery, map[string]any{"day": "2026-03-04", "moodLevel": 3})["SetJournalMood"])
+	day := asMap(t, world.Run(t, world.ada, setJournalMoodQuery, map[string]any{"day": "2026-03-04", "moodLevel": 3})["SetJournalMood"])
 	pins, choices := asList(t, day["pins"]), asList(t, day["choices"])
 	if len(pins) != 1 || len(choices) != 1 {
 		t.Fatalf("the day's pins and choices: %v %v", pins, choices)
@@ -532,19 +554,19 @@ func TestJournalPinsOnlyReadableRecordsAndHidesChoices(t *testing.T) {
 		t.Errorf("a choice: %v", choice)
 	}
 
-	world.run(t, world.ada, removeJournalLinkQuery, map[string]any{"linkId": choice["linkId"]})
-	day = asMap(t, world.run(t, world.ada, setJournalMoodQuery, map[string]any{"day": "2026-03-04", "moodLevel": 3})["SetJournalMood"])
+	world.Run(t, world.ada, removeJournalLinkQuery, map[string]any{"linkId": choice["linkId"]})
+	day = asMap(t, world.Run(t, world.ada, setJournalMoodQuery, map[string]any{"day": "2026-03-04", "moodLevel": 3})["SetJournalMood"])
 	if choices := asList(t, day["choices"]); len(choices) != 1 || asMap(t, choices[0])["isHidden"] != true {
 		t.Errorf("a hidden choice stays, marked: %v", choices)
 	}
-	world.run(t, world.ada, removeJournalLinkQuery, map[string]any{"linkId": pin["linkId"]})
-	day = asMap(t, world.run(t, world.ada, setJournalMoodQuery, map[string]any{"day": "2026-03-04", "moodLevel": 3})["SetJournalMood"])
+	world.Run(t, world.ada, removeJournalLinkQuery, map[string]any{"linkId": pin["linkId"]})
+	day = asMap(t, world.Run(t, world.ada, setJournalMoodQuery, map[string]any{"day": "2026-03-04", "moodLevel": 3})["SetJournalMood"])
 	if pins := asList(t, day["pins"]); len(pins) != 0 {
 		t.Errorf("a removed pin: %v", pins)
 	}
 	// Somebody else's link, and one that is not there.
-	world.refusal(t, world.ben, removeJournalLinkQuery, map[string]any{"linkId": pin["linkId"]})
-	world.refusal(t, world.ada, removeJournalLinkQuery, map[string]any{"linkId": "missing"})
+	world.Refusal(t, world.ben, removeJournalLinkQuery, map[string]any{"linkId": pin["linkId"]})
+	world.Refusal(t, world.ada, removeJournalLinkQuery, map[string]any{"linkId": "missing"})
 }
 
 // Settings start as the migration made them, change field by field, refuse a
@@ -554,25 +576,25 @@ func TestJournalSettings(t *testing.T) {
 	t.Parallel()
 	world := newJournalWorld(t)
 
-	settings := asMap(t, world.run(t, world.ada, readJournalSettingsQuery, nil)["ReadJournalSettings"])
+	settings := asMap(t, world.Run(t, world.ada, readJournalSettingsQuery, nil)["ReadJournalSettings"])
 	if settings["isWeatherOn"] != true || settings["isEveningQuestionOn"] != true || settings["eveningQuestionTime"] != "21:00" || settings["weekStartsOn"] != "sunday" ||
 		settings["narrativeDepthDays"] != float64(models.JournalNarrativeDepthDays) {
 		t.Errorf("the default settings: %v", settings)
 	}
-	updated := asMap(t, world.run(t, world.ada, updateJournalSettingsQuery, map[string]any{"isWeatherOn": false, "eveningQuestionTime": "07:45"})["UpdateJournalSettings"])
+	updated := asMap(t, world.Run(t, world.ada, updateJournalSettingsQuery, map[string]any{"isWeatherOn": false, "eveningQuestionTime": "07:45"})["UpdateJournalSettings"])
 	if updated["isWeatherOn"] != false || updated["isEveningQuestionOn"] != true || updated["eveningQuestionTime"] != "07:45" {
 		t.Errorf("after turning the weather off and moving the question: %v", updated)
 	}
-	updated = asMap(t, world.run(t, world.ada, updateJournalSettingsQuery, map[string]any{"isEveningQuestionOn": false})["UpdateJournalSettings"])
+	updated = asMap(t, world.Run(t, world.ada, updateJournalSettingsQuery, map[string]any{"isEveningQuestionOn": false})["UpdateJournalSettings"])
 	if updated["isWeatherOn"] != false || updated["isEveningQuestionOn"] != false || updated["eveningQuestionTime"] != "07:45" {
 		t.Errorf("a field left null keeps its value: %v", updated)
 	}
 	for _, text := range []string{"24:00", "9:00", "noon", ""} {
-		if failure := world.refusal(t, world.ada, updateJournalSettingsQuery, map[string]any{"eveningQuestionTime": text}); !strings.Contains(failure, "HH:MM") {
+		if failure := world.Refusal(t, world.ada, updateJournalSettingsQuery, map[string]any{"eveningQuestionTime": text}); !strings.Contains(failure, "HH:MM") {
 			t.Errorf("the time %q: %q", text, failure)
 		}
 	}
-	if other := asMap(t, world.run(t, world.ben, readJournalSettingsQuery, nil)["ReadJournalSettings"]); other["isWeatherOn"] != true || other["eveningQuestionTime"] != "21:00" {
+	if other := asMap(t, world.Run(t, world.ben, readJournalSettingsQuery, nil)["ReadJournalSettings"]); other["isWeatherOn"] != true || other["eveningQuestionTime"] != "21:00" {
 		t.Errorf("ben's settings changed with ada's: %v", other)
 	}
 }
@@ -582,10 +604,10 @@ func TestJournalSettings(t *testing.T) {
 func TestJournalSearchAndErase(t *testing.T) {
 	t.Parallel()
 	world := newJournalWorld(t)
-	world.run(t, world.ada, setJournalWordsQuery, map[string]any{"day": "2026-03-04", "words": "Rowed on the harbor before breakfast."})
-	world.run(t, world.ada, setJournalLookingBackQuery, map[string]any{"periodKind": "month", "day": "2026-03-04", "lookingBack": "March was the harbor month."})
-	world.run(t, world.ada, setJournalWordsQuery, map[string]any{"day": "2026-03-05", "words": "A quiet day."})
-	world.run(t, world.ben, setJournalWordsQuery, map[string]any{"day": "2026-03-04", "words": "Ben went to the harbor."})
+	world.Run(t, world.ada, setJournalWordsQuery, map[string]any{"day": "2026-03-04", "words": "Rowed on the harbor before breakfast."})
+	world.Run(t, world.ada, setJournalLookingBackQuery, map[string]any{"periodKind": "month", "day": "2026-03-04", "lookingBack": "March was the harbor month."})
+	world.Run(t, world.ada, setJournalWordsQuery, map[string]any{"day": "2026-03-05", "words": "A quiet day."})
+	world.Run(t, world.ben, setJournalWordsQuery, map[string]any{"day": "2026-03-04", "words": "Ben went to the harbor."})
 	dbtest.RunTransactionOn(t, world.database, func(tx db.Transaction) {
 		if err := tx.PutJournalNarrative(world.ada.ID, models.JournalTarget{Day: "2026-03-05"}, "UTC", models.JournalNarrativeWriting{
 			Headline: "Nothing much", Narrative: "The harbor was calm.", InputDigest: "digest",
@@ -594,7 +616,7 @@ func TestJournalSearchAndErase(t *testing.T) {
 		}
 	})
 
-	page := asMap(t, world.run(t, world.ada, searchJournalQuery, map[string]any{"query": "HARBOR"})["SearchJournal"])
+	page := asMap(t, world.Run(t, world.ada, searchJournalQuery, map[string]any{"query": "HARBOR"})["SearchJournal"])
 	hits := asList(t, page["hits"])
 	if page["totalCount"] != float64(3) || len(hits) != 3 {
 		t.Fatalf("a search for harbor: %v", page)
@@ -605,22 +627,22 @@ func TestJournalSearchAndErase(t *testing.T) {
 		third["day"] != "2026-03-01" || third["periodKind"] != "month" || third["snippet"] != "March was the harbor month." {
 		t.Errorf("the hits: %v", hits)
 	}
-	if paged := asMap(t, world.run(t, world.ada, searchJournalQuery, map[string]any{"query": "harbor", "first": 1, "offset": 2})["SearchJournal"]); len(asList(t, paged["hits"])) != 1 || paged["totalCount"] != float64(3) {
+	if paged := asMap(t, world.Run(t, world.ada, searchJournalQuery, map[string]any{"query": "harbor", "first": 1, "offset": 2})["SearchJournal"]); len(asList(t, paged["hits"])) != 1 || paged["totalCount"] != float64(3) {
 		t.Errorf("the last hit: %v", paged)
 	}
-	world.refusal(t, world.ada, searchJournalQuery, map[string]any{"query": "  "})
-	world.refusal(t, world.ada, searchJournalQuery, map[string]any{"query": strings.Repeat("x", 201)})
-	world.refusal(t, world.dave, searchJournalQuery, map[string]any{"query": "harbor"})
+	world.Refusal(t, world.ada, searchJournalQuery, map[string]any{"query": "  "})
+	world.Refusal(t, world.ada, searchJournalQuery, map[string]any{"query": strings.Repeat("x", 201)})
+	world.Refusal(t, world.dave, searchJournalQuery, map[string]any{"query": "harbor"})
 
-	world.run(t, world.ada, pinJournalQuery, map[string]any{"day": "2026-03-04", "recordKind": "contact", "recordId": world.adaContact.ID})
-	erased := asMap(t, world.run(t, world.ada, eraseJournalQuery, nil)["EraseJournal"])
+	world.Run(t, world.ada, pinJournalQuery, map[string]any{"day": "2026-03-04", "recordKind": "contact", "recordId": world.adaContact.ID})
+	erased := asMap(t, world.Run(t, world.ada, eraseJournalQuery, nil)["EraseJournal"])
 	if erased["dayCount"] != float64(2) || erased["periodCount"] != float64(1) || erased["linkCount"] != float64(1) {
 		t.Errorf("what the erase removed: %v", erased)
 	}
-	if page := asMap(t, world.run(t, world.ada, listJournalDaysQuery, nil)["ListJournalDays"]); page["totalCount"] != float64(0) {
+	if page := asMap(t, world.Run(t, world.ada, listJournalDaysQuery, nil)["ListJournalDays"]); page["totalCount"] != float64(0) {
 		t.Errorf("ada's days after the erase: %v", page)
 	}
-	if page := asMap(t, world.run(t, world.ben, searchJournalQuery, map[string]any{"query": "harbor"})["SearchJournal"]); page["totalCount"] != float64(1) {
+	if page := asMap(t, world.Run(t, world.ben, searchJournalQuery, map[string]any{"query": "harbor"})["SearchJournal"]); page["totalCount"] != float64(1) {
 		t.Errorf("ben's journal after ada erased hers: %v", page)
 	}
 	// The contact she pinned is still hers.
@@ -637,7 +659,7 @@ func TestJournalTimelinePagesAndRanges(t *testing.T) {
 	t.Parallel()
 	world := newJournalWorld(t)
 	for _, day := range []string{"2026-03-01", "2026-03-02", "2026-03-03", "2026-03-04"} {
-		world.run(t, world.ada, setJournalWordsQuery, map[string]any{"day": day, "words": "Words of " + day})
+		world.Run(t, world.ada, setJournalWordsQuery, map[string]any{"day": day, "words": "Words of " + day})
 	}
 	dbtest.RunTransactionOn(t, world.database, func(tx db.Transaction) {
 		// A day ahead of today that something else made, as a clock change or a move might.
@@ -647,7 +669,7 @@ func TestJournalTimelinePagesAndRanges(t *testing.T) {
 		}
 	})
 	listed := func(variables map[string]any) (days []string, page map[string]any) {
-		page = asMap(t, world.run(t, world.ada, listJournalDaysQuery, variables)["ListJournalDays"])
+		page = asMap(t, world.Run(t, world.ada, listJournalDaysQuery, variables)["ListJournalDays"])
 		for _, each := range asList(t, page["days"]) {
 			days = append(days, asMap(t, each)["day"].(string))
 		}
@@ -665,8 +687,8 @@ func TestJournalTimelinePagesAndRanges(t *testing.T) {
 	if days, _ := listed(map[string]any{"untilDay": "2999-01-01"}); len(days) != 4 {
 		t.Errorf("a range ahead of today: %v", days)
 	}
-	world.refusal(t, world.ada, listJournalDaysQuery, map[string]any{"fromDay": "March"})
-	world.refusal(t, world.ada, listJournalDaysQuery, map[string]any{"offset": -1})
+	world.Refusal(t, world.ada, listJournalDaysQuery, map[string]any{"fromDay": "March"})
+	world.Refusal(t, world.ada, listJournalDaysQuery, map[string]any{"offset": -1})
 }
 
 // Every document the command line sends for the journal is valid against the
@@ -675,11 +697,21 @@ func TestJournalTimelinePagesAndRanges(t *testing.T) {
 func TestJournalClientDocumentsMatchTheSchema(t *testing.T) {
 	t.Parallel()
 
-	component, err := New(nil, nil, nil, nil, nil, nil, nil, nil, nil, &api.Settings{})
+	component, err := apigraph.New(nil, nil, nil, nil, nil, nil, nil, nil, nil, &api.Settings{})
 	if err != nil {
 		t.Fatalf("the schema does not build: %s", err)
 	}
-	schema := component.(*graph).schema
+	graphApi := graphapi.New()
+	query := component.(apigraph.Query)
+	mutation := component.(apigraph.Mutation)
+	subscription := component.(apigraph.Subscription)
+	if err := graphApi.Register(&query, &mutation, &subscription); err != nil {
+		t.Fatalf("cannot register the schema: %s", err)
+	}
+	schema, err := graphApi.Build()
+	if err != nil {
+		t.Fatalf("cannot build the schema: %s", err)
+	}
 	for name, document := range map[string]string{
 		"ListJournalDays":         client.DocumentListJournalDays,
 		"ReadJournalDay":          client.DocumentReadJournalDay,
@@ -743,10 +775,10 @@ func TestJournalAnswersTheAgentOnlyWhatItWasGiven(t *testing.T) {
 		})
 		return err
 	}
-	referenceOf := func(isAgent bool) *JournalRecordView {
-		var narrative *JournalNarrativeView
+	referenceOf := func(isAgent bool) *apigraph.JournalRecordView {
+		var narrative *apigraph.JournalNarrativeView
 		if err := call(isAgent, func(ctx context.Context) (err error) {
-			narrative, err = world.graph.CorrectJournalNarrative(ctx, CorrectJournalNarrativeArguments{Day: target.Day, CorrectionText: "And a swim."})
+			narrative, err = world.graph.CorrectJournalNarrative(ctx, apigraph.CorrectJournalNarrativeArguments{Day: target.Day, CorrectionText: "And a swim."})
 			return err
 		}); err != nil || len(narrative.References) != 1 {
 			t.Fatalf("a correction as the agent %t: %v %v", isAgent, narrative, err)
@@ -761,7 +793,7 @@ func TestJournalAnswersTheAgentOnlyWhatItWasGiven(t *testing.T) {
 	}
 	pin := func(isAgent bool) error {
 		return call(isAgent, func(ctx context.Context) error {
-			_, err := world.graph.PinJournalRecord(ctx, PinJournalRecordArguments{Day: target.Day, RecordKind: "contact", RecordID: world.adaContact.ID})
+			_, err := world.graph.PinJournalRecord(ctx, apigraph.PinJournalRecordArguments{Day: target.Day, RecordKind: "contact", RecordID: world.adaContact.ID})
 			return err
 		})
 	}
@@ -774,19 +806,19 @@ func TestJournalAnswersTheAgentOnlyWhatItWasGiven(t *testing.T) {
 
 	for name, run := range map[string]func(ctx context.Context) error{
 		"remove a correction": func(ctx context.Context) error {
-			_, err := world.graph.RemoveJournalCorrection(ctx, RemoveJournalCorrectionArguments{Day: target.Day})
+			_, err := world.graph.RemoveJournalCorrection(ctx, apigraph.RemoveJournalCorrectionArguments{Day: target.Day})
 			return err
 		},
 		"remove a pin": func(ctx context.Context) error {
-			_, err := world.graph.RemoveJournalLink(ctx, RemoveJournalLinkArguments{LinkID: "any"})
+			_, err := world.graph.RemoveJournalLink(ctx, apigraph.RemoveJournalLinkArguments{LinkID: "any"})
 			return err
 		},
 		"remove a narrative": func(ctx context.Context) error {
-			_, err := world.graph.DeleteJournalNarrative(ctx, JournalTargetArguments{Day: target.Day})
+			_, err := world.graph.DeleteJournalNarrative(ctx, apigraph.JournalTargetArguments{Day: target.Day})
 			return err
 		},
 		"stop a touch-up": func(ctx context.Context) error {
-			_, err := world.graph.StopJournalTouchUp(ctx, JournalTargetArguments{Day: target.Day})
+			_, err := world.graph.StopJournalTouchUp(ctx, apigraph.JournalTargetArguments{Day: target.Day})
 			return err
 		},
 	} {
@@ -796,7 +828,7 @@ func TestJournalAnswersTheAgentOnlyWhatItWasGiven(t *testing.T) {
 		}
 	}
 	if err := call(false, func(ctx context.Context) error {
-		_, err := world.graph.DeleteJournalNarrative(ctx, JournalTargetArguments{Day: target.Day})
+		_, err := world.graph.DeleteJournalNarrative(ctx, apigraph.JournalTargetArguments{Day: target.Day})
 		return err
 	}); err != nil {
 		t.Errorf("the person removes a narrative: %v", err)
