@@ -276,7 +276,7 @@ func TestAnAndroidPhoneRegistersAndIsSentDataOnly(test *testing.T) {
 	}
 
 	key := make([]byte, PhoneKeyBytes)
-	delivery, err := EncryptContent(key, &Content{NotificationKind: "chat", Title: "Sam", Body: "Lunch at noon?", ThreadID: "a-chat", CallID: "a-card"})
+	delivery, err := EncryptContent(key, &Content{NotificationKind: "chat", Title: "Lunch plans", Body: "Lunch at noon?", ThreadID: "a-chat", CallID: "a-card"})
 	if err != nil {
 		test.Fatalf("EncryptContent: %s", err)
 	}
@@ -293,10 +293,11 @@ func TestAnAndroidPhoneRegistersAndIsSentDataOnly(test *testing.T) {
 		test.Errorf("data %v", data)
 	}
 	body, _ := json.Marshal(google.messages[0])
-	if strings.Contains(string(body), "Sam") || strings.Contains(string(body), "Lunch") || strings.Contains(string(body), "a-chat") {
+	// Each phrase contains a character that cannot occur in base64.
+	if strings.Contains(string(body), "Lunch plans") || strings.Contains(string(body), "Lunch at noon?") || strings.Contains(string(body), "a-chat") {
 		test.Errorf("Firebase can read the notification in %s", body)
 	}
-	if decrypted, err := DecryptContent(key, data["sealed"].(string)); err != nil || decrypted.Body != "Lunch at noon?" {
+	if decrypted, err := DecryptContent(key, data["sealed"].(string)); err != nil || decrypted.Title != "Lunch plans" || decrypted.Body != "Lunch at noon?" {
 		test.Errorf("the phone reads %+v %v", decrypted, err)
 	}
 }
