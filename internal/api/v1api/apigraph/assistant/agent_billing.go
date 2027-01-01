@@ -1,9 +1,10 @@
-package apigraph
+package assistant
 
 import (
 	"context"
 
 	"github.com/ziyan/teanode/internal/agent"
+	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
@@ -32,13 +33,13 @@ type AgentBillingMutation interface {
 	CheckAgentProviderPrices(ctx context.Context) ([]*models.AgentBillingCheck, error)
 }
 
-func (self *graph) AgentBillingChecks(ctx context.Context) ([]*models.AgentBillingCheck, error) {
-	if _, err := self.requirePermission(ctx, models.PermissionServerManage); err != nil {
+func (self *AssistantResolver) AgentBillingChecks(ctx context.Context) ([]*models.AgentBillingCheck, error) {
+	if _, err := graphaccess.RequirePermission(ctx, models.PermissionServerManage); err != nil {
 		return nil, err
 	}
 	checks := []*models.AgentBillingCheck{}
-	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) error {
-		for _, provider := range self.config.Current().Agent.Providers {
+	if err := self.Database.TransactionContext(ctx, func(tx db.Transaction) error {
+		for _, provider := range self.Config.Current().Agent.Providers {
 			if provider.Kind != config.AgentProviderKindOpenAI || provider.BillingAPIKey == "" {
 				continue
 			}
@@ -58,11 +59,11 @@ func (self *graph) AgentBillingChecks(ctx context.Context) ([]*models.AgentBilli
 	return checks, nil
 }
 
-func (self *graph) CheckAgentProviderPrices(ctx context.Context) ([]*models.AgentBillingCheck, error) {
-	if _, err := self.requirePermission(ctx, models.PermissionServerManage); err != nil {
+func (self *AssistantResolver) CheckAgentProviderPrices(ctx context.Context) ([]*models.AgentBillingCheck, error) {
+	if _, err := graphaccess.RequirePermission(ctx, models.PermissionServerManage); err != nil {
 		return nil, err
 	}
-	worker := self.agentWorker()
+	worker := self.AgentWorker()
 	if worker == nil {
 		return nil, agent.ErrUnavailable
 	}

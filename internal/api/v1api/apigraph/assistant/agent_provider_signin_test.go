@@ -1,4 +1,4 @@
-package apigraph
+package assistant
 
 import (
 	"context"
@@ -68,12 +68,12 @@ func TestASignInBegunOnOneInstanceIsFinishedOnAnother(t *testing.T) {
 		{Permission: models.PermissionServerManage},
 	})})
 	// Two instances: a graph and a configuration each, and one database.
-	newInstance := func() *graph {
+	newInstance := func() *AssistantResolver {
 		configuration := config.Default()
 		configuration.Server.Name = "assistant.example.com"
 		configuration.Listen.HTTPS = ""
 		configuration.TLS.ACME.Enabled = false
-		return &graph{database: database, config: config.NewMemoryStore(configuration)}
+		return &AssistantResolver{Database: database, Config: config.NewMemoryStore(configuration)}
 	}
 	beginning, finishing := newInstance(), newInstance()
 
@@ -92,13 +92,13 @@ func TestASignInBegunOnOneInstanceIsFinishedOnAnother(t *testing.T) {
 	if !finished.IsSignedIn || finished.Account != "an-account" || finished.Plan != "a-plan" || finished.Provider != "plan" {
 		t.Errorf("it finished as %+v", finished)
 	}
-	declared := finishing.config.Current().Agent.Provider("plan")
+	declared := finishing.Config.Current().Agent.Provider("plan")
 	if declared == nil || declared.RefreshToken != "a-refresh-token" || declared.Kind != config.AgentProviderKindCodex {
 		t.Errorf("the provider was saved as %+v", declared)
 	}
 
 	// Finished, it is not waiting on either instance any more.
-	for _, resolver := range []*graph{beginning, finishing} {
+	for _, resolver := range []*AssistantResolver{beginning, finishing} {
 		if _, err := resolver.FinishAgentProviderSignIn(ctx, FinishAgentProviderSignInArguments{SignInID: begun.SignInID}); err == nil {
 			t.Errorf("a finished sign-in was finished again")
 		}

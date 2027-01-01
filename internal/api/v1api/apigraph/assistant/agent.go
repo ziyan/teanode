@@ -1,4 +1,4 @@
-package apigraph
+package assistant
 
 import (
 	"context"
@@ -11,7 +11,8 @@ import (
 	"github.com/ziyan/teanode/internal/agent"
 	agenttools "github.com/ziyan/teanode/internal/agent/tools"
 	"github.com/ziyan/teanode/internal/api"
-	sourcesapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/sources"
+	"github.com/ziyan/teanode/internal/api/v1api/contracts"
+	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
@@ -27,7 +28,7 @@ type AgentQuery interface {
 	// The caller's agent — or null if they have not turned one on — with every
 	// mailbox they own as a source, granted or not, what the deployment
 	// allows, and today's budget. Needs agent:use.
-	ReadAgent(ctx context.Context) (*AgentView, error)
+	ReadAgent(ctx context.Context) (*contracts.AgentView, error)
 
 	// The caller's own token use since a time, totalled under one key: day,
 	// kind, mailbox or model. Needs agent:use.
@@ -39,7 +40,7 @@ type AgentQuery interface {
 	// hours. It is for the drawer framed into another site, which has no
 	// session cookie of this origin and cannot put a header on an img or
 	// an iframe. Needs agent:use, and the file must be the caller's.
-	ShareAgentAttachment(ctx context.Context, arguments ShareAgentAttachmentArguments) (string, error)
+	ShareAgentAttachment(ctx context.Context, arguments contracts.ShareAgentAttachmentArguments) (string, error)
 }
 
 // AgentMutation changes a person's own agent.
@@ -49,24 +50,24 @@ type AgentMutation interface {
 	// go with one PUT to the address answered, within an hour, up to
 	// config.MaxSentFileBytes. It is posted when they arrive, and the
 	// phone is told. For the command line and scripts. Needs agent:use.
-	SendAgentFileToMainChat(ctx context.Context, arguments SendAgentFileArguments) (*AgentFileUpload, error)
+	SendAgentFileToMainChat(ctx context.Context, arguments contracts.SendAgentFileArguments) (*contracts.AgentFileUpload, error)
 
 	// Send the caller a file as a card of their feed, which shows it: named
 	// here, its bytes sent as for SendAgentFileToMainChat, the card posted
 	// when they arrive and the phone told. Discussing the card brings the
 	// file into the main chat. Needs agent:use.
-	SendAgentFileToFeed(ctx context.Context, arguments SendAgentFileArguments) (*AgentFileUpload, error)
+	SendAgentFileToFeed(ctx context.Context, arguments contracts.SendAgentFileArguments) (*contracts.AgentFileUpload, error)
 
 	// Turn the caller's agent on or off, name it, or change what it knows
 	// about them. Makes the agent if they have none. Off cancels queued work
 	// and keeps what was learned; forget deletes the agent and everything it
 	// holds. Needs agent:use.
-	UpdateAgent(ctx context.Context, arguments UpdateAgentArguments) (*AgentView, error)
+	UpdateAgent(ctx context.Context, arguments contracts.UpdateAgentArguments) (*contracts.AgentView, error)
 
 	// Let the agent reach one of the caller's mailboxes, with the policy for
 	// it; called again, it changes the policy. Needs agent:use.
-	GrantAgentMailbox(ctx context.Context, arguments GrantAgentMailboxArguments) (*AgentView, error)
-	GrantAgentSource(ctx context.Context, arguments GrantAgentSourceArguments) (*AgentView, error)
+	GrantAgentMailbox(ctx context.Context, arguments GrantAgentMailboxArguments) (*contracts.AgentView, error)
+	GrantAgentSource(ctx context.Context, arguments contracts.GrantAgentSourceArguments) (*contracts.AgentView, error)
 
 	// Have the agent write a reply to a message, for the caller to read,
 	// change and send; the text comes back, nothing is saved or sent. The
@@ -79,7 +80,7 @@ type AgentMutation interface {
 
 	// Stop the agent reaching a mailbox: queued work for it is cancelled,
 	// what it learned there is kept. Needs agent:use.
-	RevokeAgentMailbox(ctx context.Context, arguments RevokeAgentMailboxArguments) (*AgentView, error)
+	RevokeAgentMailbox(ctx context.Context, arguments RevokeAgentMailboxArguments) (*contracts.AgentView, error)
 }
 
 // AgentAdminQuery is what an operator sees of everybody's agents: state,
@@ -120,8 +121,8 @@ type AgentAdminMutation interface {
 }
 
 // budgetView is a budget as the API hands it over.
-func budgetView(budget *agent.Budget) *AgentBudget {
-	return &AgentBudget{
+func budgetView(budget *agent.Budget) *contracts.AgentBudget {
+	return &contracts.AgentBudget{
 		Used: budget.Used, Limit: budget.Limit, ResetsAt: budget.ResetsAt,
 		Cost: budget.Cost, CostLimit: budget.CostLimit, Currency: budget.Currency,
 	}
@@ -168,20 +169,20 @@ type RevokeAgentMailboxArguments struct {
 
 // AgentSummary is one person's agent as an operator sees it.
 type AgentSummary struct {
-	AgentID            string                  `json:"agentId"`
-	UserID             string                  `json:"userId"`
-	Username           string                  `json:"username"`
-	Name               string                  `json:"name"`
-	Enabled            bool                    `json:"enabled"`
-	OperatorDisabledAt *time.Time              `json:"operatorDisabledAt,omitempty"`
-	DailyTokens        int64                   `json:"dailyTokens"`
-	DailyCost          float64                 `json:"dailyCost"`
-	Sources            []*AgentSource          `json:"sources"`
-	Today              *AgentBudget            `json:"today"`
-	LastRunAt          *time.Time              `json:"lastRunAt,omitempty"`
-	Dead               int64                   `json:"dead"`
-	Queued             int64                   `json:"queued"`
-	Totals             models.AgentUsageTotals `json:"totals"`
+	AgentID            string                   `json:"agentId"`
+	UserID             string                   `json:"userId"`
+	Username           string                   `json:"username"`
+	Name               string                   `json:"name"`
+	Enabled            bool                     `json:"enabled"`
+	OperatorDisabledAt *time.Time               `json:"operatorDisabledAt,omitempty"`
+	DailyTokens        int64                    `json:"dailyTokens"`
+	DailyCost          float64                  `json:"dailyCost"`
+	Sources            []*contracts.AgentSource `json:"sources"`
+	Today              *contracts.AgentBudget   `json:"today"`
+	LastRunAt          *time.Time               `json:"lastRunAt,omitempty"`
+	Dead               int64                    `json:"dead"`
+	Queued             int64                    `json:"queued"`
+	Totals             models.AgentUsageTotals  `json:"totals"`
 }
 
 // SetAgentLimitArguments name the agent and the budget, in tokens, in
@@ -212,18 +213,18 @@ type RetryAgentJobsArguments struct {
 	Kind string `json:"kind" graphapi:"nullable"`
 }
 
-func (self *graph) allowed() *AgentAllowed {
-	configuration := self.config.Current()
+func (self *AssistantResolver) allowed() *contracts.AgentAllowed {
+	configuration := self.Config.Current()
 	on := func(feature string) bool {
 		switch feature {
 		case "triage", "summaries", "draftReplies", "search", "research", "autoReply":
-			if !self.isServiceEnabled(models.ServiceMailboxes) {
+			if !self.IsServiceEnabled(models.ServiceMailboxes) {
 				return false
 			}
 		}
 		return agent.FeatureAllowed(configuration, feature)
 	}
-	return &AgentAllowed{
+	return &contracts.AgentAllowed{
 		Enabled:          configuration.Agent.Enabled,
 		Triage:           on("triage"),
 		Summaries:        on("summaries"),
@@ -238,7 +239,7 @@ func (self *graph) allowed() *AgentAllowed {
 	}
 }
 
-func (self *graph) agentView(ctx context.Context, tx db.Transaction, user *models.User) (*AgentView, error) {
+func View(ctx context.Context, resolver *AssistantResolver, tx db.Transaction, user *models.User) (*contracts.AgentView, error) {
 	found, err := tx.GetAgentByUser(user.ID)
 	if err != nil {
 		return nil, err
@@ -254,29 +255,29 @@ func (self *graph) agentView(ctx context.Context, tx db.Transaction, user *model
 	if found != nil {
 		found.Confirm = agenttools.Rename(found.Confirm)
 	}
-	view := &AgentView{
+	view := &contracts.AgentView{
 		Agent:             found,
-		Sources:           []*AgentSource{},
-		Collections:       []*AgentCollection{},
-		Allowed:           self.allowed(),
-		Choices:           append([]string{}, self.config.Current().Agent.Models.Choices...),
+		Sources:           []*contracts.AgentSource{},
+		Collections:       []*contracts.AgentCollection{},
+		Allowed:           resolver.allowed(),
+		Choices:           append([]string{}, resolver.Config.Current().Agent.Models.Choices...),
 		Timezone:          agent.Location(user).String(),
 		Language:          agent.Language(found, user),
 		KnowledgeLanguage: agent.KnowledgeLanguage(found, user),
 		Categories:        found.CategoryNames(),
 	}
-	sources, err := self.sourcesOf(tx, user.ID)
+	sources, err := resolver.sourcesOf(tx, user.ID)
 	if err != nil {
 		return nil, err
 	}
 	view.Sources = sources
-	collections, err := sourcesapi.CollectionsOf(self.SourcesResolver, tx, user.ID)
+	collections, err := resolver.CollectionsOf(tx, user.ID)
 	if err != nil {
 		return nil, err
 	}
 	view.Collections = collections
 	if found != nil {
-		budget, err := agent.CheckBudget(tx, self.config.Current(), found, user, time.Now())
+		budget, err := agent.CheckBudget(tx, resolver.Config.Current(), found, user, time.Now())
 		if err != nil {
 			return nil, err
 		}
@@ -285,27 +286,27 @@ func (self *graph) agentView(ctx context.Context, tx db.Transaction, user *model
 	return view, nil
 }
 
-func (self *graph) sourcesOf(tx db.Transaction, userId string) ([]*AgentSource, error) {
-	if !self.isServiceEnabled(models.ServiceMailboxes) {
-		return []*AgentSource{}, nil
+func (self *AssistantResolver) sourcesOf(tx db.Transaction, userId string) ([]*contracts.AgentSource, error) {
+	if !self.IsServiceEnabled(models.ServiceMailboxes) {
+		return []*contracts.AgentSource{}, nil
 	}
 	mailboxes, err := tx.ListMailboxes(userId)
 	if err != nil {
 		return nil, err
 	}
-	sources := make([]*AgentSource, 0, len(mailboxes))
+	sources := make([]*contracts.AgentSource, 0, len(mailboxes))
 	for _, mailbox := range mailboxes {
 		addresses := []string{}
 		for _, address := range mailbox.Addresses {
 			addresses = append(addresses, address.Address)
 		}
-		sources = append(sources, &AgentSource{MailboxID: mailbox.ID, Name: mailbox.Name, Addresses: addresses, Policy: mailbox.Agent})
+		sources = append(sources, &contracts.AgentSource{MailboxID: mailbox.ID, Name: mailbox.Name, Addresses: addresses, Policy: mailbox.Agent})
 	}
 	return sources, nil
 }
 
-func (self *graph) ReadAgent(ctx context.Context) (*AgentView, error) {
-	principal, err := self.requirePermission(ctx, models.PermissionAgentUse)
+func (self *AssistantResolver) ReadAgent(ctx context.Context) (*contracts.AgentView, error) {
+	principal, err := graphaccess.RequirePermission(ctx, models.PermissionAgentUse)
 	if err != nil {
 		return nil, err
 	}
@@ -313,11 +314,11 @@ func (self *graph) ReadAgent(ctx context.Context) (*AgentView, error) {
 	if user == nil {
 		return nil, api.ErrNotLoggedIn
 	}
-	return self.agentView(ctx, self.transaction(ctx), user)
+	return View(ctx, self, api.ContextTransaction(ctx), user)
 }
 
-func (self *graph) AgentUsage(ctx context.Context, arguments AgentUsageArguments) ([]models.AgentUsageRow, error) {
-	principal, err := self.requirePermission(ctx, models.PermissionAgentUse)
+func (self *AssistantResolver) AgentUsage(ctx context.Context, arguments AgentUsageArguments) ([]models.AgentUsageRow, error) {
+	principal, err := graphaccess.RequirePermission(ctx, models.PermissionAgentUse)
 	if err != nil {
 		return nil, err
 	}
@@ -325,7 +326,7 @@ func (self *graph) AgentUsage(ctx context.Context, arguments AgentUsageArguments
 	if user == nil {
 		return nil, api.ErrNotLoggedIn
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	found, err := tx.GetAgentByUser(user.ID)
 	if err != nil {
 		return nil, err
@@ -340,12 +341,12 @@ func (self *graph) AgentUsage(ctx context.Context, arguments AgentUsageArguments
 // read with the model beside the key, because models are not priced
 // alike and a table of tokens is one nobody can act on; the money is
 // then added up per key and the models folded away.
-func (self *graph) pricedUsage(tx db.Transaction, agentId string, arguments AgentUsageArguments) ([]models.AgentUsageRow, error) {
+func (self *AssistantResolver) pricedUsage(tx db.Transaction, agentId string, arguments AgentUsageArguments) ([]models.AgentUsageRow, error) {
 	rows, err := tx.QueryAgentUsageByModel(agentId, usageSince(arguments.Since), usageUntil(arguments.Until), usageBy(arguments.By))
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
-	configuration := self.config.Current()
+	configuration := self.Config.Current()
 	currency := configuration.Agent.CurrencyOf()
 	var order []string
 	priced := map[string]*models.AgentUsageRow{}
@@ -372,7 +373,7 @@ func (self *graph) pricedUsage(tx db.Transaction, agentId string, arguments Agen
 	// totals carry it.
 	if agentId == "" {
 		if err := addBilledAmounts(tx, result, arguments); err != nil {
-			return nil, translateError(err)
+			return nil, graphaccess.TranslateError(err)
 		}
 	}
 	return result, nil
@@ -459,8 +460,8 @@ func usageBy(by *string) string {
 	return strings.TrimSpace(*by)
 }
 
-func (self *graph) UpdateAgent(ctx context.Context, arguments UpdateAgentArguments) (*AgentView, error) {
-	principal, err := self.requirePermission(ctx, models.PermissionAgentUse)
+func (self *AssistantResolver) UpdateAgent(ctx context.Context, arguments contracts.UpdateAgentArguments) (*contracts.AgentView, error) {
+	principal, err := graphaccess.RequirePermission(ctx, models.PermissionAgentUse)
 	if err != nil {
 		return nil, err
 	}
@@ -468,10 +469,10 @@ func (self *graph) UpdateAgent(ctx context.Context, arguments UpdateAgentArgumen
 	if user == nil {
 		return nil, api.ErrNotLoggedIn
 	}
-	if !self.config.Current().Agent.Enabled {
+	if !self.Config.Current().Agent.Enabled {
 		return nil, errorprefix.Errorf("apigraph: the operator has not enabled agents on this server")
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	found, err := tx.GetAgentByUser(user.ID)
 	if err != nil {
 		return nil, err
@@ -479,19 +480,19 @@ func (self *graph) UpdateAgent(ctx context.Context, arguments UpdateAgentArgumen
 	if arguments.Forget != nil && *arguments.Forget {
 		if found != nil {
 			if err := self.forgetAgent(ctx, tx, found, user); err != nil {
-				return nil, translateError(err)
+				return nil, graphaccess.TranslateError(err)
 			}
 		}
-		log.Noticef("%s forgot their agent", operatorName(ctx))
-		return self.agentView(ctx, tx, user)
+		log.Noticef("%s forgot their agent", self.OperatorName(ctx))
+		return View(ctx, self, tx, user)
 	}
 	if found == nil {
 		found, err = tx.CreateAgent(&models.Agent{UserID: user.ID, Name: models.AgentDefaultName})
 		if err != nil {
-			return nil, translateError(err)
+			return nil, graphaccess.TranslateError(err)
 		}
 	}
-	choices := self.config.Current().Agent.Models.Choices
+	choices := self.Config.Current().Agent.Models.Choices
 	updated, err := tx.UpdateAgent(found.ID, func(agent *models.Agent) error {
 		if arguments.Enabled != nil {
 			agent.Enabled = *arguments.Enabled
@@ -584,19 +585,19 @@ func (self *graph) UpdateAgent(ctx context.Context, arguments UpdateAgentArgumen
 		return nil
 	})
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	if arguments.Enabled != nil && !*arguments.Enabled {
 		if _, err := tx.CancelAgentJobs(updated.ID, ""); err != nil {
 			return nil, err
 		}
 	}
-	return self.agentView(ctx, tx, user)
+	return View(ctx, self, tx, user)
 }
 
 // forgetAgent deletes the agent and everything it holds, and clears every
 // source's policy. Later milestones add their tables here.
-func (self *graph) forgetAgent(ctx context.Context, tx db.Transaction, found *models.Agent, user *models.User) error {
+func (self *AssistantResolver) forgetAgent(ctx context.Context, tx db.Transaction, found *models.Agent, user *models.User) error {
 	mailboxes, err := tx.ListMailboxes(user.ID)
 	if err != nil {
 		return err
@@ -637,13 +638,13 @@ func (self *graph) forgetAgent(ctx context.Context, tx db.Transaction, found *mo
 	if _, err := tx.DeleteAgentConnections(found.ID); err != nil {
 		return err
 	}
-	if err := agent.ForgetAttachments(ctx, tx, self.storage, found.ID); err != nil {
+	if err := agent.ForgetAttachments(ctx, tx, self.Storage, found.ID); err != nil {
 		return err
 	}
 	// Each finance source is ended at its provider, best effort, before
 	// the rows go: otherwise the operator keeps paying for links nobody
 	// can reach any more.
-	if worker := self.agentWorker(); worker != nil {
+	if worker := self.AgentWorker(); worker != nil {
 		if err := worker.BeforeDeletingAgent(ctx, tx, found.ID); err != nil {
 			return err
 		}
@@ -665,8 +666,8 @@ func forgetMailbox(tx db.Transaction, mailboxId string) error {
 	return err
 }
 
-func (self *graph) GrantAgentMailbox(ctx context.Context, arguments GrantAgentMailboxArguments) (*AgentView, error) {
-	principal, err := self.requirePermission(ctx, models.PermissionAgentUse)
+func (self *AssistantResolver) GrantAgentMailbox(ctx context.Context, arguments GrantAgentMailboxArguments) (*contracts.AgentView, error) {
+	principal, err := graphaccess.RequirePermission(ctx, models.PermissionAgentUse)
 	if err != nil {
 		return nil, err
 	}
@@ -674,7 +675,7 @@ func (self *graph) GrantAgentMailbox(ctx context.Context, arguments GrantAgentMa
 	if user == nil {
 		return nil, api.ErrNotLoggedIn
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	mailbox, err := tx.GetMailbox(arguments.MailboxID)
 	if err != nil {
 		return nil, err
@@ -709,7 +710,7 @@ func (self *graph) GrantAgentMailbox(ctx context.Context, arguments GrantAgentMa
 		mailbox.Agent = policy
 		return nil
 	}); err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	// What was already there, per the source's choice: a backfill job
 	// queues the sorting of it in batches.
@@ -718,12 +719,12 @@ func (self *graph) GrantAgentMailbox(ctx context.Context, arguments GrantAgentMa
 			return nil, err
 		}
 	}
-	log.Noticef("%s granted their agent the mailbox %q", operatorName(ctx), mailbox.Name)
-	return self.agentView(ctx, tx, user)
+	log.Noticef("%s granted their agent the mailbox %q", self.OperatorName(ctx), mailbox.Name)
+	return View(ctx, self, tx, user)
 }
 
-func (self *graph) RevokeAgentMailbox(ctx context.Context, arguments RevokeAgentMailboxArguments) (*AgentView, error) {
-	principal, err := self.requirePermission(ctx, models.PermissionAgentUse)
+func (self *AssistantResolver) RevokeAgentMailbox(ctx context.Context, arguments RevokeAgentMailboxArguments) (*contracts.AgentView, error) {
+	principal, err := graphaccess.RequirePermission(ctx, models.PermissionAgentUse)
 	if err != nil {
 		return nil, err
 	}
@@ -731,7 +732,7 @@ func (self *graph) RevokeAgentMailbox(ctx context.Context, arguments RevokeAgent
 	if user == nil {
 		return nil, api.ErrNotLoggedIn
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	mailbox, err := tx.GetMailbox(arguments.MailboxID)
 	if err != nil {
 		return nil, err
@@ -744,7 +745,7 @@ func (self *graph) RevokeAgentMailbox(ctx context.Context, arguments RevokeAgent
 			mailbox.Agent.Granted = false
 			return nil
 		}); err != nil {
-			return nil, translateError(err)
+			return nil, graphaccess.TranslateError(err)
 		}
 		if found, err := tx.GetAgentByUser(user.ID); err != nil {
 			return nil, err
@@ -757,10 +758,10 @@ func (self *graph) RevokeAgentMailbox(ctx context.Context, arguments RevokeAgent
 			return nil, err
 		}
 	}
-	return self.agentView(ctx, tx, user)
+	return View(ctx, self, tx, user)
 }
 
-func (self *graph) summarize(tx db.Transaction, found *models.Agent) (*AgentSummary, error) {
+func (self *AssistantResolver) summarize(tx db.Transaction, found *models.Agent) (*AgentSummary, error) {
 	owner, err := tx.GetUser(found.UserID)
 	if err != nil {
 		return nil, err
@@ -773,14 +774,14 @@ func (self *graph) summarize(tx db.Transaction, found *models.Agent) (*AgentSumm
 		OperatorDisabledAt: found.OperatorDisabledAt,
 		DailyTokens:        found.DailyTokens,
 		DailyCost:          found.DailyCost,
-		Sources:            []*AgentSource{},
+		Sources:            []*contracts.AgentSource{},
 	}
 	if owner != nil {
 		summary.Username = owner.Username
 		if summary.Sources, err = self.sourcesOf(tx, owner.ID); err != nil {
 			return nil, err
 		}
-		budget, err := agent.CheckBudget(tx, self.config.Current(), found, owner, time.Now())
+		budget, err := agent.CheckBudget(tx, self.Config.Current(), found, owner, time.Now())
 		if err != nil {
 			return nil, err
 		}
@@ -805,11 +806,11 @@ func (self *graph) summarize(tx db.Transaction, found *models.Agent) (*AgentSumm
 	return summary, nil
 }
 
-func (self *graph) ListAgents(ctx context.Context) ([]*AgentSummary, error) {
-	if _, err := self.requirePermission(ctx, models.PermissionAgentAudit); err != nil {
+func (self *AssistantResolver) ListAgents(ctx context.Context) ([]*AgentSummary, error) {
+	if _, err := graphaccess.RequirePermission(ctx, models.PermissionAgentAudit); err != nil {
 		return nil, err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	agents, err := tx.ListAgents(nil)
 	if err != nil {
 		return nil, err
@@ -829,18 +830,18 @@ func (self *graph) ListAgents(ctx context.Context) ([]*AgentSummary, error) {
 	return summaries, nil
 }
 
-func (self *graph) AgentServerUsage(ctx context.Context, arguments AgentUsageArguments) ([]models.AgentUsageRow, error) {
-	if _, err := self.requirePermission(ctx, models.PermissionAgentAudit); err != nil {
+func (self *AssistantResolver) AgentServerUsage(ctx context.Context, arguments AgentUsageArguments) ([]models.AgentUsageRow, error) {
+	if _, err := graphaccess.RequirePermission(ctx, models.PermissionAgentAudit); err != nil {
 		return nil, err
 	}
-	return self.pricedUsage(self.transaction(ctx), "", arguments)
+	return self.pricedUsage(api.ContextTransaction(ctx), "", arguments)
 }
 
-func (self *graph) ListAgentDeadLetters(ctx context.Context) ([]*models.AgentJob, error) {
-	if _, err := self.requirePermission(ctx, models.PermissionAgentAudit); err != nil {
+func (self *AssistantResolver) ListAgentDeadLetters(ctx context.Context) ([]*models.AgentJob, error) {
+	if _, err := graphaccess.RequirePermission(ctx, models.PermissionAgentAudit); err != nil {
 		return nil, err
 	}
-	jobs, err := self.transaction(ctx).ListAgentJobs(&db.AgentJobFilter{Statuses: []models.AgentJobStatus{models.AgentJobDead}}, &db.Options{Limit: 200})
+	jobs, err := api.ContextTransaction(ctx).ListAgentJobs(&db.AgentJobFilter{Statuses: []models.AgentJobStatus{models.AgentJobDead}}, &db.Options{Limit: 200})
 	if err != nil {
 		return nil, err
 	}
@@ -850,14 +851,14 @@ func (self *graph) ListAgentDeadLetters(ctx context.Context) ([]*models.AgentJob
 	return jobs, nil
 }
 
-func (self *graph) SetAgentLimit(ctx context.Context, arguments SetAgentLimitArguments) (*AgentSummary, error) {
-	if _, err := self.requirePermission(ctx, models.PermissionAgentAudit); err != nil {
+func (self *AssistantResolver) SetAgentLimit(ctx context.Context, arguments SetAgentLimitArguments) (*AgentSummary, error) {
+	if _, err := graphaccess.RequirePermission(ctx, models.PermissionAgentAudit); err != nil {
 		return nil, err
 	}
 	if (arguments.DailyTokens != nil && *arguments.DailyTokens < 0) || (arguments.DailyCost != nil && *arguments.DailyCost < 0) {
 		return nil, api.ErrInvalidArguments
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	updated, err := tx.UpdateAgent(arguments.AgentID, func(found *models.Agent) error {
 		if arguments.DailyTokens != nil {
 			found.DailyTokens = *arguments.DailyTokens
@@ -868,18 +869,18 @@ func (self *graph) SetAgentLimit(ctx context.Context, arguments SetAgentLimitArg
 		return nil
 	})
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
-	log.Noticef("%s set the daily budget of agent %s to %d tokens and %s", operatorName(ctx), updated.ID,
-		updated.DailyTokens, agent.Money(updated.DailyCost, self.config.Current().Agent.CurrencyOf()))
+	log.Noticef("%s set the daily budget of agent %s to %d tokens and %s", self.OperatorName(ctx), updated.ID,
+		updated.DailyTokens, agent.Money(updated.DailyCost, self.Config.Current().Agent.CurrencyOf()))
 	return self.summarize(tx, updated)
 }
 
-func (self *graph) SetAgentDisabled(ctx context.Context, arguments SetAgentDisabledArguments) (*AgentSummary, error) {
-	if _, err := self.requirePermission(ctx, models.PermissionAgentAudit); err != nil {
+func (self *AssistantResolver) SetAgentDisabled(ctx context.Context, arguments SetAgentDisabledArguments) (*AgentSummary, error) {
+	if _, err := graphaccess.RequirePermission(ctx, models.PermissionAgentAudit); err != nil {
 		return nil, err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	updated, err := tx.UpdateAgent(arguments.AgentID, func(agent *models.Agent) error {
 		if arguments.Disabled {
 			if agent.OperatorDisabledAt == nil {
@@ -892,22 +893,22 @@ func (self *graph) SetAgentDisabled(ctx context.Context, arguments SetAgentDisab
 		return nil
 	})
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	if arguments.Disabled {
 		if _, err := tx.CancelAgentJobs(updated.ID, ""); err != nil {
 			return nil, err
 		}
 	}
-	log.Noticef("%s switched agent %s %s", operatorName(ctx), updated.ID, map[bool]string{true: "off", false: "on"}[arguments.Disabled])
+	log.Noticef("%s switched agent %s %s", self.OperatorName(ctx), updated.ID, map[bool]string{true: "off", false: "on"}[arguments.Disabled])
 	return self.summarize(tx, updated)
 }
 
-func (self *graph) RetryAgentJob(ctx context.Context, arguments RetryAgentJobArguments) (*models.AgentJob, error) {
-	if _, err := self.requirePermission(ctx, models.PermissionAgentAudit); err != nil {
+func (self *AssistantResolver) RetryAgentJob(ctx context.Context, arguments RetryAgentJobArguments) (*models.AgentJob, error) {
+	if _, err := graphaccess.RequirePermission(ctx, models.PermissionAgentAudit); err != nil {
 		return nil, err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	job, err := tx.GetAgentJob(arguments.JobID)
 	if err != nil {
 		return nil, err
@@ -926,11 +927,11 @@ func (self *graph) RetryAgentJob(ctx context.Context, arguments RetryAgentJobArg
 	return tx.GetAgentJob(job.ID)
 }
 
-func (self *graph) RetryAgentJobs(ctx context.Context, arguments RetryAgentJobsArguments) (int, error) {
-	if _, err := self.requirePermission(ctx, models.PermissionAgentAudit); err != nil {
+func (self *AssistantResolver) RetryAgentJobs(ctx context.Context, arguments RetryAgentJobsArguments) (int, error) {
+	if _, err := graphaccess.RequirePermission(ctx, models.PermissionAgentAudit); err != nil {
 		return 0, err
 	}
-	retriedCount, err := self.transaction(ctx).RetryAgentJobs(models.AgentJobKind(arguments.Kind), time.Now().Add(-models.AgentJobRetryAllWindow))
+	retriedCount, err := api.ContextTransaction(ctx).RetryAgentJobs(models.AgentJobKind(arguments.Kind), time.Now().Add(-models.AgentJobRetryAllWindow))
 	if err != nil {
 		return 0, err
 	}
@@ -960,8 +961,8 @@ type AgentDraftView struct {
 	RunID string `json:"runId"`
 }
 
-func (self *graph) DraftReply(ctx context.Context, arguments DraftReplyArguments) (*AgentDraftView, error) {
-	principal, err := self.requirePermission(ctx, models.PermissionAgentUse)
+func (self *AssistantResolver) DraftReply(ctx context.Context, arguments DraftReplyArguments) (*AgentDraftView, error) {
+	principal, err := graphaccess.RequirePermission(ctx, models.PermissionAgentUse)
 	if err != nil {
 		return nil, err
 	}
@@ -969,17 +970,17 @@ func (self *graph) DraftReply(ctx context.Context, arguments DraftReplyArguments
 	if user == nil {
 		return nil, api.ErrNotLoggedIn
 	}
-	items, mailbox, err := self.requireItems(ctx, models.PermissionMailRead, []string{arguments.ItemID})
+	items, mailbox, err := self.RequireItems(ctx, models.PermissionMailRead, []string{arguments.ItemID})
 	if err != nil {
 		return nil, err
 	}
 	if mailbox == nil || mailbox.UserID != user.ID {
 		return nil, api.ErrNotFound
 	}
-	if self.settings.Agent == nil || !self.config.Current().Agent.Enabled {
+	if self.Settings.Agent == nil || !self.Config.Current().Agent.Enabled {
 		return nil, agent.ErrUnavailable
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	found, err := tx.GetAgentByUser(user.ID)
 	if err != nil {
 		return nil, err
@@ -994,7 +995,7 @@ func (self *graph) DraftReply(ctx context.Context, arguments DraftReplyArguments
 	if len(mails) == 0 || mails[0] == nil {
 		return nil, api.ErrNotFound
 	}
-	draft, err := self.settings.Agent.DraftReply(ctx, &models.AgentDraftRequest{
+	draft, err := self.Settings.Agent.DraftReply(ctx, &models.AgentDraftRequest{
 		Agent:        found,
 		Owner:        user,
 		Mailbox:      mailbox,
@@ -1021,8 +1022,8 @@ type AgentReplyPage struct {
 	Total   int64                `json:"total"`
 }
 
-func (self *graph) ListAgentReplies(ctx context.Context, arguments ListAgentRepliesArguments) (*AgentReplyPage, error) {
-	principal, err := self.requirePermission(ctx, models.PermissionAgentUse)
+func (self *AssistantResolver) ListAgentReplies(ctx context.Context, arguments ListAgentRepliesArguments) (*AgentReplyPage, error) {
+	principal, err := graphaccess.RequirePermission(ctx, models.PermissionAgentUse)
 	if err != nil {
 		return nil, err
 	}
@@ -1030,7 +1031,7 @@ func (self *graph) ListAgentReplies(ctx context.Context, arguments ListAgentRepl
 	if user == nil {
 		return nil, api.ErrNotLoggedIn
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	found, err := tx.GetAgentByUser(user.ID)
 	if err != nil {
 		return nil, err
@@ -1062,8 +1063,8 @@ type CancelAgentReplyArguments struct {
 	ReplyID string `json:"replyId"`
 }
 
-func (self *graph) CancelAgentReply(ctx context.Context, arguments CancelAgentReplyArguments) (*models.AgentReply, error) {
-	principal, err := self.requirePermission(ctx, models.PermissionAgentUse)
+func (self *AssistantResolver) CancelAgentReply(ctx context.Context, arguments CancelAgentReplyArguments) (*models.AgentReply, error) {
+	principal, err := graphaccess.RequirePermission(ctx, models.PermissionAgentUse)
 	if err != nil {
 		return nil, err
 	}
@@ -1071,7 +1072,7 @@ func (self *graph) CancelAgentReply(ctx context.Context, arguments CancelAgentRe
 	if user == nil {
 		return nil, api.ErrNotLoggedIn
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	found, err := tx.GetAgentByUser(user.ID)
 	if err != nil {
 		return nil, err
@@ -1117,9 +1118,9 @@ func (self *graph) CancelAgentReply(ctx context.Context, arguments CancelAgentRe
 		return tx.GetAgentReply(reply.ID)
 	}
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 
-	log.Noticef("%s cancelled the reply their agent held for %q", operatorName(ctx), reply.Subject)
+	log.Noticef("%s cancelled the reply their agent held for %q", self.OperatorName(ctx), reply.Subject)
 	return updated, nil
 }

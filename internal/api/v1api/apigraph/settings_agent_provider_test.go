@@ -3,6 +3,7 @@ package apigraph
 import (
 	"testing"
 
+	assistantapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/assistant"
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/llm"
 )
@@ -56,13 +57,13 @@ func TestAFinishedSignInIsSavedToItsProvider(t *testing.T) {
 		{Name: "plan", Kind: config.AgentProviderKindCodex, RefreshToken: "the-old", Account: "the-old-account"},
 	}
 	signedIn := &llm.SignInResult{RefreshToken: "the-new", Account: "an-account"}
-	if err := keepSignIn(configuration, "plan", signedIn); err != nil {
+	if err := assistantapi.KeepSignIn(configuration, "plan", signedIn); err != nil {
 		t.Fatal(err)
 	}
-	if err := keepSignIn(configuration, "another", signedIn); err != nil {
+	if err := assistantapi.KeepSignIn(configuration, "another", signedIn); err != nil {
 		t.Fatal(err)
 	}
-	if err := keepSignIn(configuration, "keyed", signedIn); err == nil {
+	if err := assistantapi.KeepSignIn(configuration, "keyed", signedIn); err == nil {
 		t.Error("a keyed provider took a sign-in")
 	}
 	providers := configuration.Agent.Providers

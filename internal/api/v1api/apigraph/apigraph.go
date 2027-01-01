@@ -18,6 +18,7 @@ import (
 	"github.com/op/go-logging"
 
 	"github.com/ziyan/teanode/internal/api"
+	assistantapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/assistant"
 	calendarapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/calendar"
 	chatapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/chat"
 	"github.com/ziyan/teanode/internal/api/v1api/apigraph/computers"
@@ -49,6 +50,7 @@ import (
 var log = logging.MustGetLogger("apigraph")
 
 type graph struct {
+	*assistantapi.AssistantResolver
 	*computers.ComputersResolver
 	*connectionsapi.ConnectionsResolver
 	*feedapi.FeedResolver
@@ -119,6 +121,7 @@ func New(database db.Database, configuration config.Store, messages storage.Stor
 	}
 
 	self.initializeTurns()
+	self.initializeAssistant()
 	self.initializeConnections()
 	self.initializeFeed()
 	self.initializeComputers()
@@ -200,7 +203,7 @@ func (self *graph) AddRoutes(router *mux.Router) error {
 	router.Path(api.PathAgentDocumentFile).Methods(http.MethodGet).HandlerFunc(sourcesapi.DocumentFileView(self.SourcesResolver))
 	// And a picture the agent put in an answer, fetched here rather than by
 	// the browser.
-	router.Path(api.PathAgentPicture).Methods(http.MethodGet).HandlerFunc(self.agentPictureView)
+	router.Path(api.PathAgentPicture).Methods(http.MethodGet).HandlerFunc(assistantapi.PictureView(self.AssistantResolver))
 	// A contact's picture, which is inside its card and far too large to
 	// carry through a listing.
 	router.Path(api.PathContactPhoto).Methods(http.MethodGet, http.MethodHead).HandlerFunc(self.contactPhotoView)
