@@ -101,6 +101,7 @@ check-errorprefix-marked: ## Keep package prefixes on marked errors
 		echo "$$output" | grep -q 'errorprefix.New needs literal package prefix' && \
 		echo "$$output" | grep -q 'errorprefix.Errorf needs literal package prefix' && \
 		echo "$$output" | grep -q 'wrong_package_test.go:.*needs literal package prefix "finance_test: "'
+	@$(GO) test -count=1 scripts/check-errorprefix-marked.go scripts/check-errorprefix-marked_test.go
 	@$(GO) run scripts/check-errorprefix-marked.go
 
 .PHONY: check-error-text-clean
