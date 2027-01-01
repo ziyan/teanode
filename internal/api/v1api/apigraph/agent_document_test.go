@@ -49,7 +49,7 @@ func TestAnIndexedFileIsServedToItsOwnerAndToNobodyElse(test *testing.T) {
 	var screenshot, report, unkept *models.AgentDocument
 	dbtest.RunTransactionOn(test, database, func(tx db.Transaction) {
 		owner, ownersAgent, source := graphtest.AnAgentWithASource(test, tx, "file-owner", "Alice Example")
-		grantAgentUse(test, tx, owner)
+		graphtest.GrantAgentUse(test, tx, owner)
 		screenshot = graphtest.AnAttachment(test, tx, ownersAgent, source, "cell-stopped.png", key, map[string]any{
 			"contentType": "image/png", "channel": "#support", "thread": "the cell stopped again",
 		})
@@ -63,7 +63,7 @@ func TestAnIndexedFileIsServedToItsOwnerAndToNobodyElse(test *testing.T) {
 		})
 
 		stranger, _, _ := graphtest.AnAgentWithASource(test, tx, "file-stranger", "Carol Example")
-		grantAgentUse(test, tx, stranger)
+		graphtest.GrantAgentUse(test, tx, stranger)
 	})
 
 	router := mux.NewRouter()
@@ -217,20 +217,3 @@ func TestTheFilesTheNightDecidedAgainstAreCountedAndListed(test *testing.T) {
 }
 
 // --- the setup these three share ---------------------------------------
-
-// grantAgentUse gives a person the permission the file endpoints ask for,
-// the way a deployment does: a role in a group they are in.
-func grantAgentUse(test *testing.T, tx db.Transaction, person *models.User) {
-	test.Helper()
-	role, err := tx.CreateRole(&models.Role{
-		Name: "Agent " + person.Username, Permissions: []models.Permission{models.PermissionAgentUse},
-	})
-	if err != nil {
-		test.Fatalf("CreateRole: %s", err)
-	}
-	if _, err := tx.CreateGroup(&models.Group{
-		Name: "Group " + person.Username, UserIDs: []string{person.ID}, RoleIDs: []string{role.ID},
-	}); err != nil {
-		test.Fatalf("CreateGroup: %s", err)
-	}
-}

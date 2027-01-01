@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/graphtest"
 	"github.com/ziyan/teanode/internal/client"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
@@ -77,7 +78,7 @@ func (self *avatarWorld) useLinkPreviewSite(t *testing.T, site *linkPreviewSite,
 		if err != nil {
 			t.Fatalf("CreateUser: %s", err)
 		}
-		grantAgentUse(t, tx, asker)
+		graphtest.GrantAgentUse(t, tx, asker)
 		agent, err := tx.CreateAgent(&models.Agent{UserID: asker.ID, Enabled: true, Name: "Bertie"})
 		if err != nil {
 			t.Fatalf("CreateAgent: %s", err)
@@ -487,7 +488,7 @@ func TestAConversationOfSomebodyElseIsNotFound(t *testing.T) {
 	// Somebody who may use an agent of their own, so that it is the
 	// conversation that is refused and not the person.
 	dbtest.RunTransactionOn(t, world.database, func(tx db.Transaction) {
-		grantAgentUse(t, tx, world.person)
+		graphtest.GrantAgentUse(t, tx, world.person)
 		if _, err := tx.CreateAgent(&models.Agent{UserID: world.person.ID, Enabled: true, Name: "Other"}); err != nil {
 			t.Fatalf("CreateAgent: %s", err)
 		}
