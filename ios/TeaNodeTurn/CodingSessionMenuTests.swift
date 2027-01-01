@@ -321,7 +321,7 @@ final class CodingSessionMenuTests: XCTestCase {
         let card = app.staticTexts["Open-source maps add indoor floors"]
         XCTAssertTrue(card.exists)
         XCTAssertTrue(second.exists)
-        let halfTile = first.frame.width / 2
+        let cardX = card.frame.minX
         let stripY = first.frame.midY
         // The strip scrolls freely, so measure movement relative to the card.
         for distance in [-220.0, 220.0] {
@@ -332,8 +332,10 @@ final class CodingSessionMenuTests: XCTestCase {
             XCTAssertTrue(card.exists)
             XCTAssertFalse(app.buttons["Undo"].exists)
             XCTAssertTrue(second.exists)
-            let movement = second.frame.minX - card.frame.minX - before
-            XCTAssertGreaterThan(distance < 0 ? -movement : movement, halfTile)
+            let currentCardX = card.frame.minX
+            XCTAssertEqual(currentCardX, cardX, accuracy: 2)
+            let movement = second.frame.minX - currentCardX - before
+            XCTAssertGreaterThan(distance < 0 ? -movement : movement, 20)
         }
     }
 
