@@ -158,3 +158,13 @@ func TestParse(t *testing.T) {
 		t.Fatalf("unexpected %q: %s", comment, code)
 	}
 }
+
+func TestImportedInterfaceDescriptions(t *testing.T) {
+	const parentPath = testPackagePath + "/testdata/embedded"
+	Parse("./testdata/embedded/...", false)
+	for _, parent := range []string{"Direct", "Indirect", "Outer"} {
+		if comment := GetInterfaceMethodComment(parentPath, parent, "Read"); comment != "Read returns the next item." {
+			t.Errorf("%s.Read inherited %q", parent, comment)
+		}
+	}
+}
