@@ -41,7 +41,8 @@ An account is apart from a computer: one may be signed in on several. Only its
 own identifier, plan and address leave the computer, never a token. Claude Code
 tells its usage only to its status line, so the one `teanode hook install` adds
 saves it to a file; without that the usage is "not known". Codex writes it in
-its history. Nothing moves between accounts by itself: a plan that runs low is
+its history, and Grok in its log while it is open. Antigravity is asked with
+`agy usage` every 15 minutes, which uses none of the plan. Nothing moves between accounts by itself: a plan that runs low is
 marked, with a button to hand a session off.
 
 ## A project at a glance
