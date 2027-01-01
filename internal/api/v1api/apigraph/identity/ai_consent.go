@@ -1,4 +1,4 @@
-package apigraph
+package identity
 
 import (
 	"context"
@@ -58,12 +58,12 @@ type AIConsentProvider struct {
 	ProviderKeys []string `json:"providerKeys"`
 }
 
-func (self *graph) ReadAIConsent(ctx context.Context) (*AIConsentView, error) {
-	user, err := self.requireAccount(ctx)
+func (self *IdentityResolver) ReadAIConsent(ctx context.Context) (*AIConsentView, error) {
+	user, err := self.RequireAccount(ctx)
 	if err != nil {
 		return nil, err
 	}
-	configuration := &self.config.Current().Agent
+	configuration := &self.Config.Current().Agent
 	providers := []*AIConsentProvider{}
 	for _, provider := range configuration.ConsentProviders() {
 		providers = append(providers, &AIConsentProvider{
@@ -79,7 +79,7 @@ func (self *graph) ReadAIConsent(ctx context.Context) (*AIConsentView, error) {
 	// Nor is somebody whose assistant is off: they are asked when they turn
 	// it on.
 	if canUseAssistant {
-		if found, err := self.transaction(ctx).GetAgentByUser(user.ID); err == nil && found != nil && !found.Enabled {
+		if found, err := api.ContextTransaction(ctx).GetAgentByUser(user.ID); err == nil && found != nil && !found.Enabled {
 			canUseAssistant = false
 		}
 	}

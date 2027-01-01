@@ -1,4 +1,4 @@
-package apigraph
+package identity
 
 import (
 	"context"
@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/contracts"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/mailbox"
 	"github.com/ziyan/teanode/internal/models"
@@ -53,29 +54,29 @@ type CreatedDeviceSetupProfile struct {
 	SyncCredential     *models.SyncCredential     `json:"syncCredential" graphapi:"nullable"`
 }
 
-func (self *graph) GetDeviceSetupCapabilities(ctx context.Context) (*DeviceSetupCapabilities, error) {
-	user, err := self.requireAccount(ctx)
+func (self *IdentityResolver) GetDeviceSetupCapabilities(ctx context.Context) (*DeviceSetupCapabilities, error) {
+	user, err := self.RequireAccount(ctx)
 	if err != nil {
 		return nil, err
 	}
 	principal := api.ContextPrincipal(ctx)
 	capabilities := &DeviceSetupCapabilities{Mailboxes: []*models.Mailbox{}}
 	if !principal.IsImpersonation() {
-		capabilities.CanSetUpCalendar = self.isServiceEnabled(models.ServiceCalendar) && principal.Permissions.Has(models.PermissionCalendarUse)
-		capabilities.CanSetUpReminders = self.isServiceEnabled(models.ServiceReminders) && principal.Permissions.Has(models.PermissionCalendarUse)
-		capabilities.CanSetUpContacts = self.isServiceEnabled(models.ServiceContacts) && principal.Permissions.Has(models.PermissionContactsUse)
+		capabilities.CanSetUpCalendar = self.IsServiceEnabled(models.ServiceCalendar) && principal.Permissions.Has(models.PermissionCalendarUse)
+		capabilities.CanSetUpReminders = self.IsServiceEnabled(models.ServiceReminders) && principal.Permissions.Has(models.PermissionCalendarUse)
+		capabilities.CanSetUpContacts = self.IsServiceEnabled(models.ServiceContacts) && principal.Permissions.Has(models.PermissionContactsUse)
 	}
-	if !self.isServiceEnabled(models.ServiceMailboxes) || !principal.Permissions.Has(models.PermissionMailboxManage) {
+	if !self.IsServiceEnabled(models.ServiceMailboxes) || !principal.Permissions.Has(models.PermissionMailboxManage) {
 		return capabilities, nil
 	}
-	settings, err := self.GetMailProgramSettings(ctx)
+	settings, err := self.MailSettings(ctx)
 	if err != nil {
 		return nil, err
 	}
 	if settings.IMAPHost == "" || settings.SubmissionHost == "" || (settings.IMAPPort == 0 && settings.IMAPSPort == 0) {
 		return capabilities, nil
 	}
-	mailboxes, err := self.transaction(ctx).ListMailboxes(user.ID)
+	mailboxes, err := api.ContextTransaction(ctx).ListMailboxes(user.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -88,8 +89,8 @@ func (self *graph) GetDeviceSetupCapabilities(ctx context.Context) (*DeviceSetup
 	return capabilities, nil
 }
 
-func (self *graph) CreateDeviceSetupProfile(ctx context.Context, arguments CreateDeviceSetupProfileArguments) (*CreatedDeviceSetupProfile, error) {
-	_, err := self.requireAccount(ctx)
+func (self *IdentityResolver) CreateDeviceSetupProfile(ctx context.Context, arguments CreateDeviceSetupProfileArguments) (*CreatedDeviceSetupProfile, error) {
+	_, err := self.RequireAccount(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -102,10 +103,10 @@ func (self *graph) CreateDeviceSetupProfile(ctx context.Context, arguments Creat
 		return nil, fmt.Errorf("%w: select Mail to choose a mailbox", api.ErrInvalidArguments)
 	}
 	request := api.ContextRequest(ctx)
-	if request == nil || (!api.IsSecure(request, self.config.Current().Server.TrustedProxies) && (hasCollectionAccess || !api.IsLocalRequest(request))) {
+	if request == nil || (!api.IsSecure(request, self.Config.Current().Server.TrustedProxies) && (hasCollectionAccess || !api.IsLocalRequest(request))) {
 		return nil, fmt.Errorf("%w: open the dashboard over HTTPS to set up this device", api.ErrInvalidArguments)
 	}
-	origin, err := self.setupProfileOrigin(request, arguments.IsDownloadOnly != nil && *arguments.IsDownloadOnly)
+	origin, err := self.SetupProfileOrigin(request, arguments.IsDownloadOnly != nil && *arguments.IsDownloadOnly)
 	if err != nil {
 		return nil, err
 	}
@@ -132,7 +133,7 @@ func (self *graph) CreateDeviceSetupProfile(ctx context.Context, arguments Creat
 		if !principal.Permissions.Has(scope.permission) {
 			return nil, api.ErrNotFound
 		}
-		if err := self.requireService(scope.service); err != nil {
+		if err := self.RequireService(scope.service); err != nil {
 			return nil, err
 		}
 	}
@@ -142,14 +143,14 @@ func (self *graph) CreateDeviceSetupProfile(ctx context.Context, arguments Creat
 		if arguments.MailboxID == nil || *arguments.MailboxID == "" {
 			return nil, fmt.Errorf("%w: choose a mailbox for Mail", api.ErrInvalidArguments)
 		}
-		ownedMailbox, err = self.requireMailbox(ctx, models.PermissionMailboxManage, *arguments.MailboxID)
+		ownedMailbox, err = self.RequireMailbox(ctx, models.PermissionMailboxManage, *arguments.MailboxID)
 		if err != nil {
 			return nil, err
 		}
 		if !capabilities.CanSetUpMail || len(ownedMailbox.Addresses) == 0 {
 			return nil, fmt.Errorf("%w: this mailbox has no available mail setup", api.ErrInvalidArguments)
 		}
-		settings, err := self.GetMailProgramSettings(ctx)
+		settings, err := self.MailSettings(ctx)
 		if err != nil {
 			return nil, err
 		}
@@ -159,16 +160,16 @@ func (self *graph) CreateDeviceSetupProfile(ctx context.Context, arguments Creat
 			configuration.IMAPPort = settings.IMAPPort
 		}
 	}
-	box, err := self.setupProfileBox()
+	box, err := self.SetupProfileBox()
 	if err != nil {
 		return nil, err
 	}
 	var profile *CreatedDeviceSetupProfile
-	err = self.transaction(ctx).TransactionContext(ctx, func(transaction db.Transaction) error {
+	err = api.ContextTransaction(ctx).TransactionContext(ctx, func(transaction db.Transaction) error {
 		nestedContext := api.ContextWithTransaction(ctx, transaction)
 		profile = &CreatedDeviceSetupProfile{}
 		if ownedMailbox != nil {
-			created, err := self.CreateMailboxAppPassword(nestedContext, CreateMailboxAppPasswordArguments{MailboxID: ownedMailbox.ID, Name: deviceName})
+			created, err := self.CreateAppPassword(nestedContext, contracts.CreateMailboxAppPasswordArguments{MailboxID: ownedMailbox.ID, Name: deviceName})
 			if err != nil {
 				return err
 			}
@@ -198,7 +199,7 @@ func (self *graph) CreateDeviceSetupProfile(ctx context.Context, arguments Creat
 			return err
 		}
 		profile.ExpiresAt = time.Now().Add(ceremony.Lifetime)
-		token, err := self.ceremonies.Park(ctx, &ceremony.Ceremony{Kind: ceremony.KindSetupProfile, SealedSetupProfile: sealed})
+		token, err := self.Ceremonies.Park(ctx, &ceremony.Ceremony{Kind: ceremony.KindSetupProfile, SealedSetupProfile: sealed})
 		if err != nil {
 			return err
 		}

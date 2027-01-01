@@ -1,4 +1,4 @@
-package apigraph
+package identity
 
 import (
 	"context"
@@ -44,7 +44,7 @@ type OAuthConnectCode struct {
 	ExpiresAt time.Time `json:"expiresAt"`
 }
 
-func (self *graph) CreateOAuthConnectCode(ctx context.Context) (*OAuthConnectCode, error) {
+func (self *IdentityResolver) CreateOAuthConnectCode(ctx context.Context) (*OAuthConnectCode, error) {
 	principal, err := self.requireSignedIn(ctx)
 	if err != nil {
 		return nil, err
@@ -62,7 +62,7 @@ func (self *graph) CreateOAuthConnectCode(ctx context.Context) (*OAuthConnectCod
 	// would send it, and the token that comes back, where anybody on the way
 	// can read them, so it is refused except on this machine.
 	request := api.ContextRequest(ctx)
-	if !api.IsSecure(request, self.config.Current().Server.TrustedProxies) && !api.IsLoopbackHost(hostOnly(request.Host)) {
+	if !api.IsSecure(request, self.Config.Current().Server.TrustedProxies) && !api.IsLoopbackHost(HostOnly(request.Host)) {
 		return nil, fmt.Errorf("%w: open the dashboard over https to connect a phone; a code sent over plain http could be read on the way", api.ErrInvalidArguments)
 	}
 	// What the code signs in is marked as the app's own only when the code was
@@ -75,7 +75,7 @@ func (self *graph) CreateOAuthConnectCode(ctx context.Context) (*OAuthConnectCod
 	}
 	secret := security.GenerateRandomString(40, security.LowerAlphaNumeric)
 	sum := sha256.Sum256([]byte(secret))
-	created, err := self.database.CreateOAuthConnectCode(&models.OAuthConnectCode{
+	created, err := self.Database.CreateOAuthConnectCode(&models.OAuthConnectCode{
 		ID:         security.NewULID(),
 		UserID:     principal.User.ID,
 		ClientKind: clientKind,
@@ -88,7 +88,7 @@ func (self *graph) CreateOAuthConnectCode(ctx context.Context) (*OAuthConnectCod
 	// After the "#", so the secret never reaches the project's web server
 	// should the phone open the link in a browser rather than the app.
 	fragment := url.Values{}
-	fragment.Set("server", self.originOf(request))
+	fragment.Set("server", self.OriginOf(request))
 	fragment.Set("code", secret)
 	link := api.AppConnectLink + "#" + fragment.Encode()
 	drawn, err := qrcode.SVG(link)
@@ -99,8 +99,8 @@ func (self *graph) CreateOAuthConnectCode(ctx context.Context) (*OAuthConnectCod
 	return &OAuthConnectCode{ConnectLink: link, QRCodeSVG: drawn, ExpiresAt: created.ExpiresAt}, nil
 }
 
-// hostOnly is the host of a Host header, without its port.
-func hostOnly(hostAndPort string) string {
+// HostOnly is the host of a Host header, without its port.
+func HostOnly(hostAndPort string) string {
 	if host, _, err := net.SplitHostPort(hostAndPort); err == nil {
 		return host
 	}

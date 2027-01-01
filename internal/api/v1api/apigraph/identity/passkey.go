@@ -1,4 +1,4 @@
-package apigraph
+package identity
 
 import (
 	"context"
@@ -11,6 +11,7 @@ import (
 	"github.com/go-webauthn/webauthn/webauthn"
 
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/util/ceremony"
@@ -87,42 +88,42 @@ type PasskeyCeremony struct {
 // register a replacement before removing the one being replaced.
 const defaultMaximumPasskeys = 5
 
-func (self *graph) GetPasskeyPolicy(ctx context.Context) (*PasskeyPolicy, error) {
+func (self *IdentityResolver) GetPasskeyPolicy(ctx context.Context) (*PasskeyPolicy, error) {
 	if _, err := self.requireSignedIn(ctx); err != nil {
 		return nil, err
 	}
-	settings := self.config.Current().Passkey
+	settings := self.Config.Current().Passkey
 	return &PasskeyPolicy{Enabled: settings.Enabled, MaximumPerUser: self.maximumPasskeys()}, nil
 }
 
-func (self *graph) maximumPasskeys() int {
-	if maximum := self.config.Current().Passkey.MaximumPerUser; maximum > 0 {
+func (self *IdentityResolver) maximumPasskeys() int {
+	if maximum := self.Config.Current().Passkey.MaximumPerUser; maximum > 0 {
 		return maximum
 	}
 	return defaultMaximumPasskeys
 }
 
-func (self *graph) ListPasskeys(ctx context.Context) ([]*models.Passkey, error) {
-	user, err := self.requireAccount(ctx)
+func (self *IdentityResolver) ListPasskeys(ctx context.Context) ([]*models.Passkey, error) {
+	user, err := self.RequireAccount(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return self.database.ListPasskeysForUser(user.ID)
+	return self.Database.ListPasskeysForUser(user.ID)
 }
 
-func (self *graph) BeginPasskeyRegistration(ctx context.Context) (*PasskeyCeremony, error) {
-	user, err := self.requireAccount(ctx)
+func (self *IdentityResolver) BeginPasskeyRegistration(ctx context.Context) (*PasskeyCeremony, error) {
+	user, err := self.RequireAccount(ctx)
 	if err != nil {
 		return nil, err
 	}
-	if err := refuseImpersonation(ctx, "a passkey"); err != nil {
+	if err := RefuseImpersonation(ctx, "a passkey"); err != nil {
 		return nil, err
 	}
 	engine, err := self.webAuthn()
 	if err != nil {
 		return nil, err
 	}
-	existing, err := self.database.ListPasskeysForUser(user.ID)
+	existing, err := self.Database.ListPasskeysForUser(user.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -142,7 +143,7 @@ func (self *graph) BeginPasskeyRegistration(ctx context.Context) (*PasskeyCeremo
 	// again, which is the worst of the failure modes available here: it looks
 	// like it worked.
 	creation, sessionData, err := engine.BeginRegistration(
-		&webAuthnUser{user: user, passkeys: existing},
+		&graphaccess.WebAuthnUser{User: user, Passkeys: existing},
 		webauthn.WithExclusions(credentialDescriptors(existing)),
 		webauthn.WithResidentKeyRequirement(protocol.ResidentKeyRequirementRequired),
 	)
@@ -163,19 +164,19 @@ type FinishPasskeyRegistrationArguments struct {
 	Name *string `json:"name"`
 }
 
-func (self *graph) FinishPasskeyRegistration(ctx context.Context, arguments FinishPasskeyRegistrationArguments) (*models.Passkey, error) {
-	user, err := self.requireAccount(ctx)
+func (self *IdentityResolver) FinishPasskeyRegistration(ctx context.Context, arguments FinishPasskeyRegistrationArguments) (*models.Passkey, error) {
+	user, err := self.RequireAccount(ctx)
 	if err != nil {
 		return nil, err
 	}
-	if err := refuseImpersonation(ctx, "a passkey"); err != nil {
+	if err := RefuseImpersonation(ctx, "a passkey"); err != nil {
 		return nil, err
 	}
 	engine, err := self.webAuthn()
 	if err != nil {
 		return nil, err
 	}
-	parked, err := self.take(ctx, arguments.CeremonyID)
+	parked, err := TakePasskeyCeremony(ctx, self.Ceremonies, arguments.CeremonyID)
 	if err != nil {
 		return nil, err
 	}
@@ -190,7 +191,7 @@ func (self *graph) FinishPasskeyRegistration(ctx context.Context, arguments Fini
 		return nil, api.ErrInvalidArguments
 	}
 
-	existing, err := self.database.ListPasskeysForUser(user.ID)
+	existing, err := self.Database.ListPasskeysForUser(user.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -202,7 +203,7 @@ func (self *graph) FinishPasskeyRegistration(ctx context.Context, arguments Fini
 		return nil, api.ErrInvalidArguments
 	}
 
-	credential, err := engine.CreateCredential(&webAuthnUser{user: user, passkeys: existing}, *parked.SessionData, response)
+	credential, err := engine.CreateCredential(&graphaccess.WebAuthnUser{User: user, Passkeys: existing}, *parked.SessionData, response)
 	if err != nil {
 		return nil, api.ErrInvalidArguments
 	}
@@ -212,7 +213,7 @@ func (self *graph) FinishPasskeyRegistration(ctx context.Context, arguments Fini
 		name = strings.TrimSpace(*arguments.Name)
 	}
 
-	stored, err := self.database.CreatePasskey(&models.Passkey{
+	stored, err := self.Database.CreatePasskey(&models.Passkey{
 		ID:              config.NewID(),
 		UserID:          user.ID,
 		Name:            name,
@@ -237,10 +238,10 @@ func (self *graph) FinishPasskeyRegistration(ctx context.Context, arguments Fini
 // Discoverable credentials, so the browser offers whichever passkeys it holds
 // for this site and the server is never told a username first. That also means
 // this request reveals nothing about who has an account here.
-func (self *graph) BeginPasskeyAssertion(ctx context.Context) (*PasskeyCeremony, error) {
+func (self *IdentityResolver) BeginPasskeyAssertion(ctx context.Context) (*PasskeyCeremony, error) {
 	// Anyone may start one, and each started one is held for its lifetime,
 	// so starting them is counted the way login attempts are.
-	if self.authenticator != nil && !self.authenticator.AllowLoginAttempt(api.ContextRequest(ctx)) {
+	if self.Authenticator != nil && !self.Authenticator.AllowLoginAttempt(api.ContextRequest(ctx)) {
 		return nil, api.ErrTooManyRequests
 	}
 	engine, err := self.webAuthn()
@@ -263,12 +264,12 @@ type FinishPasskeyAssertionArguments struct {
 	Response string `json:"response"`
 }
 
-func (self *graph) FinishPasskeyAssertion(ctx context.Context, arguments FinishPasskeyAssertionArguments) (*SessionState, error) {
+func (self *IdentityResolver) FinishPasskeyAssertion(ctx context.Context, arguments FinishPasskeyAssertionArguments) (*SessionState, error) {
 	engine, err := self.webAuthn()
 	if err != nil {
 		return nil, err
 	}
-	parked, err := self.take(ctx, arguments.CeremonyID)
+	parked, err := TakePasskeyCeremony(ctx, self.Ceremonies, arguments.CeremonyID)
 	if err != nil {
 		return nil, err
 	}
@@ -284,24 +285,24 @@ func (self *graph) FinishPasskeyAssertion(ctx context.Context, arguments FinishP
 	// is; everything else — the challenge, the origin, the signature — it
 	// verifies itself.
 	credential, err := engine.ValidateDiscoverableLogin(func(rawId, userHandle []byte) (webauthn.User, error) {
-		passkey, err := self.database.GetPasskeyByCredentialID(rawId)
+		passkey, err := self.Database.GetPasskeyByCredentialID(rawId)
 		if err != nil {
 			return nil, err
 		}
 		if passkey == nil {
 			return nil, api.ErrNotLoggedIn
 		}
-		user := self.findAccountById(passkey.UserID)
+		user := self.FindAccountByID(passkey.UserID)
 		if user == nil {
 			return nil, api.ErrNotLoggedIn
 		}
-		passkeys, err := self.database.ListPasskeysForUser(user.ID)
+		passkeys, err := self.Database.ListPasskeysForUser(user.ID)
 		if err != nil {
 			return nil, err
 		}
 		matched = passkey
 		owner = user
-		return &webAuthnUser{user: user, passkeys: passkeys}, nil
+		return &graphaccess.WebAuthnUser{User: user, Passkeys: passkeys}, nil
 	}, *parked.SessionData, response)
 	if err != nil || matched == nil || owner == nil {
 		return nil, api.ErrNotLoggedIn
@@ -321,16 +322,16 @@ func (self *graph) FinishPasskeyAssertion(ctx context.Context, arguments FinishP
 	ip, userAgent := "", ""
 	if request != nil {
 		// Who asked rather than who forwarded, the same as a session's.
-		ip, userAgent = self.remoteAddress(request), request.UserAgent()
+		ip, userAgent = self.RemoteAddress(request), request.UserAgent()
 	}
-	if err := self.database.RecordPasskeyUse(matched.ID, int64(credential.Authenticator.SignCount),
+	if err := self.Database.RecordPasskeyUse(matched.ID, int64(credential.Authenticator.SignCount),
 		credential.Flags.BackupState, time.Now(), ip, userAgent); err != nil {
 		return nil, err
 	}
 
 	// The same session a password would have started, set on the same cookie:
 	// how somebody proved who they are does not change what they get.
-	if err := self.authenticator.StartSession(api.ContextResponse(ctx), request, owner.Username); err != nil {
+	if err := self.Authenticator.StartSession(api.ContextResponse(ctx), request, owner.Username); err != nil {
 		return nil, err
 	}
 	log.Noticef("%s signed in with the passkey %q", owner.Username, matched.Name)
@@ -345,7 +346,7 @@ type RenamePasskeyArguments struct {
 	Name string `json:"name"`
 }
 
-func (self *graph) RenamePasskey(ctx context.Context, arguments RenamePasskeyArguments) (*models.Passkey, error) {
+func (self *IdentityResolver) RenamePasskey(ctx context.Context, arguments RenamePasskeyArguments) (*models.Passkey, error) {
 	passkey, err := self.requireOwnPasskey(ctx, arguments.PasskeyID)
 	if err != nil {
 		return nil, err
@@ -354,10 +355,10 @@ func (self *graph) RenamePasskey(ctx context.Context, arguments RenamePasskeyArg
 	if name == "" {
 		return nil, api.ErrInvalidArguments
 	}
-	if err := self.database.RenamePasskey(passkey.ID, name); err != nil {
+	if err := self.Database.RenamePasskey(passkey.ID, name); err != nil {
 		return nil, err
 	}
-	return self.database.GetPasskey(passkey.ID)
+	return self.Database.GetPasskey(passkey.ID)
 }
 
 type DeletePasskeyArguments struct {
@@ -365,7 +366,7 @@ type DeletePasskeyArguments struct {
 	PasskeyID string `json:"passkeyId"`
 }
 
-func (self *graph) DeletePasskey(ctx context.Context, arguments DeletePasskeyArguments) error {
+func (self *IdentityResolver) DeletePasskey(ctx context.Context, arguments DeletePasskeyArguments) error {
 	passkey, err := self.requireOwnPasskey(ctx, arguments.PasskeyID)
 	if err != nil {
 		return err
@@ -373,17 +374,17 @@ func (self *graph) DeletePasskey(ctx context.Context, arguments DeletePasskeyArg
 	// Removing the last one is allowed: a password always works here, so a
 	// passkey is never the only way in and there is nothing to guard against.
 	log.Noticef("%s removed the passkey %q", api.ContextAuthenticatedUsername(ctx), passkey.Name)
-	return self.database.DeletePasskey(passkey.ID)
+	return self.Database.DeletePasskey(passkey.ID)
 }
 
 // requireOwnPasskey backs renaming and deleting, both of which change how
 // somebody signs in.
-func (self *graph) requireOwnPasskey(ctx context.Context, passkeyId string) (*models.Passkey, error) {
-	user, err := self.requireAccount(ctx)
+func (self *IdentityResolver) requireOwnPasskey(ctx context.Context, passkeyId string) (*models.Passkey, error) {
+	user, err := self.RequireAccount(ctx)
 	if err != nil {
 		return nil, err
 	}
-	passkey, err := self.database.GetPasskey(passkeyId)
+	passkey, err := self.Database.GetPasskey(passkeyId)
 	if err != nil {
 		return nil, err
 	}
@@ -395,12 +396,12 @@ func (self *graph) requireOwnPasskey(ctx context.Context, passkeyId string) (*mo
 
 // --- the ceremony ----------------------------------------------------------
 
-func (self *graph) park(ctx context.Context, username string, sessionData *webauthn.SessionData, options any) (*PasskeyCeremony, error) {
+func (self *IdentityResolver) park(ctx context.Context, username string, sessionData *webauthn.SessionData, options any) (*PasskeyCeremony, error) {
 	encodedSession, err := json.Marshal(sessionData)
 	if err != nil {
 		return nil, err
 	}
-	ceremonyId, err := self.ceremonies.Park(ctx, &ceremony.Ceremony{
+	ceremonyId, err := self.Ceremonies.Park(ctx, &ceremony.Ceremony{
 		Username:    username,
 		SessionData: string(encodedSession),
 	})
@@ -420,8 +421,8 @@ type parked struct {
 	SessionData *webauthn.SessionData
 }
 
-func (self *graph) take(ctx context.Context, ceremonyId string) (*parked, error) {
-	found, err := self.ceremonies.Take(ctx, ceremonyId)
+func TakePasskeyCeremony(ctx context.Context, ceremonies ceremony.Store, ceremonyId string) (*parked, error) {
+	found, err := ceremonies.Take(ctx, ceremonyId)
 	if err != nil {
 		if errors.Is(err, ceremony.ErrNoCeremonyInProgress) {
 			return nil, api.ErrInvalidArguments
@@ -444,8 +445,8 @@ func (self *graph) take(ctx context.Context, ceremonyId string) (*parked, error)
 // Rebuilt per call rather than held: the configuration can change under a
 // running server, and a passkey verified against a stale origin is one that
 // fails for no visible reason.
-func (self *graph) webAuthn() (*webauthn.WebAuthn, error) {
-	settings := self.config.Current().Passkey
+func (self *IdentityResolver) webAuthn() (*webauthn.WebAuthn, error) {
+	settings := self.Config.Current().Passkey
 	if !settings.Enabled {
 		// Without a relying party there is nothing to bind a credential to,
 		// and a passkey registered against the wrong origin is one that will
@@ -455,7 +456,7 @@ func (self *graph) webAuthn() (*webauthn.WebAuthn, error) {
 
 	relyingParty := settings.RelyingPartyID
 	if relyingParty == "" {
-		relyingParty = self.config.Current().Server.Name
+		relyingParty = self.Config.Current().Server.Name
 	}
 	displayName := settings.DisplayName
 	if displayName == "" {
@@ -463,7 +464,7 @@ func (self *graph) webAuthn() (*webauthn.WebAuthn, error) {
 	}
 	origins := settings.Origins
 	if len(origins) == 0 {
-		origins = defaultPasskeyOrigins(relyingParty, self.config.Current().Listen.HTTPS)
+		origins = defaultPasskeyOrigins(relyingParty, self.Config.Current().Listen.HTTPS)
 	}
 
 	return webauthn.New(&webauthn.Config{
@@ -473,56 +474,13 @@ func (self *graph) webAuthn() (*webauthn.WebAuthn, error) {
 	})
 }
 
-// webAuthnUser adapts an account and its credentials to what the library wants.
-type webAuthnUser struct {
-	user     *models.User
-	passkeys []*models.Passkey
-}
-
-// WebAuthnID is the stable handle an authenticator stores beside the
-// credential. The account's identifier, which never changes — a username
-// would, and every passkey would stop resolving when it did.
-func (self *webAuthnUser) WebAuthnID() []byte { return []byte(self.user.ID) }
-
-func (self *webAuthnUser) WebAuthnName() string { return self.user.Username }
-
-func (self *webAuthnUser) WebAuthnDisplayName() string {
-	if self.user.Name != "" {
-		return self.user.Name
-	}
-	return self.user.Username
-}
-
-func (self *webAuthnUser) WebAuthnCredentials() []webauthn.Credential {
-	credentials := make([]webauthn.Credential, 0, len(self.passkeys))
-	for _, passkey := range self.passkeys {
-		credentials = append(credentials, webauthn.Credential{
-			ID:              passkey.CredentialID,
-			PublicKey:       passkey.PublicKey,
-			AttestationType: passkey.AttestationType,
-			Transport:       protocolTransports(passkey.Transports),
-			Flags: webauthn.CredentialFlags{
-				BackupEligible: passkey.BackupEligible,
-				BackupState:    passkey.BackupState,
-			},
-			Authenticator: webauthn.Authenticator{
-				AAGUID: passkey.AAGUID,
-				// The counter is whatever the authenticator reported
-				SignCount:    uint32(passkey.SignCount),
-				CloneWarning: false,
-			},
-		})
-	}
-	return credentials
-}
-
 func credentialDescriptors(passkeys []*models.Passkey) []protocol.CredentialDescriptor {
 	descriptors := make([]protocol.CredentialDescriptor, 0, len(passkeys))
 	for _, passkey := range passkeys {
 		descriptors = append(descriptors, protocol.CredentialDescriptor{
 			Type:         protocol.PublicKeyCredentialType,
 			CredentialID: passkey.CredentialID,
-			Transport:    protocolTransports(passkey.Transports),
+			Transport:    graphaccess.ProtocolTransports(passkey.Transports),
 		})
 	}
 	return descriptors
@@ -532,14 +490,6 @@ func transportStrings(transports []protocol.AuthenticatorTransport) []string {
 	converted := make([]string, 0, len(transports))
 	for _, transport := range transports {
 		converted = append(converted, string(transport))
-	}
-	return converted
-}
-
-func protocolTransports(transports []string) []protocol.AuthenticatorTransport {
-	converted := make([]protocol.AuthenticatorTransport, 0, len(transports))
-	for _, transport := range transports {
-		converted = append(converted, protocol.AuthenticatorTransport(transport))
 	}
 	return converted
 }

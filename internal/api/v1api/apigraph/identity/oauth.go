@@ -1,4 +1,4 @@
-package apigraph
+package identity
 
 import (
 	"context"
@@ -104,8 +104,8 @@ type OAuthApproval struct {
 // The address is checked here rather than trusted because this is the check
 // that stops an approval being sent somewhere the program never registered,
 // which is the whole of what somebody attacking this would want.
-func (self *graph) requireClient(clientId, redirectUri string) (*models.OAuthClient, error) {
-	client, err := self.database.GetOAuthClient(strings.TrimSpace(clientId))
+func (self *IdentityResolver) requireClient(clientId, redirectUri string) (*models.OAuthClient, error) {
+	client, err := self.Database.GetOAuthClient(strings.TrimSpace(clientId))
 	if err != nil {
 		return nil, err
 	}
@@ -149,7 +149,7 @@ func allowsRedirect(client *models.OAuthClient, address string) bool {
 	return false
 }
 
-func (self *graph) ReadOAuthAuthorizationRequest(ctx context.Context, arguments ReadOAuthAuthorizationRequestArguments) (*OAuthAuthorizationRequest, error) {
+func (self *IdentityResolver) ReadOAuthAuthorizationRequest(ctx context.Context, arguments ReadOAuthAuthorizationRequestArguments) (*OAuthAuthorizationRequest, error) {
 	principal, err := self.requireSignedIn(ctx)
 	if err != nil {
 		return nil, err
@@ -182,7 +182,7 @@ func (self *graph) ReadOAuthAuthorizationRequest(ctx context.Context, arguments 
 	}, nil
 }
 
-func (self *graph) ApproveOAuthAuthorization(ctx context.Context, arguments ApproveOAuthAuthorizationArguments) (*OAuthApproval, error) {
+func (self *IdentityResolver) ApproveOAuthAuthorization(ctx context.Context, arguments ApproveOAuthAuthorizationArguments) (*OAuthApproval, error) {
 	principal, err := self.requireSignedIn(ctx)
 	if err != nil {
 		return nil, err
@@ -233,7 +233,7 @@ func (self *graph) ApproveOAuthAuthorization(ctx context.Context, arguments Appr
 	// The secret half of the approval. The program collects by presenting it
 	// alongside the verifier, and only the hash is kept here.
 	key := security.GenerateRandomString(32, security.LowerAlphaNumeric)
-	authorization, err := self.database.CreateOAuthAuthorization(&models.OAuthAuthorization{
+	authorization, err := self.Database.CreateOAuthAuthorization(&models.OAuthAuthorization{
 		ID:            security.NewULID(),
 		ClientID:      client.ID,
 		UserID:        principal.User.ID,
@@ -246,7 +246,7 @@ func (self *graph) ApproveOAuthAuthorization(ctx context.Context, arguments Appr
 	if err != nil {
 		return nil, err
 	}
-	if err := self.database.TouchOAuthClientApproval(client.ID, time.Now()); err != nil {
+	if err := self.Database.TouchOAuthClientApproval(client.ID, time.Now()); err != nil {
 		// Worth a line and not worth refusing over: this only decides when a
 		// registration nobody used is swept.
 		log.Warningf("could not record that %s was approved: %s", client.ID, err)

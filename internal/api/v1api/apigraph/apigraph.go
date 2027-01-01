@@ -27,6 +27,7 @@ import (
 	feedapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/feed"
 	financeapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/finance"
 	healthapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/health"
+	identityapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/identity"
 	journalapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/journal"
 	locationapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/location"
 	memoryapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/memory"
@@ -59,6 +60,7 @@ type graph struct {
 	*feedapi.FeedResolver
 	*financeapi.FinanceResolver
 	*healthapi.HealthResolver
+	*identityapi.IdentityResolver
 	*journalapi.JournalResolver
 	*calendarapi.CalendarResolver
 	*chatapi.ChatResolver
@@ -126,6 +128,7 @@ func New(database db.Database, configuration config.Store, messages storage.Stor
 		started:       time.Now(),
 	}
 
+	self.initializeIdentity()
 	self.initializeTurns()
 	self.initializeAssistant()
 	self.initializeFinance()

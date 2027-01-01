@@ -1,10 +1,15 @@
-package apigraph
+package identity
 
 import (
 	"context"
 	"fmt"
+	"net/url"
+	"strings"
+	"time"
+
 	"github.com/ziyan/teanode/internal/api"
 	"github.com/ziyan/teanode/internal/api/v1api/contracts"
+	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/dav"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/mailbox"
@@ -12,9 +17,6 @@ import (
 	"github.com/ziyan/teanode/internal/util/ceremony"
 	"github.com/ziyan/teanode/internal/util/qrcode"
 	"github.com/ziyan/teanode/internal/util/security"
-	"net/url"
-	"strings"
-	"time"
 )
 
 type SyncQuery interface {
@@ -51,25 +53,25 @@ type CreatedSyncProfile struct {
 	Credential   *models.SyncCredential `json:"credential"`
 }
 
-func (self *graph) ListSyncCredentials(ctx context.Context) ([]*models.SyncCredential, error) {
-	user, err := self.requireAccount(ctx)
+func (self *IdentityResolver) ListSyncCredentials(ctx context.Context) ([]*models.SyncCredential, error) {
+	user, err := self.RequireAccount(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return self.transaction(ctx).ListSyncCredentials(user.ID)
+	return api.ContextTransaction(ctx).ListSyncCredentials(user.ID)
 }
-func (self *graph) RevokeSyncCredential(ctx context.Context, arguments RevokeSyncCredentialArguments) (bool, error) {
-	user, err := self.requireAccount(ctx)
+func (self *IdentityResolver) RevokeSyncCredential(ctx context.Context, arguments RevokeSyncCredentialArguments) (bool, error) {
+	user, err := self.RequireAccount(ctx)
 	if err != nil {
 		return false, err
 	}
-	if err := self.transaction(ctx).DeleteSyncCredential(user.ID, arguments.CredentialID); err != nil {
-		return false, translateError(err)
+	if err := api.ContextTransaction(ctx).DeleteSyncCredential(user.ID, arguments.CredentialID); err != nil {
+		return false, graphaccess.TranslateError(err)
 	}
 	return true, nil
 }
-func (self *graph) CreateSyncCredential(ctx context.Context, arguments CreateSyncCredentialArguments) (*CreatedSyncCredential, error) {
-	user, err := self.requireAccount(ctx)
+func (self *IdentityResolver) CreateSyncCredential(ctx context.Context, arguments CreateSyncCredentialArguments) (*CreatedSyncCredential, error) {
+	user, err := self.RequireAccount(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -95,7 +97,7 @@ func (self *graph) CreateSyncCredential(ctx context.Context, arguments CreateSyn
 		if !principal.Permissions.Has(scope.permission) {
 			return nil, api.ErrNotFound
 		}
-		if err := self.requireService(scope.service); err != nil {
+		if err := self.RequireService(scope.service); err != nil {
 			return nil, err
 		}
 	}
@@ -105,21 +107,21 @@ func (self *graph) CreateSyncCredential(ctx context.Context, arguments CreateSyn
 	if err != nil {
 		return nil, err
 	}
-	credential, err := self.transaction(ctx).CreateSyncCredential(&models.SyncCredential{UserID: user.ID, CredentialName: strings.TrimSpace(arguments.CredentialName), Selector: selector, PasswordHash: string(hash), HasCalendarAccess: arguments.HasCalendarAccess, HasRemindersAccess: arguments.HasRemindersAccess, HasContactsAccess: arguments.HasContactsAccess, HasPhotosAccess: hasPhotosAccess})
+	credential, err := api.ContextTransaction(ctx).CreateSyncCredential(&models.SyncCredential{UserID: user.ID, CredentialName: strings.TrimSpace(arguments.CredentialName), Selector: selector, PasswordHash: string(hash), HasCalendarAccess: arguments.HasCalendarAccess, HasRemindersAccess: arguments.HasRemindersAccess, HasContactsAccess: arguments.HasContactsAccess, HasPhotosAccess: hasPhotosAccess})
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	return &CreatedSyncCredential{Credential: credential, Username: user.Username, Password: password, PrincipalPath: dav.Prefix + "/" + user.ID + "/"}, nil
 }
-func (self *graph) CreateSyncSetupProfile(ctx context.Context, arguments CreateSyncCredentialArguments) (*CreatedSyncProfile, error) {
-	if _, err := self.requireAccount(ctx); err != nil {
+func (self *IdentityResolver) CreateSyncSetupProfile(ctx context.Context, arguments CreateSyncCredentialArguments) (*CreatedSyncProfile, error) {
+	if _, err := self.RequireAccount(ctx); err != nil {
 		return nil, err
 	}
 	request := api.ContextRequest(ctx)
-	if request == nil || !api.IsSecure(request, self.config.Current().Server.TrustedProxies) {
+	if request == nil || !api.IsSecure(request, self.Config.Current().Server.TrustedProxies) {
 		return nil, fmt.Errorf("%w: open the dashboard over HTTPS to set up device sync", api.ErrInvalidArguments)
 	}
-	origin, err := self.setupProfileOrigin(request, false)
+	origin, err := self.SetupProfileOrigin(request, false)
 	if err != nil {
 		return nil, err
 	}
@@ -127,12 +129,12 @@ func (self *graph) CreateSyncSetupProfile(ctx context.Context, arguments CreateS
 	if err != nil || address.Scheme != "https" {
 		return nil, api.ErrInvalidArguments
 	}
-	box, err := self.setupProfileBox()
+	box, err := self.SetupProfileBox()
 	if err != nil {
 		return nil, err
 	}
 	var profile *CreatedSyncProfile
-	err = self.transaction(ctx).TransactionContext(ctx, func(transaction db.Transaction) error {
+	err = api.ContextTransaction(ctx).TransactionContext(ctx, func(transaction db.Transaction) error {
 		created, err := self.CreateSyncCredential(api.ContextWithTransaction(ctx, transaction), arguments)
 		if err != nil {
 			return err
@@ -146,7 +148,7 @@ func (self *graph) CreateSyncSetupProfile(ctx context.Context, arguments CreateS
 		if err != nil {
 			return err
 		}
-		token, err := self.ceremonies.Park(ctx, &ceremony.Ceremony{Kind: ceremony.KindSetupProfile, SealedSetupProfile: sealed})
+		token, err := self.Ceremonies.Park(ctx, &ceremony.Ceremony{Kind: ceremony.KindSetupProfile, SealedSetupProfile: sealed})
 		if err != nil {
 			return err
 		}

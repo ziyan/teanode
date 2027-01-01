@@ -1,10 +1,11 @@
-package apigraph
+package identity_test
 
 import (
 	"strings"
 	"testing"
 
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/apigraph"
 	"github.com/ziyan/teanode/internal/api/v1api/graphtest"
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
@@ -81,7 +82,11 @@ func TestOnlySomebodyWithAnAssistantIsAskedToAgree(t *testing.T) {
 	configuration.Agent.Enabled = true
 	configuration.Agent.Providers = []config.AgentProvider{{Name: "main", Kind: config.AgentProviderKindOpenAI}}
 	configuration.Agent.Models.Default = "main:model-a"
-	resolver := &graph{database: database, config: config.NewMemoryStore(configuration), settings: &api.Settings{}}
+	component, err := apigraph.New(database, config.NewMemoryStore(configuration), nil, nil, nil, nil, nil, nil, nil, &api.Settings{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	resolver := component.(apigraph.Query)
 	read := func(permissions ...models.Permission) bool {
 		t.Helper()
 		grants := []models.Grant{}
