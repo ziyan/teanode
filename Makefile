@@ -86,7 +86,7 @@ check-config-docs: ## Fail if a configuration field is not documented
 check-test-sleeps: ## Keep test sleep counts from growing
 	@python3 scripts/check-test-sleeps.py
 
-lint-ci: check check-secrets check-catalogs check-config-docs check-test-sleeps check-link-buttons check-button-colors check-row-symbols check-row-taps check-presentations check-title-menus ## Run the linters CI runs
+lint-ci: check check-secrets check-catalogs check-config-docs check-test-sleeps check-link-buttons check-button-colors check-row-symbols check-row-taps check-presentations check-tab-bars check-title-menus ## Run the linters CI runs
 	@set -e; \
 	if ! $(GOLANGCI_LINT) --version 2>/dev/null | grep -qF "$(GOLANGCI_LINT_VERSION:v%=%)"; then \
 		$(GO) install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(GOLANGCI_LINT_VERSION); \
