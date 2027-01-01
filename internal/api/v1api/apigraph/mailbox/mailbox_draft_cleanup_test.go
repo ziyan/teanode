@@ -1,4 +1,4 @@
-package apigraph
+package mailbox_test
 
 import (
 	"context"
@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/ziyan/teanode/internal/api"
+	mailboxapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/mailbox"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
 	"github.com/ziyan/teanode/internal/models"
@@ -51,11 +52,11 @@ func TestDraftCleanupRollbackPreservesMessageBytes(test *testing.T) {
 	if err := files.Put(context.Background(), stored.ID, []string{"Subject: Draft fixture"}, []byte("Unsaved work")); err != nil {
 		test.Fatal(err)
 	}
-	resolver := &graph{database: database, storage: files}
-	injected := errorprefix.New("apigraph: later command failed")
+	resolver := &mailboxapi.MailboxResolver{Database: database, Storage: files}
+	injected := errorprefix.New("mailbox_test: later command failed")
 	err = database.TransactionContext(context.Background(), func(transaction db.Transaction) error {
 		ctx := api.ContextWithTransaction(context.Background(), transaction)
-		if err := resolver.removeDraft(ctx, transaction, mailbox, draft.ID); err != nil {
+		if err := mailboxapi.RemoveDraft(resolver, ctx, transaction, mailbox, draft.ID); err != nil {
 			return err
 		}
 		return injected
@@ -83,7 +84,7 @@ func TestDraftCleanupRollbackPreservesMessageBytes(test *testing.T) {
 	assertReadable()
 	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
 		ctx := api.ContextWithTransaction(context.Background(), transaction)
-		if err := resolver.removeDraft(ctx, transaction, mailbox, draft.ID); err != nil {
+		if err := mailboxapi.RemoveDraft(resolver, ctx, transaction, mailbox, draft.ID); err != nil {
 			test.Fatal(err)
 		}
 	})
@@ -97,7 +98,7 @@ func TestDraftCleanupRollbackPreservesMessageBytes(test *testing.T) {
 			test.Fatalf("committed cleanup did not start retention: %+v, %v", mail, err)
 		}
 		ctx := api.ContextWithTransaction(context.Background(), transaction)
-		if err := resolver.removeDraft(ctx, transaction, mailbox, draft.ID); err != nil {
+		if err := mailboxapi.RemoveDraft(resolver, ctx, transaction, mailbox, draft.ID); err != nil {
 			test.Fatalf("repeated cleanup: %v", err)
 		}
 	})

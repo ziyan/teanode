@@ -1,4 +1,4 @@
-package apigraph
+package mailbox
 
 import (
 	"context"
@@ -7,6 +7,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/api"
 	"github.com/ziyan/teanode/internal/api/v1api/contracts"
+	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/mailbox"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/util/errorprefix"
@@ -25,7 +26,7 @@ type MailboxAppPasswordQuery interface {
 
 type MailboxAppPasswordMutation interface {
 	// Make an app password for a device; the password is in the reply and nowhere else, ever
-	CreateMailboxAppPassword(ctx context.Context, arguments CreateMailboxAppPasswordArguments) (*CreatedAppPassword, error)
+	CreateMailboxAppPassword(ctx context.Context, arguments contracts.CreateMailboxAppPasswordArguments) (*contracts.CreatedAppPassword, error)
 
 	// Revoke an app password; the device it was on cannot sign in again
 	DeleteMailboxAppPassword(ctx context.Context, arguments DeleteMailboxAppPasswordArguments) error
@@ -35,12 +36,12 @@ type ListMailboxAppPasswordsArguments struct {
 	MailboxID string `json:"mailboxId"`
 }
 
-func (self *graph) ListMailboxAppPasswords(ctx context.Context, arguments ListMailboxAppPasswordsArguments) ([]*models.MailboxAppPassword, error) {
-	mailbox, err := self.requireMailbox(ctx, models.PermissionMailboxManage, arguments.MailboxID)
+func (self *MailboxResolver) ListMailboxAppPasswords(ctx context.Context, arguments ListMailboxAppPasswordsArguments) ([]*models.MailboxAppPassword, error) {
+	mailbox, err := self.RequireMailbox(ctx, models.PermissionMailboxManage, arguments.MailboxID)
 	if err != nil {
 		return nil, err
 	}
-	appPasswords, err := self.transaction(ctx).ListAppPasswords(mailbox.ID)
+	appPasswords, err := api.ContextTransaction(ctx).ListAppPasswords(mailbox.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -60,7 +61,7 @@ const maximumAppPasswords = 20
 const appPasswordSelectorLength = 6
 
 // freeSelector is a tag no other password of this mailbox carries.
-func (self *graph) freeSelector(ctx context.Context, mailboxId string, existing []*models.MailboxAppPassword) (string, error) {
+func (self *MailboxResolver) freeSelector(ctx context.Context, mailboxId string, existing []*models.MailboxAppPassword) (string, error) {
 	taken := make(map[string]bool, len(existing))
 	for _, appPassword := range existing {
 		if appPassword.Selector != "" {
@@ -76,12 +77,12 @@ func (self *graph) freeSelector(ctx context.Context, mailboxId string, existing 
 	return "", errorprefix.Errorf("apigraph: cannot find a free name for this password; try again")
 }
 
-func (self *graph) CreateMailboxAppPassword(ctx context.Context, arguments CreateMailboxAppPasswordArguments) (*CreatedAppPassword, error) {
-	mailbox, err := self.requireMailbox(ctx, models.PermissionMailboxManage, arguments.MailboxID)
+func (self *MailboxResolver) CreateMailboxAppPassword(ctx context.Context, arguments contracts.CreateMailboxAppPasswordArguments) (*contracts.CreatedAppPassword, error) {
+	mailbox, err := self.RequireMailbox(ctx, models.PermissionMailboxManage, arguments.MailboxID)
 	if err != nil {
 		return nil, err
 	}
-	if err := refuseImpersonation(ctx, "an app password"); err != nil {
+	if err := self.RefuseImpersonation(ctx, "an app password"); err != nil {
 		return nil, err
 	}
 	name := strings.TrimSpace(arguments.Name)
@@ -92,9 +93,9 @@ func (self *graph) CreateMailboxAppPassword(ctx context.Context, arguments Creat
 		return nil, fmt.Errorf("%w: the mailbox has no address to sign in with", api.ErrInvalidArguments)
 	}
 	// Every one of them is tried, one bcrypt each, on each sign-in.
-	existing, err := self.transaction(ctx).ListAppPasswords(mailbox.ID)
+	existing, err := api.ContextTransaction(ctx).ListAppPasswords(mailbox.ID)
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	if len(existing) >= maximumAppPasswords {
 		return nil, fmt.Errorf("%w: a mailbox may have at most %d app passwords; revoke one first", api.ErrInvalidArguments, maximumAppPasswords)
@@ -118,29 +119,29 @@ func (self *graph) CreateMailboxAppPassword(ctx context.Context, arguments Creat
 	if err != nil {
 		return nil, err
 	}
-	created, err := self.transaction(ctx).CreateAppPassword(&models.MailboxAppPassword{
+	created, err := api.ContextTransaction(ctx).CreateAppPassword(&models.MailboxAppPassword{
 		MailboxID:    mailbox.ID,
 		Name:         name,
 		Selector:     selector,
 		PasswordHash: string(hash),
 	})
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
-	log.Noticef("%s added app password %q to mailbox %q", operatorName(ctx), name, mailbox.ID)
-	return &CreatedAppPassword{AppPassword: created, Password: password, Username: mailbox.Addresses[0].Address}, nil
+	log.Noticef("%s added app password %q to mailbox %q", self.OperatorName(ctx), name, mailbox.ID)
+	return &contracts.CreatedAppPassword{AppPassword: created, Password: password, Username: mailbox.Addresses[0].Address}, nil
 }
 
 type DeleteMailboxAppPasswordArguments struct {
 	AppPasswordID string `json:"appPasswordId"`
 }
 
-func (self *graph) DeleteMailboxAppPassword(ctx context.Context, arguments DeleteMailboxAppPasswordArguments) error {
-	principal, err := self.requirePermission(ctx, models.PermissionMailboxManage)
+func (self *MailboxResolver) DeleteMailboxAppPassword(ctx context.Context, arguments DeleteMailboxAppPasswordArguments) error {
+	principal, err := graphaccess.RequirePermission(ctx, models.PermissionMailboxManage)
 	if err != nil {
 		return err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	appPassword, err := tx.GetAppPassword(arguments.AppPasswordID)
 	if err != nil {
 		return err
@@ -156,8 +157,8 @@ func (self *graph) DeleteMailboxAppPassword(ctx context.Context, arguments Delet
 		return api.ErrNotFound
 	}
 	if err := tx.DeleteAppPassword(appPassword.ID); err != nil {
-		return translateError(err)
+		return graphaccess.TranslateError(err)
 	}
-	log.Noticef("%s removed app password %q from mailbox %q", operatorName(ctx), appPassword.Name, box.ID)
+	log.Noticef("%s removed app password %q from mailbox %q", self.OperatorName(ctx), appPassword.Name, box.ID)
 	return nil
 }

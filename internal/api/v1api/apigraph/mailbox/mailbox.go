@@ -1,4 +1,4 @@
-package apigraph
+package mailbox
 
 import (
 	"context"
@@ -9,6 +9,8 @@ import (
 
 	"github.com/ziyan/teanode/internal/agent"
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/contracts"
+	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/bimi"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/mailbox"
@@ -124,105 +126,42 @@ type MailboxView struct {
 	MaxMessageSize uint64 `json:"maxMessageSize"`
 }
 
-// requireMailbox finds a mailbox the caller owns and holds the permission
-// for: not found otherwise.
-func (self *graph) requireMailbox(ctx context.Context, permission models.Permission, mailboxId string) (*models.Mailbox, error) {
-	if err := self.requireService(models.ServiceMailboxes); err != nil {
-		return nil, err
-	}
-	principal, err := self.requirePermission(ctx, permission)
-	if err != nil {
-		return nil, err
-	}
-	box, err := self.transaction(ctx).GetMailbox(mailboxId)
-	if err != nil {
-		return nil, err
-	}
-	if box == nil || principal.User == nil || box.UserID != principal.User.ID || mailbox.IsOutOfAgentReach(ctx, principal.User.ID, box) {
-		return nil, api.ErrNotFound
-	}
-	return box, nil
-}
-
 // requireFolder is requireMailbox by way of a folder.
-func (self *graph) requireFolder(ctx context.Context, permission models.Permission, folderId string) (*models.Mailbox, *models.MailboxFolder, error) {
-	if _, err := self.requirePermission(ctx, permission); err != nil {
+func (self *MailboxResolver) requireFolder(ctx context.Context, permission models.Permission, folderId string) (*models.Mailbox, *models.MailboxFolder, error) {
+	if _, err := graphaccess.RequirePermission(ctx, permission); err != nil {
 		return nil, nil, err
 	}
-	folder, err := self.transaction(ctx).GetFolder(folderId)
+	folder, err := api.ContextTransaction(ctx).GetFolder(folderId)
 	if err != nil {
 		return nil, nil, err
 	}
 	if folder == nil {
 		return nil, nil, api.ErrNotFound
 	}
-	mailbox, err := self.requireMailbox(ctx, permission, folder.MailboxID)
+	mailbox, err := self.RequireMailbox(ctx, permission, folder.MailboxID)
 	if err != nil {
 		return nil, nil, err
 	}
 	return mailbox, folder, nil
 }
 
-// requireItems is the items named, refused unless every one is in a folder
-// of a mailbox the caller owns. Returns the items and their mailbox.
-func (self *graph) requireItems(ctx context.Context, permission models.Permission, itemIds []string) ([]*models.MailboxItem, *models.Mailbox, error) {
-	if _, err := self.requirePermission(ctx, permission); err != nil {
-		return nil, nil, err
-	}
-	if len(itemIds) == 0 {
-		return nil, nil, api.ErrInvalidArguments
-	}
-	tx := self.transaction(ctx)
-	var mailbox *models.Mailbox
-	folders := map[string]*models.MailboxFolder{}
-	items := make([]*models.MailboxItem, 0, len(itemIds))
-	for _, itemId := range itemIds {
-		item, err := tx.GetItem(itemId)
-		if err != nil {
-			return nil, nil, err
-		}
-		if item == nil {
-			return nil, nil, api.ErrNotFound
-		}
-		folder, ok := folders[item.FolderID]
-		if !ok {
-			if folder, err = tx.GetFolder(item.FolderID); err != nil {
-				return nil, nil, err
-			}
-			if folder == nil {
-				return nil, nil, api.ErrNotFound
-			}
-			folders[item.FolderID] = folder
-		}
-		if mailbox == nil {
-			if mailbox, err = self.requireMailbox(ctx, permission, folder.MailboxID); err != nil {
-				return nil, nil, err
-			}
-		} else if folder.MailboxID != mailbox.ID {
-			return nil, nil, api.ErrNotFound
-		}
-		items = append(items, item)
-	}
-	return items, mailbox, nil
-}
-
-func (self *graph) describeMailbox(ctx context.Context, mailbox *models.Mailbox) (*MailboxView, error) {
+func (self *MailboxResolver) describeMailbox(ctx context.Context, mailbox *models.Mailbox) (*MailboxView, error) {
 	// Counted without what is flagged deleted: a phone that edits a note
 	// flags the old version and leaves it for later, and the dashboard shows
 	// neither it nor a count that includes it. The notes are counted too, so
 	// a folder holding nothing else is shown as notes.
-	folders, err := self.transaction(ctx).ListFolders(mailbox.ID, &db.FolderOptions{ShouldExcludeDeleted: true, ShouldCountNotes: true})
+	folders, err := api.ContextTransaction(ctx).ListFolders(mailbox.ID, &db.FolderOptions{ShouldExcludeDeleted: true, ShouldCountNotes: true})
 	if err != nil {
 		return nil, err
 	}
-	view := &MailboxView{Mailbox: mailbox, Folders: folders, MaxMessageSize: self.config.Current().SMTP.MaxMessageSize.Bytes()}
+	view := &MailboxView{Mailbox: mailbox, Folders: folders, MaxMessageSize: self.Config.Current().SMTP.MaxMessageSize.Bytes()}
 	for _, folder := range folders {
 		if folder.Kind == models.MailboxFolderKindInbox {
 			view.Unread = folder.Unread
 		}
 	}
 	unseen, flagged, isDeleted := true, true, false
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	aside := []models.MailboxFolderKind{models.MailboxFolderKindJunk, models.MailboxFolderKindTrash}
 	if view.StarredUnread, err = tx.CountItems("", &db.ItemOptions{MailboxID: mailbox.ID, Unseen: &unseen, Flagged: &flagged, ExcludeKinds: aside, Deleted: &isDeleted}); err != nil {
 		return nil, err
@@ -235,15 +174,15 @@ func (self *graph) describeMailbox(ctx context.Context, mailbox *models.Mailbox)
 	return view, nil
 }
 
-func (self *graph) ListMailboxes(ctx context.Context) ([]*MailboxView, error) {
-	principal, err := self.requirePermission(ctx, models.PermissionMailRead)
+func (self *MailboxResolver) ListMailboxes(ctx context.Context) ([]*MailboxView, error) {
+	principal, err := graphaccess.RequirePermission(ctx, models.PermissionMailRead)
 	if err != nil {
 		return nil, err
 	}
 	if principal.User == nil {
 		return []*MailboxView{}, nil
 	}
-	mailboxes, err := self.transaction(ctx).ListMailboxes(principal.User.ID)
+	mailboxes, err := api.ContextTransaction(ctx).ListMailboxes(principal.User.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -312,7 +251,7 @@ type MailboxItemPage struct {
 	Total int64                 `json:"total"`
 }
 
-func (self *graph) ListMailboxItems(ctx context.Context, arguments ListMailboxItemsArguments) (*MailboxItemPage, error) {
+func (self *MailboxResolver) ListMailboxItems(ctx context.Context, arguments ListMailboxItemsArguments) (*MailboxItemPage, error) {
 	// What is flagged deleted is on its way out and is not listed here;
 	// IMAP lists it until a client expunges it.
 	isDeleted := false
@@ -328,7 +267,7 @@ func (self *graph) ListMailboxItems(ctx context.Context, arguments ListMailboxIt
 		}
 		folderId = folder.ID
 	} else if arguments.MailboxID != nil && *arguments.MailboxID != "" {
-		mailbox, err := self.requireMailbox(ctx, models.PermissionMailRead, *arguments.MailboxID)
+		mailbox, err := self.RequireMailbox(ctx, models.PermissionMailRead, *arguments.MailboxID)
 		if err != nil {
 			return nil, err
 		}
@@ -393,7 +332,7 @@ func (self *graph) ListMailboxItems(ctx context.Context, arguments ListMailboxIt
 		// offset, and a cursor sent anyway is ignored rather than obeyed.
 		options.Cursor = *arguments.After
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	items, err := tx.ListItems(folderId, options)
 	if err != nil {
 		return nil, err
@@ -409,7 +348,7 @@ func (self *graph) ListMailboxItems(ctx context.Context, arguments ListMailboxIt
 }
 
 // attachMails resolves each item's message, in one query.
-func (self *graph) attachMails(ctx context.Context, items []*models.MailboxItem) error {
+func (self *MailboxResolver) attachMails(ctx context.Context, items []*models.MailboxItem) error {
 	if len(items) == 0 {
 		return nil
 	}
@@ -417,7 +356,7 @@ func (self *graph) attachMails(ctx context.Context, items []*models.MailboxItem)
 	for _, item := range items {
 		mailIds = append(mailIds, item.MailID)
 	}
-	mails, err := self.transaction(ctx).GetMails(mailIds, nil)
+	mails, err := api.ContextTransaction(ctx).GetMails(mailIds, nil)
 	if err != nil {
 		return err
 	}
@@ -433,11 +372,11 @@ func (self *graph) attachMails(ctx context.Context, items []*models.MailboxItem)
 // attachInsights hangs what the owner's agent worked out on each item. The
 // items of one call are one mailbox's, so the mailbox is the first item's
 // folder's; an insight belongs to a mailbox, not to a message.
-func (self *graph) attachInsights(ctx context.Context, items []*models.MailboxItem) error {
+func (self *MailboxResolver) attachInsights(ctx context.Context, items []*models.MailboxItem) error {
 	if len(items) == 0 {
 		return nil
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	folder, err := tx.GetFolder(items[0].FolderID)
 	if err != nil || folder == nil {
 		return err
@@ -463,7 +402,7 @@ func (self *graph) attachInsights(ctx context.Context, items []*models.MailboxIt
 // sending domains, and asking per message would be fifty round trips to say
 // the same few things. Nothing is fetched here — what is not in the cache is
 // simply not shown, and the background pass will have it by the next visit.
-func (self *graph) attachLogos(ctx context.Context, mails []*models.Mail) error {
+func (self *MailboxResolver) attachLogos(ctx context.Context, mails []*models.Mail) error {
 	domains := make([]string, 0, len(mails))
 	for _, mail := range mails {
 		if !mail.DMARCPassed() {
@@ -476,7 +415,7 @@ func (self *graph) attachLogos(ctx context.Context, mails []*models.Mail) error 
 	if len(domains) == 0 {
 		return nil
 	}
-	logos, err := self.transaction(ctx).ListBimiLogos(domains, bimi.DefaultSelector)
+	logos, err := api.ContextTransaction(ctx).ListBimiLogos(domains, bimi.DefaultSelector)
 	if err != nil {
 		return err
 	}
@@ -497,49 +436,12 @@ func (self *graph) attachLogos(ctx context.Context, mails []*models.Mail) error 
 // stores a message. It is not a stored thing and has no id of its own beyond
 // the id of the message that started it.
 
-type ListMailboxThreadsArguments struct {
-	// ID of the folder; or empty with a mailbox id, for every folder at once
-	FolderID string `json:"folderId" graphapi:"nullable"`
-
-	// ID of the mailbox, to search all of it
-	MailboxID *string `json:"mailboxId"`
-
-	// The same filters a list of messages takes
-	From          *string    `json:"from"`
-	To            *string    `json:"to"`
-	Subject       *string    `json:"subject"`
-	Since         *time.Time `json:"since"`
-	Before        *time.Time `json:"before"`
-	HasAttachment *bool      `json:"hasAttachment"`
-	Unread        *bool      `json:"unread"`
-	Flagged       *bool      `json:"flagged"`
-	Search        *string    `json:"search"`
-
-	// How many to skip, and how many to return, at most 200
-	Offset *int `json:"offset"`
-	First  *int `json:"first"`
-
-	// Category, Priority and NeedsReply narrow to what the owner's agent
-	// worked out: one of the categories, high|normal|low, or messages
-	// waiting for an answer.
-	Category   *string `json:"category"`
-	Priority   *string `json:"priority"`
-	NeedsReply *bool   `json:"needsReply"`
-
-	// MailIDs keeps only these messages, for rows a search by meaning ranked.
-	MailIDs []string `json:"mailIds" graphapi:"nullable"`
-}
-
-// MailboxThreadPage is one page of a folder's conversations, with how many
-// conversations the folder holds.
-type MailboxThreadPage struct {
-	Threads []*models.MailboxThread `json:"threads"`
-	Total   int64                   `json:"total"`
-}
+type ListMailboxThreadsArguments = contracts.ListMailboxThreadsArguments
+type MailboxThreadPage = contracts.MailboxThreadPage
 
 // ListMailboxThreads is a folder read as conversations rather than messages:
 // one row for each, carrying the newest of its messages in that folder.
-func (self *graph) ListMailboxThreads(ctx context.Context, arguments ListMailboxThreadsArguments) (*MailboxThreadPage, error) {
+func (self *MailboxResolver) ListMailboxThreads(ctx context.Context, arguments ListMailboxThreadsArguments) (*MailboxThreadPage, error) {
 	isDeleted := false
 	// Newest first by when each message was written, in a folder too: a
 	// message moved into the folder is filed by its own date, not put on top
@@ -553,7 +455,7 @@ func (self *graph) ListMailboxThreads(ctx context.Context, arguments ListMailbox
 		}
 		folderId = folder.ID
 	} else if arguments.MailboxID != nil && *arguments.MailboxID != "" {
-		mailbox, err := self.requireMailbox(ctx, models.PermissionMailRead, *arguments.MailboxID)
+		mailbox, err := self.RequireMailbox(ctx, models.PermissionMailRead, *arguments.MailboxID)
 		if err != nil {
 			return nil, err
 		}
@@ -610,7 +512,7 @@ func (self *graph) ListMailboxThreads(ctx context.Context, arguments ListMailbox
 	if arguments.First != nil && *arguments.First > 0 {
 		options.Limit = min(*arguments.First, 200)
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	threads, err := tx.ListThreads(folderId, options)
 	if err != nil {
 		return nil, err
@@ -713,17 +615,17 @@ type MailboxThreadItem struct {
 // Across folders rather than within one because the answers are in Sent while
 // the conversation is being read from the Inbox, and a conversation missing
 // your own replies reads as though you never answered.
-func (self *graph) GetMailboxThread(ctx context.Context, arguments GetMailboxThreadArguments) (*MailboxThreadView, error) {
+func (self *MailboxResolver) GetMailboxThread(ctx context.Context, arguments GetMailboxThreadArguments) (*MailboxThreadView, error) {
 	if arguments.ItemID == "" && arguments.ThreadID == "" {
 		return nil, api.ErrInvalidArguments
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	var items []*models.MailboxItem
 	var mailbox *models.Mailbox
 	threadId := arguments.ThreadID
 	if arguments.ItemID != "" {
 		var err error
-		items, mailbox, err = self.requireItems(ctx, models.PermissionMailRead, []string{arguments.ItemID})
+		items, mailbox, err = self.RequireItems(ctx, models.PermissionMailRead, []string{arguments.ItemID})
 		// A message moved since it was named is found by its thread instead.
 		isFoundByThread := errors.Is(err, api.ErrNotFound) && arguments.ThreadID != ""
 		if err != nil && !isFoundByThread {
@@ -814,18 +716,18 @@ func (self *graph) GetMailboxThread(ctx context.Context, arguments GetMailboxThr
 // id, and its messages that are not flagged deleted, newest first. The
 // conversation's id is the same before and after a message is moved, which an
 // item's id is not.
-func (self *graph) findThread(ctx context.Context, threadId string) (*models.Mailbox, []*models.MailboxItem, error) {
-	if err := self.requireService(models.ServiceMailboxes); err != nil {
+func (self *MailboxResolver) findThread(ctx context.Context, threadId string) (*models.Mailbox, []*models.MailboxItem, error) {
+	if err := self.RequireService(models.ServiceMailboxes); err != nil {
 		return nil, nil, err
 	}
-	principal, err := self.requirePermission(ctx, models.PermissionMailRead)
+	principal, err := graphaccess.RequirePermission(ctx, models.PermissionMailRead)
 	if err != nil {
 		return nil, nil, err
 	}
 	if principal.User == nil {
 		return nil, nil, api.ErrNotFound
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	mailboxes, err := tx.ListMailboxes(principal.User.ID)
 	if err != nil {
 		return nil, nil, err
@@ -856,12 +758,12 @@ func (self *graph) findThread(ctx context.Context, threadId string) (*models.Mai
 // agent summarizes. Opening a conversation the summary has fallen behind
 // on, or one that has none, queues the run that writes it: the reader is the
 // one place a summary is wanted at once, so it is the one place that asks.
-func (self *graph) threadSummary(ctx context.Context, mailbox *models.Mailbox, threadId string, items []*models.MailboxItem) *ThreadSummaryView {
+func (self *MailboxResolver) threadSummary(ctx context.Context, mailbox *models.Mailbox, threadId string, items []*models.MailboxItem) *ThreadSummaryView {
 	source := mailbox.Agent
 	if source == nil || !source.Granted || source.Summaries == nil || !source.Summaries.Enabled {
 		return nil
 	}
-	configuration := self.config.Current()
+	configuration := self.Config.Current()
 	if !agent.FeatureAllowed(configuration, "summaries") {
 		return nil
 	}
@@ -876,7 +778,7 @@ func (self *graph) threadSummary(ctx context.Context, mailbox *models.Mailbox, t
 	if agent.CountMessages(items) < 2 {
 		return nil
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	summary, err := tx.GetThreadSummary(mailbox.ID, threadId)
 	if err != nil {
 		log.Warningf("cannot read the summary of conversation %q: %s", threadId, err)
@@ -929,9 +831,9 @@ func (self *graph) threadSummary(ctx context.Context, mailbox *models.Mailbox, t
 //
 // Shared by a conversation and by a mailing list, which are read the same way
 // and differ only in what gathers the messages.
-func (self *graph) threadViewOf(ctx context.Context, mailbox *models.Mailbox,
+func (self *MailboxResolver) threadViewOf(ctx context.Context, mailbox *models.Mailbox,
 	items []*models.MailboxItem, preferred string) (*MailboxThreadView, error) {
-	folders, err := self.transaction(ctx).ListFolders(mailbox.ID, &db.FolderOptions{ShouldExcludeDeleted: true})
+	folders, err := api.ContextTransaction(ctx).ListFolders(mailbox.ID, &db.FolderOptions{ShouldExcludeDeleted: true})
 	if err != nil {
 		return nil, err
 	}
@@ -984,8 +886,8 @@ type GetMailboxItemArguments struct {
 	ItemID string `json:"itemId"`
 }
 
-func (self *graph) GetMailboxItem(ctx context.Context, arguments GetMailboxItemArguments) (*models.MailboxItem, error) {
-	items, _, err := self.requireItems(ctx, models.PermissionMailRead, []string{arguments.ItemID})
+func (self *MailboxResolver) GetMailboxItem(ctx context.Context, arguments GetMailboxItemArguments) (*models.MailboxItem, error) {
+	items, _, err := self.RequireItems(ctx, models.PermissionMailRead, []string{arguments.ItemID})
 	if err != nil {
 		return nil, err
 	}
@@ -1001,13 +903,13 @@ type SetMailboxItemFlagsArguments struct {
 	Flagged *bool    `json:"flagged"`
 }
 
-func (self *graph) SetMailboxItemFlags(ctx context.Context, arguments SetMailboxItemFlagsArguments) (int, error) {
-	if _, _, err := self.requireItems(ctx, models.PermissionMailWrite, arguments.ItemIDs); err != nil {
+func (self *MailboxResolver) SetMailboxItemFlags(ctx context.Context, arguments SetMailboxItemFlagsArguments) (int, error) {
+	if _, _, err := self.RequireItems(ctx, models.PermissionMailWrite, arguments.ItemIDs); err != nil {
 		return 0, err
 	}
-	changed, err := self.transaction(ctx).SetItemFlags(arguments.ItemIDs, models.MailboxItemFlags{Seen: arguments.Seen, Flagged: arguments.Flagged})
+	changed, err := api.ContextTransaction(ctx).SetItemFlags(arguments.ItemIDs, models.MailboxItemFlags{Seen: arguments.Seen, Flagged: arguments.Flagged})
 	if err != nil {
-		return 0, translateError(err)
+		return 0, graphaccess.TranslateError(err)
 	}
 	return int(changed), nil
 }
@@ -1019,8 +921,8 @@ type SortMailboxItemsArguments struct {
 	NeedsReply *bool    `json:"needsReply"`
 }
 
-func (self *graph) SortMailboxItems(ctx context.Context, arguments SortMailboxItemsArguments) (int, error) {
-	items, mailbox, err := self.requireItems(ctx, models.PermissionMailWrite, arguments.ItemIDs)
+func (self *MailboxResolver) SortMailboxItems(ctx context.Context, arguments SortMailboxItemsArguments) (int, error) {
+	items, mailbox, err := self.RequireItems(ctx, models.PermissionMailWrite, arguments.ItemIDs)
 	if err != nil {
 		return 0, err
 	}
@@ -1039,7 +941,7 @@ func (self *graph) SortMailboxItems(ctx context.Context, arguments SortMailboxIt
 	if category == "" && priority == "" && arguments.NeedsReply == nil {
 		return 0, api.ErrInvalidArguments
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	owner, err := tx.GetAgentByUser(mailbox.UserID)
 	if err != nil {
 		return 0, err
@@ -1076,7 +978,7 @@ func (self *graph) SortMailboxItems(ctx context.Context, arguments SortMailboxIt
 			after.NeedsReply = *arguments.NeedsReply
 		}
 		if err := tx.PutMailInsight(after); err != nil {
-			return changed, translateError(err)
+			return changed, graphaccess.TranslateError(err)
 		}
 		if owner != nil {
 			mail, err := tx.GetMail(item.MailID, nil)
@@ -1107,12 +1009,12 @@ type ShowMailboxItemImagesArguments struct {
 // again protects nobody: the sender was told the message was opened the first
 // time. It is remembered per mailbox, since two people who received the same
 // message decide separately.
-func (self *graph) ShowMailboxItemImages(ctx context.Context, arguments ShowMailboxItemImagesArguments) (int, error) {
-	if _, _, err := self.requireItems(ctx, models.PermissionMailWrite, arguments.ItemIDs); err != nil {
+func (self *MailboxResolver) ShowMailboxItemImages(ctx context.Context, arguments ShowMailboxItemImagesArguments) (int, error) {
+	if _, _, err := self.RequireItems(ctx, models.PermissionMailWrite, arguments.ItemIDs); err != nil {
 		return 0, err
 	}
-	if err := self.transaction(ctx).SetItemImages(arguments.ItemIDs, arguments.Show); err != nil {
-		return 0, translateError(err)
+	if err := api.ContextTransaction(ctx).SetItemImages(arguments.ItemIDs, arguments.Show); err != nil {
+		return 0, graphaccess.TranslateError(err)
 	}
 	return len(arguments.ItemIDs), nil
 }
@@ -1122,19 +1024,19 @@ type MoveMailboxItemsArguments struct {
 	FolderID string   `json:"folderId"`
 }
 
-func (self *graph) MoveMailboxItems(ctx context.Context, arguments MoveMailboxItemsArguments) ([]*models.MailboxItem, error) {
-	items, mailbox, err := self.requireItems(ctx, models.PermissionMailWrite, arguments.ItemIDs)
+func (self *MailboxResolver) MoveMailboxItems(ctx context.Context, arguments MoveMailboxItemsArguments) ([]*models.MailboxItem, error) {
+	items, mailbox, err := self.RequireItems(ctx, models.PermissionMailWrite, arguments.ItemIDs)
 	if err != nil {
 		return nil, err
 	}
-	target, err := self.transaction(ctx).GetFolder(arguments.FolderID)
+	target, err := api.ContextTransaction(ctx).GetFolder(arguments.FolderID)
 	if err != nil {
 		return nil, err
 	}
 	if target == nil || target.MailboxID != mailbox.ID {
 		return nil, api.ErrNotFound
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	// A sorted message the person files by hand is a correction, when it
 	// is their hand: the agent's own moves teach it nothing.
 	var corrections []*models.MailboxItem
@@ -1143,7 +1045,7 @@ func (self *graph) MoveMailboxItems(ctx context.Context, arguments MoveMailboxIt
 	}
 	moved, err := tx.MoveItems(arguments.ItemIDs, target.ID)
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	if err := self.attachMails(ctx, moved); err != nil {
 		return nil, err
@@ -1156,8 +1058,8 @@ func (self *graph) MoveMailboxItems(ctx context.Context, arguments MoveMailboxIt
 
 // recordFiled records where the person filed messages the agent had
 // sorted, as corrections for the next sorting.
-func (self *graph) recordFiled(ctx context.Context, mailbox *models.Mailbox, items []*models.MailboxItem, target *models.MailboxFolder) {
-	tx := self.transaction(ctx)
+func (self *MailboxResolver) recordFiled(ctx context.Context, mailbox *models.Mailbox, items []*models.MailboxItem, target *models.MailboxFolder) {
+	tx := api.ContextTransaction(ctx)
 	found, err := tx.GetAgentByUser(mailbox.UserID)
 	if err != nil || found == nil || found.IsPlaceholder() {
 		return
@@ -1192,12 +1094,12 @@ type DeleteMailboxItemsArguments struct {
 // DeleteMailboxItems moves items to Trash, and removes for good the ones
 // already there. The message itself is touched by neither: retention takes
 // it once nothing holds it.
-func (self *graph) DeleteMailboxItems(ctx context.Context, arguments DeleteMailboxItemsArguments) (int, error) {
-	items, mailbox, err := self.requireItems(ctx, models.PermissionMailWrite, arguments.ItemIDs)
+func (self *MailboxResolver) DeleteMailboxItems(ctx context.Context, arguments DeleteMailboxItemsArguments) (int, error) {
+	items, mailbox, err := self.RequireItems(ctx, models.PermissionMailWrite, arguments.ItemIDs)
 	if err != nil {
 		return 0, err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	trash, err := tx.GetFolderByKind(mailbox.ID, models.MailboxFolderKindTrash)
 	if err != nil {
 		return 0, err
@@ -1223,14 +1125,14 @@ func (self *graph) DeleteMailboxItems(ctx context.Context, arguments DeleteMailb
 	if len(toTrash) > 0 {
 		moved, err := tx.MoveItems(toTrash, trash.ID)
 		if err != nil {
-			return 0, translateError(err)
+			return 0, graphaccess.TranslateError(err)
 		}
 		count += len(moved)
 	}
 	if len(toRemove) > 0 {
 		removed, err := tx.DeleteItems(toRemove)
 		if err != nil {
-			return 0, translateError(err)
+			return 0, graphaccess.TranslateError(err)
 		}
 		count += int(removed)
 	}
@@ -1259,11 +1161,11 @@ type ReportMailboxJunkArguments struct {
 // their own mail. What it teaches is the one classifier this server has, so
 // on a server with several people one person's judgement does inform
 // everybody's filter — which is the tradeoff a shared Bayesian filter is.
-func (self *graph) ReportMailboxJunk(ctx context.Context, arguments ReportMailboxJunkArguments) (int, error) {
+func (self *MailboxResolver) ReportMailboxJunk(ctx context.Context, arguments ReportMailboxJunkArguments) (int, error) {
 	if len(arguments.ItemIDs) == 0 {
 		return 0, nil
 	}
-	items, mailbox, err := self.requireItems(ctx, models.PermissionMailWrite, arguments.ItemIDs)
+	items, mailbox, err := self.RequireItems(ctx, models.PermissionMailWrite, arguments.ItemIDs)
 	if err != nil {
 		return 0, err
 	}
@@ -1275,7 +1177,7 @@ func (self *graph) ReportMailboxJunk(ctx context.Context, arguments ReportMailbo
 		kind = models.MailboxFolderKindInbox
 		label = models.SpamTrainingLabelHam
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	target, err := tx.GetFolderByKind(mailbox.ID, kind)
 	if err != nil {
 		return 0, err
@@ -1293,14 +1195,14 @@ func (self *graph) ReportMailboxJunk(ctx context.Context, arguments ReportMailbo
 			continue
 		}
 		taught[item.MailID] = true
-		headers, body, err := self.storage.Get(ctx, item.MailID)
+		headers, body, err := self.Storage.Get(ctx, item.MailID)
 		if err != nil {
 			// The message is out of the spool. Moving it is still worth
 			// doing; there is simply nothing left to learn from.
 			log.Warningf("cannot learn from message %q, which is no longer in the spool: %s", item.MailID, err)
 			continue
 		}
-		if err := strainer.Learn(self.database, item.MailID, label, headers, body); err != nil {
+		if err := strainer.Learn(self.Database, item.MailID, label, headers, body); err != nil {
 			return 0, err
 		}
 	}
@@ -1316,7 +1218,7 @@ func (self *graph) ReportMailboxJunk(ctx context.Context, arguments ReportMailbo
 			return 0, err
 		}
 	}
-	log.Noticef("%s reported %d message(s) of mailbox %q as %s", operatorName(ctx), len(items), mailbox.ID, label)
+	log.Noticef("%s reported %d message(s) of mailbox %q as %s", self.OperatorName(ctx), len(items), mailbox.ID, label)
 	return len(items), nil
 }
 
@@ -1324,12 +1226,12 @@ type EmptyMailboxTrashArguments struct {
 	MailboxID string `json:"mailboxId"`
 }
 
-func (self *graph) EmptyMailboxTrash(ctx context.Context, arguments EmptyMailboxTrashArguments) (int, error) {
-	mailbox, err := self.requireMailbox(ctx, models.PermissionMailWrite, arguments.MailboxID)
+func (self *MailboxResolver) EmptyMailboxTrash(ctx context.Context, arguments EmptyMailboxTrashArguments) (int, error) {
+	mailbox, err := self.RequireMailbox(ctx, models.PermissionMailWrite, arguments.MailboxID)
 	if err != nil {
 		return 0, err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	trash, err := tx.GetFolderByKind(mailbox.ID, models.MailboxFolderKindTrash)
 	if err != nil {
 		return 0, err
@@ -1347,7 +1249,7 @@ func (self *graph) EmptyMailboxTrash(ctx context.Context, arguments EmptyMailbox
 	}
 	removed, err := tx.DeleteItems(itemIds)
 	if err != nil {
-		return 0, translateError(err)
+		return 0, graphaccess.TranslateError(err)
 	}
 	return int(removed), nil
 }
@@ -1358,8 +1260,8 @@ type CreateMailboxFolderArguments struct {
 	ParentID  *string `json:"parentId"`
 }
 
-func (self *graph) CreateMailboxFolder(ctx context.Context, arguments CreateMailboxFolderArguments) (*models.MailboxFolder, error) {
-	principal, err := self.requirePermission(ctx, models.PermissionMailboxManage)
+func (self *MailboxResolver) CreateMailboxFolder(ctx context.Context, arguments CreateMailboxFolderArguments) (*models.MailboxFolder, error) {
+	principal, err := graphaccess.RequirePermission(ctx, models.PermissionMailboxManage)
 	if err != nil {
 		return nil, err
 	}
@@ -1367,8 +1269,8 @@ func (self *graph) CreateMailboxFolder(ctx context.Context, arguments CreateMail
 	if arguments.ParentID != nil {
 		request.ParentID = *arguments.ParentID
 	}
-	created, err := mailbox.New(self.transaction(ctx)).CreateFolder(ctx, principal, request)
-	return created, translateError(err)
+	created, err := mailbox.New(api.ContextTransaction(ctx)).CreateFolder(ctx, principal, request)
+	return created, graphaccess.TranslateError(err)
 }
 
 type UpdateMailboxFolderArguments struct {
@@ -1377,15 +1279,15 @@ type UpdateMailboxFolderArguments struct {
 	ParentID *string `json:"parentId"`
 }
 
-func (self *graph) UpdateMailboxFolder(ctx context.Context, arguments UpdateMailboxFolderArguments) (*models.MailboxFolder, error) {
-	principal, err := self.requirePermission(ctx, models.PermissionMailboxManage)
+func (self *MailboxResolver) UpdateMailboxFolder(ctx context.Context, arguments UpdateMailboxFolderArguments) (*models.MailboxFolder, error) {
+	principal, err := graphaccess.RequirePermission(ctx, models.PermissionMailboxManage)
 	if err != nil {
 		return nil, err
 	}
-	updated, err := mailbox.New(self.transaction(ctx)).UpdateFolder(ctx, principal, mailbox.UpdateFolderRequest{
+	updated, err := mailbox.New(api.ContextTransaction(ctx)).UpdateFolder(ctx, principal, mailbox.UpdateFolderRequest{
 		FolderID: arguments.FolderID, Name: arguments.Name, ParentID: arguments.ParentID,
 	})
-	return updated, translateError(err)
+	return updated, graphaccess.TranslateError(err)
 }
 
 type SetMailboxFolderPinnedArguments struct {
@@ -1393,25 +1295,25 @@ type SetMailboxFolderPinnedArguments struct {
 	Pinned   bool   `json:"pinned"`
 }
 
-func (self *graph) SetMailboxFolderPinned(ctx context.Context, arguments SetMailboxFolderPinnedArguments) (*models.MailboxFolder, error) {
-	principal, err := self.requirePermission(ctx, models.PermissionMailboxManage)
+func (self *MailboxResolver) SetMailboxFolderPinned(ctx context.Context, arguments SetMailboxFolderPinnedArguments) (*models.MailboxFolder, error) {
+	principal, err := graphaccess.RequirePermission(ctx, models.PermissionMailboxManage)
 	if err != nil {
 		return nil, err
 	}
-	updated, err := mailbox.New(self.transaction(ctx)).SetFolderPinned(ctx, principal, arguments.FolderID, arguments.Pinned)
-	return updated, translateError(err)
+	updated, err := mailbox.New(api.ContextTransaction(ctx)).SetFolderPinned(ctx, principal, arguments.FolderID, arguments.Pinned)
+	return updated, graphaccess.TranslateError(err)
 }
 
 type DeleteMailboxFolderArguments struct {
 	FolderID string `json:"folderId"`
 }
 
-func (self *graph) DeleteMailboxFolder(ctx context.Context, arguments DeleteMailboxFolderArguments) error {
-	principal, err := self.requirePermission(ctx, models.PermissionMailboxManage)
+func (self *MailboxResolver) DeleteMailboxFolder(ctx context.Context, arguments DeleteMailboxFolderArguments) error {
+	principal, err := graphaccess.RequirePermission(ctx, models.PermissionMailboxManage)
 	if err != nil {
 		return err
 	}
-	return translateError(mailbox.New(self.transaction(ctx)).DeleteFolder(ctx, principal, arguments.FolderID))
+	return graphaccess.TranslateError(mailbox.New(api.ContextTransaction(ctx)).DeleteFolder(ctx, principal, arguments.FolderID))
 }
 
 type UpdateMailboxArguments struct {
@@ -1426,13 +1328,13 @@ type UpdateMailboxArguments struct {
 	ClearAutoReply *bool `json:"clearAutoReply"`
 }
 
-func (self *graph) UpdateMailbox(ctx context.Context, arguments UpdateMailboxArguments) (*MailboxView, error) {
-	mailbox, err := self.requireMailbox(ctx, models.PermissionMailboxManage, arguments.MailboxID)
+func (self *MailboxResolver) UpdateMailbox(ctx context.Context, arguments UpdateMailboxArguments) (*MailboxView, error) {
+	mailbox, err := self.RequireMailbox(ctx, models.PermissionMailboxManage, arguments.MailboxID)
 	if err != nil {
 		return nil, err
 	}
 	principal := api.ContextPrincipal(ctx)
-	updated, err := self.transaction(ctx).UpdateMailbox(mailbox.ID, func(mailbox *models.Mailbox) error {
+	updated, err := api.ContextTransaction(ctx).UpdateMailbox(mailbox.ID, func(mailbox *models.Mailbox) error {
 		if arguments.Name != nil {
 			mailbox.Name = strings.TrimSpace(*arguments.Name)
 		}
@@ -1468,7 +1370,7 @@ func (self *graph) UpdateMailbox(ctx context.Context, arguments UpdateMailboxArg
 		return nil
 	})
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	return self.describeMailbox(ctx, updated)
 }

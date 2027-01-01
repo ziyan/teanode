@@ -1,10 +1,11 @@
-package apigraph
+package mailbox_test
 
 import (
 	"errors"
 	"testing"
 
 	"github.com/ziyan/teanode/internal/api"
+	mailboxapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/mailbox"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
 	"github.com/ziyan/teanode/internal/models"
@@ -16,8 +17,8 @@ import (
 func TestOnlyTheOperatorListsEveryMailbox(test *testing.T) {
 	test.Parallel()
 	fixture := newSetupProfileFixture(test)
-	list := func(principal *api.Principal) ([]*MailboxSummary, error) {
-		var summaries []*MailboxSummary
+	list := func(principal *api.Principal) ([]*mailboxapi.MailboxSummary, error) {
+		var summaries []*mailboxapi.MailboxSummary
 		var err error
 		dbtest.RunTransactionOn(test, fixture.database, func(transaction db.Transaction) {
 			ctx := api.ContextWithTransaction(api.ContextWithPrincipal(test.Context(), principal), transaction)

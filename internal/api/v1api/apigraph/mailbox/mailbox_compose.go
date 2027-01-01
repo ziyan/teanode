@@ -1,4 +1,4 @@
-package apigraph
+package mailbox
 
 import (
 	"context"
@@ -12,7 +12,8 @@ import (
 
 	"github.com/ziyan/teanode/internal/agent/tools"
 	"github.com/ziyan/teanode/internal/api"
-	mailapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/mail"
+	"github.com/ziyan/teanode/internal/api/v1api/contracts"
+	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/db"
 	mailboxcommands "github.com/ziyan/teanode/internal/mailbox"
 	"github.com/ziyan/teanode/internal/mailer"
@@ -115,14 +116,14 @@ type MailboxSubmission struct {
 }
 
 // GetMailboxSubmission exposes only the caller's accepted send identities.
-func (self *graph) GetMailboxSubmission(ctx context.Context, arguments GetMailboxSubmissionArguments) (*MailboxSubmission, error) {
-	mailbox, err := self.requireMailbox(ctx, models.PermissionMailSend, arguments.MailboxID)
+func (self *MailboxResolver) GetMailboxSubmission(ctx context.Context, arguments GetMailboxSubmissionArguments) (*MailboxSubmission, error) {
+	mailbox, err := self.RequireMailbox(ctx, models.PermissionMailSend, arguments.MailboxID)
 	if err != nil {
 		return nil, err
 	}
-	accepted, err := self.transaction(ctx).GetSubmission(mailbox.UserID, arguments.SubmissionID)
+	accepted, err := api.ContextTransaction(ctx).GetSubmission(mailbox.UserID, arguments.SubmissionID)
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	if accepted == nil || accepted.MailboxID != mailbox.ID {
 		return nil, nil
@@ -132,14 +133,14 @@ func (self *graph) GetMailboxSubmission(ctx context.Context, arguments GetMailbo
 
 // CancelMailboxSubmission returns nil only when this identity cannot send later.
 // A non-nil result means acceptance won the race; accepted mail is not recalled.
-func (self *graph) CancelMailboxSubmission(ctx context.Context, arguments GetMailboxSubmissionArguments) (*MailboxSubmission, error) {
-	principal, err := self.requirePermission(ctx, models.PermissionMailSend)
+func (self *MailboxResolver) CancelMailboxSubmission(ctx context.Context, arguments GetMailboxSubmissionArguments) (*MailboxSubmission, error) {
+	principal, err := graphaccess.RequirePermission(ctx, models.PermissionMailSend)
 	if err != nil {
 		return nil, err
 	}
-	accepted, err := mailer.NewSubmissionCoordinator(self.transaction(ctx), self.mailer).Cancel(ctx, principal, arguments.MailboxID, arguments.SubmissionID)
+	accepted, err := mailer.NewSubmissionCoordinator(api.ContextTransaction(ctx), self.Mailer).Cancel(ctx, principal, arguments.MailboxID, arguments.SubmissionID)
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	return mailboxSubmission(accepted), nil
 }
@@ -183,19 +184,19 @@ type GetMailboxDraftArguments struct {
 
 // MailboxDraft is a stored draft read back into fields.
 type MailboxDraft struct {
-	MailboxID string        `json:"mailboxId"`
-	ItemID    string        `json:"itemId"`
-	MailID    string        `json:"mailId"`
-	From      string        `json:"from"`
-	FromName  string        `json:"fromName,omitempty"`
-	To        []string      `json:"to"`
-	Cc        []string      `json:"cc"`
-	Bcc       []string      `json:"bcc"`
-	Subject   string        `json:"subject"`
-	HTML      string        `json:"html,omitempty"`
-	Text      string        `json:"text,omitempty"`
-	Language  string        `json:"language,omitempty"`
-	Parts     []*Attachment `json:"attachments"`
+	MailboxID string                  `json:"mailboxId"`
+	ItemID    string                  `json:"itemId"`
+	MailID    string                  `json:"mailId"`
+	From      string                  `json:"from"`
+	FromName  string                  `json:"fromName,omitempty"`
+	To        []string                `json:"to"`
+	Cc        []string                `json:"cc"`
+	Bcc       []string                `json:"bcc"`
+	Subject   string                  `json:"subject"`
+	HTML      string                  `json:"html,omitempty"`
+	Text      string                  `json:"text,omitempty"`
+	Language  string                  `json:"language,omitempty"`
+	Parts     []*contracts.Attachment `json:"attachments"`
 
 	// What the draft was a reply to or a forward of, when it was: the
 	// compose page keeps the thread when the draft is sent.
@@ -219,8 +220,8 @@ const (
 // SendMailboxMessage sends from a mailbox as one of its addresses. The
 // permission is mail:send; the address is the mailbox's own, so a person
 // sends as who they are and not as whoever they name.
-func (self *graph) SendMailboxMessage(ctx context.Context, arguments SendMailboxMessageArguments) (*SendMailboxMessageReturnValue, error) {
-	principal, err := self.requirePermission(ctx, models.PermissionMailSend)
+func (self *MailboxResolver) SendMailboxMessage(ctx context.Context, arguments SendMailboxMessageArguments) (*SendMailboxMessageReturnValue, error) {
+	principal, err := graphaccess.RequirePermission(ctx, models.PermissionMailSend)
 	if err != nil {
 		return nil, err
 	}
@@ -234,8 +235,8 @@ func (self *graph) SendMailboxMessage(ctx context.Context, arguments SendMailbox
 		DraftItemID: parameters.DraftItemID, ReplyItemID: parameters.ReplyToItemID, ForwardItemID: parameters.ForwardItemID,
 	}
 	var response *SendMailboxMessageReturnValue
-	err = self.transaction(ctx).TransactionContext(ctx, func(command db.Transaction) error {
-		outcome, err := mailer.NewSubmissionCoordinator(command, self.mailer).Submit(ctx, principal, request, func(ctx context.Context, preparation db.Transaction, mailbox *models.Mailbox) (*mailparse.Envelope, *mailer.Message, error) {
+	err = api.ContextTransaction(ctx).TransactionContext(ctx, func(command db.Transaction) error {
+		outcome, err := mailer.NewSubmissionCoordinator(command, self.Mailer).Submit(ctx, principal, request, func(ctx context.Context, preparation db.Transaction, mailbox *models.Mailbox) (*mailparse.Envelope, *mailer.Message, error) {
 			ctx = api.ContextWithTransaction(ctx, preparation)
 			message, _, err := self.buildMailboxMessage(ctx, preparation, mailbox, parameters, nil)
 			if err != nil {
@@ -260,7 +261,7 @@ func (self *graph) SendMailboxMessage(ctx context.Context, arguments SendMailbox
 			return err
 		}
 		accepted := outcome.Submission
-		stored, err := command.GetMail(accepted.MailID, &db.Options{Columns: mailapi.MailColumns})
+		stored, err := command.GetMail(accepted.MailID, &db.Options{Columns: self.MailColumns})
 		if err != nil {
 			return err
 		}
@@ -294,19 +295,19 @@ func (self *graph) SendMailboxMessage(ctx context.Context, arguments SendMailbox
 		return nil, fmt.Errorf("%w: submission was cancelled", api.ErrInvalidArguments)
 	}
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	return response, nil
 }
 
 // SaveMailboxDraft stores what is being written as a message in Drafts,
 // and removes the previous save of it.
-func (self *graph) SaveMailboxDraft(ctx context.Context, arguments SaveMailboxDraftArguments) (*models.MailboxItem, error) {
-	mailbox, err := self.requireMailbox(ctx, models.PermissionMailWrite, arguments.MailboxID)
+func (self *MailboxResolver) SaveMailboxDraft(ctx context.Context, arguments SaveMailboxDraftArguments) (*models.MailboxItem, error) {
+	mailbox, err := self.RequireMailbox(ctx, models.PermissionMailWrite, arguments.MailboxID)
 	if err != nil {
 		return nil, err
 	}
-	return self.saveDraft(ctx, self.transaction(ctx), mailbox, &arguments.Message, nil)
+	return self.saveDraft(ctx, api.ContextTransaction(ctx), mailbox, &arguments.Message, nil)
 }
 
 // threadingHeaders is In-Reply-To and References for a reply: the message
@@ -314,7 +315,7 @@ func (self *graph) SaveMailboxDraft(ctx context.Context, arguments SaveMailboxDr
 // message that answers nothing.
 //
 // Returns the item replied to as well, which the send path marks answered.
-func (self *graph) threadingHeaders(ctx context.Context, mailbox *models.Mailbox, replyToItemId string) (*models.MailboxItem, []string, error) {
+func (self *MailboxResolver) threadingHeaders(ctx context.Context, mailbox *models.Mailbox, replyToItemId string) (*models.MailboxItem, []string, error) {
 	if replyToItemId == "" {
 		return nil, nil, nil
 	}
@@ -326,7 +327,7 @@ func (self *graph) threadingHeaders(ctx context.Context, mailbox *models.Mailbox
 		return item, nil, nil
 	}
 	references := original.MessageID
-	if headers, _, err := self.storage.Get(ctx, original.ID); err == nil {
+	if headers, _, err := self.Storage.Get(ctx, original.ID); err == nil {
 		if existing := strings.TrimSpace(mailparse.FindHeaderValue(headers, "References")); existing != "" {
 			references = existing + " " + original.MessageID
 		}
@@ -340,14 +341,14 @@ func (self *graph) threadingHeaders(ctx context.Context, mailbox *models.Mailbox
 // saveDraft stores what is being written as a message in Drafts — the
 // fields given, the parts kept from the draft being continued, and any
 // files just uploaded — and removes the previous save of it.
-func (self *graph) saveDraft(ctx context.Context, tx db.Transaction, mailbox *models.Mailbox, parameters *MailboxMessageParameters, uploads []*mailparse.Attachment) (*models.MailboxItem, error) {
-	saved, err := mailboxcommands.New(tx).SaveDraft(ctx, api.ContextPrincipal(ctx), mailboxcommands.SaveDraftRequest{MailboxID: mailbox.ID, PreviousItemID: parameters.DraftItemID}, self.storage, func(ctx context.Context, transaction db.Transaction, owned *models.Mailbox) (*models.Mail, error) {
+func (self *MailboxResolver) saveDraft(ctx context.Context, tx db.Transaction, mailbox *models.Mailbox, parameters *MailboxMessageParameters, uploads []*mailparse.Attachment) (*models.MailboxItem, error) {
+	saved, err := mailboxcommands.New(tx).SaveDraft(ctx, api.ContextPrincipal(ctx), mailboxcommands.SaveDraftRequest{MailboxID: mailbox.ID, PreviousItemID: parameters.DraftItemID}, self.Storage, func(ctx context.Context, transaction db.Transaction, owned *models.Mailbox) (*models.Mail, error) {
 		return self.prepareDraft(api.ContextWithTransaction(ctx, transaction), transaction, owned, parameters, uploads)
 	})
-	return saved, translateError(err)
+	return saved, graphaccess.TranslateError(err)
 }
 
-func (self *graph) prepareDraft(ctx context.Context, tx db.Transaction, mailbox *models.Mailbox, parameters *MailboxMessageParameters, uploads []*mailparse.Attachment) (*models.Mail, error) {
+func (self *MailboxResolver) prepareDraft(ctx context.Context, tx db.Transaction, mailbox *models.Mailbox, parameters *MailboxMessageParameters, uploads []*mailparse.Attachment) (*models.Mail, error) {
 	message, domain, err := self.buildMailboxMessage(ctx, tx, mailbox, parameters, uploads)
 	if err != nil {
 		return nil, err
@@ -386,7 +387,7 @@ func (self *graph) prepareDraft(ctx context.Context, tx db.Transaction, mailbox 
 	}
 	message.Headers = append(message.Headers, mailparse.UnsplitHeader(draftHeaderKey, key))
 
-	composed, err := self.mailer.ComposeInTransaction(ctx, tx, message)
+	composed, err := self.Mailer.ComposeInTransaction(ctx, tx, message)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %s", api.ErrInvalidArguments, errorprefix.ForPerson(err))
 	}
@@ -418,7 +419,7 @@ func (self *graph) prepareDraft(ctx context.Context, tx db.Transaction, mailbox 
 
 // GetMailboxDraft reads a stored draft back into the fields it was written
 // from, with the parser that reads any message.
-func (self *graph) GetMailboxDraft(ctx context.Context, arguments GetMailboxDraftArguments) (*MailboxDraft, error) {
+func (self *MailboxResolver) GetMailboxDraft(ctx context.Context, arguments GetMailboxDraftArguments) (*MailboxDraft, error) {
 	mailbox, err := self.requireDraftOwner(ctx, models.PermissionMailRead, arguments.ItemID)
 	if err != nil {
 		return nil, err
@@ -428,7 +429,7 @@ func (self *graph) GetMailboxDraft(ctx context.Context, arguments GetMailboxDraf
 
 // readDraft reads a stored draft back into the fields it was written from,
 // with the parser that reads any message.
-func (self *graph) readDraft(ctx context.Context, mailbox *models.Mailbox, itemId string) (*MailboxDraft, error) {
+func (self *MailboxResolver) readDraft(ctx context.Context, mailbox *models.Mailbox, itemId string) (*MailboxDraft, error) {
 	item, stored, err := self.requireOwnItem(ctx, mailbox, itemId)
 	if err != nil {
 		return nil, err
@@ -436,14 +437,14 @@ func (self *graph) readDraft(ctx context.Context, mailbox *models.Mailbox, itemI
 	if stored == nil {
 		return nil, api.ErrNotFound
 	}
-	headers, body, err := self.storage.Get(ctx, stored.ID)
+	headers, body, err := self.Storage.Get(ctx, stored.ID)
 	if err != nil {
 		if errors.Is(err, storage.ErrNotFound) {
 			return nil, api.ErrNotFound
 		}
 		return nil, err
 	}
-	content, err := mailapi.RenderContent(stored.ID, headers, body)
+	content, err := self.RenderDraftContent(stored.ID, headers, body)
 	if err != nil {
 		return nil, err
 	}
@@ -482,7 +483,7 @@ func (self *graph) readDraft(ctx context.Context, mailbox *models.Mailbox, itemI
 // returned: minting a new name because a read failed would look like it
 // worked and quietly break whatever was holding the old one, which is the
 // failure this key exists to prevent.
-func (self *graph) draftKeyOf(ctx context.Context, mailbox *models.Mailbox, draftItemId string) (string, error) {
+func (self *MailboxResolver) draftKeyOf(ctx context.Context, mailbox *models.Mailbox, draftItemId string) (string, error) {
 	if strings.TrimSpace(draftItemId) == "" {
 		return security.NewULID(), nil
 	}
@@ -493,7 +494,7 @@ func (self *graph) draftKeyOf(ctx context.Context, mailbox *models.Mailbox, draf
 	if err != nil {
 		return "", err
 	}
-	headers, _, err := self.storage.Get(ctx, stored.ID)
+	headers, _, err := self.Storage.Get(ctx, stored.ID)
 	if errors.Is(err, storage.ErrNotFound) {
 		return security.NewULID(), nil
 	}
@@ -517,8 +518,8 @@ type FindMailboxDraftArguments struct {
 // Saving a draft replaces the message that holds it, so an item id names one
 // save. This answers "where is that draft now", which is what anything
 // holding on to a draft between one save and the next has to ask.
-func (self *graph) FindMailboxDraft(ctx context.Context, arguments FindMailboxDraftArguments) (*MailboxDraft, error) {
-	mailbox, err := self.requireMailbox(ctx, models.PermissionMailRead, arguments.MailboxID)
+func (self *MailboxResolver) FindMailboxDraft(ctx context.Context, arguments FindMailboxDraftArguments) (*MailboxDraft, error) {
+	mailbox, err := self.RequireMailbox(ctx, models.PermissionMailRead, arguments.MailboxID)
 	if err != nil {
 		return nil, err
 	}
@@ -526,7 +527,7 @@ func (self *graph) FindMailboxDraft(ctx context.Context, arguments FindMailboxDr
 	if key == "" {
 		return nil, fmt.Errorf("%w: which draft? give key", api.ErrInvalidArguments)
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	drafts, err := tx.GetFolderByKind(mailbox.ID, models.MailboxFolderKindDrafts)
 	if err != nil {
 		return nil, err
@@ -539,7 +540,7 @@ func (self *graph) FindMailboxDraft(ctx context.Context, arguments FindMailboxDr
 		return nil, err
 	}
 	for _, item := range items {
-		headers, _, err := self.storage.Get(ctx, item.MailID)
+		headers, _, err := self.Storage.Get(ctx, item.MailID)
 		if err != nil {
 			continue
 		}
@@ -560,7 +561,7 @@ const draftsSearched = 200
 // from the upload, the draft being continued and the message being
 // forwarded. The signature is the mailbox's, added once, by the page: the
 // server does not append one, so what is saved is what was written.
-func (self *graph) buildMailboxMessage(ctx context.Context, tx db.Transaction, mailbox *models.Mailbox, parameters *MailboxMessageParameters, uploads []*mailparse.Attachment) (*mailer.Message, *models.Domain, error) {
+func (self *MailboxResolver) buildMailboxMessage(ctx context.Context, tx db.Transaction, mailbox *models.Mailbox, parameters *MailboxMessageParameters, uploads []*mailparse.Attachment) (*mailer.Message, *models.Domain, error) {
 	fromAddress, err := mail.ParseAddress(parameters.From)
 	if err != nil {
 		return nil, nil, fmt.Errorf("%w: %q is not an address", api.ErrInvalidArguments, parameters.From)
@@ -587,26 +588,26 @@ func (self *graph) buildMailboxMessage(ctx context.Context, tx db.Transaction, m
 		fromName = fromAddress.Name
 	}
 
-	to, err := parseAddresses(parameters.To)
+	to, err := self.ParseAddresses(parameters.To)
 	if err != nil {
 		return nil, nil, err
 	}
-	cc, err := parseAddresses(parameters.Cc)
+	cc, err := self.ParseAddresses(parameters.Cc)
 	if err != nil {
 		return nil, nil, err
 	}
-	bcc, err := parseAddresses(parameters.Bcc)
+	bcc, err := self.ParseAddresses(parameters.Bcc)
 	if err != nil {
 		return nil, nil, err
 	}
 
-	limit := self.config.Current().SMTP.MaxMessageSize.Bytes()
+	limit := self.Config.Current().SMTP.MaxMessageSize.Bytes()
 	var total uint64
 	attachments := make([]*mailparse.Attachment, 0, len(uploads))
 	add := func(attachment *mailparse.Attachment) error {
 		total += uint64(len(attachment.Content))
 		if limit > 0 && total > limit {
-			return fmt.Errorf("%w: the attachments come to more than the %d bytes a message may be: %w", api.ErrInvalidArguments, limit, errTooLarge)
+			return fmt.Errorf("%w: the attachments come to more than the %d bytes a message may be: %w", api.ErrInvalidArguments, limit, self.ErrTooLarge)
 		}
 		attachments = append(attachments, attachment)
 		return nil
@@ -682,8 +683,8 @@ func (self *graph) buildMailboxMessage(ctx context.Context, tx db.Transaction, m
 // person, and the person asking to send the message must be that person.
 // Anything else would make a file id -- which is quoted in transcripts the
 // agent can read -- a way to put somebody else's picture into a message.
-func (self *graph) inlinePicturesOf(ctx context.Context, tx db.Transaction, attachmentIds []string) ([]*mailparse.Attachment, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *MailboxResolver) inlinePicturesOf(ctx context.Context, tx db.Transaction, attachmentIds []string) ([]*mailparse.Attachment, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -699,7 +700,7 @@ func (self *graph) inlinePicturesOf(ctx context.Context, tx db.Transaction, atta
 		if !tools.IsImage(attachment.ContentType) {
 			return nil, fmt.Errorf("%w: %q is %s; only a picture goes in the body", api.ErrInvalidArguments, attachment.Name, attachment.ContentType)
 		}
-		content, err := self.storage.GetFile(ctx, attachment.ID)
+		content, err := self.Storage.GetFile(ctx, attachment.ID)
 		if err != nil {
 			return nil, err
 		}
@@ -713,7 +714,7 @@ func (self *graph) inlinePicturesOf(ctx context.Context, tx db.Transaction, atta
 
 // partsOf is the attachments named by index from a message in one of the
 // caller's folders.
-func (self *graph) partsOf(ctx context.Context, mailbox *models.Mailbox, itemId string, indexes []int) ([]*mailparse.Attachment, error) {
+func (self *MailboxResolver) partsOf(ctx context.Context, mailbox *models.Mailbox, itemId string, indexes []int) ([]*mailparse.Attachment, error) {
 	_, stored, err := self.requireOwnItem(ctx, mailbox, itemId)
 	if err != nil {
 		return nil, err
@@ -721,7 +722,7 @@ func (self *graph) partsOf(ctx context.Context, mailbox *models.Mailbox, itemId 
 	if stored == nil {
 		return nil, api.ErrNotFound
 	}
-	headers, body, err := self.storage.Get(ctx, stored.ID)
+	headers, body, err := self.Storage.Get(ctx, stored.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -748,8 +749,8 @@ func (self *graph) partsOf(ctx context.Context, mailbox *models.Mailbox, itemId 
 
 // requireOwnItem is an item in one of the mailbox's folders, with its
 // message, or not found.
-func (self *graph) requireOwnItem(ctx context.Context, mailbox *models.Mailbox, itemId string) (*models.MailboxItem, *models.Mail, error) {
-	tx := self.transaction(ctx)
+func (self *MailboxResolver) requireOwnItem(ctx context.Context, mailbox *models.Mailbox, itemId string) (*models.MailboxItem, *models.Mail, error) {
+	tx := api.ContextTransaction(ctx)
 	item, err := tx.GetItem(itemId)
 	if err != nil {
 		return nil, nil, err
@@ -774,12 +775,12 @@ func (self *graph) requireOwnItem(ctx context.Context, mailbox *models.Mailbox, 
 // requireDraftOwner is the mailbox holding a draft item, for a caller with
 // the permission: reading it to open it, writing it to rewrite it. An item
 // that is not a draft is not found, whatever it is.
-func (self *graph) requireDraftOwner(ctx context.Context, permission models.Permission, itemId string) (*models.Mailbox, error) {
-	principal, err := self.requirePermission(ctx, permission)
+func (self *MailboxResolver) requireDraftOwner(ctx context.Context, permission models.Permission, itemId string) (*models.Mailbox, error) {
+	principal, err := graphaccess.RequirePermission(ctx, permission)
 	if err != nil {
 		return nil, err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	item, err := tx.GetItem(itemId)
 	if err != nil {
 		return nil, err
@@ -806,12 +807,12 @@ func (self *graph) requireDraftOwner(ctx context.Context, permission models.Perm
 
 // removeDraft removes a superseded draft from its mailbox. Retention removes
 // unreferenced mail and bytes after commit so rollback can restore a readable draft.
-func (self *graph) removeDraft(ctx context.Context, tx db.Transaction, mailbox *models.Mailbox, itemId string) error {
-	return translateError(mailboxcommands.RemoveDraft(ctx, tx, mailbox.ID, itemId))
+func (self *MailboxResolver) removeDraft(ctx context.Context, tx db.Transaction, mailbox *models.Mailbox, itemId string) error {
+	return graphaccess.TranslateError(mailboxcommands.RemoveDraft(ctx, tx, mailbox.ID, itemId))
 }
 
 // envelopeFromRequest is an envelope carrying where the request came from.
-func (self *graph) envelopeFromRequest(ctx context.Context) *mailparse.Envelope {
+func (self *MailboxResolver) envelopeFromRequest(ctx context.Context) *mailparse.Envelope {
 	envelope := &mailparse.Envelope{}
 	if request := api.ContextRequest(ctx); request != nil {
 		host, _, err := net.SplitHostPort(request.RemoteAddr)
@@ -819,7 +820,7 @@ func (self *graph) envelopeFromRequest(ctx context.Context) *mailparse.Envelope 
 			host = request.RemoteAddr
 		}
 		envelope.IP = net.ParseIP(host)
-		envelope.Location = self.locator.Locate(envelope.IP)
+		envelope.Location = self.Locator.Locate(envelope.IP)
 		envelope.TLS = request.TLS
 	}
 	return envelope
@@ -849,14 +850,14 @@ type GetMailboxDraftSubmissionArguments struct {
 }
 
 // GetMailboxDraftSubmission reads acceptance without requiring a surviving draft.
-func (self *graph) GetMailboxDraftSubmission(ctx context.Context, arguments GetMailboxDraftSubmissionArguments) (*MailboxSubmission, error) {
-	mailbox, err := self.requireMailbox(ctx, models.PermissionMailSend, arguments.MailboxID)
+func (self *MailboxResolver) GetMailboxDraftSubmission(ctx context.Context, arguments GetMailboxDraftSubmissionArguments) (*MailboxSubmission, error) {
+	mailbox, err := self.RequireMailbox(ctx, models.PermissionMailSend, arguments.MailboxID)
 	if err != nil {
 		return nil, err
 	}
-	accepted, err := self.transaction(ctx).GetDraftSubmission(mailbox.UserID, mailbox.ID, strings.TrimSpace(arguments.DraftItemID))
+	accepted, err := api.ContextTransaction(ctx).GetDraftSubmission(mailbox.UserID, mailbox.ID, strings.TrimSpace(arguments.DraftItemID))
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	return mailboxSubmission(accepted), nil
 }

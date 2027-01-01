@@ -1,4 +1,4 @@
-package apigraph
+package mailbox
 
 import (
 	"reflect"

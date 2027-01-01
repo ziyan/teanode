@@ -33,6 +33,7 @@ import (
 	previewapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/linkpreview"
 	locationapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/location"
 	mailapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/mail"
+	mailboxapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/mailbox"
 	memoryapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/memory"
 	organizerapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/organizer"
 	passwordapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/passwords"
@@ -73,6 +74,7 @@ type graph struct {
 	*previewapi.LinkPreviewResolver
 	*locationapi.LocationResolver
 	*mailapi.MailResolver
+	*mailboxapi.MailboxResolver
 	*memoryapi.MemoryResolver
 	*organizerapi.OrganizerResolver
 	*passwordapi.PasswordsResolver
@@ -148,6 +150,7 @@ func New(database db.Database, configuration config.Store, messages storage.Stor
 	self.initializeCalendar()
 	self.initializeLocation()
 	self.initializeMail()
+	self.initializeMailbox()
 	self.initializeMemory()
 	self.initializeOrganizer()
 	self.initializeSources()
@@ -195,8 +198,8 @@ func (self *graph) AddRoutes(router *mux.Router) error {
 	router.Path(api.PathAgentComputer).Methods(http.MethodGet).HandlerFunc(computers.ComputerView(self.ComputersResolver))
 	// Files for a draft go up as multipart bodies, not inside a query: a
 	// browser can stream them and show how far along each is.
-	router.Path(api.PathDraftAttachments).Methods(http.MethodPut).HandlerFunc(self.draftAttachmentsView)
-	router.Path(api.PathNewDraftAttachments).Methods(http.MethodPost).HandlerFunc(self.draftAttachmentsView)
+	router.Path(api.PathDraftAttachments).Methods(http.MethodPut).HandlerFunc(mailboxapi.DraftAttachmentsView(self.MailboxResolver))
+	router.Path(api.PathNewDraftAttachments).Methods(http.MethodPost).HandlerFunc(mailboxapi.DraftAttachmentsView(self.MailboxResolver))
 	// And files for a conversation with the agent, the same way.
 	router.Path(api.PathRecordingPart).Methods(http.MethodPut).HandlerFunc(recordingapi.RecordingPartView(self.RecordingResolver))
 	router.Path(api.PathRecordingComplete).Methods(http.MethodPost).HandlerFunc(recordingapi.RecordingCompleteView(self.RecordingResolver))
@@ -239,6 +242,6 @@ func (self *graph) AddRoutes(router *mux.Router) error {
 	// (location_map.go).
 	router.PathPrefix(api.PathMap + "/").Methods(http.MethodGet).HandlerFunc(locationapi.MapView(self.LocationResolver))
 	// A setup profile, downloaded once by the device that installs it.
-	router.Path(api.PathMailboxSetupProfile).Methods(http.MethodGet).HandlerFunc(self.setupProfileView)
+	router.Path(api.PathMailboxSetupProfile).Methods(http.MethodGet).HandlerFunc(mailboxapi.SetupProfileView(self.MailboxResolver))
 	return nil
 }
