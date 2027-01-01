@@ -1,4 +1,4 @@
-package apigraph
+package routing
 
 import (
 	"context"
@@ -9,6 +9,8 @@ import (
 	"time"
 
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/contracts"
+	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/dns"
@@ -84,7 +86,7 @@ type Domain struct {
 	Aliases []*Alias `json:"aliases"`
 
 	// Credentials that may send mail as this Domain
-	Credentials []*Credential `json:"credentials"`
+	Credentials []*contracts.Credential `json:"credentials"`
 
 	// The DNS records this Domain needs and whether they are published; null
 	// until the first check has run
@@ -158,17 +160,17 @@ type MailServer struct {
 	Username string `json:"username,omitempty"`
 }
 
-func (self *graph) ListDomains(ctx context.Context) ([]*Domain, error) {
-	principal, err := self.requireSignedIn(ctx)
+func (self *RoutingResolver) ListDomains(ctx context.Context) ([]*Domain, error) {
+	principal, err := graphaccess.RequireSignedIn(ctx)
 	if err != nil {
 		return nil, err
 	}
-	all, err := self.transaction(ctx).ListDomains()
+	all, err := api.ContextTransaction(ctx).ListDomains()
 	if err != nil {
 		return nil, err
 	}
-	configuration := self.config.Current()
-	status := self.verifier.Status()
+	configuration := self.Config.Current()
+	status := self.Verifier.Status()
 
 	// Which rows the caller may see, decided before anything is read for
 	// them: a lookup per domain was a query per row, and it ran for the
@@ -186,7 +188,7 @@ func (self *graph) ListDomains(ctx context.Context) ([]*Domain, error) {
 		identifiers = append(identifiers, domain.ID)
 	}
 
-	logos, err := self.transaction(ctx).ListBimiPublications(identifiers)
+	logos, err := api.ContextTransaction(ctx).ListBimiPublications(identifiers)
 	if err != nil {
 		return nil, err
 	}
@@ -200,19 +202,19 @@ func (self *graph) ListDomains(ctx context.Context) ([]*Domain, error) {
 	return domains, nil
 }
 
-func (self *graph) GetServerAddresses(ctx context.Context) (*dns.ExternalAddresses, error) {
-	if _, err := self.requireManagement(ctx); err != nil {
+func (self *RoutingResolver) GetServerAddresses(ctx context.Context) (*dns.ExternalAddresses, error) {
+	if _, err := self.RequireManagement(ctx); err != nil {
 		return nil, err
 	}
-	addresses := self.verifier.ExternalAddresses(ctx)
+	addresses := self.Verifier.ExternalAddresses(ctx)
 	return &addresses, nil
 }
 
-func (self *graph) GetOutgoingIdentity(ctx context.Context) (*dns.OutgoingIdentity, error) {
-	if _, err := self.requireManagement(ctx); err != nil {
+func (self *RoutingResolver) GetOutgoingIdentity(ctx context.Context) (*dns.OutgoingIdentity, error) {
+	if _, err := self.RequireManagement(ctx); err != nil {
 		return nil, err
 	}
-	return self.verifier.OutgoingIdentity(ctx), nil
+	return self.Verifier.OutgoingIdentity(ctx), nil
 }
 
 type GetDomainArguments struct {
@@ -220,8 +222,8 @@ type GetDomainArguments struct {
 	DomainID string `json:"domainId"`
 }
 
-func (self *graph) GetDomain(ctx context.Context, arguments GetDomainArguments) (*Domain, error) {
-	principal, err := self.requireSignedIn(ctx)
+func (self *RoutingResolver) GetDomain(ctx context.Context, arguments GetDomainArguments) (*Domain, error) {
+	principal, err := graphaccess.RequireSignedIn(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -229,7 +231,7 @@ func (self *graph) GetDomain(ctx context.Context, arguments GetDomainArguments) 
 	if !manageable && !principal.Permissions.HasOverDomain(models.PermissionMailAudit, arguments.DomainID) {
 		return nil, api.ErrNotFound
 	}
-	described, err := self.describeDomainById(ctx, arguments.DomainID, self.verifier.StatusFor(arguments.DomainID))
+	described, err := self.describeDomainById(ctx, arguments.DomainID, self.Verifier.StatusFor(arguments.DomainID))
 	if err != nil {
 		return nil, err
 	}
@@ -238,18 +240,18 @@ func (self *graph) GetDomain(ctx context.Context, arguments GetDomainArguments) 
 }
 
 // describeDomainById reads a domain, and every other, and renders it.
-func (self *graph) describeDomainById(ctx context.Context, domainId string, records *dns.RecordSet) (*Domain, error) {
-	domains, err := self.transaction(ctx).ListDomains()
+func (self *RoutingResolver) describeDomainById(ctx context.Context, domainId string, records *dns.RecordSet) (*Domain, error) {
+	domains, err := api.ContextTransaction(ctx).ListDomains()
 	if err != nil {
 		return nil, err
 	}
 	for _, domain := range domains {
 		if domain.ID == domainId {
-			publication, err := self.transaction(ctx).GetBimiPublication(domain.ID)
+			publication, err := api.ContextTransaction(ctx).GetBimiPublication(domain.ID)
 			if err != nil {
 				return nil, err
 			}
-			return describeDomain(self.config.Current(), domain, domains, records, publication), nil
+			return describeDomain(self.Config.Current(), domain, domains, records, publication), nil
 		}
 	}
 	return nil, api.ErrNotFound
@@ -293,8 +295,8 @@ type CreateDomainArguments struct {
 	DomainParameters *DomainParameters `json:"domainParameters"`
 }
 
-func (self *graph) CreateDomain(ctx context.Context, arguments CreateDomainArguments) (*Domain, error) {
-	if _, err := self.requirePermission(ctx, models.PermissionDomainManageAll); err != nil {
+func (self *RoutingResolver) CreateDomain(ctx context.Context, arguments CreateDomainArguments) (*Domain, error) {
+	if _, err := graphaccess.RequirePermission(ctx, models.PermissionDomainManageAll); err != nil {
 		return nil, err
 	}
 	// Optional in the type, because an update sends only what it changes;
@@ -321,7 +323,7 @@ func (self *graph) CreateDomain(ctx context.Context, arguments CreateDomainArgum
 	// Every domain gets a signing key the moment it is created. Making this a
 	// separate step people have to know about is how domains end up sending
 	// unsigned mail for months.
-	generated, err := models.GenerateDomainKey(self.config.Current().DKIM.Selector)
+	generated, err := models.GenerateDomainKey(self.Config.Current().DKIM.Selector)
 	if err != nil {
 		return nil, err
 	}
@@ -330,19 +332,19 @@ func (self *graph) CreateDomain(ctx context.Context, arguments CreateDomainArgum
 	}
 	created.DKIM = generated
 
-	stored, err := self.transaction(ctx).CreateDomain(created)
+	stored, err := api.ContextTransaction(ctx).CreateDomain(created)
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
-	log.Noticef("%s added domain %q", operatorName(ctx), stored.Domain)
+	log.Noticef("%s added domain %q", self.OperatorName(ctx), stored.Domain)
 
 	// Check its records straight away, so the web UI can show what is left
 	// to publish without waiting for the next scheduled check. After the
 	// commit: the check reads the domain table from another transaction.
-	if err := self.transaction(ctx).Commit(); err != nil {
+	if err := api.ContextTransaction(ctx).Commit(); err != nil {
 		return nil, err
 	}
-	records, err := self.verifier.Check(ctx, stored.ID)
+	records, err := self.Verifier.Check(ctx, stored.ID)
 	if err != nil {
 		log.Warningf("failed to check the records for %q: %s", stored.Domain, err)
 	}
@@ -361,14 +363,14 @@ type UpdateDomainArguments struct {
 	DomainParameters *DomainParameters `json:"domainParameters"`
 }
 
-func (self *graph) UpdateDomain(ctx context.Context, arguments UpdateDomainArguments) (*Domain, error) {
-	if _, err := self.requireDomainPermission(ctx, models.PermissionDomainManage, arguments.DomainID); err != nil {
+func (self *RoutingResolver) UpdateDomain(ctx context.Context, arguments UpdateDomainArguments) (*Domain, error) {
+	if _, err := self.RequireDomainPermission(ctx, models.PermissionDomainManage, arguments.DomainID); err != nil {
 		return nil, err
 	}
 	if arguments.DomainParameters == nil {
 		return nil, api.ErrInvalidArguments
 	}
-	updated, err := self.transaction(ctx).UpdateDomain(arguments.DomainID, func(domain *models.Domain) error {
+	updated, err := api.ContextTransaction(ctx).UpdateDomain(arguments.DomainID, func(domain *models.Domain) error {
 		// The name is left alone on purpose: it is the identifier, and stored
 		// mail names it.
 		parameters := *arguments.DomainParameters
@@ -377,10 +379,10 @@ func (self *graph) UpdateDomain(ctx context.Context, arguments UpdateDomainArgum
 		return nil
 	})
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
-	log.Noticef("%s changed domain %q", operatorName(ctx), updated.Domain)
-	described, err := self.describeDomainById(ctx, updated.ID, self.verifier.StatusFor(updated.ID))
+	log.Noticef("%s changed domain %q", self.OperatorName(ctx), updated.Domain)
+	described, err := self.describeDomainById(ctx, updated.ID, self.Verifier.StatusFor(updated.ID))
 	if err != nil {
 		return nil, err
 	}
@@ -393,18 +395,18 @@ type DeleteDomainArguments struct {
 	DomainID string `json:"domainId"`
 }
 
-func (self *graph) DeleteDomain(ctx context.Context, arguments DeleteDomainArguments) error {
-	domain, err := self.requireDomainPermission(ctx, models.PermissionDomainManage, arguments.DomainID)
+func (self *RoutingResolver) DeleteDomain(ctx context.Context, arguments DeleteDomainArguments) error {
+	domain, err := self.RequireDomainPermission(ctx, models.PermissionDomainManage, arguments.DomainID)
 	if err != nil {
 		return err
 	}
-	if err := self.transaction(ctx).DeleteDomain(domain.ID); err != nil {
-		return translateError(err)
+	if err := api.ContextTransaction(ctx).DeleteDomain(domain.ID); err != nil {
+		return graphaccess.TranslateError(err)
 	}
 	// Mail already received for this domain stays in the database and keeps
 	// its identifier. The web UI renders it as belonging to a deleted domain
 	// rather than losing it.
-	log.Noticef("%s removed domain %q; mail already received for it is kept", operatorName(ctx), domain.Domain)
+	log.Noticef("%s removed domain %q; mail already received for it is kept", self.OperatorName(ctx), domain.Domain)
 	return nil
 }
 
@@ -424,17 +426,17 @@ type DeleteDomainLogoArguments struct {
 // The row goes first and the bytes after, which is the upload's order
 // reversed and for the upload's reason: a row pointing at bytes that are gone
 // answers 404 for ever, while bytes with no row cost only the space.
-func (self *graph) DeleteDomainLogo(ctx context.Context, arguments DeleteDomainLogoArguments) error {
-	domain, err := self.requireDomainPermission(ctx, models.PermissionDomainManage, arguments.DomainID)
+func (self *RoutingResolver) DeleteDomainLogo(ctx context.Context, arguments DeleteDomainLogoArguments) error {
+	domain, err := self.RequireDomainPermission(ctx, models.PermissionDomainManage, arguments.DomainID)
 	if err != nil {
 		return err
 	}
 
 	// The request's own transaction, as every other mutation here uses: a
 	// second one alongside it would commit on its own schedule.
-	fileId, err := self.transaction(ctx).DeleteBimiPublication(domain.ID)
+	fileId, err := api.ContextTransaction(ctx).DeleteBimiPublication(domain.ID)
 	if err != nil {
-		return translateError(err)
+		return graphaccess.TranslateError(err)
 	}
 	if fileId == "" {
 		return fmt.Errorf("%w: this domain publishes no logo", api.ErrNotFound)
@@ -443,12 +445,12 @@ func (self *graph) DeleteDomainLogo(ctx context.Context, arguments DeleteDomainL
 	// A failure here leaves bytes nothing points at, which is why it is
 	// logged rather than returned: the publication is already gone, and the
 	// operator asked for it to stop being published, not for a tidy disk.
-	if err := self.storage.DeleteFile(ctx, fileId); err != nil && !errors.Is(err, storage.ErrNotFound) {
+	if err := self.Storage.DeleteFile(ctx, fileId); err != nil && !errors.Is(err, storage.ErrNotFound) {
 		log.Warningf("failed to remove the withdrawn logo %s of %q: %s", fileId, domain.Domain, err)
 	}
 
 	log.Noticef("%s withdrew the logo of %q; the BIMI record naming it should come down too",
-		operatorName(ctx), domain.Domain)
+		self.OperatorName(ctx), domain.Domain)
 	return nil
 }
 
@@ -457,12 +459,12 @@ type CheckDomainArguments struct {
 	DomainID string `json:"domainId"`
 }
 
-func (self *graph) CheckDomain(ctx context.Context, arguments CheckDomainArguments) (*Domain, error) {
-	domain, err := self.requireDomainPermission(ctx, models.PermissionDomainManage, arguments.DomainID)
+func (self *RoutingResolver) CheckDomain(ctx context.Context, arguments CheckDomainArguments) (*Domain, error) {
+	domain, err := self.RequireDomainPermission(ctx, models.PermissionDomainManage, arguments.DomainID)
 	if err != nil {
 		return nil, err
 	}
-	records, err := self.verifier.Check(ctx, domain.ID)
+	records, err := self.Verifier.Check(ctx, domain.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -515,8 +517,8 @@ type RegenerateDomainKeyArguments struct {
 	DomainID string `json:"domainId"`
 }
 
-func (self *graph) RegenerateDomainKey(ctx context.Context, arguments RegenerateDomainKeyArguments) (*Domain, error) {
-	domain, err := self.requireDomainPermission(ctx, models.PermissionDomainManage, arguments.DomainID)
+func (self *RoutingResolver) RegenerateDomainKey(ctx context.Context, arguments RegenerateDomainKeyArguments) (*Domain, error) {
+	domain, err := self.RequireDomainPermission(ctx, models.PermissionDomainManage, arguments.DomainID)
 	if err != nil {
 		return nil, err
 	}
@@ -527,25 +529,25 @@ func (self *graph) RegenerateDomainKey(ctx context.Context, arguments Regenerate
 	// new name without saying so — which is not what "replace the key" means.
 	selector := domain.DKIM.Selector
 	if selector == "" {
-		selector = self.config.Current().DKIM.Selector
+		selector = self.Config.Current().DKIM.Selector
 	}
 	generated, err := models.GenerateDomainKey(selector)
 	if err != nil {
 		return nil, err
 	}
-	updated, err := self.transaction(ctx).UpdateDomain(domain.ID, func(domain *models.Domain) error {
+	updated, err := api.ContextTransaction(ctx).UpdateDomain(domain.ID, func(domain *models.Domain) error {
 		domain.DKIM = generated
 		return nil
 	})
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
-	log.Noticef("%s replaced the signing key for %q; mail signed with the old key stops verifying once the DNS record is changed", operatorName(ctx), updated.Domain)
+	log.Noticef("%s replaced the signing key for %q; mail signed with the old key stops verifying once the DNS record is changed", self.OperatorName(ctx), updated.Domain)
 
-	if err := self.transaction(ctx).Commit(); err != nil {
+	if err := api.ContextTransaction(ctx).Commit(); err != nil {
 		return nil, err
 	}
-	records, err := self.verifier.Check(ctx, updated.ID)
+	records, err := self.Verifier.Check(ctx, updated.ID)
 	if err != nil {
 		log.Warningf("failed to check the records for %q: %s", updated.Domain, err)
 	}
@@ -609,7 +611,7 @@ func describeDomain(configuration *config.Configuration, domain *models.Domain, 
 		Comment:                  domain.Comment,
 		SpamFilterScoreThreshold: domain.SpamFilterScoreThreshold,
 		Aliases:                  make([]*Alias, 0, len(domain.Aliases)),
-		Credentials:              make([]*Credential, 0, len(domain.Credentials)),
+		Credentials:              make([]*contracts.Credential, 0, len(domain.Credentials)),
 		Records:                  records,
 		MailServers:              domain.MailServers,
 		MailHosts:                configuration.MailHostsFor(domain, domains),
@@ -623,7 +625,7 @@ func describeDomain(configuration *config.Configuration, domain *models.Domain, 
 		described.Aliases = append(described.Aliases, describeAlias(alias))
 	}
 	for _, credential := range domain.Credentials {
-		described.Credentials = append(described.Credentials, describeCredential(credential))
+		described.Credentials = append(described.Credentials, DescribeCredential(credential))
 	}
 	return described
 }
@@ -652,11 +654,12 @@ func describeAlias(alias *models.Alias) *Alias {
 	return described
 }
 
-func describeCredential(credential *models.Credential) *Credential {
+// DescribeCredential returns the public fields without the key.
+func DescribeCredential(credential *models.Credential) *contracts.Credential {
 	if credential == nil {
 		return nil
 	}
-	return &Credential{
+	return &contracts.Credential{
 		ID:       credential.ID,
 		Comment:  credential.Comment,
 		Alias:    credential.Alias,

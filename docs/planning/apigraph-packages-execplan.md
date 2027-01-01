@@ -197,7 +197,12 @@ test inventory against each exact base.
 - [x] Move identity with 17 tests. Ten tests of device setup, impersonation
   and session tokens stay with the parent fixtures for mailboxes, sockets,
   agent operations and the assembled graph.
-- [ ] Move accounts and routing.
+- [ ] Move accounts.
+- [x] Move contacts with 65 tests.
+- [x] Move mail with 23 tests.
+- [ ] Move link previews with the fetcher, limiter, image route and pruning.
+- [x] Move routing with eight tests. Three tests of domain scope, submission
+  and schema validation stay with the parent graph.
 - [ ] Repeat the measurements and report remaining wiring.
 
 With sources, the race-enabled test inventory counted 433 tests in each

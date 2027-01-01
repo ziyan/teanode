@@ -22,6 +22,7 @@ var authorizing = map[string]bool{
 	"requirePermission":       true,
 	"requireAnyPermission":    true,
 	"RequireAnyPermission":    true,
+	"RequireManagement":       true,
 	"requireManagement":       true,
 	"requireDomainPermission": true,
 	"RequireDomainPermission": true,

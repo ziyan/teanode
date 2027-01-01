@@ -1,9 +1,10 @@
-package apigraph
+package routing
 
 import (
 	"context"
 
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/strainer"
 	"github.com/ziyan/teanode/internal/util/errorprefix"
@@ -28,11 +29,11 @@ type SpamQuery interface {
 // Without this the page only knew about a marking it had made itself, so a
 // reload showed an unmarked message that the classifier had already learned
 // from — and offered to teach it again.
-func (self *graph) GetSpamTraining(ctx context.Context, arguments ForgetMailArguments) (*models.SpamTraining, error) {
-	if _, err := self.requirePermission(ctx, models.PermissionServerManage); err != nil {
+func (self *RoutingResolver) GetSpamTraining(ctx context.Context, arguments ForgetMailArguments) (*models.SpamTraining, error) {
+	if _, err := graphaccess.RequirePermission(ctx, models.PermissionServerManage); err != nil {
 		return nil, err
 	}
-	return self.database.GetSpamTraining(arguments.MailID)
+	return self.Database.GetSpamTraining(arguments.MailID)
 }
 
 // SpamMutation is teaching the classifier.
@@ -72,8 +73,8 @@ type MarkMailArguments struct {
 // Marking the same message twice does nothing, and changing its label takes
 // back what the previous one contributed, so the counts always describe
 // exactly the set of marked messages.
-func (self *graph) MarkMail(ctx context.Context, arguments MarkMailArguments) (*SpamTrainingResult, error) {
-	if _, err := self.requirePermission(ctx, models.PermissionServerManage); err != nil {
+func (self *RoutingResolver) MarkMail(ctx context.Context, arguments MarkMailArguments) (*SpamTrainingResult, error) {
+	if _, err := graphaccess.RequirePermission(ctx, models.PermissionServerManage); err != nil {
 		return nil, err
 	}
 	if arguments.Label != models.SpamTrainingLabelSpam && arguments.Label != models.SpamTrainingLabelHam {
@@ -85,7 +86,7 @@ func (self *graph) MarkMail(ctx context.Context, arguments MarkMailArguments) (*
 	if err != nil {
 		return nil, err
 	}
-	if err := strainer.Learn(self.database, arguments.MailID, arguments.Label, headers, body); err != nil {
+	if err := strainer.Learn(self.Database, arguments.MailID, arguments.Label, headers, body); err != nil {
 		return nil, err
 	}
 	return self.trainingResult(arguments.MailID, arguments.Label)
@@ -97,8 +98,8 @@ type ForgetMailArguments struct {
 }
 
 // ForgetMail undoes a marking, exactly.
-func (self *graph) ForgetMail(ctx context.Context, arguments ForgetMailArguments) (*SpamTrainingResult, error) {
-	if _, err := self.requirePermission(ctx, models.PermissionServerManage); err != nil {
+func (self *RoutingResolver) ForgetMail(ctx context.Context, arguments ForgetMailArguments) (*SpamTrainingResult, error) {
+	if _, err := graphaccess.RequirePermission(ctx, models.PermissionServerManage); err != nil {
 		return nil, err
 	}
 
@@ -106,7 +107,7 @@ func (self *graph) ForgetMail(ctx context.Context, arguments ForgetMailArguments
 	if err != nil {
 		return nil, err
 	}
-	if err := strainer.Forget(self.database, arguments.MailID, headers, body); err != nil {
+	if err := strainer.Forget(self.Database, arguments.MailID, headers, body); err != nil {
 		return nil, err
 	}
 	return self.trainingResult(arguments.MailID, "")
@@ -118,7 +119,7 @@ func (self *graph) ForgetMail(ctx context.Context, arguments ForgetMailArguments
 // and the words are in the body, which retention eventually removes. A
 // message whose body is gone cannot be learned from, and saying so is better
 // than recording a label that taught nothing.
-func (self *graph) trainableMail(ctx context.Context, mailId string) ([]string, []byte, error) {
+func (self *RoutingResolver) trainableMail(ctx context.Context, mailId string) ([]string, []byte, error) {
 	mail, err := api.ContextTransaction(ctx).GetMail(mailId, nil)
 	if err != nil {
 		return nil, nil, err
@@ -127,15 +128,15 @@ func (self *graph) trainableMail(ctx context.Context, mailId string) ([]string, 
 		return nil, nil, api.ErrNotFound
 	}
 
-	headers, body, err := self.storage.Get(ctx, mail.ID)
+	headers, body, err := self.Storage.Get(ctx, mail.ID)
 	if err != nil {
 		return nil, nil, errorprefix.Errorf("apigraph: the message is no longer in the spool, so there is nothing to learn from: %w", err)
 	}
 	return headers, body, nil
 }
 
-func (self *graph) trainingResult(mailId, label string) (*SpamTrainingResult, error) {
-	spam, ham, err := self.database.CountSpamTraining()
+func (self *RoutingResolver) trainingResult(mailId, label string) (*SpamTrainingResult, error) {
+	spam, ham, err := self.Database.CountSpamTraining()
 	if err != nil {
 		return nil, err
 	}

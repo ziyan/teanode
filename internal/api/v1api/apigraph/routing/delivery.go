@@ -1,4 +1,4 @@
-package apigraph
+package routing
 
 import (
 	"context"
@@ -35,8 +35,8 @@ type ListDeliveriesArguments struct {
 	*api.Pagination `json:"pagination"`
 }
 
-func (self *graph) ListDeliveries(ctx context.Context, arguments ListDeliveriesArguments) ([]*models.Delivery, error) {
-	domain, err := self.requireDomainPermission(ctx, models.PermissionMailAudit, arguments.DomainID)
+func (self *RoutingResolver) ListDeliveries(ctx context.Context, arguments ListDeliveriesArguments) ([]*models.Delivery, error) {
+	domain, err := self.RequireDomainPermission(ctx, models.PermissionMailAudit, arguments.DomainID)
 	if err != nil {
 		return nil, err
 	}
@@ -55,8 +55,8 @@ type GetDeliveryArguments struct {
 	DeliveryID string `json:"deliveryId"`
 }
 
-func (self *graph) GetDelivery(ctx context.Context, arguments GetDeliveryArguments) (*models.Delivery, error) {
-	if _, err := self.requireAnyPermission(ctx, models.PermissionMailAudit); err != nil {
+func (self *RoutingResolver) GetDelivery(ctx context.Context, arguments GetDeliveryArguments) (*models.Delivery, error) {
+	if _, err := self.RequireAnyPermission(ctx, models.PermissionMailAudit); err != nil {
 		return nil, err
 	}
 
@@ -80,7 +80,7 @@ func (self *graph) GetDelivery(ctx context.Context, arguments GetDeliveryArgumen
 	// Over the mail's domain, not just some domain: an auditor of one
 	// domain must not read another's deliveries. Not found either way, and
 	// when the domain is gone.
-	if _, err := self.requireDomainPermission(ctx, models.PermissionMailAudit, mail.DomainID); err != nil {
+	if _, err := self.RequireDomainPermission(ctx, models.PermissionMailAudit, mail.DomainID); err != nil {
 		return nil, err
 	}
 
@@ -92,8 +92,8 @@ type RetryDeliveryArguments struct {
 	DeliveryID string `json:"deliveryId"`
 }
 
-func (self *graph) RetryDelivery(ctx context.Context, arguments RetryDeliveryArguments) (*models.Delivery, error) {
-	if _, err := self.requireAnyPermission(ctx, models.PermissionMailAudit); err != nil {
+func (self *RoutingResolver) RetryDelivery(ctx context.Context, arguments RetryDeliveryArguments) (*models.Delivery, error) {
+	if _, err := self.RequireAnyPermission(ctx, models.PermissionMailAudit); err != nil {
 		return nil, err
 	}
 
@@ -114,7 +114,7 @@ func (self *graph) RetryDelivery(ctx context.Context, arguments RetryDeliveryArg
 		return nil, api.ErrNotFound
 	}
 
-	if _, err := self.requireDomainPermission(ctx, models.PermissionMailAudit, mail.DomainID); err != nil {
+	if _, err := self.RequireDomainPermission(ctx, models.PermissionMailAudit, mail.DomainID); err != nil {
 		return nil, err
 	}
 
@@ -144,8 +144,8 @@ type ListDeliveriesByMailArguments struct {
 	MailID string `json:"mailId"`
 }
 
-func (self *graph) ListDeliveriesByMail(ctx context.Context, arguments ListDeliveriesByMailArguments) ([]*models.Delivery, error) {
-	if _, err := self.requireAnyPermission(ctx, models.PermissionMailAudit); err != nil {
+func (self *RoutingResolver) ListDeliveriesByMail(ctx context.Context, arguments ListDeliveriesByMailArguments) ([]*models.Delivery, error) {
+	if _, err := self.RequireAnyPermission(ctx, models.PermissionMailAudit); err != nil {
 		return nil, err
 	}
 
@@ -156,7 +156,7 @@ func (self *graph) ListDeliveriesByMail(ctx context.Context, arguments ListDeliv
 	if mail == nil {
 		return nil, api.ErrNotFound
 	}
-	if _, err := self.requireDomainPermission(ctx, models.PermissionMailAudit, mail.DomainID); err != nil {
+	if _, err := self.RequireDomainPermission(ctx, models.PermissionMailAudit, mail.DomainID); err != nil {
 		return nil, err
 	}
 	deliveries, err := api.ContextTransaction(ctx).ListDeliveries([]string{mail.ID}, nil)
@@ -184,8 +184,8 @@ type ListPendingDeliveriesArguments struct {
 
 // ListPendingDeliveries is the queue view: what has not been delivered yet and
 // why. An operator looking for "is my mail stuck" is looking for this.
-func (self *graph) ListPendingDeliveries(ctx context.Context, arguments ListPendingDeliveriesArguments) ([]*models.Delivery, error) {
-	domainIds, err := self.domainsToList(ctx, models.PermissionMailAudit, arguments.DomainID)
+func (self *RoutingResolver) ListPendingDeliveries(ctx context.Context, arguments ListPendingDeliveriesArguments) ([]*models.Delivery, error) {
+	domainIds, err := self.DomainsToList(ctx, models.PermissionMailAudit, arguments.DomainID)
 	if err != nil {
 		return nil, err
 	}

@@ -1,4 +1,4 @@
-package apigraph
+package routing
 
 import (
 	"context"
@@ -41,8 +41,8 @@ type ListTemplatesArguments struct {
 	*api.Pagination `json:"pagination"`
 }
 
-func (self *graph) ListTemplates(ctx context.Context, arguments ListTemplatesArguments) ([]*models.Template, error) {
-	if _, err := self.requireDomainPermission(ctx, models.PermissionDomainManage, arguments.DomainID); err != nil {
+func (self *RoutingResolver) ListTemplates(ctx context.Context, arguments ListTemplatesArguments) ([]*models.Template, error) {
+	if _, err := self.RequireDomainPermission(ctx, models.PermissionDomainManage, arguments.DomainID); err != nil {
 		return nil, err
 	}
 
@@ -77,8 +77,8 @@ type GetTemplateArguments struct {
 	Name *string `json:"name"`
 }
 
-func (self *graph) GetTemplate(ctx context.Context, arguments GetTemplateArguments) (*models.Template, error) {
-	if _, err := self.requireAnyPermission(ctx, models.PermissionDomainManage); err != nil {
+func (self *RoutingResolver) GetTemplate(ctx context.Context, arguments GetTemplateArguments) (*models.Template, error) {
+	if _, err := self.RequireAnyPermission(ctx, models.PermissionDomainManage); err != nil {
 		return nil, err
 	}
 
@@ -99,7 +99,7 @@ func (self *graph) GetTemplate(ctx context.Context, arguments GetTemplateArgumen
 	// Over this template's domain, not just some domain: a template's
 	// identifier is no secret, and a manager of one domain must not read
 	// another's. Not found either way, and when the domain is gone.
-	if _, err := self.requireDomainPermission(ctx, models.PermissionDomainManage, template.DomainID); err != nil {
+	if _, err := self.RequireDomainPermission(ctx, models.PermissionDomainManage, template.DomainID); err != nil {
 		return nil, err
 	}
 
@@ -113,7 +113,7 @@ func (self *graph) GetTemplate(ctx context.Context, arguments GetTemplateArgumen
 
 // layoutOfTemplate loads the layout a template sits in, or nil when it has
 // none or the layout is gone.
-func (self *graph) layoutOfTemplate(tx db.Transaction, template *models.Template) (*models.Layout, error) {
+func (self *RoutingResolver) layoutOfTemplate(tx db.Transaction, template *models.Template) (*models.Layout, error) {
 	if template.LayoutID == "" {
 		return nil, nil
 	}
@@ -237,7 +237,7 @@ func (self *TemplateParameters) validate() ([]*models.TemplateTranslation, error
 
 // requireLayoutOfDomain checks a layout exists and belongs to the domain.
 // An empty identifier means no layout and is fine.
-func (self *graph) requireLayoutOfDomain(tx db.Transaction, domainId, layoutId string) (*models.Layout, error) {
+func (self *RoutingResolver) requireLayoutOfDomain(tx db.Transaction, domainId, layoutId string) (*models.Layout, error) {
 	if layoutId == "" {
 		return nil, nil
 	}
@@ -262,8 +262,8 @@ type CreateTemplateReturnValue struct {
 	Template *models.Template `json:"template"`
 }
 
-func (self *graph) CreateTemplate(ctx context.Context, arguments CreateTemplateArguments) (*CreateTemplateReturnValue, error) {
-	domain, err := self.requireDomainPermission(ctx, models.PermissionDomainManage, arguments.DomainID)
+func (self *RoutingResolver) CreateTemplate(ctx context.Context, arguments CreateTemplateArguments) (*CreateTemplateReturnValue, error) {
+	domain, err := self.RequireDomainPermission(ctx, models.PermissionDomainManage, arguments.DomainID)
 	if err != nil {
 		return nil, err
 	}
@@ -319,8 +319,8 @@ type ModifyTemplateReturnValue struct {
 	Template *models.Template `json:"template"`
 }
 
-func (self *graph) ModifyTemplate(ctx context.Context, arguments ModifyTemplateArguments) (*ModifyTemplateReturnValue, error) {
-	if _, err := self.requireAnyPermission(ctx, models.PermissionDomainManage); err != nil {
+func (self *RoutingResolver) ModifyTemplate(ctx context.Context, arguments ModifyTemplateArguments) (*ModifyTemplateReturnValue, error) {
+	if _, err := self.RequireAnyPermission(ctx, models.PermissionDomainManage); err != nil {
 		return nil, err
 	}
 	tx := api.ContextTransaction(ctx)
@@ -333,7 +333,7 @@ func (self *graph) ModifyTemplate(ctx context.Context, arguments ModifyTemplateA
 		return nil, api.ErrNotFound
 	}
 
-	domain, err := self.requireDomainPermission(ctx, models.PermissionDomainManage, template.DomainID)
+	domain, err := self.RequireDomainPermission(ctx, models.PermissionDomainManage, template.DomainID)
 	if err != nil {
 		return nil, err
 	}
@@ -385,8 +385,8 @@ type DeleteTemplateArguments struct {
 	TemplateID string `json:"templateId"`
 }
 
-func (self *graph) DeleteTemplate(ctx context.Context, arguments DeleteTemplateArguments) error {
-	if _, err := self.requireAnyPermission(ctx, models.PermissionDomainManage); err != nil {
+func (self *RoutingResolver) DeleteTemplate(ctx context.Context, arguments DeleteTemplateArguments) error {
+	if _, err := self.RequireAnyPermission(ctx, models.PermissionDomainManage); err != nil {
 		return err
 	}
 
@@ -398,7 +398,7 @@ func (self *graph) DeleteTemplate(ctx context.Context, arguments DeleteTemplateA
 		return api.ErrNotFound
 	}
 
-	if _, err := self.requireDomainPermission(ctx, models.PermissionDomainManage, template.DomainID); err != nil {
+	if _, err := self.RequireDomainPermission(ctx, models.PermissionDomainManage, template.DomainID); err != nil {
 		return err
 	}
 
@@ -424,8 +424,8 @@ type RenderTemplateArguments struct {
 
 // RenderTemplate is the preview: what a message from this template would
 // say, rendered by the same code that sends it.
-func (self *graph) RenderTemplate(ctx context.Context, arguments RenderTemplateArguments) (*mailer.Rendered, error) {
-	domain, err := self.requireDomainPermission(ctx, models.PermissionDomainManage, arguments.DomainID)
+func (self *RoutingResolver) RenderTemplate(ctx context.Context, arguments RenderTemplateArguments) (*mailer.Rendered, error) {
+	domain, err := self.RequireDomainPermission(ctx, models.PermissionDomainManage, arguments.DomainID)
 	if err != nil {
 		return nil, err
 	}

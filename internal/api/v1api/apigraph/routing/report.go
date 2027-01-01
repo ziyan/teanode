@@ -1,4 +1,4 @@
-package apigraph
+package routing
 
 import (
 	"context"
@@ -33,8 +33,8 @@ type ListReportsArguments struct {
 // is "is anyone forging me", not "is anyone forging this one particular name" —
 // so making them pick a domain first hides the answer behind a choice they
 // cannot make usefully.
-func (self *graph) ListReports(ctx context.Context, arguments ListReportsArguments) ([]*models.Report, error) {
-	domainIds, err := self.domainsToList(ctx, models.PermissionMailAudit, arguments.DomainID)
+func (self *RoutingResolver) ListReports(ctx context.Context, arguments ListReportsArguments) ([]*models.Report, error) {
+	domainIds, err := self.DomainsToList(ctx, models.PermissionMailAudit, arguments.DomainID)
 	if err != nil {
 		return nil, err
 	}
@@ -55,8 +55,8 @@ type GetReportArguments struct {
 	ReportID string `json:"reportId"`
 }
 
-func (self *graph) GetReport(ctx context.Context, arguments GetReportArguments) (*models.Report, error) {
-	if _, err := self.requireAnyPermission(ctx, models.PermissionMailAudit); err != nil {
+func (self *RoutingResolver) GetReport(ctx context.Context, arguments GetReportArguments) (*models.Report, error) {
+	if _, err := self.RequireAnyPermission(ctx, models.PermissionMailAudit); err != nil {
 		return nil, err
 	}
 
@@ -70,7 +70,7 @@ func (self *graph) GetReport(ctx context.Context, arguments GetReportArguments) 
 
 	// Over the report's domain, not just some domain. Not found either
 	// way, and when the domain is gone.
-	if _, err := self.requireDomainPermission(ctx, models.PermissionMailAudit, report.DomainID); err != nil {
+	if _, err := self.RequireDomainPermission(ctx, models.PermissionMailAudit, report.DomainID); err != nil {
 		return nil, err
 	}
 
