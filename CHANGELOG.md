@@ -6,6 +6,17 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.265.0] - 2027-01-01
+
+### Added
+
+- Coding: open Antigravity and Grok sessions, beside Claude Code and Codex. (#1084)
+
+### Fixed
+
+- Phones: a coding session of another tool is no longer called Claude Code. (#1084)
+- `teanode hook`: does nothing in Grok, which runs Claude Code's hooks and drops what they say. (#1084)
+
 ## [0.264.19] - 2026-12-31
 
 ### Fixed
