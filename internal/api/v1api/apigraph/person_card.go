@@ -507,7 +507,7 @@ func (self *graph) findPersonCardSubject(ctx context.Context, userId, addressBoo
 	tx := self.transaction(ctx)
 	card := &PersonCardView{SharedCircles: []*PersonCardCircleView{}}
 	subject := &personCardSubject{caller: caller, callerLocation: time.UTC, isAgent: db.PrincipalFromContext(ctx).ActorKind == models.AuditActorAgent}
-	grantedAddressBookIds, err := self.agentGrantedAddressBookIds(ctx, caller.ID)
+	grantedAddressBookIds, err := graphaccess.AgentGrantedAddressBookIDs(ctx, caller.ID)
 	if err != nil {
 		return nil, nil, err
 	}

@@ -10,6 +10,7 @@ import (
 
 	"github.com/gorilla/mux"
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/recording"
 	"github.com/ziyan/teanode/internal/storage"
@@ -97,7 +98,7 @@ func (self *graph) recordingPlaybackView(response http.ResponseWriter, request *
 	etag := fmt.Sprintf("\"%s\"", playback.PlaybackSHA256)
 	requestedRange := request.Header.Get("Range")
 	if request.Method == http.MethodGet && requestedRange != "" && (request.Header.Get("If-Range") == "" || request.Header.Get("If-Range") == etag) {
-		offsetBytes, sizeBytes, err = recordingByteRange(requestedRange, playback.PlaybackSizeBytes)
+		offsetBytes, sizeBytes, err = graphaccess.ByteRange(requestedRange, playback.PlaybackSizeBytes)
 		if err != nil {
 			response.Header().Set("Content-Range", fmt.Sprintf("bytes */%d", playback.PlaybackSizeBytes))
 			http.Error(response, "invalid recording byte range", http.StatusRequestedRangeNotSatisfiable)

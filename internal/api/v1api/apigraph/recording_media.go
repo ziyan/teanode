@@ -8,10 +8,10 @@ import (
 	"mime"
 	"net/http"
 	"strconv"
-	"strings"
 
 	"github.com/gorilla/mux"
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
@@ -191,7 +191,7 @@ func (self *graph) recordingMediaView(response http.ResponseWriter, request *htt
 	etag := fmt.Sprintf("\"%s\"", media.OriginalSHA256)
 	requestedRange := request.Header.Get("Range")
 	if request.Method == http.MethodGet && requestedRange != "" && (request.Header.Get("If-Range") == "" || request.Header.Get("If-Range") == etag) {
-		offsetBytes, sizeBytes, err = recordingByteRange(requestedRange, media.OriginalSizeBytes)
+		offsetBytes, sizeBytes, err = graphaccess.ByteRange(requestedRange, media.OriginalSizeBytes)
 		if err != nil {
 			response.Header().Set("Content-Range", fmt.Sprintf("bytes */%d", media.OriginalSizeBytes))
 			http.Error(response, "invalid recording byte range", http.StatusRequestedRangeNotSatisfiable)
@@ -215,37 +215,4 @@ func (self *graph) recordingMediaView(response http.ResponseWriter, request *htt
 	if err := store.CopyRange(ctx, user.ID, media.ID, response, offsetBytes, sizeBytes); err != nil {
 		log.Debugf("recording playback stopped: %s", err)
 	}
-}
-
-// Only one range is needed for media playback. Multipart ranges would create
-// extra unbounded reads without improving sequential player seek behavior.
-func recordingByteRange(rangeHeader string, totalBytes int64) (int64, int64, error) {
-	if totalBytes <= 0 || !strings.HasPrefix(rangeHeader, "bytes=") || strings.Contains(rangeHeader, ",") {
-		return 0, 0, db.ErrInvalidArguments
-	}
-	bounds := strings.Split(strings.TrimPrefix(rangeHeader, "bytes="), "-")
-	if len(bounds) != 2 {
-		return 0, 0, db.ErrInvalidArguments
-	}
-	if bounds[0] == "" {
-		suffixBytes, err := strconv.ParseInt(bounds[1], 10, 64)
-		if err != nil || suffixBytes <= 0 {
-			return 0, 0, db.ErrInvalidArguments
-		}
-		suffixBytes = min(suffixBytes, totalBytes)
-		return totalBytes - suffixBytes, suffixBytes, nil
-	}
-	offsetBytes, err := strconv.ParseInt(bounds[0], 10, 64)
-	if err != nil || offsetBytes < 0 || offsetBytes >= totalBytes {
-		return 0, 0, db.ErrInvalidArguments
-	}
-	lastByte := totalBytes - 1
-	if bounds[1] != "" {
-		lastByte, err = strconv.ParseInt(bounds[1], 10, 64)
-		if err != nil || lastByte < offsetBytes {
-			return 0, 0, db.ErrInvalidArguments
-		}
-		lastByte = min(lastByte, totalBytes-1)
-	}
-	return offsetBytes, lastByte - offsetBytes + 1, nil
 }

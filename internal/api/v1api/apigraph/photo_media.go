@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/gorilla/mux"
+	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/photo"
@@ -326,7 +327,7 @@ func (self *graph) servePhotoBytes(response http.ResponseWriter, request *http.R
 		header.Set("Accept-Ranges", "bytes")
 	}
 	if content.isRangeServed && request.Method == http.MethodGet && requestedRange != "" && (request.Header.Get("If-Range") == "" || request.Header.Get("If-Range") == content.etag) {
-		offsetBytes, sizeBytes, err = recordingByteRange(requestedRange, content.sizeBytes)
+		offsetBytes, sizeBytes, err = graphaccess.ByteRange(requestedRange, content.sizeBytes)
 		if err != nil {
 			header.Set("Content-Range", fmt.Sprintf("bytes */%d", content.sizeBytes))
 			http.Error(response, "invalid byte range", http.StatusRequestedRangeNotSatisfiable)

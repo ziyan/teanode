@@ -14,6 +14,7 @@ import (
 	"github.com/gorilla/mux"
 
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/linkpreview"
@@ -504,7 +505,7 @@ func (self *graph) linkPreviewImageView(response http.ResponseWriter, request *h
 	// Private because a signed-in reader is the only one let in, and a day
 	// because a changed picture has a new name.
 	response.Header().Set("Cache-Control", "private, max-age=86400")
-	if matchesTag(request.Header.Get("If-None-Match"), tag) {
+	if graphaccess.MatchesTag(request.Header.Get("If-None-Match"), tag) {
 		response.WriteHeader(http.StatusNotModified)
 		return
 	}
