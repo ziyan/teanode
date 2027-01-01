@@ -34,14 +34,14 @@ func NewMailboxCommand() *cli.Command {
 			{
 				Name:   "show",
 				Usage:  "a mailbox with its addresses, folders and rules",
-				Flags:  []cli.Flag{JSONFlag(), mailboxFlag()},
+				Flags:  []cli.Flag{JSONFlag(), MailboxFlag()},
 				Action: runMailboxShow,
 			},
 			{
 				Name:  "update",
 				Usage: "change a mailbox's name or signature",
 				Flags: []cli.Flag{
-					JSONFlag(), mailboxFlag(),
+					JSONFlag(), MailboxFlag(),
 					&cli.StringFlag{Name: "name", Usage: "what this mailbox is called in the switcher"},
 					&cli.StringFlag{Name: "signature", Usage: "the plain text signature; \"-\" reads it from standard input"},
 					&cli.StringFlag{Name: "signature-html", Usage: "the HTML signature; \"-\" reads it from standard input"},
@@ -58,7 +58,7 @@ func NewMailboxCommand() *cli.Command {
 				Usage:     "make a setup profile that adds this mailbox, its calendars and contacts to an iPhone or a Mac",
 				ArgsUsage: "<device-name>",
 				Flags: []cli.Flag{
-					JSONFlag(), mailboxFlag(),
+					JSONFlag(), MailboxFlag(),
 					&cli.StringFlag{
 						Name:    "output",
 						Aliases: []string{"o"},
@@ -77,49 +77,6 @@ func NewMailboxCommand() *cli.Command {
 			},
 		},
 	}
-}
-
-func mailboxFlag() cli.Flag {
-	return &cli.StringFlag{
-		Name:  "mailbox",
-		Usage: "which mailbox, by name or identifier; needed only when you have more than one",
-	}
-}
-
-// requireMailbox is the mailbox a command acts on: the one named, or the
-// only one there is. Somebody with several and no --mailbox is shown the
-// names rather than a guess.
-func requireMailbox(ctx context.Context, command *cli.Command, connection *client.Client) (*client.MailboxView, error) {
-	views, err := client.ListMailboxes(ctx, connection)
-	if err != nil {
-		return nil, describeError(command, err)
-	}
-	if len(views) == 0 {
-		// The console is not an account, so it owns no mailbox; saying "this
-		// account has no mailbox" there reads as though something is broken.
-		if connection.URL() == "" || strings.HasPrefix(connection.URL(), "http://127.0.0.1") {
-			return nil, fmt.Errorf("a mailbox belongs to an account, and the console is not one; " +
-				"sign in with 'teanode auth login --url https://…' to reach yours")
-		}
-		return nil, fmt.Errorf("this account has no mailbox")
-	}
-	wanted := strings.TrimSpace(command.String("mailbox"))
-	if wanted == "" {
-		if len(views) == 1 {
-			return views[0], nil
-		}
-		names := make([]string, 0, len(views))
-		for _, view := range views {
-			names = append(names, view.Mailbox.Name)
-		}
-		return nil, usage(fmt.Sprintf("which mailbox? this account has %s; name one with --mailbox", strings.Join(names, ", ")))
-	}
-	for _, view := range views {
-		if view.Mailbox.ID == wanted || strings.EqualFold(view.Mailbox.Name, wanted) {
-			return view, nil
-		}
-	}
-	return nil, fmt.Errorf("no mailbox called %q", wanted)
 }
 
 // requireFolder is the folder a command acts on, by identifier or by name.
@@ -169,7 +126,7 @@ func folderPath(view *client.MailboxView, folder *client.MailboxFolder) string {
 }
 
 func runMailboxList(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -189,7 +146,7 @@ func runMailboxList(ctx context.Context, command *cli.Command) error {
 		for _, mailbox := range mailboxes {
 			rows = append(rows, []string{mailbox.Name, mailbox.Username, mailbox.ID})
 		}
-		return printTable([]string{"NAME", "OWNER", "ID"}, rows)
+		return PrintTable([]string{"NAME", "OWNER", "ID"}, rows)
 	}
 
 	views, err := client.ListMailboxes(ctx, connection)
@@ -217,15 +174,15 @@ func runMailboxList(ctx context.Context, command *cli.Command) error {
 			view.Mailbox.ID,
 		})
 	}
-	return printTable([]string{"NAME", "ADDRESSES", "UNREAD", "FOLDERS", "ID"}, rows)
+	return PrintTable([]string{"NAME", "ADDRESSES", "UNREAD", "FOLDERS", "ID"}, rows)
 }
 
 func runMailboxShow(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
-	view, err := requireMailbox(ctx, command, connection)
+	view, err := RequireMailbox(ctx, command, connection)
 	if err != nil {
 		return err
 	}
@@ -250,15 +207,15 @@ func runMailboxShow(ctx context.Context, command *cli.Command) error {
 	if len(addresses) == 0 {
 		fields = append(fields, [2]string{"", "no address yet: add an alias of kind mailbox pointing at this mailbox"})
 	}
-	return printFields(fields)
+	return PrintFields(fields)
 }
 
 func runMailboxUpdate(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
-	view, err := requireMailbox(ctx, command, connection)
+	view, err := RequireMailbox(ctx, command, connection)
 	if err != nil {
 		return err
 	}
@@ -296,7 +253,7 @@ func runMailboxUpdate(ctx context.Context, command *cli.Command) error {
 }
 
 func runMailboxPrograms(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -322,7 +279,7 @@ func runMailboxPrograms(ctx context.Context, command *cli.Command) error {
 		[2]string{"submission port", itoa(settings.SubmissionPort)},
 		[2]string{"", "the username is one of the mailbox's addresses, and the password is an app password"},
 	)
-	return printFields(fields)
+	return PrintFields(fields)
 }
 
 // --- folders ----------------------------------------------------------------
@@ -335,7 +292,7 @@ func newFolderCommand() *cli.Command {
 			{
 				Name:   "list",
 				Usage:  "list a mailbox's folders, in the order the rail shows them",
-				Flags:  []cli.Flag{JSONFlag(), mailboxFlag()},
+				Flags:  []cli.Flag{JSONFlag(), MailboxFlag()},
 				Action: runFolderList,
 			},
 			{
@@ -344,7 +301,7 @@ func newFolderCommand() *cli.Command {
 				Usage:     "add a folder, at the top level or inside another",
 				ArgsUsage: "<name>",
 				Flags: []cli.Flag{
-					JSONFlag(), mailboxFlag(),
+					JSONFlag(), MailboxFlag(),
 					&cli.StringFlag{Name: "inside", Usage: "the folder to put it in, by name or identifier"},
 				},
 				Action: runFolderCreate,
@@ -353,7 +310,7 @@ func newFolderCommand() *cli.Command {
 				Name:      "rename",
 				Usage:     "rename a folder you made",
 				ArgsUsage: "<folder> <new-name>",
-				Flags:     []cli.Flag{JSONFlag(), mailboxFlag()},
+				Flags:     []cli.Flag{JSONFlag(), MailboxFlag()},
 				Action:    runFolderRename,
 			},
 			{
@@ -361,7 +318,7 @@ func newFolderCommand() *cli.Command {
 				Usage:     "move a folder you made inside another, or to the top level",
 				ArgsUsage: "<folder>",
 				Flags: []cli.Flag{
-					JSONFlag(), mailboxFlag(),
+					JSONFlag(), MailboxFlag(),
 					&cli.StringFlag{Name: "inside", Usage: "the folder to put it in; leave it out for the top level"},
 				},
 				Action: runFolderMove,
@@ -370,14 +327,14 @@ func newFolderCommand() *cli.Command {
 				Name:      "pin",
 				Usage:     "pin a folder to the top of the rail, beside the Inbox and Starred",
 				ArgsUsage: "<folder>",
-				Flags:     []cli.Flag{JSONFlag(), mailboxFlag()},
+				Flags:     []cli.Flag{JSONFlag(), MailboxFlag()},
 				Action:    runFolderPin,
 			},
 			{
 				Name:      "unpin",
 				Usage:     "take a folder down from the top of the rail",
 				ArgsUsage: "<folder>",
-				Flags:     []cli.Flag{JSONFlag(), mailboxFlag()},
+				Flags:     []cli.Flag{JSONFlag(), MailboxFlag()},
 				Action:    runFolderUnpin,
 			},
 			{
@@ -385,7 +342,7 @@ func newFolderCommand() *cli.Command {
 				Aliases:   []string{"remove"},
 				Usage:     "remove a folder you made, and everything in it",
 				ArgsUsage: "<folder>",
-				Flags:     []cli.Flag{ForceFlag(), mailboxFlag()},
+				Flags:     []cli.Flag{ForceFlag(), MailboxFlag()},
 				Action:    runFolderDelete,
 			},
 		},
@@ -393,11 +350,11 @@ func newFolderCommand() *cli.Command {
 }
 
 func runFolderList(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
-	view, err := requireMailbox(ctx, command, connection)
+	view, err := RequireMailbox(ctx, command, connection)
 	if err != nil {
 		return err
 	}
@@ -416,7 +373,7 @@ func runFolderList(ctx context.Context, command *cli.Command) error {
 		}
 		rows = append(rows, []string{folderPath(view, folder), kind, itoa(folder.Total), itoa(folder.Unread), pinned, folder.ID})
 	}
-	return printTable([]string{"FOLDER", "KIND", "TOTAL", "UNREAD", "", "ID"}, rows)
+	return PrintTable([]string{"FOLDER", "KIND", "TOTAL", "UNREAD", "", "ID"}, rows)
 }
 
 func runFolderCreate(ctx context.Context, command *cli.Command) error {
@@ -424,11 +381,11 @@ func runFolderCreate(ctx context.Context, command *cli.Command) error {
 	if name == "" {
 		return usage("what is it called? usage: teanode mailbox folder create <name> [--inside <folder>]")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
-	view, err := requireMailbox(ctx, command, connection)
+	view, err := RequireMailbox(ctx, command, connection)
 	if err != nil {
 		return err
 	}
@@ -562,7 +519,7 @@ func runFolderDelete(ctx context.Context, command *cli.Command) error {
 	}
 	// Said even when nothing asks, so that a script's log records what went.
 	fmt.Printf("removing %s\n", what)
-	if err := confirm(command, fmt.Sprintf("This removes %s. They do not go to Trash.", what)); err != nil {
+	if err := Confirm(command, fmt.Sprintf("This removes %s. They do not go to Trash.", what)); err != nil {
 		return err
 	}
 	if err := client.DeleteMailboxFolder(ctx, connection, folder.ID); err != nil {
@@ -594,11 +551,11 @@ func insideFolder(view *client.MailboxView, folder *client.MailboxFolder) (folde
 // openFolder is the connection, the mailbox and the folder a folder command
 // names: the three things every one of them needs.
 func openFolder(ctx context.Context, command *cli.Command, wanted string) (*client.Client, *client.MailboxView, *client.MailboxFolder, error) {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	view, err := requireMailbox(ctx, command, connection)
+	view, err := RequireMailbox(ctx, command, connection)
 	if err != nil {
 		return nil, nil, nil, err
 	}
@@ -623,7 +580,7 @@ func newRuleCommand() *cli.Command {
 					"turning one on reads the list, changes it, and writes it back. Two of\n" +
 					"these at the same moment, or one of them beside somebody editing the\n" +
 					"rules in the dashboard, keeps only the last to be written.",
-				Flags:  []cli.Flag{JSONFlag(), mailboxFlag()},
+				Flags:  []cli.Flag{JSONFlag(), MailboxFlag()},
 				Action: runRuleList,
 			},
 			{
@@ -642,7 +599,7 @@ func newRuleCommand() *cli.Command {
 					"  teanode mailbox rule add Loud --when score:above:5 --move Junk\n" +
 					"  teanode mailbox rule add Receipts --when subject:contains:receipt --move Receipts --mark-read\n" +
 					"  teanode mailbox rule add Reading --when category:equals:newsletter --move Reading --mark-read",
-				Flags:  append(ruleFlags(), JSONFlag(), mailboxFlag()),
+				Flags:  append(ruleFlags(), JSONFlag(), MailboxFlag()),
 				Action: runRuleAdd,
 			},
 			{
@@ -650,28 +607,28 @@ func newRuleCommand() *cli.Command {
 				Aliases:   []string{"delete"},
 				Usage:     "remove a rule by name",
 				ArgsUsage: "<name>",
-				Flags:     []cli.Flag{ForceFlag(), mailboxFlag()},
+				Flags:     []cli.Flag{ForceFlag(), MailboxFlag()},
 				Action:    runRuleRemove,
 			},
 			{
 				Name:      "enable",
 				Usage:     "turn a rule on",
 				ArgsUsage: "<name>",
-				Flags:     []cli.Flag{JSONFlag(), mailboxFlag()},
+				Flags:     []cli.Flag{JSONFlag(), MailboxFlag()},
 				Action:    runRuleEnable,
 			},
 			{
 				Name:      "disable",
 				Usage:     "turn a rule off without removing it",
 				ArgsUsage: "<name>",
-				Flags:     []cli.Flag{JSONFlag(), mailboxFlag()},
+				Flags:     []cli.Flag{JSONFlag(), MailboxFlag()},
 				Action:    runRuleDisable,
 			},
 			{
 				Name:  "test",
 				Usage: "say which of the newest messages the rules would match, without changing anything",
 				Flags: []cli.Flag{
-					JSONFlag(), mailboxFlag(),
+					JSONFlag(), MailboxFlag(),
 					&cli.StringFlag{Name: "folder", Usage: "which folder to try them against; the Inbox by default"},
 					&cli.IntFlag{Name: "first", Value: 20, Usage: "how many of the newest messages, at most 100"},
 				},
@@ -685,7 +642,7 @@ func newRuleCommand() *cli.Command {
 					"flagging and deleting as arrival would have. Forwarding is not repeated:\n" +
 					"old mail is not sent again.",
 				Flags: []cli.Flag{
-					JSONFlag(), mailboxFlag(), ForceFlag(),
+					JSONFlag(), MailboxFlag(), ForceFlag(),
 					&cli.StringFlag{Name: "folder", Usage: "which folder to run over; the Inbox by default"},
 					&cli.IntFlag{Name: "first", Usage: "only the newest this many messages, at most 500; every message of the folder when not given"},
 				},
@@ -852,11 +809,11 @@ func describeRule(view *client.MailboxView, rule client.MailboxRule) (string, st
 }
 
 func runRuleList(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
-	view, err := requireMailbox(ctx, command, connection)
+	view, err := RequireMailbox(ctx, command, connection)
 	if err != nil {
 		return err
 	}
@@ -879,7 +836,7 @@ func runRuleList(ctx context.Context, command *cli.Command) error {
 		}
 		rows = append(rows, []string{rule.Name, state, when, then})
 	}
-	return printTable([]string{"NAME", "STATE", "WHEN", "THEN"}, rows)
+	return PrintTable([]string{"NAME", "STATE", "WHEN", "THEN"}, rows)
 }
 
 func runRuleAdd(ctx context.Context, command *cli.Command) error {
@@ -887,11 +844,11 @@ func runRuleAdd(ctx context.Context, command *cli.Command) error {
 	if name == "" {
 		return usage("what is the rule called? usage: teanode mailbox rule add <name> --when ... --move ...")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
-	view, err := requireMailbox(ctx, command, connection)
+	view, err := RequireMailbox(ctx, command, connection)
 	if err != nil {
 		return err
 	}
@@ -923,11 +880,11 @@ func runRuleAdd(ctx context.Context, command *cli.Command) error {
 // list back: the server keeps rules as one list, so there is nothing finer
 // to send.
 func changeRules(ctx context.Context, command *cli.Command, name string, change func(*client.MailboxRule) error) (*client.MailboxView, error) {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return nil, err
 	}
-	view, err := requireMailbox(ctx, command, connection)
+	view, err := RequireMailbox(ctx, command, connection)
 	if err != nil {
 		return nil, err
 	}
@@ -965,11 +922,11 @@ func runRuleRemove(ctx context.Context, command *cli.Command) error {
 	if name == "" {
 		return usage("which rule? usage: teanode mailbox rule remove <name>")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
-	view, err := requireMailbox(ctx, command, connection)
+	view, err := RequireMailbox(ctx, command, connection)
 	if err != nil {
 		return err
 	}
@@ -985,7 +942,7 @@ func runRuleRemove(ctx context.Context, command *cli.Command) error {
 	if !removed {
 		return fmt.Errorf("no rule called %q in %s", name, view.Mailbox.Name)
 	}
-	if err := confirm(command, fmt.Sprintf("This removes the rule %s. Mail it has already filed stays where it is.", name)); err != nil {
+	if err := Confirm(command, fmt.Sprintf("This removes the rule %s. Mail it has already filed stays where it is.", name)); err != nil {
 		return err
 	}
 	if _, err := client.UpdateMailbox(ctx, connection, view.Mailbox.ID, &client.MailboxParameters{Rules: &rules}); err != nil {
@@ -1027,11 +984,11 @@ func setRuleEnabled(ctx context.Context, command *cli.Command, enabled bool) err
 }
 
 func runRuleTest(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
-	view, err := requireMailbox(ctx, command, connection)
+	view, err := RequireMailbox(ctx, command, connection)
 	if err != nil {
 		return err
 	}
@@ -1073,7 +1030,7 @@ func runRuleTest(ctx context.Context, command *cli.Command) error {
 		}
 		rows = append(rows, []string{truncate(sender, 32), truncate(subject, 40), strings.Join(names, ", ")})
 	}
-	if err := printTable([]string{"FROM", "SUBJECT", "RULES"}, rows); err != nil {
+	if err := PrintTable([]string{"FROM", "SUBJECT", "RULES"}, rows); err != nil {
 		return err
 	}
 	fmt.Printf("\n%d of %d message(s) match. Nothing was changed; 'teanode mailbox rule apply' files them.\n", matched, len(trials))
@@ -1081,11 +1038,11 @@ func runRuleTest(ctx context.Context, command *cli.Command) error {
 }
 
 func runRuleApply(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
-	view, err := requireMailbox(ctx, command, connection)
+	view, err := RequireMailbox(ctx, command, connection)
 	if err != nil {
 		return err
 	}
@@ -1127,7 +1084,7 @@ func runRuleApply(ctx context.Context, command *cli.Command) error {
 	if what == "" {
 		what = "changing nothing but what the rules say"
 	}
-	if err := confirm(command, fmt.Sprintf("This runs %d rule(s) over the mail already in %s of %s: %s.",
+	if err := Confirm(command, fmt.Sprintf("This runs %d rule(s) over the mail already in %s of %s: %s.",
 		enabled, folderName, view.Mailbox.Name, what)); err != nil {
 		return err
 	}
@@ -1159,7 +1116,7 @@ func runRuleApply(ctx context.Context, command *cli.Command) error {
 		fields = append(fields, [2]string{"could not be filed", itoa(applied.Failed)},
 			[2]string{"", "the rest were filed; the server's log says what went wrong"})
 	}
-	return printFields(fields)
+	return PrintFields(fields)
 }
 
 // --- devices ----------------------------------------------------------------
@@ -1172,7 +1129,7 @@ func newDeviceCommand() *cli.Command {
 			{
 				Name:   "list",
 				Usage:  "list a mailbox's app passwords",
-				Flags:  []cli.Flag{JSONFlag(), mailboxFlag()},
+				Flags:  []cli.Flag{JSONFlag(), MailboxFlag()},
 				Action: runDeviceList,
 			},
 			{
@@ -1180,7 +1137,7 @@ func newDeviceCommand() *cli.Command {
 				Aliases:   []string{"create"},
 				Usage:     "make an app password for a device; it is shown once and never again",
 				ArgsUsage: "<name>",
-				Flags:     []cli.Flag{JSONFlag(), mailboxFlag()},
+				Flags:     []cli.Flag{JSONFlag(), MailboxFlag()},
 				Action:    runDeviceAdd,
 			},
 			{
@@ -1188,7 +1145,7 @@ func newDeviceCommand() *cli.Command {
 				Aliases:   []string{"delete", "revoke"},
 				Usage:     "revoke one device's app password",
 				ArgsUsage: "<name-or-id>",
-				Flags:     []cli.Flag{ForceFlag(), mailboxFlag()},
+				Flags:     []cli.Flag{ForceFlag(), MailboxFlag()},
 				Action:    runDeviceRemove,
 			},
 		},
@@ -1196,11 +1153,11 @@ func newDeviceCommand() *cli.Command {
 }
 
 func runDeviceList(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
-	view, err := requireMailbox(ctx, command, connection)
+	view, err := RequireMailbox(ctx, command, connection)
 	if err != nil {
 		return err
 	}
@@ -1223,7 +1180,7 @@ func runDeviceList(ctx context.Context, command *cli.Command) error {
 		}
 		rows = append(rows, []string{password.Name, formatTime(&password.CreatedAt), used, password.ID})
 	}
-	return printTable([]string{"NAME", "CREATED", "LAST USED", "ID"}, rows)
+	return PrintTable([]string{"NAME", "CREATED", "LAST USED", "ID"}, rows)
 }
 
 func runDeviceAdd(ctx context.Context, command *cli.Command) error {
@@ -1231,11 +1188,11 @@ func runDeviceAdd(ctx context.Context, command *cli.Command) error {
 	if name == "" {
 		return usage("what is the device called? usage: teanode mailbox device add <name>")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
-	view, err := requireMailbox(ctx, command, connection)
+	view, err := RequireMailbox(ctx, command, connection)
 	if err != nil {
 		return err
 	}
@@ -1246,7 +1203,7 @@ func runDeviceAdd(ctx context.Context, command *cli.Command) error {
 	if command.Bool("json") {
 		return PrintJSON(created)
 	}
-	return printFields([][2]string{
+	return PrintFields([][2]string{
 		{"device", created.AppPassword.Name},
 		{"username", created.Username},
 		{"password", created.Password},
@@ -1259,11 +1216,11 @@ func runDeviceRemove(ctx context.Context, command *cli.Command) error {
 	if wanted == "" {
 		return usage("which device? usage: teanode mailbox device remove <name-or-id>")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
-	view, err := requireMailbox(ctx, command, connection)
+	view, err := RequireMailbox(ctx, command, connection)
 	if err != nil {
 		return err
 	}
@@ -1281,7 +1238,7 @@ func runDeviceRemove(ctx context.Context, command *cli.Command) error {
 	if found == nil {
 		return fmt.Errorf("no device called %q in %s", wanted, view.Mailbox.Name)
 	}
-	if err := confirm(command, fmt.Sprintf("This revokes the app password %s. That device stops receiving mail until it is given a new one.", found.Name)); err != nil {
+	if err := Confirm(command, fmt.Sprintf("This revokes the app password %s. That device stops receiving mail until it is given a new one.", found.Name)); err != nil {
 		return err
 	}
 	if err := client.DeleteMailboxAppPassword(ctx, connection, found.ID); err != nil {
@@ -1296,11 +1253,11 @@ func runMailboxProfile(ctx context.Context, command *cli.Command) error {
 	if deviceName == "" {
 		return usage("what is the device called? usage: teanode mailbox profile <device-name>")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
-	view, err := requireMailbox(ctx, command, connection)
+	view, err := RequireMailbox(ctx, command, connection)
 	if err != nil {
 		return err
 	}
@@ -1320,7 +1277,7 @@ func runMailboxProfile(ctx context.Context, command *cli.Command) error {
 		if created.HasCalendarsAndContacts {
 			covers = "mail, calendars, reminders and contacts"
 		}
-		return printFields([][2]string{
+		return PrintFields([][2]string{
 			{"device", created.AppPassword.Name},
 			{"adds", covers},
 			{"download", created.DownloadLink},
@@ -1360,7 +1317,7 @@ func newAutoReplyCommand() *cli.Command {
 			{
 				Name:   "show",
 				Usage:  "what the out-of-office reply is set to",
-				Flags:  []cli.Flag{JSONFlag(), mailboxFlag()},
+				Flags:  []cli.Flag{JSONFlag(), MailboxFlag()},
 				Action: runAutoReplyShow,
 			},
 			{
@@ -1371,7 +1328,7 @@ func newAutoReplyCommand() *cli.Command {
 					"  teanode mailbox autoreply set --text 'Away until Monday.'\n" +
 					"  teanode mailbox autoreply set --text - --subject 'Out of office'",
 				Flags: []cli.Flag{
-					JSONFlag(), mailboxFlag(),
+					JSONFlag(), MailboxFlag(),
 					&cli.StringFlag{Name: "text", Usage: "what it says; \"-\" reads it from standard input"},
 					&cli.StringFlag{Name: "html", Usage: "an HTML version; \"-\" reads it from standard input"},
 					&cli.StringFlag{Name: "subject", Usage: "the subject; the original subject with \"Auto: \" before it by default"},
@@ -1382,7 +1339,7 @@ func newAutoReplyCommand() *cli.Command {
 			{
 				Name:   "off",
 				Usage:  "turn the out-of-office reply off, keeping what it says",
-				Flags:  []cli.Flag{JSONFlag(), mailboxFlag()},
+				Flags:  []cli.Flag{JSONFlag(), MailboxFlag()},
 				Action: runAutoReplyOff,
 			},
 		},
@@ -1390,11 +1347,11 @@ func newAutoReplyCommand() *cli.Command {
 }
 
 func runAutoReplyShow(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
-	view, err := requireMailbox(ctx, command, connection)
+	view, err := RequireMailbox(ctx, command, connection)
 	if err != nil {
 		return err
 	}
@@ -1417,15 +1374,15 @@ func runAutoReplyShow(ctx context.Context, command *cli.Command) error {
 		fields = append(fields, [2]string{"until", formatTime(reply.Until)})
 	}
 	fields = append(fields, [2]string{"text", reply.Text})
-	return printFields(fields)
+	return PrintFields(fields)
 }
 
 func runAutoReplySet(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
-	view, err := requireMailbox(ctx, command, connection)
+	view, err := RequireMailbox(ctx, command, connection)
 	if err != nil {
 		return err
 	}
@@ -1470,11 +1427,11 @@ func runAutoReplySet(ctx context.Context, command *cli.Command) error {
 }
 
 func runAutoReplyOff(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
-	view, err := requireMailbox(ctx, command, connection)
+	view, err := RequireMailbox(ctx, command, connection)
 	if err != nil {
 		return err
 	}
@@ -1538,7 +1495,7 @@ func newSubscriptionCommand() *cli.Command {
 				Name:  "list",
 				Usage: "list the subscriptions, the busiest first",
 				Flags: []cli.Flag{
-					JSONFlag(), mailboxFlag(),
+					JSONFlag(), MailboxFlag(),
 					&cli.IntFlag{Name: "first", Value: 50, Usage: "how many at most"},
 					&cli.IntFlag{Name: "offset", Usage: "skip this many"},
 				},
@@ -1548,21 +1505,21 @@ func newSubscriptionCommand() *cli.Command {
 				Name:      "show",
 				Usage:     "one subscription: how much of it there is, and how it can be left",
 				ArgsUsage: "<key>",
-				Flags:     []cli.Flag{JSONFlag(), mailboxFlag()},
+				Flags:     []cli.Flag{JSONFlag(), MailboxFlag()},
 				Action:    runSubscriptionShow,
 			},
 			{
 				Name:      "mail",
 				Usage:     "its messages, newest first, the way the dashboard groups them",
 				ArgsUsage: "<key>",
-				Flags:     []cli.Flag{JSONFlag(), mailboxFlag()},
+				Flags:     []cli.Flag{JSONFlag(), MailboxFlag()},
 				Action:    runSubscriptionMail,
 			},
 			{
 				Name:      "unsubscribe",
 				Usage:     "ask to leave, by whichever way the sender offered",
 				ArgsUsage: "<key>",
-				Flags:     []cli.Flag{JSONFlag(), mailboxFlag()},
+				Flags:     []cli.Flag{JSONFlag(), MailboxFlag()},
 				Action:    runSubscriptionUnsubscribe,
 			},
 		},
@@ -1570,11 +1527,11 @@ func newSubscriptionCommand() *cli.Command {
 }
 
 func runSubscriptionList(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
-	view, err := requireMailbox(ctx, command, connection)
+	view, err := RequireMailbox(ctx, command, connection)
 	if err != nil {
 		return err
 	}
@@ -1602,7 +1559,7 @@ func runSubscriptionList(ctx context.Context, command *cli.Command) error {
 			subscription.Key,
 		})
 	}
-	return printTable([]string{"NAME", "FROM", "MAIL", "UNREAD", "NEWEST", "STATE", "KEY"}, rows)
+	return PrintTable([]string{"NAME", "FROM", "MAIL", "UNREAD", "NEWEST", "STATE", "KEY"}, rows)
 }
 
 func runSubscriptionShow(ctx context.Context, command *cli.Command) error {
@@ -1610,11 +1567,11 @@ func runSubscriptionShow(ctx context.Context, command *cli.Command) error {
 	if key == "" {
 		return usage("which subscription? usage: teanode mailbox subscription show <key>")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
-	view, err := requireMailbox(ctx, command, connection)
+	view, err := RequireMailbox(ctx, command, connection)
 	if err != nil {
 		return err
 	}
@@ -1626,7 +1583,7 @@ func runSubscriptionShow(ctx context.Context, command *cli.Command) error {
 		return PrintJSON(subscription)
 	}
 	if subscription == nil {
-		return describeNotFound(command, client.ErrNotFound, "subscription "+key)
+		return DescribeNotFound(command, client.ErrNotFound, "subscription "+key)
 	}
 	fields := [][2]string{
 		{"name", subscription.Name},
@@ -1652,7 +1609,7 @@ func runSubscriptionShow(ctx context.Context, command *cli.Command) error {
 	if subscription.Error != "" {
 		fields = append(fields, [2]string{"error", subscription.Error})
 	}
-	return printFields(fields)
+	return PrintFields(fields)
 }
 
 func runSubscriptionMail(ctx context.Context, command *cli.Command) error {
@@ -1660,11 +1617,11 @@ func runSubscriptionMail(ctx context.Context, command *cli.Command) error {
 	if key == "" {
 		return usage("which subscription? usage: teanode mailbox subscription mail <key>")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
-	view, err := requireMailbox(ctx, command, connection)
+	view, err := RequireMailbox(ctx, command, connection)
 	if err != nil {
 		return err
 	}
@@ -1696,7 +1653,7 @@ func runSubscriptionMail(ctx context.Context, command *cli.Command) error {
 			entry.Item.ID,
 		})
 	}
-	if err := printTable([]string{"RECEIVED", "SUBJECT", "FOLDER", "", "ID"}, rows); err != nil {
+	if err := PrintTable([]string{"RECEIVED", "SUBJECT", "FOLDER", "", "ID"}, rows); err != nil {
 		return err
 	}
 	if thread.Truncated {
@@ -1710,11 +1667,11 @@ func runSubscriptionUnsubscribe(ctx context.Context, command *cli.Command) error
 	if key == "" {
 		return usage("which subscription? usage: teanode mailbox subscription unsubscribe <key>")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
-	view, err := requireMailbox(ctx, command, connection)
+	view, err := RequireMailbox(ctx, command, connection)
 	if err != nil {
 		return err
 	}
@@ -1726,7 +1683,7 @@ func runSubscriptionUnsubscribe(ctx context.Context, command *cli.Command) error
 		return PrintJSON(subscription)
 	}
 	if subscription == nil {
-		return describeNotFound(command, client.ErrNotFound, "subscription "+key)
+		return DescribeNotFound(command, client.ErrNotFound, "subscription "+key)
 	}
 
 	// What happened, in the sender's terms rather than ours: leaving is a

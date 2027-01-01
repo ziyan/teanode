@@ -417,7 +417,7 @@ func (self *passwordsSession) recordRecipientKey(recipient *client.PasswordRecip
 		return err
 	}
 	if _, err := decodePublicKey(recipient.PublicKey); err != nil {
-		return fmt.Errorf("%s: %w", forTerminal(textFromServer(recipient.Username)), err)
+		return fmt.Errorf("%s: %w", ForTerminal(textFromServer(recipient.Username)), err)
 	}
 	if userName == "" {
 		userName = textFromServer(recipient.Username)
@@ -426,7 +426,7 @@ func (self *passwordsSession) recordRecipientKey(recipient *client.PasswordRecip
 	if err != nil {
 		return err
 	}
-	keyNotice(outcome, forTerminal(userName))
+	keyNotice(outcome, ForTerminal(userName))
 	return nil
 }
 
@@ -480,7 +480,7 @@ func (self *passwordsSession) checkedOwnerKey(view *client.PasswordItemView) ([]
 			// the server gives. Sealing for anybody still refuses (see
 			// sealItemKeyFor).
 			keyNoticeLine(fmt.Sprintf("note: the file of known keys cannot be used, so the key of %s is not written down and a change of it would not be noticed; fix the file to have it written down: %s",
-				forTerminal(textFromServer(view.OwnerName)), forTerminal(errorprefix.ForPerson(err))))
+				ForTerminal(textFromServer(view.OwnerName)), ForTerminal(errorprefix.ForPerson(err))))
 			return &ownerKeyDecision{}
 		}
 		if known.knownKey(view.OwnerUserID) == view.OwnerPublicKey {
@@ -491,7 +491,7 @@ func (self *passwordsSession) checkedOwnerKey(view *client.PasswordItemView) ([]
 			if err != nil {
 				return err
 			}
-			keyNotice(outcome, forTerminal(textFromServer(view.OwnerName)))
+			keyNotice(outcome, ForTerminal(textFromServer(view.OwnerName)))
 			return nil
 		}}
 	}
@@ -516,7 +516,7 @@ func (self *passwordsSession) recordOwnerKey(view *client.PasswordItemView) {
 	record := decision.record
 	decision.record = nil
 	if err := record(); err != nil {
-		fmt.Fprintf(os.Stderr, "note: could not write down the key of %s: %s\n", forTerminal(textFromServer(view.OwnerName)), errorprefix.ForPerson(err))
+		fmt.Fprintf(os.Stderr, "note: could not write down the key of %s: %s\n", ForTerminal(textFromServer(view.OwnerName)), errorprefix.ForPerson(err))
 	}
 }
 
@@ -533,7 +533,7 @@ func (self *passwordsSession) sealItemKeyFor(itemId string, itemKey []byte, seal
 		return nil, err
 	}
 	if known.knownKey(recipient.UserID) != recipient.PublicKey {
-		return nil, fmt.Errorf("the key of %s is not the one recorded on this computer, so nothing is sealed for it", forTerminal(textFromServer(recipient.Username)))
+		return nil, fmt.Errorf("the key of %s is not the one recorded on this computer, so nothing is sealed for it", ForTerminal(textFromServer(recipient.Username)))
 	}
 	publicKey, err := decodePublicKey(recipient.PublicKey)
 	if err != nil {
@@ -590,11 +590,11 @@ func runPasswordsTrust(ctx context.Context, command *cli.Command) error {
 	if err != nil {
 		return usage("a safety code is eight groups of four digits, such as 0412 9930 0007 5121 8800 3341 0562 7719")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
-	granteeUserId, granteeCircleId, _, err := shareTarget(ctx, connection, typed)
+	granteeUserId, granteeCircleId, _, err := ShareTarget(ctx, connection, typed)
 	if err != nil {
 		return describeError(command, err)
 	}
@@ -603,7 +603,7 @@ func runPasswordsTrust(ctx context.Context, command *cli.Command) error {
 	}
 	recipients, err := client.ListPasswordRecipients(ctx, connection, granteeUserId, "")
 	if err != nil {
-		return describeNotFound(command, err, typed)
+		return DescribeNotFound(command, err, typed)
 	}
 	if len(recipients) != 1 {
 		return fmt.Errorf("the server did not give one person for %q", typed)
@@ -635,7 +635,7 @@ func runPasswordsTrust(ctx context.Context, command *cli.Command) error {
 	if command.Bool("json") {
 		return PrintJSON(map[string]any{"username": typed, "safetyCode": actualCode, "isCompared": true})
 	}
-	fmt.Printf("marked the key of %s as compared (safety code %s)\n", forTerminal(typed), actualCode)
+	fmt.Printf("marked the key of %s as compared (safety code %s)\n", ForTerminal(typed), actualCode)
 	return nil
 }
 
@@ -665,7 +665,7 @@ func runPasswordsCode(ctx context.Context, command *cli.Command) error {
 		return PrintJSON(map[string]any{"username": username, "safetyCode": safetyCode})
 	}
 	if username != "" {
-		fmt.Printf("Your safety code (user name %s):\n", forTerminal(username))
+		fmt.Printf("Your safety code (user name %s):\n", ForTerminal(username))
 	} else {
 		fmt.Println("Your safety code:")
 	}

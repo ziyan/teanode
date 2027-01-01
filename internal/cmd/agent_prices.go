@@ -37,7 +37,7 @@ func newAgentPricesCommand() *cli.Command {
 }
 
 func runAgentPricesShow(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -52,7 +52,7 @@ func runAgentPricesShow(ctx context.Context, command *cli.Command) error {
 }
 
 func runAgentPricesCheck(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -84,7 +84,7 @@ func printAgentBillingChecks(command *cli.Command, checks []*client.AgentBilling
 		}
 		_, _ = fmt.Fprintf(command.Writer, "%s: checked %s\n", check.ProviderName, formatTime(&check.CheckedAt))
 		if check.ErrorMessage != "" {
-			_, _ = fmt.Fprintf(command.Writer, "could not read the bill: %s\n", forTerminal(check.ErrorMessage))
+			_, _ = fmt.Fprintf(command.Writer, "could not read the bill: %s\n", ForTerminal(check.ErrorMessage))
 			continue
 		}
 		rows := make([][]string, 0, len(check.Compared))
@@ -106,7 +106,7 @@ func printAgentBillingChecks(command *cli.Command, checks []*client.AgentBilling
 			_, _ = fmt.Fprintln(command.Writer, "no price to compare: none of the models the agent used was billed in the last two weeks")
 		} else {
 			_, _ = fmt.Fprintln(command.Writer, "prices per million tokens")
-			if err := printTable([]string{"model", "kind", "configured", "billed", "days", ""}, rows); err != nil {
+			if err := PrintTable([]string{"model", "kind", "configured", "billed", "days", ""}, rows); err != nil {
 				return err
 			}
 		}
@@ -128,7 +128,7 @@ func printAgentBillingChecks(command *cli.Command, checks []*client.AgentBilling
 			})
 		}
 		_, _ = fmt.Fprintln(command.Writer, "changed")
-		if err := printTable([]string{"model", "kind", "before", "after"}, changedRows); err != nil {
+		if err := PrintTable([]string{"model", "kind", "before", "after"}, changedRows); err != nil {
 			return err
 		}
 	}

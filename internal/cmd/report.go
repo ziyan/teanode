@@ -41,7 +41,7 @@ func NewReportCommand() *cli.Command {
 }
 
 func runReportList(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -75,7 +75,7 @@ func runReportList(ctx context.Context, command *cli.Command) error {
 			report.SenderDomain, report.IP, fmt.Sprint(report.Count), alignment(report), report.Disposition,
 		})
 	}
-	return printTable([]string{"ID", "PERIOD", "DOMAIN", "CLAIMED FROM", "SENT BY", "IP", "MESSAGES", "ALIGNED", "DISPOSITION"}, rows)
+	return PrintTable([]string{"ID", "PERIOD", "DOMAIN", "CLAIMED FROM", "SENT BY", "IP", "MESSAGES", "ALIGNED", "DISPOSITION"}, rows)
 }
 
 func alignment(report *client.Report) string {
@@ -96,18 +96,18 @@ func runReportGet(ctx context.Context, command *cli.Command) error {
 	if reportId == "" {
 		return usage("which report? usage: teanode report get <report-id>")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
 	report, err := client.GetReport(ctx, connection, reportId)
 	if err != nil {
-		return describeNotFound(command, err, "report "+reportId)
+		return DescribeNotFound(command, err, "report "+reportId)
 	}
 	if command.Bool("json") {
 		return PrintJSON(report)
 	}
-	return printFields([][2]string{
+	return PrintFields([][2]string{
 		{"id", report.ID},
 		{"domain", domainName(domainNames(ctx, connection), report.DomainID)},
 		{"period", report.BeginAt.Local().Format("2006-01-02 15:04") + " to " + report.EndAt.Local().Format("2006-01-02 15:04")},

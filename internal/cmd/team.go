@@ -143,7 +143,7 @@ func NewTeamCommand() *cli.Command {
 // onTeam opens a connection, runs one operation, and prints its answer as text
 // or as JSON.
 func onTeam[Result any](ctx context.Context, command *cli.Command, run func(connection *client.Client) (Result, error), text func(Result) string) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}

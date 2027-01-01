@@ -2,7 +2,6 @@ package cmd
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"sort"
 	"strings"
@@ -37,7 +36,7 @@ func calendarFlag() cli.Flag {
 func ownCalendarNamed(ctx context.Context, command *cli.Command, connection *client.Client) (*client.Calendar, error) {
 	named := strings.TrimSpace(command.String("calendar"))
 	if named == "" {
-		return theCalendar(ctx, connection)
+		return OwnCalendar(ctx, connection)
 	}
 	calendars, err := client.ListCalendars(ctx, connection)
 	if err != nil {
@@ -51,42 +50,6 @@ func ownCalendarNamed(ctx context.Context, command *cli.Command, connection *cli
 	return nil, fmt.Errorf("no calendar %s; 'teanode calendar calendars' lists them", named)
 }
 
-// shareTarget is who a share is for, resolved from what was typed: the
-// username of somebody who shares a circle with the caller, or a circle by
-// identifier or name. The same answer for an account that does not exist and
-// one that shares no circle, since the server answers that way too. A username
-// wins over a circle of the same name; a circle name more than one circle has
-// is refused with the ids and sizes to choose from, in the words the agent's
-// tools use.
-func shareTarget(ctx context.Context, connection *client.Client, typed string) (granteeUserId, granteeCircleId, described string, err error) {
-	typed = strings.TrimSpace(typed)
-	people, err := client.ListCirclePeople(ctx, connection)
-	if err != nil {
-		return "", "", "", err
-	}
-	circles, err := client.ListCircles(ctx, connection)
-	if err != nil {
-		return "", "", "", err
-	}
-	shareablePeople := make([]models.ShareablePerson, 0, len(people))
-	for _, person := range people {
-		shareablePeople = append(shareablePeople, models.ShareablePerson{UserID: person.UserID, Username: person.Username})
-	}
-	shareableCircles := make([]models.ShareableCircle, 0, len(circles))
-	for _, circle := range circles {
-		shareableCircles = append(shareableCircles, models.ShareableCircle{ID: circle.ID, Name: circle.Name, MemberCount: len(circle.Members)})
-	}
-	target, err := models.ResolveShareTarget(typed, shareablePeople, shareableCircles)
-	if errors.Is(err, models.ErrNoShareTarget) {
-		return "", "", "", fmt.Errorf("%q is neither somebody you share a circle with nor a circle you are in; "+
-			"'teanode circle people' and 'teanode circle list' say who and which", typed)
-	}
-	if err != nil {
-		return "", "", "", err
-	}
-	return target.UserID, target.CircleID, target.Description, nil
-}
-
 func runCalendarShare(ctx context.Context, command *cli.Command) error {
 	if command.Args().Len() != 1 {
 		return usage("usage: teanode calendar share <username|circle> --level busy|titles|details|edit [--calendar <id>]")
@@ -95,7 +58,7 @@ func runCalendarShare(ctx context.Context, command *cli.Command) error {
 	if !models.ShareLevel(shareLevel).IsGrantable() {
 		return usage("say how much to show with --level busy, titles, details or edit")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -103,23 +66,23 @@ func runCalendarShare(ctx context.Context, command *cli.Command) error {
 	if err != nil {
 		return describeError(command, err)
 	}
-	granteeUserId, granteeCircleId, described, err := shareTarget(ctx, connection, command.Args().First())
+	granteeUserId, granteeCircleId, described, err := ShareTarget(ctx, connection, command.Args().First())
 	if err != nil {
 		return describeError(command, err)
 	}
 	share, err := client.ShareCalendar(ctx, connection, kept.ID, granteeUserId, granteeCircleId, shareLevel)
 	if err != nil {
-		return describeNotFound(command, err, "that calendar or "+command.Args().First())
+		return DescribeNotFound(command, err, "that calendar or "+command.Args().First())
 	}
 	if command.Bool("json") {
 		return PrintJSON(share)
 	}
-	fmt.Printf("shared %q with %s at %s\n", kept.Name, forTerminal(described), share.ShareLevel)
+	fmt.Printf("shared %q with %s at %s\n", kept.Name, ForTerminal(described), share.ShareLevel)
 	return nil
 }
 
 func runCalendarShares(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -129,7 +92,7 @@ func runCalendarShares(ctx context.Context, command *cli.Command) error {
 	}
 	shares, err := client.ListCalendarShares(ctx, connection, kept.ID)
 	if err != nil {
-		return describeNotFound(command, err, "that calendar")
+		return DescribeNotFound(command, err, "that calendar")
 	}
 	if command.Bool("json") {
 		return PrintJSON(shares)
@@ -146,19 +109,19 @@ func runCalendarShares(ctx context.Context, command *cli.Command) error {
 		}
 		rows = append(rows, []string{who, share.ShareLevel, share.ID})
 	}
-	return printTable([]string{"with", "level", "id"}, rows)
+	return PrintTable([]string{"with", "level", "id"}, rows)
 }
 
 func runCalendarUnshare(ctx context.Context, command *cli.Command) error {
 	if command.Args().Len() != 1 {
 		return usage("usage: teanode calendar unshare <share-id>; 'teanode calendar shares' lists them")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
 	if err := client.UnshareCalendar(ctx, connection, command.Args().First()); err != nil {
-		return describeNotFound(command, err, "the share "+command.Args().First())
+		return DescribeNotFound(command, err, "the share "+command.Args().First())
 	}
 	fmt.Println("no longer shared")
 	return nil
@@ -168,18 +131,18 @@ func runCalendarCircle(ctx context.Context, command *cli.Command) error {
 	if command.Args().Len() != 1 {
 		return usage("usage: teanode calendar circle <circle-id> [--name <name>]")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
 	made, err := client.CreateCircleCalendar(ctx, connection, command.Args().First(), strings.TrimSpace(command.String("name")))
 	if err != nil {
-		return describeNotFound(command, err, "circle "+command.Args().First())
+		return DescribeNotFound(command, err, "circle "+command.Args().First())
 	}
 	if command.Bool("json") {
 		return PrintJSON(made)
 	}
-	fmt.Printf("made %q, which everyone in %s reads and writes\n", forTerminal(made.Name), forTerminal(models.DescribeCircleByName(made.CircleName)))
+	fmt.Printf("made %q, which everyone in %s reads and writes\n", ForTerminal(made.Name), ForTerminal(models.DescribeCircleByName(made.CircleName)))
 	return nil
 }
 
@@ -187,15 +150,15 @@ func runCalendarCircleDelete(ctx context.Context, command *cli.Command) error {
 	if command.Args().Len() != 1 {
 		return usage("usage: teanode calendar circle-delete <circle-id>")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
-	if err := confirm(command, "This deletes the calendar of the circle and every event in it, for everyone in the circle."); err != nil {
+	if err := Confirm(command, "This deletes the calendar of the circle and every event in it, for everyone in the circle."); err != nil {
 		return err
 	}
 	if err := client.DeleteCircleCalendar(ctx, connection, command.Args().First()); err != nil {
-		return describeNotFound(command, err, "circle "+command.Args().First())
+		return DescribeNotFound(command, err, "circle "+command.Args().First())
 	}
 	fmt.Println("deleted")
 	return nil
@@ -225,7 +188,7 @@ func whoseCalendar(found *client.Calendar) string {
 // with the caller, and in their circles', at the level each was shared at:
 // one person's with a username, or everybody's with "everyone".
 func runCalendarSharedList(ctx context.Context, command *cli.Command, connection *client.Client, own *client.Calendar) error {
-	where := zoneOf(own)
+	where := CalendarZone(own)
 	from, until, err := windowFrom(command, where)
 	if err != nil {
 		return err
@@ -288,14 +251,14 @@ func runCalendarSharedList(ctx context.Context, command *cli.Command, connection
 		}
 		rows = append(rows, []string{when, ends, what, entry.Owner, entry.Location, entry.ShareLevel})
 	}
-	return printTable([]string{"starts", "ends", "what", "owner", "where", "shared at"}, rows)
+	return PrintTable([]string{"starts", "ends", "what", "owner", "where", "shared at"}, rows)
 }
 
 // runCalendarFreeTogether is when the caller and the people named are all
 // free: from everyone's busy times, merged, by calendar.FreeByDay, which is
 // also what the agent's free_together answers with.
 func runCalendarFreeTogether(ctx context.Context, command *cli.Command, connection *client.Client, own *client.Calendar) error {
-	where := zoneOf(own)
+	where := CalendarZone(own)
 	from, until, err := windowFrom(command, where)
 	if err != nil {
 		return err
@@ -389,5 +352,5 @@ func runCalendarFreeTogether(ctx context.Context, command *cli.Command, connecti
 	for _, gap := range free {
 		rows = append(rows, []string{gap.Day, gap.From, gap.Until})
 	}
-	return printTable([]string{"day", "from", "until"}, rows)
+	return PrintTable([]string{"day", "from", "until"}, rows)
 }

@@ -63,7 +63,7 @@ func NewSettingsCommand() *cli.Command {
 }
 
 func runSettingsShow(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -104,7 +104,7 @@ func runSettingsShow(ctx context.Context, command *cli.Command) error {
 			fields = append(fields, [2]string{name + "." + key, formatSettingValue(values[key])})
 		}
 	}
-	return printFields(fields)
+	return PrintFields(fields)
 }
 
 func sectionNames(settings client.Settings) []string {
@@ -164,7 +164,7 @@ func runSettingsSet(ctx context.Context, command *cli.Command) error {
 		return usage("usage: teanode settings set <section> key=value [key=value ...]")
 	}
 
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -301,7 +301,7 @@ func runSettingsDescribe(ctx context.Context, command *cli.Command) error {
 	if described {
 		headers = append(headers, "MEANING")
 	}
-	return printTable(headers, rows)
+	return PrintTable(headers, rows)
 }
 
 func settingsDescriptionInput(schema *client.Schema, sectionPath string) (*client.Type, error) {

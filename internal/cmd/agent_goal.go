@@ -179,7 +179,7 @@ func goalWhen(goal *client.AgentGoal) string {
 }
 
 func runAgentGoalList(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -196,16 +196,16 @@ func runAgentGoalList(ctx context.Context, command *cli.Command) error {
 	}
 	rows := make([][]string, 0, len(goals))
 	for _, goal := range goals {
-		rows = append(rows, []string{goal.ConversationID, goalStateWords(goal.GoalState), forTerminal(goal.GoalEmoji + " " + goal.GoalTitle), forTerminal(goalWhen(goal)), forTerminal(goal.GoalStatus)})
+		rows = append(rows, []string{goal.ConversationID, goalStateWords(goal.GoalState), ForTerminal(goal.GoalEmoji + " " + goal.GoalTitle), ForTerminal(goalWhen(goal)), ForTerminal(goal.GoalStatus)})
 	}
-	return printTable([]string{"id", "state", "goal", "when", "status"}, rows)
+	return PrintTable([]string{"id", "state", "goal", "when", "status"}, rows)
 }
 
 func runAgentGoalShow(ctx context.Context, command *cli.Command) error {
 	if command.Args().Len() < 1 {
 		return usage("which? usage: teanode agent goal show <goal-id>")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -217,12 +217,12 @@ func runAgentGoalShow(ctx context.Context, command *cli.Command) error {
 		return PrintJSON(goal)
 	}
 	writer := command.Writer
-	_, _ = fmt.Fprintf(writer, "%s %s (%s)\n", forTerminal(goal.GoalEmoji), forTerminal(goal.GoalTitle), goalStateWords(goal.GoalState))
+	_, _ = fmt.Fprintf(writer, "%s %s (%s)\n", ForTerminal(goal.GoalEmoji), ForTerminal(goal.GoalTitle), goalStateWords(goal.GoalState))
 	if goal.GoalStatus != "" {
-		_, _ = fmt.Fprintf(writer, "%s\n", forTerminal(goal.GoalStatus))
+		_, _ = fmt.Fprintf(writer, "%s\n", ForTerminal(goal.GoalStatus))
 	}
-	_, _ = fmt.Fprintf(writer, "\n%s\n", forTerminal(goal.GoalDescription))
-	_, _ = fmt.Fprintf(writer, "\nWhen: %s\n", forTerminal(goalWhen(goal)))
+	_, _ = fmt.Fprintf(writer, "\n%s\n", ForTerminal(goal.GoalDescription))
+	_, _ = fmt.Fprintf(writer, "\nWhen: %s\n", ForTerminal(goalWhen(goal)))
 	if goal.GoalNextAt != nil && goal.GoalState == "working" {
 		_, _ = fmt.Fprintf(writer, "Next turn: %s\n", goal.GoalNextAt.Local().Format("2006-01-02 15:04"))
 	}
@@ -232,18 +232,18 @@ func runAgentGoalShow(ctx context.Context, command *cli.Command) error {
 	if len(goal.BackgroundWork)+len(goal.Artifacts) > 0 {
 		_, _ = fmt.Fprintln(writer, "\nWhat it made:")
 		for _, work := range goal.BackgroundWork {
-			_, _ = fmt.Fprintf(writer, "  background %s %s: %s (%s)\n", work.WorkKind, work.ID, forTerminal(work.Title), backgroundWorkState(work))
+			_, _ = fmt.Fprintf(writer, "  background %s %s: %s (%s)\n", work.WorkKind, work.ID, ForTerminal(work.Title), backgroundWorkState(work))
 		}
 		for _, artifact := range goal.Artifacts {
-			_, _ = fmt.Fprintf(writer, "  %s %s: %s\n", strings.ReplaceAll(artifact.GoalArtifactKind, "_", " "), forTerminal(artifact.ArtifactReference), forTerminal(artifact.ArtifactTitle))
+			_, _ = fmt.Fprintf(writer, "  %s %s: %s\n", strings.ReplaceAll(artifact.GoalArtifactKind, "_", " "), ForTerminal(artifact.ArtifactReference), ForTerminal(artifact.ArtifactTitle))
 		}
 	}
 	if len(goal.Activity) > 0 {
 		_, _ = fmt.Fprintln(writer, "\nWhat happened, newest first:")
 		for _, activity := range goal.Activity {
-			_, _ = fmt.Fprintf(writer, "  %s  %s\n", activity.CreatedAt.Local().Format("2006-01-02 15:04"), forTerminal(activity.ActivityHeadline))
+			_, _ = fmt.Fprintf(writer, "  %s  %s\n", activity.CreatedAt.Local().Format("2006-01-02 15:04"), ForTerminal(activity.ActivityHeadline))
 			if detail := strings.TrimSpace(activity.ActivityDetail); detail != "" {
-				_, _ = fmt.Fprintf(writer, "      %s\n", forTerminal(strings.ReplaceAll(detail, "\n", "\n      ")))
+				_, _ = fmt.Fprintf(writer, "      %s\n", ForTerminal(strings.ReplaceAll(detail, "\n", "\n      ")))
 			}
 		}
 	}
@@ -284,7 +284,7 @@ func runAgentGoalStart(ctx context.Context, command *cli.Command) error {
 		notify := command.Bool("notify")
 		change.IsGoalNotifiedWhenPosted = &notify
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -295,7 +295,7 @@ func runAgentGoalStart(ctx context.Context, command *cli.Command) error {
 	if command.Bool("json") {
 		return PrintJSON(goal)
 	}
-	_, _ = fmt.Fprintf(command.Writer, "%s  started: %s (%s)\n", goal.ConversationID, forTerminal(goal.GoalTitle), forTerminal(goalWhen(goal)))
+	_, _ = fmt.Fprintf(command.Writer, "%s  started: %s (%s)\n", goal.ConversationID, ForTerminal(goal.GoalTitle), ForTerminal(goalWhen(goal)))
 	return nil
 }
 
@@ -346,7 +346,7 @@ func runAgentGoalSet(ctx context.Context, command *cli.Command) error {
 	if change.GoalTitle == nil && change.GoalDescription == nil && change.GoalEmoji == nil && change.GoalTimes == nil && change.GoalMailConditions == nil && change.IsGoalNotifiedWhenPosted == nil {
 		return usage("nothing to change: give --title, --emoji, --description, --time, --no-times, --on-mail, --no-mail or --notify")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -357,7 +357,7 @@ func runAgentGoalSet(ctx context.Context, command *cli.Command) error {
 	if command.Bool("json") {
 		return PrintJSON(goal)
 	}
-	_, _ = fmt.Fprintf(command.Writer, "%s  changed: %s (%s)\n", goal.ConversationID, forTerminal(goal.GoalTitle), forTerminal(goalWhen(goal)))
+	_, _ = fmt.Fprintf(command.Writer, "%s  changed: %s (%s)\n", goal.ConversationID, ForTerminal(goal.GoalTitle), ForTerminal(goalWhen(goal)))
 	return nil
 }
 
@@ -365,7 +365,7 @@ func runAgentGoalRun(ctx context.Context, command *cli.Command) error {
 	if command.Args().Len() < 1 {
 		return usage("which goal? give its id")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -376,7 +376,7 @@ func runAgentGoalRun(ctx context.Context, command *cli.Command) error {
 	if command.Bool("json") {
 		return PrintJSON(goal)
 	}
-	_, _ = fmt.Fprintf(command.Writer, "%s  takes a turn now: %s\n", goal.ConversationID, forTerminal(goal.GoalTitle))
+	_, _ = fmt.Fprintf(command.Writer, "%s  takes a turn now: %s\n", goal.ConversationID, ForTerminal(goal.GoalTitle))
 	return nil
 }
 
@@ -384,7 +384,7 @@ func runAgentGoalTell(ctx context.Context, command *cli.Command) error {
 	if command.Args().Len() < 2 {
 		return usage("which goal, and what to tell it: teanode agent goal tell <goal-id> <text>")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -403,7 +403,7 @@ func runAgentGoalState(ctx context.Context, command *cli.Command, goalState stri
 	if command.Args().Len() < 1 {
 		return usage("which goal? give its id")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -414,7 +414,7 @@ func runAgentGoalState(ctx context.Context, command *cli.Command, goalState stri
 	if command.Bool("json") {
 		return PrintJSON(goal)
 	}
-	_, _ = fmt.Fprintf(command.Writer, "%s  %s: %s\n", goal.ConversationID, goalStateWords(goal.GoalState), forTerminal(goal.GoalTitle))
+	_, _ = fmt.Fprintf(command.Writer, "%s  %s: %s\n", goal.ConversationID, goalStateWords(goal.GoalState), ForTerminal(goal.GoalTitle))
 	return nil
 }
 

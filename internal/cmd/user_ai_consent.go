@@ -36,7 +36,7 @@ func newUserAiConsentCommand() *cli.Command {
 }
 
 func runUserAiConsentShow(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}

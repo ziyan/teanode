@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"github.com/urfave/cli/v3"
+
+	"github.com/ziyan/teanode/internal/cmd/cmdtest"
 )
 
 // journalMoment is a time on 2026-10-22 on this machine, written the way the
@@ -166,7 +168,7 @@ func runJournalCommand(test *testing.T, server *httptest.Server, arguments ...st
 		Commands: []*cli.Command{NewJournalCommand()},
 	}
 	var err error
-	output := captureStandardOutput(test, func() {
+	output := cmdtest.CaptureStandardOutput(test, func() {
 		err = command.Run(test.Context(), append([]string{"fixture", "journal"}, arguments...))
 	})
 	return output, err

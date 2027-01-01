@@ -16,6 +16,7 @@ import (
 	"github.com/ziyan/teanode/internal/agent/tools"
 	_ "github.com/ziyan/teanode/internal/agent/tools/all"
 	"github.com/ziyan/teanode/internal/api/v1api/apigraph"
+	"github.com/ziyan/teanode/internal/cmd/cmdtest"
 )
 
 // messageServer answers the documents the message commands send with one
@@ -106,7 +107,7 @@ func (self *messageServer) run(test *testing.T, arguments ...string) (string, er
 		Commands: []*cli.Command{NewMailboxCommand()},
 	}
 	var err error
-	printed := captureStandardOutput(test, func() {
+	printed := cmdtest.CaptureStandardOutput(test, func() {
 		err = root.Run(test.Context(), append([]string{"fixture", "mailbox"}, arguments...))
 	})
 	return printed, err

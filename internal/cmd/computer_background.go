@@ -55,7 +55,7 @@ func newComputerBackgroundCommand() *cli.Command {
 }
 
 func runComputerBackgroundList(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -76,7 +76,7 @@ func runComputerBackgroundList(ctx context.Context, command *cli.Command) error 
 			background.Computer,
 			backgroundCommandState(background),
 			background.StartedAt.Local().Format("2006-01-02 15:04"),
-			forTerminal(background.Command))
+			ForTerminal(background.Command))
 	}
 	return nil
 }
@@ -96,7 +96,7 @@ func runComputerBackgroundRead(ctx context.Context, command *cli.Command) error 
 	if command.Int("offset") < 0 || command.Int("length") < 0 {
 		return usage("--offset and --length are numbers of bytes, and not below zero")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -135,7 +135,7 @@ func runComputerBackgroundStop(ctx context.Context, command *cli.Command) error 
 	if command.Args().Len() < 2 {
 		return usage("which command? usage: teanode computer background stop <computer> <id>")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}

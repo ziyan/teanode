@@ -112,14 +112,14 @@ func resolveCommandTarget(command *cli.Command) (*target, error) {
 	return resolveTarget(root.String("url"), root.String("token"), root.String("profile"), root.Bool("insecure"), root.Bool("read-only"))
 }
 
-// openClient connects to the server this command should act on.
+// OpenClient connects to the server this command should act on.
 //
 // Changes go through the running server rather than into the database
 // directly, because the server validates them, records them, and applies the
 // side effects a bare row cannot — generating a signing key for a new domain,
 // say. The dashboard goes through the API; this makes the command line do the
 // same.
-func openClient(command *cli.Command) (*client.Client, error) {
+func OpenClient(command *cli.Command) (*client.Client, error) {
 	resolved, err := resolveCommandTarget(command)
 	if err != nil {
 		return nil, err
@@ -220,13 +220,13 @@ func howToWrite(command *cli.Command) string {
 	return "sign in with a profile that is not read-only"
 }
 
-// describeNotFound names the thing a command was given when the server has
+// DescribeNotFound names the thing a command was given when the server has
 // no such thing, so that the error says what was looked for as well as the
 // name of the server's error value. The server's own words are kept: what
 // it could not find is sometimes not the thing named but something it
 // depends on, such as the domain a delivery was for. Other errors pass
 // through describeError.
-func describeNotFound(command *cli.Command, err error, what string) error {
+func DescribeNotFound(command *cli.Command, err error, what string) error {
 	var described *describedError
 	if errors.Is(err, client.ErrNotFound) && !errors.As(err, &described) {
 		return &describedError{fmt.Errorf("%w, looking for %s", err, what)}

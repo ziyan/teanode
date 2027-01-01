@@ -58,7 +58,7 @@ func firstNonEmpty(values ...string) string {
 }
 
 func runRecordingRecord(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -90,7 +90,7 @@ func runRecordingRecord(ctx context.Context, command *cli.Command) error {
 	recording, captureError := connection.CaptureRecording(ctx, pcm, client.RecordingCaptureOptions{
 		IsLiveTranscriptionWanted: !command.Bool("no-live"),
 		OnUtterance: func(transcriptText string, utteranceStartMs, _ int64) {
-			say("[%s] %s", recordingClock(utteranceStartMs), forTerminal(strings.TrimSpace(transcriptText)))
+			say("[%s] %s", recordingClock(utteranceStartMs), ForTerminal(strings.TrimSpace(transcriptText)))
 		},
 		OnPieceUploaded: func(pieceIndex int, timelineStartMs, durationMs int64) {
 			say("Uploaded piece %d (%s to %s).", pieceIndex+1, recordingClock(timelineStartMs), recordingClock(timelineStartMs+durationMs))
@@ -163,7 +163,7 @@ func runRecordingWatch(ctx context.Context, command *cli.Command) error {
 				}
 				printedSegments[segment.ID] = true
 				speaker := firstNonEmpty(segment.EffectiveSpeakerName, segment.TemporarySpeakerLabel)
-				fmt.Printf("[%s] %s: %s\n", recordingClock(segment.SegmentStartMS), forTerminal(speaker), forTerminal(strings.TrimSpace(firstNonEmpty(segment.EffectiveTranscriptText, segment.TranscriptText))))
+				fmt.Printf("[%s] %s: %s\n", recordingClock(segment.SegmentStartMS), ForTerminal(speaker), ForTerminal(strings.TrimSpace(firstNonEmpty(segment.EffectiveTranscriptText, segment.TranscriptText))))
 			}
 			if segmentOffset == 0 {
 				for _, utterance := range timeline.LiveUtterances {
@@ -171,7 +171,7 @@ func runRecordingWatch(ctx context.Context, command *cli.Command) error {
 						continue
 					}
 					printedUtterances[utterance.UtteranceID] = true
-					fmt.Printf("[%s] live: %s\n", recordingClock(utterance.UtteranceStartMS), forTerminal(strings.TrimSpace(utterance.TranscriptText)))
+					fmt.Printf("[%s] live: %s\n", recordingClock(utterance.UtteranceStartMS), ForTerminal(strings.TrimSpace(utterance.TranscriptText)))
 				}
 			}
 			if !timeline.HasMoreSegments {

@@ -264,7 +264,7 @@ func TestTheTotalsAreCountedPerKind(t *testing.T) {
 // straight through on a mistyped path or name.
 //
 // The forget is checked by running it. Standard input is not a terminal
-// under `go test`, which is the case confirm refuses outright, so a
+// under `go test`, which is the case Confirm refuses outright, so a
 // refusal naming --force proves the question is asked -- and it is asked
 // before any connection is opened, which is why this needs no server.
 func TestForgettingAPageAndRemovingASourceAskFirst(t *testing.T) {

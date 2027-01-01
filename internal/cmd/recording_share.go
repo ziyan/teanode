@@ -76,16 +76,16 @@ func runRecordingShare(ctx context.Context, command *cli.Command) error {
 	if !isGrantable {
 		return usage("say how much to show with --level summary or transcript")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
 	typed := command.Args().Get(1)
-	granteeUserId, granteeCircleId, described, err := shareTarget(ctx, connection, typed)
+	granteeUserId, granteeCircleId, described, err := ShareTarget(ctx, connection, typed)
 	if err != nil {
 		return describeError(command, err)
 	}
-	if err := confirm(command, "Sharing this recording with "+forTerminal(described)+" at "+string(recordingShareLevel)+". "+models.RecordingShareConsentWords); err != nil {
+	if err := Confirm(command, "Sharing this recording with "+ForTerminal(described)+" at "+string(recordingShareLevel)+". "+models.RecordingShareConsentWords); err != nil {
 		return err
 	}
 	operationName, variables, err := client.RecordingAction(client.RecordingActionArguments{
@@ -97,12 +97,12 @@ func runRecordingShare(ctx context.Context, command *cli.Command) error {
 	}
 	var share client.RecordingShare
 	if err := client.RunRecording(ctx, connection, operationName, variables, &share); err != nil {
-		return describeNotFound(command, err, "that recording or "+typed)
+		return DescribeNotFound(command, err, "that recording or "+typed)
 	}
 	if command.Bool("json") {
 		return PrintJSON(share)
 	}
-	fmt.Printf("shared the recording with %s at %s\n", forTerminal(described), share.RecordingShareLevel)
+	fmt.Printf("shared the recording with %s at %s\n", ForTerminal(described), share.RecordingShareLevel)
 	return nil
 }
 
@@ -136,7 +136,7 @@ func runRecordingShares(ctx context.Context, command *cli.Command) error {
 		}
 		rows = append(rows, []string{who, share.RecordingShareLevel, share.ID})
 	}
-	return printTable([]string{"with", "level", "id"}, rows)
+	return PrintTable([]string{"with", "level", "id"}, rows)
 }
 
 func runRecordingUnshare(ctx context.Context, command *cli.Command) error {
@@ -187,10 +187,10 @@ func runRecordingShared(ctx context.Context, command *cli.Command) error {
 	}
 	rows := make([][]string, 0, len(shared))
 	for _, recording := range shared {
-		rows = append(rows, []string{recording.RecordingID, forTerminal(recording.RecordingTitle), forTerminal(recording.OwnerUsername),
+		rows = append(rows, []string{recording.RecordingID, ForTerminal(recording.RecordingTitle), ForTerminal(recording.OwnerUsername),
 			string(recording.RecordingShareLevel), recordingDay(recording.RecordedAt, recording.CreatedAt)})
 	}
-	return printTable([]string{"ID", "TITLE", "FROM", "LEVEL", "DATE"}, rows)
+	return PrintTable([]string{"ID", "TITLE", "FROM", "LEVEL", "DATE"}, rows)
 }
 
 // clockText is a moment of a recording as minutes and seconds, or hours too.
@@ -221,16 +221,16 @@ func runRecordingReadShared(ctx context.Context, command *cli.Command) error {
 	}
 	// Everything below is another person's words: the title, the summary, the
 	// names and the transcript are shown with control characters made visible.
-	fmt.Printf("%s\n", forTerminal(shared.RecordingTitle))
-	fmt.Printf("from %s, %s, %s, shared at %s\n", forTerminal(shared.OwnerUsername), recordingDay(shared.RecordedAt, shared.CreatedAt),
+	fmt.Printf("%s\n", ForTerminal(shared.RecordingTitle))
+	fmt.Printf("from %s, %s, %s, shared at %s\n", ForTerminal(shared.OwnerUsername), recordingDay(shared.RecordedAt, shared.CreatedAt),
 		clockText(shared.TimelineDurationMS), shared.RecordingShareLevel)
 	if shared.RecordingSummary != "" {
-		fmt.Printf("\n%s\n", forTerminal(shared.RecordingSummary))
+		fmt.Printf("\n%s\n", ForTerminal(shared.RecordingSummary))
 	}
 	if len(shared.SpeakerNames) > 0 {
 		names := make([]string, 0, len(shared.SpeakerNames))
 		for _, name := range shared.SpeakerNames {
-			names = append(names, forTerminal(name))
+			names = append(names, ForTerminal(name))
 		}
 		fmt.Printf("\nspeakers: %s\n", strings.Join(names, ", "))
 	}
@@ -239,7 +239,7 @@ func runRecordingReadShared(ctx context.Context, command *cli.Command) error {
 	}
 	fmt.Println()
 	for _, passage := range shared.Passages {
-		fmt.Printf("[%s] %s: %s\n", clockText(passage.SegmentStartMS), forTerminal(passage.SpeakerName), forTerminal(passage.TranscriptText))
+		fmt.Printf("[%s] %s: %s\n", clockText(passage.SegmentStartMS), ForTerminal(passage.SpeakerName), ForTerminal(passage.TranscriptText))
 	}
 	if shared.HasMorePassages {
 		fmt.Printf("\nmore: --offset %d\n", command.Int("offset")+len(shared.Passages))

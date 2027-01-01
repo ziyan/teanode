@@ -33,19 +33,19 @@ func runCirclePerson(ctx context.Context, command *cli.Command) error {
 			return usage("--contact is the address book and the contact, <address-book-id>/<contact-id>, as teanode contact list shows them")
 		}
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
 	userId := ""
 	if name != "" {
 		if userId, err = client.FindCirclePersonID(ctx, connection, name); err != nil {
-			return describeNotFound(command, err, "person "+name)
+			return DescribeNotFound(command, err, "person "+name)
 		}
 	}
 	card, err := client.ReadPersonCard(ctx, connection, userId, addressBookId, contactId, int(command.Int("limit")))
 	if err != nil {
-		return describeNotFound(command, err, "person "+firstNonEmptyText(name, contact))
+		return DescribeNotFound(command, err, "person "+firstNonEmptyText(name, contact))
 	}
 	if command.Bool("json") {
 		return PrintJSON(card)
@@ -100,7 +100,7 @@ func printPersonCard(card *client.PersonCard) error {
 			fields = append(fields, [2]string{"note", contact.Note})
 		}
 	}
-	if err := printFields(fields); err != nil {
+	if err := PrintFields(fields); err != nil {
 		return err
 	}
 	for _, print := range []func(*client.PersonCard) error{
@@ -161,7 +161,7 @@ func printPersonCardLocation(card *client.PersonCard) error {
 			fields = append(fields, [2]string{"at", placeLine(visit.Place) + since})
 		}
 	}
-	if err := printFields(fields); err != nil {
+	if err := PrintFields(fields); err != nil {
 		return err
 	}
 	if len(section.TodayVisits) == 0 {
@@ -176,7 +176,7 @@ func printPersonCardLocation(card *client.PersonCard) error {
 		}
 		rows = append(rows, []string{timeCell(visit.ArrivedAt), left, placeLine(visit.Place)})
 	}
-	if err := printTable([]string{"arrived", "left", "place"}, rows); err != nil {
+	if err := PrintTable([]string{"arrived", "left", "place"}, rows); err != nil {
 		return err
 	}
 	personCardMore(section.HasMoreTodayVisits, "visits; teanode location visits --person <username> lists them")
@@ -192,7 +192,7 @@ func printPersonCardHealth(card *client.PersonCard) error {
 	for _, each := range section.HealthTypes {
 		rows = append(rows, []string{each.TypeName, healthLatestWords(each)})
 	}
-	if err := printTable([]string{"kind", "latest day"}, rows); err != nil {
+	if err := PrintTable([]string{"kind", "latest day"}, rows); err != nil {
 		return err
 	}
 	personCardMore(section.HasMore, "kinds; teanode health types --person <username> lists them")
@@ -218,7 +218,7 @@ func printPersonCardFinance(card *client.PersonCard) error {
 		}
 		rows = append(rows, []string{financeAccountWords(each.AccountName, each.AccountMask), money(each.CurrentBalance, each.CurrencyCode), used, each.FinanceShareLevel})
 	}
-	if err := printTable([]string{"account", "balance", "used", "shared at"}, rows); err != nil {
+	if err := PrintTable([]string{"account", "balance", "used", "shared at"}, rows); err != nil {
 		return err
 	}
 	personCardMore(section.HasMore, "accounts; teanode finance accounts --person <username> lists them")
@@ -239,7 +239,7 @@ func printPersonCardPhotos(card *client.PersonCard) error {
 			}
 			rows = append(rows, []string{photo.ID, timeCell(&takenAt), photo.PlaceName})
 		}
-		if err := printTable([]string{"photo id", "taken", "place"}, rows); err != nil {
+		if err := PrintTable([]string{"photo id", "taken", "place"}, rows); err != nil {
 			return err
 		}
 		personCardMore(section.HasMorePhotos, "photos; teanode photo list --person <username> lists them")
@@ -247,9 +247,9 @@ func printPersonCardPhotos(card *client.PersonCard) error {
 	if personCardSectionHeading("albums they shared with you", section.AlbumsState) {
 		rows := make([][]string, 0, len(section.Albums))
 		for _, album := range section.Albums {
-			rows = append(rows, []string{album.ID, forTerminal(album.AlbumTitle), fmt.Sprint(album.PhotoCount)})
+			rows = append(rows, []string{album.ID, ForTerminal(album.AlbumTitle), fmt.Sprint(album.PhotoCount)})
 		}
-		if err := printTable([]string{"album id", "title", "photos"}, rows); err != nil {
+		if err := PrintTable([]string{"album id", "title", "photos"}, rows); err != nil {
 			return err
 		}
 		personCardMore(section.HasMoreAlbums, "albums; teanode photo album list lists them")
@@ -268,13 +268,13 @@ func printPersonCardMail(card *client.PersonCard) error {
 		if mail.IsFromPerson {
 			direction = "from them"
 		}
-		subject := forTerminal(mail.Subject)
+		subject := ForTerminal(mail.Subject)
 		if mail.IsUnread {
 			subject += " (unread)"
 		}
 		rows = append(rows, []string{timeCell(&mail.ReceivedAt), direction, subject, mail.MailboxItemID})
 	}
-	if err := printTable([]string{"received", "", "subject", "mail id"}, rows); err != nil {
+	if err := PrintTable([]string{"received", "", "subject", "mail id"}, rows); err != nil {
 		return err
 	}
 	personCardMore(section.HasMore, "mail")
@@ -288,10 +288,10 @@ func printPersonCardRecordings(card *client.PersonCard) error {
 	}
 	rows := make([][]string, 0, len(section.Recordings))
 	for _, recording := range section.Recordings {
-		rows = append(rows, []string{timeCell(recording.RecordedAt), forTerminal(recording.Title),
-			timeWords(time.Duration(recording.DurationMS) * time.Millisecond), countWords(recording.SpokenPassageCount, "passage"), recording.RecordingID})
+		rows = append(rows, []string{timeCell(recording.RecordedAt), ForTerminal(recording.Title),
+			timeWords(time.Duration(recording.DurationMS) * time.Millisecond), CountWords(recording.SpokenPassageCount, "passage"), recording.RecordingID})
 	}
-	if err := printTable([]string{"recorded", "title", "length", "they speak", "recording id"}, rows); err != nil {
+	if err := PrintTable([]string{"recorded", "title", "length", "they speak", "recording id"}, rows); err != nil {
 		return err
 	}
 	personCardMore(section.HasMore, "recordings; teanode recording list lists them")
@@ -309,9 +309,9 @@ func printPersonCardMemory(card *client.PersonCard) error {
 		if page.IsMatchedByName {
 			kind += " (by name)"
 		}
-		rows = append(rows, []string{page.NodePath, kind, forTerminal(page.Summary)})
+		rows = append(rows, []string{page.NodePath, kind, ForTerminal(page.Summary)})
 	}
-	if err := printTable([]string{"page", "kind", "summary"}, rows); err != nil {
+	if err := PrintTable([]string{"page", "kind", "summary"}, rows); err != nil {
 		return err
 	}
 	personCardMore(section.HasMore, "pages")

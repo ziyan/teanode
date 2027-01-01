@@ -282,7 +282,7 @@ func (self *passwordsSession) tellKnownKeysCannotBeUsed(err error) {
 		return
 	}
 	self.isKnownKeysFaultTold = true
-	fmt.Fprintf(os.Stderr, "note: the file of known keys cannot be used, so an old copy of an item's sharing would not be noticed: %s\n", forTerminal(errorprefix.ForPerson(err)))
+	fmt.Fprintf(os.Stderr, "note: the file of known keys cannot be used, so an old copy of an item's sharing would not be noticed: %s\n", ForTerminal(errorprefix.ForPerson(err)))
 }
 
 // updateRemembered changes what is written down of an item, and tells the
@@ -294,7 +294,7 @@ func (self *passwordsSession) updateRemembered(itemId string, change func(rememb
 		return
 	}
 	if err := known.updateItem(itemId, change); err != nil {
-		fmt.Fprintf(os.Stderr, "note: could not write down what is known of %s: %s\n", forTerminal(itemId), forTerminal(errorprefix.ForPerson(err)))
+		fmt.Fprintf(os.Stderr, "note: could not write down what is known of %s: %s\n", ForTerminal(itemId), ForTerminal(errorprefix.ForPerson(err)))
 	}
 }
 
@@ -379,7 +379,7 @@ func namesOf(recipients []*client.PasswordRecipientView) string {
 		if name == "" {
 			name = recipient.Username
 		}
-		names = append(names, forTerminal(textFromServer(name)))
+		names = append(names, ForTerminal(textFromServer(name)))
 	}
 	return strings.Join(names, ", ")
 }
@@ -414,7 +414,7 @@ func (self *passwordsItem) circleMemberLines(record *passwords.PasswordAccess, r
 			if name == "" {
 				name = recipient.Username
 			}
-			lines = append(lines, fmt.Sprintf("%s got %s through %s", forTerminal(textFromServer(name)), forTerminal(self.Name()), forTerminal(textFromServer(circleNames[circleId]))))
+			lines = append(lines, fmt.Sprintf("%s got %s through %s", ForTerminal(textFromServer(name)), ForTerminal(self.Name()), ForTerminal(textFromServer(circleNames[circleId]))))
 			break
 		}
 	}

@@ -1,4 +1,4 @@
-package cmd
+package shopping
 
 import (
 	"reflect"
@@ -79,7 +79,7 @@ func TestShoppingParity(test *testing.T) {
 	}
 
 	commands := map[string]*cli.Command{}
-	for _, subcommand := range NewShoppingCommand().Commands {
+	for _, subcommand := range NewCommand().Commands {
 		commands[subcommand.Name] = subcommand
 	}
 	properties := map[string]any{}

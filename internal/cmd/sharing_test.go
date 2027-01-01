@@ -12,6 +12,7 @@ import (
 	"github.com/urfave/cli/v3"
 
 	"github.com/ziyan/teanode/internal/api/v1api/apigraph"
+	"github.com/ziyan/teanode/internal/cmd/cmdtest"
 )
 
 // Everything shared is on the API, the command line and the agent's circle
@@ -100,7 +101,7 @@ func runEverythingSharedAgainst(test *testing.T, server *httptest.Server, argume
 		Commands: []*cli.Command{NewSharingCommand()},
 	}
 	var err error
-	output := captureStandardOutput(test, func() {
+	output := cmdtest.CaptureStandardOutput(test, func() {
 		err = command.Run(test.Context(), append([]string{"fixture", "sharing"}, arguments...))
 	})
 	return output, err

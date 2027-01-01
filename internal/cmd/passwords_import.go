@@ -64,12 +64,12 @@ func (self *passwordsImportCounts) print(command *cli.Command) error {
 	if self.IsDryRun {
 		verb = "would import"
 	}
-	fmt.Printf("found %s: %s %d, already there %d, failed %d\n", countWords(self.FoundCount, "item"), verb, self.ImportedCount, self.SkippedCount, self.FailedCount)
+	fmt.Printf("found %s: %s %d, already there %d, failed %d\n", CountWords(self.FoundCount, "item"), verb, self.ImportedCount, self.SkippedCount, self.FailedCount)
 	if len(self.SkippedNames) > 0 {
-		fmt.Printf("already there, so skipped: %s\n", forTerminal(strings.Join(self.SkippedNames, ", ")))
+		fmt.Printf("already there, so skipped: %s\n", ForTerminal(strings.Join(self.SkippedNames, ", ")))
 	}
 	if len(self.LeftOutNames) > 0 {
-		fmt.Printf("left out %s that the importer does not take: %s\n", countWords(len(self.LeftOutNames), "item"), forTerminal(strings.Join(self.LeftOutNames, ", ")))
+		fmt.Printf("left out %s that the importer does not take: %s\n", CountWords(len(self.LeftOutNames), "item"), ForTerminal(strings.Join(self.LeftOutNames, ", ")))
 	}
 	return nil
 }
@@ -116,7 +116,7 @@ func importItems(session *passwordsSession, imported []passwords.ImportedItem, i
 		}
 		if _, err := session.saveNewItem(each.ItemKind, fields); err != nil {
 			counts.FailedCount++
-			fmt.Fprintf(os.Stderr, "note: could not save an item: %s\n", forTerminal(errorprefix.ForPerson(err)))
+			fmt.Fprintf(os.Stderr, "note: could not save an item: %s\n", ForTerminal(errorprefix.ForPerson(err)))
 			continue
 		}
 		counts.ImportedCount++
@@ -211,13 +211,13 @@ func readPassStore(ctx context.Context, store string, counts *passwordsImportCou
 		text, err := decryptWithGpg(ctx, path)
 		if err != nil {
 			counts.FailedCount++
-			fmt.Fprintf(os.Stderr, "note: %s: %s\n", forTerminal(entryPath), errorprefix.ForPerson(err))
+			fmt.Fprintf(os.Stderr, "note: %s: %s\n", ForTerminal(entryPath), errorprefix.ForPerson(err))
 			return nil
 		}
 		item, err := passwords.ParsePassEntry(entryPath, text)
 		if err != nil {
 			counts.FailedCount++
-			fmt.Fprintf(os.Stderr, "note: %s: %s\n", forTerminal(entryPath), errorprefix.ForPerson(err))
+			fmt.Fprintf(os.Stderr, "note: %s: %s\n", ForTerminal(entryPath), errorprefix.ForPerson(err))
 			return nil
 		}
 		imported = append(imported, *item)
@@ -450,8 +450,8 @@ func runPasswordsExport(ctx context.Context, command *cli.Command) error {
 			items = append(items, item)
 		}
 	}
-	if err := confirm(command, fmt.Sprintf("This writes %s you own to %s in the clear, passwords, card numbers and passkey keys included. Anybody who gets the file has them; delete it when you are done.",
-		countWords(len(items), "item"), path)); err != nil {
+	if err := Confirm(command, fmt.Sprintf("This writes %s you own to %s in the clear, passwords, card numbers and passkey keys included. Anybody who gets the file has them; delete it when you are done.",
+		CountWords(len(items), "item"), path)); err != nil {
 		return err
 	}
 	leftOutCount, err := writeExportFile(path, format, items)
@@ -461,12 +461,12 @@ func runPasswordsExport(ctx context.Context, command *cli.Command) error {
 	if command.Bool("json") {
 		return PrintJSON(map[string]any{"exportedCount": len(items) - leftOutCount, "leftOutCount": leftOutCount, "exportedFilePath": path})
 	}
-	fmt.Printf("wrote %s to %s, readable by you only\n", countWords(len(items)-leftOutCount, "item"), path)
+	fmt.Printf("wrote %s to %s, readable by you only\n", CountWords(len(items)-leftOutCount, "item"), path)
 	if !passwords.IsLocalFileName(filepath.Base(path)) {
 		fmt.Fprintf(os.Stderr, "note: name an export passwords-export-<anything> so that the agent's file tool refuses it by its name as well as by its first bytes\n")
 	}
 	if leftOutCount > 0 {
-		fmt.Printf("left out %s that a CSV file has no place for (cards); --format json has them\n", countWords(leftOutCount, "item"))
+		fmt.Printf("left out %s that a CSV file has no place for (cards); --format json has them\n", CountWords(leftOutCount, "item"))
 	}
 	return nil
 }

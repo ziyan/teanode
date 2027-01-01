@@ -64,7 +64,7 @@ func NewUpgradeCommand() *cli.Command {
 }
 
 func runUpgradeStatus(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -75,7 +75,7 @@ func runUpgradeStatus(ctx context.Context, command *cli.Command) error {
 	if command.Bool("json") {
 		return PrintJSON(upgrade)
 	}
-	if err := printFields(upgradeFields(upgrade)); err != nil {
+	if err := PrintFields(upgradeFields(upgrade)); err != nil {
 		return err
 	}
 	if command.Bool("notes") && upgrade.Notes != "" {
@@ -129,7 +129,7 @@ func upgradeFields(upgrade *client.Upgrade) [][2]string {
 }
 
 func runUpgradeApply(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -151,7 +151,7 @@ func runUpgradeApply(ctx context.Context, command *cli.Command) error {
 	if target == "" {
 		return fmt.Errorf("no release is known yet; 'teanode upgrade status --check' asks the release list")
 	}
-	if err := confirm(command, fmt.Sprintf("This installs %s over %s and restarts the server; mail is refused for the few seconds it takes.",
+	if err := Confirm(command, fmt.Sprintf("This installs %s over %s and restarts the server; mail is refused for the few seconds it takes.",
 		target, current.Current)); err != nil {
 		return err
 	}
@@ -174,7 +174,7 @@ func runUpgradeApp(ctx context.Context, command *cli.Command) error {
 	if command.Args().Len() != 1 {
 		return fmt.Errorf("say which channel: testflight, appstore or android")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}

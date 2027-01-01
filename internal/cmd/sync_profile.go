@@ -13,7 +13,7 @@ import (
 func syncProfileCommands() []*cli.Command {
 	return []*cli.Command{
 		{Name: "capabilities", Usage: "show the services and owned mailboxes available for device setup", Flags: []cli.Flag{JSONFlag()}, Action: func(ctx context.Context, command *cli.Command) error {
-			connection, err := openClient(command)
+			connection, err := OpenClient(command)
 			if err != nil {
 				return err
 			}
@@ -28,7 +28,7 @@ func syncProfileCommands() []*cli.Command {
 			if err != nil {
 				return usage(errorprefix.ForPerson(err))
 			}
-			connection, err := openClient(command)
+			connection, err := OpenClient(command)
 			if err != nil {
 				return err
 			}

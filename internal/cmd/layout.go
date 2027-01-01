@@ -87,7 +87,7 @@ func layoutFlags() []cli.Flag {
 
 func applyLayoutFlags(command *cli.Command, parameters *client.LayoutParameters) error {
 	if file := command.String("from-file"); file != "" {
-		content, err := readFileOrStdin(file)
+		content, err := ReadFileOrStdin(file)
 		if err != nil {
 			return err
 		}
@@ -102,21 +102,21 @@ func applyLayoutFlags(command *cli.Command, parameters *client.LayoutParameters)
 		parameters.Locale = command.String("locale")
 	}
 	if file := command.String("text"); file != "" {
-		content, err := readFileOrStdin(file)
+		content, err := ReadFileOrStdin(file)
 		if err != nil {
 			return err
 		}
 		parameters.TextContent = string(content)
 	}
 	if file := command.String("html"); file != "" {
-		content, err := readFileOrStdin(file)
+		content, err := ReadFileOrStdin(file)
 		if err != nil {
 			return err
 		}
 		parameters.HTMLContent = string(content)
 	}
 	if file := command.String("translations"); file != "" {
-		content, err := readFileOrStdin(file)
+		content, err := ReadFileOrStdin(file)
 		if err != nil {
 			return err
 		}
@@ -134,7 +134,7 @@ func runLayoutList(ctx context.Context, command *cli.Command) error {
 	if name == "" {
 		return usage("which domain? usage: teanode layout list <domain>")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -164,7 +164,7 @@ func runLayoutList(ctx context.Context, command *cli.Command) error {
 		}
 		rows = append(rows, []string{layout.ID, layout.Comment, strings.Join(locales, ","), formatTime(&layout.ModifiedAt)})
 	}
-	return printTable([]string{"ID", "COMMENT", "LOCALES", "MODIFIED"}, rows)
+	return PrintTable([]string{"ID", "COMMENT", "LOCALES", "MODIFIED"}, rows)
 }
 
 func requireLayoutArgument(command *cli.Command, verb string) (string, error) {
@@ -180,13 +180,13 @@ func runLayoutGet(ctx context.Context, command *cli.Command) error {
 	if err != nil {
 		return err
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
 	layout, err := client.GetLayout(ctx, connection, layoutId)
 	if err != nil {
-		return describeNotFound(command, err, "layout "+layoutId)
+		return DescribeNotFound(command, err, "layout "+layoutId)
 	}
 	if command.Bool("json") {
 		return PrintJSON(layout.Parameters())
@@ -203,7 +203,7 @@ func runLayoutGet(ctx context.Context, command *cli.Command) error {
 	for _, translation := range layout.Translations {
 		fields = append(fields, [2]string{"translation", translation.Locale})
 	}
-	if err := printFields(fields); err != nil {
+	if err := PrintFields(fields); err != nil {
 		return err
 	}
 	if layout.TextContent != "" {
@@ -224,7 +224,7 @@ func runLayoutCreate(ctx context.Context, command *cli.Command) error {
 	if err := applyLayoutFlags(command, parameters); err != nil {
 		return err
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -248,13 +248,13 @@ func runLayoutUpdate(ctx context.Context, command *cli.Command) error {
 	if err != nil {
 		return err
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
 	layout, err := client.GetLayout(ctx, connection, layoutId)
 	if err != nil {
-		return describeNotFound(command, err, "layout "+layoutId)
+		return DescribeNotFound(command, err, "layout "+layoutId)
 	}
 	parameters := layout.Parameters()
 	if err := applyLayoutFlags(command, parameters); err != nil {
@@ -276,15 +276,15 @@ func runLayoutDelete(ctx context.Context, command *cli.Command) error {
 	if err != nil {
 		return err
 	}
-	if err := confirm(command, fmt.Sprintf("This removes layout %s; templates using it render without one.", layoutId)); err != nil {
+	if err := Confirm(command, fmt.Sprintf("This removes layout %s; templates using it render without one.", layoutId)); err != nil {
 		return err
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
 	if err := client.DeleteLayout(ctx, connection, layoutId); err != nil {
-		return describeNotFound(command, err, "layout "+layoutId)
+		return DescribeNotFound(command, err, "layout "+layoutId)
 	}
 	fmt.Printf("removed layout %s\n", layoutId)
 	return nil
@@ -299,13 +299,13 @@ func runLayoutRender(ctx context.Context, command *cli.Command) error {
 	if err != nil {
 		return err
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
 	layout, err := client.GetLayout(ctx, connection, layoutId)
 	if err != nil {
-		return describeNotFound(command, err, "layout "+layoutId)
+		return DescribeNotFound(command, err, "layout "+layoutId)
 	}
 	rendered, err := client.RenderLayout(ctx, connection, layout.DomainID, layout.Parameters(), command.String("locale"), variables)
 	if err != nil {

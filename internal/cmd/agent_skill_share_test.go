@@ -15,6 +15,7 @@ import (
 	_ "github.com/ziyan/teanode/internal/agent/tools/all"
 	"github.com/ziyan/teanode/internal/api"
 	"github.com/ziyan/teanode/internal/api/v1api/apigraph"
+	"github.com/ziyan/teanode/internal/cmd/cmdtest"
 )
 
 // Sharing a skill is on the API, the command line and the agent's skill tool
@@ -159,7 +160,7 @@ func runSkillCommand(test *testing.T, server *httptest.Server, arguments ...stri
 		Commands: []*cli.Command{newAgentSkillCommand()},
 	}
 	var err error
-	output := captureStandardOutput(test, func() {
+	output := cmdtest.CaptureStandardOutput(test, func() {
 		err = command.Run(test.Context(), append([]string{"fixture", "skill"}, arguments...))
 	})
 	return output, err

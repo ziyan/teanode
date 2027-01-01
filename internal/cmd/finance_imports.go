@@ -47,7 +47,7 @@ func runFinanceReadStatement(ctx context.Context, command *cli.Command) error {
 	if len(paths) == 0 {
 		return usage("give the screenshots, photos or PDFs of the statement: teanode finance read-statement screenshot.png")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -59,7 +59,7 @@ func runFinanceReadStatement(ctx context.Context, command *cli.Command) error {
 			fileName = "statement.pdf"
 			content, err = io.ReadAll(io.LimitReader(os.Stdin, maximumStatementDocumentBytes+1))
 		} else {
-			content, err = readLimitedFile(path, maximumStatementDocumentBytes+1)
+			content, err = ReadLimitedFile(path, maximumStatementDocumentBytes+1)
 		}
 		if err != nil {
 			return err
@@ -99,7 +99,7 @@ func runFinanceImports(ctx context.Context, command *cli.Command) error {
 		rows = append(rows, []string{formatTime(&queuedAt), financeImport.FinanceImportKind, financeImport.FinanceImportSource,
 			financeImport.FileName, financeImport.AgentJobStatus, financeImportResult(financeImport), financeImport.OutcomeText})
 	}
-	if err := printTable([]string{"queued", "read as", "from", "file", "status", "imported", "outcome"}, rows); err != nil {
+	if err := PrintTable([]string{"queued", "read as", "from", "file", "status", "imported", "outcome"}, rows); err != nil {
 		return err
 	}
 	if page.HasMore {

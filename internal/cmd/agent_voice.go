@@ -27,7 +27,7 @@ func newAgentVoiceCommand() *cli.Command {
 }
 
 func runAgentVoiceTimings(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -56,7 +56,7 @@ func runAgentVoiceTimings(ctx context.Context, command *cli.Command) error {
 			formatVoiceWait(summary.AnswerWait), formatVoiceWait(summary.CueWait),
 		})
 	}
-	return printTable([]string{"SURFACE", "TURNS", "TRANSCRIPT", "SEND", "FIRST WORDS", "SPEECH", "ANSWER", "CUE"}, rows)
+	return PrintTable([]string{"SURFACE", "TURNS", "TRANSCRIPT", "SEND", "FIRST WORDS", "SPEECH", "ANSWER", "CUE"}, rows)
 }
 
 // formatVoiceWait is a wait as "median / slowest tenth" in milliseconds,

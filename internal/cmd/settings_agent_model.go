@@ -87,7 +87,7 @@ func settingsAgentModelArguments(command *cli.Command) (providerName, model stri
 }
 
 func runSettingsAgentModelList(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -125,7 +125,7 @@ func runSettingsAgentModelList(ctx context.Context, command *cli.Command) error 
 				outputPrice = strconv.FormatFloat(entry.Pricing.Output, 'f', -1, 64)
 			}
 			rows = append(rows, []string{
-				provider.ProviderName, forTerminal(name), forTerminal(entry.Model), formatContextWindow(entry),
+				provider.ProviderName, ForTerminal(name), ForTerminal(entry.Model), formatContextWindow(entry),
 				inputPrice, outputPrice, state, formatProviderHold(provider), strings.Join(entry.UsedFor, ", "),
 			})
 		}
@@ -134,7 +134,7 @@ func runSettingsAgentModelList(ctx context.Context, command *cli.Command) error 
 		_, _ = fmt.Fprintln(command.Writer, "no provider offers a model; add one with 'teanode settings agent model add PROVIDER MODEL'")
 		return nil
 	}
-	return printTable([]string{"provider", "name", "id", "window", "input", "output", "state", "held", "used for"}, rows)
+	return PrintTable([]string{"provider", "name", "id", "window", "input", "output", "state", "held", "used for"}, rows)
 }
 
 // formatProviderHold says whether a provider is held back for want of
@@ -233,7 +233,7 @@ func runSettingsAgentModelAdd(ctx context.Context, command *cli.Command) error {
 	if err != nil {
 		return err
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -254,7 +254,7 @@ func runSettingsAgentModelSet(ctx context.Context, command *cli.Command) error {
 	if err != nil {
 		return err
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -274,7 +274,7 @@ func runSettingsAgentModelRemove(ctx context.Context, command *cli.Command) erro
 	if err != nil {
 		return err
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}

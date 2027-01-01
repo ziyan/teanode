@@ -51,7 +51,7 @@ func newAgentWaitingCommand() *cli.Command {
 }
 
 func runAgentWaitingList(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -72,9 +72,9 @@ func runAgentWaitingList(ctx context.Context, command *cli.Command) error {
 		if len(interaction.InteractionChoices) > 0 {
 			text += " [" + strings.Join(interaction.InteractionChoices, " / ") + "]"
 		}
-		rows = append(rows, []string{interaction.InteractionKind, forTerminal(text), formatTime(&interaction.CreatedAt), interaction.ID})
+		rows = append(rows, []string{interaction.InteractionKind, ForTerminal(text), formatTime(&interaction.CreatedAt), interaction.ID})
 	}
-	if err := printTable([]string{"KIND", "WAITING ON", "SINCE", "ID"}, rows); err != nil {
+	if err := PrintTable([]string{"KIND", "WAITING ON", "SINCE", "ID"}, rows); err != nil {
 		return err
 	}
 	if waiting.WaitingCount > len(waiting.Interactions) {
@@ -102,7 +102,7 @@ func runAgentWaitingResolve(ctx context.Context, command *cli.Command, isApprove
 	if interactionId == "" {
 		return usage("which one? usage: teanode agent waiting approve|deny <interaction-id>")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -130,7 +130,7 @@ func runAgentWaitingAnswer(ctx context.Context, command *cli.Command) error {
 	if interactionId == "" || answer == "" {
 		return usage("usage: teanode agent waiting answer <interaction-id> <answer>")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}

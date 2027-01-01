@@ -54,7 +54,7 @@ func runAgentBackgroundList(ctx context.Context, command *cli.Command) error {
 	if first < 0 {
 		return usage("--first is a count, and not below zero")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -75,7 +75,7 @@ func runAgentBackgroundList(ctx context.Context, command *cli.Command) error {
 			work.WorkKind,
 			backgroundWorkState(work),
 			work.CreatedAt.Local().Format("2006-01-02 15:04"),
-			forTerminal(work.Title))
+			ForTerminal(work.Title))
 	}
 	return nil
 }
@@ -84,7 +84,7 @@ func runAgentBackgroundShow(ctx context.Context, command *cli.Command) error {
 	if command.Args().Len() < 1 {
 		return usage("which? usage: teanode agent background show <id>")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -98,11 +98,11 @@ func runAgentBackgroundShow(ctx context.Context, command *cli.Command) error {
 	// The result to standard output as it is, and what this program says
 	// about it to standard error, so that a report can be piped on.
 	if work.ResultText != "" {
-		_, _ = fmt.Fprintln(command.Writer, strings.TrimSpace(forTerminal(work.ResultText)))
+		_, _ = fmt.Fprintln(command.Writer, strings.TrimSpace(ForTerminal(work.ResultText)))
 	}
-	_, _ = fmt.Fprintf(command.ErrWriter, "%s: %s, %s\n", work.ID, forTerminal(work.Title), backgroundWorkState(work))
+	_, _ = fmt.Fprintf(command.ErrWriter, "%s: %s, %s\n", work.ID, ForTerminal(work.Title), backgroundWorkState(work))
 	if work.ErrorMessage != "" {
-		_, _ = fmt.Fprintf(command.ErrWriter, "%s\n", forTerminal(work.ErrorMessage))
+		_, _ = fmt.Fprintf(command.ErrWriter, "%s\n", ForTerminal(work.ErrorMessage))
 	}
 	if len(work.RunIDs) > 0 {
 		_, _ = fmt.Fprintf(command.ErrWriter, "The runs, each openable with 'teanode agent run show': %s\n", strings.Join(work.RunIDs, ", "))
@@ -114,7 +114,7 @@ func runAgentBackgroundStop(ctx context.Context, command *cli.Command) error {
 	if command.Args().Len() < 1 {
 		return usage("which? usage: teanode agent background stop <id>")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}

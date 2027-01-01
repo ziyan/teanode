@@ -9,6 +9,8 @@ import (
 	"testing"
 
 	"github.com/urfave/cli/v3"
+
+	"github.com/ziyan/teanode/internal/cmd/cmdtest"
 )
 
 // Taking a picture off a contact asks the server to, only for a contact that
@@ -46,7 +48,7 @@ func TestContactRemovePictureTakesOnlyThePictureOff(test *testing.T) {
 			Commands: []*cli.Command{NewContactCommand()},
 		}
 		var runErr error
-		output := captureStandardOutput(test, func() {
+		output := cmdtest.CaptureStandardOutput(test, func() {
 			runErr = command.Run(test.Context(), append([]string{"fixture", "contact"}, arguments...))
 		})
 		return output + writer.String(), runErr

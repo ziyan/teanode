@@ -143,7 +143,7 @@ func splitList(value string) []string {
 }
 
 func runDomainList(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -171,7 +171,7 @@ func runDomainList(ctx context.Context, command *cli.Command) error {
 			yesNo(domain.HasDKIMKey), records, domain.Comment,
 		})
 	}
-	return printTable([]string{"DOMAIN", "SUBDOMAIN", "MAIL HOSTS", "DKIM KEY", "RECORDS PUBLISHED", "COMMENT"}, rows)
+	return PrintTable([]string{"DOMAIN", "SUBDOMAIN", "MAIL HOSTS", "DKIM KEY", "RECORDS PUBLISHED", "COMMENT"}, rows)
 }
 
 func runDomainGet(ctx context.Context, command *cli.Command) error {
@@ -179,7 +179,7 @@ func runDomainGet(ctx context.Context, command *cli.Command) error {
 	if name == "" {
 		return usage("which domain? usage: teanode domain get <domain>")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -211,7 +211,7 @@ func printDomain(domain *client.Domain) error {
 	if domain.Comment != "" {
 		fields = append(fields, [2]string{"comment", domain.Comment})
 	}
-	if err := printFields(fields); err != nil {
+	if err := PrintFields(fields); err != nil {
 		return err
 	}
 	fmt.Println()
@@ -247,7 +247,7 @@ func printRecords(records *client.RecordSet) error {
 		}
 		rows = append(rows, []string{state, record.Type, record.Name, value, truncate(record.Purpose, 60)})
 	}
-	if err := printTable([]string{"STATE", "TYPE", "NAME", "VALUE", "PURPOSE"}, rows); err != nil {
+	if err := PrintTable([]string{"STATE", "TYPE", "NAME", "VALUE", "PURPOSE"}, rows); err != nil {
 		return err
 	}
 
@@ -276,7 +276,7 @@ func runDomainCreate(ctx context.Context, command *cli.Command) error {
 	if name == "" {
 		return usage("which domain? usage: teanode domain create <domain>")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -302,7 +302,7 @@ func runDomainUpdate(ctx context.Context, command *cli.Command) error {
 	if *parameters == (client.DomainParameters{}) {
 		return fmt.Errorf("nothing to change; pass at least one of the settings flags")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -330,7 +330,7 @@ func runDomainDelete(ctx context.Context, command *cli.Command) error {
 	if name == "" {
 		return usage("which domain? usage: teanode domain delete <domain>")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -338,7 +338,7 @@ func runDomainDelete(ctx context.Context, command *cli.Command) error {
 	if err != nil {
 		return err
 	}
-	if err := confirm(command, fmt.Sprintf("This removes %s with its %d aliases and %d credentials. Mail already received is kept.",
+	if err := Confirm(command, fmt.Sprintf("This removes %s with its %d aliases and %d credentials. Mail already received is kept.",
 		domain.Domain, len(domain.Aliases), len(domain.Credentials))); err != nil {
 		return err
 	}
@@ -354,7 +354,7 @@ func runDomainCheck(ctx context.Context, command *cli.Command) error {
 	if name == "" {
 		return usage("which domain? usage: teanode domain check <domain>")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -450,7 +450,7 @@ func runDomainLogoShow(ctx context.Context, command *cli.Command) error {
 	if name == "" {
 		return usage("which domain? usage: teanode domain logo show <domain>")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -466,7 +466,7 @@ func runDomainLogoShow(ctx context.Context, command *cli.Command) error {
 			domain.Domain, domain.Domain)
 		return nil
 	}
-	return printFields([][2]string{
+	return PrintFields([][2]string{
 		{"file", domain.Logo.Filename},
 		{"title", domain.Logo.Title},
 		{"uploaded", formatTime(&domain.Logo.UploadedAt)},
@@ -491,7 +491,7 @@ func runDomainLogoPublish(ctx context.Context, command *cli.Command) error {
 			filepath.Base(path), len(content), bimi.MaximumLogoSize)
 	}
 
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -521,7 +521,7 @@ func runDomainLogoRemove(ctx context.Context, command *cli.Command) error {
 	if name == "" {
 		return usage("which domain? usage: teanode domain logo remove <domain>")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -533,7 +533,7 @@ func runDomainLogoRemove(ctx context.Context, command *cli.Command) error {
 		fmt.Printf("%s publishes no logo\n", domain.Domain)
 		return nil
 	}
-	if err := confirm(command, fmt.Sprintf(
+	if err := Confirm(command, fmt.Sprintf(
 		"This stops serving %s for %s. Take the BIMI record naming it down too, or receivers will fetch a file that is gone.",
 		domain.Logo.Filename, domain.Domain)); err != nil {
 		return err

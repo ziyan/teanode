@@ -69,7 +69,7 @@ func newAgentPhoneCommand() *cli.Command {
 }
 
 func runAgentPhonePair(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -97,7 +97,7 @@ func runAgentPhonePair(ctx context.Context, command *cli.Command) error {
 }
 
 func runAgentPhoneList(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -122,14 +122,14 @@ func runAgentPhoneList(ctx context.Context, command *cli.Command) error {
 		case !phone.CanBeNotified:
 			reach = "not registered for notifications"
 		case phone.LastDeliveryError != "":
-			reach = "last failed: " + forTerminal(phone.LastDeliveryError)
+			reach = "last failed: " + ForTerminal(phone.LastDeliveryError)
 		}
 		rows = append(rows, []string{
-			phone.ID, forTerminal(phone.PhoneName), forTerminal(phone.PhonePlatform), forTerminal(phone.PhoneModelName), strings.Join(phone.NotificationKinds, ","),
+			phone.ID, ForTerminal(phone.PhoneName), ForTerminal(phone.PhonePlatform), ForTerminal(phone.PhoneModelName), strings.Join(phone.NotificationKinds, ","),
 			reach, formatTime(phone.LastSeenAt),
 		})
 	}
-	return printTable([]string{"ID", "NAME", "PLATFORM", "MODEL", "TOLD ABOUT", "NOTIFICATIONS", "LAST SEEN"}, rows)
+	return PrintTable([]string{"ID", "NAME", "PLATFORM", "MODEL", "TOLD ABOUT", "NOTIFICATIONS", "LAST SEEN"}, rows)
 }
 
 func runAgentPhoneRename(ctx context.Context, command *cli.Command) error {
@@ -137,13 +137,13 @@ func runAgentPhoneRename(ctx context.Context, command *cli.Command) error {
 	if phoneId == "" || name == "" {
 		return usage("which phone, and what to call it? usage: teanode agent phone rename <phone-id> <name>")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
 	phone, err := client.UpdateAgentPhone(ctx, connection, phoneId, &name, nil)
 	if err != nil {
-		return describeNotFound(command, err, "phone "+phoneId)
+		return DescribeNotFound(command, err, "phone "+phoneId)
 	}
 	fmt.Printf("%s is now %q\n", phone.ID, phone.PhoneName)
 	return nil
@@ -158,15 +158,15 @@ func runAgentPhoneNotify(ctx context.Context, command *cli.Command) error {
 	if len(kinds) == 1 && kinds[0] == "all" {
 		kinds = []string{}
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
 	phone, err := client.UpdateAgentPhone(ctx, connection, phoneId, nil, &kinds)
 	if err != nil {
-		return describeNotFound(command, err, "phone "+phoneId)
+		return DescribeNotFound(command, err, "phone "+phoneId)
 	}
-	fmt.Printf("%s is told about: %s\n", forTerminal(phone.PhoneName), strings.Join(phone.NotificationKinds, ", "))
+	fmt.Printf("%s is told about: %s\n", ForTerminal(phone.PhoneName), strings.Join(phone.NotificationKinds, ", "))
 	return nil
 }
 
@@ -175,15 +175,15 @@ func runAgentPhoneTest(ctx context.Context, command *cli.Command) error {
 	if phoneId == "" {
 		return usage("which phone? usage: teanode agent phone test <phone-id>")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
 	phone, err := client.TestAgentPhone(ctx, connection, phoneId)
 	if err != nil {
-		return describeNotFound(command, err, "phone "+phoneId)
+		return DescribeNotFound(command, err, "phone "+phoneId)
 	}
-	fmt.Printf("sent %s a notification; it should arrive in a few seconds\n", forTerminal(phone.PhoneName))
+	fmt.Printf("sent %s a notification; it should arrive in a few seconds\n", ForTerminal(phone.PhoneName))
 	return nil
 }
 
@@ -192,15 +192,15 @@ func runAgentPhoneRemove(ctx context.Context, command *cli.Command) error {
 	if phoneId == "" {
 		return usage("which phone? usage: teanode agent phone remove <phone-id>")
 	}
-	if err := confirm(command, "The phone "+phoneId+" will be signed out and told nothing more."); err != nil {
+	if err := Confirm(command, "The phone "+phoneId+" will be signed out and told nothing more."); err != nil {
 		return err
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
 	if err := client.RemoveAgentPhone(ctx, connection, phoneId); err != nil {
-		return describeNotFound(command, err, "phone "+phoneId)
+		return DescribeNotFound(command, err, "phone "+phoneId)
 	}
 	fmt.Printf("removed %s\n", phoneId)
 	return nil

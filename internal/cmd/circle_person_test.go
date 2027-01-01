@@ -9,6 +9,8 @@ import (
 	"testing"
 
 	"github.com/urfave/cli/v3"
+
+	"github.com/ziyan/teanode/internal/cmd/cmdtest"
 )
 
 // personCardServer answers ListCirclePeople and ReadPersonCard with a card
@@ -76,7 +78,7 @@ func runCirclePersonAgainst(test *testing.T, server *httptest.Server, arguments 
 		Commands: []*cli.Command{NewCircleCommand()},
 	}
 	var err error
-	output := captureStandardOutput(test, func() {
+	output := cmdtest.CaptureStandardOutput(test, func() {
 		err = command.Run(test.Context(), append([]string{"fixture", "circle", "person"}, arguments...))
 	})
 	return output, err

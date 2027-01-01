@@ -16,6 +16,7 @@ import (
 	"github.com/urfave/cli/v3"
 
 	"github.com/ziyan/teanode/internal/client"
+	"github.com/ziyan/teanode/internal/cmd/cmdtest"
 	"github.com/ziyan/teanode/internal/passwords"
 )
 
@@ -288,7 +289,7 @@ func (self *fakePasswordsServer) runAgainst(url, token, standardInput string, ar
 		Commands: []*cli.Command{NewPasswordsCommand()},
 	}
 	var err error
-	output := captureStandardOutput(self.test, func() {
+	output := cmdtest.CaptureStandardOutput(self.test, func() {
 		err = root.Run(self.test.Context(), append([]string{"fixture", "passwords"}, arguments...))
 	})
 	return output, err

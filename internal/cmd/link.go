@@ -44,7 +44,7 @@ func runLinkPreview(ctx context.Context, command *cli.Command) error {
 	if len(urls) > client.MostLinkPreviewURLs {
 		return usage(fmt.Sprintf("at most %d links at a time", client.MostLinkPreviewURLs))
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -72,11 +72,11 @@ func printLinkPreview(preview *client.LinkPreview) error {
 	fields := [][2]string{{"link", preview.CleanedURL}}
 	if !preview.IsAvailable {
 		fields = append(fields, [2]string{"preview", "none: the page could not be read, or is not a web page"})
-		return printFields(fields)
+		return PrintFields(fields)
 	}
 	fields = append(fields, [2]string{"site", preview.SiteName}, [2]string{"title", preview.Title})
 	if description := strings.TrimSpace(preview.Description); description != "" {
 		fields = append(fields, [2]string{"description", description})
 	}
-	return printFields(fields)
+	return PrintFields(fields)
 }

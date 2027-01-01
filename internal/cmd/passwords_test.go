@@ -468,7 +468,7 @@ func (self *fakePasswordsServer) sessionAs(token, passphrase string) *passwordsS
 		Commands: []*cli.Command{{
 			Name: "probe",
 			Action: func(ctx context.Context, command *cli.Command) error {
-				connection, err := openClient(command)
+				connection, err := OpenClient(command)
 				if err != nil {
 					return err
 				}

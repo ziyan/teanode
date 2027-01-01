@@ -1,4 +1,4 @@
-package cmd
+package note
 
 import (
 	"context"
@@ -8,15 +8,17 @@ import (
 	"github.com/urfave/cli/v3"
 
 	"github.com/ziyan/teanode/internal/client"
+	"github.com/ziyan/teanode/internal/cmd"
 )
 
 // Notes: the ones a phone's Notes app keeps in the mailbox. The same
 // operations as the dashboard's notes view and the agent's note tool.
 
-func NewNoteCommand() *cli.Command {
+// NewCommand builds "teanode note".
+func NewCommand() *cli.Command {
 	writeFlags := func() []cli.Flag {
 		return []cli.Flag{
-			JSONFlag(), mailboxFlag(),
+			cmd.JSONFlag(), cmd.MailboxFlag(),
 			&cli.StringFlag{Name: "file", Usage: "read the text from a file, or - for standard input, instead of the arguments"},
 		}
 	}
@@ -24,30 +26,30 @@ func NewNoteCommand() *cli.Command {
 		Name:  "note",
 		Usage: "the notes a phone's Notes app keeps in your mailbox",
 		Commands: []*cli.Command{
-			{Name: "list", Usage: "the notes, the most recently changed first", Flags: []cli.Flag{JSONFlag(), mailboxFlag()}, Action: runNoteList},
-			{Name: "show", Usage: "print a note's text", ArgsUsage: "<id>", Flags: []cli.Flag{JSONFlag(), mailboxFlag()}, Action: runNoteShow},
+			{Name: "list", Usage: "the notes, the most recently changed first", Flags: []cli.Flag{cmd.JSONFlag(), cmd.MailboxFlag()}, Action: runNoteList},
+			{Name: "show", Usage: "print a note's text", ArgsUsage: "<id>", Flags: []cli.Flag{cmd.JSONFlag(), cmd.MailboxFlag()}, Action: runNoteShow},
 			{Name: "add", Usage: "write a new note; its first line is its title", ArgsUsage: "<text>", Flags: writeFlags(), Action: runNoteAdd},
 			{Name: "edit", Usage: "replace a note's text", ArgsUsage: "<id> <text>", Flags: writeFlags(), Action: runNoteEdit},
-			{Name: "remove", Usage: "remove a note", ArgsUsage: "<id>", Flags: []cli.Flag{mailboxFlag()}, Action: runNoteRemove},
+			{Name: "remove", Usage: "remove a note", ArgsUsage: "<id>", Flags: []cli.Flag{cmd.MailboxFlag()}, Action: runNoteRemove},
 		},
 	}
 }
 
 func runNoteList(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return err
 	}
-	mailbox, err := requireMailbox(ctx, command, connection)
+	mailbox, err := cmd.RequireMailbox(ctx, command, connection)
 	if err != nil {
 		return err
 	}
 	listed, err := client.ListNotes(ctx, connection, mailbox.Mailbox.ID)
 	if err != nil {
-		return describeError(command, err)
+		return cmd.Describe(command, err)
 	}
 	if command.Bool("json") {
-		return PrintJSON(listed)
+		return cmd.PrintJSON(listed)
 	}
 	if len(listed) == 0 {
 		_, _ = fmt.Fprintln(command.Writer, "no notes here")
@@ -57,7 +59,7 @@ func runNoteList(ctx context.Context, command *cli.Command) error {
 	for _, note := range listed {
 		rows = append(rows, []string{note.ID, note.ModifiedAt.Local().Format("2006-01-02 15:04"), note.Title})
 	}
-	return printTable([]string{"id", "changed", "title"}, rows)
+	return cmd.PrintTable([]string{"id", "changed", "title"}, rows)
 }
 
 func runNoteShow(ctx context.Context, command *cli.Command) error {
@@ -65,20 +67,20 @@ func runNoteShow(ctx context.Context, command *cli.Command) error {
 	if noteId == "" {
 		return fmt.Errorf("which note? give its id; note list shows them")
 	}
-	connection, err := openClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return err
 	}
-	mailbox, err := requireMailbox(ctx, command, connection)
+	mailbox, err := cmd.RequireMailbox(ctx, command, connection)
 	if err != nil {
 		return err
 	}
 	note, err := client.GetNote(ctx, connection, mailbox.Mailbox.ID, noteId)
 	if err != nil {
-		return describeError(command, err)
+		return cmd.Describe(command, err)
 	}
 	if command.Bool("json") {
-		return PrintJSON(note)
+		return cmd.PrintJSON(note)
 	}
 	_, _ = fmt.Fprintln(command.Writer, note.Text)
 	return nil
@@ -108,7 +110,7 @@ func runNoteEdit(ctx context.Context, command *cli.Command) error {
 func noteTextOf(command *cli.Command, arguments []string) (string, error) {
 	text := strings.Join(arguments, " ")
 	if file := strings.TrimSpace(command.String("file")); file != "" {
-		content, err := readFileOrStdin(file)
+		content, err := cmd.ReadFileOrStdin(file)
 		if err != nil {
 			return "", err
 		}
@@ -121,20 +123,20 @@ func noteTextOf(command *cli.Command, arguments []string) (string, error) {
 }
 
 func saveNote(ctx context.Context, command *cli.Command, noteId, text string) error {
-	connection, err := openClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return err
 	}
-	mailbox, err := requireMailbox(ctx, command, connection)
+	mailbox, err := cmd.RequireMailbox(ctx, command, connection)
 	if err != nil {
 		return err
 	}
 	saved, err := client.SaveNote(ctx, connection, mailbox.Mailbox.ID, noteId, text)
 	if err != nil {
-		return describeError(command, err)
+		return cmd.Describe(command, err)
 	}
 	if command.Bool("json") {
-		return PrintJSON(saved)
+		return cmd.PrintJSON(saved)
 	}
 	_, _ = fmt.Fprintf(command.Writer, "%s: %s\n", saved.ID, saved.Title)
 	return nil
@@ -145,16 +147,16 @@ func runNoteRemove(ctx context.Context, command *cli.Command) error {
 	if noteId == "" {
 		return fmt.Errorf("which note? give its id; note list shows them")
 	}
-	connection, err := openClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return err
 	}
-	mailbox, err := requireMailbox(ctx, command, connection)
+	mailbox, err := cmd.RequireMailbox(ctx, command, connection)
 	if err != nil {
 		return err
 	}
 	if err := client.DeleteNote(ctx, connection, mailbox.Mailbox.ID, noteId); err != nil {
-		return describeError(command, err)
+		return cmd.Describe(command, err)
 	}
 	_, _ = fmt.Fprintf(command.Writer, "%s: removed\n", noteId)
 	return nil

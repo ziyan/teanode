@@ -18,6 +18,7 @@ import (
 	_ "github.com/ziyan/teanode/internal/agent/tools/all"
 	"github.com/ziyan/teanode/internal/api/v1api/apigraph"
 	"github.com/ziyan/teanode/internal/client"
+	"github.com/ziyan/teanode/internal/cmd/cmdtest"
 )
 
 // Location is on the API, the command line and the agent's location tool under
@@ -264,7 +265,7 @@ func runLocationCommand(test *testing.T, server *httptest.Server, arguments ...s
 		Commands: []*cli.Command{NewLocationCommand()},
 	}
 	var err error
-	output := captureStandardOutput(test, func() {
+	output := cmdtest.CaptureStandardOutput(test, func() {
 		err = command.Run(test.Context(), append([]string{"fixture", "location"}, arguments...))
 	})
 	return output, err

@@ -97,7 +97,7 @@ func templateFlags() []cli.Flag {
 // applyTemplateFlags changes the parameters by the flags that were given.
 func applyTemplateFlags(command *cli.Command, parameters *client.TemplateParameters) error {
 	if file := command.String("from-file"); file != "" {
-		content, err := readFileOrStdin(file)
+		content, err := ReadFileOrStdin(file)
 		if err != nil {
 			return err
 		}
@@ -121,21 +121,21 @@ func applyTemplateFlags(command *cli.Command, parameters *client.TemplateParamet
 		parameters.Name = command.String("rename")
 	}
 	if file := command.String("text"); file != "" {
-		content, err := readFileOrStdin(file)
+		content, err := ReadFileOrStdin(file)
 		if err != nil {
 			return err
 		}
 		parameters.TextContent = string(content)
 	}
 	if file := command.String("html"); file != "" {
-		content, err := readFileOrStdin(file)
+		content, err := ReadFileOrStdin(file)
 		if err != nil {
 			return err
 		}
 		parameters.HTMLContent = string(content)
 	}
 	if file := command.String("translations"); file != "" {
-		content, err := readFileOrStdin(file)
+		content, err := ReadFileOrStdin(file)
 		if err != nil {
 			return err
 		}
@@ -166,7 +166,7 @@ func domainAndTemplate(ctx context.Context, command *cli.Command, verb string) (
 	if name == "" || templateName == "" {
 		return nil, nil, nil, usage(fmt.Sprintf("usage: teanode template %s <domain> <name>", verb))
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return nil, nil, nil, err
 	}
@@ -186,7 +186,7 @@ func runTemplateList(ctx context.Context, command *cli.Command) error {
 	if name == "" {
 		return usage("which domain? usage: teanode template list <domain>")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -219,7 +219,7 @@ func runTemplateList(ctx context.Context, command *cli.Command) error {
 			strings.Join(template.Variables, ","), template.LayoutID, template.Comment,
 		})
 	}
-	return printTable([]string{"NAME", "ID", "SUBJECT", "LOCALES", "VARIABLES", "LAYOUT", "COMMENT"}, rows)
+	return PrintTable([]string{"NAME", "ID", "SUBJECT", "LOCALES", "VARIABLES", "LAYOUT", "COMMENT"}, rows)
 }
 
 func runTemplateGet(ctx context.Context, command *cli.Command) error {
@@ -245,7 +245,7 @@ func runTemplateGet(ctx context.Context, command *cli.Command) error {
 	for _, translation := range template.Translations {
 		fields = append(fields, [2]string{"translation", translation.Locale + ": " + translation.Subject})
 	}
-	if err := printFields(fields); err != nil {
+	if err := PrintFields(fields); err != nil {
 		return err
 	}
 	if template.TextContent != "" {
@@ -268,7 +268,7 @@ func runTemplateCreate(ctx context.Context, command *cli.Command) error {
 	}
 	parameters.Name = templateName
 
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -316,7 +316,7 @@ func runTemplateDelete(ctx context.Context, command *cli.Command) error {
 	if err != nil {
 		return err
 	}
-	if err := confirm(command, fmt.Sprintf("This removes template %s from %s.", template.Name, domain.Domain)); err != nil {
+	if err := Confirm(command, fmt.Sprintf("This removes template %s from %s.", template.Name, domain.Domain)); err != nil {
 		return err
 	}
 	if err := client.DeleteTemplate(ctx, connection, template.ID); err != nil {

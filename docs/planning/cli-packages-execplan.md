@@ -7,7 +7,8 @@ commands, flags, defaults and help.
 ## Progress
 
 - [x] Capture the client tree and measure one edit before moving code.
-- [ ] Expose shared helpers and move the first personal commands.
+- [x] Move shopping, search, notes and reminders. Share output capture in tests.
+- [ ] Move journal, health and location.
 - [ ] Move the remaining areas and their tests in reviewable groups.
 - [ ] Move the coordinated files last and repeat the measurements.
 
@@ -29,14 +30,14 @@ assemble child commands. Tests may import the API for parity checks.
 
 First extract the client constructor without changing its contents. Record
 the complete tree in `cmd/teanode/testdata/command_tree.golden`. Each row shows
-its depth and flags. Its digest covers the full path, aliases, defaults, flag
+its name, depth and flags. Its digest covers the full path, aliases, defaults, flag
 properties, action and hook presence and exact help. Fix the build version so
 a release alone cannot change the fixture. The
 test prints the changed path and help on a mismatch. Prove the
 test fails on a changed default, then undo that edit. Never refresh the
 fixture during a move.
 
-Start with shopping, journal, health, location, notes, reminders and search.
+Start with shopping, search, notes and reminders, then journal, health and location.
 Move calendar, contacts, circles, sharing, photos, recordings, finance and
 passwords next. Then move mail, mailbox, delivery, reports, audit, templates,
 layout and domain administration. Follow with accounts, access, sign-in,
@@ -68,6 +69,9 @@ Three times, append a distinct comment to `shopping.go`, time
 the file. Report wall time ranges and medians with database availability.
 
 ## Surprises & Discoveries
+
+The alias test listed only part of the client. It now walks the same list as
+the program in `cmd/teanode`, so it covers new packages automatically.
 
 The password tests use a package test entry point to reuse derived keys.
 Move it with those tests to preserve their cost.

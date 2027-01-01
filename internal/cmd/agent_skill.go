@@ -101,7 +101,7 @@ func newAgentSkillCommand() *cli.Command {
 }
 
 func runAgentSkillList(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -135,7 +135,7 @@ func runAgentSkillList(ctx context.Context, command *cli.Command) error {
 		}
 		rows = append(rows, []string{skill.Name, skill.Version, state, describeSkillSecrets(skill), describeSkillTools(skill), skill.Description})
 	}
-	return printTable([]string{"skill", "version", "", "secrets", "tools", "what it is"}, rows)
+	return PrintTable([]string{"skill", "version", "", "secrets", "tools", "what it is"}, rows)
 }
 
 // describeSkillSecrets says who fills this skill's values in, and how
@@ -167,7 +167,7 @@ func runAgentSkillScope(ctx context.Context, command *cli.Command) error {
 	if scope == "skill" || scope == "declared" {
 		scope = ""
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -225,11 +225,11 @@ func printAgentSkillTools(command *cli.Command, skill *client.AgentSkill) error 
 		}
 		rows = append(rows, []string{name, tool.Kind, sharing, tool.Description})
 	}
-	return printTable([]string{"tool", "kind", "if shared", "what it does"}, rows)
+	return PrintTable([]string{"tool", "kind", "if shared", "what it does"}, rows)
 }
 
 func runAgentSkillSearch(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -255,14 +255,14 @@ func runAgentSkillSearch(ctx context.Context, command *cli.Command) error {
 		}
 		rows = append(rows, []string{offer.Name, offer.Version, state, offer.Description})
 	}
-	return printTable([]string{"skill", "version", "", "what it is"}, rows)
+	return PrintTable([]string{"skill", "version", "", "what it is"}, rows)
 }
 
 func runAgentSkillInstall(ctx context.Context, command *cli.Command) error {
 	if command.Args().Len() < 1 {
 		return fmt.Errorf("which skill: teanode agent skill install weather")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -303,7 +303,7 @@ func plural(count int, one, many string) string {
 }
 
 func runAgentSkillUpdate(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -341,7 +341,7 @@ func runAgentSkillRemove(ctx context.Context, command *cli.Command) error {
 	if command.Args().Len() < 1 {
 		return fmt.Errorf("which skill: teanode agent skill remove weather")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -364,7 +364,7 @@ func setAgentSkillEnabled(ctx context.Context, command *cli.Command, enabled boo
 	if command.Args().Len() < 1 {
 		return fmt.Errorf("which skill")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -381,7 +381,7 @@ func setAgentSkillEnabled(ctx context.Context, command *cli.Command, enabled boo
 }
 
 func runAgentSkillSecretList(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -404,7 +404,7 @@ func runAgentSkillSecretList(ctx context.Context, command *cli.Command) error {
 		}
 		rows = append(rows, []string{secret.Skill, secret.Key, state, secret.Description})
 	}
-	return printTable([]string{"skill", "key", "", "what it is"}, rows)
+	return PrintTable([]string{"skill", "key", "", "what it is"}, rows)
 }
 
 func runAgentSkillSecretSet(ctx context.Context, command *cli.Command) error {
@@ -426,7 +426,7 @@ func runAgentSkillSecretSet(ctx context.Context, command *cli.Command) error {
 	if strings.TrimSpace(given) == "" {
 		return fmt.Errorf("give a value, or use `teanode agent skill secret clear` to take one away")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -442,7 +442,7 @@ func runAgentSkillSecretClear(ctx context.Context, command *cli.Command) error {
 	if command.Args().Len() < 2 {
 		return fmt.Errorf("give the skill and the key")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}

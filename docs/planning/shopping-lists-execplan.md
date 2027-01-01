@@ -149,7 +149,7 @@ Milestone 1 writes the migration, its reverse and reverse test, `internal/models
 
 Milestone 2 writes the GraphQL resolvers, the event hub, the picture route, the two agent jobs (`AgentJobMatchShoppingReceipt` queued from `RecordReceipt`; `AgentJobFindShoppingPicture` queued when an item is added without a picture), the arrival notifier hooked in `afterLocationChange`, the shopping notification kind, and the Sharing page's new kind.
 
-Milestone 3 writes `internal/client/shopping.go`, `internal/cmd/shopping.go`, `internal/agent/tools/shopping/`, and `internal/cmd/shopping_parity_test.go`.
+Milestone 3 writes `internal/client/shopping.go`, `internal/cmd/shopping/shopping.go`, `internal/agent/tools/shopping/`, and `internal/cmd/shopping/shopping_parity_test.go`.
 
 Milestone 4 writes `web/src/pages/shopping/` (lists, list, store, item dialog, import dialog, share dialog, receipt matches) with strings in `web/src/i18n/{en,zh,ja}.ts`, a rail row, and tests.
 

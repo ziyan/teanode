@@ -204,7 +204,7 @@ func chosenAddressBookId(ctx context.Context, command *cli.Command, connection *
 }
 
 func runContactBookList(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -240,14 +240,14 @@ func runContactBookList(ctx context.Context, command *cli.Command) error {
 			strings.Join(contact.Phones, ", "), written, contact.Organization, linkedUsername, contact.ID,
 		})
 	}
-	return printTable([]string{"name", "email", "numbers", "address", "organization", "in your circles as", "id"}, rows)
+	return PrintTable([]string{"name", "email", "numbers", "address", "organization", "in your circles as", "id"}, rows)
 }
 
 func runContactBookShow(ctx context.Context, command *cli.Command) error {
 	if command.Args().Len() < 1 {
 		return fmt.Errorf("which contact: 'teanode contact list' says their ids")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -289,7 +289,7 @@ func runContactBookShow(ctx context.Context, command *cli.Command) error {
 		fmt.Printf("  has a picture\n")
 	}
 	if contact.Account != nil {
-		fmt.Printf("  In your circles as %s\n", forTerminal(contact.Account.Username))
+		fmt.Printf("  In your circles as %s\n", ForTerminal(contact.Account.Username))
 	}
 	if contact.Note != "" {
 		fmt.Printf("  %s\n", contact.Note)
@@ -338,7 +338,7 @@ func fieldsFrom(command *cli.Command) (*client.SaveContactFields, error) {
 }
 
 func runContactBookAdd(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -369,7 +369,7 @@ func runContactBookEdit(ctx context.Context, command *cli.Command) error {
 	if command.Args().Len() < 1 {
 		return fmt.Errorf("which contact: 'teanode contact list' says their ids")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -398,7 +398,7 @@ func runContactBookRemove(ctx context.Context, command *cli.Command) error {
 	if command.Args().Len() < 1 {
 		return fmt.Errorf("which contact: 'teanode contact list' says their ids")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -414,7 +414,7 @@ func runContactBookRemove(ctx context.Context, command *cli.Command) error {
 	if contact == nil {
 		return fmt.Errorf("no such contact")
 	}
-	if err := confirm(command, fmt.Sprintf(
+	if err := Confirm(command, fmt.Sprintf(
 		"This forgets %s. Devices synchronizing your address book will lose the contact too.",
 		displayed(contact))); err != nil {
 		return err
@@ -430,7 +430,7 @@ func runContactBookRemovePicture(ctx context.Context, command *cli.Command) erro
 	if command.Args().Len() < 1 {
 		return fmt.Errorf("which contact: 'teanode contact list' says their ids")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -454,7 +454,7 @@ func runContactBookRemovePicture(ctx context.Context, command *cli.Command) erro
 		fmt.Printf("%s has no picture\n", displayed(contact))
 		return nil
 	}
-	if err := confirm(command, fmt.Sprintf(
+	if err := Confirm(command, fmt.Sprintf(
 		"This takes the picture off %s. Devices synchronizing your address book will lose it too.",
 		displayed(contact))); err != nil {
 		return err
@@ -507,7 +507,7 @@ func setContactAccountInYourBooks(ctx context.Context, command *cli.Command, con
 	}
 	descriptions := make([]string, 0, len(holdingBooks))
 	for _, book := range holdingBooks {
-		descriptions = append(descriptions, fmt.Sprintf("%s (%s)", forTerminal(book.Name), book.ID))
+		descriptions = append(descriptions, fmt.Sprintf("%s (%s)", ForTerminal(book.Name), book.ID))
 	}
 	return nil, fmt.Errorf("that contact is in more than one of your address books: %s; choose one with --address-book <id>", strings.Join(descriptions, ", "))
 }
@@ -516,7 +516,7 @@ func runContactBookLink(ctx context.Context, command *cli.Command) error {
 	if command.Args().Len() != 2 {
 		return usage("usage: teanode contact link <contact id> <username>")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -531,7 +531,7 @@ func runContactBookLink(ctx context.Context, command *cli.Command) error {
 	if command.Bool("json") {
 		return PrintJSON(contact)
 	}
-	fmt.Printf("%s is in your circles as %s\n", displayed(contact), forTerminal(username))
+	fmt.Printf("%s is in your circles as %s\n", displayed(contact), ForTerminal(username))
 	return nil
 }
 
@@ -539,7 +539,7 @@ func runContactBookUnlink(ctx context.Context, command *cli.Command) error {
 	if command.Args().Len() != 1 {
 		return usage("usage: teanode contact unlink <contact id>")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -555,7 +555,7 @@ func runContactBookUnlink(ctx context.Context, command *cli.Command) error {
 }
 
 func runContactBookSuggestions(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -581,16 +581,16 @@ func runContactBookSuggestions(ctx context.Context, command *cli.Command) error 
 	}
 	rows := make([][]string, 0, len(suggestions))
 	for _, suggestion := range suggestions {
-		row := []string{forTerminal(displayed(suggestion.Contact)), forTerminal(suggestion.Account.Username)}
+		row := []string{ForTerminal(displayed(suggestion.Contact)), ForTerminal(suggestion.Account.Username)}
 		if len(books) > 1 {
-			row = append(row, forTerminal(bookNames[suggestion.AddressBookID]))
+			row = append(row, ForTerminal(bookNames[suggestion.AddressBookID]))
 		}
 		rows = append(rows, append(row, "teanode contact link "+suggestion.Contact.ID+" "+suggestion.Account.Username))
 	}
 	if len(books) > 1 {
-		return printTable([]string{"CONTACT", "IN YOUR CIRCLES AS", "ADDRESS BOOK", "TO CONFIRM"}, rows)
+		return PrintTable([]string{"CONTACT", "IN YOUR CIRCLES AS", "ADDRESS BOOK", "TO CONFIRM"}, rows)
 	}
-	return printTable([]string{"CONTACT", "IN YOUR CIRCLES AS", "TO CONFIRM"}, rows)
+	return PrintTable([]string{"CONTACT", "IN YOUR CIRCLES AS", "TO CONFIRM"}, rows)
 }
 
 // displayed is what to call a contact in a line of output.
@@ -616,7 +616,7 @@ func displayed(contact *client.Contact) string {
 // it would have built is empty. The dashboard has had a button for this
 // since the page was written; this is the same thing from a shell.
 func runContactBookMe(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -676,13 +676,13 @@ func circleNamed(ctx context.Context, connection *client.Client, typed string) (
 // whoseBook says whose an address book is, for a line of output.
 func whoseBook(book *client.AddressBook) string {
 	if book.IsCircleBook {
-		return forTerminal(models.DescribeCircleByName(book.CircleName))
+		return ForTerminal(models.DescribeCircleByName(book.CircleName))
 	}
 	return "you"
 }
 
 func runContactBookBooks(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -695,13 +695,13 @@ func runContactBookBooks(ctx context.Context, command *cli.Command) error {
 	}
 	rows := make([][]string, 0, len(books))
 	for _, book := range books {
-		rows = append(rows, []string{forTerminal(book.Name), whoseBook(book), strconv.Itoa(book.Contacts), book.ID})
+		rows = append(rows, []string{ForTerminal(book.Name), whoseBook(book), strconv.Itoa(book.Contacts), book.ID})
 	}
-	return printTable([]string{"name", "whose", "contacts", "id"}, rows)
+	return PrintTable([]string{"name", "whose", "contacts", "id"}, rows)
 }
 
 func runContactBookCreate(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -717,7 +717,7 @@ func runContactBookCreate(ctx context.Context, command *cli.Command) error {
 		return PrintJSON(made)
 	}
 	fmt.Printf("made %q, which everyone in %s reads and edits; add to it with 'teanode contact add --book %s'\n",
-		forTerminal(made.Name), forTerminal(models.DescribeCircleByName(made.CircleName)), made.ID)
+		ForTerminal(made.Name), ForTerminal(models.DescribeCircleByName(made.CircleName)), made.ID)
 	return nil
 }
 
@@ -725,7 +725,7 @@ func runContactBookRename(ctx context.Context, command *cli.Command) error {
 	if command.Args().Len() != 2 {
 		return usage("usage: teanode contact book rename <book id> <name>")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -750,7 +750,7 @@ func runContactBookRename(ctx context.Context, command *cli.Command) error {
 	if command.Bool("json") {
 		return PrintJSON(renamed)
 	}
-	fmt.Printf("renamed to %q\n", forTerminal(renamed.Name))
+	fmt.Printf("renamed to %q\n", ForTerminal(renamed.Name))
 	return nil
 }
 
@@ -758,7 +758,7 @@ func runContactBookDelete(ctx context.Context, command *cli.Command) error {
 	if command.Args().Len() != 1 {
 		return usage("usage: teanode contact book delete <book id>")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -775,14 +775,14 @@ func runContactBookDelete(ctx context.Context, command *cli.Command) error {
 	if found == nil || !found.IsCircleBook {
 		return fmt.Errorf("no circle address book %s; 'teanode contact book list' lists them", command.Args().First())
 	}
-	if err := confirm(command, fmt.Sprintf(
+	if err := Confirm(command, fmt.Sprintf(
 		"This deletes %q and its %d contacts for everyone in %s. Their devices synchronizing it will lose them too.",
-		forTerminal(found.Name), found.Contacts, forTerminal(models.DescribeCircleByName(found.CircleName)))); err != nil {
+		ForTerminal(found.Name), found.Contacts, ForTerminal(models.DescribeCircleByName(found.CircleName)))); err != nil {
 		return err
 	}
 	if err := client.DeleteCircleAddressBook(ctx, connection, found.ID); err != nil {
 		return describeError(command, err)
 	}
-	fmt.Printf("deleted %q\n", forTerminal(found.Name))
+	fmt.Printf("deleted %q\n", ForTerminal(found.Name))
 	return nil
 }

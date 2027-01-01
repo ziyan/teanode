@@ -34,7 +34,7 @@ func newAgentTabCommand() *cli.Command {
 }
 
 func runAgentTabShow(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -71,14 +71,14 @@ func runAgentTabShow(ctx context.Context, command *cli.Command) error {
 		if listing.IsCurrent {
 			marks = append(marks, "in use")
 		}
-		rows = append(rows, []string{forTerminal(listing.Title), forTerminal(listing.URL), strings.Join(marks, ", ")})
+		rows = append(rows, []string{ForTerminal(listing.Title), ForTerminal(listing.URL), strings.Join(marks, ", ")})
 	}
-	return printTable([]string{"TITLE", "ADDRESS", ""}, rows)
+	return PrintTable([]string{"TITLE", "ADDRESS", ""}, rows)
 }
 
 func runAgentTabHandBack(ctx context.Context, command *cli.Command) error {
 	note := strings.TrimSpace(strings.Join(command.Args().Slice(), " "))
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}

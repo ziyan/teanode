@@ -51,7 +51,7 @@ func readValue(command *cli.Command, value string) (string, error) {
 }
 
 func runAgentFeedbackList(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -66,5 +66,5 @@ func runAgentFeedbackList(ctx context.Context, command *cli.Command) error {
 	for _, correction := range corrections {
 		rows = append(rows, []string{correction.CreatedAt.Local().Format("2006-01-02 15:04"), correction.Kind, correction.Said})
 	}
-	return printTable([]string{"when", "kind", "what"}, rows)
+	return PrintTable([]string{"when", "kind", "what"}, rows)
 }

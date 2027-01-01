@@ -379,7 +379,7 @@ func runAuthStatus(ctx context.Context, command *cli.Command) error {
 	var username string
 	var reachable bool
 	var problem string
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		problem = errorprefix.ForPerson(err)
 	} else {
@@ -470,7 +470,7 @@ func runAuthList(ctx context.Context, command *cli.Command) error {
 		}
 		rows = append(rows, []string{active, name, profile.URL, profile.Username, readOnly, insecure})
 	}
-	return printTable([]string{"", "NAME", "URL", "ACTS AS", "READ ONLY", "INSECURE"}, rows)
+	return PrintTable([]string{"", "NAME", "URL", "ACTS AS", "READ ONLY", "INSECURE"}, rows)
 }
 
 func runAuthSwitch(ctx context.Context, command *cli.Command) error {

@@ -176,59 +176,12 @@ func eventFlags() []cli.Flag {
 	}
 }
 
-// theCalendar is the caller's own, made by the server if they have never had
-// one. Everything here works on one calendar, because a person has one; their
-// reminders list beside it is teanode reminder's, and the calendars shared with
-// them or kept by a circle are reached by name (--owner) rather than by
-// being the first one listed.
-func theCalendar(ctx context.Context, connection *client.Client) (*client.Calendar, error) {
-	calendars, err := client.ListCalendars(ctx, connection)
-	if err != nil {
-		return nil, err
-	}
-	for _, found := range calendars {
-		if found.CalendarKind != string(models.CalendarReminders) && found.IsOwn() {
-			return found, nil
-		}
-	}
-	return nil, fmt.Errorf("this account has no calendar")
-}
-
-// zoneOf is the zone to read a written time in: the calendar's own, and
-// otherwise this machine's, which is where the person typing is.
-func zoneOf(kept *client.Calendar) *time.Location {
-	if kept != nil && strings.TrimSpace(kept.Timezone) != "" {
-		if loaded, err := time.LoadLocation(kept.Timezone); err == nil {
-			return loaded
-		}
-	}
-	return time.Local
-}
-
-// momentIn reads a time somebody typed. A moment carrying its own offset is
-// taken as it stands; anything else is a wall-clock time where they are.
-func momentIn(value string, where *time.Location) (time.Time, error) {
-	trimmed := strings.TrimSpace(value)
-	if trimmed == "" {
-		return time.Time{}, fmt.Errorf("no time given")
-	}
-	if parsed, err := time.Parse(time.RFC3339, trimmed); err == nil {
-		return parsed, nil
-	}
-	for _, shape := range []string{"2006-01-02T15:04", "2006-01-02 15:04", "2006-01-02T15:04:05", "2006-01-02"} {
-		if parsed, err := time.ParseInLocation(shape, trimmed, where); err == nil {
-			return parsed, nil
-		}
-	}
-	return time.Time{}, fmt.Errorf("%q is not a time: write it as YYYY-MM-DDTHH:MM", trimmed)
-}
-
 // windowFrom is the stretch a listing covers.
 func windowFrom(command *cli.Command, where *time.Location) (time.Time, time.Time, error) {
 	now := time.Now().In(where)
 	from := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, where)
 	if given := strings.TrimSpace(command.String("from")); given != "" {
-		parsed, err := momentIn(given, where)
+		parsed, err := MomentIn(given, where)
 		if err != nil {
 			return time.Time{}, time.Time{}, err
 		}
@@ -236,7 +189,7 @@ func windowFrom(command *cli.Command, where *time.Location) (time.Time, time.Tim
 	}
 	until := from.AddDate(0, 0, 7)
 	if given := strings.TrimSpace(command.String("until")); given != "" {
-		parsed, err := momentIn(given, where)
+		parsed, err := MomentIn(given, where)
 		if err != nil {
 			return time.Time{}, time.Time{}, err
 		}
@@ -249,18 +202,18 @@ func windowFrom(command *cli.Command, where *time.Location) (time.Time, time.Tim
 }
 
 func runCalendarList(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
-	kept, err := theCalendar(ctx, connection)
+	kept, err := OwnCalendar(ctx, connection)
 	if err != nil {
 		return describeError(command, err)
 	}
 	if strings.TrimSpace(command.String("owner")) != "" {
 		return runCalendarSharedList(ctx, command, connection, kept)
 	}
-	where := zoneOf(kept)
+	where := CalendarZone(kept)
 	from, until, err := windowFrom(command, where)
 	if err != nil {
 		return err
@@ -308,18 +261,18 @@ func runCalendarList(ctx context.Context, command *cli.Command) error {
 			when, ends, event.Summary, event.Location, strings.Join(marks, ", "), event.ID,
 		})
 	}
-	return printTable([]string{"starts", "ends", "what", "where", "", "id"}, rows)
+	return PrintTable([]string{"starts", "ends", "what", "where", "", "id"}, rows)
 }
 
 func runCalendarShow(ctx context.Context, command *cli.Command) error {
 	if command.Args().Len() < 1 {
 		return fmt.Errorf("which event: 'teanode calendar list' says their ids")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
-	kept, err := theCalendar(ctx, connection)
+	kept, err := OwnCalendar(ctx, connection)
 	if err != nil {
 		return describeError(command, err)
 	}
@@ -333,7 +286,7 @@ func runCalendarShow(ctx context.Context, command *cli.Command) error {
 	if command.Bool("json") {
 		return PrintJSON(event)
 	}
-	where := zoneOf(kept)
+	where := CalendarZone(kept)
 	fmt.Printf("%s\n", event.Summary)
 	if starts, err := time.Parse(time.RFC3339, event.StartsAt); err == nil {
 		local := starts.In(where)
@@ -412,7 +365,7 @@ func eventFieldsFrom(command *cli.Command, kept *client.Calendar, wasAllDay bool
 		fields.File = content
 		return fields, nil
 	}
-	where := zoneOf(kept)
+	where := CalendarZone(kept)
 	for name, field := range map[string]**string{
 		"summary": &fields.Summary, "location": &fields.Location,
 		"notes": &fields.Description, "repeat": &fields.Recurrence, "status": &fields.Status,
@@ -434,7 +387,7 @@ func eventFieldsFrom(command *cli.Command, kept *client.Calendar, wasAllDay bool
 			*field = &empty
 			continue
 		}
-		moment, err := momentIn(given, where)
+		moment, err := MomentIn(given, where)
 		if err != nil {
 			return nil, err
 		}
@@ -491,11 +444,11 @@ func eventFieldsFrom(command *cli.Command, kept *client.Calendar, wasAllDay bool
 }
 
 func runCalendarAdd(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
-	kept, err := theCalendar(ctx, connection)
+	kept, err := OwnCalendar(ctx, connection)
 	if err != nil {
 		return describeError(command, err)
 	}
@@ -535,11 +488,11 @@ func runCalendarEdit(ctx context.Context, command *cli.Command) error {
 	if command.Args().Len() < 1 {
 		return fmt.Errorf("which event: 'teanode calendar list' says their ids")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
-	kept, err := theCalendar(ctx, connection)
+	kept, err := OwnCalendar(ctx, connection)
 	if err != nil {
 		return describeError(command, err)
 	}
@@ -584,7 +537,7 @@ func runCalendarRemove(ctx context.Context, command *cli.Command) error {
 	if command.Args().Len() < 1 {
 		return fmt.Errorf("which event: 'teanode calendar list' says their ids")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -602,7 +555,7 @@ func runCalendarRemove(ctx context.Context, command *cli.Command) error {
 			return nil
 		}
 	}
-	kept, err := theCalendar(ctx, connection)
+	kept, err := OwnCalendar(ctx, connection)
 	if err != nil {
 		return describeError(command, err)
 	}
@@ -626,7 +579,7 @@ func runCalendarRemove(ctx context.Context, command *cli.Command) error {
 		if len(event.Attendees) > 0 {
 			fmt.Printf("%q has %d invited; removing it tells them it is off.\n", what, len(event.Attendees))
 		}
-		if err := confirm(command, fmt.Sprintf("Removing %q.", what)); err != nil {
+		if err := Confirm(command, fmt.Sprintf("Removing %q.", what)); err != nil {
 			return err
 		}
 	}
@@ -642,7 +595,7 @@ func runCalendarRemove(ctx context.Context, command *cli.Command) error {
 }
 
 func runCalendarCalendars(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -671,11 +624,11 @@ func runCalendarCalendars(ctx context.Context, command *cli.Command) error {
 			found.Name, whose, level, found.Timezone, found.WeekStart, found.Colour, held, found.ID,
 		})
 	}
-	return printTable([]string{"name", "owner", "level", "timezone", "week starts", "color", "holds", "id"}, rows)
+	return PrintTable([]string{"name", "owner", "level", "timezone", "week starts", "color", "holds", "id"}, rows)
 }
 
 func runCalendarSet(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -732,18 +685,18 @@ func hourOfDay(value string, fallback int) (time.Duration, error) {
 // calendar answers a phone's free-busy request with, so that what this prints
 // and what a colleague's client is told cannot disagree.
 func runCalendarFree(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
-	found, err := theCalendar(ctx, connection)
+	found, err := OwnCalendar(ctx, connection)
 	if err != nil {
 		return err
 	}
 	if len(command.StringSlice("with")) > 0 {
 		return runCalendarFreeTogether(ctx, command, connection, found)
 	}
-	where := zoneOf(found)
+	where := CalendarZone(found)
 	from, until, err := windowFrom(command, where)
 	if err != nil {
 		return err
@@ -807,14 +760,14 @@ func runCalendarFree(ctx context.Context, command *cli.Command) error {
 			from.Format("2006-01-02"), until.AddDate(0, 0, -1).Format("2006-01-02"))
 		return nil
 	}
-	return printTable([]string{"day", "from", "until"}, rows)
+	return PrintTable([]string{"day", "from", "until"}, rows)
 }
 
 func runCalendarRequest(ctx context.Context, command *cli.Command) error {
 	if command.Args().Len() != 1 {
 		return fmt.Errorf("usage: teanode calendar request <request-id>")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -840,7 +793,7 @@ func runCalendarStop(ctx context.Context, command *cli.Command) error {
 	if command.Args().Len() != 1 {
 		return fmt.Errorf("usage: teanode calendar stop <request-id>")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}

@@ -15,6 +15,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/api"
 	"github.com/ziyan/teanode/internal/client"
+	"github.com/ziyan/teanode/internal/cmd/cmdtest"
 )
 
 // fakePasswordsServer answers the Passwords documents from memory, the way the
@@ -579,7 +580,7 @@ func (self *fakePasswordsServer) run(token, standardInput string, arguments ...s
 		Commands: []*cli.Command{NewPasswordsCommand()},
 	}
 	var err error
-	output := captureStandardOutput(self.test, func() {
+	output := cmdtest.CaptureStandardOutput(self.test, func() {
 		err = root.Run(self.test.Context(), append([]string{"fixture", "passwords"}, arguments...))
 	})
 	return output, err

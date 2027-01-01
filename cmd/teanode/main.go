@@ -16,6 +16,10 @@ import (
 	"github.com/urfave/cli/v3"
 
 	"github.com/ziyan/teanode/internal/cmd"
+	"github.com/ziyan/teanode/internal/cmd/note"
+	"github.com/ziyan/teanode/internal/cmd/reminder"
+	"github.com/ziyan/teanode/internal/cmd/search"
+	"github.com/ziyan/teanode/internal/cmd/shopping"
 	"github.com/ziyan/teanode/internal/version"
 )
 
@@ -93,13 +97,13 @@ func newCommand() *cli.Command {
 			cmd.NewPasswordsCommand(),
 			cmd.NewCircleCommand(),
 			cmd.NewSharingCommand(),
-			cmd.NewReminderCommand(),
-			cmd.NewNoteCommand(),
+			reminder.NewCommand(),
+			note.NewCommand(),
 			cmd.NewFinanceCommand(),
 			cmd.NewRecordingCommand(),
 			cmd.NewPhotoCommand(),
-			cmd.NewShoppingCommand(),
-			cmd.NewSearchCommand(),
+			shopping.NewCommand(),
+			search.NewCommand(),
 			cmd.NewLinkCommand(),
 			cmd.NewAgentCommand(),
 			cmd.NewHookCommand(),

@@ -108,7 +108,7 @@ func photoAlbumDatesText(album *models.PhotoAlbum) string {
 }
 
 func runPhotoAlbumList(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -136,7 +136,7 @@ func runPhotoAlbumList(ctx context.Context, command *cli.Command) error {
 	for _, album := range albums {
 		rows = append(rows, []string{album.ID, album.AlbumTitle, fmt.Sprint(album.PhotoCount), photoAlbumDatesText(album), photoAlbumOwnerText(album), photoAlbumLevelText(album)})
 	}
-	return printTable([]string{"id", "title", "photos", "dates", "owner", "level"}, rows)
+	return PrintTable([]string{"id", "title", "photos", "dates", "owner", "level"}, rows)
 }
 
 // photoAlbumOwnerText is whose an album is, in words: "you", the person who
@@ -146,11 +146,11 @@ func photoAlbumOwnerText(album *models.PhotoAlbum) string {
 	case album.IsOwnedByCaller:
 		return "you"
 	case album.CircleID != nil:
-		return forTerminal("circle " + album.CircleName)
+		return ForTerminal("circle " + album.CircleName)
 	case album.OwnerName != "":
-		return forTerminal(album.OwnerName)
+		return ForTerminal(album.OwnerName)
 	}
-	return forTerminal(album.OwnerUsername)
+	return ForTerminal(album.OwnerUsername)
 }
 
 // photoAlbumLevelText is what the caller may do with an album, in words.
@@ -173,7 +173,7 @@ func runPhotoAlbumRead(ctx context.Context, command *cli.Command) error {
 	if filter.PageSize < 1 || filter.PageSize > 500 {
 		return usage("--limit must be from 1 to 500")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -188,7 +188,7 @@ func runPhotoAlbumRead(ctx context.Context, command *cli.Command) error {
 	if command.Bool("json") {
 		return PrintJSON(map[string]any{"album": album, "photos": photos})
 	}
-	if err := printFields([][2]string{{"id", album.ID}, {"title", album.AlbumTitle}, {"photos", fmt.Sprint(album.PhotoCount)}, {"dates", photoAlbumDatesText(album)}, {"owner", photoAlbumOwnerText(album)}, {"level", photoAlbumLevelText(album)}}); err != nil {
+	if err := PrintFields([][2]string{{"id", album.ID}, {"title", album.AlbumTitle}, {"photos", fmt.Sprint(album.PhotoCount)}, {"dates", photoAlbumDatesText(album)}, {"owner", photoAlbumOwnerText(album)}, {"level", photoAlbumLevelText(album)}}); err != nil {
 		return err
 	}
 	if len(photos) == 0 {
@@ -219,7 +219,7 @@ func printPhotoAlbum(command *cli.Command, album *models.PhotoAlbum, verb string
 	if command.Bool("json") {
 		return PrintJSON(album)
 	}
-	_, _ = fmt.Fprintf(command.Writer, "%s %s (%s), %d photos\n", verb, forTerminal(album.AlbumTitle), album.ID, album.PhotoCount)
+	_, _ = fmt.Fprintf(command.Writer, "%s %s (%s), %d photos\n", verb, ForTerminal(album.AlbumTitle), album.ID, album.PhotoCount)
 	return nil
 }
 
@@ -232,7 +232,7 @@ func runPhotoAlbumCreate(ctx context.Context, command *cli.Command) error {
 	if err != nil {
 		return err
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -295,11 +295,11 @@ func runPhotoAlbumShare(ctx context.Context, command *cli.Command) error {
 	if command.Args().Len() != 2 {
 		return usage("usage: teanode photo album share <album id> <username|circle> [--contribute] [--with-location] [--with-face-names]")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
-	granteeUserId, granteeCircleId, described, err := shareTarget(ctx, connection, command.Args().Get(1))
+	granteeUserId, granteeCircleId, described, err := ShareTarget(ctx, connection, command.Args().Get(1))
 	if err != nil {
 		return describeError(command, err)
 	}
@@ -309,12 +309,12 @@ func runPhotoAlbumShare(ctx context.Context, command *cli.Command) error {
 	}
 	share, err := client.SharePhotoAlbum(ctx, connection, command.Args().First(), granteeUserId, granteeCircleId, shareLevel, command.Bool("with-location"), command.Bool("with-face-names"))
 	if err != nil {
-		return describeNotFound(command, err, "that album or "+command.Args().Get(1))
+		return DescribeNotFound(command, err, "that album or "+command.Args().Get(1))
 	}
 	if command.Bool("json") {
 		return PrintJSON(share)
 	}
-	_, _ = fmt.Fprintf(command.Writer, "shared with %s at %s%s%s (share %s)\n", forTerminal(described), share.ShareLevel, photoShareLocationText(share), photoShareFaceNamesText(share), share.ID)
+	_, _ = fmt.Fprintf(command.Writer, "shared with %s at %s%s%s (share %s)\n", ForTerminal(described), share.ShareLevel, photoShareLocationText(share), photoShareFaceNamesText(share), share.ID)
 	return nil
 }
 
@@ -360,14 +360,14 @@ func runPhotoAlbumShareUpdate(ctx context.Context, command *cli.Command) error {
 	if shareLevel == "" && !isLocationNamed && !isFaceNamesNamed {
 		return usage("name what to change: --level, --with-location, --without-location, --with-face-names or --without-face-names. " + usageText)
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
 	albumId, shareId := command.Args().Get(0), command.Args().Get(1)
 	shares, err := client.ListPhotoAlbumShares(ctx, connection, albumId)
 	if err != nil {
-		return describeNotFound(command, err, "the album "+albumId)
+		return DescribeNotFound(command, err, "the album "+albumId)
 	}
 	var share *client.PhotoAlbumShare
 	for _, listed := range shares {
@@ -400,7 +400,7 @@ func runPhotoAlbumShareUpdate(ctx context.Context, command *cli.Command) error {
 	}
 	if isChanged {
 		if share, err = client.UpdatePhotoAlbumShare(ctx, connection, shareId, shareLevel, isLocationIncluded, isFaceNamesIncluded); err != nil {
-			return describeNotFound(command, err, "the share "+shareId)
+			return DescribeNotFound(command, err, "the share "+shareId)
 		}
 	}
 	if command.Bool("json") {
@@ -411,10 +411,10 @@ func runPhotoAlbumShareUpdate(ctx context.Context, command *cli.Command) error {
 		with = "everyone in " + share.GranteeCircleName
 	}
 	if !isChanged {
-		_, _ = fmt.Fprintf(command.Writer, "nothing changed: shared with %s at %s%s%s (share %s)\n", forTerminal(with), share.ShareLevel, photoShareLocationText(share), photoShareFaceNamesText(share), share.ID)
+		_, _ = fmt.Fprintf(command.Writer, "nothing changed: shared with %s at %s%s%s (share %s)\n", ForTerminal(with), share.ShareLevel, photoShareLocationText(share), photoShareFaceNamesText(share), share.ID)
 		return nil
 	}
-	_, _ = fmt.Fprintf(command.Writer, "shared with %s at %s%s%s (share %s)\n", forTerminal(with), share.ShareLevel, photoShareLocationText(share), photoShareFaceNamesText(share), share.ID)
+	_, _ = fmt.Fprintf(command.Writer, "shared with %s at %s%s%s (share %s)\n", ForTerminal(with), share.ShareLevel, photoShareLocationText(share), photoShareFaceNamesText(share), share.ID)
 	return nil
 }
 
@@ -422,13 +422,13 @@ func runPhotoAlbumShares(ctx context.Context, command *cli.Command) error {
 	if command.Args().Len() != 1 {
 		return usage("usage: teanode photo album shares <album id>")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
 	shares, err := client.ListPhotoAlbumShares(ctx, connection, command.Args().First())
 	if err != nil {
-		return describeNotFound(command, err, "that album")
+		return DescribeNotFound(command, err, "that album")
 	}
 	if command.Bool("json") {
 		return PrintJSON(shares)
@@ -451,21 +451,21 @@ func runPhotoAlbumShares(ctx context.Context, command *cli.Command) error {
 		if share.IsFaceNamesIncluded {
 			faceNames = "yes"
 		}
-		rows = append(rows, []string{forTerminal(with), share.ShareLevel, location, faceNames, share.ID})
+		rows = append(rows, []string{ForTerminal(with), share.ShareLevel, location, faceNames, share.ID})
 	}
-	return printTable([]string{"with", "level", "places", "face names", "id"}, rows)
+	return PrintTable([]string{"with", "level", "places", "face names", "id"}, rows)
 }
 
 func runPhotoAlbumUnshare(ctx context.Context, command *cli.Command) error {
 	if command.Args().Len() != 1 {
 		return usage("usage: teanode photo album unshare <share id>; 'teanode photo album shares' lists them")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
 	if err := client.RemovePhotoAlbumShare(ctx, connection, command.Args().First()); err != nil {
-		return describeNotFound(command, err, "the share "+command.Args().First())
+		return DescribeNotFound(command, err, "the share "+command.Args().First())
 	}
 	if command.Bool("json") {
 		return PrintJSON(map[string]any{"photoAlbumShareId": command.Args().First(), "isRemoved": true})
@@ -478,7 +478,7 @@ func runPhotoAlbumRename(ctx context.Context, command *cli.Command) error {
 	if command.Args().Len() != 2 {
 		return usage("usage: teanode photo album rename <album id> <title>")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -493,10 +493,10 @@ func runPhotoAlbumDelete(ctx context.Context, command *cli.Command) error {
 	if command.Args().Len() != 1 {
 		return usage("usage: teanode photo album delete <album id>")
 	}
-	if err := confirm(command, "This deletes the album. Its photos stay in your library."); err != nil {
+	if err := Confirm(command, "This deletes the album. Its photos stay in your library."); err != nil {
 		return err
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -521,7 +521,7 @@ func runPhotoAlbumMove(ctx context.Context, command *cli.Command, move func(cont
 	if err != nil {
 		return err
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -548,7 +548,7 @@ func runPhotoAlbumCover(ctx context.Context, command *cli.Command) error {
 	if command.Args().Len() != 2 {
 		return usage("usage: teanode photo album cover <album id> <photo id>")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -559,7 +559,7 @@ func runPhotoAlbumCover(ctx context.Context, command *cli.Command) error {
 	if command.Bool("json") {
 		return PrintJSON(album)
 	}
-	_, _ = fmt.Fprintf(command.Writer, "%s (%s) is shown by %s\n", forTerminal(album.AlbumTitle), album.ID, command.Args().Get(1))
+	_, _ = fmt.Fprintf(command.Writer, "%s (%s) is shown by %s\n", ForTerminal(album.AlbumTitle), album.ID, command.Args().Get(1))
 	return nil
 }
 
@@ -572,7 +572,7 @@ func runPhotoAlbumSuggest(ctx context.Context, command *cli.Command) error {
 	if err != nil {
 		return err
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -597,5 +597,5 @@ func runPhotoAlbumSuggest(ctx context.Context, command *cli.Command) error {
 		}
 		rows = append(rows, []string{dates, strings.Join(suggestion.PlaceNames, "; "), suggestion.AlbumTitle, fmt.Sprint(suggestion.PhotoCount)})
 	}
-	return printTable([]string{"dates", "places", "title", "photos"}, rows)
+	return PrintTable([]string{"dates", "places", "title", "photos"}, rows)
 }

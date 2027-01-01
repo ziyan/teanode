@@ -5,7 +5,6 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"reflect"
 	"strings"
 	"sync"
@@ -16,6 +15,7 @@ import (
 	"github.com/ziyan/teanode/internal/agent/tools"
 	_ "github.com/ziyan/teanode/internal/agent/tools/all"
 	"github.com/ziyan/teanode/internal/api/v1api/apigraph"
+	"github.com/ziyan/teanode/internal/cmd/cmdtest"
 )
 
 // Every operation on calendars is on the API, the command line and the agent's
@@ -122,33 +122,6 @@ func TestCalendarSharingParity(test *testing.T) {
 	}
 }
 
-// stdoutLock keeps tests that take over standard output from doing so at once.
-var stdoutLock sync.Mutex
-
-// captureStandardOutput runs a function and returns what it printed. A test
-// that calls it must not be parallel: os.Stdout is swapped for the whole
-// process, and every command another parallel test runs reads it.
-func captureStandardOutput(test *testing.T, run func()) string {
-	test.Helper()
-	stdoutLock.Lock()
-	defer stdoutLock.Unlock()
-	reader, writer, err := os.Pipe()
-	if err != nil {
-		test.Fatal(err)
-	}
-	original := os.Stdout
-	os.Stdout = writer
-	done := make(chan string)
-	go func() {
-		content, _ := io.ReadAll(reader)
-		done <- string(content)
-	}()
-	run()
-	os.Stdout = original
-	_ = writer.Close()
-	return <-done
-}
-
 // sharingServer answers the documents the sharing commands send with a small
 // world: ada is the caller, ben and cora share a circle with her, and ben and
 // ada shared at busy. Each document is recorded by operation name.
@@ -215,7 +188,7 @@ func runCalendarCommand(test *testing.T, server *httptest.Server, arguments ...s
 		Commands: []*cli.Command{NewCalendarCommand()},
 	}
 	var err error
-	output := captureStandardOutput(test, func() {
+	output := cmdtest.CaptureStandardOutput(test, func() {
 		err = command.Run(test.Context(), append([]string{"fixture", "calendar"}, arguments...))
 	})
 	return output, err

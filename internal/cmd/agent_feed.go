@@ -194,7 +194,7 @@ func feedKindWords(item *client.AgentFeedItem) string {
 }
 
 func runAgentFeedList(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -215,13 +215,13 @@ func runAgentFeedList(ctx context.Context, command *cli.Command) error {
 	}
 	rows := make([][]string, 0, len(page.FeedItems))
 	for _, item := range page.FeedItems {
-		title := forTerminal(item.Title)
+		title := ForTerminal(item.Title)
 		if item.StackItemCount > 1 {
 			title += fmt.Sprintf("  (+%d more: teanode agent feed stack %s)", item.StackItemCount-1, item.FeedStackKey)
 		}
 		rows = append(rows, []string{item.FeedItemID, item.PostedAt.Local().Format("2006-01-02 15:04"), item.FeedItemKind, feedKindWords(item), title})
 	}
-	if err := printTable([]string{"id", "posted", "kind", "", "title"}, rows); err != nil {
+	if err := PrintTable([]string{"id", "posted", "kind", "", "title"}, rows); err != nil {
 		return err
 	}
 	_, _ = fmt.Fprintf(command.Writer, "\n%d unread\n", page.UnreadCount)
@@ -236,7 +236,7 @@ func runAgentFeedStack(ctx context.Context, command *cli.Command) error {
 	if err != nil {
 		return err
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -253,9 +253,9 @@ func runAgentFeedStack(ctx context.Context, command *cli.Command) error {
 	}
 	rows := make([][]string, 0, len(page.FeedItems))
 	for _, item := range page.FeedItems {
-		rows = append(rows, []string{item.FeedItemID, item.PostedAt.Local().Format("2006-01-02 15:04"), feedKindWords(item), forTerminal(item.Title)})
+		rows = append(rows, []string{item.FeedItemID, item.PostedAt.Local().Format("2006-01-02 15:04"), feedKindWords(item), ForTerminal(item.Title)})
 	}
-	if err := printTable([]string{"id", "posted", "", "title"}, rows); err != nil {
+	if err := PrintTable([]string{"id", "posted", "", "title"}, rows); err != nil {
 		return err
 	}
 	if page.NextCursor != "" {
@@ -276,22 +276,22 @@ func printFeedItem(command *cli.Command, item *client.AgentFeedItem) error {
 		return PrintJSON(item)
 	}
 	writer := command.Writer
-	_, _ = fmt.Fprintf(writer, "%s\n", forTerminal(item.Title))
+	_, _ = fmt.Fprintf(writer, "%s\n", ForTerminal(item.Title))
 	_, _ = fmt.Fprintf(writer, "%s, posted %s", item.FeedItemKind, item.PostedAt.Local().Format("2006-01-02 15:04"))
 	if item.FeedSourceTitle != "" {
-		_, _ = fmt.Fprintf(writer, " by %s %q", item.FeedSourceKind, forTerminal(item.FeedSourceTitle))
+		_, _ = fmt.Fprintf(writer, " by %s %q", item.FeedSourceKind, ForTerminal(item.FeedSourceTitle))
 	} else {
 		_, _ = fmt.Fprintf(writer, " by %s", item.FeedSourceKind)
 	}
 	_, _ = fmt.Fprintln(writer)
 	if item.Body != "" {
-		_, _ = fmt.Fprintf(writer, "\n%s\n", forTerminal(item.Body))
+		_, _ = fmt.Fprintf(writer, "\n%s\n", ForTerminal(item.Body))
 	}
 	for _, row := range item.FactRows {
-		_, _ = fmt.Fprintf(writer, "  %s: %s\n", forTerminal(row.FactLabel), forTerminal(row.FactValue))
+		_, _ = fmt.Fprintf(writer, "  %s: %s\n", ForTerminal(row.FactLabel), ForTerminal(row.FactValue))
 	}
 	for _, link := range item.SourceLinks {
-		_, _ = fmt.Fprintf(writer, "  source: %s %s\n", forTerminal(link.SourceTitle), link.SourceURL)
+		_, _ = fmt.Fprintf(writer, "  source: %s %s\n", ForTerminal(link.SourceTitle), link.SourceURL)
 	}
 	for _, chart := range item.ChartBlocks {
 		printFeedChart(writer, &chart)
@@ -302,11 +302,11 @@ func printFeedItem(command *cli.Command, item *client.AgentFeedItem) error {
 			if entry.FileSize != nil {
 				size = *entry.FileSize
 			}
-			_, _ = fmt.Fprintf(writer, "  file: %s (%s, %d bytes): %s\n", forTerminal(entry.FileName), entry.FileContentType, size, entry.FileURL)
+			_, _ = fmt.Fprintf(writer, "  file: %s (%s, %d bytes): %s\n", ForTerminal(entry.FileName), entry.FileContentType, size, entry.FileURL)
 			continue
 		}
 		if entry.FeedMediaKind == "camera_still" {
-			_, _ = fmt.Fprintf(writer, "  camera still: %s, %s at %s: %s\n", entry.ImageURL, forTerminal(entry.CameraName), entry.CapturedAt, forTerminal(entry.StillReason))
+			_, _ = fmt.Fprintf(writer, "  camera still: %s, %s at %s: %s\n", entry.ImageURL, ForTerminal(entry.CameraName), entry.CapturedAt, ForTerminal(entry.StillReason))
 			continue
 		}
 		where := ""
@@ -315,7 +315,7 @@ func printFeedItem(command *cli.Command, item *client.AgentFeedItem) error {
 		}
 		_, _ = fmt.Fprintf(writer, "  %s%s: %s", entry.FeedMediaKind, where, entry.ImageURL)
 		if entry.MediaCaption != "" {
-			_, _ = fmt.Fprintf(writer, " %q", forTerminal(entry.MediaCaption))
+			_, _ = fmt.Fprintf(writer, " %q", ForTerminal(entry.MediaCaption))
 		}
 		_, _ = fmt.Fprintln(writer)
 	}
@@ -326,22 +326,22 @@ func printFeedItem(command *cli.Command, item *client.AgentFeedItem) error {
 			if choice.ChoiceKey == item.ChosenChoiceKey {
 				mark = "*"
 			}
-			_, _ = fmt.Fprintf(writer, " %s %s  %s (%s)\n", mark, choice.ChoiceKey, forTerminal(choice.ChoiceLabel), choice.ChoiceRole)
+			_, _ = fmt.Fprintf(writer, " %s %s  %s (%s)\n", mark, choice.ChoiceKey, ForTerminal(choice.ChoiceLabel), choice.ChoiceRole)
 		}
 	}
 	if item.IsResolved {
 		line := fmt.Sprintf("\nResolved %s by %s", item.ResolvedAt.Local().Format("2006-01-02 15:04"), item.ResolvedByKind)
 		if item.ResolutionNote != "" {
-			line += ": " + forTerminal(item.ResolutionNote)
+			line += ": " + ForTerminal(item.ResolutionNote)
 		}
 		_, _ = fmt.Fprintln(writer, line)
 	}
 	for _, note := range item.PostNotes {
-		_, _ = fmt.Fprintf(writer, "note: %s\n", forTerminal(note))
+		_, _ = fmt.Fprintf(writer, "note: %s\n", ForTerminal(note))
 	}
 	switch {
 	case item.OutcomeText != "":
-		_, _ = fmt.Fprintf(writer, "\nOutcome: %s\n", forTerminal(item.OutcomeText))
+		_, _ = fmt.Fprintf(writer, "\nOutcome: %s\n", ForTerminal(item.OutcomeText))
 	case item.IsOutcomePending:
 		_, _ = fmt.Fprintln(writer, "\nOutcome: still being carried out")
 	}
@@ -353,15 +353,15 @@ func printFeedItem(command *cli.Command, item *client.AgentFeedItem) error {
 func printFeedChart(writer io.Writer, chart *client.AgentFeedChartBlock) {
 	unit := ""
 	if chart.Unit != "" {
-		unit = " (" + forTerminal(chart.Unit) + ")"
+		unit = " (" + ForTerminal(chart.Unit) + ")"
 	}
-	_, _ = fmt.Fprintf(writer, "  chart, %s: %s%s\n", chart.ChartKind, forTerminal(chart.ChartTitle), unit)
+	_, _ = fmt.Fprintf(writer, "  chart, %s: %s%s\n", chart.ChartKind, ForTerminal(chart.ChartTitle), unit)
 	for _, line := range chart.Series {
 		numbers := make([]string, 0, len(line.Values))
 		for index, value := range line.Values {
 			label := ""
 			if index < len(chart.XLabels) {
-				label = forTerminal(chart.XLabels[index]) + "="
+				label = ForTerminal(chart.XLabels[index]) + "="
 			}
 			if value == nil {
 				numbers = append(numbers, label+"none")
@@ -369,15 +369,15 @@ func printFeedChart(writer io.Writer, chart *client.AgentFeedChartBlock) {
 			}
 			numbers = append(numbers, label+strconv.FormatFloat(*value, 'f', -1, 64))
 		}
-		_, _ = fmt.Fprintf(writer, "    %s (%s): %s\n", forTerminal(line.SeriesName), line.SeriesRole, strings.Join(numbers, " "))
+		_, _ = fmt.Fprintf(writer, "    %s (%s): %s\n", ForTerminal(line.SeriesName), line.SeriesRole, strings.Join(numbers, " "))
 	}
 	for _, marker := range chart.Markers {
-		_, _ = fmt.Fprintf(writer, "    marker at %s: %s\n", forTerminal(marker.MarkerAt), forTerminal(marker.MarkerLabel))
+		_, _ = fmt.Fprintf(writer, "    marker at %s: %s\n", ForTerminal(marker.MarkerAt), ForTerminal(marker.MarkerLabel))
 	}
 	for _, bar := range chart.Bars {
-		_, _ = fmt.Fprintf(writer, "    %s: %s\n", forTerminal(bar.BarLabel), strconv.FormatFloat(bar.BarValue, 'f', -1, 64))
+		_, _ = fmt.Fprintf(writer, "    %s: %s\n", ForTerminal(bar.BarLabel), strconv.FormatFloat(bar.BarValue, 'f', -1, 64))
 	}
-	_, _ = fmt.Fprintf(writer, "    %s\n", forTerminal(chart.Provenance))
+	_, _ = fmt.Fprintf(writer, "    %s\n", ForTerminal(chart.Provenance))
 }
 
 func runAgentFeedShow(ctx context.Context, command *cli.Command) error {
@@ -385,7 +385,7 @@ func runAgentFeedShow(ctx context.Context, command *cli.Command) error {
 	if err != nil {
 		return err
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -400,7 +400,7 @@ func runAgentFeedChoose(ctx context.Context, command *cli.Command) error {
 	if command.Args().Len() < 2 {
 		return usage("which? usage: teanode agent feed choose <card-id> <choice-key>")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -416,7 +416,7 @@ func runAgentFeedLike(ctx context.Context, command *cli.Command, isLiked bool) e
 	if err != nil {
 		return err
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -432,7 +432,7 @@ func runAgentFeedLess(ctx context.Context, command *cli.Command) error {
 	if err != nil {
 		return err
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -456,7 +456,7 @@ func runAgentFeedDismiss(ctx context.Context, command *cli.Command) error {
 	if givenCount != 1 {
 		return usage("which? usage: teanode agent feed dismiss <card-id>... or --stack <stack-key> or --read, exactly one")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -471,7 +471,7 @@ func runAgentFeedRestore(ctx context.Context, command *cli.Command) error {
 	if command.Args().Len() < 1 {
 		return usage("which? usage: teanode agent feed restore <card-id>...")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -487,7 +487,7 @@ func runAgentFeedResolve(ctx context.Context, command *cli.Command) error {
 	if err != nil {
 		return err
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -503,7 +503,7 @@ func runAgentFeedUnresolve(ctx context.Context, command *cli.Command) error {
 	if err != nil {
 		return err
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -519,7 +519,7 @@ func runAgentFeedWithdraw(ctx context.Context, command *cli.Command) error {
 	if err != nil {
 		return err
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -546,7 +546,7 @@ func runAgentFeedRead(ctx context.Context, command *cli.Command) error {
 	if command.Args().Len() < 1 {
 		return usage("which? usage: teanode agent feed read <card-id>...")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -566,7 +566,7 @@ func runAgentFeedDiscuss(ctx context.Context, command *cli.Command) error {
 	if err != nil {
 		return err
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -655,7 +655,7 @@ func runAgentFeedPost(ctx context.Context, command *cli.Command) error {
 		}
 		variables["choices"] = buttons
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}

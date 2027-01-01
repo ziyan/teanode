@@ -3,6 +3,8 @@ package cmd
 import (
 	"strings"
 	"testing"
+
+	"github.com/ziyan/teanode/internal/cmd/cmdtest"
 )
 
 // A display name somebody else chose cannot start a line of its own in what
@@ -18,8 +20,8 @@ func TestShowMarksCannotBeForgedByAnOwnersName(test *testing.T) {
 	if strings.ContainsAny(markers, "\n\r\t") {
 		test.Fatalf("the markers have a line break or a tab: %q", markers)
 	}
-	output := captureStandardOutput(test, func() {
-		if err := printFields([][2]string{{"name", forTableCell(summary.Name)}, {"marks", markers}}); err != nil {
+	output := cmdtest.CaptureStandardOutput(test, func() {
+		if err := PrintFields([][2]string{{"name", forTableCell(summary.Name)}, {"marks", markers}}); err != nil {
 			test.Error(err)
 		}
 	})

@@ -52,7 +52,7 @@ func runDkimGenerate(ctx context.Context, command *cli.Command) error {
 		return usage("which domain? usage: teanode dkim generate <domain>")
 	}
 
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}

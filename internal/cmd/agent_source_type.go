@@ -70,7 +70,7 @@ func newAgentSourceTypeCommand() *cli.Command {
 }
 
 func runAgentSourceTypeList(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -89,7 +89,7 @@ func runAgentSourceTypeList(ctx context.Context, command *cli.Command) error {
 	for _, sourceType := range installed {
 		rows = append(rows, []string{sourceType.Name, describeSourceTypeVersion(sourceType), describeSourceTypeRuns(sourceType), describeSourceTypeSettings(sourceType), sourceType.Description})
 	}
-	return printTable([]string{"type", "version", "runs", "settings", "what it reads"}, rows)
+	return PrintTable([]string{"type", "version", "runs", "settings", "what it reads"}, rows)
 }
 
 func describeSourceTypeVersion(sourceType *client.AgentSourceType) string {
@@ -127,7 +127,7 @@ func describeSourceTypeSettings(sourceType *client.AgentSourceType) string {
 }
 
 func runAgentSourceTypeSearch(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -153,14 +153,14 @@ func runAgentSourceTypeSearch(ctx context.Context, command *cli.Command) error {
 		}
 		rows = append(rows, []string{offer.Name, offer.Version, state, offer.Description})
 	}
-	return printTable([]string{"type", "version", "", "what it reads"}, rows)
+	return PrintTable([]string{"type", "version", "", "what it reads"}, rows)
 }
 
 func runAgentSourceTypeInstall(ctx context.Context, command *cli.Command) error {
 	if command.Args().Len() < 1 {
 		return fmt.Errorf("which type: teanode agent source-type install github-gh")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -192,7 +192,7 @@ func printInstalledSourceType(sourceType *client.AgentSourceType) {
 }
 
 func runAgentSourceTypeUpdate(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -234,7 +234,7 @@ func runAgentSourceTypeAddLocal(ctx context.Context, command *cli.Command) error
 	if err != nil {
 		return err
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -253,7 +253,7 @@ func runAgentSourceTypeShow(ctx context.Context, command *cli.Command) error {
 	if command.Args().Len() < 1 {
 		return fmt.Errorf("which type: teanode agent source-type show github-gh")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -296,7 +296,7 @@ func runAgentSourceTypeRemove(ctx context.Context, command *cli.Command) error {
 	if command.Args().Len() < 1 {
 		return fmt.Errorf("which type: teanode agent source-type remove github-gh")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}

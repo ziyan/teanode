@@ -99,7 +99,7 @@ func runTokenCreate(ctx context.Context, command *cli.Command) error {
 		return usage("what will hold it? usage: teanode token create <name>")
 	}
 
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -134,7 +134,7 @@ func runTokenCreate(ctx context.Context, command *cli.Command) error {
 }
 
 func runTokenList(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -164,7 +164,7 @@ func runTokenList(ctx context.Context, command *cli.Command) error {
 			formatTime(token.Expires), formatTime(token.LastUsed), token.LastUsedIP, state,
 		})
 	}
-	return printTable([]string{"ID", "NAME", "ACTS AS", "CREATED", "EXPIRES", "LAST USED", "FROM", "STATE"}, rows)
+	return PrintTable([]string{"ID", "NAME", "ACTS AS", "CREATED", "EXPIRES", "LAST USED", "FROM", "STATE"}, rows)
 }
 
 func runTokenUpdate(ctx context.Context, command *cli.Command) error {
@@ -177,7 +177,7 @@ func runTokenUpdate(ctx context.Context, command *cli.Command) error {
 		return usage("what to change? give --name, --lifetime, or both")
 	}
 
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -187,7 +187,7 @@ func runTokenUpdate(ctx context.Context, command *cli.Command) error {
 	}
 	token, err := client.UpdateToken(ctx, connection, id, username, name, lifetime)
 	if err != nil {
-		return describeNotFound(command, err, "token "+id+" belonging to this account")
+		return DescribeNotFound(command, err, "token "+id+" belonging to this account")
 	}
 	if command.Bool("json") {
 		return PrintJSON(token)
@@ -202,7 +202,7 @@ func runTokenRevoke(ctx context.Context, command *cli.Command) error {
 		return usage("which token? usage: teanode token revoke <id>")
 	}
 
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -211,7 +211,7 @@ func runTokenRevoke(ctx context.Context, command *cli.Command) error {
 		return err
 	}
 	if err := client.DeleteToken(ctx, connection, id, username); err != nil {
-		return describeNotFound(command, err, "token "+id+" belonging to this account")
+		return DescribeNotFound(command, err, "token "+id+" belonging to this account")
 	}
 	fmt.Printf("revoked %s\n", id)
 	return nil

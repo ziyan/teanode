@@ -84,12 +84,12 @@ func printPhotoFaceGroup(command *cli.Command, group *models.PhotoFaceGroup, ver
 	if name == "" {
 		name = "a group of faces nobody has named"
 	}
-	_, _ = fmt.Fprintf(command.Writer, "%s %s (%s), %d faces in %d photos\n", verb, forTerminal(name), group.ID, group.FaceCount, group.PhotoCount)
+	_, _ = fmt.Fprintf(command.Writer, "%s %s (%s), %d faces in %d photos\n", verb, ForTerminal(name), group.ID, group.FaceCount, group.PhotoCount)
 	return nil
 }
 
 func runPhotoPeopleList(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -108,7 +108,7 @@ func runPhotoPeopleList(ctx context.Context, command *cli.Command) error {
 	for _, group := range groups {
 		rows = append(rows, []string{group.ID, photoPersonText(group), fmt.Sprint(group.FaceCount), fmt.Sprint(group.PhotoCount), group.ContactID, hiddenText(group)})
 	}
-	return printTable([]string{"id", "name", "faces", "photos", "contact", "hidden"}, rows)
+	return PrintTable([]string{"id", "name", "faces", "photos", "contact", "hidden"}, rows)
 }
 
 func hiddenText(group *models.PhotoFaceGroup) string {
@@ -127,7 +127,7 @@ func runPhotoPeopleRead(ctx context.Context, command *cli.Command) error {
 	if filter.PageSize < 1 || filter.PageSize > 500 {
 		return usage("--limit must be from 1 to 500")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -142,7 +142,7 @@ func runPhotoPeopleRead(ctx context.Context, command *cli.Command) error {
 	if command.Bool("json") {
 		return PrintJSON(map[string]any{"person": group, "photos": photos})
 	}
-	if err := printFields([][2]string{
+	if err := PrintFields([][2]string{
 		{"id", group.ID}, {"name", photoPersonText(group)}, {"contact", group.ContactID},
 		{"faces", fmt.Sprint(group.FaceCount)}, {"photos", fmt.Sprint(group.PhotoCount)}, {"hidden", yesNo(group.IsHidden)},
 	}); err != nil {
@@ -166,7 +166,7 @@ func runPhotoPeopleName(ctx context.Context, command *cli.Command) error {
 	if command.Args().Len() != 2 {
 		return usage("usage: teanode photo people name <group id> <contact id>")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -183,7 +183,7 @@ func runPhotoPeopleName(ctx context.Context, command *cli.Command) error {
 	// A contact names one person: a contact that named another group already
 	// puts the two together, and a contact without a picture is given a face.
 	if named.MergedPhotoFaceGroupID != "" {
-		_, _ = fmt.Fprintf(command.Writer, "merged with %s\n", forTerminal(named.PhotoFaceGroup.ContactName))
+		_, _ = fmt.Fprintf(command.Writer, "merged with %s\n", ForTerminal(named.PhotoFaceGroup.ContactName))
 	}
 	if named.IsContactPictureSet {
 		_, _ = fmt.Fprintf(command.Writer, "used a face as their picture (teanode contact remove-picture %s takes it off)\n", named.PhotoFaceGroup.ContactID)
@@ -195,7 +195,7 @@ func runPhotoPeopleUnname(ctx context.Context, command *cli.Command) error {
 	if command.Args().Len() != 1 {
 		return usage("usage: teanode photo people unname <group id>")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -213,7 +213,7 @@ func runPhotoPeopleMerge(ctx context.Context, command *cli.Command) error {
 	if command.Args().Len() > client.MaximumMergedPhotoFaceGroups {
 		return usage(fmt.Sprintf("name at most %d groups at once", client.MaximumMergedPhotoFaceGroups))
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -228,7 +228,7 @@ func runPhotoPeopleRemove(ctx context.Context, command *cli.Command) error {
 	if command.Args().Len() != 1 {
 		return usage("usage: teanode photo people remove <face id>")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -244,7 +244,7 @@ func runPhotoPeopleHide(ctx context.Context, command *cli.Command) error {
 	if command.Args().Len() != 1 {
 		return usage(fmt.Sprintf("usage: teanode photo people %s <group id>", command.Name))
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -267,11 +267,11 @@ func runPhotoFaces(ctx context.Context, command *cli.Command) error {
 	}
 	isEnabled := command.Name == "on"
 	if !isEnabled {
-		if err := confirm(command, "This deletes every face found in your photos and every group of people. Turning faces on again finds them again."); err != nil {
+		if err := Confirm(command, "This deletes every face found in your photos and every group of people. Turning faces on again finds them again."); err != nil {
 			return err
 		}
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}

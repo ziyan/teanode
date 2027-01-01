@@ -175,7 +175,7 @@ func printChatConversation(command *cli.Command, conversation *client.AgentConve
 	if isJson {
 		return PrintJSON(conversation)
 	}
-	_, _ = fmt.Fprintf(command.Writer, "conversation %s: %s%s\n", conversation.ID, forTerminal(conversation.Title), said)
+	_, _ = fmt.Fprintf(command.Writer, "conversation %s: %s%s\n", conversation.ID, ForTerminal(conversation.Title), said)
 	return nil
 }
 
@@ -204,7 +204,7 @@ func runChatDirect(ctx context.Context, command *cli.Command) error {
 	if username == "" {
 		return fmt.Errorf("with whom? give their username")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -221,7 +221,7 @@ func runChatDirect(ctx context.Context, command *cli.Command) error {
 
 func runChatGroup(ctx context.Context, command *cli.Command) error {
 	title := strings.TrimSpace(strings.Join(command.Args().Slice(), " "))
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -251,7 +251,7 @@ func chatOf(ctx context.Context, command *cli.Command, connection *client.Client
 
 // memberWords is a member's name, and where they stand if not in the chat.
 func memberWords(member *client.AgentChatMember) string {
-	words := forTerminal(member.Name)
+	words := ForTerminal(member.Name)
 	switch {
 	case member.IsDeletedAccount:
 		words += " (deleted account)"
@@ -266,7 +266,7 @@ func runChatMembers(ctx context.Context, command *cli.Command) error {
 	if err != nil {
 		return err
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -289,7 +289,7 @@ func runChatMembers(ctx context.Context, command *cli.Command) error {
 		}
 		rows = append(rows, []string{memberWords(member), member.Username, member.MemberRole, read, agentWords(member)})
 	}
-	return printTable([]string{"name", "username", "role", "read through", "agent"}, rows)
+	return PrintTable([]string{"name", "username", "role", "read through", "agent"}, rows)
 }
 
 // agentWords is what a member's agent does in the chat, as far as you are told:
@@ -300,7 +300,7 @@ func agentWords(member *client.AgentChatMember) string {
 	}
 	parts := []string{}
 	if member.AgentName != "" {
-		name := forTerminal(member.AgentName)
+		name := ForTerminal(member.AgentName)
 		if !member.IsAgentActive {
 			name += " (off)"
 		}
@@ -335,7 +335,7 @@ func runChatRemember(ctx context.Context, command *cli.Command) error {
 	if err != nil {
 		return err
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -363,7 +363,7 @@ func runChatOthersMayAsk(ctx context.Context, command *cli.Command) error {
 	if err != nil {
 		return err
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -391,7 +391,7 @@ func runChatAdd(ctx context.Context, command *cli.Command) error {
 	if len(usernames) == 0 {
 		return fmt.Errorf("whom to add? give their usernames")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -440,7 +440,7 @@ func runChatRemove(ctx context.Context, command *cli.Command) error {
 	if username == "" {
 		return fmt.Errorf("whom to take out? give their username")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -457,7 +457,7 @@ func runChatRemove(ctx context.Context, command *cli.Command) error {
 	if found == nil {
 		return fmt.Errorf("%q is not in this chat; conversation members lists who is", username)
 	}
-	if err := confirm(command, fmt.Sprintf("This takes %s out of %s.", memberWords(found), forTerminal(view.Conversation.Title))); err != nil {
+	if err := Confirm(command, fmt.Sprintf("This takes %s out of %s.", memberWords(found), ForTerminal(view.Conversation.Title))); err != nil {
 		return err
 	}
 	if _, err := client.RemoveChatMember(ctx, connection, conversationId, found.UserID); err != nil {
@@ -472,11 +472,11 @@ func runChatLeave(ctx context.Context, command *cli.Command) error {
 	if err != nil {
 		return err
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
-	if err := confirm(command, fmt.Sprintf("This takes you out of chat %s.", conversationId)); err != nil {
+	if err := Confirm(command, fmt.Sprintf("This takes you out of chat %s.", conversationId)); err != nil {
 		return err
 	}
 	if err := client.LeaveChat(ctx, connection, conversationId); err != nil {
@@ -500,7 +500,7 @@ func runChatNotifications(ctx context.Context, command *cli.Command) error {
 	if !isKnown {
 		return fmt.Errorf("say all, mentions or off after the conversation id")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -520,7 +520,7 @@ func runChatRead(ctx context.Context, command *cli.Command) error {
 	if err != nil {
 		return err
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -549,7 +549,7 @@ func runChatSay(ctx context.Context, command *cli.Command) error {
 	if replyToMessageId != "" && command.Bool("as-agent") {
 		return fmt.Errorf("--reply-to answers a message as you, not as your agent")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -565,7 +565,7 @@ func runChatSay(ctx context.Context, command *cli.Command) error {
 	if command.Bool("json") {
 		return PrintJSON(message)
 	}
-	_, _ = fmt.Fprintf(command.Writer, "%s: said as %s\n", message.ID, forTerminal(message.AuthorName))
+	_, _ = fmt.Fprintf(command.Writer, "%s: said as %s\n", message.ID, ForTerminal(message.AuthorName))
 	return nil
 }
 
@@ -575,7 +575,7 @@ func runChatEdit(ctx context.Context, command *cli.Command) error {
 	if messageId == "" || text == "" {
 		return fmt.Errorf("give the message id and what it should say now")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -595,7 +595,7 @@ func runChatTranscribe(ctx context.Context, command *cli.Command) error {
 	if messageId == "" {
 		return fmt.Errorf("which voice message? give its id, as conversation show --json lists them")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -619,11 +619,11 @@ func runChatDeleteMessage(ctx context.Context, command *cli.Command) error {
 	if messageId == "" {
 		return fmt.Errorf("which message? give its id, as conversation show --json lists them")
 	}
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
-	if err := confirm(command, fmt.Sprintf("This deletes message %s for everybody in the chat.", messageId)); err != nil {
+	if err := Confirm(command, fmt.Sprintf("This deletes message %s for everybody in the chat.", messageId)); err != nil {
 		return err
 	}
 	if err := client.DeleteChatMessage(ctx, connection, messageId); err != nil {
@@ -637,10 +637,10 @@ func runChatDeleteMessage(ctx context.Context, command *cli.Command) error {
 // person by name, or an agent by its name and whose it is, since most are
 // called "Agent" and a chat can have several.
 func authorWords(message *client.AgentMessage) string {
-	name := forTerminal(strings.TrimSpace(message.AuthorName))
+	name := ForTerminal(strings.TrimSpace(message.AuthorName))
 	switch {
 	case message.AuthorKind == "agent":
-		return forTerminal(models.AgentSpeakerLabel(message.AuthorName, message.AuthorOwnerName))
+		return ForTerminal(models.AgentSpeakerLabel(message.AuthorName, message.AuthorOwnerName))
 	case message.IsMine:
 		return "you"
 	case message.AuthorUserID == "":
@@ -685,7 +685,7 @@ func chatMessageLines(message *client.AgentMessage) string {
 			if runes := []rune(quoted); len(runes) > 80 {
 				quoted = string(runes[:80]) + "…"
 			}
-			_, _ = fmt.Fprintf(&builder, "[%s] ↪ replying to %q\n", when, forTerminal(quoted))
+			_, _ = fmt.Fprintf(&builder, "[%s] ↪ replying to %q\n", when, ForTerminal(quoted))
 		}
 	}
 	switch {
@@ -696,19 +696,19 @@ func chatMessageLines(message *client.AgentMessage) string {
 		if message.EditedAt != nil {
 			edited = " (edited)"
 		}
-		_, _ = fmt.Fprintf(&builder, "[%s] %s: %s%s  %s\n", when, authorWords(message), forTerminal(chatMessageWords(message)), edited, message.ID)
+		_, _ = fmt.Fprintf(&builder, "[%s] %s: %s%s  %s\n", when, authorWords(message), ForTerminal(chatMessageWords(message)), edited, message.ID)
 	}
 	// A voice message's recording is described in its line, not listed as a file.
 	for _, attachment := range message.Attachments {
 		if message.IsVoiceMessage {
 			break
 		}
-		_, _ = fmt.Fprintf(&builder, "        (file %s)\n", forTerminal(attachment.Name))
+		_, _ = fmt.Fprintf(&builder, "        (file %s)\n", ForTerminal(attachment.Name))
 	}
 	if len(message.Reactions) > 0 {
 		reacted := make([]string, 0, len(message.Reactions))
 		for _, reaction := range message.Reactions {
-			name := forTerminal(reaction.ReactorName)
+			name := ForTerminal(reaction.ReactorName)
 			if name == "" {
 				name = "somebody"
 			}
@@ -727,9 +727,9 @@ func ownWorkLine(message *client.AgentMessage) string {
 	when := message.CreatedAt.Local().Format("15:04")
 	switch message.Role {
 	case "tool":
-		return fmt.Sprintf("        [%s] (your agent used %s)\n", when, forTerminal(message.Name))
+		return fmt.Sprintf("        [%s] (your agent used %s)\n", when, ForTerminal(message.Name))
 	case "note":
-		return fmt.Sprintf("        [%s] (%s)\n", when, forTerminal(models.NoteText(models.AgentNoteKind(message.Name), message.Content)))
+		return fmt.Sprintf("        [%s] (%s)\n", when, ForTerminal(models.NoteText(models.AgentNoteKind(message.Name), message.Content)))
 	}
 	return ""
 }
@@ -751,7 +751,7 @@ func printChatTranscript(command *cli.Command, view *client.AgentConversationVie
 	for _, member := range chat.Members {
 		names = append(names, memberWords(member))
 	}
-	_, _ = fmt.Fprintf(command.Writer, "%s (%s), %d message(s), %d unread\n", forTerminal(view.Conversation.Title), view.Conversation.ID, view.Total, chat.UnreadCount)
+	_, _ = fmt.Fprintf(command.Writer, "%s (%s), %d message(s), %d unread\n", ForTerminal(view.Conversation.Title), view.Conversation.ID, view.Total, chat.UnreadCount)
 	_, _ = fmt.Fprintf(command.Writer, "in it: %s\n", strings.Join(names, ", "))
 	if chat.IsRemoved {
 		_, _ = fmt.Fprintln(command.Writer, "you are no longer in this chat; this is what was said while you were")
@@ -805,7 +805,7 @@ func runChatFollow(ctx context.Context, command *cli.Command, connection *client
 	if lastId != "" {
 		_, _ = client.MarkChatRead(ctx, connection, conversationId, lastId)
 	}
-	write(fmt.Sprintf("In %s; start a line with @agent to ask your agent there, @ and a name mentions that person and @all everybody; an empty line or Ctrl-D leaves.\n", forTerminal(view.Conversation.Title)))
+	write(fmt.Sprintf("In %s; start a line with @agent to ask your agent there, @ and a name mentions that person and @all everybody; an empty line or Ctrl-D leaves.\n", ForTerminal(view.Conversation.Title)))
 	members := chatMembersOf(view.Conversation.Chat)
 
 	followContext, stopFollowing := context.WithCancel(ctx)

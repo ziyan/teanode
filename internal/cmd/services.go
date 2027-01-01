@@ -15,7 +15,7 @@ import (
 func NewServicesCommand() *cli.Command {
 	return &cli.Command{Name: "services", Usage: "read or change the hosted services offered by this server", Commands: []*cli.Command{
 		{Name: "get", Usage: "show running services and any pending restart", Flags: []cli.Flag{JSONFlag()}, Action: func(ctx context.Context, command *cli.Command) error {
-			connection, err := openClient(command)
+			connection, err := OpenClient(command)
 			if err != nil {
 				return err
 			}
@@ -26,7 +26,7 @@ func NewServicesCommand() *cli.Command {
 			return PrintJSON(capabilities)
 		}},
 		{Name: "set", Usage: "change service choices (enabling requires a restart)", Flags: []cli.Flag{JSONFlag(), &cli.BoolFlag{Name: "mail-routing"}, &cli.BoolFlag{Name: "mailboxes"}, &cli.BoolFlag{Name: "calendar"}, &cli.BoolFlag{Name: "reminders"}, &cli.BoolFlag{Name: "contacts"}, &cli.BoolFlag{Name: "photos"}}, Action: func(ctx context.Context, command *cli.Command) error {
-			connection, err := openClient(command)
+			connection, err := OpenClient(command)
 			if err != nil {
 				return err
 			}
@@ -65,7 +65,7 @@ func NewServicesCommand() *cli.Command {
 }
 
 func runServicesAssistant(ctx context.Context, command *cli.Command) error {
-	connection, err := openClient(command)
+	connection, err := OpenClient(command)
 	if err != nil {
 		return err
 	}
