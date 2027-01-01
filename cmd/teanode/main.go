@@ -19,7 +19,7 @@ import (
 	"github.com/ziyan/teanode/internal/version"
 )
 
-func main() {
+func newCommand() *cli.Command {
 	command := &cli.Command{
 		Name:                  "teanode",
 		Usage:                 "administer a TeaNode mail server",
@@ -118,6 +118,11 @@ func main() {
 	}
 
 	setUsageErrorHandlers(command)
+	return command
+}
+
+func main() {
+	command := newCommand()
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
