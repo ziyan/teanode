@@ -1,4 +1,4 @@
-package apigraph
+package finance_test
 
 import (
 	"context"
@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/ziyan/teanode/internal/api"
+	financeapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/finance"
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
@@ -14,9 +15,9 @@ import (
 )
 
 // importCredential imports a credential as the owner, in a step of its own.
-func (self *financeFixture) importCredential(test *testing.T, arguments ImportFinanceCredentialArguments) (*FinanceSourceView, error) {
+func (self *financeFixture) importCredential(test *testing.T, arguments financeapi.ImportFinanceCredentialArguments) (*financeapi.FinanceSourceView, error) {
 	test.Helper()
-	var imported *FinanceSourceView
+	var imported *financeapi.FinanceSourceView
 	var importErr error
 	self.as(test, self.owner, func(ctx context.Context, tx db.Transaction) {
 		imported, importErr = self.resolver.ImportFinanceCredential(ctx, arguments)
@@ -30,7 +31,7 @@ func (self *financeFixture) ownerFinanceSources(test *testing.T) []*models.Agent
 	var sources []*models.AgentKnowledgeSource
 	dbtest.RunTransactionOn(test, self.database, func(tx db.Transaction) {
 		var err error
-		if sources, err = financeSourcesOf(tx, self.ownerAgent.ID); err != nil {
+		if sources, err = financeapi.FinanceSourcesOf(tx, self.ownerAgent.ID); err != nil {
 			test.Fatal(err)
 		}
 	})
@@ -56,7 +57,7 @@ func assertRefusalHidesCredential(test *testing.T, name string, err error, crede
 // twice, and nothing is ever ended at Plaid.
 func TestImportFinanceCredentialThroughPlaid(test *testing.T) {
 	fixture := newFinanceFixture(test, true)
-	imported, err := fixture.importCredential(test, ImportFinanceCredentialArguments{ProviderKind: " Plaid ", Credential: " " + importedPlaidCredential + "\n"})
+	imported, err := fixture.importCredential(test, financeapi.ImportFinanceCredentialArguments{ProviderKind: " Plaid ", Credential: " " + importedPlaidCredential + "\n"})
 	if err != nil {
 		test.Fatalf("ImportFinanceCredential: %s", err)
 	}
@@ -80,8 +81,8 @@ func TestImportFinanceCredentialThroughPlaid(test *testing.T) {
 		}
 	})
 
-	_, err = fixture.importCredential(test, ImportFinanceCredentialArguments{ProviderKind: "plaid", Credential: importedPlaidCredential})
-	if !errors.Is(err, errFinanceSourceExists) {
+	_, err = fixture.importCredential(test, financeapi.ImportFinanceCredentialArguments{ProviderKind: "plaid", Credential: importedPlaidCredential})
+	if !errors.Is(err, financeapi.ErrFinanceSourceExists) {
 		test.Errorf("importing the same link again answered %v", err)
 	}
 	assertRefusalHidesCredential(test, "a second import", err, importedPlaidCredential)
@@ -96,7 +97,7 @@ func TestImportFinanceCredentialThroughPlaid(test *testing.T) {
 // A name the person gives is the finance source's, and Plaid is not asked.
 func TestImportFinanceCredentialKeepsTheGivenName(test *testing.T) {
 	fixture := newFinanceFixture(test, true)
-	imported, err := fixture.importCredential(test, ImportFinanceCredentialArguments{
+	imported, err := fixture.importCredential(test, financeapi.ImportFinanceCredentialArguments{
 		ProviderKind: "plaid", Credential: importedPlaidCredential, InstitutionName: "  My Invented Bank ",
 	})
 	if err != nil || imported.InstitutionName != "My Invented Bank" || imported.Name != "My Invented Bank" {
@@ -108,17 +109,17 @@ func TestImportFinanceCredentialKeepsTheGivenName(test *testing.T) {
 // without repeating it, and makes nothing.
 func TestImportFinanceCredentialRefusesWhatPlaidRefuses(test *testing.T) {
 	fixture := newFinanceFixture(test, true)
-	_, err := fixture.importCredential(test, ImportFinanceCredentialArguments{ProviderKind: "plaid", Credential: unknownPlaidCredential})
+	_, err := fixture.importCredential(test, financeapi.ImportFinanceCredentialArguments{ProviderKind: "plaid", Credential: unknownPlaidCredential})
 	assertRefusalHidesCredential(test, "an unknown credential", err, unknownPlaidCredential)
 	if err != nil && !strings.Contains(err.Error(), "client id") {
 		test.Errorf("the refusal does not say what may be wrong: %s", err)
 	}
-	_, err = fixture.importCredential(test, ImportFinanceCredentialArguments{ProviderKind: "plaid", Credential: unreachablePlaidCredential})
+	_, err = fixture.importCredential(test, financeapi.ImportFinanceCredentialArguments{ProviderKind: "plaid", Credential: unreachablePlaidCredential})
 	assertRefusalHidesCredential(test, "an unreachable Plaid", err, unreachablePlaidCredential)
 	if err != nil && !strings.Contains(err.Error(), "cannot reach Plaid") {
 		test.Errorf("the refusal lost Plaid's reason: %s", err)
 	}
-	_, err = fixture.importCredential(test, ImportFinanceCredentialArguments{ProviderKind: "plaid", Credential: "   "})
+	_, err = fixture.importCredential(test, financeapi.ImportFinanceCredentialArguments{ProviderKind: "plaid", Credential: "   "})
 	if !errors.Is(err, api.ErrInvalidArguments) {
 		test.Errorf("an empty credential answered %v", err)
 	}
@@ -133,7 +134,7 @@ func TestImportFinanceCredentialRefusesWhatPlaidRefuses(test *testing.T) {
 func TestImportFinanceCredentialNeverEndsTheLinkAtPlaid(test *testing.T) {
 	// No server secret: sealing the credential fails after Plaid accepted it.
 	fixture := newFinanceFixture(test, false)
-	_, err := fixture.importCredential(test, ImportFinanceCredentialArguments{ProviderKind: "plaid", Credential: importedPlaidCredential})
+	_, err := fixture.importCredential(test, financeapi.ImportFinanceCredentialArguments{ProviderKind: "plaid", Credential: importedPlaidCredential})
 	if err == nil {
 		test.Fatal("a credential that could not be sealed was kept")
 	}
@@ -158,14 +159,14 @@ func TestImportFinanceCredentialThroughSimpleFIN(test *testing.T) {
 		"not-an-address-" + inventedSimpleFinPassword,
 		"https://person:" + inventedSimpleFinPassword + "@bridge.example.net/revoked",
 	} {
-		_, err := fixture.importCredential(test, ImportFinanceCredentialArguments{ProviderKind: "simplefin", Credential: refused})
+		_, err := fixture.importCredential(test, financeapi.ImportFinanceCredentialArguments{ProviderKind: "simplefin", Credential: refused})
 		assertRefusalHidesCredential(test, refused, err, inventedSimpleFinPassword)
 	}
 	if sources := fixture.ownerFinanceSources(test); len(sources) != 0 {
 		test.Fatalf("a refused credential made %d finance sources", len(sources))
 	}
 
-	imported, err := fixture.importCredential(test, ImportFinanceCredentialArguments{ProviderKind: "simplefin", Credential: inventedSimpleFinAddress})
+	imported, err := fixture.importCredential(test, financeapi.ImportFinanceCredentialArguments{ProviderKind: "simplefin", Credential: inventedSimpleFinAddress})
 	if err != nil {
 		test.Fatalf("ImportFinanceCredential: %s", err)
 	}
@@ -190,22 +191,22 @@ func TestImportFinanceCredentialThroughSimpleFIN(test *testing.T) {
 func TestImportFinanceCredentialNeedsTheProviderOffered(test *testing.T) {
 	fixture := newFinanceFixture(test, true)
 	fixture.configuration.Agent.Finance.OfferedProviders = []string{config.AgentFinanceProviderPlaid}
-	_, err := fixture.importCredential(test, ImportFinanceCredentialArguments{ProviderKind: "simplefin", Credential: inventedSimpleFinAddress})
+	_, err := fixture.importCredential(test, financeapi.ImportFinanceCredentialArguments{ProviderKind: "simplefin", Credential: inventedSimpleFinAddress})
 	if !errors.Is(err, api.ErrInvalidArguments) || !strings.Contains(err.Error(), "does not offer SimpleFIN") {
 		test.Errorf("SimpleFIN not offered answered %v", err)
 	}
-	_, err = fixture.importCredential(test, ImportFinanceCredentialArguments{ProviderKind: "bank-of-nowhere", Credential: importedPlaidCredential})
+	_, err = fixture.importCredential(test, financeapi.ImportFinanceCredentialArguments{ProviderKind: "bank-of-nowhere", Credential: importedPlaidCredential})
 	assertRefusalHidesCredential(test, "an unknown provider", err, importedPlaidCredential)
 
 	fixture.configuration.Agent.Finance.OfferedProviders = []string{config.AgentFinanceProviderSimpleFIN}
-	_, err = fixture.importCredential(test, ImportFinanceCredentialArguments{ProviderKind: "plaid", Credential: importedPlaidCredential})
+	_, err = fixture.importCredential(test, financeapi.ImportFinanceCredentialArguments{ProviderKind: "plaid", Credential: importedPlaidCredential})
 	if !errors.Is(err, api.ErrInvalidArguments) || !strings.Contains(err.Error(), "does not offer Plaid") {
 		test.Errorf("Plaid not offered answered %v", err)
 	}
 
 	fixture.configuration.Agent.Finance.OfferedProviders = nil
-	_, err = fixture.importCredential(test, ImportFinanceCredentialArguments{ProviderKind: "plaid", Credential: importedPlaidCredential})
-	if !errors.Is(err, errFinanceNotOffered) {
+	_, err = fixture.importCredential(test, financeapi.ImportFinanceCredentialArguments{ProviderKind: "plaid", Credential: importedPlaidCredential})
+	if !errors.Is(err, financeapi.ErrFinanceNotOffered) {
 		test.Errorf("finance not offered answered %v", err)
 	}
 	if sources := fixture.ownerFinanceSources(test); len(sources) != 0 {
@@ -215,13 +216,13 @@ func TestImportFinanceCredentialNeedsTheProviderOffered(test *testing.T) {
 
 func TestImportedFinanceInstitutionNameKeepsTheSourceNamesDistinct(test *testing.T) {
 	fixture := newFinanceFixture(test, true)
-	first, err := fixture.importCredential(test, ImportFinanceCredentialArguments{
+	first, err := fixture.importCredential(test, financeapi.ImportFinanceCredentialArguments{
 		ProviderKind: "plaid", Credential: importedPlaidCredential, InstitutionName: "My Bank",
 	})
 	if err != nil || first == nil || first.Name != "My Bank" {
 		test.Fatalf("first import: %v, %v", first, err)
 	}
-	second, err := fixture.importCredential(test, ImportFinanceCredentialArguments{
+	second, err := fixture.importCredential(test, financeapi.ImportFinanceCredentialArguments{
 		ProviderKind: "simplefin", Credential: inventedSimpleFinAddress, InstitutionName: "my bank",
 	})
 	if err != nil || second == nil || second.Name != "my bank (2)" || second.InstitutionName != "my bank" {

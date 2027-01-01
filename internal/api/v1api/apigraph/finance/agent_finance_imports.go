@@ -1,4 +1,4 @@
-package apigraph
+package finance
 
 import (
 	"context"
@@ -11,6 +11,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/ziyan/teanode/internal/agent"
+	"github.com/ziyan/teanode/internal/api"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
 )
@@ -120,8 +121,8 @@ type FinanceImportPage struct {
 	TotalCount     int64            `json:"totalCount"`
 }
 
-func (self *graph) FinanceImports(ctx context.Context, arguments FinanceImportsArguments) (*FinanceImportPage, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *FinanceResolver) FinanceImports(ctx context.Context, arguments FinanceImportsArguments) (*FinanceImportPage, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		if errors.Is(err, agent.ErrUnavailable) {
 			return &FinanceImportPage{FinanceImports: []*FinanceImport{}}, nil
@@ -140,7 +141,7 @@ func (self *graph) FinanceImports(ctx context.Context, arguments FinanceImportsA
 		kinds = append(kinds, kind)
 	}
 	filter := &db.AgentJobFilter{AgentID: found.ID, Kinds: kinds}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	jobs, err := tx.ListAgentJobs(filter, &db.Options{Limit: uint64(limit), Offset: uint64(offset)})
 	if err != nil {
 		return nil, err

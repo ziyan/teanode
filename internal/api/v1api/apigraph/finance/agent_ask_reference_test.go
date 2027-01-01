@@ -1,4 +1,4 @@
-package apigraph
+package finance_test
 
 import (
 	"context"
@@ -7,6 +7,7 @@ import (
 
 	agentpackage "github.com/ziyan/teanode/internal/agent"
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/apigraph"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
 )
@@ -18,7 +19,7 @@ import (
 func TestAskAgentRefusesAnotherAgentsFinanceTransaction(test *testing.T) {
 	fixture := newFinanceFixture(test, true)
 	_, _, transactions := fixture.seedFinanceSource(test)
-	arguments := AskAgentArguments{
+	arguments := apigraph.AskAgentArguments{
 		Message:    "What is this charge?",
 		References: []models.AgentReference{{FinanceTransactionID: transactions[0].ID}},
 	}
@@ -45,7 +46,7 @@ func TestAskAgentRefusesAnotherPersonsRecording(test *testing.T) {
 			test.Fatalf("CreateRecording: %s", err)
 		}
 	})
-	arguments := AskAgentArguments{
+	arguments := apigraph.AskAgentArguments{
 		Message:    "What was said?",
 		References: []models.AgentReference{{RecordingID: recording.ID}},
 	}
@@ -72,7 +73,7 @@ func TestAskAgentRefusesAnotherPersonsPhoto(test *testing.T) {
 			test.Fatalf("CreatePhoto: %s", err)
 		}
 	})
-	arguments := AskAgentArguments{
+	arguments := apigraph.AskAgentArguments{
 		Message:    "Where was this?",
 		References: []models.AgentReference{{PhotoID: photo.ID}},
 	}

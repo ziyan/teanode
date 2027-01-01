@@ -1,4 +1,4 @@
-package apigraph
+package finance_test
 
 import (
 	"context"
@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/ziyan/teanode/internal/api"
+	financeapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/finance"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
 	"github.com/ziyan/teanode/internal/models"
@@ -28,13 +29,13 @@ func TestReadStatementQueuesAScreenshotThatTheImportsList(test *testing.T) {
 	}
 	screenshot := upload("picture-1.jpg", "image/jpeg")
 	statement := upload("Invented Card Transactions.ofx", "application/octet-stream")
-	var reading *StatementReadingView
+	var reading *financeapi.StatementReadingView
 	fixture.as(test, fixture.owner, func(ctx context.Context, tx db.Transaction) {
 		var err error
-		if reading, err = fixture.resolver.ReadStatement(ctx, ReadStatementArguments{AgentAttachmentID: screenshot.ID}); err != nil {
+		if reading, err = fixture.resolver.ReadStatement(ctx, financeapi.ReadStatementArguments{AgentAttachmentID: screenshot.ID}); err != nil {
 			test.Fatalf("ReadStatement: %s", err)
 		}
-		if _, err := fixture.resolver.ReadStatement(ctx, ReadStatementArguments{AgentAttachmentID: statement.ID}); !errors.Is(err, api.ErrInvalidArguments) {
+		if _, err := fixture.resolver.ReadStatement(ctx, financeapi.ReadStatementArguments{AgentAttachmentID: statement.ID}); !errors.Is(err, api.ErrInvalidArguments) {
 			test.Errorf("an OFX file answered %v", err)
 		}
 	})
@@ -42,12 +43,12 @@ func TestReadStatementQueuesAScreenshotThatTheImportsList(test *testing.T) {
 		test.Fatalf("reading %+v", reading)
 	}
 	fixture.as(test, fixture.stranger, func(ctx context.Context, tx db.Transaction) {
-		if _, err := fixture.resolver.ReadStatement(ctx, ReadStatementArguments{AgentAttachmentID: screenshot.ID}); !errors.Is(err, api.ErrNotFound) {
+		if _, err := fixture.resolver.ReadStatement(ctx, financeapi.ReadStatementArguments{AgentAttachmentID: screenshot.ID}); !errors.Is(err, api.ErrNotFound) {
 			test.Errorf("somebody else's upload answered %v", err)
 		}
 	})
 	fixture.as(test, fixture.owner, func(ctx context.Context, tx db.Transaction) {
-		page, err := fixture.resolver.FinanceImports(ctx, FinanceImportsArguments{})
+		page, err := fixture.resolver.FinanceImports(ctx, financeapi.FinanceImportsArguments{})
 		if err != nil {
 			test.Fatalf("FinanceImports: %s", err)
 		}
@@ -55,14 +56,14 @@ func TestReadStatementQueuesAScreenshotThatTheImportsList(test *testing.T) {
 			test.Fatalf("page %+v", page)
 		}
 		listed := page.FinanceImports[0]
-		if listed.AgentJobID != reading.AgentJobID || listed.FinanceImportKind != FinanceImportStatement || listed.FinanceImportSource != FinanceImportSourceUpload ||
+		if listed.AgentJobID != reading.AgentJobID || listed.FinanceImportKind != financeapi.FinanceImportStatement || listed.FinanceImportSource != financeapi.FinanceImportSourceUpload ||
 			listed.AgentJobStatus != models.AgentJobQueued || listed.FileName != "picture-1.jpg" || listed.OutcomeText != "" ||
 			listed.AgentAttachmentID != screenshot.ID || listed.AttachmentContentType != "image/jpeg" || listed.MailboxItemID != "" {
 			test.Errorf("listed %+v", listed)
 		}
 	})
 	fixture.as(test, fixture.stranger, func(ctx context.Context, tx db.Transaction) {
-		page, err := fixture.resolver.FinanceImports(ctx, FinanceImportsArguments{})
+		page, err := fixture.resolver.FinanceImports(ctx, financeapi.FinanceImportsArguments{})
 		if err != nil || page.TotalCount != 0 {
 			test.Errorf("somebody else sees %+v %v", page, err)
 		}
@@ -79,7 +80,7 @@ func TestImportOutcomeTakesTheFileNameOff(test *testing.T) {
 		"Did not read picture-1.jpg: it is not a PDF, a picture or a text file":             "Not read: it is not a PDF, a picture or a text file",
 		"Reading the statement picture-1.jpg":                                               "Reading the statement picture-1.jpg",
 	} {
-		if have := importOutcome(title, "picture-1.jpg"); have != wanted {
+		if have := financeapi.ImportOutcome(title, "picture-1.jpg"); have != wanted {
 			test.Errorf("%q: %q, not %q", title, have, wanted)
 		}
 	}
@@ -94,7 +95,7 @@ func TestImportOutcomeTakesAQuotedNameOff(test *testing.T) {
 		`Read "Your invented order", and recorded nothing: the total is missing`: "Recorded nothing: the total is missing",
 		`Did not read "Your invented order": no model is configured to read it`:  "Not read: no model is configured to read it",
 	} {
-		if have := importOutcome(title, "Your invented order"); have != wanted {
+		if have := financeapi.ImportOutcome(title, "Your invented order"); have != wanted {
 			test.Errorf("%q: %q, not %q", title, have, wanted)
 		}
 	}
@@ -124,11 +125,11 @@ func TestOutcomeReasonAndNothingImported(test *testing.T) {
 		{models.AgentJobQueued, 0, "", false, ""},
 		{models.AgentJobDead, 0, "Not read: it failed", false, "Not read: it failed"},
 	} {
-		isNothing := isNothingImported(example.status, example.count, example.outcome)
+		isNothing := financeapi.IsNothingImported(example.status, example.count, example.outcome)
 		if isNothing != example.isNothing {
 			test.Errorf("%q with %d records: isNothingImported %t", example.outcome, example.count, isNothing)
 		}
-		if reason := outcomeReason(example.outcome, isNothing); reason != example.wantedReason {
+		if reason := financeapi.OutcomeReason(example.outcome, isNothing); reason != example.wantedReason {
 			test.Errorf("%q: reason %q, not %q", example.outcome, reason, example.wantedReason)
 		}
 	}
@@ -169,11 +170,11 @@ func TestFinanceImportsListWhatTheirJobsCreated(test *testing.T) {
 	})
 	dbtest.Exec(test, fixture.database, `UPDATE "agent_job" SET "status" = 'done', "finished_at" = now()`)
 	fixture.as(test, fixture.owner, func(ctx context.Context, tx db.Transaction) {
-		page, err := fixture.resolver.FinanceImports(ctx, FinanceImportsArguments{})
+		page, err := fixture.resolver.FinanceImports(ctx, financeapi.FinanceImportsArguments{})
 		if err != nil {
 			test.Fatalf("FinanceImports: %s", err)
 		}
-		byJob := map[string]*FinanceImport{}
+		byJob := map[string]*financeapi.FinanceImport{}
 		for _, listed := range page.FinanceImports {
 			byJob[listed.AgentJobID] = listed
 		}

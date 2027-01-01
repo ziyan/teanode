@@ -1,4 +1,4 @@
-package apigraph
+package finance_test
 
 import (
 	"context"
@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/ziyan/teanode/internal/api"
+	financeapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/finance"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/finance"
 	"github.com/ziyan/teanode/internal/models"
@@ -20,13 +21,13 @@ import (
 func TestFinanceAccountsNameTheirInstitution(test *testing.T) {
 	fixture := newFinanceFixture(test, true)
 	resolver := fixture.resolver
-	var simpleFin, plaid *FinanceSourceView
+	var simpleFin, plaid *financeapi.FinanceSourceView
 	fixture.as(test, fixture.owner, func(ctx context.Context, tx db.Transaction) {
 		var err error
-		if simpleFin, err = resolver.LinkSimpleFIN(ctx, LinkSimpleFINArguments{SetupToken: "aW52ZW50ZWQtc2V0dXAtdG9rZW4="}); err != nil {
+		if simpleFin, err = resolver.LinkSimpleFIN(ctx, financeapi.LinkSimpleFINArguments{SetupToken: "aW52ZW50ZWQtc2V0dXAtdG9rZW4="}); err != nil {
 			test.Fatal(err)
 		}
-		if plaid, err = resolver.CompleteFinanceLink(ctx, CompleteFinanceLinkArguments{PublicToken: "public-invented", InstitutionID: "institution-invented"}); err != nil {
+		if plaid, err = resolver.CompleteFinanceLink(ctx, financeapi.CompleteFinanceLinkArguments{PublicToken: "public-invented", InstitutionID: "institution-invented"}); err != nil {
 			test.Fatal(err)
 		}
 		for sourceId, account := range map[string]finance.Account{
@@ -46,7 +47,7 @@ func TestFinanceAccountsNameTheirInstitution(test *testing.T) {
 		}
 	})
 	fixture.as(test, fixture.owner, func(ctx context.Context, tx db.Transaction) {
-		accounts, err := resolver.FinanceAccounts(ctx, FinanceAccountsArguments{})
+		accounts, err := resolver.FinanceAccounts(ctx, financeapi.FinanceAccountsArguments{})
 		if err != nil || len(accounts) != 2 {
 			test.Fatalf("accounts %v %v", accounts, err)
 		}
@@ -74,7 +75,7 @@ func TestCreateAssetWithItsFirstValue(test *testing.T) {
 	fixture := newFinanceFixture(test, true)
 	resolver := fixture.resolver
 	fixture.as(test, fixture.owner, func(ctx context.Context, tx db.Transaction) {
-		car, err := resolver.CreateAsset(ctx, CreateAssetArguments{AssetName: "the car", AssetKind: "vehicle", CurrencyCode: "USD", Value: "18000", ValuedOn: "2026-08-30"})
+		car, err := resolver.CreateAsset(ctx, financeapi.CreateAssetArguments{AssetName: "the car", AssetKind: "vehicle", CurrencyCode: "USD", Value: "18000", ValuedOn: "2026-08-30"})
 		if err != nil {
 			test.Fatal(err)
 		}
@@ -82,11 +83,11 @@ func TestCreateAssetWithItsFirstValue(test *testing.T) {
 			car.LatestValuation.ValuationSource != models.ValuationSourceManual {
 			test.Errorf("the first value is %+v", car.LatestValuation)
 		}
-		history, err := resolver.AssetHistory(ctx, AssetArguments{AssetID: car.ID})
+		history, err := resolver.AssetHistory(ctx, financeapi.AssetArguments{AssetID: car.ID})
 		if err != nil || len(history.AssetValuations) != 1 {
 			test.Errorf("the history is %+v %v", history, err)
 		}
-		for _, refused := range []CreateAssetArguments{
+		for _, refused := range []financeapi.CreateAssetArguments{
 			{AssetName: "the boat", AssetKind: "vehicle", CurrencyCode: "USD", Value: "a lot"},
 			{AssetName: "the boat", AssetKind: "vehicle", CurrencyCode: "USD", Value: "9000", ValuedOn: "last spring"},
 			{AssetName: "the boat", AssetKind: "vehicle", CurrencyCode: "USD", ValuedOn: "2026-08-30"},
@@ -96,7 +97,7 @@ func TestCreateAssetWithItsFirstValue(test *testing.T) {
 				test.Errorf("%+v answered %v", refused, err)
 			}
 		}
-		assets, err := resolver.Assets(ctx, AssetsArguments{})
+		assets, err := resolver.Assets(ctx, financeapi.AssetsArguments{})
 		if err != nil || len(assets) != 1 {
 			test.Errorf("a refused call left an asset behind: %+v %v", assets, err)
 		}
@@ -113,14 +114,14 @@ func TestReportingCurrencyFallsBackAndSaysSo(test *testing.T) {
 		if err != nil || reporting.ReportingCurrencyCode != "" || reporting.IsChosen {
 			test.Errorf("with nothing: %+v %v", reporting, err)
 		}
-		if _, err := resolver.CreateAsset(ctx, CreateAssetArguments{AssetName: "the flat", AssetKind: "property", CurrencyCode: "EUR"}); err != nil {
+		if _, err := resolver.CreateAsset(ctx, financeapi.CreateAssetArguments{AssetName: "the flat", AssetKind: "property", CurrencyCode: "EUR"}); err != nil {
 			test.Fatal(err)
 		}
 		reporting, err = resolver.ReportingCurrency(ctx)
 		if err != nil || reporting.ReportingCurrencyCode != "EUR" || reporting.IsChosen {
 			test.Errorf("from the first asset: %+v %v", reporting, err)
 		}
-		if _, err := resolver.SetReportingCurrency(ctx, SetReportingCurrencyArguments{CurrencyCode: "JPY"}); err != nil {
+		if _, err := resolver.SetReportingCurrency(ctx, financeapi.SetReportingCurrencyArguments{CurrencyCode: "JPY"}); err != nil {
 			test.Fatal(err)
 		}
 	})
@@ -149,7 +150,7 @@ func TestCategorizeTransactionRefusedChangesNothing(test *testing.T) {
 		if err != nil || len(categories) == 0 {
 			test.Fatalf("categories %v %v", categories, err)
 		}
-		for _, refused := range []CategorizeTransactionArguments{
+		for _, refused := range []financeapi.CategorizeTransactionArguments{
 			{FinanceTransactionID: transactions[0].ID, ShouldCreateSpendingRule: &isRuleWanted},
 			{FinanceTransactionID: transactions[0].ID, SpendingCategoryID: "spending-category-invented", ShouldCreateSpendingRule: &isRuleWanted},
 			{FinanceTransactionID: transactions[0].ID, SpendingCategoryID: "spending-category-invented"},
@@ -195,7 +196,7 @@ func TestCompleteFinanceRepairKeepsTheLastError(test *testing.T) {
 		test.Fatal(err)
 	}
 	fixture.as(test, fixture.owner, func(ctx context.Context, tx db.Transaction) {
-		repaired, err := fixture.resolver.CompleteFinanceRepair(ctx, FinanceSourceArguments{SourceID: source.ID})
+		repaired, err := fixture.resolver.CompleteFinanceRepair(ctx, financeapi.FinanceSourceArguments{SourceID: source.ID})
 		if err != nil {
 			test.Fatal(err)
 		}
@@ -230,7 +231,7 @@ func TestCategorizeTransactionAsTransfer(test *testing.T) {
 		if transferCategory == nil || otherCategory == nil {
 			test.Fatalf("the transfer category and another: %+v", categories)
 		}
-		categorized, err := resolver.CategorizeTransaction(ctx, CategorizeTransactionArguments{
+		categorized, err := resolver.CategorizeTransaction(ctx, financeapi.CategorizeTransactionArguments{
 			FinanceTransactionID: transactions[0].ID, SpendingCategoryID: transferCategory.ID, ShouldCreateSpendingRule: &isRuleWanted,
 		})
 		if err != nil || categorized.FinanceTransaction.SpendingCategoryID != transferCategory.ID ||
@@ -238,22 +239,22 @@ func TestCategorizeTransactionAsTransfer(test *testing.T) {
 			categorized.SpendingRule == nil || categorized.SpendingRule.SpendingCategoryID != transferCategory.ID {
 			test.Fatalf("marked a transfer by the person, with a rule to the transfer category: %+v %v", categorized, err)
 		}
-		recategorized, err := resolver.CategorizeTransaction(ctx, CategorizeTransactionArguments{
+		recategorized, err := resolver.CategorizeTransaction(ctx, financeapi.CategorizeTransactionArguments{
 			FinanceTransactionID: transactions[0].ID, SpendingCategoryID: otherCategory.ID,
 		})
 		if err != nil || recategorized.FinanceTransaction.SpendingCategoryID != otherCategory.ID {
 			test.Errorf("another spending category takes the mark away: %+v %v", recategorized, err)
 		}
-		if _, err := resolver.DeleteSpendingCategory(ctx, SpendingCategoryArguments{SpendingCategoryID: transferCategory.ID}); !errors.Is(err, api.ErrInvalidArguments) {
+		if _, err := resolver.DeleteSpendingCategory(ctx, financeapi.SpendingCategoryArguments{SpendingCategoryID: transferCategory.ID}); !errors.Is(err, api.ErrInvalidArguments) {
 			test.Errorf("deleting the transfer category answered %v", err)
 		}
-		if _, err := resolver.UpdateSpendingCategory(ctx, UpdateSpendingCategoryArguments{SpendingCategoryID: transferCategory.ID, IsIncome: &isIncome}); !errors.Is(err, api.ErrInvalidArguments) {
+		if _, err := resolver.UpdateSpendingCategory(ctx, financeapi.UpdateSpendingCategoryArguments{SpendingCategoryID: transferCategory.ID, IsIncome: &isIncome}); !errors.Is(err, api.ErrInvalidArguments) {
 			test.Errorf("making the transfer category income answered %v", err)
 		}
-		if _, err := resolver.SetBudget(ctx, SetBudgetArguments{SpendingCategoryID: transferCategory.ID, MonthlyAmount: "100", CurrencyCode: "USD"}); !errors.Is(err, api.ErrInvalidArguments) {
+		if _, err := resolver.SetBudget(ctx, financeapi.SetBudgetArguments{SpendingCategoryID: transferCategory.ID, MonthlyAmount: "100", CurrencyCode: "USD"}); !errors.Is(err, api.ErrInvalidArguments) {
 			test.Errorf("budgeting the transfer category answered %v", err)
 		}
-		if _, err := resolver.CreateSpendingRule(ctx, CreateSpendingRuleArguments{MatchText: "online payment"}); !errors.Is(err, api.ErrInvalidArguments) {
+		if _, err := resolver.CreateSpendingRule(ctx, financeapi.CreateSpendingRuleArguments{MatchText: "online payment"}); !errors.Is(err, api.ErrInvalidArguments) {
 			test.Errorf("a spending rule with no spending category answered %v", err)
 		}
 	})
@@ -287,11 +288,11 @@ func TestCategorizeTransactionRefusesNoSpendingCategory(test *testing.T) {
 		if err != nil {
 			test.Fatal(err)
 		}
-		if _, err := resolver.CategorizeTransaction(ctx, CategorizeTransactionArguments{FinanceTransactionID: transactions[0].ID}); !errors.Is(err, api.ErrInvalidArguments) ||
+		if _, err := resolver.CategorizeTransaction(ctx, financeapi.CategorizeTransactionArguments{FinanceTransactionID: transactions[0].ID}); !errors.Is(err, api.ErrInvalidArguments) ||
 			!strings.Contains(err.Error(), "isOther") {
 			test.Errorf("no spending category for one answered %v", err)
 		}
-		if _, err := resolver.CategorizeTransactions(ctx, CategorizeTransactionsArguments{
+		if _, err := resolver.CategorizeTransactions(ctx, financeapi.CategorizeTransactionsArguments{
 			FinanceTransactionIDs: []string{transactions[0].ID, transactions[1].ID}, SpendingCategoryID: " ",
 		}); !errors.Is(err, api.ErrInvalidArguments) || !strings.Contains(err.Error(), "isOther") {
 			test.Errorf("no spending category for several answered %v", err)
@@ -300,20 +301,20 @@ func TestCategorizeTransactionRefusesNoSpendingCategory(test *testing.T) {
 			after.SpendingCategoryID != before.SpendingCategoryID || after.CategorizedBy != before.CategorizedBy {
 			test.Errorf("a refused call changed the transaction: %+v, was %+v (%v)", after, before, err)
 		}
-		categorized, err := resolver.CategorizeTransaction(ctx, CategorizeTransactionArguments{
+		categorized, err := resolver.CategorizeTransaction(ctx, financeapi.CategorizeTransactionArguments{
 			FinanceTransactionID: transactions[0].ID, SpendingCategoryID: otherCategory.ID,
 		})
 		if err != nil || categorized.FinanceTransaction.SpendingCategoryID != otherCategory.ID ||
 			categorized.FinanceTransaction.CategorizedBy != models.CategorizedByPerson {
 			test.Errorf("what fits nothing is filed under other by the person: %+v %v", categorized, err)
 		}
-		if _, err := resolver.DeleteSpendingCategory(ctx, SpendingCategoryArguments{SpendingCategoryID: otherCategory.ID}); !errors.Is(err, api.ErrInvalidArguments) {
+		if _, err := resolver.DeleteSpendingCategory(ctx, financeapi.SpendingCategoryArguments{SpendingCategoryID: otherCategory.ID}); !errors.Is(err, api.ErrInvalidArguments) {
 			test.Errorf("deleting the other category answered %v", err)
 		}
-		if _, err := resolver.UpdateSpendingCategory(ctx, UpdateSpendingCategoryArguments{SpendingCategoryID: otherCategory.ID, IsIncome: &isIncome}); !errors.Is(err, api.ErrInvalidArguments) {
+		if _, err := resolver.UpdateSpendingCategory(ctx, financeapi.UpdateSpendingCategoryArguments{SpendingCategoryID: otherCategory.ID, IsIncome: &isIncome}); !errors.Is(err, api.ErrInvalidArguments) {
 			test.Errorf("making the other category income answered %v", err)
 		}
-		if _, err := resolver.SetBudget(ctx, SetBudgetArguments{SpendingCategoryID: otherCategory.ID, MonthlyAmount: "100", CurrencyCode: "USD"}); err != nil {
+		if _, err := resolver.SetBudget(ctx, financeapi.SetBudgetArguments{SpendingCategoryID: otherCategory.ID, MonthlyAmount: "100", CurrencyCode: "USD"}); err != nil {
 			test.Errorf("budgeting the other category answered %v", err)
 		}
 	})

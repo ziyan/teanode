@@ -1,4 +1,4 @@
-package apigraph
+package finance
 
 import (
 	"context"
@@ -35,11 +35,11 @@ func isEstimatedByAgent(asset *models.Asset) bool {
 // paused and takes no turn: they said to stop estimating. Nothing here fails
 // the change to the asset: a goal that cannot be started or run is logged,
 // and the person can still ask the agent or start one themselves.
-func (self *graph) startAssetEstimates(ctx context.Context, tx db.Transaction, principal *api.Principal, found *models.Agent) {
-	if !agent.FeatureAllowed(self.config.Current(), "schedules") {
+func (self *FinanceResolver) startAssetEstimates(ctx context.Context, tx db.Transaction, principal *api.Principal, found *models.Agent) {
+	if !agent.FeatureAllowed(self.Config.Current(), "schedules") {
 		return
 	}
-	worker := self.agentWorker()
+	worker := self.AgentWorker()
 	if worker == nil {
 		return
 	}

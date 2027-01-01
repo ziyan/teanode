@@ -1,4 +1,4 @@
-package apigraph
+package finance_test
 
 import (
 	"context"
@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/ziyan/teanode/internal/api"
+	financeapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/finance"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
 	"github.com/ziyan/teanode/internal/finance"
@@ -17,11 +18,11 @@ import (
 // inventedBankRowArguments is an invented bank account's list as the agent
 // read it off a screenshot, newest first, half-width katakana as the app
 // writes it, a running balance on every row.
-func inventedBankRowArguments() ImportTransactionsArguments {
-	return ImportTransactionsArguments{
+func inventedBankRowArguments() financeapi.ImportTransactionsArguments {
+	return financeapi.ImportTransactionsArguments{
 		InstitutionName: "Example Bank", AccountName: "Savings", AccountNumber: "1234567", StatementAccountKind: "bank",
 		CurrencyCode: "JPY", BankCode: "0999",
-		TransactionRows: []TransactionRow{
+		TransactionRows: []financeapi.TransactionRow{
 			{PostedOn: "2026-09-30", Description: "ﾃﾞﾝｷﾀﾞｲ", Amount: "-4500", RunningBalanceAmount: "344000"},
 			{PostedOn: "2026-09-15", Description: "ｷﾕｳﾖ ｻﾝﾌﾟﾙ", Amount: "200000", TransactionKind: "deposit", RunningBalanceAmount: "348500"},
 			{PostedOn: "2026-09-01", Description: "サンプル商店", Amount: "-1500", RunningBalanceAmount: "148500"},
@@ -44,7 +45,7 @@ const inventedBankStatement = `<?xml version="1.0" encoding="UTF-8"?>
 `
 
 // importRows imports transaction rows as the owner.
-func (self *financeFixture) importRows(test *testing.T, arguments ImportTransactionsArguments) (*models.FinanceStatementImport, error) {
+func (self *financeFixture) importRows(test *testing.T, arguments financeapi.ImportTransactionsArguments) (*models.FinanceStatementImport, error) {
 	test.Helper()
 	var imported *models.FinanceStatementImport
 	var err error
@@ -55,11 +56,11 @@ func (self *financeFixture) importRows(test *testing.T, arguments ImportTransact
 }
 
 // statementAccounts is the owner's accounts of imported statements.
-func (self *financeFixture) statementAccounts(test *testing.T) []*FinanceAccountView {
+func (self *financeFixture) statementAccounts(test *testing.T) []*financeapi.FinanceAccountView {
 	test.Helper()
-	var found []*FinanceAccountView
+	var found []*financeapi.FinanceAccountView
 	self.as(test, self.owner, func(ctx context.Context, tx db.Transaction) {
-		accounts, err := self.resolver.FinanceAccounts(ctx, FinanceAccountsArguments{})
+		accounts, err := self.resolver.FinanceAccounts(ctx, financeapi.FinanceAccountsArguments{})
 		if err != nil {
 			test.Fatal(err)
 		}
@@ -92,7 +93,7 @@ func TestImportTransactionsFromTheAPI(test *testing.T) {
 		test.Fatalf("accounts %+v", accounts)
 	}
 	fixture.as(test, fixture.owner, func(ctx context.Context, tx db.Transaction) {
-		page, err := fixture.resolver.FinanceTransactions(ctx, FinanceTransactionsArguments{FinanceAccountID: accounts[0].ID})
+		page, err := fixture.resolver.FinanceTransactions(ctx, financeapi.FinanceTransactionsArguments{FinanceAccountID: accounts[0].ID})
 		if err != nil || len(page.FinanceTransactions) != 3 || page.FinanceTransactions[0].Description != "デンキダイ" {
 			test.Errorf("transactions %+v %v", page, err)
 		}
@@ -100,7 +101,7 @@ func TestImportTransactionsFromTheAPI(test *testing.T) {
 
 	// The next screenshots overlap the last two rows and add one.
 	later := inventedBankRowArguments()
-	later.TransactionRows = append([]TransactionRow{{PostedOn: "2026-10-01", Description: "ﾘｿｸ", Amount: "3", TransactionKind: "interest", RunningBalanceAmount: "344003"}},
+	later.TransactionRows = append([]financeapi.TransactionRow{{PostedOn: "2026-10-01", Description: "ﾘｿｸ", Amount: "3", TransactionKind: "interest", RunningBalanceAmount: "344003"}},
 		later.TransactionRows[:2]...)
 	later.LedgerBalanceAmount, later.LedgerBalanceOn = "344003", "2026-10-01"
 	again, err := fixture.importRows(test, later)
@@ -121,7 +122,7 @@ func TestImportTransactionsFromTheAPI(test *testing.T) {
 		test.Fatal(err)
 	}
 	fixture.as(test, fixture.owner, func(ctx context.Context, tx db.Transaction) {
-		imported, err := fixture.resolver.ImportStatement(ctx, ImportStatementArguments{AgentAttachmentID: attachment.ID})
+		imported, err := fixture.resolver.ImportStatement(ctx, financeapi.ImportStatementArguments{AgentAttachmentID: attachment.ID})
 		// The same transaction, updated in place: the file says its type.
 		if err != nil || imported.AddedTransactionCount != 0 || imported.UpdatedTransactionCount != 1 {
 			test.Errorf("the file %+v %v", imported, err)
@@ -143,7 +144,7 @@ func TestImportTransactionsFromTheAPI(test *testing.T) {
 		test.Errorf("a day after today answered %v", err)
 	}
 	fixture.as(test, fixture.owner, func(ctx context.Context, tx db.Transaction) {
-		page, err := fixture.resolver.FinanceTransactions(ctx, FinanceTransactionsArguments{Text: "シンキ"})
+		page, err := fixture.resolver.FinanceTransactions(ctx, financeapi.FinanceTransactionsArguments{Text: "シンキ"})
 		if err != nil || len(page.FinanceTransactions) != 0 {
 			test.Errorf("a refused set wrote %+v %v", page, err)
 		}
@@ -172,9 +173,9 @@ func TestRenameAndDeleteStatementAccount(test *testing.T) {
 
 	// The card's payment matches the checking account's 42.17 out, so it
 	// is paired as a transfer when it is imported.
-	card := ImportTransactionsArguments{
+	card := financeapi.ImportTransactionsArguments{
 		InstitutionName: "Example Card Company", AccountNumber: "****9876", StatementAccountKind: "card", CurrencyCode: "USD",
-		TransactionRows: []TransactionRow{
+		TransactionRows: []financeapi.TransactionRow{
 			{PostedOn: "2026-09-12", Description: "THANK YOU PAYMENT", Amount: "42.17", TransactionKind: "payment"},
 			{PostedOn: "2026-09-10", Description: "EXAMPLE BOOKS", Amount: "-18.00", TransactionKind: "purchase"},
 		},
@@ -210,21 +211,21 @@ func TestRenameAndDeleteStatementAccount(test *testing.T) {
 	}
 
 	fixture.as(test, fixture.owner, func(ctx context.Context, tx db.Transaction) {
-		renamed, err := fixture.resolver.RenameStatementAccount(ctx, RenameStatementAccountArguments{FinanceAccountID: cardAccount.ID, AccountName: "Everyday card"})
+		renamed, err := fixture.resolver.RenameStatementAccount(ctx, financeapi.RenameStatementAccountArguments{FinanceAccountID: cardAccount.ID, AccountName: "Everyday card"})
 		if err != nil || renamed.AccountName != "Everyday card" || renamed.ProviderKind != "statement" {
 			test.Errorf("renamed %+v %v", renamed, err)
 		}
-		assets, err := fixture.resolver.Assets(ctx, AssetsArguments{FinanceAccountID: cardAccount.ID})
+		assets, err := fixture.resolver.Assets(ctx, financeapi.AssetsArguments{FinanceAccountID: cardAccount.ID})
 		if err != nil || len(assets) != 1 || assets[0].AssetName != "Everyday card" {
 			test.Errorf("the asset %+v %v", assets, err)
 		}
-		if _, err := fixture.resolver.RenameStatementAccount(ctx, RenameStatementAccountArguments{FinanceAccountID: providerAccount.ID, AccountName: "Mine"}); !errors.Is(err, api.ErrInvalidArguments) {
+		if _, err := fixture.resolver.RenameStatementAccount(ctx, financeapi.RenameStatementAccountArguments{FinanceAccountID: providerAccount.ID, AccountName: "Mine"}); !errors.Is(err, api.ErrInvalidArguments) {
 			test.Errorf("renaming a provider's account answered %v", err)
 		}
-		if _, err := fixture.resolver.DeleteStatementAccount(ctx, StatementAccountArguments{FinanceAccountID: providerAccount.ID}); !errors.Is(err, api.ErrInvalidArguments) {
+		if _, err := fixture.resolver.DeleteStatementAccount(ctx, financeapi.StatementAccountArguments{FinanceAccountID: providerAccount.ID}); !errors.Is(err, api.ErrInvalidArguments) {
 			test.Errorf("deleting a provider's account answered %v", err)
 		}
-		if _, err := fixture.resolver.RenameStatementAccount(ctx, RenameStatementAccountArguments{FinanceAccountID: cardAccount.ID, AccountName: "  "}); !errors.Is(err, api.ErrInvalidArguments) {
+		if _, err := fixture.resolver.RenameStatementAccount(ctx, financeapi.RenameStatementAccountArguments{FinanceAccountID: cardAccount.ID, AccountName: "  "}); !errors.Is(err, api.ErrInvalidArguments) {
 			test.Errorf("an empty name answered %v", err)
 		}
 	})
@@ -236,16 +237,16 @@ func TestRenameAndDeleteStatementAccount(test *testing.T) {
 	}
 
 	fixture.as(test, fixture.stranger, func(ctx context.Context, tx db.Transaction) {
-		if _, err := fixture.resolver.RenameStatementAccount(ctx, RenameStatementAccountArguments{FinanceAccountID: cardAccount.ID, AccountName: "Theirs"}); !errors.Is(err, api.ErrNotFound) {
+		if _, err := fixture.resolver.RenameStatementAccount(ctx, financeapi.RenameStatementAccountArguments{FinanceAccountID: cardAccount.ID, AccountName: "Theirs"}); !errors.Is(err, api.ErrNotFound) {
 			test.Errorf("another person's rename answered %v", err)
 		}
-		if _, err := fixture.resolver.DeleteStatementAccount(ctx, StatementAccountArguments{FinanceAccountID: cardAccount.ID}); !errors.Is(err, api.ErrNotFound) {
+		if _, err := fixture.resolver.DeleteStatementAccount(ctx, financeapi.StatementAccountArguments{FinanceAccountID: cardAccount.ID}); !errors.Is(err, api.ErrNotFound) {
 			test.Errorf("another person's delete answered %v", err)
 		}
 	})
 
 	fixture.as(test, fixture.owner, func(ctx context.Context, tx db.Transaction) {
-		deleted, err := fixture.resolver.DeleteStatementAccount(ctx, StatementAccountArguments{FinanceAccountID: cardAccount.ID})
+		deleted, err := fixture.resolver.DeleteStatementAccount(ctx, financeapi.StatementAccountArguments{FinanceAccountID: cardAccount.ID})
 		if err != nil || deleted.DeletedTransactionCount != 2 || deleted.DeletedAssetCount != 1 {
 			test.Fatalf("deleted %+v %v", deleted, err)
 		}
@@ -254,11 +255,11 @@ func TestRenameAndDeleteStatementAccount(test *testing.T) {
 		test.Errorf("the account is still there: %+v", accounts)
 	}
 	fixture.as(test, fixture.owner, func(ctx context.Context, tx db.Transaction) {
-		page, err := fixture.resolver.FinanceTransactions(ctx, FinanceTransactionsArguments{FinanceAccountID: cardAccount.ID})
+		page, err := fixture.resolver.FinanceTransactions(ctx, financeapi.FinanceTransactionsArguments{FinanceAccountID: cardAccount.ID})
 		if err != nil || len(page.FinanceTransactions) != 0 {
 			test.Errorf("its transactions are still there: %+v %v", page, err)
 		}
-		assets, err := fixture.resolver.Assets(ctx, AssetsArguments{Text: "Everyday card"})
+		assets, err := fixture.resolver.Assets(ctx, financeapi.AssetsArguments{Text: "Everyday card"})
 		if err != nil || len(assets) != 0 {
 			test.Errorf("its asset is still there: %+v %v", assets, err)
 		}
@@ -333,7 +334,7 @@ func (self *financeFixture) importStatementFile(test *testing.T, store storage.S
 	var imported *models.FinanceStatementImport
 	self.as(test, self.owner, func(ctx context.Context, tx db.Transaction) {
 		var err error
-		if imported, err = self.resolver.ImportStatement(ctx, ImportStatementArguments{AgentAttachmentID: attachment.ID}); err != nil {
+		if imported, err = self.resolver.ImportStatement(ctx, financeapi.ImportStatementArguments{AgentAttachmentID: attachment.ID}); err != nil {
 			test.Fatalf("ImportStatement %s: %s", statementFileName, err)
 		}
 	})
@@ -341,9 +342,9 @@ func (self *financeFixture) importStatementFile(test *testing.T, store storage.S
 }
 
 // previewRows previews an import of transaction rows as the owner.
-func (self *financeFixture) previewRows(test *testing.T, arguments ImportTransactionsArguments) (*TransactionRowsPreviewView, error) {
+func (self *financeFixture) previewRows(test *testing.T, arguments financeapi.ImportTransactionsArguments) (*financeapi.TransactionRowsPreviewView, error) {
 	test.Helper()
-	var preview *TransactionRowsPreviewView
+	var preview *financeapi.TransactionRowsPreviewView
 	var err error
 	self.as(test, self.owner, func(ctx context.Context, tx db.Transaction) {
 		preview, err = self.resolver.PreviewImportTransactions(ctx, arguments)
@@ -370,15 +371,15 @@ func (self *financeFixture) accountTransactionCount(test *testing.T, financeAcco
 // screenshot of the issuer's app, which shows the card's last digits, not
 // the identifier its export uses, and writes descriptions its own way. Two
 // of its rows are in the export already; the third is not.
-func inventedCardRowArguments() ImportTransactionsArguments {
-	return ImportTransactionsArguments{
+func inventedCardRowArguments() financeapi.ImportTransactionsArguments {
+	return financeapi.ImportTransactionsArguments{
 		InstitutionName: "Example Card Company", AccountNumber: "****0042", StatementAccountKind: "card", CurrencyCode: "JPY",
-		TransactionRows: []TransactionRow{
+		TransactionRows: []financeapi.TransactionRow{
 			{PostedOn: "2026-08-25", Description: "ｴｸｻﾝﾌﾟﾙ ｼｮｯﾌﾟ", Amount: "-800"},
 			{PostedOn: "2026-08-20", Description: "ｴｸｻﾝﾌﾟﾙ ﾏｰｹｯﾄ", Amount: "-3000"},
 			{PostedOn: "2026-08-10", Description: "EXAMPLE CAFE", Amount: "-600"},
 		},
-		MonthlyTotals: []MonthlyTotal{{TotalMonth: "2026-08", TotalAmount: "4400"}},
+		MonthlyTotals: []financeapi.MonthlyTotal{{TotalMonth: "2026-08", TotalAmount: "4400"}},
 	}
 }
 
@@ -462,9 +463,9 @@ func TestImportTransactionsIntoABankAccountFromAFileWithoutFITIDs(test *testing.
 		test.Fatalf("accounts %+v", accounts)
 	}
 	savings := accounts[0]
-	rows := ImportTransactionsArguments{
+	rows := financeapi.ImportTransactionsArguments{
 		InstitutionName: "Example Bank", AccountNumber: "***4321", StatementAccountKind: "bank", CurrencyCode: "JPY",
-		TransactionRows: []TransactionRow{
+		TransactionRows: []financeapi.TransactionRow{
 			{PostedOn: "2026-09-20", Description: "ｴｸｻﾝﾌﾟﾙ ｼﾞﾊﾝｷ", Amount: "-500", RunningBalanceAmount: "343000"},
 			{PostedOn: "2026-09-20", Description: "ｴｸｻﾝﾌﾟﾙ ｼﾞﾊﾝｷ", Amount: "-500", RunningBalanceAmount: "343500"},
 			{PostedOn: "2026-09-18", Description: "ﾃﾞﾝｷ ﾀﾞｲ", Amount: "-4500", RunningBalanceAmount: "344000"},
@@ -504,9 +505,9 @@ func TestImportTransactionsRefusesAnAccountItCannotBeSureOf(test *testing.T) {
 	if len(accounts) != 2 {
 		test.Fatalf("accounts %+v", accounts)
 	}
-	rows := ImportTransactionsArguments{
+	rows := financeapi.ImportTransactionsArguments{
 		InstitutionName: "EXAMPLE BANK", AccountNumber: "****0042", StatementAccountKind: "bank", CurrencyCode: "JPY",
-		TransactionRows: []TransactionRow{{PostedOn: "2026-09-21", Description: "ﾘｿｸ", Amount: "3", TransactionKind: "interest"}},
+		TransactionRows: []financeapi.TransactionRow{{PostedOn: "2026-09-21", Description: "ﾘｿｸ", Amount: "3", TransactionKind: "interest"}},
 	}
 	_, err := fixture.importRows(test, rows)
 	if !errors.Is(err, api.ErrInvalidArguments) || !strings.Contains(err.Error(), accounts[0].ID) || !strings.Contains(err.Error(), accounts[1].ID) {
@@ -570,9 +571,9 @@ const inventedCardStatementOfTheNumber = `<?xml version="1.0" encoding="UTF-8"?>
 // the rows had one, adds exactly one. Imported again, it adds nothing.
 func TestStatementFileWithFITIDsAfterTransactionRows(test *testing.T) {
 	fixture, store, _ := newStatementFixture(test)
-	rows := ImportTransactionsArguments{
+	rows := financeapi.ImportTransactionsArguments{
 		InstitutionName: "Example Card Company", AccountNumber: "4000 1234 1234 0042", StatementAccountKind: "card", CurrencyCode: "JPY",
-		TransactionRows: []TransactionRow{
+		TransactionRows: []financeapi.TransactionRow{
 			{PostedOn: "2026-08-25", Description: "ｴｸｻﾝﾌﾟﾙ ｼｮｯﾌﾟ", Amount: "-800"},
 			{PostedOn: "2026-08-20", Description: "ｴｸｻﾝﾌﾟﾙ ﾏｰｹｯﾄ", Amount: "-3000"},
 			{PostedOn: "2026-08-10", Description: "ｴｸｻﾝﾌﾟﾙ ｼﾞﾊﾝｷ", Amount: "-500"},
@@ -653,22 +654,22 @@ func TestStatementFileWithoutFITIDsAfterTransactionRows(test *testing.T) {
 // could never pair with it again.
 func TestDeleteStatementAccountLetsGoOfItsOwnTransferOnly(test *testing.T) {
 	fixture, _, _ := newStatementFixture(test)
-	checking := ImportTransactionsArguments{
+	checking := financeapi.ImportTransactionsArguments{
 		InstitutionName: "Example Bank", AccountName: "Checking", AccountNumber: "5550001", StatementAccountKind: "bank", CurrencyCode: "USD",
-		TransactionRows: []TransactionRow{
+		TransactionRows: []financeapi.TransactionRow{
 			{PostedOn: "2026-09-02", Description: "EXAMPLE STORE CARD PAYMENT", Amount: "-500.00"},
 			{PostedOn: "2026-09-01", Description: "EXAMPLE CARD COMPANY PAYMENT", Amount: "-500.00"},
 		},
 	}
-	firstCard := ImportTransactionsArguments{
+	firstCard := financeapi.ImportTransactionsArguments{
 		InstitutionName: "Example Card Company", AccountNumber: "****1111", StatementAccountKind: "card", CurrencyCode: "USD",
-		TransactionRows: []TransactionRow{{PostedOn: "2026-09-01", Description: "PAYMENT THANK YOU", Amount: "500.00", TransactionKind: "payment"}},
+		TransactionRows: []financeapi.TransactionRow{{PostedOn: "2026-09-01", Description: "PAYMENT THANK YOU", Amount: "500.00", TransactionKind: "payment"}},
 	}
-	secondCard := ImportTransactionsArguments{
+	secondCard := financeapi.ImportTransactionsArguments{
 		InstitutionName: "Example Store Card", AccountNumber: "****2222", StatementAccountKind: "card", CurrencyCode: "USD",
-		TransactionRows: []TransactionRow{{PostedOn: "2026-09-02", Description: "PAYMENT RECEIVED", Amount: "500.00", TransactionKind: "payment"}},
+		TransactionRows: []financeapi.TransactionRow{{PostedOn: "2026-09-02", Description: "PAYMENT RECEIVED", Amount: "500.00", TransactionKind: "payment"}},
 	}
-	for _, arguments := range []ImportTransactionsArguments{checking, firstCard, secondCard} {
+	for _, arguments := range []financeapi.ImportTransactionsArguments{checking, firstCard, secondCard} {
 		if _, err := fixture.importRows(test, arguments); err != nil {
 			test.Fatalf("ImportTransactions %s: %s", arguments.InstitutionName, err)
 		}
@@ -707,7 +708,7 @@ func TestDeleteStatementAccountLetsGoOfItsOwnTransferOnly(test *testing.T) {
 		}
 	}
 	fixture.as(test, fixture.owner, func(ctx context.Context, tx db.Transaction) {
-		if _, err := fixture.resolver.DeleteStatementAccount(ctx, StatementAccountArguments{FinanceAccountID: firstCardId}); err != nil {
+		if _, err := fixture.resolver.DeleteStatementAccount(ctx, financeapi.StatementAccountArguments{FinanceAccountID: firstCardId}); err != nil {
 			test.Fatalf("DeleteStatementAccount: %s", err)
 		}
 	})
@@ -737,7 +738,7 @@ func TestStatementAccountNumberFromThePerson(test *testing.T) {
 	accountMask := func(value string) *string { return &value }
 
 	fixture.as(test, fixture.owner, func(ctx context.Context, tx db.Transaction) {
-		renamed, err := fixture.resolver.RenameStatementAccount(ctx, RenameStatementAccountArguments{FinanceAccountID: cardAccount.ID, AccountMask: accountMask(" 9876 ")})
+		renamed, err := fixture.resolver.RenameStatementAccount(ctx, financeapi.RenameStatementAccountArguments{FinanceAccountID: cardAccount.ID, AccountMask: accountMask(" 9876 ")})
 		if err != nil || renamed.AccountMask != "9876" || renamed.AccountName != cardAccount.AccountName {
 			test.Errorf("renamed %+v %v", renamed, err)
 		}
@@ -745,7 +746,7 @@ func TestStatementAccountNumberFromThePerson(test *testing.T) {
 		if err != nil || len(events) != 1 || !strings.Contains(string(events[0].After), `"accountMask": "9876"`) || !strings.Contains(string(events[0].Before), `"accountMask": "77cc"`) {
 			test.Errorf("the audit %d %v", len(events), err)
 		}
-		for _, refused := range []RenameStatementAccountArguments{
+		for _, refused := range []financeapi.RenameStatementAccountArguments{
 			{FinanceAccountID: cardAccount.ID},
 			{FinanceAccountID: cardAccount.ID, AccountName: "  "},
 			{FinanceAccountID: cardAccount.ID, AccountMask: accountMask("7")},
@@ -768,9 +769,9 @@ func TestStatementAccountNumberFromThePerson(test *testing.T) {
 		test.Errorf("the next file lost the number: %+v", accounts)
 	}
 
-	card := ImportTransactionsArguments{
+	card := financeapi.ImportTransactionsArguments{
 		InstitutionName: "Example Card Company", AccountNumber: "****9876", StatementAccountKind: "card", CurrencyCode: "JPY",
-		TransactionRows: []TransactionRow{{PostedOn: "2026-09-05", Description: "EXAMPLE BOOKS", Amount: "-800", TransactionKind: "purchase"}},
+		TransactionRows: []financeapi.TransactionRow{{PostedOn: "2026-09-05", Description: "EXAMPLE BOOKS", Amount: "-800", TransactionKind: "purchase"}},
 	}
 	preview, err := fixture.previewRows(test, card)
 	if err != nil || preview.FinanceAccountID != cardAccount.ID || preview.AccountMatch != "account_mask" || !strings.HasSuffix(preview.AccountName, "··9876") {
@@ -784,7 +785,7 @@ func TestStatementAccountNumberFromThePerson(test *testing.T) {
 	}
 
 	fixture.as(test, fixture.owner, func(ctx context.Context, tx db.Transaction) {
-		renamed, err := fixture.resolver.RenameStatementAccount(ctx, RenameStatementAccountArguments{FinanceAccountID: cardAccount.ID, AccountMask: accountMask("")})
+		renamed, err := fixture.resolver.RenameStatementAccount(ctx, financeapi.RenameStatementAccountArguments{FinanceAccountID: cardAccount.ID, AccountMask: accountMask("")})
 		if err != nil || renamed.AccountMask != "77cc" {
 			test.Errorf("taken back %+v %v", renamed, err)
 		}
@@ -816,7 +817,7 @@ func TestStatementAccountNumberOutlastsAnOlderFile(test *testing.T) {
 	cardAccount := accounts[0]
 	accountMask := "9876"
 	fixture.as(test, fixture.owner, func(ctx context.Context, tx db.Transaction) {
-		if _, err := fixture.resolver.RenameStatementAccount(ctx, RenameStatementAccountArguments{FinanceAccountID: cardAccount.ID, AccountMask: &accountMask}); err != nil {
+		if _, err := fixture.resolver.RenameStatementAccount(ctx, financeapi.RenameStatementAccountArguments{FinanceAccountID: cardAccount.ID, AccountMask: &accountMask}); err != nil {
 			test.Fatal(err)
 		}
 	})

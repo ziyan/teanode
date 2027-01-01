@@ -1,4 +1,4 @@
-package apigraph
+package finance_test
 
 import (
 	"context"
@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/ziyan/teanode/internal/api"
+	financeapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/finance"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
 	"github.com/ziyan/teanode/internal/models"
@@ -43,8 +44,7 @@ func newStatementFixture(test *testing.T) (*financeFixture, storage.Storage, *mo
 	if err != nil {
 		test.Fatalf("storage.Open: %s", err)
 	}
-	fixture.resolver.storage = store
-	fixture.resolver.initializeTurns()
+	fixture.initialize(test, store)
 	var mailbox *models.Mailbox
 	dbtest.RunTransactionOn(test, fixture.database, func(tx db.Transaction) {
 		if mailbox, err = tx.CreateMailbox(&models.Mailbox{UserID: fixture.owner.ID, Name: "Personal"}); err != nil {
@@ -78,7 +78,7 @@ func (self *financeFixture) asReader(test *testing.T, run func(ctx context.Conte
 // account.
 func TestStatementImportAddressFromTheAPI(test *testing.T) {
 	fixture, _, _ := newStatementFixture(test)
-	var first, second, regenerated *StatementImportView
+	var first, second, regenerated *financeapi.StatementImportView
 	var err error
 	fixture.as(test, fixture.owner, func(ctx context.Context, tx db.Transaction) {
 		if first, err = fixture.resolver.StatementImport(ctx); err != nil {
@@ -128,7 +128,7 @@ func TestImportStatementFromAnUpload(test *testing.T) {
 		var imported *models.FinanceStatementImport
 		fixture.as(test, fixture.owner, func(ctx context.Context, tx db.Transaction) {
 			var err error
-			if imported, err = fixture.resolver.ImportStatement(ctx, ImportStatementArguments{AgentAttachmentID: attachment.ID}); err != nil {
+			if imported, err = fixture.resolver.ImportStatement(ctx, financeapi.ImportStatementArguments{AgentAttachmentID: attachment.ID}); err != nil {
 				test.Fatalf("ImportStatement: %s", err)
 			}
 		})
@@ -153,15 +153,15 @@ func TestImportStatementFromAnUpload(test *testing.T) {
 		}
 	})
 	fixture.as(test, fixture.stranger, func(ctx context.Context, tx db.Transaction) {
-		if _, err := fixture.resolver.ImportStatement(ctx, ImportStatementArguments{AgentAttachmentID: attachment.ID}); !errors.Is(err, api.ErrNotFound) {
+		if _, err := fixture.resolver.ImportStatement(ctx, financeapi.ImportStatementArguments{AgentAttachmentID: attachment.ID}); !errors.Is(err, api.ErrNotFound) {
 			test.Errorf("somebody else's upload answered %v", err)
 		}
 	})
 	fixture.as(test, fixture.owner, func(ctx context.Context, tx db.Transaction) {
-		if _, err := fixture.resolver.ImportStatement(ctx, ImportStatementArguments{}); !errors.Is(err, api.ErrInvalidArguments) {
+		if _, err := fixture.resolver.ImportStatement(ctx, financeapi.ImportStatementArguments{}); !errors.Is(err, api.ErrInvalidArguments) {
 			test.Errorf("no file answered %v", err)
 		}
-		if _, err := fixture.resolver.ImportStatement(ctx, ImportStatementArguments{AgentAttachmentID: attachment.ID, MailboxItemID: "item-invented"}); !errors.Is(err, api.ErrInvalidArguments) {
+		if _, err := fixture.resolver.ImportStatement(ctx, financeapi.ImportStatementArguments{AgentAttachmentID: attachment.ID, MailboxItemID: "item-invented"}); !errors.Is(err, api.ErrInvalidArguments) {
 			test.Errorf("two files answered %v", err)
 		}
 	})
@@ -201,13 +201,13 @@ func TestImportStatementFromAMessage(test *testing.T) {
 		}
 	})
 	fixture.asReader(test, func(ctx context.Context, tx db.Transaction) {
-		imported, err := fixture.resolver.ImportStatement(ctx, ImportStatementArguments{MailboxItemID: withStatement.ID})
+		imported, err := fixture.resolver.ImportStatement(ctx, financeapi.ImportStatementArguments{MailboxItemID: withStatement.ID})
 		if err != nil || imported.AddedTransactionCount != 2 || imported.StatementImportOrigin != models.StatementImportOriginMessage {
 			test.Errorf("imported %+v %v", imported, err)
 		}
 	})
 	fixture.asReader(test, func(ctx context.Context, tx db.Transaction) {
-		if _, err := fixture.resolver.ImportStatement(ctx, ImportStatementArguments{MailboxItemID: without.ID}); !errors.Is(err, api.ErrInvalidArguments) || !strings.Contains(err.Error(), "no OFX file") {
+		if _, err := fixture.resolver.ImportStatement(ctx, financeapi.ImportStatementArguments{MailboxItemID: without.ID}); !errors.Is(err, api.ErrInvalidArguments) || !strings.Contains(err.Error(), "no OFX file") {
 			test.Errorf("a message without a statement answered %v", err)
 		}
 	})
