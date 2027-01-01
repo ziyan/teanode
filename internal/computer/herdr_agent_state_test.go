@@ -69,11 +69,11 @@ func TestGrokPhasesAndPartialEvent(t *testing.T) {
 	now := time.Now()
 	phase := fmt.Sprintf(`{"type":"phase_changed","phase":"permission_prompt","ts":%q}`, now.Format(time.RFC3339Nano))
 	writeFile(t, path, phase+"\n"+`{"type":`)
-	if readGrokActivity(home, "plum", "", now.Add(9*time.Second)) != grokReviewing || readGrokActivity(home, "plum", "", now.Add(10*time.Second)) != grokWaiting {
+	if readGrokActivity(home, "plum", "", now, now.Add(9*time.Second)) != grokReviewing || readGrokActivity(home, "plum", "", now, now.Add(10*time.Second)) != grokWaiting {
 		t.Error("partial event should not hide the permission phase")
 	}
-	writeFile(t, path, phase+"\n"+`{"type":"phase_changed","phase":"tool_execution"}`)
-	if readGrokActivity(home, "plum", "", now.Add(time.Minute)) != grokWorking {
+	writeFile(t, path, phase+"\n"+strings.Replace(phase, "permission_prompt", "tool_execution", 1))
+	if readGrokActivity(home, "plum", "", now, now.Add(time.Minute)) != grokWorking {
 		t.Error("tool execution should end the wait")
 	}
 }

@@ -27,8 +27,9 @@ the third: `coding-team.md`.
 | account and plan limits | yes | yes | yes | yes, as of when it was last open |
 
 TeaNode reads Grok's turn and permission events from `events.jsonl`. Automatic
-review also enters the permission phase, so TeaNode waits three seconds before
-reporting a question. Grok's unnumbered option to enable automatic approval
+review also enters the permission phase, so TeaNode waits ten seconds before
+reporting a question. When the process start time is available, events from
+an earlier process are ignored on resume. Grok's unnumbered option to enable automatic approval
 requires the keyboard. If a session is blocked and TeaNode cannot read the
 choices, check its screen and answer there. TeaNode checks both agents' input
 boxes for unfinished messages before sending with draft protection.

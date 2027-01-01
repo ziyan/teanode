@@ -28,13 +28,13 @@ var (
 // oneTimeYes is the option of a prompt to run a command that says yes to this
 // command alone, and the words of the prompt; false when the question is
 // something else, or its beginning is off the screen.
-func oneTimeYes(question *computer.HerdrQuestion) (*computer.HerdrQuestionOption, bool) {
+func oneTimeYes(codingAgentKind string, question *computer.HerdrQuestion) (*computer.HerdrQuestionOption, bool) {
 	if question == nil || question.HerdrQuestionKind != computer.HerdrQuestionKindToolApproval || question.IsMultipleChoice || question.IsFromTranscript {
 		return nil, false
 	}
 	text := strings.TrimSpace(question.QuestionText)
-	isClaudeCommand := strings.HasPrefix(text, "Bash command")
-	isCodexCommand := strings.HasPrefix(text, "Would you like to run the following") && strings.Contains(text, "$ ")
+	isClaudeCommand := codingAgentKind == computer.CodingAgentKindClaude && strings.HasPrefix(text, "Bash command")
+	isCodexCommand := codingAgentKind == computer.CodingAgentKindCodex && strings.HasPrefix(text, "Would you like to run the following") && strings.Contains(text, "$ ")
 	if !isClaudeCommand && !isCodexCommand {
 		return nil, false
 	}
@@ -86,7 +86,7 @@ func isReachingOutside(text, workingDirectory string) bool {
 // project always does, and says whether it did.
 func (self *Team) AnswerCommandPrompt(agentId, computerName string, session *computer.HerdrSession) bool {
 	question := session.Question
-	option, isCommand := oneTimeYes(question)
+	option, isCommand := oneTimeYes(session.CodingAgentKind, question)
 	if !isCommand {
 		return false
 	}
@@ -153,7 +153,7 @@ func (self *Team) answerWaitingPrompts(agentId, projectId string) {
 			if err != nil {
 				continue
 			}
-			if self.AnswerCommandPrompt(agentId, attached.Name, &computer.HerdrSession{PaneID: session.PaneID, WorkingDirectory: session.WorkingDirectory, Question: session.Question}) {
+			if self.AnswerCommandPrompt(agentId, attached.Name, &computer.HerdrSession{PaneID: session.PaneID, CodingAgentKind: session.CodingAgentKind, WorkingDirectory: session.WorkingDirectory, Question: session.Question}) {
 				if err := self.notices.Settle(self.ctx, agentId, session.ComputerName, session.PaneID, "Yes"); err != nil {
 					log.Warningf("cannot settle the card of a prompt answered for %q: %s", session.SessionName, err)
 				}

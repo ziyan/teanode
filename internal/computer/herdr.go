@@ -800,7 +800,7 @@ func (self *Herdr) observe(ctx context.Context, agent *herdrAgent, reports map[s
 		hook = hookStateNone
 	}
 	if agent.Agent == CodingAgentKindGrok {
-		session.grokActivity = readGrokActivity(self.home, session.CodingSessionID, session.TranscriptPath, time.Now())
+		session.grokActivity = readGrokActivity(self.home, session.CodingSessionID, session.TranscriptPath, agent.grokStartedAt, time.Now())
 		if session.grokActivity == grokWaiting {
 			delete(self.screens, agent.PaneID)
 		}

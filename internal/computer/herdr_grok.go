@@ -8,8 +8,8 @@ import (
 	"time"
 )
 
-// Grok's automatic review also enters permission_prompt for about two seconds.
-const grokReviewTime = 3 * time.Second
+// Grok's automatic review also enters permission_prompt and can take several seconds.
+const grokReviewTime = 10 * time.Second
 
 type grokActivity int
 
@@ -22,7 +22,7 @@ const (
 )
 
 // Grok can start a turn before it writes the first transcript update.
-func readGrokActivity(home, sessionId, transcriptPath string, now time.Time) grokActivity {
+func readGrokActivity(home, sessionId, transcriptPath string, startedAt, now time.Time) grokActivity {
 	if !codingSessionIdPattern.MatchString(sessionId) {
 		return grokUnknown
 	}
@@ -52,6 +52,10 @@ func readGrokActivity(home, sessionId, transcriptPath string, now time.Time) gro
 		}
 		if json.Unmarshal(lines[index], &event) != nil {
 			continue
+		}
+		// A killed process may leave its last turn or permission open.
+		if event.At.Before(startedAt) {
+			return grokUnknown
 		}
 		switch event.EventType {
 		case "turn_ended":

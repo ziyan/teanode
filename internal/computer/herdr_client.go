@@ -52,6 +52,7 @@ func newHerdrClient(home string) *herdrClient {
 // herdrAgent is one recognized coding agent as herdr says it, in herdr's
 // own names, which mirror its contract.
 type herdrAgent struct {
+	grokStartedAt         time.Time
 	PaneID                string `json:"pane_id"`
 	WorkspaceID           string `json:"workspace_id"`
 	TabID                 string `json:"tab_id"`
