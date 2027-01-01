@@ -193,6 +193,16 @@ another session once, when that next stops; of a pull request until it is
 merged or closed; and of a whole project only when it leads it. Two sessions can
 therefore not wake each other for ever.
 
+Give the HTTPS page of a GitHub Actions run or GitLab pipeline to hear once
+when it ends. Watch again for a rerun. The server shares each read for two
+minutes and asks a connected computer with an updated TeaNode and a signed-in
+`gh` or `glab` for the jobs only at the end. It quotes the run, branch and
+up to ten failed job names as data. A new watch needs a computer that
+supports runs. For an existing watch, missing access or support must persist
+across reads at least ten minutes apart. A successful read clears the warning.
+A temporary error on a computer that might have access postpones the decision.
+`--stop` with the same URL removes the watch.
+
 For `ask`, `report`, `progress` and `watch`, the command sends its computer
 and conversation ID. Set `TEANODE_COMPUTER_NAME` if the attached name differs
 from the host name. The server checks for one live match on that computer.

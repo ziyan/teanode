@@ -260,6 +260,8 @@ const (
 	CodingWatchSession CodingWatchKind = "session"
 	// CodingWatchProject is every session of a project, for its lead.
 	CodingWatchProject CodingWatchKind = "project"
+	// CodingWatchRun ends with a workflow run or pipeline.
+	CodingWatchRun CodingWatchKind = "run"
 	// CodingWatchChange is a pull or merge request, until it is merged or
 	// closed.
 	CodingWatchChange CodingWatchKind = "change"
@@ -273,7 +275,7 @@ const (
 
 // IsValid says whether it is one of them.
 func (self CodingWatchKind) IsValid() bool {
-	return self == CodingWatchSession || self == CodingWatchProject || self == CodingWatchChange || self == CodingWatchGoals || self == CodingWatchNote
+	return self == CodingWatchSession || self == CodingWatchProject || self == CodingWatchRun || self == CodingWatchChange || self == CodingWatchGoals || self == CodingWatchNote
 }
 
 // CodingWatch is what a session asked to be told of, so that it does not look

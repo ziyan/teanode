@@ -37,6 +37,9 @@ type teamWorld struct {
 	// isTypingUncertain one that cannot say whether a text was typed.
 	isHerdrDown       bool
 	isTypingUncertain bool
+	isRunReaderOld    bool
+	runReadCount      int
+	isDraftOpen       bool
 }
 
 func (self *teamWorld) session(paneId string) *computer.HerdrSession {
@@ -72,6 +75,9 @@ func (self *teamWorld) answer(action string, encoded json.RawMessage) (bool, str
 		}
 		result = report
 	case "herdr_send":
+		if self.isDraftOpen {
+			return false, "there is an unsent draft"
+		}
 		session := self.session(arguments.PaneID)
 		if session == nil {
 			return false, "there is no such pane"
@@ -110,6 +116,9 @@ func (self *teamWorld) answer(action string, encoded json.RawMessage) (bool, str
 		self.sessions = slices.DeleteFunc(self.sessions, func(each *computer.HerdrSession) bool { return each == session })
 		result = &computer.HerdrCloseResult{HerdrSession: session}
 	case "herdr_work":
+		if arguments.RunID > 0 {
+			self.runReadCount++
+		}
 		result = self.work
 	default:
 		return false, "this computer does not know " + action

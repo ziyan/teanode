@@ -27,6 +27,9 @@ const (
 	// watchLookEvery is how often what is watched is looked at.
 	watchLookEvery = 10 * time.Second
 
+	// The only signed-in computer can be away during an update.
+	runRefusalWait = 10 * time.Minute
+
 	// watchBusyGap is how long a watcher at work is left alone between two
 	// messages; what happens meanwhile comes together.
 	watchBusyGap = 3 * time.Minute
@@ -51,7 +54,7 @@ const (
 	watchStateChecksPassedOnce = "checks passed once at "
 )
 
-// CodingWatchAsk says who wants to be told of what: a session, a change by its
+// CodingWatchAsk says who wants to be told of what: a session, a change or run by its
 // page, or neither, which is the project the session leads.
 type CodingWatchAsk struct {
 	CodingSessionID    string
@@ -82,10 +85,14 @@ func (self *Team) WatchCodingTeam(ctx context.Context, agentId string, ask *Codi
 	isAll := false
 	switch {
 	case changeUrl != "":
-		if changeLabelOf(changeUrl) == "" {
-			return nil, teamRefusal("%q is not the page of a pull or merge request", changeUrl)
+		page := watchPageOf(changeUrl)
+		if page == nil {
+			return nil, teamRefusal("give the HTTPS page of a pull or merge request, a GitHub Actions run or a GitLab pipeline")
 		}
-		watch.WatchKind, watch.ChangeURL, watch.TargetName = models.CodingWatchChange, changeUrl, changeUrl
+		watch.WatchKind, watch.ChangeURL, watch.TargetName = page.kind, page.address, page.address
+		if page.kind == models.CodingWatchRun && !ask.IsStopped && !slices.ContainsFunc(self.sessions.Computers(agentId), canReadRuns) {
+			return nil, teamRefusal(updateForRun)
+		}
 	case strings.TrimSpace(ask.TargetPaneID) != "":
 		target, err := view.find(ask.TargetComputerName, ask.TargetPaneID)
 		if err != nil {
@@ -101,7 +108,7 @@ func (self *Team) WatchCodingTeam(ctx context.Context, agentId string, ask *Codi
 	default:
 		project := view.projectOf[watcher]
 		if project == nil || !watcher.IsLead {
-			return nil, teamRefusal("say what to wait for, a session or the page of a pull request; only the lead of a project is told of all its sessions")
+			return nil, teamRefusal("say what to wait for, a session, pull or merge request, GitHub Actions run or GitLab pipeline; only the lead of a project is told of all its sessions")
 		}
 		watch.WatchKind, watch.ProjectID, watch.TargetName = models.CodingWatchProject, project.ID, project.ProjectName
 		for _, session := range view.sessionsOf(project) {
@@ -146,6 +153,11 @@ func (self *Team) WatchCodingTeam(ctx context.Context, agentId string, ask *Codi
 }
 
 func isSameWatch(first, second *models.CodingWatch) bool {
+	// Older watches kept the query and tab of a pull request.
+	if first.WatchKind == models.CodingWatchChange && second.WatchKind == models.CodingWatchChange {
+		page := watchPageOf(first.ChangeURL)
+		return page != nil && page.address == second.ChangeURL
+	}
 	return first.WatchKind == second.WatchKind && first.ProjectID == second.ProjectID && first.TargetPaneID == second.TargetPaneID && first.ChangeURL == second.ChangeURL &&
 		strings.EqualFold(first.TargetComputerName, second.TargetComputerName)
 }
@@ -248,6 +260,11 @@ func changeStateOf(change *computer.RepositoryChange) string {
 }
 
 func changeNewsOf(changeUrl, state string) string {
+	page := watchPageOf(changeUrl)
+	if page == nil {
+		return ""
+	}
+	changeUrl = page.address
 	switch state {
 	case watchStateMerged, watchStateClosed:
 		return changeUrl + " is " + state
@@ -457,6 +474,28 @@ func (self *Team) lookAtWatch(ctx context.Context, agentId string, view *teamVie
 	case models.CodingWatchNote:
 		look.newsLines, look.isOver = []string{watch.TargetName}, true
 		return look
+	case models.CodingWatchRun:
+		page := watchPageOf(watch.ChangeURL)
+		if page == nil || page.runId == 0 {
+			return nil
+		}
+		work, err := self.readRepositoryWork(ctx, agentId, computer.HerdrArguments{RepositoryURL: page.repositoryUrl, RunID: page.runId}, view.sessions, watch.CreatedAt, now, false)
+		switch {
+		case errors.Is(err, ErrTeamRefused):
+			return look.runRefusal("update", now, updateForRun)
+		case err != nil:
+			log.Debugf("cannot read how %s stands: %s", watch.ChangeURL, err)
+			return nil
+		case work.AskedRun == nil:
+			return look.runRefusal("update", work.ReadAt, updateForRun)
+		case work.AskedRun.IsUnavailable:
+			return look.runRefusal("unavailable", work.ReadAt, "cannot be read. Check that it exists and that gh or glab is signed in with access")
+		case work.AskedRun.Outcome != "":
+			look.newsLines = []string{runNews(page.address, work.AskedRun)}
+			look.isOver = true
+		}
+		// A running workflow clears any earlier refusal.
+		return look
 	case models.CodingWatchChange:
 		repositoryUrl, changeNumber := repositoryOfChange(watch.ChangeURL)
 		work, err := self.repositoryWork(ctx, agentId, repositoryUrl, changeNumber, view.sessions, watch.CreatedAt, false)
@@ -548,6 +587,23 @@ func (self *Team) lookAtWatch(ctx context.Context, agentId string, view *teamVie
 		}
 	}
 	return look
+}
+
+func (self *watchLook) runRefusal(kind string, readAt time.Time, explanation string) *watchLook {
+	address := self.watch.ChangeURL
+	prefix := kind + " once at "
+	seen := self.watch.SeenStates[address]
+	first, err := time.Parse(time.RFC3339Nano, strings.TrimPrefix(seen, prefix))
+	switch {
+	case err != nil:
+		self.seenStates[address] = prefix + readAt.UTC().Format(time.RFC3339Nano)
+	case readAt.Sub(first) < runRefusalWait:
+		self.seenStates[address] = seen
+	default:
+		self.newsLines = []string{address + " " + explanation}
+		self.isOver = true
+	}
+	return self
 }
 
 // lookAtSession notes how a session stands, and tells when it stopped since.

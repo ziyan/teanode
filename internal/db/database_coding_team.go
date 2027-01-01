@@ -773,7 +773,7 @@ func codingWatchModelOf(value *models.CodingWatch) (*codingWatchModel, error) {
 
 func (self *transaction) CreateCodingWatch(watch *models.CodingWatch) (*models.CodingWatch, error) {
 	if !watch.WatchKind.IsValid() {
-		return nil, fmt.Errorf("%w: a watch is of a session, a project or a change", ErrInvalidArguments)
+		return nil, fmt.Errorf("%w: a watch is of a session, a project, a change or a run", ErrInvalidArguments)
 	}
 	kept := *watch
 	kept.ID, kept.CreatedAt = security.NewULID(), time.Now()

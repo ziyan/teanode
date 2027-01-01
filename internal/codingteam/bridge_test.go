@@ -49,7 +49,9 @@ func (self *teamWorld) ask(_ context.Context, action string, arguments *computer
 }
 
 func (self *teamWorld) Computers(string) []*Computer {
-	return []*Computer{{Name: "laptop", HasFeature: func(name string) bool { return name == computer.FeatureHerdr || name == computer.FeatureCodingTeam }, Ask: self.ask}}
+	return []*Computer{{Name: "laptop", HasFeature: func(name string) bool {
+		return name == computer.FeatureHerdr || name == computer.FeatureCodingTeam || name == computer.FeatureTeamRuns && !self.isRunReaderOld
+	}, Ask: self.ask}}
 }
 
 func (self *teamWorld) Computer(agentId, computerName string) (*Computer, error) {

@@ -261,42 +261,77 @@ func (self *Team) keptRepositoryWork(key string) *keptTeamWork {
 	return self.teamWork[key]
 }
 
+func (self *keptTeamWork) coversQuery(runId int64, since time.Time) bool {
+	if runId > 0 {
+		return !self.readAt.Before(since)
+	}
+	return !self.since.After(since)
+}
+
 // repositoryWork asks the computers with a session in a repository for its
 // work, one after another until one that is signed in answers.
 func (self *Team) repositoryWork(ctx context.Context, agentId, repositoryUrl string, changeNumber int, sessions []*TeamSession, since time.Time, isKeptWorkEnough bool) (*computer.RepositoryWork, error) {
+	return self.readRepositoryWork(ctx, agentId, computer.HerdrArguments{RepositoryURL: repositoryUrl, ChangeNumber: changeNumber}, sessions, since, time.Now(), isKeptWorkEnough)
+}
+
+func (self *Team) readRepositoryWork(ctx context.Context, agentId string, query computer.HerdrArguments, sessions []*TeamSession, since, now time.Time, isKeptWorkEnough bool) (*computer.RepositoryWork, error) {
+	repositoryUrl, changeNumber := query.RepositoryURL, query.ChangeNumber
 	key := agentId + "\x00" + repositoryUrl
-	if changeNumber > 0 {
+	if query.RunID > 0 {
+		key += fmt.Sprintf("\x00run%d", query.RunID)
+	} else if changeNumber > 0 {
 		key += fmt.Sprintf("\x00%d", changeNumber)
 	}
 	kept := self.keptRepositoryWork(key)
-	if kept != nil && !kept.since.After(since) {
+	// A fresh watch can be for a rerun of the same workflow.
+	if kept != nil && kept.coversQuery(query.RunID, since) {
 		age := time.Since(kept.readAt)
 		if age < teamWorkKept {
 			return kept.work, kept.err
 		}
 		if isKeptWorkEnough && kept.work != nil && age < teamWorkForgotten {
 			self.readWorkAgain(kept, func(ctx context.Context) {
-				_, _ = self.repositoryWork(ctx, agentId, repositoryUrl, changeNumber, sessions, since, false)
+				_, _ = self.readRepositoryWork(ctx, agentId, query, sessions, since, time.Now(), false)
 			})
 			return kept.work, nil
 		}
 	}
 	var asked []*Computer
 	all := self.sessions.Computers(agentId)
+	supportsQuery := func(one *Computer) bool { return one.HasFeature(computer.FeatureCodingTeam) }
+	if query.RunID > 0 {
+		supportsQuery = canReadRuns
+	}
 	for _, isInRepository := range []bool{true, false} {
 		for _, one := range all {
 			hasSession := slices.ContainsFunc(sessions, func(session *TeamSession) bool {
 				return session.ComputerName == one.Name && strings.EqualFold(session.RepositoryURL, repositoryUrl)
 			})
-			if hasSession == isInRepository && one.HasFeature(computer.FeatureCodingTeam) {
+			if hasSession == isInRepository && supportsQuery(one) {
 				asked = append(asked, one)
 			}
 		}
 	}
-	read := &keptTeamWork{err: errorprefix.New("codingteam: no computer that answers can read it"), since: since}
+	read := &keptTeamWork{since: since}
+	if len(asked) == 0 {
+		if query.RunID > 0 {
+			return nil, teamRefusal(updateForRun)
+		}
+		read.err = errorprefix.New("codingteam: no computer that answers can read it")
+	}
+	query.MergedSince = &since
+	var refused *computer.RepositoryWork
 	for _, one := range asked {
-		work, err := askHerdr[computer.RepositoryWork](ctx, one, "herdr_work", &computer.HerdrArguments{RepositoryURL: repositoryUrl, ChangeNumber: changeNumber, MergedSince: &since}, 50*time.Second)
+		work, err := askHerdr[computer.RepositoryWork](ctx, one, "herdr_work", &query, 50*time.Second)
 		if err == nil {
+			if query.RunID > 0 {
+				// Use the same observation time on every tick that reuses this answer.
+				work.ReadAt = now
+				if work.AskedRun == nil || work.AskedRun.IsUnavailable {
+					refused = work
+					continue
+				}
+			}
 			read.work, read.err = work, nil
 			break
 		}
@@ -304,6 +339,10 @@ func (self *Team) repositoryWork(ctx context.Context, agentId, repositoryUrl str
 			return nil, ctx.Err()
 		}
 		read.err = err
+	}
+	// A computer that timed out may be the only one signed in.
+	if read.work == nil && read.err == nil {
+		read.work = refused
 	}
 	read.readAt = time.Now()
 	self.teamMutex.Lock()

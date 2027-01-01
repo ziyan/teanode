@@ -1570,7 +1570,7 @@ teanode url token profile/p insecure read-only log-level/l help/h version/v f26b
       help 75e72d13694675c1ef31af436aead5d31459905f67b2946aab0119b7638f54c4
     cancel json help/h e55cb73abb483e1b03d6f1ef5bde0613f424e094cbaea07ea9ad76157007a583
       help 5454a176d80a380d3abd47da2ba2ffce04ea8abab5f6309ac4d77890e457e437
-    watch computer session stop json help/h 0b18ebbc5430cfc8ad24c90c9dbd2fa37ffccf4367036af3e8f08465b0f558cd
+    watch computer session stop json help/h cca4caa351a49a8346cb8e293098c51590b1c0f1183a813e97398407fc25366c
       help e96d709d092a99fd6302ff1d62e4e70c86bae6840b16e70ccb129040b8252d50
     progress clear session json help/h ee1d497166cf5c3eef8c74e892a515565675165f747ca1a1795652ca13897aa8
       help 1121f7ddf68b0a1bfc0b6908e5b272926ce835a930bb980a9559c9a90a8d3aac
