@@ -11,6 +11,7 @@ import (
 
 	agentpackage "github.com/ziyan/teanode/internal/agent"
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/graphtest"
 	"github.com/ziyan/teanode/internal/computer"
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
@@ -31,7 +32,7 @@ func newSocketWorld(t *testing.T) *socketWorld {
 	t.Helper()
 	world := &socketWorld{impersonationWorld: newImpersonationWorld(t)}
 	dbtest.RunTransactionOn(t, world.database, func(tx db.Transaction) {
-		grantMcpPermissions(t, tx, world.person, models.PermissionAgentUse)
+		graphtest.GrantPermissions(t, tx, world.person, models.PermissionAgentUse)
 		if _, err := tx.CreateAgent(&models.Agent{UserID: world.person.ID, Enabled: true, Name: "Bertie"}); err != nil {
 			t.Fatalf("CreateAgent: %s", err)
 		}

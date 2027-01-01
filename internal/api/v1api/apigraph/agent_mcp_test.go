@@ -10,6 +10,7 @@ import (
 
 	agentpackage "github.com/ziyan/teanode/internal/agent"
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/graphtest"
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
@@ -39,7 +40,7 @@ func mcpEndpoint(test *testing.T) (*graph, *models.User, *models.User) {
 		if reader, err = tx.CreateUser(&models.User{Username: "reader", Name: "Sam Example"}); err != nil {
 			test.Fatalf("CreateUser: %s", err)
 		}
-		grantMcpPermissions(test, tx, reader, models.PermissionAgentUse, models.PermissionMailRead)
+		graphtest.GrantPermissions(test, tx, reader, models.PermissionAgentUse, models.PermissionMailRead)
 		if _, err = tx.CreateAgent(&models.Agent{UserID: reader.ID, Enabled: true, Name: "Robin"}); err != nil {
 			test.Fatalf("CreateAgent: %s", err)
 		}
@@ -52,21 +53,6 @@ func mcpEndpoint(test *testing.T) (*graph, *models.User, *models.User) {
 		Instance:      "test", Tick: time.Hour,
 	})
 	return &graph{database: database, config: config.NewMemoryStore(configuration), settings: &api.Settings{Agent: worker}}, person, reader
-}
-
-// grantMCPPermissions gives a person permissions the way a deployment
-// does: a role in a group they are in.
-func grantMcpPermissions(test *testing.T, tx db.Transaction, person *models.User, permissions ...models.Permission) {
-	test.Helper()
-	role, err := tx.CreateRole(&models.Role{Name: "Role " + person.Username, Permissions: permissions})
-	if err != nil {
-		test.Fatalf("CreateRole: %s", err)
-	}
-	if _, err := tx.CreateGroup(&models.Group{
-		Name: "Group " + person.Username, UserIDs: []string{person.ID}, RoleIDs: []string{role.ID},
-	}); err != nil {
-		test.Fatalf("CreateGroup: %s", err)
-	}
 }
 
 // post sends one JSON-RPC message, as username when it is not empty.

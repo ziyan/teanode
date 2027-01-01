@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/graphtest"
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
@@ -26,7 +27,7 @@ func TestAPieceOfAMessageIsSaidInThePersonsVoice(t *testing.T) {
 		if err != nil {
 			t.Fatalf("CreateUser: %s", err)
 		}
-		grantMcpPermissions(t, tx, person, models.PermissionAgentUse)
+		graphtest.GrantPermissions(t, tx, person, models.PermissionAgentUse)
 		if _, err := tx.CreateAgent(&models.Agent{UserID: person.ID, Enabled: true, Name: "Bertie", SpeechVoice: "cedar"}); err != nil {
 			t.Fatalf("CreateAgent: %s", err)
 		}
