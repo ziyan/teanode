@@ -6,6 +6,12 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.268.1] - 2027-01-01
+
+### Fixed
+
+- Shell commands no longer inherit the starting session. Team commands explain how to select a session when the caller is unknown, and project watches survive a cleared conversation. (#1096)
+
 ## [0.268.0] - 2027-01-01
 
 ### Added
