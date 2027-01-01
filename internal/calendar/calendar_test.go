@@ -891,10 +891,7 @@ func TestARepeatThatCannotReachTodaySaysSo(t *testing.T) {
 // was the product of the two -- about a second of a core for a file at the
 // size limit, from anybody who can send mail to a served address.
 func TestManyUnnameableZonesAreSettledInOneWalk(t *testing.T) {
-	// How long the same file takes at two sizes. What is timed is the parse
-	// alone; the file is built first, and the best of two runs is taken so
-	// that one pause on a shared machine does not decide the answer.
-	measure := func(zones int) time.Duration {
+	makeFile := func(zones int) []byte {
 		lines := []string{"BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//x//EN"}
 		for index := 0; index < zones; index++ {
 			name := fmt.Sprintf("Nowhere %d Standard Time", index)
@@ -918,44 +915,36 @@ func TestManyUnnameableZonesAreSettledInOneWalk(t *testing.T) {
 		if _, err := Parse(file); err != nil {
 			t.Fatalf("parse: %s", err)
 		}
-		best := time.Duration(0)
-		for attempt := 0; attempt < 3; attempt++ {
-			started := time.Now()
-			parsed, err := Parse(file)
-			took := time.Since(started)
-			if err != nil {
-				t.Fatalf("parse: %s", err)
-			}
-			if parsed.Summary != "Many zones" {
-				t.Fatalf("the event is read: %q", parsed.Summary)
-			}
-			if best == 0 || took < best {
-				best = took
-			}
+		return file
+	}
+	measure := func(file []byte) time.Duration {
+		started := time.Now()
+		parsed, err := Parse(file)
+		elapsedDuration := time.Since(started)
+		if err != nil {
+			t.Fatalf("parse: %s", err)
 		}
-		return best
+		if parsed.Summary != "Many zones" {
+			t.Fatalf("the event is read: %q", parsed.Summary)
+		}
+		return elapsedDuration
 	}
 
-	// A bound in milliseconds would say more about the machine than about
-	// the code -- the same file takes ten times as long under the race
-	// detector on a shared runner as it does on a desktop, and a fuse set
-	// for one of those blows on the other. The shape is what is being
-	// asserted, and the shape does not move: four times the file is four
-	// times the work when the walk happens once, and sixteen times the work
-	// when it happens once per zone. Measured, on this file: just under four
-	// when the walk happens once, and between nine and ten when it does not.
-	//
-	// Seven is the line. Six was, and a shared runner measured 6.26 with the
-	// walk happening once -- the best of two runs is not enough to shake off
-	// a pause on a machine shared with whatever else is building. Seven sits
-	// clear of both: three times the good shape's headroom, and still well
-	// under the nine the bug produces.
-	small := measure(750)
-	large := measure(3000)
-	t.Logf("750 zones in %s, 3000 in %s", small, large)
-	if large > 7*small {
-		t.Fatalf("four times the file took %s against %s, which is the shape of the bug", large, small)
+	smallFile := makeFile(750)
+	largeFile := makeFile(3000)
+	// Growth is about 4x with one walk and 8x to 12x with one walk per zone.
+	const maximumGrowthRatio = 7
+	// Pair the sizes so a change in load is less likely to affect just one.
+	for range 5 {
+		smallDuration := measure(smallFile)
+		largeDuration := measure(largeFile)
+		growthRatio := float64(largeDuration) / float64(smallDuration)
+		t.Logf("750 zones in %s, 3000 in %s, growth %.2f", smallDuration, largeDuration, growthRatio)
+		if largeDuration <= maximumGrowthRatio*smallDuration {
+			return
+		}
 	}
+	t.Errorf("zone parse time grew more than %d times in every round", maximumGrowthRatio)
 }
 
 // An invitation from somebody else does not bring its alarms or attachments
