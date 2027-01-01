@@ -11,6 +11,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/ziyan/teanode/internal/util/deferutil"
 )
 
 // The Grok and Antigravity accounts of a computer. Grok writes its usage into
@@ -104,13 +106,17 @@ func (self *antigravityUsage) current(home string, now time.Time) *CodingAccount
 		if program := antigravityProgram(home); program != "" {
 			self.isAsking, self.askedAt = true, now
 			go func() {
-				account := askAntigravityUsage(program)
-				self.mutex.Lock()
-				defer self.mutex.Unlock()
-				self.isAsking = false
-				if account != nil {
-					self.account = account
-				}
+				defer deferutil.Recover()
+				var account *CodingAccount
+				defer func() {
+					self.mutex.Lock()
+					defer self.mutex.Unlock()
+					self.isAsking = false
+					if account != nil {
+						self.account = account
+					}
+				}()
+				account = askAntigravityUsage(program)
 			}()
 		}
 	}
