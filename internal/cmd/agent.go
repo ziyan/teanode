@@ -984,23 +984,6 @@ func runAgentSourceSet(ctx context.Context, command *cli.Command) error {
 	return printSources(command, updated)
 }
 
-func parseSince(value string) (*time.Time, error) {
-	value = strings.TrimSpace(value)
-	if value == "" {
-		return nil, nil
-	}
-	for _, layout := range []string{"2006-01-02", time.RFC3339} {
-		if parsed, err := time.ParseInLocation(layout, value, time.Local); err == nil {
-			return &parsed, nil
-		}
-	}
-	if duration, err := time.ParseDuration(value); err == nil {
-		since := time.Now().Add(-duration)
-		return &since, nil
-	}
-	return nil, fmt.Errorf("%q is not a date like 2026-09-01 or a duration like 72h", value)
-}
-
 func printUsage(command *cli.Command, rows []*client.AgentUsageRow, by string) error {
 	if command.Bool("json") {
 		return PrintJSON(rows)
@@ -1050,7 +1033,7 @@ func runAgentUsage(ctx context.Context, command *cli.Command) error {
 	if err != nil {
 		return err
 	}
-	since, err := parseSince(command.String("since"))
+	since, err := ParseSince(command.String("since"))
 	if err != nil {
 		return err
 	}
@@ -1066,7 +1049,7 @@ func runAgentAdminUsage(ctx context.Context, command *cli.Command) error {
 	if err != nil {
 		return err
 	}
-	since, err := parseSince(command.String("since"))
+	since, err := ParseSince(command.String("since"))
 	if err != nil {
 		return err
 	}

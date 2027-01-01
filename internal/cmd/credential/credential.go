@@ -1,4 +1,5 @@
-package cmd
+// Package credential manages credentials for sending mail.
+package credential
 
 import (
 	"context"
@@ -7,11 +8,12 @@ import (
 	"github.com/urfave/cli/v3"
 
 	"github.com/ziyan/teanode/internal/client"
+	"github.com/ziyan/teanode/internal/cmd"
 )
 
-// NewCredentialCommand builds "teanode credential", which manages the
+// NewCommand builds "teanode credential", which manages the
 // username and password an application uses to send mail through this server.
-func NewCredentialCommand() *cli.Command {
+func NewCommand() *cli.Command {
 	return &cli.Command{
 		Name:  "credential",
 		Usage: "manage SMTP credentials for sending mail through this server",
@@ -30,7 +32,7 @@ func NewCredentialCommand() *cli.Command {
 						Name:  "alias",
 						Usage: "restrict it to sending as this local part, which limits the damage if it leaks",
 					},
-					JSONFlag(),
+					cmd.JSONFlag(),
 				},
 				Action: runCredentialCreate,
 			},
@@ -43,7 +45,7 @@ func NewCredentialCommand() *cli.Command {
 						Name:  "show-passwords",
 						Usage: "also print the SMTP username and password for each credential",
 					},
-					JSONFlag(),
+					cmd.JSONFlag(),
 				},
 				Action: runCredentialList,
 			},
@@ -64,7 +66,7 @@ func NewCredentialCommand() *cli.Command {
 						Name:  "disabled",
 						Usage: "refuse this credential without deleting it; --disabled=false accepts it again",
 					},
-					JSONFlag(),
+					cmd.JSONFlag(),
 				},
 				Action: runCredentialUpdate,
 			},
@@ -73,7 +75,7 @@ func NewCredentialCommand() *cli.Command {
 				Aliases:   []string{"remove"},
 				Usage:     "delete a credential",
 				ArgsUsage: "[domain] <id>",
-				Flags:     []cli.Flag{ForceFlag()},
+				Flags:     []cli.Flag{cmd.ForceFlag()},
 				Action:    runCredentialDelete,
 			},
 		},
@@ -83,14 +85,14 @@ func NewCredentialCommand() *cli.Command {
 func runCredentialCreate(ctx context.Context, command *cli.Command) error {
 	domainName := command.Args().First()
 	if domainName == "" {
-		return usage("which domain? usage: teanode credential create <domain>")
+		return cmd.Usage("which domain? usage: teanode credential create <domain>")
 	}
 
-	connection, err := OpenClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return err
 	}
-	domain, err := requireDomain(ctx, command, connection, domainName)
+	domain, err := cmd.RequireDomain(ctx, command, connection, domainName)
 	if err != nil {
 		return err
 	}
@@ -110,12 +112,12 @@ func runCredentialCreate(ctx context.Context, command *cli.Command) error {
 	}
 
 	if command.Bool("json") {
-		return PrintJSON(created)
+		return cmd.PrintJSON(created)
 	}
 
 	fmt.Printf("Created a credential for %s. The password is shown here and can be\n", domain.Domain)
 	fmt.Printf("looked up again with 'teanode credential list --show-passwords'.\n\n")
-	return PrintFields([][2]string{
+	return cmd.PrintFields([][2]string{
 		{"id", created.Credential.ID},
 		{"host", created.Host},
 		{"port", created.Port + " (STARTTLS)"},
@@ -125,17 +127,17 @@ func runCredentialCreate(ctx context.Context, command *cli.Command) error {
 }
 
 func runCredentialList(ctx context.Context, command *cli.Command) error {
-	connection, err := OpenClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return err
 	}
 
 	domains, err := client.ListDomains(ctx, connection)
 	if err != nil {
-		return describeError(command, err)
+		return cmd.Describe(command, err)
 	}
 	if name := command.Args().First(); name != "" {
-		domain, err := requireDomain(ctx, command, connection, name)
+		domain, err := cmd.RequireDomain(ctx, command, connection, name)
 		if err != nil {
 			return err
 		}
@@ -166,7 +168,7 @@ func runCredentialList(ctx context.Context, command *cli.Command) error {
 	}
 
 	if command.Bool("json") {
-		return PrintJSON(listing)
+		return cmd.PrintJSON(listing)
 	}
 	if len(listing) == 0 {
 		fmt.Println("No credentials. Create one with 'teanode credential create <domain>'.")
@@ -193,13 +195,13 @@ func runCredentialList(ctx context.Context, command *cli.Command) error {
 		}
 		rows = append(rows, row)
 	}
-	return PrintTable(headers, rows)
+	return cmd.PrintTable(headers, rows)
 }
 
 func runCredentialUpdate(ctx context.Context, command *cli.Command) error {
 	credentialId := command.Args().First()
 	if credentialId == "" {
-		return usage("which credential? usage: teanode credential update <id> [--disabled]")
+		return cmd.Usage("which credential? usage: teanode credential update <id> [--disabled]")
 	}
 	parameters := &client.CredentialParameters{}
 	if command.IsSet("comment") {
@@ -218,16 +220,16 @@ func runCredentialUpdate(ctx context.Context, command *cli.Command) error {
 		return fmt.Errorf("nothing to change; pass --comment, --alias or --disabled")
 	}
 
-	connection, err := OpenClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return err
 	}
 	credential, err := client.UpdateCredential(ctx, connection, credentialId, parameters)
 	if err != nil {
-		return DescribeNotFound(command, err, "credential "+credentialId)
+		return cmd.DescribeNotFound(command, err, "credential "+credentialId)
 	}
 	if command.Bool("json") {
-		return PrintJSON(credential)
+		return cmd.PrintJSON(credential)
 	}
 	fmt.Printf("changed credential %s\n", credential.ID)
 	if credential.Disabled {
@@ -248,23 +250,23 @@ func runCredentialDelete(ctx context.Context, command *cli.Command) error {
 	case 2:
 		domainName, credentialId = command.Args().Get(0), command.Args().Get(1)
 	default:
-		return usage("which credential? usage: teanode credential delete <id>")
+		return cmd.Usage("which credential? usage: teanode credential delete <id>")
 	}
 
-	connection, err := OpenClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return err
 	}
 	if domainName != "" {
-		if _, err := requireDomain(ctx, command, connection, domainName); err != nil {
+		if _, err := cmd.RequireDomain(ctx, command, connection, domainName); err != nil {
 			return err
 		}
 	}
-	if err := Confirm(command, fmt.Sprintf("This deletes credential %s; anything still configured with it stops being able to send.", credentialId)); err != nil {
+	if err := cmd.Confirm(command, fmt.Sprintf("This deletes credential %s; anything still configured with it stops being able to send.", credentialId)); err != nil {
 		return err
 	}
 	if err := client.DeleteCredential(ctx, connection, credentialId); err != nil {
-		return DescribeNotFound(command, err, "credential "+credentialId)
+		return cmd.DescribeNotFound(command, err, "credential "+credentialId)
 	}
 
 	fmt.Printf("removed %s\n\n", credentialId)

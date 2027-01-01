@@ -142,7 +142,7 @@ func onMailFlag() cli.Flag {
 func mailConditionsOf(command *cli.Command) ([]client.MailboxRuleCondition, error) {
 	conditions := []client.MailboxRuleCondition{}
 	for _, specification := range command.StringSlice("on-mail") {
-		condition, err := parseCondition(specification)
+		condition, err := ParseMailboxCondition(specification)
 		if err != nil {
 			return nil, err
 		}

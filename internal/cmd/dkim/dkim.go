@@ -1,4 +1,5 @@
-package cmd
+// Package dkim manages domain signing keys and displays their DNS records.
+package dkim
 
 import (
 	"context"
@@ -10,15 +11,16 @@ import (
 	"github.com/urfave/cli/v3"
 
 	"github.com/ziyan/teanode/internal/client"
+	"github.com/ziyan/teanode/internal/cmd"
 	"github.com/ziyan/teanode/internal/localserver"
 	"github.com/ziyan/teanode/internal/models"
 )
 
-// NewDKIMCommand builds "teanode dkim", which manages the keys that sign
+// NewCommand builds "teanode dkim", which manages the keys that sign
 // outgoing mail. Keys live in the domain table, one per domain, and are
 // created automatically when a domain is added — so these commands exist for
 // rotation and for looking up a record, not for first-time setup.
-func NewDKIMCommand() *cli.Command {
+func NewCommand() *cli.Command {
 	return &cli.Command{
 		Name:  "dkim",
 		Usage: "manage the keys that sign outgoing mail",
@@ -39,7 +41,7 @@ func NewDKIMCommand() *cli.Command {
 				Name:      "show",
 				Usage:     "print the DNS record for a domain's key",
 				ArgsUsage: "[domain]",
-				Flags:     []cli.Flag{JSONFlag()},
+				Flags:     []cli.Flag{cmd.JSONFlag()},
 				Action:    runDkimShow,
 			},
 		},
@@ -49,14 +51,14 @@ func NewDKIMCommand() *cli.Command {
 func runDkimGenerate(ctx context.Context, command *cli.Command) error {
 	domainName := command.Args().First()
 	if domainName == "" {
-		return usage("which domain? usage: teanode dkim generate <domain>")
+		return cmd.Usage("which domain? usage: teanode dkim generate <domain>")
 	}
 
-	connection, err := OpenClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return err
 	}
-	domain, err := requireDomain(ctx, command, connection, domainName)
+	domain, err := cmd.RequireDomain(ctx, command, connection, domainName)
 	if err != nil {
 		return err
 	}
@@ -70,11 +72,11 @@ func runDkimGenerate(ctx context.Context, command *cli.Command) error {
 	}
 
 	fmt.Printf("generated a signing key for %s\n\n", regenerated.Domain)
-	return printDomainKey(regenerated)
+	return cmd.PrintDomainKey(regenerated)
 }
 
 func runDkimShow(ctx context.Context, command *cli.Command) error {
-	connection, configuration, err := openClientForRead(ctx, command)
+	connection, configuration, err := cmd.OpenClientForRead(ctx, command)
 	if err != nil {
 		return err
 	}
@@ -83,19 +85,19 @@ func runDkimShow(ctx context.Context, command *cli.Command) error {
 	}
 
 	if domainName := command.Args().First(); domainName != "" {
-		domain, err := requireDomain(ctx, command, connection, domainName)
+		domain, err := cmd.RequireDomain(ctx, command, connection, domainName)
 		if err != nil {
 			return err
 		}
 		if command.Bool("json") {
-			return PrintJSON(describeDkim(domain))
+			return cmd.PrintJSON(describeDkim(domain))
 		}
-		return printDomainKey(domain)
+		return cmd.PrintDomainKey(domain)
 	}
 
 	domains, err := client.ListDomains(ctx, connection)
 	if err != nil {
-		return describeError(command, err)
+		return cmd.Describe(command, err)
 	}
 
 	if command.Bool("json") {
@@ -103,7 +105,7 @@ func runDkimShow(ctx context.Context, command *cli.Command) error {
 		for _, domain := range domains {
 			listing = append(listing, describeDkim(domain))
 		}
-		return PrintJSON(listing)
+		return cmd.PrintJSON(listing)
 	}
 
 	writer := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
@@ -114,7 +116,7 @@ func runDkimShow(ctx context.Context, command *cli.Command) error {
 			key = "present"
 		}
 		published := "no"
-		if record := dkimRecord(domain); record != nil && record.Verified {
+		if record := cmd.DKIMRecord(domain); record != nil && record.Verified {
 			published = "yes"
 		}
 		_, _ = fmt.Fprintf(writer, "%s\t%s\t%s\t%s\n", domain.Domain, domain.DKIMSelector, key, published)
@@ -124,45 +126,6 @@ func runDkimShow(ctx context.Context, command *cli.Command) error {
 	}
 	fmt.Println("\nRun 'teanode dkim show <domain>' for the DNS record to publish.")
 	return nil
-}
-
-func printDomainKey(domain *client.Domain) error {
-	if !domain.HasDKIMKey {
-		return fmt.Errorf("%q has no signing key; run 'teanode dkim generate %s'", domain.Domain, domain.Domain)
-	}
-	record := dkimRecord(domain)
-	if record == nil {
-		return fmt.Errorf("%q has a signing key, but the server did not report a record for it", domain.Domain)
-	}
-
-	if record.Verified {
-		fmt.Printf("This record is already published and correct:\n\n")
-	} else {
-		fmt.Printf("Publish this DNS record, then wait for it to propagate:\n\n")
-	}
-	fmt.Printf("  type:  TXT\n")
-	fmt.Printf("  name:  %s\n", record.Name)
-	fmt.Printf("  value: %s\n", record.Expected)
-	if !record.Verified && len(record.Found) > 0 {
-		fmt.Printf("\nWhat is published now, which does not match:\n")
-		for _, found := range record.Found {
-			fmt.Printf("  %s\n", found)
-		}
-	}
-	fmt.Printf("\nSome providers require the value to be split into 255 character chunks;\n")
-	fmt.Printf("most do that for you. Check it with:\n\n")
-	fmt.Printf("  dig +short TXT %s\n", record.Name)
-	return nil
-}
-
-// dkimRecord picks the signing key's record out of the domain's record set.
-// It is the only TXT record whose name carries the selector.
-func dkimRecord(domain *client.Domain) *client.Record {
-	if domain.Records == nil {
-		return nil
-	}
-	name := domain.DKIMSelector + "._domainkey." + domain.Domain
-	return domain.Records.FindRecord("TXT", name)
 }
 
 // showDkimOffline prints the record straight from the database, for a server
@@ -188,7 +151,7 @@ func showDkimOffline(command *cli.Command, domainName string) error {
 			if err != nil {
 				return err
 			}
-			return PrintJSON(described)
+			return cmd.PrintJSON(described)
 		}
 		return printDomainKeyOffline(domain)
 	}
@@ -202,7 +165,7 @@ func showDkimOffline(command *cli.Command, domainName string) error {
 			}
 			listing = append(listing, described)
 		}
-		return PrintJSON(listing)
+		return cmd.PrintJSON(listing)
 	}
 
 	writer := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
@@ -241,7 +204,7 @@ func printDomainKeyOffline(domain *models.Domain) error {
 	return nil
 }
 
-// describeDkim is the machine-readable form of what printDomainKey prints.
+// describeDkim is the machine-readable form of what cmd.PrintDomainKey prints.
 func describeDkim(domain *client.Domain) map[string]any {
 	described := map[string]any{
 		"domain":    domain.Domain,
@@ -250,7 +213,7 @@ func describeDkim(domain *client.Domain) map[string]any {
 		"hasKey":    domain.HasDKIMKey,
 		"published": false,
 	}
-	if record := dkimRecord(domain); record != nil {
+	if record := cmd.DKIMRecord(domain); record != nil {
 		described["record"] = record
 		described["published"] = record.Verified
 	}

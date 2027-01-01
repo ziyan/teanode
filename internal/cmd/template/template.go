@@ -1,4 +1,5 @@
-package cmd
+// Package template manages and renders mail templates.
+package template
 
 import (
 	"context"
@@ -9,12 +10,13 @@ import (
 	"github.com/urfave/cli/v3"
 
 	"github.com/ziyan/teanode/internal/client"
+	"github.com/ziyan/teanode/internal/cmd"
 )
 
-// NewTemplateCommand builds "teanode template": the messages a domain sends
+// NewCommand builds "teanode template": the messages a domain sends
 // with variables filled in. A template is named by its domain and its name,
 // which is how the API looks one up.
-func NewTemplateCommand() *cli.Command {
+func NewCommand() *cli.Command {
 	return &cli.Command{
 		Name:  "template",
 		Usage: "manage a domain's message templates",
@@ -23,7 +25,7 @@ func NewTemplateCommand() *cli.Command {
 				Name:      "list",
 				Usage:     "list a domain's templates",
 				ArgsUsage: "<domain>",
-				Flags:     []cli.Flag{JSONFlag()},
+				Flags:     []cli.Flag{cmd.JSONFlag()},
 				Action:    runTemplateList,
 			},
 			{
@@ -31,7 +33,7 @@ func NewTemplateCommand() *cli.Command {
 				Aliases:   []string{"show", "export"},
 				Usage:     "show a template; --json prints its parameters, which \"create --from-file\" reads back",
 				ArgsUsage: "<domain> <name>",
-				Flags:     []cli.Flag{JSONFlag()},
+				Flags:     []cli.Flag{cmd.JSONFlag()},
 				Action:    runTemplateGet,
 			},
 			{
@@ -45,14 +47,14 @@ func NewTemplateCommand() *cli.Command {
 					"  teanode template create example.com welcome --from-file welcome.json\n\n" +
 					"--from-file takes what 'template get --json' prints. A file of \"-\" is read\n" +
 					"from standard input.",
-				Flags:  append(templateFlags(), JSONFlag()),
+				Flags:  append(templateFlags(), cmd.JSONFlag()),
 				Action: runTemplateCreate,
 			},
 			{
 				Name:      "update",
 				Usage:     "change a template; only what is given changes",
 				ArgsUsage: "<domain> <name>",
-				Flags:     append(templateFlags(), JSONFlag()),
+				Flags:     append(templateFlags(), cmd.JSONFlag()),
 				Action:    runTemplateUpdate,
 			},
 			{
@@ -60,7 +62,7 @@ func NewTemplateCommand() *cli.Command {
 				Aliases:   []string{"remove"},
 				Usage:     "remove a template",
 				ArgsUsage: "<domain> <name>",
-				Flags:     []cli.Flag{ForceFlag()},
+				Flags:     []cli.Flag{cmd.ForceFlag()},
 				Action:    runTemplateDelete,
 			},
 			{
@@ -72,7 +74,7 @@ func NewTemplateCommand() *cli.Command {
 					&cli.StringSliceFlag{Name: "variable", Usage: "a variable as name=value; repeatable"},
 					&cli.StringFlag{Name: "variables", Usage: "the variables as a JSON object, or a file holding one"},
 					&cli.BoolFlag{Name: "html", Usage: "print the rendered HTML instead of the text"},
-					JSONFlag(),
+					cmd.JSONFlag(),
 				},
 				Action: runTemplateRender,
 			},
@@ -97,7 +99,7 @@ func templateFlags() []cli.Flag {
 // applyTemplateFlags changes the parameters by the flags that were given.
 func applyTemplateFlags(command *cli.Command, parameters *client.TemplateParameters) error {
 	if file := command.String("from-file"); file != "" {
-		content, err := ReadFileOrStdin(file)
+		content, err := cmd.ReadFileOrStdin(file)
 		if err != nil {
 			return err
 		}
@@ -121,21 +123,21 @@ func applyTemplateFlags(command *cli.Command, parameters *client.TemplateParamet
 		parameters.Name = command.String("rename")
 	}
 	if file := command.String("text"); file != "" {
-		content, err := ReadFileOrStdin(file)
+		content, err := cmd.ReadFileOrStdin(file)
 		if err != nil {
 			return err
 		}
 		parameters.TextContent = string(content)
 	}
 	if file := command.String("html"); file != "" {
-		content, err := ReadFileOrStdin(file)
+		content, err := cmd.ReadFileOrStdin(file)
 		if err != nil {
 			return err
 		}
 		parameters.HTMLContent = string(content)
 	}
 	if file := command.String("translations"); file != "" {
-		content, err := ReadFileOrStdin(file)
+		content, err := cmd.ReadFileOrStdin(file)
 		if err != nil {
 			return err
 		}
@@ -148,33 +150,21 @@ func applyTemplateFlags(command *cli.Command, parameters *client.TemplateParamet
 	return nil
 }
 
-// requireTemplate resolves a template by the name it has within a domain.
-func requireTemplate(ctx context.Context, connection *client.Client, domain *client.Domain, name string) (*client.Template, error) {
-	template, err := client.GetTemplateByName(ctx, connection, domain.ID, name)
-	if err != nil {
-		return nil, err
-	}
-	if template == nil {
-		return nil, fmt.Errorf("%s has no template called %q; 'teanode template list %s' shows them", domain.Domain, name, domain.Domain)
-	}
-	return template, nil
-}
-
 // domainAndTemplate reads the two arguments every template command takes.
 func domainAndTemplate(ctx context.Context, command *cli.Command, verb string) (*client.Client, *client.Domain, *client.Template, error) {
 	name, templateName := command.Args().Get(0), command.Args().Get(1)
 	if name == "" || templateName == "" {
-		return nil, nil, nil, usage(fmt.Sprintf("usage: teanode template %s <domain> <name>", verb))
+		return nil, nil, nil, cmd.Usage(fmt.Sprintf("usage: teanode template %s <domain> <name>", verb))
 	}
-	connection, err := OpenClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	domain, err := requireDomain(ctx, command, connection, name)
+	domain, err := cmd.RequireDomain(ctx, command, connection, name)
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	template, err := requireTemplate(ctx, connection, domain, templateName)
+	template, err := cmd.RequireTemplate(ctx, connection, domain, templateName)
 	if err != nil {
 		return nil, nil, nil, err
 	}
@@ -184,13 +174,13 @@ func domainAndTemplate(ctx context.Context, command *cli.Command, verb string) (
 func runTemplateList(ctx context.Context, command *cli.Command) error {
 	name := command.Args().First()
 	if name == "" {
-		return usage("which domain? usage: teanode template list <domain>")
+		return cmd.Usage("which domain? usage: teanode template list <domain>")
 	}
-	connection, err := OpenClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return err
 	}
-	domain, err := requireDomain(ctx, command, connection, name)
+	domain, err := cmd.RequireDomain(ctx, command, connection, name)
 	if err != nil {
 		return err
 	}
@@ -199,7 +189,7 @@ func runTemplateList(ctx context.Context, command *cli.Command) error {
 		return err
 	}
 	if command.Bool("json") {
-		return PrintJSON(templates)
+		return cmd.PrintJSON(templates)
 	}
 	if len(templates) == 0 {
 		fmt.Printf("no templates; add one with 'teanode template create %s <name>'\n", domain.Domain)
@@ -215,11 +205,11 @@ func runTemplateList(ctx context.Context, command *cli.Command) error {
 			locales = append(locales, translation.Locale)
 		}
 		rows = append(rows, []string{
-			template.Name, template.ID, Truncate(template.Subject, 40), strings.Join(locales, ","),
+			template.Name, template.ID, cmd.Truncate(template.Subject, 40), strings.Join(locales, ","),
 			strings.Join(template.Variables, ","), template.LayoutID, template.Comment,
 		})
 	}
-	return PrintTable([]string{"NAME", "ID", "SUBJECT", "LOCALES", "VARIABLES", "LAYOUT", "COMMENT"}, rows)
+	return cmd.PrintTable([]string{"NAME", "ID", "SUBJECT", "LOCALES", "VARIABLES", "LAYOUT", "COMMENT"}, rows)
 }
 
 func runTemplateGet(ctx context.Context, command *cli.Command) error {
@@ -228,7 +218,7 @@ func runTemplateGet(ctx context.Context, command *cli.Command) error {
 		return err
 	}
 	if command.Bool("json") {
-		return PrintJSON(template.Parameters())
+		return cmd.PrintJSON(template.Parameters())
 	}
 	fields := [][2]string{
 		{"name", template.Name},
@@ -237,7 +227,7 @@ func runTemplateGet(ctx context.Context, command *cli.Command) error {
 		{"locale", template.Locale},
 		{"subject", template.Subject},
 		{"variables", strings.Join(template.Variables, ", ")},
-		{"modified", FormatTime(&template.ModifiedAt)},
+		{"modified", cmd.FormatTime(&template.ModifiedAt)},
 	}
 	if template.Comment != "" {
 		fields = append(fields, [2]string{"comment", template.Comment})
@@ -245,7 +235,7 @@ func runTemplateGet(ctx context.Context, command *cli.Command) error {
 	for _, translation := range template.Translations {
 		fields = append(fields, [2]string{"translation", translation.Locale + ": " + translation.Subject})
 	}
-	if err := PrintFields(fields); err != nil {
+	if err := cmd.PrintFields(fields); err != nil {
 		return err
 	}
 	if template.TextContent != "" {
@@ -260,7 +250,7 @@ func runTemplateGet(ctx context.Context, command *cli.Command) error {
 func runTemplateCreate(ctx context.Context, command *cli.Command) error {
 	name, templateName := command.Args().Get(0), command.Args().Get(1)
 	if name == "" || templateName == "" {
-		return usage("usage: teanode template create <domain> <name>")
+		return cmd.Usage("usage: teanode template create <domain> <name>")
 	}
 	parameters := &client.TemplateParameters{}
 	if err := applyTemplateFlags(command, parameters); err != nil {
@@ -268,11 +258,11 @@ func runTemplateCreate(ctx context.Context, command *cli.Command) error {
 	}
 	parameters.Name = templateName
 
-	connection, err := OpenClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return err
 	}
-	domain, err := requireDomain(ctx, command, connection, name)
+	domain, err := cmd.RequireDomain(ctx, command, connection, name)
 	if err != nil {
 		return err
 	}
@@ -281,7 +271,7 @@ func runTemplateCreate(ctx context.Context, command *cli.Command) error {
 		return err
 	}
 	if command.Bool("json") {
-		return PrintJSON(template)
+		return cmd.PrintJSON(template)
 	}
 	fmt.Printf("added template %s to %s", template.Name, domain.Domain)
 	if len(template.Variables) > 0 {
@@ -305,7 +295,7 @@ func runTemplateUpdate(ctx context.Context, command *cli.Command) error {
 		return err
 	}
 	if command.Bool("json") {
-		return PrintJSON(updated)
+		return cmd.PrintJSON(updated)
 	}
 	fmt.Printf("changed template %s\n", updated.Name)
 	return nil
@@ -316,7 +306,7 @@ func runTemplateDelete(ctx context.Context, command *cli.Command) error {
 	if err != nil {
 		return err
 	}
-	if err := Confirm(command, fmt.Sprintf("This removes template %s from %s.", template.Name, domain.Domain)); err != nil {
+	if err := cmd.Confirm(command, fmt.Sprintf("This removes template %s from %s.", template.Name, domain.Domain)); err != nil {
 		return err
 	}
 	if err := client.DeleteTemplate(ctx, connection, template.ID); err != nil {
@@ -331,7 +321,7 @@ func runTemplateRender(ctx context.Context, command *cli.Command) error {
 	if err != nil {
 		return err
 	}
-	variables, err := readVariables(command)
+	variables, err := cmd.ReadVariables(command)
 	if err != nil {
 		return err
 	}
@@ -339,22 +329,5 @@ func runTemplateRender(ctx context.Context, command *cli.Command) error {
 	if err != nil {
 		return err
 	}
-	return printRendered(command, rendered)
-}
-
-// printRendered shows a rendering: the subject and text by default, the HTML
-// with --html, everything with --json.
-func printRendered(command *cli.Command, rendered *client.Rendered) error {
-	if command.Bool("json") {
-		return PrintJSON(rendered)
-	}
-	if command.Bool("html") {
-		fmt.Println(rendered.HTMLContent)
-		return nil
-	}
-	if rendered.Subject != "" {
-		fmt.Printf("Subject: %s\n\n", rendered.Subject)
-	}
-	fmt.Println(rendered.TextContent)
-	return nil
+	return cmd.PrintRendered(command, rendered)
 }

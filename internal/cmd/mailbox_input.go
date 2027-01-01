@@ -53,3 +53,61 @@ func RequireMailbox(ctx context.Context, command *cli.Command, connection *clien
 	}
 	return nil, fmt.Errorf("no mailbox called %q", wanted)
 }
+
+// ParseMailboxCondition reads one --when. A condition is field:operator:value, and
+// a header condition names the header between the two:
+// header:List-Id:contains:golang. The fields that ask nothing of a value —
+// sender-known, needs-reply, any — are written alone.
+func ParseMailboxCondition(specification string) (client.MailboxRuleCondition, error) {
+	parts := strings.Split(specification, ":")
+	field := strings.TrimSpace(parts[0])
+	switch field {
+	case "sender-known", "needs-reply", "any":
+		if len(parts) != 1 {
+			return client.MailboxRuleCondition{}, fmt.Errorf("%q takes nothing after it: write --when %s", field, field)
+		}
+		return client.MailboxRuleCondition{Field: field}, nil
+	case "from", "to", "subject", "score", "category", "priority":
+		if len(parts) < 3 {
+			return client.MailboxRuleCondition{}, fmt.Errorf("%q is not a condition; write field:operator:value, as in from:contains:@github.com", specification)
+		}
+		condition := client.MailboxRuleCondition{
+			Field:    field,
+			Operator: strings.TrimSpace(parts[1]),
+			Value:    strings.Join(parts[2:], ":"),
+		}
+		return condition, validateOperator(condition)
+	case "header":
+		if len(parts) < 4 {
+			return client.MailboxRuleCondition{}, fmt.Errorf("%q is not a header condition; write header:Name:operator:value, as in header:List-Id:contains:golang", specification)
+		}
+		condition := client.MailboxRuleCondition{
+			Field:    field,
+			Header:   strings.TrimSpace(parts[1]),
+			Operator: strings.TrimSpace(parts[2]),
+			Value:    strings.Join(parts[3:], ":"),
+		}
+		return condition, validateOperator(condition)
+	default:
+		return client.MailboxRuleCondition{}, fmt.Errorf("%q is not a field; use from, to, subject, header, score, sender-known, category, priority, needs-reply or any", field)
+	}
+}
+
+func validateOperator(condition client.MailboxRuleCondition) error {
+	switch condition.Operator {
+	case "contains", "equals", "matches":
+		// A score is a number, and text operators never match one.
+		if condition.Field == "score" {
+			return fmt.Errorf("a score is compared with above or below, not %q", condition.Operator)
+		}
+		return nil
+	case "above", "below":
+		if condition.Field != "score" {
+			return fmt.Errorf("%q compares numbers, and %s is text: use contains, equals or matches",
+				condition.Operator, condition.Field)
+		}
+		return nil
+	default:
+		return fmt.Errorf("%q is not an operator; use contains, equals, matches, above or below", condition.Operator)
+	}
+}

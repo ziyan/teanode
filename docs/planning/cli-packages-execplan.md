@@ -9,6 +9,7 @@ commands, flags, defaults and help.
 - [x] Capture the client tree and measure one edit before moving code.
 - [x] Move shopping, search, notes and reminders. Share output capture in tests.
 - [x] Move calendar, contacts, circles, sharing, photos, recordings, finance and passwords.
+- [x] Move mail, mailbox, delivery, reports, audit, templates, layout and domain administration.
 - [ ] Move journal, health and location.
 - [ ] Move the remaining areas and their tests in reviewable groups.
 - [ ] Move the coordinated files last and repeat the measurements.
@@ -40,9 +41,9 @@ fixture during a move.
 
 Start with shopping, search, notes and reminders.
 Move calendar, contacts, circles, sharing, photos, recordings, finance and
-passwords next. Follow with journal, health and location.
-Then move mail, mailbox, delivery, reports, audit, templates,
-layout and domain administration. Follow with accounts, access, sign-in,
+passwords next. Then move mail, mailbox, delivery, reports, audit, templates,
+layout and domain administration. Follow with journal, health, location,
+accounts, access, sign-in,
 settings, services, sync, server management, upgrade, API, links and version.
 Split agent by subcommand family, including chat, memory, knowledge, feed
 and integrations. Finish terminal, team, computer and hooks after coordinating
@@ -81,6 +82,13 @@ in the shared package with their tests.
 The password tests use a package test entry point to reuse derived keys.
 It moved with those tests to preserve their cost. The contact account parity
 test compares contacts and photos, so it now runs in `cmd/teanode`.
+
+The graph command still calls `splitList`. Remove its forwarding function when
+moving that command to `SplitList`.
+
+The offline DKIM test shares database setup with the local profile and hook
+tests. It runs in the external test package for `internal/cmd` so the setup
+stays in test files and the shared package does not import commands.
 
 ## Outcomes & Retrospective
 

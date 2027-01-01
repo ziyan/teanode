@@ -1,4 +1,5 @@
-package cmd
+// Package layout manages and renders layouts for mail templates.
+package layout
 
 import (
 	"context"
@@ -9,12 +10,13 @@ import (
 	"github.com/urfave/cli/v3"
 
 	"github.com/ziyan/teanode/internal/client"
+	"github.com/ziyan/teanode/internal/cmd"
 )
 
-// NewLayoutCommand builds "teanode layout": the frames templates are rendered
+// NewCommand builds "teanode layout": the frames templates are rendered
 // inside. Layouts have no name of their own, so they are named by identifier,
 // which "layout list" prints.
-func NewLayoutCommand() *cli.Command {
+func NewCommand() *cli.Command {
 	return &cli.Command{
 		Name:  "layout",
 		Usage: "manage the layouts a domain's templates are rendered inside",
@@ -23,7 +25,7 @@ func NewLayoutCommand() *cli.Command {
 				Name:      "list",
 				Usage:     "list a domain's layouts",
 				ArgsUsage: "<domain>",
-				Flags:     []cli.Flag{JSONFlag()},
+				Flags:     []cli.Flag{cmd.JSONFlag()},
 				Action:    runLayoutList,
 			},
 			{
@@ -31,7 +33,7 @@ func NewLayoutCommand() *cli.Command {
 				Aliases:   []string{"show", "export"},
 				Usage:     "show a layout; --json prints its parameters, which \"create --from-file\" reads back",
 				ArgsUsage: "<layout-id>",
-				Flags:     []cli.Flag{JSONFlag()},
+				Flags:     []cli.Flag{cmd.JSONFlag()},
 				Action:    runLayoutGet,
 			},
 			{
@@ -39,14 +41,14 @@ func NewLayoutCommand() *cli.Command {
 				Aliases:   []string{"add"},
 				Usage:     "add a layout to a domain",
 				ArgsUsage: "<domain>",
-				Flags:     append(layoutFlags(), JSONFlag()),
+				Flags:     append(layoutFlags(), cmd.JSONFlag()),
 				Action:    runLayoutCreate,
 			},
 			{
 				Name:      "update",
 				Usage:     "change a layout; only what is given changes",
 				ArgsUsage: "<layout-id>",
-				Flags:     append(layoutFlags(), JSONFlag()),
+				Flags:     append(layoutFlags(), cmd.JSONFlag()),
 				Action:    runLayoutUpdate,
 			},
 			{
@@ -54,7 +56,7 @@ func NewLayoutCommand() *cli.Command {
 				Aliases:   []string{"remove"},
 				Usage:     "remove a layout",
 				ArgsUsage: "<layout-id>",
-				Flags:     []cli.Flag{ForceFlag()},
+				Flags:     []cli.Flag{cmd.ForceFlag()},
 				Action:    runLayoutDelete,
 			},
 			{
@@ -66,7 +68,7 @@ func NewLayoutCommand() *cli.Command {
 					&cli.StringSliceFlag{Name: "variable", Usage: "a variable as name=value; repeatable"},
 					&cli.StringFlag{Name: "variables", Usage: "the variables as a JSON object, or a file holding one"},
 					&cli.BoolFlag{Name: "html", Usage: "print the rendered HTML instead of the text"},
-					JSONFlag(),
+					cmd.JSONFlag(),
 				},
 				Action: runLayoutRender,
 			},
@@ -87,7 +89,7 @@ func layoutFlags() []cli.Flag {
 
 func applyLayoutFlags(command *cli.Command, parameters *client.LayoutParameters) error {
 	if file := command.String("from-file"); file != "" {
-		content, err := ReadFileOrStdin(file)
+		content, err := cmd.ReadFileOrStdin(file)
 		if err != nil {
 			return err
 		}
@@ -102,21 +104,21 @@ func applyLayoutFlags(command *cli.Command, parameters *client.LayoutParameters)
 		parameters.Locale = command.String("locale")
 	}
 	if file := command.String("text"); file != "" {
-		content, err := ReadFileOrStdin(file)
+		content, err := cmd.ReadFileOrStdin(file)
 		if err != nil {
 			return err
 		}
 		parameters.TextContent = string(content)
 	}
 	if file := command.String("html"); file != "" {
-		content, err := ReadFileOrStdin(file)
+		content, err := cmd.ReadFileOrStdin(file)
 		if err != nil {
 			return err
 		}
 		parameters.HTMLContent = string(content)
 	}
 	if file := command.String("translations"); file != "" {
-		content, err := ReadFileOrStdin(file)
+		content, err := cmd.ReadFileOrStdin(file)
 		if err != nil {
 			return err
 		}
@@ -132,13 +134,13 @@ func applyLayoutFlags(command *cli.Command, parameters *client.LayoutParameters)
 func runLayoutList(ctx context.Context, command *cli.Command) error {
 	name := command.Args().First()
 	if name == "" {
-		return usage("which domain? usage: teanode layout list <domain>")
+		return cmd.Usage("which domain? usage: teanode layout list <domain>")
 	}
-	connection, err := OpenClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return err
 	}
-	domain, err := requireDomain(ctx, command, connection, name)
+	domain, err := cmd.RequireDomain(ctx, command, connection, name)
 	if err != nil {
 		return err
 	}
@@ -147,7 +149,7 @@ func runLayoutList(ctx context.Context, command *cli.Command) error {
 		return err
 	}
 	if command.Bool("json") {
-		return PrintJSON(layouts)
+		return cmd.PrintJSON(layouts)
 	}
 	if len(layouts) == 0 {
 		fmt.Printf("no layouts; add one with 'teanode layout create %s'\n", domain.Domain)
@@ -162,15 +164,15 @@ func runLayoutList(ctx context.Context, command *cli.Command) error {
 		for _, translation := range layout.Translations {
 			locales = append(locales, translation.Locale)
 		}
-		rows = append(rows, []string{layout.ID, layout.Comment, strings.Join(locales, ","), FormatTime(&layout.ModifiedAt)})
+		rows = append(rows, []string{layout.ID, layout.Comment, strings.Join(locales, ","), cmd.FormatTime(&layout.ModifiedAt)})
 	}
-	return PrintTable([]string{"ID", "COMMENT", "LOCALES", "MODIFIED"}, rows)
+	return cmd.PrintTable([]string{"ID", "COMMENT", "LOCALES", "MODIFIED"}, rows)
 }
 
 func requireLayoutArgument(command *cli.Command, verb string) (string, error) {
 	layoutId := command.Args().First()
 	if layoutId == "" {
-		return "", usage(fmt.Sprintf("which layout? usage: teanode layout %s <layout-id>; 'teanode layout list <domain>' shows the identifiers", verb))
+		return "", cmd.Usage(fmt.Sprintf("which layout? usage: teanode layout %s <layout-id>; 'teanode layout list <domain>' shows the identifiers", verb))
 	}
 	return layoutId, nil
 }
@@ -180,22 +182,22 @@ func runLayoutGet(ctx context.Context, command *cli.Command) error {
 	if err != nil {
 		return err
 	}
-	connection, err := OpenClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return err
 	}
 	layout, err := client.GetLayout(ctx, connection, layoutId)
 	if err != nil {
-		return DescribeNotFound(command, err, "layout "+layoutId)
+		return cmd.DescribeNotFound(command, err, "layout "+layoutId)
 	}
 	if command.Bool("json") {
-		return PrintJSON(layout.Parameters())
+		return cmd.PrintJSON(layout.Parameters())
 	}
 	fields := [][2]string{
 		{"id", layout.ID},
 		{"domain", layout.DomainID},
 		{"locale", layout.Locale},
-		{"modified", FormatTime(&layout.ModifiedAt)},
+		{"modified", cmd.FormatTime(&layout.ModifiedAt)},
 	}
 	if layout.Comment != "" {
 		fields = append(fields, [2]string{"comment", layout.Comment})
@@ -203,7 +205,7 @@ func runLayoutGet(ctx context.Context, command *cli.Command) error {
 	for _, translation := range layout.Translations {
 		fields = append(fields, [2]string{"translation", translation.Locale})
 	}
-	if err := PrintFields(fields); err != nil {
+	if err := cmd.PrintFields(fields); err != nil {
 		return err
 	}
 	if layout.TextContent != "" {
@@ -218,17 +220,17 @@ func runLayoutGet(ctx context.Context, command *cli.Command) error {
 func runLayoutCreate(ctx context.Context, command *cli.Command) error {
 	name := command.Args().First()
 	if name == "" {
-		return usage("which domain? usage: teanode layout create <domain>")
+		return cmd.Usage("which domain? usage: teanode layout create <domain>")
 	}
 	parameters := &client.LayoutParameters{}
 	if err := applyLayoutFlags(command, parameters); err != nil {
 		return err
 	}
-	connection, err := OpenClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return err
 	}
-	domain, err := requireDomain(ctx, command, connection, name)
+	domain, err := cmd.RequireDomain(ctx, command, connection, name)
 	if err != nil {
 		return err
 	}
@@ -237,7 +239,7 @@ func runLayoutCreate(ctx context.Context, command *cli.Command) error {
 		return err
 	}
 	if command.Bool("json") {
-		return PrintJSON(layout)
+		return cmd.PrintJSON(layout)
 	}
 	fmt.Printf("added layout %s to %s\n", layout.ID, domain.Domain)
 	return nil
@@ -248,13 +250,13 @@ func runLayoutUpdate(ctx context.Context, command *cli.Command) error {
 	if err != nil {
 		return err
 	}
-	connection, err := OpenClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return err
 	}
 	layout, err := client.GetLayout(ctx, connection, layoutId)
 	if err != nil {
-		return DescribeNotFound(command, err, "layout "+layoutId)
+		return cmd.DescribeNotFound(command, err, "layout "+layoutId)
 	}
 	parameters := layout.Parameters()
 	if err := applyLayoutFlags(command, parameters); err != nil {
@@ -265,7 +267,7 @@ func runLayoutUpdate(ctx context.Context, command *cli.Command) error {
 		return err
 	}
 	if command.Bool("json") {
-		return PrintJSON(updated)
+		return cmd.PrintJSON(updated)
 	}
 	fmt.Printf("changed layout %s\n", updated.ID)
 	return nil
@@ -276,15 +278,15 @@ func runLayoutDelete(ctx context.Context, command *cli.Command) error {
 	if err != nil {
 		return err
 	}
-	if err := Confirm(command, fmt.Sprintf("This removes layout %s; templates using it render without one.", layoutId)); err != nil {
+	if err := cmd.Confirm(command, fmt.Sprintf("This removes layout %s; templates using it render without one.", layoutId)); err != nil {
 		return err
 	}
-	connection, err := OpenClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return err
 	}
 	if err := client.DeleteLayout(ctx, connection, layoutId); err != nil {
-		return DescribeNotFound(command, err, "layout "+layoutId)
+		return cmd.DescribeNotFound(command, err, "layout "+layoutId)
 	}
 	fmt.Printf("removed layout %s\n", layoutId)
 	return nil
@@ -295,21 +297,21 @@ func runLayoutRender(ctx context.Context, command *cli.Command) error {
 	if err != nil {
 		return err
 	}
-	variables, err := readVariables(command)
+	variables, err := cmd.ReadVariables(command)
 	if err != nil {
 		return err
 	}
-	connection, err := OpenClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return err
 	}
 	layout, err := client.GetLayout(ctx, connection, layoutId)
 	if err != nil {
-		return DescribeNotFound(command, err, "layout "+layoutId)
+		return cmd.DescribeNotFound(command, err, "layout "+layoutId)
 	}
 	rendered, err := client.RenderLayout(ctx, connection, layout.DomainID, layout.Parameters(), command.String("locale"), variables)
 	if err != nil {
 		return err
 	}
-	return printRendered(command, rendered)
+	return cmd.PrintRendered(command, rendered)
 }

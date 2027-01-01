@@ -1,4 +1,5 @@
-package cmd
+// Package delivery inspects mail deliveries and the delivery queue.
+package delivery
 
 import (
 	"context"
@@ -7,11 +8,12 @@ import (
 	"github.com/urfave/cli/v3"
 
 	"github.com/ziyan/teanode/internal/client"
+	"github.com/ziyan/teanode/internal/cmd"
 )
 
-// NewDeliveryCommand builds "teanode delivery": what happened to each message
+// NewCommand builds "teanode delivery": what happened to each message
 // on its way out, and the queue of what has not gone yet.
-func NewDeliveryCommand() *cli.Command {
+func NewCommand() *cli.Command {
 	return &cli.Command{
 		Name:  "delivery",
 		Usage: "the deliveries made for handled mail, and the queue",
@@ -23,7 +25,7 @@ func NewDeliveryCommand() *cli.Command {
 					&cli.StringFlag{Name: "domain", Usage: "the domain whose deliveries to list"},
 					&cli.StringFlag{Name: "mail", Usage: "the message whose deliveries to list"},
 					&cli.IntFlag{Name: "first", Value: 50, Usage: "how many to show; 0 for every one"},
-					JSONFlag(),
+					cmd.JSONFlag(),
 				},
 				Action: runDeliveryList,
 			},
@@ -33,7 +35,7 @@ func NewDeliveryCommand() *cli.Command {
 				Flags: []cli.Flag{
 					&cli.StringFlag{Name: "domain", Usage: "only this domain; every domain unless given"},
 					&cli.IntFlag{Name: "first", Value: 0, Usage: "how many to show; 0 for every one"},
-					JSONFlag(),
+					cmd.JSONFlag(),
 				},
 				Action: runDeliveryPending,
 			},
@@ -42,14 +44,14 @@ func NewDeliveryCommand() *cli.Command {
 				Aliases:   []string{"show"},
 				Usage:     "show a delivery, including the last error",
 				ArgsUsage: "<delivery-id>",
-				Flags:     []cli.Flag{JSONFlag()},
+				Flags:     []cli.Flag{cmd.JSONFlag()},
 				Action:    runDeliveryGet,
 			},
 			{
 				Name:      "retry",
 				Usage:     "try a failed or delayed delivery again now",
 				ArgsUsage: "<delivery-id>",
-				Flags:     []cli.Flag{JSONFlag()},
+				Flags:     []cli.Flag{cmd.JSONFlag()},
 				Action:    runDeliveryRetry,
 			},
 		},
@@ -57,7 +59,7 @@ func NewDeliveryCommand() *cli.Command {
 }
 
 func runDeliveryList(ctx context.Context, command *cli.Command) error {
-	connection, err := OpenClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -69,87 +71,76 @@ func runDeliveryList(ctx context.Context, command *cli.Command) error {
 		first = 0
 		deliveries, err = client.ListDeliveriesByMail(ctx, connection, command.String("mail"))
 	case command.String("domain") != "":
-		domain, domainError := requireDomain(ctx, command, connection, command.String("domain"))
+		domain, domainError := cmd.RequireDomain(ctx, command, connection, command.String("domain"))
 		if domainError != nil {
 			return domainError
 		}
-		deliveries, err = client.ListDeliveries(ctx, connection, domain.ID, pageSize(first))
+		deliveries, err = client.ListDeliveries(ctx, connection, domain.ID, cmd.PageSize(first))
 	default:
-		return usage("whose deliveries? pass --domain <domain> or --mail <mail-id>; 'teanode delivery pending' lists the queue")
+		return cmd.Usage("whose deliveries? pass --domain <domain> or --mail <mail-id>; 'teanode delivery pending' lists the queue")
 	}
 	if err != nil {
-		return describeError(command, err)
+		return cmd.Describe(command, err)
 	}
-	deliveries, more := capPage(deliveries, first)
-	defer noteCapped(more, first)
+	deliveries, more := cmd.CapPage(deliveries, first)
+	defer cmd.NoteCapped(more, first)
 	if command.Bool("json") {
-		return PrintJSON(deliveries)
+		return cmd.PrintJSON(deliveries)
 	}
 	if len(deliveries) == 0 {
 		fmt.Println("no deliveries")
 		return nil
 	}
-	return printDeliveries(deliveries)
+	return cmd.PrintDeliveries(deliveries)
 }
 
 func runDeliveryPending(ctx context.Context, command *cli.Command) error {
-	connection, err := OpenClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return err
 	}
 	domainId := ""
 	if name := command.String("domain"); name != "" {
-		domain, err := requireDomain(ctx, command, connection, name)
+		domain, err := cmd.RequireDomain(ctx, command, connection, name)
 		if err != nil {
 			return err
 		}
 		domainId = domain.ID
 	}
 	first := int(command.Int("first"))
-	deliveries, err := client.ListPendingDeliveries(ctx, connection, domainId, pageSize(first))
+	deliveries, err := client.ListPendingDeliveries(ctx, connection, domainId, cmd.PageSize(first))
 	if err != nil {
-		return describeError(command, err)
+		return cmd.Describe(command, err)
 	}
-	deliveries, more := capPage(deliveries, first)
-	defer noteCapped(more, first)
+	deliveries, more := cmd.CapPage(deliveries, first)
+	defer cmd.NoteCapped(more, first)
 	if command.Bool("json") {
-		return PrintJSON(deliveries)
+		return cmd.PrintJSON(deliveries)
 	}
 	if len(deliveries) == 0 {
 		fmt.Println("nothing is waiting; every delivery has been made or given up on")
 		return nil
 	}
-	return printDeliveries(deliveries)
-}
-
-func printDeliveries(deliveries []*client.Delivery) error {
-	rows := make([][]string, 0, len(deliveries))
-	for _, delivery := range deliveries {
-		rows = append(rows, []string{
-			delivery.ID, delivery.MailID, delivery.Kind, delivery.Recipient, delivery.Status,
-			fmt.Sprint(delivery.Attempts), FormatTime(delivery.RetryAt), Truncate(delivery.Error, 50),
-		})
-	}
-	return PrintTable([]string{"ID", "MAIL", "KIND", "RECIPIENT", "STATUS", "ATTEMPTS", "NEXT TRY", "ERROR"}, rows)
+	return cmd.PrintDeliveries(deliveries)
 }
 
 func runDeliveryGet(ctx context.Context, command *cli.Command) error {
 	deliveryId := command.Args().First()
 	if deliveryId == "" {
-		return usage("which delivery? usage: teanode delivery get <delivery-id>")
+		return cmd.Usage("which delivery? usage: teanode delivery get <delivery-id>")
 	}
-	connection, err := OpenClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return err
 	}
 	delivery, err := client.GetDelivery(ctx, connection, deliveryId)
 	if err != nil {
-		return DescribeNotFound(command, err, "delivery "+deliveryId)
+		return cmd.DescribeNotFound(command, err, "delivery "+deliveryId)
 	}
 	if command.Bool("json") {
-		return PrintJSON(delivery)
+		return cmd.PrintJSON(delivery)
 	}
-	return PrintFields([][2]string{
+	return cmd.PrintFields([][2]string{
 		{"id", delivery.ID},
 		{"mail", delivery.MailID},
 		{"domain", delivery.DomainID},
@@ -159,11 +150,11 @@ func runDeliveryGet(ctx context.Context, command *cli.Command) error {
 		{"status", delivery.Status},
 		{"size", fmt.Sprintf("%d bytes", delivery.Size)},
 		{"attempts", fmt.Sprint(delivery.Attempts)},
-		{"created", FormatTime(&delivery.CreatedAt)},
-		{"last attempt", FormatTime(delivery.AttemptedAt)},
-		{"delivered", FormatTime(delivery.DeliveredAt)},
-		{"dropped", FormatTime(delivery.DroppedAt)},
-		{"next try", FormatTime(delivery.RetryAt)},
+		{"created", cmd.FormatTime(&delivery.CreatedAt)},
+		{"last attempt", cmd.FormatTime(delivery.AttemptedAt)},
+		{"delivered", cmd.FormatTime(delivery.DeliveredAt)},
+		{"dropped", cmd.FormatTime(delivery.DroppedAt)},
+		{"next try", cmd.FormatTime(delivery.RetryAt)},
 		{"error", delivery.Error},
 	})
 }
@@ -171,18 +162,18 @@ func runDeliveryGet(ctx context.Context, command *cli.Command) error {
 func runDeliveryRetry(ctx context.Context, command *cli.Command) error {
 	deliveryId := command.Args().First()
 	if deliveryId == "" {
-		return usage("which delivery? usage: teanode delivery retry <delivery-id>")
+		return cmd.Usage("which delivery? usage: teanode delivery retry <delivery-id>")
 	}
-	connection, err := OpenClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return err
 	}
 	delivery, err := client.RetryDelivery(ctx, connection, deliveryId)
 	if err != nil {
-		return DescribeNotFound(command, err, "delivery "+deliveryId)
+		return cmd.DescribeNotFound(command, err, "delivery "+deliveryId)
 	}
 	if command.Bool("json") {
-		return PrintJSON(delivery)
+		return cmd.PrintJSON(delivery)
 	}
 	fmt.Printf("delivery %s to %s will be tried again shortly\n", delivery.ID, delivery.Recipient)
 	return nil

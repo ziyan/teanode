@@ -1,4 +1,5 @@
-package cmd
+// Package alias manages mail routing aliases.
+package alias
 
 import (
 	"context"
@@ -7,14 +8,15 @@ import (
 	"github.com/urfave/cli/v3"
 
 	"github.com/ziyan/teanode/internal/client"
+	"github.com/ziyan/teanode/internal/cmd"
 )
 
-// NewAliasCommand builds "teanode alias": where mail for a domain goes. An
+// NewCommand builds "teanode alias": where mail for a domain goes. An
 // alias matches the part of the address before the @ with a regular
 // expression and sends the message to an address, a webhook, or another mail
 // server; an empty pattern is a catch-all. Aliases are named by identifier,
 // which "alias list" prints, because a pattern is not something to type twice.
-func NewAliasCommand() *cli.Command {
+func NewCommand() *cli.Command {
 	return &cli.Command{
 		Name:  "alias",
 		Usage: "manage where mail for a domain goes",
@@ -23,14 +25,14 @@ func NewAliasCommand() *cli.Command {
 				Name:      "list",
 				Usage:     "list a domain's aliases in the order they are evaluated",
 				ArgsUsage: "<domain>",
-				Flags:     []cli.Flag{JSONFlag()},
+				Flags:     []cli.Flag{cmd.JSONFlag()},
 				Action:    runAliasList,
 			},
 			{
 				Name:      "match",
 				Usage:     "say which aliases an address would match, without sending anything",
 				ArgsUsage: "<domain> <address>",
-				Flags:     []cli.Flag{JSONFlag()},
+				Flags:     []cli.Flag{cmd.JSONFlag()},
 				Action:    runAliasMatch,
 			},
 			{
@@ -45,14 +47,14 @@ func NewAliasCommand() *cli.Command {
 					"  teanode alias create example.com --pattern '^noreply$' --kind null\n\n" +
 					"An empty pattern is a catch-all. Every alias an address matches produces a\n" +
 					"delivery, so a catch-all after a specific alias means two copies.",
-				Flags:  append(aliasFlags(), JSONFlag()),
+				Flags:  append(aliasFlags(), cmd.JSONFlag()),
 				Action: runAliasCreate,
 			},
 			{
 				Name:      "update",
 				Usage:     "change an alias; only the settings given are changed",
 				ArgsUsage: "<alias-id>",
-				Flags:     append(aliasFlags(), JSONFlag()),
+				Flags:     append(aliasFlags(), cmd.JSONFlag()),
 				Action:    runAliasUpdate,
 			},
 			{
@@ -60,7 +62,7 @@ func NewAliasCommand() *cli.Command {
 				Aliases:   []string{"remove"},
 				Usage:     "remove an alias",
 				ArgsUsage: "<alias-id>",
-				Flags:     []cli.Flag{ForceFlag()},
+				Flags:     []cli.Flag{cmd.ForceFlag()},
 				Action:    runAliasDelete,
 			},
 		},
@@ -162,7 +164,7 @@ func aliasParameters(command *cli.Command) (*client.AliasParameters, error) {
 		if command.IsSet("password") {
 			value := command.String("password")
 			if value == "-" {
-				read, err := ReadSecret("password: ")
+				read, err := cmd.ReadSecret("password: ")
 				if err != nil {
 					return nil, err
 				}
@@ -178,13 +180,13 @@ func aliasParameters(command *cli.Command) (*client.AliasParameters, error) {
 func runAliasList(ctx context.Context, command *cli.Command) error {
 	name := command.Args().First()
 	if name == "" {
-		return usage("which domain? usage: teanode alias list <domain>")
+		return cmd.Usage("which domain? usage: teanode alias list <domain>")
 	}
-	connection, err := OpenClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return err
 	}
-	domain, err := requireDomain(ctx, command, connection, name)
+	domain, err := cmd.RequireDomain(ctx, command, connection, name)
 	if err != nil {
 		return err
 	}
@@ -193,7 +195,7 @@ func runAliasList(ctx context.Context, command *cli.Command) error {
 		return err
 	}
 	if command.Bool("json") {
-		return PrintJSON(aliases)
+		return cmd.PrintJSON(aliases)
 	}
 	if len(aliases) == 0 {
 		fmt.Printf("no aliases; mail for %s is refused until one is added with 'teanode alias create %s'\n", domain.Domain, domain.Domain)
@@ -215,19 +217,19 @@ func printAliases(aliases []*client.Alias) error {
 		}
 		rows = append(rows, []string{alias.ID, pattern, alias.Kind, alias.Destination(), state, alias.Comment})
 	}
-	return PrintTable([]string{"ID", "PATTERN", "KIND", "DESTINATION", "STATE", "COMMENT"}, rows)
+	return cmd.PrintTable([]string{"ID", "PATTERN", "KIND", "DESTINATION", "STATE", "COMMENT"}, rows)
 }
 
 func runAliasMatch(ctx context.Context, command *cli.Command) error {
 	name, address := command.Args().Get(0), command.Args().Get(1)
 	if name == "" || address == "" {
-		return usage("usage: teanode alias match <domain> <address>")
+		return cmd.Usage("usage: teanode alias match <domain> <address>")
 	}
-	connection, err := OpenClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return err
 	}
-	domain, err := requireDomain(ctx, command, connection, name)
+	domain, err := cmd.RequireDomain(ctx, command, connection, name)
 	if err != nil {
 		return err
 	}
@@ -236,7 +238,7 @@ func runAliasMatch(ctx context.Context, command *cli.Command) error {
 		return err
 	}
 	if command.Bool("json") {
-		return PrintJSON(matched)
+		return cmd.PrintJSON(matched)
 	}
 	if len(matched) == 0 {
 		fmt.Printf("nothing matches %s; mail to it is refused\n", address)
@@ -248,20 +250,20 @@ func runAliasMatch(ctx context.Context, command *cli.Command) error {
 func runAliasCreate(ctx context.Context, command *cli.Command) error {
 	name := command.Args().First()
 	if name == "" {
-		return usage("which domain? usage: teanode alias create <domain> --pattern <regexp> --kind <kind>")
+		return cmd.Usage("which domain? usage: teanode alias create <domain> --pattern <regexp> --kind <kind>")
 	}
 	if !command.IsSet("kind") {
-		return usage("which kind? pass --kind email, webhook, mailServer or null")
+		return cmd.Usage("which kind? pass --kind email, webhook, mailServer or null")
 	}
 	parameters, err := aliasParameters(command)
 	if err != nil {
 		return err
 	}
-	connection, err := OpenClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return err
 	}
-	domain, err := requireDomain(ctx, command, connection, name)
+	domain, err := cmd.RequireDomain(ctx, command, connection, name)
 	if err != nil {
 		return err
 	}
@@ -270,7 +272,7 @@ func runAliasCreate(ctx context.Context, command *cli.Command) error {
 		return err
 	}
 	if command.Bool("json") {
-		return PrintJSON(alias)
+		return cmd.PrintJSON(alias)
 	}
 	fmt.Printf("added alias %s to %s\n", alias.ID, domain.Domain)
 	return nil
@@ -279,7 +281,7 @@ func runAliasCreate(ctx context.Context, command *cli.Command) error {
 func runAliasUpdate(ctx context.Context, command *cli.Command) error {
 	aliasId := command.Args().First()
 	if aliasId == "" {
-		return usage("which alias? usage: teanode alias update <alias-id> [--kind ...]; 'teanode alias list <domain>' shows the identifiers")
+		return cmd.Usage("which alias? usage: teanode alias update <alias-id> [--kind ...]; 'teanode alias list <domain>' shows the identifiers")
 	}
 	parameters, err := aliasParameters(command)
 	if err != nil {
@@ -287,18 +289,18 @@ func runAliasUpdate(ctx context.Context, command *cli.Command) error {
 	}
 	if parameters.Pattern == "" && parameters.Kind == "" && parameters.Comment == nil && parameters.Email == nil &&
 		parameters.Webhook == nil && parameters.Disabled == nil && parameters.MailServer == nil {
-		return usage("nothing to change; pass at least one of the settings flags")
+		return cmd.Usage("nothing to change; pass at least one of the settings flags")
 	}
-	connection, err := OpenClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return err
 	}
 	alias, err := client.UpdateAlias(ctx, connection, aliasId, parameters)
 	if err != nil {
-		return DescribeNotFound(command, err, "alias "+aliasId)
+		return cmd.DescribeNotFound(command, err, "alias "+aliasId)
 	}
 	if command.Bool("json") {
-		return PrintJSON(alias)
+		return cmd.PrintJSON(alias)
 	}
 	fmt.Printf("changed alias %s\n", alias.ID)
 	return nil
@@ -307,17 +309,17 @@ func runAliasUpdate(ctx context.Context, command *cli.Command) error {
 func runAliasDelete(ctx context.Context, command *cli.Command) error {
 	aliasId := command.Args().First()
 	if aliasId == "" {
-		return usage("which alias? usage: teanode alias delete <alias-id>; 'teanode alias list <domain>' shows the identifiers")
+		return cmd.Usage("which alias? usage: teanode alias delete <alias-id>; 'teanode alias list <domain>' shows the identifiers")
 	}
-	if err := Confirm(command, fmt.Sprintf("This removes alias %s; mail it matched is refused from now on, unless another alias matches.", aliasId)); err != nil {
+	if err := cmd.Confirm(command, fmt.Sprintf("This removes alias %s; mail it matched is refused from now on, unless another alias matches.", aliasId)); err != nil {
 		return err
 	}
-	connection, err := OpenClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return err
 	}
 	if err := client.DeleteAlias(ctx, connection, aliasId); err != nil {
-		return DescribeNotFound(command, err, "alias "+aliasId)
+		return cmd.DescribeNotFound(command, err, "alias "+aliasId)
 	}
 	fmt.Printf("removed alias %s\n", aliasId)
 	return nil

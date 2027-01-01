@@ -1119,7 +1119,7 @@ func parseOversightTime(flagName, value string) (*time.Time, error) {
 			return &since, nil
 		}
 	}
-	parsed, err := parseSince(value)
+	parsed, err := ParseSince(value)
 	if err != nil {
 		return nil, fmt.Errorf("--%s: %w", flagName, err)
 	}
