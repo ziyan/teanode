@@ -14,6 +14,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/api"
 	identityapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/identity"
+	"github.com/ziyan/teanode/internal/api/v1api/graphtest"
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
@@ -122,31 +123,10 @@ type setupProfileFixture struct {
 
 func newSetupProfileFixture(test *testing.T) *setupProfileFixture {
 	test.Helper()
-	database, release := dbtest.AcquireDatabase(test)
-	test.Cleanup(release)
-	ownerId := dbtest.CreateUser(test, database, "profile-owner")
-	fixture := &setupProfileFixture{
-		database: database,
-		owner:    &api.Principal{User: &models.User{ID: ownerId}, Permissions: models.NewEffectivePermissions([]models.Grant{{Permission: models.PermissionMailboxManage}})},
-	}
-	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
-		mailbox, err := transaction.CreateMailbox(&models.Mailbox{UserID: ownerId, Name: "Profile fixture"})
-		if err != nil {
-			test.Fatal(err)
-		}
-		fixture.mailboxId = mailbox.ID
-		domain, err := transaction.CreateDomain(&models.Domain{Domain: "example.com"})
-		if err != nil {
-			test.Fatal(err)
-		}
-		if _, err := transaction.CreateAlias(&models.Alias{DomainID: domain.ID, Pattern: "^owner$", Kind: models.AliasKindMailbox, MailboxID: mailbox.ID}); err != nil {
-			test.Fatal(err)
-		}
-	})
-	fixture.configuration = config.Example()
-	fixture.configuration.Listen.IMAPS = ":993"
+	profile := graphtest.NewSetupProfile(test)
+	fixture := &setupProfileFixture{database: profile.Database, configuration: profile.Configuration, owner: profile.Owner, mailboxId: profile.MailboxID}
 	fixture.world = &graph{
-		database:   database,
+		database:   fixture.database,
 		config:     config.NewMemoryStore(fixture.configuration),
 		settings:   &api.Settings{Secret: setupProfileTestSecret},
 		ceremonies: ceremony.NewMemoryStore(),
