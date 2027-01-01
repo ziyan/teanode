@@ -174,7 +174,7 @@ func (self *graph) startChatTurns(ctx context.Context, worker *agent.Agent, sess
 		}
 		owner, ownerAgent, operations := session.User, session.Agent, agent.Operations(nil)
 		if turn.OwnerUserID == session.User.ID {
-			operations = &agentOperations{graph: self, user: session.User, permissions: principal.Permissions, impersonator: principal.Impersonator}
+			operations = self.newAgentOperations(session.User, principal.Permissions, principal.Impersonator)
 		} else {
 			if owner, err = tx.GetUser(turn.OwnerUserID); err != nil || owner == nil {
 				return "", firstError(err, api.ErrNotFound)

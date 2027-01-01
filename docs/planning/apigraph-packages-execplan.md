@@ -161,8 +161,8 @@ Record the result in the cleanup log at implementation time.
 
 The pilot improved focused checks. It gave no clear full-suite speedup.
 Prioritize areas that change often. Move shared contracts before their
-consumers. Keep each group independently reviewable, with the schema and
-test inventory compared against its own base.
+consumers. Use a draft per area, pairing only small ones. Compare the schema and
+test inventory against each exact base.
 
 - [x] Extract contracts shared across areas.
 - [ ] Move computers, feed, memory, sources, connections and turns.
@@ -178,6 +178,10 @@ uses `AgentPricing`, and `SharedFinanceAccountView` uses
 `AgentSettings` can stay with system by keeping the helper called only
 from settings there. The model conversion stays outside contracts, as do
 `agentOperations` and its factory.
+
+Keep the in-process operations factory in the parent. Inject its method
+value into area resolvers that make calls as a person. Voice and recording
+use one socket writer per connection. Its lock travels with the writer.
 
 ## Original order of work
 

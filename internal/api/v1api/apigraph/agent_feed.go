@@ -790,7 +790,7 @@ func (self *graph) ChooseAgentFeedItem(ctx context.Context, arguments ChooseAgen
 	}
 	chosen, err := worker.ChooseFeedItem(ctx, &agent.FeedChoiceSettings{
 		Agent: found, Owner: principal.User,
-		Operations:   &agentOperations{graph: self, user: principal.User, permissions: principal.Permissions, impersonator: principal.Impersonator},
+		Operations:   self.newAgentOperations(principal.User, principal.Permissions, principal.Impersonator),
 		IsPersonsTap: principal.IsPersonsTap(), IsOperatorActingAsPerson: principal.IsImpersonation(),
 		Item: item, ChoiceKey: strings.TrimSpace(arguments.ChoiceKey),
 		AnsweringConversationID: answeringConversationId,
