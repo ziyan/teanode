@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/graphtest"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
 	"github.com/ziyan/teanode/internal/models"
@@ -21,7 +22,7 @@ import (
 
 const (
 	listPasswordItemVersionsQuery   = `query ($itemId: String!) { ListPasswordItemVersions(itemId: $itemId) { versionId savedAt isSavedByPerson encryptedFields itemKey itemKind } }`
-	restorePasswordItemVersionQuery = `mutation ($itemId: String!, $versionId: String!, $baseRevision: Int64!) { RestorePasswordItemVersion(itemId: $itemId, versionId: $versionId, baseRevision: $baseRevision) { ` + passwordItemFields + ` } }`
+	restorePasswordItemVersionQuery = `mutation ($itemId: String!, $versionId: String!, $baseRevision: Int64!) { RestorePasswordItemVersion(itemId: $itemId, versionId: $versionId, baseRevision: $baseRevision) { ` + graphtest.PasswordItemFields + ` } }`
 )
 
 // An item key sealed for a key pair is stored as every client writes it and in
@@ -29,7 +30,7 @@ const (
 // sealed 32 byte key.
 func TestOnlyTheCanonicalTextOfASealedKeyIsAccepted(test *testing.T) {
 	test.Parallel()
-	canonical := sealedForKeyPairOf("item key for ben")
+	canonical := graphtest.SealedForKeyPairOf("item key for ben")
 	if len(canonical) > passwordsSealedKeyMostBytes || !isSealedKeyForKeyPairText(canonical) {
 		test.Fatalf("the text every client writes (%d bytes) is not accepted", len(canonical))
 	}
@@ -44,7 +45,7 @@ func TestOnlyTheCanonicalTextOfASealedKeyIsAccepted(test *testing.T) {
 		"a space after a colon":           strings.Replace(canonical, `"version":1`, `"version": 1`, 1),
 		"the nonce before the public key": fmt.Sprintf(`{"version":1,"nonce":%q,"ephemeralPublicKey":%q,"ciphertext":%q}`, pieces.Nonce, pieces.EphemeralPublicKey, pieces.Ciphertext),
 		"a field in another case":         strings.Replace(canonical, `"version"`, `"Version"`, 1),
-		"a ciphertext of another size":    sealedForKeyPairOfSize("item key for ben", 64),
+		"a ciphertext of another size":    graphtest.SealedForKeyPairOfSize("item key for ben", 64),
 		"more than the most bytes":        canonical[:len(canonical)-2] + strings.Repeat("0", 400) + `"}`,
 		"an escaped character":            strings.Replace(canonical, `"nonce"`, "\"no\\u006ece\"", 1),
 	} {
@@ -61,11 +62,11 @@ func TestOnlyTheCanonicalTextOfASealedKeyIsAccepted(test *testing.T) {
 func TestAPaddedShareKeyIsRefusedEverywhereItCouldBeSent(test *testing.T) {
 	test.Parallel()
 	world := newPasswordsWorld(test)
-	ada, ben := newPasswordsDevice(test, world.ada), newPasswordsDevice(test, world.ben)
+	ada, ben := graphtest.NewPasswordsDevice(test, world.ada), graphtest.NewPasswordsDevice(test, world.ben)
 	world.setUp(test, ada)
 	world.setUp(test, ben)
 	itemId := world.save(test, ada, "login")["id"].(string)
-	world.run(test, world.ada, setPasswordItemSharesQuery, sharesInput(itemId, []any{map[string]any{"granteeUserId": world.ben.ID}}, nil))
+	world.run(test, world.ada, graphtest.SetPasswordItemSharesQuery, graphtest.SharesInput(itemId, []any{map[string]any{"granteeUserId": world.ben.ID}}, nil))
 
 	data, failures := world.callWithCredential(test, world.ada, models.CredentialToken, addPasswordShareKeysQuery,
 		map[string]any{"keys": []any{shareKeyInput(itemId, world.ben, ben)}})
@@ -89,7 +90,7 @@ func TestAPaddedShareKeyIsRefusedEverywhereItCouldBeSent(test *testing.T) {
 	if message := world.refusal(test, world.ada, addPasswordShareKeysQuery, map[string]any{"keys": []any{padded(shareKeyInput(itemId, world.ben, ben))}}); !strings.Contains(message, want) {
 		test.Fatalf("AddPasswordShareKeys with a padded key: %s", message)
 	}
-	if message := world.refusal(test, world.ada, setPasswordItemSharesQuery, sharesInput(itemId,
+	if message := world.refusal(test, world.ada, graphtest.SetPasswordItemSharesQuery, graphtest.SharesInput(itemId,
 		[]any{map[string]any{"granteeUserId": world.ben.ID}}, []any{padded(shareSetKeyInput(itemId, world.ben, ben))})); !strings.Contains(message, want) {
 		test.Fatalf("SetPasswordItemShares with a padded key: %s", message)
 	}
@@ -99,7 +100,7 @@ func TestAPaddedShareKeyIsRefusedEverywhereItCouldBeSent(test *testing.T) {
 	if message := world.refusal(test, world.ada, rekeyPasswordItemQuery, rekeyInput(itemId, current["revision"], []any{paddedRekeyKey}, nil)); !strings.Contains(message, want) {
 		test.Fatalf("RekeyPasswordItem with a padded key: %s", message)
 	}
-	paddedAgentKey := "{" + strings.Repeat(" ", 7500) + sealedForKeyPairOf("item key for the agent")[1:]
+	paddedAgentKey := "{" + strings.Repeat(" ", 7500) + graphtest.SealedForKeyPairOf("item key for the agent")[1:]
 	if message := world.refusal(test, world.ada, passwordAgentUseQuery,
 		map[string]any{"input": map[string]any{"itemId": itemId, "isUsableByAgent": true, "itemKeyByAgentKey": paddedAgentKey}}); !strings.Contains(message, "itemKeyByAgentKey must be") {
 		test.Fatalf("a padded agent copy: %s", message)
@@ -114,7 +115,7 @@ func TestAPaddedShareKeyIsRefusedEverywhereItCouldBeSent(test *testing.T) {
 // a document of many would hold them for minutes. Reading is not counted.
 func TestADocumentNamesAtMostTwentyFivePasswordsMutations(test *testing.T) {
 	world := newPasswordsWorld(test)
-	ada := newPasswordsDevice(test, world.ada)
+	ada := graphtest.NewPasswordsDevice(test, world.ada)
 	world.setUp(test, ada)
 	var itemIds []string
 	for index := 0; index < passwordsMutationsPerDocumentMost+1; index++ {
@@ -209,20 +210,20 @@ func TestAChangeThatTimedOutOnTheLocksIsToldToTryAgain(test *testing.T) {
 func TestListingAndRestoringAnItemsEarlierVersions(test *testing.T) {
 	test.Parallel()
 	world := newPasswordsWorld(test)
-	ada, ben := newPasswordsDevice(test, world.ada), newPasswordsDevice(test, world.ben)
+	ada, ben := graphtest.NewPasswordsDevice(test, world.ada), graphtest.NewPasswordsDevice(test, world.ben)
 	world.setUp(test, ada)
 	world.setUp(test, ben)
 	first := world.save(test, ada, "login")
 	itemId := first["id"].(string)
 	// A second save by the person's tap keeps the first content as a version.
-	secondInput := ada.namedItemInput(itemId, "login", first["revision"])
-	secondInput["encryptedFields"] = sealedOf("the second fields")
-	secondInput["itemKey"] = sealedOf("the second item key")
-	second := world.run(test, world.ada, savePasswordItemQuery, map[string]any{"input": secondInput})["SavePasswordItem"].(map[string]any)
+	secondInput := ada.NamedItemInput(itemId, "login", first["revision"])
+	secondInput["encryptedFields"] = graphtest.SealedOf("the second fields")
+	secondInput["itemKey"] = graphtest.SealedOf("the second item key")
+	second := world.run(test, world.ada, graphtest.SavePasswordItemQuery, map[string]any{"input": secondInput})["SavePasswordItem"].(map[string]any)
 	// The item is shared with ben, who holds a key for it.
 	sharedKey := shareSetKeyInput(itemId, world.ben, ben)
-	sharedKey["itemKey"] = sealedOf("the second item key")
-	shared := world.run(test, world.ada, setPasswordItemSharesQuery, sharesInput(itemId, []any{map[string]any{"granteeUserId": world.ben.ID}}, []any{sharedKey}))["SetPasswordItemShares"].(map[string]any)
+	sharedKey["itemKey"] = graphtest.SealedOf("the second item key")
+	shared := world.run(test, world.ada, graphtest.SetPasswordItemSharesQuery, graphtest.SharesInput(itemId, []any{map[string]any{"granteeUserId": world.ben.ID}}, []any{sharedKey}))["SetPasswordItemShares"].(map[string]any)
 	if got := len(world.list(test, world.ben, nil)["itemIds"].([]any)); got != 1 {
 		test.Fatalf("ben lists %d items before the restore, want the shared one", got)
 	}
@@ -303,7 +304,7 @@ func TestListingAndRestoringAnItemsEarlierVersions(test *testing.T) {
 	}
 	// What the restore replaced is a version now.
 	after := world.run(test, world.ada, listPasswordItemVersionsQuery, map[string]any{"itemId": itemId})["ListPasswordItemVersions"].([]any)
-	if len(after) != 2 || after[0].(map[string]any)["encryptedFields"] != sealedOf("the second fields") {
+	if len(after) != 2 || after[0].(map[string]any)["encryptedFields"] != graphtest.SealedOf("the second fields") {
 		test.Fatalf("the versions after the restore: %v", after)
 	}
 	// The device then gives it a new key from the revision it was given.

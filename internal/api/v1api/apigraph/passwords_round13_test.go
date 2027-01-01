@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/ziyan/teanode/internal/api/v1api/graphtest"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
 )
@@ -22,8 +23,8 @@ func (self *passwordsWorld) holdPasswordsLocks(test *testing.T) (release func())
 		defer finished.Done()
 		_ = self.database.Transaction(func(tx db.Transaction) error {
 			_, err := tx.SavePasswordItem(&models.PasswordItem{
-				ID: passwordItemIdOfNumber(self.ben, 900), OwnerUserID: self.ben.ID, ItemKind: models.PasswordItemKindNote,
-				EncryptedFields: sealedOf("held"), ItemKeyByAccountKey: sealedOf("held key"),
+				ID: graphtest.PasswordItemIDOfNumber(self.ben, 900), OwnerUserID: self.ben.ID, ItemKind: models.PasswordItemKindNote,
+				EncryptedFields: graphtest.SealedOf("held"), ItemKeyByAccountKey: graphtest.SealedOf("held key"),
 			}, nil)
 			close(holding)
 			<-released
@@ -42,7 +43,7 @@ func (self *passwordsWorld) holdPasswordsLocks(test *testing.T) (release func())
 func TestAChangeBehindAHeldLockAnswersThatPasswordsIsBusy(test *testing.T) {
 	test.Parallel()
 	world := newPasswordsWorld(test)
-	ada := newPasswordsDevice(test, world.ada)
+	ada := graphtest.NewPasswordsDevice(test, world.ada)
 	world.setUp(test, ada)
 	saved := world.save(test, ada, "login")
 	itemId := saved["id"].(string)
@@ -56,7 +57,7 @@ func TestAChangeBehindAHeldLockAnswersThatPasswordsIsBusy(test *testing.T) {
 		query     string
 		variables map[string]any
 	}{
-		"save":   {savePasswordItemQuery, map[string]any{"input": ada.itemInput("note", nil)}},
+		"save":   {graphtest.SavePasswordItemQuery, map[string]any{"input": ada.ItemInput("note", nil)}},
 		"delete": {deletePasswordItemQuery, map[string]any{"id": itemId}},
 		"purge":  {purgePasswordItemQuery, map[string]any{"id": itemId}},
 		"let the agent use it": {passwordAgentUseQuery,
@@ -86,7 +87,7 @@ func TestAChangeBehindAHeldLockAnswersThatPasswordsIsBusy(test *testing.T) {
 // A document of several changes behind a held lock waits for the locks once.
 func TestADocumentBehindAHeldLockWaitsOnce(test *testing.T) {
 	world := newPasswordsWorld(test)
-	ada, ben := newPasswordsDevice(test, world.ada), newPasswordsDevice(test, world.ben)
+	ada, ben := graphtest.NewPasswordsDevice(test, world.ada), graphtest.NewPasswordsDevice(test, world.ben)
 	world.setUp(test, ada)
 	world.setUp(test, ben)
 	saved := world.save(test, ada, "login")
@@ -100,8 +101,8 @@ func TestADocumentBehindAHeldLockWaitsOnce(test *testing.T) {
 		selections = append(selections, fmt.Sprintf(`rekey%d: RekeyPasswordItem(input: $input%d) { id }`, index, index))
 		declarations = append(declarations, fmt.Sprintf("$input%d: PasswordItemRekeyInput!", index))
 		variables[fmt.Sprintf("input%d", index)] = map[string]any{
-			"id": saved["id"], "baseRevision": saved["revision"], "encryptedFields": sealedOf("again"),
-			"itemKey": sealedOf("again key"), "shareKeys": []any{},
+			"id": saved["id"], "baseRevision": saved["revision"], "encryptedFields": graphtest.SealedOf("again"),
+			"itemKey": graphtest.SealedOf("again key"), "shareKeys": []any{},
 		}
 	}
 	document := `mutation (` + strings.Join(declarations, ", ") + `) { ` + strings.Join(selections, " ") + ` }`

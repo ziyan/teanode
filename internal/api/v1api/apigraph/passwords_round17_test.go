@@ -6,6 +6,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/ziyan/teanode/internal/api/v1api/graphtest"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
 )
@@ -31,7 +32,7 @@ func TestDeletingACircleOrAnAccountWhilePasswordsIsBusySaysSo(test *testing.T) {
 	inTransaction(func(tx db.Transaction) {
 		if _, err := tx.SavePasswordItem(&models.PasswordItem{
 			ID: "00000000-0000-4000-8000-000000000001", OwnerUserID: world.ben.ID, ItemKind: models.PasswordItemKindNote,
-			EncryptedFields: sealedOf("fields"), ItemKeyByAccountKey: sealedOf("key"),
+			EncryptedFields: graphtest.SealedOf("fields"), ItemKeyByAccountKey: graphtest.SealedOf("key"),
 		}, nil); err != nil {
 			test.Fatal(err)
 		}

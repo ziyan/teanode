@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/graphtest"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
 	"github.com/ziyan/teanode/internal/models"
@@ -28,7 +29,7 @@ import (
 func TestAKeySealedForARecipientOrTheAgentHasTheSizeOfAnItemKey(test *testing.T) {
 	test.Parallel()
 	world := newPasswordsWorld(test)
-	ada, ben := newPasswordsDevice(test, world.ada), newPasswordsDevice(test, world.ben)
+	ada, ben := graphtest.NewPasswordsDevice(test, world.ada), graphtest.NewPasswordsDevice(test, world.ben)
 	world.setUp(test, ada)
 	world.setUp(test, ben)
 	id := world.save(test, ada, "login")["id"].(string)
@@ -43,16 +44,16 @@ func TestAKeySealedForARecipientOrTheAgentHasTheSizeOfAnItemKey(test *testing.T)
 		"49 bytes":               tooLong(49),
 		"47 bytes":               tooLong(47),
 		"only the tag":           tooLong(16),
-		"a 31 byte item key":     sealedForKeyPairOfSize("short", 31),
-		"a 33 byte item key":     sealedForKeyPairOfSize("long", 33),
-		"a 4096 byte item key":   sealedForKeyPairOfSize("huge", 4096),
-		"a plain sealed value":   sealedOf("not for a key pair"),
+		"a 31 byte item key":     graphtest.SealedForKeyPairOfSize("short", 31),
+		"a 33 byte item key":     graphtest.SealedForKeyPairOfSize("long", 33),
+		"a 4096 byte item key":   graphtest.SealedForKeyPairOfSize("huge", 4096),
+		"a plain sealed value":   graphtest.SealedOf("not for a key pair"),
 		"an empty ciphertext":    tooLong(0),
-		"a version 2 sealed key": strings.Replace(sealedForKeyPairOf("key"), `"version":1`, `"version":2`, 1),
+		"a version 2 sealed key": strings.Replace(graphtest.SealedForKeyPairOf("key"), `"version":1`, `"version":2`, 1),
 	} {
 		key := shareSetKeyInput(id, world.ben, ben)
 		key["itemKeyByRecipientKey"] = sealed
-		if message := world.refusal(test, world.ada, setPasswordItemSharesQuery, sharesInput(id, grantees, []any{key})); !strings.Contains(message, "invalid arguments") {
+		if message := world.refusal(test, world.ada, graphtest.SetPasswordItemSharesQuery, graphtest.SharesInput(id, grantees, []any{key})); !strings.Contains(message, "invalid arguments") {
 			test.Errorf("sharing with %s: %s", name, message)
 		}
 		added := shareKeyInput(id, world.ben, ben)
@@ -72,8 +73,8 @@ func TestAKeySealedForARecipientOrTheAgentHasTheSizeOfAnItemKey(test *testing.T)
 		test.Fatalf("%s keys were stored", got)
 	}
 	// A key of the right size is stored, for a recipient and for the agent.
-	world.run(test, world.ada, setPasswordItemSharesQuery, sharesInput(id, grantees, []any{shareSetKeyInput(id, world.ben, ben)}))
-	world.run(test, world.ada, passwordAgentUseQuery, map[string]any{"input": map[string]any{"itemId": id, "isUsableByAgent": true, "itemKeyByAgentKey": sealedForKeyPairOf("item key for the agent")}})
+	world.run(test, world.ada, graphtest.SetPasswordItemSharesQuery, graphtest.SharesInput(id, grantees, []any{shareSetKeyInput(id, world.ben, ben)}))
+	world.run(test, world.ada, passwordAgentUseQuery, map[string]any{"input": map[string]any{"itemId": id, "isUsableByAgent": true, "itemKeyByAgentKey": graphtest.SealedForKeyPairOf("item key for the agent")}})
 }
 
 // Another person's shares make up most of a person's own list, and the person
@@ -83,22 +84,22 @@ func TestAKeySealedForARecipientOrTheAgentHasTheSizeOfAnItemKey(test *testing.T)
 func TestAShareCannotInflateTheRecipientsListBeyondTheFields(test *testing.T) {
 	test.Parallel()
 	world := newPasswordsWorld(test)
-	ada, ben := newPasswordsDevice(test, world.ada), newPasswordsDevice(test, world.ben)
+	ada, ben := graphtest.NewPasswordsDevice(test, world.ada), graphtest.NewPasswordsDevice(test, world.ben)
 	world.setUp(test, ada)
 	world.setUp(test, ben)
 	const itemCount, fieldsBytes = 15, 400 * 1024
 	for index := 0; index < itemCount; index++ {
-		input := ada.itemInput("note", nil)
+		input := ada.ItemInput("note", nil)
 		input["encryptedFields"] = sealedOfSize(fieldsBytes)
-		id := world.run(test, world.ada, savePasswordItemQuery, map[string]any{"input": input})["SavePasswordItem"].(map[string]any)["id"].(string)
+		id := world.run(test, world.ada, graphtest.SavePasswordItemQuery, map[string]any{"input": input})["SavePasswordItem"].(map[string]any)["id"].(string)
 		key := shareSetKeyInput(id, world.ben, ben)
-		key["itemKeyByRecipientKey"] = sealedForKeyPairOfSize("a key", 5000)
+		key["itemKeyByRecipientKey"] = graphtest.SealedForKeyPairOfSize("a key", 5000)
 		key["itemKey"] = input["itemKey"]
-		if message := world.refusal(test, world.ada, setPasswordItemSharesQuery, sharesInput(id, []any{map[string]any{"granteeUserId": world.ben.ID}}, []any{key})); !strings.Contains(message, "invalid arguments") {
+		if message := world.refusal(test, world.ada, graphtest.SetPasswordItemSharesQuery, graphtest.SharesInput(id, []any{map[string]any{"granteeUserId": world.ben.ID}}, []any{key})); !strings.Contains(message, "invalid arguments") {
 			test.Fatalf("a key of 5000 bytes: %s", message)
 		}
-		key["itemKeyByRecipientKey"] = sealedForKeyPairOf("a key")
-		world.run(test, world.ada, setPasswordItemSharesQuery, sharesInput(id, []any{map[string]any{"granteeUserId": world.ben.ID}}, []any{key}))
+		key["itemKeyByRecipientKey"] = graphtest.SealedForKeyPairOf("a key")
+		world.run(test, world.ada, graphtest.SetPasswordItemSharesQuery, graphtest.SharesInput(id, []any{map[string]any{"granteeUserId": world.ben.ID}}, []any{key}))
 	}
 	list := world.list(test, world.ben, nil)
 	encoded, err := json.Marshal(list)
@@ -121,7 +122,7 @@ func TestAShareCannotInflateTheRecipientsListBeyondTheFields(test *testing.T) {
 func TestTheListingPlaceIsKeptForTapsAndOtherCredentialsApart(test *testing.T) {
 	test.Parallel()
 	world := newPasswordsWorld(test)
-	ada := newPasswordsDevice(test, world.ada)
+	ada := graphtest.NewPasswordsDevice(test, world.ada)
 	world.setUp(test, ada)
 	world.save(test, ada, "login")
 	token := &api.Principal{User: world.ada, CredentialKind: models.CredentialToken}
@@ -153,7 +154,7 @@ func TestTheListingPlaceIsKeptForTapsAndOtherCredentialsApart(test *testing.T) {
 	releaseSession()
 	releaseToken()
 	// Another person has a place of their own, and a place given back is free.
-	ben := newPasswordsDevice(test, world.ben)
+	ben := graphtest.NewPasswordsDevice(test, world.ben)
 	world.setUp(test, ben)
 	releaseAda, err := world.graph.takePasswordsListing(token)
 	if err != nil {
@@ -171,12 +172,12 @@ func TestTheListingPlaceIsKeptForTapsAndOtherCredentialsApart(test *testing.T) {
 // session asks at the same time and is answered.
 func TestATokenReadingSlowlyDoesNotHoldThePersonsListingPlace(test *testing.T) {
 	world := newPasswordsWorld(test)
-	ada := newPasswordsDevice(test, world.ada)
+	ada := graphtest.NewPasswordsDevice(test, world.ada)
 	world.setUp(test, ada)
 	for step := 0; step < 70; step++ {
-		input := ada.itemInput("note", nil)
+		input := ada.ItemInput("note", nil)
 		input["encryptedFields"] = sealedOfSize(500 * 1024)
-		world.run(test, world.ada, savePasswordItemQuery, map[string]any{"input": input})
+		world.run(test, world.ada, graphtest.SavePasswordItemQuery, map[string]any{"input": input})
 	}
 	server := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
 		request.Header.Set(api.AuthenticatedUsernameHeader, world.ada.Username)
@@ -235,11 +236,11 @@ func TestATokenReadingSlowlyDoesNotHoldThePersonsListingPlace(test *testing.T) {
 func TestRestoringADeletedPasswordItemNeedsATap(test *testing.T) {
 	test.Parallel()
 	world := newPasswordsWorld(test)
-	ada, ben := newPasswordsDevice(test, world.ada), newPasswordsDevice(test, world.ben)
+	ada, ben := graphtest.NewPasswordsDevice(test, world.ada), graphtest.NewPasswordsDevice(test, world.ben)
 	world.setUp(test, ada)
 	world.setUp(test, ben)
 	id := world.save(test, ada, "login")["id"].(string)
-	world.run(test, world.ada, setPasswordItemSharesQuery, sharesInput(id, []any{map[string]any{"granteeUserId": world.ben.ID}}, []any{shareSetKeyInput(id, world.ben, ben)}))
+	world.run(test, world.ada, graphtest.SetPasswordItemSharesQuery, graphtest.SharesInput(id, []any{map[string]any{"granteeUserId": world.ben.ID}}, []any{shareSetKeyInput(id, world.ben, ben)}))
 	world.run(test, world.ada, deletePasswordItemQuery, map[string]any{"id": id})
 	for _, kind := range []models.CredentialKind{models.CredentialToken, ""} {
 		if _, failures := world.callWithCredential(test, world.ada, kind, restorePasswordItemQuery, map[string]any{"id": id}); !isTapRefusal(strings.Join(failures, "; ")) {
@@ -269,7 +270,7 @@ func TestTheWaitingListIsCutAndSaysSo(test *testing.T) {
 	test.Parallel()
 	world := newPasswordsWorld(test)
 	const memberCount, itemCount = 40, 300
-	ada := newPasswordsDevice(test, world.ada)
+	ada := graphtest.NewPasswordsDevice(test, world.ada)
 	world.setUp(test, ada)
 	var members []*models.User
 	dbtest.RunTransactionOn(test, world.database, func(tx db.Transaction) {
@@ -286,12 +287,12 @@ func TestTheWaitingListIsCutAndSaysSo(test *testing.T) {
 		}
 	})
 	for _, user := range members {
-		world.setUp(test, newPasswordsDevice(test, user))
+		world.setUp(test, graphtest.NewPasswordsDevice(test, user))
 	}
 	var lastId string
 	for index := 0; index < itemCount; index++ {
 		lastId = world.save(test, ada, "login")["id"].(string)
-		world.run(test, world.ada, setPasswordItemSharesQuery, sharesInput(lastId, []any{map[string]any{"granteeCircleId": world.home}}, nil))
+		world.run(test, world.ada, graphtest.SetPasswordItemSharesQuery, graphtest.SharesInput(lastId, []any{map[string]any{"granteeCircleId": world.home}}, nil))
 	}
 	const waitingQuery = `query { ListWaitingPasswordShares { itemId hasMoreWaiting recipient { userId publicKey hasKey hasTooMuchShared } } }`
 	waiting := world.run(test, world.ada, waitingQuery, nil)["ListWaitingPasswordShares"].([]any)

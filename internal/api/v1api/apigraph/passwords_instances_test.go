@@ -1,6 +1,7 @@
 package apigraph
 
 import (
+	"github.com/ziyan/teanode/internal/api/v1api/graphtest"
 	"strings"
 	"testing"
 )
@@ -10,10 +11,10 @@ import (
 func TestWrongProofsAreCountedAcrossInstances(test *testing.T) {
 	test.Parallel()
 	world := newPasswordsWorld(test)
-	ada := newPasswordsDevice(test, world.ada)
+	ada := graphtest.NewPasswordsDevice(test, world.ada)
 	world.setUp(test, ada)
-	wrongProof, _ := proofOf("a wrong secret")
-	rightProof, _ := proofOf(ada.passphrase)
+	wrongProof, _ := graphtest.ProofOf("a wrong secret")
+	rightProof, _ := graphtest.ProofOf(ada.UnlockProof)
 
 	for range passwordUnlockFailuresBurst {
 		_, failures := world.callWith(test, world.ada, unlockPasswordsQuery, map[string]any{"proof": wrongProof})
