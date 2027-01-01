@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 
+import { joinCodingTurns } from './codingTranscript'
 import { graphql } from '../api'
 import { IconButton } from '../components/iconButton'
 import { PageHeadingActions, useHeadingActionSlot } from '../components/breadcrumb'
@@ -119,19 +120,22 @@ function showToolCallsByPreference(): boolean {
   }
 }
 
-// Keep the turns the person loaded before the newest page. When a live page
-// has moved past the entire window, keep the earlier turns in view until the
-// person jumps to the latest page.
-function withNewestTurns(history: ExpandedHistory, newestPage: SessionRead): ExpandedHistory {
+// Keep the prefix on overlap. Across a gap only readers at the end can
+// switch to the new page without losing their place.
+function withNewestTurns(
+  history: ExpandedHistory,
+  newestPage: SessionRead,
+  shouldFollow: boolean,
+): ExpandedHistory | null {
   if (history.newestPage === newestPage) return history
-  const firstId = newestPage.turns[0]?.turnId
-  const boundary = firstId ? history.turns.findIndex((turn) => turn.turnId === firstId) : -1
-  if (boundary < 0) return history
+  const turns = joinCodingTurns(history.turns, newestPage.turns, true)
+  if (!turns) return shouldFollow ? null : history
+  const boundary = turns.length - newestPage.turns.length
   return {
     ...history,
     newestPage,
-    turns: [...history.turns.slice(0, boundary), ...newestPage.turns],
-    isTruncated: boundary > 0 ? history.isTruncated : newestPage.isTruncated,
+    turns,
+    isTruncated: newestPage.isTruncated && (boundary === 0 || history.isTruncated),
     nextOffset: newestPage.nextOffset === undefined ? undefined : newestPage.nextOffset + boundary,
   }
 }
@@ -704,7 +708,7 @@ function CodingSession({
   const shown = read.data
   const visibleExpandedHistory =
     expandedHistory?.historyKey === historyKey && shown && isTranscriptView
-      ? withNewestTurns(expandedHistory, shown)
+      ? withNewestTurns(expandedHistory, shown, view === 'turns' && isAtEnd.current)
       : null
   const history = visibleExpandedHistory ?? shown
   const hasNewerTurns = Boolean(visibleExpandedHistory && visibleExpandedHistory.newestPage !== shown)
@@ -712,8 +716,11 @@ function CodingSession({
   historyRef.current = { history, shown, visibleExpandedHistory }
   useEffect(() => {
     if (!shown || !isTranscriptView) return
-    setExpandedHistory((previous) => (previous?.historyKey === historyKey ? withNewestTurns(previous, shown) : null))
-  }, [shown, isTranscriptView, historyKey])
+    const shouldFollow = view === 'turns' && isAtEnd.current
+    setExpandedHistory((previous) =>
+      previous?.historyKey === historyKey ? withNewestTurns(previous, shown, shouldFollow) : null,
+    )
+  }, [shown, isTranscriptView, historyKey, view])
   useLayoutEffect(() => {
     placeToKeep.current = null
     isAtEnd.current = true
@@ -741,6 +748,7 @@ function CodingSession({
   const showEarlier = async () => {
     if (!history?.isTruncated || !shown || olderRequest.current?.signal.aborted === false) return
     // Hold this window from the moment the person asks to go farther back.
+    if (view === 'turns') isAtEnd.current = false
     if (!visibleExpandedHistory) setExpandedHistory({ ...history, newestPage: shown, historyKey })
     const beforeTurnId = history.turns[0]?.turnId
     const controller = new AbortController()
@@ -1068,6 +1076,18 @@ function CodingSession({
           onScroll={(event) => {
             const element = event.currentTarget
             isAtEnd.current = element.scrollHeight - element.scrollTop - element.clientHeight < AT_END_PX
+            if (view !== 'turns' || !shown) return
+            // Protect the first page too, before the next poll can drop its oldest turn.
+            if (!isAtEnd.current && !visibleExpandedHistory) {
+              setExpandedHistory({ ...shown, newestPage: shown, historyKey })
+            } else if (
+              isAtEnd.current &&
+              !olderRequest.current &&
+              visibleExpandedHistory?.newestPage === shown &&
+              visibleExpandedHistory.turns.length === shown.turns.length
+            ) {
+              setExpandedHistory(null)
+            }
           }}
         >
           {shown === null ? (

@@ -43,6 +43,7 @@
     <string name="coding_part_agents">助手</string>
     <string name="coding_part_screen">屏幕</string>
     <string name="coding_choose_what_to_show">选择要显示的内容</string>
+    <string name="coding_show_latest">显示最新的对话</string>
     <string name="coding_show_earlier_turns">显示更早的对话</string>
     <string name="coding_show_earlier_files">显示更早的文件</string>
     <string name="coding_show_tool_calls">显示工具调用</string>

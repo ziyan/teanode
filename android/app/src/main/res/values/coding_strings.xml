@@ -43,6 +43,7 @@
     <string name="coding_part_agents">Agents</string>
     <string name="coding_part_screen">Screen</string>
     <string name="coding_choose_what_to_show">Choose what to show</string>
+    <string name="coding_show_latest">Show the latest</string>
     <string name="coding_show_earlier_turns">Show earlier turns</string>
     <string name="coding_show_earlier_files">Show earlier files</string>
     <string name="coding_show_tool_calls">Show tool calls</string>

@@ -237,6 +237,37 @@ it('keeps paging earlier turns before the oldest displayed turn', async () => {
   expect(screen.getByText('Another note')).toBeTruthy()
 })
 
+it('keeps a reader on the first page when a poll pushes the oldest turn out', async () => {
+  let turns = ['first', 'second']
+  execute.mockImplementation(async (document: string) => {
+    if (document === HERDR_DOCUMENTS.ListAgentHerdrSessions) return { ListAgentHerdrSessions: list }
+    return {
+      ReadAgentHerdrSession: {
+        herdrSession: find('laptop', 'w1:p1'),
+        turns: turns.map((turnId) => ({ turnId, herdrTurnRole: 'agent', turnText: turnId })),
+        isTruncated: true,
+      },
+    }
+  })
+  renderAt('/coding/sessions?computer=laptop&pane=w1%3Ap1')
+  const first = await screen.findByText('first')
+  const scroller = first.closest('.coding-scroll')!
+  Object.defineProperty(scroller, 'scrollHeight', { value: 1200 })
+  fireEvent.scroll(scroller, { target: { scrollTop: 120 } })
+  turns = ['second', 'third']
+  fireEvent(window.document, new Event('visibilitychange'))
+  await screen.findByText('third')
+  expect(screen.getByText('first')).toBe(first)
+  expect(scroller.scrollTop).toBe(120)
+
+  fireEvent.scroll(scroller, { target: { scrollTop: 1200 } })
+  turns = ['later', 'latest']
+  fireEvent(window.document, new Event('visibilitychange'))
+  await screen.findByText('latest')
+  expect(screen.queryByRole('button', { name: 'Show the latest' })).toBeNull()
+  expect(screen.queryByText('first')).toBeNull()
+})
+
 it('keeps older turns in view when the newest page moves past them', async () => {
   let newest = { turnId: 'newest', herdrTurnRole: 'agent', turnText: 'Here is the first revision.' }
   execute.mockImplementation(async (document: string, variables?: Record<string, unknown>) => {
