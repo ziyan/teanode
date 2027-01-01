@@ -1,4 +1,4 @@
-package apigraph
+package sources_test
 
 import (
 	"context"
@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/apigraph"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
 	"github.com/ziyan/teanode/internal/models"
@@ -55,19 +56,19 @@ func TestDocumentSearchSelectsAnExactSourceOrID(test *testing.T) {
 	})
 	dbtest.Exec(test, database, `UPDATE "agent_source" SET "name" = 'atlas' WHERE "name" = 'Other'`)
 	principal := &api.Principal{User: owner, Permissions: models.NewEffectivePermissions([]models.Grant{{Permission: models.PermissionAgentUse}})}
-	resolver := &graph{database: database}
+	resolver := newEndpoint(test, database)
 	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
 		ctx := api.ContextWithTransaction(api.ContextWithPrincipal(context.Background(), principal), transaction)
 		for _, selection := range []struct {
 			name string
 			id   string
 		}{{"Atlas", first.ID}, {"atlas", second.ID}, {second.ID, second.ID}} {
-			found, err := resolver.SearchAgentDocuments(ctx, SearchAgentDocumentsArguments{Query: "lantern", SourceID: selection.name})
+			found, err := resolver.SearchAgentDocuments(ctx, apigraph.SearchAgentDocumentsArguments{Query: "lantern", SourceID: selection.name})
 			if err != nil || found == nil || len(found.Passages) != 1 || found.Passages[0].SourceID != selection.id {
 				test.Errorf("search within %q returned %v, error %v; want only %s", selection.name, found, err, selection.id)
 			}
 		}
-		if _, err := resolver.SearchAgentDocuments(ctx, SearchAgentDocumentsArguments{Query: "lantern", SourceID: "ATLAS"}); err == nil || !strings.Contains(err.Error(), first.ID) || !strings.Contains(err.Error(), second.ID) {
+		if _, err := resolver.SearchAgentDocuments(ctx, apigraph.SearchAgentDocumentsArguments{Query: "lantern", SourceID: "ATLAS"}); err == nil || !strings.Contains(err.Error(), first.ID) || !strings.Contains(err.Error(), second.ID) {
 			test.Errorf("ambiguous source search returned %v; want both identifiers", err)
 		}
 	})

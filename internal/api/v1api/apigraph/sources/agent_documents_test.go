@@ -1,4 +1,4 @@
-package apigraph
+package sources_test
 
 import (
 	"context"
@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/apigraph"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
 	"github.com/ziyan/teanode/internal/models"
@@ -89,12 +90,12 @@ func TestIndexedDocumentsAreSearchedAndReadByThePersonWhoseTheyAre(test *testing
 			}),
 		}
 	}
-	resolver := &graph{database: database}
+	resolver := newEndpoint(test, database)
 
 	dbtest.RunTransactionOn(test, database, func(tx db.Transaction) {
 		ctx := api.ContextWithTransaction(api.ContextWithPrincipal(context.Background(), asPerson(owner)), tx)
 
-		found, err := resolver.SearchAgentDocuments(ctx, SearchAgentDocumentsArguments{Query: "kestrel"})
+		found, err := resolver.SearchAgentDocuments(ctx, apigraph.SearchAgentDocumentsArguments{Query: "kestrel"})
 		if err != nil {
 			test.Fatalf("SearchAgentDocuments: %s", err)
 		}
@@ -128,7 +129,7 @@ func TestIndexedDocumentsAreSearchedAndReadByThePersonWhoseTheyAre(test *testing
 			test.Errorf("without a worker to embed the question, the search is the words alone")
 		}
 		// An identifier among the words is looked up exactly as well.
-		definitions, err := resolver.SearchAgentDocuments(ctx, SearchAgentDocumentsArguments{Query: "RollBackDeployment"})
+		definitions, err := resolver.SearchAgentDocuments(ctx, apigraph.SearchAgentDocumentsArguments{Query: "RollBackDeployment"})
 		if err != nil {
 			test.Fatalf("SearchAgentDocuments(identifier): %s", err)
 		}
@@ -138,13 +139,13 @@ func TestIndexedDocumentsAreSearchedAndReadByThePersonWhoseTheyAre(test *testing
 
 		// Narrowed to the source it is in by name, and to one it is not
 		// in by a name that is nobody's.
-		narrowed, err := resolver.SearchAgentDocuments(ctx, SearchAgentDocumentsArguments{
+		narrowed, err := resolver.SearchAgentDocuments(ctx, apigraph.SearchAgentDocumentsArguments{
 			Query: "kestrel", SourceID: "chat records",
 		})
 		if err != nil || len(narrowed.Passages) != 1 {
 			test.Errorf("narrowing to the source it is in still finds it: %v %s", narrowed, err)
 		}
-		if _, err := resolver.SearchAgentDocuments(ctx, SearchAgentDocumentsArguments{
+		if _, err := resolver.SearchAgentDocuments(ctx, apigraph.SearchAgentDocumentsArguments{
 			Query: "kestrel", SourceID: "a source nobody has",
 		}); !errors.Is(err, api.ErrNotFound) {
 			test.Errorf("a source that is not theirs is not found: %v", err)
@@ -152,7 +153,7 @@ func TestIndexedDocumentsAreSearchedAndReadByThePersonWhoseTheyAre(test *testing
 
 		// Read from an offset: the slice starts where it was asked to,
 		// and says where the next read starts.
-		extract, err := resolver.ReadAgentDocument(ctx, ReadAgentDocumentArguments{
+		extract, err := resolver.ReadAgentDocument(ctx, apigraph.ReadAgentDocumentArguments{
 			DocumentID: document.ID + "#1", From: 4, First: 7,
 		})
 		if err != nil {
@@ -171,7 +172,7 @@ func TestIndexedDocumentsAreSearchedAndReadByThePersonWhoseTheyAre(test *testing
 		if extract.Title != "general, 14 August" || extract.Source != "chat records" || extract.Author != "priya" {
 			test.Errorf("the read carries the document's heading: %+v", extract)
 		}
-		whole, err := resolver.ReadAgentDocument(ctx, ReadAgentDocumentArguments{DocumentID: document.ID})
+		whole, err := resolver.ReadAgentDocument(ctx, apigraph.ReadAgentDocumentArguments{DocumentID: document.ID})
 		if err != nil {
 			test.Fatalf("ReadAgentDocument(whole): %s", err)
 		}
@@ -183,14 +184,14 @@ func TestIndexedDocumentsAreSearchedAndReadByThePersonWhoseTheyAre(test *testing
 		// nothing of this person's, and the identifier they were given is
 		// not there at all.
 		strangersContext := api.ContextWithTransaction(api.ContextWithPrincipal(context.Background(), asPerson(stranger)), tx)
-		theirs, err := resolver.SearchAgentDocuments(strangersContext, SearchAgentDocumentsArguments{Query: "kestrel"})
+		theirs, err := resolver.SearchAgentDocuments(strangersContext, apigraph.SearchAgentDocumentsArguments{Query: "kestrel"})
 		if err != nil {
 			test.Fatalf("SearchAgentDocuments as somebody else: %s", err)
 		}
 		if len(theirs.Passages) != 0 || len(theirs.Definitions) != 0 {
 			test.Errorf("somebody else's search found %+v", theirs)
 		}
-		if _, err := resolver.ReadAgentDocument(strangersContext, ReadAgentDocumentArguments{
+		if _, err := resolver.ReadAgentDocument(strangersContext, apigraph.ReadAgentDocumentArguments{
 			DocumentID: document.ID,
 		}); !errors.Is(err, api.ErrNotFound) {
 			test.Errorf("somebody else cannot read the document, and is told it is not there: %v", err)

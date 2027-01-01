@@ -1,10 +1,11 @@
-package apigraph
+package sources
 
 import (
 	"context"
 	"strings"
 
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/contracts"
 	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
@@ -35,8 +36,8 @@ const (
 // back. Only the person's own, and only their own agent: a collection
 // belonging to somebody else is not found rather than refused, because whose
 // it is is not the caller's business.
-func (self *graph) GrantAgentSource(ctx context.Context, arguments GrantAgentSourceArguments) (*AgentView, error) {
-	principal, err := self.requirePermission(ctx, models.PermissionAgentUse)
+func (self *SourcesResolver) GrantAgentSource(ctx context.Context, arguments contracts.GrantAgentSourceArguments) (*contracts.AgentView, error) {
+	principal, err := graphaccess.RequirePermission(ctx, models.PermissionAgentUse)
 	if err != nil {
 		return nil, err
 	}
@@ -44,7 +45,7 @@ func (self *graph) GrantAgentSource(ctx context.Context, arguments GrantAgentSou
 	if user == nil {
 		return nil, api.ErrNotLoggedIn
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	found, err := tx.GetAgentByUser(user.ID)
 	if err != nil {
 		return nil, err
@@ -62,14 +63,14 @@ func (self *graph) GrantAgentSource(ctx context.Context, arguments GrantAgentSou
 		if calendar == nil || calendar.UserID != user.ID {
 			return nil, api.ErrNotFound
 		}
-		if err := self.requireService(graphaccess.CalendarService(calendar.CalendarKind)); err != nil {
+		if err := self.RequireService(graphaccess.CalendarService(calendar.CalendarKind)); err != nil {
 			return nil, err
 		}
 		calendar.AgentGranted = arguments.Granted
 		if _, err := tx.UpdateCalendar(calendar); err != nil {
-			return nil, translateError(err)
+			return nil, graphaccess.TranslateError(err)
 		}
-		log.Noticef("%s %s their agent the calendar %q", operatorName(ctx), granting(arguments.Granted), calendar.Name)
+		log.Noticef("%s %s their agent the calendar %q", self.OperatorName(ctx), granting(arguments.Granted), calendar.Name)
 	case AgentCollectionAddressBook:
 		book, err := tx.LockAddressBook(id)
 		if err != nil {
@@ -78,18 +79,18 @@ func (self *graph) GrantAgentSource(ctx context.Context, arguments GrantAgentSou
 		if book == nil || book.UserID != user.ID {
 			return nil, api.ErrNotFound
 		}
-		if err := self.requireService(models.ServiceContacts); err != nil {
+		if err := self.RequireService(models.ServiceContacts); err != nil {
 			return nil, err
 		}
 		book.AgentGranted = arguments.Granted
 		if _, err := tx.UpdateAddressBook(book); err != nil {
-			return nil, translateError(err)
+			return nil, graphaccess.TranslateError(err)
 		}
-		log.Noticef("%s %s their agent the address book %q", operatorName(ctx), granting(arguments.Granted), book.Name)
+		log.Noticef("%s %s their agent the address book %q", self.OperatorName(ctx), granting(arguments.Granted), book.Name)
 	default:
 		return nil, errorprefix.Errorf("apigraph: a source is a calendar or an addressBook")
 	}
-	return self.agentView(ctx, tx, user)
+	return self.AgentView(ctx, tx, user)
 }
 
 func granting(granted bool) string {
@@ -99,23 +100,23 @@ func granting(granted bool) string {
 	return "took back from"
 }
 
-// collectionsOf is every calendar and address book the person has, with
+// CollectionsOf is every calendar and address book the person has, with
 // whether the agent may read each and how much is in it.
-func (self *graph) collectionsOf(tx db.Transaction, userId string) ([]*AgentCollection, error) {
-	collections := []*AgentCollection{}
+func CollectionsOf(resolver *SourcesResolver, tx db.Transaction, userId string) ([]*contracts.AgentCollection, error) {
+	collections := []*contracts.AgentCollection{}
 	calendars, err := tx.ListCalendars(userId)
 	if err != nil {
 		return nil, err
 	}
 	for _, calendar := range calendars {
-		if !self.isServiceEnabled(graphaccess.CalendarService(calendar.CalendarKind)) {
+		if !resolver.IsServiceEnabled(graphaccess.CalendarService(calendar.CalendarKind)) {
 			continue
 		}
 		events, err := tx.CountCalendarObjects(calendar.ID)
 		if err != nil {
 			return nil, err
 		}
-		collections = append(collections, &AgentCollection{
+		collections = append(collections, &contracts.AgentCollection{
 			ID: calendar.ID, Name: calendar.Name, Kind: AgentCollectionCalendar, CalendarKind: string(calendar.CalendarKind),
 			Granted: calendar.AgentGranted, Items: int(events),
 		})
@@ -125,14 +126,14 @@ func (self *graph) collectionsOf(tx db.Transaction, userId string) ([]*AgentColl
 		return nil, err
 	}
 	for _, book := range books {
-		if !self.isServiceEnabled(models.ServiceContacts) {
+		if !resolver.IsServiceEnabled(models.ServiceContacts) {
 			continue
 		}
 		contacts, err := tx.CountContacts(book.ID)
 		if err != nil {
 			return nil, err
 		}
-		collections = append(collections, &AgentCollection{
+		collections = append(collections, &contracts.AgentCollection{
 			ID: book.ID, Name: book.Name, Kind: AgentCollectionAddressBook,
 			Granted: book.AgentGranted, Items: int(contacts),
 		})

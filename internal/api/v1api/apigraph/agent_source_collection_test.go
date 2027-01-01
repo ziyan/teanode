@@ -3,6 +3,7 @@ package apigraph
 import (
 	"testing"
 
+	sourcesapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/sources"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
 	"github.com/ziyan/teanode/internal/models"
@@ -15,7 +16,11 @@ func TestTheAgentsCollectionsSayWhatEachCalendarHolds(test *testing.T) {
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	userId := dbtest.CreateUser(test, database, "source-owner")
-	resolver := &graph{database: database}
+	component, err := New(database, nil, nil, nil, nil, nil, nil, nil, nil, nil)
+	if err != nil {
+		test.Fatal(err)
+	}
+	resolver := component.(*graph)
 	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
 		for _, calendar := range []*models.Calendar{
 			{UserID: userId, Name: "Calendar", CalendarKind: models.CalendarEvents},
@@ -28,7 +33,7 @@ func TestTheAgentsCollectionsSayWhatEachCalendarHolds(test *testing.T) {
 		if _, err := transaction.CreateAddressBook(&models.AddressBook{UserID: userId, Name: "Contacts"}); err != nil {
 			test.Fatal(err)
 		}
-		collections, err := resolver.collectionsOf(transaction, userId)
+		collections, err := sourcesapi.CollectionsOf(resolver.SourcesResolver, transaction, userId)
 		if err != nil {
 			test.Fatal(err)
 		}

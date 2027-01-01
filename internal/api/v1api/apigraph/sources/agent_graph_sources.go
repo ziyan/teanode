@@ -1,4 +1,4 @@
-package apigraph
+package sources
 
 import (
 	"context"
@@ -13,7 +13,7 @@ import (
 	"github.com/ziyan/teanode/internal/agent/indexed"
 	"github.com/ziyan/teanode/internal/agent/tools"
 	"github.com/ziyan/teanode/internal/api"
-	memoryapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/memory"
+	"github.com/ziyan/teanode/internal/api/v1api/contracts"
 	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/ingest"
@@ -22,7 +22,6 @@ import (
 )
 
 type AgentGraphQuery interface {
-	memoryapi.AgentGraphQuery
 	// The places the person has pointed their agent at. Needs agent:use.
 	ListAgentKnowledgeSources(ctx context.Context) ([]*models.AgentKnowledgeSource, error)
 
@@ -33,7 +32,7 @@ type AgentGraphQuery interface {
 
 	// The files the night decided against opening, newest first, with
 	// the reason each was passed over. Needs agent:use.
-	ListAgentDeclinedAttachments(ctx context.Context, arguments ListAgentDeclinedAttachmentsArguments) ([]*AgentAttachmentFile, error)
+	ListAgentDeclinedAttachments(ctx context.Context, arguments ListAgentDeclinedAttachmentsArguments) ([]*contracts.AgentAttachmentFile, error)
 
 	// Passages from what those places indexed, by words: the same search
 	// the agent's knowledge tool runs, so that a person can look through
@@ -46,7 +45,6 @@ type AgentGraphQuery interface {
 }
 
 type AgentGraphMutation interface {
-	memoryapi.AgentGraphMutation
 	// Add, change or remove a knowledge source. Needs agent:use.
 	SaveAgentKnowledgeSource(ctx context.Context, arguments SaveAgentKnowledgeSourceArguments) (*models.AgentKnowledgeSource, error)
 	DeleteAgentKnowledgeSource(ctx context.Context, arguments DeleteAgentKnowledgeSourceArguments) (bool, error)
@@ -173,12 +171,12 @@ type AgentSourceAttachments struct {
 	Described int64 `json:"described"`
 }
 
-func (self *graph) ListAgentKnowledgeSources(ctx context.Context) ([]*models.AgentKnowledgeSource, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *SourcesResolver) ListAgentKnowledgeSources(ctx context.Context) ([]*models.AgentKnowledgeSource, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	sources, err := self.transaction(ctx).ListAgentSources(found.ID)
+	sources, err := api.ContextTransaction(ctx).ListAgentSources(found.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -194,12 +192,12 @@ func (self *graph) ListAgentKnowledgeSources(ctx context.Context) ([]*models.Age
 // kept: a night deciding about a file writes the decision on the
 // document, and a number on the source's row would be one more thing to
 // keep right.
-func (self *graph) ListAgentSourceAttachments(ctx context.Context) ([]*AgentSourceAttachments, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *SourcesResolver) ListAgentSourceAttachments(ctx context.Context) ([]*AgentSourceAttachments, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	counts, err := self.transaction(ctx).CountAgentAttachmentsBySource(found.ID)
+	counts, err := api.ContextTransaction(ctx).CountAgentAttachmentsBySource(found.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -225,12 +223,12 @@ func (self *graph) ListAgentSourceAttachments(ctx context.Context) ([]*AgentSour
 // Shown rather than kept quiet: the decision is the agent's own judgement
 // about the person's files, and a judgement nobody can read is one nobody
 // can disagree with.
-func (self *graph) ListAgentDeclinedAttachments(ctx context.Context, arguments ListAgentDeclinedAttachmentsArguments) ([]*AgentAttachmentFile, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *SourcesResolver) ListAgentDeclinedAttachments(ctx context.Context, arguments ListAgentDeclinedAttachmentsArguments) ([]*contracts.AgentAttachmentFile, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	sourceId := strings.TrimSpace(arguments.SourceID)
 	if sourceId != "" {
 		// Their own source, so that an identifier from somewhere else
@@ -251,7 +249,7 @@ func (self *graph) ListAgentDeclinedAttachments(ctx context.Context, arguments L
 	if err != nil {
 		return nil, err
 	}
-	files := make([]*AgentAttachmentFile, 0, len(documents))
+	files := make([]*contracts.AgentAttachmentFile, 0, len(documents))
 	for _, document := range documents {
 		files = append(files, graphaccess.AttachmentFileOf(document))
 	}
@@ -266,12 +264,12 @@ func (self *graph) ListAgentDeclinedAttachments(ctx context.Context, arguments L
 // other cannot. What the deployment has decides how they are ranked --
 // with an embedding model, what the words find and what the question
 // means, fused; without one, the words alone, which the result says.
-func (self *graph) SearchAgentDocuments(ctx context.Context, arguments SearchAgentDocumentsArguments) (*indexed.Found, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *SourcesResolver) SearchAgentDocuments(ctx context.Context, arguments SearchAgentDocumentsArguments) (*indexed.Found, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	var sourceIds []string
 	if named := strings.TrimSpace(arguments.SourceID); named != "" {
 		source, err := self.agentSourceNamed(tx, found.ID, named)
@@ -283,7 +281,7 @@ func (self *graph) SearchAgentDocuments(ctx context.Context, arguments SearchAge
 	// Nil where agents are off, which searches by words rather than
 	// refusing: what was indexed is still theirs to look through.
 	var meaning indexed.Meaning
-	if worker := self.agentWorker(); worker != nil {
+	if worker := self.AgentWorker(); worker != nil {
 		meaning = worker.KnowledgeMeaning(found.ID)
 	}
 	result, err := indexed.Search(ctx, tx, meaning, found.ID, indexed.Query{
@@ -301,12 +299,12 @@ func (self *graph) SearchAgentDocuments(ctx context.Context, arguments SearchAge
 // A document is found under the caller's agent, so an identifier out of
 // somebody else's search is not there: not found, not somebody else's
 // text.
-func (self *graph) ReadAgentDocument(ctx context.Context, arguments ReadAgentDocumentArguments) (*indexed.Extract, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *SourcesResolver) ReadAgentDocument(ctx context.Context, arguments ReadAgentDocumentArguments) (*indexed.Extract, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	extract, err := indexed.Read(self.transaction(ctx), found.ID, arguments.DocumentID, arguments.From, arguments.First)
+	extract, err := indexed.Read(api.ContextTransaction(ctx), found.ID, arguments.DocumentID, arguments.From, arguments.First)
 	if err != nil {
 		return nil, err
 	}
@@ -318,7 +316,7 @@ func (self *graph) ReadAgentDocument(ctx context.Context, arguments ReadAgentDoc
 
 // agentSourceNamed is a source by its identifier or by its name, which is
 // what the command line's --source takes.
-func (self *graph) agentSourceNamed(tx db.Transaction, agentId, wanted string) (*models.AgentKnowledgeSource, error) {
+func (self *SourcesResolver) agentSourceNamed(tx db.Transaction, agentId, wanted string) (*models.AgentKnowledgeSource, error) {
 	source, err := tx.GetAgentSourceByIDOrName(agentId, wanted)
 	if err != nil {
 		return nil, err
@@ -331,12 +329,12 @@ func (self *graph) agentSourceNamed(tx db.Transaction, agentId, wanted string) (
 
 // --- sources ----------------------------------------------------------
 
-func (self *graph) SaveAgentKnowledgeSource(ctx context.Context, arguments SaveAgentKnowledgeSourceArguments) (*models.AgentKnowledgeSource, error) {
-	principal, found, err := self.requireAgentPerson(ctx)
+func (self *SourcesResolver) SaveAgentKnowledgeSource(ctx context.Context, arguments SaveAgentKnowledgeSourceArguments) (*models.AgentKnowledgeSource, error) {
+	principal, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	tx := self.writing(ctx)
+	tx := self.Writing(ctx)
 	source := &models.AgentKnowledgeSource{AgentID: found.ID, Enabled: true}
 	if arguments.SourceID != "" {
 		existing, err := tx.LockAgentSource(found.ID, arguments.SourceID)
@@ -408,7 +406,7 @@ func (self *graph) SaveAgentKnowledgeSource(ctx context.Context, arguments SaveA
 		// folder of whatever identifier it was handed -- so naming a
 		// stranger's here would file their sent mail into this agent's
 		// pages.
-		if _, err := self.requireMailbox(ctx, models.PermissionMailRead, arguments.MailboxID); err != nil {
+		if _, err := self.RequireMailbox(ctx, models.PermissionMailRead, arguments.MailboxID); err != nil {
 			return nil, err
 		}
 		source.Specification.MailboxID = arguments.MailboxID
@@ -503,12 +501,12 @@ func (self *graph) SaveAgentKnowledgeSource(ctx context.Context, arguments SaveA
 	return tx.PutAgentSource(source)
 }
 
-func (self *graph) DeleteAgentKnowledgeSource(ctx context.Context, arguments DeleteAgentKnowledgeSourceArguments) (bool, error) {
-	principal, found, err := self.requireAgentPerson(ctx)
+func (self *SourcesResolver) DeleteAgentKnowledgeSource(ctx context.Context, arguments DeleteAgentKnowledgeSourceArguments) (bool, error) {
+	principal, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return false, err
 	}
-	tx := self.writing(ctx)
+	tx := self.Writing(ctx)
 	source, err := tx.LockAgentSource(found.ID, arguments.SourceID)
 	if err != nil {
 		return false, err
@@ -522,8 +520,8 @@ func (self *graph) DeleteAgentKnowledgeSource(ctx context.Context, arguments Del
 	// worth stops counting an account nothing values any more from today:
 	// an institution linked again today, through either provider, then
 	// counts each account once on the day of the move.
-	closedOn := personYesterday(principal)
-	if worker := self.agentWorker(); worker != nil {
+	closedOn := self.PersonYesterday(principal)
+	if worker := self.AgentWorker(); worker != nil {
 		if err := worker.BeforeDeletingSource(ctx, tx, source, closedOn); err != nil {
 			return false, err
 		}
@@ -535,12 +533,12 @@ func (self *graph) DeleteAgentKnowledgeSource(ctx context.Context, arguments Del
 	return true, tx.DeleteAgentSource(found.ID, source.ID)
 }
 
-func (self *graph) SyncAgentKnowledgeSource(ctx context.Context, arguments DeleteAgentKnowledgeSourceArguments) (bool, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *SourcesResolver) SyncAgentKnowledgeSource(ctx context.Context, arguments DeleteAgentKnowledgeSourceArguments) (bool, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return false, err
 	}
-	tx := self.writing(ctx)
+	tx := self.Writing(ctx)
 	source, err := tx.LockAgentSource(found.ID, arguments.SourceID)
 	if err != nil || source == nil {
 		return false, err
@@ -553,14 +551,14 @@ func (self *graph) SyncAgentKnowledgeSource(ctx context.Context, arguments Delet
 	return err == nil, err
 }
 
-func (self *graph) RereadAgentDocuments(ctx context.Context, arguments RereadAgentDocumentsArguments) (int, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *SourcesResolver) RereadAgentDocuments(ctx context.Context, arguments RereadAgentDocumentsArguments) (int, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return 0, err
 	}
 	if arguments.Minutes <= 0 {
 		return 0, errorprefix.Errorf("apigraph: how far back? give minutes")
 	}
-	put, err := self.writing(ctx).UnmarkAgentDocumentsDigested(found.ID, time.Now().Add(-time.Duration(arguments.Minutes)*time.Minute))
+	put, err := self.Writing(ctx).UnmarkAgentDocumentsDigested(found.ID, time.Now().Add(-time.Duration(arguments.Minutes)*time.Minute))
 	return int(put), err
 }

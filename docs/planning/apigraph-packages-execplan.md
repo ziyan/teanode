@@ -169,13 +169,21 @@ test inventory against each exact base.
 - [x] Move computers with its eight tests.
 - [x] Move feed with 22 tests. Keep the two settings tests and the
   operations permission test with the parent code they exercise.
-- [x] Move recordings with 27 tests in the rest group.
-- [x] Move chat with 57 tests in the rest group.
-- [x] Move memory with 30 tests. Keep the nine source operations and the
-  paging test that covers both searches in the parent until sources moves.
-- [ ] Move sources, connections and turns.
+- [x] Move recordings with 27 tests.
+- [x] Move chat with 57 tests.
+- [x] Move memory with 30 tests. The nine source operations and the
+  paging test spanning both searches moved with sources.
+- [x] Move photos with 55 tests. Keep the user deletion and search tests
+  with the parent operations they exercise.
+- [x] Move sources with 13 tests. The collection test uses the parent service
+  configuration. Two cancellation tests cover both GraphQL and MCP routes.
+- [ ] Move connections and turns.
 - [ ] Move assistant, finance, system, identity, accounts and routing.
 - [ ] Repeat the measurements and report remaining wiring.
+
+With sources, the race-enabled test inventory counted 433 tests in each
+API group. The 55 photos tests split 27 and 28. All 866 names matched
+the base with their original multiplicities.
 
 Use one file per domain in `internal/api/v1api/contracts`. Keep definitions
 only, with aliases at the original import path. The first 18 shared types
@@ -268,9 +276,11 @@ dashboard and agent documents, parity with CLI and tools, the command
 golden, permission refusals, service gates, transaction scope, error text
 and subscription behavior. Compare the sorted multiset of test names
 across the subtree with the base. Check skipped tests and relative fixture
-paths. The current API shards enumerate only the parent and children fall
-into the rest group. Verify every test runs once across CI groups with the
-race detector. Extend the error-text check to the subtree and move sleep
+paths. The two API groups split sorted, distinct test names across
+the entire resolver tree, including photos. A name used in two packages
+selects both tests in one group. The rest group excludes the tree.
+Verify every test runs once across CI groups with the race detector.
+Extend the error-text check to the subtree and move sleep
 inventory paths with tests. On a mismatch, stop that move, isolate the
 difference and revert or split the offending step before proceeding.
 

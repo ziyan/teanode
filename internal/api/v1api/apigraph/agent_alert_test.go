@@ -14,7 +14,9 @@ import (
 func alertApiFixture(t *testing.T) (db.Database, *graph, *api.Principal, *models.Agent) {
 	t.Helper()
 	database, store, principal, created := graphtest.NewListener(t)
-	return database, &graph{database: database, config: store, settings: &api.Settings{}}, principal, created
+	resolver := &graph{database: database, config: store, settings: &api.Settings{}}
+	resolver.initializeSources()
+	return database, resolver, principal, created
 }
 
 // A new agent alerts. The quiet hours, the day's most and the look around

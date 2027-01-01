@@ -11,6 +11,7 @@ import (
 	"github.com/ziyan/teanode/internal/agent"
 	agenttools "github.com/ziyan/teanode/internal/agent/tools"
 	"github.com/ziyan/teanode/internal/api"
+	sourcesapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/sources"
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
@@ -269,7 +270,7 @@ func (self *graph) agentView(ctx context.Context, tx db.Transaction, user *model
 		return nil, err
 	}
 	view.Sources = sources
-	collections, err := self.collectionsOf(tx, user.ID)
+	collections, err := sourcesapi.CollectionsOf(self.SourcesResolver, tx, user.ID)
 	if err != nil {
 		return nil, err
 	}

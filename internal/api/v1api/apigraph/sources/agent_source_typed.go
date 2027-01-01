@@ -1,4 +1,4 @@
-package apigraph
+package sources
 
 import (
 	"bytes"
@@ -20,7 +20,7 @@ import (
 // is read by that reader exactly as a source without a type is -- the
 // type is how it was added and what its form shows -- and any other is
 // read by running the type on the source's computer.
-func (self *graph) applySourceType(ctx context.Context, tx db.Transaction, source *models.AgentKnowledgeSource, name string, settingsJson json.RawMessage) error {
+func (self *SourcesResolver) applySourceType(ctx context.Context, tx db.Transaction, source *models.AgentKnowledgeSource, name string, settingsJson json.RawMessage) error {
 	name = strings.ToLower(strings.TrimSpace(name))
 	if name == "" {
 		name = source.Specification.Type
@@ -62,7 +62,7 @@ func (self *graph) applySourceType(ctx context.Context, tx db.Transaction, sourc
 	if parsed.Reader == sources.ReaderSent {
 		// Theirs, and one that exists, as for a sent source added by its
 		// mailbox: the reader opens whatever mailbox it is handed.
-		if _, err := self.requireMailbox(ctx, models.PermissionMailRead, source.Specification.MailboxID); err != nil {
+		if _, err := self.RequireMailbox(ctx, models.PermissionMailRead, source.Specification.MailboxID); err != nil {
 			return err
 		}
 	}

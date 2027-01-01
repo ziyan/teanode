@@ -1,4 +1,4 @@
-package apigraph
+package sources
 
 import (
 	"context"
@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/skills"
@@ -179,12 +180,12 @@ func sourceTypeView(row *models.AgentSourceType) *AgentSourceTypeView {
 	return view
 }
 
-func (self *graph) ListAgentSourceTypes(ctx context.Context) ([]*AgentSourceTypeView, error) {
-	if _, err := self.requirePermission(ctx, models.PermissionAgentUse); err != nil {
+func (self *SourcesResolver) ListAgentSourceTypes(ctx context.Context) ([]*AgentSourceTypeView, error) {
+	if _, err := graphaccess.RequirePermission(ctx, models.PermissionAgentUse); err != nil {
 		return nil, err
 	}
 	var installed []*models.AgentSourceType
-	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
+	if err := self.Database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
 		installed, err = tx.ListAgentSourceTypes()
 		return err
 	}); err != nil {
@@ -197,8 +198,8 @@ func (self *graph) ListAgentSourceTypes(ctx context.Context) ([]*AgentSourceType
 	return views, nil
 }
 
-func (self *graph) SearchAgentSourceTypes(ctx context.Context, arguments SearchAgentSourceTypesArguments) ([]*AgentSourceTypeOffer, error) {
-	if _, err := self.requirePermission(ctx, models.PermissionServerManage); err != nil {
+func (self *SourcesResolver) SearchAgentSourceTypes(ctx context.Context, arguments SearchAgentSourceTypesArguments) ([]*AgentSourceTypeOffer, error) {
+	if _, err := graphaccess.RequirePermission(ctx, models.PermissionServerManage); err != nil {
 		return nil, err
 	}
 	registry, err := sources.Registry("", nil)
@@ -212,7 +213,7 @@ func (self *graph) SearchAgentSourceTypes(ctx context.Context, arguments SearchA
 		return nil, err
 	}
 	var installed []*models.AgentSourceType
-	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
+	if err := self.Database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
 		installed, err = tx.ListAgentSourceTypes()
 		return err
 	}); err != nil {
@@ -227,7 +228,7 @@ func (self *graph) SearchAgentSourceTypes(ctx context.Context, arguments SearchA
 	words := strings.ToLower(strings.TrimSpace(arguments.Query))
 	offers := make([]*AgentSourceTypeOffer, 0, len(entries))
 	for _, entry := range entries {
-		if words != "" && !skillMatches(entry, words) {
+		if words != "" && !self.SkillMatches(entry, words) {
 			continue
 		}
 		offer := &AgentSourceTypeOffer{
@@ -243,8 +244,8 @@ func (self *graph) SearchAgentSourceTypes(ctx context.Context, arguments SearchA
 	return offers, nil
 }
 
-func (self *graph) InstallAgentSourceType(ctx context.Context, arguments AgentSourceTypeArguments) (*AgentSourceTypeView, error) {
-	if _, err := self.requirePermission(ctx, models.PermissionServerManage); err != nil {
+func (self *SourcesResolver) InstallAgentSourceType(ctx context.Context, arguments AgentSourceTypeArguments) (*AgentSourceTypeView, error) {
+	if _, err := graphaccess.RequirePermission(ctx, models.PermissionServerManage); err != nil {
 		return nil, err
 	}
 	name := strings.ToLower(strings.TrimSpace(arguments.Name))
@@ -270,7 +271,7 @@ func (self *graph) InstallAgentSourceType(ctx context.Context, arguments AgentSo
 		return nil, err
 	}
 	var existing *models.AgentSourceType
-	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
+	if err := self.Database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
 		existing, err = tx.GetAgentSourceType(entry.Name)
 		return err
 	}); err != nil {
@@ -295,9 +296,9 @@ func (self *graph) InstallAgentSourceType(ctx context.Context, arguments AgentSo
 
 // sourcesFitType says whether every source of a type has settings another
 // file of that type accepts, naming the first one that does not.
-func (self *graph) sourcesFitType(ctx context.Context, parsed *sources.Type) error {
+func (self *SourcesResolver) sourcesFitType(ctx context.Context, parsed *sources.Type) error {
 	var using []*models.AgentKnowledgeSource
-	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
+	if err := self.Database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
 		using, err = tx.ListAgentSourcesOfType(parsed.Name)
 		return err
 	}); err != nil {
@@ -317,8 +318,8 @@ func (self *graph) sourcesFitType(ctx context.Context, parsed *sources.Type) err
 	return nil
 }
 
-func (self *graph) AddLocalAgentSourceType(ctx context.Context, arguments AddLocalAgentSourceTypeArguments) (*AgentSourceTypeView, error) {
-	if _, err := self.requirePermission(ctx, models.PermissionServerManage); err != nil {
+func (self *SourcesResolver) AddLocalAgentSourceType(ctx context.Context, arguments AddLocalAgentSourceTypeArguments) (*AgentSourceTypeView, error) {
+	if _, err := graphaccess.RequirePermission(ctx, models.PermissionServerManage); err != nil {
 		return nil, err
 	}
 	if len(arguments.Content) > 1<<20 {
@@ -329,7 +330,7 @@ func (self *graph) AddLocalAgentSourceType(ctx context.Context, arguments AddLoc
 		return nil, fmt.Errorf("%w: %s", api.ErrInvalidArguments, errorprefix.ForPerson(err))
 	}
 	var existing *models.AgentSourceType
-	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
+	if err := self.Database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
 		existing, err = tx.GetAgentSourceType(parsed.Name)
 		return err
 	}); err != nil {
@@ -346,9 +347,9 @@ func (self *graph) AddLocalAgentSourceType(ctx context.Context, arguments AddLoc
 	})
 }
 
-func (self *graph) putSourceType(ctx context.Context, sourceType *models.AgentSourceType) (*AgentSourceTypeView, error) {
+func (self *SourcesResolver) putSourceType(ctx context.Context, sourceType *models.AgentSourceType) (*AgentSourceTypeView, error) {
 	var stored *models.AgentSourceType
-	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) error {
+	if err := self.Database.TransactionContext(ctx, func(tx db.Transaction) error {
 		existing, err := tx.GetAgentSourceType(sourceType.Name)
 		if err != nil {
 			return err
@@ -364,12 +365,12 @@ func (self *graph) putSourceType(ctx context.Context, sourceType *models.AgentSo
 	return sourceTypeView(stored), nil
 }
 
-func (self *graph) RemoveAgentSourceType(ctx context.Context, arguments AgentSourceTypeArguments) (bool, error) {
-	if _, err := self.requirePermission(ctx, models.PermissionServerManage); err != nil {
+func (self *SourcesResolver) RemoveAgentSourceType(ctx context.Context, arguments AgentSourceTypeArguments) (bool, error) {
+	if _, err := graphaccess.RequirePermission(ctx, models.PermissionServerManage); err != nil {
 		return false, err
 	}
 	var found *models.AgentSourceType
-	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
+	if err := self.Database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
 		if found, err = tx.GetAgentSourceType(arguments.Name); err != nil || found == nil {
 			return err
 		}
