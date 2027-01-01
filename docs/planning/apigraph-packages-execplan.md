@@ -280,7 +280,8 @@ and subscription behavior. Compare the sorted multiset of test names
 across the subtree with the base. Check skipped tests and relative fixture
 paths. The two API groups split sorted, distinct test names across
 the entire resolver tree, including photos. A name used in two packages
-selects both tests in one group. The rest group excludes the tree.
+selects both tests in one group. The commands group runs the entire
+`internal/cmd` tree. The rest group excludes both trees.
 Verify every test runs once across CI groups with the race detector.
 Extend the error-text check to the subtree and move sleep
 inventory paths with tests. On a mismatch, stop that move, isolate the
