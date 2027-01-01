@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/ziyan/teanode/internal/api/v1api/graphtest"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
 	"github.com/ziyan/teanode/internal/models"
@@ -136,7 +137,7 @@ func rowOfKind(test *testing.T, rows []map[string]any, shareKind string) map[str
 // her location with the circle home.
 func (self *sharingWorld) shareEverything(test *testing.T) {
 	test.Helper()
-	self.share(test, self.ada, self.adaCalendar, userGrantee(self.ben), "titles")
+	self.share(test, self.ada, self.adaCalendar, graphtest.UserGrantee(self.ben), "titles")
 	self.call(test, self.ada, fmt.Sprintf(`mutation { ShareLocation(granteeCircleId: %q, shareLevel: "current") { id } }`, self.home))
 	self.call(test, self.ada, fmt.Sprintf(`mutation { SetHealthShare(granteeUserId: %q, healthCategories: ["activity", "sleep"]) { id } }`, self.ben.ID))
 	self.call(test, self.ada, fmt.Sprintf(`mutation { ShareAgentPage(path: "people/kim", granteeUserId: %q, isQuoteShared: true) { id } }`, self.ben.ID))
@@ -255,24 +256,24 @@ func TestASharedThingIsToldToWhoItReachesAndNotToTheSharer(test *testing.T) {
 	world := newSharingWorld(test)
 	benNotes := func() []string { return world.notesOf(test, world.ben, models.NoteShareReceived) }
 
-	world.share(test, world.ada, world.adaCalendar, userGrantee(world.ben), "titles")
+	world.share(test, world.ada, world.adaCalendar, graphtest.UserGrantee(world.ben), "titles")
 	if got := benNotes(); fmt.Sprint(got) != "[Share-ada shared their calendar with you (titles)]" {
 		test.Fatalf("ben was told %q", got)
 	}
 	// The same share again, and a narrower one, tell nobody.
-	world.share(test, world.ada, world.adaCalendar, userGrantee(world.ben), "titles")
-	world.share(test, world.ada, world.adaCalendar, userGrantee(world.ben), "busy")
+	world.share(test, world.ada, world.adaCalendar, graphtest.UserGrantee(world.ben), "titles")
+	world.share(test, world.ada, world.adaCalendar, graphtest.UserGrantee(world.ben), "busy")
 	if got := benNotes(); len(got) != 1 {
 		test.Fatalf("a share that gave nothing more told ben %q", got)
 	}
 	// Widening does, and so does a change back to a level he was told of
 	// already, but not within ten minutes.
-	world.share(test, world.ada, world.adaCalendar, userGrantee(world.ben), "details")
+	world.share(test, world.ada, world.adaCalendar, graphtest.UserGrantee(world.ben), "details")
 	if got := benNotes(); len(got) != 2 || got[1] != "Share-ada shared their calendar with you (details)" {
 		test.Fatalf("widening told ben %q", got)
 	}
-	world.share(test, world.ada, world.adaCalendar, userGrantee(world.ben), "busy")
-	world.share(test, world.ada, world.adaCalendar, userGrantee(world.ben), "details")
+	world.share(test, world.ada, world.adaCalendar, graphtest.UserGrantee(world.ben), "busy")
+	world.share(test, world.ada, world.adaCalendar, graphtest.UserGrantee(world.ben), "details")
 	if got := benNotes(); len(got) != 2 {
 		test.Fatalf("flipping back and forth told ben again: %q", got)
 	}
@@ -346,7 +347,7 @@ func TestOwnersAreToldWhenSomebodyJoinsACircleTheirSharesReach(test *testing.T) 
 	// count.
 	for _, each := range world.call(test, world.ben, `query { ListCalendars { id calendarKind shareLevel } }`)["ListCalendars"].([]any) {
 		if calendar := each.(map[string]any); calendar["calendarKind"] == "events" && calendar["shareLevel"] == "owner" {
-			world.share(test, world.ben, calendar["id"].(string), userGrantee(world.ada), "titles")
+			world.share(test, world.ben, calendar["id"].(string), graphtest.UserGrantee(world.ada), "titles")
 		}
 	}
 
@@ -452,7 +453,7 @@ func TestListSharingHidesTheTitleOfACalendarSharedAtBusy(test *testing.T) {
 	test.Parallel()
 	world := newSharingWorld(test)
 	dbtest.Exec(test, world.database, fmt.Sprintf(`UPDATE "calendar" SET "name" = 'Private appointments' WHERE "id" = '%s'`, world.adaCalendar))
-	world.share(test, world.ada, world.adaCalendar, userGrantee(world.ben), "busy")
+	world.share(test, world.ada, world.adaCalendar, graphtest.UserGrantee(world.ben), "busy")
 	_, received := world.sharing(test, world.ben)
 	if row := rowOfKind(test, received, "calendar"); row["subjectName"] != "Share-ada" || row["shareLevel"] != "busy" {
 		test.Errorf("a calendar shared at busy is listed as %v", row)
@@ -462,7 +463,7 @@ func TestListSharingHidesTheTitleOfACalendarSharedAtBusy(test *testing.T) {
 	if row := rowOfKind(test, made, "calendar"); row["subjectName"] != "Private appointments" {
 		test.Errorf("ada's own row is %v", row)
 	}
-	world.share(test, world.ada, world.adaCalendar, userGrantee(world.ben), "titles")
+	world.share(test, world.ada, world.adaCalendar, graphtest.UserGrantee(world.ben), "titles")
 	_, received = world.sharing(test, world.ben)
 	if row := rowOfKind(test, received, "calendar"); row["subjectName"] != "Private appointments" {
 		test.Errorf("a calendar shared at titles is listed as %v", row)
@@ -567,10 +568,10 @@ func TestAShareNoticeIsToldOncePerIntervalAcrossInstances(test *testing.T) {
 		return dbtest.QueryString(test, world.database, `SELECT count(*) FROM throttle WHERE throttle_key LIKE 'share-notice:%'`)
 	}
 
-	world.share(test, world.ada, world.adaCalendar, userGrantee(world.ben), "titles")
-	world.share(test, world.ada, world.adaCalendar, userGrantee(world.ben), "details")
-	world.share(test, world.ada, world.adaCalendar, userGrantee(world.ben), "busy")
-	world.share(test, world.ada, world.adaCalendar, userGrantee(world.ben), "details")
+	world.share(test, world.ada, world.adaCalendar, graphtest.UserGrantee(world.ben), "titles")
+	world.share(test, world.ada, world.adaCalendar, graphtest.UserGrantee(world.ben), "details")
+	world.share(test, world.ada, world.adaCalendar, graphtest.UserGrantee(world.ben), "busy")
+	world.share(test, world.ada, world.adaCalendar, graphtest.UserGrantee(world.ben), "details")
 	if got := benNotes(); len(got) != 2 {
 		test.Fatalf("a widening back to a level told within the interval told ben %q", got)
 	}
@@ -581,8 +582,8 @@ func TestAShareNoticeIsToldOncePerIntervalAcrossInstances(test *testing.T) {
 	// Another instance has nothing in memory to tell the difference by; only
 	// time moves the turn, here by the turns having been taken long ago.
 	dbtest.Exec(test, world.database, `UPDATE throttle SET taken_at = taken_at - interval '11 minutes'`)
-	world.share(test, world.ada, world.adaCalendar, userGrantee(world.ben), "busy")
-	world.share(test, world.ada, world.adaCalendar, userGrantee(world.ben), "details")
+	world.share(test, world.ada, world.adaCalendar, graphtest.UserGrantee(world.ben), "busy")
+	world.share(test, world.ada, world.adaCalendar, graphtest.UserGrantee(world.ben), "details")
 	if got := benNotes(); len(got) != 3 || got[2] != "Share-ada shared their calendar with you (details)" {
 		test.Fatalf("a widening after the interval told ben %q", got)
 	}

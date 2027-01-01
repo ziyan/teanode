@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/avatar"
 	"github.com/ziyan/teanode/internal/calendar"
 	calendarcommands "github.com/ziyan/teanode/internal/calendar/commands"
@@ -361,7 +362,7 @@ func (self *graph) reachCalendar(ctx context.Context, principal *api.Principal, 
 	if !shareLevel.AtLeast(atLeast) {
 		return nil, api.ErrNotFound
 	}
-	if err := self.requireService(calendarService(found.CalendarKind)); err != nil {
+	if err := self.requireService(graphaccess.CalendarService(found.CalendarKind)); err != nil {
 		return nil, err
 	}
 	return &calendarReach{Calendar: found, ShareLevel: shareLevel, IsOwner: isOwner}, nil
@@ -409,7 +410,7 @@ func (self *graph) ListCalendars(ctx context.Context) ([]*CalendarView, error) {
 	}
 	views := make([]*CalendarView, 0, len(reachable))
 	for _, each := range reachable {
-		if !self.isServiceEnabled(calendarService(each.Calendar.CalendarKind)) {
+		if !self.isServiceEnabled(graphaccess.CalendarService(each.Calendar.CalendarKind)) {
 			continue
 		}
 		// How much is in it is told to whoever may read the events, and not
@@ -1202,11 +1203,4 @@ func noReplyAddress(address string) bool {
 		return true
 	}
 	return false
-}
-
-func calendarService(kind models.CalendarKind) models.Service {
-	if kind == models.CalendarReminders {
-		return models.ServiceReminders
-	}
-	return models.ServiceCalendar
 }

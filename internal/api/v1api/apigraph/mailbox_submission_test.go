@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/graphtest"
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
@@ -45,40 +46,12 @@ func (self *submissionApiMailer) AcceptSubmission(_ context.Context, transaction
 
 func submissionApiFixture(test *testing.T) (db.Database, *graph, *api.Principal, SendMailboxMessageArguments, *submissionApiMailer) {
 	test.Helper()
-	database, closeDatabase := dbtest.AcquireDatabase(test)
-	test.Cleanup(closeDatabase)
-	userId := dbtest.CreateUser(test, database, "submission-owner")
-	principal := &api.Principal{User: &models.User{ID: userId}, Permissions: models.NewEffectivePermissions([]models.Grant{{Permission: models.PermissionMailSend}})}
-	sender := &submissionApiMailer{}
+	fixture := graphtest.NewSubmission(test)
+	database, principal := fixture.Database, fixture.Principal
+	sender := &submissionApiMailer{domainId: fixture.DomainID}
 	arguments := SendMailboxMessageArguments{SubmissionID: "fixture-send", Message: MailboxMessageParameters{From: "sender@example.com", To: []string{"recipient@example.net"}, Subject: "Fixture", TextContent: "Fixture content"}}
-	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
-		mailbox, err := transaction.CreateMailbox(&models.Mailbox{UserID: userId, Name: "Send fixture"})
-		if err != nil {
-			test.Fatal(err)
-		}
-		arguments.MailboxID = mailbox.ID
-		domain, err := transaction.CreateDomain(&models.Domain{Domain: "example.com"})
-		if err != nil {
-			test.Fatal(err)
-		}
-		sender.domainId = domain.ID
-		if _, err := transaction.CreateAlias(&models.Alias{DomainID: domain.ID, Pattern: "^sender$", Kind: models.AliasKindMailbox, MailboxID: mailbox.ID}); err != nil {
-			test.Fatal(err)
-		}
-		drafts, err := transaction.GetFolderByKind(mailbox.ID, models.MailboxFolderKindDrafts)
-		if err != nil {
-			test.Fatal(err)
-		}
-		mail, err := transaction.CreateMail(&models.Mail{Kind: models.MailKindDraft}, nil)
-		if err != nil {
-			test.Fatal(err)
-		}
-		draft, err := transaction.AddItem(drafts.ID, mail.ID, "", models.MailboxItemFlags{Draft: new(true)})
-		if err != nil {
-			test.Fatal(err)
-		}
-		arguments.Message.DraftItemID = draft.ID
-	})
+	arguments.MailboxID = fixture.MailboxID
+	arguments.Message.DraftItemID = fixture.DraftItemID
 	return database, &graph{database: database, config: config.NewMemoryStore(config.Default()), mailer: sender}, principal, arguments, sender
 }
 
