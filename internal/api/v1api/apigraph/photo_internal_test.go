@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/contracts"
 	"github.com/ziyan/teanode/internal/api/v1api/graphtest"
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
@@ -61,8 +62,8 @@ func (self *photoWorld) person(username string, permissions ...models.Permission
 // devicePassword makes a password for a device with the access given.
 func (self *photoWorld) devicePassword(userId string, hasPhotosAccess bool) string {
 	self.test.Helper()
-	selector := security.GenerateRandomString(12, appPasswordAlphabet)
-	password := "sync-" + selector + "-" + security.GenerateRandomString(24, appPasswordAlphabet)
+	selector := security.GenerateRandomString(12, contracts.AppPasswordAlphabet)
+	password := "sync-" + selector + "-" + security.GenerateRandomString(24, contracts.AppPasswordAlphabet)
 	hash, err := security.HashPassword(password)
 	if err != nil {
 		self.test.Fatal(err)
