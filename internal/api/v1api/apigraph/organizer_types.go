@@ -2,6 +2,7 @@ package apigraph
 
 import (
 	locationapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/location"
+	mailapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/mail"
 	organizerapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/organizer"
 	"github.com/ziyan/teanode/internal/place"
 )
@@ -13,8 +14,8 @@ func (self *graph) initializeOrganizer() {
 		RequireAgentPerson: self.requireAgentPerson, RequireService: self.requireService,
 		AgentWorker: self.agentWorker, PhoneNotifier: self.phoneNotifier,
 		ImpersonatorOf: self.impersonatorOf, ReadInPhase: self.readInPhase, TellAboutShare: self.tellAboutShare,
-		SanitizeHTML: sanitizeHtml, RenderNoteContent: func(mailId string, headers []string, body []byte) (*organizerapi.NoteContent, error) {
-			content, err := renderContent(mailId, headers, body)
+		SanitizeHTML: mailapi.SanitizeHTML, RenderNoteContent: func(mailId string, headers []string, body []byte) (*organizerapi.NoteContent, error) {
+			content, err := mailapi.RenderContent(mailId, headers, body)
 			if err != nil {
 				return nil, err
 			}

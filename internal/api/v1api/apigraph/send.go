@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/ziyan/teanode/internal/api"
+	mailapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/mail"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/mailer"
 	"github.com/ziyan/teanode/internal/models"
@@ -146,7 +147,7 @@ func (self *graph) SendMail(ctx context.Context, arguments SendMailArguments) (*
 	if err != nil {
 		return nil, translateError(err)
 	}
-	stored, err := self.transaction(ctx).GetMail(accepted.MailID, &db.Options{Columns: mailColumns})
+	stored, err := self.transaction(ctx).GetMail(accepted.MailID, &db.Options{Columns: mailapi.MailColumns})
 	if err != nil {
 		return nil, err
 	}

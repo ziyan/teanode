@@ -1,4 +1,4 @@
-package apigraph
+package mail
 
 import (
 	"io"
@@ -67,7 +67,7 @@ var allowedAttributes = map[string]bool{
 // should not be shipped to the browser to be refused.
 var cssThreats = []string{"expression(", "javascript:", "behavior:", "-moz-binding", "@import"}
 
-// sanitizeHtml makes a message body safe to render, and reports whether it
+// SanitizeHTML makes a message body safe to render, and reports whether it
 // referred to remote content.
 //
 // Three things are being prevented. Script execution, by removing the elements
@@ -78,7 +78,7 @@ var cssThreats = []string{"expression(", "javascript:", "behavior:", "-moz-bindi
 //
 // The result is still rendered inside a sandboxed frame by the dashboard. This
 // is the inner of two layers, not the only one.
-func sanitizeHtml(input string) (string, bool) {
+func SanitizeHTML(input string) (string, bool) {
 	var hasRemoteContent bool
 	var hasRemoteStyle bool
 

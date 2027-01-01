@@ -1,4 +1,4 @@
-package apigraph
+package mail
 
 import (
 	"context"
@@ -58,8 +58,8 @@ type GetMailOpensArguments struct {
 // GetMailOpens reports whether a sent message has been looked at, as far as
 // that can be known. Read the warning on MailOpens before showing the number
 // to anybody.
-func (self *graph) GetMailOpens(ctx context.Context, arguments GetMailOpensArguments) (*MailOpens, error) {
-	if _, err := self.requireAnyPermission(ctx, models.PermissionMailAudit); err != nil {
+func (self *MailResolver) GetMailOpens(ctx context.Context, arguments GetMailOpensArguments) (*MailOpens, error) {
+	if _, err := self.RequireAnyPermission(ctx, models.PermissionMailAudit); err != nil {
 		return nil, err
 	}
 
@@ -72,13 +72,13 @@ func (self *graph) GetMailOpens(ctx context.Context, arguments GetMailOpensArgum
 	}
 	// Over the mail's domain, not just some domain: the answer carries
 	// where and when the recipient read it.
-	if _, err := self.requireDomainPermission(ctx, models.PermissionMailAudit, mail.DomainID); err != nil {
+	if _, err := self.RequireDomainPermission(ctx, models.PermissionMailAudit, mail.DomainID); err != nil {
 		return nil, err
 	}
 
 	// The addresses were recorded against the envelope, which is the
 	// identifier the message had while it was being composed.
-	links, err := self.database.ListMediaLinksForEnvelope(mail.EnvelopeID)
+	links, err := self.Database.ListMediaLinksForEnvelope(mail.EnvelopeID)
 	if err != nil {
 		return nil, err
 	}
@@ -150,8 +150,8 @@ func existingMails(mails []*models.Mail) []*models.Mail {
 	return existing
 }
 
-func (self *graph) ListMailOpens(ctx context.Context, arguments ListMailOpensArguments) ([]*MailOpens, error) {
-	principal, err := self.requireAnyPermission(ctx, models.PermissionMailAudit)
+func (self *MailResolver) ListMailOpens(ctx context.Context, arguments ListMailOpensArguments) ([]*MailOpens, error) {
+	principal, err := self.RequireAnyPermission(ctx, models.PermissionMailAudit)
 	if err != nil {
 		return nil, err
 	}
@@ -177,7 +177,7 @@ func (self *graph) ListMailOpens(ctx context.Context, arguments ListMailOpensArg
 			envelopeIds = append(envelopeIds, mail.EnvelopeID)
 		}
 	}
-	links, err := self.database.ListMediaLinksForEnvelopes(envelopeIds)
+	links, err := self.Database.ListMediaLinksForEnvelopes(envelopeIds)
 	if err != nil {
 		return nil, err
 	}

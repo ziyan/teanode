@@ -30,6 +30,7 @@ import (
 	identityapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/identity"
 	journalapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/journal"
 	locationapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/location"
+	mailapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/mail"
 	memoryapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/memory"
 	organizerapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/organizer"
 	passwordapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/passwords"
@@ -66,6 +67,7 @@ type graph struct {
 	*chatapi.ChatResolver
 	*contactapi.ContactsResolver
 	*locationapi.LocationResolver
+	*mailapi.MailResolver
 	*memoryapi.MemoryResolver
 	*organizerapi.OrganizerResolver
 	*passwordapi.PasswordsResolver
@@ -141,6 +143,7 @@ func New(database db.Database, configuration config.Store, messages storage.Stor
 	self.initializePhotos()
 	self.initializeCalendar()
 	self.initializeLocation()
+	self.initializeMail()
 	self.initializeMemory()
 	self.initializeOrganizer()
 	self.initializeSources()

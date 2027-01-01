@@ -121,6 +121,7 @@ Fixtures, standalone scripts and third-party dependencies have no row.
 | `internal/api/v1api/apigraph/identity` | Resolves sign-in, delegation, credentials, consent and device setup. |
 | `internal/api/v1api/apigraph/journal` | Resolves journal entries and settings. |
 | `internal/api/v1api/apigraph/location` | Resolves positions, places, visits, travel and location sharing. |
+| `internal/api/v1api/apigraph/mail` | Resolves messages, their content and open tracking. |
 | `internal/api/v1api/apigraph/passwords` | Resolves Passwords operations and limits listings and changes. |
 | `internal/api/v1api/apigraph/recordings` | Resolves recordings, playback, transcripts and sharing. |
 | `internal/api/v1api/apigraph/photos` | Resolves photo libraries, albums, faces and media. |

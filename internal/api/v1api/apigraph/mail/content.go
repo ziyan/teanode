@@ -1,4 +1,4 @@
-package apigraph
+package mail
 
 import (
 	"context"
@@ -14,6 +14,8 @@ import (
 	"github.com/PuerkitoBio/goquery"
 
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/contracts"
+	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/storage"
 	"github.com/ziyan/teanode/internal/util/mailparse"
@@ -73,20 +75,7 @@ type MailContent struct {
 	Size int `json:"size"`
 }
 
-// Attachment describes a file attached to a message. The content is not
-// included; it is fetched separately.
-type Attachment struct {
-	// Index in the message, which is how it is fetched: the message is
-	// stored and never changes, so its parts keep their order.
-	Index int `json:"index"`
-
-	Filename    string `json:"filename"`
-	ContentType string `json:"contentType"`
-	Size        int    `json:"size"`
-
-	// Inline attachments are referenced from the HTML rather than listed.
-	Inline bool `json:"inline"`
-}
+type Attachment = contracts.Attachment
 
 // Header is one header line, decoded from any transfer encoding.
 type Header struct {
@@ -161,18 +150,18 @@ type GetMailContentArguments struct {
 	MailID string `json:"mailId"`
 }
 
-func (self *graph) GetMailContent(ctx context.Context, arguments GetMailContentArguments) (*MailContent, error) {
-	mail, err := self.requireReadableMail(ctx, arguments.MailID)
+func (self *MailResolver) GetMailContent(ctx context.Context, arguments GetMailContentArguments) (*MailContent, error) {
+	mail, err := self.RequireReadableMail(ctx, arguments.MailID)
 	if err != nil {
 		return nil, err
 	}
 	// The domain may have been removed since; that is not a reason to hide
 	// mail that was received while it existed.
-	if mail.DomainID != "" && !self.domainStillExists(ctx, mail.DomainID) {
+	if mail.DomainID != "" && !self.DomainStillExists(ctx, mail.DomainID) {
 		log.Debugf("showing mail %q whose domain %q is no longer configured", mail.ID, mail.DomainID)
 	}
 
-	headers, body, err := self.storage.Get(ctx, mail.ID)
+	headers, body, err := self.Storage.Get(ctx, mail.ID)
 	if err != nil {
 		if errors.Is(err, storage.ErrNotFound) {
 			return &MailContent{MailID: mail.ID, Available: false}, nil
@@ -180,7 +169,7 @@ func (self *graph) GetMailContent(ctx context.Context, arguments GetMailContentA
 		return nil, err
 	}
 
-	content, err := renderContent(mail.ID, headers, body)
+	content, err := RenderContent(mail.ID, headers, body)
 	if err != nil {
 		return nil, err
 	}
@@ -203,12 +192,12 @@ func (self *graph) GetMailContent(ctx context.Context, arguments GetMailContentA
 // of the mailboxes this caller owns. An administrator reading mail in the
 // administrative pages owns none of them and is always asked, which is right:
 // they are looking at somebody else's mail.
-func (self *graph) imagesAllowed(ctx context.Context, mail *models.Mail) (bool, error) {
-	principal, err := self.requireSignedIn(ctx)
+func (self *MailResolver) imagesAllowed(ctx context.Context, mail *models.Mail) (bool, error) {
+	principal, err := graphaccess.RequireSignedIn(ctx)
 	if err != nil || principal.User == nil {
 		return false, nil
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	mailboxes, err := tx.ListMailboxes(principal.User.ID)
 	if err != nil {
 		return false, err
@@ -236,7 +225,7 @@ func listKeyForImages(mail *models.Mail) string {
 	return mail.ListKey
 }
 
-func renderContent(mailId string, headers []string, body []byte) (*MailContent, error) {
+func RenderContent(mailId string, headers []string, body []byte) (*MailContent, error) {
 	content := &MailContent{
 		MailID:    mailId,
 		Available: true,
@@ -315,7 +304,7 @@ func renderContent(mailId string, headers []string, body []byte) (*MailContent, 
 			}
 		case "text/html":
 			if content.HTML == "" {
-				sanitized, hasRemote := sanitizeHtml(string(mailparse.DecodeCharset(decoded, parameters["charset"])))
+				sanitized, hasRemote := SanitizeHTML(string(mailparse.DecodeCharset(decoded, parameters["charset"])))
 				content.HTML = sanitized
 				content.HasRemoteContent = hasRemote
 			}
@@ -343,7 +332,7 @@ func renderContent(mailId string, headers []string, body []byte) (*MailContent, 
 // (from a reply that quoted a picture) could write the id and a tracking
 // address into their own message and learn when it was opened.
 func RemoteImageAddresses(headers []string, body []byte) ([]string, error) {
-	content, err := renderContent("", headers, body)
+	content, err := RenderContent("", headers, body)
 	if err != nil {
 		return nil, err
 	}
