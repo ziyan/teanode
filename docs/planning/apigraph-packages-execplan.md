@@ -302,11 +302,10 @@ dashboard and agent documents, parity with CLI and tools, the command
 golden, permission refusals, service gates, transaction scope, error text
 and subscription behavior. Compare the sorted multiset of test names
 across the subtree with the base. Check skipped tests and relative fixture
-paths. The two API groups split sorted, distinct test names across
-the entire resolver tree, including photos. A name used in two packages
-selects both tests in one group. The commands group runs the entire
-`internal/cmd` tree. The rest group excludes both trees.
-Verify every test runs once across CI groups with the race detector.
+paths. Compare the sorted package list from all six
+non-vector jobs against `go list -mod=vendor ./cmd/... ./internal/...`.
+Concatenate the two API jobs' race-enabled test inventories and compare
+the sorted names, keeping duplicates, with the full subtree inventory.
 Extend the error-text check to the subtree and move sleep
 inventory paths with tests. On a mismatch, stop that move, isolate the
 difference and revert or split the offending step before proceeding.
@@ -356,3 +355,76 @@ matched main when the comparison merged.
 Health edits consistently improved for rebuilds and focused tests.
 Journal and full-suite ranges overlap. These trials show no clear
 full-suite speedup. Stop here for review before moving any other area.
+
+## Balancing the server jobs
+
+The three most recent successful main CI runs when we started were on
+`86a7601d5`, `30a03706c` and `d4b178c52`. For each run, sum the seconds in
+the Go package results by job, then repeat with the new assignments.
+For a resolver package, add both old halves to its new job. The table
+shows the median of each set of three totals, rounded to seconds. The
+last column uses the elapsed time of the original CI Test step, including
+compilation. Packages run concurrently, so the sums measure work, not
+elapsed time.
+
+| Job | Previous package seconds | Reassigned package seconds | Previous Test step (s) |
+| --- | ---: | ---: | ---: |
+| agent | 185 | 185 | 228 |
+| database | 315 | 315 | 338 |
+| api-1 | 257 | 407 | 205 |
+| api-2 | 434 | 398 | 282 |
+| commands | 65 | 410 | 83 |
+| rest | 759 | 419 | 355 |
+
+The largest estimated load stays in rest and falls from 759 to 419
+package seconds. The slowest original Test step was rest at 355 seconds.
+The vector jobs for agent and database stay separate and unchanged.
+
+Run each package once. Put the parent, passwords, chat, contacts and
+photos in api-1 and all other resolver packages in api-2. This separates
+passwords and location and avoids building the whole API twice just to
+list names. Put computer, photo and the agent tools tree with the command
+tree. Start computer, passwords and location first in their respective
+jobs. New packages enter the group for their tree or fall through to rest.
+
+## Final comparison
+
+- [x] Measure the parent of the Health move (`b3ab2cf79`).
+- [ ] Repeat on final main after Mailbox and Search. Record the largest
+  package and wiring lines alongside the after timings.
+
+The pre-Health parent has 72,993 production lines, including comments and
+blanks, and 51,314 test lines. There are no area resolver registrations
+or area adapter files yet. Count the same physical lines per package on
+final main. Report the resolver imports, embeddings and initializers in
+`apigraph.go` separately from the parent files holding aliases and callbacks
+and the area resolver declarations.
+
+Use eight processors, Go 1.26.12, PostgreSQL 17, generated comments and
+warm caches. Run `make generate` first. Take the 25 Health and 15 Journal
+test names from the respective area test files and use the same two exact
+name lists on both trees. Before the split, both source files and both
+test selections are in the parent. Afterwards use the corresponding
+`health` and `journal` subdirectories. In each round run Health first, then
+Journal. Discard one warm-up round. For each trial append a different
+one-line comment to the area source, time each command separately, then
+restore the original bytes before the next edit.
+
+    root=./internal/api/v1api/apigraph
+    # Set package to the parent before the move and the area afterwards.
+    # Set names to the area test names joined with a vertical bar.
+    go build ./cmd/teanode-server
+    go test -count=1 -v -run "^($names)$" "$package"
+    go test -count=1 -v "$root/..."
+
+Wall seconds include compilation and linking. Each full pre-Health run
+covers 866 tests. The last column is the middle of three measurements.
+
+| Edited file | Measurement | Tree | Trial 1 | Trial 2 | Trial 3 | Median |
+| --- | --- | --- | ---: | ---: | ---: | ---: |
+| `health.go` | Rebuild | Before | 3.898 | 3.598 | 3.224 | 3.598 |
+| `health.go` | Area tests | Before | 11.327 | 10.903 | 10.294 | 10.903 |
+| `health.go` | Full suite | Before | 79.565 | 65.152 | 67.443 | 67.443 |
+| `journal.go` | Rebuild | Before | 4.090 | 3.054 | 3.442 | 3.442 |
+| `journal.go` | Area tests | Before | 12.149 | 9.683 | 9.733 | 9.733 |
+| `journal.go` | Full suite | Before | 102.003 | 64.638 | 66.730 | 66.730 |
