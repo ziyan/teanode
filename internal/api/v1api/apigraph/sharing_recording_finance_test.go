@@ -26,7 +26,7 @@ func (self *sharingWorld) seedRecordingAndFinance(test *testing.T) (recordingId,
 		}
 		recordingId = recording.ID
 	})
-	financeAccountId, _ = seedFinance(test, self.database, self.ada)
+	financeAccountId, _ = graphtest.SeedFinance(test, self.database, self.ada)
 	return recordingId, financeAccountId
 }
 
@@ -40,7 +40,7 @@ func (self *sharingWorld) shareRecording(test *testing.T, recordingId, grantee, 
 // of the test world is.
 func (self *sharingWorld) shareFinance(test *testing.T, financeAccountId string, granteeUserId, granteeCircleId any, level string) map[string]any {
 	test.Helper()
-	return self.run(test, self.ada, shareFinanceQuery, map[string]any{
+	return self.run(test, self.ada, graphtest.ShareFinanceQuery, map[string]any{
 		"financeAccountId": financeAccountId, "granteeUserId": granteeUserId, "granteeCircleId": granteeCircleId, "financeShareLevel": level,
 	})["ShareFinanceAccount"].(map[string]any)
 }
@@ -57,8 +57,8 @@ func TestListSharingShowsRecordingsAndFinanceAccounts(test *testing.T) {
 	world.shareFinance(test, financeAccountId, nil, world.home, "balance")
 
 	made, _ := world.sharing(test, world.ada)
-	if fmt.Sprint(kindsOf(made)) != "[recording finance finance]" {
-		test.Fatalf("ada shares %v", kindsOf(made))
+	if fmt.Sprint(graphtest.ShareKindsOf(made)) != "[recording finance finance]" {
+		test.Fatalf("ada shares %v", graphtest.ShareKindsOf(made))
 	}
 	if row := rowOfKind(test, made, "recording"); row["subjectName"] != "Standup" || row["subjectId"] != recordingId ||
 		row["shareLevel"] != "transcript" || row["granteeUsername"] != world.ben.Username {
@@ -79,8 +79,8 @@ func TestListSharingShowsRecordingsAndFinanceAccounts(test *testing.T) {
 	}
 
 	_, received := world.sharing(test, world.ben)
-	if fmt.Sprint(kindsOf(received)) != "[recording finance]" {
-		test.Fatalf("ben receives %v", kindsOf(received))
+	if fmt.Sprint(graphtest.ShareKindsOf(received)) != "[recording finance]" {
+		test.Fatalf("ben receives %v", graphtest.ShareKindsOf(received))
 	}
 	if row := rowOfKind(test, received, "recording"); row["subjectName"] != "Standup" || row["shareLevel"] != "transcript" ||
 		row["ownerUsername"] != world.ada.Username || row["isDirect"] != true || row["canDecline"] != true {
@@ -105,8 +105,8 @@ func TestListSharingShowsRecordingsAndFinanceAccounts(test *testing.T) {
 	if row["shareLevel"] != "balance" || row["isDirect"] != false || row["canDecline"] != false || row["granteeCircleName"] != "Home" {
 		test.Errorf("cora's finance row is %v", row)
 	}
-	if fmt.Sprint(kindsOf(received)) != "[finance]" {
-		test.Errorf("cora receives %v", kindsOf(received))
+	if fmt.Sprint(graphtest.ShareKindsOf(received)) != "[finance]" {
+		test.Errorf("cora receives %v", graphtest.ShareKindsOf(received))
 	}
 }
 
@@ -149,7 +149,7 @@ func TestTwoSharesOfOneKindAndLevelAreEachToldToWhoTheyReach(test *testing.T) {
 			recordingIds = append(recordingIds, recording.ID)
 		}
 	})
-	checkingId, cardId := seedFinance(test, world.database, world.ada)
+	checkingId, cardId := graphtest.SeedFinance(test, world.database, world.ada)
 	benNotes := func() []string { return world.notesOf(test, world.ben, models.NoteShareReceived) }
 
 	world.shareRecording(test, recordingIds[0], graphtest.UserGrantee(world.ben), "summary")
@@ -182,11 +182,11 @@ func TestListSharingLeavesFinanceOutForTheAgent(test *testing.T) {
 				SharesReceived []map[string]any `json:"sharesReceived"`
 			} `json:"ListSharing"`
 		}
-		if err := operations.Execute(test.Context(), listSharingQuery, nil, &result); err != nil {
+		if err := operations.Execute(test.Context(), graphtest.ListSharingQuery, nil, &result); err != nil {
 			test.Fatalf("the agent of %s listing: %s", user.Username, err)
 		}
 		listed := append(append([]map[string]any{}, result.ListSharing.SharesMade...), result.ListSharing.SharesReceived...)
-		if got := kindsOf(listed); fmt.Sprint(got) != "[recording]" {
+		if got := graphtest.ShareKindsOf(listed); fmt.Sprint(got) != "[recording]" {
 			test.Errorf("the agent of %s sees %v", user.Username, got)
 		}
 	}
@@ -197,8 +197,8 @@ func TestListSharingLeavesFinanceOutForTheAgent(test *testing.T) {
 		map[string]any{"shareKind": "finance", "shareId": shared["id"]}, &declined); err != nil {
 		test.Fatalf("the agent could not decline a finance share: %v", err)
 	}
-	if _, received := world.sharing(test, world.ben); fmt.Sprint(kindsOf(received)) != "[recording]" {
-		test.Errorf("ben receives %v", kindsOf(received))
+	if _, received := world.sharing(test, world.ben); fmt.Sprint(graphtest.ShareKindsOf(received)) != "[recording]" {
+		test.Errorf("ben receives %v", graphtest.ShareKindsOf(received))
 	}
 }
 
@@ -230,12 +230,12 @@ func TestOnlyTheGranteeCanDeclineARecordingOrFinanceShareMadeByName(test *testin
 	world.refused(test, world.ben, declineQuery(financeRow))
 
 	made, _ := world.sharing(test, world.ada)
-	if fmt.Sprint(kindsOf(made)) != "[recording]" || made[0]["granteeCircleName"] != "Home" {
+	if fmt.Sprint(graphtest.ShareKindsOf(made)) != "[recording]" || made[0]["granteeCircleName"] != "Home" {
 		test.Errorf("ada still shares %v", made)
 	}
 	// What the circle shared reaches ben through it, and cannot be declined.
 	_, received = world.sharing(test, world.ben)
-	if fmt.Sprint(kindsOf(received)) != "[recording]" || received[0]["isDirect"] != false || received[0]["canDecline"] != false {
+	if fmt.Sprint(graphtest.ShareKindsOf(received)) != "[recording]" || received[0]["isDirect"] != false || received[0]["canDecline"] != false {
 		test.Fatalf("ben receives %v", received)
 	}
 	world.refused(test, world.ben, declineQuery(received[0]))
