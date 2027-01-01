@@ -541,7 +541,7 @@ func (self *Team) forgetWatches(ctx context.Context, agentId string, session *Te
 			return err
 		}
 		for _, watch := range watches {
-			if isWatchOf(watch, session) {
+			if watch.WatchKind != models.CodingWatchProject && isWatchOf(watch, session) {
 				if err := tx.DeleteCodingWatch(agentId, watch.ID); err != nil {
 					return err
 				}

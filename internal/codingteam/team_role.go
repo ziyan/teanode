@@ -6,7 +6,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/ziyan/teanode/internal/computer"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
 )
@@ -31,21 +30,21 @@ func (self *Team) Role(ctx context.Context, agentId string, request *RoleRequest
 	}
 	ctx, cancel := context.WithTimeout(ctx, teamRoleWait)
 	defer cancel()
-	view, err := self.viewTeam(ctx, agentId)
+	view, err := self.viewTeamForCaller(ctx, agentId, request.ComputerName)
 	if err != nil {
-		return ""
+		return "I cannot verify this conversation. No team role was assigned."
 	}
-	session, err := view.find(request.ComputerName, request.PaneID)
+	if request.SessionID == "" {
+		return "I cannot identify this conversation. No team role was assigned."
+	}
+	paneId := request.PaneID
+	// A shared process can supply the conversation id in place of a pane.
+	if paneId == request.SessionID {
+		paneId = ""
+	}
+	session, err := view.caller(request.ComputerName, paneId, request.SessionID)
 	if err != nil {
-		// It has only just started, and herdr does not list it yet.
-		session = &TeamSession{ComputerName: request.ComputerName, PaneID: request.PaneID, PaneName: request.PaneID, SessionName: request.PaneID, WorkingDirectory: request.Directory, CodingSessionID: request.SessionID}
-		for _, remote := range request.RemoteURLs {
-			if session.RepositoryURL = computer.RepositoryPageURL(remote); session.RepositoryURL != "" {
-				break
-			}
-		}
-		view.sessions = append(view.sessions, session)
-		view.sortIntoProjects()
+		return err.Error()
 	}
 	project := view.projectOf[session]
 	if project == nil {

@@ -23,6 +23,7 @@ const codingAnswerKept = 3 * 24 * time.Hour
 
 // CodingQuestionAsk is a question to put to the person.
 type CodingQuestionAsk struct {
+	CodingSessionID string
 	// ProjectSaid names the project; empty is the asking session's own.
 	ProjectSaid string
 	// ComputerName and PaneID are the session that asks, empty when it is
@@ -59,15 +60,15 @@ func (self *Team) AskCodingQuestion(ctx context.Context, agentId string, ask *Co
 	if strings.TrimSpace(ask.QuestionText) == "" {
 		return nil, teamRefusal("say the question")
 	}
-	view, err := self.viewTeam(ctx, agentId)
+	view, err := self.viewTeamForCaller(ctx, agentId, ask.ComputerName)
 	if err != nil {
 		return nil, err
 	}
 	question := &models.CodingQuestion{AgentID: agentId, QuestionText: strings.TrimSpace(ask.QuestionText), QuestionDetail: strings.TrimSpace(ask.QuestionDetail),
 		SuggestedAnswer: strings.TrimSpace(ask.SuggestedAnswer), AnswerOptions: cleanMatches(ask.AnswerOptions), IsUrgent: ask.IsUrgent, AskerName: strings.TrimSpace(ask.AskerName)}
 	var asker *TeamSession
-	if ask.PaneID != "" {
-		if asker, err = view.find(ask.ComputerName, ask.PaneID); err != nil {
+	if ask.PaneID != "" || ask.CodingSessionID != "" {
+		if asker, err = view.caller(ask.ComputerName, ask.PaneID, ask.CodingSessionID); err != nil {
 			return nil, err
 		}
 		question.AskerName, question.AskerComputerName, question.AskerPaneID, question.AskerCodingSessionID = asker.SessionName, asker.ComputerName, asker.PaneID, asker.CodingSessionID
