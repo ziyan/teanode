@@ -15,6 +15,7 @@ Where a rule needs human judgment, the table says **review**.
 | --- | --- | --- |
 | [A feature](#building-a-feature) | Ship the same GraphQL operation on the dashboard, in tools, on the command line and in both apps in one pull request. | Command and tool parity tests such as `TestGoalParity` in `internal/cmd`, review of all five surfaces |
 | [A contract](#one-current-contract) | Move callers together. Give compatibility code for released apps a removal date. | review |
+| Client commands, flags or help | For deliberate changes run `go test ./cmd/teanode -run '^TestCommandTree$' -update` and review the diff. Never update it for a package move. | `TestCommandTree` in `cmd/teanode` |
 | A Go package | Add, move or remove its row in the [package list](docs/reference/project-structure.md). | `TestProjectStructure` in `internal` |
 | Imports | Follow the [allowed import directions](internal/imports_test.go). Remove obsolete exceptions. | `TestImportDirections` in `internal` |
 | [Package boundaries](#package-boundaries) | Give each decision one owner. Only the package that owns a type may change its state. Explain mutable package variables beside the declaration. | review |
