@@ -1,4 +1,4 @@
-package apigraph
+package sources
 
 import (
 	"context"
@@ -63,7 +63,7 @@ type ClearAgentSourceSecretArguments struct {
 
 // sourceSecretsAsked is the secrets one of the caller's sources asks for,
 // with whether each is set, and the agent the source is of.
-func (self *graph) sourceSecretsAsked(ctx context.Context, found *models.Agent, sourceId string) ([]*AgentSourceSecretView, error) {
+func (self *SourcesResolver) sourceSecretsAsked(ctx context.Context, found *models.Agent, sourceId string) ([]*AgentSourceSecretView, error) {
 	var views []*AgentSourceSecretView
 	if err := func(tx db.Transaction) error {
 		// Locked, so a change of type committed meanwhile cannot leave a
@@ -101,28 +101,28 @@ func (self *graph) sourceSecretsAsked(ctx context.Context, found *models.Agent, 
 			})
 		}
 		return nil
-	}(self.writing(ctx)); err != nil {
+	}(self.Writing(ctx)); err != nil {
 		return nil, err
 	}
 	return views, nil
 }
 
-func (self *graph) ListAgentKnowledgeSourceSecrets(ctx context.Context, arguments AgentSourceSecretsArguments) ([]*AgentSourceSecretView, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *SourcesResolver) ListAgentKnowledgeSourceSecrets(ctx context.Context, arguments AgentSourceSecretsArguments) ([]*AgentSourceSecretView, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
 	return self.sourceSecretsAsked(ctx, found, arguments.SourceID)
 }
 
-func (self *graph) SetAgentKnowledgeSourceSecret(ctx context.Context, arguments SetAgentSourceSecretArguments) (*AgentSourceSecretView, error) {
+func (self *SourcesResolver) SetAgentKnowledgeSourceSecret(ctx context.Context, arguments SetAgentSourceSecretArguments) (*AgentSourceSecretView, error) {
 	key := strings.TrimSpace(arguments.Key)
 	// A token pasted with a newline after it is the token.
 	value := strings.TrimSpace(arguments.Value)
 	if key == "" || value == "" {
 		return nil, fmt.Errorf("%w: a key and a value are needed", api.ErrInvalidArguments)
 	}
-	_, found, err := self.requireAgentPerson(ctx)
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -141,7 +141,7 @@ func (self *graph) SetAgentKnowledgeSourceSecret(ctx context.Context, arguments 
 	if wanted == nil {
 		return nil, fmt.Errorf("%w: this source's type does not ask for %s", api.ErrInvalidArguments, key)
 	}
-	worker := self.agentWorker()
+	worker := self.AgentWorker()
 	if worker == nil {
 		return nil, agent.ErrUnavailable
 	}
@@ -149,7 +149,7 @@ func (self *graph) SetAgentKnowledgeSourceSecret(ctx context.Context, arguments 
 	if err != nil {
 		return nil, err
 	}
-	tx := self.writing(ctx)
+	tx := self.Writing(ctx)
 	if err := tx.PutAgentSourceSecret(found.ID, &models.AgentSourceSecret{SourceID: arguments.SourceID, Key: key, Value: sealed}); err != nil {
 		return nil, err
 	}
@@ -165,8 +165,8 @@ func (self *graph) SetAgentKnowledgeSourceSecret(ctx context.Context, arguments 
 	return wanted, nil
 }
 
-func (self *graph) ClearAgentKnowledgeSourceSecret(ctx context.Context, arguments ClearAgentSourceSecretArguments) (bool, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+func (self *SourcesResolver) ClearAgentKnowledgeSourceSecret(ctx context.Context, arguments ClearAgentSourceSecretArguments) (bool, error) {
+	_, found, err := self.RequireAgentPerson(ctx)
 	if err != nil {
 		return false, err
 	}
@@ -183,5 +183,5 @@ func (self *graph) ClearAgentKnowledgeSourceSecret(ctx context.Context, argument
 	if !declared {
 		return false, fmt.Errorf("%w: this source's type does not ask for %q", api.ErrInvalidArguments, key)
 	}
-	return true, self.writing(ctx).DeleteAgentSourceSecret(found.ID, arguments.SourceID, key)
+	return true, self.Writing(ctx).DeleteAgentSourceSecret(found.ID, arguments.SourceID, key)
 }

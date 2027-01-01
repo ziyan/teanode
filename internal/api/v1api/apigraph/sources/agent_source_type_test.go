@@ -1,4 +1,4 @@
-package apigraph
+package sources_test
 
 import (
 	"context"
@@ -9,6 +9,8 @@ import (
 	"testing"
 
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/apigraph"
+	sourcesapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/sources"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
 	"github.com/ziyan/teanode/internal/models"
@@ -71,7 +73,7 @@ func TestASourceIsAddedOfAType(t *testing.T) {
 	person := &api.Principal{User: owner, Permissions: models.NewEffectivePermissions([]models.Grant{
 		{Permission: models.PermissionAgentUse},
 	})}
-	resolver := &graph{database: database}
+	resolver := newEndpoint(t, database)
 	as := func(principal *api.Principal, run func(ctx context.Context)) {
 		dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
 			run(api.ContextWithTransaction(api.ContextWithPrincipal(context.Background(), principal), tx))
@@ -79,19 +81,19 @@ func TestASourceIsAddedOfAType(t *testing.T) {
 	}
 
 	as(person, func(ctx context.Context) {
-		if _, err := resolver.AddLocalAgentSourceType(ctx, AddLocalAgentSourceTypeArguments{Content: inventedSourceType}); err == nil {
+		if _, err := resolver.AddLocalAgentSourceType(ctx, apigraph.AddLocalAgentSourceTypeArguments{Content: inventedSourceType}); err == nil {
 			t.Errorf("a person without server:manage added a type")
 		}
 	})
 	as(operator, func(ctx context.Context) {
-		if _, err := resolver.AddLocalAgentSourceType(ctx, AddLocalAgentSourceTypeArguments{Content: "---\nname: broken\n---\n"}); err == nil {
+		if _, err := resolver.AddLocalAgentSourceType(ctx, apigraph.AddLocalAgentSourceTypeArguments{Content: "---\nname: broken\n---\n"}); err == nil {
 			t.Errorf("a type that does not parse was added")
 		}
-		if _, err := resolver.AddLocalAgentSourceType(ctx, AddLocalAgentSourceTypeArguments{Content: "---\nname: Bad\ndescription: example\n---\n"}); err == nil || errorprefix.ForPerson(err) != `api: invalid arguments: sources: Bad: the name "Bad" is not lowercase letters, digits and hyphens` {
+		if _, err := resolver.AddLocalAgentSourceType(ctx, apigraph.AddLocalAgentSourceTypeArguments{Content: "---\nname: Bad\ndescription: example\n---\n"}); err == nil || errorprefix.ForPerson(err) != `api: invalid arguments: sources: Bad: the name "Bad" is not lowercase letters, digits and hyphens` {
 			t.Errorf("the invalid type's GraphQL text changed: %v", err)
 		}
 		for _, content := range []string{inventedSourceType, inventedFolderType} {
-			added, err := resolver.AddLocalAgentSourceType(ctx, AddLocalAgentSourceTypeArguments{Content: content})
+			added, err := resolver.AddLocalAgentSourceType(ctx, apigraph.AddLocalAgentSourceTypeArguments{Content: content})
 			if err != nil {
 				t.Fatalf("AddLocalAgentSourceType: %s", err)
 			}
@@ -112,7 +114,7 @@ func TestASourceIsAddedOfAType(t *testing.T) {
 			t.Errorf("the type's settings are %+v %+v", notes.Settings[0], notes.Settings[1])
 		}
 
-		for what, arguments := range map[string]SaveAgentKnowledgeSourceArguments{
+		for what, arguments := range map[string]apigraph.SaveAgentKnowledgeSourceArguments{
 			"a type nobody installed":  {Type: "not-installed", Computer: "laptop", Settings: json.RawMessage(`{"notebook": "work"}`)},
 			"a setting left out":       {Type: "invented-notes", Computer: "laptop", Settings: json.RawMessage(`{}`)},
 			"a setting that is not":    {Type: "invented-notes", Computer: "laptop", Settings: json.RawMessage(`{"notebook": "work", "colour": "red"}`)},
@@ -124,7 +126,7 @@ func TestASourceIsAddedOfAType(t *testing.T) {
 			}
 		}
 
-		saved, err := resolver.SaveAgentKnowledgeSource(ctx, SaveAgentKnowledgeSourceArguments{
+		saved, err := resolver.SaveAgentKnowledgeSource(ctx, apigraph.SaveAgentKnowledgeSourceArguments{
 			Type: "invented-notes", Computer: "laptop", Settings: json.RawMessage(`{"notebook": "work", "tags": "a, b"}`),
 		})
 		if err != nil {
@@ -140,12 +142,12 @@ func TestASourceIsAddedOfAType(t *testing.T) {
 
 		// Changing one setting of it keeps its type; giving no settings
 		// keeps the ones it had.
-		renamed, err := resolver.SaveAgentKnowledgeSource(ctx, SaveAgentKnowledgeSourceArguments{SourceID: sourceId, Name: "work notes"})
+		renamed, err := resolver.SaveAgentKnowledgeSource(ctx, apigraph.SaveAgentKnowledgeSourceArguments{SourceID: sourceId, Name: "work notes"})
 		if err != nil || !sameJson(renamed.Specification.Settings, `{"notebook":"work","tags":["a","b"]}`) {
 			t.Errorf("a rename changed the settings: %v, %s", renamed, err)
 		}
 
-		folder, err := resolver.SaveAgentKnowledgeSource(ctx, SaveAgentKnowledgeSourceArguments{
+		folder, err := resolver.SaveAgentKnowledgeSource(ctx, apigraph.SaveAgentKnowledgeSourceArguments{
 			Type: "invented-folder", Computer: "laptop", Settings: json.RawMessage(`{"path": "~/projects", "exclude": ["*.log"], "readEveryCheckout": true}`),
 		})
 		if err != nil {
@@ -157,23 +159,23 @@ func TestASourceIsAddedOfAType(t *testing.T) {
 		}
 		// Its folder is one of its settings: set beside them, the two would
 		// disagree, and saving the settings would put the old one back.
-		if _, err := resolver.SaveAgentKnowledgeSource(ctx, SaveAgentKnowledgeSourceArguments{SourceID: folder.ID, Path: "~/elsewhere"}); !errors.Is(err, api.ErrInvalidArguments) {
+		if _, err := resolver.SaveAgentKnowledgeSource(ctx, apigraph.SaveAgentKnowledgeSourceArguments{SourceID: folder.ID, Path: "~/elsewhere"}); !errors.Is(err, api.ErrInvalidArguments) {
 			t.Errorf("a path set beside a typed source's settings was taken: %v", err)
 		}
 	})
 
 	as(operator, func(ctx context.Context) {
-		if _, err := resolver.RemoveAgentSourceType(ctx, AgentSourceTypeArguments{Name: "invented-notes"}); !errors.Is(err, api.ErrInvalidArguments) {
+		if _, err := resolver.RemoveAgentSourceType(ctx, apigraph.AgentSourceTypeArguments{Name: "invented-notes"}); !errors.Is(err, api.ErrInvalidArguments) {
 			t.Errorf("a type in use was removed, or refused for the wrong reason: %v", err)
 		}
 	})
 	as(person, func(ctx context.Context) {
-		if _, err := resolver.DeleteAgentKnowledgeSource(ctx, DeleteAgentKnowledgeSourceArguments{SourceID: sourceId}); err != nil {
+		if _, err := resolver.DeleteAgentKnowledgeSource(ctx, apigraph.DeleteAgentKnowledgeSourceArguments{SourceID: sourceId}); err != nil {
 			t.Fatalf("DeleteAgentKnowledgeSource: %s", err)
 		}
 	})
 	as(operator, func(ctx context.Context) {
-		if removed, err := resolver.RemoveAgentSourceType(ctx, AgentSourceTypeArguments{Name: "invented-notes"}); err != nil || !removed {
+		if removed, err := resolver.RemoveAgentSourceType(ctx, apigraph.AgentSourceTypeArguments{Name: "invented-notes"}); err != nil || !removed {
 			t.Errorf("a type nobody uses was not removed: %v", err)
 		}
 	})
@@ -208,17 +210,17 @@ func TestTheRegistrysTypeReplacesALocalOneItsSourcesFit(t *testing.T) {
 	operator := &api.Principal{User: owner, Permissions: models.NewEffectivePermissions([]models.Grant{
 		{Permission: models.PermissionAgentUse}, {Permission: models.PermissionServerManage},
 	})}
-	resolver := &graph{database: database}
+	resolver := newEndpoint(t, database)
 	as := func(run func(ctx context.Context)) {
 		dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
 			run(api.ContextWithTransaction(api.ContextWithPrincipal(context.Background(), operator), tx))
 		})
 	}
 	as(func(ctx context.Context) {
-		if _, err := resolver.AddLocalAgentSourceType(ctx, AddLocalAgentSourceTypeArguments{Content: inventedSourceType}); err != nil {
+		if _, err := resolver.AddLocalAgentSourceType(ctx, apigraph.AddLocalAgentSourceTypeArguments{Content: inventedSourceType}); err != nil {
 			t.Fatalf("AddLocalAgentSourceType: %s", err)
 		}
-		if _, err := resolver.SaveAgentKnowledgeSource(ctx, SaveAgentKnowledgeSourceArguments{
+		if _, err := resolver.SaveAgentKnowledgeSource(ctx, apigraph.SaveAgentKnowledgeSourceArguments{
 			Type: "invented-notes", Computer: "laptop", Settings: json.RawMessage(`{"notebook": "work", "tags": "a, b"}`),
 		}); err != nil {
 			t.Fatalf("SaveAgentKnowledgeSource: %s", err)
@@ -229,7 +231,7 @@ func TestTheRegistrysTypeReplacesALocalOneItsSourcesFit(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := resolver.sourcesFitType(ctx, same); err != nil {
+		if err := sourcesapi.SourcesFitType(ctx, database, same); err != nil {
 			t.Errorf("the registry's copy of the same file was refused: %s", err)
 		}
 
@@ -239,7 +241,7 @@ func TestTheRegistrysTypeReplacesALocalOneItsSourcesFit(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := resolver.sourcesFitType(ctx, narrower); !errors.Is(err, api.ErrInvalidArguments) {
+		if err := sourcesapi.SourcesFitType(ctx, database, narrower); !errors.Is(err, api.ErrInvalidArguments) {
 			t.Errorf("a file the source does not fit replaced the local type: %v", err)
 		}
 	})

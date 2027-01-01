@@ -1,10 +1,11 @@
-package apigraph
+package sources_test
 
 import (
 	"context"
 	"testing"
 
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/apigraph"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
 	"github.com/ziyan/teanode/internal/models"
@@ -32,10 +33,10 @@ func TestKnowledgeSyncFromGraphQLRequestsAnExactPass(test *testing.T) {
 		}
 	})
 	principal := &api.Principal{User: owner, Permissions: models.NewEffectivePermissions([]models.Grant{{Permission: models.PermissionAgentUse}})}
-	resolver := &graph{database: database}
+	resolver := newEndpoint(test, database)
 	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
 		ctx := api.ContextWithTransaction(api.ContextWithPrincipal(context.Background(), principal), transaction)
-		if done, err := resolver.SyncAgentKnowledgeSource(ctx, DeleteAgentKnowledgeSourceArguments{SourceID: source.ID}); err != nil || !done {
+		if done, err := resolver.SyncAgentKnowledgeSource(ctx, apigraph.DeleteAgentKnowledgeSourceArguments{SourceID: source.ID}); err != nil || !done {
 			test.Fatalf("sync: %v, %v", done, err)
 		}
 		current, err := transaction.GetAgentSource(source.AgentID, source.ID)

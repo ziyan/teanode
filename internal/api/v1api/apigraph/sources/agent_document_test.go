@@ -1,4 +1,4 @@
-package apigraph
+package sources_test
 
 import (
 	"context"
@@ -11,6 +11,7 @@ import (
 	"github.com/gorilla/mux"
 
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/apigraph"
 	"github.com/ziyan/teanode/internal/api/v1api/graphtest"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
@@ -67,8 +68,13 @@ func TestAnIndexedFileIsServedToItsOwnerAndToNobodyElse(test *testing.T) {
 	})
 
 	router := mux.NewRouter()
-	resolver := &graph{database: database, storage: files}
-	router.Path(api.PathAgentDocumentFile).Methods(http.MethodGet).HandlerFunc(resolver.agentDocumentFileView)
+	component, err := apigraph.New(database, nil, files, nil, nil, nil, nil, nil, nil, nil)
+	if err != nil {
+		test.Fatal(err)
+	}
+	if err := component.AddRoutes(router); err != nil {
+		test.Fatal(err)
+	}
 
 	fetch := func(username, documentId string) *httptest.ResponseRecorder {
 		request := httptest.NewRequest(http.MethodGet, api.AgentDocumentFilePath(documentId), nil)
@@ -168,7 +174,7 @@ func TestTheFilesTheNightDecidedAgainstAreCountedAndListed(test *testing.T) {
 		stranger, _, _ = graphtest.AnAgentWithASource(test, tx, "declined-stranger", "Carol Example")
 	})
 
-	resolver := &graph{database: database}
+	resolver := newEndpoint(test, database)
 	dbtest.RunTransactionOn(test, database, func(tx db.Transaction) {
 		ctx := api.ContextWithTransaction(api.ContextWithPrincipal(context.Background(), graphtest.AsAgentPerson(owner)), tx)
 
@@ -183,7 +189,7 @@ func TestTheFilesTheNightDecidedAgainstAreCountedAndListed(test *testing.T) {
 			test.Errorf("one file of each of the three, and the answer is %+v", counted[0])
 		}
 
-		listed, err := resolver.ListAgentDeclinedAttachments(ctx, ListAgentDeclinedAttachmentsArguments{SourceID: source.ID})
+		listed, err := resolver.ListAgentDeclinedAttachments(ctx, apigraph.ListAgentDeclinedAttachmentsArguments{SourceID: source.ID})
 		if err != nil {
 			test.Fatalf("ListAgentDeclinedAttachments: %s", err)
 		}
@@ -204,12 +210,12 @@ func TestTheFilesTheNightDecidedAgainstAreCountedAndListed(test *testing.T) {
 		// Somebody else's source is somebody else's: they are told it is
 		// not there, and their own agent has nothing of this one's.
 		strangersContext := api.ContextWithTransaction(api.ContextWithPrincipal(context.Background(), graphtest.AsAgentPerson(stranger)), tx)
-		if _, err := resolver.ListAgentDeclinedAttachments(strangersContext, ListAgentDeclinedAttachmentsArguments{
+		if _, err := resolver.ListAgentDeclinedAttachments(strangersContext, apigraph.ListAgentDeclinedAttachmentsArguments{
 			SourceID: source.ID,
 		}); !errors.Is(err, api.ErrNotFound) {
 			test.Errorf("another person's source is not theirs to list: %v", err)
 		}
-		theirs, err := resolver.ListAgentDeclinedAttachments(strangersContext, ListAgentDeclinedAttachmentsArguments{})
+		theirs, err := resolver.ListAgentDeclinedAttachments(strangersContext, apigraph.ListAgentDeclinedAttachmentsArguments{})
 		if err != nil || len(theirs) != 0 {
 			test.Errorf("somebody else's list of declined files is %+v: %v", theirs, err)
 		}

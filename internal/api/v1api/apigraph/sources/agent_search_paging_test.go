@@ -1,4 +1,4 @@
-package apigraph
+package sources_test
 
 import (
 	"context"
@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/apigraph"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
 	"github.com/ziyan/teanode/internal/models"
@@ -72,18 +73,18 @@ func TestSearchesReadOnFromAnOffset(test *testing.T) {
 		User:        owner,
 		Permissions: models.NewEffectivePermissions([]models.Grant{{Permission: models.PermissionAgentUse}}),
 	}
-	component, err := New(database, nil, nil, nil, nil, nil, nil, nil, nil, nil)
+	component, err := apigraph.New(database, nil, nil, nil, nil, nil, nil, nil, nil, nil)
 	if err != nil {
 		test.Fatal(err)
 	}
-	resolver := component.(Query)
+	resolver := component.(apigraph.Query)
 	dbtest.RunTransactionOn(test, database, func(tx db.Transaction) {
 		ctx := api.ContextWithTransaction(api.ContextWithPrincipal(context.Background(), principal), tx)
 
 		isShown := map[string]bool{}
 		offset := 0
 		for page := 0; page < 5; page++ {
-			found, err := resolver.SearchAgentGraph(ctx, SearchAgentGraphArguments{Query: "plum", First: 10, Offset: offset})
+			found, err := resolver.SearchAgentGraph(ctx, apigraph.SearchAgentGraphArguments{Query: "plum", First: 10, Offset: offset})
 			if err != nil {
 				test.Fatalf("SearchAgentGraph: %s", err)
 			}
@@ -106,7 +107,7 @@ func TestSearchesReadOnFromAnOffset(test *testing.T) {
 			test.Errorf("paging the memory search showed %d facts of %d", len(isShown), factCount)
 		}
 
-		second, err := resolver.SearchAgentDocuments(ctx, SearchAgentDocumentsArguments{Query: "kestrel", Offset: 12})
+		second, err := resolver.SearchAgentDocuments(ctx, apigraph.SearchAgentDocumentsArguments{Query: "kestrel", Offset: 12})
 		if err != nil {
 			test.Fatalf("SearchAgentDocuments: %s", err)
 		}

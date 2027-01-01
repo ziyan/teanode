@@ -1,4 +1,4 @@
-package apigraph
+package sources_test
 
 import (
 	"context"
@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/apigraph"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
 	"github.com/ziyan/teanode/internal/models"
@@ -57,12 +58,12 @@ func TestASearchSaysWhereItsHitsAreAndLooksInsideOne(test *testing.T) {
 		}
 	})
 	principal := &api.Principal{User: owner, Permissions: models.NewEffectivePermissions([]models.Grant{{Permission: models.PermissionAgentUse}})}
-	resolver := &graph{database: database}
+	resolver := newEndpoint(test, database)
 
 	dbtest.RunTransactionOn(test, database, func(tx db.Transaction) {
 		ctx := api.ContextWithTransaction(api.ContextWithPrincipal(context.Background(), principal), tx)
 
-		everywhere, err := resolver.SearchAgentDocuments(ctx, SearchAgentDocumentsArguments{Query: "retries"})
+		everywhere, err := resolver.SearchAgentDocuments(ctx, apigraph.SearchAgentDocumentsArguments{Query: "retries"})
 		if err != nil {
 			test.Fatalf("SearchAgentDocuments: %s", err)
 		}
@@ -70,7 +71,7 @@ func TestASearchSaysWhereItsHitsAreAndLooksInsideOne(test *testing.T) {
 			test.Fatalf("the directory with the most hits comes first: %+v", everywhere.Directories)
 		}
 
-		inside, err := resolver.SearchAgentDocuments(ctx, SearchAgentDocumentsArguments{Query: "retries", Directory: "~/code/seedling/fetch/", ComputerName: "workbench"})
+		inside, err := resolver.SearchAgentDocuments(ctx, apigraph.SearchAgentDocumentsArguments{Query: "retries", Directory: "~/code/seedling/fetch/", ComputerName: "workbench"})
 		if err != nil {
 			test.Fatalf("SearchAgentDocuments: %s", err)
 		}
@@ -83,7 +84,7 @@ func TestASearchSaysWhereItsHitsAreAndLooksInsideOne(test *testing.T) {
 		}
 
 		// A directory is a whole folder, not the start of a name.
-		literal, err := resolver.SearchAgentDocuments(ctx, SearchAgentDocumentsArguments{Query: "retries", Directory: "~/code/seed"})
+		literal, err := resolver.SearchAgentDocuments(ctx, apigraph.SearchAgentDocumentsArguments{Query: "retries", Directory: "~/code/seed"})
 		if err != nil {
 			test.Fatalf("SearchAgentDocuments: %s", err)
 		}
@@ -91,7 +92,7 @@ func TestASearchSaysWhereItsHitsAreAndLooksInsideOne(test *testing.T) {
 			test.Fatalf("a directory is a folder, not the start of a name: %d passages", len(literal.Passages))
 		}
 
-		if _, err := resolver.SearchAgentDocuments(ctx, SearchAgentDocumentsArguments{Query: "retries", Directory: "/srv/elsewhere"}); !errors.Is(err, api.ErrInvalidArguments) || err.Error() != "api: invalid arguments: no source reads that directory: /srv/elsewhere" {
+		if _, err := resolver.SearchAgentDocuments(ctx, apigraph.SearchAgentDocumentsArguments{Query: "retries", Directory: "/srv/elsewhere"}); !errors.Is(err, api.ErrInvalidArguments) || err.Error() != "api: invalid arguments: no source reads that directory: /srv/elsewhere" {
 			test.Fatalf("a directory no source reads says so: %v", err)
 		}
 	})

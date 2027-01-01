@@ -1,4 +1,4 @@
-package apigraph
+package sources
 
 import (
 	"bytes"
@@ -27,16 +27,16 @@ import (
 // documents they are and to nobody else.
 
 // agentDocumentFileView serves one indexed document's bytes.
-func (self *graph) agentDocumentFileView(response http.ResponseWriter, request *http.Request) {
+func (self *SourcesResolver) agentDocumentFileView(response http.ResponseWriter, request *http.Request) {
 	// The same check the conversation's files go through: signed in, may
 	// use an agent, and has one.
-	_, found, ok := self.agentAttachmentPerson(response, request)
+	_, found, ok := self.AgentAttachmentPerson(response, request)
 	if !ok {
 		return
 	}
 	documentId := strings.TrimSpace(mux.Vars(request)["documentId"])
 	var document *models.AgentDocument
-	if err := self.database.TransactionContext(request.Context(), func(tx db.Transaction) (err error) {
+	if err := self.Database.TransactionContext(request.Context(), func(tx db.Transaction) (err error) {
 		// By the caller's own agent, so that a document identifier taken
 		// from somewhere else finds nothing rather than somebody else's
 		// screenshot.
@@ -44,11 +44,11 @@ func (self *graph) agentDocumentFileView(response http.ResponseWriter, request *
 		return err
 	}); err != nil {
 		log.Errorf("cannot read an indexed document: %s", err)
-		writeJson(response, http.StatusInternalServerError, map[string]string{"error": "failed to read the file"})
+		self.WriteJSON(response, http.StatusInternalServerError, map[string]string{"error": "failed to read the file"})
 		return
 	}
 	if document == nil || document.AgentID != found.ID {
-		writeJson(response, http.StatusNotFound, map[string]string{"error": "no such file"})
+		self.WriteJSON(response, http.StatusNotFound, map[string]string{"error": "no such file"})
 		return
 	}
 	// A document whose bytes were never kept -- a file read as text, or
@@ -56,17 +56,17 @@ func (self *graph) agentDocumentFileView(response http.ResponseWriter, request *
 	// nothing to serve. Said plainly rather than as a failure: the next
 	// pass of its source may fill the key in.
 	if document.StorageKey == "" {
-		writeJson(response, http.StatusNotFound, map[string]string{"error": "that document has no file kept for it"})
+		self.WriteJSON(response, http.StatusNotFound, map[string]string{"error": "that document has no file kept for it"})
 		return
 	}
-	content, err := agent.DocumentBytes(request.Context(), self.storage, document)
+	content, err := agent.DocumentBytes(request.Context(), self.Storage, document)
 	if err != nil {
 		if errors.Is(err, storage.ErrNotFound) {
-			writeJson(response, http.StatusNotFound, map[string]string{"error": "the file is gone"})
+			self.WriteJSON(response, http.StatusNotFound, map[string]string{"error": "the file is gone"})
 			return
 		}
 		log.Errorf("cannot read the file of %s: %s", document.ID, err)
-		writeJson(response, http.StatusInternalServerError, map[string]string{"error": "failed to read the file"})
+		self.WriteJSON(response, http.StatusInternalServerError, map[string]string{"error": "failed to read the file"})
 		return
 	}
 

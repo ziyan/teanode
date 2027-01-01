@@ -1,4 +1,4 @@
-package apigraph
+package sources_test
 
 import (
 	"context"
@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/apigraph"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
 	"github.com/ziyan/teanode/internal/models"
@@ -33,10 +34,10 @@ func TestAChatSourceIsNotMadeFromTheSourceList(t *testing.T) {
 	person := &api.Principal{User: owner, Permissions: models.NewEffectivePermissions([]models.Grant{
 		{Permission: models.PermissionAgentUse},
 	})}
-	resolver := &graph{database: database}
+	resolver := newEndpoint(t, database)
 	dbtest.RunTransactionOn(t, database, func(transaction db.Transaction) {
 		ctx := api.ContextWithTransaction(api.ContextWithPrincipal(context.Background(), person), transaction)
-		_, err := resolver.SaveAgentKnowledgeSource(ctx, SaveAgentKnowledgeSourceArguments{Kind: string(models.SourceChat)})
+		_, err := resolver.SaveAgentKnowledgeSource(ctx, apigraph.SaveAgentKnowledgeSourceArguments{Kind: string(models.SourceChat)})
 		if !errors.Is(err, api.ErrInvalidArguments) {
 			t.Fatalf("a chat source was made from the list: %v", err)
 		}

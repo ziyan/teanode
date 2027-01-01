@@ -26,6 +26,7 @@ import (
 	memoryapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/memory"
 	photoapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/photos"
 	recordingapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/recordings"
+	sourcesapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/sources"
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/dns"
@@ -49,6 +50,7 @@ type graph struct {
 	*chatapi.ChatResolver
 	*locationapi.LocationResolver
 	*memoryapi.MemoryResolver
+	*sourcesapi.SourcesResolver
 	*recordingapi.RecordingResolver
 	*photoapi.PhotoResolver
 
@@ -130,6 +132,7 @@ func New(database db.Database, configuration config.Store, messages storage.Stor
 	self.initializePhotos()
 	self.initializeLocation()
 	self.initializeMemory()
+	self.initializeSources()
 	self.initializeRecordings()
 	self.initializeChat()
 	graphApi := graphapi.New()
@@ -196,7 +199,7 @@ func (self *graph) AddRoutes(router *mux.Router) error {
 	router.Path(api.PathAgentHerdrFile).Methods(http.MethodGet, http.MethodHead).HandlerFunc(computers.HerdrFileHandler(self.ComputersResolver))
 	// And the file behind a document a knowledge source indexed, so that
 	// a page citing a screenshot can show the screenshot.
-	router.Path(api.PathAgentDocumentFile).Methods(http.MethodGet).HandlerFunc(self.agentDocumentFileView)
+	router.Path(api.PathAgentDocumentFile).Methods(http.MethodGet).HandlerFunc(sourcesapi.DocumentFileView(self.SourcesResolver))
 	// And a picture the agent put in an answer, fetched here rather than by
 	// the browser.
 	router.Path(api.PathAgentPicture).Methods(http.MethodGet).HandlerFunc(self.agentPictureView)

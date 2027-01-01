@@ -1,4 +1,4 @@
-package apigraph
+package sources_test
 
 import (
 	"context"
@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/apigraph"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
 	"github.com/ziyan/teanode/internal/models"
@@ -53,12 +54,12 @@ func TestAKnowledgeSourceTakesOnlyTheCallersOwnMailbox(t *testing.T) {
 			{Permission: models.PermissionMailRead},
 		}),
 	}
-	resolver := &graph{database: database}
+	resolver := newEndpoint(t, database)
 
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
 		ctx := api.ContextWithTransaction(api.ContextWithPrincipal(context.Background(), principal), tx)
 
-		if _, err := resolver.SaveAgentKnowledgeSource(ctx, SaveAgentKnowledgeSourceArguments{
+		if _, err := resolver.SaveAgentKnowledgeSource(ctx, apigraph.SaveAgentKnowledgeSourceArguments{
 			Kind: string(models.SourceSent), Name: "somebody else's sent mail",
 			MailboxID: strangersMailbox.ID,
 		}); err == nil {
@@ -67,7 +68,7 @@ func TestAKnowledgeSourceTakesOnlyTheCallersOwnMailbox(t *testing.T) {
 			t.Errorf("and refused as not found rather than as forbidden, which would say it exists: %s", err)
 		}
 
-		saved, err := resolver.SaveAgentKnowledgeSource(ctx, SaveAgentKnowledgeSourceArguments{
+		saved, err := resolver.SaveAgentKnowledgeSource(ctx, apigraph.SaveAgentKnowledgeSourceArguments{
 			Kind: string(models.SourceSent), Name: "my sent mail", MailboxID: ownMailbox.ID,
 		})
 		if err != nil {
@@ -125,7 +126,7 @@ func TestAPausedSourceKeepsAnEmptyCronEmpty(t *testing.T) {
 			{Permission: models.PermissionAgentUse},
 		}),
 	}
-	resolver := &graph{database: database}
+	resolver := newEndpoint(t, database)
 
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
 		ctx := api.ContextWithTransaction(api.ContextWithPrincipal(context.Background(), principal), tx)
@@ -139,7 +140,7 @@ func TestAPausedSourceKeepsAnEmptyCronEmpty(t *testing.T) {
 			{"resuming it", &resumed},
 			{"renaming it", nil},
 		} {
-			arguments := SaveAgentKnowledgeSourceArguments{SourceID: sourceId, Enabled: step.enabled}
+			arguments := apigraph.SaveAgentKnowledgeSourceArguments{SourceID: sourceId, Enabled: step.enabled}
 			if step.enabled == nil {
 				arguments.Name = "work, the checkout"
 			}
@@ -154,7 +155,7 @@ func TestAPausedSourceKeepsAnEmptyCronEmpty(t *testing.T) {
 
 		// A source being made still gets the nightly default, which is
 		// what the field is for.
-		made, err := resolver.SaveAgentKnowledgeSource(ctx, SaveAgentKnowledgeSourceArguments{
+		made, err := resolver.SaveAgentKnowledgeSource(ctx, apigraph.SaveAgentKnowledgeSourceArguments{
 			Kind: string(models.SourceComputer), Name: "notes",
 			Computer: "laptop", Path: "/srv/notes",
 		})
