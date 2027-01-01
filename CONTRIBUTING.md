@@ -270,6 +270,9 @@ passed on, never turned into "not found", an empty list or signed out. What it s
 may be kept from the caller and logged. Only work that nothing depends on may log an
 error and go on.
 
+When moving a resolver to a direct child of `internal/api/v1api/apigraph`,
+keep its literal `apigraph: ` prefix so logs and wrapped errors stay unchanged.
+
 Say what was being tried. See [Coding standards](docs/coding/coding-standards.md)
 for examples.
 

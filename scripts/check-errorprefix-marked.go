@@ -72,14 +72,7 @@ func main() {
 					return true
 				}
 				prefix := file.Name.Name + ": "
-				valid := false
-				if len(call.Args) > 0 {
-					if literal, ok := call.Args[0].(*ast.BasicLit); ok && literal.Kind == token.STRING {
-						value, err := strconv.Unquote(literal.Value)
-						valid = err == nil && strings.HasPrefix(value, prefix)
-					}
-				}
-				if !valid {
+				if len(call.Args) == 0 || !hasLiteralPrefix(name, prefix, call.Args[0]) {
 					fmt.Fprintf(os.Stderr, "%s: errorprefix.%s needs literal package prefix %q\n", positions.Position(call.Pos()), constructor, prefix)
 					failed = true
 				}
@@ -95,4 +88,28 @@ func main() {
 	if failed {
 		os.Exit(1)
 	}
+}
+
+func hasLiteralPrefix(fileName, prefix string, argument ast.Expr) bool {
+	literal, ok := argument.(*ast.BasicLit)
+	if !ok || literal.Kind != token.STRING {
+		return false
+	}
+	text, err := strconv.Unquote(literal.Value)
+	if err != nil {
+		return false
+	}
+	if strings.HasPrefix(text, prefix) {
+		return true
+	}
+	// Moved resolvers keep the endpoint prefix in logs and wrapped errors.
+	if !strings.HasPrefix(text, "apigraph: ") || strings.HasSuffix(fileName, "_test.go") {
+		return false
+	}
+	endpoint, err := filepath.Abs("internal/api/v1api/apigraph")
+	if err != nil {
+		return false
+	}
+	filePath, err := filepath.Abs(fileName)
+	return err == nil && filepath.Dir(filepath.Dir(filePath)) == endpoint && filepath.Base(filepath.Dir(filePath)) != "testdata"
 }
