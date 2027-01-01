@@ -1,4 +1,4 @@
-package apigraph
+package mail
 
 import (
 	"context"
@@ -31,13 +31,13 @@ type MailQuery interface {
 type MailMutation interface {
 }
 
-// mailColumns are the fields a caller may filter, sort or group a mail list
+// MailColumns are the fields a caller may filter, sort or group a mail list
 // by, and the columns they mean.
 //
 // An allow list because a field name reaches SQL as an identifier and cannot
 // be parameterised. It is also the API's promise: these are the columns that
 // keep working, rather than whatever the table happens to be called today.
-var mailColumns = aggregate.Columns{
+var MailColumns = aggregate.Columns{
 	"domainId":   `"domain_id"`,
 	"sender":     `"sender"`,
 	"from":       `"from"`,
@@ -83,8 +83,8 @@ type Facet struct {
 // it fetched — "which domains have mail" is a question about all of it, and
 // an answer computed from the most recent five hundred is a different
 // question wearing the same words.
-func (self *graph) CountMailsBy(ctx context.Context, arguments CountMailsByArguments) ([]*Facet, error) {
-	domainIds, err := self.domainsToList(ctx, models.PermissionMailAudit, arguments.DomainID)
+func (self *MailResolver) CountMailsBy(ctx context.Context, arguments CountMailsByArguments) ([]*Facet, error) {
+	domainIds, err := self.DomainsToList(ctx, models.PermissionMailAudit, arguments.DomainID)
 	if err != nil {
 		return nil, err
 	}
@@ -93,7 +93,7 @@ func (self *graph) CountMailsBy(ctx context.Context, arguments CountMailsByArgum
 	}
 
 	counted, err := api.ContextTransaction(ctx).CountMailsBy(domainIds, arguments.Field,
-		&db.Options{Aggregations: arguments.Aggregations, Columns: mailColumns})
+		&db.Options{Aggregations: arguments.Aggregations, Columns: MailColumns})
 	if err != nil {
 		return nil, err
 	}
@@ -118,15 +118,15 @@ type ListMailsArguments struct {
 // ListMails returns received mail, newest first. An empty domainId means every
 // configured domain, which is what somebody opening the dashboard to see "did
 // my mail arrive" actually wants.
-func (self *graph) ListMails(ctx context.Context, arguments ListMailsArguments) ([]*models.Mail, error) {
-	domainIds, err := self.domainsToList(ctx, models.PermissionMailAudit, arguments.DomainID)
+func (self *MailResolver) ListMails(ctx context.Context, arguments ListMailsArguments) ([]*models.Mail, error) {
+	domainIds, err := self.DomainsToList(ctx, models.PermissionMailAudit, arguments.DomainID)
 	if err != nil {
 		return nil, err
 	}
 
 	var mails []*models.Mail
 	for _, domainId := range domainIds {
-		listed, err := api.ContextTransaction(ctx).ListMails(domainId, arguments.OptionsWith(arguments.Aggregations, mailColumns))
+		listed, err := api.ContextTransaction(ctx).ListMails(domainId, arguments.OptionsWith(arguments.Aggregations, MailColumns))
 		if err != nil {
 			return nil, err
 		}
@@ -176,8 +176,8 @@ type GetMailArguments struct {
 	MailID string `json:"mailId"`
 }
 
-func (self *graph) GetMail(ctx context.Context, arguments GetMailArguments) (*models.Mail, error) {
-	mail, err := self.requireReadableMail(ctx, arguments.MailID)
+func (self *MailResolver) GetMail(ctx context.Context, arguments GetMailArguments) (*models.Mail, error) {
+	mail, err := self.RequireReadableMail(ctx, arguments.MailID)
 	if err != nil {
 		return nil, err
 	}

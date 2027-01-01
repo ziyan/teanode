@@ -12,6 +12,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/agent/tools"
 	"github.com/ziyan/teanode/internal/api"
+	mailapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/mail"
 	"github.com/ziyan/teanode/internal/db"
 	mailboxcommands "github.com/ziyan/teanode/internal/mailbox"
 	"github.com/ziyan/teanode/internal/mailer"
@@ -259,7 +260,7 @@ func (self *graph) SendMailboxMessage(ctx context.Context, arguments SendMailbox
 			return err
 		}
 		accepted := outcome.Submission
-		stored, err := command.GetMail(accepted.MailID, &db.Options{Columns: mailColumns})
+		stored, err := command.GetMail(accepted.MailID, &db.Options{Columns: mailapi.MailColumns})
 		if err != nil {
 			return err
 		}
@@ -442,7 +443,7 @@ func (self *graph) readDraft(ctx context.Context, mailbox *models.Mailbox, itemI
 		}
 		return nil, err
 	}
-	content, err := renderContent(stored.ID, headers, body)
+	content, err := mailapi.RenderContent(stored.ID, headers, body)
 	if err != nil {
 		return nil, err
 	}

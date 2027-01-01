@@ -1,4 +1,4 @@
-package apigraph
+package mail
 
 import (
 	"strings"
@@ -106,7 +106,7 @@ func TestSanitizeHTMLRemovesActiveContent(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 
-			output, _ := sanitizeHtml(test.input)
+			output, _ := SanitizeHTML(test.input)
 			lowered := strings.ToLower(output)
 			for _, fragment := range test.mustNotHave {
 				if strings.Contains(lowered, strings.ToLower(fragment)) {
@@ -127,7 +127,7 @@ func TestSanitizeHTMLKeepsTheMessage(t *testing.T) {
 	<ul><li>one</li><li>two</li></ul>
 	<table border="1"><tr><td bgcolor="#eeeeee">a cell</td></tr></table>`
 
-	output, _ := sanitizeHtml(input)
+	output, _ := SanitizeHTML(input)
 	for _, fragment := range []string{
 		"<strong>there</strong>", "https://example.net/page", "<li>one</li>",
 		"<table", "bgcolor", "a cell",
@@ -172,7 +172,7 @@ func TestSanitizeHTMLBlocksRemoteImages(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 
-			output, hasRemote := sanitizeHtml(test.input)
+			output, hasRemote := SanitizeHTML(test.input)
 			if hasRemote != test.wantRemote {
 				t.Errorf("hasRemoteContent = %v, want %v", hasRemote, test.wantRemote)
 			}
@@ -197,7 +197,7 @@ func TestSanitizeHTMLBlocksRemoteImages(t *testing.T) {
 func TestSanitizeHTMLLinksLeaveTheDashboard(t *testing.T) {
 	t.Parallel()
 
-	output, _ := sanitizeHtml(`<a href="https://example.net/">click</a>`)
+	output, _ := SanitizeHTML(`<a href="https://example.net/">click</a>`)
 	for _, fragment := range []string{`target="_blank"`, "noopener", "noreferrer"} {
 		if !strings.Contains(output, fragment) {
 			t.Errorf("output is missing %q:\n%s", fragment, output)
@@ -210,7 +210,7 @@ func TestSanitizeHTMLLinksLeaveTheDashboard(t *testing.T) {
 	// phishing attempt. The frame's sandbox refuses it as well; this is the
 	// half that does not depend on the browser.
 	for _, hostile := range []string{"_top", "_parent", "_self"} {
-		output, _ := sanitizeHtml(`<a href="https://example.net/" target="` + hostile + `">click</a>`)
+		output, _ := SanitizeHTML(`<a href="https://example.net/" target="` + hostile + `">click</a>`)
 		if strings.Contains(output, hostile) {
 			t.Errorf("a link asking for target=%q kept it:\n%s", hostile, output)
 		}
@@ -225,7 +225,7 @@ func TestSanitizeHTMLHandlesRubbish(t *testing.T) {
 
 	// Malformed HTML must not panic or return something unchecked.
 	for _, input := range []string{"", "<<<>>>", "<p>unclosed", `<a href=">`, strings.Repeat("<div>", 500)} {
-		output, _ := sanitizeHtml(input)
+		output, _ := SanitizeHTML(input)
 		if strings.Contains(strings.ToLower(output), "<script") {
 			t.Errorf("rubbish input produced a script: %q", output)
 		}
@@ -246,7 +246,7 @@ func TestSanitizeKeepsStyling(t *testing.T) {
 	input := `<html><head><style>.header { background: #fff; padding: 10px }</style></head>
 	<body><table class="header"><tr><td style="color: #333; font-size: 14px">Hello</td></tr></table></body></html>`
 
-	sanitized, _ := sanitizeHtml(input)
+	sanitized, _ := SanitizeHTML(input)
 
 	for _, wanted := range []string{".header", "background", "color: #333", "class=\"header\""} {
 		if !strings.Contains(sanitized, wanted) {
@@ -260,7 +260,7 @@ func TestSanitizeKeepsStyling(t *testing.T) {
 func TestSanitizeKeepsHeadSheetsInOrder(t *testing.T) {
 	t.Parallel()
 
-	sanitized, _ := sanitizeHtml(`<html><head><style>p{color:red}</style><style>p{color:blue}</style></head><body><p>x</p></body></html>`)
+	sanitized, _ := SanitizeHTML(`<html><head><style>p{color:red}</style><style>p{color:blue}</style></head><body><p>x</p></body></html>`)
 
 	red, blue := strings.Index(sanitized, "red"), strings.Index(sanitized, "blue")
 	if red < 0 || blue < 0 || red > blue {
@@ -273,7 +273,7 @@ func TestSanitizeManyHeadSheetsIsFast(t *testing.T) {
 	measure := func(sheetCount int) time.Duration {
 		input := "<head>" + strings.Repeat("<style>a{}</style>", sheetCount) + "</head><body>x</body>"
 		started := time.Now()
-		sanitized, _ := sanitizeHtml(input)
+		sanitized, _ := SanitizeHTML(input)
 		elapsedDuration := time.Since(started)
 		if !strings.Contains(sanitized, "x") {
 			t.Fatal("the body should survive")
@@ -312,7 +312,7 @@ func TestSanitizeRemovesCSSThreats(t *testing.T) {
 
 	for name, input := range tests {
 		t.Run(name, func(t *testing.T) {
-			sanitized, _ := sanitizeHtml(input)
+			sanitized, _ := SanitizeHTML(input)
 			lower := strings.ToLower(sanitized)
 			for _, threat := range []string{"@import", "expression(", "-moz-binding", "behavior:", "javascript:"} {
 				if strings.Contains(lower, threat) {
@@ -329,13 +329,13 @@ func TestSanitizeRemovesCSSThreats(t *testing.T) {
 func TestSanitizeCSSReportsRemoteContent(t *testing.T) {
 	t.Parallel()
 
-	if _, remote := sanitizeHtml(`<style>.a { background: url(https://tracker.test/pixel.png) }</style>`); !remote {
+	if _, remote := SanitizeHTML(`<style>.a { background: url(https://tracker.test/pixel.png) }</style>`); !remote {
 		t.Error("a remote background image should be reported as remote content")
 	}
-	if _, remote := sanitizeHtml(`<div style="background: url('https://tracker.test/p.png')">x</div>`); !remote {
+	if _, remote := SanitizeHTML(`<div style="background: url('https://tracker.test/p.png')">x</div>`); !remote {
 		t.Error("a remote background in a style attribute should be reported as remote content")
 	}
-	if _, remote := sanitizeHtml(`<style>.a { background: #fff }</style>`); remote {
+	if _, remote := SanitizeHTML(`<style>.a { background: #fff }</style>`); remote {
 		t.Error("a color is not remote content")
 	}
 }
@@ -364,7 +364,7 @@ func TestSanitizeCSSPreservesTheSheet(t *testing.T) {
 func TestSanitizeCSSIsStillTracking(t *testing.T) {
 	t.Parallel()
 
-	sanitized, remote := sanitizeHtml(`<style>body{background:url("https://attacker.example/pixel")}</style><p>x</p>`)
+	sanitized, remote := SanitizeHTML(`<style>body{background:url("https://attacker.example/pixel")}</style><p>x</p>`)
 	if !remote {
 		t.Error("a background image from a stranger should be reported as remote content")
 	}
@@ -383,13 +383,13 @@ func TestSanitizeHTMLDropsPicturesAtAPathOnThisServer(t *testing.T) {
 
 	proxy := "/api/v1/mail/example-mail/remote?url=https%3A%2F%2Ftracker.example%2Fopened"
 	for _, source := range []string{proxy, "api/v1/mail/example-mail/remote", "../remote", "?id=1", ""} {
-		output, _ := sanitizeHtml(`<p>hello</p><img src="` + source + `">`)
+		output, _ := SanitizeHTML(`<p>hello</p><img src="` + source + `">`)
 		if strings.Contains(output, "src=") || strings.Contains(output, "/remote") {
 			t.Errorf("the source %q was kept:\n%s", source, output)
 		}
 	}
 
-	output, hasRemote := sanitizeHtml(`<img src=" CID:logo@example.net ">`)
+	output, hasRemote := SanitizeHTML(`<img src=" CID:logo@example.net ">`)
 	if hasRemote || !strings.Contains(output, "logo@example.net") {
 		t.Errorf("an embedded picture was dropped or held back (remote=%v):\n%s", hasRemote, output)
 	}
@@ -407,7 +407,7 @@ func TestSanitizeCSSDropsURLsAtAPathOnThisServer(t *testing.T) {
 		"background:url( 'relative/picture.png' )",
 		`background:url(\2f api/v1/mail/example-mail/remote)`,
 	} {
-		output, _ := sanitizeHtml(`<div style="color:red;` + declaration + `">x</div><style>.a{` + declaration + `;color:blue}</style>`)
+		output, _ := SanitizeHTML(`<div style="color:red;` + declaration + `">x</div><style>.a{` + declaration + `;color:blue}</style>`)
 		if strings.Contains(output, "url(") || strings.Contains(output, "example-mail") {
 			t.Errorf("%q survived:\n%s", declaration, output)
 		}
@@ -417,12 +417,12 @@ func TestSanitizeCSSDropsURLsAtAPathOnThisServer(t *testing.T) {
 	}
 
 	for _, kept := range []string{`url(data:image/gif;base64,R0lGOD)`, "url('cid:logo@example.net')"} {
-		output, remote := sanitizeHtml(`<div style="background:` + kept + `">x</div>`)
+		output, remote := SanitizeHTML(`<div style="background:` + kept + `">x</div>`)
 		if remote || !strings.Contains(output, "url(") {
 			t.Errorf("%s was dropped or reported as remote (remote=%v):\n%s", kept, remote, output)
 		}
 	}
-	if _, remote := sanitizeHtml(`<div style="background:url(//tracker.example/p.png)">x</div>`); !remote {
+	if _, remote := SanitizeHTML(`<div style="background:url(//tracker.example/p.png)">x</div>`); !remote {
 		t.Error("a protocol relative background should be reported as remote content")
 	}
 }

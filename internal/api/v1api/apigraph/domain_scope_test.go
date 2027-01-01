@@ -69,6 +69,7 @@ func TestRowsAreScopedToTheDomainThePermissionIsHeldOver(t *testing.T) {
 		}),
 	}
 	resolver := &graph{database: database}
+	resolver.initializeMail()
 
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
 		ctx := api.ContextWithTransaction(api.ContextWithPrincipal(context.Background(), principal), tx)

@@ -21,11 +21,14 @@ var authorizing = map[string]bool{
 	"RequirePermission":       true,
 	"requirePermission":       true,
 	"requireAnyPermission":    true,
+	"RequireAnyPermission":    true,
 	"requireManagement":       true,
 	"requireDomainPermission": true,
+	"RequireDomainPermission": true,
 	// Resolves a domain filter into the domains to query, and refuses a caller
 	// who holds the permission over none of them on the way.
 	"domainsToList": true,
+	"DomainsToList": true,
 	// requireSignedIn, then agent:observe or agent:act: reading every
 	// person's agent conversations and runs.
 	"requireObserver": true,
@@ -48,6 +51,7 @@ var authorizing = map[string]bool{
 	"requireGroupReader": true,
 	// A message the caller may see, and a mailbox, folder or items they own.
 	"requireReadableMail": true,
+	"RequireReadableMail": true,
 	"requireMailbox":      true,
 	"RequireMailbox":      true,
 	"requireFolder":       true,
