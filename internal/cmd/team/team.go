@@ -1,7 +1,7 @@
-package cmd
+// Package team coordinates coding sessions and their projects.
+package team
 
 import (
-	"cmp"
 	"context"
 	"fmt"
 	"os"
@@ -13,24 +13,9 @@ import (
 	"github.com/urfave/cli/v3"
 
 	"github.com/ziyan/teanode/internal/client"
+	"github.com/ziyan/teanode/internal/cmd"
 	"github.com/ziyan/teanode/internal/models"
 )
-
-// paneVariable is where herdr tells a program in one of its panes which pane
-// that is.
-const paneVariable = "HERDR_PANE_ID"
-
-// ownSession names the coding session this program was started by, or is "".
-// Codex runs the commands of all its sessions in one process, which has the pane
-// it was itself started in, so its own name for the session goes first.
-func ownSession() string {
-	return cmp.Or(codexSession(), os.Getenv(paneVariable))
-}
-
-// A subagent has its own thread within the parent session.
-func codexSession() string {
-	return cmp.Or(strings.TrimSpace(os.Getenv("CODEX_SESSION_ID")), strings.TrimSpace(os.Getenv("CODEX_THREAD_ID")))
-}
 
 // A pane inherited from a shared process is not proof of the caller's identity.
 func teamCaller(command *cli.Command) (computerName, pane, codingSessionId string, err error) {
@@ -44,8 +29,8 @@ func teamCaller(command *cli.Command) (computerName, pane, codingSessionId strin
 	if explicit := strings.TrimSpace(command.String("session")); explicit != "" {
 		return computerName, explicit, "", nil
 	}
-	codingSessionId = codexSession()
-	for _, variable := range []string{"CLAUDE_CODE_SESSION_ID", grokSessionVariable} {
+	codingSessionId = cmd.CodexSession()
+	for _, variable := range []string{"CLAUDE_CODE_SESSION_ID", cmd.GrokSessionVariable} {
 		candidate := strings.TrimSpace(os.Getenv(variable))
 		if candidate == "" {
 			continue
@@ -61,10 +46,10 @@ func teamCaller(command *cli.Command) (computerName, pane, codingSessionId strin
 	return computerName, "", codingSessionId, nil
 }
 
-// NewTeamCommand builds "teanode team": the coding sessions on your computers
+// NewCommand builds "teanode team": the coding sessions on your computers
 // as a team. The same operations as the dashboard's Coding page, the phone apps
 // and the agent's team tool.
-func NewTeamCommand() *cli.Command {
+func NewCommand() *cli.Command {
 	computerFlag := &cli.StringFlag{Name: "computer", Usage: "the session's computer; needed only when two sessions have one name"}
 	workFlags := []cli.Flag{
 		computerFlag,
@@ -74,7 +59,7 @@ func NewTeamCommand() *cli.Command {
 		&cli.BoolFlag{Name: "replace-goal", Usage: "the goal the session is still at may be replaced"},
 		&cli.BoolFlag{Name: "fresh", Usage: "the work has nothing to do with what the session did before: its conversation is cleared first"},
 		&cli.BoolFlag{Name: "continue", Usage: "the work builds on what the session just did"},
-		JSONFlag(),
+		cmd.JSONFlag(),
 	}
 	settingFlags := []cli.Flag{
 		&cli.StringFlag{Name: "name", Usage: "the project's name"},
@@ -88,7 +73,7 @@ func NewTeamCommand() *cli.Command {
 		&cli.StringSliceFlag{Name: "common-question", Usage: "a question to ask the lead with one press; repeatable"},
 		&cli.IntFlag{Name: "status-minutes", Usage: "how often the lead is asked for its status: 15, 30, 60, 120, 240 or 480; 0 for never"},
 		&cli.StringFlag{Name: "command-prompts", Usage: "ask, to be asked about every permission prompt again; always_yes is turned on only on the dashboard or a phone"},
-		JSONFlag(),
+		cmd.JSONFlag(),
 	}
 	return &cli.Command{
 		Name:  "team",
@@ -97,17 +82,17 @@ func NewTeamCommand() *cli.Command {
 			"each plan, how loaded each computer is, and every project with its sessions.\n" +
 			"A session is named by its name or its pane, a question by its label, such as KIT-7.\n" +
 			"In a coding session itself, 'ask' puts a question to the person and 'progress' says how far it is.",
-		Flags:                     []cli.Flag{JSONFlag()},
+		Flags:                     []cli.Flag{cmd.JSONFlag()},
 		Action:                    runTeamOverview,
 		DisableSliceFlagSeparator: true,
 		Commands: []*cli.Command{
-			{Name: "overview", Usage: "everything at once", Flags: []cli.Flag{JSONFlag()}, Action: runTeamOverview},
-			{Name: "project", Usage: "one project whole: what its lead said, what is left, its questions, sessions and settings", ArgsUsage: "<project>", Flags: []cli.Flag{JSONFlag()}, Action: runTeamProject},
+			{Name: "overview", Usage: "everything at once", Flags: []cli.Flag{cmd.JSONFlag()}, Action: runTeamOverview},
+			{Name: "project", Usage: "one project whole: what its lead said, what is left, its questions, sessions and settings", ArgsUsage: "<project>", Flags: []cli.Flag{cmd.JSONFlag()}, Action: runTeamProject},
 			{Name: "questions", Usage: "the questions that wait for you, held back ones too", ArgsUsage: "[project]", Flags: []cli.Flag{
-				&cli.StringFlag{Name: "status", Value: "waiting", Usage: "waiting, answered or withdrawn"}, &cli.IntFlag{Name: "limit", Value: 50, Usage: "how many at most; 0 for all"}, JSONFlag()}, Action: runTeamQuestions},
-			{Name: "answer", Usage: "answer a question; the answer is typed into the session that asked", ArgsUsage: "<question> <answer>", Flags: []cli.Flag{JSONFlag()}, Action: runTeamAnswer},
-			{Name: "later", Usage: "put a question away for 4 hours", ArgsUsage: "<question>", Flags: []cli.Flag{JSONFlag()}, Action: runTeamLater},
-			{Name: "withdraw", Usage: "take back a question nobody needs answered", ArgsUsage: "<question>", Flags: []cli.Flag{JSONFlag()}, Action: runTeamWithdraw},
+				&cli.StringFlag{Name: "status", Value: "waiting", Usage: "waiting, answered or withdrawn"}, &cli.IntFlag{Name: "limit", Value: 50, Usage: "how many at most; 0 for all"}, cmd.JSONFlag()}, Action: runTeamQuestions},
+			{Name: "answer", Usage: "answer a question; the answer is typed into the session that asked", ArgsUsage: "<question> <answer>", Flags: []cli.Flag{cmd.JSONFlag()}, Action: runTeamAnswer},
+			{Name: "later", Usage: "put a question away for 4 hours", ArgsUsage: "<question>", Flags: []cli.Flag{cmd.JSONFlag()}, Action: runTeamLater},
+			{Name: "withdraw", Usage: "take back a question nobody needs answered", ArgsUsage: "<question>", Flags: []cli.Flag{cmd.JSONFlag()}, Action: runTeamWithdraw},
 			{
 				Name: "ask", Usage: "put a question to the person, from the coding session this runs in", ArgsUsage: "<question>",
 				Flags: []cli.Flag{
@@ -116,12 +101,12 @@ func NewTeamCommand() *cli.Command {
 					&cli.StringFlag{Name: "suggest", Usage: "the answer you would give"},
 					&cli.StringSliceFlag{Name: "option", Usage: "a short answer to choose from; repeatable, six at most"},
 					&cli.BoolFlag{Name: "urgent", Usage: "it cannot wait its turn"},
-					&cli.StringFlag{Name: "session", Usage: "the session that asks; the one this runs in by default"}, JSONFlag(),
+					&cli.StringFlag{Name: "session", Usage: "the session that asks; the one this runs in by default"}, cmd.JSONFlag(),
 				},
 				DisableSliceFlagSeparator: true,
 				Action:                    runTeamAsk,
 			},
-			{Name: "ask-lead", Usage: "say something to the lead of a project", ArgsUsage: "<project> <text>", Flags: []cli.Flag{JSONFlag()}, Action: runTeamAskLead},
+			{Name: "ask-lead", Usage: "say something to the lead of a project", ArgsUsage: "<project> <text>", Flags: []cli.Flag{cmd.JSONFlag()}, Action: runTeamAskLead},
 			{Name: "assign", Usage: "give a session work, typed in once it is idle", ArgsUsage: "<session>", Flags: append([]cli.Flag{&cli.BoolFlag{Name: "clear-goal", Usage: "take the session's goal away"}}, workFlags...), Action: runTeamAssign},
 			{Name: "hand-off", Usage: "have a session take over another's work, with its handoff note", ArgsUsage: "<from-session> <to-session>", Flags: append([]cli.Flag{&cli.StringFlag{Name: "from-computer", Usage: "the computer of the session that gives its work away"}}, workFlags...), Action: runTeamHandOff},
 			{Name: "open", Usage: "open a session for a project, in the folder most of its sessions work in; its lead is told", ArgsUsage: "<project>", Flags: []cli.Flag{
@@ -129,10 +114,10 @@ func NewTeamCommand() *cli.Command {
 				&cli.StringFlag{Name: "computer", Usage: "the computer to open it on"},
 				&cli.StringFlag{Name: "directory", Usage: "another folder"},
 				&cli.StringFlag{Name: "name", Usage: "what to call it in herdr"},
-				&cli.BoolFlag{Name: "skip-permissions", Usage: "start it without asking before it acts"}, JSONFlag()}, Action: runTeamOpen},
+				&cli.BoolFlag{Name: "skip-permissions", Usage: "start it without asking before it acts"}, cmd.JSONFlag()}, Action: runTeamOpen},
 			{Name: "retire", Usage: "close a session once it is done with what it does; its lead is told", ArgsUsage: "<session>", Flags: []cli.Flag{
-				&cli.StringFlag{Name: "computer", Usage: "the session's computer, when its name is not enough"}, JSONFlag()}, Action: runTeamRetire},
-			{Name: "cancel", Usage: "take back work not typed in yet, or a session's retiring", ArgsUsage: "<id>", Flags: []cli.Flag{JSONFlag()}, Action: runTeamCancel},
+				&cli.StringFlag{Name: "computer", Usage: "the session's computer, when its name is not enough"}, cmd.JSONFlag()}, Action: runTeamRetire},
+			{Name: "cancel", Usage: "take back work not typed in yet, or a session's retiring", ArgsUsage: "<id>", Flags: []cli.Flag{cmd.JSONFlag()}, Action: runTeamCancel},
 			{
 				Name: "watch", Usage: "be told in this session when what you wait for happens, instead of looking again and again", ArgsUsage: "[session or page of a pull request]",
 				Description: "TeaNode looks, and types one line into the session when there is news: another session stops, asks or is\n" +
@@ -141,13 +126,13 @@ func NewTeamCommand() *cli.Command {
 				Flags: []cli.Flag{
 					&cli.StringFlag{Name: "computer", Usage: "the computer of the session to be told of, when its name is not enough"},
 					&cli.StringFlag{Name: "session", Usage: "the session to tell; the one this runs in by default"},
-					&cli.BoolFlag{Name: "stop", Usage: "no longer be told; without an argument, of anything"}, JSONFlag(),
+					&cli.BoolFlag{Name: "stop", Usage: "no longer be told; without an argument, of anything"}, cmd.JSONFlag(),
 				},
 				Action: runTeamWatch,
 			},
 			{Name: "progress", Usage: "say how far this session is with its work, from 0 to 1, with a short status such as \"implemented, waiting for the tests\"", ArgsUsage: "<0 to 1> <status>", Flags: []cli.Flag{
 				&cli.BoolFlag{Name: "clear", Usage: "take away what was said"},
-				&cli.StringFlag{Name: "session", Usage: "the session it is about; the one this runs in by default"}, JSONFlag()}, Action: runTeamProgress},
+				&cli.StringFlag{Name: "session", Usage: "the session it is about; the one this runs in by default"}, cmd.JSONFlag()}, Action: runTeamProgress},
 			{
 				Name: "report", Usage: "say how the whole project stands, for the person to see at a glance; what you leave out stays as it was", ArgsUsage: "[sentence]",
 				Description: "The sentence says how it stands, in at most 160 characters. For example:\n" +
@@ -159,17 +144,17 @@ func NewTeamCommand() *cli.Command {
 					&cli.StringSliceFlag{Name: "step", Usage: "a main step as state=name, in order, eight at most: done, in_progress, waiting_for_person or not_started; repeatable, and they replace those shown"},
 					&cli.StringFlag{Name: "next", Usage: "what is next, and about how long it takes"},
 					&cli.StringFlag{Name: "picture", Usage: "a PNG, JPEG, WebP or GIF of how the work looks now; empty takes it away"},
-					&cli.StringFlag{Name: "session", Usage: "the lead that says it; the one this runs in by default"}, JSONFlag(),
+					&cli.StringFlag{Name: "session", Usage: "the lead that says it; the one this runs in by default"}, cmd.JSONFlag(),
 				},
 				DisableSliceFlagSeparator: true,
 				Action:                    runTeamReport,
 			},
-			{Name: "publish", Usage: "show a project's own figures, each as label=value; they replace those shown", ArgsUsage: "<project> [label=value]...", Flags: []cli.Flag{JSONFlag()}, Action: runTeamPublish},
+			{Name: "publish", Usage: "show a project's own figures, each as label=value; they replace those shown", ArgsUsage: "<project> [label=value]...", Flags: []cli.Flag{cmd.JSONFlag()}, Action: runTeamPublish},
 			{Name: "save", Usage: "make a project, or change the settings given of one", ArgsUsage: "[project]", Flags: settingFlags, DisableSliceFlagSeparator: true, Action: runTeamSave},
 			{Name: "order", Usage: "put the projects in order, the most important first", ArgsUsage: "<project>...", Action: runTeamOrder},
 			{Name: "delete", Usage: "delete a project and its questions; its sessions run on", ArgsUsage: "<project>", Action: runTeamDelete},
 			{Name: "prompts", Usage: "the permission prompts answered with yes by themselves", ArgsUsage: "<project>", Flags: []cli.Flag{
-				&cli.IntFlag{Name: "limit", Value: 50, Usage: "how many"}, &cli.IntFlag{Name: "offset", Usage: "how many to skip"}, JSONFlag()}, Action: runTeamPrompts},
+				&cli.IntFlag{Name: "limit", Value: 50, Usage: "how many"}, &cli.IntFlag{Name: "offset", Usage: "how many to skip"}, cmd.JSONFlag()}, Action: runTeamPrompts},
 		},
 	}
 }
@@ -177,16 +162,16 @@ func NewTeamCommand() *cli.Command {
 // onTeam opens a connection, runs one operation, and prints its answer as text
 // or as JSON.
 func onTeam[Result any](ctx context.Context, command *cli.Command, run func(connection *client.Client) (Result, error), text func(Result) string) error {
-	connection, err := OpenClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return err
 	}
 	result, err := run(connection)
 	if err != nil {
-		return describeError(command, err)
+		return cmd.Describe(command, err)
 	}
 	if command.Bool("json") {
-		return PrintJSON(result)
+		return cmd.PrintJSON(result)
 	}
 	_, _ = fmt.Fprint(command.Root().Writer, text(result))
 	return nil
@@ -337,7 +322,7 @@ func runTeamOpen(ctx context.Context, command *cli.Command) error {
 	}
 	return onTeam(ctx, command, func(connection *client.Client) (*client.OpenedCodingSession, error) {
 		return client.OpenCodingSession(ctx, connection, &client.CodingOpen{Project: given[0], Computer: command.String("computer"), Directory: command.String("directory"),
-			CodingAgentKind: command.String("agent"), AgentName: command.String("name"), ShouldSkipPermissions: command.Bool("skip-permissions"), FromPane: ownSession()})
+			CodingAgentKind: command.String("agent"), AgentName: command.String("name"), ShouldSkipPermissions: command.Bool("skip-permissions"), FromPane: cmd.OwnSession()})
 	}, func(opened *client.OpenedCodingSession) string { return client.OpenedCodingSessionText(opened) + "\n" })
 }
 
@@ -347,7 +332,7 @@ func runTeamRetire(ctx context.Context, command *cli.Command) error {
 		return err
 	}
 	return onTeam(ctx, command, func(connection *client.Client) (*client.CodingAssignment, error) {
-		return client.RetireCodingSession(ctx, connection, command.String("computer"), given[0], ownSession())
+		return client.RetireCodingSession(ctx, connection, command.String("computer"), given[0], cmd.OwnSession())
 	}, func(assignment *client.CodingAssignment) string {
 		return client.CodingAssignmentText(assignment) + "\n"
 	})

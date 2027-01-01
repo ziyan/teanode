@@ -1,4 +1,4 @@
-package cmd
+package computer
 
 import (
 	"context"
@@ -16,6 +16,7 @@ import (
 	"github.com/urfave/cli/v3"
 
 	"github.com/ziyan/teanode/internal/client"
+	"github.com/ziyan/teanode/internal/cmd"
 	"github.com/ziyan/teanode/internal/computer"
 )
 
@@ -43,7 +44,7 @@ func newComputerHerdrCommand() *cli.Command {
 			{
 				Name:   "list",
 				Usage:  "the sessions on every computer, with their state and the question each waits on",
-				Flags:  []cli.Flag{computerFlag, JSONFlag()},
+				Flags:  []cli.Flag{computerFlag, cmd.JSONFlag()},
 				Action: runComputerHerdrList,
 			},
 			{
@@ -54,7 +55,7 @@ func newComputerHerdrCommand() *cli.Command {
 					&cli.IntFlag{Name: "offset", Usage: "skip this many of the newest turns, to read older ones"},
 					&cli.StringFlag{Name: "before-turn", Usage: "read the turns before this turn's id"},
 					&cli.StringFlag{Name: "filter", Usage: "conversation for messages, files for turns with files"},
-					&cli.BoolFlag{Name: "detail", Usage: "print each tool call's whole input and what the tool answered"}, JSONFlag()},
+					&cli.BoolFlag{Name: "detail", Usage: "print each tool call's whole input and what the tool answered"}, cmd.JSONFlag()},
 				Action: runComputerHerdrRead,
 			},
 			{
@@ -69,7 +70,7 @@ func newComputerHerdrCommand() *cli.Command {
 				Name:      "subagents",
 				Usage:     "print the agents a session started for its current request, as a tree",
 				ArgsUsage: "<pane>",
-				Flags:     []cli.Flag{computerFlag, &cli.IntFlag{Name: "offset", Usage: "skip this many of the newest agents, to read older ones"}, JSONFlag()},
+				Flags:     []cli.Flag{computerFlag, &cli.IntFlag{Name: "offset", Usage: "skip this many of the newest agents, to read older ones"}, cmd.JSONFlag()},
 				Action:    runComputerHerdrSubagents,
 			},
 			{
@@ -77,7 +78,7 @@ func newComputerHerdrCommand() *cli.Command {
 				Usage:     "print what a session's pane shows",
 				ArgsUsage: "<pane>",
 				Flags: []cli.Flag{computerFlag, &cli.IntFlag{Name: "lines", Usage: "the last this many lines, rather than the screen as it stands"},
-					&cli.BoolFlag{Name: "color", Usage: "keep the screen's colors"}, JSONFlag()},
+					&cli.BoolFlag{Name: "color", Usage: "keep the screen's colors"}, cmd.JSONFlag()},
 				Action: runComputerHerdrScreen,
 			},
 			{
@@ -85,14 +86,14 @@ func newComputerHerdrCommand() *cli.Command {
 				Usage:     "type text into a session and press enter; one at work reads it in its turn",
 				ArgsUsage: "<pane> <text>",
 				Flags: []cli.Flag{computerFlag, &cli.StringSliceFlag{Name: "attach", Usage: "a file to hand the session with the text, written on its computer and its path typed before the text; repeatable"},
-					JSONFlag()},
+					cmd.JSONFlag()},
 				Action: runComputerHerdrSend,
 			},
 			{
 				Name:      "wait",
 				Usage:     "wait for a session to stop working",
 				ArgsUsage: "<pane>",
-				Flags:     []cli.Flag{computerFlag, &cli.IntFlag{Name: "seconds", Usage: "how long to wait at most; 30 by default, 600 at most"}, JSONFlag()},
+				Flags:     []cli.Flag{computerFlag, &cli.IntFlag{Name: "seconds", Usage: "how long to wait at most; 30 by default, 600 at most"}, cmd.JSONFlag()},
 				Action:    runComputerHerdrWait,
 			},
 			{
@@ -108,7 +109,7 @@ func newComputerHerdrCommand() *cli.Command {
 					&cli.IntSliceFlag{Name: "option", Usage: "the number of an option to choose (repeatable, for a question that takes several)"},
 					&cli.StringSliceFlag{Name: "label", Usage: "the label of each option chosen, in the same order, as list prints it; refused when the options are labeled otherwise"},
 					&cli.StringFlag{Name: "text", Usage: "what to type, for the option that takes text"},
-					JSONFlag(),
+					cmd.JSONFlag(),
 				},
 				Action: runComputerHerdrAnswer,
 			},
@@ -119,7 +120,7 @@ func newComputerHerdrCommand() *cli.Command {
 				Flags: []cli.Flag{
 					computerFlag,
 					&cli.StringFlag{Name: "conversation", Usage: "the conversation to wake, by id; your main conversation by default"},
-					JSONFlag(),
+					cmd.JSONFlag(),
 				},
 				Action: runComputerHerdrWatch,
 			},
@@ -132,7 +133,7 @@ func newComputerHerdrCommand() *cli.Command {
 					&cli.StringFlag{Name: "pane", Usage: "open beside this pane: a new tab in its workspace, in its directory and with its coding agent unless you name others"},
 					&cli.StringFlag{Name: "name", Usage: "what to call the session in herdr; the directory's name by default"},
 					&cli.BoolFlag{Name: "skip-permissions", Usage: "start it without asking before it acts: Claude Code and Antigravity with --dangerously-skip-permissions, Codex with --yolo, Grok with --always-approve"},
-					JSONFlag(),
+					cmd.JSONFlag(),
 				},
 				Action: runComputerHerdrOpen,
 			},
@@ -140,34 +141,34 @@ func newComputerHerdrCommand() *cli.Command {
 				Name:      "focus",
 				Usage:     "bring a session's tab forward in herdr on its computer, so whoever sits there sees it",
 				ArgsUsage: "<pane>",
-				Flags:     []cli.Flag{computerFlag, JSONFlag()},
+				Flags:     []cli.Flag{computerFlag, cmd.JSONFlag()},
 				Action:    runComputerHerdrFocus,
 			},
 			{
 				Name:      "interrupt",
 				Usage:     "stop the turn a session works on, as Escape at its keyboard does; refused when it does not work",
 				ArgsUsage: "<pane>",
-				Flags:     []cli.Flag{computerFlag, &cli.StringFlag{Name: "expected-turn-id", Usage: "currentTurnId from list or read"}, JSONFlag()},
+				Flags:     []cli.Flag{computerFlag, &cli.StringFlag{Name: "expected-turn-id", Usage: "currentTurnId from list or read"}, cmd.JSONFlag()},
 				Action:    runComputerHerdrInterrupt,
 			},
 			{
 				Name:      "press",
 				Usage:     "press keys in a session's pane, whatever it is doing, and print the screen after them: esc, enter, tab, shift+tab, up, down, ctrl+c, alt+enter, f1, a single character",
 				ArgsUsage: "<pane> <key>...",
-				Flags:     []cli.Flag{computerFlag, JSONFlag()},
+				Flags:     []cli.Flag{computerFlag, cmd.JSONFlag()},
 				Action:    runComputerHerdrPress,
 			},
 			{
 				Name:      "close",
 				Usage:     "end a session's coding agent and close its pane; refused while it works",
 				ArgsUsage: "<pane>",
-				Flags:     []cli.Flag{computerFlag, JSONFlag()},
+				Flags:     []cli.Flag{computerFlag, cmd.JSONFlag()},
 				Action:    runComputerHerdrClose,
 			},
 			{
 				Name:   "setup",
 				Usage:  "put TeaNode's reporting hooks into Claude Code on a computer, beside what is there",
-				Flags:  []cli.Flag{computerFlag, &cli.BoolFlag{Name: "remove", Usage: "take them out again"}, JSONFlag()},
+				Flags:  []cli.Flag{computerFlag, &cli.BoolFlag{Name: "remove", Usage: "take them out again"}, cmd.JSONFlag()},
 				Action: runComputerHerdrSetup,
 			},
 		},
@@ -189,7 +190,7 @@ func herdrPaneWords(session *client.AgentHerdrSession) string {
 func herdrStateWords(session *client.AgentHerdrSession) string {
 	words := session.HerdrSessionState
 	if session.CurrentTurnID != "" {
-		words += ", turn " + ForTerminal(session.CurrentTurnID)
+		words += ", turn " + cmd.ForTerminal(session.CurrentTurnID)
 	}
 	if session.IsWatched {
 		words += ", watched"
@@ -208,7 +209,7 @@ func printHerdrQuestion(command *cli.Command, question *client.AgentHerdrQuestio
 	}
 	_, _ = fmt.Fprintf(command.Writer, "%squestion %s (%s%s):\n", indent, question.QuestionFingerprint, question.HerdrQuestionKind, choose)
 	for _, line := range strings.Split(question.QuestionText, "\n") {
-		_, _ = fmt.Fprintf(command.Writer, "%s  %s\n", indent, ForTerminal(line))
+		_, _ = fmt.Fprintf(command.Writer, "%s  %s\n", indent, cmd.ForTerminal(line))
 	}
 	for _, option := range question.Options {
 		line := fmt.Sprintf("%d. %s", option.OptionNumber, option.OptionLabel)
@@ -218,21 +219,21 @@ func printHerdrQuestion(command *cli.Command, question *client.AgentHerdrQuestio
 		if option.HerdrOptionKind == "freeText" {
 			line += " (with --text)"
 		}
-		_, _ = fmt.Fprintf(command.Writer, "%s    %s\n", indent, ForTerminal(line))
+		_, _ = fmt.Fprintf(command.Writer, "%s    %s\n", indent, cmd.ForTerminal(line))
 	}
 }
 
 func runComputerHerdrList(ctx context.Context, command *cli.Command) error {
-	connection, err := OpenClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return err
 	}
 	listed, err := client.ListAgentHerdrSessions(ctx, connection, command.String("computer"))
 	if err != nil {
-		return describeError(command, err)
+		return cmd.Describe(command, err)
 	}
 	if command.Bool("json") {
-		return PrintJSON(listed)
+		return cmd.PrintJSON(listed)
 	}
 	for _, failed := range listed.FailedComputerNames {
 		_, _ = fmt.Fprintf(command.ErrWriter, "%s did not answer; its sessions are not listed\n", failed)
@@ -299,7 +300,7 @@ func printHerdrSessions(command *cli.Command, sessions []*client.AgentHerdrSessi
 			if title == "" {
 				title = "(no workspace)"
 			}
-			_, _ = fmt.Fprintf(command.Writer, "%s on %s\n", ForTerminal(title), session.Computer)
+			_, _ = fmt.Fprintf(command.Writer, "%s on %s\n", cmd.ForTerminal(title), session.Computer)
 			writer = tabwriter.NewWriter(command.Writer, 0, 0, 2, ' ', 0)
 			_, _ = fmt.Fprintln(writer, "  TAB\tNAME\tSTATE\tAGENT\tDIRECTORY\tTITLE\tPANE")
 			previous = &key
@@ -312,8 +313,8 @@ func printHerdrSessions(command *cli.Command, sessions []*client.AgentHerdrSessi
 		if session.IsTabFocused {
 			tab += " (on screen)"
 		}
-		_, _ = fmt.Fprintf(writer, "  %s\t%s\t%s\t%s\t%s\t%s\t%s\n", ForTerminal(tab), ForTerminal(name), herdrStateWords(session), session.CodingAgentKind,
-			ForTerminal(session.WorkingDirectory), ForTerminal(session.PaneTitle), session.PaneID)
+		_, _ = fmt.Fprintf(writer, "  %s\t%s\t%s\t%s\t%s\t%s\t%s\n", cmd.ForTerminal(tab), cmd.ForTerminal(name), herdrStateWords(session), session.CodingAgentKind,
+			cmd.ForTerminal(session.WorkingDirectory), cmd.ForTerminal(session.PaneTitle), session.PaneID)
 	}
 	if writer != nil {
 		_ = writer.Flush()
@@ -322,11 +323,11 @@ func printHerdrSessions(command *cli.Command, sessions []*client.AgentHerdrSessi
 
 func herdrPane(command *cli.Command, what string) (string, error) {
 	if command.Args().Len() < 1 || strings.TrimSpace(command.Args().Get(0)) == "" {
-		return "", usage("which pane? usage: teanode computer herdr " + what)
+		return "", cmd.Usage("which pane? usage: teanode computer herdr " + what)
 	}
 	for _, name := range []string{"turns", "lines", "seconds", "offset"} {
 		if command.Int(name) < 0 {
-			return "", usage("--" + name + " is a number, and not below zero")
+			return "", cmd.Usage("--" + name + " is a number, and not below zero")
 		}
 	}
 	return strings.TrimSpace(command.Args().Get(0)), nil
@@ -337,7 +338,7 @@ func runComputerHerdrRead(ctx context.Context, command *cli.Command) error {
 	if err != nil {
 		return err
 	}
-	connection, err := OpenClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -346,10 +347,10 @@ func runComputerHerdrRead(ctx context.Context, command *cli.Command) error {
 		HerdrTurnFilter: command.String("filter"), ShouldIncludeToolDetail: command.Bool("detail"),
 	})
 	if err != nil {
-		return describeError(command, err)
+		return cmd.Describe(command, err)
 	}
 	if command.Bool("json") {
-		return PrintJSON(read)
+		return cmd.PrintJSON(read)
 	}
 	if read.IsTruncated && len(read.Turns) > 0 && read.Turns[0].TurnID != "" {
 		_, _ = fmt.Fprintf(command.Writer, "(earlier turns not shown: read them with --before-turn %s)\n", read.Turns[0].TurnID)
@@ -361,20 +362,20 @@ func runComputerHerdrRead(ctx context.Context, command *cli.Command) error {
 		if turn.IsQueued {
 			role += " (queued, not taken yet)"
 		}
-		_, _ = fmt.Fprintf(command.Writer, "%s: %s\n", role, ForTerminal(turn.TurnText))
+		_, _ = fmt.Fprintf(command.Writer, "%s: %s\n", role, cmd.ForTerminal(turn.TurnText))
 		for _, file := range turn.TurnFiles {
 			where := file.FilePath
 			if where == "" {
 				where = "in the history"
 			}
-			_, _ = fmt.Fprintf(command.Writer, "  file: %s (%s, %s, %s)\n    teanode computer herdr file %s %s\n", ForTerminal(file.FileName), file.FileContentType,
-				describeStorageBytes(file.FileByteCount), ForTerminal(where), paneId, file.HerdrFileReference)
+			_, _ = fmt.Fprintf(command.Writer, "  file: %s (%s, %s, %s)\n    teanode computer herdr file %s %s\n", cmd.ForTerminal(file.FileName), file.FileContentType,
+				cmd.DescribeStorageBytes(file.FileByteCount), cmd.ForTerminal(where), paneId, file.HerdrFileReference)
 		}
 		if turn.ToolInputText != "" {
-			_, _ = fmt.Fprintf(command.Writer, "  input:\n%s\n", indentLines(ForTerminal(turn.ToolInputText), "    "))
+			_, _ = fmt.Fprintf(command.Writer, "  input:\n%s\n", indentLines(cmd.ForTerminal(turn.ToolInputText), "    "))
 		}
 		if turn.ToolResultText != "" {
-			_, _ = fmt.Fprintf(command.Writer, "  answered:\n%s\n", indentLines(ForTerminal(turn.ToolResultText), "    "))
+			_, _ = fmt.Fprintf(command.Writer, "  answered:\n%s\n", indentLines(cmd.ForTerminal(turn.ToolResultText), "    "))
 		}
 		_, _ = fmt.Fprintln(command.Writer)
 	}
@@ -382,7 +383,7 @@ func runComputerHerdrRead(ctx context.Context, command *cli.Command) error {
 	_, _ = fmt.Fprintf(command.Writer, "%s: %s\n", herdrPaneWords(session), herdrStateWords(session))
 	printHerdrQuestion(command, session.Question, "")
 	if read.HerdrSession != nil && read.HerdrSession.SuggestedText != "" {
-		_, _ = fmt.Fprintf(command.Writer, "it suggests to say: %s\n", ForTerminal(read.HerdrSession.SuggestedText))
+		_, _ = fmt.Fprintf(command.Writer, "it suggests to say: %s\n", cmd.ForTerminal(read.HerdrSession.SuggestedText))
 	}
 	return nil
 }
@@ -396,13 +397,13 @@ func runComputerHerdrFile(ctx context.Context, command *cli.Command) error {
 	if reference == "" {
 		return fmt.Errorf("usage: teanode computer herdr file <pane> <reference>, with a reference read printed")
 	}
-	connection, err := OpenClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return err
 	}
 	file, err := client.ReadAgentHerdrFile(ctx, connection, command.String("computer"), paneId, reference, command.Bool("thumbnail"))
 	if err != nil {
-		return describeError(command, err)
+		return cmd.Describe(command, err)
 	}
 	content, err := base64.StdEncoding.DecodeString(file.FileContentBase64)
 	if err != nil {
@@ -428,7 +429,7 @@ func runComputerHerdrFile(ctx context.Context, command *cli.Command) error {
 	if err := written.Close(); err != nil {
 		return err
 	}
-	_, _ = fmt.Fprintf(command.Writer, "wrote %s (%s, %s)\n", output, file.FileContentType, describeStorageBytes(int64(len(content))))
+	_, _ = fmt.Fprintf(command.Writer, "wrote %s (%s, %s)\n", output, file.FileContentType, cmd.DescribeStorageBytes(int64(len(content))))
 	return nil
 }
 
@@ -442,16 +443,16 @@ func runComputerHerdrSubagents(ctx context.Context, command *cli.Command) error 
 	if err != nil {
 		return err
 	}
-	connection, err := OpenClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return err
 	}
 	read, err := client.ReadAgentHerdrSubagents(ctx, connection, command.String("computer"), paneId, int(command.Int("offset")))
 	if err != nil {
-		return describeError(command, err)
+		return cmd.Describe(command, err)
 	}
 	if command.Bool("json") {
-		return PrintJSON(read)
+		return cmd.PrintJSON(read)
 	}
 	printHerdrSubagents(command, read, time.Now())
 	return nil
@@ -466,7 +467,7 @@ func printHerdrSubagents(command *cli.Command, read *client.AgentHerdrSubagents,
 	if read.SessionModelName != "" {
 		line += ", " + read.SessionModelName
 	}
-	_, _ = fmt.Fprintln(command.Writer, ForTerminal(line))
+	_, _ = fmt.Fprintln(command.Writer, cmd.ForTerminal(line))
 	if len(read.Subagents) == 0 {
 		_, _ = fmt.Fprintln(command.Writer, "  it has not started any agents for this request")
 		return
@@ -490,7 +491,7 @@ func printHerdrSubagents(command *cli.Command, read *client.AgentHerdrSubagents,
 		}
 		children[subagent.ParentSubagentID] = append(children[subagent.ParentSubagentID], subagent)
 	}
-	_, _ = fmt.Fprintf(command.Writer, "  %s, %d running\n", CountWords(len(read.Subagents), "agent"), runningCount)
+	_, _ = fmt.Fprintf(command.Writer, "  %s, %d running\n", cmd.CountWords(len(read.Subagents), "agent"), runningCount)
 	printed := map[string]bool{}
 	var printLevel func(level []*client.AgentHerdrSubagent, indent string)
 	printLevel = func(level []*client.AgentHerdrSubagent, indent string) {
@@ -499,7 +500,7 @@ func printHerdrSubagents(command *cli.Command, read *client.AgentHerdrSubagents,
 				continue
 			}
 			printed[subagent.SubagentID] = true
-			_, _ = fmt.Fprintln(command.Writer, ForTerminal(indent+herdrSubagentWords(subagent, now)))
+			_, _ = fmt.Fprintln(command.Writer, cmd.ForTerminal(indent+herdrSubagentWords(subagent, now)))
 			printLevel(children[subagent.SubagentID], indent+"  ")
 		}
 	}
@@ -544,7 +545,7 @@ func shortDuration(duration time.Duration) string {
 	return fmt.Sprintf("%dh %dm", int(duration/time.Hour), int(duration%time.Hour/time.Minute))
 }
 
-// colorForTerminal is ForTerminal that lets through the codes selecting a
+// colorForTerminal is cmd.ForTerminal that lets through the codes selecting a
 // color or a style, and only those, so a screen keeps its colors and cannot
 // make the terminal do anything else.
 func colorForTerminal(text string) string {
@@ -552,10 +553,10 @@ func colorForTerminal(text string) string {
 	for len(text) > 0 {
 		location := herdrColorCode.FindStringIndex(text)
 		if location == nil {
-			builder.WriteString(ForTerminal(text))
+			builder.WriteString(cmd.ForTerminal(text))
 			break
 		}
-		builder.WriteString(ForTerminal(text[:location[0]]))
+		builder.WriteString(cmd.ForTerminal(text[:location[0]]))
 		builder.WriteString(text[location[0]:location[1]])
 		text = text[location[1]:]
 	}
@@ -569,33 +570,33 @@ func runComputerHerdrScreen(ctx context.Context, command *cli.Command) error {
 	if err != nil {
 		return err
 	}
-	connection, err := OpenClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return err
 	}
 	screen, err := client.ReadAgentHerdrScreen(ctx, connection, command.String("computer"), paneId, int(command.Int("lines")), command.Bool("color"))
 	if err != nil {
-		return describeError(command, err)
+		return cmd.Describe(command, err)
 	}
 	if command.Bool("json") {
-		return PrintJSON(screen)
+		return cmd.PrintJSON(screen)
 	}
 	if command.Bool("color") {
 		_, _ = fmt.Fprintln(command.Writer, colorForTerminal(screen.ScreenText)+"\x1b[0m")
 		return nil
 	}
-	_, _ = fmt.Fprintln(command.Writer, ForTerminal(screen.ScreenText))
+	_, _ = fmt.Fprintln(command.Writer, cmd.ForTerminal(screen.ScreenText))
 	return nil
 }
 
 func runComputerHerdrSend(ctx context.Context, command *cli.Command) error {
 	attached := command.StringSlice("attach")
 	if strings.TrimSpace(command.Args().Get(0)) == "" || (command.Args().Len() < 2 && len(attached) == 0) {
-		return usage("what to type, and where? usage: teanode computer herdr send <pane> <text> [--attach <file>]")
+		return cmd.Usage("what to type, and where? usage: teanode computer herdr send <pane> <text> [--attach <file>]")
 	}
 	paneId := strings.TrimSpace(command.Args().Get(0))
 	text := strings.Join(command.Args().Slice()[1:], " ")
-	connection, err := OpenClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -607,16 +608,16 @@ func runComputerHerdrSend(ctx context.Context, command *cli.Command) error {
 		}
 		attachment, err := client.UploadAgentAttachment(ctx, connection, filepath.Base(path), content)
 		if err != nil {
-			return describeError(command, err)
+			return cmd.Describe(command, err)
 		}
 		attachmentIds = append(attachmentIds, attachment.ID)
 	}
 	session, err := client.SendAgentHerdrSession(ctx, connection, command.String("computer"), paneId, text, attachmentIds)
 	if err != nil {
-		return describeError(command, err)
+		return cmd.Describe(command, err)
 	}
 	if command.Bool("json") {
-		return PrintJSON(session)
+		return cmd.PrintJSON(session)
 	}
 	_, _ = fmt.Fprintf(command.Writer, "typed into %s\n", herdrPaneWords(session))
 	return nil
@@ -627,7 +628,7 @@ func runComputerHerdrWait(ctx context.Context, command *cli.Command) error {
 	if err != nil {
 		return err
 	}
-	connection, err := OpenClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -636,10 +637,10 @@ func runComputerHerdrWait(ctx context.Context, command *cli.Command) error {
 	connection.SetTimeout(time.Duration(max(command.Int("seconds"), 30)+60) * time.Second)
 	waited, err := client.WaitAgentHerdrSession(ctx, connection, command.String("computer"), paneId, int(command.Int("seconds")))
 	if err != nil {
-		return describeError(command, err)
+		return cmd.Describe(command, err)
 	}
 	if command.Bool("json") {
-		return PrintJSON(waited)
+		return cmd.PrintJSON(waited)
 	}
 	session := waited.HerdrSession
 	if waited.IsTimedOut {
@@ -663,12 +664,12 @@ func runComputerHerdrAnswer(ctx context.Context, command *cli.Command) error {
 	freeText := command.String("text")
 	optionLabels := command.StringSlice("label")
 	if len(optionLabels) > 0 && len(optionLabels) != len(optionNumbers) {
-		return usage("give one --label for each --option")
+		return cmd.Usage("give one --label for each --option")
 	}
 	if len(optionNumbers) == 0 && strings.TrimSpace(freeText) == "" {
-		return usage("answer with --option, --text or both")
+		return cmd.Usage("answer with --option, --text or both")
 	}
-	connection, err := OpenClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -678,7 +679,7 @@ func runComputerHerdrAnswer(ctx context.Context, command *cli.Command) error {
 		// to a question that was seen.
 		listed, err := client.ListAgentHerdrSessions(ctx, connection, command.String("computer"))
 		if err != nil {
-			return describeError(command, err)
+			return cmd.Describe(command, err)
 		}
 		var asking []*client.AgentHerdrSession
 		for _, session := range listed.Sessions {
@@ -688,20 +689,20 @@ func runComputerHerdrAnswer(ctx context.Context, command *cli.Command) error {
 		}
 		switch len(asking) {
 		case 0:
-			return usage("pane " + paneId + " is not asking anything")
+			return cmd.Usage("pane " + paneId + " is not asking anything")
 		case 1:
 			_, _ = fmt.Fprintf(command.Writer, "%s asks:\n", herdrPaneWords(asking[0]))
 			printHerdrQuestion(command, asking[0].Question, "")
-			return usage("answer it with --computer " + asking[0].Computer + " --fingerprint " + asking[0].Question.QuestionFingerprint)
+			return cmd.Usage("answer it with --computer " + asking[0].Computer + " --fingerprint " + asking[0].Question.QuestionFingerprint)
 		}
-		return usage("pane " + paneId + " asks something on several computers; say which with --computer")
+		return cmd.Usage("pane " + paneId + " asks something on several computers; say which with --computer")
 	}
 	answered, err := client.AnswerAgentHerdrQuestion(ctx, connection, command.String("computer"), paneId, fingerprint, optionNumbers, optionLabels, freeText)
 	if err != nil {
-		return describeError(command, err)
+		return cmd.Describe(command, err)
 	}
 	if command.Bool("json") {
-		return PrintJSON(answered)
+		return cmd.PrintJSON(answered)
 	}
 	session := answered.HerdrSession
 	if !answered.IsAnswerAccepted {
@@ -718,16 +719,16 @@ func runComputerHerdrWatch(ctx context.Context, command *cli.Command) error {
 	if err != nil {
 		return err
 	}
-	connection, err := OpenClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return err
 	}
 	session, err := client.WatchAgentHerdrSession(ctx, connection, command.String("computer"), paneId, command.String("conversation"))
 	if err != nil {
-		return describeError(command, err)
+		return cmd.Describe(command, err)
 	}
 	if command.Bool("json") {
-		return PrintJSON(session)
+		return cmd.PrintJSON(session)
 	}
 	_, _ = fmt.Fprintf(command.Writer, "watching %s; it is %s\n", herdrPaneWords(session), session.HerdrSessionState)
 	return nil
@@ -771,9 +772,9 @@ func runComputerHerdrOpen(ctx context.Context, command *cli.Command) error {
 		directory = herdrDirectoryOf(arguments[0])
 	}
 	if paneId == "" && (codingAgentKind == "" || directory == "") {
-		return usage("which coding agent, and where? usage: teanode computer herdr open <claude|codex|agy|grok> <directory>, or open [claude|codex|agy|grok] [directory] --pane <pane>")
+		return cmd.Usage("which coding agent, and where? usage: teanode computer herdr open <claude|codex|agy|grok> <directory>, or open [claude|codex|agy|grok] [directory] --pane <pane>")
 	}
-	connection, err := OpenClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return err
 	}
@@ -781,10 +782,10 @@ func runComputerHerdrOpen(ctx context.Context, command *cli.Command) error {
 	connection.SetTimeout(2 * time.Minute)
 	session, err := client.OpenAgentHerdrSession(ctx, connection, command.String("computer"), directory, codingAgentKind, command.String("name"), command.Bool("skip-permissions"), paneId)
 	if err != nil {
-		return describeError(command, err)
+		return cmd.Describe(command, err)
 	}
 	if command.Bool("json") {
-		return PrintJSON(session)
+		return cmd.PrintJSON(session)
 	}
 	placement := session.OpenPlacement
 	if placement != "" {
@@ -800,16 +801,16 @@ func runComputerHerdrFocus(ctx context.Context, command *cli.Command) error {
 	if err != nil {
 		return err
 	}
-	connection, err := OpenClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return err
 	}
 	session, err := client.FocusAgentHerdrSession(ctx, connection, command.String("computer"), paneId)
 	if err != nil {
-		return describeError(command, err)
+		return cmd.Describe(command, err)
 	}
 	if command.Bool("json") {
-		return PrintJSON(session)
+		return cmd.PrintJSON(session)
 	}
 	_, _ = fmt.Fprintf(command.Writer, "showing %s\n", herdrPaneWords(session))
 	return nil
@@ -820,16 +821,16 @@ func runComputerHerdrInterrupt(ctx context.Context, command *cli.Command) error 
 	if err != nil {
 		return err
 	}
-	connection, err := OpenClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return err
 	}
 	session, err := client.InterruptAgentHerdrSession(ctx, connection, command.String("computer"), paneId, command.String("expected-turn-id"))
 	if err != nil {
-		return describeError(command, err)
+		return cmd.Describe(command, err)
 	}
 	if command.Bool("json") {
-		return PrintJSON(session)
+		return cmd.PrintJSON(session)
 	}
 	_, _ = fmt.Fprintf(command.Writer, "interrupted %s\n", herdrPaneWords(session))
 	return nil
@@ -837,20 +838,20 @@ func runComputerHerdrInterrupt(ctx context.Context, command *cli.Command) error 
 
 func runComputerHerdrPress(ctx context.Context, command *cli.Command) error {
 	if command.Args().Len() < 2 {
-		return usage("which keys, and where? usage: teanode computer herdr press <pane> <key>...")
+		return cmd.Usage("which keys, and where? usage: teanode computer herdr press <pane> <key>...")
 	}
-	connection, err := OpenClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return err
 	}
 	screen, err := client.PressAgentHerdrKeys(ctx, connection, command.String("computer"), strings.TrimSpace(command.Args().Get(0)), command.Args().Slice()[1:])
 	if err != nil {
-		return describeError(command, err)
+		return cmd.Describe(command, err)
 	}
 	if command.Bool("json") {
-		return PrintJSON(screen)
+		return cmd.PrintJSON(screen)
 	}
-	_, _ = fmt.Fprintln(command.Writer, ForTerminal(screen.ScreenText))
+	_, _ = fmt.Fprintln(command.Writer, cmd.ForTerminal(screen.ScreenText))
 	return nil
 }
 
@@ -859,32 +860,32 @@ func runComputerHerdrClose(ctx context.Context, command *cli.Command) error {
 	if err != nil {
 		return err
 	}
-	connection, err := OpenClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return err
 	}
 	session, err := client.CloseAgentHerdrSession(ctx, connection, command.String("computer"), paneId)
 	if err != nil {
-		return describeError(command, err)
+		return cmd.Describe(command, err)
 	}
 	if command.Bool("json") {
-		return PrintJSON(session)
+		return cmd.PrintJSON(session)
 	}
 	_, _ = fmt.Fprintf(command.Writer, "closed %s\n", herdrPaneWords(session))
 	return nil
 }
 
 func runComputerHerdrSetup(ctx context.Context, command *cli.Command) error {
-	connection, err := OpenClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return err
 	}
 	setup, err := client.SetUpAgentHerdrHooks(ctx, connection, command.String("computer"), command.Bool("remove"))
 	if err != nil {
-		return describeError(command, err)
+		return cmd.Describe(command, err)
 	}
 	if command.Bool("json") {
-		return PrintJSON(setup)
+		return cmd.PrintJSON(setup)
 	}
 	if !setup.IsInstalled {
 		_, _ = fmt.Fprintf(command.Writer, "took TeaNode's hooks out of %s on %s\n", setup.SettingsPath, setup.Computer)

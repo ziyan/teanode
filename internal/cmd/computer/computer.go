@@ -1,4 +1,5 @@
-package cmd
+// Package computer attaches computers and manages their background commands and terminals.
+package computer
 
 import (
 	"context"
@@ -20,17 +21,18 @@ import (
 	"github.com/urfave/cli/v3"
 
 	"github.com/ziyan/teanode/internal/client"
+	"github.com/ziyan/teanode/internal/cmd"
 	"github.com/ziyan/teanode/internal/computer"
 	"github.com/ziyan/teanode/internal/sources"
 	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
-// NewComputerCommand builds "teanode computer": the program that attaches
+// NewCommand builds "teanode computer": the program that attaches
 // this computer to the person's agent, so that the agent's shell and
 // filesystem tools reach it while they talk. It signs in with the active
 // profile's token — the person's, from "teanode auth login" — never the
 // server's own.
-func NewComputerCommand() *cli.Command {
+func NewCommand() *cli.Command {
 	options := []cli.Flag{
 		&cli.StringFlag{Name: "name", Usage: "what to call this computer to the agent; the host name by default"},
 		&cli.StringFlag{Name: "description", Usage: "what this computer is and what it is for, in a sentence, so the agent can tell it from your others"},
@@ -97,26 +99,12 @@ func NewComputerCommand() *cli.Command {
 // computerFiles are where the background program keeps its pid and its
 // log: beside the profiles.
 func computerFiles() (pidPath, logPath string, err error) {
-	profiles, err := ProfilesPath()
+	profiles, err := cmd.ProfilesPath()
 	if err != nil {
 		return "", "", err
 	}
 	directory := filepath.Dir(profiles)
 	return filepath.Join(directory, "computer.pid"), filepath.Join(directory, "computer.log"), nil
-}
-
-// computerTarget is the server and the token the program signs in with.
-// The local profile is the server's own console, which is nobody: a
-// computer belongs to a person.
-func computerTarget(command *cli.Command) (*target, error) {
-	resolved, err := resolveCommandTarget(command)
-	if err != nil {
-		return nil, err
-	}
-	if resolved.Local {
-		return nil, usage("the computer signs in as you, not as the server: sign in with 'teanode auth login', or pass --url and --token")
-	}
-	return resolved, nil
 }
 
 // A long-lived daemon and its commands do not belong to the session that started it.
@@ -126,7 +114,7 @@ func clearStartingSession() error {
 		upperName := strings.ToUpper(name)
 		switch upperName {
 		case "CODEX_SESSION_ID", "CODEX_THREAD_ID", "CLAUDE_CODE_SESSION_ID", "CLAUDECODE",
-			grokSessionVariable, "GROK_CONVERSATION_ID", "AGY_SESSION_ID", "AGY_CONVERSATION_ID",
+			cmd.GrokSessionVariable, "GROK_CONVERSATION_ID", "AGY_SESSION_ID", "AGY_CONVERSATION_ID",
 			"ANTIGRAVITY_SESSION_ID", "ANTIGRAVITY_CONVERSATION_ID", "GEMINI_SESSION_ID":
 		default:
 			if !strings.HasPrefix(upperName, "HERDR_") {
@@ -144,7 +132,7 @@ func runComputerDaemon(ctx context.Context, command *cli.Command) error {
 	if err := clearStartingSession(); err != nil {
 		return err
 	}
-	resolved, err := computerTarget(command)
+	resolved, err := cmd.ResolveComputerTarget(command)
 	if err != nil {
 		return err
 	}
@@ -203,7 +191,7 @@ func runComputerDaemon(ctx context.Context, command *cli.Command) error {
 			// Not worth trying again: the answer will be the same.
 			return refused
 		case err != nil:
-			_, _ = fmt.Fprintf(command.ErrWriter, "%s %s; trying again in %s\n", time.Now().Format(time.RFC3339), ForTerminal(errorprefix.ForPerson(err)), wait)
+			_, _ = fmt.Fprintf(command.ErrWriter, "%s %s; trying again in %s\n", time.Now().Format(time.RFC3339), cmd.ForTerminal(errorprefix.ForPerson(err)), wait)
 		}
 		select {
 		case <-time.After(wait):
@@ -219,7 +207,7 @@ func runComputerStart(ctx context.Context, command *cli.Command) error {
 	if err := clearStartingSession(); err != nil {
 		return err
 	}
-	if _, err := computerTarget(command); err != nil {
+	if _, err := cmd.ResolveComputerTarget(command); err != nil {
 		return err
 	}
 	pidPath, logPath, err := computerFiles()
@@ -266,7 +254,7 @@ func runComputerStart(ctx context.Context, command *cli.Command) error {
 	child := exec.Command(executable, arguments...)
 	child.Stdout, child.Stderr = logFile, logFile
 	child.Env = environment
-	detach(child)
+	cmd.Detach(child)
 	if err := child.Start(); err != nil {
 		return err
 	}
@@ -290,16 +278,16 @@ func runComputerStatus(ctx context.Context, command *cli.Command) error {
 	} else {
 		_, _ = fmt.Fprintln(command.Writer, "not running here")
 	}
-	connection, err := OpenClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return err
 	}
 	view, err := client.ReadAgentComputers(ctx, connection)
 	if err != nil {
-		return describeError(command, err)
+		return cmd.Describe(command, err)
 	}
 	if command.Bool("json") {
-		return PrintJSON(view)
+		return cmd.PrintJSON(view)
 	}
 	switch {
 	case !view.Allowed:
@@ -362,7 +350,7 @@ func runningComputer(pidPath string) (int, bool) {
 func runComputerTrySource(ctx context.Context, command *cli.Command) error {
 	path := command.Args().First()
 	if path == "" {
-		return usage("which type? usage: teanode computer try-source <source.md>")
+		return cmd.Usage("which type? usage: teanode computer try-source <source.md>")
 	}
 	content, err := os.ReadFile(path)
 	if err != nil {
@@ -379,7 +367,7 @@ func runComputerTrySource(ctx context.Context, command *cli.Command) error {
 	for _, pair := range command.StringSlice("setting") {
 		name, value, found := strings.Cut(pair, "=")
 		if !found {
-			return usage(fmt.Sprintf("%q is not name=value", pair))
+			return cmd.Usage(fmt.Sprintf("%q is not name=value", pair))
 		}
 		settings[name] = value
 		for _, setting := range kind.Settings {
@@ -400,7 +388,7 @@ func runComputerTrySource(ctx context.Context, command *cli.Command) error {
 			case "integer":
 				number, err := strconv.Atoi(value)
 				if err != nil {
-					return usage(fmt.Sprintf("%s is a whole number", name))
+					return cmd.Usage(fmt.Sprintf("%s is a whole number", name))
 				}
 				settings[name] = number
 			}
@@ -419,11 +407,11 @@ func runComputerTrySource(ctx context.Context, command *cli.Command) error {
 	for _, pair := range command.StringSlice("secret") {
 		key, variable, found := strings.Cut(pair, "=")
 		if !found {
-			return usage(fmt.Sprintf("%q is not key=VARIABLE", pair))
+			return cmd.Usage(fmt.Sprintf("%q is not key=VARIABLE", pair))
 		}
 		value, isSet := os.LookupEnv(variable)
 		if !isSet {
-			return usage(fmt.Sprintf("the environment variable %s is not set", variable))
+			return cmd.Usage(fmt.Sprintf("the environment variable %s is not set", variable))
 		}
 		secrets[key] = value
 	}

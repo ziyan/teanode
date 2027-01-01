@@ -119,7 +119,14 @@ func ResolveCommandTarget(command *cli.Command) (*target, error) {
 
 // ResolveComputerTarget requires a personal profile for a computer or terminal.
 func ResolveComputerTarget(command *cli.Command) (*target, error) {
-	return computerTarget(command)
+	resolved, err := ResolveCommandTarget(command)
+	if err != nil {
+		return nil, err
+	}
+	if resolved.Local {
+		return nil, Usage("the computer signs in as you, not as the server: sign in with 'teanode auth login', or pass --url and --token")
+	}
+	return resolved, nil
 }
 
 // OpenClient connects to the server this command should act on.

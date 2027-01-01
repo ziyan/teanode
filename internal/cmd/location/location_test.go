@@ -1,4 +1,4 @@
-package cmd
+package location
 
 import (
 	"encoding/json"
@@ -18,6 +18,7 @@ import (
 	_ "github.com/ziyan/teanode/internal/agent/tools/all"
 	"github.com/ziyan/teanode/internal/api/v1api/apigraph"
 	"github.com/ziyan/teanode/internal/client"
+	"github.com/ziyan/teanode/internal/cmd"
 	"github.com/ziyan/teanode/internal/cmd/cmdtest"
 )
 
@@ -79,7 +80,7 @@ func TestLocationParity(test *testing.T) {
 	}
 
 	commands := map[string]*cli.Command{}
-	for _, subcommand := range NewLocationCommand().Commands {
+	for _, subcommand := range NewCommand().Commands {
 		commands[subcommand.Name] = subcommand
 	}
 	actions := map[string]bool{}
@@ -262,7 +263,7 @@ func runLocationCommand(test *testing.T, server *httptest.Server, arguments ...s
 	command := &cli.Command{
 		Name:     "fixture",
 		Flags:    []cli.Flag{&cli.StringFlag{Name: "url", Value: server.URL}, &cli.StringFlag{Name: "token", Value: "fixture-token"}},
-		Commands: []*cli.Command{NewLocationCommand()},
+		Commands: []*cli.Command{NewCommand()},
 	}
 	var err error
 	output := cmdtest.CaptureStandardOutput(test, func() {
@@ -465,7 +466,7 @@ func TestAPlaceLineNamesThePlaceTheWayThePersonWould(test *testing.T) {
 		"Exampleton":         {PlaceName: "Exampleton"},
 		"(not named yet)":    {},
 	} {
-		if got := PlaceLine(found); got != expected {
+		if got := cmd.PlaceLine(found); got != expected {
 			test.Errorf("%+v is %q, want %q", found, got, expected)
 		}
 	}
@@ -941,7 +942,7 @@ func TestDistanceWordsFollowTheUnits(test *testing.T) {
 		{170, true, "0.1 mi"},
 		{12440, true, "7.7 mi"},
 	} {
-		if got := distanceWords(scenario.distanceMeters, scenario.usesCustomaryUnits); got != scenario.want {
+		if got := cmd.DistanceWords(scenario.distanceMeters, scenario.usesCustomaryUnits); got != scenario.want {
 			test.Errorf("%v meters, US units %v: %q, not %q", scenario.distanceMeters, scenario.usesCustomaryUnits, got, scenario.want)
 		}
 	}

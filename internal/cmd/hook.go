@@ -200,13 +200,10 @@ func answerHook(ctx context.Context, command *cli.Command, tool string, input io
 	return nil
 }
 
-// grokSessionVariable is the session Grok names to every hook it runs.
-const grokSessionVariable = "GROK_SESSION_ID"
-
 // isGrokHook says whether Grok runs this hook. The event has to be of the
 // session named: Claude Code started from within Grok can inherit the variable.
 func isGrokHook(event *hookEvent) bool {
-	sessionId := os.Getenv(grokSessionVariable)
+	sessionId := os.Getenv(GrokSessionVariable)
 	return sessionId != "" && sessionId == event.SessionID
 }
 
@@ -245,7 +242,7 @@ func codingPlaceOf(ctx context.Context, command *cli.Command, event *hookEvent) 
 // repository, or this one at another commit.
 func codingPlaceAt(ctx context.Context, command *cli.Command, directory, sessionId string) *client.AgentCodingPlace {
 	home, _ := os.UserHomeDir()
-	place := &client.AgentCodingPlace{Directory: directory, ComputerName: computerNameOf(command), HomeDirectory: home, SessionID: sessionId, PaneID: ownSession()}
+	place := &client.AgentCodingPlace{Directory: directory, ComputerName: computerNameOf(command), HomeDirectory: home, SessionID: sessionId, PaneID: OwnSession()}
 	gitContext, cancel := context.WithTimeout(ctx, hookGitWait)
 	defer cancel()
 	git := func(arguments ...string) string {
@@ -360,7 +357,7 @@ func startCapture(command *cli.Command, tool string) error {
 	}
 	child := exec.Command(executable, arguments...)
 	child.Stdin, child.Stdout, child.Stderr = nil, nil, nil
-	detach(child)
+	Detach(child)
 	if err := child.Start(); err != nil {
 		return err
 	}

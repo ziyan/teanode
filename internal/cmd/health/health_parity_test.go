@@ -1,4 +1,4 @@
-package cmd
+package health
 
 import (
 	"reflect"
@@ -53,7 +53,7 @@ func TestHealthParity(test *testing.T) {
 	}
 
 	commands := map[string]*cli.Command{}
-	for _, subcommand := range NewHealthCommand().Commands {
+	for _, subcommand := range NewCommand().Commands {
 		commands[subcommand.Name] = subcommand
 	}
 	properties := map[string]any{}

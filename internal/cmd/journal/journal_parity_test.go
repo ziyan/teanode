@@ -1,4 +1,4 @@
-package cmd
+package journal
 
 import (
 	"reflect"
@@ -53,7 +53,7 @@ func TestJournalParity(test *testing.T) {
 	}
 
 	commands := map[string]*cli.Command{}
-	for _, subcommand := range NewJournalCommand().Commands {
+	for _, subcommand := range NewCommand().Commands {
 		commands[subcommand.Name] = subcommand
 	}
 	for operation, name := range subcommands {

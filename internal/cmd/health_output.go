@@ -5,8 +5,8 @@ import (
 	"github.com/ziyan/teanode/internal/health"
 )
 
-// healthValueCell is a nullable reading with its unit, empty when missing.
-func healthValueCell(healthType string, quantityValue *float64, quantityUnit string) string {
+// HealthValueCell is a nullable reading with its unit, empty when missing.
+func HealthValueCell(healthType string, quantityValue *float64, quantityUnit string) string {
 	if quantityValue == nil {
 		return ""
 	}
@@ -23,20 +23,20 @@ func HealthLatestWords(healthType *client.HealthTypeView) string {
 	var latestWords string
 	switch {
 	case latest.SumValue != nil:
-		latestWords = healthValueCell(healthType.HealthType, latest.SumValue, healthType.QuantityUnit)
+		latestWords = HealthValueCell(healthType.HealthType, latest.SumValue, healthType.QuantityUnit)
 	case latest.AverageValue != nil:
-		latestWords = "average " + healthValueCell(healthType.HealthType, latest.AverageValue, healthType.QuantityUnit)
+		latestWords = "average " + HealthValueCell(healthType.HealthType, latest.AverageValue, healthType.QuantityUnit)
 	case latest.DurationSeconds != nil:
-		latestWords = healthDurationCell(healthType.HealthType, latest.DurationSeconds, latest.CategorySeconds)
+		latestWords = HealthDurationCell(healthType.HealthType, latest.DurationSeconds, latest.CategorySeconds)
 	default:
 		latestWords = CountWords(latest.SampleCount, "reading")
 	}
 	return latest.SummaryDay + ": " + latestWords
 }
 
-// healthDurationCell is a time covered: for sleep the time asleep, the
+// HealthDurationCell is a time covered: for sleep the time asleep, the
 // night's total when the phone sent one, otherwise the time.
-func healthDurationCell(healthType string, durationSeconds *float64, categorySeconds client.HealthCategorySeconds) string {
+func HealthDurationCell(healthType string, durationSeconds *float64, categorySeconds client.HealthCategorySeconds) string {
 	if durationSeconds == nil {
 		return ""
 	}

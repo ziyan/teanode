@@ -18,7 +18,7 @@ func TestWhatIsPipedInLosesOnlyItsLastLineEnding(t *testing.T) {
 		"a\r\nb\r\n\r\n": "a\r\nb",
 		"":               "",
 	} {
-		if got := withoutTrailingNewline(given); got != want {
+		if got := WithoutTrailingNewline(given); got != want {
 			t.Errorf("withoutTrailingNewline(%q) = %q, want %q", given, got, want)
 		}
 	}

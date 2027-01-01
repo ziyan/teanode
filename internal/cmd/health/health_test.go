@@ -1,4 +1,4 @@
-package cmd
+package health
 
 import (
 	"encoding/json"
@@ -81,7 +81,7 @@ func runHealthCommand(test *testing.T, server *httptest.Server, arguments ...str
 	command := &cli.Command{
 		Name:     "fixture",
 		Flags:    []cli.Flag{&cli.StringFlag{Name: "url", Value: server.URL}, &cli.StringFlag{Name: "token", Value: "fixture-token"}},
-		Commands: []*cli.Command{NewHealthCommand()},
+		Commands: []*cli.Command{NewCommand()},
 	}
 	var err error
 	output := cmdtest.CaptureStandardOutput(test, func() {
