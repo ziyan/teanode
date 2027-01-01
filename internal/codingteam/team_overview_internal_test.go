@@ -72,7 +72,7 @@ func TestALeadReportsItsProject(t *testing.T) {
 		}
 	}
 	// What a lead says of its own work is said of the project too.
-	if _, err := fixture.worker.ReportCodingProgress(t.Context(), fixture.agent.ID, "", "Planner", pointerTo(0.6), "sink next"); err != nil {
+	if _, err := fixture.worker.ReportCodingProgress(t.Context(), fixture.agent.ID, "", "Planner", "", pointerTo(0.6), "sink next"); err != nil {
 		t.Fatal(err)
 	}
 	if _, one := fixture.overview(t); one.ProgressFraction == nil || *one.ProgressFraction != 0.6 {

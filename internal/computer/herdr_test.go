@@ -2011,3 +2011,31 @@ func TestUnverifiedSubagentsAreNotReportedAsAnEmptyList(t *testing.T) {
 		}
 	}
 }
+
+func TestReusingAPaneInvalidatesTheCachedConversation(t *testing.T) {
+	home := t.TempDir()
+	fake := startFakeHerdr(t, home)
+	fake.setAgent("w1:p1", CodingAgentKindCodex, "idle", "", "")
+	fake.processes = map[string][]map[string]any{"w1:p1": codexProcess(200, "/work/example", "resume", "session-new")}
+	herdr := NewHerdr(home)
+	herdr.foundSessions["w1:p1"] = &herdrFoundSession{processId: 100, codingSessionId: "session-old", lookedAt: time.Now()}
+	agents := []*herdrAgent{{PaneID: "w1:p1", Agent: CodingAgentKindCodex}}
+	herdr.findCodexSessions(t.Context(), agents)
+	if session := agents[0].AgentSession; session == nil || session.Value != "session-new" {
+		t.Fatalf("wrong conversation after pane reuse: %+v", session)
+	}
+}
+
+func TestReusingAPaneInvalidatesAReportedConversation(t *testing.T) {
+	home := t.TempDir()
+	fake := startFakeHerdr(t, home)
+	fake.setAgent("w1:p1", CodingAgentKindCodex, "idle", "session-old", "")
+	fake.processes = map[string][]map[string]any{"w1:p1": codexProcess(200, "/work/example", "resume", "session-new")}
+	herdr := NewHerdr(home)
+	herdr.checkedSessions["w1:p1"] = &herdrCheckedSession{processId: 100, codingSessionId: "session-old", isPanes: true, isFinal: true}
+	agents := []*herdrAgent{{PaneID: "w1:p1", Agent: CodingAgentKindCodex, AgentSession: &herdrAgentSession{Value: "session-old"}}}
+	herdr.findCodexSessions(t.Context(), agents)
+	if session := agents[0].AgentSession; session == nil || session.Value != "session-new" {
+		t.Fatalf("wrong reported conversation after pane reuse: %+v", session)
+	}
+}

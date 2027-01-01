@@ -27,6 +27,34 @@ func ownSession() string {
 	return cmp.Or(os.Getenv("CODEX_SESSION_ID"), os.Getenv("CODEX_THREAD_ID"), os.Getenv(paneVariable))
 }
 
+// A pane inherited from a shared process is not proof of the caller's identity.
+func teamCaller(command *cli.Command) (computerName, pane, codingSessionId string, err error) {
+	computerName = strings.TrimSpace(os.Getenv("TEANODE_COMPUTER_NAME"))
+	if computerName == "" {
+		computerName, _ = os.Hostname()
+	}
+	if strings.TrimSpace(computerName) == "" {
+		return "", "", "", fmt.Errorf("cannot identify this computer. Set TEANODE_COMPUTER_NAME to its attached name")
+	}
+	if explicit := strings.TrimSpace(command.String("session")); explicit != "" {
+		return computerName, explicit, "", nil
+	}
+	for _, variable := range []string{"CODEX_SESSION_ID", "CODEX_THREAD_ID", "CLAUDE_CODE_SESSION_ID", grokSessionVariable} {
+		candidate := strings.TrimSpace(os.Getenv(variable))
+		if candidate == "" {
+			continue
+		}
+		if codingSessionId != "" && codingSessionId != candidate {
+			return "", "", "", fmt.Errorf("the conversation identifiers disagree. Say which session with --session")
+		}
+		codingSessionId = candidate
+	}
+	if codingSessionId == "" {
+		return "", "", "", fmt.Errorf("cannot identify this conversation. Say which session with --session")
+	}
+	return computerName, "", codingSessionId, nil
+}
+
 // NewTeamCommand builds "teanode team": the coding sessions on your computers
 // as a team. The same operations as the dashboard's Coding page, the phone apps
 // and the agent's team tool.
@@ -235,13 +263,11 @@ func runTeamAsk(ctx context.Context, command *cli.Command) error {
 	if err != nil {
 		return err
 	}
-	ask := &client.CodingQuestionAsk{Project: command.String("project"), Pane: command.String("session"), QuestionText: given[0], QuestionDetail: command.String("detail"),
+	ask := &client.CodingQuestionAsk{Project: command.String("project"), QuestionText: given[0], QuestionDetail: command.String("detail"),
 		SuggestedAnswer: command.String("suggest"), AnswerOptions: command.StringSlice("option"), IsUrgent: command.Bool("urgent")}
-	if ask.Pane == "" {
-		ask.Pane = ownSession()
-	}
-	if ask.Pane == "" {
-		ask.AskerName = "the command line"
+	ask.Computer, ask.Pane, ask.CodingSessionID, err = teamCaller(command)
+	if err != nil {
+		return err
 	}
 	return onTeam(ctx, command, func(connection *client.Client) (*client.CodingQuestionResult, error) {
 		return client.AskCodingQuestion(ctx, connection, ask)
@@ -334,13 +360,11 @@ func runTeamCancel(ctx context.Context, command *cli.Command) error {
 }
 
 func runTeamWatch(ctx context.Context, command *cli.Command) error {
-	ask := &client.CodingWatchAsk{Pane: command.String("session"), TargetComputer: command.String("computer"), IsStopped: command.Bool("stop")}
-	if ask.Pane == "" {
-		ask.Pane = ownSession()
+	computerName, pane, codingSessionId, err := teamCaller(command)
+	if err != nil {
+		return err
 	}
-	if ask.Pane == "" {
-		return fmt.Errorf("this is not a herdr pane; say the session to tell with --session")
-	}
+	ask := &client.CodingWatchAsk{Computer: computerName, Pane: pane, CodingSessionID: codingSessionId, TargetComputer: command.String("computer"), IsStopped: command.Bool("stop")}
 	if said := strings.Join(command.Args().Slice(), " "); strings.HasPrefix(said, "https://") {
 		ask.ChangeURL = said
 	} else {
@@ -352,12 +376,9 @@ func runTeamWatch(ctx context.Context, command *cli.Command) error {
 }
 
 func runTeamProgress(ctx context.Context, command *cli.Command) error {
-	pane := command.String("session")
-	if pane == "" {
-		pane = ownSession()
-	}
-	if pane == "" {
-		return fmt.Errorf("this is not a herdr pane; say the session with --session")
+	computerName, pane, codingSessionId, err := teamCaller(command)
+	if err != nil {
+		return err
 	}
 	var fraction *float64
 	if !command.Bool("clear") {
@@ -368,20 +389,18 @@ func runTeamProgress(ctx context.Context, command *cli.Command) error {
 		fraction = &said
 	}
 	return onTeam(ctx, command, func(connection *client.Client) (*client.TeamSession, error) {
-		return client.ReportCodingProgress(ctx, connection, "", pane, fraction, strings.Join(command.Args().Tail(), " "))
+		return client.ReportCodingProgress(ctx, connection, computerName, pane, codingSessionId, fraction, strings.Join(command.Args().Tail(), " "))
 	}, func(session *client.TeamSession) string {
 		return session.SessionName + ": " + client.CodingProgressText(session, time.Now()) + "\n"
 	})
 }
 
 func runTeamReport(ctx context.Context, command *cli.Command) error {
-	report := &client.CodingProjectReport{Project: command.String("project"), Pane: command.String("session")}
-	if report.Pane == "" {
-		report.Pane = ownSession()
+	computerName, pane, codingSessionId, err := teamCaller(command)
+	if err != nil {
+		return err
 	}
-	if report.Project == "" && report.Pane == "" {
-		return fmt.Errorf("this is not a herdr pane; say the project with --project")
-	}
+	report := &client.CodingProjectReport{Project: command.String("project"), Computer: computerName, Pane: pane, CodingSessionID: codingSessionId}
 	if headline := strings.Join(command.Args().Slice(), " "); headline != "" {
 		report.HeadlineText = &headline
 	}

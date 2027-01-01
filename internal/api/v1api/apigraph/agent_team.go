@@ -199,6 +199,7 @@ type PublishCodingFactsArguments struct {
 // ReportCodingProjectArguments are what a lead says of its project. Pane is the
 // session that says it, by its pane or name.
 type ReportCodingProjectArguments struct {
+	CodingSessionID  string                      `json:"codingSessionId" graphapi:"nullable"`
 	Project          string                      `json:"project" graphapi:"nullable"`
 	Computer         string                      `json:"computer" graphapi:"nullable"`
 	Pane             string                      `json:"pane" graphapi:"nullable"`
@@ -221,6 +222,7 @@ type CodingProjectReported struct {
 // AskCodingQuestionArguments are a question, and who asks it: a session, by
 // its computer and its pane or name, or somebody else, by a name.
 type AskCodingQuestionArguments struct {
+	CodingSessionID string   `json:"codingSessionId" graphapi:"nullable"`
 	Project         string   `json:"project" graphapi:"nullable"`
 	Computer        string   `json:"computer" graphapi:"nullable"`
 	Pane            string   `json:"pane" graphapi:"nullable"`
@@ -292,10 +294,11 @@ type CancelCodingAssignmentArguments struct {
 // WatchCodingTeamArguments are the session to tell, by its computer and pane or
 // name, and what of.
 type WatchCodingTeamArguments struct {
-	Computer       string `json:"computer" graphapi:"nullable"`
-	Pane           string `json:"pane"`
-	TargetComputer string `json:"targetComputer" graphapi:"nullable"`
-	TargetPane     string `json:"targetPane" graphapi:"nullable"`
+	CodingSessionID string `json:"codingSessionId" graphapi:"nullable"`
+	Computer        string `json:"computer" graphapi:"nullable"`
+	Pane            string `json:"pane"`
+	TargetComputer  string `json:"targetComputer" graphapi:"nullable"`
+	TargetPane      string `json:"targetPane" graphapi:"nullable"`
 	// ChangeURL is the page of a pull or merge request.
 	ChangeURL string `json:"changeUrl" graphapi:"nullable"`
 	// IsStopped takes the watch away; with nothing named, all of the session.
@@ -305,6 +308,7 @@ type WatchCodingTeamArguments struct {
 // ReportCodingProgressArguments are the session, by its computer and pane or
 // name, and how far it is.
 type ReportCodingProgressArguments struct {
+	CodingSessionID  string   `json:"codingSessionId" graphapi:"nullable"`
 	Computer         string   `json:"computer" graphapi:"nullable"`
 	Pane             string   `json:"pane"`
 	ProgressFraction *float64 `json:"progressFraction" graphapi:"nullable"`
@@ -436,7 +440,7 @@ func (self *graph) ReportCodingProject(ctx context.Context, arguments ReportCodi
 		return nil, err
 	}
 	return onTeam(self.requireCodingPerson(ctx), func(worker *codingteam.Team, _ *api.Principal, agentId string) (*CodingProjectReported, error) {
-		report := &codingteam.CodingProjectReport{ProjectSaid: arguments.Project, ComputerName: arguments.Computer, PaneID: arguments.Pane, ProgressFraction: arguments.ProgressFraction,
+		report := &codingteam.CodingProjectReport{CodingSessionID: arguments.CodingSessionID, ProjectSaid: arguments.Project, ComputerName: arguments.Computer, PaneID: arguments.Pane, ProgressFraction: arguments.ProgressFraction,
 			HeadlineText: arguments.HeadlineText, ProjectSteps: arguments.ProjectSteps, NextText: arguments.NextText}
 		reported := &CodingProjectReported{}
 		if arguments.PictureName != nil {
@@ -462,7 +466,8 @@ func (self *graph) ReportCodingProject(ctx context.Context, arguments ReportCodi
 func (self *graph) AskCodingQuestion(ctx context.Context, arguments AskCodingQuestionArguments) (*codingteam.CodingQuestionResult, error) {
 	return onTeam(self.requireCodingPerson(ctx), func(worker *codingteam.Team, _ *api.Principal, agentId string) (*codingteam.CodingQuestionResult, error) {
 		return worker.AskCodingQuestion(ctx, agentId, &codingteam.CodingQuestionAsk{
-			ProjectSaid: arguments.Project, ComputerName: arguments.Computer, PaneID: arguments.Pane, AskerName: arguments.AskerName,
+			CodingSessionID: arguments.CodingSessionID,
+			ProjectSaid:     arguments.Project, ComputerName: arguments.Computer, PaneID: arguments.Pane, AskerName: arguments.AskerName,
 			QuestionText: arguments.QuestionText, QuestionDetail: arguments.QuestionDetail, SuggestedAnswer: arguments.SuggestedAnswer,
 			AnswerOptions: arguments.AnswerOptions, IsUrgent: arguments.IsUrgent,
 		})
@@ -537,7 +542,8 @@ func (self *graph) CancelCodingAssignment(ctx context.Context, arguments CancelC
 func (self *graph) WatchCodingTeam(ctx context.Context, arguments WatchCodingTeamArguments) ([]*models.CodingWatch, error) {
 	return onTeam(self.requireCodingPerson(ctx), func(worker *codingteam.Team, _ *api.Principal, agentId string) ([]*models.CodingWatch, error) {
 		return worker.WatchCodingTeam(ctx, agentId, &codingteam.CodingWatchAsk{
-			ComputerName: arguments.Computer, PaneID: arguments.Pane, TargetComputerName: arguments.TargetComputer, TargetPaneID: arguments.TargetPane,
+			CodingSessionID: arguments.CodingSessionID,
+			ComputerName:    arguments.Computer, PaneID: arguments.Pane, TargetComputerName: arguments.TargetComputer, TargetPaneID: arguments.TargetPane,
 			ChangeURL: arguments.ChangeURL, IsStopped: arguments.IsStopped,
 		})
 	})
@@ -545,7 +551,7 @@ func (self *graph) WatchCodingTeam(ctx context.Context, arguments WatchCodingTea
 
 func (self *graph) ReportCodingProgress(ctx context.Context, arguments ReportCodingProgressArguments) (*codingteam.TeamSession, error) {
 	return onTeam(self.requireCodingPerson(ctx), func(worker *codingteam.Team, _ *api.Principal, agentId string) (*codingteam.TeamSession, error) {
-		return worker.ReportCodingProgress(ctx, agentId, arguments.Computer, arguments.Pane, arguments.ProgressFraction, arguments.ProgressText)
+		return worker.ReportCodingProgress(ctx, agentId, arguments.Computer, arguments.Pane, arguments.CodingSessionID, arguments.ProgressFraction, arguments.ProgressText)
 	})
 }
 

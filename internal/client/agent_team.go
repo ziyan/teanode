@@ -384,15 +384,15 @@ const (
 
 	DocumentOrderCodingProjects = `mutation ($projects: [String!]!) { OrderCodingProjects(projects: $projects) ` + codingProjectFields + ` }`
 
-	DocumentReportCodingProject = `mutation ($project: String, $computer: String, $pane: String, $progressFraction: Float, $headlineText: String, $projectSteps: [CodingProjectStepInput!], $nextText: String, $pictureName: String) {
-  ReportCodingProject(project: $project, computer: $computer, pane: $pane, progressFraction: $progressFraction, headlineText: $headlineText, projectSteps: $projectSteps, nextText: $nextText, pictureName: $pictureName) {
+	DocumentReportCodingProject = `mutation ($project: String, $computer: String, $codingSessionId: String, $pane: String, $progressFraction: Float, $headlineText: String, $projectSteps: [CodingProjectStepInput!], $nextText: String, $pictureName: String) {
+  ReportCodingProject(project: $project, computer: $computer, codingSessionId: $codingSessionId, pane: $pane, progressFraction: $progressFraction, headlineText: $headlineText, projectSteps: $projectSteps, nextText: $nextText, pictureName: $pictureName) {
     project ` + codingProjectFields + ` pictureUpload { attachmentId name uploadUrl maxBytes } } }`
 
 	DocumentPublishCodingFacts = `mutation ($project: String!, $factRows: [FeedFactRowInput!]!) { PublishCodingFacts(project: $project, factRows: $factRows) ` + codingProjectFields + ` }`
 
-	DocumentAskCodingQuestion = `mutation ($project: String, $computer: String, $pane: String, $askerName: String, $questionText: String!, $questionDetail: String,
+	DocumentAskCodingQuestion = `mutation ($project: String, $computer: String, $codingSessionId: String, $pane: String, $askerName: String, $questionText: String!, $questionDetail: String,
   $suggestedAnswer: String, $answerOptions: [String!], $isUrgent: Boolean) {
-  AskCodingQuestion(project: $project, computer: $computer, pane: $pane, askerName: $askerName, questionText: $questionText, questionDetail: $questionDetail,
+  AskCodingQuestion(project: $project, computer: $computer, codingSessionId: $codingSessionId, pane: $pane, askerName: $askerName, questionText: $questionText, questionDetail: $questionDetail,
     suggestedAnswer: $suggestedAnswer, answerOptions: $answerOptions, isUrgent: $isUrgent) ` + codingQuestionResultFields + ` }`
 
 	DocumentAnswerCodingQuestion = `mutation ($question: String!, $answerText: String!) { AnswerCodingQuestion(question: $question, answerText: $answerText) ` + codingQuestionResultFields + ` }`
@@ -413,10 +413,10 @@ const (
 
 	DocumentCancelCodingAssignment = `mutation ($assignmentId: String!) { CancelCodingAssignment(assignmentId: $assignmentId) ` + codingAssignmentFields + ` }`
 
-	DocumentReportCodingProgress = `mutation ($computer: String, $pane: String!, $progressFraction: Float, $progressText: String) {
-  ReportCodingProgress(computer: $computer, pane: $pane, progressFraction: $progressFraction, progressText: $progressText) ` + teamSessionFields + ` }`
-	DocumentWatchCodingTeam = `mutation ($computer: String, $pane: String!, $targetComputer: String, $targetPane: String, $changeUrl: String, $isStopped: Boolean) {
-  WatchCodingTeam(computer: $computer, pane: $pane, targetComputer: $targetComputer, targetPane: $targetPane, changeUrl: $changeUrl, isStopped: $isStopped) {
+	DocumentReportCodingProgress = `mutation ($computer: String, $codingSessionId: String, $pane: String!, $progressFraction: Float, $progressText: String) {
+  ReportCodingProgress(computer: $computer, codingSessionId: $codingSessionId, pane: $pane, progressFraction: $progressFraction, progressText: $progressText) ` + teamSessionFields + ` }`
+	DocumentWatchCodingTeam = `mutation ($computer: String, $codingSessionId: String, $pane: String!, $targetComputer: String, $targetPane: String, $changeUrl: String, $isStopped: Boolean) {
+  WatchCodingTeam(computer: $computer, codingSessionId: $codingSessionId, pane: $pane, targetComputer: $targetComputer, targetPane: $targetPane, changeUrl: $changeUrl, isStopped: $isStopped) {
     id watcherComputerName watcherName watchKind targetComputerName targetName changeUrl lastToldAt createdAt } }`
 
 	DocumentAskCodingLead = `mutation ($project: String!, $text: String!) { AskCodingLead(project: $project, text: $text) ` + teamSessionFields + ` }`
@@ -516,6 +516,7 @@ func PublishCodingFacts(ctx context.Context, executor Executor, project string, 
 // CodingProjectReport is what a lead says of its project; what is nil stays as
 // it was. Without a project it is the one the session in Pane leads.
 type CodingProjectReport struct {
+	CodingSessionID  string
 	Project          string
 	Computer         string
 	Pane             string
@@ -535,7 +536,7 @@ type CodingProjectReported struct {
 }
 
 func ReportCodingProject(ctx context.Context, executor Executor, report *CodingProjectReport) (*CodingProjectReported, error) {
-	variables := map[string]any{"project": report.Project, "computer": report.Computer, "pane": report.Pane}
+	variables := map[string]any{"project": report.Project, "computer": report.Computer, "codingSessionId": report.CodingSessionID, "pane": report.Pane}
 	if report.ProgressFraction != nil {
 		variables["progressFraction"] = *report.ProgressFraction
 	}
@@ -565,6 +566,7 @@ func SendCodingProjectPicture(ctx context.Context, connection *Client, reported 
 // CodingQuestionAsk is a question to put to the person: from a session, named
 // by its computer and pane, or from somebody else, by a name.
 type CodingQuestionAsk struct {
+	CodingSessionID string
 	Project         string
 	Computer        string
 	Pane            string
@@ -578,7 +580,7 @@ type CodingQuestionAsk struct {
 
 func AskCodingQuestion(ctx context.Context, executor Executor, ask *CodingQuestionAsk) (*CodingQuestionResult, error) {
 	return executeTeam[*CodingQuestionResult](ctx, executor, "AskCodingQuestion", map[string]any{
-		"project": ask.Project, "computer": ask.Computer, "pane": ask.Pane, "askerName": ask.AskerName, "questionText": ask.QuestionText, "questionDetail": ask.QuestionDetail,
+		"project": ask.Project, "computer": ask.Computer, "codingSessionId": ask.CodingSessionID, "pane": ask.Pane, "askerName": ask.AskerName, "questionText": ask.QuestionText, "questionDetail": ask.QuestionDetail,
 		"suggestedAnswer": ask.SuggestedAnswer, "answerOptions": append([]string{}, ask.AnswerOptions...), "isUrgent": ask.IsUrgent})
 }
 
@@ -654,16 +656,17 @@ func CancelCodingAssignment(ctx context.Context, executor Executor, assignmentId
 // CodingWatchAsk says which session is told of what: a session, a change, or
 // with neither the project it leads.
 type CodingWatchAsk struct {
-	Computer       string
-	Pane           string
-	TargetComputer string
-	TargetPane     string
-	ChangeURL      string
-	IsStopped      bool
+	CodingSessionID string
+	Computer        string
+	Pane            string
+	TargetComputer  string
+	TargetPane      string
+	ChangeURL       string
+	IsStopped       bool
 }
 
 func WatchCodingTeam(ctx context.Context, executor Executor, ask *CodingWatchAsk) ([]*CodingWatch, error) {
-	return executeTeam[[]*CodingWatch](ctx, executor, "WatchCodingTeam", map[string]any{"computer": ask.Computer, "pane": ask.Pane,
+	return executeTeam[[]*CodingWatch](ctx, executor, "WatchCodingTeam", map[string]any{"computer": ask.Computer, "codingSessionId": ask.CodingSessionID, "pane": ask.Pane,
 		"targetComputer": ask.TargetComputer, "targetPane": ask.TargetPane, "changeUrl": ask.ChangeURL, "isStopped": ask.IsStopped})
 }
 
@@ -673,6 +676,6 @@ func AskCodingLead(ctx context.Context, executor Executor, project, text string)
 
 // ReportCodingProgress says how far a session is, from 0 to 1; nil takes that
 // away.
-func ReportCodingProgress(ctx context.Context, executor Executor, computerName, pane string, progressFraction *float64, progressText string) (*TeamSession, error) {
-	return executeTeam[*TeamSession](ctx, executor, "ReportCodingProgress", map[string]any{"computer": computerName, "pane": pane, "progressFraction": progressFraction, "progressText": progressText})
+func ReportCodingProgress(ctx context.Context, executor Executor, computerName, pane, codingSessionId string, progressFraction *float64, progressText string) (*TeamSession, error) {
+	return executeTeam[*TeamSession](ctx, executor, "ReportCodingProgress", map[string]any{"computer": computerName, "pane": pane, "codingSessionId": codingSessionId, "progressFraction": progressFraction, "progressText": progressText})
 }

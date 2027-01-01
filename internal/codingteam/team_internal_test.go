@@ -955,8 +955,12 @@ func TestAScreenIsShownTheWorkReadLast(t *testing.T) {
 func TestASessionIsToldItsPartAsItStarts(t *testing.T) {
 	t.Parallel()
 	fixture := newTeamFixture(t)
-	role := func(paneId string, remotes ...string) string {
-		return fixture.worker.Role(t.Context(), fixture.agent.ID, &RoleRequest{ComputerName: "laptop", PaneID: paneId, Directory: "/srv/robin/new", RemoteURLs: remotes})
+	role := func(paneId string) string {
+		sessionId := "session-" + paneId
+		if paneId == "session-p1" {
+			sessionId = paneId
+		}
+		return fixture.worker.Role(t.Context(), fixture.agent.ID, &RoleRequest{ComputerName: "laptop", PaneID: paneId, SessionID: sessionId})
 	}
 	if said := role("p1"); !strings.HasPrefix(said, "You lead the project Kitchen (KIT)") {
 		t.Fatalf("the lead: %q", said)
@@ -964,8 +968,8 @@ func TestASessionIsToldItsPartAsItStarts(t *testing.T) {
 	if said := role("p2"); !strings.Contains(said, "Its lead is Planner on laptop (pane p1)") || !strings.Contains(said, "teanode team ask") {
 		t.Fatalf("one that works for it: %q", said)
 	}
-	if said := role("p8", "git@github.com:example/kitchen.git"); !strings.HasPrefix(said, "You work on the project Kitchen") {
-		t.Fatalf("one herdr does not list yet, by its repository: %q", said)
+	if said := role("p8"); !strings.Contains(said, "cannot match") {
+		t.Fatalf("an unlisted conversation: %q", said)
 	}
 	if said := role("session-p1"); !strings.HasPrefix(said, "You lead the project Kitchen (KIT)") {
 		t.Fatalf("the lead, by its coding session: %q", said)
@@ -1079,16 +1083,16 @@ func TestASessionSaysHowFarItIs(t *testing.T) {
 		return nil
 	}
 	report := func(fraction float64) error {
-		_, err := fixture.worker.ReportCodingProgress(t.Context(), fixture.agent.ID, "", "p3", &fraction, " Half the\ntiles ")
+		_, err := fixture.worker.ReportCodingProgress(t.Context(), fixture.agent.ID, "", "p3", "", &fraction, " Half the\ntiles ")
 		return err
 	}
 	if session := progress(); session.ProgressFraction != nil {
 		t.Fatalf("nothing said yet: %v", *session.ProgressFraction)
 	}
-	if _, err := fixture.worker.ReportCodingProgress(t.Context(), fixture.agent.ID, "", "session-gone", nil, ""); !errors.Is(err, ErrTeamRefused) {
+	if _, err := fixture.worker.ReportCodingProgress(t.Context(), fixture.agent.ID, "", "session-gone", "", nil, ""); !errors.Is(err, ErrTeamRefused) {
 		t.Fatalf("a coding session that is not there: %v", err)
 	}
-	if session, err := fixture.worker.ReportCodingProgress(t.Context(), fixture.agent.ID, "", "session-p3", nil, ""); err != nil || session.PaneID != "p3" {
+	if session, err := fixture.worker.ReportCodingProgress(t.Context(), fixture.agent.ID, "", "session-p3", "", nil, ""); err != nil || session.PaneID != "p3" {
 		t.Fatalf("named by its coding session: %+v %v", session, err)
 	}
 	for _, fraction := range []float64{-0.1, 1.2, 60, math.NaN()} {
@@ -1098,7 +1102,7 @@ func TestASessionSaysHowFarItIs(t *testing.T) {
 	}
 	fraction := 0.5
 	for _, status := range []string{"", " \n", strings.Repeat("tile ", 40)} {
-		if _, err := fixture.worker.ReportCodingProgress(t.Context(), fixture.agent.ID, "", "p3", &fraction, status); !errors.Is(err, ErrTeamRefused) {
+		if _, err := fixture.worker.ReportCodingProgress(t.Context(), fixture.agent.ID, "", "p3", "", &fraction, status); !errors.Is(err, ErrTeamRefused) {
 			t.Fatalf("a short status goes with it, not %q: %v", status, err)
 		}
 	}
@@ -1128,7 +1132,7 @@ func TestASessionSaysHowFarItIs(t *testing.T) {
 	if err := report(1); err != nil {
 		t.Fatal(err)
 	}
-	if session, err := fixture.worker.ReportCodingProgress(t.Context(), fixture.agent.ID, "", "p3", nil, ""); err != nil || session.ProgressFraction != nil || progress().ProgressFraction != nil {
+	if session, err := fixture.worker.ReportCodingProgress(t.Context(), fixture.agent.ID, "", "p3", "", nil, ""); err != nil || session.ProgressFraction != nil || progress().ProgressFraction != nil {
 		t.Fatalf("taken away: %+v %v", session, err)
 	}
 }

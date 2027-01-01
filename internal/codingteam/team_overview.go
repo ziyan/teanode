@@ -84,6 +84,7 @@ type ProjectMergedItem struct {
 // CodingProjectReport is what a lead says of its project; what is nil stays as
 // it was.
 type CodingProjectReport struct {
+	CodingSessionID string
 	// ProjectSaid names the project; empty is the one that the session in
 	// PaneID leads.
 	ProjectSaid  string
@@ -152,20 +153,29 @@ func (self *Team) ReportCodingProject(ctx context.Context, agentId string, repor
 		return nil, err
 	}
 	projectSaid := report.ProjectSaid
-	if projectSaid == "" {
-		if report.PaneID == "" {
+	if projectSaid == "" || report.CodingSessionID != "" || report.PaneID != "" {
+		if report.PaneID == "" && report.CodingSessionID == "" {
 			return nil, teamRefusal("say the project")
 		}
-		view, err := self.viewTeam(ctx, agentId)
+		view, err := self.viewTeamForCaller(ctx, agentId, report.ComputerName)
 		if err != nil {
 			return nil, err
 		}
-		session, err := view.find(report.ComputerName, report.PaneID)
+		session, err := view.caller(report.ComputerName, report.PaneID, report.CodingSessionID)
 		if err != nil {
 			return nil, err
 		}
 		if !session.IsLead {
 			return nil, teamRefusal("%s leads no project; how far its own work is goes with progress", session.SessionName)
+		}
+		if projectSaid != "" {
+			named, err := findCodingProject(view.projects, projectSaid)
+			if err != nil {
+				return nil, err
+			}
+			if named.ID != view.projectOf[session].ID {
+				return nil, teamRefusal("this session does not lead that project")
+			}
 		}
 		projectSaid = view.projectOf[session].ID
 	}

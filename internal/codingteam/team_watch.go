@@ -54,6 +54,7 @@ const (
 // CodingWatchAsk says who wants to be told of what: a session, a change by its
 // page, or neither, which is the project the session leads.
 type CodingWatchAsk struct {
+	CodingSessionID    string
 	ComputerName       string
 	PaneID             string
 	TargetComputerName string
@@ -67,11 +68,11 @@ type CodingWatchAsk struct {
 // WatchCodingTeam keeps or takes away a watch, and answers with those the
 // session has then.
 func (self *Team) WatchCodingTeam(ctx context.Context, agentId string, ask *CodingWatchAsk) ([]*models.CodingWatch, error) {
-	view, err := self.viewTeam(ctx, agentId)
+	view, err := self.viewTeamForCaller(ctx, agentId, ask.ComputerName)
 	if err != nil {
 		return nil, err
 	}
-	watcher, err := view.find(ask.ComputerName, ask.PaneID)
+	watcher, err := view.caller(ask.ComputerName, ask.PaneID, ask.CodingSessionID)
 	if err != nil {
 		return nil, err
 	}
@@ -155,7 +156,10 @@ func isWatchOf(watch *models.CodingWatch, session *TeamSession) bool {
 	if !strings.EqualFold(watch.WatcherComputerName, session.ComputerName) {
 		return false
 	}
-	return watch.WatcherPaneID == session.PaneID || (watch.WatcherCodingSessionID != "" && watch.WatcherCodingSessionID == session.CodingSessionID)
+	if watch.WatcherCodingSessionID != "" {
+		return watch.WatcherCodingSessionID == session.CodingSessionID
+	}
+	return watch.WatcherPaneID == session.PaneID
 }
 
 func watchKeyOf(session *TeamSession) string {
@@ -323,12 +327,17 @@ type watchLook struct {
 func (self *Team) tellWatchersOf(ctx context.Context, agentId string, view *teamView, watches []*models.CodingWatch, now time.Time) {
 	var watchers []*TeamSession
 	looksOf := map[*TeamSession][]*watchLook{}
+watchLoop:
 	for _, watch := range watches {
 		var watcher *TeamSession
 		for _, session := range view.sessions {
-			if isWatchOf(watch, session) && (watcher == nil || session.CodingSessionID == watch.WatcherCodingSessionID) {
-				watcher = session
+			if !isWatchOf(watch, session) {
+				continue
 			}
+			if watcher != nil {
+				continue watchLoop
+			}
+			watcher = session
 		}
 		if watcher == nil {
 			// Its computer answers and it is not there: nobody is left to tell.
