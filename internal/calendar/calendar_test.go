@@ -932,6 +932,7 @@ func TestManyUnnameableZonesAreSettledInOneWalk(t *testing.T) {
 
 	smallFile := makeFile(750)
 	largeFile := makeFile(3000)
+	// Growth is about 4x with one walk and 8x to 12x with one walk per zone.
 	const maximumGrowthRatio = 7
 	// Pair the sizes so a change in load is less likely to affect just one.
 	for range 5 {
