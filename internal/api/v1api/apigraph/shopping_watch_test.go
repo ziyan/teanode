@@ -143,7 +143,7 @@ func TestAVisitToAWatchedBranchIsAtThatStore(t *testing.T) {
 		Database: world.database, Configuration: func() *config.Configuration { return configuration }, Instance: "store-watch-test",
 		Phones: agent.NewPhoneNotifier(&agent.PhoneNotifierSettings{
 			Database: world.database, Configuration: func() *config.Configuration { return configuration },
-			Context: context.Background(), WaitGroup: &sync.WaitGroup{}, Sender: &chatRelay{},
+			Context: context.Background(), WaitGroup: &sync.WaitGroup{}, Sender: &graphtest.ChatRelay{},
 		}),
 	})}
 	listId := world.call(t, world.ada, `mutation { CreateShoppingList(listName: "Groceries") { id } }`)["CreateShoppingList"].(map[string]any)["id"].(string)

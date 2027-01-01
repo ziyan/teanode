@@ -76,7 +76,7 @@ func TestACallRingsIsJoinedAndEndsWhenEverybodyLeaves(t *testing.T) {
 	if banner == nil || banner.(map[string]any)["id"] != callId || banner.(map[string]any)["startedByName"] != world.frank.Name {
 		t.Errorf("Grace's chat shows %v", banner)
 	}
-	if refused := world.refused(t, world.heidi, fmt.Sprintf(`query { ReadChatCall(callId: %q) { call { id } } }`, callId)); refused == "" {
+	if refused := world.refused(t, world.Heidi, fmt.Sprintf(`query { ReadChatCall(callId: %q) { call { id } } }`, callId)); refused == "" {
 		t.Error("somebody outside the chat read the call")
 	}
 

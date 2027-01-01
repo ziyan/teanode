@@ -12,6 +12,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/agent"
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/graphtest"
 	"github.com/ziyan/teanode/internal/chat"
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
@@ -147,42 +148,20 @@ func TestAChatIsFollowedLiveOnAServerWithNoAgentWorker(t *testing.T) {
 	}
 }
 
-// chatRelay stands in for the push relay: what was sent, to which phone.
-type chatRelay struct {
-	mutex     sync.Mutex
-	sent      []*push.Delivery
-	waitGroup *sync.WaitGroup
-}
-
-func (self *chatRelay) Send(_ context.Context, _ string, delivery *push.Delivery) error {
-	self.mutex.Lock()
-	defer self.mutex.Unlock()
-	self.sent = append(self.sent, delivery)
-	return nil
-}
-
-// settled is what was sent once the background notifications are done.
-func (self *chatRelay) settled() []*push.Delivery {
-	self.waitGroup.Wait()
-	self.mutex.Lock()
-	defer self.mutex.Unlock()
-	return append([]*push.Delivery(nil), self.sent...)
-}
-
 func TestAChatMessageReachesAPhoneOnAServerWithNoAgentWorker(t *testing.T) {
 	t.Parallel()
 	world := newChatWorldWithoutWorker(t)
 	configuration := config.Default()
 	configuration.Server.Secret = "a secret for sealing in this test"
-	relay := &chatRelay{waitGroup: &sync.WaitGroup{}}
-	world.hub = chat.New(&chat.Settings{
+	relay := &graphtest.ChatRelay{WaitGroup: &sync.WaitGroup{}}
+	world.Hub = chat.New(&chat.Settings{
 		Database: world.database, Configuration: func() *config.Configuration { return configuration }, Instance: "chat-test",
 		Phones: agent.NewPhoneNotifier(&agent.PhoneNotifierSettings{
 			Database: world.database, Configuration: func() *config.Configuration { return configuration },
-			Context: context.Background(), WaitGroup: relay.waitGroup, Sender: relay,
+			Context: context.Background(), WaitGroup: relay.WaitGroup, Sender: relay,
 		}),
 	})
-	world.graph.settings.Chat = world.hub
+	world.graph.settings.Chat = world.Hub
 
 	world.shareCircle(t, world.alice, "Home", world.bob)
 	aliceChat := world.openDirect(t, world.alice, world.bob)
@@ -218,7 +197,7 @@ func TestAChatMessageReachesAPhoneOnAServerWithNoAgentWorker(t *testing.T) {
 	}
 
 	world.say(t, world.alice, aliceChat, "dinner at 7?")
-	sent := relay.settled()
+	sent := relay.Settled()
 	if len(sent) != 1 {
 		t.Fatalf("%d notifications reached Bob's phone, want 1", len(sent))
 	}
@@ -239,25 +218,25 @@ func TestAChatMessageReachesAPhoneOnAServerWithNoAgentWorker(t *testing.T) {
 		t.Fatalf("ReportAgentPresence answered %v with no worker", reported)
 	}
 	world.say(t, world.alice, aliceChat, "bring the salad")
-	if sent := relay.settled(); len(sent) != 1 {
+	if sent := relay.Settled(); len(sent) != 1 {
 		t.Errorf("a person with the app open on the chat was notified: %d", len(sent))
 	}
 	// The app is open on another screen: the next one is.
 	reportOn(true, "")
 	world.say(t, world.alice, aliceChat, "and the wine")
-	if sent := relay.settled(); len(sent) != 2 {
+	if sent := relay.Settled(); len(sent) != 2 {
 		t.Errorf("%d notifications in all after the app moved to another screen, want 2", len(sent))
 	}
 	// Back on the chat, and then in the background: the chat is quiet only
 	// while it is on screen.
 	reportOn(true, content.ConversationID)
 	world.say(t, world.alice, aliceChat, "and the bread")
-	if sent := relay.settled(); len(sent) != 2 {
+	if sent := relay.Settled(); len(sent) != 2 {
 		t.Errorf("%d notifications in all with the app back on the chat, want 2", len(sent))
 	}
 	reportOn(false, content.ConversationID)
 	world.say(t, world.alice, aliceChat, "and the cheese")
-	if sent := relay.settled(); len(sent) != 3 {
+	if sent := relay.Settled(); len(sent) != 3 {
 		t.Errorf("%d notifications in all after the app went to the background, want 3", len(sent))
 	}
 }
@@ -270,15 +249,15 @@ func TestACircleInvitationReachesAPhoneWhenTheAgentIsOffAndThereIsNoWorker(t *te
 	world := newChatWorldWithoutWorker(t)
 	configuration := config.Default()
 	configuration.Server.Secret = "a secret for sealing in this test"
-	relay := &chatRelay{waitGroup: &sync.WaitGroup{}}
-	world.hub = chat.New(&chat.Settings{
+	relay := &graphtest.ChatRelay{WaitGroup: &sync.WaitGroup{}}
+	world.Hub = chat.New(&chat.Settings{
 		Database: world.database, Configuration: func() *config.Configuration { return configuration }, Instance: "chat-test",
 		Phones: agent.NewPhoneNotifier(&agent.PhoneNotifierSettings{
 			Database: world.database, Configuration: func() *config.Configuration { return configuration },
-			Context: context.Background(), WaitGroup: relay.waitGroup, Sender: relay,
+			Context: context.Background(), WaitGroup: relay.WaitGroup, Sender: relay,
 		}),
 	})
-	world.graph.settings.Chat = world.hub
+	world.graph.settings.Chat = world.Hub
 	if world.graph.agentWorker() != nil {
 		t.Fatal("the world has a worker")
 	}
@@ -323,7 +302,7 @@ func TestACircleInvitationReachesAPhoneWhenTheAgentIsOffAndThereIsNoWorker(t *te
 	circleId := world.makeCircle(t, world.alice, "Home", "family")
 	world.invite(t, world.alice, circleId, world.erin, "member")
 
-	sent := relay.settled()
+	sent := relay.Settled()
 	if len(sent) != 1 {
 		t.Fatalf("%d notifications reached the phone, want 1", len(sent))
 	}

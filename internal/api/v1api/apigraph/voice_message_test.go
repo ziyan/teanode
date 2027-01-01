@@ -216,20 +216,20 @@ func transcriptionProvider(t *testing.T, words string) *httptest.Server {
 func TestAVoiceMessageGetsItsWordsFromAnAgentInTheChat(t *testing.T) {
 	t.Parallel()
 	world := newChatWorld(t)
-	world.configuration.Agent.Enabled = true
-	world.configuration.Agent.Features.Dreaming = new(bool)
-	world.configuration.Agent.Voice.Enabled = true
-	world.configuration.Agent.Providers = []config.AgentProvider{{Name: "spoken", Kind: config.AgentProviderKindOpenAI, BaseURL: transcriptionProvider(t, "Leaving the bakery now, see you at six").URL, APIKey: "k"}}
-	registry, err := llm.Open(&world.configuration.Agent)
+	world.Configuration.Agent.Enabled = true
+	world.Configuration.Agent.Features.Dreaming = new(bool)
+	world.Configuration.Agent.Voice.Enabled = true
+	world.Configuration.Agent.Providers = []config.AgentProvider{{Name: "spoken", Kind: config.AgentProviderKindOpenAI, BaseURL: transcriptionProvider(t, "Leaving the bakery now, see you at six").URL, APIKey: "k"}}
+	registry, err := llm.Open(&world.Configuration.Agent)
 	if err != nil {
 		t.Fatalf("llm.Open: %s", err)
 	}
-	world.worker = agent.New(&agent.Settings{
-		Database: world.database, Storage: world.files, Registry: registry, Configuration: func() *config.Configuration { return world.configuration },
-		Instance: "chat-test", Tick: time.Hour, Presence: world.hub.Presence(), Phones: world.hub.Phones(), ChatEvents: world.hub,
+	world.Worker = agent.New(&agent.Settings{
+		Database: world.database, Storage: world.files, Registry: registry, Configuration: func() *config.Configuration { return world.Configuration },
+		Instance: "chat-test", Tick: time.Hour, Presence: world.Hub.Presence(), Phones: world.Hub.Phones(), ChatEvents: world.Hub,
 	})
-	t.Cleanup(world.worker.Stop)
-	world.graph.settings.Agent = world.worker
+	t.Cleanup(world.Worker.Stop)
+	world.graph.settings.Agent = world.Worker
 	world.shareCircle(t, world.alice, "Home", world.frank)
 	frankChat := world.openDirect(t, world.frank, world.alice)
 	aliceChat := world.openDirect(t, world.alice, world.frank)

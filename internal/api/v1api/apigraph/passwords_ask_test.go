@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/graphtest"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
 	"github.com/ziyan/teanode/internal/models"
@@ -19,9 +20,9 @@ import (
 func TestOnlyThePersonsOwnTapStartsARunThatMayUsePasswords(t *testing.T) {
 	t.Parallel()
 	world := newChatWorld(t)
-	world.withModel(t, []string{dentistRound})
+	world.WithModel(t, []string{graphtest.DentistRound})
 	var conversation *models.AgentConversation
-	dbtest.RunTransactionOn(t, world.database, func(tx db.Transaction) {
+	dbtest.RunTransactionOn(t, world.Database, func(tx db.Transaction) {
 		var err error
 		if conversation, err = tx.CreateAgentConversation(&models.AgentConversation{AgentID: world.carolAgent.ID, Kind: models.AgentConversationNamed, Surface: "drawer", LastAt: time.Now()}); err != nil {
 			t.Fatal(err)
@@ -36,27 +37,27 @@ func TestOnlyThePersonsOwnTapStartsARunThatMayUsePasswords(t *testing.T) {
 		surface        string
 		expected       bool
 	}{
-		"the dashboard's session":                   {principal: &api.Principal{User: world.frank, Permissions: personGrants, CredentialKind: models.CredentialSession}, surface: "drawer", expected: true},
-		"the dashboard's session naming the cli":    {principal: &api.Principal{User: world.frank, Permissions: personGrants, CredentialKind: models.CredentialSession}, surface: "cli", expected: true},
-		"the phone app":                             {principal: &api.Principal{User: world.frank, Permissions: personGrants, CredentialKind: models.CredentialApp}, surface: "ios", expected: true},
-		"a command line token naming the drawer":    {principal: &api.Principal{User: world.frank, Permissions: personGrants, CredentialKind: models.CredentialToken}, surface: "drawer"},
-		"a command line token naming the phone":     {principal: &api.Principal{User: world.frank, Permissions: personGrants, CredentialKind: models.CredentialToken}, surface: "ios"},
-		"a token naming the extension":              {principal: &api.Principal{User: world.frank, Permissions: personGrants, CredentialKind: models.CredentialToken}, surface: "extension"},
-		"a request with no credential kind":         {principal: &api.Principal{User: world.frank, Permissions: personGrants}, surface: "drawer"},
-		"an operator signed in as the person":       {principal: &api.Principal{User: world.frank, Impersonator: world.heidi, Permissions: personGrants, CredentialKind: models.CredentialSession}, surface: "drawer"},
-		"an operator speaking into their dashboard": {principal: &api.Principal{User: world.frank, Permissions: operatorGrants, CredentialKind: models.CredentialSession}, conversationId: conversation.ID, surface: "drawer"},
-		"an operator's phone speaking into theirs":  {principal: &api.Principal{User: world.frank, Permissions: operatorGrants, CredentialKind: models.CredentialApp}, conversationId: conversation.ID, surface: "ios"},
+		"the dashboard's session":                   {principal: &api.Principal{User: world.Frank, Permissions: personGrants, CredentialKind: models.CredentialSession}, surface: "drawer", expected: true},
+		"the dashboard's session naming the cli":    {principal: &api.Principal{User: world.Frank, Permissions: personGrants, CredentialKind: models.CredentialSession}, surface: "cli", expected: true},
+		"the phone app":                             {principal: &api.Principal{User: world.Frank, Permissions: personGrants, CredentialKind: models.CredentialApp}, surface: "ios", expected: true},
+		"a command line token naming the drawer":    {principal: &api.Principal{User: world.Frank, Permissions: personGrants, CredentialKind: models.CredentialToken}, surface: "drawer"},
+		"a command line token naming the phone":     {principal: &api.Principal{User: world.Frank, Permissions: personGrants, CredentialKind: models.CredentialToken}, surface: "ios"},
+		"a token naming the extension":              {principal: &api.Principal{User: world.Frank, Permissions: personGrants, CredentialKind: models.CredentialToken}, surface: "extension"},
+		"a request with no credential kind":         {principal: &api.Principal{User: world.Frank, Permissions: personGrants}, surface: "drawer"},
+		"an operator signed in as the person":       {principal: &api.Principal{User: world.Frank, Impersonator: world.Heidi, Permissions: personGrants, CredentialKind: models.CredentialSession}, surface: "drawer"},
+		"an operator speaking into their dashboard": {principal: &api.Principal{User: world.Frank, Permissions: operatorGrants, CredentialKind: models.CredentialSession}, conversationId: conversation.ID, surface: "drawer"},
+		"an operator's phone speaking into theirs":  {principal: &api.Principal{User: world.Frank, Permissions: operatorGrants, CredentialKind: models.CredentialApp}, conversationId: conversation.ID, surface: "ios"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			var turn *AgentTurnView
-			dbtest.RunTransactionOn(t, world.database, func(tx db.Transaction) {
+			dbtest.RunTransactionOn(t, world.Database, func(tx db.Transaction) {
 				ctx := api.ContextWithTransaction(api.ContextWithPrincipal(context.Background(), test.principal), tx)
 				var err error
 				if turn, err = world.graph.AskAgent(ctx, AskAgentArguments{Message: "What is on tomorrow?", ConversationID: test.conversationId, Surface: test.surface}); err != nil {
 					t.Fatalf("AskAgent: %s", err)
 				}
 			})
-			run := world.worker.FindRun(turn.RunID)
+			run := world.Worker.FindRun(turn.RunID)
 			if run == nil {
 				t.Fatal("the run is not known")
 			}
@@ -75,23 +76,23 @@ func TestOnlyThePersonsOwnTapStartsARunThatMayUsePasswords(t *testing.T) {
 func TestALateAnswerCarriesOnAsThePersonsRunOnlyWhenItWasTheirTap(t *testing.T) {
 	t.Parallel()
 	world := newChatWorld(t)
-	world.withModel(t, []string{dentistRound, dentistRound, dentistRound, dentistRound})
-	frankAgent := world.agentOf(t, world.frank)
+	world.WithModel(t, []string{graphtest.DentistRound, graphtest.DentistRound, graphtest.DentistRound, graphtest.DentistRound})
+	frankAgent := world.AgentOf(t, world.Frank)
 	grants := models.NewEffectivePermissions([]models.Grant{{Permission: models.PermissionAgentUse}})
 
 	for name, test := range map[string]struct {
 		principal *api.Principal
 		expected  bool
 	}{
-		"the dashboard's session":             {principal: &api.Principal{User: world.frank, Permissions: grants, CredentialKind: models.CredentialSession}, expected: true},
-		"the phone app":                       {principal: &api.Principal{User: world.frank, Permissions: grants, CredentialKind: models.CredentialApp}, expected: true},
-		"a command line token":                {principal: &api.Principal{User: world.frank, Permissions: grants, CredentialKind: models.CredentialToken}},
-		"an operator signed in as the person": {principal: &api.Principal{User: world.frank, Impersonator: world.heidi, Permissions: grants, CredentialKind: models.CredentialSession}},
+		"the dashboard's session":             {principal: &api.Principal{User: world.Frank, Permissions: grants, CredentialKind: models.CredentialSession}, expected: true},
+		"the phone app":                       {principal: &api.Principal{User: world.Frank, Permissions: grants, CredentialKind: models.CredentialApp}, expected: true},
+		"a command line token":                {principal: &api.Principal{User: world.Frank, Permissions: grants, CredentialKind: models.CredentialToken}},
+		"an operator signed in as the person": {principal: &api.Principal{User: world.Frank, Impersonator: world.Heidi, Permissions: grants, CredentialKind: models.CredentialSession}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			var conversation *models.AgentConversation
 			var card *models.AgentInteraction
-			dbtest.RunTransactionOn(t, world.database, func(tx db.Transaction) {
+			dbtest.RunTransactionOn(t, world.Database, func(tx db.Transaction) {
 				var err error
 				if conversation, err = tx.CreateAgentConversation(&models.AgentConversation{AgentID: frankAgent.ID, Kind: models.AgentConversationNamed, Surface: "drawer", LastAt: time.Now()}); err != nil {
 					t.Fatal(err)
@@ -104,20 +105,20 @@ func TestALateAnswerCarriesOnAsThePersonsRunOnlyWhenItWasTheirTap(t *testing.T) 
 					t.Fatal(err)
 				}
 			})
-			dbtest.RunTransactionOn(t, world.database, func(tx db.Transaction) {
+			dbtest.RunTransactionOn(t, world.Database, func(tx db.Transaction) {
 				ctx := api.ContextWithTransaction(api.ContextWithPrincipal(context.Background(), test.principal), tx)
 				if isAnswered, err := world.graph.AnswerAgentQuestion(ctx, AnswerAgentQuestionArguments{RunID: card.RunID, CallID: card.CallID, Answer: "Work"}); err != nil || !isAnswered {
 					t.Fatalf("AnswerAgentQuestion: %v %v", isAnswered, err)
 				}
 			})
-			run := world.worker.LatestIn(conversation.ID)
+			run := world.Worker.LatestIn(conversation.ID)
 			if run == nil {
 				t.Fatal("the late answer started no run")
 			}
 			if got := run.IsStartedByPerson(); got != test.expected {
 				t.Fatalf("the run that carries the answer on IsStartedByPerson = %v, want %v", got, test.expected)
 			}
-			world.worker.Wait()
+			world.Worker.Wait()
 		})
 	}
 }

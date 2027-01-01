@@ -13,8 +13,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/agent"
 	"github.com/ziyan/teanode/internal/api"
-	"github.com/ziyan/teanode/internal/chat"
-	"github.com/ziyan/teanode/internal/config"
+	"github.com/ziyan/teanode/internal/api/v1api/graphtest"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
 	"github.com/ziyan/teanode/internal/models"
@@ -26,16 +25,8 @@ import (
 // newChatWorldWithoutWorker.
 type chatWorld struct {
 	*circleWorld
-	worker *agent.Agent
-	hub    *chat.Hub
-
-	// configuration is what the hub and the worker read; a test changes it to
-	// turn a feature on.
-	configuration *config.Configuration
-
-	// frank may use the agent as well as circles, and has his on. grace may
-	// too and has never made one. heidi may audit every agent.
-	frank, grace, heidi *models.User
+	*graphtest.Chat
+	frank, grace *models.User
 }
 
 func newChatWorld(t *testing.T) *chatWorld {
@@ -53,51 +44,11 @@ func newChatWorldWithoutWorker(t *testing.T) *chatWorld {
 func newChatWorldWith(t *testing.T, hasWorker bool) *chatWorld {
 	t.Helper()
 	world := &chatWorld{circleWorld: newCircleWorld(t)}
-	configuration := config.Default()
-	world.configuration = configuration
-	world.hub = chat.New(&chat.Settings{
-		Database: world.database, Configuration: func() *config.Configuration { return configuration }, Instance: "chat-test",
-	})
-	world.graph.settings.Chat = world.hub
-	if hasWorker {
-		world.worker = agent.New(&agent.Settings{
-			Database: world.database, Configuration: func() *config.Configuration { return configuration },
-			Instance: "chat-test", Tick: time.Hour, Presence: world.hub.Presence(), Phones: world.hub.Phones(), ChatEvents: world.hub,
-		})
-		world.graph.settings.Agent = world.worker
+	world.Chat = graphtest.NewChat(t, world.database, world.graph.settings, hasWorker)
+	world.frank, world.grace = world.Frank, world.Grace
+	world.Operations = func(owner *models.User, permissions *models.EffectivePermissions) (agent.Operations, error) {
+		return NewAgentOperations(world.graph, owner, permissions)
 	}
-	dbtest.RunTransactionOn(t, world.database, func(tx db.Transaction) {
-		var err error
-		if world.frank, err = tx.CreateUser(&models.User{Username: "chat-frank", Name: "Chat-frank"}); err != nil {
-			t.Fatalf("CreateUser: %s", err)
-		}
-		role, err := tx.CreateRole(&models.Role{Name: "chat-frank role", Permissions: []models.Permission{models.PermissionCircleUse, models.PermissionAgentUse}})
-		if err != nil {
-			t.Fatalf("CreateRole: %s", err)
-		}
-		if _, err := tx.CreateGroup(&models.Group{Name: "chat-frank group", UserIDs: []string{world.frank.ID}, RoleIDs: []string{role.ID}}); err != nil {
-			t.Fatalf("CreateGroup: %s", err)
-		}
-		if _, err := tx.CreateAgent(&models.Agent{UserID: world.frank.ID, Enabled: true}); err != nil {
-			t.Fatalf("CreateAgent: %s", err)
-		}
-		create := func(username string, permissions ...models.Permission) *models.User {
-			user, err := tx.CreateUser(&models.User{Username: username, Name: username})
-			if err != nil {
-				t.Fatalf("CreateUser: %s", err)
-			}
-			role, err := tx.CreateRole(&models.Role{Name: username + " role", Permissions: permissions})
-			if err != nil {
-				t.Fatalf("CreateRole: %s", err)
-			}
-			if _, err := tx.CreateGroup(&models.Group{Name: username + " group", UserIDs: []string{user.ID}, RoleIDs: []string{role.ID}}); err != nil {
-				t.Fatalf("CreateGroup: %s", err)
-			}
-			return user
-		}
-		world.grace = create("chat-grace", models.PermissionCircleUse, models.PermissionAgentUse)
-		world.heidi = create("chat-heidi", models.PermissionAgentAudit)
-	})
 	return world
 }
 
@@ -172,7 +123,7 @@ type chatEvents struct {
 }
 
 func (self *chatWorld) follow(conversationId string) *chatEvents {
-	channel, stop := self.hub.Subscribe(conversationId)
+	channel, stop := self.Hub.Subscribe(conversationId)
 	return &chatEvents{channel: channel, stop: stop}
 }
 
@@ -369,7 +320,7 @@ func TestAnAgentRowMadeForChattingIsNoAgentToAnythingElse(t *testing.T) {
 	if view := world.call(t, world.grace, `query { ReadAgent { agent { id enabled } } }`)["ReadAgent"].(map[string]any); view["agent"] != nil {
 		t.Errorf("Grace's settings page is shown the agent %v rather than the offer to turn it on", view["agent"])
 	}
-	for _, agentSummary := range world.call(t, world.heidi, `query { ListAgents { agentId userId } }`)["ListAgents"].([]any) {
+	for _, agentSummary := range world.call(t, world.Heidi, `query { ListAgents { agentId userId } }`)["ListAgents"].([]any) {
 		if agentSummary.(map[string]any)["agentId"] == row.ID {
 			t.Error("the operator's list shows an agent nobody uses")
 		}
@@ -1654,5 +1605,5 @@ func TestAChatIsPutAwayAndBroughtBackByEachPersonAlone(t *testing.T) {
 		t.Errorf("renaming a chat as a conversation was answered %q", message)
 	}
 	// A person who may not use circles has no chats to put away.
-	world.refused(t, world.heidi, fmt.Sprintf(`mutation { UpdateAgentConversation(conversationId: %q, archived: true) { id } }`, bobChat))
+	world.refused(t, world.Heidi, fmt.Sprintf(`mutation { UpdateAgentConversation(conversationId: %q, archived: true) { id } }`, bobChat))
 }
