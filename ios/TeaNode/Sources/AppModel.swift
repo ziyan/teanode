@@ -1315,6 +1315,7 @@ final class AppModel {
     /// Signs out of the account in use, forgets the key its notifications
     /// are encrypted with, and puts the next one to use.
     func signOut(signedOutText: String? = nil) async {
+        await connection?.endPhotoDownloads()
         if let account, MeetingRecorder.shared.localRecording?.accountKey == account.accountKey {
             await MeetingRecorder.shared.stopForAccountRemoval(accountKey: account.accountKey)
         }
@@ -1376,6 +1377,7 @@ final class AppModel {
             await signOut()
             return
         }
+        await otherConnections[other.accountKey]?.endPhotoDownloads()
         if MeetingRecorder.shared.localRecording?.accountKey == other.accountKey {
             await MeetingRecorder.shared.stopForAccountRemoval(accountKey: other.accountKey)
         }

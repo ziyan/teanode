@@ -28,6 +28,7 @@ public actor Connection {
     /// The account identity remains the same when its tokens are renewed.
     public nonisolated let accountKey: String
     public internal(set) var account: Account
+    let photoDownloads = PhotoDownloads()
     let transport: any HTTPTransport
     let store: (any AccountStore)?
 
@@ -100,6 +101,7 @@ public actor Connection {
         } catch {
             if error as? TeaNodeError == .signedOut {
                 isSignedOut = true
+                await photoDownloads.signOut()
             }
             throw error
         }
@@ -163,6 +165,7 @@ public actor Connection {
         let (retriedData, retriedResponse) = try await transport.send(request)
         if retriedResponse.statusCode == 401 {
             isSignedOut = true
+            await photoDownloads.signOut()
             throw TeaNodeError.signedOut
         }
         return (retriedData, retriedResponse)
@@ -186,6 +189,7 @@ public actor Connection {
         }
         guard !account.refreshToken.isEmpty else {
             isSignedOut = true
+            await photoDownloads.signOut()
             throw TeaNodeError.signedOut
         }
         return try await renew(now: now).accessToken

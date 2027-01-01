@@ -267,7 +267,7 @@ struct PictureLightbox: View {
                     let address = await prepareOriginal()
                     isPreparingShare = false
                     if let address {
-                        ShareSheetPresenter.present(address)
+                        isShareFailed = !(await ShareSheetPresenter.present(address))
                     } else {
                         isShareFailed = true
                     }
@@ -567,7 +567,9 @@ struct FileCard: View {
         Button {
             Task {
                 if let address = await app.downloadedFile(file.path, name: file.name) {
-                    ShareSheetPresenter.present(address)
+                    if !(await ShareSheetPresenter.present(address)) {
+                        app.previewProblemText = String(localized: "The share sheet could not open. Try again.")
+                    }
                 }
             }
         } label: {
@@ -668,15 +670,34 @@ struct FileCard: View {
 /// ShareLink cannot be run from code.
 @MainActor
 enum ShareSheetPresenter {
-    static func present(_ item: Any) {
-        guard let top = TopViewController.find() else { return }
-        let controller = UIActivityViewController(activityItems: [item], applicationActivities: nil)
+    static func present(_ item: Any) async -> Bool {
+        await present(items: [item], keeping: [])
+    }
+
+    static func present(files: [PhotoDownload]) async -> Bool {
+        await present(items: files.map(\.fileURL), keeping: files)
+    }
+
+    private static func present(items: [Any], keeping files: [PhotoDownload]) async -> Bool {
+        let connection = AppModel.shared.connection
+        let deadline = ContinuousClock.now + .seconds(1)
+        // A cached file can be ready while the menu that requested it is still closing.
+        while TopViewController.find()?.presentedViewController?.isBeingDismissed == true, ContinuousClock.now < deadline {
+            do { try await Task.sleep(for: .milliseconds(20)) } catch { return false }
+        }
+        guard let top = TopViewController.find(), top.presentedViewController == nil,
+              connection === AppModel.shared.connection, !Task.isCancelled else { return false }
+        let controller = UIActivityViewController(activityItems: items, applicationActivities: nil)
+        controller.completionWithItemsHandler = { _, _, _, _ in withExtendedLifetime(files) {} }
         // An iPad shows the sheet as a popover, which needs somewhere to point.
         controller.popoverPresentationController?.sourceView = top.view
         controller.popoverPresentationController?.sourceRect = CGRect(x: top.view.bounds.midX, y: top.view.bounds.midY, width: 0, height: 0)
         // No arrow: the point is the middle of the window, not a control.
         controller.popoverPresentationController?.permittedArrowDirections = []
         top.present(controller, animated: true)
+        // UIKit can attach the activity controller on the next run loop.
+        if top.presentedViewController == nil { try? await Task.sleep(for: .milliseconds(100)) }
+        return top.presentedViewController != nil
     }
 }
 
@@ -812,7 +833,7 @@ struct ArtifactCard: View {
                     openButton
                     if let markdown {
                         Button {
-                            ShareSheetPresenter.present(markdown)
+                            Task { _ = await ShareSheetPresenter.present(markdown) }
                         } label: {
                             Label("Share", systemImage: "square.and.arrow.up")
                         }

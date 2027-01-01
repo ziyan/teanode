@@ -9,6 +9,7 @@
     /// and `photos-viewer-described` (Info over the viewer), `photos-viewer-hidden` (the viewer after a
     /// tap, with the bars gone), `photos-video-viewer` (a video, stopped a third of the way in, with its
     /// controls), `photos-trash`,
+    /// `photos-share-progress`, `photos-save-progress`, `photos-grid-progress`,
     /// `photos-empty`, `photos-select`, `photos-trash-select`, `photos-search`, `photos-viewer-failed`,
     /// `photos-albums`, `photos-album`, `photos-people`, `photos-person`,
     /// `photos-shared-albums`, `photos-share`, `photos-shared-album`, `photos-shared-viewer`,

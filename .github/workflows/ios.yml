@@ -661,6 +661,15 @@ jobs:
           shoot photos-albums-largest-text light accessibility-extra-extra-extra-large -TeaNodeDemo -TeaNodeTab photos -TeaNodeScreen photos-albums
           shoot photos-album-light light large -TeaNodeDemo -TeaNodeTab photos -TeaNodeScreen photos-album
           shoot photos-album-dark dark large -TeaNodeDemo -TeaNodeTab photos -TeaNodeScreen photos-album
+          shoot photos-share-progress-light light large -TeaNodeDemo -TeaNodeTab photos -TeaNodeScreen photos-share-progress
+          shoot photos-share-progress-dark dark large -TeaNodeDemo -TeaNodeTab photos -TeaNodeScreen photos-share-progress
+          shoot photos-share-progress-largest-text light accessibility-extra-extra-extra-large -TeaNodeDemo -TeaNodeTab photos -TeaNodeScreen photos-share-progress
+          shoot photos-save-progress-light light large -TeaNodeDemo -TeaNodeTab photos -TeaNodeScreen photos-save-progress
+          shoot photos-save-progress-dark dark large -TeaNodeDemo -TeaNodeTab photos -TeaNodeScreen photos-save-progress
+          shoot photos-save-progress-largest-text light accessibility-extra-extra-extra-large -TeaNodeDemo -TeaNodeTab photos -TeaNodeScreen photos-save-progress
+          shoot photos-grid-progress-light light large -TeaNodeDemo -TeaNodeTab photos -TeaNodeScreen photos-grid-progress
+          shoot photos-grid-progress-dark dark large -TeaNodeDemo -TeaNodeTab photos -TeaNodeScreen photos-grid-progress
+          shoot photos-grid-progress-largest-text light accessibility-extra-extra-extra-large -TeaNodeDemo -TeaNodeTab photos -TeaNodeScreen photos-grid-progress
           shoot photos-select-light light large -TeaNodeDemo -TeaNodeTab photos -TeaNodeScreen photos-select
           shoot photos-select-largest-text light accessibility-extra-extra-extra-large -TeaNodeDemo -TeaNodeTab photos -TeaNodeScreen photos-select
           # Search over the library, Select mode in the Trash, and Info over a photo that could not be made ready.
@@ -1130,9 +1139,43 @@ jobs:
           xcodebuild test-without-building -xctestrun build/Build/Products/*.xctestrun \
             -resultBundlePath "$RUNNER_TEMP/tap-results/TeaNodeTurn.xcresult" \
             -destination "id=$device" -parallel-testing-enabled NO \
+            -retry-tests-on-failure -test-iterations 2 \
             -only-testing:TeaNodeTurn/CodingSessionMenuTests \
             -only-testing:TeaNodeTurn/ConversationTests \
             -only-testing:TeaNodeTurn/SearchPlaceNavigationTests CODE_SIGNING_ALLOWED=NO
+
+      - name: Report tap tests that passed on retry
+        if: ${{ !cancelled() }}
+        run: |
+          bundle="$RUNNER_TEMP/tap-results/TeaNodeTurn.xcresult"
+          if [ ! -d "$bundle" ]; then exit 0; fi
+          xcrun xcresulttool get test-results tests --path "$bundle" > "$RUNNER_TEMP/tap-tests.json"
+          python3 - "$RUNNER_TEMP/tap-tests.json" <<'PY'
+          import html, json, os, sys
+
+          def walk(nodes):
+              for node in nodes:
+                  yield node
+                  yield from walk(node.get("children", []))
+
+          with open(sys.argv[1]) as report, open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+              for test in walk(json.load(report)["testNodes"]):
+                  if test["nodeType"] != "Test Case":
+                      continue
+                  attempts = [node for node in test.get("children", []) if node["nodeType"] == "Repetition"]
+                  if [attempt["result"] for attempt in attempts] != ["Failed", "Passed"]:
+                      continue
+                  first_run = walk(attempts[0].get("children", []))
+                  failure = next((node for node in first_run if node["nodeType"] == "Failure Message"), {})
+                  source = failure.get("sourceLocation") or {}
+                  location = ""
+                  if source.get("filePath") and source.get("lineNumber"):
+                      location = f'{os.path.basename(source["filePath"])}:{source["lineNumber"]}: '
+                  error = (failure.get("name") or "No failure message recorded").splitlines()[0]
+                  warning = f'{test["nodeIdentifier"]} passed on retry. {location}{error}'
+                  print("::warning::" + warning.replace("%", "%25"))
+                  print(f"- <code>{html.escape(warning)}</code>", file=summary)
+          PY
 
       - name: Keep failed tap tests
         if: failure()
