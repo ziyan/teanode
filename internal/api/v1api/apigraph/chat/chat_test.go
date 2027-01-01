@@ -1,4 +1,4 @@
-package apigraph
+package chat_test
 
 import (
 	"bytes"
@@ -13,6 +13,8 @@ import (
 
 	"github.com/ziyan/teanode/internal/agent"
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/apigraph"
+	chatapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/chat"
 	"github.com/ziyan/teanode/internal/api/v1api/graphtest"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
@@ -26,7 +28,6 @@ import (
 type chatWorld struct {
 	*circleWorld
 	*graphtest.Chat
-	frank, grace *models.User
 }
 
 func newChatWorld(t *testing.T) *chatWorld {
@@ -44,10 +45,9 @@ func newChatWorldWithoutWorker(t *testing.T) *chatWorld {
 func newChatWorldWith(t *testing.T, hasWorker bool) *chatWorld {
 	t.Helper()
 	world := &chatWorld{circleWorld: newCircleWorld(t)}
-	world.Chat = graphtest.NewChat(t, world.database, world.graph.settings, hasWorker)
-	world.frank, world.grace = world.Frank, world.Grace
+	world.Chat = graphtest.NewChat(t, world.database, world.settings, hasWorker)
 	world.Operations = func(owner *models.User, permissions *models.EffectivePermissions) (agent.Operations, error) {
-		return NewAgentOperations(world.graph, owner, permissions)
+		return apigraph.NewAgentOperations(world.component, owner, permissions)
 	}
 	return world
 }
@@ -242,7 +242,7 @@ func TestAPersonWithoutAnActiveAgentCanChatAndDoNothingElse(t *testing.T) {
 	world.shareCircle(t, world.alice, "Home", world.bob)
 	conversationId := world.openDirect(t, world.bob, world.alice)
 
-	dbtest.RunTransactionOn(t, world.database, func(tx db.Transaction) {
+	dbtest.RunTransactionOn(t, world.Database, func(tx db.Transaction) {
 		bobAgent, err := tx.GetAgentByUser(world.bob.ID)
 		if err != nil || bobAgent == nil || bobAgent.Enabled || bobAgent.Active() {
 			t.Fatalf("Bob's agent is %+v, %v; want one that is switched off", bobAgent, err)
@@ -274,7 +274,7 @@ func TestAPersonWithoutAnActiveAgentCanChatAndDoNothingElse(t *testing.T) {
 			t.Errorf("Bob lists %v", list)
 		}
 	}
-	dbtest.RunTransactionOn(t, world.database, func(tx db.Transaction) {
+	dbtest.RunTransactionOn(t, world.Database, func(tx db.Transaction) {
 		bobAgent, _ := tx.GetAgentByUser(world.bob.ID)
 		mains, err := tx.ListAgentConversations(bobAgent.ID, []models.AgentConversationKind{models.AgentConversationMain}, nil)
 		if err != nil || len(mains) != 0 {
@@ -283,9 +283,9 @@ func TestAPersonWithoutAnActiveAgentCanChatAndDoNothingElse(t *testing.T) {
 	})
 	// For a person whose agent is on, the main conversation comes first and
 	// the chat is among the rest.
-	world.shareCircle(t, world.alice, "Work", world.frank)
-	world.openDirect(t, world.frank, world.alice)
-	list = world.call(t, world.frank, `query { ListAgentConversations { id kind } }`)["ListAgentConversations"].([]any)
+	world.shareCircle(t, world.alice, "Work", world.Frank)
+	world.openDirect(t, world.Frank, world.alice)
+	list = world.call(t, world.Frank, `query { ListAgentConversations { id kind } }`)["ListAgentConversations"].([]any)
 	kinds := []string{}
 	for _, each := range list {
 		kinds = append(kinds, each.(map[string]any)["kind"].(string))
@@ -307,17 +307,17 @@ func TestAPersonWithoutAnActiveAgentCanChatAndDoNothingElse(t *testing.T) {
 func TestAnAgentRowMadeForChattingIsNoAgentToAnythingElse(t *testing.T) {
 	t.Parallel()
 	world := newChatWorld(t)
-	world.shareCircle(t, world.alice, "Home", world.grace)
+	world.shareCircle(t, world.alice, "Home", world.Grace)
 
 	// Joining a circle puts a person in its chat, which needs the row.
 	var row *models.Agent
-	dbtest.RunTransactionOn(t, world.database, func(tx db.Transaction) {
+	dbtest.RunTransactionOn(t, world.Database, func(tx db.Transaction) {
 		var err error
-		if row, err = tx.GetAgentByUser(world.grace.ID); err != nil || row == nil || !row.IsPlaceholder() || row.Enabled {
+		if row, err = tx.GetAgentByUser(world.Grace.ID); err != nil || row == nil || !row.IsPlaceholder() || row.Enabled {
 			t.Fatalf("Grace has the agent %+v after she joined a circle: %v", row, err)
 		}
 	})
-	if view := world.call(t, world.grace, `query { ReadAgent { agent { id enabled } } }`)["ReadAgent"].(map[string]any); view["agent"] != nil {
+	if view := world.call(t, world.Grace, `query { ReadAgent { agent { id enabled } } }`)["ReadAgent"].(map[string]any); view["agent"] != nil {
 		t.Errorf("Grace's settings page is shown the agent %v rather than the offer to turn it on", view["agent"])
 	}
 	for _, agentSummary := range world.call(t, world.Heidi, `query { ListAgents { agentId userId } }`)["ListAgents"].([]any) {
@@ -325,14 +325,14 @@ func TestAnAgentRowMadeForChattingIsNoAgentToAnythingElse(t *testing.T) {
 			t.Error("the operator's list shows an agent nobody uses")
 		}
 	}
-	if message := world.refused(t, world.grace, `mutation { GrantAgentMailbox(mailboxId: "any") { agent { id } } }`); !strings.Contains(message, "not found") && !strings.Contains(message, "turn the agent on") {
+	if message := world.refused(t, world.Grace, `mutation { GrantAgentMailbox(mailboxId: "any") { agent { id } } }`); !strings.Contains(message, "not found") && !strings.Contains(message, "turn the agent on") {
 		t.Errorf("granting a mailbox was answered %q", message)
 	}
 
 	// A person with no circle is made nothing by looking at their chats.
 	loner := world.erin
 	world.call(t, loner, `query { ListAgentConversations { id } }`)
-	dbtest.RunTransactionOn(t, world.database, func(tx db.Transaction) {
+	dbtest.RunTransactionOn(t, world.Database, func(tx db.Transaction) {
 		if found, err := tx.GetAgentByUser(loner.ID); err != nil || found != nil {
 			t.Errorf("a person in no circle was given the agent %+v: %v", found, err)
 		}
@@ -358,7 +358,7 @@ func TestAStrangerCannotOpenAChatAndIsToldNothingMore(t *testing.T) {
 	}
 
 	// Nothing was made for the stranger to find.
-	dbtest.RunTransactionOn(t, world.database, func(tx db.Transaction) {
+	dbtest.RunTransactionOn(t, world.Database, func(tx db.Transaction) {
 		chat, err := tx.GetDirectChat(world.erin.ID, world.alice.ID)
 		if err != nil || chat != nil {
 			t.Errorf("a chat exists between strangers: %+v, %v", chat, err)
@@ -403,7 +403,7 @@ func TestAMemberNeverReadsAnotherMembersAgentRows(t *testing.T) {
 	world.say(t, world.alice, aliceChat, "can you look something up?")
 
 	// What Carol's agent did to answer is in her conversation and nobody else's.
-	dbtest.RunTransactionOn(t, world.database, func(tx db.Transaction) {
+	dbtest.RunTransactionOn(t, world.Database, func(tx db.Transaction) {
 		if _, err := tx.AppendAgentMessage(&models.AgentMessage{ConversationID: carolChat, Role: "tool", Name: "mail_search", Content: "a summary of Carol's mail"}); err != nil {
 			t.Fatal(err)
 		}
@@ -432,7 +432,7 @@ func TestAMemberNeverReadsAnotherMembersAgentRows(t *testing.T) {
 	// Nor to react in it as them, to what her agent said there or to take
 	// one of her reactions away.
 	var answerId string
-	dbtest.RunTransactionOn(t, world.database, func(tx db.Transaction) {
+	dbtest.RunTransactionOn(t, world.Database, func(tx db.Transaction) {
 		answer, err := tx.AppendAgentMessage(&models.AgentMessage{ConversationID: carolChat, Role: "assistant", Content: "here is what I found"})
 		if err != nil {
 			t.Fatal(err)
@@ -440,7 +440,7 @@ func TestAMemberNeverReadsAnotherMembersAgentRows(t *testing.T) {
 		answerId = answer.ID
 	})
 	var actor *models.User
-	dbtest.RunTransactionOn(t, world.database, func(tx db.Transaction) {
+	dbtest.RunTransactionOn(t, world.Database, func(tx db.Transaction) {
 		var err error
 		if actor, err = tx.CreateUser(&models.User{Username: "chat-actor", Name: "chat-actor"}); err != nil {
 			t.Fatal(err)
@@ -590,7 +590,7 @@ func TestADeletedAccountsWordsKeepTheNameItHad(t *testing.T) {
 	carolChat := world.openDirect(t, world.carol, world.alice)
 	world.say(t, world.carol, carolChat, "see you soon")
 
-	dbtest.RunTransactionOn(t, world.database, func(tx db.Transaction) {
+	dbtest.RunTransactionOn(t, world.Database, func(tx db.Transaction) {
 		if err := tx.DeleteUser(world.carol.ID); err != nil {
 			t.Fatal(err)
 		}
@@ -852,7 +852,7 @@ func TestAPersonIsLimitedToSixtyMessagesAMinute(t *testing.T) {
 	conversationId := world.openDirect(t, world.alice, world.bob)
 	// The allowance does not come back while the test runs, however slow the
 	// machine is.
-	world.graph.chatLimitsOnce.Do(func() { world.graph.chatLimitsValue = newChatRateLimits(1.0 / (24 * 60 * 60)) })
+	chatapi.SetTestChatLimits(world.resolver)
 	refusals := 0
 	for count := 0; count < models.ChatMessagesPerMinute+5; count++ {
 		_, errors := world.ask(t, world.alice, fmt.Sprintf(`mutation { AskAgent(conversationId: %q, message: "message %d") { runId } }`, conversationId, count))
@@ -991,25 +991,25 @@ func (self *chatWorld) listedCircleChat(t *testing.T, as *models.User) string {
 func TestAnAgentSpeaksInAChatUnderItsNameForItsOwner(t *testing.T) {
 	t.Parallel()
 	world := newChatWorld(t)
-	world.shareCircle(t, world.alice, "Home", world.frank)
-	aliceChat := world.openDirect(t, world.alice, world.frank)
-	frankChat := world.openDirect(t, world.frank, world.alice)
+	world.shareCircle(t, world.alice, "Home", world.Frank)
+	aliceChat := world.openDirect(t, world.alice, world.Frank)
+	frankChat := world.openDirect(t, world.Frank, world.alice)
 
-	said := world.call(t, world.frank, fmt.Sprintf(`mutation { SayInChatAsAgent(conversationId: %q, message: "Frank will be late.") { id content authorName authorOwnerName } }`, frankChat))["SayInChatAsAgent"].(map[string]any)
-	if said["content"] != "Frank will be late." || said["authorName"] != models.AgentDefaultName || said["authorOwnerName"] != world.frank.DisplayName() {
+	said := world.call(t, world.Frank, fmt.Sprintf(`mutation { SayInChatAsAgent(conversationId: %q, message: "Frank will be late.") { id content authorName authorOwnerName } }`, frankChat))["SayInChatAsAgent"].(map[string]any)
+	if said["content"] != "Frank will be late." || said["authorName"] != models.AgentDefaultName || said["authorOwnerName"] != world.Frank.DisplayName() {
 		t.Errorf("SayInChatAsAgent answered %v", said)
 	}
 	message := world.read(t, world.alice, aliceChat)[0]
-	if message["role"] != "assistant" || message["authorKind"] != "agent" || message["authorName"] != models.AgentDefaultName || message["authorUserId"] != world.frank.ID ||
+	if message["role"] != "assistant" || message["authorKind"] != "agent" || message["authorName"] != models.AgentDefaultName || message["authorUserId"] != world.Frank.ID ||
 		message["authorAgentId"] == "" || message["isMine"] != false || message["content"] != "Frank will be late." {
 		t.Errorf("Alice reads %v", message)
 	}
 	// Both people's agents are called "Agent": whose it is travels with the
 	// message, from the chat, not from anything the caller sent.
-	if message["authorOwnerName"] != world.frank.DisplayName() {
-		t.Errorf("Alice is told the agent is %v's; want %s's", message["authorOwnerName"], world.frank.DisplayName())
+	if message["authorOwnerName"] != world.Frank.DisplayName() {
+		t.Errorf("Alice is told the agent is %v's; want %s's", message["authorOwnerName"], world.Frank.DisplayName())
 	}
-	if mine := world.read(t, world.frank, frankChat)[0]; mine["isMine"] != true || mine["role"] != "assistant" {
+	if mine := world.read(t, world.Frank, frankChat)[0]; mine["isMine"] != true || mine["role"] != "assistant" {
 		t.Errorf("Frank reads his agent's message as %v", mine)
 	}
 	// Only an agent that is on, of a person who may use it, speaks, and only in the owner's chats.
@@ -1024,20 +1024,20 @@ func TestAnAgentSpeaksInAChatUnderItsNameForItsOwner(t *testing.T) {
 func TestAPersonSaysSomethingInAGroupChatThroughTheAPI(t *testing.T) {
 	t.Parallel()
 	world := newChatWorld(t)
-	world.shareCircle(t, world.alice, "Home", world.frank, world.bob)
+	world.shareCircle(t, world.alice, "Home", world.Frank, world.bob)
 	aliceChat := world.listedCircleChat(t, world.alice)
-	frankChat := world.listedCircleChat(t, world.frank)
+	frankChat := world.listedCircleChat(t, world.Frank)
 	world.say(t, world.alice, aliceChat, "who is cooking tonight?")
-	asked := world.read(t, world.frank, frankChat)[0]["id"].(string)
+	asked := world.read(t, world.Frank, frankChat)[0]["id"].(string)
 
-	said := world.call(t, world.frank, fmt.Sprintf(`mutation { SayInChat(conversationId: %q, message: "@%s I am, at seven.", replyToMessageId: %q) { id content authorKind authorName } }`,
+	said := world.call(t, world.Frank, fmt.Sprintf(`mutation { SayInChat(conversationId: %q, message: "@%s I am, at seven.", replyToMessageId: %q) { id content authorKind authorName } }`,
 		frankChat, world.alice.DisplayName(), asked))["SayInChat"].(map[string]any)
-	if said["authorKind"] != "person" || said["authorName"] != world.frank.DisplayName() {
+	if said["authorKind"] != "person" || said["authorName"] != world.Frank.DisplayName() {
 		t.Errorf("SayInChat answered %v", said)
 	}
 	messages := world.read(t, world.alice, aliceChat)
 	message := messages[len(messages)-1]
-	if message["authorKind"] != "person" || message["authorUserId"] != world.frank.ID || message["role"] != "user" || message["authorAgentId"] != "" {
+	if message["authorKind"] != "person" || message["authorUserId"] != world.Frank.ID || message["role"] != "user" || message["authorAgentId"] != "" {
 		t.Errorf("Alice reads %v", message)
 	}
 	if mentioned, _ := message["mentionedUserIds"].([]any); len(mentioned) != 1 || mentioned[0] != world.alice.ID {
@@ -1046,7 +1046,7 @@ func TestAPersonSaysSomethingInAGroupChatThroughTheAPI(t *testing.T) {
 	if references, _ := message["references"].([]any); len(references) != 1 || references[0].(map[string]any)["agentMessageId"] != asked {
 		t.Errorf("the message answers %v", message["references"])
 	}
-	world.refused(t, world.frank, fmt.Sprintf(`mutation { SayInChat(conversationId: %q, message: "  ") { id } }`, frankChat))
+	world.refused(t, world.Frank, fmt.Sprintf(`mutation { SayInChat(conversationId: %q, message: "  ") { id } }`, frankChat))
 	world.refused(t, world.alice, fmt.Sprintf(`mutation { SayInChat(conversationId: %q, message: "hello") { id } }`, frankChat))
 }
 
@@ -1056,17 +1056,17 @@ func TestAPersonSaysSomethingInAGroupChatThroughTheAPI(t *testing.T) {
 func TestAnAgentReactsInAChatForItsOwner(t *testing.T) {
 	t.Parallel()
 	world := newChatWorld(t)
-	world.shareCircle(t, world.alice, "Home", world.frank)
-	aliceChat := world.openDirect(t, world.alice, world.frank)
-	frankChat := world.openDirect(t, world.frank, world.alice)
+	world.shareCircle(t, world.alice, "Home", world.Frank)
+	aliceChat := world.openDirect(t, world.alice, world.Frank)
+	frankChat := world.openDirect(t, world.Frank, world.alice)
 	world.say(t, world.alice, aliceChat, "dinner at seven?")
-	said := world.read(t, world.frank, frankChat)[0]["id"].(string)
+	said := world.read(t, world.Frank, frankChat)[0]["id"].(string)
 	feed := world.follow(aliceChat)
 	defer feed.stop()
 
-	world.call(t, world.frank, fmt.Sprintf(`mutation { ReactInChatAsAgent(messageId: %q, emoji: "❤️") }`, said))
+	world.call(t, world.Frank, fmt.Sprintf(`mutation { ReactInChatAsAgent(messageId: %q, emoji: "❤️") }`, said))
 	reacted := feed.next(agent.EventReacted)
-	if reacted == nil || reacted.MessageID != said || reacted.Emoji != "❤️" || reacted.ReactorKind != "agent" || reacted.ReactorName != models.AgentSpeakerLabel(models.AgentDefaultName, world.frank.DisplayName()) {
+	if reacted == nil || reacted.MessageID != said || reacted.Emoji != "❤️" || reacted.ReactorKind != "agent" || reacted.ReactorName != models.AgentSpeakerLabel(models.AgentDefaultName, world.Frank.DisplayName()) {
 		t.Fatalf("Alice's chat was told %+v", reacted)
 	}
 	reactions := world.read(t, world.alice, aliceChat)[0]["reactions"].([]any)
@@ -1074,19 +1074,19 @@ func TestAnAgentReactsInAChatForItsOwner(t *testing.T) {
 		t.Errorf("Alice reads the reactions %v", reactions)
 	}
 	// Replacing it, then taking it away.
-	world.call(t, world.frank, fmt.Sprintf(`mutation { ReactInChatAsAgent(messageId: %q, emoji: "👍") }`, said))
+	world.call(t, world.Frank, fmt.Sprintf(`mutation { ReactInChatAsAgent(messageId: %q, emoji: "👍") }`, said))
 	if reactions = world.read(t, world.alice, aliceChat)[0]["reactions"].([]any); len(reactions) != 1 || reactions[0].(map[string]any)["emoji"] != "👍" {
 		t.Errorf("one reaction for the agent, replaced: %v", reactions)
 	}
-	world.call(t, world.frank, fmt.Sprintf(`mutation { ReactInChatAsAgent(messageId: %q, emoji: "") }`, said))
+	world.call(t, world.Frank, fmt.Sprintf(`mutation { ReactInChatAsAgent(messageId: %q, emoji: "") }`, said))
 	if reactions, _ = world.read(t, world.alice, aliceChat)[0]["reactions"].([]any); len(reactions) != 0 {
 		t.Errorf("taken away: %v", reactions)
 	}
 
 	// Not to its own words, not an agent that is off, not a word that is no emoji.
-	agentsOwn := world.call(t, world.frank, fmt.Sprintf(`mutation { SayInChatAsAgent(conversationId: %q, message: "Frank will be late.") { id } }`, frankChat))["SayInChatAsAgent"].(map[string]any)["id"].(string)
-	world.refused(t, world.frank, fmt.Sprintf(`mutation { ReactInChatAsAgent(messageId: %q, emoji: "👍") }`, agentsOwn))
-	world.refused(t, world.frank, fmt.Sprintf(`mutation { ReactInChatAsAgent(messageId: %q, emoji: "ok") }`, said))
+	agentsOwn := world.call(t, world.Frank, fmt.Sprintf(`mutation { SayInChatAsAgent(conversationId: %q, message: "Frank will be late.") { id } }`, frankChat))["SayInChatAsAgent"].(map[string]any)["id"].(string)
+	world.refused(t, world.Frank, fmt.Sprintf(`mutation { ReactInChatAsAgent(messageId: %q, emoji: "👍") }`, agentsOwn))
+	world.refused(t, world.Frank, fmt.Sprintf(`mutation { ReactInChatAsAgent(messageId: %q, emoji: "ok") }`, said))
 	world.refused(t, world.alice, fmt.Sprintf(`mutation { ReactInChatAsAgent(messageId: %q, emoji: "👍") }`, said))
 	// Nobody outside the chat reacts in it.
 	for _, outsider := range []*models.User{world.erin, world.dave} {
@@ -1105,7 +1105,7 @@ func TestAFileSentInAChatIsReadableByTheOthersInIt(t *testing.T) {
 
 	// Alice's upload, as the upload endpoint stores it.
 	var attachmentId string
-	dbtest.RunTransactionOn(t, world.database, func(tx db.Transaction) {
+	dbtest.RunTransactionOn(t, world.Database, func(tx db.Transaction) {
 		aliceAgent, err := tx.EnsureAgent(world.alice.ID)
 		if err != nil {
 			t.Fatal(err)
@@ -1137,7 +1137,7 @@ func TestAFileSentInAChatIsReadableByTheOthersInIt(t *testing.T) {
 		world.router.ServeHTTP(response, request)
 		return response.Code
 	}
-	world.router.Path(api.PathAgentAttachment).Methods(http.MethodGet).HandlerFunc(world.graph.agentAttachmentView)
+
 	if code := fetch(world.alice); code != http.StatusOK {
 		t.Errorf("the sender fetching the file got %d", code)
 	}
@@ -1168,7 +1168,7 @@ func TestAPersonKeepsOnlySoMuchOfTheFilesTheySendInChats(t *testing.T) {
 	upload := func(size int64) string {
 		t.Helper()
 		var attachmentId string
-		dbtest.RunTransactionOn(t, world.database, func(tx db.Transaction) {
+		dbtest.RunTransactionOn(t, world.Database, func(tx db.Transaction) {
 			aliceAgent, err := tx.EnsureAgent(world.alice.ID)
 			if err != nil {
 				t.Fatal(err)
@@ -1220,18 +1220,18 @@ func TestAPersonKeepsOnlySoMuchOfTheFilesTheySendInChats(t *testing.T) {
 func TestAChatIsNotRenamedOrDeletedLikeAConversationWithTheAgent(t *testing.T) {
 	t.Parallel()
 	world := newChatWorld(t)
-	world.shareCircle(t, world.alice, "Home", world.frank)
-	frankChat := world.openDirect(t, world.frank, world.alice)
+	world.shareCircle(t, world.alice, "Home", world.Frank)
+	frankChat := world.openDirect(t, world.Frank, world.alice)
 	for query, expected := range map[string]string{
 		fmt.Sprintf(`mutation { UpdateAgentConversation(conversationId: %q, title: "x") { id } }`, frankChat): "RenameChat",
 		fmt.Sprintf(`mutation { DeleteAgentConversation(conversationId: %q) }`, frankChat):                    "left, not deleted",
 		fmt.Sprintf(`mutation { SetAgentMainConversation(conversationId: %q) { id } }`, frankChat):            "named conversation",
 	} {
-		if message := world.refused(t, world.frank, query); !strings.Contains(message, expected) {
+		if message := world.refused(t, world.Frank, query); !strings.Contains(message, expected) {
 			t.Errorf("%s was answered %q", query, message)
 		}
 	}
-	if chat := world.chatOf(t, world.frank, frankChat); chat["isRemoved"] != false {
+	if chat := world.chatOf(t, world.Frank, frankChat); chat["isRemoved"] != false {
 		t.Errorf("the refused calls changed the chat: %v", chat)
 	}
 }
@@ -1389,7 +1389,7 @@ func TestAReplyDoesNotQuoteWhatWasSaidBeforeAMemberJoined(t *testing.T) {
 func TestAFileSentInAChatIsReadForTheModelOnlyWhenTheUploadersAgentIsOn(t *testing.T) {
 	t.Parallel()
 	world := newChatWorld(t)
-	world.router.Path(api.PathAgentAttachments).Methods(http.MethodPost).HandlerFunc(world.graph.agentAttachmentsView)
+
 	upload := func(as *models.User) []*models.AgentAttachment {
 		t.Helper()
 		var body bytes.Buffer
@@ -1408,12 +1408,12 @@ func TestAFileSentInAChatIsReadForTheModelOnlyWhenTheUploadersAgentIsOn(t *testi
 		if response.Code != http.StatusOK {
 			t.Fatalf("%s uploading got %d: %s", as.Username, response.Code, response.Body.String())
 		}
-		var result AgentAttachmentUploadResult
+		var result apigraph.AgentAttachmentUploadResult
 		if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil || len(result.Attachments) != 1 {
 			t.Fatalf("the upload answered %s", response.Body.String())
 		}
 		var stored []*models.AgentAttachment
-		dbtest.RunTransactionOn(t, world.database, func(tx db.Transaction) {
+		dbtest.RunTransactionOn(t, world.Database, func(tx db.Transaction) {
 			var err error
 			if stored, err = tx.GetAgentAttachments([]string{result.Attachments[0].ID}); err != nil || len(stored) != 1 {
 				t.Fatalf("GetAgentAttachments: %v %v", stored, err)
@@ -1426,7 +1426,7 @@ func TestAFileSentInAChatIsReadForTheModelOnlyWhenTheUploadersAgentIsOn(t *testi
 		t.Errorf("text was read for a person whose agent is off: %q", stored[0].Text)
 	}
 	// Frank's is on.
-	if stored := upload(world.frank); stored[0].Text != "soup and bread" {
+	if stored := upload(world.Frank); stored[0].Text != "soup and bread" {
 		t.Errorf("text for a person whose agent is on: %q", stored[0].Text)
 	}
 }
@@ -1571,12 +1571,12 @@ func TestAChatIsPutAwayAndBroughtBackByEachPersonAlone(t *testing.T) {
 		t.Errorf("Bob lists live %v and archived %v after putting the chat away", listed(world.bob, false), listed(world.bob, true))
 	}
 	// A message to the chat is told to the phone of everyone but him.
-	dbtest.RunTransactionOn(t, world.database, func(tx db.Transaction) {
+	dbtest.RunTransactionOn(t, world.Database, func(tx db.Transaction) {
 		stored, err := tx.GetChatOfConversation(bobChat)
 		if err != nil {
 			t.Fatalf("GetChatOfConversation: %s", err)
 		}
-		for _, recipient := range recipientsOf(stored.Members) {
+		for _, recipient := range chatapi.TestRecipientsOf(stored.Members) {
 			if recipient.IsConversationArchived != (recipient.UserID == world.bob.ID) {
 				t.Errorf("the phone notification of %s has IsConversationArchived %t after Bob put the chat away", recipient.UserID, recipient.IsConversationArchived)
 			}

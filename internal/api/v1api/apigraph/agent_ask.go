@@ -12,6 +12,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/agent"
 	"github.com/ziyan/teanode/internal/api"
+	chatapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/chat"
 	locationapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/location"
 	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/avatar"
@@ -1057,7 +1058,7 @@ func (self *graph) AskAgent(ctx context.Context, arguments AskAgentArguments) (*
 		if err != nil {
 			return nil, err
 		}
-		return self.sayInChat(ctx, session, arguments)
+		return chatapi.SayInChat(ctx, self.ChatResolver, session, arguments)
 	}
 	if strings.TrimSpace(arguments.VoiceMessageAttachmentID) != "" {
 		return nil, fmt.Errorf("%w: a voice message can only be sent in a chat with people", api.ErrInvalidArguments)
@@ -1409,7 +1410,7 @@ func (self *graph) reactToChatMessage(ctx context.Context, principal *api.Princi
 		return false, translateError(err)
 	}
 	if isChanged {
-		self.publishChatMessageEvents(ctx, message, func(*models.ChatMember) agent.Event {
+		chatapi.PublishChatMessageEvents(ctx, self.ChatResolver, message, func(*models.ChatMember) agent.Event {
 			return agent.Event{
 				Kind: agent.EventReacted, MessageID: message.ID, Emoji: reactionEmoji, ReactorKind: string(models.ReactorPerson),
 				ReactorUserID: principal.User.ID, ReactorName: reactorName,

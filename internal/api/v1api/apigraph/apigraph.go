@@ -19,6 +19,7 @@ import (
 	"github.com/op/go-logging"
 
 	"github.com/ziyan/teanode/internal/api"
+	chatapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/chat"
 	"github.com/ziyan/teanode/internal/api/v1api/apigraph/computers"
 	feedapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/feed"
 	healthapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/health"
@@ -45,6 +46,7 @@ type graph struct {
 	*computers.ComputersResolver
 	*feedapi.FeedResolver
 	*healthapi.HealthResolver
+	*chatapi.ChatResolver
 	*locationapi.LocationResolver
 	*recordingapi.RecordingResolver
 
@@ -98,21 +100,9 @@ type graph struct {
 	// together call the embedding model once.
 	photoSearchMeanings photoSearchMeaningCache
 
-	// chatLimits are what one person may do in chats a minute on this
-	// instance; made the first time they are wanted (chat.go).
-	chatLimitsOnce  sync.Once
-	chatLimitsValue *chatRateLimits
-
 	// shoppingEvents is the one listener for shopping list changes, fanned
 	// out to the lists open on this instance.
 	shoppingEvents shoppingEventHub
-
-	// chatCallEvents is the one listener for changes to calls, fanned out
-	// to the tabs and phones of the people on them; chatCallSignals holds
-	// the media server's offers until each device reads them
-	// (chat_call_events.go).
-	chatCallEvents  chatCallEventHub
-	chatCallSignals chatCallSignals
 
 	// linkPreviews is what the previews of links need: the fetcher and its
 	// limits (link_preview.go).
@@ -150,6 +140,7 @@ func New(database db.Database, configuration config.Store, messages storage.Stor
 	self.HealthResolver = &healthapi.HealthResolver{Config: configuration, TellAboutShare: self.tellAboutShare}
 	self.initializeLocation()
 	self.initializeRecordings()
+	self.initializeChat()
 	graphApi := graphapi.New()
 	if worker := self.agentWorker(); worker != nil {
 		worker.SetOperationsFactory(self.operationsFor)
@@ -171,7 +162,7 @@ func New(database db.Database, configuration config.Store, messages storage.Stor
 	// A device whose connection fails is taken off its call here, where the
 	// call's people are told.
 	if settings != nil && settings.Calls != nil {
-		settings.Calls.SetDeviceLost(self.deviceLost)
+		settings.Calls.SetDeviceLost(chatapi.DeviceLost(self.ChatResolver))
 	}
 	return self, nil
 }

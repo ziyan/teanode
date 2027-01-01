@@ -1,9 +1,10 @@
-package apigraph
+package chat
 
 import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/ziyan/teanode/internal/api/v1api/contracts"
 	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/config"
 	"slices"
@@ -220,12 +221,12 @@ func newChatRateLimits(messagesPerSecond float64) *chatRateLimits {
 	}
 }
 
-func (self *graph) OpenDirectChat(ctx context.Context, arguments OpenDirectChatArguments) (*models.AgentConversation, error) {
+func (self *ChatResolver) OpenDirectChat(ctx context.Context, arguments OpenDirectChatArguments) (*models.AgentConversation, error) {
 	user, found, err := self.requireChatPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	otherId := strings.TrimSpace(arguments.UserID)
 	if otherId == user.ID {
 		return nil, fmt.Errorf("%w: a chat is with somebody else", api.ErrInvalidArguments)
@@ -243,11 +244,11 @@ func (self *graph) OpenDirectChat(ctx context.Context, arguments OpenDirectChatA
 	}
 	chat, err := tx.OpenDirectChat(user.ID, otherId)
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	conversation, err := tx.EnsureChatConversation(found.ID, chat.ID)
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	// The other person has a new chat in their list.
 	if existing == nil {
@@ -258,12 +259,12 @@ func (self *graph) OpenDirectChat(ctx context.Context, arguments OpenDirectChatA
 	return graphaccess.ChatConversationOf(ctx, user.ID, conversation)
 }
 
-func (self *graph) CreateGroupChat(ctx context.Context, arguments CreateGroupChatArguments) (*models.AgentConversation, error) {
+func (self *ChatResolver) CreateGroupChat(ctx context.Context, arguments CreateGroupChatArguments) (*models.AgentConversation, error) {
 	user, found, err := self.requireChatPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	userIds := []string{}
 	for _, userId := range arguments.UserIDs {
 		other, err := graphaccess.ChatContact(tx, user, userId)
@@ -279,11 +280,11 @@ func (self *graph) CreateGroupChat(ctx context.Context, arguments CreateGroupCha
 	}
 	chat, err := tx.CreateGroupChat(user.ID, arguments.Title, userIds)
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	conversation, err := tx.EnsureChatConversation(found.ID, chat.ID)
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	log.Noticef("%s made a group chat with %d others", user.Username, len(userIds))
 	if err := self.publishChatMembersChanged(ctx, chat.ID); err != nil {
@@ -295,7 +296,7 @@ func (self *graph) CreateGroupChat(ctx context.Context, arguments CreateGroupCha
 // requireGroupAdmin is a session in which the caller may change who is in a
 // group chat and what it is called: an admin of a group chat that is not a
 // circle's, still in it.
-func requireGroupAdmin(session *chatSession) error {
+func requireGroupAdmin(session *contracts.ChatSession) error {
 	switch {
 	case session.Chat.IsCircleChat():
 		return fmt.Errorf("%w: a circle's chat follows the circle; change the circle instead", api.ErrInvalidArguments)
@@ -309,7 +310,7 @@ func requireGroupAdmin(session *chatSession) error {
 	return nil
 }
 
-func (self *graph) RenameChat(ctx context.Context, arguments RenameChatArguments) (*models.AgentConversation, error) {
+func (self *ChatResolver) RenameChat(ctx context.Context, arguments RenameChatArguments) (*models.AgentConversation, error) {
 	session, err := self.requireChatMember(ctx, arguments.ConversationID)
 	if err != nil {
 		return nil, err
@@ -317,8 +318,8 @@ func (self *graph) RenameChat(ctx context.Context, arguments RenameChatArguments
 	if err := requireGroupAdmin(session); err != nil {
 		return nil, err
 	}
-	if _, err := self.transaction(ctx).RenameChat(session.Chat.ID, arguments.Title); err != nil {
-		return nil, translateError(err)
+	if _, err := api.ContextTransaction(ctx).RenameChat(session.Chat.ID, arguments.Title); err != nil {
+		return nil, graphaccess.TranslateError(err)
 	}
 	self.publishChatEvents(ctx, session.Chat.ID, func(member *models.ChatMember) agent.Event {
 		return agent.Event{Kind: agent.EventTitled, Text: strings.TrimSpace(arguments.Title)}
@@ -326,7 +327,7 @@ func (self *graph) RenameChat(ctx context.Context, arguments RenameChatArguments
 	return graphaccess.ChatConversationOf(ctx, session.User.ID, session.Conversation)
 }
 
-func (self *graph) AddChatMembers(ctx context.Context, arguments AddChatMembersArguments) (*models.AgentConversation, error) {
+func (self *ChatResolver) AddChatMembers(ctx context.Context, arguments AddChatMembersArguments) (*models.AgentConversation, error) {
 	session, err := self.requireChatMember(ctx, arguments.ConversationID)
 	if err != nil {
 		return nil, err
@@ -334,7 +335,7 @@ func (self *graph) AddChatMembers(ctx context.Context, arguments AddChatMembersA
 	if err := requireGroupAdmin(session); err != nil {
 		return nil, err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	userIds := []string{}
 	for _, userId := range arguments.UserIDs {
 		other, err := graphaccess.ChatContact(tx, session.User, userId)
@@ -347,7 +348,7 @@ func (self *graph) AddChatMembers(ctx context.Context, arguments AddChatMembersA
 		return nil, fmt.Errorf("%w: say whom to add", api.ErrInvalidArguments)
 	}
 	if _, err := tx.AddChatMembers(session.Chat.ID, userIds); err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	if err := self.publishChatMembersChanged(ctx, session.Chat.ID); err != nil {
 		return nil, err
@@ -355,7 +356,7 @@ func (self *graph) AddChatMembers(ctx context.Context, arguments AddChatMembersA
 	return graphaccess.ChatConversationOf(ctx, session.User.ID, session.Conversation)
 }
 
-func (self *graph) RemoveChatMember(ctx context.Context, arguments RemoveChatMemberArguments) (*models.AgentConversation, error) {
+func (self *ChatResolver) RemoveChatMember(ctx context.Context, arguments RemoveChatMemberArguments) (*models.AgentConversation, error) {
 	session, err := self.requireChatMember(ctx, arguments.ConversationID)
 	if err != nil {
 		return nil, err
@@ -367,9 +368,9 @@ func (self *graph) RemoveChatMember(ctx context.Context, arguments RemoveChatMem
 	if member := session.Chat.Member(userId); member == nil || member.IsRemoved {
 		return nil, api.ErrNotFound
 	}
-	remaining, err := self.transaction(ctx).RemoveChatMember(session.Chat.ID, userId)
+	remaining, err := api.ContextTransaction(ctx).RemoveChatMember(session.Chat.ID, userId)
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	if remaining == nil {
 		return nil, api.ErrNotFound
@@ -380,7 +381,7 @@ func (self *graph) RemoveChatMember(ctx context.Context, arguments RemoveChatMem
 	return graphaccess.ChatConversationOf(ctx, session.User.ID, session.Conversation)
 }
 
-func (self *graph) LeaveChat(ctx context.Context, arguments LeaveChatArguments) (bool, error) {
+func (self *ChatResolver) LeaveChat(ctx context.Context, arguments LeaveChatArguments) (bool, error) {
 	session, err := self.requireChatMember(ctx, arguments.ConversationID)
 	if err != nil {
 		return false, err
@@ -393,8 +394,8 @@ func (self *graph) LeaveChat(ctx context.Context, arguments LeaveChatArguments) 
 	case session.Member.IsRemoved:
 		return false, fmt.Errorf("%w: you are no longer in this chat", api.ErrInvalidArguments)
 	}
-	if _, err := self.transaction(ctx).RemoveChatMember(session.Chat.ID, session.User.ID); err != nil {
-		return false, translateError(err)
+	if _, err := api.ContextTransaction(ctx).RemoveChatMember(session.Chat.ID, session.User.ID); err != nil {
+		return false, graphaccess.TranslateError(err)
 	}
 	if err := self.publishChatMembersChanged(ctx, session.Chat.ID, session.User.ID); err != nil {
 		return false, err
@@ -404,7 +405,7 @@ func (self *graph) LeaveChat(ctx context.Context, arguments LeaveChatArguments) 
 
 // chatMessageFor is a chat message as the caller reads it: the author drawn,
 // and whether it is the caller's. conversationId is the caller's.
-func (self *graph) chatMessageFor(tx db.Transaction, message *models.ChatMessage, quoted map[string]*models.ChatMessage, conversationId, callerUserId string) (*models.AgentMessage, error) {
+func (self *ChatResolver) chatMessageFor(tx db.Transaction, message *models.ChatMessage, quoted map[string]*models.ChatMessage, conversationId, callerUserId string) (*models.AgentMessage, error) {
 	converted := db.ChatMessageAsAgentMessage(message, conversationId, quoted)
 	users, err := tx.GetUsersByID([]string{message.AuthorUserID})
 	if err != nil {
@@ -443,12 +444,12 @@ func copyForMember(message *models.AgentMessage, member *models.ChatMember) *mod
 // committed, with an event of each one's own: the event is addressed to the
 // member's conversation, and the function given builds its contents. A person
 // who is not in the chat is not told.
-func (self *graph) publishChatEvents(ctx context.Context, chatId string, build func(member *models.ChatMember) agent.Event) {
-	hub := self.chatHub()
+func (self *ChatResolver) publishChatEvents(ctx context.Context, chatId string, build func(member *models.ChatMember) agent.Event) {
+	hub := self.ChatHub()
 	if hub == nil {
 		return
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	chat, err := tx.GetChat(chatId)
 	if err != nil || chat == nil {
 		return
@@ -457,12 +458,12 @@ func (self *graph) publishChatEvents(ctx context.Context, chatId string, build f
 	tx.AfterCommit(func() { hub.PublishChatEvents(events) })
 }
 
-// publishChatMessageEvents is publishChatEvents for a change to one message
+// PublishChatMessageEvents is publishChatEvents for a change to one message
 // (edited, deleted, reacted): told only to the members the message is readable
 // by, because a person who joined after it was said was never shown it, and an
 // edit would hand them its new words, a reaction its context.
-func (self *graph) publishChatMessageEvents(ctx context.Context, message *models.ChatMessage, build func(member *models.ChatMember) agent.Event) {
-	self.publishChatEvents(ctx, message.ChatID, func(member *models.ChatMember) agent.Event {
+func PublishChatMessageEvents(ctx context.Context, resolver *ChatResolver, message *models.ChatMessage, build func(member *models.ChatMember) agent.Event) {
+	resolver.publishChatEvents(ctx, message.ChatID, func(member *models.ChatMember) agent.Event {
 		if !graphaccess.IsReadableByMember(message, member) {
 			return agent.Event{}
 		}
@@ -475,7 +476,7 @@ func (self *graph) publishChatMessageEvents(ctx context.Context, message *models
 // until somebody deletes it and the others in the chat read them, so they are
 // not swept like a file handed to the agent, and without a bound one account
 // fills the server's storage a message at a time.
-func (self *graph) requireChatAttachmentRoom(tx db.Transaction, agentId string, newBytes int64) error {
+func (self *ChatResolver) requireChatAttachmentRoom(tx db.Transaction, agentId string, newBytes int64) error {
 	if newBytes <= 0 {
 		return nil
 	}
@@ -524,9 +525,9 @@ type chatSaying struct {
 // and notifies their phones. As the agent, the message is the agent's under
 // its name and the caller is its owner. Only members in the chat now are
 // mentioned; anybody else named is left out.
-func (self *graph) postChatMessage(ctx context.Context, session *chatSession, saying chatSaying) (*models.AgentMessage, error) {
+func (self *ChatResolver) postChatMessage(ctx context.Context, session *contracts.ChatSession, saying chatSaying) (*models.AgentMessage, error) {
 	body, attachmentIds, replyToMessageId, isByAgent := saying.body, saying.attachmentIds, saying.replyToMessageId, saying.isByAgent
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	if err := graphaccess.RequireChatWritable(tx, session); err != nil {
 		return nil, err
 	}
@@ -535,7 +536,7 @@ func (self *graph) postChatMessage(ctx context.Context, session *chatSession, sa
 	}
 	attachmentIds = slices.DeleteFunc(slices.Clone(attachmentIds), func(id string) bool { return strings.TrimSpace(id) == "" })
 	if err := models.ValidateChatMessageBody(body, len(attachmentIds) > 0); err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	if saying.isVoiceMessage {
 		if strings.TrimSpace(body) != "" || len(attachmentIds) != 1 || isByAgent || len(saying.mentionedUserIds) > 0 || saying.isAllMentioned {
@@ -588,7 +589,7 @@ func (self *graph) postChatMessage(ctx context.Context, session *chatSession, sa
 		// member's. Whether anyone can is settled now, so that a client draws
 		// "transcribing" only for a message that will get them.
 		message.TranscriptState = models.VoiceTranscriptOff
-		if worker := self.agentWorker(); worker != nil {
+		if worker := self.AgentWorker(); worker != nil {
 			payer, err := worker.VoiceMessagePayer(tx, session.Chat, session.User.ID)
 			if err != nil {
 				return nil, err
@@ -607,7 +608,7 @@ func (self *graph) postChatMessage(ctx context.Context, session *chatSession, sa
 	}
 	stored, err := tx.AppendChatMessage(message)
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	if err := tx.ClaimAgentAttachments(attachmentIds, session.Conversation.ID, stored.ID); err != nil {
 		return nil, err
@@ -651,17 +652,17 @@ func mentionedMembersOf(chat *models.Chat, userIds []string) []string {
 // publishSaid tells the members what was said, and their phones, once it is
 // committed. repliedAt is when the message it replies to was said, zero for
 // none: a member who joined after that is not shown what it said.
-func (self *graph) publishSaid(ctx context.Context, session *chatSession, shown *models.AgentMessage, repliedAt time.Time) {
-	tx := self.transaction(ctx)
+func (self *ChatResolver) publishSaid(ctx context.Context, session *contracts.ChatSession, shown *models.AgentMessage, repliedAt time.Time) {
+	tx := api.ContextTransaction(ctx)
 	// The words of a voice message are written once it is committed, whether
 	// or not anyone is listening for events.
 	if shown.IsVoiceMessage && shown.TranscriptState == models.VoiceTranscriptWaiting {
-		if worker := self.agentWorker(); worker != nil {
+		if worker := self.AgentWorker(); worker != nil {
 			messageId := shown.ID
 			tx.AfterCommit(func() { worker.TranscribeVoiceMessageSoon(messageId) })
 		}
 	}
-	hub := self.chatHub()
+	hub := self.ChatHub()
 	if hub == nil {
 		return
 	}
@@ -686,11 +687,11 @@ func (self *graph) publishSaid(ctx context.Context, session *chatSession, shown 
 	})
 }
 
-// sayInChat is AskAgent in a chat: the words are stored as the caller's
+// SayInChat is AskAgent in a chat: the words are stored as the caller's
 // message and published. They start a turn only of an agent they address, as
 // internal/chat decides; the run of the caller's own agent is answered, for
 // the caller to follow.
-func (self *graph) sayInChat(ctx context.Context, session *chatSession, arguments AskAgentArguments) (*AgentTurnView, error) {
+func SayInChat(ctx context.Context, resolver *ChatResolver, session *contracts.ChatSession, arguments contracts.AskAgentArguments) (*contracts.AgentTurnView, error) {
 	// A read-only client asks the agent with its changing tools left out; it
 	// has nothing to leave out here, and what it writes goes to other people.
 	if arguments.ReadOnly {
@@ -732,17 +733,17 @@ func (self *graph) sayInChat(ctx context.Context, session *chatSession, argument
 		// client sent it: the dashboard and the app say so themselves, and a
 		// client that only names the message (the command line, an integration)
 		// means the same.
-		if repliedAgentId, err := self.repliedAgentOf(ctx, session, replyTo); err != nil {
+		if repliedAgentId, err := resolver.repliedAgentOf(ctx, session, replyTo); err != nil {
 			return nil, err
 		} else if repliedAgentId != "" && !slices.Contains(addressed, repliedAgentId) {
 			addressed = append(addressed, repliedAgentId)
 		}
 	}
-	worker := self.agentWorker()
+	worker := resolver.AgentWorker()
 	if len(addressed) > 0 && worker == nil {
 		return nil, agent.ErrUnavailable
 	}
-	shown, err := self.postChatMessage(ctx, session, chatSaying{
+	shown, err := resolver.postChatMessage(ctx, session, chatSaying{
 		body: arguments.Message, attachmentIds: attachmentIds, replyToMessageId: replyTo,
 		mentionedUserIds: arguments.MentionedUserIDs, isAllMentioned: arguments.IsAllMentioned,
 		isVoiceMessage: isVoiceMessage,
@@ -750,11 +751,11 @@ func (self *graph) sayInChat(ctx context.Context, session *chatSession, argument
 	if err != nil {
 		return nil, err
 	}
-	view := &AgentTurnView{RunID: "", ConversationID: session.Conversation.ID}
+	view := &contracts.AgentTurnView{RunID: "", ConversationID: session.Conversation.ID}
 	if len(addressed) == 0 {
 		return view, nil
 	}
-	if view.RunID, err = self.startChatTurns(ctx, worker, session, shown, arguments, addressed); err != nil {
+	if view.RunID, err = resolver.startChatTurns(ctx, worker, session, shown, arguments, addressed); err != nil {
 		return nil, err
 	}
 	return view, nil
@@ -764,11 +765,11 @@ func (self *graph) sayInChat(ctx context.Context, session *chatSession, argument
 // replies to a person, to nothing, to a message the caller could not read, or
 // to an agent that has since been deleted. The reply itself refuses a message
 // that is not the caller's to quote; this only leaves such a message out.
-func (self *graph) repliedAgentOf(ctx context.Context, session *chatSession, replyToMessageId string) (string, error) {
+func (self *ChatResolver) repliedAgentOf(ctx context.Context, session *contracts.ChatSession, replyToMessageId string) (string, error) {
 	if replyToMessageId == "" {
 		return "", nil
 	}
-	replied, err := self.transaction(ctx).GetChatMessage(replyToMessageId)
+	replied, err := api.ContextTransaction(ctx).GetChatMessage(replyToMessageId)
 	if err != nil {
 		return "", err
 	}
@@ -778,7 +779,7 @@ func (self *graph) repliedAgentOf(ctx context.Context, session *chatSession, rep
 	return replied.AuthorAgentID, nil
 }
 
-func (self *graph) SayInChat(ctx context.Context, arguments SayInChatArguments) (*models.AgentMessage, error) {
+func (self *ChatResolver) SayInChat(ctx context.Context, arguments SayInChatArguments) (*models.AgentMessage, error) {
 	session, err := self.requireChatMember(ctx, arguments.ConversationID)
 	if err != nil {
 		return nil, err
@@ -792,7 +793,7 @@ func (self *graph) SayInChat(ctx context.Context, arguments SayInChatArguments) 
 	})
 }
 
-func (self *graph) SayInChatAsAgent(ctx context.Context, arguments SayInChatAsAgentArguments) (*models.AgentMessage, error) {
+func (self *ChatResolver) SayInChatAsAgent(ctx context.Context, arguments SayInChatAsAgentArguments) (*models.AgentMessage, error) {
 	session, err := self.requireChatMember(ctx, arguments.ConversationID)
 	if err != nil {
 		return nil, err
@@ -817,7 +818,7 @@ func (self *graph) SayInChatAsAgent(ctx context.Context, arguments SayInChatAsAg
 // the owner was there except what the agent itself said. It is held to the
 // rules of saying something in the chat: the agent is on, its owner may use
 // it, and the chat can still be written to.
-func (self *graph) ReactInChatAsAgent(ctx context.Context, arguments ReactInChatAsAgentArguments) (bool, error) {
+func (self *ChatResolver) ReactInChatAsAgent(ctx context.Context, arguments ReactInChatAsAgentArguments) (bool, error) {
 	session, message, err := self.requireChatMessage(ctx, arguments.MessageID)
 	if err != nil {
 		return false, err
@@ -837,17 +838,17 @@ func (self *graph) ReactInChatAsAgent(ctx context.Context, arguments ReactInChat
 			return false, fmt.Errorf("%w: an agent does not react to its own messages", api.ErrInvalidArguments)
 		}
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	if err := graphaccess.RequireChatWritable(tx, session); err != nil {
 		return false, err
 	}
 	reactorName := models.AgentSpeakerLabel(session.Agent.DisplayName(), session.User.DisplayName())
 	isChanged, err := tx.SetChatMessageReaction(message.ID, models.ReactorAgent, session.Agent.ID, reactorName, reactionEmoji)
 	if err != nil {
-		return false, translateError(err)
+		return false, graphaccess.TranslateError(err)
 	}
 	if isChanged {
-		self.publishChatMessageEvents(ctx, message, func(*models.ChatMember) agent.Event {
+		PublishChatMessageEvents(ctx, self, message, func(*models.ChatMember) agent.Event {
 			return agent.Event{
 				Kind: agent.EventReacted, MessageID: message.ID, Emoji: reactionEmoji, ReactorKind: string(models.ReactorAgent),
 				ReactorUserID: session.Agent.ID, ReactorName: reactorName,
@@ -857,12 +858,12 @@ func (self *graph) ReactInChatAsAgent(ctx context.Context, arguments ReactInChat
 	return true, nil
 }
 
-func (self *graph) EditChatMessage(ctx context.Context, arguments EditChatMessageArguments) (*models.AgentMessage, error) {
+func (self *ChatResolver) EditChatMessage(ctx context.Context, arguments EditChatMessageArguments) (*models.AgentMessage, error) {
 	session, message, err := self.requireChatMessage(ctx, arguments.MessageID)
 	if err != nil {
 		return nil, err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	if err := graphaccess.RequireChatWritable(tx, session); err != nil {
 		return nil, err
 	}
@@ -878,28 +879,28 @@ func (self *graph) EditChatMessage(ctx context.Context, arguments EditChatMessag
 		return nil, fmt.Errorf("%w: a voice message cannot be changed; delete it and send another", api.ErrInvalidArguments)
 	}
 	if err := models.ValidateChatMessageBody(arguments.Message, len(message.Attachments) > 0); err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	edited, err := tx.EditChatMessage(message.ID, strings.TrimRight(arguments.Message, " \t\r\n"))
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	shown, err := self.chatMessageFor(tx, edited, nil, session.Conversation.ID, session.User.ID)
 	if err != nil {
 		return nil, err
 	}
-	self.publishChatMessageEvents(ctx, message, func(member *models.ChatMember) agent.Event {
+	PublishChatMessageEvents(ctx, self, message, func(member *models.ChatMember) agent.Event {
 		return agent.Event{Kind: agent.EventEdited, MessageID: shown.ID, Message: copyForMember(shown, member)}
 	})
 	return shown, nil
 }
 
-func (self *graph) TranscribeChatVoiceMessage(ctx context.Context, arguments TranscribeChatVoiceMessageArguments) (*models.AgentMessage, error) {
+func (self *ChatResolver) TranscribeChatVoiceMessage(ctx context.Context, arguments TranscribeChatVoiceMessageArguments) (*models.AgentMessage, error) {
 	session, message, err := self.requireChatMessage(ctx, arguments.MessageID)
 	if err != nil {
 		return nil, err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	if session.Member.IsRemoved {
 		return nil, fmt.Errorf("%w: you are no longer in this chat", api.ErrInvalidArguments)
 	}
@@ -912,7 +913,7 @@ func (self *graph) TranscribeChatVoiceMessage(ctx context.Context, arguments Tra
 	case models.VoiceTranscriptWaiting:
 		return nil, fmt.Errorf("%w: its words are being written already", api.ErrInvalidArguments)
 	}
-	worker := self.agentWorker()
+	worker := self.AgentWorker()
 	if worker == nil {
 		return nil, fmt.Errorf("%w: voice messages cannot be transcribed on this server: its agent is off", api.ErrInvalidArguments)
 	}
@@ -923,17 +924,17 @@ func (self *graph) TranscribeChatVoiceMessage(ctx context.Context, arguments Tra
 		return nil, fmt.Errorf("%w: %s", api.ErrInvalidArguments, strings.TrimPrefix(errorprefix.ForPerson(err), "agent: "))
 	}
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	return self.chatMessageFor(tx, written, nil, session.Conversation.ID, session.User.ID)
 }
 
-func (self *graph) DeleteChatMessage(ctx context.Context, arguments DeleteChatMessageArguments) (bool, error) {
+func (self *ChatResolver) DeleteChatMessage(ctx context.Context, arguments DeleteChatMessageArguments) (bool, error) {
 	session, message, err := self.requireChatMessage(ctx, arguments.MessageID)
 	if err != nil {
 		return false, err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	if session.Member.IsRemoved {
 		return false, fmt.Errorf("%w: you are no longer in this chat", api.ErrInvalidArguments)
 	}
@@ -950,20 +951,20 @@ func (self *graph) DeleteChatMessage(ctx context.Context, arguments DeleteChatMe
 		if err := tx.DeleteAgentAttachment(attachment.ID); err != nil {
 			return false, err
 		}
-		if err := self.storage.DeleteFile(ctx, attachment.ID); err != nil {
+		if err := self.Storage.DeleteFile(ctx, attachment.ID); err != nil {
 			log.Warningf("cannot remove the bytes of attachment %q: %s", attachment.ID, err)
 		}
 	}
 	if _, err := tx.DeleteChatMessage(message.ID); err != nil {
-		return false, translateError(err)
+		return false, graphaccess.TranslateError(err)
 	}
-	self.publishChatMessageEvents(ctx, message, func(*models.ChatMember) agent.Event {
+	PublishChatMessageEvents(ctx, self, message, func(*models.ChatMember) agent.Event {
 		return agent.Event{Kind: agent.EventDeleted, MessageID: message.ID}
 	})
 	return true, nil
 }
 
-func (self *graph) MarkChatRead(ctx context.Context, arguments MarkChatReadArguments) (bool, error) {
+func (self *ChatResolver) MarkChatRead(ctx context.Context, arguments MarkChatReadArguments) (bool, error) {
 	session, err := self.requireChatMember(ctx, arguments.ConversationID)
 	if err != nil {
 		return false, err
@@ -973,7 +974,7 @@ func (self *graph) MarkChatRead(ctx context.Context, arguments MarkChatReadArgum
 	if api.ContextPrincipal(ctx).IsImpersonation() {
 		return false, nil
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	through, err := tx.GetChatMessage(strings.TrimSpace(arguments.ThroughMessageID))
 	if err != nil {
 		return false, err
@@ -983,7 +984,7 @@ func (self *graph) MarkChatRead(ctx context.Context, arguments MarkChatReadArgum
 	}
 	isMoved, err := tx.MarkChatRead(session.Chat.ID, session.User.ID, through.ID)
 	if err != nil {
-		return false, translateError(err)
+		return false, graphaccess.TranslateError(err)
 	}
 	if isMoved {
 		self.publishChatEvents(ctx, session.Chat.ID, func(*models.ChatMember) agent.Event {
@@ -993,7 +994,7 @@ func (self *graph) MarkChatRead(ctx context.Context, arguments MarkChatReadArgum
 	return isMoved, nil
 }
 
-func (self *graph) SetChatNotificationLevel(ctx context.Context, arguments SetChatNotificationLevelArguments) (*models.AgentConversation, error) {
+func (self *ChatResolver) SetChatNotificationLevel(ctx context.Context, arguments SetChatNotificationLevelArguments) (*models.AgentConversation, error) {
 	notificationLevel := models.ChatNotificationLevel(strings.TrimSpace(arguments.NotificationLevel))
 	if !notificationLevel.IsValid() {
 		return nil, fmt.Errorf("%w: the notification level is all, mentions or off", api.ErrInvalidArguments)
@@ -1002,13 +1003,13 @@ func (self *graph) SetChatNotificationLevel(ctx context.Context, arguments SetCh
 	if err != nil {
 		return nil, err
 	}
-	if err := self.transaction(ctx).SetChatNotificationLevel(session.Chat.ID, session.User.ID, notificationLevel); err != nil {
-		return nil, translateError(err)
+	if err := api.ContextTransaction(ctx).SetChatNotificationLevel(session.Chat.ID, session.User.ID, notificationLevel); err != nil {
+		return nil, graphaccess.TranslateError(err)
 	}
 	return graphaccess.ChatConversationOf(ctx, session.User.ID, session.Conversation)
 }
 
-func (self *graph) SetChatTyping(ctx context.Context, arguments SetChatTypingArguments) (bool, error) {
+func (self *ChatResolver) SetChatTyping(ctx context.Context, arguments SetChatTypingArguments) (bool, error) {
 	session, err := self.requireChatMember(ctx, arguments.ConversationID)
 	if err != nil {
 		return false, err
@@ -1020,7 +1021,7 @@ func (self *graph) SetChatTyping(ctx context.Context, arguments SetChatTypingArg
 	if session.Member.IsRemoved || !self.chatLimits().typing.Allow(session.User.ID+"/"+session.Chat.ID) {
 		return true, nil
 	}
-	hub := self.chatHub()
+	hub := self.ChatHub()
 	if hub == nil {
 		return true, nil
 	}
@@ -1036,7 +1037,76 @@ func (self *graph) SetChatTyping(ctx context.Context, arguments SetChatTypingArg
 }
 
 // chatLimits are the per-person limits, made the first time they are wanted.
-func (self *graph) chatLimits() *chatRateLimits {
+func (self *ChatResolver) chatLimits() *chatRateLimits {
 	self.chatLimitsOnce.Do(func() { self.chatLimitsValue = newChatRateLimits(float64(models.ChatMessagesPerMinute) / 60) })
 	return self.chatLimitsValue
+}
+
+// requireChatPerson checks that the caller is an account that may use
+// circles, and returns it with its agent, made switched off when there is none:
+// a person can chat with their agent off, and their conversations and phones
+// hang from the agent's row. The agent being on is not asked.
+func (self *ChatResolver) requireChatPerson(ctx context.Context) (*models.User, *models.Agent, error) {
+	user, err := self.RequireCirclePerson(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	found, err := api.ContextTransaction(ctx).EnsureAgent(user.ID)
+	if err != nil {
+		return nil, nil, err
+	}
+	return user, found, nil
+}
+
+// requireChatMember checks that the caller may chat and that the conversation
+// is their own conversation for a chat they are, or were, in, and returns
+// the chat. Anything else, including another person's conversation and an
+// operator asking for one, is not found: a chat is between its people.
+func (self *ChatResolver) requireChatMember(ctx context.Context, conversationId string) (*contracts.ChatSession, error) {
+	user, found, err := self.requireChatPerson(ctx)
+	if err != nil {
+		return nil, err
+	}
+	tx := api.ContextTransaction(ctx)
+	conversation, err := tx.GetAgentConversation(strings.TrimSpace(conversationId))
+	if err != nil {
+		return nil, err
+	}
+	if conversation == nil || !conversation.IsChat() || conversation.AgentID != found.ID {
+		return nil, api.ErrNotFound
+	}
+	return graphaccess.ChatSessionOf(tx, user, found, conversation)
+}
+
+// requireChatMessage is requireChatMember for a message: it must be one the
+// caller can read, which is one written while they were in the chat.
+func (self *ChatResolver) requireChatMessage(ctx context.Context, messageId string) (*contracts.ChatSession, *models.ChatMessage, error) {
+	user, found, err := self.requireChatPerson(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	tx := api.ContextTransaction(ctx)
+	message, err := tx.GetChatMessage(strings.TrimSpace(messageId))
+	if err != nil {
+		return nil, nil, err
+	}
+	if message == nil {
+		return nil, nil, api.ErrNotFound
+	}
+	chat, err := tx.GetChat(message.ChatID)
+	if err != nil {
+		return nil, nil, err
+	}
+	if chat == nil {
+		return nil, nil, api.ErrNotFound
+	}
+	member := chat.Member(user.ID)
+	if member == nil || !graphaccess.IsReadableByMember(message, member) {
+		return nil, nil, api.ErrNotFound
+	}
+	conversation, err := tx.EnsureChatConversation(found.ID, chat.ID)
+	if err != nil {
+		return nil, nil, err
+	}
+	return &contracts.ChatSession{User: user, Agent: found, Conversation: conversation, Chat: chat, Member: member}, message, nil
 }
