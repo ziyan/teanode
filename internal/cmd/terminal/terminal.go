@@ -1,4 +1,5 @@
-package cmd
+// Package terminal attaches a terminal to the agent.
+package terminal
 
 import (
 	"context"
@@ -17,6 +18,7 @@ import (
 	"golang.org/x/term"
 
 	"github.com/ziyan/teanode/internal/client"
+	"github.com/ziyan/teanode/internal/cmd"
 	"github.com/ziyan/teanode/internal/computer"
 )
 
@@ -28,8 +30,8 @@ import (
 // which is how the two of them look at one thing -- and either can take
 // over, since it is one shell with two people at it.
 
-// NewTerminalCommand is `teanode terminal`.
-func NewTerminalCommand() *cli.Command {
+// NewCommand is `teanode terminal`.
+func NewCommand() *cli.Command {
 	return &cli.Command{
 		Name:  "terminal",
 		Usage: "attach this terminal to your agent: your shell, which you and it can both see and type into",
@@ -52,7 +54,7 @@ func runTerminal(ctx context.Context, command *cli.Command) error {
 	if !term.IsTerminal(int(os.Stdin.Fd())) {
 		return fmt.Errorf("this needs to be run in a terminal")
 	}
-	resolved, err := computerTarget(command)
+	resolved, err := cmd.ResolveComputerTarget(command)
 	if err != nil {
 		return err
 	}
