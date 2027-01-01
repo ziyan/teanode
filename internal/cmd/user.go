@@ -193,7 +193,7 @@ func runUserCreate(ctx context.Context, command *cli.Command) error {
 			refused = append(refused, fmt.Sprintf("circle %s: %s (try: teanode circle add %s %s)", circleId, errorprefix.ForPerson(err), circleId, username))
 			continue
 		}
-		fmt.Printf("put %s in %s\n", username, circleDescription(circle))
+		fmt.Printf("put %s in %s\n", username, CircleDescription(circle))
 	}
 	if len(refused) > 0 {
 		return fmt.Errorf("%s was added, but not to every circle:\n  %s", username, strings.Join(refused, "\n  "))

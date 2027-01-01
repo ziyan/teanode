@@ -76,8 +76,8 @@ func runSessionList(ctx context.Context, command *cli.Command) error {
 			state += ", signed in as you by " + session.ImpersonatorUsername
 		}
 		rows = append(rows, []string{
-			session.ID, formatTime(&session.Created), formatTime(session.LastUsed), session.IP,
-			truncate(session.UserAgent, 40), state,
+			session.ID, FormatTime(&session.Created), FormatTime(session.LastUsed), session.IP,
+			Truncate(session.UserAgent, 40), state,
 		})
 	}
 	return PrintTable([]string{"ID", "SIGNED IN", "LAST USED", "FROM", "BROWSER", "STATE"}, rows)

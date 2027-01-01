@@ -215,7 +215,7 @@ func runTemplateList(ctx context.Context, command *cli.Command) error {
 			locales = append(locales, translation.Locale)
 		}
 		rows = append(rows, []string{
-			template.Name, template.ID, truncate(template.Subject, 40), strings.Join(locales, ","),
+			template.Name, template.ID, Truncate(template.Subject, 40), strings.Join(locales, ","),
 			strings.Join(template.Variables, ","), template.LayoutID, template.Comment,
 		})
 	}
@@ -237,7 +237,7 @@ func runTemplateGet(ctx context.Context, command *cli.Command) error {
 		{"locale", template.Locale},
 		{"subject", template.Subject},
 		{"variables", strings.Join(template.Variables, ", ")},
-		{"modified", formatTime(&template.ModifiedAt)},
+		{"modified", FormatTime(&template.ModifiedAt)},
 	}
 	if template.Comment != "" {
 		fields = append(fields, [2]string{"comment", template.Comment})

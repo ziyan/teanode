@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"strings"
+	"sync"
 
 	"golang.org/x/term"
 )
@@ -77,13 +78,35 @@ func ReadSecret(prompt string) (string, error) {
 }
 
 // readPipedSecret reads one secret, a line, from input that is not a
-// terminal. Every read of one input shares a buffered reader (readerOf):
+// terminal. Every read of one input shares a buffered reader (ReaderOf):
 // a reader made for each secret took all of piped input on the first, and
 // the second secret met the end of it.
 func readPipedSecret(input io.Reader) (string, error) {
-	line, err := readerOf(input).ReadString('\n')
+	line, err := ReaderOf(input).ReadString('\n')
 	if err != nil && line == "" {
 		return "", fmt.Errorf("cannot read from standard input: %w", err)
 	}
 	return strings.TrimSpace(line), nil
 }
+
+// ReaderOf is one buffered reader per input for the life of the program.
+//
+// A buffered reader takes more than a line from what it is given, so one
+// made afresh for each confirmation card kept the rest of a piped stdin
+// and the next card read end-of-file, which declines: every card after the
+// first said no with the person's yes still in the buffer.
+func ReaderOf(input io.Reader) *bufio.Reader {
+	readersMutex.Lock()
+	defer readersMutex.Unlock()
+	if reader, ok := readers[input]; ok {
+		return reader
+	}
+	reader := bufio.NewReader(input)
+	readers[input] = reader
+	return reader
+}
+
+var (
+	readers      = map[io.Reader]*bufio.Reader{}
+	readersMutex sync.Mutex
+)

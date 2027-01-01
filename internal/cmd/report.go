@@ -117,7 +117,7 @@ func runReportGet(ctx context.Context, command *cli.Command) error {
 		{"messages", fmt.Sprint(report.Count)},
 		{"aligned", alignment(report)},
 		{"disposition", report.Disposition},
-		{"received", formatTime(&report.CreatedAt)},
+		{"received", FormatTime(&report.CreatedAt)},
 		{"mail", report.MailID},
 	})
 }

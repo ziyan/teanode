@@ -82,7 +82,7 @@ func printAgentBillingChecks(command *cli.Command, checks []*client.AgentBilling
 			_, _ = fmt.Fprintf(command.Writer, "%s: not checked yet\n", check.ProviderName)
 			continue
 		}
-		_, _ = fmt.Fprintf(command.Writer, "%s: checked %s\n", check.ProviderName, formatTime(&check.CheckedAt))
+		_, _ = fmt.Fprintf(command.Writer, "%s: checked %s\n", check.ProviderName, FormatTime(&check.CheckedAt))
 		if check.ErrorMessage != "" {
 			_, _ = fmt.Fprintf(command.Writer, "could not read the bill: %s\n", ForTerminal(check.ErrorMessage))
 			continue

@@ -225,14 +225,14 @@ func runMailboxUpdate(ctx context.Context, command *cli.Command) error {
 		parameters.Name = &value
 	}
 	if command.IsSet("signature") {
-		value, err := readValueOrStandardInput(command.String("signature"))
+		value, err := ReadValueOrStandardInput(command.String("signature"))
 		if err != nil {
 			return err
 		}
 		parameters.SignatureText = &value
 	}
 	if command.IsSet("signature-html") {
-		value, err := readValueOrStandardInput(command.String("signature-html"))
+		value, err := ReadValueOrStandardInput(command.String("signature-html"))
 		if err != nil {
 			return err
 		}
@@ -1028,7 +1028,7 @@ func runRuleTest(ctx context.Context, command *cli.Command) error {
 			sender = trial.Item.Mail.From
 			subject = trial.Item.Mail.Subject
 		}
-		rows = append(rows, []string{truncate(sender, 32), truncate(subject, 40), strings.Join(names, ", ")})
+		rows = append(rows, []string{Truncate(sender, 32), Truncate(subject, 40), strings.Join(names, ", ")})
 	}
 	if err := PrintTable([]string{"FROM", "SUBJECT", "RULES"}, rows); err != nil {
 		return err
@@ -1176,9 +1176,9 @@ func runDeviceList(ctx context.Context, command *cli.Command) error {
 	for _, password := range passwords {
 		used := "never"
 		if password.LastUsedAt != nil {
-			used = formatTime(password.LastUsedAt)
+			used = FormatTime(password.LastUsedAt)
 		}
-		rows = append(rows, []string{password.Name, formatTime(&password.CreatedAt), used, password.ID})
+		rows = append(rows, []string{password.Name, FormatTime(&password.CreatedAt), used, password.ID})
 	}
 	return PrintTable([]string{"NAME", "CREATED", "LAST USED", "ID"}, rows)
 }
@@ -1281,7 +1281,7 @@ func runMailboxProfile(ctx context.Context, command *cli.Command) error {
 			{"device", created.AppPassword.Name},
 			{"adds", covers},
 			{"download", created.DownloadLink},
-			{"expires", formatTime(&created.ExpiresAt)},
+			{"expires", FormatTime(&created.ExpiresAt)},
 			{"", "open the address on the device, once; then install it in Settings. It holds a password, so share it with nobody"},
 		})
 	}
@@ -1363,15 +1363,15 @@ func runAutoReplyShow(ctx context.Context, command *cli.Command) error {
 		fmt.Println("no out-of-office reply set")
 		return nil
 	}
-	fields := [][2]string{{"state", yesNo(reply.Enabled)}, {"same domain only", yesNo(reply.SameDomainOnly)}}
+	fields := [][2]string{{"state", YesNo(reply.Enabled)}, {"same domain only", YesNo(reply.SameDomainOnly)}}
 	if reply.Subject != "" {
 		fields = append(fields, [2]string{"subject", reply.Subject})
 	}
 	if reply.From != nil {
-		fields = append(fields, [2]string{"from", formatTime(reply.From)})
+		fields = append(fields, [2]string{"from", FormatTime(reply.From)})
 	}
 	if reply.Until != nil {
-		fields = append(fields, [2]string{"until", formatTime(reply.Until)})
+		fields = append(fields, [2]string{"until", FormatTime(reply.Until)})
 	}
 	fields = append(fields, [2]string{"text", reply.Text})
 	return PrintFields(fields)
@@ -1393,14 +1393,14 @@ func runAutoReplySet(ctx context.Context, command *cli.Command) error {
 		reply.Enabled = true
 	}
 	if command.IsSet("text") {
-		value, err := readValueOrStandardInput(command.String("text"))
+		value, err := ReadValueOrStandardInput(command.String("text"))
 		if err != nil {
 			return err
 		}
 		reply.Text = value
 	}
 	if command.IsSet("html") {
-		value, err := readValueOrStandardInput(command.String("html"))
+		value, err := ReadValueOrStandardInput(command.String("html"))
 		if err != nil {
 			return err
 		}
@@ -1446,32 +1446,6 @@ func runAutoReplyOff(ctx context.Context, command *cli.Command) error {
 	}
 	fmt.Println("the out-of-office reply is off")
 	return nil
-}
-
-// readValueOrStandardInput is a flag's value, or everything on standard
-// input when the value is "-": a signature or an out-of-office message is
-// usually a paragraph, and a paragraph belongs in a file rather than in
-// shell quoting.
-func readValueOrStandardInput(value string) (string, error) {
-	if value != "-" {
-		return value, nil
-	}
-	content, err := io.ReadAll(os.Stdin)
-	if err != nil {
-		return "", fmt.Errorf("cannot read standard input: %w", err)
-	}
-	return withoutTrailingNewline(string(content)), nil
-}
-
-// withoutTrailingNewline drops the line ending a file ends with.
-//
-// The carriage return as well as the newline. The formats piped in here -- a
-// vCard, an iCalendar file -- end every line with both by definition, so
-// trimming only the newline left the last line as "END:VCARD\r" and the file
-// was then refused as malformed: a correctly written file was the one thing
-// this could not read.
-func withoutTrailingNewline(content string) string {
-	return strings.TrimRight(content, "\r\n")
 }
 
 // itoa is strconv.Itoa under a shorter name, for table cells.
@@ -1554,7 +1528,7 @@ func runSubscriptionList(ctx context.Context, command *cli.Command) error {
 			subscription.From,
 			itoa(subscription.Count),
 			itoa(subscription.Unread),
-			formatTime(&subscription.LastAt),
+			FormatTime(&subscription.LastAt),
 			describeUnsubscribeState(subscription),
 			subscription.Key,
 		})
@@ -1590,7 +1564,7 @@ func runSubscriptionShow(ctx context.Context, command *cli.Command) error {
 		{"from", subscription.From},
 		{"mail", itoa(subscription.Count)},
 		{"unread", itoa(subscription.Unread)},
-		{"newest", formatTime(&subscription.LastAt)},
+		{"newest", FormatTime(&subscription.LastAt)},
 		{"state", describeUnsubscribeState(subscription)},
 		{"key", subscription.Key},
 	}
@@ -1646,7 +1620,7 @@ func runSubscriptionMail(ctx context.Context, command *cli.Command) error {
 			state = "unread"
 		}
 		rows = append(rows, []string{
-			formatTime(entry.Item.Mail.ReceivedAt),
+			FormatTime(entry.Item.Mail.ReceivedAt),
 			entry.Item.Mail.Subject,
 			entry.FolderName,
 			state,

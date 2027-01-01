@@ -456,10 +456,10 @@ func printAgentView(command *cli.Command, view *client.AgentView) error {
 	}
 	fields := [][2]string{
 		{"name", agent.Name},
-		{"enabled", yesNo(agent.Enabled)},
+		{"enabled", YesNo(agent.Enabled)},
 	}
 	if agent.OperatorDisabledAt != nil {
-		fields = append(fields, [2]string{"switched off by an operator", formatTime(agent.OperatorDisabledAt)})
+		fields = append(fields, [2]string{"switched off by an operator", FormatTime(agent.OperatorDisabledAt)})
 	}
 	fields = append(fields, [2]string{"talks with you in", view.Language}, [2]string{"works in", view.KnowledgeLanguage},
 		[2]string{"time zone", view.Timezone})
@@ -481,7 +481,7 @@ func printAgentView(command *cli.Command, view *client.AgentView) error {
 	}
 	hours := from + " to " + until
 	if agent.DreamedAt != nil {
-		hours += ", last ran " + formatTime(agent.DreamedAt)
+		hours += ", last ran " + FormatTime(agent.DreamedAt)
 	}
 	fields = append(fields, [2]string{"dreams", hours})
 	alerts := "off"
@@ -499,7 +499,7 @@ func printAgentView(command *cli.Command, view *client.AgentView) error {
 		if view.Budget.Limit > 0 {
 			limit = strconv.FormatInt(view.Budget.Limit, 10)
 		}
-		fields = append(fields, [2]string{"tokens today", fmt.Sprintf("%d of %s, resets %s", view.Budget.Used, limit, formatTime(&view.Budget.ResetsAt))})
+		fields = append(fields, [2]string{"tokens today", fmt.Sprintf("%d of %s, resets %s", view.Budget.Used, limit, FormatTime(&view.Budget.ResetsAt))})
 	}
 	for _, category := range agent.Categories {
 		fields = append(fields, [2]string{"category " + category.Name, category.Description})
@@ -515,7 +515,7 @@ func printAgentView(command *cli.Command, view *client.AgentView) error {
 	}
 	fields = append(fields, [2]string{"may do without you", unattended})
 	if agent.Instructions != "" {
-		fields = append(fields, [2]string{"instructions", truncate(agent.Instructions, 200)})
+		fields = append(fields, [2]string{"instructions", Truncate(agent.Instructions, 200)})
 	}
 	granted := 0
 	for _, source := range view.Sources {
@@ -705,11 +705,11 @@ func printSources(command *cli.Command, view *client.AgentView) error {
 			_ = json.Unmarshal(source.Policy, &policy)
 		}
 		on := func(flag *struct{ Enabled bool }) string {
-			return yesNo(flag != nil && flag.Enabled)
+			return YesNo(flag != nil && flag.Enabled)
 		}
 		// Alerts follow the sorting, and an absent policy is on.
 		isAlerting := policy.Triage != nil && policy.Triage.Enabled && (policy.Alerts == nil || policy.Alerts.Enabled)
-		rows = append(rows, []string{source.Name, source.MailboxID, yesNo(policy.Granted), on(policy.Triage), yesNo(isAlerting), on(policy.Summaries), on(policy.AutoReply), strings.Join(source.Addresses, ", ")})
+		rows = append(rows, []string{source.Name, source.MailboxID, YesNo(policy.Granted), on(policy.Triage), YesNo(isAlerting), on(policy.Summaries), on(policy.AutoReply), strings.Join(source.Addresses, ", ")})
 	}
 	if err := PrintTable([]string{"MAILBOX", "ID", "GRANTED", "SORTING", "ALERTS", "SUMMARIES", "ANSWERING", "ADDRESSES"}, rows); err != nil {
 		return err
@@ -720,7 +720,7 @@ func printSources(command *cli.Command, view *client.AgentView) error {
 	// The other two kinds of source, which carry a switch and no policy.
 	collections := [][]string{}
 	for _, collection := range view.Collections {
-		collections = append(collections, []string{collection.Name, collection.ID, collection.Kind, yesNo(collection.Granted), fmt.Sprintf("%d", collection.Items)})
+		collections = append(collections, []string{collection.Name, collection.ID, collection.Kind, YesNo(collection.Granted), fmt.Sprintf("%d", collection.Items)})
 	}
 	fmt.Println()
 	return PrintTable([]string{"COLLECTION", "ID", "KIND", "GRANTED", "ITEMS"}, collections)
@@ -1083,7 +1083,7 @@ func printSummaries(command *cli.Command, summaries []*client.AgentSummary) erro
 	}
 	rows := [][]string{}
 	for _, summary := range summaries {
-		state := yesNo(summary.Enabled)
+		state := YesNo(summary.Enabled)
 		if summary.OperatorDisabledAt != nil {
 			state = "switched off"
 		}
@@ -1111,7 +1111,7 @@ func printSummaries(command *cli.Command, summaries []*client.AgentSummary) erro
 				costLimit = "unlimited"
 			}
 		}
-		rows = append(rows, []string{summary.Username, summary.Name, state, strconv.Itoa(granted), today, limit, spent, costLimit, formatTime(summary.LastRunAt), strconv.FormatInt(summary.Queued, 10), strconv.FormatInt(summary.Dead, 10)})
+		rows = append(rows, []string{summary.Username, summary.Name, state, strconv.Itoa(granted), today, limit, spent, costLimit, FormatTime(summary.LastRunAt), strconv.FormatInt(summary.Queued, 10), strconv.FormatInt(summary.Dead, 10)})
 	}
 	return PrintTable([]string{"USER", "AGENT", "ON", "SOURCES", "TODAY", "LIMIT", "SPENT", "COST LIMIT", "LAST RUN", "QUEUED", "DEAD"}, rows)
 }
@@ -1211,7 +1211,7 @@ func runAgentAdminDeadLetters(ctx context.Context, command *cli.Command) error {
 	}
 	rows := [][]string{}
 	for _, job := range jobs {
-		rows = append(rows, []string{job.ID, job.Kind, job.AgentID, job.MailboxID, strconv.Itoa(job.Attempts), formatTime(job.FinishedAt), truncate(job.Error, 80)})
+		rows = append(rows, []string{job.ID, job.Kind, job.AgentID, job.MailboxID, strconv.Itoa(job.Attempts), FormatTime(job.FinishedAt), Truncate(job.Error, 80)})
 	}
 	return PrintTable([]string{"JOB", "KIND", "AGENT", "MAILBOX", "ATTEMPTS", "ENDED", "ERROR"}, rows)
 }

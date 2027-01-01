@@ -236,7 +236,7 @@ func runGroupList(ctx context.Context, command *cli.Command) error {
 	for _, group := range groups {
 		rows = append(rows, []string{
 			group.Name,
-			truncate(strings.Join(names(users, group.UserIDs), ", "), 28),
+			Truncate(strings.Join(names(users, group.UserIDs), ", "), 28),
 			strings.Join(names(roles, group.RoleIDs), ", "),
 			strings.Join(names(domains, group.DomainIDs), ", "),
 			group.IDPGroup,
@@ -784,11 +784,11 @@ func runAuditList(ctx context.Context, command *cli.Command) error {
 			actor += " (by " + event.ImpersonatorLabel + ")"
 		}
 		rows = append(rows, []string{
-			formatTime(&event.CreatedAt),
+			FormatTime(&event.CreatedAt),
 			actor,
 			event.Action,
 			event.ResourceType,
-			truncate(describeAuditRow(event), 44),
+			Truncate(describeAuditRow(event), 44),
 		})
 	}
 	if err := PrintTable([]string{"WHEN", "WHO", "WHAT", "TO", "WHICH"}, rows); err != nil {

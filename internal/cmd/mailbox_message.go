@@ -243,9 +243,9 @@ func runMessageList(ctx context.Context, command *cli.Command) error {
 			continue
 		}
 		rows = append(rows, []string{
-			formatTime(item.Mail.ReceivedAt),
-			truncate(describeSender(item.Mail), 36),
-			truncate(item.Mail.Subject, 50),
+			FormatTime(item.Mail.ReceivedAt),
+			Truncate(describeSender(item.Mail), 36),
+			Truncate(item.Mail.Subject, 50),
 			describeMessageState(item),
 			item.ID,
 		})

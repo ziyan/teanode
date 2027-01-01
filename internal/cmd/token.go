@@ -160,8 +160,8 @@ func runTokenList(ctx context.Context, command *cli.Command) error {
 			state = "expired"
 		}
 		rows = append(rows, []string{
-			token.ID, token.Name, token.Username, formatTime(&token.Created),
-			formatTime(token.Expires), formatTime(token.LastUsed), token.LastUsedIP, state,
+			token.ID, token.Name, token.Username, FormatTime(&token.Created),
+			FormatTime(token.Expires), FormatTime(token.LastUsed), token.LastUsedIP, state,
 		})
 	}
 	return PrintTable([]string{"ID", "NAME", "ACTS AS", "CREATED", "EXPIRES", "LAST USED", "FROM", "STATE"}, rows)
@@ -192,7 +192,7 @@ func runTokenUpdate(ctx context.Context, command *cli.Command) error {
 	if command.Bool("json") {
 		return PrintJSON(token)
 	}
-	fmt.Printf("%s is now %q, expiring %s\n", token.ID, token.Name, formatTime(token.Expires))
+	fmt.Printf("%s is now %q, expiring %s\n", token.ID, token.Name, FormatTime(token.Expires))
 	return nil
 }
 

@@ -846,7 +846,7 @@ func runChatFollow(ctx context.Context, command *cli.Command, connection *client
 		}
 	}()
 
-	reader := readerOf(command.Reader)
+	reader := ReaderOf(command.Reader)
 	for {
 		line, err := reader.ReadString('\n')
 		message := strings.TrimSpace(line)

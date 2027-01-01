@@ -106,9 +106,9 @@ func upgradeFields(upgrade *client.Upgrade) [][2]string {
 	fields := [][2]string{
 		{"running", upgrade.Current},
 		{"latest", latest},
-		{"last checked", formatTime(upgrade.CheckedAt)},
+		{"last checked", FormatTime(upgrade.CheckedAt)},
 		{"installable from here", installable},
-		{"automatic", yesNo(upgrade.Automatic)},
+		{"automatic", YesNo(upgrade.Automatic)},
 	}
 	if upgrade.Window != "" {
 		fields = append(fields, [2]string{"window", upgrade.Window})

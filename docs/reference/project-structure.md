@@ -28,12 +28,20 @@ Fixtures, standalone scripts and third-party dependencies have no row.
 | `cmd/teanode-server` | Starts the mail server and its administration commands. |
 | `internal` | Tests package dependencies and the package list on this page. |
 | `internal/cmd` | Implements client commands, profiles, sign-in and terminal output. |
+| `internal/cmd/calendar` | Lists and edits calendars and events. |
+| `internal/cmd/circle` | Manages circles, members and invitations. |
 | `internal/cmd/cmdtest` | Captures command output for tests. |
+| `internal/cmd/contact` | Manages contacts and address books. |
+| `internal/cmd/finance` | Manages financial accounts, transactions and budgets. |
 | `internal/cmd/note` | Lists and edits notes in a mailbox. |
+| `internal/cmd/passwords` | Manages the encrypted password vault. |
+| `internal/cmd/photo` | Manages photos, videos and albums. |
+| `internal/cmd/recording` | Manages recordings and transcripts. |
 | `internal/cmd/reminder` | Lists and updates reminders. |
 | `internal/cmd/search` | Searches across the records a person can read. |
-| `internal/cmd/shopping` | Manages shopping lists, items and receipt matches. |
 | `internal/cmd/server` | Runs the server and the commands that administer its database directly. |
+| `internal/cmd/sharing` | Lists and declines shares. |
+| `internal/cmd/shopping` | Manages shopping lists, items and receipt matches. |
 | `internal/client` | Calls the server's GraphQL API and reads its schema for the command line. |
 | `internal/localserver` | Reads local configuration and domains for console sign-in, offline DKIM output and hook installation. |
 | `internal/bootstrap` | Reads the environment needed to reach the database and initialize a server. |

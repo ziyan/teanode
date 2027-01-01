@@ -1590,7 +1590,7 @@ Every operation is a GraphQL operation in `FinanceQuery` or `FinanceMutation`
 `teanode finance` subcommands and the `finance` tool call it. The tool
 operation is the GraphQL name in snake_case with a leading `Finance` dropped,
 and the subcommand the same name in kebab-case; parity tests in
-`internal/cmd/finance_test.go` and the tool's package check it. Two operations
+`internal/cmd/finance/finance_test.go` and the tool's package check it. Two operations
 span two GraphQL calls (`link_plaid` and `repair`, which need Plaid's window
 in a browser; the command line and the tool hand the person the page's
 address). One name stands for two operations: `categorize-transaction` and

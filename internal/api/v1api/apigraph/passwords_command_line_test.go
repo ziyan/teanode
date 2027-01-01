@@ -13,7 +13,7 @@ import (
 	"github.com/urfave/cli/v3"
 
 	"github.com/ziyan/teanode/internal/api"
-	"github.com/ziyan/teanode/internal/cmd"
+	passwordsCommand "github.com/ziyan/teanode/internal/cmd/passwords"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/passwords"
 )
@@ -59,7 +59,7 @@ func TestPasswordsCommandLineAgainstTheRealServer(test *testing.T) {
 			Flags: []cli.Flag{
 				&cli.StringFlag{Name: "url", Value: server.URL}, &cli.StringFlag{Name: "token", Value: token},
 			},
-			Commands: []*cli.Command{cmd.NewPasswordsCommand()},
+			Commands: []*cli.Command{passwordsCommand.NewCommand()},
 		}
 		reader, writer, err := os.Pipe()
 		if err != nil {

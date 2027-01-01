@@ -156,6 +156,11 @@ type describedError struct {
 	err error
 }
 
+// NewDescribedError marks an error that already includes advice for the caller.
+func NewDescribedError(err error) error {
+	return &describedError{err}
+}
+
 func (self *describedError) Error() string {
 	return errorprefix.ForPerson(self.err)
 }
@@ -319,4 +324,21 @@ func hostOf(url string) string {
 		return host
 	}
 	return trimmed
+}
+
+// ProfileNameAndServer identifies the signed-in profile and its server.
+func ProfileNameAndServer(command *cli.Command) (name, server string, err error) {
+	resolved, err := resolveCommandTarget(command)
+	if err != nil {
+		return "", "", err
+	}
+	name = resolved.Profile
+	server = resolved.URL
+	if resolved.Local {
+		name, server = LocalProfileName, LocalProfileName
+	}
+	if name == "" {
+		name = strings.TrimPrefix(strings.TrimPrefix(resolved.URL, "https://"), "http://")
+	}
+	return name, server, nil
 }

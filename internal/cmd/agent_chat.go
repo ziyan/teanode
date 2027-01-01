@@ -1,7 +1,6 @@
 package cmd
 
 import (
-	"bufio"
 	"context"
 	"fmt"
 	"io"
@@ -10,7 +9,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/urfave/cli/v3"
@@ -537,7 +535,7 @@ func askQuestion(command *cli.Command, question, choices string) (string, error)
 		}
 	}
 	_, _ = fmt.Fprint(command.Writer, "> ")
-	reader := readerOf(command.Reader)
+	reader := ReaderOf(command.Reader)
 	line, err := reader.ReadString('\n')
 	if err != nil && line == "" {
 		return "", nil
@@ -553,7 +551,7 @@ func askTakeOver(command *cli.Command, request string) (string, bool) {
 	_, _ = fmt.Fprintf(command.Writer, "\nThe agent needs you in your browser tab: %s\n", request)
 	_, _ = fmt.Fprintln(command.Writer, "Take it over on the dashboard's Browser page. Press Enter here when you are done to hand it back; a line typed first is a note for the agent.")
 	_, _ = fmt.Fprint(command.Writer, "> ")
-	reader := readerOf(command.Reader)
+	reader := ReaderOf(command.Reader)
 	line, err := reader.ReadString('\n')
 	if err != nil && line == "" {
 		_, _ = fmt.Fprintln(command.Writer, "\n(waiting for it to be handed back on the dashboard)")
@@ -569,7 +567,7 @@ func askConfirmation(command *cli.Command, summary, risk string) (bool, error) {
 		_, _ = fmt.Fprintln(command.Writer, "This cannot be undone.")
 	}
 	_, _ = fmt.Fprint(command.Writer, "Allow it? [y/N] ")
-	reader := readerOf(command.Reader)
+	reader := ReaderOf(command.Reader)
 	line, err := reader.ReadString('\n')
 	if err != nil && line == "" {
 		return false, nil
@@ -597,7 +595,7 @@ func runAgentChat(ctx context.Context, command *cli.Command) error {
 		}
 	}
 	_, _ = fmt.Fprintln(command.Writer, "Talk to your agent; an empty line or Ctrl-D leaves.")
-	reader := readerOf(command.Reader)
+	reader := ReaderOf(command.Reader)
 	for {
 		_, _ = fmt.Fprint(command.Writer, "> ")
 		line, err := reader.ReadString('\n')
@@ -1088,28 +1086,6 @@ func toolLine(text string) string {
 	}
 	return text
 }
-
-// readerOf is one buffered reader per input for the life of the program.
-//
-// A buffered reader takes more than a line from what it is given, so one
-// made afresh for each confirmation card kept the rest of a piped stdin
-// and the next card read end-of-file, which declines: every card after the
-// first said no with the person's yes still in the buffer.
-func readerOf(input io.Reader) *bufio.Reader {
-	readersMutex.Lock()
-	defer readersMutex.Unlock()
-	if reader, ok := readers[input]; ok {
-		return reader
-	}
-	reader := bufio.NewReader(input)
-	readers[input] = reader
-	return reader
-}
-
-var (
-	readers      = map[io.Reader]*bufio.Reader{}
-	readersMutex sync.Mutex
-)
 
 // transcriptOpening is a stored user message as a transcript line: the
 // person's own words, or, for a turn the agent took on its own, the marker

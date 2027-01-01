@@ -127,7 +127,7 @@ func printDeliveries(deliveries []*client.Delivery) error {
 	for _, delivery := range deliveries {
 		rows = append(rows, []string{
 			delivery.ID, delivery.MailID, delivery.Kind, delivery.Recipient, delivery.Status,
-			fmt.Sprint(delivery.Attempts), formatTime(delivery.RetryAt), truncate(delivery.Error, 50),
+			fmt.Sprint(delivery.Attempts), FormatTime(delivery.RetryAt), Truncate(delivery.Error, 50),
 		})
 	}
 	return PrintTable([]string{"ID", "MAIL", "KIND", "RECIPIENT", "STATUS", "ATTEMPTS", "NEXT TRY", "ERROR"}, rows)
@@ -159,11 +159,11 @@ func runDeliveryGet(ctx context.Context, command *cli.Command) error {
 		{"status", delivery.Status},
 		{"size", fmt.Sprintf("%d bytes", delivery.Size)},
 		{"attempts", fmt.Sprint(delivery.Attempts)},
-		{"created", formatTime(&delivery.CreatedAt)},
-		{"last attempt", formatTime(delivery.AttemptedAt)},
-		{"delivered", formatTime(delivery.DeliveredAt)},
-		{"dropped", formatTime(delivery.DroppedAt)},
-		{"next try", formatTime(delivery.RetryAt)},
+		{"created", FormatTime(&delivery.CreatedAt)},
+		{"last attempt", FormatTime(delivery.AttemptedAt)},
+		{"delivered", FormatTime(delivery.DeliveredAt)},
+		{"dropped", FormatTime(delivery.DroppedAt)},
+		{"next try", FormatTime(delivery.RetryAt)},
 		{"error", delivery.Error},
 	})
 }
