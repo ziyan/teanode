@@ -1,21 +1,18 @@
-package apigraph
+package mailbox
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
-	"strings"
 
 	"github.com/gorilla/mux"
 
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/contracts"
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/util/errorprefix"
-	"github.com/ziyan/teanode/internal/util/mailparse"
 )
 
 // Attaching files to a draft: one request carries a whole selection as
@@ -26,15 +23,15 @@ import (
 
 // DraftUploadResult is what an upload answers with.
 type DraftUploadResult struct {
-	ItemID      string        `json:"itemId"`
-	Attachments []*Attachment `json:"attachments"`
+	ItemID      string                  `json:"itemId"`
+	Attachments []*contracts.Attachment `json:"attachments"`
 }
 
-func (self *graph) draftAttachmentsView(response http.ResponseWriter, request *http.Request) {
+func (self *MailboxResolver) draftAttachmentsView(response http.ResponseWriter, request *http.Request) {
 	username := api.UsernameFromRequest(request)
 	var user *models.User
 	if username != "" && username != config.LocalUsername {
-		found, err := self.database.GetUserByUsername(username)
+		found, err := self.Database.GetUserByUsername(username)
 		if err != nil {
 			http.Error(response, "failed to read the account", http.StatusInternalServerError)
 			return
@@ -53,20 +50,20 @@ func (self *graph) draftAttachmentsView(response http.ResponseWriter, request *h
 	ctx := request.Context()
 	ctx = api.ContextWithRequest(ctx, request)
 	ctx = api.ContextWithAuthenticatedUsername(ctx, username)
-	impersonator, err := self.impersonatorOf(request, user)
+	impersonator, err := self.ImpersonatorOf(request, user)
 	if err != nil {
 		http.Error(response, "failed to read who is signed in", http.StatusInternalServerError)
 		return
 	}
-	ctx = db.ContextWithAuditPrincipal(ctx, self.auditPrincipal(request, user, impersonator))
+	ctx = db.ContextWithAuditPrincipal(ctx, self.AuditPrincipal(request, user, impersonator))
 
 	// Whose draft this is, settled in a transaction of its own before a
 	// byte of the body is read: a stranger's upload costs nothing to
 	// buffer. The check is made again when the draft is written, since
 	// the draft may go away in between.
-	err = self.database.TransactionContext(ctx, func(tx db.Transaction) error {
+	err = self.Database.TransactionContext(ctx, func(tx db.Transaction) error {
 		ctx := api.ContextWithTransaction(ctx, tx)
-		principal, err := self.resolvePrincipal(tx, username, user)
+		principal, err := self.ResolvePrincipal(tx, username, user)
 		if err != nil {
 			return err
 		}
@@ -74,12 +71,12 @@ func (self *graph) draftAttachmentsView(response http.ResponseWriter, request *h
 		if itemId := variables["itemId"]; itemId != "" {
 			_, err = self.requireDraftOwner(ctx, models.PermissionMailWrite, itemId)
 		} else {
-			_, err = self.requireMailbox(ctx, models.PermissionMailWrite, variables["mailboxId"])
+			_, err = self.RequireMailbox(ctx, models.PermissionMailWrite, variables["mailboxId"])
 		}
 		return err
 	})
 	if err != nil {
-		writeUploadError(response, username, err)
+		self.WriteUploadError(response, username, err)
 		return
 	}
 
@@ -89,25 +86,25 @@ func (self *graph) draftAttachmentsView(response http.ResponseWriter, request *h
 	// cannot be attached either. The files are held in memory from here
 	// until the draft is written, encoded once more on the way, which is
 	// a few times the limit per request; the limit is what bounds it.
-	limit := self.config.Current().SMTP.MaxMessageSize.Bytes()
+	limit := self.Config.Current().SMTP.MaxMessageSize.Bytes()
 	if limit > 0 {
-		request.Body = http.MaxBytesReader(response, request.Body, int64(limit)+multipartOverhead)
+		request.Body = http.MaxBytesReader(response, request.Body, int64(limit)+self.MultipartOverhead)
 	}
-	uploads, err := readUploads(request, limit)
+	uploads, err := self.ReadUploads(request, limit)
 	if err != nil {
 		status := http.StatusBadRequest
 		var tooLarge *http.MaxBytesError
-		if errors.Is(err, errTooLarge) || errors.As(err, &tooLarge) {
+		if errors.Is(err, self.ErrTooLarge) || errors.As(err, &tooLarge) {
 			status = http.StatusRequestEntityTooLarge
 		}
-		writeJson(response, status, map[string]string{"error": errorprefix.ForPerson(err)})
+		self.WriteJSON(response, status, map[string]string{"error": errorprefix.ForPerson(err)})
 		return
 	}
 
 	var result *DraftUploadResult
-	err = self.database.TransactionContext(ctx, func(tx db.Transaction) error {
+	err = self.Database.TransactionContext(ctx, func(tx db.Transaction) error {
 		ctx := api.ContextWithTransaction(ctx, tx)
-		principal, err := self.resolvePrincipal(tx, username, user)
+		principal, err := self.ResolvePrincipal(tx, username, user)
 		if err != nil {
 			return err
 		}
@@ -147,7 +144,7 @@ func (self *graph) draftAttachmentsView(response http.ResponseWriter, request *h
 		} else {
 			// The first draft of a message, made around the files; the
 			// words come with the next save.
-			mailbox, err = self.requireMailbox(ctx, models.PermissionMailWrite, variables["mailboxId"])
+			mailbox, err = self.RequireMailbox(ctx, models.PermissionMailWrite, variables["mailboxId"])
 			if err != nil {
 				return err
 			}
@@ -168,97 +165,13 @@ func (self *graph) draftAttachmentsView(response http.ResponseWriter, request *h
 		}
 		result = &DraftUploadResult{ItemID: item.ID, Attachments: saved.Parts}
 		if result.Attachments == nil {
-			result.Attachments = []*Attachment{}
+			result.Attachments = []*contracts.Attachment{}
 		}
 		return nil
 	})
 	if err != nil {
-		writeUploadError(response, username, err)
+		self.WriteUploadError(response, username, err)
 		return
 	}
-	writeJson(response, http.StatusOK, result)
-}
-
-// multipartOverhead is room, beyond the files themselves, for the
-// boundaries and headers of a multipart body of any sensible number of
-// parts.
-const multipartOverhead = 64 * 1024
-
-// writeUploadError answers for what went wrong short of reading the files.
-func writeUploadError(response http.ResponseWriter, username string, err error) {
-	switch {
-	case errors.Is(err, errTooLarge):
-		writeJson(response, http.StatusRequestEntityTooLarge, map[string]string{"error": errorprefix.ForPerson(err)})
-	case errors.Is(err, api.ErrNotFound):
-		writeJson(response, http.StatusNotFound, map[string]string{"error": "no such draft or mailbox"})
-	case errors.Is(err, api.ErrInvalidArguments):
-		writeJson(response, http.StatusBadRequest, map[string]string{"error": errorprefix.ForPerson(err)})
-	default:
-		log.Errorf("attaching files to a draft for %q failed: %s", username, err)
-		writeJson(response, http.StatusInternalServerError, map[string]string{"error": "the files could not be attached"})
-	}
-}
-
-var errTooLarge = errorprefix.New("apigraph: the files come to more than a message may be")
-
-// readUploads reads every "file" part of a multipart body, up to the limit
-// across all of them.
-func readUploads(request *http.Request, limit uint64) ([]*mailparse.Attachment, error) {
-	reader, err := request.MultipartReader()
-	if err != nil {
-		return nil, errorprefix.Errorf("apigraph: expected a multipart body: %w", err)
-	}
-	var uploads []*mailparse.Attachment
-	var total uint64
-	for {
-		part, err := reader.NextPart()
-		if err == io.EOF {
-			break
-		}
-		if err != nil {
-			return nil, errorprefix.Errorf("apigraph: could not read the upload: %w", err)
-		}
-		if part.FormName() != "file" || part.FileName() == "" {
-			_ = part.Close()
-			continue
-		}
-		remaining := int64(-1)
-		if limit > 0 {
-			remaining = int64(limit-total) + 1
-		}
-		var content []byte
-		if remaining >= 0 {
-			content, err = io.ReadAll(io.LimitReader(part, remaining))
-		} else {
-			content, err = io.ReadAll(part)
-		}
-		_ = part.Close()
-		if err != nil {
-			return nil, errorprefix.Errorf("apigraph: could not read %q: %w", part.FileName(), err)
-		}
-		total += uint64(len(content))
-		if limit > 0 && total > limit {
-			return nil, errTooLarge
-		}
-		contentType := strings.TrimSpace(part.Header.Get("Content-Type"))
-		if contentType == "application/octet-stream" {
-			contentType = ""
-		}
-		uploads = append(uploads, &mailparse.Attachment{
-			Filename:    part.FileName(),
-			ContentType: contentType,
-			Content:     content,
-		})
-	}
-	if len(uploads) == 0 {
-		return nil, errorprefix.New("apigraph: no file was sent")
-	}
-	return uploads, nil
-}
-
-func writeJson(response http.ResponseWriter, status int, value any) {
-	response.Header().Set("Content-Type", "application/json")
-	response.Header().Set("Cache-Control", "no-store")
-	response.WriteHeader(status)
-	_ = json.NewEncoder(response).Encode(value)
+	self.WriteJSON(response, http.StatusOK, result)
 }

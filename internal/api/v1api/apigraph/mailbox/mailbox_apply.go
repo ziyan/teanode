@@ -1,4 +1,4 @@
-package apigraph
+package mailbox
 
 import (
 	"context"
@@ -63,12 +63,12 @@ type MailboxRuleApplication struct {
 // not reach into yesterday's Inbox by itself; this is the button that makes
 // it. Forwarding is the one action not repeated: a forward on arrival sent
 // the message once, and sending old mail again is not what a rule means.
-func (self *graph) ApplyMailboxRules(ctx context.Context, arguments ApplyMailboxRulesArguments) (*MailboxRuleApplication, error) {
-	mailbox, err := self.requireMailbox(ctx, models.PermissionMailWrite, arguments.MailboxID)
+func (self *MailboxResolver) ApplyMailboxRules(ctx context.Context, arguments ApplyMailboxRulesArguments) (*MailboxRuleApplication, error) {
+	mailbox, err := self.RequireMailbox(ctx, models.PermissionMailWrite, arguments.MailboxID)
 	if err != nil {
 		return nil, err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	var folder *models.MailboxFolder
 	if arguments.FolderID != nil && *arguments.FolderID != "" {
 		_, folder, err = self.requireFolder(ctx, models.PermissionMailWrite, *arguments.FolderID)
@@ -140,7 +140,7 @@ func (self *graph) ApplyMailboxRules(ctx context.Context, arguments ApplyMailbox
 		// arrival. A message that cannot be read is counted rather than
 		// judged against headers it does not have.
 		if needsHeaders {
-			headers, _, err := self.storage.Get(ctx, item.Mail.ID)
+			headers, _, err := self.Storage.Get(ctx, item.Mail.ID)
 			if err != nil {
 				log.Warningf("the stored message %q of mailbox %q could not be read, so the rules were not run over it: %s",
 					item.Mail.ID, mailbox.ID, err)
@@ -232,7 +232,7 @@ func matchingRules(rules []models.MailboxRule, mail *models.Mail, senderKnown bo
 // did, and returns the item where it now is: nil once it is gone. Nothing is
 // recorded for an action that changed nothing — a message already read, or
 // already in the folder a rule moves it to.
-func (self *graph) applyRuleAction(tx db.Transaction, mailbox *models.Mailbox, action models.MailboxRuleAction, item *models.MailboxItem, done map[string]bool) (*models.MailboxItem, error) {
+func (self *MailboxResolver) applyRuleAction(tx db.Transaction, mailbox *models.Mailbox, action models.MailboxRuleAction, item *models.MailboxItem, done map[string]bool) (*models.MailboxItem, error) {
 	yes := true
 	switch action.Kind {
 	case "markRead":

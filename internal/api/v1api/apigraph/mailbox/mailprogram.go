@@ -1,10 +1,14 @@
-package apigraph
+package mailbox
 
 import (
 	"context"
 	"net"
 	"strconv"
 	"strings"
+
+	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/contracts"
+	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 )
 
 // MailProgramQuery is what a person types into a mail program: where this
@@ -12,15 +16,15 @@ import (
 // it is their own mailbox they are setting up.
 type MailProgramQuery interface {
 	// Where a mail program connects: hosts and ports for IMAP and SMTP
-	GetMailProgramSettings(ctx context.Context) (*MailProgramSettings, error)
+	GetMailProgramSettings(ctx context.Context) (*contracts.MailProgramSettings, error)
 }
 
-func (self *graph) GetMailProgramSettings(ctx context.Context) (*MailProgramSettings, error) {
-	if _, err := self.requireSignedIn(ctx); err != nil {
+func (self *MailboxResolver) GetMailProgramSettings(ctx context.Context) (*contracts.MailProgramSettings, error) {
+	if _, err := graphaccess.RequireSignedIn(ctx); err != nil {
 		return nil, err
 	}
-	configuration := self.config.Current()
-	settings := &MailProgramSettings{
+	configuration := self.Config.Current()
+	settings := &contracts.MailProgramSettings{
 		IMAPHost:       configuration.IMAPHost(),
 		IMAPPort:       portOf(":"+configuration.IMAPPort(), 0),
 		IMAPSPort:      portOf(":"+configuration.IMAPTLSPort(), 0),
@@ -32,7 +36,7 @@ func (self *graph) GetMailProgramSettings(ctx context.Context) (*MailProgramSett
 	// way in from outside -- and with its port, since a deployment reached
 	// on one of its own would otherwise be given an address that answers
 	// with something else entirely.
-	domains, err := self.transaction(ctx).ListDomains()
+	domains, err := api.ContextTransaction(ctx).ListDomains()
 	if err != nil {
 		return nil, err
 	}

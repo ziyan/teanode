@@ -1,9 +1,10 @@
-package apigraph
+package mailbox
 
 import (
 	"context"
 
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/models"
 )
 
@@ -27,15 +28,15 @@ type MailboxSummary struct {
 	UserName string `json:"userName,omitempty"`
 }
 
-func (self *graph) ListAllMailboxes(ctx context.Context) ([]*MailboxSummary, error) {
-	principal, err := self.requireSignedIn(ctx)
+func (self *MailboxResolver) ListAllMailboxes(ctx context.Context) ([]*MailboxSummary, error) {
+	principal, err := graphaccess.RequireSignedIn(ctx)
 	if err != nil {
 		return nil, err
 	}
 	if !principal.Permissions.Has(models.PermissionServerManage) && !principal.Permissions.Has(models.PermissionUserManage) {
 		return nil, api.ErrNotFound
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	users, err := tx.ListUsers()
 	if err != nil {
 		return nil, err

@@ -1,4 +1,4 @@
-package apigraph
+package mailbox
 
 import (
 	"context"
@@ -62,9 +62,9 @@ type MailboxSubscriptionPage struct {
 // sends it, how much of it there is, and whether leaving it has been asked
 // for. Mail in Trash and Junk is left out — what you threw away is not a
 // subscription you have, and what a filter caught is not one you agreed to.
-func (self *graph) ListMailboxSubscriptions(ctx context.Context,
+func (self *MailboxResolver) ListMailboxSubscriptions(ctx context.Context,
 	arguments ListMailboxSubscriptionsArguments) (*MailboxSubscriptionPage, error) {
-	mailbox, err := self.requireMailbox(ctx, models.PermissionMailRead, arguments.MailboxID)
+	mailbox, err := self.RequireMailbox(ctx, models.PermissionMailRead, arguments.MailboxID)
 	if err != nil {
 		return nil, err
 	}
@@ -83,7 +83,7 @@ func (self *graph) ListMailboxSubscriptions(ctx context.Context,
 	if arguments.Matching != nil {
 		matching = *arguments.Matching
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	subscriptions, err := tx.ListSubscriptions(mailbox.ID, limit, offset, side, matching)
 	if err != nil {
 		return nil, err
@@ -126,16 +126,16 @@ type ReadMailboxSubscriptionArguments struct {
 // a conversation is read in — so that "what has this newsletter sent me" is
 // one page rather than a search. Capped like a conversation, and saying so
 // when it is.
-func (self *graph) ReadMailboxSubscription(ctx context.Context,
+func (self *MailboxResolver) ReadMailboxSubscription(ctx context.Context,
 	arguments ReadMailboxSubscriptionArguments) (*MailboxThreadView, error) {
-	mailbox, err := self.requireMailbox(ctx, models.PermissionMailRead, arguments.MailboxID)
+	mailbox, err := self.RequireMailbox(ctx, models.PermissionMailRead, arguments.MailboxID)
 	if err != nil {
 		return nil, err
 	}
 	if strings.TrimSpace(arguments.Key) == "" {
 		return nil, api.ErrInvalidArguments
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	subscription, err := tx.GetSubscription(mailbox.ID, arguments.Key)
 	if err != nil {
 		return nil, err
@@ -202,16 +202,16 @@ type MuteMailboxSubscriptionArguments struct {
 //
 // Muting also clears what the Inbox is holding from that list, because a
 // reader muting a list while its mail sits in front of them means both.
-func (self *graph) MuteMailboxSubscription(ctx context.Context,
+func (self *MailboxResolver) MuteMailboxSubscription(ctx context.Context,
 	arguments MuteMailboxSubscriptionArguments) (*models.MailboxSubscription, error) {
-	mailbox, err := self.requireMailbox(ctx, models.PermissionMailWrite, arguments.MailboxID)
+	mailbox, err := self.RequireMailbox(ctx, models.PermissionMailWrite, arguments.MailboxID)
 	if err != nil {
 		return nil, err
 	}
 	if strings.TrimSpace(arguments.Key) == "" {
 		return nil, api.ErrInvalidArguments
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	subscription, err := tx.GetSubscription(mailbox.ID, arguments.Key)
 	if err != nil {
 		return nil, err
@@ -233,16 +233,16 @@ func (self *graph) MuteMailboxSubscription(ctx context.Context,
 
 	if arguments.Muted {
 		log.Noticef("%s muted the list %q, and archived %d of its messages from the Inbox",
-			operatorName(ctx), subscription.Key, moved)
+			self.OperatorName(ctx), subscription.Key, moved)
 	} else {
-		log.Noticef("%s unmuted the list %q", operatorName(ctx), subscription.Key)
+		log.Noticef("%s unmuted the list %q", self.OperatorName(ctx), subscription.Key)
 	}
 	return tx.GetSubscription(mailbox.ID, subscription.Key)
 }
 
 // archiveInboxMail files what the Inbox holds from one list into the Archive,
 // read. It reports how many, and does nothing when the mailbox has no Archive.
-func (self *graph) archiveInboxMail(tx db.Transaction, mailbox *models.Mailbox, key string) (int, error) {
+func (self *MailboxResolver) archiveInboxMail(tx db.Transaction, mailbox *models.Mailbox, key string) (int, error) {
 	inbox, err := tx.GetFolderByKind(mailbox.ID, models.MailboxFolderKindInbox)
 	if err != nil || inbox == nil {
 		return 0, err
@@ -290,16 +290,16 @@ type ShowMailboxSubscriptionImagesArguments struct {
 // The cost is the same as loading them once, repeated: the sender learns the
 // message was opened. A reader who has decided that for a newsletter they
 // read every week should be able to say so once.
-func (self *graph) ShowMailboxSubscriptionImages(ctx context.Context,
+func (self *MailboxResolver) ShowMailboxSubscriptionImages(ctx context.Context,
 	arguments ShowMailboxSubscriptionImagesArguments) (*models.MailboxSubscription, error) {
-	mailbox, err := self.requireMailbox(ctx, models.PermissionMailWrite, arguments.MailboxID)
+	mailbox, err := self.RequireMailbox(ctx, models.PermissionMailWrite, arguments.MailboxID)
 	if err != nil {
 		return nil, err
 	}
 	if strings.TrimSpace(arguments.Key) == "" {
 		return nil, api.ErrInvalidArguments
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	subscription, err := tx.GetSubscription(mailbox.ID, arguments.Key)
 	if err != nil {
 		return nil, err
@@ -310,7 +310,7 @@ func (self *graph) ShowMailboxSubscriptionImages(ctx context.Context,
 	if err := tx.SetSubscriptionImages(mailbox.ID, subscription.Key, arguments.Show); err != nil {
 		return nil, err
 	}
-	log.Noticef("%s set pictures in %q to %s", operatorName(ctx), subscription.Key,
+	log.Noticef("%s set pictures in %q to %s", self.OperatorName(ctx), subscription.Key,
 		map[bool]string{true: "always load", false: "ask"}[arguments.Show])
 	return tx.GetSubscription(mailbox.ID, subscription.Key)
 }
@@ -331,13 +331,13 @@ type GetMailboxSubscriptionArguments struct {
 
 // GetMailboxSubscription is one list: the same row the list gives, for a page
 // showing only that one.
-func (self *graph) GetMailboxSubscription(ctx context.Context,
+func (self *MailboxResolver) GetMailboxSubscription(ctx context.Context,
 	arguments GetMailboxSubscriptionArguments) (*models.MailboxSubscription, error) {
-	mailbox, err := self.requireMailbox(ctx, models.PermissionMailRead, arguments.MailboxID)
+	mailbox, err := self.RequireMailbox(ctx, models.PermissionMailRead, arguments.MailboxID)
 	if err != nil {
 		return nil, err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	identity, key := "", ""
 	if arguments.ID != nil {
 		identity = strings.TrimSpace(*arguments.ID)
@@ -381,15 +381,15 @@ type UnsubscribeMailboxSubscriptionArguments struct {
 //
 // Nothing here happens on its own. An unsubscribe request tells the sender
 // that a person reads this address, which is a thing to hand over on purpose.
-func (self *graph) UnsubscribeMailboxSubscription(ctx context.Context,
+func (self *MailboxResolver) UnsubscribeMailboxSubscription(ctx context.Context,
 	arguments UnsubscribeMailboxSubscriptionArguments) (*models.MailboxSubscription, error) {
 	// Sending is what this does, whichever of the three it turns out to be —
 	// a POST to a stranger is no less outward than an email.
-	mailbox, err := self.requireMailbox(ctx, models.PermissionMailSend, arguments.MailboxID)
+	mailbox, err := self.RequireMailbox(ctx, models.PermissionMailSend, arguments.MailboxID)
 	if err != nil {
 		return nil, err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	subscription, err := tx.GetSubscription(mailbox.ID, arguments.Key)
 	if err != nil {
 		return nil, err
@@ -407,7 +407,7 @@ func (self *graph) UnsubscribeMailboxSubscription(ctx context.Context,
 	if err := tx.RecordUnsubscribe(mailbox.ID, subscription.Key, method, failure != nil, reason); err != nil {
 		return nil, err
 	}
-	log.Noticef("%s asked to leave the list %q by %s", operatorName(ctx), subscription.Key, method)
+	log.Noticef("%s asked to leave the list %q by %s", self.OperatorName(ctx), subscription.Key, method)
 
 	return tx.GetSubscription(mailbox.ID, subscription.Key)
 }
@@ -416,7 +416,7 @@ func (self *graph) UnsubscribeMailboxSubscription(ctx context.Context,
 // A failure is recorded rather than returned as an error: "we tried and the
 // sender answered 500" is something the row should say, and something a
 // second attempt should be offered for.
-func (self *graph) leaveList(ctx context.Context, mailbox *models.Mailbox,
+func (self *MailboxResolver) leaveList(ctx context.Context, mailbox *models.Mailbox,
 	subscription *models.MailboxSubscription, info mailparse.ListInfo) (string, error) {
 	if address := info.HTTPSUnsubscribe(); address != "" && info.OneClick {
 		return models.UnsubscribeOneClick, postOneClick(ctx, address)
@@ -489,7 +489,7 @@ const maximumUnsubscribeSubjectBytes = 100
 // mailUnsubscribe writes to the address the sender named, from this mailbox.
 // What the message says is ours, not the sender's: the subject may be the
 // short word the address asked for, and the body is always one word.
-func (self *graph) mailUnsubscribe(ctx context.Context, mailbox *models.Mailbox, address string) error {
+func (self *MailboxResolver) mailUnsubscribe(ctx context.Context, mailbox *models.Mailbox, address string) error {
 	target, err := url.Parse(address)
 	if err != nil {
 		return err

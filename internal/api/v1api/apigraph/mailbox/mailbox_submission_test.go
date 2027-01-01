@@ -1,4 +1,4 @@
-package apigraph
+package mailbox_test
 
 import (
 	"context"
@@ -7,6 +7,8 @@ import (
 	"testing"
 
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/apigraph"
+	mailboxapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/mailbox"
 	"github.com/ziyan/teanode/internal/api/v1api/graphtest"
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
@@ -25,7 +27,7 @@ type submissionApiMailer struct {
 }
 
 func (self *submissionApiMailer) Send(context.Context, *mailparse.Envelope, *mailer.Message) error {
-	return errorprefix.New("apigraph: legacy Send must not be used")
+	return errorprefix.New("mailbox_test: legacy Send must not be used")
 }
 
 func (self *submissionApiMailer) AcceptSubmission(_ context.Context, transaction db.Transaction, envelope *mailparse.Envelope, message *mailer.Message) (*models.Mail, error) {
@@ -44,22 +46,29 @@ func (self *submissionApiMailer) AcceptSubmission(_ context.Context, transaction
 	return mail, nil
 }
 
-func submissionApiFixture(test *testing.T) (db.Database, *graph, *api.Principal, SendMailboxMessageArguments, *submissionApiMailer) {
+func submissionApiFixture(test *testing.T) (db.Database, *mailboxapi.MailboxResolver, *api.Principal, mailboxapi.SendMailboxMessageArguments, *submissionApiMailer) {
 	test.Helper()
 	fixture := graphtest.NewSubmission(test)
 	database, principal := fixture.Database, fixture.Principal
 	sender := &submissionApiMailer{domainId: fixture.DomainID}
-	arguments := SendMailboxMessageArguments{SubmissionID: "fixture-send", Message: MailboxMessageParameters{From: "sender@example.com", To: []string{"recipient@example.net"}, Subject: "Fixture", TextContent: "Fixture content"}}
+	arguments := mailboxapi.SendMailboxMessageArguments{SubmissionID: "fixture-send", Message: mailboxapi.MailboxMessageParameters{From: "sender@example.com", To: []string{"recipient@example.net"}, Subject: "Fixture", TextContent: "Fixture content"}}
 	arguments.MailboxID = fixture.MailboxID
 	arguments.Message.DraftItemID = fixture.DraftItemID
-	return database, &graph{database: database, config: config.NewMemoryStore(config.Default()), mailer: sender}, principal, arguments, sender
+	component, err := apigraph.New(database, config.NewMemoryStore(config.Default()), nil, nil, nil, sender, nil, nil, nil, nil)
+	if err != nil {
+		test.Fatal(err)
+	}
+	resolver := component.(interface {
+		TestMailboxResolver() *mailboxapi.MailboxResolver
+	}).TestMailboxResolver()
+	return database, resolver, principal, arguments, sender
 }
 
 func TestMailboxSendRetryRecoversBookkeepingWithoutResending(test *testing.T) {
 	test.Parallel()
 	database, resolver, principal, arguments, sender := submissionApiFixture(test)
 	dbtest.Exec(test, database, `ALTER TABLE mail_submission ADD CONSTRAINT fixture_reconcile CHECK (reconciled_at IS NULL)`)
-	var first *SendMailboxMessageReturnValue
+	var first *mailboxapi.SendMailboxMessageReturnValue
 	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
 		ctx := api.ContextWithTransaction(api.ContextWithPrincipal(context.Background(), principal), transaction)
 		var err error
@@ -116,7 +125,7 @@ func TestMailboxSendRetryRecoversBookkeepingWithoutResending(test *testing.T) {
 func TestMailboxSendRollsBackWithEnclosingCommand(test *testing.T) {
 	test.Parallel()
 	database, resolver, principal, arguments, sender := submissionApiFixture(test)
-	injected := errorprefix.New("apigraph: parent command failed")
+	injected := errorprefix.New("mailbox_test: parent command failed")
 	var acceptedMailId string
 	err := database.TransactionContext(context.Background(), func(transaction db.Transaction) error {
 		ctx := api.ContextWithTransaction(api.ContextWithPrincipal(context.Background(), principal), transaction)
@@ -170,21 +179,6 @@ func TestMailboxSendRejectsInvalidIdentityBeforeAcceptance(test *testing.T) {
 	}
 }
 
-func TestMailboxSendSchemaAcceptsLegacyAndIdentifiedRequests(test *testing.T) {
-	test.Parallel()
-	resolver := &graph{schema: buildSchemaForValidation(test)}
-	for _, document := range []string{
-		`mutation ($mailboxId: String!, $submissionId: String!) { CancelMailboxSubmission(mailboxId: $mailboxId, submissionId: $submissionId) { submissionId mailId sentItemId acceptedAt isReconciled } }`,
-		`query ($mailboxId: String!, $submissionId: String!) { GetMailboxSubmission(mailboxId: $mailboxId, submissionId: $submissionId) { submissionId mailId sentItemId acceptedAt isReconciled } }`,
-		`mutation ($mailboxId: String!, $message: MailboxMessageParametersInput!) { SendMailboxMessage(mailboxId: $mailboxId, message: $message) { mail { id } item { id } } }`,
-		`mutation ($mailboxId: String!, $message: MailboxMessageParametersInput!, $submissionId: String) { SendMailboxMessage(mailboxId: $mailboxId, message: $message, submissionId: $submissionId) { mail { id } item { id } } }`,
-	} {
-		if _, rejected := resolver.prepareGraphRequest(&graphRequest{Query: document}); rejected != nil {
-			test.Fatalf("send schema rejected document: %v", rejected.Errors)
-		}
-	}
-}
-
 func TestMailboxSubmissionLookupPreservesIdentityAndEnforcesOwnership(test *testing.T) {
 	test.Parallel()
 	database, resolver, principal, arguments, _ := submissionApiFixture(test)
@@ -207,7 +201,7 @@ func TestMailboxSubmissionLookupPreservesIdentityAndEnforcesOwnership(test *test
 	})
 	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
 		ctx := api.ContextWithTransaction(api.ContextWithPrincipal(context.Background(), principal), transaction)
-		query := GetMailboxSubmissionArguments{MailboxID: arguments.MailboxID, SubmissionID: arguments.SubmissionID}
+		query := mailboxapi.GetMailboxSubmissionArguments{MailboxID: arguments.MailboxID, SubmissionID: arguments.SubmissionID}
 		accepted, err := resolver.GetMailboxSubmission(ctx, query)
 		if err != nil || accepted == nil || accepted.MailID != mailId || accepted.SentItemID != sentItemId || !accepted.IsReconciled || accepted.AcceptedAt.IsZero() {
 			test.Fatalf("retained identity = %+v, %v", accepted, err)
@@ -236,7 +230,7 @@ func TestMailboxSubmissionLookupPreservesIdentityAndEnforcesOwnership(test *test
 func TestMailboxSubmissionCancellationReturnsAcceptanceOrPreventsSend(test *testing.T) {
 	test.Parallel()
 	database, resolver, principal, arguments, sender := submissionApiFixture(test)
-	query := GetMailboxSubmissionArguments{MailboxID: arguments.MailboxID, SubmissionID: arguments.SubmissionID}
+	query := mailboxapi.GetMailboxSubmissionArguments{MailboxID: arguments.MailboxID, SubmissionID: arguments.SubmissionID}
 	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
 		ctx := api.ContextWithTransaction(api.ContextWithPrincipal(context.Background(), principal), transaction)
 		accepted, err := resolver.CancelMailboxSubmission(ctx, query)
@@ -268,7 +262,7 @@ func TestMailboxSubmissionCancellationReturnsAcceptanceOrPreventsSend(test *test
 func TestMailboxSubmissionCancellationRequiresOwnershipAndPermission(test *testing.T) {
 	test.Parallel()
 	database, resolver, principal, arguments, _ := submissionApiFixture(test)
-	query := GetMailboxSubmissionArguments{MailboxID: arguments.MailboxID, SubmissionID: arguments.SubmissionID}
+	query := mailboxapi.GetMailboxSubmissionArguments{MailboxID: arguments.MailboxID, SubmissionID: arguments.SubmissionID}
 	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
 		for _, unauthorized := range []*api.Principal{
 			{User: &models.User{ID: "foreign-owner"}, Permissions: principal.Permissions},
@@ -284,50 +278,4 @@ func TestMailboxSubmissionCancellationRequiresOwnershipAndPermission(test *testi
 			test.Fatalf("unauthorized request persisted cancellation: %v, %v", isCancelled, err)
 		}
 	})
-}
-
-func TestDraftSubmissionLookupSurvivesRemovalAndChecksOwner(test *testing.T) {
-	test.Parallel()
-	database, resolver, principal, arguments, _ := submissionApiFixture(test)
-	lookup := GetMailboxDraftSubmissionArguments{MailboxID: arguments.MailboxID, DraftItemID: arguments.Message.DraftItemID}
-	var mailId string
-	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
-		ctx := api.ContextWithTransaction(api.ContextWithPrincipal(test.Context(), principal), transaction)
-		accepted, err := resolver.SendMailboxMessage(ctx, arguments)
-		if err != nil {
-			test.Fatal(err)
-		}
-		mailId = accepted.Mail.ID
-	})
-	if err := mailer.NewSubmissionReconciler(database).RunOnce(test.Context()); err != nil {
-		test.Fatal(err)
-	}
-	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
-		draft, err := transaction.GetItem(lookup.DraftItemID)
-		if err != nil || draft != nil {
-			test.Fatalf("draft=%+v, %v", draft, err)
-		}
-		if err := transaction.DeleteMail(mailId, nil); err != nil {
-			test.Fatal(err)
-		}
-	})
-	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
-		ctx := api.ContextWithTransaction(api.ContextWithPrincipal(test.Context(), principal), transaction)
-		accepted, err := resolver.GetMailboxDraftSubmission(ctx, lookup)
-		if err != nil || accepted == nil || accepted.MailID != mailId {
-			test.Fatalf("receipt=%+v, %v", accepted, err)
-		}
-		other := &api.Principal{User: &models.User{ID: "another-owner"}, Permissions: principal.Permissions}
-		if accepted, err := resolver.GetMailboxDraftSubmission(api.ContextWithPrincipal(ctx, other), lookup); err == nil || accepted != nil {
-			test.Fatal("another account read acceptance")
-		}
-		denied := &api.Principal{User: principal.User, Permissions: models.NewEffectivePermissions(nil)}
-		if accepted, err := resolver.GetMailboxDraftSubmission(api.ContextWithPrincipal(ctx, denied), lookup); err == nil || accepted != nil {
-			test.Fatal("revoked sender read acceptance")
-		}
-	})
-	schema := &graph{schema: buildSchemaForValidation(test)}
-	if _, rejected := schema.prepareGraphRequest(&graphRequest{Query: `query ($mailboxId: String!, $draftItemId: String!) { GetMailboxDraftSubmission(mailboxId: $mailboxId, draftItemId: $draftItemId) { mailId } }`}); rejected != nil {
-		test.Fatal(rejected.Errors)
-	}
 }

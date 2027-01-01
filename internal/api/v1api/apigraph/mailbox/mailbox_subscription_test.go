@@ -1,4 +1,4 @@
-package apigraph
+package mailbox_test
 
 import (
 	"context"
@@ -9,6 +9,8 @@ import (
 	"testing"
 
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/apigraph"
+	mailboxapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/mailbox"
 	"github.com/ziyan/teanode/internal/api/v1api/graphtest"
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
@@ -49,7 +51,11 @@ func TestUnsubscribeKeepsTheStoredFailureText(t *testing.T) {
 			t.Fatal(err)
 		}
 	})
-	resolver := &graph{database: database, config: config.NewMemoryStore(config.Default())}
+	component, buildErr := apigraph.New(database, config.NewMemoryStore(config.Default()), nil, nil, nil, nil, nil, nil, nil, nil)
+	if buildErr != nil {
+		t.Fatal(buildErr)
+	}
+	resolver := component.(apigraph.MailboxMutation)
 	dbtest.RunTransactionOn(t, database, func(transaction db.Transaction) {
 		permissions, err := transaction.EffectivePermissions(person.ID)
 		if err != nil {
@@ -57,7 +63,7 @@ func TestUnsubscribeKeepsTheStoredFailureText(t *testing.T) {
 		}
 		ctx := api.ContextWithTransaction(context.Background(), transaction)
 		ctx = api.ContextWithPrincipal(ctx, &api.Principal{User: person, Permissions: permissions})
-		answered, err := resolver.UnsubscribeMailboxSubscription(ctx, UnsubscribeMailboxSubscriptionArguments{
+		answered, err := resolver.UnsubscribeMailboxSubscription(ctx, mailboxapi.UnsubscribeMailboxSubscriptionArguments{
 			MailboxID: mailbox.ID, Key: "weekly.example.com",
 		})
 		if err != nil {
@@ -193,7 +199,7 @@ func TestOneClickWillNotReachInside(t *testing.T) {
 	defer server.Close()
 
 	// http, not https, and on the loopback address: refused twice over.
-	if err := postOneClick(context.Background(), server.URL); err == nil {
+	if err := mailboxapi.PostOneClick(context.Background(), server.URL); err == nil {
 		t.Fatalf("a request to %s was allowed", server.URL)
 	}
 }
@@ -220,8 +226,8 @@ func TestAMailtoUnsubscribeKeepsOnlyAShortWordForASubject(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
-			if got := unsubscribeSubject(test.requested); got != test.want {
-				t.Errorf("unsubscribeSubject(%q) = %q, want %q", test.requested, got, test.want)
+			if got := mailboxapi.UnsubscribeSubject(test.requested); got != test.want {
+				t.Errorf("mailboxapi.UnsubscribeSubject(%q) = %q, want %q", test.requested, got, test.want)
 			}
 		})
 	}

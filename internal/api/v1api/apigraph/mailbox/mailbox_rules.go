@@ -1,4 +1,4 @@
-package apigraph
+package mailbox
 
 import (
 	"context"
@@ -41,12 +41,12 @@ type MailboxRuleTest struct {
 	Matched []int `json:"matched"`
 }
 
-func (self *graph) TestMailboxRules(ctx context.Context, arguments TestMailboxRulesArguments) ([]*MailboxRuleTest, error) {
-	mailbox, err := self.requireMailbox(ctx, models.PermissionMailRead, arguments.MailboxID)
+func (self *MailboxResolver) TestMailboxRules(ctx context.Context, arguments TestMailboxRulesArguments) ([]*MailboxRuleTest, error) {
+	mailbox, err := self.RequireMailbox(ctx, models.PermissionMailRead, arguments.MailboxID)
 	if err != nil {
 		return nil, err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	var folder *models.MailboxFolder
 	if arguments.FolderID != nil && *arguments.FolderID != "" {
 		_, folder, err = self.requireFolder(ctx, models.PermissionMailRead, *arguments.FolderID)
@@ -87,7 +87,7 @@ func (self *graph) TestMailboxRules(ctx context.Context, arguments TestMailboxRu
 	for _, item := range items {
 		result := &MailboxRuleTest{Item: item, Matched: []int{}}
 		if item.Mail != nil {
-			if headers, _, err := self.storage.Get(ctx, item.Mail.ID); err == nil {
+			if headers, _, err := self.Storage.Get(ctx, item.Mail.ID); err == nil {
 				item.Mail.Headers = headers
 			}
 			senderKnown := false

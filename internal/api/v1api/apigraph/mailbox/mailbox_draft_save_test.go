@@ -1,4 +1,4 @@
-package apigraph
+package mailbox_test
 
 import (
 	"context"
@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/ziyan/teanode/internal/api"
+	mailboxapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/mailbox"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
 	"github.com/ziyan/teanode/internal/mailer"
@@ -38,8 +39,8 @@ func TestDraftSaveRollsBackCompositionAndReplacementTogether(test *testing.T) {
 				test.Fatal(err)
 			}
 			test.Cleanup(func() { _ = spool.Close() })
-			resolver.storage = &draftSaveStorage{Storage: spool}
-			resolver.mailer, err = mailer.New(database, resolver.config, nil, nil)
+			resolver.Storage = &draftSaveStorage{Storage: spool}
+			resolver.Mailer, err = mailer.New(database, resolver.Config, nil, nil)
 			if err != nil {
 				test.Fatal(err)
 			}
@@ -67,13 +68,13 @@ func TestDraftSaveRollsBackCompositionAndReplacementTogether(test *testing.T) {
 				test.Fatal(err)
 			}
 			if failurePoint == "storage" {
-				resolver.storage.(*draftSaveStorage).putError = errorprefix.New("apigraph: fixture storage unavailable")
+				resolver.Storage.(*draftSaveStorage).putError = errorprefix.New("mailbox_test: fixture storage unavailable")
 			}
 			if failurePoint == "replacement" {
 				dbtest.Exec(test, database, `CREATE FUNCTION refuse_draft_delete() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'fixture replacement refused'; END $$`)
 				dbtest.Exec(test, database, `CREATE TRIGGER refuse_draft_delete BEFORE DELETE ON mailbox_item FOR EACH ROW EXECUTE FUNCTION refuse_draft_delete()`)
 			}
-			arguments := SaveMailboxDraftArguments{MailboxID: sendArguments.MailboxID, Message: sendArguments.Message}
+			arguments := mailboxapi.SaveMailboxDraftArguments{MailboxID: sendArguments.MailboxID, Message: sendArguments.Message}
 			arguments.Message.HTMLContent = `<img src="/media/fixtureimage">`
 			dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
 				ctx := api.ContextWithTransaction(api.ContextWithPrincipal(test.Context(), principal), transaction)
@@ -84,7 +85,7 @@ func TestDraftSaveRollsBackCompositionAndReplacementTogether(test *testing.T) {
 					if lookupErr != nil {
 						test.Fatal(lookupErr)
 					}
-					item, err = resolver.saveDraft(ctx, transaction, owned, &arguments.Message, []*mailparse.Attachment{{Filename: "fixture.txt", ContentType: "text/plain", Content: []byte("Uploaded fixture")}})
+					item, err = mailboxapi.SaveDraft(resolver, ctx, transaction, owned, &arguments.Message, []*mailparse.Attachment{{Filename: "fixture.txt", ContentType: "text/plain", Content: []byte("Uploaded fixture")}})
 				} else {
 					item, err = resolver.SaveMailboxDraft(ctx, arguments)
 				}

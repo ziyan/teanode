@@ -1,13 +1,12 @@
-package apigraph
+package mailbox
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"fmt"
 	"strings"
 
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/models"
 )
 
@@ -36,8 +35,8 @@ type SetMailProposalStatusArguments struct {
 }
 
 // SetMailProposalStatus records what the person did with one proposal.
-func (self *graph) SetMailProposalStatus(ctx context.Context, arguments SetMailProposalStatusArguments) (*models.MailInsight, error) {
-	items, mailbox, err := self.requireItems(ctx, models.PermissionMailWrite, []string{arguments.ItemID})
+func (self *MailboxResolver) SetMailProposalStatus(ctx context.Context, arguments SetMailProposalStatusArguments) (*models.MailInsight, error) {
+	items, mailbox, err := self.RequireItems(ctx, models.PermissionMailWrite, []string{arguments.ItemID})
 	if err != nil {
 		return nil, err
 	}
@@ -50,7 +49,7 @@ func (self *graph) SetMailProposalStatus(ctx context.Context, arguments SetMailP
 	default:
 		return nil, fmt.Errorf("%w: a proposal is accepted or dismissed", api.ErrInvalidArguments)
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	insight, err := tx.LockMailInsight(mailbox.ID, items[0].MailID)
 	if err != nil {
 		return nil, err
@@ -60,49 +59,7 @@ func (self *graph) SetMailProposalStatus(ctx context.Context, arguments SetMailP
 	}
 	insight.Proposals[arguments.Index].Status = status
 	if err := tx.SetMailProposalStatus(mailbox.ID, items[0].MailID, arguments.Index, status); err != nil {
-		return nil, translateError(err)
-	}
-	return insight, nil
-}
-
-// calendarProposal checks the exact offer the person saw before changing it.
-func (self *graph) calendarProposal(ctx context.Context, arguments SaveCalendarEventArguments) (*models.MailInsight, error) {
-	if arguments.ProposalIndex == nil || arguments.ExpectedProposal == "" {
-		return nil, api.ErrInvalidArguments
-	}
-	items, mailbox, err := self.requireItems(ctx, models.PermissionMailWrite, []string{arguments.ProposalItemID})
-	if err != nil {
-		return nil, err
-	}
-	if len(items) == 0 {
-		return nil, api.ErrNotFound
-	}
-	insight, err := self.transaction(ctx).LockMailInsight(mailbox.ID, items[0].MailID)
-	if err != nil {
-		return nil, err
-	}
-	index := *arguments.ProposalIndex
-	if insight == nil || index < 0 || index >= len(insight.Proposals) {
-		return nil, api.ErrNotFound
-	}
-	proposal := insight.Proposals[index]
-	if proposal.Kind != "event" || proposal.Status != "" {
-		return nil, fmt.Errorf("%w: this proposal is no longer available", api.ErrInvalidArguments)
-	}
-	var expected models.MailProposal
-	if err := json.Unmarshal([]byte(arguments.ExpectedProposal), &expected); err != nil {
-		return nil, api.ErrInvalidArguments
-	}
-	original, err := json.Marshal(proposal)
-	if err != nil {
-		return nil, err
-	}
-	supplied, err := json.Marshal(expected)
-	if err != nil {
-		return nil, err
-	}
-	if !bytes.Equal(original, supplied) {
-		return nil, fmt.Errorf("%w: this proposal changed; refresh it before accepting", api.ErrInvalidArguments)
+		return nil, graphaccess.TranslateError(err)
 	}
 	return insight, nil
 }

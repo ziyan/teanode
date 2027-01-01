@@ -57,6 +57,7 @@ var authorizing = map[string]bool{
 	"RequireMailbox":      true,
 	"requireFolder":       true,
 	"requireItems":        true,
+	"RequireItems":        true,
 	// requirePermission(agent:use), plus the caller's agent, which the Ask
 	// operations all need and none of which may run without.
 	"RequireAgentPerson": true,
