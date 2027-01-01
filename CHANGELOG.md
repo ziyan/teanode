@@ -6,6 +6,12 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.268.0] - 2027-01-01
+
+### Added
+
+- Enable Antigravity or Grok as a source to search past conversations and see them in the journal. (#1090)
+
 ## [0.267.1] - 2027-01-01
 
 ### Fixed
