@@ -60,7 +60,7 @@ func NewTeamCommand() *cli.Command {
 		Name:  "team",
 		Usage: "your coding sessions as a team: projects, what is left, questions for you, accounts and computers",
 		Description: "Without a command it prints everything at once: the questions that wait for you, what is left of\n" +
-			"each Claude and Codex plan, how loaded each computer is, and every project with its sessions.\n" +
+			"each plan, how loaded each computer is, and every project with its sessions.\n" +
 			"A session is named by its name or its pane, a question by its label, such as KIT-7.\n" +
 			"In a coding session itself, 'ask' puts a question to the person and 'progress' says how far it is.",
 		Flags:                     []cli.Flag{JSONFlag()},

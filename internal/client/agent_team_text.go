@@ -7,6 +7,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/ziyan/teanode/internal/computer"
 )
 
 // The team in text: what the command line prints and what an assistant reads.
@@ -111,7 +113,10 @@ func CodingTeamText(team *CodingTeam) string {
 }
 
 func teamAccountText(account *TeamAccount, now time.Time) string {
-	name := map[string]string{"claude": "Claude", "codex": "Codex"}[account.CodingAgentKind]
+	name := computer.CodingAgentName(account.CodingAgentKind)
+	if account.CodingAgentKind == computer.CodingAgentKindClaude {
+		name = "Claude"
+	}
 	if account.PlanName != "" {
 		name += " " + account.PlanName
 	}
