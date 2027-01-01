@@ -6,6 +6,12 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.269.8] - 2027-01-01
+
+### Fixed
+
+- Coding: the Send button under "Ask the lead" stays on one line in Chinese and Japanese. (#1166)
+
 ## [0.269.7] - 2027-01-01
 
 ### Changed
