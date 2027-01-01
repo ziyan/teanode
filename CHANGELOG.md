@@ -6,6 +6,12 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.269.5] - 2027-01-01
+
+### Fixed
+
+- Chat search from the command line, MCP and agent tools no longer needs to read every message on the server. (#1163)
+
 ## [0.269.4] - 2027-01-01
 
 ### Fixed
