@@ -5,6 +5,7 @@ import { useAddressParameters } from '../hooks/useAddressParameters'
 import { PageHeadingActions, useHeadingActionSlot } from '../components/breadcrumb'
 import {
   AccountsCard,
+  visibleAccounts,
   allSessionsOf,
   CodingLoading,
   ComputersCard,
@@ -141,6 +142,7 @@ export function CodingTeamPage() {
       return changed
     })
 
+  const accounts = visibleAccounts(team.accounts)
   const computerNames = team.computers.map((computer) => computer.computerName)
   const actions = (
     <>
@@ -177,7 +179,7 @@ export function CodingTeamPage() {
       {computerNames.length === 0 ? <SettingsEmpty>{t('herdr.noComputer')}</SettingsEmpty> : null}
 
       {computerNames.length > 0 ? <div className="coding-status-overviews">
-        {team.accounts.length > 0 ? <CodingAccountsOverview accounts={team.accounts} /> : null}
+        {accounts.length > 0 ? <CodingAccountsOverview accounts={accounts} /> : null}
         <CodingComputersOverview computers={team.computers} />
       </div> : null}
       <p className="coding-status-summary">
@@ -309,7 +311,7 @@ export function CodingTeamPage() {
 export function CodingAccountsPage() {
   const [assignStart, setAssignStart] = useState<AssignStart | null>(null)
   return <CodingDetailPage assignStart={assignStart} onAssignClose={() => setAssignStart(null)}>
-    {(team) => <AccountsCard accounts={team.accounts} onHandOff={(account) => setAssignStart({ isHandoff: true, account })} />}
+    {(team) => <AccountsCard accounts={visibleAccounts(team.accounts)} onHandOff={(account) => setAssignStart({ isHandoff: true, account })} />}
   </CodingDetailPage>
 }
 

@@ -1423,7 +1423,6 @@ export const en = {
   'coding.week': 'Week',
   'coding.hours': 'Hours',
   'coding.sessions': 'Sessions',
-  'coding.usageUnknown': 'Not known',
   'coding.usageReset': 'Started again, not used yet',
   'coding.percentLeft': '{percent}% left',
   'coding.stoppedUntil': 'stopped until {time}',

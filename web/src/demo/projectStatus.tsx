@@ -92,6 +92,8 @@ const assignments = [
 const team = {
   observedAt: now.toISOString(), waitingQuestionCount: 1,
   accounts: [
+    { accountKey: 'grok-desk', codingAgentKind: 'grok', accountEmail: '', organizationName: '',
+      planName: '', computerNames: ['desk'], sessionCount: 1, usageWindows: [], isUsageLow: false, isUsedUp: false, usedUpUntil: null },
     { accountKey: 'account', codingAgentKind: 'claude', accountEmail: '', organizationName: '',
       planName: 'Max', computerNames: ['desk'], sessionCount: 5, usageWindows: [
         { windowMinutes: 10080, usedPercent: 78, hasReset: false, resetsAt: later },

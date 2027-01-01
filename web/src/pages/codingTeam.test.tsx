@@ -6,6 +6,7 @@ import { graphql } from '../api'
 import {
   CODING_TEAM_DOCUMENTS,
   SessionsTable,
+  visibleAccounts,
   type CodingAssignment,
   type CodingProject,
   type CodingProjectRead,
@@ -135,6 +136,15 @@ const team: CodingTeam = {
   assignments: [],
   waitingQuestionCount: 3,
 }
+
+it('keeps old usage and stops without windows, hiding only accounts with no usage', () => {
+  const unknown = { ...team.accounts[0], usageWindows: [], isUsageLow: false }
+  const known = { ...unknown, usageWindows: [{ windowMinutes: 300, usedPercent: 0, resetsAt: NOW, hasReset: true }] }
+  const stopped = { ...unknown, isUsedUp: true }
+  const timed = { ...unknown, usedUpUntil: NOW }
+  expect(visibleAccounts([unknown])).toEqual([])
+  expect(visibleAccounts([unknown, known, stopped, timed])).toEqual([known, stopped, timed])
+})
 
 const answered: { document: string; variables: Record<string, unknown> }[] = []
 let teamAnswered: CodingTeam

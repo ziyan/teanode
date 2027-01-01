@@ -387,6 +387,10 @@ public struct CodingTeam: Decodable, Hashable, Sendable {
     public let suggestedProjects: [CodingSuggestedProject]
     public let assignments: [CodingAssignment]
 
+    public var visibleAccounts: [CodingAccount] {
+        accounts.filter { !$0.usageWindows.isEmpty || $0.isUsedUp == true || $0.usedUpUntil != nil }
+    }
+
     /// Every session, those of a project first.
     public var sessions: [CodingTeamSession] { projects.flatMap(\.sessions) + otherSessions }
     public var askingSessions: [CodingTeamSession] { sessions.filter { $0.question != nil } }

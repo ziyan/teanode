@@ -296,6 +296,9 @@ data class CodingTeam(
     val assignments: List<CodingAssignment> = emptyList(),
     val waitingQuestionCount: Int = 0,
 ) {
+    val visibleAccounts: List<TeamAccount>
+        get() = accounts.filter { account -> account.usageWindows.isNotEmpty() || account.isUsedUp || account.usedUpUntil != null }
+
     val computerNames: List<String> get() = computers.map { computer -> computer.computerName }
 
     /** Every session, those of a project first. */

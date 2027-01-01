@@ -46,7 +46,6 @@
     <string name="coding_team_week">Week</string>
     <string name="coding_team_hours">Hours</string>
     <string name="coding_team_sessions">Sessions</string>
-    <string name="coding_team_usage_unknown">Not known</string>
     <string name="coding_team_usage_reset">Started again, not used yet</string>
     <string name="coding_team_percent_left">%1$d%% left</string>
     <string name="coding_team_stopped_until">stopped until %1$s</string>

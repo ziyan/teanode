@@ -232,7 +232,7 @@ struct CodingTeamList: View {
     var body: some View {
         List {
             if let team = model.team, !team.computers.isEmpty {
-                if !team.accounts.isEmpty {
+                if !team.visibleAccounts.isEmpty {
                     Section {
                         CodingAccountsOverview(team: team)
                         NavigationLink(value: CodingTeamRoute.accounts) {
@@ -969,11 +969,11 @@ struct CodingAccountsScreen: View {
         List {
             if let team = model.team {
                 Section {
-                    if team.accounts.isEmpty {
+                    if team.visibleAccounts.isEmpty {
                         Text("No Claude or Codex account was found on your computers.")
                             .foregroundStyle(.secondary)
                     }
-                    ForEach(team.accounts) { account in
+                    ForEach(team.visibleAccounts) { account in
                         CodingAccountRow(account: account)
                     }
                 }
@@ -1006,11 +1006,6 @@ struct CodingAccountRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: account.name).font(.headline)
                 Text(verbatim: ([String(localized: "\(account.sessionCount) sessions")] + account.computerNames).joined(separator: " · "))
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-            }
-            if account.usageWindows.isEmpty {
-                Text("What is left is not known")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }

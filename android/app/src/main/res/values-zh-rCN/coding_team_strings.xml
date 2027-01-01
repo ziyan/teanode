@@ -46,7 +46,6 @@
     <string name="coding_team_week">本周</string>
     <string name="coding_team_hours">数小时</string>
     <string name="coding_team_sessions">会话</string>
-    <string name="coding_team_usage_unknown">未知</string>
     <string name="coding_team_usage_reset">已重新开始，尚未使用</string>
     <string name="coding_team_percent_left">剩余 %1$d%%</string>
     <string name="coding_team_stopped_until">停用至 %1$s</string>
