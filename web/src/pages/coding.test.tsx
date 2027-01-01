@@ -259,6 +259,13 @@ it('keeps a reader on the first page when a poll pushes the oldest turn out', as
   await screen.findByText('third')
   expect(screen.getByText('first')).toBe(first)
   expect(scroller.scrollTop).toBe(120)
+
+  fireEvent.scroll(scroller, { target: { scrollTop: 1200 } })
+  turns = ['later', 'latest']
+  fireEvent(window.document, new Event('visibilitychange'))
+  await screen.findByText('latest')
+  expect(screen.queryByRole('button', { name: 'Show the latest' })).toBeNull()
+  expect(screen.queryByText('first')).toBeNull()
 })
 
 it('keeps older turns in view when the newest page moves past them', async () => {

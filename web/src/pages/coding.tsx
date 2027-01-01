@@ -120,13 +120,16 @@ function showToolCallsByPreference(): boolean {
   }
 }
 
-// Keep the turns the person loaded before the newest page. When a live page
-// has moved past the entire window, keep the earlier turns in view until the
-// person jumps to the latest page.
-function withNewestTurns(history: ExpandedHistory, newestPage: SessionRead): ExpandedHistory {
+// Keep the prefix on overlap. Across a gap only readers at the end can
+// switch to the new page without losing their place.
+function withNewestTurns(
+  history: ExpandedHistory,
+  newestPage: SessionRead,
+  shouldFollow: boolean,
+): ExpandedHistory | null {
   if (history.newestPage === newestPage) return history
   const turns = joinCodingTurns(history.turns, newestPage.turns, true)
-  if (!turns) return history
+  if (!turns) return shouldFollow ? null : history
   const boundary = turns.length - newestPage.turns.length
   return {
     ...history,
@@ -705,7 +708,7 @@ function CodingSession({
   const shown = read.data
   const visibleExpandedHistory =
     expandedHistory?.historyKey === historyKey && shown && isTranscriptView
-      ? withNewestTurns(expandedHistory, shown)
+      ? withNewestTurns(expandedHistory, shown, view === 'turns' && isAtEnd.current)
       : null
   const history = visibleExpandedHistory ?? shown
   const hasNewerTurns = Boolean(visibleExpandedHistory && visibleExpandedHistory.newestPage !== shown)
@@ -713,8 +716,11 @@ function CodingSession({
   historyRef.current = { history, shown, visibleExpandedHistory }
   useEffect(() => {
     if (!shown || !isTranscriptView) return
-    setExpandedHistory((previous) => (previous?.historyKey === historyKey ? withNewestTurns(previous, shown) : null))
-  }, [shown, isTranscriptView, historyKey])
+    const shouldFollow = view === 'turns' && isAtEnd.current
+    setExpandedHistory((previous) =>
+      previous?.historyKey === historyKey ? withNewestTurns(previous, shown, shouldFollow) : null,
+    )
+  }, [shown, isTranscriptView, historyKey, view])
   useLayoutEffect(() => {
     placeToKeep.current = null
     isAtEnd.current = true
@@ -742,6 +748,7 @@ function CodingSession({
   const showEarlier = async () => {
     if (!history?.isTruncated || !shown || olderRequest.current?.signal.aborted === false) return
     // Hold this window from the moment the person asks to go farther back.
+    if (view === 'turns') isAtEnd.current = false
     if (!visibleExpandedHistory) setExpandedHistory({ ...history, newestPage: shown, historyKey })
     const beforeTurnId = history.turns[0]?.turnId
     const controller = new AbortController()

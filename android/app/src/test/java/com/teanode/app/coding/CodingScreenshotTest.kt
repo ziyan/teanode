@@ -2,6 +2,9 @@ package com.teanode.app.coding
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
@@ -30,11 +33,13 @@ import com.teanode.kit.Connection
 import com.teanode.kit.HTTPRequest
 import com.teanode.kit.HTTPResponse
 import com.teanode.kit.HTTPTransport
+import com.teanode.kit.coding.HerdrRead
 import com.teanode.kit.coding.HerdrTurn
 import com.teanode.kit.coding.readHerdrSession
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -183,16 +188,74 @@ class CodingScreenshotTest {
         composeRule.photograph("coding-files-light")
     }
 
-    @Test fun `a refresh holds the first visible turn until the reader opens a disconnected page`() {
-        val sample = runBlocking {
+    private val sampleSession by lazy {
+        runBlocking {
             Connection(DemoServer.account, DemoServer.transport()).readHerdrSession("laptop", "p1", 50, false)
-        }
-        fun page(start: Int) = sample.copy(
-            turns = List(50) { index -> HerdrTurn("person", "Request ${start + index}", turnId = "turn-${start + index}") },
-            isTruncated = true,
-        )
+        }.herdrSession.copy(herdrSessionState = "idle")
+    }
+
+    private fun page(start: Int) = HerdrRead(
+        herdrSession = sampleSession,
+        turns = List(50) { index -> HerdrTurn("person", "Request ${start + index}", turnId = "turn-${start + index}") },
+        isTruncated = true,
+    )
+
+    @Test fun `a shorter viewport still follows the next turn`() = checkFollow(isReadingBack = false, isWorking = false)
+    @Test fun `a working row still follows the next turn`() = checkFollow(isReadingBack = false, isWorking = true)
+    @Test fun `a shorter viewport leaves an earlier turn in place`() = checkFollow(isReadingBack = true, isWorking = false)
+    @Test fun `a working row leaves an earlier turn in place`() = checkFollow(isReadingBack = true, isWorking = true)
+
+    private fun checkFollow(isReadingBack: Boolean, isWorking: Boolean) {
         val history = CodingHistory()
-        history.showLatest(page(1))
+        val initial = page(1)
+        history.showLatest(initial)
+        val session = mutableStateOf(initial.herdrSession)
+        val height = mutableStateOf(480.dp)
+        draw(Look.Light, fontScale = if (isWorking) 2f else 1f) {
+            Box(Modifier.fillMaxSize()) {
+                Box(Modifier.height(height.value)) {
+                    CodingTranscript(session.value, history, true, { 0 }, {}, { _, _, _ -> })
+                }
+            }
+        }
+        val transcript = composeRule.onNodeWithTag("coding-transcript")
+        if (isReadingBack) transcript.performScrollToIndex(1)
+        val anchor = composeRule.onNodeWithText(if (isReadingBack) "Request 1" else "Request 50")
+        val before = anchor.assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        composeRule.runOnIdle {
+            if (isWorking) session.value = session.value.copy(herdrSessionState = "working")
+            else height.value = 200.dp
+        }
+        composeRule.waitForIdle()
+        if (!isReadingBack) {
+            if (isWorking) composeRule.onNodeWithText("Working").assertIsDisplayed()
+            assertTrue(anchor.assertIsDisplayed().fetchSemanticsNode().boundsInRoot.bottom < before.bottom)
+        }
+        composeRule.runOnIdle { history.showLatest(page(2)) }
+        if (isReadingBack) assertEquals(before, anchor.assertIsDisplayed().fetchSemanticsNode().boundsInRoot)
+        else composeRule.onNodeWithText("Request 51").assertIsDisplayed()
+    }
+
+    @Test fun `returning to the end follows a page beyond the retained turns`() {
+        val initial = page(1)
+        val history = CodingHistory()
+        history.showLatest(initial)
+        draw(Look.Light) { CodingTranscript(initial.herdrSession, history, true, { 0 }, {}, { _, _, _ -> }) }
+        val transcript = composeRule.onNodeWithTag("coding-transcript")
+        transcript.performScrollToIndex(1)
+        composeRule.runOnIdle { history.showLatest(page(2)) }
+        composeRule.onNodeWithText("Request 1").assertIsDisplayed()
+        transcript.performScrollToIndex(history.turns.size + 2)
+        composeRule.onNodeWithText("Request 51").assertIsDisplayed()
+        composeRule.runOnIdle { history.showLatest(page(101)) }
+        composeRule.onNodeWithText("Request 150").assertIsDisplayed()
+        composeRule.onNodeWithText("Show the latest").assertDoesNotExist()
+    }
+
+    @Test fun `a refresh holds the first visible turn until the reader opens a disconnected page`() {
+        val sample = page(1)
+        val history = CodingHistory()
+        history.showLatest(sample)
         draw(Look.Light) {
             CodingTranscript(sample.herdrSession, history, true, { 0 }, {}, { _, _, _ -> })
         }

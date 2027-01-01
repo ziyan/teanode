@@ -98,6 +98,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.drop
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -191,8 +193,6 @@ internal class CodingHistory {
     var nextOffset = 0
         private set
     var isReadingBack: () -> Boolean = { false }
-    var followRequest by mutableIntStateOf(0)
-        private set
     var unseenPage by mutableStateOf<HerdrRead?>(null)
         private set
     var hasReadEarlier = false
@@ -204,7 +204,6 @@ internal class CodingHistory {
 
     fun reset() {
         unseenPage = null
-        followRequest = 0
         turns = emptyList()
         canReadEarlier = false
         isReadingEarlier = false
@@ -214,22 +213,21 @@ internal class CodingHistory {
     }
 
     fun showLatest(latest: HerdrRead, shouldJump: Boolean = false) {
-        // Measure the old page before adding rows changes which item is last.
         val isSameSession = !shouldJump && latest.herdrSession.codingSessionId == codingSessionId
         val shouldFollowLatest = !isSameSession || !isReadingBack()
         val joined = joinCodingTurns(
             if (isSameSession) turns else emptyList(), latest.turns,
             isReadingEarlier = isSameSession && (hasReadEarlier || unseenPage != null || !shouldFollowLatest),
         )
-        if (joined == null) {
+        if (joined == null && !shouldFollowLatest) {
             unseenPage = latest
             return
         }
-        if (shouldFollowLatest && (shouldJump || turns.lastOrNull() != joined.lastOrNull())) followRequest++
         unseenPage = null
         codingSessionId = latest.herdrSession.codingSessionId
-        turns = joined
-        hasReadEarlier = joined.size > latest.turns.size
+        // A reader back at the end can cross a gap just like a fresh open.
+        turns = joined ?: latest.turns
+        hasReadEarlier = turns.size > latest.turns.size
         if (!hasReadEarlier || !latest.isTruncated) {
             canReadEarlier = latest.isTruncated
             nextOffset = latest.nextOffset
@@ -739,7 +737,7 @@ internal fun CodingTranscript(
     // The question is already usable while the turns above it are still on the way.
     val hasQuestion = session.isAsking && session.question != null
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = if (hasQuestion) itemCount - 1 else 0)
-    var lastFollowRequest by remember { mutableIntStateOf(-1) }
+    var isFollowing by remember { mutableStateOf(true) }
     var lastQuestionFingerprint by remember { mutableStateOf<String?>(null) }
     // The turn whose words were held, and the words opened to select part of them: the sheets are the list's, not a
     // row's, so neither closes when its turn scrolls away.
@@ -754,19 +752,29 @@ internal fun CodingTranscript(
             layout.viewportEndOffset, slackPx, listState.isScrollInProgress, isNewQuestion,
         )
     }
-    DisposableEffect(history, listState, slackPx) {
-        history.isReadingBack = { !shouldFollow(false) }
+    DisposableEffect(history, listState) {
+        history.isReadingBack = { !isFollowing || listState.isScrollInProgress }
         onDispose { history.isReadingBack = { false } }
     }
+    // Only a completed scroll changes the reader's choice. Resizing for the keyboard does not.
+    LaunchedEffect(listState, slackPx) {
+        snapshotFlow { listState.isScrollInProgress }.drop(1).collect { isScrolling ->
+            if (!isScrolling) isFollowing = shouldFollow(false)
+        }
+    }
     val questionFingerprint = session.question?.questionFingerprint
-    LaunchedEffect(history.followRequest, questionFingerprint, isRead) {
+    LaunchedEffect(isRead, turns, itemCount, session.isWorking, questionFingerprint) {
         if (!isRead) return@LaunchedEffect
         val isNewQuestion = questionFingerprint != null && lastQuestionFingerprint != questionFingerprint
-        val shouldFollowPage = lastFollowRequest != history.followRequest
         lastQuestionFingerprint = questionFingerprint
-        lastFollowRequest = history.followRequest
-        if (!listState.isScrollInProgress && (shouldFollowPage || (isNewQuestion && shouldFollow(true)))) {
-            listState.scrollToItem(itemCount - 1)
+        if (isNewQuestion && shouldFollow(true)) isFollowing = true
+        snapshotFlow {
+            val layout = listState.layoutInfo
+            // The last turn, progress and question each have their own row.
+            val tailHeightPx = layout.visibleItemsInfo.sumOf { if (it.index >= itemCount - 3) it.size else 0 }
+            layout.viewportSize.height to tailHeightPx
+        }.collect {
+            if (isFollowing && !listState.isScrollInProgress) listState.scrollToItem(itemCount - 1)
         }
     }
     Box(Modifier.fillMaxSize()) {
@@ -783,6 +791,7 @@ internal fun CodingTranscript(
                             onClick = {
                                 scope.launch {
                                     // Keep the first visible turn in place. The button itself has no turn to keep anchored.
+                                    isFollowing = false
                                     val isAtEarlierButton = listState.firstVisibleItemIndex == 0
                                     val addedTurnCount = onShowEarlier()
                                     if (isAtEarlierButton && addedTurnCount > 0 && listState.firstVisibleItemIndex == 0) {
@@ -803,6 +812,7 @@ internal fun CodingTranscript(
                 history.unseenPage?.let { page ->
                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                         OutlinedButton(onClick = {
+                            isFollowing = true
                             history.showLatest(page, shouldJump = true)
                         }) { Text(stringResource(R.string.coding_show_latest)) }
                     }
