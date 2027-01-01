@@ -1,4 +1,4 @@
-package apigraph
+package photos
 
 import (
 	"context"
@@ -7,6 +7,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/addressbook"
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/contacts"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
@@ -29,14 +30,14 @@ import (
 // runs in a savepoint of its own, which a failure rolls back, so the
 // transaction the naming is in carries on. Only a context that has stopped
 // ends the request, because nothing after it can be done.
-func (self *graph) giveContactPictureFromGroup(ctx context.Context, principal *api.Principal, contact *models.Contact, photoFaceGroupId string) (bool, error) {
+func (self *PhotoResolver) giveContactPictureFromGroup(ctx context.Context, principal *api.Principal, contact *models.Contact, photoFaceGroupId string) (bool, error) {
 	if contacts.HasPhoto([]byte(contact.Card)) {
 		return false, nil
 	}
 	jpegPicture, err := self.cutContactPicture(ctx, principal.User.ID, photoFaceGroupId)
 	if err != nil {
 		if ctx.Err() != nil {
-			return false, translateError(err)
+			return false, graphaccess.TranslateError(err)
 		}
 		log.Warningf("cannot cut a picture for a contact from a face: %s", err)
 		return false, nil
@@ -44,10 +45,10 @@ func (self *graph) giveContactPictureFromGroup(ctx context.Context, principal *a
 	if jpegPicture == nil {
 		return false, nil
 	}
-	_, isSet, err := addressbook.New(self.transaction(ctx)).SetPicture(ctx, principal, contact.ID, jpegPicture)
+	_, isSet, err := addressbook.New(api.ContextTransaction(ctx)).SetPicture(ctx, principal, contact.ID, jpegPicture)
 	if err != nil {
 		if ctx.Err() != nil {
-			return false, translateError(err)
+			return false, graphaccess.TranslateError(err)
 		}
 		// A card too large to take a picture (db.ErrInvalidArguments), a book
 		// that is full (db.ErrBookFull), or anything else: the contact keeps
@@ -60,8 +61,8 @@ func (self *graph) giveContactPictureFromGroup(ctx context.Context, principal *a
 
 // cutContactPicture cuts the picture from the group's best face, from the
 // photo's large preview, or answers nil when no face of the group qualifies.
-func (self *graph) cutContactPicture(ctx context.Context, userId, photoFaceGroupId string) ([]byte, error) {
-	transaction := self.transaction(ctx)
+func (self *PhotoResolver) cutContactPicture(ctx context.Context, userId, photoFaceGroupId string) ([]byte, error) {
+	transaction := api.ContextTransaction(ctx)
 	face, err := transaction.FindPhotoFaceForContactPicture(userId, photoFaceGroupId)
 	if errors.Is(err, db.ErrNotFound) {
 		return nil, nil
@@ -76,7 +77,7 @@ func (self *graph) cutContactPicture(ctx context.Context, userId, photoFaceGroup
 	if preview.PreviewSizeBytes <= 0 || preview.PreviewSizeBytes > maximumFacePreviewBytes {
 		return nil, errorprefix.Errorf("apigraph: the large preview of photo %s has %d bytes", face.PhotoID, preview.PreviewSizeBytes)
 	}
-	files, isStreaming := self.storage.(storage.StreamFiles)
+	files, isStreaming := self.Storage.(storage.StreamFiles)
 	if !isStreaming {
 		return nil, errorprefix.New("apigraph: photo storage is unavailable")
 	}

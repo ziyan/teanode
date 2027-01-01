@@ -1,10 +1,11 @@
-package apigraph
+package photos
 
 import (
 	"context"
 	"strings"
 
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/models"
 )
 
@@ -22,28 +23,28 @@ import (
 
 // requirePhotoReader is the caller, if they may keep a photo library, with why
 // they may read this photo.
-func (self *graph) requirePhotoReader(ctx context.Context, photoId string) (*api.Principal, *models.PhotoAccess, error) {
+func (self *PhotoResolver) requirePhotoReader(ctx context.Context, photoId string) (*api.Principal, *models.PhotoAccess, error) {
 	principal, err := self.requirePhotosPerson(ctx)
 	if err != nil {
 		return nil, nil, err
 	}
-	access, err := self.transaction(ctx).GetPhotoAccess(principal.User.ID, strings.TrimSpace(photoId))
+	access, err := api.ContextTransaction(ctx).GetPhotoAccess(principal.User.ID, strings.TrimSpace(photoId))
 	if err != nil {
-		return nil, nil, translateError(err)
+		return nil, nil, graphaccess.TranslateError(err)
 	}
 	return principal, access, nil
 }
 
 // requirePhotoAlbumReader is the caller with the album they reach, at any
 // level.
-func (self *graph) requirePhotoAlbumReader(ctx context.Context, photoAlbumId string) (*api.Principal, *models.PhotoAlbumAccess, error) {
+func (self *PhotoResolver) requirePhotoAlbumReader(ctx context.Context, photoAlbumId string) (*api.Principal, *models.PhotoAlbumAccess, error) {
 	principal, err := self.requirePhotosPerson(ctx)
 	if err != nil {
 		return nil, nil, err
 	}
-	access, err := self.transaction(ctx).GetPhotoAlbumAccess(principal.User.ID, strings.TrimSpace(photoAlbumId))
+	access, err := api.ContextTransaction(ctx).GetPhotoAlbumAccess(principal.User.ID, strings.TrimSpace(photoAlbumId))
 	if err != nil {
-		return nil, nil, translateError(err)
+		return nil, nil, graphaccess.TranslateError(err)
 	}
 	return principal, access, nil
 }
@@ -51,7 +52,7 @@ func (self *graph) requirePhotoAlbumReader(ctx context.Context, photoAlbumId str
 // requirePhotoAlbumContributor is requirePhotoAlbumReader for something only
 // somebody who may add photos to the album may do: its owner, a member of the
 // circle that owns it, or somebody it is shared with to contribute.
-func (self *graph) requirePhotoAlbumContributor(ctx context.Context, photoAlbumId string) (*api.Principal, *models.PhotoAlbumAccess, error) {
+func (self *PhotoResolver) requirePhotoAlbumContributor(ctx context.Context, photoAlbumId string) (*api.Principal, *models.PhotoAlbumAccess, error) {
 	principal, access, err := self.requirePhotoAlbumReader(ctx, photoAlbumId)
 	if err != nil {
 		return nil, nil, err
@@ -65,7 +66,7 @@ func (self *graph) requirePhotoAlbumContributor(ctx context.Context, photoAlbumI
 // requirePhotoAlbumManager is requirePhotoAlbumReader for something only the
 // album's owner may do, or for a circle's album an admin of the circle:
 // renaming it, deleting it and sharing it.
-func (self *graph) requirePhotoAlbumManager(ctx context.Context, photoAlbumId string) (*api.Principal, *models.PhotoAlbumAccess, error) {
+func (self *PhotoResolver) requirePhotoAlbumManager(ctx context.Context, photoAlbumId string) (*api.Principal, *models.PhotoAlbumAccess, error) {
 	principal, access, err := self.requirePhotoAlbumReader(ctx, photoAlbumId)
 	if err != nil {
 		return nil, nil, err

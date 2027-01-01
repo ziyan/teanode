@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/graphtest"
 	"github.com/ziyan/teanode/internal/client"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
@@ -20,11 +21,12 @@ import (
 // across everything reaches, and something of theirs in each of several areas
 // that all hold the same word.
 type searchWorld struct {
-	*photoWorld
+	*graphtest.Media
+	graph *graph
 }
 
 func (self *searchWorld) search(username, words string, perAreaLimit int, areas ...string) (*client.SearchResults, string) {
-	self.test.Helper()
+	self.Test.Helper()
 	variables := map[string]any{"words": words}
 	if perAreaLimit > 0 {
 		variables["perAreaLimit"] = perAreaLimit
@@ -33,20 +35,20 @@ func (self *searchWorld) search(username, words string, perAreaLimit int, areas 
 		variables["areas"] = areas
 	}
 	body, _ := json.Marshal(map[string]any{"query": client.DocumentSearchEverything, "variables": variables})
-	response := self.do(http.MethodPost, api.PathGraphQL, func(request *http.Request) {
+	response := self.Do(http.MethodPost, api.PathGraphQL, func(request *http.Request) {
 		if username != "" {
-			asSession(username)(request)
+			graphtest.AsSession(username)(request)
 		}
 		request.Header.Set("Content-Type", "application/json")
 	}, body)
-	text := readBody(self.test, response)
+	text := graphtest.ReadBody(self.Test, response)
 	var decoded struct {
 		Data struct {
 			SearchEverything *client.SearchResults `json:"SearchEverything"`
 		} `json:"data"`
 	}
 	if err := json.Unmarshal([]byte(text), &decoded); err != nil {
-		self.test.Fatalf("%s: %s", err, text)
+		self.Test.Fatalf("%s: %s", err, text)
 	}
 	return decoded.Data.SearchEverything, text
 }
@@ -72,17 +74,17 @@ func (self *searchWorld) areaOf(results *client.SearchResults, name string) *cli
 // with their agent, a contact, three photos, a memory page, a recording and a
 // place.
 func (self *searchWorld) fill(userId, word string) (photoIds []string) {
-	self.test.Helper()
-	agent := self.giveAgent(userId, true)
+	self.Test.Helper()
+	agent := self.GiveAgent(userId, true)
 	for index := range 3 {
-		photo := self.storePhoto(userId, fmt.Sprintf("%s-%d", word, index), fmt.Sprintf("%s-%d.jpg", word, index), []byte(fmt.Sprintf("%s original %d", word, index)), nil)
+		photo := self.StorePhoto(userId, fmt.Sprintf("%s-%d", word, index), fmt.Sprintf("%s-%d.jpg", word, index), []byte(fmt.Sprintf("%s original %d", word, index)), nil)
 		photoIds = append(photoIds, photo.ID)
 	}
-	dbtest.RunTransactionOn(self.test, self.database, func(tx db.Transaction) {
+	dbtest.RunTransactionOn(self.Test, self.Database, func(tx db.Transaction) {
 		check := func(err error) {
-			self.test.Helper()
+			self.Test.Helper()
 			if err != nil {
-				self.test.Fatal(err)
+				self.Test.Fatal(err)
 			}
 		}
 		// A photo is found by its search document, which is made when it is
@@ -117,8 +119,14 @@ func (self *searchWorld) fill(userId, word string) (photoIds []string) {
 
 func newSearchWorld(test *testing.T) *searchWorld {
 	test.Helper()
-	world := &searchWorld{photoWorld: newPhotoWorld(test)}
-	world.withSchema()
+	media := graphtest.NewMedia(test)
+	component, err := New(media.Database, media.Config, media.Files, nil, nil, nil, nil, nil, nil, nil)
+	if err != nil {
+		test.Fatal(err)
+	}
+	world := &searchWorld{Media: media, graph: component.(*graph)}
+	world.graph.placeProviderFor = graphtest.TestPlaceProviderFor
+	media.Serve(component)
 	return world
 }
 
@@ -132,7 +140,7 @@ var searchEverything = []models.Permission{
 func TestSearchFindsTheWordInEveryAreaInTheFixedOrder(test *testing.T) {
 	test.Parallel()
 	world := newSearchWorld(test)
-	userId := world.person("search-everything", searchEverything...)
+	userId := world.Person("search-everything", searchEverything...)
 	photoIds := world.fill(userId, "lanternfish")
 
 	results, text := world.search("search-everything", " lanternfish ", 0)
@@ -179,10 +187,10 @@ func TestSearchFindsTheWordInEveryAreaInTheFixedOrder(test *testing.T) {
 func TestSearchTitlesTheMainConversationAsMainChat(test *testing.T) {
 	test.Parallel()
 	world := newSearchWorld(test)
-	userId := world.person("search-main-chat", searchEverything...)
-	agent := world.giveAgent(userId, true)
+	userId := world.Person("search-main-chat", searchEverything...)
+	agent := world.GiveAgent(userId, true)
 	var mainId, namedId string
-	dbtest.RunTransactionOn(world.test, world.database, func(tx db.Transaction) {
+	dbtest.RunTransactionOn(world.Test, world.Database, func(tx db.Transaction) {
 		main, err := tx.CreateAgentConversation(&models.AgentConversation{AgentID: agent.ID, Kind: models.AgentConversationMain, LastAt: time.Now()})
 		if err != nil {
 			test.Fatal(err)
@@ -232,7 +240,7 @@ func TestSearchTitlesTheMainConversationAsMainChat(test *testing.T) {
 func TestSearchKeepsFewResultsPerAreaAndSaysThereIsMore(test *testing.T) {
 	test.Parallel()
 	world := newSearchWorld(test)
-	userId := world.person("search-limits", searchEverything...)
+	userId := world.Person("search-limits", searchEverything...)
 	world.fill(userId, "lanternfish")
 
 	results, text := world.search("search-limits", "lanternfish", 2, "photos", "contacts")
@@ -255,13 +263,13 @@ func TestSearchKeepsFewResultsPerAreaAndSaysThereIsMore(test *testing.T) {
 func TestSearchLeavesOutWhatThePersonMayNotUseAndNeverReadsAnotherPersons(test *testing.T) {
 	test.Parallel()
 	world := newSearchWorld(test)
-	ownerId := world.person("search-owner", searchEverything...)
+	ownerId := world.Person("search-owner", searchEverything...)
 	world.fill(ownerId, "lanternfish")
 
 	// Photos only: no agent permission, so none of the areas that need one.
-	photosOnly := world.person("search-photos-only", models.PermissionPhotosUse)
-	own := world.storePhoto(photosOnly, "own", "lanternfish-own.jpg", []byte("own original"), nil)
-	dbtest.RunTransactionOn(test, world.database, func(tx db.Transaction) {
+	photosOnly := world.Person("search-photos-only", models.PermissionPhotosUse)
+	own := world.StorePhoto(photosOnly, "own", "lanternfish-own.jpg", []byte("own original"), nil)
+	dbtest.RunTransactionOn(test, world.Database, func(tx db.Transaction) {
 		if err := tx.SetPhotoDescription(photosOnly, own.ID, &db.PhotoDescription{PhotoDescription: "A lanternfish on its own.", ModelName: "p:thinker"}); err != nil {
 			test.Fatal(err)
 		}
@@ -283,15 +291,15 @@ func TestSearchLeavesOutWhatThePersonMayNotUseAndNeverReadsAnotherPersons(test *
 	// A person with an agent permission and a switched-off agent has no chats,
 	// memory, documents or finance, and the areas that do not need the agent
 	// still answer.
-	offId := world.person("search-agent-off", models.PermissionAgentUse, models.PermissionContactsUse)
-	world.giveAgent(offId, false)
+	offId := world.Person("search-agent-off", models.PermissionAgentUse, models.PermissionContactsUse)
+	world.GiveAgent(offId, false)
 	results, text = world.search("search-agent-off", "lanternfish", 0)
 	if results == nil || len(results.Areas) != 0 || len(results.FailedAreas) != 0 {
 		test.Errorf("a person with nothing of their own found %v (failed %v): %s", searchAreaNames(results), results.FailedAreas, text)
 	}
 
 	// No permission at all.
-	world.person("search-nobody")
+	world.Person("search-nobody")
 	results, text = world.search("search-nobody", "lanternfish", 0)
 	if results == nil || len(results.Areas) != 0 || len(results.FailedAreas) != 0 {
 		test.Errorf("a person who may use nothing found %v: %s", searchAreaNames(results), text)
@@ -302,10 +310,10 @@ func TestSearchLeavesOutWhatThePersonMayNotUseAndNeverReadsAnotherPersons(test *
 func TestSearchLeavesOutAServiceThatIsOff(test *testing.T) {
 	test.Parallel()
 	world := newSearchWorld(test)
-	userId := world.person("search-service-off", searchEverything...)
+	userId := world.Person("search-service-off", searchEverything...)
 	world.fill(userId, "lanternfish")
 
-	configuration := world.config.Current()
+	configuration := world.Config.Current()
 	configuration.Services.Contacts.IsEnabled = new(false)
 	configuration.Services.Photos.IsEnabled = new(false)
 
@@ -326,7 +334,7 @@ func TestSearchLeavesOutAServiceThatIsOff(test *testing.T) {
 func TestSearchRefusesWhatItCannotRun(test *testing.T) {
 	test.Parallel()
 	world := newSearchWorld(test)
-	userId := world.person("search-refusals", searchEverything...)
+	userId := world.Person("search-refusals", searchEverything...)
 	world.fill(userId, "lanternfish")
 
 	if results, _ := world.search("search-refusals", "%", 0); results == nil || len(results.Areas) != 0 {
@@ -353,10 +361,10 @@ func TestSearchRefusesWhatItCannotRun(test *testing.T) {
 func TestTheAgentSearchesOnlyWhatItsLimitsAllow(test *testing.T) {
 	test.Parallel()
 	world := newSearchWorld(test)
-	userId := world.person("search-by-agent", searchEverything...)
+	userId := world.Person("search-by-agent", searchEverything...)
 	world.fill(userId, "lanternfish")
 	var owner *models.User
-	dbtest.RunTransactionOn(test, world.database, func(tx db.Transaction) {
+	dbtest.RunTransactionOn(test, world.Database, func(tx db.Transaction) {
 		var err error
 		if owner, err = tx.GetUser(userId); err != nil {
 			test.Fatal(err)
@@ -365,7 +373,7 @@ func TestTheAgentSearchesOnlyWhatItsLimitsAllow(test *testing.T) {
 	operations := &agentOperations{graph: world.graph, user: owner, permissions: &models.EffectivePermissions{Everywhere: searchEverything}}
 
 	// The book fill made is not given to the agent; a second one is.
-	dbtest.RunTransactionOn(test, world.database, func(tx db.Transaction) {
+	dbtest.RunTransactionOn(test, world.Database, func(tx db.Transaction) {
 		book, err := tx.CreateAddressBook(&models.AddressBook{UserID: userId, Name: "Given"})
 		if err != nil {
 			test.Fatal(err)

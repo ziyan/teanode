@@ -1,10 +1,11 @@
-package apigraph
+package photos_test
 
 import (
 	"context"
 	"slices"
 	"testing"
 
+	"github.com/ziyan/teanode/internal/api/v1api/apigraph"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
 	"github.com/ziyan/teanode/internal/models"
@@ -37,13 +38,13 @@ func TestACirclesAlbumsAreItsOwnAndThoseSharedWithIt(test *testing.T) {
 	world.ask(adaId, photosAllowed, func(ctx context.Context) {
 		for _, shared := range []struct {
 			albumTitle string
-			share      SharePhotoAlbumArguments
+			share      apigraph.SharePhotoAlbumArguments
 		}{
-			{"Trip", SharePhotoAlbumArguments{GranteeCircleID: home.ID, ShareLevel: "view"}},
-			{"Hike", SharePhotoAlbumArguments{GranteeUserID: benId, ShareLevel: "view"}},
-			{"Lake", SharePhotoAlbumArguments{GranteeCircleID: friends.ID, ShareLevel: "contribute"}},
+			{"Trip", apigraph.SharePhotoAlbumArguments{GranteeCircleID: home.ID, ShareLevel: "view"}},
+			{"Hike", apigraph.SharePhotoAlbumArguments{GranteeUserID: benId, ShareLevel: "view"}},
+			{"Lake", apigraph.SharePhotoAlbumArguments{GranteeCircleID: friends.ID, ShareLevel: "contribute"}},
 		} {
-			album, err := world.graph.CreatePhotoAlbum(ctx, CreatePhotoAlbumArguments{AlbumTitle: shared.albumTitle})
+			album, err := world.graph.CreatePhotoAlbum(ctx, apigraph.CreatePhotoAlbumArguments{AlbumTitle: shared.albumTitle})
 			if err != nil {
 				test.Fatal(err)
 			}
@@ -52,12 +53,12 @@ func TestACirclesAlbumsAreItsOwnAndThoseSharedWithIt(test *testing.T) {
 				test.Fatal(err)
 			}
 		}
-		if _, err := world.graph.CreatePhotoAlbum(ctx, CreatePhotoAlbumArguments{AlbumTitle: "Notes"}); err != nil {
+		if _, err := world.graph.CreatePhotoAlbum(ctx, apigraph.CreatePhotoAlbumArguments{AlbumTitle: "Notes"}); err != nil {
 			test.Fatal(err)
 		}
 	})
 	world.ask(benId, photosAllowed, func(ctx context.Context) {
-		if _, err := world.graph.CreatePhotoAlbum(ctx, CreatePhotoAlbumArguments{AlbumTitle: "Garden", CircleID: home.ID}); err != nil {
+		if _, err := world.graph.CreatePhotoAlbum(ctx, apigraph.CreatePhotoAlbumArguments{AlbumTitle: "Garden", CircleID: home.ID}); err != nil {
 			test.Fatal(err)
 		}
 	})
@@ -67,20 +68,20 @@ func TestACirclesAlbumsAreItsOwnAndThoseSharedWithIt(test *testing.T) {
 		want   []string
 	}{{adaId, []string{"Garden", "Trip"}}, {benId, []string{"Garden", "Trip"}}} {
 		world.ask(reader.userId, photosAllowed, func(ctx context.Context) {
-			albums, err := world.graph.ListPhotoAlbums(ctx, ListPhotoAlbumsArguments{CircleID: home.ID})
+			albums, err := world.graph.ListPhotoAlbums(ctx, apigraph.ListPhotoAlbumsArguments{CircleID: home.ID})
 			if titles := albumTitles(albums); err != nil || !slices.Equal(titles, reader.want) {
 				test.Fatalf("%s lists %v %v, want %v", reader.userId, titles, err, reader.want)
 			}
 		})
 	}
 	world.ask(erinId, photosAllowed, func(ctx context.Context) {
-		if albums, err := world.graph.ListPhotoAlbums(ctx, ListPhotoAlbumsArguments{CircleID: friends.ID}); err != nil || !slices.Equal(albumTitles(albums), []string{"Lake"}) {
+		if albums, err := world.graph.ListPhotoAlbums(ctx, apigraph.ListPhotoAlbumsArguments{CircleID: friends.ID}); err != nil || !slices.Equal(albumTitles(albums), []string{"Lake"}) {
 			test.Fatalf("%v %v", albumTitles(albums), err)
 		}
 	})
 	for _, outsider := range []string{daveId, erinId} {
 		world.ask(outsider, photosAllowed, func(ctx context.Context) {
-			if albums, err := world.graph.ListPhotoAlbums(ctx, ListPhotoAlbumsArguments{CircleID: home.ID}); !isNotFoundError(err) {
+			if albums, err := world.graph.ListPhotoAlbums(ctx, apigraph.ListPhotoAlbumsArguments{CircleID: home.ID}); !isNotFoundError(err) {
 				test.Fatalf("somebody outside the circle read %v %v", albumTitles(albums), err)
 			}
 		})
@@ -93,7 +94,7 @@ func TestACirclesAlbumsAreItsOwnAndThoseSharedWithIt(test *testing.T) {
 		}
 	})
 	world.ask(benId, photosAllowed, func(ctx context.Context) {
-		if albums, err := world.graph.ListPhotoAlbums(ctx, ListPhotoAlbumsArguments{CircleID: home.ID}); err != nil || !slices.Equal(albumTitles(albums), []string{"Garden"}) {
+		if albums, err := world.graph.ListPhotoAlbums(ctx, apigraph.ListPhotoAlbumsArguments{CircleID: home.ID}); err != nil || !slices.Equal(albumTitles(albums), []string{"Garden"}) {
 			test.Fatalf("%v %v", albumTitles(albums), err)
 		}
 	})

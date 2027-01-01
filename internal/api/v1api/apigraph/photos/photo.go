@@ -1,4 +1,4 @@
-package apigraph
+package photos
 
 import (
 	"context"
@@ -13,6 +13,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/photo"
@@ -295,11 +296,11 @@ type PhotoLibraryView struct {
 }
 
 // requirePhotosPerson is the caller, if they may keep a photo library.
-func (self *graph) requirePhotosPerson(ctx context.Context) (*api.Principal, error) {
-	if err := self.requireService(models.ServicePhotos); err != nil {
+func (self *PhotoResolver) requirePhotosPerson(ctx context.Context) (*api.Principal, error) {
+	if err := self.RequireService(models.ServicePhotos); err != nil {
 		return nil, err
 	}
-	principal, err := self.requirePermission(ctx, models.PermissionPhotosUse)
+	principal, err := graphaccess.RequirePermission(ctx, models.PermissionPhotosUse)
 	if err != nil {
 		return nil, err
 	}
@@ -324,12 +325,12 @@ func (self *graph) requirePhotosPerson(ctx context.Context) (*api.Principal, err
 // name, no description, none of the words read in the picture and no offset
 // from UTC (which, with the date, says which part of the world it was taken
 // in), and the original files stand for by the preview that carries none.
-func (self *graph) withFilesAndPreviews(ctx context.Context, callerUserId string, photos []*models.Photo, placeShownOfUserId string) error {
+func (self *PhotoResolver) withFilesAndPreviews(ctx context.Context, callerUserId string, photos []*models.Photo, placeShownOfUserId string) error {
 	photoIdsOfOwner := map[string][]string{}
 	for _, found := range photos {
 		photoIdsOfOwner[found.UserID] = append(photoIdsOfOwner[found.UserID], found.ID)
 	}
-	transaction := self.transaction(ctx)
+	transaction := api.ContextTransaction(ctx)
 	fileRoles := map[string][]models.PhotoFileRole{}
 	madeSizes := map[string]map[models.PhotoPreviewSize]bool{}
 	for ownerUserId, photoIds := range photoIdsOfOwner {
@@ -425,14 +426,14 @@ func photoFilter(arguments ListPhotosArguments) *db.PhotoFilter {
 // withAccountFilter turns the account a listing asks for into the caller's own
 // contact linked to it. It says false when the caller has no such contact, in
 // which case the listing is empty rather than refused.
-func (self *graph) withAccountFilter(ctx context.Context, userId string, accountUserId string, filter *db.PhotoFilter) (bool, error) {
+func (self *PhotoResolver) withAccountFilter(ctx context.Context, userId string, accountUserId string, filter *db.PhotoFilter) (bool, error) {
 	accountUserId = strings.TrimSpace(accountUserId)
 	if accountUserId == "" {
 		return true, nil
 	}
-	contact, err := self.transaction(ctx).FindContactByAccount(userId, accountUserId)
+	contact, err := api.ContextTransaction(ctx).FindContactByAccount(userId, accountUserId)
 	if err != nil {
-		return false, translateError(err)
+		return false, graphaccess.TranslateError(err)
 	}
 	if contact == nil {
 		return false, nil
@@ -446,7 +447,7 @@ func (self *graph) withAccountFilter(ctx context.Context, userId string, account
 // long as the model takes, so the words are read in a short transaction of
 // their own that ends before the model is asked, and the listing is read in
 // another after it.
-func (self *graph) ListPhotos(ctx context.Context, arguments ListPhotosArguments) ([]*models.Photo, error) {
+func (self *PhotoResolver) ListPhotos(ctx context.Context, arguments ListPhotosArguments) ([]*models.Photo, error) {
 	filter := photoFilter(arguments)
 	searchMeaning, err := self.readPhotoSearchMeaning(ctx, filter.SearchText)
 	if err != nil {
@@ -454,7 +455,7 @@ func (self *graph) ListPhotos(ctx context.Context, arguments ListPhotosArguments
 	}
 	filter.SearchMeaning = searchMeaning
 	var photos []*models.Photo
-	if err := self.inShortTransaction(ctx, func(ctx context.Context) error {
+	if err := self.InShortTransaction(ctx, func(ctx context.Context) error {
 		principal, err := self.requirePhotosPerson(ctx)
 		if err != nil {
 			return err
@@ -467,15 +468,15 @@ func (self *graph) ListPhotos(ctx context.Context, arguments ListPhotosArguments
 			photos = []*models.Photo{}
 			return nil
 		}
-		photos, err = self.transaction(ctx).ListPhotos(principal.User.ID, filter)
+		photos, err = api.ContextTransaction(ctx).ListPhotos(principal.User.ID, filter)
 		if err != nil {
-			return translateError(err)
+			return graphaccess.TranslateError(err)
 		}
 		placeShownOfUserId, err := self.placeShownOfUserInAlbum(ctx, principal.User.ID, arguments.AlbumID)
 		if err != nil {
-			return translateError(err)
+			return graphaccess.TranslateError(err)
 		}
-		return translateError(self.withFilesAndPreviews(ctx, principal.User.ID, photos, placeShownOfUserId))
+		return graphaccess.TranslateError(self.withFilesAndPreviews(ctx, principal.User.ID, photos, placeShownOfUserId))
 	}); err != nil {
 		return nil, err
 	}
@@ -486,11 +487,11 @@ func (self *graph) ListPhotos(ctx context.Context, arguments ListPhotosArguments
 // share that lets the person into it includes, and empty for a share that
 // does not and for a listing of no album, which holds only their own photos.
 // The share is the owner's, so it does not cover the photos others added.
-func (self *graph) placeShownOfUserInAlbum(ctx context.Context, userId, photoAlbumId string) (string, error) {
+func (self *PhotoResolver) placeShownOfUserInAlbum(ctx context.Context, userId, photoAlbumId string) (string, error) {
 	if photoAlbumId == "" {
 		return "", nil
 	}
-	access, err := self.transaction(ctx).GetPhotoAlbumAccess(userId, photoAlbumId)
+	access, err := api.ContextTransaction(ctx).GetPhotoAlbumAccess(userId, photoAlbumId)
 	if err != nil {
 		return "", err
 	}
@@ -512,20 +513,20 @@ func (self *graph) placeShownOfUserInAlbum(ctx context.Context, userId, photoAlb
 // A page of a search asks for the listing and the count together, with the
 // same words, so what the model answered is kept for a few seconds and the
 // second does not call it again.
-func (self *graph) readPhotoSearchMeaning(ctx context.Context, searchText string) (*db.PhotoSearchMeaning, error) {
+func (self *PhotoResolver) readPhotoSearchMeaning(ctx context.Context, searchText string) (*db.PhotoSearchMeaning, error) {
 	var userId string
 	var assistant *models.Agent
 	searchText = strings.TrimSpace(searchText)
-	if err := self.inShortTransaction(ctx, func(ctx context.Context) error {
+	if err := self.InShortTransaction(ctx, func(ctx context.Context) error {
 		principal, err := self.requirePhotosPerson(ctx)
 		if err != nil {
 			return err
 		}
 		userId = principal.User.ID
-		if self.agentWorker() == nil || searchText == "" {
+		if self.AgentWorker() == nil || searchText == "" {
 			return nil
 		}
-		if found, err := self.transaction(ctx).GetAgentByUser(userId); err == nil && found.Active() {
+		if found, err := api.ContextTransaction(ctx).GetAgentByUser(userId); err == nil && found.Active() {
 			assistant = found
 		}
 		return nil
@@ -535,7 +536,7 @@ func (self *graph) readPhotoSearchMeaning(ctx context.Context, searchText string
 	if assistant == nil {
 		return nil, nil
 	}
-	worker := self.agentWorker()
+	worker := self.AgentWorker()
 	return self.photoSearchMeanings.read(userId, searchText, func() *db.PhotoSearchMeaning {
 		return worker.EmbedPhotoSearch(ctx, assistant, searchText)
 	}), nil
@@ -603,7 +604,7 @@ func (self *photoSearchMeaningCache) lookup(key string) (photoSearchMeaningEntry
 // CountPhotos is how many photos the filters of a listing keep. The paging
 // arguments are ignored: it is the size of the whole listing. It reads in
 // phases like ListPhotos.
-func (self *graph) CountPhotos(ctx context.Context, arguments ListPhotosArguments) (int, error) {
+func (self *PhotoResolver) CountPhotos(ctx context.Context, arguments ListPhotosArguments) (int, error) {
 	filter := photoFilter(arguments)
 	filter.BeforePhotoID, filter.Offset = "", 0
 	searchMeaning, err := self.readPhotoSearchMeaning(ctx, filter.SearchText)
@@ -612,7 +613,7 @@ func (self *graph) CountPhotos(ctx context.Context, arguments ListPhotosArgument
 	}
 	filter.SearchMeaning = searchMeaning
 	var count int
-	if err := self.inShortTransaction(ctx, func(ctx context.Context) error {
+	if err := self.InShortTransaction(ctx, func(ctx context.Context) error {
 		principal, err := self.requirePhotosPerson(ctx)
 		if err != nil {
 			return err
@@ -621,8 +622,8 @@ func (self *graph) CountPhotos(ctx context.Context, arguments ListPhotosArgument
 		if err != nil || !isLinked {
 			return err
 		}
-		count, err = self.transaction(ctx).CountPhotos(principal.User.ID, filter)
-		return translateError(err)
+		count, err = api.ContextTransaction(ctx).CountPhotos(principal.User.ID, filter)
+		return graphaccess.TranslateError(err)
 	}); err != nil {
 		return 0, err
 	}
@@ -631,7 +632,7 @@ func (self *graph) CountPhotos(ctx context.Context, arguments ListPhotosArgument
 
 // CountUndescribedPhotos is how many photos the filters keep that no model
 // has described. It is a count of a range, so the search words are not used.
-func (self *graph) CountUndescribedPhotos(ctx context.Context, arguments ListPhotosArguments) (int, error) {
+func (self *PhotoResolver) CountUndescribedPhotos(ctx context.Context, arguments ListPhotosArguments) (int, error) {
 	principal, err := self.requirePhotosPerson(ctx)
 	if err != nil {
 		return 0, err
@@ -642,8 +643,8 @@ func (self *graph) CountUndescribedPhotos(ctx context.Context, arguments ListPho
 	if err != nil || !isLinked {
 		return 0, err
 	}
-	count, err := self.transaction(ctx).CountUndescribedPhotos(principal.User.ID, filter)
-	return count, translateError(err)
+	count, err := api.ContextTransaction(ctx).CountUndescribedPhotos(principal.User.ID, filter)
+	return count, graphaccess.TranslateError(err)
 }
 
 // ReadPhoto is one photo the caller may read: their own, or one in an album
@@ -655,23 +656,23 @@ func (self *graph) CountUndescribedPhotos(ctx context.Context, arguments ListPho
 // keep. The faces are the owner's: the boxes round them go to every reader,
 // and the names the owner gave them only to a reader whose share includes
 // them (see withheldFaceNames).
-func (self *graph) ReadPhoto(ctx context.Context, arguments PhotoArguments) (*PhotoView, error) {
+func (self *PhotoResolver) ReadPhoto(ctx context.Context, arguments PhotoArguments) (*PhotoView, error) {
 	principal, access, err := self.requirePhotoReader(ctx, arguments.PhotoID)
 	if err != nil {
 		return nil, err
 	}
-	transaction := self.transaction(ctx)
+	transaction := api.ContextTransaction(ctx)
 	found, err := transaction.GetPhoto(access.OwnerUserID, access.PhotoID)
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	files, err := transaction.ListPhotoFiles(access.OwnerUserID, []string{found.ID})
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	previews, err := transaction.ListPhotoPreviews(access.OwnerUserID, []string{found.ID})
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	for _, preview := range previews {
 		preview.PreviewURL = photoPreviewAddress(found, preview.PhotoPreviewSize)
@@ -688,15 +689,15 @@ func (self *graph) ReadPhoto(ctx context.Context, arguments PhotoArguments) (*Ph
 		placeShownOfUserId = found.UserID
 	}
 	if err := self.withFilesAndPreviews(ctx, principal.User.ID, []*models.Photo{found}, placeShownOfUserId); err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	albums, err := transaction.ListPhotoAlbumsOfPhoto(principal.User.ID, found.ID)
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	faces, err := transaction.ListPhotoFaces(access.OwnerUserID, []string{found.ID})
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	// The names on the faces of somebody else's photo are the owner's, so
 	// none of them is the caller's own contact.
@@ -743,37 +744,37 @@ func sharedCopyFiles(found *models.Photo, previews []*models.PhotoPreview) []*mo
 	return []*models.PhotoFile{}
 }
 
-func (self *graph) ReadPhotoLibrary(ctx context.Context) (*PhotoLibraryView, error) {
+func (self *PhotoResolver) ReadPhotoLibrary(ctx context.Context) (*PhotoLibraryView, error) {
 	principal, err := self.requirePhotosPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	transaction := self.transaction(ctx)
+	transaction := api.ContextTransaction(ctx)
 	counts, err := transaction.ReadPhotoLibraryCounts(principal.User.ID)
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	usedBytes, err := transaction.PhotoUsedBytes(principal.User.ID)
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
-	limits := self.config.Current().Photos
+	limits := self.Config.Current().Photos
 	if limits.MaxFileBytes.Bytes() > math.MaxInt64 || limits.MaxAccountBytes.Bytes() > math.MaxInt64 {
 		return nil, errorprefix.Errorf("apigraph: photo limits exceed supported byte sizes")
 	}
 	descriptionUnavailableMessage, err := self.photoDescriptionUnavailableMessage(ctx, principal.User.ID)
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	isFaceRecognitionEnabled, err := transaction.IsPhotoFaceRecognitionEnabled(principal.User.ID)
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	isReadingEnabled, err := transaction.IsPhotoReadingEnabled(principal.User.ID)
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
-	faceUnavailableMessage := photo.FaceRecognitionUnavailableMessage(self.config.Current())
+	faceUnavailableMessage := photo.FaceRecognitionUnavailableMessage(self.Config.Current())
 	return &PhotoLibraryView{
 		PhotoCount: counts.PhotoCount, VideoCount: counts.VideoCount, FavoriteCount: counts.FavoriteCount, TrashedCount: counts.TrashedCount,
 		UsedBytes: usedBytes, MaximumFileBytes: int64(limits.MaxFileBytes.Bytes()), MaximumAccountBytes: int64(limits.MaxAccountBytes.Bytes()),
@@ -790,45 +791,45 @@ func (self *graph) ReadPhotoLibrary(ctx context.Context) (*PhotoLibraryView, err
 // photoDescriptionUnavailableMessage says why the person cannot have a photo
 // described, or "" when they can: it takes their assistant to be on, the
 // permission to use it, and a model that reads pictures.
-func (self *graph) photoDescriptionUnavailableMessage(ctx context.Context, userId string) (string, error) {
+func (self *PhotoResolver) photoDescriptionUnavailableMessage(ctx context.Context, userId string) (string, error) {
 	const assistantOff = "Describing photos needs the assistant to be on."
-	worker := self.agentWorker()
+	worker := self.AgentWorker()
 	if worker == nil {
 		return assistantOff, nil
 	}
-	principal, err := self.requireSignedIn(ctx)
+	principal, err := graphaccess.RequireSignedIn(ctx)
 	if err != nil {
 		return "", err
 	}
 	if !principal.Permissions.Has(models.PermissionAgentUse) {
 		return assistantOff, nil
 	}
-	found, err := self.transaction(ctx).GetAgentByUser(userId)
+	found, err := api.ContextTransaction(ctx).GetAgentByUser(userId)
 	if err != nil {
 		return "", err
 	}
 	if !found.Active() {
 		return assistantOff, nil
 	}
-	return worker.PhotoDescriptionUnavailableMessage(self.config.Current()), nil
+	return worker.PhotoDescriptionUnavailableMessage(self.Config.Current()), nil
 }
 
-func (self *graph) FindPhotos(ctx context.Context, arguments FindPhotosArguments) ([]*models.Photo, error) {
+func (self *PhotoResolver) FindPhotos(ctx context.Context, arguments FindPhotosArguments) ([]*models.Photo, error) {
 	principal, err := self.requirePhotosPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	photos, err := self.transaction(ctx).FindPhotosByClientIDs(principal.User.ID, arguments.ClientPhotoIDs)
+	photos, err := api.ContextTransaction(ctx).FindPhotosByClientIDs(principal.User.ID, arguments.ClientPhotoIDs)
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	if err := self.withFilesAndPreviews(ctx, principal.User.ID, photos, ""); err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	return photos, nil
 }
 
-func (self *graph) PhotoPlaybackAddress(ctx context.Context, arguments PhotoPlaybackAddressArguments) (string, error) {
+func (self *PhotoResolver) PhotoPlaybackAddress(ctx context.Context, arguments PhotoPlaybackAddressArguments) (string, error) {
 	principal, access, err := self.requirePhotoReader(ctx, arguments.PhotoID)
 	if err != nil {
 		return "", err
@@ -837,13 +838,13 @@ func (self *graph) PhotoPlaybackAddress(ctx context.Context, arguments PhotoPlay
 		return "", fmt.Errorf("%w: name a photoPreviewSize or a photoFileRole, not both and not neither", api.ErrInvalidArguments)
 	}
 	secret := []byte(nil)
-	if self.config != nil {
-		secret = self.config.Current().Secret()
+	if self.Config != nil {
+		secret = self.Config.Current().Secret()
 	}
 	if len(secret) == 0 {
 		return "", errorprefix.New("apigraph: the server has no secret to sign an address with")
 	}
-	transaction := self.transaction(ctx)
+	transaction := api.ContextTransaction(ctx)
 	// A photo is read through its owner's rows, so the address is signed with
 	// the owner and the caller: it opens that one preview or file of that one
 	// photo for whoever holds it, for as long as the caller still reaches the
@@ -856,7 +857,7 @@ func (self *graph) PhotoPlaybackAddress(ctx context.Context, arguments PhotoPlay
 			return "", fmt.Errorf("%w: photoPreviewSize is small, large or video", api.ErrInvalidArguments)
 		}
 		if _, err := transaction.GetPhotoPreview(ownerUserId, access.PhotoID, *arguments.PhotoPreviewSize); err != nil {
-			return "", translateError(err)
+			return "", graphaccess.TranslateError(err)
 		}
 		path, playbackKind, name = api.PhotoPlaybackPreviewPath(access.PhotoID, string(*arguments.PhotoPreviewSize)), photo.PlaybackKindPreview, string(*arguments.PhotoPreviewSize)
 	} else {
@@ -865,7 +866,7 @@ func (self *graph) PhotoPlaybackAddress(ctx context.Context, arguments PhotoPlay
 		}
 		if access.IsOwner || access.IsLocationIncluded {
 			if _, err := transaction.GetPhotoFile(ownerUserId, access.PhotoID, *arguments.PhotoFileRole); err != nil {
-				return "", translateError(err)
+				return "", graphaccess.TranslateError(err)
 			}
 			path, playbackKind, name = api.PhotoPlaybackFilePath(access.PhotoID, string(*arguments.PhotoFileRole)), photo.PlaybackKindFile, string(*arguments.PhotoFileRole)
 		} else {
@@ -873,7 +874,7 @@ func (self *graph) PhotoPlaybackAddress(ctx context.Context, arguments PhotoPlay
 			// does not.
 			photoPreviewSize, err := self.sharedCopyPreviewSize(ctx, ownerUserId, access.PhotoID, *arguments.PhotoFileRole)
 			if err != nil {
-				return "", translateError(err)
+				return "", graphaccess.TranslateError(err)
 			}
 			path, playbackKind, name = api.PhotoPlaybackPreviewPath(access.PhotoID, string(photoPreviewSize)), photo.PlaybackKindPreview, string(photoPreviewSize)
 		}
@@ -885,11 +886,11 @@ func (self *graph) PhotoPlaybackAddress(ctx context.Context, arguments PhotoPlay
 // sharedCopyPreviewSize is the preview a reader who may not have a photo's
 // files is given for one of them, or not found: the Live Photo's video has no
 // preview that stands for it.
-func (self *graph) sharedCopyPreviewSize(ctx context.Context, ownerUserId, photoId string, photoFileRole models.PhotoFileRole) (models.PhotoPreviewSize, error) {
+func (self *PhotoResolver) sharedCopyPreviewSize(ctx context.Context, ownerUserId, photoId string, photoFileRole models.PhotoFileRole) (models.PhotoPreviewSize, error) {
 	if photoFileRole == models.PhotoFileRoleLiveVideo {
 		return "", db.ErrNotFound
 	}
-	transaction := self.transaction(ctx)
+	transaction := api.ContextTransaction(ctx)
 	found, err := transaction.GetPhoto(ownerUserId, photoId)
 	if err != nil {
 		return "", err
@@ -905,7 +906,7 @@ func (self *graph) sharedCopyPreviewSize(ctx context.Context, ownerUserId, photo
 	return photoPreviewSize, nil
 }
 
-func (self *graph) UpdatePhoto(ctx context.Context, arguments UpdatePhotoArguments) (*models.Photo, error) {
+func (self *PhotoResolver) UpdatePhoto(ctx context.Context, arguments UpdatePhotoArguments) (*models.Photo, error) {
 	principal, err := self.requirePhotosPerson(ctx)
 	if err != nil {
 		return nil, err
@@ -921,12 +922,12 @@ func (self *graph) UpdatePhoto(ctx context.Context, arguments UpdatePhotoArgumen
 		offsetMinutes := offsetSeconds / 60
 		update.TakenAtOffsetMinutes = &offsetMinutes
 	}
-	updated, err := self.transaction(ctx).UpdatePhoto(principal.User.ID, arguments.PhotoID, update)
+	updated, err := api.ContextTransaction(ctx).UpdatePhoto(principal.User.ID, arguments.PhotoID, update)
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	if err := self.withFilesAndPreviews(ctx, principal.User.ID, []*models.Photo{updated}, ""); err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	return updated, nil
 }
@@ -939,7 +940,7 @@ const (
 	photoPlaceLimitMost      = 50
 )
 
-func (self *graph) SearchPhotoPlaces(ctx context.Context, arguments SearchPhotoPlacesArguments) ([]*PhotoPlace, error) {
+func (self *PhotoResolver) SearchPhotoPlaces(ctx context.Context, arguments SearchPhotoPlacesArguments) ([]*PhotoPlace, error) {
 	if _, err := self.requirePhotosPerson(ctx); err != nil {
 		return nil, err
 	}
@@ -975,7 +976,7 @@ func (self *graph) SearchPhotoPlaces(ctx context.Context, arguments SearchPhotoP
 	return places, nil
 }
 
-func (self *graph) SetPhotoLocation(ctx context.Context, arguments SetPhotoLocationArguments) (int, error) {
+func (self *PhotoResolver) SetPhotoLocation(ctx context.Context, arguments SetPhotoLocationArguments) (int, error) {
 	principal, err := self.requirePhotosPerson(ctx)
 	if err != nil {
 		return 0, err
@@ -989,7 +990,7 @@ func (self *graph) SetPhotoLocation(ctx context.Context, arguments SetPhotoLocat
 	return self.changePhotoLocation(ctx, principal.User.ID, arguments.PhotoIDs, &db.PhotoLocation{Latitude: arguments.Latitude, Longitude: arguments.Longitude, PlaceName: placeName})
 }
 
-func (self *graph) RemovePhotoLocation(ctx context.Context, arguments PhotoIDsArguments) (int, error) {
+func (self *PhotoResolver) RemovePhotoLocation(ctx context.Context, arguments PhotoIDsArguments) (int, error) {
 	principal, err := self.requirePhotosPerson(ctx)
 	if err != nil {
 		return 0, err
@@ -1002,74 +1003,74 @@ func (self *graph) RemovePhotoLocation(ctx context.Context, arguments PhotoIDsAr
 // since it was written knowing the old place; it is described again only when
 // somebody looks at it or asks, as any photo is
 // (docs/decisions/20261016-a-photo-is-described-when-somebody-looks-at-it.md).
-func (self *graph) changePhotoLocation(ctx context.Context, userId string, photoIds []string, location *db.PhotoLocation) (int, error) {
-	change, err := self.transaction(ctx).SetPhotoLocation(userId, photoIds, location)
+func (self *PhotoResolver) changePhotoLocation(ctx context.Context, userId string, photoIds []string, location *db.PhotoLocation) (int, error) {
+	change, err := api.ContextTransaction(ctx).SetPhotoLocation(userId, photoIds, location)
 	if err != nil {
-		return 0, translateError(err)
+		return 0, graphaccess.TranslateError(err)
 	}
 	return len(change.ChangedPhotoIDs), nil
 }
 
-func (self *graph) TrashPhotos(ctx context.Context, arguments PhotoIDsArguments) (int, error) {
+func (self *PhotoResolver) TrashPhotos(ctx context.Context, arguments PhotoIDsArguments) (int, error) {
 	principal, err := self.requirePhotosPerson(ctx)
 	if err != nil {
 		return 0, err
 	}
-	trashedCount, err := self.transaction(ctx).TrashPhotos(principal.User.ID, arguments.PhotoIDs)
-	return trashedCount, translateError(err)
+	trashedCount, err := api.ContextTransaction(ctx).TrashPhotos(principal.User.ID, arguments.PhotoIDs)
+	return trashedCount, graphaccess.TranslateError(err)
 }
 
-func (self *graph) RestorePhotos(ctx context.Context, arguments PhotoIDsArguments) (int, error) {
+func (self *PhotoResolver) RestorePhotos(ctx context.Context, arguments PhotoIDsArguments) (int, error) {
 	principal, err := self.requirePhotosPerson(ctx)
 	if err != nil {
 		return 0, err
 	}
-	restoredCount, err := self.transaction(ctx).RestorePhotos(principal.User.ID, arguments.PhotoIDs)
-	return restoredCount, translateError(err)
+	restoredCount, err := api.ContextTransaction(ctx).RestorePhotos(principal.User.ID, arguments.PhotoIDs)
+	return restoredCount, graphaccess.TranslateError(err)
 }
 
 // DeletePhotos deletes forever photos that are already in the trash; the
 // rest of those named are left where they are. The photos are marked here and
 // leave every listing at once; the cleanup job deletes their rows and files in
 // batches, so that a large trash is not one request's transaction.
-func (self *graph) DeletePhotos(ctx context.Context, arguments PhotoIDsArguments) (int, error) {
+func (self *PhotoResolver) DeletePhotos(ctx context.Context, arguments PhotoIDsArguments) (int, error) {
 	principal, err := self.requirePhotosPerson(ctx)
 	if err != nil {
 		return 0, err
 	}
-	deletedCount, err := self.transaction(ctx).MarkPhotosForDeletion(principal.User.ID, arguments.PhotoIDs)
-	return deletedCount, translateError(err)
+	deletedCount, err := api.ContextTransaction(ctx).MarkPhotosForDeletion(principal.User.ID, arguments.PhotoIDs)
+	return deletedCount, graphaccess.TranslateError(err)
 }
 
 // EmptyPhotoTrash deletes forever everything in the person's trash, the same
 // way DeletePhotos does, and says how many photos that was.
-func (self *graph) EmptyPhotoTrash(ctx context.Context) (int, error) {
+func (self *PhotoResolver) EmptyPhotoTrash(ctx context.Context) (int, error) {
 	principal, err := self.requirePhotosPerson(ctx)
 	if err != nil {
 		return 0, err
 	}
-	deletedCount, err := self.transaction(ctx).MarkTrashForDeletion(principal.User.ID)
-	return deletedCount, translateError(err)
+	deletedCount, err := api.ContextTransaction(ctx).MarkTrashForDeletion(principal.User.ID)
+	return deletedCount, graphaccess.TranslateError(err)
 }
 
-func (self *graph) RetryPhotoProcessing(ctx context.Context, arguments PhotoIDsArguments) (int, error) {
+func (self *PhotoResolver) RetryPhotoProcessing(ctx context.Context, arguments PhotoIDsArguments) (int, error) {
 	principal, err := self.requirePhotosPerson(ctx)
 	if err != nil {
 		return 0, err
 	}
-	retriedCount, err := self.transaction(ctx).RetryPhotoProcessing(principal.User.ID, arguments.PhotoIDs)
-	return retriedCount, translateError(err)
+	retriedCount, err := api.ContextTransaction(ctx).RetryPhotoProcessing(principal.User.ID, arguments.PhotoIDs)
+	return retriedCount, graphaccess.TranslateError(err)
 }
 
-func (self *graph) DescribePhoto(ctx context.Context, arguments DescribePhotoArguments) (*models.Photo, error) {
+func (self *PhotoResolver) DescribePhoto(ctx context.Context, arguments DescribePhotoArguments) (*models.Photo, error) {
 	principal, err := self.requirePhotosPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	transaction := self.transaction(ctx)
+	transaction := api.ContextTransaction(ctx)
 	found, err := transaction.GetPhoto(principal.User.ID, arguments.PhotoID)
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	isRedescribed := arguments.IsRedescribed != nil && *arguments.IsRedescribed
 	// A description that is there, or on its way, is not asked for again.
@@ -1077,35 +1078,35 @@ func (self *graph) DescribePhoto(ctx context.Context, arguments DescribePhotoArg
 	if !isAlreadyDescribed && !found.IsDescriptionRequested {
 		unavailableMessage, err := self.photoDescriptionUnavailableMessage(ctx, principal.User.ID)
 		if err != nil {
-			return nil, translateError(err)
+			return nil, graphaccess.TranslateError(err)
 		}
 		if unavailableMessage != "" {
 			return nil, fmt.Errorf("%w: %s", api.ErrInvalidArguments, unavailableMessage)
 		}
 		assistant, err := transaction.GetAgentByUser(principal.User.ID)
 		if err != nil {
-			return nil, translateError(err)
+			return nil, graphaccess.TranslateError(err)
 		}
-		if _, err := self.agentWorker().QueuePhotoDescription(transaction, assistant.ID, found.ID); err != nil {
-			return nil, translateError(err)
+		if _, err := self.AgentWorker().QueuePhotoDescription(transaction, assistant.ID, found.ID); err != nil {
+			return nil, graphaccess.TranslateError(err)
 		}
 		if found, err = transaction.GetPhoto(principal.User.ID, found.ID); err != nil {
-			return nil, translateError(err)
+			return nil, graphaccess.TranslateError(err)
 		}
 	}
 	if err := self.withFilesAndPreviews(ctx, principal.User.ID, []*models.Photo{found}, ""); err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	return found, nil
 }
 
-func (self *graph) SetPhotoReading(ctx context.Context, arguments SetPhotoReadingArguments) (bool, error) {
+func (self *PhotoResolver) SetPhotoReading(ctx context.Context, arguments SetPhotoReadingArguments) (bool, error) {
 	principal, err := self.requirePhotosPerson(ctx)
 	if err != nil {
 		return false, err
 	}
-	if err := self.transaction(ctx).SetPhotoReading(principal.User.ID, arguments.IsEnabled); err != nil {
-		return false, translateError(err)
+	if err := api.ContextTransaction(ctx).SetPhotoReading(principal.User.ID, arguments.IsEnabled); err != nil {
+		return false, graphaccess.TranslateError(err)
 	}
 	return arguments.IsEnabled, nil
 }
@@ -1118,24 +1119,24 @@ func (self *graph) SetPhotoReading(ctx context.Context, arguments SetPhotoReadin
 // mutation does not run inside the request's transaction (see
 // isTransactionFreeMutation): it reads the attachment's row in a short
 // transaction of its own, leaves it, and then hashes and stores the file.
-func (self *graph) SavePhotoFromAttachment(ctx context.Context, arguments SavePhotoFromAttachmentArguments) (*models.Photo, error) {
+func (self *PhotoResolver) SavePhotoFromAttachment(ctx context.Context, arguments SavePhotoFromAttachmentArguments) (*models.Photo, error) {
 	var principal *api.Principal
 	var attachment *models.AgentAttachment
-	if err := self.inShortTransaction(ctx, func(ctx context.Context) error {
+	if err := self.InShortTransaction(ctx, func(ctx context.Context) error {
 		var err error
 		if principal, err = self.requirePhotosPerson(ctx); err != nil {
 			return err
 		}
-		transaction := self.transaction(ctx)
+		transaction := api.ContextTransaction(ctx)
 		if attachment, err = transaction.GetAgentAttachment(arguments.AgentAttachmentID); err != nil {
-			return translateError(err)
+			return graphaccess.TranslateError(err)
 		}
 		if attachment == nil {
 			return api.ErrNotFound
 		}
 		assistant, err := transaction.GetAgent(attachment.AgentID)
 		if err != nil {
-			return translateError(err)
+			return graphaccess.TranslateError(err)
 		}
 		// A file of somebody else's conversation is not found, rather than
 		// refused, because whose it is is not the caller's business.

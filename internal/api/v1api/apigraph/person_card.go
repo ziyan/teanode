@@ -12,6 +12,7 @@ import (
 	"github.com/ziyan/teanode/internal/api"
 	healthapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/health"
 	locationapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/location"
+	photoapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/photos"
 	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
@@ -771,7 +772,7 @@ func (self *graph) readPersonCardFinance(ctx context.Context, subject *personCar
 // shared with the caller.
 func (self *graph) readPersonCardPhotos(ctx context.Context, subject *personCardSubject, itemLimit int) (*PersonCardPhotosSection, error) {
 	section := newPersonCardPhotosSection(PersonCardSectionStateUnavailable)
-	principal, err := self.requirePhotosPerson(ctx)
+	principal, err := photoapi.RequirePhotosPerson(ctx, self.PhotoResolver)
 	if err != nil {
 		return refusedPersonCardSection(section, err)
 	}
@@ -802,7 +803,7 @@ func (self *graph) readPersonCardPhotos(ctx context.Context, subject *personCard
 	if err != nil {
 		return nil, translateError(err)
 	}
-	withCoverAddresses(albums...)
+	photoapi.WithCoverAddresses(albums...)
 	shared := make([]*models.PhotoAlbum, 0, len(albums))
 	for _, album := range albums {
 		if album.OwnerUserID != nil && *album.OwnerUserID == subject.accountUserId && !album.IsOwnedByCaller {

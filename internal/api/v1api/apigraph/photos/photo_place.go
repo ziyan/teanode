@@ -1,11 +1,13 @@
-package apigraph
+package photos
 
 import (
 	"context"
 	"strings"
 	"time"
 
-	locationapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/location"
+	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/contracts"
+	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/place"
 )
@@ -27,7 +29,7 @@ type PhotoPlaceQuery interface {
 type PhotoPositionPlaceView struct {
 	// LocationPlace is the caller's own Location place the position is
 	// inside, null when there is none, or when the caller has no Location.
-	LocationPlace *PlaceView `json:"locationPlace"`
+	LocationPlace *contracts.PlaceView `json:"locationPlace"`
 
 	// AddressText is the street address the place provider gives for the
 	// position. It is empty when LocationPlace is set, when no provider is
@@ -35,7 +37,7 @@ type PhotoPositionPlaceView struct {
 	AddressText string `json:"addressText"`
 }
 
-func (self *graph) ReadPhotoPlace(ctx context.Context, arguments PhotoArguments) (*PhotoPositionPlaceView, error) {
+func (self *PhotoResolver) ReadPhotoPlace(ctx context.Context, arguments PhotoArguments) (*PhotoPositionPlaceView, error) {
 	principal, access, err := self.requirePhotoReader(ctx, arguments.PhotoID)
 	if err != nil {
 		return nil, err
@@ -44,10 +46,10 @@ func (self *graph) ReadPhotoPlace(ctx context.Context, arguments PhotoArguments)
 	if !access.IsOwner && !access.IsLocationIncluded {
 		return nil, nil
 	}
-	transaction := self.transaction(ctx)
+	transaction := api.ContextTransaction(ctx)
 	found, err := transaction.GetPhoto(access.OwnerUserID, access.PhotoID)
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	if found.IsLocationRemoved || found.Latitude == nil || found.Longitude == nil {
 		return nil, nil
@@ -56,10 +58,10 @@ func (self *graph) ReadPhotoPlace(ctx context.Context, arguments PhotoArguments)
 	if principal.Permissions.Has(models.PermissionLocationUse) {
 		ownPlace, err := transaction.FindPlaceAt(principal.User.ID, latitudeDegrees, longitudeDegrees)
 		if err != nil {
-			return nil, translateError(err)
+			return nil, graphaccess.TranslateError(err)
 		}
 		if ownPlace != nil {
-			return &PhotoPositionPlaceView{LocationPlace: locationapi.DescribePlace(ownPlace)}, nil
+			return &PhotoPositionPlaceView{LocationPlace: self.DescribePlace(ownPlace)}, nil
 		}
 	}
 	return &PhotoPositionPlaceView{AddressText: self.photoAddressText(ctx, latitudeDegrees, longitudeDegrees)}, nil
@@ -68,8 +70,8 @@ func (self *graph) ReadPhotoPlace(ctx context.Context, arguments PhotoArguments)
 // photoAddressText is the street the place provider names at a position, ""
 // when it is switched off, knows nothing there or cannot be asked. A failure
 // is not the caller's to act on, so it goes to the log only.
-func (self *graph) photoAddressText(ctx context.Context, latitudeDegrees, longitudeDegrees float64) string {
-	provider, err := self.newPlaceProvider()
+func (self *PhotoResolver) photoAddressText(ctx context.Context, latitudeDegrees, longitudeDegrees float64) string {
+	provider, err := self.NewPlaceProvider()
 	if err != nil {
 		log.Debugf("cannot set up the place provider to name a photo's position: %s", err)
 		return ""

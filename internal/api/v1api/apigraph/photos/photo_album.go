@@ -1,10 +1,12 @@
-package apigraph
+package photos
 
 import (
 	"context"
 	"strings"
 	"time"
 
+	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/avatar"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/photo"
@@ -100,13 +102,13 @@ type SuggestPhotoAlbumsArguments struct {
 	TakenBefore *time.Time `json:"takenBefore"`
 }
 
-// withCoverAddresses fills in where each album's cover picture is fetched
+// WithCoverAddresses fills in where each album's cover picture is fetched
 // from, the small preview of the photo that stands for it, addressed the way
 // any photo's preview is, and who owns the album.
-func withCoverAddresses(albums ...*models.PhotoAlbum) {
+func WithCoverAddresses(albums ...*models.PhotoAlbum) {
 	for _, album := range albums {
 		if album.OwnerUserID != nil {
-			album.OwnerAvatarURL, album.OwnerAvatarColorIndex = avatarUrl(album.OwnerUser), avatar.InitialColorIndex(*album.OwnerUserID)
+			album.OwnerAvatarURL, album.OwnerAvatarColorIndex = api.UserAvatarURL(album.OwnerUser), avatar.InitialColorIndex(*album.OwnerUserID)
 		}
 		if album.CoverPreviewPhotoID == "" || album.CoverPreviewPhotoUpdatedAt == nil {
 			continue
@@ -116,43 +118,43 @@ func withCoverAddresses(albums ...*models.PhotoAlbum) {
 	}
 }
 
-func (self *graph) ListPhotoAlbums(ctx context.Context, arguments ListPhotoAlbumsArguments) ([]*models.PhotoAlbum, error) {
+func (self *PhotoResolver) ListPhotoAlbums(ctx context.Context, arguments ListPhotoAlbumsArguments) ([]*models.PhotoAlbum, error) {
 	principal, err := self.requirePhotosPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
 	var albums []*models.PhotoAlbum
 	if circleId := strings.TrimSpace(arguments.CircleID); circleId != "" {
-		albums, err = self.transaction(ctx).ListCirclePhotoAlbums(principal.User.ID, circleId)
+		albums, err = api.ContextTransaction(ctx).ListCirclePhotoAlbums(principal.User.ID, circleId)
 	} else {
-		albums, err = self.transaction(ctx).ListPhotoAlbums(principal.User.ID)
+		albums, err = api.ContextTransaction(ctx).ListPhotoAlbums(principal.User.ID)
 	}
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
-	withCoverAddresses(albums...)
+	WithCoverAddresses(albums...)
 	return albums, nil
 }
 
-func (self *graph) ReadPhotoAlbum(ctx context.Context, arguments PhotoAlbumArguments) (*models.PhotoAlbum, error) {
+func (self *PhotoResolver) ReadPhotoAlbum(ctx context.Context, arguments PhotoAlbumArguments) (*models.PhotoAlbum, error) {
 	principal, _, err := self.requirePhotoAlbumReader(ctx, arguments.PhotoAlbumID)
 	if err != nil {
 		return nil, err
 	}
-	album, err := self.transaction(ctx).GetPhotoAlbum(principal.User.ID, arguments.PhotoAlbumID)
+	album, err := api.ContextTransaction(ctx).GetPhotoAlbum(principal.User.ID, arguments.PhotoAlbumID)
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
-	withCoverAddresses(album)
+	WithCoverAddresses(album)
 	return album, nil
 }
 
-func (self *graph) CreatePhotoAlbum(ctx context.Context, arguments CreatePhotoAlbumArguments) (*models.PhotoAlbum, error) {
+func (self *PhotoResolver) CreatePhotoAlbum(ctx context.Context, arguments CreatePhotoAlbumArguments) (*models.PhotoAlbum, error) {
 	principal, err := self.requirePhotosPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	transaction := self.transaction(ctx)
+	transaction := api.ContextTransaction(ctx)
 	circleId := strings.TrimSpace(arguments.CircleID)
 	var album *models.PhotoAlbum
 	if circleId == "" {
@@ -161,37 +163,37 @@ func (self *graph) CreatePhotoAlbum(ctx context.Context, arguments CreatePhotoAl
 		album, err = transaction.CreateCirclePhotoAlbum(principal.User.ID, circleId, arguments.AlbumTitle, arguments.PhotoIDs)
 	}
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	if album.PhotoCount > 0 {
 		self.notifyPhotosAdded(ctx, principal.User, album, album.PhotoCount)
 	}
-	withCoverAddresses(album)
+	WithCoverAddresses(album)
 	return album, nil
 }
 
-func (self *graph) RenamePhotoAlbum(ctx context.Context, arguments RenamePhotoAlbumArguments) (*models.PhotoAlbum, error) {
+func (self *PhotoResolver) RenamePhotoAlbum(ctx context.Context, arguments RenamePhotoAlbumArguments) (*models.PhotoAlbum, error) {
 	principal, _, err := self.requirePhotoAlbumManager(ctx, arguments.PhotoAlbumID)
 	if err != nil {
 		return nil, err
 	}
-	album, err := self.transaction(ctx).RenamePhotoAlbum(principal.User.ID, arguments.PhotoAlbumID, arguments.AlbumTitle)
+	album, err := api.ContextTransaction(ctx).RenamePhotoAlbum(principal.User.ID, arguments.PhotoAlbumID, arguments.AlbumTitle)
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
-	withCoverAddresses(album)
+	WithCoverAddresses(album)
 	return album, nil
 }
 
 // DeletePhotoAlbum deletes the album. Its photos stay in their owners'
 // libraries.
-func (self *graph) DeletePhotoAlbum(ctx context.Context, arguments PhotoAlbumArguments) (bool, error) {
+func (self *PhotoResolver) DeletePhotoAlbum(ctx context.Context, arguments PhotoAlbumArguments) (bool, error) {
 	principal, _, err := self.requirePhotoAlbumManager(ctx, arguments.PhotoAlbumID)
 	if err != nil {
 		return false, err
 	}
-	if err := self.transaction(ctx).DeletePhotoAlbum(principal.User.ID, arguments.PhotoAlbumID); err != nil {
-		return false, translateError(err)
+	if err := api.ContextTransaction(ctx).DeletePhotoAlbum(principal.User.ID, arguments.PhotoAlbumID); err != nil {
+		return false, graphaccess.TranslateError(err)
 	}
 	return true, nil
 }
@@ -199,20 +201,20 @@ func (self *graph) DeletePhotoAlbum(ctx context.Context, arguments PhotoAlbumArg
 // AddPhotosToAlbum says how many photos were put in: those already in the
 // album are left alone and not counted. The photos must be the caller's own,
 // whoever the album belongs to.
-func (self *graph) AddPhotosToAlbum(ctx context.Context, arguments PhotoAlbumPhotosArguments) (int, error) {
+func (self *PhotoResolver) AddPhotosToAlbum(ctx context.Context, arguments PhotoAlbumPhotosArguments) (int, error) {
 	principal, _, err := self.requirePhotoAlbumContributor(ctx, arguments.PhotoAlbumID)
 	if err != nil {
 		return 0, err
 	}
-	transaction := self.transaction(ctx)
+	transaction := api.ContextTransaction(ctx)
 	addedCount, err := transaction.AddPhotosToAlbum(principal.User.ID, arguments.PhotoAlbumID, arguments.PhotoIDs)
 	if err != nil {
-		return 0, translateError(err)
+		return 0, graphaccess.TranslateError(err)
 	}
 	if addedCount > 0 {
 		album, err := transaction.GetPhotoAlbum(principal.User.ID, arguments.PhotoAlbumID)
 		if err != nil {
-			return 0, translateError(err)
+			return 0, graphaccess.TranslateError(err)
 		}
 		self.notifyPhotosAdded(ctx, principal.User, album, addedCount)
 	}
@@ -222,38 +224,38 @@ func (self *graph) AddPhotosToAlbum(ctx context.Context, arguments PhotoAlbumPho
 // RemovePhotosFromAlbum says how many photos were taken out. They stay in
 // their owners' libraries. The album's manager may take out any photo, and
 // somebody who contributes the photos they added.
-func (self *graph) RemovePhotosFromAlbum(ctx context.Context, arguments PhotoAlbumPhotosArguments) (int, error) {
+func (self *PhotoResolver) RemovePhotosFromAlbum(ctx context.Context, arguments PhotoAlbumPhotosArguments) (int, error) {
 	principal, _, err := self.requirePhotoAlbumContributor(ctx, arguments.PhotoAlbumID)
 	if err != nil {
 		return 0, err
 	}
-	removedCount, err := self.transaction(ctx).RemovePhotosFromAlbum(principal.User.ID, arguments.PhotoAlbumID, arguments.PhotoIDs)
-	return removedCount, translateError(err)
+	removedCount, err := api.ContextTransaction(ctx).RemovePhotosFromAlbum(principal.User.ID, arguments.PhotoAlbumID, arguments.PhotoIDs)
+	return removedCount, graphaccess.TranslateError(err)
 }
 
-func (self *graph) SetPhotoAlbumCover(ctx context.Context, arguments SetPhotoAlbumCoverArguments) (*models.PhotoAlbum, error) {
+func (self *PhotoResolver) SetPhotoAlbumCover(ctx context.Context, arguments SetPhotoAlbumCoverArguments) (*models.PhotoAlbum, error) {
 	principal, _, err := self.requirePhotoAlbumManager(ctx, arguments.PhotoAlbumID)
 	if err != nil {
 		return nil, err
 	}
-	album, err := self.transaction(ctx).SetPhotoAlbumCover(principal.User.ID, arguments.PhotoAlbumID, arguments.PhotoID)
+	album, err := api.ContextTransaction(ctx).SetPhotoAlbumCover(principal.User.ID, arguments.PhotoAlbumID, arguments.PhotoID)
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
-	withCoverAddresses(album)
+	WithCoverAddresses(album)
 	return album, nil
 }
 
 // SuggestPhotoAlbums offers the trips and events in photos that are in no
 // album. Nothing is created until somebody asks.
-func (self *graph) SuggestPhotoAlbums(ctx context.Context, arguments SuggestPhotoAlbumsArguments) ([]*models.PhotoAlbumSuggestion, error) {
+func (self *PhotoResolver) SuggestPhotoAlbums(ctx context.Context, arguments SuggestPhotoAlbumsArguments) ([]*models.PhotoAlbumSuggestion, error) {
 	principal, err := self.requirePhotosPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	photos, err := self.transaction(ctx).ListPhotosInNoAlbum(principal.User.ID, arguments.TakenAfter, arguments.TakenBefore)
+	photos, err := api.ContextTransaction(ctx).ListPhotosInNoAlbum(principal.User.ID, arguments.TakenAfter, arguments.TakenBefore)
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	return photo.SuggestAlbums(photos), nil
 }

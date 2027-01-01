@@ -8,6 +8,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/access"
 	"github.com/ziyan/teanode/internal/api"
+	photoapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/photos"
 	"github.com/ziyan/teanode/internal/avatar"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/photo"
@@ -500,7 +501,7 @@ func (self *graph) DeleteUser(ctx context.Context, arguments DeleteUserArguments
 	var photoStore *photo.Store
 	var photoObjectIds []string
 	if self.config != nil && self.storage != nil {
-		if store, err := self.photoStore(); err == nil {
+		if store, err := photoapi.Store(self.PhotoResolver); err == nil {
 			photoStore = store
 			photoObjectIds, err = store.AccountObjects(ctx, user.ID)
 			if err != nil {

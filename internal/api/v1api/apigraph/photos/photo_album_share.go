@@ -1,4 +1,4 @@
-package apigraph
+package photos
 
 import (
 	"context"
@@ -9,6 +9,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/agent"
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/avatar"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/photo"
@@ -62,7 +63,7 @@ func describePhotoAlbumShare(share *models.PhotoAlbumShare) *PhotoAlbumShareView
 	}
 	if share.GranteeUserID != "" {
 		view.GranteeUserID = &share.GranteeUserID
-		view.GranteeAvatarURL, view.GranteeAvatarColorIndex = avatarUrl(share.GranteeUser), avatar.InitialColorIndex(share.GranteeUserID)
+		view.GranteeAvatarURL, view.GranteeAvatarColorIndex = api.UserAvatarURL(share.GranteeUser), avatar.InitialColorIndex(share.GranteeUserID)
 	}
 	if share.GranteeCircleID != "" {
 		view.GranteeCircleID = &share.GranteeCircleID
@@ -123,14 +124,14 @@ func parsePhotoAlbumShareLevel(shareLevel string) (models.PhotoAlbumShareLevel, 
 	return level, nil
 }
 
-func (self *graph) ListPhotoAlbumShares(ctx context.Context, arguments PhotoAlbumArguments) ([]*PhotoAlbumShareView, error) {
+func (self *PhotoResolver) ListPhotoAlbumShares(ctx context.Context, arguments PhotoAlbumArguments) ([]*PhotoAlbumShareView, error) {
 	principal, _, err := self.requirePhotoAlbumManager(ctx, arguments.PhotoAlbumID)
 	if err != nil {
 		return nil, err
 	}
-	shares, err := self.transaction(ctx).ListPhotoAlbumShares(principal.User.ID, strings.TrimSpace(arguments.PhotoAlbumID))
+	shares, err := api.ContextTransaction(ctx).ListPhotoAlbumShares(principal.User.ID, strings.TrimSpace(arguments.PhotoAlbumID))
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	views := make([]*PhotoAlbumShareView, 0, len(shares))
 	for _, share := range shares {
@@ -139,7 +140,7 @@ func (self *graph) ListPhotoAlbumShares(ctx context.Context, arguments PhotoAlbu
 	return views, nil
 }
 
-func (self *graph) SharePhotoAlbum(ctx context.Context, arguments SharePhotoAlbumArguments) (*PhotoAlbumShareView, error) {
+func (self *PhotoResolver) SharePhotoAlbum(ctx context.Context, arguments SharePhotoAlbumArguments) (*PhotoAlbumShareView, error) {
 	principal, access, err := self.requirePhotoAlbumManager(ctx, arguments.PhotoAlbumID)
 	if err != nil {
 		return nil, err
@@ -155,11 +156,11 @@ func (self *graph) SharePhotoAlbum(ctx context.Context, arguments SharePhotoAlbu
 	if access.CircleID != "" {
 		return nil, fmt.Errorf("%w: a circle's album belongs to every member of the circle already", api.ErrInvalidArguments)
 	}
-	transaction := self.transaction(ctx)
+	transaction := api.ContextTransaction(ctx)
 	// What the grantee was given before, to tell whether this is more.
 	earlier, err := transaction.ListPhotoAlbumShares(principal.User.ID, access.PhotoAlbumID)
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	saved, err := transaction.SharePhotoAlbum(principal.User.ID, &models.PhotoAlbumShare{
 		PhotoAlbumID: access.PhotoAlbumID, GranteeUserID: granteeUserId, GranteeCircleID: granteeCircleId,
@@ -169,11 +170,11 @@ func (self *graph) SharePhotoAlbum(ctx context.Context, arguments SharePhotoAlbu
 		// Not a circle in common, a person who does not exist, a circle the
 		// caller is not in: all of them answer as nothing found, because
 		// which of them it was is not the caller's to learn.
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	shares, err := transaction.ListPhotoAlbumShares(principal.User.ID, access.PhotoAlbumID)
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	for _, share := range shares {
 		if share.ID == saved.ID {
@@ -189,7 +190,7 @@ func (self *graph) SharePhotoAlbum(ctx context.Context, arguments SharePhotoAlbu
 	return describePhotoAlbumShare(saved), nil
 }
 
-func (self *graph) UpdatePhotoAlbumShare(ctx context.Context, arguments UpdatePhotoAlbumShareArguments) (*PhotoAlbumShareView, error) {
+func (self *PhotoResolver) UpdatePhotoAlbumShare(ctx context.Context, arguments UpdatePhotoAlbumShareArguments) (*PhotoAlbumShareView, error) {
 	principal, err := self.requirePhotosPerson(ctx)
 	if err != nil {
 		return nil, err
@@ -198,18 +199,18 @@ func (self *graph) UpdatePhotoAlbumShare(ctx context.Context, arguments UpdatePh
 	if err != nil {
 		return nil, err
 	}
-	transaction := self.transaction(ctx)
+	transaction := api.ContextTransaction(ctx)
 	earlier, err := transaction.GetPhotoAlbumShare(principal.User.ID, strings.TrimSpace(arguments.PhotoAlbumShareID))
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	updated, err := transaction.UpdatePhotoAlbumShare(principal.User.ID, strings.TrimSpace(arguments.PhotoAlbumShareID), shareLevel, arguments.IsLocationIncluded, arguments.IsFaceNamesIncluded)
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	shares, err := transaction.ListPhotoAlbumShares(principal.User.ID, updated.PhotoAlbumID)
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	for _, share := range shares {
 		if share.ID == updated.ID {
@@ -239,27 +240,27 @@ func isPhotoAlbumShareWider(earlier []*models.PhotoAlbumShare, saved *models.Pho
 
 // tellAboutPhotoAlbumShare tells the people an album share reaches, naming the
 // album.
-func (self *graph) tellAboutPhotoAlbumShare(ctx context.Context, sharer *models.User, share *models.PhotoAlbumShare) error {
-	album, err := self.transaction(ctx).GetPhotoAlbum(sharer.ID, share.PhotoAlbumID)
+func (self *PhotoResolver) tellAboutPhotoAlbumShare(ctx context.Context, sharer *models.User, share *models.PhotoAlbumShare) error {
+	album, err := api.ContextTransaction(ctx).GetPhotoAlbum(sharer.ID, share.PhotoAlbumID)
 	if err != nil {
-		return translateError(err)
+		return graphaccess.TranslateError(err)
 	}
-	return self.tellAboutShare(ctx, sharer, models.ShareReceivedNote{
+	return self.TellAboutShare(ctx, sharer, models.ShareReceivedNote{
 		SharerName: sharer.DisplayName(), ShareKind: models.ShareKindPhotoAlbum, ShareLevel: string(share.ShareLevel),
 		ShareSubject: album.AlbumTitle, ShareSubjectID: share.PhotoAlbumID, ShareScopes: models.AlbumShareScopes(share.IsLocationIncluded, share.IsFaceNamesIncluded),
 	}, share.GranteeUserID, share.GranteeCircleID)
 }
 
-func (self *graph) RemovePhotoAlbumShare(ctx context.Context, arguments PhotoAlbumShareArguments) (bool, error) {
-	if err := self.requireService(models.ServicePhotos); err != nil {
+func (self *PhotoResolver) RemovePhotoAlbumShare(ctx context.Context, arguments PhotoAlbumShareArguments) (bool, error) {
+	if err := self.RequireService(models.ServicePhotos); err != nil {
 		return false, err
 	}
-	principal, err := self.requireShareOwner(ctx)
+	principal, err := graphaccess.RequireShareOwner(ctx)
 	if err != nil {
 		return false, err
 	}
-	if err := self.transaction(ctx).DeletePhotoAlbumShare(principal.User.ID, strings.TrimSpace(arguments.PhotoAlbumShareID)); err != nil {
-		return false, translateError(err)
+	if err := api.ContextTransaction(ctx).DeletePhotoAlbumShare(principal.User.ID, strings.TrimSpace(arguments.PhotoAlbumShareID)); err != nil {
+		return false, graphaccess.TranslateError(err)
 	}
 	return true, nil
 }
@@ -269,10 +270,10 @@ func (self *graph) RemovePhotoAlbumShare(ctx context.Context, arguments PhotoAlb
 // is big, so this mutation does not run inside the request's transaction (see
 // isTransactionFreeMutation): it reads the rows in a short transaction of its
 // own, leaves it, and then stores.
-func (self *graph) SavePhotoToLibrary(ctx context.Context, arguments PhotoArguments) (*models.Photo, error) {
+func (self *PhotoResolver) SavePhotoToLibrary(ctx context.Context, arguments PhotoArguments) (*models.Photo, error) {
 	var principal *api.Principal
 	var shared *photo.SharedPhoto
-	if err := self.inShortTransaction(ctx, func(ctx context.Context) error {
+	if err := self.InShortTransaction(ctx, func(ctx context.Context) error {
 		var access *models.PhotoAccess
 		var err error
 		if principal, access, err = self.requirePhotoReader(ctx, arguments.PhotoID); err != nil {
@@ -281,18 +282,18 @@ func (self *graph) SavePhotoToLibrary(ctx context.Context, arguments PhotoArgume
 		if access.IsOwner {
 			return fmt.Errorf("%w: the photo is in your library already", api.ErrInvalidArguments)
 		}
-		transaction := self.transaction(ctx)
+		transaction := api.ContextTransaction(ctx)
 		found, err := transaction.GetPhoto(access.OwnerUserID, access.PhotoID)
 		if err != nil {
-			return translateError(err)
+			return graphaccess.TranslateError(err)
 		}
 		files, err := transaction.ListPhotoFiles(access.OwnerUserID, []string{found.ID})
 		if err != nil {
-			return translateError(err)
+			return graphaccess.TranslateError(err)
 		}
 		previews, err := transaction.ListPhotoPreviews(access.OwnerUserID, []string{found.ID})
 		if err != nil {
-			return translateError(err)
+			return graphaccess.TranslateError(err)
 		}
 		shared = &photo.SharedPhoto{Photo: found, Files: files, Previews: previews, IsLocationIncluded: access.IsLocationIncluded}
 		return nil
@@ -309,7 +310,7 @@ func (self *graph) SavePhotoToLibrary(ctx context.Context, arguments PhotoArgume
 		if errors.As(err, &overQuota) || errors.Is(err, photo.ErrNothingToSave) {
 			return nil, fmt.Errorf("%w: %s", api.ErrInvalidArguments, errorprefix.ForPerson(err))
 		}
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	saved.IsOwnedByCaller = true
 	return saved, nil
@@ -326,9 +327,9 @@ const photoAddNoticeInterval = 10 * time.Minute
 // the assistant off as well, so a reader with no phone registered is simply
 // not told; so is a reader who may not keep a photo library, who could not
 // open what the notification is about.
-func (self *graph) notifyPhotosAdded(ctx context.Context, adder *models.User, album *models.PhotoAlbum, addedCount int) {
-	notifier := self.phoneNotifier()
-	transaction := self.transaction(ctx)
+func (self *PhotoResolver) notifyPhotosAdded(ctx context.Context, adder *models.User, album *models.PhotoAlbum, addedCount int) {
+	notifier := self.PhoneNotifier()
+	transaction := api.ContextTransaction(ctx)
 	if notifier == nil || transaction == nil {
 		return
 	}

@@ -14,6 +14,7 @@ import (
 	"github.com/ziyan/teanode/internal/agent/indexed"
 	"github.com/ziyan/teanode/internal/api"
 	locationapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/location"
+	photoapi "github.com/ziyan/teanode/internal/api/v1api/apigraph/photos"
 	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
@@ -402,7 +403,7 @@ func nonEmptyOf(texts ...string) []string {
 // ListPhotos would also read the words' meaning from an embedding model, and a
 // search across everything costs no model call.
 func (self *graph) searchPhotos(ctx context.Context, words string, limit int) ([]*search.Result, error) {
-	principal, err := self.requirePhotosPerson(ctx)
+	principal, err := photoapi.RequirePhotosPerson(ctx, self.PhotoResolver)
 	if err != nil {
 		return nil, refusedAsUnavailable(err)
 	}
