@@ -1,4 +1,4 @@
-package cmd
+package journal
 
 import (
 	"encoding/json"
@@ -165,7 +165,7 @@ func runJournalCommand(test *testing.T, server *httptest.Server, arguments ...st
 	command := &cli.Command{
 		Name:     "fixture",
 		Flags:    []cli.Flag{&cli.StringFlag{Name: "url", Value: server.URL}, &cli.StringFlag{Name: "token", Value: "fixture-token"}},
-		Commands: []*cli.Command{NewJournalCommand()},
+		Commands: []*cli.Command{NewCommand()},
 	}
 	var err error
 	output := cmdtest.CaptureStandardOutput(test, func() {

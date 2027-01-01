@@ -15,9 +15,9 @@ commands, flags, defaults and help.
   upgrade, API, links and version.
 - [x] Move agent chat, feed and integrations, with the ordered agent constructor.
 - [x] Move terminal.
-- [ ] Move journal, health and location.
-- [ ] Move the remaining areas and their tests in reviewable groups.
-- [ ] Move the coordinated files last and repeat the measurements.
+- [x] Move journal, health and location.
+- [x] Move agent memory, knowledge, team and computer.
+- [ ] Move hooks last and repeat the measurements.
 
 ## Decision Log
 
@@ -95,13 +95,17 @@ The agent parent assembles the full tree and tests wiring across families.
 When moving hooks, move the bodies of `codingPlaceAt` and `computerNameOf`
 into their exported helpers. We removed the forwarding functions for
 knowledge, survey, dream, `readValue`, `plural`, `splitList` and `indent` when
-moving graph commands. Remove `describeStorageBytes` with computer commands,
-move the body of `computerTarget` into `ResolveComputerTarget`, and remove
+moving graph commands. Computer uses `DescribeStorageBytes` and shares
+`ResolveComputerTarget` with terminal. Remove
 `resolveCommandTarget` once computer and hook commands use the exported helper.
 
 The offline DKIM test shares database setup with the local profile and hook
 tests. It runs in the external test package for `internal/cmd` so the setup
 stays in test files and the shared package does not import commands.
+
+Health, journal and location keep their parity tests beside their commands.
+Team and computer now use shared session identifiers. Computer and hooks share
+process detachment. The personal profile check stays shared with terminal.
 
 ## Outcomes & Retrospective
 

@@ -1,4 +1,4 @@
-package cmd
+package computer
 
 import (
 	"context"
@@ -8,6 +8,7 @@ import (
 	"github.com/urfave/cli/v3"
 
 	"github.com/ziyan/teanode/internal/client"
+	"github.com/ziyan/teanode/internal/cmd"
 )
 
 // newComputerBackgroundCommand builds "teanode computer background": the
@@ -26,7 +27,7 @@ func newComputerBackgroundCommand() *cli.Command {
 				Usage: "the commands running, or ended lately, newest first",
 				Flags: []cli.Flag{
 					&cli.StringFlag{Name: "conversation", Usage: "only the ones this conversation started, by id"},
-					JSONFlag(),
+					cmd.JSONFlag(),
 				},
 				Action: runComputerBackgroundList,
 			},
@@ -39,7 +40,7 @@ func newComputerBackgroundCommand() *cli.Command {
 					&cli.StringFlag{Name: "stream", Usage: "read all of one stream instead, stdout or stderr, from --offset"},
 					&cli.IntFlag{Name: "offset", Usage: "with --stream: the first byte to print; the next offset is printed to standard error"},
 					&cli.IntFlag{Name: "length", Usage: "with --stream: how many bytes; 32 KiB by default, 256 KiB at most"},
-					JSONFlag(),
+					cmd.JSONFlag(),
 				},
 				Action: runComputerBackgroundRead,
 			},
@@ -47,7 +48,7 @@ func newComputerBackgroundCommand() *cli.Command {
 				Name:      "stop",
 				Usage:     "end one command",
 				ArgsUsage: "<computer> <id>",
-				Flags:     []cli.Flag{JSONFlag()},
+				Flags:     []cli.Flag{cmd.JSONFlag()},
 				Action:    runComputerBackgroundStop,
 			},
 		},
@@ -55,16 +56,16 @@ func newComputerBackgroundCommand() *cli.Command {
 }
 
 func runComputerBackgroundList(ctx context.Context, command *cli.Command) error {
-	connection, err := OpenClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return err
 	}
 	commands, err := client.ListAgentBackgroundCommands(ctx, connection, command.String("conversation"))
 	if err != nil {
-		return describeError(command, err)
+		return cmd.Describe(command, err)
 	}
 	if command.Bool("json") {
-		return PrintJSON(commands)
+		return cmd.PrintJSON(commands)
 	}
 	if len(commands) == 0 {
 		_, _ = fmt.Fprintln(command.Writer, "nothing runs in the background")
@@ -76,36 +77,36 @@ func runComputerBackgroundList(ctx context.Context, command *cli.Command) error 
 			background.Computer,
 			backgroundCommandState(background),
 			background.StartedAt.Local().Format("2006-01-02 15:04"),
-			ForTerminal(background.Command))
+			cmd.ForTerminal(background.Command))
 	}
 	return nil
 }
 
 func runComputerBackgroundRead(ctx context.Context, command *cli.Command) error {
 	if command.Args().Len() < 2 {
-		return usage("which command? usage: teanode computer background read <computer> <id>")
+		return cmd.Usage("which command? usage: teanode computer background read <computer> <id>")
 	}
 	tailBytes := int(command.Int("tail"))
 	if tailBytes < 0 {
-		return usage("--tail is a number of bytes, and not below zero")
+		return cmd.Usage("--tail is a number of bytes, and not below zero")
 	}
 	stream := strings.ToLower(command.String("stream"))
 	if stream != "" && stream != "stdout" && stream != "stderr" {
-		return usage("--stream is stdout or stderr")
+		return cmd.Usage("--stream is stdout or stderr")
 	}
 	if command.Int("offset") < 0 || command.Int("length") < 0 {
-		return usage("--offset and --length are numbers of bytes, and not below zero")
+		return cmd.Usage("--offset and --length are numbers of bytes, and not below zero")
 	}
-	connection, err := OpenClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return err
 	}
 	background, err := client.ReadAgentBackgroundCommand(ctx, connection, command.Args().Get(0), command.Args().Get(1), tailBytes, stream, int(command.Int("offset")), int(command.Int("length")))
 	if err != nil {
-		return describeError(command, err)
+		return cmd.Describe(command, err)
 	}
 	if command.Bool("json") {
-		return PrintJSON(background)
+		return cmd.PrintJSON(background)
 	}
 	// The command's output goes to standard output as it was written, and
 	// its errors and what this program says about them to standard error,
@@ -133,18 +134,18 @@ func runComputerBackgroundRead(ctx context.Context, command *cli.Command) error 
 
 func runComputerBackgroundStop(ctx context.Context, command *cli.Command) error {
 	if command.Args().Len() < 2 {
-		return usage("which command? usage: teanode computer background stop <computer> <id>")
+		return cmd.Usage("which command? usage: teanode computer background stop <computer> <id>")
 	}
-	connection, err := OpenClient(command)
+	connection, err := cmd.OpenClient(command)
 	if err != nil {
 		return err
 	}
 	background, err := client.StopAgentBackgroundCommand(ctx, connection, command.Args().Get(0), command.Args().Get(1))
 	if err != nil {
-		return describeError(command, err)
+		return cmd.Describe(command, err)
 	}
 	if command.Bool("json") {
-		return PrintJSON(background)
+		return cmd.PrintJSON(background)
 	}
 	_, _ = fmt.Fprintf(command.Writer, "%s on %s: %s\n", background.ID, background.Computer, backgroundCommandState(background))
 	return nil

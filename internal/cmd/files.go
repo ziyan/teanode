@@ -45,16 +45,16 @@ func ReadValueOrStandardInput(value string) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("cannot read standard input: %w", err)
 	}
-	return withoutTrailingNewline(string(content)), nil
+	return WithoutTrailingNewline(string(content)), nil
 }
 
-// withoutTrailingNewline drops the line ending a file ends with.
+// WithoutTrailingNewline drops the line ending a file ends with.
 //
 // The carriage return as well as the newline. The formats piped in here -- a
 // vCard, an iCalendar file -- end every line with both by definition, so
 // trimming only the newline left the last line as "END:VCARD\r" and the file
 // was then refused as malformed: a correctly written file was the one thing
 // this could not read.
-func withoutTrailingNewline(content string) string {
+func WithoutTrailingNewline(content string) string {
 	return strings.TrimRight(content, "\r\n")
 }

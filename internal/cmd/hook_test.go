@@ -235,7 +235,7 @@ func TestAHookGrokRunsIsKnownByItsSession(t *testing.T) {
 	if isGrokHook(event) {
 		t.Error("a hook is taken for Grok's without the session Grok names")
 	}
-	t.Setenv(grokSessionVariable, "session-1")
+	t.Setenv(GrokSessionVariable, "session-1")
 	if !isGrokHook(event) {
 		t.Error("a hook Grok runs is not known")
 	}

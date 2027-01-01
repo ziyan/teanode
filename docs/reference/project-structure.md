@@ -43,15 +43,19 @@ Fixtures, standalone scripts and third-party dependencies have no row.
 | `internal/cmd/calendar` | Lists and edits calendars and events. |
 | `internal/cmd/circle` | Manages circles, members and invitations. |
 | `internal/cmd/cmdtest` | Captures output and runs commands against test servers. |
+| `internal/cmd/computer` | Attaches computers and runs background and terminal commands. |
 | `internal/cmd/contact` | Manages contacts and address books. |
 | `internal/cmd/credential` | Manages credentials for sending mail. |
 | `internal/cmd/delivery` | Inspects mail deliveries and the delivery queue. |
 | `internal/cmd/dkim` | Manages domain signing keys and displays their DNS records. |
 | `internal/cmd/domain` | Manages mail domains and their DNS records. |
 | `internal/cmd/finance` | Manages financial accounts, transactions and budgets. |
+| `internal/cmd/health` | Reads and manages health records. |
 | `internal/cmd/instance` | Inspects and controls the running server through its API. |
+| `internal/cmd/journal` | Reads and manages journal entries. |
 | `internal/cmd/layout` | Manages and renders layouts for mail templates. |
 | `internal/cmd/link` | Shows previews of web links. |
+| `internal/cmd/location` | Manages places, trips and location sharing. |
 | `internal/cmd/mail` | Lists, inspects and sends mail. |
 | `internal/cmd/mailbox` | Manages mailbox messages, folders, rules and subscriptions. |
 | `internal/cmd/note` | Lists and edits notes in a mailbox. |
@@ -69,6 +73,7 @@ Fixtures, standalone scripts and third-party dependencies have no row.
 | `internal/cmd/sharing` | Lists and declines shares. |
 | `internal/cmd/shopping` | Manages shopping lists, items and receipt matches. |
 | `internal/cmd/sync` | Sets up device sync and manages collection credentials. |
+| `internal/cmd/team` | Coordinates coding sessions and their projects. |
 | `internal/cmd/template` | Manages and renders mail templates. |
 | `internal/cmd/terminal` | Attaches the current terminal to the agent. |
 | `internal/cmd/token` | Manages access tokens. |

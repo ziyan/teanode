@@ -308,7 +308,3 @@ func DescribeStorageBytes(sizeBytes int64) string {
 	}
 	return fmt.Sprintf("%.1f %s", size, units[index])
 }
-
-func describeStorageBytes(sizeBytes int64) string {
-	return DescribeStorageBytes(sizeBytes)
-}

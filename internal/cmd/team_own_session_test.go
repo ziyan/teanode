@@ -18,7 +18,7 @@ func TestACommandNamesTheCodingSessionItRunsIn(t *testing.T) {
 		t.Setenv("CODEX_SESSION_ID", each.codexSession)
 		t.Setenv("CODEX_THREAD_ID", each.codexThread)
 		t.Setenv("HERDR_PANE_ID", each.pane)
-		if named := ownSession(); named != each.named {
+		if named := OwnSession(); named != each.named {
 			t.Errorf("%s: %q, want %q", name, named, each.named)
 		}
 	}

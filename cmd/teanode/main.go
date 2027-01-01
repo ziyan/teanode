@@ -25,15 +25,19 @@ import (
 	"github.com/ziyan/teanode/internal/cmd/auth"
 	"github.com/ziyan/teanode/internal/cmd/calendar"
 	"github.com/ziyan/teanode/internal/cmd/circle"
+	"github.com/ziyan/teanode/internal/cmd/computer"
 	"github.com/ziyan/teanode/internal/cmd/contact"
 	"github.com/ziyan/teanode/internal/cmd/credential"
 	"github.com/ziyan/teanode/internal/cmd/delivery"
 	"github.com/ziyan/teanode/internal/cmd/dkim"
 	"github.com/ziyan/teanode/internal/cmd/domain"
 	"github.com/ziyan/teanode/internal/cmd/finance"
+	"github.com/ziyan/teanode/internal/cmd/health"
 	"github.com/ziyan/teanode/internal/cmd/instance"
+	"github.com/ziyan/teanode/internal/cmd/journal"
 	"github.com/ziyan/teanode/internal/cmd/layout"
 	"github.com/ziyan/teanode/internal/cmd/link"
+	"github.com/ziyan/teanode/internal/cmd/location"
 	"github.com/ziyan/teanode/internal/cmd/mail"
 	"github.com/ziyan/teanode/internal/cmd/mailbox"
 	"github.com/ziyan/teanode/internal/cmd/note"
@@ -50,6 +54,7 @@ import (
 	"github.com/ziyan/teanode/internal/cmd/sharing"
 	"github.com/ziyan/teanode/internal/cmd/shopping"
 	"github.com/ziyan/teanode/internal/cmd/sync"
+	"github.com/ziyan/teanode/internal/cmd/team"
 	"github.com/ziyan/teanode/internal/cmd/template"
 	"github.com/ziyan/teanode/internal/cmd/terminal"
 	"github.com/ziyan/teanode/internal/cmd/token"
@@ -127,9 +132,9 @@ func newCommand() *cli.Command {
 			mailbox.NewCommand(),
 			contact.NewCommand(),
 			calendar.NewCommand(),
-			cmd.NewLocationCommand(),
-			cmd.NewHealthCommand(),
-			cmd.NewJournalCommand(),
+			location.NewCommand(),
+			health.NewCommand(),
+			journal.NewCommand(),
 			passwords.NewCommand(),
 			circle.NewCommand(),
 			sharing.NewCommand(),
@@ -143,8 +148,8 @@ func newCommand() *cli.Command {
 			link.NewCommand(),
 			agent.NewCommand(),
 			cmd.NewHookCommand(),
-			cmd.NewComputerCommand(),
-			cmd.NewTeamCommand(),
+			computer.NewCommand(),
+			team.NewCommand(),
 			terminal.NewCommand(),
 			mail.NewCommand(),
 			delivery.NewCommand(),

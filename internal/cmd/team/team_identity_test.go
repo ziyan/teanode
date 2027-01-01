@@ -1,4 +1,4 @@
-package cmd
+package team
 
 import (
 	"encoding/json"
@@ -7,12 +7,14 @@ import (
 	"testing"
 
 	"github.com/urfave/cli/v3"
+
+	"github.com/ziyan/teanode/internal/cmd"
 )
 
 func TestTeamCommandsIdentifyTheCallerSeparatelyFromTheTarget(t *testing.T) {
 	t.Setenv("TEANODE_COMPUTER_NAME", "orchard")
 	t.Setenv("CLAUDE_CODE_SESSION_ID", "")
-	t.Setenv(grokSessionVariable, "")
+	t.Setenv(cmd.GrokSessionVariable, "")
 	t.Setenv("CODEX_SESSION_ID", "conversation-1")
 	t.Setenv("CODEX_THREAD_ID", "child-thread")
 	t.Setenv("HERDR_PANE_ID", "w1:p2")
@@ -28,7 +30,7 @@ func TestTeamCommandsIdentifyTheCallerSeparatelyFromTheTarget(t *testing.T) {
 				http.Error(response, "stop after recording the request", http.StatusBadRequest)
 			}))
 			defer server.Close()
-			root := &cli.Command{Name: "fixture", Flags: []cli.Flag{&cli.StringFlag{Name: "url", Value: server.URL}, &cli.StringFlag{Name: "token", Value: "fixture-token"}}, Commands: []*cli.Command{NewTeamCommand()}}
+			root := &cli.Command{Name: "fixture", Flags: []cli.Flag{&cli.StringFlag{Name: "url", Value: server.URL}, &cli.StringFlag{Name: "token", Value: "fixture-token"}}, Commands: []*cli.Command{NewCommand()}}
 			err := root.Run(t.Context(), append([]string{"fixture", "team"}, arguments...))
 			select {
 			case variables := <-requests:
@@ -46,11 +48,11 @@ func TestTeamCommandsIdentifyTheCallerSeparatelyFromTheTarget(t *testing.T) {
 }
 
 func TestTeamCallerRefusesAnInheritedPaneAndConflictingIDs(t *testing.T) {
-	for _, name := range []string{"CODEX_SESSION_ID", "CODEX_THREAD_ID", "CLAUDE_CODE_SESSION_ID", grokSessionVariable} {
+	for _, name := range []string{"CODEX_SESSION_ID", "CODEX_THREAD_ID", "CLAUDE_CODE_SESSION_ID", cmd.GrokSessionVariable} {
 		t.Setenv(name, "")
 	}
 	t.Setenv("HERDR_PANE_ID", "w1:p1")
-	root := &cli.Command{Name: "fixture", Commands: []*cli.Command{NewTeamCommand()}}
+	root := &cli.Command{Name: "fixture", Commands: []*cli.Command{NewCommand()}}
 	if err := root.Run(t.Context(), []string{"fixture", "team", "progress", "0.4", "checking"}); err == nil || err.Error() != "cannot tell which session this is, so use --session or the team tool" {
 		t.Errorf("progress: %v", err)
 	}

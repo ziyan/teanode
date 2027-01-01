@@ -1,4 +1,4 @@
-package cmd
+package computer
 
 import (
 	"bytes"
@@ -42,7 +42,7 @@ func TestHerdrParity(test *testing.T) {
 
 	var herdrCommand bool
 	subcommands := map[string]bool{}
-	for _, subcommand := range NewComputerCommand().Commands {
+	for _, subcommand := range NewCommand().Commands {
 		if subcommand.Name != "herdr" {
 			continue
 		}
@@ -57,7 +57,7 @@ func TestHerdrParity(test *testing.T) {
 
 	// The dashboard's documents, read from its source: one per operation,
 	// named after it.
-	source, err := os.ReadFile(filepath.Join("..", "..", "web", "src", "components", "herdrSessions.tsx"))
+	source, err := os.ReadFile(filepath.Join("..", "..", "..", "web", "src", "components", "herdrSessions.tsx"))
 	if err != nil {
 		test.Fatal(err)
 	}
@@ -108,7 +108,7 @@ func TestHerdrParity(test *testing.T) {
 func TestAnAnswersLabelIsNotSplitOnItsCommas(test *testing.T) {
 	test.Parallel()
 	var answer *cli.Command
-	for _, subcommand := range NewComputerCommand().Commands {
+	for _, subcommand := range NewCommand().Commands {
 		if subcommand.Name == "herdr" {
 			for _, each := range subcommand.Commands {
 				if each.Name == "answer" {
@@ -219,7 +219,7 @@ func TestSubagentsArePrintedUnderTheAgentThatStartedThem(t *testing.T) {
 func TestOpenBesideAPaneTakesBothArgumentsAsOptional(t *testing.T) {
 	t.Parallel()
 	var open *cli.Command
-	for _, subcommand := range NewComputerCommand().Commands {
+	for _, subcommand := range NewCommand().Commands {
 		if subcommand.Name == "herdr" {
 			for _, each := range subcommand.Commands {
 				if each.Name == "open" {

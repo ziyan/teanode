@@ -1,4 +1,4 @@
-package cmd
+package computer
 
 import (
 	"context"
@@ -13,6 +13,7 @@ import (
 	"github.com/gorilla/websocket"
 	"github.com/urfave/cli/v3"
 
+	"github.com/ziyan/teanode/internal/cmd"
 	"github.com/ziyan/teanode/internal/computer"
 )
 
@@ -42,7 +43,7 @@ func TestComputerDropsTheStartingSession(t *testing.T) {
 	t.Run("start", func(t *testing.T) {
 		inheritSession(t)
 		// Stop at profile validation, before spawning a detached child.
-		root := &cli.Command{Name: "fixture", Flags: []cli.Flag{&cli.StringFlag{Name: "profile", Value: LocalProfileName}}, Commands: []*cli.Command{NewComputerCommand()}}
+		root := &cli.Command{Name: "fixture", Flags: []cli.Flag{&cli.StringFlag{Name: "profile", Value: cmd.LocalProfileName}}, Commands: []*cli.Command{NewCommand()}}
 		if err := root.Run(t.Context(), []string{"fixture", "computer", "start"}); err == nil || !strings.Contains(err.Error(), "signs in as you") {
 			t.Fatalf("unexpected startup result: %v", err)
 		}
@@ -64,7 +65,7 @@ func TestComputerDropsTheStartingSession(t *testing.T) {
 		connections <- connection
 	}))
 	defer server.Close()
-	root := &cli.Command{Name: "fixture", Flags: []cli.Flag{&cli.StringFlag{Name: "url", Value: server.URL}, &cli.StringFlag{Name: "token", Value: "fixture-token"}}, Commands: []*cli.Command{NewComputerCommand()}}
+	root := &cli.Command{Name: "fixture", Flags: []cli.Flag{&cli.StringFlag{Name: "url", Value: server.URL}, &cli.StringFlag{Name: "token", Value: "fixture-token"}}, Commands: []*cli.Command{NewCommand()}}
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	stopped := make(chan error, 1)
 	go func() { stopped <- root.Run(ctx, []string{"fixture", "computer", "daemon"}) }()
