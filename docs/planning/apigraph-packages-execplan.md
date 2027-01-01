@@ -8,7 +8,7 @@ same observable API.
 
 - [x] Measure the current files, typed references and generated schema.
 - [x] Compare the schema and test inventory and resolve imported descriptions.
-- [ ] Prove the boundary with Health.
+- [x] Prove the boundary with Health. Stop for review.
 - [ ] Move the remaining families in separate reviewed steps. Recheck each step.
 - [ ] Remove transitional wiring and repeat the measurements.
 
@@ -239,3 +239,49 @@ into the rest group. Verify every test runs once across CI groups with the
 race detector. Extend the error-text check to the subtree and move sleep
 inventory paths with tests. On a mismatch, stop that move, isolate the
 difference and revert or split the offending step before proceeding.
+
+## Health pilot
+
+The ten Health operations now use an embedded resolver. All 25 route tests
+live in the external test package beside it. They construct the endpoint,
+use its router and call the same agent operations factory as the worker.
+Other areas still use the parent sharing fixture. Health needs no parent
+test forwarding. The generated schema and the sorted multiset of 866 test
+names matched the base byte for byte.
+
+The largest package fell from 72,993 to 71,424 production lines. Health has
+1,489 lines and shared access has 205. Registration takes three lines in
+the parent (import, embedding and initialization). The resolver declaration
+takes four lines. A 34-line file keeps 27 type aliases. Six existing helper
+bodies now delegate to shared functions. The agent factory adds 11 lines
+including imports. Across all affected packages the net cost is 125
+production lines and 162 test and fixture lines, counting comments and blanks.
+
+We timed alternating before and after runs at the same path on eight
+processors with Go 1.26.12, warm caches, generated comments and a local
+test database. Each trial appends a distinct comment to `health.go` or
+the unchanged `journal.go`, builds the server, runs the same 25 Health
+or 15 journal tests by name, then runs the full endpoint subtree.
+Tests use `-count=1 -v`. Restore the file between runs. Times are wall
+seconds including compilation and linking. Exclude warm-ups and interrupted
+runs. The timing base was the comparison branch. Its endpoint sources
+matched main when the comparison merged.
+
+| Edit | Measurement | Tree | Trial 1 | Trial 2 | Trial 3 | Range | Median |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Health | Rebuild | Before | 8.613 | 11.432 | 7.471 | 7.471 to 11.432 | 8.613 |
+| Health | Rebuild | After | 3.759 | 3.430 | 3.249 | 3.249 to 3.759 | 3.430 |
+| Health | Area tests | Before | 13.149 | 16.736 | 14.128 | 13.149 to 16.736 | 14.128 |
+| Health | Area tests | After | 4.574 | 4.533 | 3.824 | 3.824 to 4.574 | 4.533 |
+| Health | Full suite | Before | 97.926 | 110.790 | 92.007 | 92.007 to 110.790 | 97.926 |
+| Health | Full suite | After | 115.118 | 99.683 | 94.298 | 94.298 to 115.118 | 99.683 |
+| Journal | Rebuild | Before | 7.363 | 7.736 | 8.726 | 7.363 to 8.726 | 7.736 |
+| Journal | Rebuild | After | 8.238 | 7.409 | 7.276 | 7.276 to 8.238 | 7.409 |
+| Journal | Area tests | Before | 11.575 | 13.116 | 13.341 | 11.575 to 13.341 | 13.116 |
+| Journal | Area tests | After | 14.251 | 12.292 | 12.395 | 12.292 to 14.251 | 12.395 |
+| Journal | Full suite | Before | 95.702 | 94.379 | 99.856 | 94.379 to 99.856 | 95.702 |
+| Journal | Full suite | After | 101.054 | 92.743 | 102.937 | 92.743 to 102.937 | 101.054 |
+
+Health edits consistently improved for rebuilds and focused tests.
+Journal and full-suite ranges overlap. These trials show no clear
+full-suite speedup. Stop here for review before moving any other area.

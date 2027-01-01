@@ -1,4 +1,5 @@
-package apigraph
+// Package health resolves health readings, summaries, settings and sharing.
+package health
 
 import (
 	"context"
@@ -12,6 +13,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
@@ -19,6 +21,12 @@ import (
 	"github.com/ziyan/teanode/internal/util/graphapi"
 	"github.com/ziyan/teanode/internal/util/health"
 )
+
+// HealthResolver shares configuration and notifications with the endpoint.
+type HealthResolver struct {
+	Config         config.Store
+	TellAboutShare func(context.Context, *models.User, models.ShareReceivedNote, string, string) error
+}
 
 // A person's Apple Health data, copied from their phone to their own server:
 // the readings (samples), each day's summary of a kind of reading, the paths
@@ -29,7 +37,7 @@ import (
 // Every operation here is about one person's own records, except that
 // ListHealthTypes and ReadHealthSummary can read what somebody shared with
 // them. Whose records an operation reads is decided in one place,
-// graph.reachHealth, so that letting somebody read more is a change to that
+// Reach, so that letting somebody read more is a change to that
 // one function and not to every operation. What is shared is the day
 // summaries of whole Health categories; never the readings, the routes or the
 // characteristics.
@@ -561,19 +569,6 @@ const (
 	healthCategoryNameLongest = 32
 )
 
-// requireHealthPerson is the caller, if they may keep Health data. The console
-// is not a person and has none.
-func (self *graph) requireHealthPerson(ctx context.Context) (*api.Principal, error) {
-	principal, err := self.requirePermission(ctx, models.PermissionHealthUse)
-	if err != nil {
-		return nil, err
-	}
-	if principal.User == nil {
-		return nil, api.ErrNotFound
-	}
-	return principal, nil
-}
-
 // healthOnATap is what a call is told when only a person's own tap may make
 // it. It begins with api.TapRequiredPhrase, which the command line recognizes.
 const healthOnATap = api.TapRequiredPhrase + ": turning on the agent's access to Health, and sharing more Health with anybody, are done on the Settings tab of the Health page on the dashboard or in Health in the TeaNode phone app's Settings, not from a command line or an API token"
@@ -612,7 +607,7 @@ func (self *healthReach) includes(healthType string) bool {
 	return false
 }
 
-// reachHealth is the person whose Health a call asks about, if the caller
+// Reach is the person whose Health a call asks about, if the caller
 // reaches any of it: their own, named by an empty ownerUserId or their own, or
 // another person's shared with them (directly or through a circle both are
 // still in) in at least one category. Anything else is not found, the same as
@@ -621,7 +616,7 @@ func (self *healthReach) includes(healthType string) bool {
 //
 // This is the one question "may this person read this person's Health, and
 // which of it", and the answer is the database's GetSharedHealthCategories.
-func (self *graph) reachHealth(ctx context.Context, principal *api.Principal, ownerUserId string) (*healthReach, error) {
+func Reach(ctx context.Context, principal *api.Principal, ownerUserId string) (*healthReach, error) {
 	ownerUserId = strings.TrimSpace(ownerUserId)
 	if ownerUserId == "" || ownerUserId == principal.User.ID {
 		return &healthReach{User: principal.User, IsOwner: true, HealthCategories: categoryNames(health.Categories())}, nil
@@ -633,7 +628,7 @@ func (self *graph) reachHealth(ctx context.Context, principal *api.Principal, ow
 	if db.PrincipalFromContext(ctx).ActorKind == models.AuditActorAgent {
 		return nil, api.ErrNotFound
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	categories, err := tx.GetSharedHealthCategories(principal.User.ID, ownerUserId)
 	if err != nil {
 		return nil, err
@@ -662,7 +657,7 @@ func categoryNames(categories []health.Category) []string {
 // healthFailure is an error from the database as the API reports it: a refusal
 // keeps the words that say what was wrong.
 func healthFailure(err error) error {
-	return locationFailure(err)
+	return graphaccess.ArgumentFailure(err)
 }
 
 // categorySecondsJSON writes the seconds of each category word as the JSON
@@ -754,75 +749,16 @@ func describeHealthSettings(status *models.HealthStatus, modelProviderName strin
 	return view
 }
 
-// healthProviderDisplayName is the provider as people know it. The kind says
-// who runs it unless the provider has an address of its own, which makes it
-// some other service speaking the same API (a local server, a gateway), and
-// then the name the operator gave it is the only name there is.
-func healthProviderDisplayName(provider *config.AgentProvider) string {
-	if strings.TrimSpace(provider.BaseURL) != "" {
-		return provider.Name
-	}
-	switch provider.Kind {
-	case config.AgentProviderKindOpenAI, config.AgentProviderKindCodex:
-		return "OpenAI"
-	case config.AgentProviderKindAnthropic:
-		return "Anthropic"
-	case config.AgentProviderKindGemini:
-		return "Google"
-	case config.AgentProviderKindTypeSafe:
-		return "TypeSafe"
-	}
-	return provider.Name
-}
-
-// healthModelProviderName names the provider that runs the agent's model for
-// this person, which is where what the agent reads goes: OpenAI, Anthropic,
-// Google or the operator's own name for it. A typed turn starts on the quick
-// model when the operator set one, so its provider is named too when it is
-// another. Empty when no model is set up.
-func (self *graph) healthModelProviderName(ctx context.Context, userId string) (string, error) {
-	configuration := self.config.Current()
-	askModel := configuration.Agent.Models.ForWork(config.AgentWorkAsk)
-	found, err := self.transaction(ctx).GetAgentByUser(userId)
-	if err != nil {
-		return "", err
-	}
-	// The person's own choice counts only while it is still one of the
-	// operator's choices, as it does when a turn is answered.
-	if found != nil && strings.TrimSpace(found.AskModel) != "" {
-		for _, choice := range configuration.Agent.Models.Choices {
-			if choice == strings.TrimSpace(found.AskModel) {
-				askModel = choice
-			}
-		}
-	}
-	names := []string{}
-	for _, modelName := range []string{askModel, configuration.Agent.Models.Quick} {
-		providerName, _ := config.SplitModelName(modelName)
-		if providerName == "" {
-			continue
-		}
-		displayName := providerName
-		if provider := configuration.Agent.Provider(providerName); provider != nil {
-			displayName = healthProviderDisplayName(provider)
-		}
-		if !slices.Contains(names, displayName) {
-			names = append(names, displayName)
-		}
-	}
-	return strings.Join(names, " and "), nil
-}
-
-func (self *graph) ListHealthTypes(ctx context.Context, arguments ListHealthTypesArguments) ([]*HealthTypeView, error) {
-	principal, err := self.requireHealthPerson(ctx)
+func (self *HealthResolver) ListHealthTypes(ctx context.Context, arguments ListHealthTypesArguments) ([]*HealthTypeView, error) {
+	principal, err := graphaccess.RequireHealthPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	reach, err := self.reachHealth(ctx, principal, arguments.OwnerUserID)
+	reach, err := Reach(ctx, principal, arguments.OwnerUserID)
 	if err != nil {
 		return nil, err
 	}
-	summaries, err := self.transaction(ctx).ListHealthTypes(reach.User.ID)
+	summaries, err := api.ContextTransaction(ctx).ListHealthTypes(reach.User.ID)
 	if err != nil {
 		return nil, healthFailure(err)
 	}
@@ -863,8 +799,8 @@ func sortHealthTypeViews(views []*HealthTypeView) {
 	}
 }
 
-func (self *graph) ReadHealthSummary(ctx context.Context, arguments ReadHealthSummaryArguments) (*HealthSummaryView, error) {
-	principal, err := self.requireHealthPerson(ctx)
+func (self *HealthResolver) ReadHealthSummary(ctx context.Context, arguments ReadHealthSummaryArguments) (*HealthSummaryView, error) {
+	principal, err := graphaccess.RequireHealthPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -893,14 +829,14 @@ func (self *graph) ReadHealthSummary(ctx context.Context, arguments ReadHealthSu
 	if period.Count(fromDay, toDay) > healthPeriodsMost {
 		return nil, fmt.Errorf("%w: that range is more than %d %ss; ask for a shorter range or longer periods", api.ErrInvalidArguments, healthPeriodsMost, period)
 	}
-	reach, err := self.reachHealth(ctx, principal, arguments.OwnerUserID)
+	reach, err := Reach(ctx, principal, arguments.OwnerUserID)
 	if err != nil {
 		return nil, err
 	}
 	if !reach.includes(healthType) {
 		return nil, api.ErrNotFound
 	}
-	periods, quantityUnit, err := self.transaction(ctx).ListHealthPeriods(reach.User.ID, healthType,
+	periods, quantityUnit, err := api.ContextTransaction(ctx).ListHealthPeriods(reach.User.ID, healthType,
 		fromDay.Format(health.DayLayout), toDay.Format(health.DayLayout), period)
 	if err != nil {
 		return nil, healthFailure(err)
@@ -919,8 +855,8 @@ func (self *graph) ReadHealthSummary(ctx context.Context, arguments ReadHealthSu
 	return view, nil
 }
 
-func (self *graph) ListHealthSamples(ctx context.Context, arguments ListHealthSamplesArguments) (*HealthSamplePageView, error) {
-	principal, err := self.requireHealthPerson(ctx)
+func (self *HealthResolver) ListHealthSamples(ctx context.Context, arguments ListHealthSamplesArguments) (*HealthSamplePageView, error) {
+	principal, err := graphaccess.RequireHealthPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -931,7 +867,7 @@ func (self *graph) ListHealthSamples(ctx context.Context, arguments ListHealthSa
 	if arguments.From != nil && arguments.To != nil && !arguments.From.Before(*arguments.To) {
 		return nil, fmt.Errorf("%w: the range must start before it ends", api.ErrInvalidArguments)
 	}
-	offset, limitCount, err := pageOf(arguments.Offset, arguments.LimitCount, healthSamplePageDefault, healthSamplePageMost)
+	offset, limitCount, err := graphaccess.PageOf(arguments.Offset, arguments.LimitCount, healthSamplePageDefault, healthSamplePageMost)
 	if err != nil {
 		return nil, err
 	}
@@ -944,7 +880,7 @@ func (self *graph) ListHealthSamples(ctx context.Context, arguments ListHealthSa
 	if fieldNames, isKnown := graphapi.SelectedFieldNames(ctx); isKnown {
 		shouldCountTotal = slices.Contains(fieldNames, "totalCount") || slices.Contains(fieldNames, "isTotalCountCapped")
 	}
-	page, err := self.transaction(ctx).ListHealthSamples(principal.User.ID, healthType, arguments.From, arguments.To, limitCount, offset, shouldCountTotal)
+	page, err := api.ContextTransaction(ctx).ListHealthSamples(principal.User.ID, healthType, arguments.From, arguments.To, limitCount, offset, shouldCountTotal)
 	if err != nil {
 		return nil, healthFailure(err)
 	}
@@ -961,14 +897,14 @@ func (self *graph) ListHealthSamples(ctx context.Context, arguments ListHealthSa
 	return view, nil
 }
 
-func (self *graph) ReadHealthRoute(ctx context.Context, arguments ReadHealthRouteArguments) (*HealthRouteView, error) {
-	principal, err := self.requireHealthPerson(ctx)
+func (self *HealthResolver) ReadHealthRoute(ctx context.Context, arguments ReadHealthRouteArguments) (*HealthRouteView, error) {
+	principal, err := graphaccess.RequireHealthPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	route, err := self.transaction(ctx).GetHealthRoute(principal.User.ID, strings.TrimSpace(arguments.HealthSampleID))
+	route, err := api.ContextTransaction(ctx).GetHealthRoute(principal.User.ID, strings.TrimSpace(arguments.HealthSampleID))
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	return &HealthRouteView{HealthSampleID: route.HealthSampleID, RoutePoints: route.RoutePoints}, nil
 }
@@ -977,7 +913,7 @@ func (self *graph) ReadHealthRoute(ctx context.Context, arguments ReadHealthRout
 // selects: the agent's switch is on the account and is all a check of it needs,
 // while the readings kept are the totals the database keeps, the facts about
 // the person their own table, and the model's provider the configuration.
-func (self *graph) healthSettings(ctx context.Context, user *models.User) (*HealthSettingsView, error) {
+func (self *HealthResolver) healthSettings(ctx context.Context, user *models.User) (*HealthSettingsView, error) {
 	shouldReadAll := true
 	var selected []string
 	if fieldNames, isKnown := graphapi.SelectedFieldNames(ctx); isKnown {
@@ -991,40 +927,40 @@ func (self *graph) healthSettings(ctx context.Context, user *models.User) (*Heal
 		}
 		return false
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	var status *models.HealthStatus
 	if isSelected("sampleCount", "lastReceivedAt", "characteristics") {
 		var err error
 		if status, err = tx.GetHealthStatus(user.ID); err != nil {
-			return nil, translateError(err)
+			return nil, graphaccess.TranslateError(err)
 		}
 	} else {
 		choices, err := tx.GetHealthChoices(user.ID)
 		if err != nil {
-			return nil, translateError(err)
+			return nil, graphaccess.TranslateError(err)
 		}
 		status = &models.HealthStatus{HealthChoices: *choices}
 	}
 	providerName := ""
 	if isSelected("modelProviderName") {
 		var err error
-		if providerName, err = self.healthModelProviderName(ctx, user.ID); err != nil {
+		if providerName, err = graphaccess.ModelProviderName(ctx, self.Config, user.ID); err != nil {
 			return nil, err
 		}
 	}
 	return describeHealthSettings(status, providerName), nil
 }
 
-func (self *graph) ReadHealthSettings(ctx context.Context) (*HealthSettingsView, error) {
-	principal, err := self.requireHealthPerson(ctx)
+func (self *HealthResolver) ReadHealthSettings(ctx context.Context) (*HealthSettingsView, error) {
+	principal, err := graphaccess.RequireHealthPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
 	return self.healthSettings(ctx, principal.User)
 }
 
-func (self *graph) UpdateHealthSettings(ctx context.Context, arguments UpdateHealthSettingsArguments) (*HealthSettingsView, error) {
-	principal, err := self.requireHealthPerson(ctx)
+func (self *HealthResolver) UpdateHealthSettings(ctx context.Context, arguments UpdateHealthSettingsArguments) (*HealthSettingsView, error) {
+	principal, err := graphaccess.RequireHealthPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -1035,14 +971,14 @@ func (self *graph) UpdateHealthSettings(ctx context.Context, arguments UpdateHea
 	if arguments.CanAgentReadHealth && !principal.IsPersonsTap() {
 		return nil, fmt.Errorf("%w: %s", api.ErrPermissionDenied, healthOnATap)
 	}
-	if err := self.transaction(ctx).SetCanAgentReadHealth(principal.User.ID, arguments.CanAgentReadHealth); err != nil {
-		return nil, translateError(err)
+	if err := api.ContextTransaction(ctx).SetCanAgentReadHealth(principal.User.ID, arguments.CanAgentReadHealth); err != nil {
+		return nil, graphaccess.TranslateError(err)
 	}
 	return self.healthSettings(ctx, principal.User)
 }
 
-func (self *graph) EraseHealthData(ctx context.Context, arguments EraseHealthDataArguments) (*EraseHealthDataView, error) {
-	principal, err := self.requireHealthPerson(ctx)
+func (self *HealthResolver) EraseHealthData(ctx context.Context, arguments EraseHealthDataArguments) (*EraseHealthDataView, error) {
+	principal, err := graphaccess.RequireHealthPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -1053,7 +989,7 @@ func (self *graph) EraseHealthData(ctx context.Context, arguments EraseHealthDat
 			return nil, fmt.Errorf("%w: healthType is HealthKit's identifier without its prefix, such as stepCount", api.ErrInvalidArguments)
 		}
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	// Not while a report of the same person is being stored: the erase would
 	// leave the rows the report was about to write.
 	if err := tx.LockHealth(principal.User.ID); err != nil {
@@ -1069,12 +1005,12 @@ func (self *graph) EraseHealthData(ctx context.Context, arguments EraseHealthDat
 	return &EraseHealthDataView{ErasedSampleCount: erasedSampleCount}, nil
 }
 
-func (self *graph) ListHealthShares(ctx context.Context) ([]*HealthShareView, error) {
-	principal, err := self.requireHealthPerson(ctx)
+func (self *HealthResolver) ListHealthShares(ctx context.Context) ([]*HealthShareView, error) {
+	principal, err := graphaccess.RequireHealthPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	made, err := tx.ListHealthShares(principal.User.ID)
 	if err != nil {
 		return nil, err
@@ -1093,16 +1029,16 @@ func (self *graph) ListHealthShares(ctx context.Context) ([]*HealthShareView, er
 	return views, nil
 }
 
-func (self *graph) SetHealthShare(ctx context.Context, arguments SetHealthShareArguments) (*HealthShareView, error) {
+func (self *HealthResolver) SetHealthShare(ctx context.Context, arguments SetHealthShareArguments) (*HealthShareView, error) {
 	// Taking a share back, given no categories, asks for no health:use, so
 	// that somebody whose role lost it can still end what they shared.
 	// Sharing any category needs it.
 	var principal *api.Principal
 	var err error
 	if len(arguments.HealthCategories) == 0 {
-		principal, err = self.requireShareOwner(ctx)
+		principal, err = graphaccess.RequireShareOwner(ctx)
 	} else {
-		principal, err = self.requireHealthPerson(ctx)
+		principal, err = graphaccess.RequireHealthPerson(ctx)
 	}
 	if err != nil {
 		return nil, err
@@ -1120,7 +1056,7 @@ func (self *graph) SetHealthShare(ctx context.Context, arguments SetHealthShareA
 	if (granteeUserId == "") == (granteeCircleId == "") {
 		return nil, fmt.Errorf("%w: share with one person or one circle", api.ErrInvalidArguments)
 	}
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 	// Sharing a category that the grantee does not already read is disclosing
 	// Health to somebody, a person's tap. Narrowing a share or taking it back
 	// discloses nothing and is open to every sign-in.
@@ -1159,7 +1095,7 @@ func (self *graph) SetHealthShare(ctx context.Context, arguments SetHealthShareA
 		return nil, nil
 	}
 	if isHealthShareWider(earlier, saved) {
-		if err := self.tellAboutShare(ctx, principal.User, models.ShareReceivedNote{
+		if err := self.TellAboutShare(ctx, principal.User, models.ShareReceivedNote{
 			SharerName: principal.User.DisplayName(), ShareKind: models.ShareKindHealth, ShareScopes: saved.HealthCategories,
 		}, granteeUserId, granteeCircleId); err != nil {
 			return nil, err
@@ -1304,7 +1240,7 @@ func validateHealthReport(arguments ReportHealthArguments, now time.Time) error 
 	case len(arguments.Characteristics) > healthCharacteristicsMost:
 		return invalid("send at most %d characteristics at a time", healthCharacteristicsMost)
 	}
-	latest := now.Add(reportFutureMost)
+	latest := now.Add(graphaccess.ReportFutureMost)
 	for index, sample := range arguments.Samples {
 		switch {
 		case !isHealthIdentifierText(sample.HealthSampleID, healthSampleIdLongest):
@@ -1422,8 +1358,8 @@ func healthTypesOf(arguments ReportHealthArguments) map[string]bool {
 // before it writes the first row, because a resolver that fails does not roll
 // back what it wrote (graphView commits the request): validateHealthReport is
 // the one gate, and the database checks again only as a safety.
-func (self *graph) ReportHealth(ctx context.Context, arguments ReportHealthArguments) (*ReportHealthView, error) {
-	principal, err := self.requireHealthPerson(ctx)
+func (self *HealthResolver) ReportHealth(ctx context.Context, arguments ReportHealthArguments) (*ReportHealthView, error) {
+	principal, err := graphaccess.RequireHealthPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -1432,7 +1368,7 @@ func (self *graph) ReportHealth(ctx context.Context, arguments ReportHealthArgum
 		return nil, err
 	}
 	user := principal.User
-	tx := self.transaction(ctx)
+	tx := api.ContextTransaction(ctx)
 
 	// One report of a person at a time, and not while their Health is being
 	// erased. A phone that sends a batch again while the first send is still
@@ -1456,7 +1392,7 @@ func (self *graph) ReportHealth(ctx context.Context, arguments ReportHealthArgum
 	// second still counts as knowing it.
 	choices, err := tx.GetHealthChoices(user.ID)
 	if err != nil {
-		return nil, translateError(err)
+		return nil, graphaccess.TranslateError(err)
 	}
 	if choices.HealthErasedAt != nil &&
 		(arguments.HealthErasedAt == nil || arguments.HealthErasedAt.Before(choices.HealthErasedAt.Truncate(time.Second))) {

@@ -1,4 +1,4 @@
-package apigraph
+package health_test
 
 import (
 	"fmt"
@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/ziyan/teanode/internal/api/v1api/graphtest"
 )
 
 // A batch the phone read or queued before the person erased everything is not
@@ -18,13 +20,13 @@ func TestAReportAfterEraseIsNotStoredUnlessThePhoneKnowsOfTheErase(t *testing.T)
 	t.Parallel()
 	world := newHealthWorld(t)
 	world.fill(t, world.ada)
-	world.run(t, world.ada, healthEraseQuery, nil)
+	world.Run(t, world.ada, healthEraseQuery, nil)
 
 	monday := time.Date(2026, 3, 2, 9, 0, 0, 0, time.UTC)
 	batch := func(erasedAt any) map[string]any {
 		variables := map[string]any{
 			"samples":         []any{stepSampleInput("old-batch", monday, 100), workoutSampleInput("old-run", monday)},
-			"daySummaries":    []any{daySummaryInput("stepCount", "2026-03-02", map[string]any{"quantityUnit": "count", "sumValue": 100})},
+			"daySummaries":    []any{graphtest.DaySummaryInput("stepCount", "2026-03-02", map[string]any{"quantityUnit": "count", "sumValue": 100})},
 			"characteristics": []any{map[string]any{"healthType": "bloodType", "characteristicValue": "aPositive"}},
 			"routes":          []any{map[string]any{"healthSampleId": "old-run", "routePoints": []any{[]any{0, 10.5, 20.5, 3}}}},
 		}
@@ -34,7 +36,7 @@ func TestAReportAfterEraseIsNotStoredUnlessThePhoneKnowsOfTheErase(t *testing.T)
 		return variables
 	}
 	settings := func() map[string]any {
-		return world.run(t, world.ada, healthSettingsQuery, nil)["ReadHealthSettings"].(map[string]any)
+		return world.Run(t, world.ada, healthSettingsQuery, nil)["ReadHealthSettings"].(map[string]any)
 	}
 	erasedText, isText := settings()["healthErasedAt"].(string)
 	if !isText {
@@ -61,7 +63,7 @@ func TestAReportAfterEraseIsNotStoredUnlessThePhoneKnowsOfTheErase(t *testing.T)
 			t.Fatalf("a phone that %s undid the erase: %v", name, now)
 		}
 	}
-	if types := world.run(t, world.ada, healthTypesQuery, nil)["ListHealthTypes"].([]any); len(types) != 0 {
+	if types := world.Run(t, world.ada, healthTypesQuery, nil)["ListHealthTypes"].([]any); len(types) != 0 {
 		t.Fatalf("days came back after the erase: %v", types)
 	}
 
@@ -75,7 +77,7 @@ func TestAReportAfterEraseIsNotStoredUnlessThePhoneKnowsOfTheErase(t *testing.T)
 	if now := settings(); now["sampleCount"] != float64(2) {
 		t.Errorf("the batch from a phone that knows the erase: %v", now)
 	}
-	world.run(t, world.ada, healthEraseQuery, nil)
+	world.Run(t, world.ada, healthEraseQuery, nil)
 	secondText := settings()["healthErasedAt"].(string)
 	second, _ := time.Parse(time.RFC3339Nano, secondText)
 	if !second.After(erasedAt) {
@@ -86,7 +88,7 @@ func TestAReportAfterEraseIsNotStoredUnlessThePhoneKnowsOfTheErase(t *testing.T)
 	}
 	// Erases are told apart to the second, so the third is a second later.
 	time.Sleep(1100 * time.Millisecond)
-	world.run(t, world.ada, healthEraseQuery, nil)
+	world.Run(t, world.ada, healthEraseQuery, nil)
 	if answer := world.report(t, world.ada, batch(secondText)); answer["newSampleCount"] != float64(0) || answer["healthErasedAt"] == secondText {
 		t.Errorf("a phone that knew the earlier erase but not a later one stores nothing: %v", answer)
 	}
@@ -113,10 +115,10 @@ func TestALateResendOfADayDoesNotOverwriteANewerOne(t *testing.T) {
 		if workedOutAt != nil {
 			fields["workedOutAt"] = workedOutAt
 		}
-		return daySummaryInput("stepCount", "2026-03-02", fields)
+		return graphtest.DaySummaryInput("stepCount", "2026-03-02", fields)
 	}
 	stored := func() float64 {
-		listed := world.run(t, world.ada, healthSummaryQuery, map[string]any{"healthType": "stepCount", "fromDay": "2026-03-02", "toDay": "2026-03-02"})
+		listed := world.Run(t, world.ada, healthSummaryQuery, map[string]any{"healthType": "stepCount", "fromDay": "2026-03-02", "toDay": "2026-03-02"})
 		periods := listed["ReadHealthSummary"].(map[string]any)["periods"].([]any)
 		return periods[0].(map[string]any)["sumValue"].(float64)
 	}
@@ -140,7 +142,7 @@ func TestALateResendOfADayDoesNotOverwriteANewerOne(t *testing.T) {
 	if stored() != 6000 {
 		t.Errorf("the later one in a batch: %v", stored())
 	}
-	world.refusal(t, world.ada, reportHealthQuery, map[string]any{"daySummaries": []any{stepsOn(1, time.Now().Add(72*time.Hour).UTC().Format(time.RFC3339))}})
+	world.Refusal(t, world.ada, graphtest.ReportHealthQuery, map[string]any{"daySummaries": []any{stepsOn(1, time.Now().Add(72*time.Hour).UTC().Format(time.RFC3339))}})
 }
 
 // A refused batch names the first entry that is wrong as the list of the
@@ -152,20 +154,20 @@ func TestARefusedReportNamesTheEntry(t *testing.T) {
 	monday := time.Date(2026, 3, 2, 9, 0, 0, 0, time.UTC)
 	bad := stepSampleInput("bad", monday, 10)
 	bad["quantityUnit"] = "not a unit at all"
-	day := daySummaryInput("stepCount", "tomorrow", nil)
+	day := graphtest.DaySummaryInput("stepCount", "tomorrow", nil)
 	for name, test := range map[string]struct {
 		variables map[string]any
 		want      string
 	}{
 		"third sample": {map[string]any{"samples": []any{stepSampleInput("a", monday, 1), stepSampleInput("b", monday, 1), bad}}, "samples[2] has a quantityUnit"},
 		"first sample": {map[string]any{"samples": []any{bad}}, "samples[0] has a quantityUnit"},
-		"second day":   {map[string]any{"daySummaries": []any{daySummaryInput("stepCount", "2026-03-02", nil), day}}, "daySummaries[1] summaryDay"},
+		"second day":   {map[string]any{"daySummaries": []any{graphtest.DaySummaryInput("stepCount", "2026-03-02", nil), day}}, "daySummaries[1] summaryDay"},
 		"deleted":      {map[string]any{"deletedHealthSampleIds": []any{"fine", "has a space"}}, "deletedHealthSampleIds[1] needs"},
 		"route point": {map[string]any{"routes": []any{map[string]any{"healthSampleId": "run-1", "routePoints": []any{
 			[]any{0, 10.5, 20.5, 3}, []any{1, 95, 20.5, 3}}}}}, "routes[0].routePoints[1] is not on the earth"},
 		"characteristic": {map[string]any{"characteristics": []any{map[string]any{"healthType": "heartRate", "characteristicValue": "x"}}}, "characteristics[0] needs"},
 	} {
-		message := world.refusal(t, world.ada, reportHealthQuery, test.variables)
+		message := world.Refusal(t, world.ada, graphtest.ReportHealthQuery, test.variables)
 		if !strings.Contains(message, "invalid arguments: "+test.want) || strings.Contains(message, "permission denied") || strings.Contains(message, "not found") {
 			t.Errorf("%s: %q should say %q after \"invalid arguments\"", name, message, test.want)
 		}
@@ -179,11 +181,11 @@ func TestAReadingsPageCannotStartTooDeep(t *testing.T) {
 	world := newHealthWorld(t)
 	world.fill(t, world.ada)
 	deep := map[string]any{"healthType": "stepCount", "limitCount": 1, "offset": 100000}
-	if page := world.run(t, world.ada, healthSamplesQuery, deep)["ListHealthSamples"].(map[string]any); len(page["samples"].([]any)) != 0 {
+	if page := world.Run(t, world.ada, healthSamplesQuery, deep)["ListHealthSamples"].(map[string]any); len(page["samples"].([]any)) != 0 {
 		t.Errorf("the deepest page: %v", page)
 	}
 	deep["offset"] = 100001
-	if message := world.refusal(t, world.ada, healthSamplesQuery, deep); !strings.Contains(message, "invalid arguments") || !strings.Contains(message, "narrow from and to") {
+	if message := world.Refusal(t, world.ada, healthSamplesQuery, deep); !strings.Contains(message, "invalid arguments") || !strings.Contains(message, "narrow from and to") {
 		t.Errorf("a page too deep: %q", message)
 	}
 }
@@ -196,7 +198,7 @@ func TestKindsWithOnlyDaySummariesCountTowardsTheMost(t *testing.T) {
 	days := func(from, to int) []any {
 		listed := make([]any, 0, to-from)
 		for index := from; index < to; index++ {
-			listed = append(listed, daySummaryInput(fmt.Sprintf("madeUpKind%d", index), "2026-03-02", map[string]any{"sumValue": 1}))
+			listed = append(listed, graphtest.DaySummaryInput(fmt.Sprintf("madeUpKind%d", index), "2026-03-02", map[string]any{"sumValue": 1}))
 		}
 		return listed
 	}
@@ -206,7 +208,7 @@ func TestKindsWithOnlyDaySummariesCountTowardsTheMost(t *testing.T) {
 		}
 	}
 	world.report(t, world.ben, map[string]any{"daySummaries": days(399, 400)})
-	message := world.refusal(t, world.ben, reportHealthQuery, map[string]any{"daySummaries": days(400, 401)})
+	message := world.Refusal(t, world.ben, graphtest.ReportHealthQuery, map[string]any{"daySummaries": days(400, 401)})
 	if !strings.Contains(message, "at most 400 kinds") {
 		t.Errorf("the 401st kind as a day summary: %q", message)
 	}
@@ -254,12 +256,12 @@ func TestSamplesAreCountedOnlyWhenTheCountIsAsked(t *testing.T) {
 	t.Parallel()
 	world := newHealthWorld(t)
 	world.fill(t, world.ada)
-	without := world.run(t, world.ada, `query ($healthType: String!) { ListHealthSamples(healthType: $healthType, limitCount: 1) { nextOffset samples { healthSampleId } } }`,
+	without := world.Run(t, world.ada, `query ($healthType: String!) { ListHealthSamples(healthType: $healthType, limitCount: 1) { nextOffset samples { healthSampleId } } }`,
 		map[string]any{"healthType": "stepCount"})["ListHealthSamples"].(map[string]any)
 	if without["nextOffset"] != float64(1) || len(without["samples"].([]any)) != 1 {
 		t.Errorf("a page that knows there is more without counting: %v", without)
 	}
-	with := world.run(t, world.ada, healthSamplesQuery, map[string]any{"healthType": "stepCount", "limitCount": 1})["ListHealthSamples"].(map[string]any)
+	with := world.Run(t, world.ada, healthSamplesQuery, map[string]any{"healthType": "stepCount", "limitCount": 1})["ListHealthSamples"].(map[string]any)
 	if with["totalCount"] != float64(2) || with["isTotalCountCapped"] != false || with["nextOffset"] != float64(1) {
 		t.Errorf("a page with its count: %v", with)
 	}
@@ -273,7 +275,7 @@ func TestAReportIsHeldToTheShapesHealthKitUses(t *testing.T) {
 	world := newHealthWorld(t)
 	monday := time.Date(2026, 3, 2, 9, 0, 0, 0, time.UTC)
 	good := stepSampleInput("good", monday, 10)
-	day := daySummaryInput("stepCount", "2026-03-02", map[string]any{"quantityUnit": "count", "sumValue": 1})
+	day := graphtest.DaySummaryInput("stepCount", "2026-03-02", map[string]any{"quantityUnit": "count", "sumValue": 1})
 	with := func(base map[string]any, changes map[string]any) map[string]any {
 		changed := map[string]any{}
 		for name, value := range base {
@@ -298,7 +300,7 @@ func TestAReportIsHeldToTheShapesHealthKitUses(t *testing.T) {
 		"metadatatoolarge":      {"samples": []any{with(good, map[string]any{"sampleMetadataJson": `{"a": "` + strings.Repeat("x", 9000) + `"}`})}},
 		"notacharacteristic":    {"characteristics": []any{map[string]any{"healthType": "heartRate", "characteristicValue": "x"}}},
 	} {
-		message := world.refusal(t, world.ada, reportHealthQuery, variables)
+		message := world.Refusal(t, world.ada, graphtest.ReportHealthQuery, variables)
 		if !strings.Contains(message, "invalid arguments") {
 			t.Errorf("%s: refused for another reason: %q", name, message)
 		}
@@ -329,7 +331,7 @@ func TestAReportIsHeldToTheShapesHealthKitUses(t *testing.T) {
 		t.Fatalf("a lot of kinds: %v", stored)
 	}
 	world.report(t, world.ben, map[string]any{"samples": []any{with(good, map[string]any{"healthSampleId": "the-400th", "healthType": "madeUpKindLast"})}})
-	message := world.refusal(t, world.ben, reportHealthQuery, map[string]any{"samples": []any{with(good, map[string]any{"healthSampleId": "the-401st", "healthType": "madeUpKindOneMore"})}})
+	message := world.Refusal(t, world.ben, graphtest.ReportHealthQuery, map[string]any{"samples": []any{with(good, map[string]any{"healthSampleId": "the-401st", "healthType": "madeUpKindOneMore"})}})
 	if !strings.Contains(message, "at most 400 kinds") {
 		t.Errorf("the 401st kind: %q", message)
 	}
@@ -343,11 +345,11 @@ func TestAnUnknownKindIsNotSharedWithTheOtherCategory(t *testing.T) {
 	t.Parallel()
 	world := newHealthWorld(t)
 	world.report(t, world.ada, map[string]any{"daySummaries": []any{
-		daySummaryInput("someNewReading", "2026-03-02", map[string]any{"averageValue": 5}),
-		daySummaryInput("timeInDaylight", "2026-03-02", map[string]any{"quantityUnit": "min", "sumValue": 30}),
+		graphtest.DaySummaryInput("someNewReading", "2026-03-02", map[string]any{"averageValue": 5}),
+		graphtest.DaySummaryInput("timeInDaylight", "2026-03-02", map[string]any{"quantityUnit": "min", "sumValue": 30}),
 	}})
-	world.run(t, world.ada, healthShareQuery, map[string]any{"granteeUserId": world.ben.ID, "healthCategories": []any{"other"}})
-	listed := world.run(t, world.ben, healthTypesQuery, map[string]any{"ownerUserId": world.ada.ID})["ListHealthTypes"].([]any)
+	world.Run(t, world.ada, healthShareQuery, map[string]any{"granteeUserId": world.ben.ID, "healthCategories": []any{"other"}})
+	listed := world.Run(t, world.ben, healthTypesQuery, map[string]any{"ownerUserId": world.ada.ID})["ListHealthTypes"].([]any)
 	seen := []string{}
 	for _, each := range listed {
 		seen = append(seen, each.(map[string]any)["healthType"].(string))
@@ -355,9 +357,9 @@ func TestAnUnknownKindIsNotSharedWithTheOtherCategory(t *testing.T) {
 	if !slices.Equal(seen, []string{"timeInDaylight"}) {
 		t.Errorf("ben sees: %v", seen)
 	}
-	world.refusal(t, world.ben, healthSummaryQuery, map[string]any{"healthType": "someNewReading", "fromDay": "2026-03-01", "toDay": "2026-03-08", "ownerUserId": world.ada.ID})
+	world.Refusal(t, world.ben, healthSummaryQuery, map[string]any{"healthType": "someNewReading", "fromDay": "2026-03-01", "toDay": "2026-03-08", "ownerUserId": world.ada.ID})
 	// The owner sees all of her own.
-	if own := world.run(t, world.ada, healthTypesQuery, nil)["ListHealthTypes"].([]any); len(own) != 2 {
+	if own := world.Run(t, world.ada, healthTypesQuery, nil)["ListHealthTypes"].([]any); len(own) != 2 {
 		t.Errorf("ada sees her own: %v", own)
 	}
 }

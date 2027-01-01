@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/ziyan/teanode/internal/api/v1api/graphtest"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
 	"github.com/ziyan/teanode/internal/models"
@@ -233,8 +234,8 @@ func TestReadPersonCardAShareThatIsOffIsNotShared(test *testing.T) {
 	world.run(test, world.ada, fmt.Sprintf(`mutation { ReportLocation(points: [%s], visits: [%s]) { newPointCount } }`,
 		pointInput(40.0005, -75.0003, ago(5*time.Minute)),
 		visitInput("card-visit", 40.0005, -75.0003, arrivedAt.Format(time.RFC3339), departedAt.Format(time.RFC3339))), nil)
-	world.run(test, world.ada, reportHealthQuery, map[string]any{"daySummaries": []any{
-		daySummaryInput("stepCount", time.Now().UTC().Format("2006-01-02"), map[string]any{"quantityUnit": "count", "sumValue": 1234}),
+	world.run(test, world.ada, graphtest.ReportHealthQuery, map[string]any{"daySummaries": []any{
+		graphtest.DaySummaryInput("stepCount", time.Now().UTC().Format("2006-01-02"), map[string]any{"quantityUnit": "count", "sumValue": 1234}),
 	}})
 	dbtest.RunTransactionOn(test, world.database, func(transaction db.Transaction) {
 		if _, err := transaction.ShareLocation(world.ada.ID, &models.LocationShare{GranteeUserID: world.ben.ID, ShareLevel: models.LocationShareLevelCurrent}); err != nil {
@@ -677,8 +678,8 @@ func TestReadPersonCardAsTheAgentKeepsToWhatThePersonGaveIt(test *testing.T) {
 	test.Parallel()
 	world := newPersonCardWorld(test)
 	bookId, _ := world.keepContact(test, world.ben, "Ada", []string{"ada@example.org"}, world.ada.ID)
-	world.run(test, world.ada, reportHealthQuery, map[string]any{"daySummaries": []any{
-		daySummaryInput("stepCount", time.Now().UTC().Format("2006-01-02"), map[string]any{"quantityUnit": "count", "sumValue": 1234}),
+	world.run(test, world.ada, graphtest.ReportHealthQuery, map[string]any{"daySummaries": []any{
+		graphtest.DaySummaryInput("stepCount", time.Now().UTC().Format("2006-01-02"), map[string]any{"quantityUnit": "count", "sumValue": 1234}),
 	}})
 	var mailboxId string
 	dbtest.RunTransactionOn(test, world.database, func(transaction db.Transaction) {

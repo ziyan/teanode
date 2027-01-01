@@ -11,20 +11,16 @@ import (
 	"image/png"
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/gorilla/mux"
 
 	"github.com/ziyan/teanode/internal/api"
-	"github.com/ziyan/teanode/internal/config"
+	"github.com/ziyan/teanode/internal/api/v1api/graphtest"
 	"github.com/ziyan/teanode/internal/db"
-	"github.com/ziyan/teanode/internal/db/dbtest"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/storage"
-	"github.com/ziyan/teanode/internal/web"
 )
 
 // avatarWorld is a server with two ordinary people and an account manager.
@@ -44,52 +40,9 @@ type avatarWorld struct {
 
 func newAvatarWorld(t *testing.T) *avatarWorld {
 	t.Helper()
-	database, release := dbtest.AcquireDatabase(t)
-	t.Cleanup(release)
-	world := &avatarWorld{database: database}
-	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
-		create := func(username string, permissions ...models.Permission) *models.User {
-			user, err := tx.CreateUser(&models.User{Username: username})
-			if err != nil {
-				t.Fatalf("CreateUser: %s", err)
-			}
-			if len(permissions) > 0 {
-				role, err := tx.CreateRole(&models.Role{Name: username + " role", Permissions: permissions})
-				if err != nil {
-					t.Fatalf("CreateRole: %s", err)
-				}
-				if _, err := tx.CreateGroup(&models.Group{Name: username + " group", UserIDs: []string{user.ID}, RoleIDs: []string{role.ID}}); err != nil {
-					t.Fatalf("CreateGroup: %s", err)
-				}
-			}
-			return user
-		}
-		world.person = create("fixture-avatar-person")
-		world.other = create("fixture-avatar-other")
-		world.manager = create("fixture-avatar-manager", models.PermissionUserManage)
-	})
-	directory := t.TempDir()
-	if err := os.WriteFile(filepath.Join(directory, "teanode1.key"), []byte("not a real key"), 0o600); err != nil {
-		t.Fatalf("WriteFile: %s", err)
-	}
-	configuration := config.Example()
-	configuration.Server.DataDirectory = directory
-	store := config.NewMemoryStore(configuration)
-	t.Cleanup(func() { _ = store.Close() })
-	if err := config.EnsureSecrets(store); err != nil {
-		t.Fatalf("EnsureSecrets: %s", err)
-	}
-	authenticator, err := web.NewAuthenticator(store, database)
-	if err != nil {
-		t.Fatalf("NewAuthenticator: %s", err)
-	}
-	files, err := storage.Open(&storage.Settings{Directory: filepath.Join(directory, "spool")})
-	if err != nil {
-		t.Fatalf("storage.Open: %s", err)
-	}
-	t.Cleanup(func() { _ = files.Close() })
-	world.files = files
-	component, err := New(database, store, files, nil, nil, nil, nil, authenticator, nil, &api.Settings{})
+	server := graphtest.NewServer(t)
+	world := &avatarWorld{database: server.Database, files: server.Files, person: server.Person, other: server.Other, manager: server.Manager}
+	component, err := New(server.Database, server.Config, server.Files, nil, nil, nil, nil, server.Authenticator, nil, &api.Settings{})
 	if err != nil {
 		t.Fatalf("New: %s", err)
 	}

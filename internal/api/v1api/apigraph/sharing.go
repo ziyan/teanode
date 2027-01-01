@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/avatar"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
@@ -31,14 +32,7 @@ import (
 // take back a share they made while they had it, which the Sharing page keeps
 // listing. Each operation that uses it deletes only rows the caller owns.
 func (self *graph) requireShareOwner(ctx context.Context) (*api.Principal, error) {
-	principal, err := self.requireSignedIn(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if principal.User == nil {
-		return nil, api.ErrNotLoggedIn
-	}
-	return principal, nil
+	return graphaccess.RequireShareOwner(ctx)
 }
 
 // SharingQuery reads what is shared.

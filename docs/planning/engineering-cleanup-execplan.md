@@ -294,10 +294,14 @@ server is deployed and looked at, since a move breaks what no test covers.
 
 ## Decision Log
 
+- Revisit the endpoint split with [one Health pilot](apigraph-packages-execplan.md).
+  Move all 25 route tests with the resolver. Require an identical generated
+  schema and test inventory. Review three trials and the extra wiring before
+  deciding whether to move another area.
+
 - Split the [client commands by area](cli-packages-execplan.md). Each area
   can own its commands and tests, and a single ordered list already assembles
-  them. Keep shared helpers below the areas. The decisions about the API and
-  database packages stand.
+  them. Keep shared helpers below the areas. The database decision stands.
 - Do the Milestone 4 package moves before Milestone 3 steps 3 and 4, then
   give each step its own pull request. Moving work out of the agent first
   reduces the number of tool dependencies to untangle. At the decision,

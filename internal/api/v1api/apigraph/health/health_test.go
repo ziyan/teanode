@@ -1,112 +1,58 @@
-package apigraph
+package health_test
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
-	"net/http"
-	"net/http/httptest"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/gorilla/mux"
+
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/apigraph"
+	"github.com/ziyan/teanode/internal/api/v1api/graphtest"
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/web"
 )
 
-// healthWorld is a server with four people: ada and ben in one circle, dave in
-// a circle of his own, and cora, who is in none of theirs and may not use
-// Health. Ada, ben and dave may.
 type healthWorld struct {
-	*calendarShareWorld
+	database  db.Database
+	graph     apigraph.HealthQuery
+	component web.Component
+	config    config.Store
+	graphtest.Client
+	ada, ben, cora, dave *models.User
+	home                 string
 }
 
 func newHealthWorld(t *testing.T) *healthWorld {
 	t.Helper()
-	world := &healthWorld{calendarShareWorld: newCalendarShareWorld(t)}
-	dbtest.RunTransactionOn(t, world.database, func(tx db.Transaction) {
-		for _, user := range []*models.User{world.ada, world.ben, world.dave} {
-			dbtest.GrantPermission(t, tx, user.ID, models.PermissionHealthUse)
-		}
-	})
-	return world
-}
-
-// callWith sends a query with its variables as a person and returns what came
-// back, or what was refused.
-func (self *healthWorld) callWith(t *testing.T, user *models.User, query string, variables map[string]any) (map[string]any, []string) {
-	t.Helper()
-	return self.callWithCredential(t, user, models.CredentialSession, query, variables)
-}
-
-// callWithCredential is callWith for a request that signed in with the
-// credential given.
-func (self *healthWorld) callWithCredential(t *testing.T, user *models.User, credentialKind models.CredentialKind, query string, variables map[string]any) (map[string]any, []string) {
-	t.Helper()
-	return self.callWithHeaders(t, user, credentialKind, nil, query, variables)
-}
-
-// callWithHeaders is callWithCredential with more headers on the request.
-func (self *healthWorld) callWithHeaders(t *testing.T, user *models.User, credentialKind models.CredentialKind, headers map[string]string, query string, variables map[string]any) (map[string]any, []string) {
-	t.Helper()
-	body, err := json.Marshal(graphRequest{Query: query, Variables: variables})
+	server := graphtest.NewServer(t)
+	component, err := apigraph.New(server.Database, server.Config, server.Files, nil, nil, nil, nil, server.Authenticator, nil, &api.Settings{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	request := httptest.NewRequest(http.MethodPost, api.PathGraphQL, strings.NewReader(string(body)))
-	request.Header.Set("Content-Type", "application/json")
-	request.Header.Set(api.AuthenticatedUsernameHeader, user.Username)
-	request.Header.Set(api.CredentialKindHeader, string(credentialKind))
-	for name, value := range headers {
-		request.Header.Set(name, value)
+	router := mux.NewRouter()
+	world := &healthWorld{database: server.Database, graph: component.(apigraph.HealthQuery), component: component, config: server.Config, Client: graphtest.Client{Handler: router}}
+	if err := component.AddRoutes(router); err != nil {
+		t.Fatal(err)
 	}
-	response := httptest.NewRecorder()
-	self.graph.graphView(response, request)
-	var outcome struct {
-		Data   map[string]any `json:"data"`
-		Errors []struct {
-			Message string `json:"message"`
-		} `json:"errors"`
-	}
-	if err := json.Unmarshal(response.Body.Bytes(), &outcome); err != nil {
-		t.Fatalf("the answer is not JSON: %s\n%s", err, response.Body.String())
-	}
-	var messages []string
-	for _, failure := range outcome.Errors {
-		messages = append(messages, failure.Message)
-	}
-	return outcome.Data, messages
-}
-
-func (self *healthWorld) run(t *testing.T, user *models.User, query string, variables map[string]any) map[string]any {
-	t.Helper()
-	data, failures := self.callWith(t, user, query, variables)
-	if len(failures) > 0 {
-		t.Fatalf("%s: %v\n%s", user.Username, failures, query)
-	}
-	return data
-}
-
-func (self *healthWorld) refusal(t *testing.T, user *models.User, query string, variables map[string]any) string {
-	t.Helper()
-	data, failures := self.callWith(t, user, query, variables)
-	if len(failures) == 0 {
-		t.Fatalf("%s was not refused: %v\n%s", user.Username, data, query)
-	}
-	return strings.Join(failures, "; ")
+	people := graphtest.NewSharing(t, world.database, func(t *testing.T, user *models.User, query string) map[string]any {
+		return world.Run(t, user, query, nil)
+	})
+	world.ada, world.ben, world.cora, world.dave = people.Ada, people.Ben, people.Cora, people.Dave
+	world.home = people.Home
+	graphtest.GrantHealth(t, world.database, world.ada, world.ben, world.dave)
+	return world
 }
 
 const (
-	reportHealthQuery = `mutation ($agentPhoneId: String, $healthErasedAt: DateTime, $samples: [HealthSampleInput!], $deletedHealthSampleIds: [String!], $daySummaries: [HealthDaySummaryInput!], $routes: [HealthRouteInput!], $characteristics: [HealthCharacteristicInput!]) {
-  ReportHealth(agentPhoneId: $agentPhoneId, healthErasedAt: $healthErasedAt, samples: $samples, deletedHealthSampleIds: $deletedHealthSampleIds, daySummaries: $daySummaries, routes: $routes, characteristics: $characteristics) {
-    newSampleCount deletedSampleCount updatedDayCount healthErasedAt unmatchedRouteHealthSampleIds deletedSamples { healthType startedAt endedAt }
-  }
-}`
 	healthSettingsQuery = `query { ReadHealthSettings { canAgentReadHealth healthErasedAt sampleCount lastReceivedAt modelProviderName characteristics { healthType characteristicValue } } }`
 	healthTypesQuery    = `query ($ownerUserId: String) { ListHealthTypes(ownerUserId: $ownerUserId) {
   healthType healthCategory typeName valueKind quantityUnit summaryKind firstDay lastDay sampleCount
@@ -150,17 +96,9 @@ func workoutSampleInput(healthSampleId string, startedAt time.Time) map[string]a
 	}
 }
 
-func daySummaryInput(healthType, summaryDay string, fields map[string]any) map[string]any {
-	summary := map[string]any{"healthType": healthType, "summaryDay": summaryDay, "sampleCount": 1}
-	for name, value := range fields {
-		summary[name] = value
-	}
-	return summary
-}
-
 func (self *healthWorld) report(t *testing.T, user *models.User, variables map[string]any) map[string]any {
 	t.Helper()
-	return self.run(t, user, reportHealthQuery, variables)["ReportHealth"].(map[string]any)
+	return self.Run(t, user, graphtest.ReportHealthQuery, variables)["ReportHealth"].(map[string]any)
 }
 
 // fill gives ada a week of steps, a night of sleep, a run with its route and a
@@ -178,12 +116,12 @@ func (self *healthWorld) fill(t *testing.T, user *models.User) {
 			},
 		},
 		"daySummaries": []any{
-			daySummaryInput("stepCount", "2026-03-02", map[string]any{"quantityUnit": "count", "sumValue": 1000, "sampleCount": 1}),
-			daySummaryInput("stepCount", "2026-03-03", map[string]any{"quantityUnit": "count", "sumValue": 2000, "sampleCount": 1}),
-			daySummaryInput("sleepAnalysis", "2026-03-02", map[string]any{
+			graphtest.DaySummaryInput("stepCount", "2026-03-02", map[string]any{"quantityUnit": "count", "sumValue": 1000, "sampleCount": 1}),
+			graphtest.DaySummaryInput("stepCount", "2026-03-03", map[string]any{"quantityUnit": "count", "sumValue": 2000, "sampleCount": 1}),
+			graphtest.DaySummaryInput("sleepAnalysis", "2026-03-02", map[string]any{
 				"durationSeconds": 25200, "categorySecondsJson": `{"asleepCore": 15000, "asleepDeep": 5000, "asleepREM": 5200}`,
 			}),
-			daySummaryInput("heartRate", "2026-03-02", map[string]any{
+			graphtest.DaySummaryInput("heartRate", "2026-03-02", map[string]any{
 				"quantityUnit": "count/min", "averageValue": 62.5, "minimumValue": 48, "maximumValue": 140, "sampleCount": 500,
 			}),
 		},
@@ -200,7 +138,7 @@ func TestAHealthReportIsSafeToSendTwiceAndReadsBack(t *testing.T) {
 	monday := time.Date(2026, 3, 2, 9, 0, 0, 0, time.UTC)
 	variables := map[string]any{
 		"samples":         []any{stepSampleInput("steps-monday", monday, 1000), workoutSampleInput("run-1", monday.Add(2*time.Hour))},
-		"daySummaries":    []any{daySummaryInput("stepCount", "2026-03-02", map[string]any{"quantityUnit": "count", "sumValue": 1000})},
+		"daySummaries":    []any{graphtest.DaySummaryInput("stepCount", "2026-03-02", map[string]any{"quantityUnit": "count", "sumValue": 1000})},
 		"routes":          []any{map[string]any{"healthSampleId": "run-1", "routePoints": []any{[]any{0, 10.5, 20.5, 3}}}},
 		"characteristics": []any{map[string]any{"healthType": "bloodType", "characteristicValue": "aPositive"}},
 	}
@@ -213,14 +151,14 @@ func TestAHealthReportIsSafeToSendTwiceAndReadsBack(t *testing.T) {
 		t.Errorf("sent again it adds no readings: %v", again)
 	}
 
-	settings := world.run(t, world.ada, healthSettingsQuery, nil)["ReadHealthSettings"].(map[string]any)
+	settings := world.Run(t, world.ada, healthSettingsQuery, nil)["ReadHealthSettings"].(map[string]any)
 	characteristics := settings["characteristics"].([]any)
 	if settings["sampleCount"] != float64(2) || settings["lastReceivedAt"] == nil || settings["canAgentReadHealth"] != false ||
 		len(characteristics) != 1 || characteristics[0].(map[string]any)["characteristicValue"] != "aPositive" {
 		t.Errorf("the settings after the report: %v", settings)
 	}
 
-	page := world.run(t, world.ada, healthSamplesQuery, map[string]any{"healthType": "workout"})["ListHealthSamples"].(map[string]any)
+	page := world.Run(t, world.ada, healthSamplesQuery, map[string]any{"healthType": "workout"})["ListHealthSamples"].(map[string]any)
 	workouts := page["samples"].([]any)
 	if page["totalCount"] != float64(1) || page["nextOffset"] != nil || len(workouts) != 1 {
 		t.Fatalf("the workouts: %v", page)
@@ -230,22 +168,22 @@ func TestAHealthReportIsSafeToSendTwiceAndReadsBack(t *testing.T) {
 		!strings.Contains(workout["sampleMetadataJson"].(string), "5000") || workout["receivedAt"] == nil {
 		t.Errorf("a workout: %v", workout)
 	}
-	route := world.run(t, world.ada, healthRouteQuery, map[string]any{"healthSampleId": "run-1"})["ReadHealthRoute"].(map[string]any)
+	route := world.Run(t, world.ada, healthRouteQuery, map[string]any{"healthSampleId": "run-1"})["ReadHealthRoute"].(map[string]any)
 	if points := route["routePoints"].([]any); len(points) != 1 || points[0].([]any)[1] != 10.5 {
 		t.Errorf("the route: %v", route)
 	}
 
 	// Paging says where it goes on.
 	world.report(t, world.ada, map[string]any{"samples": []any{stepSampleInput("steps-2", monday.Add(time.Hour), 5), stepSampleInput("steps-3", monday.Add(2*time.Hour), 6)}})
-	paged := world.run(t, world.ada, healthSamplesQuery, map[string]any{"healthType": "stepCount", "limitCount": 2})["ListHealthSamples"].(map[string]any)
+	paged := world.Run(t, world.ada, healthSamplesQuery, map[string]any{"healthType": "stepCount", "limitCount": 2})["ListHealthSamples"].(map[string]any)
 	if paged["totalCount"] != float64(3) || paged["nextOffset"] != float64(2) || len(paged["samples"].([]any)) != 2 {
 		t.Errorf("the first page: %v", paged)
 	}
-	last := world.run(t, world.ada, healthSamplesQuery, map[string]any{"healthType": "stepCount", "limitCount": 2, "offset": 2})["ListHealthSamples"].(map[string]any)
+	last := world.Run(t, world.ada, healthSamplesQuery, map[string]any{"healthType": "stepCount", "limitCount": 2, "offset": 2})["ListHealthSamples"].(map[string]any)
 	if last["nextOffset"] != nil || len(last["samples"].([]any)) != 1 {
 		t.Errorf("the last page: %v", last)
 	}
-	oneDay := world.run(t, world.ada, healthSamplesQuery, map[string]any{
+	oneDay := world.Run(t, world.ada, healthSamplesQuery, map[string]any{
 		"healthType": "stepCount", "from": monday.Add(90 * time.Minute).Format(time.RFC3339), "to": monday.Add(3 * time.Hour).Format(time.RFC3339),
 	})["ListHealthSamples"].(map[string]any)
 	if oneDay["totalCount"] != float64(1) {
@@ -278,16 +216,16 @@ func TestDeletingHealthSamplesAnswersTimesAndTheDaysStay(t *testing.T) {
 	if err != nil || !startedAt.Equal(monday) {
 		t.Errorf("when the steps were: %v %v", steps, err)
 	}
-	if _, failures := world.callWith(t, world.ada, healthRouteQuery, map[string]any{"healthSampleId": "run-1"}); len(failures) == 0 {
+	if _, failures := world.CallWith(t, world.ada, healthRouteQuery, map[string]any{"healthSampleId": "run-1"}); len(failures) == 0 {
 		t.Error("the route went with the run")
 	}
-	summary := world.run(t, world.ada, healthSummaryQuery, map[string]any{"healthType": "stepCount", "fromDay": "2026-03-02", "toDay": "2026-03-03"})["ReadHealthSummary"].(map[string]any)
+	summary := world.Run(t, world.ada, healthSummaryQuery, map[string]any{"healthType": "stepCount", "fromDay": "2026-03-02", "toDay": "2026-03-03"})["ReadHealthSummary"].(map[string]any)
 	if periods := summary["periods"].([]any); len(periods) != 2 || periods[0].(map[string]any)["sumValue"] != float64(1000) {
 		t.Errorf("the days stay as sent: %v", summary)
 	}
 	// The phone works the day out again and sends it.
-	world.report(t, world.ada, map[string]any{"daySummaries": []any{daySummaryInput("stepCount", "2026-03-02", map[string]any{"quantityUnit": "count", "sumValue": 0, "sampleCount": 0})}})
-	summary = world.run(t, world.ada, healthSummaryQuery, map[string]any{"healthType": "stepCount", "fromDay": "2026-03-02", "toDay": "2026-03-02"})["ReadHealthSummary"].(map[string]any)
+	world.report(t, world.ada, map[string]any{"daySummaries": []any{graphtest.DaySummaryInput("stepCount", "2026-03-02", map[string]any{"quantityUnit": "count", "sumValue": 0, "sampleCount": 0})}})
+	summary = world.Run(t, world.ada, healthSummaryQuery, map[string]any{"healthType": "stepCount", "fromDay": "2026-03-02", "toDay": "2026-03-02"})["ReadHealthSummary"].(map[string]any)
 	if periods := summary["periods"].([]any); len(periods) != 1 || periods[0].(map[string]any)["sumValue"] != float64(0) {
 		t.Errorf("the day sent again replaces it: %v", summary)
 	}
@@ -301,11 +239,11 @@ func TestHealthTypesAndSummariesByWeekAndMonth(t *testing.T) {
 	world.fill(t, world.ada)
 	// A Sunday, in the week before.
 	world.report(t, world.ada, map[string]any{"daySummaries": []any{
-		daySummaryInput("stepCount", "2026-03-01", map[string]any{"quantityUnit": "count", "sumValue": 500}),
-		daySummaryInput("heartRate", "2026-03-03", map[string]any{"quantityUnit": "count/min", "averageValue": 70, "minimumValue": 45, "maximumValue": 120, "sampleCount": 1500}),
+		graphtest.DaySummaryInput("stepCount", "2026-03-01", map[string]any{"quantityUnit": "count", "sumValue": 500}),
+		graphtest.DaySummaryInput("heartRate", "2026-03-03", map[string]any{"quantityUnit": "count/min", "averageValue": 70, "minimumValue": 45, "maximumValue": 120, "sampleCount": 1500}),
 	}})
 
-	listed := world.run(t, world.ada, healthTypesQuery, nil)["ListHealthTypes"].([]any)
+	listed := world.Run(t, world.ada, healthTypesQuery, nil)["ListHealthTypes"].([]any)
 	byType := map[string]map[string]any{}
 	order := []string{}
 	for _, each := range listed {
@@ -334,7 +272,7 @@ func TestHealthTypesAndSummariesByWeekAndMonth(t *testing.T) {
 		t.Errorf("the stages of a night: %v", stages)
 	}
 
-	weeks := world.run(t, world.ada, healthSummaryQuery, map[string]any{"healthType": "stepCount", "fromDay": "2026-02-23", "toDay": "2026-03-08", "period": "week"})["ReadHealthSummary"].(map[string]any)
+	weeks := world.Run(t, world.ada, healthSummaryQuery, map[string]any{"healthType": "stepCount", "fromDay": "2026-02-23", "toDay": "2026-03-08", "period": "week"})["ReadHealthSummary"].(map[string]any)
 	periods := weeks["periods"].([]any)
 	if weeks["quantityUnit"] != "count" || weeks["summaryKind"] != "sum" || len(periods) != 2 {
 		t.Fatalf("the weeks: %v", weeks)
@@ -346,13 +284,13 @@ func TestHealthTypesAndSummariesByWeekAndMonth(t *testing.T) {
 	if second := periods[1].(map[string]any); second["startDay"] != "2026-03-02" || second["endDay"] != "2026-03-08" || second["sumValue"] != float64(3000) || second["dayCount"] != float64(2) {
 		t.Errorf("Monday starts a week: %v", second)
 	}
-	months := world.run(t, world.ada, healthSummaryQuery, map[string]any{"healthType": "heartRate", "fromDay": "2026-03-01", "toDay": "2026-03-31", "period": "month"})["ReadHealthSummary"].(map[string]any)
+	months := world.Run(t, world.ada, healthSummaryQuery, map[string]any{"healthType": "heartRate", "fromDay": "2026-03-01", "toDay": "2026-03-31", "period": "month"})["ReadHealthSummary"].(map[string]any)
 	month := months["periods"].([]any)[0].(map[string]any)
 	if want := (62.5*500 + 70*1500) / 2000; math.Abs(month["averageValue"].(float64)-want) > 1e-9 || month["minimumValue"] != float64(45) || month["maximumValue"] != float64(140) || month["sampleCount"] != float64(2000) {
 		t.Errorf("a month of heart rate, weighted: %v (want average %v)", month, want)
 	}
 	// Day is the default period.
-	if day := world.run(t, world.ada, healthSummaryQuery, map[string]any{"healthType": "stepCount", "fromDay": "2026-03-01", "toDay": "2026-03-03"})["ReadHealthSummary"].(map[string]any); len(day["periods"].([]any)) != 3 {
+	if day := world.Run(t, world.ada, healthSummaryQuery, map[string]any{"healthType": "stepCount", "fromDay": "2026-03-01", "toDay": "2026-03-03"})["ReadHealthSummary"].(map[string]any); len(day["periods"].([]any)) != 3 {
 		t.Errorf("by day when no period is asked: %v", day)
 	}
 
@@ -363,18 +301,18 @@ func TestHealthTypesAndSummariesByWeekAndMonth(t *testing.T) {
 		"notaday":        {"healthType": "stepCount", "fromDay": "2026-02-30", "toDay": "2026-03-01"},
 		"notatype":       {"healthType": "step count", "fromDay": "2026-03-01", "toDay": "2026-03-03"},
 	} {
-		world.refusal(t, world.ada, healthSummaryQuery, variables)
+		world.Refusal(t, world.ada, healthSummaryQuery, variables)
 		t.Log(name, "refused")
 	}
 	// Two years in weeks is within the limit.
-	world.run(t, world.ada, healthSummaryQuery, map[string]any{"healthType": "stepCount", "fromDay": "2024-04-01", "toDay": "2026-03-31", "period": "week"})
+	world.Run(t, world.ada, healthSummaryQuery, map[string]any{"healthType": "stepCount", "fromDay": "2024-04-01", "toDay": "2026-03-31", "period": "week"})
 }
 
 // Erasing one kind takes only that kind, erasing everything empties every
 // page and tells the phone to stop, and neither touches another person.
 func TestWrongHealthDayKeepsItsGraphQLText(t *testing.T) {
 	world := newHealthWorld(t)
-	got := world.refusal(t, world.ada, healthSummaryQuery, map[string]any{
+	got := world.Refusal(t, world.ada, healthSummaryQuery, map[string]any{
 		"healthType": "stepCount", "fromDay": "bad", "toDay": "2026-03-01",
 	})
 	want := `api: invalid arguments: fromDay: "bad" is not a day written YYYY-MM-DD`
@@ -389,28 +327,28 @@ func TestErasingHealthDataThroughTheAPI(t *testing.T) {
 	world.fill(t, world.ada)
 	world.fill(t, world.ben)
 
-	erased := world.run(t, world.ada, healthEraseQuery, map[string]any{"healthType": "stepCount"})["EraseHealthData"].(map[string]any)
+	erased := world.Run(t, world.ada, healthEraseQuery, map[string]any{"healthType": "stepCount"})["EraseHealthData"].(map[string]any)
 	if erased["erasedSampleCount"] != float64(2) {
 		t.Fatalf("two readings of steps: %v", erased)
 	}
-	listed := world.run(t, world.ada, healthTypesQuery, nil)["ListHealthTypes"].([]any)
+	listed := world.Run(t, world.ada, healthTypesQuery, nil)["ListHealthTypes"].([]any)
 	if len(listed) != 3 {
 		t.Errorf("steps are gone from the kinds: %v", listed)
 	}
-	settings := world.run(t, world.ada, healthSettingsQuery, nil)["ReadHealthSettings"].(map[string]any)
+	settings := world.Run(t, world.ada, healthSettingsQuery, nil)["ReadHealthSettings"].(map[string]any)
 	if settings["healthErasedAt"] != nil || settings["sampleCount"] != float64(2) {
 		t.Errorf("erasing a kind is not erasing it all: %v", settings)
 	}
 
-	all := world.run(t, world.ada, healthEraseQuery, nil)["EraseHealthData"].(map[string]any)
+	all := world.Run(t, world.ada, healthEraseQuery, nil)["EraseHealthData"].(map[string]any)
 	if all["erasedSampleCount"] != float64(2) {
 		t.Fatalf("the readings left: %v", all)
 	}
-	settings = world.run(t, world.ada, healthSettingsQuery, nil)["ReadHealthSettings"].(map[string]any)
+	settings = world.Run(t, world.ada, healthSettingsQuery, nil)["ReadHealthSettings"].(map[string]any)
 	if settings["healthErasedAt"] == nil || settings["sampleCount"] != float64(0) || settings["lastReceivedAt"] != nil || len(settings["characteristics"].([]any)) != 0 {
 		t.Errorf("after erasing it all: %v", settings)
 	}
-	if listed := world.run(t, world.ada, healthTypesQuery, nil)["ListHealthTypes"].([]any); len(listed) != 0 {
+	if listed := world.Run(t, world.ada, healthTypesQuery, nil)["ListHealthTypes"].([]any); len(listed) != 0 {
 		t.Errorf("no kinds are left: %v", listed)
 	}
 	// A phone that reports after the erase is told when it was.
@@ -419,11 +357,11 @@ func TestErasingHealthDataThroughTheAPI(t *testing.T) {
 		t.Errorf("a report is told when everything was erased: %v", after)
 	}
 
-	benTypes := world.run(t, world.ben, healthTypesQuery, nil)["ListHealthTypes"].([]any)
+	benTypes := world.Run(t, world.ben, healthTypesQuery, nil)["ListHealthTypes"].([]any)
 	if len(benTypes) != 4 {
 		t.Errorf("ben's Health is his own: %v", benTypes)
 	}
-	world.refusal(t, world.ada, healthEraseQuery, map[string]any{"healthType": "step count"})
+	world.Refusal(t, world.ada, healthEraseQuery, map[string]any{"healthType": "step count"})
 }
 
 // A person reads only their own readings and routes, and another person's
@@ -435,22 +373,22 @@ func TestAPersonCannotReadAnotherPersonsHealth(t *testing.T) {
 
 	// Ben reads his own Health, which is empty, and the readings of the same
 	// identifiers are not ada's.
-	page := world.run(t, world.ben, healthSamplesQuery, map[string]any{"healthType": "stepCount"})["ListHealthSamples"].(map[string]any)
+	page := world.Run(t, world.ben, healthSamplesQuery, map[string]any{"healthType": "stepCount"})["ListHealthSamples"].(map[string]any)
 	if page["totalCount"] != float64(0) {
 		t.Errorf("ben has no steps of his own: %v", page)
 	}
-	world.refusal(t, world.ben, healthRouteQuery, map[string]any{"healthSampleId": "run-1"})
-	if types := world.run(t, world.ben, healthTypesQuery, nil)["ListHealthTypes"].([]any); len(types) != 0 {
+	world.Refusal(t, world.ben, healthRouteQuery, map[string]any{"healthSampleId": "run-1"})
+	if types := world.Run(t, world.ben, healthTypesQuery, nil)["ListHealthTypes"].([]any); len(types) != 0 {
 		t.Errorf("ben's kinds: %v", types)
 	}
 
 	adaId := world.ada.ID
 	for _, viewer := range []*models.User{world.ben, world.dave} {
-		world.refusal(t, viewer, healthTypesQuery, map[string]any{"ownerUserId": adaId})
-		world.refusal(t, viewer, healthSummaryQuery, map[string]any{"healthType": "stepCount", "fromDay": "2026-03-01", "toDay": "2026-03-03", "ownerUserId": adaId})
+		world.Refusal(t, viewer, healthTypesQuery, map[string]any{"ownerUserId": adaId})
+		world.Refusal(t, viewer, healthSummaryQuery, map[string]any{"healthType": "stepCount", "fromDay": "2026-03-01", "toDay": "2026-03-03", "ownerUserId": adaId})
 	}
 	// A person who does not exist is the same answer.
-	world.refusal(t, world.ben, healthTypesQuery, map[string]any{"ownerUserId": "nobody"})
+	world.Refusal(t, world.ben, healthTypesQuery, map[string]any{"ownerUserId": "nobody"})
 
 	// A phone identifier is accepted and ignored: readings do not record which
 	// phone sent them.
@@ -467,14 +405,14 @@ func TestAHealthShareReachesOnlyItsCategoriesAsSummaries(t *testing.T) {
 	world.fill(t, world.ada)
 
 	// Not with someone in no circle of hers, not with a circle she is not in.
-	world.refusal(t, world.ada, healthShareQuery, map[string]any{"granteeUserId": world.dave.ID, "healthCategories": []any{"activity"}})
-	world.refusal(t, world.ada, healthShareQuery, map[string]any{"granteeUserId": world.cora.ID, "healthCategories": []any{"activity"}})
-	world.refusal(t, world.ada, healthShareQuery, map[string]any{"granteeUserId": world.ben.ID, "healthCategories": []any{"steps"}})
-	world.refusal(t, world.ada, healthShareQuery, map[string]any{"healthCategories": []any{"activity"}})
-	world.refusal(t, world.ada, healthShareQuery, map[string]any{"granteeUserId": world.ben.ID, "granteeCircleId": world.home, "healthCategories": []any{"activity"}})
-	world.refusal(t, world.ada, healthShareQuery, map[string]any{"granteeUserId": world.ada.ID, "healthCategories": []any{"activity"}})
+	world.Refusal(t, world.ada, healthShareQuery, map[string]any{"granteeUserId": world.dave.ID, "healthCategories": []any{"activity"}})
+	world.Refusal(t, world.ada, healthShareQuery, map[string]any{"granteeUserId": world.cora.ID, "healthCategories": []any{"activity"}})
+	world.Refusal(t, world.ada, healthShareQuery, map[string]any{"granteeUserId": world.ben.ID, "healthCategories": []any{"steps"}})
+	world.Refusal(t, world.ada, healthShareQuery, map[string]any{"healthCategories": []any{"activity"}})
+	world.Refusal(t, world.ada, healthShareQuery, map[string]any{"granteeUserId": world.ben.ID, "granteeCircleId": world.home, "healthCategories": []any{"activity"}})
+	world.Refusal(t, world.ada, healthShareQuery, map[string]any{"granteeUserId": world.ada.ID, "healthCategories": []any{"activity"}})
 
-	share := world.run(t, world.ada, healthShareQuery, map[string]any{"granteeUserId": world.ben.ID, "healthCategories": []any{"sleep", "activity"}})["SetHealthShare"].(map[string]any)
+	share := world.Run(t, world.ada, healthShareQuery, map[string]any{"granteeUserId": world.ben.ID, "healthCategories": []any{"sleep", "activity"}})["SetHealthShare"].(map[string]any)
 	if share["ownerUserId"] != world.ada.ID || share["granteeUserId"] != world.ben.ID || share["granteeCircleId"] != nil ||
 		!slices.Equal(share["healthCategories"].([]any), []any{"activity", "sleep"}) || share["granteeUsername"] != world.ben.Username {
 		t.Fatalf("the share: %v", share)
@@ -482,7 +420,7 @@ func TestAHealthShareReachesOnlyItsCategoriesAsSummaries(t *testing.T) {
 
 	// Ben sees the kinds in activity and sleep with their latest day, and not
 	// the heart rate, the readings behind, nor how many there are.
-	listed := world.run(t, world.ben, healthTypesQuery, map[string]any{"ownerUserId": world.ada.ID})["ListHealthTypes"].([]any)
+	listed := world.Run(t, world.ben, healthTypesQuery, map[string]any{"ownerUserId": world.ada.ID})["ListHealthTypes"].([]any)
 	seen := []string{}
 	for _, each := range listed {
 		row := each.(map[string]any)
@@ -496,45 +434,45 @@ func TestAHealthShareReachesOnlyItsCategoriesAsSummaries(t *testing.T) {
 	if !slices.Equal(seen, []string{"stepCount", "sleepAnalysis"}) {
 		t.Errorf("ben sees: %v", seen)
 	}
-	summary := world.run(t, world.ben, healthSummaryQuery, map[string]any{"healthType": "stepCount", "fromDay": "2026-03-01", "toDay": "2026-03-08", "period": "week", "ownerUserId": world.ada.ID})["ReadHealthSummary"].(map[string]any)
+	summary := world.Run(t, world.ben, healthSummaryQuery, map[string]any{"healthType": "stepCount", "fromDay": "2026-03-01", "toDay": "2026-03-08", "period": "week", "ownerUserId": world.ada.ID})["ReadHealthSummary"].(map[string]any)
 	if periods := summary["periods"].([]any); len(periods) != 1 || periods[0].(map[string]any)["sumValue"] != float64(3000) {
 		t.Errorf("ben reads her steps by week: %v", summary)
 	}
-	world.refusal(t, world.ben, healthSummaryQuery, map[string]any{"healthType": "heartRate", "fromDay": "2026-03-01", "toDay": "2026-03-08", "ownerUserId": world.ada.ID})
-	world.refusal(t, world.ben, healthSummaryQuery, map[string]any{"healthType": "someNewReading", "fromDay": "2026-03-01", "toDay": "2026-03-08", "ownerUserId": world.ada.ID})
+	world.Refusal(t, world.ben, healthSummaryQuery, map[string]any{"healthType": "heartRate", "fromDay": "2026-03-01", "toDay": "2026-03-08", "ownerUserId": world.ada.ID})
+	world.Refusal(t, world.ben, healthSummaryQuery, map[string]any{"healthType": "someNewReading", "fromDay": "2026-03-01", "toDay": "2026-03-08", "ownerUserId": world.ada.ID})
 	// Nothing but summaries and kinds: ben's samples and routes are his own.
-	if page := world.run(t, world.ben, healthSamplesQuery, map[string]any{"healthType": "stepCount"})["ListHealthSamples"].(map[string]any); page["totalCount"] != float64(0) {
+	if page := world.Run(t, world.ben, healthSamplesQuery, map[string]any{"healthType": "stepCount"})["ListHealthSamples"].(map[string]any); page["totalCount"] != float64(0) {
 		t.Errorf("ben reads only his own readings: %v", page)
 	}
-	world.refusal(t, world.ben, healthRouteQuery, map[string]any{"healthSampleId": "run-1"})
+	world.Refusal(t, world.ben, healthRouteQuery, map[string]any{"healthSampleId": "run-1"})
 	// Dave, in none of her circles, still reads nothing.
-	world.refusal(t, world.dave, healthTypesQuery, map[string]any{"ownerUserId": world.ada.ID})
+	world.Refusal(t, world.dave, healthTypesQuery, map[string]any{"ownerUserId": world.ada.ID})
 
 	// Both sides see the share.
-	adas := world.run(t, world.ada, healthSharesQuery, nil)["ListHealthShares"].([]any)
-	bens := world.run(t, world.ben, healthSharesQuery, nil)["ListHealthShares"].([]any)
+	adas := world.Run(t, world.ada, healthSharesQuery, nil)["ListHealthShares"].([]any)
+	bens := world.Run(t, world.ben, healthSharesQuery, nil)["ListHealthShares"].([]any)
 	if len(adas) != 1 || len(bens) != 1 || bens[0].(map[string]any)["ownerUsername"] != world.ada.Username || bens[0].(map[string]any)["ownerUserId"] != world.ada.ID {
 		t.Errorf("ada's shares %v, and what reaches ben %v", adas, bens)
 	}
 
 	// A circle she is in reaches its members, and sharing again replaces.
-	world.run(t, world.ada, healthShareQuery, map[string]any{"granteeCircleId": world.home, "healthCategories": []any{"heart"}})
-	if listed := world.run(t, world.ben, healthTypesQuery, map[string]any{"ownerUserId": world.ada.ID})["ListHealthTypes"].([]any); len(listed) != 3 {
+	world.Run(t, world.ada, healthShareQuery, map[string]any{"granteeCircleId": world.home, "healthCategories": []any{"heart"}})
+	if listed := world.Run(t, world.ben, healthTypesQuery, map[string]any{"ownerUserId": world.ada.ID})["ListHealthTypes"].([]any); len(listed) != 3 {
 		t.Errorf("heart joins through the circle: %v", listed)
 	}
-	replaced := world.run(t, world.ada, healthShareQuery, map[string]any{"granteeUserId": world.ben.ID, "healthCategories": []any{"vitals"}})["SetHealthShare"].(map[string]any)
+	replaced := world.Run(t, world.ada, healthShareQuery, map[string]any{"granteeUserId": world.ben.ID, "healthCategories": []any{"vitals"}})["SetHealthShare"].(map[string]any)
 	if replaced["id"] != share["id"] || !slices.Equal(replaced["healthCategories"].([]any), []any{"vitals"}) {
 		t.Errorf("sharing again replaces the categories of the same share: %v", replaced)
 	}
 
 	// No categories takes the share back and answers null.
-	data := world.run(t, world.ada, healthShareQuery, map[string]any{"granteeUserId": world.ben.ID, "healthCategories": []any{}})
+	data := world.Run(t, world.ada, healthShareQuery, map[string]any{"granteeUserId": world.ben.ID, "healthCategories": []any{}})
 	if data["SetHealthShare"] != nil {
 		t.Errorf("an empty list removes the share: %v", data)
 	}
-	world.run(t, world.ada, healthShareQuery, map[string]any{"granteeCircleId": world.home, "healthCategories": []any{}})
-	world.refusal(t, world.ben, healthTypesQuery, map[string]any{"ownerUserId": world.ada.ID})
-	if left := world.run(t, world.ada, healthSharesQuery, nil)["ListHealthShares"].([]any); len(left) != 0 {
+	world.Run(t, world.ada, healthShareQuery, map[string]any{"granteeCircleId": world.home, "healthCategories": []any{}})
+	world.Refusal(t, world.ben, healthTypesQuery, map[string]any{"ownerUserId": world.ada.ID})
+	if left := world.Run(t, world.ada, healthSharesQuery, nil)["ListHealthShares"].([]any); len(left) != 0 {
 		t.Errorf("nothing is shared: %v", left)
 	}
 }
@@ -545,9 +483,9 @@ func TestTheAgentReadsNoHealthSharedWithThePerson(t *testing.T) {
 	t.Parallel()
 	world := newHealthWorld(t)
 	world.fill(t, world.ada)
-	world.run(t, world.ada, healthShareQuery, map[string]any{"granteeUserId": world.ben.ID, "healthCategories": []any{"activity"}})
+	world.Run(t, world.ada, healthShareQuery, map[string]any{"granteeUserId": world.ben.ID, "healthCategories": []any{"activity"}})
 
-	read := func(isAgent bool, ownerUserId string) (types []*HealthTypeView, typesErr error, summary *HealthSummaryView, summaryErr error) {
+	read := func(isAgent bool, ownerUserId string) (types []*apigraph.HealthTypeView, typesErr error, summary *apigraph.HealthSummaryView, summaryErr error) {
 		dbtest.RunTransactionOn(t, world.database, func(transaction db.Transaction) {
 			ctx := api.ContextWithTransaction(api.ContextWithPrincipal(t.Context(), &api.Principal{
 				User: world.ben, Permissions: models.NewEffectivePermissions([]models.Grant{{Permission: models.PermissionHealthUse}}),
@@ -555,8 +493,8 @@ func TestTheAgentReadsNoHealthSharedWithThePerson(t *testing.T) {
 			if isAgent {
 				ctx = db.ContextWithAuditPrincipal(ctx, db.AuditPrincipal{ActorKind: models.AuditActorAgent, UserID: world.ben.ID})
 			}
-			types, typesErr = world.graph.ListHealthTypes(ctx, ListHealthTypesArguments{OwnerUserID: ownerUserId})
-			summary, summaryErr = world.graph.ReadHealthSummary(ctx, ReadHealthSummaryArguments{
+			types, typesErr = world.graph.ListHealthTypes(ctx, apigraph.ListHealthTypesArguments{OwnerUserID: ownerUserId})
+			summary, summaryErr = world.graph.ReadHealthSummary(ctx, apigraph.ReadHealthSummaryArguments{
 				HealthType: "stepCount", FromDay: "2026-03-01", ToDay: "2026-03-08", Period: "week", OwnerUserID: ownerUserId,
 			})
 		})
@@ -610,7 +548,7 @@ func TestAHealthReportThatCannotBeRightStoresNothing(t *testing.T) {
 		}
 		return many
 	}
-	day := daySummaryInput("stepCount", "2026-03-02", map[string]any{"quantityUnit": "count", "sumValue": 1})
+	day := graphtest.DaySummaryInput("stepCount", "2026-03-02", map[string]any{"quantityUnit": "count", "sumValue": 1})
 	routePoint := func(point ...any) map[string]any {
 		return map[string]any{"routes": []any{map[string]any{"healthSampleId": "run-1", "routePoints": []any{point}}}}
 	}
@@ -690,7 +628,7 @@ func TestAHealthReportThatCannotBeRightStoresNothing(t *testing.T) {
 		"characteristicnovalue": {"characteristics": []any{map[string]any{"healthType": "bloodType", "characteristicValue": ""}}},
 		"characteristiclong":    {"characteristics": []any{map[string]any{"healthType": "bloodType", "characteristicValue": strings.Repeat("x", 65)}}},
 	} {
-		message := world.refusal(t, world.ada, reportHealthQuery, variables)
+		message := world.Refusal(t, world.ada, graphtest.ReportHealthQuery, variables)
 		t.Logf("%s: %s", name, message)
 		// A refusal from this operation's own checks, not from a variable the
 		// schema could not read.
@@ -699,7 +637,7 @@ func TestAHealthReportThatCannotBeRightStoresNothing(t *testing.T) {
 		}
 	}
 	// Not one of the refused batches stored its good first sample.
-	settings := world.run(t, world.ada, healthSettingsQuery, nil)["ReadHealthSettings"].(map[string]any)
+	settings := world.Run(t, world.ada, healthSettingsQuery, nil)["ReadHealthSettings"].(map[string]any)
 	if settings["sampleCount"] != float64(0) || len(settings["characteristics"].([]any)) != 0 {
 		t.Errorf("a refused batch stored something: %v", settings)
 	}
@@ -719,7 +657,7 @@ func TestAHealthReportThatCannotBeRightStoresNothing(t *testing.T) {
 	}
 	// A kind the table does not know is kept under other, named from its
 	// identifier.
-	types := world.run(t, world.ada, healthTypesQuery, nil)["ListHealthTypes"].([]any)
+	types := world.Run(t, world.ada, healthTypesQuery, nil)["ListHealthTypes"].([]any)
 	var unknown map[string]any
 	for _, each := range types {
 		if row := each.(map[string]any); row["healthType"] == strings.Repeat("b", 96) {
@@ -738,11 +676,11 @@ func TestAHealthReportThatCannotBeRightStoresNothing(t *testing.T) {
 func TestHealthSettingsNameTheModelProviderAndTheAgentSwitch(t *testing.T) {
 	t.Parallel()
 	world := newHealthWorld(t)
-	settings := world.run(t, world.ada, healthSettingsQuery, nil)["ReadHealthSettings"].(map[string]any)
+	settings := world.Run(t, world.ada, healthSettingsQuery, nil)["ReadHealthSettings"].(map[string]any)
 	if settings["canAgentReadHealth"] != false || settings["modelProviderName"] != "" {
 		t.Errorf("a new person with no model set up: %v", settings)
 	}
-	if err := world.graph.config.Update(func(configuration *config.Configuration) error {
+	if err := world.config.Update(func(configuration *config.Configuration) error {
 		configuration.Agent.Providers = []config.AgentProvider{
 			{Name: "primary", Kind: config.AgentProviderKindOpenAI, APIKey: "test-key", ModelEntries: []config.AgentModelEntry{{Model: "large-model"}, {Model: "small-model"}}},
 			{Name: "secondary", Kind: config.AgentProviderKindAnthropic, APIKey: "test-key", ModelEntries: []config.AgentModelEntry{{Model: "small-model"}}},
@@ -755,31 +693,31 @@ func TestHealthSettingsNameTheModelProviderAndTheAgentSwitch(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	updated := world.run(t, world.ada, `mutation { UpdateHealthSettings(canAgentReadHealth: true) { canAgentReadHealth modelProviderName } }`, nil)["UpdateHealthSettings"].(map[string]any)
+	updated := world.Run(t, world.ada, `mutation { UpdateHealthSettings(canAgentReadHealth: true) { canAgentReadHealth modelProviderName } }`, nil)["UpdateHealthSettings"].(map[string]any)
 	if updated["canAgentReadHealth"] != true || updated["modelProviderName"] != "OpenAI and Anthropic" {
 		t.Errorf("turned on, with both providers named as people know them: %v", updated)
 	}
-	if other := world.run(t, world.ben, healthSettingsQuery, nil)["ReadHealthSettings"].(map[string]any); other["canAgentReadHealth"] != false {
+	if other := world.Run(t, world.ben, healthSettingsQuery, nil)["ReadHealthSettings"].(map[string]any); other["canAgentReadHealth"] != false {
 		t.Errorf("the switch is each person's own: %v", other)
 	}
 	for quick, want := range map[string]string{
 		"primary:small-model": "OpenAI", "third:small-model": "OpenAI and Google", "Local Gateway:small-model": "OpenAI and Local Gateway",
 	} {
-		if err := world.graph.config.Update(func(configuration *config.Configuration) error {
+		if err := world.config.Update(func(configuration *config.Configuration) error {
 			configuration.Agent.Models.Quick = quick
 			return nil
 		}); err != nil {
 			t.Fatal(err)
 		}
-		if got := world.run(t, world.ada, healthSettingsQuery, nil)["ReadHealthSettings"].(map[string]any); got["modelProviderName"] != want {
+		if got := world.Run(t, world.ada, healthSettingsQuery, nil)["ReadHealthSettings"].(map[string]any); got["modelProviderName"] != want {
 			t.Errorf("a quick model %q names %q, not %v", quick, want, got["modelProviderName"])
 		}
 	}
 	// Asking for the switch alone is enough, and reads nothing else.
-	if only := world.run(t, world.ada, `query { ReadHealthSettings { canAgentReadHealth } }`, nil)["ReadHealthSettings"].(map[string]any); only["canAgentReadHealth"] != true || len(only) != 1 {
+	if only := world.Run(t, world.ada, `query { ReadHealthSettings { canAgentReadHealth } }`, nil)["ReadHealthSettings"].(map[string]any); only["canAgentReadHealth"] != true || len(only) != 1 {
 		t.Errorf("the switch alone: %v", only)
 	}
-	off := world.run(t, world.ada, `mutation { UpdateHealthSettings(canAgentReadHealth: false) { canAgentReadHealth } }`, nil)["UpdateHealthSettings"].(map[string]any)
+	off := world.Run(t, world.ada, `mutation { UpdateHealthSettings(canAgentReadHealth: false) { canAgentReadHealth } }`, nil)["UpdateHealthSettings"].(map[string]any)
 	if off["canAgentReadHealth"] != false {
 		t.Errorf("turned off: %v", off)
 	}
@@ -794,7 +732,7 @@ func TestHealthNeedsThePermission(t *testing.T) {
 		query     string
 		variables map[string]any
 	}{
-		"report":   {reportHealthQuery, map[string]any{"samples": []any{stepSampleInput("x", monday, 1)}}},
+		"report":   {graphtest.ReportHealthQuery, map[string]any{"samples": []any{stepSampleInput("x", monday, 1)}}},
 		"types":    {healthTypesQuery, nil},
 		"summary":  {healthSummaryQuery, map[string]any{"healthType": "stepCount", "fromDay": "2026-03-01", "toDay": "2026-03-02"}},
 		"samples":  {healthSamplesQuery, map[string]any{"healthType": "stepCount"}},
@@ -805,7 +743,7 @@ func TestHealthNeedsThePermission(t *testing.T) {
 		"shares":   {healthSharesQuery, nil},
 		"share":    {healthShareQuery, map[string]any{"granteeUserId": world.ada.ID, "healthCategories": []any{"sleep"}}},
 	} {
-		message := world.refusal(t, world.cora, call.query, call.variables)
+		message := world.Refusal(t, world.cora, call.query, call.variables)
 		if !strings.Contains(strings.ToLower(message), "not found") {
 			t.Errorf("%s: a person without health:use is told %q", name, message)
 		}
@@ -826,7 +764,7 @@ func (self *healthWorld) shareVariables(categories ...string) map[string]any {
 func (self *healthWorld) sharedCategories(t *testing.T) []string {
 	t.Helper()
 	var shared []string
-	for _, share := range self.run(t, self.ada, healthSharesQuery, nil)["ListHealthShares"].([]any) {
+	for _, share := range self.Run(t, self.ada, healthSharesQuery, nil)["ListHealthShares"].([]any) {
 		share := share.(map[string]any)
 		if share["ownerUserId"] == self.ada.ID {
 			for _, category := range share["healthCategories"].([]any) {
@@ -850,23 +788,23 @@ func TestTheAgentSwitchAndWiderSharesNeedATap(t *testing.T) {
 		return strings.Contains(strings.Join(failures, "; "), api.TapRequiredPhrase)
 	}
 	token := func(query string, variables map[string]any) (map[string]any, []string) {
-		return world.callWithCredential(t, world.ada, models.CredentialToken, query, variables)
+		return world.CallWithCredential(t, world.ada, models.CredentialToken, query, variables)
 	}
 	agentSwitch := func() any {
-		return world.run(t, world.ada, healthSettingsQuery, nil)["ReadHealthSettings"].(map[string]any)["canAgentReadHealth"]
+		return world.Run(t, world.ada, healthSettingsQuery, nil)["ReadHealthSettings"].(map[string]any)["canAgentReadHealth"]
 	}
 
 	// A token, or no credential, cannot turn the switch on or start a share.
 	for _, credentialKind := range []models.CredentialKind{models.CredentialToken, ""} {
-		if data, failures := world.callWithCredential(t, world.ada, credentialKind, healthSwitchOnQuery, nil); !isTapRequired(failures) {
+		if data, failures := world.CallWithCredential(t, world.ada, credentialKind, healthSwitchOnQuery, nil); !isTapRequired(failures) {
 			t.Errorf("the switch on with credential %q: %v %v", credentialKind, data, failures)
 		}
-		if data, failures := world.callWithCredential(t, world.ada, credentialKind, healthShareQuery, world.shareVariables("sleep")); !isTapRequired(failures) {
+		if data, failures := world.CallWithCredential(t, world.ada, credentialKind, healthShareQuery, world.shareVariables("sleep")); !isTapRequired(failures) {
 			t.Errorf("a new share with credential %q: %v %v", credentialKind, data, failures)
 		}
 		// An empty list takes a share back that is not there: it discloses
 		// nothing.
-		if data, failures := world.callWithCredential(t, world.ada, credentialKind, healthShareQuery, world.shareVariables()); isTapRequired(failures) {
+		if data, failures := world.CallWithCredential(t, world.ada, credentialKind, healthShareQuery, world.shareVariables()); isTapRequired(failures) {
 			t.Errorf("taking back nothing with credential %q: %v %v", credentialKind, data, failures)
 		}
 	}
@@ -876,8 +814,8 @@ func TestTheAgentSwitchAndWiderSharesNeedATap(t *testing.T) {
 
 	// A tap may.
 	for _, credentialKind := range []models.CredentialKind{models.CredentialSession, models.CredentialApp} {
-		world.callWithCredential(t, world.ada, models.CredentialSession, healthSwitchOffQuery, nil)
-		if data, failures := world.callWithCredential(t, world.ada, credentialKind, healthSwitchOnQuery, nil); len(failures) > 0 {
+		world.CallWithCredential(t, world.ada, models.CredentialSession, healthSwitchOffQuery, nil)
+		if data, failures := world.CallWithCredential(t, world.ada, credentialKind, healthSwitchOnQuery, nil); len(failures) > 0 {
 			t.Fatalf("the switch on with credential %q: %v %v", credentialKind, data, failures)
 		}
 		if agentSwitch() != true {
@@ -891,7 +829,7 @@ func TestTheAgentSwitchAndWiderSharesNeedATap(t *testing.T) {
 	}
 
 	// Shares: a tap starts one, a token may keep or narrow it, never widen it.
-	if data, failures := world.callWithCredential(t, world.ada, models.CredentialApp, healthShareQuery, world.shareVariables("sleep", "heart")); len(failures) > 0 {
+	if data, failures := world.CallWithCredential(t, world.ada, models.CredentialApp, healthShareQuery, world.shareVariables("sleep", "heart")); len(failures) > 0 {
 		t.Fatalf("a share made by the app: %v %v", data, failures)
 	}
 	for name, categories := range map[string][]string{"adding a category": {"sleep", "heart", "activity"}, "swapping one": {"sleep", "activity"}} {
@@ -920,7 +858,7 @@ func TestTheAgentSwitchAndWiderSharesNeedATap(t *testing.T) {
 
 	// Everything else is health:use as before, with a token too.
 	monday := time.Date(2026, 3, 2, 9, 0, 0, 0, time.UTC)
-	world.run(t, world.ada, reportHealthQuery, map[string]any{"samples": []any{stepSampleInput("a", monday, 100)}})
+	world.Run(t, world.ada, graphtest.ReportHealthQuery, map[string]any{"samples": []any{stepSampleInput("a", monday, 100)}})
 	for name, call := range map[string]struct {
 		query     string
 		variables map[string]any
@@ -947,7 +885,10 @@ func TestTheAgentSwitchAndWiderSharesNeedATap(t *testing.T) {
 func TestTheAgentReadsHealthInProcessButCannotConsent(t *testing.T) {
 	t.Parallel()
 	world := newHealthWorld(t)
-	operations := &agentOperations{graph: world.graph, user: world.ada, permissions: &models.EffectivePermissions{Everywhere: []models.Permission{models.PermissionHealthUse}}}
+	operations, err := apigraph.NewAgentOperations(world.component, world.ada, &models.EffectivePermissions{Everywhere: []models.Permission{models.PermissionHealthUse}})
+	if err != nil {
+		t.Fatal(err)
+	}
 	for name, call := range map[string]struct {
 		query     string
 		variables map[string]any
@@ -974,7 +915,7 @@ func TestTheAgentReadsHealthInProcessButCannotConsent(t *testing.T) {
 			t.Errorf("the agent's %s was not refused: %v", name, err)
 		}
 	}
-	if settings := world.run(t, world.ada, healthSettingsQuery, nil)["ReadHealthSettings"].(map[string]any); settings["canAgentReadHealth"] != false {
+	if settings := world.Run(t, world.ada, healthSettingsQuery, nil)["ReadHealthSettings"].(map[string]any); settings["canAgentReadHealth"] != false {
 		t.Fatalf("the agent turned its own switch on: %v", settings)
 	}
 }
@@ -1000,12 +941,12 @@ func TestJoiningACircleHealthIsSharedWithNeedsATap(t *testing.T) {
 	})
 	world.fill(t, world.ada)
 	invite := func(credentialKind models.CredentialKind, circleId string) []string {
-		_, failures := world.callWithCredential(t, world.ada, credentialKind,
+		_, failures := world.CallWithCredential(t, world.ada, credentialKind,
 			fmt.Sprintf(`mutation { InviteToCircle(circleId: %q, username: %q, memberRole: "member") }`, circleId, world.cora.Username), nil)
 		return failures
 	}
 	add := func(credentialKind models.CredentialKind, circleId string) []string {
-		_, failures := world.callWithCredential(t, world.ada, credentialKind,
+		_, failures := world.CallWithCredential(t, world.ada, credentialKind,
 			fmt.Sprintf(`mutation { AddCircleMember(circleId: %q, username: %q, memberRole: "member") { id } }`, circleId, world.cora.Username), nil)
 		return failures
 	}
@@ -1018,7 +959,7 @@ func TestJoiningACircleHealthIsSharedWithNeedsATap(t *testing.T) {
 		t.Fatalf("an invitation by a token to a circle with nothing shared: %v", failures)
 	}
 
-	if data, failures := world.callWithCredential(t, world.ada, models.CredentialApp, healthShareQuery,
+	if data, failures := world.CallWithCredential(t, world.ada, models.CredentialApp, healthShareQuery,
 		map[string]any{"granteeCircleId": world.home, "healthCategories": []any{"sleep"}}); len(failures) > 0 {
 		t.Fatalf("the share by a tap: %v %v", data, failures)
 	}
@@ -1031,7 +972,7 @@ func TestJoiningACircleHealthIsSharedWithNeedsATap(t *testing.T) {
 			t.Errorf("putting an account in with credential %q: %v", credentialKind, failures)
 		}
 	}
-	world.refusal(t, world.cora, healthTypesQuery, map[string]any{"ownerUserId": world.ada.ID})
+	world.Refusal(t, world.cora, healthTypesQuery, map[string]any{"ownerUserId": world.ada.ID})
 
 	// A tap may do both.
 	if failures := invite(models.CredentialApp, world.home); len(failures) > 0 {
@@ -1040,7 +981,7 @@ func TestJoiningACircleHealthIsSharedWithNeedsATap(t *testing.T) {
 	if failures := add(models.CredentialSession, world.home); len(failures) > 0 {
 		t.Errorf("putting an account in by a tap: %v", failures)
 	}
-	if listed := world.run(t, world.cora, healthTypesQuery, map[string]any{"ownerUserId": world.ada.ID})["ListHealthTypes"].([]any); len(listed) == 0 {
+	if listed := world.Run(t, world.cora, healthTypesQuery, map[string]any{"ownerUserId": world.ada.ID})["ListHealthTypes"].([]any); len(listed) == 0 {
 		t.Error("cora, who a tap brought in, reads nothing of what the circle was shared")
 	}
 }
@@ -1058,7 +999,7 @@ func TestAnInvitationMadeBeforeHealthWasSharedNeedsATapToAccept(t *testing.T) {
 	}
 	invitationTo := func(user *models.User) string {
 		t.Helper()
-		for _, each := range world.run(t, user, `query { ListCircleInvitations { id circleId } }`, nil)["ListCircleInvitations"].([]any) {
+		for _, each := range world.Run(t, user, `query { ListCircleInvitations { id circleId } }`, nil)["ListCircleInvitations"].([]any) {
 			invitation := each.(map[string]any)
 			if invitation["circleId"] == world.home {
 				return invitation["id"].(string)
@@ -1069,23 +1010,23 @@ func TestAnInvitationMadeBeforeHealthWasSharedNeedsATapToAccept(t *testing.T) {
 	}
 	memberCount := func() int {
 		t.Helper()
-		circle := world.run(t, world.ada, fmt.Sprintf(`query { ReadCircle(circleId: %q) { members { username } } }`, world.home), nil)["ReadCircle"].(map[string]any)
+		circle := world.Run(t, world.ada, fmt.Sprintf(`query { ReadCircle(circleId: %q) { members { username } } }`, world.home), nil)["ReadCircle"].(map[string]any)
 		return len(circle["members"].([]any))
 	}
 	answer := func(credentialKind models.CredentialKind, user *models.User, isAccepted bool) []string {
-		_, failures := world.callWithCredential(t, user, credentialKind,
+		_, failures := world.CallWithCredential(t, user, credentialKind,
 			fmt.Sprintf(`mutation { AnswerCircleInvitation(invitationId: %q, isAccepted: %t) { id } }`, invitationTo(user), isAccepted), nil)
 		return failures
 	}
 
 	// Nothing is shared with the circle yet, so a token may invite both.
 	for _, invited := range []*models.User{world.cora, world.dave} {
-		if _, failures := world.callWithCredential(t, world.ada, models.CredentialToken,
+		if _, failures := world.CallWithCredential(t, world.ada, models.CredentialToken,
 			fmt.Sprintf(`mutation { InviteToCircle(circleId: %q, username: %q, memberRole: "member") }`, world.home, invited.Username), nil); len(failures) > 0 {
 			t.Fatalf("an invitation by a token to a circle with nothing shared: %v", failures)
 		}
 	}
-	if data, failures := world.callWithCredential(t, world.ada, models.CredentialApp, healthShareQuery,
+	if data, failures := world.CallWithCredential(t, world.ada, models.CredentialApp, healthShareQuery,
 		map[string]any{"granteeCircleId": world.home, "healthCategories": []any{"sleep"}}); len(failures) > 0 {
 		t.Fatalf("the share by a tap: %v %v", data, failures)
 	}

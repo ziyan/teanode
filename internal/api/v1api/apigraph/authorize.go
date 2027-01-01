@@ -2,17 +2,15 @@ package apigraph
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"strings"
 
 	"github.com/ziyan/teanode/internal/access"
 	"github.com/ziyan/teanode/internal/agent"
 	"github.com/ziyan/teanode/internal/api"
-	"github.com/ziyan/teanode/internal/codingteam"
+	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
-	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // Every resolver authorizes itself, because the GraphQL endpoint is reachable
@@ -32,24 +30,13 @@ import (
 // console. Enough for what is about the caller themselves — their tokens,
 // their sessions, their passkeys.
 func (self *graph) requireSignedIn(ctx context.Context) (*api.Principal, error) {
-	principal := api.ContextPrincipal(ctx)
-	if principal == nil {
-		return nil, api.ErrNotLoggedIn
-	}
-	return principal, nil
+	return graphaccess.RequireSignedIn(ctx)
 }
 
 // requirePermission checks that the caller holds a server or all-domains
 // permission.
 func (self *graph) requirePermission(ctx context.Context, permission models.Permission) (*api.Principal, error) {
-	principal, err := self.requireSignedIn(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if !principal.Permissions.Has(permission) {
-		return nil, api.ErrNotFound
-	}
-	return principal, nil
+	return graphaccess.RequirePermission(ctx, permission)
 }
 
 // requireAnyPermission checks that the caller holds a domain permission over
@@ -205,31 +192,7 @@ func (self *graph) domainStillExists(ctx context.Context, domainId string) bool 
 
 // translateError turns what the database says into what the API says.
 func translateError(err error) error {
-	switch {
-	case err == nil:
-		return nil
-	case errors.Is(err, db.ErrNotFound):
-		return api.ErrNotFound
-	case errors.Is(err, agent.ErrFeedRefused), errors.Is(err, codingteam.ErrTeamRefused):
-		// What the caller can fix, in the words that say what.
-		return fmt.Errorf("%w: %s", api.ErrInvalidArguments, errorprefix.ForPerson(err))
-	case errors.Is(err, db.ErrAlreadyExists):
-		return api.ErrAlreadyExists
-	case errors.Is(err, db.ErrInvalidArguments):
-		return api.ErrInvalidArguments
-	case errors.Is(err, db.ErrLimitReached):
-		// A bound on what one person makes, with the words that say which.
-		return fmt.Errorf("%w: %s", api.ErrInvalidArguments, errorprefix.ForPerson(err))
-	case errors.Is(err, db.ErrTooMuchAsked):
-		// The caller's to narrow, so the caller is told rather than shown
-		// a server that looks broken.
-		return fmt.Errorf("%w: %s", api.ErrInvalidArguments, errorprefix.ForPerson(err))
-	}
-	var validation models.ValidationErrors
-	if errors.As(err, &validation) {
-		return fmt.Errorf("%w: %s", api.ErrInvalidArguments, errorprefix.ForPerson(validation))
-	}
-	return err
+	return graphaccess.TranslateError(err)
 }
 
 // requireReadableMail is a message the caller may see: as the operator of
