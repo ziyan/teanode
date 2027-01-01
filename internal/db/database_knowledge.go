@@ -3,6 +3,7 @@ package db
 import (
 	"encoding/json"
 	"fmt"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -167,10 +168,7 @@ type KnowledgeOperation interface {
 	GetAgentChunks(agentId string, chunkIds []string) ([]*models.AgentChunk, error)
 	ListAgentChunks(agentId, documentId string) ([]*models.AgentChunk, error)
 
-	// ListAgentChunkPosts is the posts of each of these chat units in the
-	// order they were written: the clock and author of every line that begins
-	// "15:04 author: ", found by the database so that a day of transcripts is
-	// not read to know who wrote when.
+	// ListAgentChunkPosts streams the chunks in order, keeping only each post's clock and author.
 	ListAgentChunkPosts(agentId string, documentIds []string) (map[string][]models.AgentChunkPost, error)
 
 	// HasAgentChunks says whether a document has any passages: whether
@@ -1174,32 +1172,44 @@ func (self *transaction) ListAgentChunks(agentId, documentId string) ([]*models.
 	return self.chunksFrom(self.tx.Where(`"agent_id" = ? AND "document_id" = ?`, agentId, documentId).Order(`"number" ASC`))
 }
 
+var chunkPostHeader = regexp.MustCompile(`^(\d{1,2}):(\d{2}) ([^:]{1,80}): `)
+
 func (self *transaction) ListAgentChunkPosts(agentId string, documentIds []string) (map[string][]models.AgentChunkPost, error) {
 	posts := map[string][]models.AgentChunkPost{}
 	if len(documentIds) == 0 {
 		return posts, nil
 	}
-	var rows []struct {
-		DocumentID string
-		Hour       int
-		Minute     int
-		Author     string
-	}
-	if err := self.tx.Raw(`
-		SELECT "chunk"."document_id", "post"."match"[1]::int AS "hour", "post"."match"[2]::int AS "minute", "post"."match"[3] AS "author"
-		FROM "agent_chunk" AS "chunk",
-			regexp_matches("chunk"."text", '^(\d{1,2}):(\d{2}) ([^:\n]{1,80}): ', 'gn') WITH ORDINALITY AS "post"("match", "position")
-		WHERE "chunk"."agent_id" = ? AND "chunk"."document_id" IN ?
-		ORDER BY "chunk"."document_id", "chunk"."number", "post"."position"`, agentId, documentIds).Scan(&rows).Error; err != nil {
+	rows, err := self.tx.Raw(`
+		SELECT "document_id", "text" FROM "agent_chunk"
+		WHERE "agent_id" = ? AND "document_id" IN ?
+		ORDER BY "document_id", "number"`, agentId, documentIds).Rows()
+	if err != nil {
 		return nil, err
 	}
-	for _, row := range rows {
-		if row.Hour > 23 || row.Minute > 59 {
-			continue
+	defer func() { _ = rows.Close() }()
+	for rows.Next() {
+		var documentId, chunkText string
+		if err := rows.Scan(&documentId, &chunkText); err != nil {
+			return nil, err
 		}
-		posts[row.DocumentID] = append(posts[row.DocumentID], models.AgentChunkPost{
-			DocumentID: row.DocumentID, ClockMinutes: row.Hour*60 + row.Minute, Author: row.Author,
-		})
+		for line := range strings.SplitSeq(chunkText, "\n") {
+			match := chunkPostHeader.FindStringSubmatch(line)
+			if match == nil {
+				continue
+			}
+			hour, _ := strconv.Atoi(match[1])
+			minute, _ := strconv.Atoi(match[2])
+			if hour > 23 || minute > 59 {
+				continue
+			}
+			// A short author must not keep the whole chunk alive.
+			posts[documentId] = append(posts[documentId], models.AgentChunkPost{
+				DocumentID: documentId, ClockMinutes: hour*60 + minute, Author: strings.Clone(match[3]),
+			})
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 	return posts, nil
 }

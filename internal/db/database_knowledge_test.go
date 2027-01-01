@@ -1,6 +1,7 @@
 package db_test
 
 import (
+	"encoding/json"
 	"slices"
 	"strings"
 	"testing"
@@ -938,6 +939,57 @@ func TestSourceCountsFollowChunkReplacement(test *testing.T) {
 			documentCount, chunkCount, err := tx.CountAgentSourceDocuments(source.ID)
 			if err != nil || documentCount != 1 || chunkCount != len(chunks) {
 				test.Fatalf("got %d documents and %d chunks, want 1 and %d: %v", documentCount, chunkCount, len(chunks), err)
+			}
+		}
+	})
+}
+
+func TestChunkPostsMatchPostgres(test *testing.T) {
+	test.Parallel()
+	database, closeDatabase := dbtest.AcquireDatabase(test)
+	defer closeDatabase()
+
+	var agentId, documentId string
+	dbtest.RunTransactionOn(test, database, func(tx db.Transaction) {
+		source := knowledgeSource(test, tx)
+		document := knowledgeDocument(test, tx, source, "messages")
+		agentId, documentId = source.AgentID, document.ID
+		chunks := []*models.AgentChunk{
+			{Text: "0:00 café: start\r\n23:59 文字: end\r\n1:02 🌱: \n"},
+			{Text: "24:00 x: late\n2:60 y: invalid\n12:1 z: short\nprefix 12:34 z: inside\n08:00 : empty"},
+			{Text: ""},
+			{Text: "03:45 split:"},
+			{Text: " continued\n04:56 " + strings.Repeat("字", 80) + ": fits\n05:01 " + strings.Repeat("🌱", 81) + ": long"},
+			{Text: strings.Repeat("8:13 first: one\n09:14 second: two\n", 2000)},
+		}
+		if err := tx.ReplaceAgentChunks(document, chunks); err != nil {
+			test.Fatal(err)
+		}
+	})
+
+	expected := dbtest.QueryString(test, database, `
+		SELECT json_agg(json_build_object('DocumentID', document_id,
+			'ClockMinutes', post.match[1]::int * 60 + post.match[2]::int, 'Author', post.match[3])
+			ORDER BY number, post.position)::text
+		FROM agent_chunk, regexp_matches(text, '^(\d{1,2}):(\d{2}) ([^:\n]{1,80}): ', 'gn')
+			WITH ORDINALITY AS post(match, position)
+		WHERE post.match[1]::int < 24 AND post.match[2]::int < 60`)
+	var want []models.AgentChunkPost
+	if err := json.Unmarshal([]byte(expected), &want); err != nil {
+		test.Fatal(err)
+	}
+	dbtest.RunTransactionOn(test, database, func(tx db.Transaction) {
+		posts, err := tx.ListAgentChunkPosts(agentId, []string{documentId})
+		if err != nil {
+			test.Fatal(err)
+		}
+		got := posts[documentId]
+		if len(posts) != 1 || len(got) != len(want) {
+			test.Fatalf("got %d documents and %d posts, want one document and %d posts", len(posts), len(got), len(want))
+		}
+		for index := range want {
+			if got[index] != want[index] {
+				test.Fatalf("post %d: got %+v, want %+v", index, got[index], want[index])
 			}
 		}
 	})
