@@ -63,7 +63,7 @@ func Introspect(ctx context.Context, command *cli.Command) (*client.Schema, erro
 	}
 	schema, err := client.Introspect(ctx, connection)
 	if err != nil {
-		return nil, describeError(command, err)
+		return nil, Describe(command, err)
 	}
 	return schema, nil
 }

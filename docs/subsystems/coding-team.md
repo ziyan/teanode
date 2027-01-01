@@ -17,8 +17,8 @@ answered. This page is about what is built on that.
 | `internal/codingteam` | the overview, opening and retiring sessions, questions, assignments, watches, status updates and permission prompts |
 | `internal/db/database_coding_team.go` | projects, questions, assignments, answered prompts and watches |
 | `internal/api/v1api/apigraph/agent_team.go` | the operations every surface uses |
-| `internal/agent/tools/team`, `internal/cmd/team.go` | the `team` tool, also reached over the Model Context Protocol, and `teanode team` |
-| `internal/cmd/skill/teanode-team.md` | what the sessions themselves are told |
+| `internal/agent/tools/team`, `internal/cmd/team` | the `team` tool, also reached over the Model Context Protocol, and `teanode team` |
+| `internal/cmd/hook/skill/teanode-team.md` | what the sessions themselves are told |
 | `web/src/pages/codingTeam.tsx`, `codingProject.tsx` | the dashboard |
 | `ios/TeaNode/Sources/CodingTeam*.swift`, `android/app/src/main/java/com/teanode/app/coding/CodingTeam*.kt` | the phone apps |
 

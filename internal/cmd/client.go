@@ -18,8 +18,8 @@ import (
 	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
-// target is where a command is sent and how it authenticates there.
-type target struct {
+// Target is where a command is sent and how it authenticates there.
+type Target struct {
 	// URL and Token of a server reached over the network. Empty when Local.
 	URL      string
 	Token    string
@@ -40,7 +40,7 @@ type target struct {
 	ReadOnly bool
 }
 
-// resolveTarget decides which server a command talks to, in this order:
+// ResolveTarget decides which server a command talks to, in this order:
 //
 //  1. --url (or TEANODE_URL), with --token (or TEANODE_TOKEN). Given a URL
 //     and no token, a saved profile for that URL lends its token, so that
@@ -53,9 +53,9 @@ type target struct {
 //
 // Explicit beats saved, and saved beats ambient, so a script that sets the
 // variables is never surprised by whatever somebody last logged in to.
-func resolveTarget(url, token, profileName string, insecure, readOnly bool) (*target, error) {
+func ResolveTarget(url, token, profileName string, insecure, readOnly bool) (*Target, error) {
 	if url != "" {
-		resolved := &target{URL: client.NormalizeURL(url), Token: token, Insecure: insecure, ReadOnly: readOnly}
+		resolved := &Target{URL: client.NormalizeURL(url), Token: token, Insecure: insecure, ReadOnly: readOnly}
 		if resolved.Token == "" {
 			profiles, err := LoadProfiles()
 			if err != nil {
@@ -75,11 +75,11 @@ func resolveTarget(url, token, profileName string, insecure, readOnly bool) (*ta
 		return resolved, nil
 	}
 	if token != "" {
-		return nil, usage("--token needs --url; without one the server this environment points at is used")
+		return nil, Usage("--token needs --url; without one the server this environment points at is used")
 	}
 
 	if profileName == LocalProfileName {
-		return &target{Local: true, ReadOnly: readOnly}, nil
+		return &Target{Local: true, ReadOnly: readOnly}, nil
 	}
 
 	profiles, err := LoadProfiles()
@@ -90,13 +90,13 @@ func resolveTarget(url, token, profileName string, insecure, readOnly bool) (*ta
 	if profileName != "" {
 		profile = profiles.Find(profileName)
 		if profile == nil {
-			return nil, usage(fmt.Sprintf("no profile called %q; 'teanode auth list' shows them, and 'teanode auth login' adds one", profileName))
+			return nil, Usage(fmt.Sprintf("no profile called %q; 'teanode auth list' shows them, and 'teanode auth login' adds one", profileName))
 		}
 	} else if profiles.Active != "" {
 		profile = profiles.Find(profiles.Active)
 	}
 	if profile != nil {
-		return &target{
+		return &Target{
 			URL:      profile.URL,
 			Token:    profile.Token,
 			Insecure: insecure || profile.Insecure,
@@ -104,21 +104,17 @@ func resolveTarget(url, token, profileName string, insecure, readOnly bool) (*ta
 			ReadOnly: readOnly || profile.ReadOnly,
 		}, nil
 	}
-	return &target{Local: true, ReadOnly: readOnly}, nil
-}
-
-func resolveCommandTarget(command *cli.Command) (*target, error) {
-	return ResolveCommandTarget(command)
+	return &Target{Local: true, ReadOnly: readOnly}, nil
 }
 
 // ResolveCommandTarget reads the server and profile selected by the root flags.
-func ResolveCommandTarget(command *cli.Command) (*target, error) {
+func ResolveCommandTarget(command *cli.Command) (*Target, error) {
 	root := command.Root()
-	return resolveTarget(root.String("url"), root.String("token"), root.String("profile"), root.Bool("insecure"), root.Bool("read-only"))
+	return ResolveTarget(root.String("url"), root.String("token"), root.String("profile"), root.Bool("insecure"), root.Bool("read-only"))
 }
 
 // ResolveComputerTarget requires a personal profile for a computer or terminal.
-func ResolveComputerTarget(command *cli.Command) (*target, error) {
+func ResolveComputerTarget(command *cli.Command) (*Target, error) {
 	resolved, err := ResolveCommandTarget(command)
 	if err != nil {
 		return nil, err
@@ -137,15 +133,15 @@ func ResolveComputerTarget(command *cli.Command) (*target, error) {
 // say. The dashboard goes through the API; this makes the command line do the
 // same.
 func OpenClient(command *cli.Command) (*client.Client, error) {
-	resolved, err := resolveCommandTarget(command)
+	resolved, err := ResolveCommandTarget(command)
 	if err != nil {
 		return nil, err
 	}
-	return openTarget(resolved)
+	return OpenTarget(resolved)
 }
 
-// openTarget connects to a resolved target.
-func openTarget(resolved *target) (*client.Client, error) {
+// OpenTarget connects to a resolved target.
+func OpenTarget(resolved *Target) (*client.Client, error) {
 	if !resolved.Local {
 		return client.New(client.Options{URL: resolved.URL, Token: resolved.Token, Insecure: resolved.Insecure, ReadOnly: resolved.ReadOnly})
 	}
@@ -186,19 +182,12 @@ func (self *describedError) Unwrap() error {
 	return self.err
 }
 
-// Describe is describeError for the root command, which is what main has
-// when a command's error reaches it. Every path that resolves the target
-// reads the root's flags, so the root is enough.
-func Describe(command *cli.Command, err error) error {
-	return describeError(command, err)
-}
-
-// describeError turns the errors a caller can act on into the thing to do
+// Describe turns the errors a caller can act on into the thing to do
 // about them, because "connection refused" on its own reads as a bug in the
 // tool rather than as a server that is not running, and "not logged in" as a
 // bug rather than as a token that has been revoked. The typed error stays
 // wrapped, so the exit code still says what kind of failure it was.
-func describeError(command *cli.Command, err error) error {
+func Describe(command *cli.Command, err error) error {
 	if err == nil {
 		return nil
 	}
@@ -211,7 +200,7 @@ func describeError(command *cli.Command, err error) error {
 	case errors.As(err, &readOnly):
 		return &describedError{fmt.Errorf("%w; %s", err, howToWrite(command))}
 	case errors.Is(err, client.ErrUnauthorized):
-		resolved, resolveError := resolveCommandTarget(command)
+		resolved, resolveError := ResolveCommandTarget(command)
 		if resolveError == nil && resolved.Local {
 			return &describedError{fmt.Errorf("%w; the server refused a token minted from the stored secret, so the secret in the database is not the one the running server has", err)}
 		}
@@ -220,7 +209,7 @@ func describeError(command *cli.Command, err error) error {
 		}
 		return &describedError{fmt.Errorf("%w; sign in with 'teanode auth login', or pass a token that is still valid", err)}
 	case isConnectionRefused(err):
-		resolved, resolveError := resolveCommandTarget(command)
+		resolved, resolveError := ResolveCommandTarget(command)
 		if resolveError != nil || !resolved.Local {
 			return &describedError{fmt.Errorf("%w; is the server running, and is that the right address", err)}
 		}
@@ -236,7 +225,7 @@ func howToWrite(command *cli.Command) string {
 	if root.IsSet("read-only") {
 		return "drop --read-only, or unset TEANODE_READ_ONLY, to make changes"
 	}
-	if resolved, err := resolveCommandTarget(command); err == nil && resolved.Profile != "" {
+	if resolved, err := ResolveCommandTarget(command); err == nil && resolved.Profile != "" {
 		return fmt.Sprintf("'teanode auth set-read-only %s false' lets this profile make changes", resolved.Profile)
 	}
 	return "sign in with a profile that is not read-only"
@@ -253,7 +242,7 @@ func DescribeNotFound(command *cli.Command, err error, what string) error {
 	if errors.Is(err, client.ErrNotFound) && !errors.As(err, &described) {
 		return &describedError{fmt.Errorf("%w, looking for %s", err, what)}
 	}
-	return describeError(command, err)
+	return Describe(command, err)
 }
 
 func isConnectionRefused(err error) bool {
@@ -280,7 +269,7 @@ func isConnectionRefused(err error) bool {
 //
 // Exactly one of the two return values is set.
 func OpenClientForRead(ctx context.Context, command *cli.Command) (*client.Client, *config.Configuration, error) {
-	resolved, err := resolveCommandTarget(command)
+	resolved, err := ResolveCommandTarget(command)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -288,7 +277,7 @@ func OpenClientForRead(ctx context.Context, command *cli.Command) (*client.Clien
 	// Over the network there is no database to fall back to, and no local
 	// server the caller meant. An unreachable one is an error.
 	if !resolved.Local {
-		connection, err := openTarget(resolved)
+		connection, err := OpenTarget(resolved)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -312,7 +301,7 @@ func OpenClientForRead(ctx context.Context, command *cli.Command) (*client.Clien
 	defer cancel()
 	if _, err := client.ListUsers(probeContext, connection); err != nil {
 		if !isConnectionRefused(err) {
-			return nil, nil, describeError(command, err)
+			return nil, nil, Describe(command, err)
 		}
 		return nil, configuration, nil
 	}
@@ -321,7 +310,7 @@ func OpenClientForRead(ctx context.Context, command *cli.Command) (*client.Clien
 
 // DescribeTarget says where a command is going, for "auth status" and for
 // messages that name the server.
-func DescribeTarget(resolved *target) string {
+func DescribeTarget(resolved *Target) string {
 	if resolved.Local {
 		return "the server this environment points at, over loopback"
 	}
@@ -345,7 +334,7 @@ func HostOf(url string) string {
 
 // ProfileNameAndServer identifies the signed-in profile and its server.
 func ProfileNameAndServer(command *cli.Command) (name, server string, err error) {
-	resolved, err := resolveCommandTarget(command)
+	resolved, err := ResolveCommandTarget(command)
 	if err != nil {
 		return "", "", err
 	}

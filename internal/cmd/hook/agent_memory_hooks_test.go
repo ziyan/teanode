@@ -1,4 +1,4 @@
-package cmd
+package hook
 
 import (
 	"bytes"
@@ -14,17 +14,20 @@ import (
 	"testing"
 
 	"github.com/urfave/cli/v3"
+
+	"github.com/ziyan/teanode/internal/cmd"
+	"github.com/ziyan/teanode/internal/cmd/cmdtest"
 )
 
 func TestAntigravityHookInstallAndRemoval(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
-	useTemporaryProfiles(t)
-	profiles, err := LoadProfiles()
+	cmdtest.UseTemporaryProfiles(t)
+	profiles, err := cmd.LoadProfiles()
 	if err != nil {
 		t.Fatal(err)
 	}
-	profiles.Set(&Profile{Name: "orchard", URL: "https://example.com", Token: "sample"})
+	profiles.Set(&cmd.Profile{Name: "orchard", URL: "https://example.com", Token: "sample"})
 	if err := profiles.Save(); err != nil {
 		t.Fatal(err)
 	}
@@ -36,7 +39,7 @@ func TestAntigravityHookInstallAndRemoval(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, action := range []string{"install", "install", "uninstall"} {
-		root := &cli.Command{Name: "teanode", Writer: io.Discard, Commands: []*cli.Command{NewHookCommand()}}
+		root := &cli.Command{Name: "teanode", Writer: io.Discard, Commands: []*cli.Command{NewCommand()}}
 		if err := root.Run(t.Context(), []string{"teanode", "hook", action, "antigravity"}); err != nil {
 			t.Fatal(err)
 		}
@@ -70,7 +73,7 @@ func TestAntigravityReceivesMemoryOncePerPrompt(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("XDG_CACHE_HOME", home)
-	useTemporaryProfiles(t)
+	cmdtest.UseTemporaryProfiles(t)
 	calls := make(chan string, 6)
 	server := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
 		var query struct {
@@ -99,11 +102,11 @@ func TestAntigravityReceivesMemoryOncePerPrompt(t *testing.T) {
 		_, _ = fmt.Fprintf(response, `{"data":{%q:{"text":%q,"shownPaths":["fruit"]}}}`, operation, operation)
 	}))
 	defer server.Close()
-	profiles, err := LoadProfiles()
+	profiles, err := cmd.LoadProfiles()
 	if err != nil {
 		t.Fatal(err)
 	}
-	profiles.Set(&Profile{Name: "orchard", URL: server.URL, Token: "sample"})
+	profiles.Set(&cmd.Profile{Name: "orchard", URL: server.URL, Token: "sample"})
 	if err := profiles.Save(); err != nil {
 		t.Fatal(err)
 	}
@@ -138,18 +141,18 @@ func TestAntigravityDoesNotRetryFailedRecallOnEveryInvocation(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("XDG_CACHE_HOME", home)
-	useTemporaryProfiles(t)
+	cmdtest.UseTemporaryProfiles(t)
 	var requestCount atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
 		requestCount.Add(1)
 		http.Error(response, "unavailable", http.StatusServiceUnavailable)
 	}))
 	defer server.Close()
-	profiles, err := LoadProfiles()
+	profiles, err := cmd.LoadProfiles()
 	if err != nil {
 		t.Fatal(err)
 	}
-	profiles.Set(&Profile{Name: "orchard", URL: server.URL, Token: "sample"})
+	profiles.Set(&cmd.Profile{Name: "orchard", URL: server.URL, Token: "sample"})
 	if err := profiles.Save(); err != nil {
 		t.Fatal(err)
 	}

@@ -15,7 +15,7 @@ import (
 func RequireDomain(ctx context.Context, command *cli.Command, connection *client.Client, name string) (*client.Domain, error) {
 	domain, err := client.FindDomain(ctx, connection, name)
 	if err != nil {
-		return nil, describeError(command, err)
+		return nil, Describe(command, err)
 	}
 	if domain != nil {
 		return domain, nil

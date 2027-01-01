@@ -32,16 +32,10 @@ func (self *usageError) Error() string {
 	return self.message
 }
 
-// usage builds the error every command returns when it was not told enough
+// Usage builds the error every command returns when it was not told enough
 // to do anything.
-func usage(message string) error {
-	return &usageError{message: message}
-}
-
-// Usage is usage for the program's main, which reports what the library
-// refused to parse.
 func Usage(message string) error {
-	return usage(message)
+	return &usageError{message: message}
 }
 
 // ExitCode says which code a failed command should exit with.

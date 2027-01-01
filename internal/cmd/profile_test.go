@@ -5,19 +5,12 @@ import (
 	"path/filepath"
 	"runtime"
 	"testing"
+
+	"github.com/ziyan/teanode/internal/cmd/cmdtest"
 )
 
-// useTemporaryProfiles points the profiles file at a directory that belongs to
-// this test, so nothing here reads or writes the developer's own.
-func useTemporaryProfiles(t *testing.T) string {
-	t.Helper()
-	directory := t.TempDir()
-	t.Setenv("XDG_CONFIG_HOME", directory)
-	return filepath.Join(directory, "teanode", "profiles.json")
-}
-
 func TestProfilesRoundTrip(t *testing.T) {
-	path := useTemporaryProfiles(t)
+	path := cmdtest.UseTemporaryProfiles(t)
 
 	profiles, err := LoadProfiles()
 	if err != nil {
@@ -87,7 +80,7 @@ func TestProfilesRoundTrip(t *testing.T) {
 }
 
 func TestLoadProfilesRejectsGarbage(t *testing.T) {
-	path := useTemporaryProfiles(t)
+	path := cmdtest.UseTemporaryProfiles(t)
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -100,7 +93,7 @@ func TestLoadProfilesRejectsGarbage(t *testing.T) {
 }
 
 func TestResolveTarget(t *testing.T) {
-	useTemporaryProfiles(t)
+	cmdtest.UseTemporaryProfiles(t)
 	profiles, _ := LoadProfiles()
 	profiles.Set(&Profile{Name: "production", URL: "https://mail.example.com", Token: "tnt_production", ReadOnly: true})
 	profiles.Set(&Profile{Name: "staging", URL: "https://staging.example.com", Token: "tnt_staging", Insecure: true})
@@ -131,7 +124,7 @@ func TestResolveTarget(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			resolved, err := resolveTarget(test.url, test.token, test.profile, test.insecure, false)
+			resolved, err := ResolveTarget(test.url, test.token, test.profile, test.insecure, false)
 			if test.wantError {
 				if err == nil {
 					t.Fatalf("expected an error, got %+v", resolved)
@@ -148,7 +141,7 @@ func TestResolveTarget(t *testing.T) {
 	}
 
 	// The staging profile skips certificate checks; --url to it inherits that.
-	resolved, err := resolveTarget("https://staging.example.com", "", "", false, false)
+	resolved, err := ResolveTarget("https://staging.example.com", "", "", false, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -173,7 +166,7 @@ func TestResolveTarget(t *testing.T) {
 		{profile: "local", flag: true, want: true},
 		{url: "https://other.example.com", token: "tnt_x", flag: true, want: true},
 	} {
-		resolved, err := resolveTarget(readOnly.url, readOnly.token, readOnly.profile, false, readOnly.flag)
+		resolved, err := ResolveTarget(readOnly.url, readOnly.token, readOnly.profile, false, readOnly.flag)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -186,7 +179,7 @@ func TestResolveTarget(t *testing.T) {
 	if err := os.Remove(filepath.Join(os.Getenv("XDG_CONFIG_HOME"), "teanode", "profiles.json")); err != nil {
 		t.Fatal(err)
 	}
-	resolved, err = resolveTarget("", "", "", false, false)
+	resolved, err = ResolveTarget("", "", "", false, false)
 	if err != nil {
 		t.Fatal(err)
 	}

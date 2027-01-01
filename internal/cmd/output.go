@@ -199,7 +199,7 @@ func Confirm(command *cli.Command, warning string) error {
 		return nil
 	}
 	if !term.IsTerminal(int(os.Stdin.Fd())) {
-		return usage(fmt.Sprintf("%s\nRefusing without confirmation, and standard input is not a terminal to ask on; pass --force to proceed", warning))
+		return Usage(fmt.Sprintf("%s\nRefusing without confirmation, and standard input is not a terminal to ask on; pass --force to proceed", warning))
 	}
 	fmt.Printf("%s Type 'yes' to continue: ", warning)
 	var answer string
