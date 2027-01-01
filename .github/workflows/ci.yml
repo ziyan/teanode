@@ -38,7 +38,7 @@ jobs:
         run: .github/scripts/go-cache.sh key lint
       - name: Restore the lint cache
         id: compiled
-        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.cache/go-build
@@ -154,7 +154,7 @@ jobs:
         run: .github/scripts/go-cache.sh key race
       - name: Restore the race cache
         id: compiled
-        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/go-build
           key: ${{ steps.version.outputs.key }}
