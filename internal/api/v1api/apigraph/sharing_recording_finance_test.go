@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/graphtest"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
 	"github.com/ziyan/teanode/internal/models"
@@ -51,7 +52,7 @@ func TestListSharingShowsRecordingsAndFinanceAccounts(test *testing.T) {
 	test.Parallel()
 	world := newSharingWorld(test)
 	recordingId, financeAccountId := world.seedRecordingAndFinance(test)
-	world.shareRecording(test, recordingId, userGrantee(world.ben), "transcript")
+	world.shareRecording(test, recordingId, graphtest.UserGrantee(world.ben), "transcript")
 	world.shareFinance(test, financeAccountId, world.ben.ID, nil, "spending")
 	world.shareFinance(test, financeAccountId, nil, world.home, "balance")
 
@@ -115,7 +116,7 @@ func TestSharedRecordingAndFinanceRowsCarryTheOwner(test *testing.T) {
 	test.Parallel()
 	world := newSharingWorld(test)
 	recordingId, financeAccountId := world.seedRecordingAndFinance(test)
-	world.shareRecording(test, recordingId, userGrantee(world.ben), "summary")
+	world.shareRecording(test, recordingId, graphtest.UserGrantee(world.ben), "summary")
 	world.shareFinance(test, financeAccountId, world.ben.ID, nil, "balance")
 
 	dbtest.RunTransactionOn(test, world.database, func(tx db.Transaction) {
@@ -151,8 +152,8 @@ func TestTwoSharesOfOneKindAndLevelAreEachToldToWhoTheyReach(test *testing.T) {
 	checkingId, cardId := seedFinance(test, world.database, world.ada)
 	benNotes := func() []string { return world.notesOf(test, world.ben, models.NoteShareReceived) }
 
-	world.shareRecording(test, recordingIds[0], userGrantee(world.ben), "summary")
-	world.shareRecording(test, recordingIds[1], userGrantee(world.ben), "summary")
+	world.shareRecording(test, recordingIds[0], graphtest.UserGrantee(world.ben), "summary")
+	world.shareRecording(test, recordingIds[1], graphtest.UserGrantee(world.ben), "summary")
 	if got := benNotes(); len(got) != 2 {
 		test.Errorf("two recordings shared at one level told ben %q", got)
 	}
@@ -169,7 +170,7 @@ func TestListSharingLeavesFinanceOutForTheAgent(test *testing.T) {
 	test.Parallel()
 	world := newSharingWorld(test)
 	recordingId, financeAccountId := world.seedRecordingAndFinance(test)
-	world.shareRecording(test, recordingId, userGrantee(world.ben), "summary")
+	world.shareRecording(test, recordingId, graphtest.UserGrantee(world.ben), "summary")
 	shared := world.shareFinance(test, financeAccountId, world.ben.ID, nil, "balance")
 
 	for _, user := range []*models.User{world.ada, world.ben} {
@@ -207,7 +208,7 @@ func TestOnlyTheGranteeCanDeclineARecordingOrFinanceShareMadeByName(test *testin
 	test.Parallel()
 	world := newSharingWorld(test)
 	recordingId, financeAccountId := world.seedRecordingAndFinance(test)
-	world.shareRecording(test, recordingId, userGrantee(world.ben), "summary")
+	world.shareRecording(test, recordingId, graphtest.UserGrantee(world.ben), "summary")
 	world.shareRecording(test, recordingId, fmt.Sprintf(`granteeCircleId: %q`, world.home), "summary")
 	world.shareFinance(test, financeAccountId, world.ben.ID, nil, "transactions")
 	declineQuery := func(row map[string]any) string {
@@ -254,22 +255,22 @@ func TestARecordingOrFinanceShareIsToldToWhoItReaches(test *testing.T) {
 	recordingId, financeAccountId := world.seedRecordingAndFinance(test)
 	benNotes := func() []string { return world.notesOf(test, world.ben, models.NoteShareReceived) }
 
-	world.shareRecording(test, recordingId, userGrantee(world.ben), "summary")
+	world.shareRecording(test, recordingId, graphtest.UserGrantee(world.ben), "summary")
 	if got := benNotes(); fmt.Sprint(got) != "[Share-ada shared a recording with you (title and summary)]" {
 		test.Fatalf("a recording share told ben %q", got)
 	}
 	if got := benNotes(); strings.Contains(got[0], "Standup") {
 		test.Errorf("the note names the recording: %q", got[0])
 	}
-	world.shareRecording(test, recordingId, userGrantee(world.ben), "summary")
+	world.shareRecording(test, recordingId, graphtest.UserGrantee(world.ben), "summary")
 	if got := benNotes(); len(got) != 1 {
 		test.Fatalf("the same recording share told ben again: %q", got)
 	}
-	world.shareRecording(test, recordingId, userGrantee(world.ben), "transcript")
+	world.shareRecording(test, recordingId, graphtest.UserGrantee(world.ben), "transcript")
 	if got := benNotes(); len(got) != 2 || got[1] != "Share-ada shared a recording with you (summary and transcript)" {
 		test.Fatalf("widening a recording share told ben %q", got)
 	}
-	world.shareRecording(test, recordingId, userGrantee(world.ben), "summary")
+	world.shareRecording(test, recordingId, graphtest.UserGrantee(world.ben), "summary")
 	if got := benNotes(); len(got) != 2 {
 		test.Fatalf("narrowing a recording share told ben %q", got)
 	}

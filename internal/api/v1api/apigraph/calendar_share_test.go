@@ -61,8 +61,6 @@ func (self *calendarShareWorld) share(t *testing.T, owner *models.User, calendar
 	return data["ShareCalendar"].(map[string]any)
 }
 
-func userGrantee(user *models.User) string { return fmt.Sprintf(`granteeUserId: %q`, user.ID) }
-
 // putEvent keeps a file in a calendar without going through the API, the way
 // a phone's PUT would.
 func (self *calendarShareWorld) putEvent(t *testing.T, calendarId, data string) string {
@@ -134,7 +132,7 @@ func TestACalendarSharedAtTitlesShowsTitlesOnly(t *testing.T) {
 	listQuery := fmt.Sprintf(`query { ListCalendarEvents(calendarId: %q, %s) { id summary location description isBusyOnly attendees { address } startsAt } }`, world.adaCalendar, window2030)
 	world.refused(t, world.ben, listQuery)
 
-	shared := world.share(t, world.ada, world.adaCalendar, userGrantee(world.ben), "titles")
+	shared := world.share(t, world.ada, world.adaCalendar, graphtest.UserGrantee(world.ben), "titles")
 	if shared["shareLevel"] != "titles" || shared["granteeUsername"] != world.ben.Username {
 		t.Fatalf("the share: %v", shared)
 	}
@@ -188,7 +186,7 @@ func TestACalendarSharedAtTitlesShowsTitlesOnly(t *testing.T) {
 
 	// Raised to details, ben reads the notes and the guests, still not the
 	// private event.
-	world.share(t, world.ada, world.adaCalendar, userGrantee(world.ben), "details")
+	world.share(t, world.ada, world.adaCalendar, graphtest.UserGrantee(world.ben), "details")
 	data = world.call(t, world.ben, fmt.Sprintf(`query { GetCalendarEvent(calendarId: %q, id: "dentist.ics") { summary isBusyOnly description attendees { address } } }`, world.adaCalendar))
 	if details := data["GetCalendarEvent"].(map[string]any); details["description"] != "Bring the form" || len(details["attendees"].([]any)) != 1 ||
 		details["summary"] != "Dentist" || details["isBusyOnly"] != false {
@@ -215,7 +213,7 @@ func TestACalendarSharedAtBusyShowsOnlyWhenTheOwnerIsBusy(t *testing.T) {
 	world.putEvent(t, world.adaCalendar, event("two", "Lunch", "20300102T110000Z", "20300102T120000Z"))
 	world.putEvent(t, world.adaCalendar, event("free", "Holiday reminder", "20300102T130000Z", "20300102T140000Z", "TRANSP:TRANSPARENT"))
 	world.putEvent(t, world.adaCalendar, event("secret", "Surprise", "20300103T100000Z", "20300103T110000Z", "CLASS:PRIVATE"))
-	world.share(t, world.ada, world.adaCalendar, userGrantee(world.ben), "busy")
+	world.share(t, world.ada, world.adaCalendar, graphtest.UserGrantee(world.ben), "busy")
 
 	data := world.call(t, world.ben, fmt.Sprintf(`query { ListCalendarEvents(calendarId: %q, %s) { id uid summary location startsAt endsAt isBusyOnly file } }`, world.adaCalendar, window2030))
 	events := listed(t, data, "ListCalendarEvents")
@@ -246,7 +244,7 @@ func TestACalendarSharedAtBusyIsListedUnderItsOwnersName(t *testing.T) {
 	t.Parallel()
 	world := newCalendarShareWorld(t)
 	world.call(t, world.ada, fmt.Sprintf(`mutation { SaveCalendar(id: %q, name: "Surprise party plans") { id } }`, world.adaCalendar))
-	world.share(t, world.ada, world.adaCalendar, userGrantee(world.ben), "busy")
+	world.share(t, world.ada, world.adaCalendar, graphtest.UserGrantee(world.ben), "busy")
 	nameOfAdaCalendar := func() string {
 		t.Helper()
 		for _, each := range listed(t, world.call(t, world.ben, `query { ListCalendars { id name } }`), "ListCalendars") {
@@ -260,7 +258,7 @@ func TestACalendarSharedAtBusyIsListedUnderItsOwnersName(t *testing.T) {
 	if name := nameOfAdaCalendar(); name != "Share-ada" {
 		t.Errorf("a busy share is listed under its owner's name: %q", name)
 	}
-	world.share(t, world.ada, world.adaCalendar, userGrantee(world.ben), "titles")
+	world.share(t, world.ada, world.adaCalendar, graphtest.UserGrantee(world.ben), "titles")
 	if name := nameOfAdaCalendar(); name != "Surprise party plans" {
 		t.Errorf("at titles the calendar keeps its own title: %q", name)
 	}
@@ -271,7 +269,7 @@ func TestACalendarSharedAtBusyIsListedUnderItsOwnersName(t *testing.T) {
 func TestAnOwnerWithoutCalendarUseCanStillEndAShare(t *testing.T) {
 	t.Parallel()
 	world := newCalendarShareWorld(t)
-	first := world.share(t, world.ada, world.adaCalendar, userGrantee(world.ben), "details")
+	first := world.share(t, world.ada, world.adaCalendar, graphtest.UserGrantee(world.ben), "details")
 	dbtest.RunTransactionOn(t, world.database, func(tx db.Transaction) {
 		roles, err := tx.ListRoles()
 		if err != nil {
@@ -313,7 +311,7 @@ func TestAWriteToASharedCalendarNeedsEditAndNoGuests(t *testing.T) {
 	world.putEvent(t, world.adaCalendar, event("plain", "Plain", "20300102T100000Z", "20300102T110000Z"))
 	world.putEvent(t, world.adaCalendar, event("meeting", "Meeting", "20300103T100000Z", "20300103T110000Z",
 		"ORGANIZER:mailto:ada@example.com", "ATTENDEE:mailto:guest@example.net"))
-	world.share(t, world.ada, world.adaCalendar, userGrantee(world.ben), "details")
+	world.share(t, world.ada, world.adaCalendar, graphtest.UserGrantee(world.ben), "details")
 
 	add := func(attendees string) string {
 		return fmt.Sprintf(`mutation { SaveCalendarEvent(calendarId: %q, summary: "From ben", startsAt: "2030-01-04T10:00:00Z", endsAt: "2030-01-04T11:00:00Z"%s) { id summary } }`,
@@ -339,7 +337,7 @@ func TestAWriteToASharedCalendarNeedsEditAndNoGuests(t *testing.T) {
 	// Nobody else is even told it is read only.
 	world.refused(t, world.cora, add(""))
 
-	world.share(t, world.ada, world.adaCalendar, userGrantee(world.ben), "edit")
+	world.share(t, world.ada, world.adaCalendar, graphtest.UserGrantee(world.ben), "edit")
 	data := world.call(t, world.ben, add(""))
 	made := data["SaveCalendarEvent"].(map[string]any)
 	if made["summary"] != "From ben" {
@@ -391,13 +389,13 @@ func TestSharingNeedsACircleAndTheOwner(t *testing.T) {
 	// Not somebody else's calendar.
 	world.refused(t, world.ben, shareWith(world.ada, "edit"))
 
-	first := world.share(t, world.ada, world.adaCalendar, userGrantee(world.ben), "busy")
+	first := world.share(t, world.ada, world.adaCalendar, graphtest.UserGrantee(world.ben), "busy")
 	circle := world.share(t, world.ada, world.adaCalendar, "granteeCircleId: "+fmt.Sprintf("%q", world.home), "titles")
 	if circle["granteeCircleName"] != "Home" {
 		t.Errorf("the share to a circle names it: %v", circle)
 	}
 	// Sharing again changes the level; there is still one share per grantee.
-	again := world.share(t, world.ada, world.adaCalendar, userGrantee(world.ben), "details")
+	again := world.share(t, world.ada, world.adaCalendar, graphtest.UserGrantee(world.ben), "details")
 	if again["id"] != first["id"] || again["shareLevel"] != "details" {
 		t.Errorf("sharing again changes the level: %v then %v", first, again)
 	}
@@ -425,7 +423,7 @@ func TestLeavingTheCircleEndsWhatWasSharedThroughIt(t *testing.T) {
 	t.Parallel()
 	world := newCalendarShareWorld(t)
 	world.putEvent(t, world.adaCalendar, event("dentist", "Dentist", "20300102T100000Z", "20300102T110000Z"))
-	world.share(t, world.ada, world.adaCalendar, userGrantee(world.ben), "titles")
+	world.share(t, world.ada, world.adaCalendar, graphtest.UserGrantee(world.ben), "titles")
 	world.share(t, world.ada, world.adaCalendar, "granteeCircleId: "+fmt.Sprintf("%q", world.home), "titles")
 
 	canSee := func() bool {
@@ -598,7 +596,7 @@ func TestFreeBusyIsAnsweredForThePeopleWhoSharedAndNobodyElse(t *testing.T) {
 		t.Errorf("each person asked about is answered: %v", answers)
 	}
 
-	world.share(t, world.ada, world.adaCalendar, userGrantee(world.ben), "busy")
+	world.share(t, world.ada, world.adaCalendar, graphtest.UserGrantee(world.ben), "busy")
 	answers = ask(world.ben, world.ada.ID, world.cora.ID)
 	shared := answers[0]
 	if shared["isShared"] != true || shared["username"] != world.ada.Username || shared["shareLevel"] != "busy" {

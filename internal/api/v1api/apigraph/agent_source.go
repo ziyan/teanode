@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/util/errorprefix"
@@ -61,7 +62,7 @@ func (self *graph) GrantAgentSource(ctx context.Context, arguments GrantAgentSou
 		if calendar == nil || calendar.UserID != user.ID {
 			return nil, api.ErrNotFound
 		}
-		if err := self.requireService(calendarService(calendar.CalendarKind)); err != nil {
+		if err := self.requireService(graphaccess.CalendarService(calendar.CalendarKind)); err != nil {
 			return nil, err
 		}
 		calendar.AgentGranted = arguments.Granted
@@ -107,7 +108,7 @@ func (self *graph) collectionsOf(tx db.Transaction, userId string) ([]*AgentColl
 		return nil, err
 	}
 	for _, calendar := range calendars {
-		if !self.isServiceEnabled(calendarService(calendar.CalendarKind)) {
+		if !self.isServiceEnabled(graphaccess.CalendarService(calendar.CalendarKind)) {
 			continue
 		}
 		events, err := tx.CountCalendarObjects(calendar.ID)

@@ -245,3 +245,5 @@ func (self Client) Refusal(t *testing.T, user *models.User, query string, variab
 	}
 	return strings.Join(failures, "; ")
 }
+
+func UserGrantee(user *models.User) string { return fmt.Sprintf(`granteeUserId: %q`, user.ID) }
