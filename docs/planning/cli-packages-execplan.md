@@ -10,6 +10,8 @@ commands, flags, defaults and help.
 - [x] Move shopping, search, notes and reminders. Share output capture in tests.
 - [x] Move calendar, contacts, circles, sharing, photos, recordings, finance and passwords.
 - [x] Move mail, mailbox, delivery, reports, audit, templates, layout and domain administration.
+- [x] Move accounts, access, sign-in, settings, services, sync, server management,
+  upgrade, API, links and version.
 - [ ] Move journal, health and location.
 - [ ] Move the remaining areas and their tests in reviewable groups.
 - [ ] Move the coordinated files last and repeat the measurements.
@@ -42,9 +44,9 @@ fixture during a move.
 Start with shopping, search, notes and reminders.
 Move calendar, contacts, circles, sharing, photos, recordings, finance and
 passwords next. Then move mail, mailbox, delivery, reports, audit, templates,
-layout and domain administration. Follow with journal, health, location,
-accounts, access, sign-in,
+layout and domain administration. Follow with accounts, access, sign-in,
 settings, services, sync, server management, upgrade, API, links and version.
+Then move journal, health and location.
 Split agent by subcommand family, including chat, memory, knowledge, feed
 and integrations. Finish terminal, team, computer and hooks after coordinating
 overlapping edits. Get approval before moving the session and hook commands.
@@ -83,8 +85,12 @@ The password tests use a package test entry point to reuse derived keys.
 It moved with those tests to preserve their cost. The contact account parity
 test compares contacts and photos, so it now runs in `cmd/teanode`.
 
-The graph command still calls `splitList`. Remove its forwarding function when
-moving that command to `SplitList`.
+The client uses `internal/cmd/instance` for the running server. Both programs
+use `internal/cmd/version`. Groups and roles share `internal/cmd/access`.
+
+Remove the forwarding functions for `splitList` and `indent` when moving
+graph commands, `describeStorageBytes` with computer commands, and
+`resolveCommandTarget` once computer and hook commands use the exported helper.
 
 The offline DKIM test shares database setup with the local profile and hook
 tests. It runs in the external test package for `internal/cmd` so the setup

@@ -65,7 +65,7 @@ func ReadPassword(fromStdin bool) (string, error) {
 func ReadSecret(prompt string) (string, error) {
 	descriptor := int(os.Stdin.Fd())
 	if !term.IsTerminal(descriptor) {
-		return readPipedSecret(os.Stdin)
+		return ReadPipedSecret(os.Stdin)
 	}
 
 	fmt.Fprint(os.Stderr, prompt)
@@ -77,11 +77,11 @@ func ReadSecret(prompt string) (string, error) {
 	return strings.TrimSpace(string(secret)), nil
 }
 
-// readPipedSecret reads one secret, a line, from input that is not a
+// ReadPipedSecret reads one secret, a line, from input that is not a
 // terminal. Every read of one input shares a buffered reader (ReaderOf):
 // a reader made for each secret took all of piped input on the first, and
 // the second secret met the end of it.
-func readPipedSecret(input io.Reader) (string, error) {
+func ReadPipedSecret(input io.Reader) (string, error) {
 	line, err := ReaderOf(input).ReadString('\n')
 	if err != nil && line == "" {
 		return "", fmt.Errorf("cannot read from standard input: %w", err)

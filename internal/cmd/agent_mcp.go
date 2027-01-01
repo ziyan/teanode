@@ -172,9 +172,9 @@ func connectThroughLoopback(ctx context.Context, command *cli.Command, connectio
 		return describeError(command, err)
 	}
 	_, _ = fmt.Fprintf(command.Writer, "Open this address in your browser to authorize %s:\n\n%s\n\nWaiting for it to come back to %s …\n", name, address, listener.Redirect())
-	_ = openBrowser(address)
+	_ = OpenBrowser(address)
 
-	result, err := listener.Wait(ctx, loginTimeout)
+	result, err := listener.Wait(ctx, LoginTimeout)
 	if err != nil {
 		return err
 	}

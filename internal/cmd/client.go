@@ -108,6 +108,11 @@ func resolveTarget(url, token, profileName string, insecure, readOnly bool) (*ta
 }
 
 func resolveCommandTarget(command *cli.Command) (*target, error) {
+	return ResolveCommandTarget(command)
+}
+
+// ResolveCommandTarget reads the server and profile selected by the root flags.
+func ResolveCommandTarget(command *cli.Command) (*target, error) {
 	root := command.Root()
 	return resolveTarget(root.String("url"), root.String("token"), root.String("profile"), root.Bool("insecure"), root.Bool("read-only"))
 }
@@ -302,9 +307,9 @@ func OpenClientForRead(ctx context.Context, command *cli.Command) (*client.Clien
 	return connection, nil, nil
 }
 
-// describeTarget says where a command is going, for "auth status" and for
+// DescribeTarget says where a command is going, for "auth status" and for
 // messages that name the server.
-func describeTarget(resolved *target) string {
+func DescribeTarget(resolved *target) string {
 	if resolved.Local {
 		return "the server this environment points at, over loopback"
 	}
@@ -314,8 +319,8 @@ func describeTarget(resolved *target) string {
 	return resolved.URL
 }
 
-// hostOf is the default name of a profile: the host in its URL.
-func hostOf(url string) string {
+// HostOf is the default name of a profile: the host in its URL.
+func HostOf(url string) string {
 	trimmed := strings.TrimPrefix(strings.TrimPrefix(client.NormalizeURL(url), "https://"), "http://")
 	if index := strings.IndexAny(trimmed, "/?#"); index >= 0 {
 		trimmed = trimmed[:index]

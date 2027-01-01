@@ -50,14 +50,14 @@ func JSONFlag() cli.Flag {
 	}
 }
 
-// alwaysJsonMetadata marks a command that prints JSON whether or not it was
+// AlwaysJSONMetadata marks a command that prints JSON whether or not it was
 // asked to, so that its errors are JSON as well: the ones the library
 // reports before the command runs, through NoteUsageError, and the ones the
-// command returns, through alwaysJson.
-const alwaysJsonMetadata = "alwaysJson"
+// command returns, through AlwaysJSON.
+const AlwaysJSONMetadata = "alwaysJson"
 
-// alwaysJson is the Before of a command marked with alwaysJsonMetadata.
-func alwaysJson(ctx context.Context, command *cli.Command) (context.Context, error) {
+// AlwaysJSON is the Before of a command marked with AlwaysJSONMetadata.
+func AlwaysJSON(ctx context.Context, command *cli.Command) (context.Context, error) {
 	jsonRequested.Store(true)
 	return ctx, nil
 }
@@ -67,7 +67,7 @@ func alwaysJson(ctx context.Context, command *cli.Command) (context.Context, err
 // for in the arguments as they were typed, and a command that always prints
 // JSON is known by its metadata.
 func NoteUsageError(failed *cli.Command, arguments []string) {
-	if failed != nil && failed.Metadata[alwaysJsonMetadata] == true {
+	if failed != nil && failed.Metadata[AlwaysJSONMetadata] == true {
 		jsonRequested.Store(true)
 	}
 	for _, argument := range arguments {
@@ -276,4 +276,43 @@ func CountWords(count int, noun string) string {
 		return "1 " + noun
 	}
 	return fmt.Sprintf("%d %ss", count, noun)
+}
+
+// FirstLine returns the first line of a description.
+func FirstLine(text string) string {
+	line, _, _ := strings.Cut(strings.TrimSpace(text), "\n")
+	return line
+}
+
+// Indent prefixes each line of a trimmed block of text.
+func Indent(text, prefix string) string {
+	lines := strings.Split(strings.TrimSpace(text), "\n")
+	for index, line := range lines {
+		lines[index] = prefix + line
+	}
+	return strings.Join(lines, "\n")
+}
+
+func indent(text, prefix string) string {
+	return Indent(text, prefix)
+}
+
+// DescribeStorageBytes writes a size in 1024-based units, one decimal from a
+// megabyte up, as the server's own warning does.
+func DescribeStorageBytes(sizeBytes int64) string {
+	units := []string{"B", "KB", "MB", "GB", "TB", "PB"}
+	size := float64(sizeBytes)
+	index := 0
+	for size >= 1024 && index < len(units)-1 {
+		size /= 1024
+		index++
+	}
+	if index < 2 {
+		return fmt.Sprintf("%.0f %s", size, units[index])
+	}
+	return fmt.Sprintf("%.1f %s", size, units[index])
+}
+
+func describeStorageBytes(sizeBytes int64) string {
+	return DescribeStorageBytes(sizeBytes)
 }
