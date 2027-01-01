@@ -699,8 +699,14 @@ it("says in a toast that the computer's program is too old to show agents", asyn
 })
 
 it("reads a computer's new sessions for each coding tool it has sessions of", async () => {
+  const allSessions = [
+    ...sessions,
+    sessionOf({ computer: 'laptop', paneId: 'w1:p4', codingAgentKind: 'agy' }),
+    sessionOf({ computer: 'laptop', paneId: 'w1:p5', codingAgentKind: 'grok' }),
+  ]
   execute.mockImplementation(async (document: string) => {
-    if (document === HERDR_DOCUMENTS.ListAgentHerdrSessions) return { ListAgentHerdrSessions: list }
+    if (document === HERDR_DOCUMENTS.ListAgentHerdrSessions)
+      return { ListAgentHerdrSessions: { ...list, sessions: allSessions } }
     if (document === CAPTURE_CODING_SESSION) return { CaptureAgentCodingSession: true }
     throw new Error(`unexpected document ${document}`)
   })
@@ -712,6 +718,8 @@ it("reads a computer's new sessions for each coding tool it has sessions of", as
     expect(execute).toHaveBeenCalledWith(CAPTURE_CODING_SESSION, { computerName: 'laptop', assistant: 'claude-code' }),
   )
   expect(execute).toHaveBeenCalledWith(CAPTURE_CODING_SESSION, { computerName: 'laptop', assistant: 'codex' })
+  expect(execute).toHaveBeenCalledWith(CAPTURE_CODING_SESSION, { computerName: 'laptop', assistant: 'antigravity' })
+  expect(execute).toHaveBeenCalledWith(CAPTURE_CODING_SESSION, { computerName: 'laptop', assistant: 'grok' })
   expect(execute).not.toHaveBeenCalledWith(CAPTURE_CODING_SESSION, { computerName: 'desk', assistant: 'claude-code' })
   expect(
     await screen.findByText('Reading the new sessions on laptop. They are searchable within a minute.'),

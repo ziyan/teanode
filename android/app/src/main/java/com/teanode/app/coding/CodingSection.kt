@@ -202,6 +202,8 @@ private fun CodingMenu(computerNames: List<String>, onReadNewSessions: (computer
         } else {
             DropdownMenuItem(text = { Text("Claude Code") }, onClick = { isOpen = false; readingComputer = null; onReadNewSessions(chosenComputer, "claude-code", "Claude Code") })
             DropdownMenuItem(text = { Text("Codex") }, onClick = { isOpen = false; readingComputer = null; onReadNewSessions(chosenComputer, "codex", "Codex") })
+            DropdownMenuItem(text = { Text("Antigravity") }, onClick = { isOpen = false; readingComputer = null; onReadNewSessions(chosenComputer, "antigravity", "Antigravity") })
+            DropdownMenuItem(text = { Text("Grok") }, onClick = { isOpen = false; readingComputer = null; onReadNewSessions(chosenComputer, "grok", "Grok") })
         }
     }
 }

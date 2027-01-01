@@ -140,6 +140,8 @@ function Row({
 const ASSISTANTS: Record<string, string> = {
   'claude-code': 'Claude Code',
   codex: 'Codex',
+  antigravity: 'Antigravity',
+  grok: 'Grok',
 }
 
 // The folder a coding session ran in is shown by its last part: the whole

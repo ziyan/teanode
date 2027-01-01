@@ -206,6 +206,12 @@ func TestWhoIsNamedInADocument(t *testing.T) {
 	if codingAssistantOf(coding) != "codex" {
 		t.Error("Codex")
 	}
+	for assistant, sourceType := range map[string]string{"Antigravity": "antigravity", "Grok": "grok"} {
+		coding.Metadata["assistant"] = assistant
+		if codingAssistantOf(coding) != sourceType {
+			t.Error(assistant)
+		}
+	}
 	coding.Metadata["assistant"] = "Somebody else"
 	if codingAssistantOf(coding) != "" {
 		t.Error("another assistant")

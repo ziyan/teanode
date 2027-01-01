@@ -1116,7 +1116,7 @@ teanode url token profile/p insecure read-only log-level/l help/h version/v f26b
       help b86ec2019fdc7505822b92a89dfb9fab5b4079aa7c49aea534d848689ed690fc
     tools json help/h 2e918a201867a62ab81a78c7798a308eba58664ed2c374b46ac583d7b94f348a
       help e996ef734fb45202243f2c8e96e9602b484ba802d6e559cdd2428525d02ea768
-    memory help/h e6a232b215dba325fb76fd00759191fd159e2268a4e3c0208467cef92eaee8eb
+    memory help/h cfa60063bbc9d303510e7447c6758025be6b386057a75acc7f3f321146640b3b
       index json depth first help/h 8d14f41ffeef19a856f6d22cd41cd7782063a59ec1c041d1feed07b6e17446b6
         help 00db1f570e02d27f53d8b11501a1c5e519ecad840e2b0e1b4f5a8080aec857eb
       get json link-limit link-offset owner help/h 914aa1728272b4cff5c5217e27dc977f9e3969028baeb4d0b267ef98f77e012b
@@ -1153,7 +1153,7 @@ teanode url token profile/p insecure read-only log-level/l help/h version/v f26b
         help d4d6c7c9a15fd1ac5587b8f989a9b4ed3d37c5cc7026a7ad7553fa74f16b6ebe
       checkout json prompt computer everywhere help/h db94a665c742b4c1e2bf95ae6a58aa3f85bc767a3cfc20cdb36f5bae75a7aeaa
         help 75f1a0ef50eb711da2dce413954c065540520c4321ebb515739471ff0b176034
-      capture json computer help/h 484e7ef0977ae24fef79ab2fe19519176df24d00d8616e68aab85068fa7c38fa
+      capture json computer help/h dde68ea9239e10b394018d4934bc60df7d1f1809af2eee717596ada9d7133d4a
         help c4af415dc5a08cd4201f7fba738ab8e93c8a91b43f99e4fad044475047022f05
       evaluate json mode help/h cfa6adc664cb81fcda87068f699f22010bb38f41b316c6e8165d21e3989f2156
         help 521c9d759f5bb5d34c78119991207008befcacbdd3a5c5671e06a4fb1f2a55c3

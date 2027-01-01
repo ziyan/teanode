@@ -23,7 +23,7 @@ the third: `coding-team.md`.
 | its agents | yes | yes | not yet | not yet |
 | questions answered from anywhere | yes | yes | folder trust and recognized permission menus | folder trust and recognized numbered choices |
 | shown what memory knows (`teanode hook`) | yes | yes | yes | no, see below |
-| its conversations read into memory | yes | yes | not yet | not yet |
+| its conversations read into memory | opt-in | opt-in | opt-in | opt-in |
 | account and plan limits | yes | yes | yes | yes, as of when it was last open |
 
 TeaNode reads Grok's turn and permission events from `events.jsonl`. Automatic
@@ -33,6 +33,14 @@ an earlier process are ignored on resume. Grok's unnumbered option to enable aut
 requires the keyboard. If a session is blocked and TeaNode cannot read the
 choices, check its screen and answer there. TeaNode checks both agents' input
 boxes for unfinished messages before sending with draft protection.
+
+Enable the `antigravity` or `grok` source on the computer with the transcripts
+to make past conversations searchable and include them in the journal. Both
+use `jq` and read on the source schedule or when asked to capture. Installing
+a hook does not enable a source. Antigravity transcripts do not identify the
+working directory. Grok supplies it when a session summary is available.
+Neither tool's subagents are shown because we have no verified record of how
+either tool links a subagent to its parent.
 
 Grok runs the hooks it finds in Claude Code's settings, but drops what a
 `SessionStart` or `UserPromptSubmit` hook says to the model, so a Grok session
