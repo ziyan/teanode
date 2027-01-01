@@ -130,6 +130,7 @@ public struct Photo: Codable, Identifiable, Hashable, Sendable {
 /// PhotoFile is one file a photo is made of: its original, a version edited on
 /// a phone, or a Live Photo's video.
 public struct PhotoFile: Codable, Hashable, Sendable {
+    public let blobSha256: String?
     /// "original", "edited" or "liveVideo".
     public let photoFileRole: String
     public let contentType: String
@@ -849,7 +850,7 @@ extension Documents {
         query ($photoId: String!) {
           ReadPhoto(photoId: $photoId) {
             photo { \(photoFields) \(photoDescriptionFields) }
-            photoFiles { photoFileRole contentType fileSizeBytes originalFilename fileUrl }
+            photoFiles { photoFileRole blobSha256 contentType fileSizeBytes originalFilename fileUrl }
             photoPreviews { photoPreviewSize contentType previewSizeBytes previewUrl }
             albums { id albumTitle }
             faces { \(photoFaceFields) }
@@ -1346,17 +1347,25 @@ public enum PhotoTimeline {
     }
 }
 
-/// PhotoDownload is a photo's file read from the server into a file of the
-/// app's own, to be shared or saved to the phone's Photos. The caller removes
-/// the folder the file is in when it is done with it.
-public struct PhotoDownload: Sendable {
+/// Keep this reference while reading. Expiration drops only the cache's reference.
+public final class PhotoDownload: Sendable {
     public let fileURL: URL
-    /// The name the file has, with an extension the phone's Photos knows the
-    /// kind of file by.
     public let filename: String
-    /// Whether this is the file the photo was made from. False when that file
-    /// could not be read and a preview stands in for it.
     public let isOriginal: Bool
+
+    init(fileURL: URL, filename: String, isOriginal: Bool) {
+        self.fileURL = fileURL
+        self.filename = filename
+        self.isOriginal = isOriginal
+    }
+
+    func remove() {
+        let folder = fileURL.deletingLastPathComponent()
+        guard UUID(uuidString: folder.lastPathComponent) != nil else { return }
+        try? FileManager.default.removeItem(at: folder)
+    }
+
+    deinit { remove() }
 }
 
 extension PhotoDownload {
@@ -1411,16 +1420,38 @@ extension Connection {
     /// Only "there is no such file" falls back to a preview: a network error
     /// or a server that failed is thrown, so that a smaller copy is never
     /// saved because of a bad connection. `isOriginal` says which came.
-    public func downloadPhotoFile(_ photo: Photo) async throws -> PhotoDownload {
-        let detail = try await photoDetail(photo.id)
-        if let file = detail.originalFile {
+    public func downloadPhotoFile(_ photo: Photo, role: String? = nil, progress: @escaping @Sendable (Double) -> Void = { _ in }) async throws -> PhotoDownload {
+        guard !isSignedOut else { throw TeaNodeError.signedOut }
+        let requestedRole = role ?? "original"
+        // Edits can replace bytes at the same URL. Only the detail carries the file's revision.
+        let edited = requestedRole == "edited" ? try await photoDetail(photo.id) : nil
+        let version = edited.map { $0.file(withRole: requestedRole)?.blobSha256 ?? UUID().uuidString } ?? photo.createdAt
+        let key = PhotoDownloads.Key(photoId: photo.id, role: requestedRole, version: version)
+        let download = try await photoDownloads.file(key, progress: progress) { report in
+            try await self.readPhotoFile(photo, role: requestedRole, edited: edited, progress: report)
+        }
+        try Task.checkCancellation()
+        if role == "original" && !download.isOriginal { throw PhotoError.nothingToSaveYet }
+        return download
+    }
+
+    public func endPhotoDownloads() async {
+        await photoDownloads.signOut()
+    }
+
+    private func readPhotoFile(_ photo: Photo, role: String, edited: PhotoDetail?, progress: @escaping PhotoDownloads.Progress) async throws -> PhotoDownload {
+        let detail: PhotoDetail
+        if let edited { detail = edited } else { detail = try await photoDetail(photo.id) }
+        if let file = detail.file(withRole: role) {
             do {
-                let fileURL = try await downloadSigned(photo.id, source: .file(file.photoFileRole), filename: file.originalFilename.isEmpty ? photo.filename : file.originalFilename)
-                return PhotoDownload(fileURL: fileURL, filename: fileURL.lastPathComponent, isOriginal: true)
-            } catch PhotoError.fileNotAvailable {
-                // The one case a preview stands in.
+                let fileURL = try await downloadSigned(photo.id, source: .file(role), filename: file.originalFilename.isEmpty ? photo.filename : file.originalFilename,
+                                                       fileSize: file.fileSizeBytes, progress: progress)
+                return PhotoDownload(fileURL: fileURL, filename: fileURL.lastPathComponent, isOriginal: role == "original")
+            } catch PhotoError.fileNotAvailable where role == "original" {
+                // Only a missing original may fall back to a preview.
             }
         }
+        guard role == "original" else { throw PhotoError.nothingToSaveYet }
         let previewSize = photo.isVideo ? "video" : "large"
         let preview = detail.photoPreviews.first { $0.photoPreviewSize == previewSize }
         guard preview != nil || (photo.isVideo ? photo.videoPath : photo.viewerPreviewPath) != nil else {
@@ -1428,25 +1459,16 @@ extension Connection {
         }
         let fileExtension = preview.flatMap { PhotoDownload.fileExtension(forContentType: $0.contentType) } ?? (photo.isVideo ? "mp4" : "jpg")
         let baseName = (photo.filename as NSString).deletingPathExtension
-        let fileURL = try await downloadSigned(photo.id, source: .preview(previewSize), filename: "\(baseName).\(fileExtension)")
+        let fileURL = try await downloadSigned(photo.id, source: .preview(previewSize), filename: "\(baseName).\(fileExtension)",
+                                               fileSize: preview?.previewSizeBytes ?? 0, progress: progress)
         return PhotoDownload(fileURL: fileURL, filename: fileURL.lastPathComponent, isOriginal: false)
     }
 
-    /// One file of a photo, such as its edited version or a Live Photo's
-    /// video, with no other standing in for it: it throws when the photo has
-    /// no such file.
-    public func downloadPhotoFile(_ photo: Photo, role photoFileRole: String) async throws -> PhotoDownload {
-        let detail = try await photoDetail(photo.id)
-        guard let file = detail.file(withRole: photoFileRole) else { throw PhotoError.nothingToSaveYet }
-        let fileURL = try await downloadSigned(photo.id, source: .file(photoFileRole), filename: file.originalFilename.isEmpty ? photo.filename : file.originalFilename)
-        return PhotoDownload(fileURL: fileURL, filename: fileURL.lastPathComponent, isOriginal: photoFileRole == "original")
-    }
-
-    /// Mints an address and reads what it serves into a file named filename,
-    /// in a folder of its own so that the file can keep its name.
-    private func downloadSigned(_ photoId: String, source: PhotoPlaybackSource, filename: String) async throws -> URL {
+    private func downloadSigned(_ photoId: String, source: PhotoPlaybackSource, filename: String, fileSize: Int, progress: @escaping PhotoDownloads.Progress) async throws -> URL {
+        try Task.checkCancellation()
         let address = try await photoPlaybackAddress(photoId, source: source)
-        return try await downloadFile(from: address, filename: filename)
+        try Task.checkCancellation()
+        return try await downloadFile(from: address, filename: filename, fileSize: fileSize, progress: progress)
     }
 }
 

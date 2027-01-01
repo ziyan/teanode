@@ -669,14 +669,24 @@ struct FileCard: View {
 @MainActor
 enum ShareSheetPresenter {
     static func present(_ item: Any) {
-        guard let top = TopViewController.find() else { return }
-        let controller = UIActivityViewController(activityItems: [item], applicationActivities: nil)
+        _ = present(items: [item], keeping: [])
+    }
+
+    static func present(files: [PhotoDownload]) -> Bool {
+        present(items: files.map(\.fileURL), keeping: files)
+    }
+
+    private static func present(items: [Any], keeping files: [PhotoDownload]) -> Bool {
+        guard let top = TopViewController.find() else { return false }
+        let controller = UIActivityViewController(activityItems: items, applicationActivities: nil)
+        controller.completionWithItemsHandler = { _, _, _, _ in withExtendedLifetime(files) {} }
         // An iPad shows the sheet as a popover, which needs somewhere to point.
         controller.popoverPresentationController?.sourceView = top.view
         controller.popoverPresentationController?.sourceRect = CGRect(x: top.view.bounds.midX, y: top.view.bounds.midY, width: 0, height: 0)
         // No arrow: the point is the middle of the window, not a control.
         controller.popoverPresentationController?.permittedArrowDirections = []
         top.present(controller, animated: true)
+        return true
     }
 }
 

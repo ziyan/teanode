@@ -13,9 +13,14 @@ public protocol HTTPTransport: Sendable {
     /// caller owns the file and moves or removes it. For an answer that may be
     /// hundreds of megabytes, which send would hold whole in memory.
     func download(_ request: URLRequest) async throws -> (URL, HTTPURLResponse)
+    func download(_ request: URLRequest, progress: @escaping @Sendable (Int64, Int64) -> Void) async throws -> (URL, HTTPURLResponse)
 }
 
 extension HTTPTransport {
+    public func download(_ request: URLRequest, progress: @escaping @Sendable (Int64, Int64) -> Void) async throws -> (URL, HTTPURLResponse) {
+        try await download(request)
+    }
+
     /// A transport that has no download task of its own, such as a test's,
     /// writes what send answered.
     public func download(_ request: URLRequest) async throws -> (URL, HTTPURLResponse) {
@@ -27,6 +32,8 @@ extension HTTPTransport {
 }
 
 #if canImport(Darwin)
+    import Synchronization
+
     /// URLSessionTransport sends through a URLSession.
     public struct URLSessionTransport: HTTPTransport {
         let session: URLSession
@@ -43,29 +50,43 @@ extension HTTPTransport {
             return (data, http)
         }
 
-        /// A download task, which writes to a file as the bytes arrive. The
-        /// file is moved out of the system's reach before the completion
-        /// handler returns, since the system removes it then.
         public func download(_ request: URLRequest) async throws -> (URL, HTTPURLResponse) {
-            try await withCheckedThrowingContinuation { continuation in
-                let task = session.downloadTask(with: request) { temporaryURL, response, error in
-                    if let error {
-                        continuation.resume(throwing: error)
-                        return
+            try await download(request) { _, _ in }
+        }
+
+        public func download(_ request: URLRequest, progress: @escaping @Sendable (Int64, Int64) -> Void) async throws -> (URL, HTTPURLResponse) {
+            // A download with a completion handler can skip the delegate byte callbacks.
+            let active = Mutex<URLSessionDownloadTask?>(nil)
+            var observation: NSKeyValueObservation?
+            defer { observation?.invalidate() }
+            return try await withTaskCancellationHandler {
+                try await withCheckedThrowingContinuation { continuation in
+                    let task = session.downloadTask(with: request) { temporaryURL, response, error in
+                        if let error {
+                            continuation.resume(throwing: error)
+                            return
+                        }
+                        guard let temporaryURL, let http = response as? HTTPURLResponse else {
+                            continuation.resume(throwing: TeaNodeError.unreadableAnswer)
+                            return
+                        }
+                        let keptURL = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+                        do {
+                            try FileManager.default.moveItem(at: temporaryURL, to: keptURL)
+                            continuation.resume(returning: (keptURL, http))
+                        } catch {
+                            continuation.resume(throwing: error)
+                        }
                     }
-                    guard let temporaryURL, let http = response as? HTTPURLResponse else {
-                        continuation.resume(throwing: TeaNodeError.unreadableAnswer)
-                        return
+                    observation = task.observe(\.countOfBytesReceived) { task, _ in
+                        progress(task.countOfBytesReceived, task.countOfBytesExpectedToReceive)
                     }
-                    let keptURL = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-                    do {
-                        try FileManager.default.moveItem(at: temporaryURL, to: keptURL)
-                        continuation.resume(returning: (keptURL, http))
-                    } catch {
-                        continuation.resume(throwing: error)
-                    }
+                    active.withLock { $0 = task }
+                    task.resume()
+                    if Task.isCancelled { task.cancel() }
                 }
-                task.resume()
+            } onCancel: {
+                active.withLock { $0 }?.cancel()
             }
         }
     }

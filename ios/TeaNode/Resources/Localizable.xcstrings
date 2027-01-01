@@ -1,6 +1,18 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Preparing to share": {
+      "localizations": {
+        "ja": { "stringUnit": { "state": "translated", "value": "共有の準備中" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "正在准备分享" } }
+      }
+    },
+    "The share sheet could not open. Try again.": {
+      "localizations": {
+        "ja": { "stringUnit": { "state": "translated", "value": "共有シートを開けませんでした。もう一度お試しください。" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "无法打开分享面板。请重试。" } }
+      }
+    },
     "left: week outside, 5 hours inside": {
       "localizations": {
         "ja": { "stringUnit": { "state": "translated", "value": "残り：外側は週間、内側は5時間" } },

@@ -458,6 +458,7 @@ struct PhotoPersonScreen: View {
             .navigationTitle(isSelecting ? selectionTitle : (current.map { PhotoPersonWords.name(of: $0) } ?? ""))
             .navigationSubtitle(isSelecting ? "" : (current.map { PhotoPersonWords.subtitle(of: $0) } ?? ""))
             .navigationBarTitleDisplayMode(.inline)
+            .photoExportInset(model)
             .toolbar { toolbarContent }
             .task(id: photoFaceGroupId) { await model.load(key) }
             .task(id: photoFaceGroupId) { await readGroup() }

@@ -661,6 +661,15 @@ jobs:
           shoot photos-albums-largest-text light accessibility-extra-extra-extra-large -TeaNodeDemo -TeaNodeTab photos -TeaNodeScreen photos-albums
           shoot photos-album-light light large -TeaNodeDemo -TeaNodeTab photos -TeaNodeScreen photos-album
           shoot photos-album-dark dark large -TeaNodeDemo -TeaNodeTab photos -TeaNodeScreen photos-album
+          shoot photos-share-progress-light light large -TeaNodeDemo -TeaNodeTab photos -TeaNodeScreen photos-share-progress
+          shoot photos-share-progress-dark dark large -TeaNodeDemo -TeaNodeTab photos -TeaNodeScreen photos-share-progress
+          shoot photos-share-progress-largest-text light accessibility-extra-extra-extra-large -TeaNodeDemo -TeaNodeTab photos -TeaNodeScreen photos-share-progress
+          shoot photos-save-progress-light light large -TeaNodeDemo -TeaNodeTab photos -TeaNodeScreen photos-save-progress
+          shoot photos-save-progress-dark dark large -TeaNodeDemo -TeaNodeTab photos -TeaNodeScreen photos-save-progress
+          shoot photos-save-progress-largest-text light accessibility-extra-extra-extra-large -TeaNodeDemo -TeaNodeTab photos -TeaNodeScreen photos-save-progress
+          shoot photos-grid-progress-light light large -TeaNodeDemo -TeaNodeTab photos -TeaNodeScreen photos-grid-progress
+          shoot photos-grid-progress-dark dark large -TeaNodeDemo -TeaNodeTab photos -TeaNodeScreen photos-grid-progress
+          shoot photos-grid-progress-largest-text light accessibility-extra-extra-extra-large -TeaNodeDemo -TeaNodeTab photos -TeaNodeScreen photos-grid-progress
           shoot photos-select-light light large -TeaNodeDemo -TeaNodeTab photos -TeaNodeScreen photos-select
           shoot photos-select-largest-text light accessibility-extra-extra-extra-large -TeaNodeDemo -TeaNodeTab photos -TeaNodeScreen photos-select
           # Search over the library, Select mode in the Trash, and Info over a photo that could not be made ready.

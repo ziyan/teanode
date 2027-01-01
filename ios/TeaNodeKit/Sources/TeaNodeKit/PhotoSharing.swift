@@ -371,11 +371,9 @@ extension Connection {
 // MARK: Files a download leaves behind
 
 /// PhotoTemporaryFiles removes what downloads leave in the temporary folder.
-/// A download is a folder named by a UUID holding one file; whoever asked for it
-/// removes it when done, but a share sheet reads its file after the code that
-/// made it has returned, and an app that is killed removes nothing.
+/// A launch sweep catches files left behind if the app was killed.
 public enum PhotoTemporaryFiles {
-    /// How long a share sheet is given to copy a file before its folder goes.
+    /// How long a completed download can be reused before another fetch.
     public static let shareGraceSeconds = 600
 
     /// Removes the folder a download is in after a while.
