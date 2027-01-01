@@ -27411,6 +27411,11 @@ span.warn.coding-next {
   flex: 1 1 auto;
 }
 
+/* Chinese and Japanese break between any two characters. */
+.coding-ask button {
+  flex: 0 0 auto;
+}
+
 .coding-prompts li {
   padding: var(--space-2) 0;
   border-bottom: 1px solid var(--border);
