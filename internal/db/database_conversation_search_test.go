@@ -207,3 +207,63 @@ func TestConversationSearchLeavesOutPrivateTurns(test *testing.T) {
 		test.Errorf("the person's own search did not find the private turn: %v", found)
 	}
 }
+
+// The other agent's messages must not be read and discarded, even when
+// omitting private turns adds a second message query.
+func TestConversationSearchSkipsOtherAgentsMessages(test *testing.T) {
+	test.Parallel()
+	database, release := dbtest.AcquireDatabase(test)
+	defer release()
+	createAgent := func(username string) string {
+		userId := dbtest.CreateUser(test, database, username)
+		var agentId string
+		dbtest.RunTransactionOn(test, database, func(tx db.Transaction) {
+			agent, err := tx.CreateAgent(&models.Agent{UserID: userId, Enabled: true})
+			if err != nil {
+				test.Fatal(err)
+			}
+			agentId = agent.ID
+		})
+		return agentId
+	}
+	mine, other := createAgent("reader"), createAgent("neighbor")
+	// Give the reader many chats, but only one message. A join can make
+	// PostgreSQL expect just as many messages per chat for both agents.
+	dbtest.Exec(test, database, `INSERT INTO agent_conversation (id, created_at, modified_at, agent_id, kind, last_at)
+		SELECT 'chat-' || number, now(), now(), CASE WHEN number <= 1000 THEN '`+other+`' ELSE '`+mine+`' END, 'named', now()
+		FROM generate_series(1, 1100) number`)
+	dbtest.Exec(test, database, `INSERT INTO agent_message (id, created_at, conversation_id, role, content)
+		SELECT 'line-' || number, now(), 'chat-' || (1 + number % 1000), 'assistant', 'plant seeds'
+		FROM generate_series(1, 20000) number`)
+	dbtest.Exec(test, database, `INSERT INTO agent_message (id, created_at, conversation_id, role, content)
+		VALUES ('own', now(), 'chat-1001', 'user', 'plant seeds')`)
+	dbtest.Exec(test, database, "ANALYZE agent_conversation")
+	dbtest.Exec(test, database, "ANALYZE agent_message")
+
+	for _, isPrivateIncluded := range []bool{false, true} {
+		dbtest.RunTransactionOn(test, database, func(tx db.Transaction) {
+			before, err := db.MessageRowsReadForTest(tx)
+			if err != nil {
+				test.Fatal(err)
+			}
+			found, err := tx.SearchAgentConversations(mine, "seeds", 5, isPrivateIncluded)
+			if err != nil {
+				test.Fatal(err)
+			}
+			if len(found) != 1 || found[0].ID != "chat-1001" {
+				test.Fatalf("expected only the reader's chat, got %v", found)
+			}
+			after, err := db.MessageRowsReadForTest(tx)
+			if err != nil {
+				test.Fatal(err)
+			}
+			// Count the work of all search statements without a timing threshold.
+			if after == before {
+				test.Fatal("no message reads recorded, check PostgreSQL track_counts")
+			}
+			if after-before >= 20000 {
+				test.Errorf("private included %t: read %d message rows for one message", isPrivateIncluded, after-before)
+			}
+		})
+	}
+}

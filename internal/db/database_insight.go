@@ -991,11 +991,10 @@ func (self *transaction) SearchAgentConversations(agentId, query string, limit i
 		limit = 50
 	}
 	kinds := []string{string(models.AgentConversationMain), string(models.AgentConversationNamed)}
-	// The messages read are this agent's own chats only. Unbounded, the
-	// pattern was matched against every message on the server, nearly all
-	// of them from runs nobody searches, and a search took half a minute.
+	// Materialize the chat IDs so PostgreSQL can use the conversation index
+	// even when the private-call exclusion makes a join look cheaper.
 	chats := self.tx.Model(&agentConversationModel{}).Select("\"id\"").Where("\"agent_id\" = ? AND \"kind\" IN ?", agentId, kinds)
-	messages := self.tx.Model(&agentMessageModel{}).Select("\"conversation_id\"").Where("\"conversation_id\" IN (?) AND \"role\" IN ? AND \"content\" ILIKE ?", chats, []string{"user", "assistant"}, pattern)
+	messages := self.tx.Model(&agentMessageModel{}).Select("\"conversation_id\"").Where("\"conversation_id\" = ANY(ARRAY(?)) AND \"role\" IN ? AND \"content\" ILIKE ?", chats, []string{"user", "assistant"}, pattern)
 	// A search that says which conversations hold some words is a way to read
 	// those words out one letter at a time. What was said in a private turn
 	// (see privateturn) is therefore not searched, unless the caller is the
@@ -1005,7 +1004,7 @@ func (self *transaction) SearchAgentConversations(agentId, query string, limit i
 	var matchedByPublicTurns []string
 	if !isPrivateIncluded {
 		withPrivateCalls := self.tx.Model(&agentMessageModel{}).Select("\"conversation_id\"").
-			Where("\"conversation_id\" IN (?) AND \"role\" = ? AND \"tool_calls\"::text ~* ?", chats, "assistant", privateToolCallPattern())
+			Where("\"conversation_id\" = ANY(ARRAY(?)) AND \"role\" = ? AND \"tool_calls\"::text ~* ?", chats, "assistant", privateToolCallPattern())
 		messages = messages.Where("\"conversation_id\" NOT IN (?)", withPrivateCalls)
 		var err error
 		if matchedByPublicTurns, err = self.searchConversationsWithPrivateCalls(withPrivateCalls, pattern); err != nil {
@@ -1043,9 +1042,9 @@ func privateToolCallPattern() string {
 
 // searchConversationsWithPrivateCalls is the conversations, of those the
 // subquery names, in which some words were said outside any private turn.
-func (self *transaction) searchConversationsWithPrivateCalls(conversations any, pattern string) ([]string, error) {
+func (self *transaction) searchConversationsWithPrivateCalls(conversations *gorm.DB, pattern string) ([]string, error) {
 	var conversationIds []string
-	if err := self.tx.Model(&agentMessageModel{}).Distinct().Where("\"conversation_id\" IN (?)", conversations).Pluck("\"conversation_id\"", &conversationIds).Error; err != nil {
+	if err := conversations.Session(&gorm.Session{}).Distinct().Pluck("conversation_id", &conversationIds).Error; err != nil {
 		return nil, err
 	}
 	var matched []string
