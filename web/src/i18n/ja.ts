@@ -1611,10 +1611,10 @@ export const ja: Catalog = {
   'coding.promptsAnsweredOther': '{count} 件のコマンドを自動で許可しました。',
   'herdr.title': 'herdr のセッション',
   'herdr.hint':
-    'コンピューターの herdr で開いている Claude Code と Codex のセッションです。エージェントは内容を読み、あなたに見える形で入力し、質問をあなたに届けるので、どこからでも答えられます。',
+    'コンピューターの herdr で開いているコーディングセッションです。エージェントは内容を読み、あなたに見える形で入力し、質問をあなたに届けるので、どこからでも答えられます。',
   'herdr.noComputer':
     'herdr を見ているコンピューターがまだ接続されていません。herdr が動いているコンピューターで、最新の teanode から teanode computer start を実行してください。',
-  'herdr.none': '{computers} で herdr が動いていますが、Claude Code や Codex のセッションはありません。',
+  'herdr.none': '{computers} で herdr が動いていますが、コーディングセッションはありません。',
   'herdr.listFailed': 'herdr のセッションを読み込めませんでした。',
   'herdr.computerActions': '{computer} の操作',
   'herdr.readNewSessions': '新しいセッションを読み込む',
@@ -1652,7 +1652,7 @@ export const ja: Catalog = {
   'herdr.typeAnswer': '回答を入力',
   'herdr.sendAnswer': '答える',
   'herdr.questionDone': '回答済み、または取り下げられました。',
-  'herdr.skipPermissionsClaude': '権限の確認を省く (--dangerously-skip-permissions)',
+  'herdr.skipPermissions': '権限の確認を省く ({flag})',
   'herdr.skipPermissionsCodex': '承認とサンドボックスを省く (--yolo)',
   'herdr.open': 'セッションを開く',
   'herdr.folder': 'フォルダ',

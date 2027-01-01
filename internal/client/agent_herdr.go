@@ -406,7 +406,7 @@ func WatchAgentHerdrSession(ctx context.Context, connection *Client, computer, p
 	return result.WatchAgentHerdrSession, nil
 }
 
-// OpenAgentHerdrSession starts a coding agent, "claude" or "codex", in a new
+// OpenAgentHerdrSession starts a coding agent ("claude", "codex", "agy" or "grok") in a new
 // herdr pane in a directory; agentName may be empty. shouldSkipPermissions
 // starts it without asking before it acts. Given paneId, it opens beside
 // that pane, and directory and codingAgentKind may be empty: they default

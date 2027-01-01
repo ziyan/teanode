@@ -19,6 +19,12 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 
 class HerdrTest {
+    @Test
+    fun `each coding agent is called by its own name`() {
+        assertEquals(listOf("Claude Code", "Codex", "Antigravity", "Grok"), codingAgentKinds.map(::codingAgentNameOf))
+        assertEquals("example-agent", codingAgentNameOf("example-agent"))
+    }
+
     private val sessionJson = """
         {"computer":"laptop","paneId":"w1-2","paneName":"website 2 claude","codingAgentKind":"claude","codingSessionId":"s1",
          "herdrSessionState":"asking","herdrAgentStatus":"blocked","paneTitle":"","workingDirectory":"/work/website","transcriptPath":"",

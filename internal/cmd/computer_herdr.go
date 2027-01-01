@@ -16,6 +16,7 @@ import (
 	"github.com/urfave/cli/v3"
 
 	"github.com/ziyan/teanode/internal/client"
+	"github.com/ziyan/teanode/internal/computer"
 )
 
 // newComputerHerdrCommand builds "teanode computer herdr": the Claude Code
@@ -124,13 +125,13 @@ func newComputerHerdrCommand() *cli.Command {
 			},
 			{
 				Name:      "open",
-				Usage:     "start Claude Code or Codex in a new herdr pane in a directory, or beside another session",
-				ArgsUsage: "[claude|codex] [directory]",
+				Usage:     "start Claude Code, Codex, Antigravity (agy) or Grok in a new herdr pane in a directory, or beside another session",
+				ArgsUsage: "[claude|codex|agy|grok] [directory]",
 				Flags: []cli.Flag{
 					computerFlag,
 					&cli.StringFlag{Name: "pane", Usage: "open beside this pane: a new tab in its workspace, in its directory and with its coding agent unless you name others"},
 					&cli.StringFlag{Name: "name", Usage: "what to call the session in herdr; the directory's name by default"},
-					&cli.BoolFlag{Name: "skip-permissions", Usage: "start it without asking before it acts: Claude Code with --dangerously-skip-permissions, Codex with --yolo"},
+					&cli.BoolFlag{Name: "skip-permissions", Usage: "start it without asking before it acts: Claude Code and Antigravity with --dangerously-skip-permissions, Codex with --yolo, Grok with --always-approve"},
 					JSONFlag(),
 				},
 				Action: runComputerHerdrOpen,
@@ -761,7 +762,7 @@ func runComputerHerdrOpen(ctx context.Context, command *cli.Command) error {
 	// when it is one, and the directory otherwise.
 	codingAgentKind, directory := "", ""
 	if len(arguments) > 0 {
-		if word := strings.ToLower(strings.TrimSpace(arguments[0])); paneId == "" || word == "claude" || word == "codex" {
+		if word := strings.ToLower(strings.TrimSpace(arguments[0])); paneId == "" || slices.Contains(computer.CodingAgentKinds, word) {
 			codingAgentKind = arguments[0]
 			arguments = arguments[1:]
 		}
@@ -770,7 +771,7 @@ func runComputerHerdrOpen(ctx context.Context, command *cli.Command) error {
 		directory = herdrDirectoryOf(arguments[0])
 	}
 	if paneId == "" && (codingAgentKind == "" || directory == "") {
-		return usage("which coding agent, and where? usage: teanode computer herdr open <claude|codex> <directory>, or open [claude|codex] [directory] --pane <pane>")
+		return usage("which coding agent, and where? usage: teanode computer herdr open <claude|codex|agy|grok> <directory>, or open [claude|codex|agy|grok] [directory] --pane <pane>")
 	}
 	connection, err := openClient(command)
 	if err != nil {

@@ -1150,6 +1150,20 @@ func TestASessionIsOpenedInItsDirectoryAndClosedWhenIdle(t *testing.T) {
 	}
 }
 
+func TestEveryCodingAgentHasANameAndItsFlags(t *testing.T) {
+	for _, kind := range CodingAgentKinds {
+		if name := CodingAgentName(kind); name == "" || name == kind {
+			t.Errorf("%s is called %q", kind, name)
+		}
+		if herdrSkipPermissionsFlags[kind] == "" || herdrResumeArguments[kind] == "" {
+			t.Errorf("%s cannot be started without asking, or resumed", kind)
+		}
+	}
+	if name := CodingAgentName("example-agent"); name != "example-agent" {
+		t.Errorf("a coding agent TeaNode does not know is called %q", name)
+	}
+}
+
 func TestASessionAtWorkIsInterruptedOnce(t *testing.T) {
 	home := t.TempDir()
 	fake := startFakeHerdr(t, home)

@@ -86,7 +86,7 @@
     <string name="coding_directory">目录</string>
     <string name="coding_name_in_herdr">在 herdr 中的名称</string>
     <string name="coding_skip_approvals_codex">跳过审批和沙箱 (--yolo)</string>
-    <string name="coding_skip_prompts_claude">跳过权限确认 (--dangerously-skip-permissions)</string>
+    <string name="coding_skip_prompts">跳过权限确认 (%1$s)</string>
     <string name="coding_open">打开</string>
     <string name="coding_agents_none_title">还没有代理</string>
     <string name="coding_agents_none_description">此会话在这次请求中还没有启动任何代理。</string>

@@ -169,6 +169,12 @@ func answerHook(ctx context.Context, command *cli.Command, tool string, input io
 	if err := json.NewDecoder(input).Decode(&event); err != nil {
 		return fmt.Errorf("cannot read the event: %w", err)
 	}
+	// Grok runs the hooks it finds in Claude Code's settings, waits for them,
+	// and drops what they say to the model. Its session is not one of Claude
+	// Code's to read in either.
+	if isGrokHook(&event) {
+		return nil
+	}
 	event.namePane(tool)
 	switch event.HookEventName {
 	case "SessionStart":
@@ -182,6 +188,16 @@ func answerHook(ctx context.Context, command *cli.Command, tool string, input io
 		return startCapture(command, tool)
 	}
 	return nil
+}
+
+// grokSessionVariable is the session Grok names to every hook it runs.
+const grokSessionVariable = "GROK_SESSION_ID"
+
+// isGrokHook says whether Grok runs this hook. The event has to be of the
+// session named: Claude Code started from within Grok can inherit the variable.
+func isGrokHook(event *hookEvent) bool {
+	sessionId := os.Getenv(grokSessionVariable)
+	return sessionId != "" && sessionId == event.SessionID
 }
 
 // openHookClient connects to the server the hook was installed for: the

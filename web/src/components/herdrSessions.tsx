@@ -262,11 +262,19 @@ export function paneNameOf(session: HerdrSession): string {
   return session.paneName || session.paneId
 }
 
-// codingAgentName is what a coding agent is called.
+// CODING_AGENTS are the coding agents TeaNode opens, in the order they are
+// offered, and the flag each takes to start without asking before it acts.
+export const CODING_AGENTS = [
+  { kind: 'claude', name: 'Claude Code', skipPermissionsFlag: '--dangerously-skip-permissions' },
+  { kind: 'codex', name: 'Codex', skipPermissionsFlag: '--yolo' },
+  { kind: 'agy', name: 'Antigravity', skipPermissionsFlag: '--dangerously-skip-permissions' },
+  { kind: 'grok', name: 'Grok', skipPermissionsFlag: '--always-approve' },
+]
+
+// codingAgentName is what a coding agent is called. One TeaNode does not know
+// keeps the name herdr has for it.
 export function codingAgentName(codingAgentKind: string): string {
-  if (codingAgentKind === 'claude') return 'Claude Code'
-  if (codingAgentKind === 'codex') return 'Codex'
-  return codingAgentKind
+  return CODING_AGENTS.find((agent) => agent.kind === codingAgentKind)?.name ?? codingAgentKind
 }
 
 // HerdrStateTag is a session's state as a word.
@@ -1009,7 +1017,7 @@ function HerdrHooksDialog({ computerNames, onClose }: { computerNames: string[];
   )
 }
 
-// HerdrOpenDialog starts Claude Code or Codex in a new herdr pane, in a
+// HerdrOpenDialog starts a coding agent in a new herdr pane, in a
 // directory on one of the person's computers.
 export function HerdrOpenDialog({
   computerNames,
@@ -1027,7 +1035,7 @@ export function HerdrOpenDialog({
   const { t } = useTranslation()
   const toast = useToast()
   const [computer, setComputer] = useState(computerNames[0] ?? '')
-  const [codingAgentKind, setCodingAgentKind] = useState<'claude' | 'codex'>('claude')
+  const [codingAgentKind, setCodingAgentKind] = useState('claude')
   const [directory, setDirectory] = useState('')
   const folders = project?.folders ?? []
   // The place in folders, or that many for another one.
@@ -1106,10 +1114,13 @@ export function HerdrOpenDialog({
         <span>{t('herdr.codingAgent')}</span>
         <select
           value={codingAgentKind}
-          onChange={(event) => setCodingAgentKind(event.target.value as 'claude' | 'codex')}
+          onChange={(event) => setCodingAgentKind(event.target.value)}
         >
-          <option value="claude">Claude Code</option>
-          <option value="codex">Codex</option>
+          {CODING_AGENTS.map((agent) => (
+            <option key={agent.kind} value={agent.kind}>
+              {agent.name}
+            </option>
+          ))}
         </select>
       </label>
       {isFolderTyped ? (
@@ -1139,7 +1150,11 @@ export function HerdrOpenDialog({
           checked={shouldSkipPermissions}
           onChange={(event) => setShouldSkipPermissions(event.target.checked)}
         />
-        {codingAgentKind === 'codex' ? t('herdr.skipPermissionsCodex') : t('herdr.skipPermissionsClaude')}
+        {codingAgentKind === 'codex'
+          ? t('herdr.skipPermissionsCodex')
+          : t('herdr.skipPermissions', {
+              flag: CODING_AGENTS.find((agent) => agent.kind === codingAgentKind)?.skipPermissionsFlag ?? '',
+            })}
       </label>
     </FormDialog>
   )

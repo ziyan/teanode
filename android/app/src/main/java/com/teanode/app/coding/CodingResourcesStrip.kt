@@ -43,6 +43,7 @@ import com.teanode.app.R
 import com.teanode.app.feed.feedEpochMS
 import com.teanode.app.ui.theme.warningColor
 import com.teanode.app.ui.theme.warningTextColor
+import com.teanode.kit.coding.codingAgentNameOf
 import com.teanode.kit.coding.TeamAccount
 import com.teanode.kit.coding.TeamComputer
 import kotlin.math.roundToInt
@@ -125,7 +126,7 @@ private fun CodingAccountRing(account: TeamAccount, accountText: String, modifie
             if (isWarned) Icon(Icons.Outlined.WarningAmber, null, Modifier.size(16.dp), tint = warningColor)
             else Text("$lesser", style = ringNumberStyle.copy(fontSize = ringNumberSize), fontWeight = FontWeight.Bold, color = normalColor)
         }
-        val toolName = when (account.codingAgentKind) { "claude" -> "Claude"; "codex" -> "Codex"; else -> account.codingAgentKind }
+        val toolName = when (account.codingAgentKind) { "claude" -> "Claude"; else -> codingAgentNameOf(account.codingAgentKind) }
         Text(toolName, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
         Text(accountText, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelSmall)
         if (isWarned) {

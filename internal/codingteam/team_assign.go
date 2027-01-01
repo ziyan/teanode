@@ -232,7 +232,8 @@ func isAssignmentOpen(assignment *models.CodingAssignment) bool {
 		assignment.AssignmentStatus == models.CodingAssignmentWaitingToRetire
 }
 
-// clearStep has Claude Code and Codex begin a new conversation in their pane.
+// clearStep has a coding agent begin a new conversation in its pane. Every one
+// TeaNode opens takes it, and /rename and /goal.
 const clearStep = "/clear"
 
 // assignmentSteps are the lines to type, in order. The goal comes before the

@@ -1,5 +1,6 @@
 package com.teanode.kit.chats
 
+import com.teanode.kit.coding.codingAgentNameOf
 import com.teanode.kit.TeaNodeJson
 import com.teanode.kit.stringValue
 import kotlinx.serialization.Serializable
@@ -161,7 +162,7 @@ data class CodingQuestion(
     val computer: String,
     val paneId: String,
     val questionFingerprint: String,
-    /** "claude" or "codex". */
+    /** One of `codingAgentKinds`, or another herdr knows. */
     val codingAgentKind: String,
     /** The session's name, or where it works. */
     val sessionName: String,
@@ -177,7 +178,7 @@ data class CodingQuestion(
         val herdrOptionKind: String,
     )
 
-    val codingAgentName: String get() = if (codingAgentKind == "codex") "Codex" else "Claude Code"
+    val codingAgentName: String get() = codingAgentNameOf(codingAgentKind)
 
     /**
      * The question's lines worth reading, without the countdown a coding agent draws under a request it will deny by

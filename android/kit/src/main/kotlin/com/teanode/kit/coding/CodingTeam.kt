@@ -387,7 +387,24 @@ data class AskedCodingLead(val herdrSessionState: String = "")
 @Serializable
 private data class SavedIdentifier(val id: String = "")
 
-fun codingAgentNameOf(codingAgentKind: String): String = if (codingAgentKind == "codex") "Codex" else "Claude Code"
+/** The coding agents TeaNode opens, in the order they are offered. */
+val codingAgentKinds: List<String> = listOf("claude", "codex", "agy", "grok")
+
+/** What a coding agent is called. One the app does not know keeps the name herdr has for it. */
+fun codingAgentNameOf(codingAgentKind: String): String = when (codingAgentKind) {
+    "claude" -> "Claude Code"
+    "codex" -> "Codex"
+    "agy" -> "Antigravity"
+    "grok" -> "Grok"
+    else -> codingAgentKind
+}
+
+/** The flag that starts a coding agent without asking before it acts. */
+fun skipPermissionsFlagOf(codingAgentKind: String): String = when (codingAgentKind) {
+    "codex" -> "--yolo"
+    "grok" -> "--always-approve"
+    else -> "--dangerously-skip-permissions"
+}
 
 /** A memory's or a disk's size, in the units sizes are told in. */
 fun codingSizeText(bytes: Long, locale: Locale): String {

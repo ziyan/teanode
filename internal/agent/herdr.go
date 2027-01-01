@@ -422,7 +422,7 @@ func (self *Agent) WatchHerdrSession(ctx context.Context, agentId, computerName,
 	return &HerdrSession{ComputerName: attached.name, HerdrSession: session}, nil
 }
 
-// OpenHerdrSession starts a coding agent, "claude" or "codex", in a new
+// OpenHerdrSession starts a coding agent, one of computer.CodingAgentKinds, in a new
 // herdr pane in a directory of the person's on a computer.
 //
 // Given paneId, it opens beside that pane instead: a new tab in the pane's
@@ -753,7 +753,7 @@ func herdrSettledMessage(builder *strings.Builder, settlings []*herdrSettling) {
 		session := settling.event.HerdrSession
 		builder.WriteString("\n")
 		fmt.Fprintf(builder, "%s computer: %s\npane: %s (%s)\ncoding agent: %s\ndirectory: %s\nstate: %s\n", models.HerdrSessionMarker,
-			settling.computer.name, codingteam.PaneNameOf(session), session.PaneID, codingteam.CodingAgentName(session.CodingAgentKind), session.WorkingDirectory, session.HerdrSessionState)
+			settling.computer.name, codingteam.PaneNameOf(session), session.PaneID, computer.CodingAgentName(session.CodingAgentKind), session.WorkingDirectory, session.HerdrSessionState)
 		var said strings.Builder
 		if session.Question != nil {
 			fmt.Fprintf(&said, "It is asking: %s\n", session.Question.QuestionText)

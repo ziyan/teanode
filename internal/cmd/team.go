@@ -91,7 +91,7 @@ func NewTeamCommand() *cli.Command {
 			{Name: "assign", Usage: "give a session work, typed in once it is idle", ArgsUsage: "<session>", Flags: append([]cli.Flag{&cli.BoolFlag{Name: "clear-goal", Usage: "take the session's goal away"}}, workFlags...), Action: runTeamAssign},
 			{Name: "hand-off", Usage: "have a session take over another's work, with its handoff note", ArgsUsage: "<from-session> <to-session>", Flags: append([]cli.Flag{&cli.StringFlag{Name: "from-computer", Usage: "the computer of the session that gives its work away"}}, workFlags...), Action: runTeamHandOff},
 			{Name: "open", Usage: "open a session for a project, in the folder most of its sessions work in; its lead is told", ArgsUsage: "<project>", Flags: []cli.Flag{
-				&cli.StringFlag{Name: "agent", Value: "claude", Usage: "claude or codex"},
+				&cli.StringFlag{Name: "agent", Value: "claude", Usage: "claude, codex, agy (Antigravity) or grok"},
 				&cli.StringFlag{Name: "computer", Usage: "the computer to open it on"},
 				&cli.StringFlag{Name: "directory", Usage: "another folder"},
 				&cli.StringFlag{Name: "name", Usage: "what to call it in herdr"},

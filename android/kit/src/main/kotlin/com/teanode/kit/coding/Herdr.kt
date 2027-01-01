@@ -44,7 +44,7 @@ data class CodingQuestion(
     val computer: String,
     val paneId: String,
     val questionFingerprint: String,
-    /** "claude" or "codex". */
+    /** One of `codingAgentKinds`, or another herdr knows. */
     val codingAgentKind: String,
     /** The session's name, or where it works. */
     val sessionName: String,
@@ -60,7 +60,7 @@ data class CodingQuestion(
         val herdrOptionKind: String,
     )
 
-    val codingAgentName: String get() = if (codingAgentKind == "codex") "Codex" else "Claude Code"
+    val codingAgentName: String get() = codingAgentNameOf(codingAgentKind)
 
     /** The question's lines worth reading, without the countdown a coding agent draws under a request it will deny by itself. */
     val shownText: String
@@ -100,7 +100,7 @@ data class HerdrSession(
     val paneId: String,
     /** The pane as the person finds it in herdr: workspace, tab, agent. */
     val paneName: String,
-    /** "claude" or "codex". */
+    /** One of `codingAgentKinds`, or another herdr knows. */
     val codingAgentKind: String,
     val codingSessionId: String,
     /** "idle", "working", "asking" or "unknown". */
@@ -126,7 +126,7 @@ data class HerdrSession(
     /** Two computers can each have a pane of the same id. */
     val id: String get() = "$computer/$paneId"
 
-    val codingAgentName: String get() = if (codingAgentKind == "codex") "Codex" else "Claude Code"
+    val codingAgentName: String get() = codingAgentNameOf(codingAgentKind)
 
     val isWorking: Boolean get() = herdrSessionState == "working"
     val isAsking: Boolean get() = herdrSessionState == "asking" && question != null

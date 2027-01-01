@@ -86,7 +86,7 @@
     <string name="coding_directory">ディレクトリ</string>
     <string name="coding_name_in_herdr">herdr での名前</string>
     <string name="coding_skip_approvals_codex">承認とサンドボックスを省く (--yolo)</string>
-    <string name="coding_skip_prompts_claude">権限の確認を省く (--dangerously-skip-permissions)</string>
+    <string name="coding_skip_prompts">権限の確認を省く (%1$s)</string>
     <string name="coding_open">開く</string>
     <string name="coding_agents_none_title">エージェントはまだありません</string>
     <string name="coding_agents_none_description">このセッションは、今回のリクエストでまだエージェントを起動していません。</string>

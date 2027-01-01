@@ -1616,10 +1616,10 @@ export const en = {
   'coding.promptsAnsweredOther': '{count} commands were allowed by themselves.',
   'herdr.title': 'Herdr sessions',
   'herdr.hint':
-    'The Claude Code and Codex sessions you keep in herdr on your computers. Your agent reads them, types into them where you can see, and brings you their questions so you can answer from anywhere.',
+    'The coding sessions you keep in herdr on your computers. Your agent reads them, types into them where you can see, and brings you their questions so you can answer from anywhere.',
   'herdr.noComputer':
     'No attached computer watches herdr yet. Run teanode computer start, from a current teanode, on a computer where herdr runs.',
-  'herdr.none': 'Herdr runs on {computers}, with no Claude Code or Codex session in it.',
+  'herdr.none': 'Herdr runs on {computers}, with no coding session in it.',
   'herdr.listFailed': 'The herdr sessions could not be read.',
   'herdr.computerActions': 'Actions for {computer}',
   'herdr.readNewSessions': 'Read new sessions',
@@ -1657,7 +1657,7 @@ export const en = {
   'herdr.typeAnswer': 'Type an answer',
   'herdr.sendAnswer': 'Answer',
   'herdr.questionDone': 'Answered, or no longer asked.',
-  'herdr.skipPermissionsClaude': 'Skip permission prompts (--dangerously-skip-permissions)',
+  'herdr.skipPermissions': 'Skip permission prompts ({flag})',
   'herdr.skipPermissionsCodex': 'Skip approvals and the sandbox (--yolo)',
   'herdr.open': 'Open a session',
   'herdr.folder': 'Folder',
