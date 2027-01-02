@@ -9,14 +9,23 @@ import (
 )
 
 type CodingInboxOperation interface {
+	IsCodingLead(agentId, computerName, paneId string) (bool, error)
 	CountWaitingLeadMessages(agentId, projectId string) (int, error)
 	CreateLeadMessage(agentId string, entry *models.CodingLeadMessage) error
 	ListLeadMessages(agentId, projectId, messageId string, includeTold bool) ([]*models.CodingLeadMessage, error)
 	LockLeadInbox(agentId, projectId string) (*models.CodingProject, *time.Time, error)
 	MarkLeadMessagesTold(projectId string, entries []*models.CodingLeadMessage, now time.Time) error
 	SaveUsageSamples(samples []*models.CodingUsageSample) error
-	ListUsageSamples(agentId string) ([]*models.CodingUsageSample, error)
+	ListUsageSamples(agentId, accountKey string, since time.Time) ([]*models.CodingUsageSample, error)
 	PruneCodingHistory(now time.Time) error
+}
+
+func (self *transaction) IsCodingLead(agentId, computerName, paneId string) (bool, error) {
+	var isLead bool
+	err := self.tx.Raw(`SELECT EXISTS (SELECT 1 FROM coding_project
+        WHERE agent_id = ? AND lower(lead_computer_name) = lower(?) AND lead_pane_id = ? AND lead_pane_id <> '')`,
+		agentId, computerName, paneId).Scan(&isLead).Error
+	return isLead, err
 }
 
 func (self *transaction) CreateLeadMessage(agentId string, entry *models.CodingLeadMessage) error {
@@ -47,7 +56,7 @@ func (self *transaction) ListLeadMessages(agentId, projectId, messageId string, 
 	return entries, err
 }
 
-// Serialize typing with a manual fetch and changes of lead.
+// Read the lead and interval together before releasing the lock to type.
 func (self *transaction) LockLeadInbox(agentId, projectId string) (*models.CodingProject, *time.Time, error) {
 	var locked codingProjectModel
 	if err := lockRow(self.tx, &locked, projectId); err != nil {
@@ -57,18 +66,31 @@ func (self *transaction) LockLeadInbox(agentId, projectId string) (*models.Codin
 		return nil, nil, ErrNotFound
 	}
 	var latest struct{ ToldAt *time.Time }
-	err := self.tx.Table("coding_lead_message").Select("max(told_at) AS told_at").Where("project_id = ? AND NOT is_urgent", projectId).Scan(&latest).Error
+	err := self.tx.Table("coding_lead_message").Select("max(told_at) AS told_at").Where("project_id = ?", projectId).Scan(&latest).Error
 	return locked.toModel(), latest.ToldAt, err
 }
 
 func (self *transaction) MarkLeadMessagesTold(projectId string, entries []*models.CodingLeadMessage, now time.Time) error {
 	ids := make([]string, 0, len(entries))
+	hasStatusRequest := false
 	for _, entry := range entries {
 		if entry.ProjectID != projectId {
 			return ErrInvalidArguments
 		}
 		ids = append(ids, entry.ID)
-		if entry.IsStatusRequest {
+		hasStatusRequest = hasStatusRequest || entry.IsStatusRequest
+	}
+	if hasStatusRequest {
+		// Match the project then inbox lock order of a manual collection.
+		var locked codingProjectModel
+		if err := lockRow(self.tx, &locked, projectId); err != nil {
+			return err
+		}
+		updated := self.tx.Table("coding_lead_message").Where("project_id = ? AND id IN ? AND told_at IS NULL AND is_status_request", projectId, ids).Update("told_at", now)
+		if updated.Error != nil {
+			return updated.Error
+		}
+		if updated.RowsAffected > 0 {
 			if err := self.tx.Table("coding_project").Where("id = ?", projectId).Update("status_asked_at", now).Error; err != nil {
 				return err
 			}
@@ -84,9 +106,13 @@ func (self *transaction) SaveUsageSamples(samples []*models.CodingUsageSample) e
 	return self.tx.Table("coding_usage_sample").Clauses(clause.OnConflict{DoNothing: true}).Create(&samples).Error
 }
 
-func (self *transaction) ListUsageSamples(agentId string) ([]*models.CodingUsageSample, error) {
+func (self *transaction) ListUsageSamples(agentId, accountKey string, since time.Time) ([]*models.CodingUsageSample, error) {
 	var samples []*models.CodingUsageSample
-	err := self.tx.Table("coding_usage_sample").Where("agent_id = ?", agentId).Order("observed_at").Find(&samples).Error
+	query := self.tx.Table("coding_usage_sample").Where("agent_id = ? AND observed_at >= ?", agentId, since)
+	if accountKey != "" {
+		query = query.Where("account_key = ?", accountKey)
+	}
+	err := query.Order("observed_at").Find(&samples).Error
 	return samples, err
 }
 

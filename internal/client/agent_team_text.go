@@ -582,7 +582,7 @@ func CodingWatchesText(watches []*CodingWatch) string {
 }
 
 func CodingToldText(entry *CodingLeadMessage) string {
-	return "Saved for the lead (" + entry.ID + "). End your turn now.\n"
+	return "Saved for the lead (" + entry.ID + "). Keep working without waiting for an answer.\n"
 }
 
 func CodingInboxText(entries []*CodingLeadMessage) string {

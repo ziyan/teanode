@@ -29,6 +29,10 @@ type AgentTeamQuery interface {
 	// to answer now. Needs agent:use.
 	GetCodingTeam(ctx context.Context) (*codingteam.CodingTeam, error)
 
+	// One account with its usage history for the graph.
+	GetCodingAccount(ctx context.Context, arguments GetCodingAccountArguments) (*codingteam.TeamAccount, error)
+	IsCodingLead(ctx context.Context, arguments IsCodingLeadArguments) (bool, error)
+
 	// One project whole: its sessions, its questions, and its open work
 	// from GitHub or GitLab, with what changed since a moment, or since the
 	// caller last looked. Needs agent:use.
@@ -370,6 +374,27 @@ func onTeam[Result any](caller *codingCaller, run func(worker *codingteam.Team, 
 func (self *ComputersResolver) GetCodingTeam(ctx context.Context) (*codingteam.CodingTeam, error) {
 	return onTeam(self.requireCodingPerson(ctx), func(worker *codingteam.Team, _ *api.Principal, agentId string) (*codingteam.CodingTeam, error) {
 		return worker.CodingTeam(ctx, agentId)
+	})
+}
+
+type GetCodingAccountArguments struct {
+	AccountKey string `json:"accountKey"`
+}
+
+func (self *ComputersResolver) GetCodingAccount(ctx context.Context, arguments GetCodingAccountArguments) (*codingteam.TeamAccount, error) {
+	return onTeam(self.requireCodingPerson(ctx), func(worker *codingteam.Team, _ *api.Principal, agentId string) (*codingteam.TeamAccount, error) {
+		return worker.CodingAccount(ctx, agentId, arguments.AccountKey)
+	})
+}
+
+type IsCodingLeadArguments struct {
+	Computer string `json:"computer"`
+	Pane     string `json:"pane"`
+}
+
+func (self *ComputersResolver) IsCodingLead(ctx context.Context, arguments IsCodingLeadArguments) (bool, error) {
+	return onTeam(self.requireCodingPerson(ctx), func(worker *codingteam.Team, _ *api.Principal, agentId string) (bool, error) {
+		return worker.IsCodingLead(ctx, agentId, arguments.Computer, arguments.Pane)
 	})
 }
 

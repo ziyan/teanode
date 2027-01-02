@@ -16,13 +16,24 @@ import java.util.Locale
 
 class CodingTeamTest {
     @Test
-    fun visibleAccountsRequireUsageWindows() {
+    fun onlyTheOpenedAccountRequestsSamples() = runBlocking {
+        val fake = FakeServer { _ -> 200 to """{"data":{"GetCodingAccount":{"accountKey":"selected"}}}""" }
+        val account = Account(ServerAddress.parse("assistant.example.com"), "test-client", "tnt_test", "", Long.MAX_VALUE / 4, "reader")
+        val opened = Connection(account, fake).codingAccount("selected")
+        assertEquals("selected", opened.accountKey)
+        assertTrue(String(fake.sent.single().body!!).contains("selected"))
+        assertFalse(CodingTeamDocuments.GET_CODING_TEAM.contains("samples {"))
+        assertTrue(CodingTeamDocuments.GET_CODING_ACCOUNT.contains("samples {"))
+    }
+
+    @Test
+    fun visibleAccountsKeepOldUsageAndStopsWithoutWindows() {
         val unknown = TeamAccount(accountKey = "unknown", sessionCount = 1)
         val known = unknown.copy(accountKey = "known", usageWindows = listOf(CodingUsageWindow(windowMinutes = 300, hasReset = true)))
         val stopped = unknown.copy(accountKey = "stopped", isUsedUp = true)
         val timed = unknown.copy(accountKey = "timed", usedUpUntil = "2035-01-01T00:00:00Z")
         val team = CodingTeam(accounts = listOf(unknown, known, stopped, timed))
-        assertEquals(listOf(known), team.visibleAccounts)
+        assertEquals(listOf(known, stopped, timed), team.visibleAccounts)
         assertTrue(CodingTeam(accounts = listOf(unknown)).visibleAccounts.isEmpty())
     }
 

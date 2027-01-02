@@ -111,7 +111,7 @@ struct CodingForecastScreen: View {
 
     private func load() async {
         do {
-            windows = try await model.connection.codingForecast(accountKey: account.accountKey)?.usageWindows ?? []
+            windows = try await model.connection.codingAccount(accountKey: account.accountKey).usageWindows
             problemText = nil
         } catch is CancellationError {
         } catch {

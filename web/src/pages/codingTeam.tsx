@@ -6,6 +6,7 @@ import { PageHeadingActions, useHeadingActionSlot } from '../components/breadcru
 import {
   AccountsCard,
   accountNameOf,
+  shortMomentText,
   type TeamAccount,
   LONG_WINDOW_MINUTES,
   visibleAccounts,
@@ -313,19 +314,21 @@ export function CodingTeamPage() {
 }
 
 function CodingAccountPage({ accountKey }: { accountKey: string }) {
-  const { t } = useTranslation()
+  const { t, language } = useTranslation()
   const toast = useToast()
-  const { data: history, error } = useVisiblePolling(
-    () => runOnTeam<{ accounts: TeamAccount[] }>('CodingAccountHistory'), 60_000, accountKey,
+  const { data: account, error } = useVisiblePolling(
+    () => runOnTeam<TeamAccount>('GetCodingAccount', { accountKey }), 60_000, accountKey,
   )
   useEffect(() => {
     if (error) toast.failure(error, t('coding.readFailed'))
   }, [error, toast, t])
-  const account = history && visibleAccounts(history.accounts).find((item) => item.accountKey === accountKey)
   return <div className="coding-team">
     <PageToolbar><Link to="/coding/accounts">{t('coding.allAccounts')}</Link></PageToolbar>
     {account ? <>
       <h2>{accountNameOf(account)} <small className="muted">{account.accountEmail || account.computerNames.join(', ')}</small></h2>
+      {account.usageWindows.length === 0 ? <SettingsEmpty>{account.usedUpUntil
+        ? t('coding.stoppedUntil', { time: shortMomentText(account.usedUpUntil, language) })
+        : account.isUsedUp ? t('coding.percentLeft', { percent: 0 }) : t('coding.noReading')}</SettingsEmpty> : null}
       {account.usageWindows.map((usage) => (
         <section key={usage.windowMinutes} className="card coding-card">
           <h3>{t(usage.windowMinutes >= LONG_WINDOW_MINUTES ? 'coding.week' : 'coding.hours')}</h3>
@@ -336,7 +339,7 @@ function CodingAccountPage({ accountKey }: { accountKey: string }) {
             : t('coding.percentLeft', { percent: Math.round(100 - usage.usedPercent) })}</span>}
         </section>
       ))}
-    </> : error || history ? <SettingsEmpty>{t(error ? 'coding.readFailed' : 'coding.noAccounts')}</SettingsEmpty> : <CodingLoading />}
+    </> : error ? <SettingsEmpty>{t('coding.readFailed')}</SettingsEmpty> : <CodingLoading />}
   </div>
 }
 

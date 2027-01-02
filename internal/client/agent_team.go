@@ -353,9 +353,10 @@ const (
 
 	codingQuestionResultFields = `{ question ` + teamQuestionFields + ` isShown nextQuestion ` + teamQuestionFields + ` waitingCount deliveryText }`
 
+	DocumentIsCodingLead  = `query ($computer: String!, $pane: String!) { IsCodingLead(computer: $computer, pane: $pane) }`
 	DocumentGetCodingTeam = `query { GetCodingTeam { observedAt
   accounts { accountKey codingAgentKind accountEmail organizationName planName computerNames sessionCount usageObservedAt
-    usageWindows { windowMinutes usedPercent resetsAt hasReset forecast { observedAt projectedAt projectedPercent isAverage isStale isWarning isFirst samples { observedAt usedPercent } } } isUsageLow isUsedUp usedUpUntil }
+    usageWindows { windowMinutes usedPercent resetsAt hasReset forecast { observedAt projectedAt projectedPercent isAverage isStale isWarning isFirst } } isUsageLow isUsedUp usedUpUntil }
   computers { computerName sessionCount workingSessionCount isProgramTooOld isAnswering
     computerHealth { loadAverage coreCount cpuUsedPercent memoryUsedBytes memoryTotalBytes temperatureCelsius disks { mountPath freeBytes totalBytes } } computerSamples { sampledAt cpuUsedPercent } }
   projects ` + teamProjectFields + ` otherSessions ` + teamSessionFields + ` suggestedProjects { projectName repositoryMatch sessionCount } assignments ` + codingAssignmentFields + ` waitingQuestionCount } }`
@@ -433,6 +434,7 @@ const (
 // CodingTeamDocuments are the documents by their operation.
 var CodingTeamDocuments = map[string]string{
 	"GetCodingTeam":          DocumentGetCodingTeam,
+	"IsCodingLead":           DocumentIsCodingLead,
 	"GetCodingProject":       DocumentGetCodingProject,
 	"ListCodingQuestions":    DocumentListCodingQuestions,
 	"ListCodingPrompts":      DocumentListCodingPrompts,
@@ -464,6 +466,10 @@ func executeTeam[Result any](ctx context.Context, executor Executor, operation s
 		return none, err
 	}
 	return result[operation], nil
+}
+
+func IsCodingLead(ctx context.Context, executor Executor, computer, pane string) (bool, error) {
+	return executeTeam[bool](ctx, executor, "IsCodingLead", map[string]any{"computer": computer, "pane": pane})
 }
 
 func GetCodingTeam(ctx context.Context, executor Executor) (*CodingTeam, error) {

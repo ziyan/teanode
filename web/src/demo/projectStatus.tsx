@@ -185,10 +185,12 @@ const activity = {
 const originalFetch = window.fetch.bind(window)
 window.fetch = async (input, options) => {
   if (input !== '/api/v1/graphql' || !options?.body) return originalFetch(input, options)
-  const request = JSON.parse(String(options.body)) as { query: string }
+  const request = JSON.parse(String(options.body)) as { query: string; variables?: { accountKey?: string } }
   const query = request.query
   let data: Record<string, unknown> = {}
-  if (query.includes('CodingAccountHistory')) data = { CodingAccountHistory: team }
+  if (query.includes('GetCodingAccount')) data = {
+    GetCodingAccount: team.accounts.find((account) => account.accountKey === request.variables?.accountKey),
+  }
   else if (query.includes('CodingLeadInbox')) data = { CodingLeadInbox: {
     teamProject: garden,
     leadMessages: [
@@ -214,7 +216,9 @@ window.fetch = async (input, options) => {
     herdrSession, turns: [], isTruncated: false, nextOffset: 0,
   } }
   else if (query.includes('MarkCodingProjectLooked')) data = { MarkCodingProjectLooked: true }
-  return new Response(JSON.stringify({ data }), { status: 200, headers: { 'Content-Type': 'application/json' } })
+  const responseBody = JSON.stringify({ data }, (key, field) =>
+    key === 'samples' && !query.includes('GetCodingAccount') ? undefined : field)
+  return new Response(responseBody, { status: 200, headers: { 'Content-Type': 'application/json' } })
 }
 
 const feedLayout: FeedLayout = { kind: 'project', project: {

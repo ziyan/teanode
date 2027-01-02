@@ -35,8 +35,9 @@ project. `--project <project>` names another, `--urgent` goes straight through,
 
 - The first message is typed in as soon as the lead can be typed to. What comes
   in the ten minutes after that is collected and typed as one list, so a quiet
-  project loses no time and a busy one wakes its lead at most once in ten
-  minutes. The minutes are a setting of the project (`lead_message_minutes`,
+  project loses no time and a busy one normally wakes its lead once in ten
+  minutes. Urgent messages go first, bring the rest along and restart the interval.
+  The minutes are a setting of the project (`lead_message_minutes`,
   default 10, 0 types each at once).
 - TeaNode's own news for a lead (a session stopped, a change moved, a goal is
   blocked, a session was opened or retired) and the request for the status card
@@ -44,7 +45,8 @@ project. `--project <project>` names another, `--urgent` goes straight through,
   check on a change the lead watches, and a session that asks something, are
   urgent. Watches of sessions that lead nothing stay as they are.
 - What the person writes, and answers to questions, never wait in it.
-- A message is passed on as written. One over 400 characters is shown by its
+- Show the age in minutes after a message has waited more than a minute.
+  A message is passed on as written. One over 400 characters is shown by its
   beginning, and the list says how long it is and how to read the whole:
   `teanode team inbox <id>`. Never cut without saying so.
 - `teanode team inbox` prints what waits and marks it told, so a lead can fetch
@@ -55,7 +57,7 @@ project. `--project <project>` names another, `--urgent` goes straight through,
   `teanode computer herdr send` is still obeyed, and the command's answer adds
   one line that `teanode team tell` does not interrupt.
 - The hook's text, the `teanode-team` skill and `docs/team/agent-team.md` tell
-  sessions to use it, and to end their turn afterwards.
+  sessions to use it and keep working without waiting for an answer.
 
 The project page shows it as one row, "Messages to the lead", with how many
 wait; it opens a list as a page of its own: who, when (relative, full on hover),
@@ -81,8 +83,8 @@ server, once, for every surface:
 It is shown on the account's row and card in words ("used up Sunday about 4 AM,
 starts again Sunday 9 PM"), and opening the account shows a graph: used percent
 over the window, what is projected as a dashed line, the 100 percent line and the
-reset. Pressing or hovering shows the moment and the number. Accounts without a
-usage window stay hidden in the apps and on the dashboard, as today.
+reset. Pressing or hovering shows the moment and the number.
+Hide an account only when it has no window, is not used up and has no stop time.
 
 ### 3. The border, written down
 
@@ -163,9 +165,16 @@ written into the code.
 
 - Keep waiting messages even after fourteen days. Dropping them would lose work
   during a long absence. A crash after typing can repeat a list.
-- An urgent message bypasses the interval without moving the next ordinary list.
-  Zero means individual sends. The longest interval is one day.
-- Existing screens made an exception for exhausted accounts without windows.
-  Hide those too, since there is no window to draw.
+- An urgent report already wakes the lead. Send urgent messages first, then
+  everything waiting, and restart the interval to avoid another interruption.
+  Zero still means individual sends. The longest interval is one day.
+- A report needs no answer. Keep working because ending a turn can stop a goal.
+- Show accounts that are used up or have a stop time even without a window.
+  The limit still matters when there is no graph to draw.
+- Read one day for the overview. Fetch history only for the graph being opened
+  so routine commands and page refreshes do not transfer every reading.
+- Release the project lock before typing so a slow computer cannot block a
+  report, settings or collection. Count an uncertain send as told to avoid
+  repeated interruptions. A concurrent collection can still race with typing.
 - Allow five minutes of drift in a reset. Prefer the earliest limit reached
   before reset, then the earliest reset. A stale reading has no projection.

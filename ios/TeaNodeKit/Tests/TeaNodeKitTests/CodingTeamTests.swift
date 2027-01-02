@@ -3,7 +3,7 @@ import XCTest
 @testable import TeaNodeKit
 
 final class CodingTeamTests: XCTestCase {
-    func testVisibleAccountsRequireUsageWindows() {
+    func testVisibleAccountsKeepOldUsageAndStopsWithoutWindows() {
         func account(_ key: String, windows: [CodingUsageWindow] = [], isUsedUp: Bool = false, until: String? = nil) -> CodingAccount {
             CodingAccount(accountKey: key, codingAgentKind: "codex", accountEmail: "", organizationName: nil,
                           planName: "", computerNames: [], sessionCount: 1, usageWindows: windows,
@@ -14,7 +14,19 @@ final class CodingTeamTests: XCTestCase {
                         account("stopped", isUsedUp: true), account("timed", until: "2035-01-01T00:00:00Z")]
         let team = CodingTeam(observedAt: "", accounts: accounts, computers: [], projects: [], otherSessions: [],
                               suggestedProjects: [], assignments: [])
-        XCTAssertEqual(team.visibleAccounts.map(\.accountKey), ["known"])
+        XCTAssertEqual(team.visibleAccounts.map(\.accountKey), ["known", "stopped", "timed"])
+    }
+
+    func testOnlyTheOpenedAccountRequestsSamples() async throws {
+        let (client, fake) = try connection(answering: """
+        {"data":{"GetCodingAccount":{"accountKey":"selected","codingAgentKind":"codex","accountEmail":"","planName":"",
+          "computerNames":[],"sessionCount":0,"usageWindows":[],"isUsageLow":false}}}
+        """)
+        let account = try await client.codingAccount(accountKey: "selected")
+        XCTAssertEqual(account.accountKey, "selected")
+        XCTAssertEqual(try sentVariables(fake), ["accountKey": .string("selected")])
+        XCTAssertFalse(Documents.getCodingTeam.contains("samples {"))
+        XCTAssertTrue(Documents.getCodingAccount.contains("samples {"))
     }
 
     func testEachCodingAgentIsCalledByItsOwnName() {

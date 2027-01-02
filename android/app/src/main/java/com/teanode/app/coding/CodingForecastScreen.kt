@@ -27,6 +27,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.teanode.app.R
 import com.teanode.app.feed.feedEpochMS
@@ -37,7 +38,7 @@ import com.teanode.app.ui.components.TeaNodeScreen
 import com.teanode.app.ui.components.rememberLoad
 import com.teanode.kit.coding.CodingForecast
 import com.teanode.kit.coding.CodingUsageWindow
-import com.teanode.kit.coding.codingForecasts
+import com.teanode.kit.coding.codingAccount
 import com.teanode.kit.coding.codingLeadMessages
 import java.text.DateFormat
 import java.text.NumberFormat
@@ -58,7 +59,7 @@ internal fun CodingInboxScreen(projectId: String, onBack: () -> Unit) {
                         Text(report.senderName, style = MaterialTheme.typography.titleMedium)
                         SelectionContainer { Text(report.messageText) }
                         var isExpanded by remember { mutableStateOf(false) }
-                        Row(Modifier.fillMaxWidth().clickable { isExpanded = !isExpanded }, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(Modifier.fillMaxWidth().clickable(role = Role.Button) { isExpanded = !isExpanded }, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             if (report.isUrgent) WarningText(stringResource(R.string.coding_team_urgent))
                             MutedText(stringResource(if (report.toldAt == null) R.string.coding_lead_waiting else R.string.coding_lead_told))
                             val createdAt = feedEpochMS(report.createdAt)
@@ -92,11 +93,10 @@ internal fun ForecastText(window: CodingUsageWindow) {
 @Composable
 internal fun CodingForecastScreen(accountKey: String, onBack: () -> Unit) {
     val connection = LocalConnection.current
-    val forecasts = rememberLoad(connection, accountKey) { connection.codingForecasts() }
+    val forecastAccount = rememberLoad(connection, accountKey) { connection.codingAccount(accountKey) }
     TeaNodeScreen(title = stringResource(R.string.coding_forecast), onBack = onBack) { padding ->
-        LoadedContent(forecasts, Modifier.padding(padding)) { accounts ->
-            val account = accounts.firstOrNull { candidate -> candidate.accountKey == accountKey }
-            if (account == null) {
+        LoadedContent(forecastAccount, Modifier.padding(padding)) { account ->
+            if (account.usageWindows.isEmpty()) {
                 MutedText(stringResource(R.string.coding_forecast_missing), Modifier.padding(16.dp))
             } else {
                 LazyColumn {

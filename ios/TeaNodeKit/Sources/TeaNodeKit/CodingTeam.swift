@@ -415,7 +415,7 @@ public struct CodingTeam: Decodable, Hashable, Sendable {
     public let assignments: [CodingAssignment]
 
     public var visibleAccounts: [CodingAccount] {
-        accounts.filter { !$0.usageWindows.isEmpty }
+        accounts.filter { !$0.usageWindows.isEmpty || $0.isUsedUp == true || $0.usedUpUntil != nil }
     }
 
     /// Every session, those of a project first.
@@ -597,10 +597,10 @@ extension Documents {
     private static let codingAssignmentFields = """
         id computerName paneId paneName taskName goalText instructionText sourcePaneName assignmentStatus failureText
         """
-    public static let codingForecasts = """
-        query {
-          GetCodingTeam {
-            accounts { accountKey codingAgentKind accountEmail organizationName planName computerNames sessionCount usageWindows { windowMinutes usedPercent resetsAt hasReset forecast { observedAt projectedAt projectedPercent isAverage isStale isWarning isFirst samples { observedAt usedPercent } } } isUsageLow isUsedUp usedUpUntil }
+    public static let getCodingAccount = """
+        query ($accountKey: String!) {
+          GetCodingAccount(accountKey: $accountKey) {
+            accountKey codingAgentKind accountEmail organizationName planName computerNames sessionCount usageWindows { windowMinutes usedPercent resetsAt hasReset forecast { observedAt projectedAt projectedPercent isAverage isStale isWarning isFirst samples { observedAt usedPercent } } } isUsageLow isUsedUp usedUpUntil
           }
         }
         """
@@ -690,11 +690,9 @@ extension Documents {
 }
 
 extension Connection {
-    public func codingForecast(accountKey: String) async throws -> CodingAccount? {
-        struct Forecasts: Decodable, Sendable { let accounts: [CodingAccount] }
-        struct Answer: Decodable, Sendable { let GetCodingTeam: Forecasts }
-        let answer = try await execute(Documents.codingForecasts, variables: [:], as: Answer.self)
-        return answer.GetCodingTeam.accounts.first { $0.accountKey == accountKey && !$0.usageWindows.isEmpty }
+    public func codingAccount(accountKey: String) async throws -> CodingAccount {
+        struct Answer: Decodable, Sendable { let GetCodingAccount: CodingAccount }
+        return try await execute(Documents.getCodingAccount, variables: ["accountKey": .string(accountKey)], as: Answer.self).GetCodingAccount
     }
 
     public func codingTeam() async throws -> CodingTeam {

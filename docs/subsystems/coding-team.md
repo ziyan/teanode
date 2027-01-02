@@ -47,7 +47,7 @@ marked, with a button to hand a session off.
 
 ## Messages to the lead
 
-Send `teanode team tell "<text>"` and end the turn. The sender's project is
+Send `teanode team tell "<text>"` and keep working without waiting for an answer. The sender's project is
 the default. Use `--project` to name another, and `--from` with a project
 for a script. The first report goes through when the lead can take it.
 Later reports, watch news and status requests share a ten minute interval.
@@ -55,7 +55,8 @@ Set it with `team save <project> --lead-message-minutes <minutes>` or
 `lead_message_minutes` in the team tool. Zero sends each separately.
 
 Use `--urgent` for news that cannot wait. A session asking a question and
-a failed check on a watched change also bypass the wait. The person's words
+a failed check on a watched change also bypass the wait. Urgent messages come first, followed by everything waiting.
+The interval starts again from that delivery. The person's words
 and answers go directly to the session. Waiting reports follow the project
 when the lead changes. A crash after typing can repeat a report.
 
@@ -67,6 +68,8 @@ offer `tell` and `inbox` with `message_id` or `all`.
 ## Plan forecasts
 
 Every ten minutes the server keeps new usage readings for fifteen days.
+The overview reads only the last day and sends no samples. Opening a graph
+loads the history of that account alone.
 It estimates the pace over the last day of the same window, allowing five
 minutes of reset drift. With less than three hours it uses the average since
 the window began. Readings over six hours old show their age instead.

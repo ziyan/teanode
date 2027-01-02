@@ -125,30 +125,45 @@ func sameLead(first, second *models.CodingProject) bool {
 }
 
 func dueMessages(entries []*models.CodingLeadMessage, minutes int, lastToldAt *time.Time, now time.Time) []*models.CodingLeadMessage {
+	var batch []*models.CodingLeadMessage
+	for index, entry := range entries {
+		if entry.IsUrgent {
+			if minutes == 0 {
+				return entries[index : index+1]
+			}
+			batch = append(batch, entry)
+		}
+	}
 	if minutes == 0 && len(entries) > 0 {
 		return entries[:1]
 	}
-	if lastToldAt == nil || now.Sub(*lastToldAt) >= time.Duration(minutes)*time.Minute {
-		return entries
-	}
-	var urgent []*models.CodingLeadMessage
-	for _, entry := range entries {
-		if entry.IsUrgent {
-			urgent = append(urgent, entry)
+	if len(batch) > 0 {
+		for _, entry := range entries {
+			if !entry.IsUrgent {
+				batch = append(batch, entry)
+			}
 		}
+		return batch
 	}
-	return urgent
+	if lastToldAt != nil && now.Sub(*lastToldAt) < time.Duration(minutes)*time.Minute {
+		return nil
+	}
+	return entries
 }
 
-func leadMessageText(entries []*models.CodingLeadMessage) string {
+func leadMessageText(entries []*models.CodingLeadMessage, now time.Time) string {
 	var lines strings.Builder
-	if len(entries) == 1 && entries[0].SenderName == "TeaNode" && len([]rune(entries[0].MessageText)) <= 400 {
+	if len(entries) == 1 && now.Sub(entries[0].CreatedAt) <= time.Minute && entries[0].SenderName == "TeaNode" && len([]rune(entries[0].MessageText)) <= 400 {
 		return leadOpening + " " + entries[0].MessageText
 	}
 	lines.WriteString(leadOpening)
 	for _, entry := range entries {
 		characters := []rune(entry.MessageText)
-		fmt.Fprintf(&lines, "\n- %s: ", entry.SenderName)
+		fmt.Fprintf(&lines, "\n- %s", entry.SenderName)
+		if age := now.Sub(entry.CreatedAt); age > time.Minute {
+			fmt.Fprintf(&lines, ", %d min ago", age/time.Minute)
+		}
+		lines.WriteString(": ")
 		if len(characters) > 400 {
 			fmt.Fprintf(&lines, "%s… (%d characters, read all with teanode team inbox %s)", string(characters[:400]), len(characters), entry.ID)
 		} else {
@@ -163,6 +178,7 @@ func (self *Team) deliverLeadMessages(ctx context.Context, project *models.Codin
 		return
 	}
 	for {
+		var batch []*models.CodingLeadMessage
 		hasMore := false
 		err := self.database.TransactionContext(ctx, func(tx db.Transaction) error {
 			locked, lastToldAt, err := tx.LockLeadInbox(project.AgentID, project.ID)
@@ -173,22 +189,39 @@ func (self *Team) deliverLeadMessages(ctx context.Context, project *models.Codin
 			if err != nil {
 				return err
 			}
-			batch := dueMessages(entries, locked.LeadMessageMinutes, lastToldAt, now)
-			if len(batch) == 0 {
-				return nil
-			}
-			if _, err := self.typeIntoSession(ctx, project.AgentID, lead.ComputerName, lead.PaneID, leadMessageText(batch)); err != nil {
-				return err
-			}
+			batch = dueMessages(entries, locked.LeadMessageMinutes, lastToldAt, now)
 			hasMore = locked.LeadMessageMinutes == 0 && len(entries) > 1
-			return tx.MarkLeadMessagesTold(project.ID, batch, now)
+			return nil
 		})
 		if err != nil {
+			log.Debugf("cannot read messages for the project lead: %s", err)
+			return
+		}
+		if len(batch) == 0 {
+			return
+		}
+		isUncertain, err := self.typeIntoSession(ctx, project.AgentID, lead.ComputerName, lead.PaneID, leadMessageText(batch, now))
+		if err != nil && !isUncertain {
 			log.Debugf("cannot deliver messages to the project lead yet: %s", err)
+			return
+		}
+		if err := self.database.TransactionContext(context.WithoutCancel(ctx), func(tx db.Transaction) error {
+			return tx.MarkLeadMessagesTold(project.ID, batch, now)
+		}); err != nil {
+			log.Warningf("cannot record delivery to the project lead: %s", err)
 			return
 		}
 		if !hasMore {
 			return
 		}
 	}
+}
+
+func (self *Team) IsCodingLead(ctx context.Context, agentId, computerName, paneId string) (bool, error) {
+	var isLead bool
+	err := self.database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
+		isLead, err = tx.IsCodingLead(agentId, computerName, paneId)
+		return err
+	})
+	return isLead, err
 }

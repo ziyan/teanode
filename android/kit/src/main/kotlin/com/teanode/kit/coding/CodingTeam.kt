@@ -324,7 +324,7 @@ data class CodingTeam(
     val waitingQuestionCount: Int = 0,
 ) {
     val visibleAccounts: List<TeamAccount>
-        get() = accounts.filter { account -> account.usageWindows.isNotEmpty() }
+        get() = accounts.filter { account -> account.usageWindows.isNotEmpty() || account.isUsedUp || account.usedUpUntil != null }
 
     val computerNames: List<String> get() = computers.map { computer -> computer.computerName }
 
@@ -571,7 +571,7 @@ data class CodingWorkRequest(
 
 /** The GraphQL documents of the team: the same text as the dashboard's CODING_TEAM_DOCUMENTS. */
 object CodingTeamDocuments {
-    const val CODING_FORECASTS = "query { GetCodingTeam { accounts { accountKey codingAgentKind accountEmail organizationName planName computerNames sessionCount usageWindows { windowMinutes usedPercent resetsAt hasReset forecast { observedAt projectedAt projectedPercent isAverage isStale isWarning isFirst samples { observedAt usedPercent } } } isUsageLow isUsedUp usedUpUntil } } }"
+    const val GET_CODING_ACCOUNT = "query (\$accountKey: String!) { GetCodingAccount(accountKey: \$accountKey) { accountKey codingAgentKind accountEmail organizationName planName computerNames sessionCount usageWindows { windowMinutes usedPercent resetsAt hasReset forecast { observedAt projectedAt projectedPercent isAverage isStale isWarning isFirst samples { observedAt usedPercent } } } isUsageLow isUsedUp usedUpUntil } }"
     const val GET_CODING_TEAM =
         "query { GetCodingTeam { observedAt waitingQuestionCount\n" +
             "    accounts { accountKey codingAgentKind accountEmail organizationName planName computerNames sessionCount usageObservedAt\n" +
@@ -686,8 +686,8 @@ private fun legacyCodingDocument(document: String): String = document
 private fun Throwable.isMissingCodingField(): Boolean = this is TeaNodeError.Refused &&
     (reason.contains("field", ignoreCase = true) || reason.contains("argument", ignoreCase = true))
 
-suspend fun Connection.codingForecasts(): List<TeamAccount> =
-    teamField(CodingTeamDocuments.CODING_FORECASTS, "GetCodingTeam", CodingTeam.serializer()).visibleAccounts
+suspend fun Connection.codingAccount(accountKey: String): TeamAccount =
+    teamField(CodingTeamDocuments.GET_CODING_ACCOUNT, "GetCodingAccount", TeamAccount.serializer(), variablesOf("accountKey" to accountKey))
 
 suspend fun Connection.codingTeam(): CodingTeam = try {
     teamField(CodingTeamDocuments.GET_CODING_TEAM, "GetCodingTeam", serializer())

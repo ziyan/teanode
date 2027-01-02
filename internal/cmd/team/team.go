@@ -107,7 +107,7 @@ func NewCommand() *cli.Command {
 				DisableSliceFlagSeparator: true,
 				Action:                    runTeamAsk,
 			},
-			{Name: "tell", Usage: "leave a message for the lead, then end your turn", ArgsUsage: "<text>", Flags: []cli.Flag{&cli.StringFlag{Name: "project", Usage: "defaults to your project"}, &cli.StringFlag{Name: "session", Usage: "the sending session"}, &cli.StringFlag{Name: "from", Usage: "script name, requires --project"}, &cli.BoolFlag{Name: "urgent", Usage: "skip the wait"}, cmd.JSONFlag()}, Action: runTeamTell},
+			{Name: "tell", Usage: "report to the lead and keep working without waiting for an answer", ArgsUsage: "<text>", Flags: []cli.Flag{&cli.StringFlag{Name: "project", Usage: "defaults to your project"}, &cli.StringFlag{Name: "session", Usage: "the sending session"}, &cli.StringFlag{Name: "from", Usage: "script name, requires --project"}, &cli.BoolFlag{Name: "urgent", Usage: "skip the wait"}, cmd.JSONFlag()}, Action: runTeamTell},
 			{Name: "inbox", Usage: "collect waiting messages or read one in full", ArgsUsage: "[id]", Flags: []cli.Flag{&cli.StringFlag{Name: "project", Usage: "project for --all"}, &cli.StringFlag{Name: "session", Usage: "the lead session"}, &cli.BoolFlag{Name: "all", Usage: "read history without marking messages told"}, cmd.JSONFlag()}, Action: runTeamInbox},
 			{Name: "ask-lead", Usage: "say something to the lead of a project", ArgsUsage: "<project> <text>", Flags: []cli.Flag{cmd.JSONFlag()}, Action: runTeamAskLead},
 			{Name: "assign", Usage: "give a session work, typed in once it is idle", ArgsUsage: "<session>", Flags: append([]cli.Flag{&cli.BoolFlag{Name: "clear-goal", Usage: "take the session's goal away"}}, workFlags...), Action: runTeamAssign},

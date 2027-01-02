@@ -139,7 +139,7 @@ class CodingTeamScreenshotTest {
         draw(Look.Light, 2f) { CodingSection() }
         composeRule.photograph("coding-team-top-largest-text-light")
         scrollTo("Accounts")
-        val numberBounds = composeRule.onNodeWithText("74").getUnclippedBoundsInRoot()
+        val numberBounds = composeRule.onNodeWithText("74", useUnmergedTree = true).getUnclippedBoundsInRoot()
         assertTrue(numberBounds.right.value - numberBounds.left.value < 28f)
         composeRule.photograph("coding-team-accounts-largest-text-light")
         scrollTo("Computers")

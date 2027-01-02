@@ -293,9 +293,9 @@ const WINDOW_FIELDS = `windowMinutes usedPercent resetsAt hasReset`
 const FORECAST_FIELDS = `observedAt projectedAt projectedPercent isAverage isStale isWarning isFirst`
 
 export const CODING_TEAM_DOCUMENTS = {
-  CodingAccountHistory: `query { CodingAccountHistory: GetCodingTeam {
-    accounts { ${ACCOUNT_FIELDS} usageWindows { ${WINDOW_FIELDS}
-      forecast { ${FORECAST_FIELDS} samples { observedAt usedPercent } } } } } }`,
+  GetCodingAccount: `query ($accountKey: String!) {
+    GetCodingAccount(accountKey: $accountKey) { ${ACCOUNT_FIELDS} usageWindows { ${WINDOW_FIELDS}
+      forecast { ${FORECAST_FIELDS} samples { observedAt usedPercent } } } } }`,
   CodingLeadInbox: `query ($project: String!) {
     CodingLeadInbox: GetCodingProject(project: $project, isKeptWorkEnough: true) {
       teamProject { project { projectName } }
@@ -377,7 +377,7 @@ export function allSessionsOf(team: CodingTeam): TeamSession[] {
 }
 
 export function visibleAccounts(accounts: TeamAccount[]): TeamAccount[] {
-  return accounts.filter((account) => account.usageWindows.length > 0)
+  return accounts.filter((account) => account.usageWindows.length > 0 || account.isUsedUp || account.usedUpUntil != null)
 }
 
 export function accountPath(account: TeamAccount): string {

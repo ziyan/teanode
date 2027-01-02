@@ -1543,7 +1543,7 @@ teanode url token profile/p insecure read-only log-level/l help/h version/v f26b
         help 13248eb01c446275f82c14abd9f98df348583823a64016b28a89222640797548
       help 24ebae124ec0ea17093d88aae48b5ac8f8d15566d53590e2f8eb53de213ec038
     help b0555a69ad2631d6400bc8e86c646167a048fa5a0c6521f3c760a1d5cc129896
-  team json help/h cd10e44e123a408d5bd4a9d56a1966b16a70e154f6537410de1772dd833ced5e
+  team json help/h 70fd43979f40123e56bdab7159213b9518b8ff0a3121e6ac3d5ccf2ac2d8e0d6
     overview json help/h b7db125e89a9d1d7b4307b7a35e3c61d4e7d3c58c30cf357dd1d08012c303937
       help 8303e160d91b8d026a16e5d9499dc841245fb36f730c6fee633b417f172e8dd3
     project json help/h d10b227b54eb0822817e44c22155a48c55650039cfd1d4fdbccce4fbf30a7d0f
@@ -1558,7 +1558,7 @@ teanode url token profile/p insecure read-only log-level/l help/h version/v f26b
       help 1ee4c0843e0697dd1ab5c73b6ab0cb1eb06ffe41c218b158af86e6e605be9827
     ask project detail suggest option urgent session json help/h f2eace3cd65f2fee296d7fae70497a361d33eb9e8d2863f9ce5a0ffbaf9aa4e6
       help 7c8dfa059518ce394a77caa73dbc8e196ef335da2dc8aa501b135ab7714b5e7f
-    tell project session from urgent json help/h 6ea4766f9eb8fa4d25082ad6b0a3a0680ce60d2097400d587dc338ecfff0acbe
+    tell project session from urgent json help/h 39692ef15b72890bba17a9358db2044809de3f8b1bbfd6d1083195dbefe241f1
       help abc0f72a8dcbf665ca91ba5ba9f48d6222d11f4364b4d1ebbd2213503f03064b
     inbox project session all json help/h 5370e5392e794256afa99ecadfdc14df336a70d989e8ce49d213e0167e690cbf
       help 43adf419777dd24fb6fc9ead76dce6c60ac23ed8beae4253b06a2a0745807115

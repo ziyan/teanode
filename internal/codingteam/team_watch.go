@@ -721,6 +721,7 @@ func (self *Team) queueWatchNews(ctx context.Context, agentId string, project *m
 				continue
 			}
 			for _, line := range look.newsLines {
+				isUrgent := slices.Contains(look.urgentLines, line)
 				if look.watch.WatchKind == models.CodingWatchGoals {
 					line += ".\n" + goalAdvice
 				}
@@ -728,7 +729,7 @@ func (self *Team) queueWatchNews(ctx context.Context, agentId string, project *m
 					continue
 				}
 				seen[line] = true
-				if err := tx.CreateLeadMessage(agentId, &models.CodingLeadMessage{ProjectID: project.ID, SenderName: "TeaNode", MessageText: line, IsUrgent: slices.Contains(look.urgentLines, line), CreatedAt: now}); err != nil {
+				if err := tx.CreateLeadMessage(agentId, &models.CodingLeadMessage{ProjectID: project.ID, SenderName: "TeaNode", MessageText: line, IsUrgent: isUrgent, CreatedAt: now}); err != nil {
 					return err
 				}
 			}

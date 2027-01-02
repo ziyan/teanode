@@ -62,7 +62,7 @@ func teamRoleText(project *models.CodingProject, lead, session *TeamSession) str
 		text.WriteString("The person sees the project at a glance from what you report whenever it moves: `teanode team report \"<how it stands, in one sentence>\" --progress 0.4 --step done=<step> --step in_progress=<step> --next \"<what is next>\"`. ")
 	} else {
 		fmt.Fprintf(&text, "You work on the project %s (%s). ", project.ProjectName, project.ProjectKey)
-		text.WriteString("Send a report with `teanode team tell \"<text>\"`, then end your turn. ")
+		text.WriteString("Send a report with `teanode team tell \"<text>\"`. Keep working without waiting for an answer. ")
 		if lead != nil {
 			fmt.Fprintf(&text, "Its lead is %s on %s (pane %s). ", lead.SessionName, lead.ComputerName, lead.PaneID)
 		}

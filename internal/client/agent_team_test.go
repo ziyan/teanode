@@ -62,3 +62,12 @@ func TestTeamAccountTextNamesTheAgentWithoutAPlan(t *testing.T) {
 		}
 	}
 }
+
+func TestCodingReportAndOverview(t *testing.T) {
+	if response := CodingToldText(&CodingLeadMessage{ID: "report"}); !strings.Contains(response, "Keep working without waiting for an answer") {
+		t.Fatal(response)
+	}
+	if strings.Contains(DocumentGetCodingTeam, "samples {") || strings.Contains(DocumentIsCodingLead, "GetCodingTeam") {
+		t.Fatal("overview or lead hint asks for more than it needs")
+	}
+}

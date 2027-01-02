@@ -1,9 +1,11 @@
 package codingteam
 
 import (
+	"context"
 	"time"
 
 	"github.com/ziyan/teanode/internal/computer"
+	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
 )
 
@@ -25,7 +27,32 @@ func usageSamples(agentId string, accounts []*TeamAccount, now time.Time) []*mod
 	return samples
 }
 
-func forecastAccounts(accounts []*TeamAccount, samples []*models.CodingUsageSample, now time.Time) {
+func (self *Team) CodingAccount(ctx context.Context, agentId, accountKey string) (*TeamAccount, error) {
+	if accountKey == "" {
+		return nil, teamRefusal("give an account key")
+	}
+	view, err := self.viewTeam(ctx, agentId)
+	if err != nil {
+		return nil, err
+	}
+	for _, account := range view.accounts {
+		if account.AccountKey != accountKey {
+			continue
+		}
+		var samples []*models.CodingUsageSample
+		if err := self.database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
+			samples, err = tx.ListUsageSamples(agentId, accountKey, view.observedAt.Add(-usageHistory))
+			return err
+		}); err != nil {
+			return nil, err
+		}
+		forecastAccounts([]*TeamAccount{account}, samples, view.observedAt, true)
+		return account, nil
+	}
+	return nil, teamRefusal("no such coding account")
+}
+
+func forecastAccounts(accounts []*TeamAccount, samples []*models.CodingUsageSample, now time.Time, includeSamples bool) {
 	for _, account := range accounts {
 		if account.UsageObservedAt == nil {
 			continue
@@ -33,7 +60,7 @@ func forecastAccounts(accounts []*TeamAccount, samples []*models.CodingUsageSamp
 		var first *computer.CodingForecast
 		firstRunsOut := false
 		for _, window := range account.UsageWindows {
-			forecast := forecastWindow(account.AccountKey, window, samples, *account.UsageObservedAt, now)
+			forecast := forecastWindow(account.AccountKey, window, samples, *account.UsageObservedAt, now, includeSamples)
 			window.Forecast = forecast
 			if forecast == nil {
 				continue
@@ -51,7 +78,7 @@ func forecastAccounts(accounts []*TeamAccount, samples []*models.CodingUsageSamp
 	}
 }
 
-func forecastWindow(accountKey string, window *computer.CodingUsageWindow, history []*models.CodingUsageSample, observedAt, now time.Time) *computer.CodingForecast {
+func forecastWindow(accountKey string, window *computer.CodingUsageWindow, history []*models.CodingUsageSample, observedAt, now time.Time, includeSamples bool) *computer.CodingForecast {
 	if window.ResetsAt == nil || !window.ResetsAt.After(now) || window.WindowMinutes <= 0 || observedAt.After(now) {
 		return nil
 	}
@@ -60,7 +87,7 @@ func forecastWindow(accountKey string, window *computer.CodingUsageWindow, histo
 		return nil
 	}
 	forecast := &computer.CodingForecast{ObservedAt: observedAt, ProjectedAt: *window.ResetsAt, ProjectedPercent: window.UsedPercent, IsStale: now.Sub(observedAt) > 6*time.Hour}
-	cutoff := observedAt.Add(-24 * time.Hour)
+	cutoff := now.Add(-24 * time.Hour)
 	var basis *computer.CodingUsagePoint
 	for _, sample := range history {
 		if sample.AccountKey != accountKey || sample.WindowMinutes != window.WindowMinutes || sample.ObservedAt.Before(start) || !sample.ObservedAt.Before(observedAt.Truncate(time.Microsecond)) {
@@ -72,12 +99,16 @@ func forecastWindow(accountKey string, window *computer.CodingUsageWindow, histo
 			continue
 		}
 		point := &computer.CodingUsagePoint{ObservedAt: sample.ObservedAt, UsedPercent: sample.UsedPercent}
-		forecast.Samples = append(forecast.Samples, point)
+		if includeSamples {
+			forecast.Samples = append(forecast.Samples, point)
+		}
 		if basis == nil && !point.ObservedAt.Before(cutoff) {
 			basis = point
 		}
 	}
-	forecast.Samples = append(forecast.Samples, &computer.CodingUsagePoint{ObservedAt: observedAt, UsedPercent: window.UsedPercent})
+	if includeSamples {
+		forecast.Samples = append(forecast.Samples, &computer.CodingUsagePoint{ObservedAt: observedAt, UsedPercent: window.UsedPercent})
+	}
 	if forecast.IsStale {
 		return forecast
 	}

@@ -1266,9 +1266,9 @@ func TestASessionOpensWhereItsProjectWorksAndTheLeadIsTold(t *testing.T) {
 		t.Fatalf("a lead that waits for an answer is told later: %q", said)
 	}
 	fixture.world.change(func() { fixture.world.session("p1").HerdrSessionState = computer.HerdrSessionStateIdle })
-	fixture.look(now.Add(time.Minute))
+	fixture.look(now.Add(90 * time.Second))
 	said := fixture.world.said()
-	if len(said) != 1 || !strings.HasPrefix(said[0], "p1: TeaNode, to you as the lead: a new Codex session was opened for Kitchen") || !strings.Contains(said[0], "pane p9") {
+	if len(said) != 1 || !strings.HasPrefix(said[0], "p1: TeaNode, to you as the lead:\n- TeaNode, 1 min ago: a new Codex session was opened for Kitchen") || !strings.Contains(said[0], "pane p9") {
 		t.Fatalf("the lead is told: %q", said)
 	}
 	fixture.look(now.Add(10 * time.Minute))

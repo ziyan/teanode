@@ -213,18 +213,21 @@
             return [garden, kitchen, workshop]
         }
 
-        private static func forecast(_ percent: Int, inMinutes: Int, isWarning: Bool) -> [String: Any] {
-            let samples: [[String: Any]] = [1, 8, 11, 26, 35, 57, 61, 66, 70, 77, 81, 96, 100].enumerated().map { index, fraction in
-                ["observedAt": ago((12 - index) * 400 + 2), "usedPercent": Double(percent * fraction) / 100]
+        private static func teamAccounts(shouldIncludeSamples: Bool) -> [[String: Any]] {
+            func forecast(_ percent: Int, inMinutes: Int, isWarning: Bool) -> [String: Any] {
+                var projection: [String: Any] = [
+                    "observedAt": ago(2), "projectedAt": ago(-inMinutes), "projectedPercent": isWarning ? 100 : 68,
+                    "isAverage": false, "isStale": false, "isWarning": isWarning, "isFirst": true,
+                ]
+                if shouldIncludeSamples {
+                    projection["samples"] = [1, 8, 11, 26, 35, 57, 61, 66, 70, 77, 81, 96, 100].enumerated().map { index, fraction in
+                        ["observedAt": ago((12 - index) * 400 + 2), "usedPercent": Double(percent * fraction) / 100] as [String: Any]
+                    }
+                }
+                return projection
             }
-            return [
-                "observedAt": ago(2), "projectedAt": ago(-inMinutes), "projectedPercent": isWarning ? 100 : 68,
-                "isAverage": false, "isStale": false, "isWarning": isWarning, "isFirst": true, "samples": samples,
-            ]
-        }
 
-        private static var teamAccounts: [[String: Any]] {
-            [
+            return [
                 [
                     "accountKey": "grok-desk", "codingAgentKind": "grok", "accountEmail": "", "planName": "",
                     "computerNames": ["desk"], "sessionCount": 1, "usageWindows": [],
@@ -313,7 +316,7 @@
         private static var teamAnswer: [String: Any] {
             [
                 "observedAt": ago(0),
-                "accounts": teamAccounts,
+                "accounts": teamAccounts(shouldIncludeSamples: false),
                 "computers": teamComputers,
                 "projects": teamProjects,
                 "otherSessions": [
@@ -389,6 +392,12 @@
 
         /// The team and the changes to it; nil for any other query.
         static func codingTeamAnswer(query: String, body: Data?) -> String? {
+            if query.contains("GetCodingAccount(") {
+                let accountKey = requestVariables(body)["accountKey"] as? String
+                guard let account = teamAccounts(shouldIncludeSamples: true).first(where: { $0["accountKey"] as? String == accountKey }),
+                      let encoded = try? JSONSerialization.data(withJSONObject: ["data": ["GetCodingAccount": account]]) else { return nil }
+                return String(decoding: encoded, as: UTF8.self)
+            }
             if screen == "coding-draft", query.contains("AnswerCodingQuestion(") {
                 let variables = requestVariables(body)
                 guard variables["question"] as? String == "question-2", variables["answerText"] as? String == "Paint it blue" else {

@@ -1047,7 +1047,7 @@ one they run in, or `--session`. Every command that prints takes `--json`.
 | `teanode team answer <question> <answer>` | answer a question by its label, such as `KIT-7`; it is typed into the session that asked, and the next question is printed |
 | `teanode team later <question>`, `teanode team withdraw <question>` | put a question away for 4 hours; take back one nobody needs answered |
 | `teanode team ask <question> [--project P] [--detail TEXT] [--suggest ANSWER] [--option ANSWER]... [--urgent]` | put a question to you, from the coding session this runs in |
-| `teanode team tell <text> [--project P] [--urgent]` | leave a message for the lead. Scripts supply both `--from <name>` and `--project P`. Use `--urgent` to skip the interval |
+| `teanode team tell <text> [--project P] [--urgent]` | report to the lead and keep working without waiting for an answer. Scripts supply both `--from <name>` and `--project P`. Use `--urgent` to skip the interval |
 | `teanode team inbox [id] [--all]` | collect waiting messages and mark them told. An ID reads the full message and `--all` reads history, both without marking |
 | `teanode team ask-lead <project> <text>` | say something to the lead of a project |
 | `teanode team assign <session> [--name NAME] [--goal GOAL] [--text TEXT] [--fresh or --continue] [--replace-goal] [--clear-goal]` | give a session work, typed in once it is idle; one that did other work before needs `--fresh`, which clears its conversation first, or `--continue` |

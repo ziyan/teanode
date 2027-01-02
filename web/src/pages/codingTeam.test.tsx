@@ -138,13 +138,13 @@ const team: CodingTeam = {
   waitingQuestionCount: 3,
 }
 
-it('shows only accounts with a usage window, including one that reset', () => {
+it('keeps old usage and stops without windows, hiding only accounts with no usage', () => {
   const unknown = { ...team.accounts[0], usageWindows: [], isUsageLow: false }
   const known = { ...unknown, usageWindows: [{ windowMinutes: 300, usedPercent: 0, resetsAt: NOW, hasReset: true }] }
   const stopped = { ...unknown, isUsedUp: true }
   const timed = { ...unknown, usedUpUntil: NOW }
   expect(visibleAccounts([unknown])).toEqual([])
-  expect(visibleAccounts([unknown, known, stopped, timed])).toEqual([known])
+  expect(visibleAccounts([unknown, known, stopped, timed])).toEqual([known, stopped, timed])
 })
 
 const answered: { document: string; variables: Record<string, unknown> }[] = []
@@ -164,7 +164,7 @@ beforeEach(() => {
     const answers: Record<string, unknown> = {
       GetCodingTeam: teamAnswered,
       SaveCodingProject: project,
-      CodingAccountHistory: teamAnswered,
+      GetCodingAccount: teamAnswered.accounts.find((account) => account.accountKey === variables.accountKey),
       CodingLeadInbox: {
         teamProject,
         leadMessages: [
@@ -703,9 +703,12 @@ it('opens the limiting window and reads the forecast at its endpoint', async () 
   }] }] }
   open('/coding')
   const link = await screen.findByRole('link', { name: /Used up around.*Average since reset/ })
-  expect(sent('CodingAccountHistory')).toHaveLength(0)
+  expect(sent('GetCodingAccount')).toHaveLength(0)
+  expect(CODING_TEAM_DOCUMENTS.GetCodingTeam).not.toMatch(/\bsamples\b/)
+  expect(CODING_TEAM_DOCUMENTS.GetCodingAccount).toMatch(/\bsamples\b/)
   fireEvent.click(link)
   const graph = await screen.findByRole('slider')
+  expect(sent('GetCodingAccount')).toEqual([{ accountKey: 'one' }])
   expect(graph.getAttribute('aria-valuetext')).toContain('94% used')
   fireEvent.keyDown(graph, { key: 'End' })
   expect(graph.getAttribute('aria-valuetext')).toContain('100% projected')
@@ -737,4 +740,11 @@ it('shows the age of a stale reading and never draws a projection for it', async
   fireEvent.keyDown(graph, { key: 'End' })
   expect(graph.getAttribute('aria-valuetext')).toContain('70% used')
   expect(graph.querySelector('[stroke-dasharray]')).toBeNull()
+})
+
+it('keeps a stopped account readable when no usage windows were returned', async () => {
+  teamAnswered = { ...team, accounts: [{ ...team.accounts[0], usageWindows: [], isUsedUp: true, usedUpUntil: NOW }] }
+  open('/coding/accounts?account=one')
+  expect(await screen.findByText(/^stopped until /)).toBeTruthy()
+  expect(screen.queryByRole('slider')).toBeNull()
 })

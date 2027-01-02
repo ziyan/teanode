@@ -7,7 +7,7 @@ description: Work as one of several coding sessions that TeaNode shows the perso
 
 # Working in a team of coding sessions
 
-Send one report with `teanode team tell "<text>"`, then end your turn.
+Send one report with `teanode team tell "<text>"`. Keep working without waiting for an answer.
 Use `--urgent` only when it cannot wait. As lead, run `teanode team inbox`
 at the start of a step to collect waiting messages. Read a long message with
 `teanode team inbox <id>` or recent history with `teanode team inbox --all`.
