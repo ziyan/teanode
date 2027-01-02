@@ -71,12 +71,13 @@ type Team struct {
 	// teamReports is what each computer last said of its coding sessions,
 	// teamWork the open work of each repository, both by agent, and
 	// tendingTeams says the tick's look at them is under way.
-	teamMutex     sync.Mutex
-	teamReports   map[string]*keptTeamReport
-	teamWork      map[string]*keptTeamWork
-	tendingTeams  atomic.Bool
-	lastLeadLook  time.Time
-	lastWatchLook time.Time
+	teamMutex        sync.Mutex
+	teamReports      map[string]*keptTeamReport
+	teamWork         map[string]*keptTeamWork
+	tendingTeams     atomic.Bool
+	lastLeadLook     time.Time
+	lastHistoryPrune time.Time
+	lastWatchLook    time.Time
 	// computerSamples is the last hour of each computer's processor, by the
 	// keys of teamReports, teamWorkRefreshedAt when the work of an agent's
 	// projects was last read behind a page, both under teamMutex, and

@@ -108,6 +108,7 @@ type CodingProject struct {
 	LastQuestionNumber int                 `json:"lastQuestionNumber"`
 	CommonQuestions    []string            `json:"commonQuestions"`
 
+	LeadMessageMinutes  int        `json:"leadMessageMinutes"`
 	StatusUpdateMinutes int        `json:"statusUpdateMinutes"`
 	StatusAskedAt       *time.Time `json:"statusAskedAt" graphapi:"nullable"`
 	StatusPostedAt      *time.Time `json:"statusPostedAt" graphapi:"nullable"`
@@ -314,4 +315,25 @@ type CodingProgress struct {
 	ProgressFraction float64   `json:"progressFraction"`
 	ProgressText     string    `json:"progressText"`
 	ReportedAt       time.Time `json:"reportedAt"`
+}
+
+// CodingLeadMessage stays with the project when its lead changes.
+type CodingLeadMessage struct {
+	ID              string     `json:"id"`
+	ProjectID       string     `json:"projectId"`
+	SenderName      string     `json:"senderName"`
+	MessageText     string     `json:"messageText"`
+	IsUrgent        bool       `json:"isUrgent"`
+	IsStatusRequest bool       `json:"isStatusRequest"`
+	CreatedAt       time.Time  `json:"createdAt"`
+	ToldAt          *time.Time `json:"toldAt" graphapi:"nullable"`
+}
+
+type CodingUsageSample struct {
+	AgentID       string
+	AccountKey    string
+	WindowMinutes int
+	ResetsAt      time.Time
+	ObservedAt    time.Time
+	UsedPercent   float64
 }

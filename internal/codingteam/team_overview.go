@@ -252,6 +252,9 @@ func (self *Team) sampleProjects(ctx context.Context, agentId string, view *team
 	}
 	self.lastProjectSamples[agentId] = now
 	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) error {
+		if err := tx.SaveUsageSamples(usageSamples(agentId, view.accounts, now)); err != nil {
+			return err
+		}
 		for _, project := range view.projects {
 			sample := &models.CodingProjectSample{ProjectID: project.ID, SampledAt: now, ProgressFraction: view.progressOf(project)}
 			for _, session := range view.sessionsOf(project) {

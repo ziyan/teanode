@@ -48,10 +48,11 @@ type TeamAccount struct {
 
 // CodingUsageWindow is one limit of a plan.
 type CodingUsageWindow struct {
-	WindowMinutes int        `json:"windowMinutes"`
-	UsedPercent   float64    `json:"usedPercent"`
-	ResetsAt      *time.Time `json:"resetsAt"`
-	HasReset      bool       `json:"hasReset"`
+	Forecast      *CodingForecast `json:"forecast,omitempty" graphapi:"nullable"`
+	WindowMinutes int             `json:"windowMinutes"`
+	UsedPercent   float64         `json:"usedPercent"`
+	ResetsAt      *time.Time      `json:"resetsAt"`
+	HasReset      bool            `json:"hasReset"`
 }
 
 // TeamComputer is a computer and how loaded it is.
@@ -181,6 +182,7 @@ type CodingProject struct {
 	QuestionAsker                 string         `json:"questionAsker"`
 	QuestionsShownMost            int            `json:"questionsShownMost"`
 	CommonQuestions               []string       `json:"commonQuestions"`
+	LeadMessageMinutes            int            `json:"leadMessageMinutes"`
 	StatusUpdateMinutes           int            `json:"statusUpdateMinutes"`
 	CommandPromptPolicy           string         `json:"commandPromptPolicy"`
 	IsAskingBeforeDelete          bool           `json:"isAskingBeforeDelete"`
@@ -678,4 +680,20 @@ func AskCodingLead(ctx context.Context, executor Executor, project, text string)
 // away.
 func ReportCodingProgress(ctx context.Context, executor Executor, computerName, pane, codingSessionId string, progressFraction *float64, progressText string) (*TeamSession, error) {
 	return executeTeam[*TeamSession](ctx, executor, "ReportCodingProgress", map[string]any{"computer": computerName, "pane": pane, "codingSessionId": codingSessionId, "progressFraction": progressFraction, "progressText": progressText})
+}
+
+type CodingForecast struct {
+	ObservedAt       time.Time           `json:"observedAt"`
+	ProjectedAt      time.Time           `json:"projectedAt"`
+	ProjectedPercent float64             `json:"projectedPercent"`
+	IsAverage        bool                `json:"isAverage"`
+	IsStale          bool                `json:"isStale"`
+	IsWarning        bool                `json:"isWarning"`
+	IsFirst          bool                `json:"isFirst"`
+	Samples          []*CodingUsagePoint `json:"samples"`
+}
+
+type CodingUsagePoint struct {
+	ObservedAt  time.Time `json:"observedAt"`
+	UsedPercent float64   `json:"usedPercent"`
 }

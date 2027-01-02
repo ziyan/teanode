@@ -183,6 +183,7 @@ type SaveCodingProjectArguments struct {
 	QuestionAsker                 *string   `json:"questionAsker" graphapi:"nullable"`
 	QuestionsShownMost            *int      `json:"questionsShownMost" graphapi:"nullable"`
 	CommonQuestions               *[]string `json:"commonQuestions" graphapi:"nullable"`
+	LeadMessageMinutes            *int      `json:"leadMessageMinutes" graphapi:"nullable"`
 	StatusUpdateMinutes           *int      `json:"statusUpdateMinutes" graphapi:"nullable"`
 	CommandPromptPolicy           *string   `json:"commandPromptPolicy" graphapi:"nullable"`
 	IsAskingBeforeDelete          *bool     `json:"isAskingBeforeDelete" graphapi:"nullable"`
@@ -404,7 +405,7 @@ func (self *ComputersResolver) SaveCodingProject(ctx context.Context, arguments 
 			ProjectName: arguments.ProjectName, ProjectKey: arguments.ProjectKey, SessionMatches: arguments.SessionMatches,
 			LeadComputerName: arguments.LeadComputer, LeadPaneID: arguments.LeadPane, IsLeadKeptRunning: arguments.IsLeadKeptRunning,
 			QuestionAsker: arguments.QuestionAsker, QuestionsShownMost: arguments.QuestionsShownMost, CommonQuestions: arguments.CommonQuestions,
-			StatusUpdateMinutes: arguments.StatusUpdateMinutes, CommandPromptPolicy: arguments.CommandPromptPolicy,
+			LeadMessageMinutes: arguments.LeadMessageMinutes, StatusUpdateMinutes: arguments.StatusUpdateMinutes, CommandPromptPolicy: arguments.CommandPromptPolicy,
 			IsAskingBeforeDelete: arguments.IsAskingBeforeDelete, IsAskingBeforeSudoOrForcePush: arguments.IsAskingBeforeSudoOrForcePush,
 		}, isPersonsTap)
 	})

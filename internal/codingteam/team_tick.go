@@ -59,6 +59,13 @@ func (self *Team) Tick(ctx context.Context, now time.Time) {
 		defer self.waitGroup.Done()
 		defer self.tendingTeams.Store(false)
 		defer deferutil.Recover()
+		if now.Sub(self.lastHistoryPrune) >= time.Hour {
+			if err := self.database.TransactionContext(ctx, func(tx db.Transaction) error { return tx.PruneCodingHistory(now) }); err != nil {
+				log.Warningf("cannot prune coding history: %s", err)
+			} else {
+				self.lastHistoryPrune = now
+			}
+		}
 		self.advanceAssignments(ctx, now)
 		self.deliverCodingAnswers(ctx, now)
 		if now.Sub(self.lastWatchLook) >= watchLookEvery {
@@ -82,7 +89,7 @@ func (self *Team) Tick(ctx context.Context, now time.Time) {
 		for _, project := range projects {
 			isStatusLookDue := project.StatusUpdateMinutes > 0 && (isStatusAsked(project) || isStatusDue(project, now))
 			isLeadLooked := project.IsLeadKeptRunning && isLeadLookDue
-			if len(self.sessions.Computers(project.AgentID)) == 0 || (!isStatusLookDue && !isLeadLooked) {
+			if len(self.sessions.Computers(project.AgentID)) == 0 {
 				continue
 			}
 			if views[project.AgentID] == nil {
@@ -101,6 +108,7 @@ func (self *Team) Tick(ctx context.Context, now time.Time) {
 			if isStatusLookDue {
 				self.updateStatus(ctx, view, project, lead, now)
 			}
+			self.deliverLeadMessages(ctx, project, lead, now)
 		}
 	}()
 }
@@ -156,17 +164,19 @@ func (self *Team) updateStatus(ctx context.Context, view *teamView, project *mod
 			return
 		}
 	}
-	self.changeProject(ctx, project, func(project *models.CodingProject) { project.StatusAskedAt = &now })
-	// What was merged is read while the lead answers.
-	self.refreshProjectWork(project.AgentID, view)
-	if lead == nil || (project.ReportedAt != nil && now.Sub(*project.ReportedAt) < reportCurrent && isReportSince(project, project.StatusPostedAt)) {
+	if project.ReportedAt != nil && now.Sub(*project.ReportedAt) < reportCurrent && isReportSince(project, project.StatusPostedAt) {
+		self.changeProject(ctx, project, func(project *models.CodingProject) { project.StatusAskedAt = &now })
+		self.refreshProjectWork(project.AgentID, view)
 		self.postStatus(ctx, view, project, lead, "")
 		return
 	}
-	if isUncertain, err := self.typeIntoSession(ctx, project.AgentID, lead.ComputerName, lead.PaneID, fmt.Sprintf(statusRequest, project.ProjectKey)); err != nil && !isUncertain {
-		log.Debugf("cannot ask the lead of %q for its status: %s", project.ProjectName, err)
-		self.postStatus(ctx, view, project, lead, "")
+	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) error {
+		return tx.CreateLeadMessage(project.AgentID, &models.CodingLeadMessage{ProjectID: project.ID, SenderName: "TeaNode", MessageText: fmt.Sprintf(statusRequest, project.ProjectKey), IsStatusRequest: true, CreatedAt: now})
+	}); err != nil {
+		log.Warningf("cannot queue status request: %s", err)
+		return
 	}
+	self.refreshProjectWork(project.AgentID, view)
 }
 
 // isReportSince says whether the lead reported since a moment, at all for nil.

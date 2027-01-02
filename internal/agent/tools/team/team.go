@@ -143,6 +143,7 @@ type arguments struct {
 	WhoAsks               *string   `json:"who_asks"`
 	QuestionsAtOnce       *int      `json:"questions_at_once"`
 	CommonQuestions       *[]string `json:"common_questions"`
+	LeadMessageMinutes    *int      `json:"lead_message_minutes"`
 	StatusMinutes         *int      `json:"status_minutes"`
 	CommandPromptsAsk     *bool     `json:"command_prompts_ask"`
 	Limit                 int       `json:"limit"`
@@ -418,6 +419,7 @@ func (self *arguments) changes() map[string]any {
 	put(changes, "questionAsker", self.WhoAsks)
 	put(changes, "questionsShownMost", self.QuestionsAtOnce)
 	put(changes, "commonQuestions", self.CommonQuestions)
+	put(changes, "leadMessageMinutes", self.LeadMessageMinutes)
 	put(changes, "statusUpdateMinutes", self.StatusMinutes)
 	if self.CommandPromptsAsk != nil {
 		changes["commandPromptPolicy"] = map[bool]string{true: "ask", false: "always_yes"}[*self.CommandPromptsAsk]

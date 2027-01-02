@@ -17,6 +17,7 @@ import (
 // sessions ask, the work on its way into a session, and the permission prompts
 // TeaNode answered by itself.
 type CodingTeamOperation interface {
+	CodingInboxOperation
 	// ListCodingProjects is the agent's projects, the most important first.
 	ListCodingProjects(agentId string) ([]*models.CodingProject, error)
 	// ListCodingProjectsToTend is every project, of any agent, that asks for
@@ -102,6 +103,7 @@ type codingProjectModel struct {
 	QuestionsShownMost            int            `gorm:"column:questions_shown_most"`
 	LastQuestionNumber            int            `gorm:"column:last_question_number"`
 	CommonQuestions               pq.StringArray `gorm:"column:common_questions;type:text[]"`
+	LeadMessageMinutes            int            `gorm:"column:lead_message_minutes"`
 	StatusUpdateMinutes           int            `gorm:"column:status_update_minutes"`
 	StatusAskedAt                 *time.Time     `gorm:"column:status_asked_at"`
 	StatusPostedAt                *time.Time     `gorm:"column:status_posted_at"`
@@ -143,6 +145,7 @@ func (self *codingProjectModel) toModel() *models.CodingProject {
 		QuestionsShownMost:            self.QuestionsShownMost,
 		LastQuestionNumber:            self.LastQuestionNumber,
 		CommonQuestions:               append([]string{}, self.CommonQuestions...),
+		LeadMessageMinutes:            self.LeadMessageMinutes,
 		StatusUpdateMinutes:           self.StatusUpdateMinutes,
 		StatusAskedAt:                 inLocal(self.StatusAskedAt),
 		StatusPostedAt:                inLocal(self.StatusPostedAt),
@@ -183,6 +186,7 @@ func codingProjectModelOf(value *models.CodingProject) *codingProjectModel {
 		QuestionsShownMost:            value.QuestionsShownMost,
 		LastQuestionNumber:            value.LastQuestionNumber,
 		CommonQuestions:               pq.StringArray(append([]string{}, value.CommonQuestions...)),
+		LeadMessageMinutes:            value.LeadMessageMinutes,
 		StatusUpdateMinutes:           value.StatusUpdateMinutes,
 		StatusAskedAt:                 value.StatusAskedAt,
 		StatusPostedAt:                value.StatusPostedAt,
@@ -456,6 +460,9 @@ func validCodingProject(project *models.CodingProject) error {
 	case len(project.CommonQuestions) > models.CodingCommonQuestionsMost:
 		return refuse("a project has at most %d common questions", models.CodingCommonQuestionsMost)
 	}
+	if project.LeadMessageMinutes < 0 || project.LeadMessageMinutes > 1440 {
+		return refuse("lead message minutes must be between 0 and 1440")
+	}
 	for _, minutes := range models.CodingStatusUpdateMinutes {
 		if project.StatusUpdateMinutes == minutes {
 			return nil
@@ -474,7 +481,7 @@ func (self *transaction) ListCodingProjects(agentId string) ([]*models.CodingPro
 
 func (self *transaction) ListCodingProjectsToTend() ([]*models.CodingProject, error) {
 	var found []codingProjectModel
-	if err := self.tx.Where(`"status_update_minutes" > 0 OR "is_lead_kept_running"`).Order(`"id" ASC`).Find(&found).Error; err != nil {
+	if err := self.tx.Where(`"status_update_minutes" > 0 OR "is_lead_kept_running" OR EXISTS (SELECT 1 FROM coding_lead_message WHERE project_id = coding_project.id AND told_at IS NULL)`).Order(`"id" ASC`).Find(&found).Error; err != nil {
 		return nil, err
 	}
 	return codingRows(found, (*codingProjectModel).toModel), nil

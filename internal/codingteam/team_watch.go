@@ -347,6 +347,7 @@ type watchLook struct {
 	watch      *models.CodingWatch
 	seenStates map[string]string
 	newsLines  []string
+	isUrgent   bool
 	isOver     bool
 }
 
@@ -366,6 +367,9 @@ watchLoop:
 			watcher = session
 		}
 		if watcher == nil {
+			if watch.WatchKind == models.CodingWatchProject || watch.WatchKind == models.CodingWatchGoals {
+				continue
+			}
 			// Its computer answers and it is not there: nobody is left to tell.
 			if view.isAnswering(watch.WatcherComputerName) {
 				self.keepWatchLook(ctx, agentId, &watchLook{watch: watch, isOver: true}, now)
@@ -382,10 +386,10 @@ watchLoop:
 				self.keepWatchLook(ctx, agentId, &watchLook{watch: watch, seenStates: watch.SeenStates}, now)
 			}
 		}
-		if watcher.HerdrSessionState == computer.HerdrSessionStateAsking {
+		if !watcher.IsLead && watcher.HerdrSessionState == computer.HerdrSessionStateAsking {
 			continue
 		}
-		if watcher.HerdrSessionState == computer.HerdrSessionStateWorking && watch.LastToldAt != nil && now.Sub(*watch.LastToldAt) < watchBusyGap {
+		if !watcher.IsLead && watcher.HerdrSessionState == computer.HerdrSessionStateWorking && watch.LastToldAt != nil && now.Sub(*watch.LastToldAt) < watchBusyGap {
 			continue
 		}
 		look := self.lookAtWatch(ctx, agentId, view, watcher, watch, now)
@@ -404,6 +408,12 @@ watchLoop:
 		looksOf[watcher] = append(looksOf[watcher], look)
 	}
 	for _, watcher := range watchers {
+		if project := view.projectOf[watcher]; watcher.IsLead && project != nil {
+			if err := self.queueWatchNews(ctx, agentId, project, looksOf[watcher], now); err != nil {
+				log.Warningf("cannot queue news for lead: %s", err)
+			}
+			continue
+		}
 		var news []string
 		for _, look := range looksOf[watcher] {
 			for _, each := range look.newsLines {
@@ -441,26 +451,7 @@ watchLoop:
 // keepWatchLook notes how things stood, or takes a watch away that is over.
 func (self *Team) keepWatchLook(ctx context.Context, agentId string, look *watchLook, now time.Time) {
 	if err := self.database.TransactionContext(context.WithoutCancel(ctx), func(tx db.Transaction) error {
-		if look.watch.ID == "" {
-			if look.isOver {
-				return nil
-			}
-			look.watch.SeenStates = look.seenStates
-			_, err := tx.CreateCodingWatch(look.watch)
-			return err
-		}
-		if look.isOver {
-			return tx.DeleteCodingWatch(agentId, look.watch.ID)
-		}
-		_, err := tx.UpdateCodingWatch(agentId, look.watch.ID, func(watch *models.CodingWatch) error {
-			watch.SeenStates, watch.LastToldAt = look.seenStates, look.watch.LastToldAt
-			if watch.WatchKind == models.CodingWatchProject {
-				watch.WatcherComputerName, watch.WatcherPaneID = look.watch.WatcherComputerName, look.watch.WatcherPaneID
-				watch.WatcherCodingSessionID, watch.WatcherName = look.watch.WatcherCodingSessionID, look.watch.WatcherName
-			}
-			return nil
-		})
-		return err
+		return saveWatchLook(tx, agentId, look)
 	}); err != nil && !errors.Is(err, db.ErrNotFound) {
 		log.Warningf("cannot note what a coding session was told: %s", err)
 	}
@@ -531,6 +522,7 @@ func (self *Team) lookAtWatch(ctx context.Context, agentId string, view *teamVie
 		look.seenStates[watch.ChangeURL] = state
 		if state != seenState {
 			if news := changeNewsOf(watch.ChangeURL, state); news != "" {
+				look.isUrgent = work.AskedChange.ChangeChecksState == computer.ChangeChecksFailed
 				look.newsLines = append(look.newsLines, news)
 			}
 		}
@@ -612,6 +604,7 @@ func (self *Team) lookAtSession(look *watchLook, session *TeamSession) {
 	look.seenStates[key] = state
 	seen, isSeen := look.watch.SeenStates[key]
 	if state != watchStateWorking && isSeen && state != seen {
+		look.isUrgent = look.isUrgent || session.HerdrSessionState == computer.HerdrSessionStateAsking
 		look.newsLines = append(look.newsLines, watchNewsOf(session))
 	}
 }
@@ -635,6 +628,7 @@ func lookAtGoal(look *watchLook, session *TeamSession) {
 	if look.watch.SeenStates[key] == state {
 		return
 	}
+	look.isUrgent = look.isUrgent || session.HerdrSessionState == computer.HerdrSessionStateAsking
 	look.newsLines = append(look.newsLines, watchNewsOf(session))
 }
 
@@ -665,4 +659,51 @@ func repositoryOfChange(changeUrl string) (string, int) {
 		}
 	}
 	return "", 0
+}
+
+func saveWatchLook(tx db.Transaction, agentId string, look *watchLook) error {
+	if look.watch.ID == "" {
+		if look.isOver {
+			return nil
+		}
+		look.watch.SeenStates = look.seenStates
+		_, err := tx.CreateCodingWatch(look.watch)
+		return err
+	}
+	if look.isOver {
+		return tx.DeleteCodingWatch(agentId, look.watch.ID)
+	}
+	_, err := tx.UpdateCodingWatch(agentId, look.watch.ID, func(watch *models.CodingWatch) error {
+		watch.SeenStates, watch.LastToldAt = look.seenStates, look.watch.LastToldAt
+		if watch.WatchKind == models.CodingWatchProject {
+			watch.WatcherComputerName, watch.WatcherPaneID = look.watch.WatcherComputerName, look.watch.WatcherPaneID
+			watch.WatcherCodingSessionID, watch.WatcherName = look.watch.WatcherCodingSessionID, look.watch.WatcherName
+		}
+		return nil
+	})
+	return err
+}
+
+func (self *Team) queueWatchNews(ctx context.Context, agentId string, project *models.CodingProject, looks []*watchLook, now time.Time) error {
+	return self.database.TransactionContext(ctx, func(tx db.Transaction) error {
+		seen := map[string]bool{}
+		for _, look := range looks {
+			for _, line := range look.newsLines {
+				if look.watch.WatchKind == models.CodingWatchGoals {
+					line += "\n" + goalAdvice
+				}
+				if seen[line] {
+					continue
+				}
+				seen[line] = true
+				if err := tx.CreateLeadMessage(agentId, &models.CodingLeadMessage{ProjectID: project.ID, SenderName: "TeaNode", MessageText: line, IsUrgent: look.isUrgent, CreatedAt: now}); err != nil {
+					return err
+				}
+			}
+			if err := saveWatchLook(tx, agentId, look); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 }

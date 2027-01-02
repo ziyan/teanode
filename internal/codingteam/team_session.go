@@ -146,18 +146,13 @@ func (self *Team) noteToLead(ctx context.Context, view *teamView, project *model
 		return
 	}
 	lead := leadOf(project, view.sessions)
-	if lead == nil {
-		return
-	}
 	if senderPaneId = strings.TrimSpace(senderPaneId); senderPaneId != "" {
 		if sender, err := view.find("", senderPaneId); err == nil && sender == lead {
 			return
 		}
 	}
 	if err := self.database.TransactionContext(context.WithoutCancel(ctx), func(tx db.Transaction) error {
-		_, err := tx.CreateCodingWatch(&models.CodingWatch{AgentID: project.AgentID, WatcherComputerName: lead.ComputerName, WatcherPaneID: lead.PaneID, WatcherCodingSessionID: lead.CodingSessionID,
-			WatcherName: lead.SessionName, WatchKind: models.CodingWatchNote, ProjectID: project.ID, TargetName: note, SeenStates: map[string]string{}})
-		return err
+		return tx.CreateLeadMessage(project.AgentID, &models.CodingLeadMessage{ProjectID: project.ID, SenderName: "TeaNode", MessageText: note, CreatedAt: time.Now()})
 	}); err != nil {
 		log.Warningf("cannot keep a note for the lead of %q: %s", project.ProjectName, err)
 	}

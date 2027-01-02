@@ -150,4 +150,15 @@ written into the code.
 
 ## Progress
 
+- Added migration 0301 and its reverse. Each project keeps messages until delivered, then retains history. Account samples use the original observation time.
+
 ## Decisions
+
+- Keep waiting messages even after fourteen days. Dropping them would lose work
+  during a long absence. A crash after typing can repeat a list.
+- An urgent message bypasses the interval without moving the next ordinary list.
+  Zero means individual sends. The longest interval is one day.
+- Existing screens made an exception for exhausted accounts without windows.
+  Hide those too, since there is no window to draw.
+- Allow five minutes of drift in a reset. Prefer the earliest limit reached
+  before reset, then the earliest reset. A stale reading has no projection.
