@@ -344,11 +344,11 @@ func withGoalWatches(agentId string, view *teamView, watches []*models.CodingWat
 // watchLook is one look at a watch: how things stand, what there is to tell,
 // and whether that was the last of it.
 type watchLook struct {
-	watch      *models.CodingWatch
-	seenStates map[string]string
-	newsLines  []string
-	isUrgent   bool
-	isOver     bool
+	watch       *models.CodingWatch
+	seenStates  map[string]string
+	newsLines   []string
+	urgentLines []string
+	isOver      bool
 }
 
 func (self *Team) tellWatchersOf(ctx context.Context, agentId string, view *teamView, watches []*models.CodingWatch, now time.Time) {
@@ -522,7 +522,9 @@ func (self *Team) lookAtWatch(ctx context.Context, agentId string, view *teamVie
 		look.seenStates[watch.ChangeURL] = state
 		if state != seenState {
 			if news := changeNewsOf(watch.ChangeURL, state); news != "" {
-				look.isUrgent = work.AskedChange.ChangeChecksState == computer.ChangeChecksFailed
+				if work.AskedChange.ChangeChecksState == computer.ChangeChecksFailed {
+					look.urgentLines = append(look.urgentLines, news)
+				}
 				look.newsLines = append(look.newsLines, news)
 			}
 		}
@@ -604,7 +606,9 @@ func (self *Team) lookAtSession(look *watchLook, session *TeamSession) {
 	look.seenStates[key] = state
 	seen, isSeen := look.watch.SeenStates[key]
 	if state != watchStateWorking && isSeen && state != seen {
-		look.isUrgent = look.isUrgent || session.HerdrSessionState == computer.HerdrSessionStateAsking
+		if session.HerdrSessionState == computer.HerdrSessionStateAsking {
+			look.urgentLines = append(look.urgentLines, watchNewsOf(session))
+		}
 		look.newsLines = append(look.newsLines, watchNewsOf(session))
 	}
 }
@@ -628,7 +632,9 @@ func lookAtGoal(look *watchLook, session *TeamSession) {
 	if look.watch.SeenStates[key] == state {
 		return
 	}
-	look.isUrgent = look.isUrgent || session.HerdrSessionState == computer.HerdrSessionStateAsking
+	if session.HerdrSessionState == computer.HerdrSessionStateAsking {
+		look.urgentLines = append(look.urgentLines, watchNewsOf(session))
+	}
 	look.newsLines = append(look.newsLines, watchNewsOf(session))
 }
 
@@ -696,7 +702,7 @@ func (self *Team) queueWatchNews(ctx context.Context, agentId string, project *m
 					continue
 				}
 				seen[line] = true
-				if err := tx.CreateLeadMessage(agentId, &models.CodingLeadMessage{ProjectID: project.ID, SenderName: "TeaNode", MessageText: line, IsUrgent: look.isUrgent, CreatedAt: now}); err != nil {
+				if err := tx.CreateLeadMessage(agentId, &models.CodingLeadMessage{ProjectID: project.ID, SenderName: "TeaNode", MessageText: line, IsUrgent: slices.Contains(look.urgentLines, line), CreatedAt: now}); err != nil {
 					return err
 				}
 			}

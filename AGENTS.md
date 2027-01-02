@@ -116,6 +116,8 @@ Reading those four files in order — `exchange.go`, `exchange_incoming.go`,
 
 ## Ground rules
 
+Keep project commands, files and decisions with the sessions. See [the coding team boundary](docs/decisions/20270101-coding-teams-coordinate-sessions.md).
+
 The invariants in `CONTRIBUTING.md` are the ones that bite. The short version:
 
 - Every migration needs reverse SQL.

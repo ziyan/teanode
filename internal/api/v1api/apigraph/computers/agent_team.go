@@ -44,6 +44,11 @@ type AgentTeamQuery interface {
 
 // AgentTeamMutation changes it.
 type AgentTeamMutation interface {
+	// Leave a report for the project lead. Needs agent:use.
+	TellCodingLead(ctx context.Context, arguments TellCodingLeadArguments) (*models.CodingLeadMessage, error)
+	// Collect waiting reports as the lead, or read history. Needs agent:use.
+	CodingInbox(ctx context.Context, arguments CodingInboxArguments) ([]*models.CodingLeadMessage, error)
+
 	// Make a project, or change the settings given of one. Having it say yes
 	// to permission prompts, or widening what gets that yes, is refused to
 	// anything but the caller's own tap on the dashboard or in a phone app.
@@ -563,5 +568,36 @@ func (self *ComputersResolver) ReportCodingProgress(ctx context.Context, argumen
 func (self *ComputersResolver) AskCodingLead(ctx context.Context, arguments AskCodingLeadArguments) (*codingteam.TeamSession, error) {
 	return onTeam(self.requireCodingPerson(ctx), func(worker *codingteam.Team, _ *api.Principal, agentId string) (*codingteam.TeamSession, error) {
 		return worker.AskCodingLead(ctx, agentId, arguments.Project, arguments.Text)
+	})
+}
+
+type TellCodingLeadArguments struct {
+	Project         string `json:"project" graphapi:"nullable"`
+	Computer        string `json:"computer" graphapi:"nullable"`
+	Pane            string `json:"pane" graphapi:"nullable"`
+	CodingSessionID string `json:"codingSessionId" graphapi:"nullable"`
+	SenderName      string `json:"senderName" graphapi:"nullable"`
+	MessageText     string `json:"messageText"`
+	IsUrgent        bool   `json:"isUrgent" graphapi:"nullable"`
+}
+
+func (self *ComputersResolver) TellCodingLead(ctx context.Context, arguments TellCodingLeadArguments) (*models.CodingLeadMessage, error) {
+	return onTeam(self.requireCodingPerson(ctx), func(worker *codingteam.Team, _ *api.Principal, agentId string) (*models.CodingLeadMessage, error) {
+		return worker.TellCodingLead(ctx, agentId, codingteam.CodingSender{Project: arguments.Project, Computer: arguments.Computer, Pane: arguments.Pane, CodingSessionID: arguments.CodingSessionID}, arguments.SenderName, arguments.MessageText, arguments.IsUrgent)
+	})
+}
+
+type CodingInboxArguments struct {
+	Project         string `json:"project" graphapi:"nullable"`
+	Computer        string `json:"computer" graphapi:"nullable"`
+	Pane            string `json:"pane" graphapi:"nullable"`
+	CodingSessionID string `json:"codingSessionId" graphapi:"nullable"`
+	MessageID       string `json:"messageId" graphapi:"nullable"`
+	IncludeTold     bool   `json:"includeTold" graphapi:"nullable"`
+}
+
+func (self *ComputersResolver) CodingInbox(ctx context.Context, arguments CodingInboxArguments) ([]*models.CodingLeadMessage, error) {
+	return onTeam(self.requireCodingPerson(ctx), func(worker *codingteam.Team, _ *api.Principal, agentId string) ([]*models.CodingLeadMessage, error) {
+		return worker.CodingInbox(ctx, agentId, codingteam.CodingSender{Project: arguments.Project, Computer: arguments.Computer, Pane: arguments.Pane, CodingSessionID: arguments.CodingSessionID}, arguments.MessageID, arguments.IncludeTold)
 	})
 }

@@ -152,6 +152,8 @@ other side does not have to do or decide something because of it, do not send it
 | give a session work | `teanode team assign "<session>" --name "<name>" --goal "<goal>" --text "<instruction>"`, with `--fresh` or `--continue` when it did other work before |
 | say how far you are | `teanode team progress 0.6 "<stage, and what it waits for>"` |
 | wait for a session, pull or merge request, GitHub Actions run or GitLab pipeline (watch each rerun separately) | `teanode team watch <session or address>`, then end the turn |
+| report to the lead, then end the turn | `teanode team tell "<message>"` |
+| collect reports as lead | `teanode team inbox` |
 | ask the lead | `teanode team ask-lead <project> "<message>"` |
 | ask the owner | `teanode team ask "<question>" --suggest "<answer>"` |
 | move work to another session | `teanode team hand-off "<from>" "<to>"` |

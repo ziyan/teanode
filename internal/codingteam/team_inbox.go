@@ -142,6 +142,9 @@ func dueMessages(entries []*models.CodingLeadMessage, minutes int, lastToldAt *t
 
 func leadMessageText(entries []*models.CodingLeadMessage) string {
 	var lines strings.Builder
+	if len(entries) == 1 && entries[0].SenderName == "TeaNode" && len([]rune(entries[0].MessageText)) <= 400 {
+		return leadOpening + " " + strings.Replace(entries[0].MessageText, "\n"+goalAdvice, ".\n"+goalAdvice, 1)
+	}
 	lines.WriteString(leadOpening)
 	for _, entry := range entries {
 		characters := []rune(entry.MessageText)

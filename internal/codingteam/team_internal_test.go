@@ -619,7 +619,7 @@ func TestAWatcherIsToldOnceAndNotAskedToLook(t *testing.T) {
 	if typed := fixture.world.said(); len(typed) != 0 {
 		t.Fatalf("not so soon after the last: %q", typed)
 	}
-	fixture.look(now.Add(10 * time.Minute))
+	fixture.look(now.Add(13 * time.Minute))
 	if typed := fixture.world.said(); len(typed) != 1 || !strings.Contains(typed[0], "and clean.") {
 		t.Fatalf("told then: %q", typed)
 	}
