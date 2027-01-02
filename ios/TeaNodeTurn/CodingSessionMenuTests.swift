@@ -418,9 +418,16 @@ final class CodingSessionMenuTests: XCTestCase {
         app.launch()
         let content = app.descendants(matching: .any)["coding-project-content"]
         XCTAssertTrue(content.waitForExistence(timeout: Self.firstScreenTimeout))
-        let merged = app.staticTexts["1 merged"]
-        for _ in 0..<12 where !merged.exists { app.swipeUp() }
-        XCTAssertTrue(merged.exists)
+        func checkMergedWork() {
+            let merged = app.staticTexts["1 merged"]
+            // At the largest text size the lead and suggestions span several screens.
+            for _ in 0..<24 {
+                if merged.exists { return }
+                app.swipeUp()
+            }
+            XCTAssertTrue(merged.exists)
+        }
+        checkMergedWork()
 
         // The pages underneath keep their own bars, so name the one to leave.
         app.navigationBars["Garden"].buttons["BackButton"].tap()
@@ -430,8 +437,7 @@ final class CodingSessionMenuTests: XCTestCase {
         garden.tap()
         XCTAssertTrue(content.waitForExistence(timeout: 10))
         Thread.sleep(forTimeInterval: 1)
-        for _ in 0..<12 where !merged.exists { app.swipeUp() }
-        XCTAssertTrue(merged.exists)
+        checkMergedWork()
     }
 
     @MainActor
