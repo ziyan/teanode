@@ -1,13 +1,14 @@
 package codingteam
 
 import (
-	"github.com/ziyan/teanode/internal/computer"
-	"github.com/ziyan/teanode/internal/db"
-	"github.com/ziyan/teanode/internal/models"
 	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/ziyan/teanode/internal/computer"
+	"github.com/ziyan/teanode/internal/db"
+	"github.com/ziyan/teanode/internal/models"
 )
 
 func suggestionFixture(t *testing.T) *teamFixture {

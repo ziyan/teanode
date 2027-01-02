@@ -292,4 +292,8 @@
     <string name="coding_remember">What should the lead remember?</string>
     <string name="coding_fresh_submit">Start afresh</string>
     <string name="coding_fresh_cancel">Cancel</string>
+    <string name="coding_fresh_queued">New conversation queued</string>
+    <string name="coding_fresh_claude">Claude Code can leave background commands running after /clear. Include how to find them in the note.</string>
+    <string name="coding_fresh_codex">Codex starts a new thread. Its managed terminals can stop. Detach work you need before clearing.</string>
+    <string name="coding_fresh_other">%1$s does not guarantee that background commands survive /clear. Record how to resume them.</string>
 </resources>

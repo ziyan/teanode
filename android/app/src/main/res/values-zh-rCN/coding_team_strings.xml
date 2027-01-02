@@ -285,4 +285,8 @@
     <string name="coding_remember">负责人应记住什么？</string>
     <string name="coding_fresh_submit">重新开始</string>
     <string name="coding_fresh_cancel">取消</string>
+    <string name="coding_fresh_queued">新对话已排队</string>
+    <string name="coding_fresh_claude">Claude Code 的后台命令可能会在 /clear 后继续运行。请在交接说明中写明如何找到它们。</string>
+    <string name="coding_fresh_codex">Codex 将开始新对话。由其管理的终端可能停止。请先将要保留的任务移出这些终端。</string>
+    <string name="coding_fresh_other">%1$s 无法保证后台命令在 /clear 后继续运行。请记录如何恢复这些命令。</string>
 </resources>

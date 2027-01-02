@@ -285,4 +285,8 @@
     <string name="coding_remember">リーダーに何を伝えますか？</string>
     <string name="coding_fresh_submit">新しく始める</string>
     <string name="coding_fresh_cancel">キャンセル</string>
+    <string name="coding_fresh_queued">新しい会話を予約しました</string>
+    <string name="coding_fresh_claude">Claude Code では /clear 後もバックグラウンドのコマンドが動き続ける場合があります。確認方法をメモに残してください。</string>
+    <string name="coding_fresh_codex">Codex は新しいスレッドを開きます。管理下のターミナルが停止することがあります。続けたい作業を先に切り離してください。</string>
+    <string name="coding_fresh_other">%1$s では /clear 後にバックグラウンドのコマンドが停止する場合があります。再開方法を記録してください。</string>
 </resources>

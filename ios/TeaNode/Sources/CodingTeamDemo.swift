@@ -51,7 +51,7 @@
                     CodingAssignStart(
                         isHandoff: true, targetSessionId: team.sessions.first(where: \.isWorkStartAsked)?.id ?? "", account: team.visibleAccounts.first))
             case "coding-project-open": team.projects.first.map(CodingTeamSheet.open)
-            case "coding-fresh-start": .freshStart("garden", "Claude Code can leave background commands running after /clear. Include how to find them in the note.")
+            case "coding-fresh-start": .freshStart("garden", "Claude Code can leave background commands running after /clear. Include how to find them in the note.", "claude")
             case "coding-project-settings": .project(team.projects.first?.project)
             case "coding-project-suggested": team.suggestedProjects.first.map(CodingTeamSheet.suggested)
             case "coding-order": .order

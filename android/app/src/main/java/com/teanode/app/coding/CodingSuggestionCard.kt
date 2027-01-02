@@ -21,6 +21,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.teanode.app.R
@@ -103,9 +104,18 @@ internal fun CodingSuggestionCard(projectId: String, suggestion: CodingSuggestio
 }
 
 @Composable
-internal fun FreshStartForm(projectId: String, notice: String, actions: TeamActions, close: () -> Unit) {
+internal fun FreshStartForm(projectId: String, notice: String, codingAgentKind: String, actions: TeamActions, close: () -> Unit) {
     val connection = LocalConnection.current
     val title = stringResource(R.string.coding_new_lead)
+    val queued = stringResource(R.string.coding_fresh_queued)
+    val toolNotice = when (LocalConfiguration.current.locales[0].language) {
+        "zh", "ja" -> when (codingAgentKind) {
+            "claude" -> stringResource(R.string.coding_fresh_claude)
+            "codex" -> stringResource(R.string.coding_fresh_codex)
+            else -> stringResource(R.string.coding_fresh_other, codingAgentNameOf(codingAgentKind))
+        }
+        else -> null
+    }
     var noteText by rememberSaveable(projectId) { mutableStateOf("") }
     var isSending by remember { mutableStateOf(false) }
     BackHandler { if (!isSending) close() }
@@ -115,7 +125,7 @@ internal fun FreshStartForm(projectId: String, notice: String, actions: TeamActi
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Text(stringResource(R.string.coding_fresh_hint))
-            if (notice.isNotEmpty()) MutedText(notice)
+            if (notice.isNotEmpty()) MutedText(toolNotice ?: notice)
             OutlinedTextField(
                 noteText, { noteText = it }, Modifier.fillMaxWidth(),
                 label = { Text(stringResource(R.string.coding_handoff_note)) },
@@ -129,7 +139,8 @@ internal fun FreshStartForm(projectId: String, notice: String, actions: TeamActi
                     isSending = true
                     actions.run(title, done = close) {
                         try {
-                            connection.freshStartCodingLead(projectId, noteText)
+                            val answer = connection.freshStartCodingLead(projectId, noteText)
+                            listOf(queued, toolNotice ?: answer).joinToString(" · ")
                         } finally {
                             isSending = false
                         }

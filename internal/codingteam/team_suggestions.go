@@ -70,11 +70,11 @@ func allowedAccounts(view *teamView, project *models.CodingProject) []string {
 	return keys
 }
 
-func (view *teamView) rememberAccounts(tx db.Transaction, project *models.CodingProject) error {
+func (self *teamView) rememberAccounts(tx db.Transaction, project *models.CodingProject) error {
 	if project.AllowedAccountKeys != nil {
 		return nil
 	}
-	keys := allowedAccounts(view, project)
+	keys := allowedAccounts(self, project)
 	if len(keys) == 0 {
 		return nil
 	}
@@ -179,7 +179,7 @@ func sourceLimit(account *TeamAccount, now time.Time) *computer.CodingUsageWindo
 	return nil
 }
 
-func (view *teamView) moveSuggestion(base CodingSuggestion, account *TeamAccount, limit *computer.CodingUsageWindow) *CodingSuggestion {
+func (self *teamView) moveSuggestion(base CodingSuggestion, account *TeamAccount, limit *computer.CodingUsageWindow) *CodingSuggestion {
 	base.SuggestionKind = "move"
 	base.accountKey, base.AccountLabel = account.AccountKey, accountLabel(account)
 	base.UsedPercent, base.IsUrgent, base.IsUsedUp = limit.UsedPercent, limit.UsedPercent >= 95, account.IsUsedUp
@@ -188,7 +188,7 @@ func (view *teamView) moveSuggestion(base CodingSuggestion, account *TeamAccount
 		base.ProjectedAt = &limit.Forecast.ProjectedAt
 	}
 	var active []*TeamSession
-	for _, session := range view.sessions {
+	for _, session := range self.sessions {
 		if session.AccountKey != account.AccountKey {
 			continue
 		}
@@ -214,11 +214,11 @@ func (view *teamView) moveSuggestion(base CodingSuggestion, account *TeamAccount
 	for _, session := range active {
 		best.WaitingNames = append(best.WaitingNames, session.SessionName)
 	}
-	for _, target := range view.accounts {
-		if target == account || view.reservedAccounts[target.AccountKey] {
+	for _, target := range self.accounts {
+		if target == account || self.reservedAccounts[target.AccountKey] {
 			continue
 		}
-		for _, machine := range view.computers {
+		for _, machine := range self.computers {
 			candidate := base
 			if !candidate.measure(machine) {
 				continue
@@ -227,24 +227,24 @@ func (view *teamView) moveSuggestion(base CodingSuggestion, account *TeamAccount
 			candidate.targetKey, candidate.TargetAccountLabel, candidate.CodingAgentKind = target.AccountKey, accountLabel(target), target.CodingAgentKind
 			used := map[*TeamSession]bool{}
 			for _, session := range active {
-				project := view.projectOf[session]
+				project := self.projectOf[session]
 				percent, reset, fits := fitsAccount(target, account, float64(len(candidate.moves)+1)/float64(len(active)))
-				if !fits || view.transferring[session] || project == nil || session.CodingSessionID == "" || session.RetiringAssignmentID != "" || session.HerdrSessionState == computer.HerdrSessionStateAsking || !slices.Contains(allowedAccounts(view, project), target.AccountKey) {
+				if !fits || self.transferring[session] || project == nil || session.CodingSessionID == "" || session.RetiringAssignmentID != "" || session.HerdrSessionState == computer.HerdrSessionStateAsking || !slices.Contains(allowedAccounts(self, project), target.AccountKey) {
 					candidate.WaitingNames = append(candidate.WaitingNames, session.SessionName)
 					continue
 				}
 				var destination *TeamSession
-				for _, other := range view.sessionsOf(project) {
-					if !used[other] && !view.transferring[other] && !view.reserved[other] && other.AccountKey == target.AccountKey && other.ComputerName == machine.ComputerName && !other.IsLead && other.RetiringAssignmentID == "" && other.LastAgentText == "" && other.CodingGoalState != computer.CodingGoalStateActive && other.HerdrSessionState == computer.HerdrSessionStateIdle && other.RunningCommandCount == 0 && other.RunningSubagentCount == 0 {
+				for _, other := range self.sessionsOf(project) {
+					if !used[other] && !self.transferring[other] && !self.reserved[other] && other.AccountKey == target.AccountKey && other.ComputerName == machine.ComputerName && !other.IsLead && other.RetiringAssignmentID == "" && other.LastAgentText == "" && other.CodingGoalState != computer.CodingGoalStateActive && other.HerdrSessionState == computer.HerdrSessionStateIdle && other.RunningCommandCount == 0 && other.RunningSubagentCount == 0 {
 						destination = other
 						break
 					}
 				}
-				if destination == nil && !canOpenOn(view, project, target, machine) {
+				if destination == nil && !canOpenOn(self, project, target, machine) {
 					candidate.WaitingNames = append(candidate.WaitingNames, session.SessionName)
 					continue
 				}
-				transfer := transferOf(view, session, destination)
+				transfer := transferOf(self, session, destination)
 
 				transfer.TargetAgentKind, transfer.TargetAccountKey = target.CodingAgentKind, target.AccountKey
 				move := &models.CodingAssignment{AgentID: project.AgentID, ComputerName: machine.ComputerName, SourceComputerName: session.ComputerName, SourcePaneID: session.PaneID, SourcePaneName: session.SessionName, TaskName: strings.Join(strings.Fields(session.SessionName), " "), Transfer: transfer, AssignmentStatus: models.CodingAssignmentWaitingForHandoff}
@@ -281,22 +281,22 @@ func (view *teamView) moveSuggestion(base CodingSuggestion, account *TeamAccount
 
 func (self *CodingSuggestion) identify(projectId string) {
 	summary := fnv.New64a()
-	fmt.Fprintf(summary, "%q %s %q %q %q %d %d %d %d %d %t %t %d", projectId, self.SuggestionKind, self.accountKey, self.targetKey, self.ComputerName, self.WorkingCount, self.IdleCount, self.WaitingCount, self.OpenChangeCount, int(self.UsedPercent/10), self.IsUrgent, self.IsUsedUp, int(self.TargetProjectedPercent/10))
+	_, _ = fmt.Fprintf(summary, "%q %s %q %q %q %d %d %d %d %d %t %t %d", projectId, self.SuggestionKind, self.accountKey, self.targetKey, self.ComputerName, self.WorkingCount, self.IdleCount, self.WaitingCount, self.OpenChangeCount, int(self.UsedPercent/10), self.IsUrgent, self.IsUsedUp, int(self.TargetProjectedPercent/10))
 	for _, move := range self.moves {
-		fmt.Fprintf(summary, " %q %q %q %q %q", move.Transfer.ProjectID, move.SourceComputerName, move.Transfer.SourceSessionID, move.Transfer.TargetSessionID, move.PaneID)
+		_, _ = fmt.Fprintf(summary, " %q %q %q %q %q", move.Transfer.ProjectID, move.SourceComputerName, move.Transfer.SourceSessionID, move.Transfer.TargetSessionID, move.PaneID)
 	}
 	if self.retire != nil {
-		fmt.Fprintf(summary, " %q %q", self.retire.PaneID, self.retire.CodingSessionID)
+		_, _ = fmt.Fprintf(summary, " %q %q", self.retire.PaneID, self.retire.CodingSessionID)
 	}
 	self.SuggestionID = fmt.Sprintf("%s-%x", self.SuggestionKind, summary.Sum64())
 }
 
-func (view *teamView) suggestions(page *CodingProjectPage, project *models.CodingProject, open []*models.CodingAssignment, questions []*models.CodingQuestion) {
-	page.AllowedAccountKeys = allowedAccounts(view, project)
-	page.FreshStartNotice = freshStartNotice(leadOf(project, view.sessions))
+func (self *teamView) suggestions(page *CodingProjectPage, project *models.CodingProject, open []*models.CodingAssignment, questions []*models.CodingQuestion) {
+	page.AllowedAccountKeys = allowedAccounts(self, project)
+	page.FreshStartNotice = freshStartNotice(leadOf(project, self.sessions))
 	page.AccountChoices = []*CodingAccountChoice{}
 	base := CodingSuggestion{SessionNames: []string{}, WaitingNames: []string{}, PausedNames: []string{}}
-	sessions := view.sessionsOf(project)
+	sessions := self.sessionsOf(project)
 	for _, session := range sessions {
 		if session.HerdrSessionState == computer.HerdrSessionStateWorking {
 			base.WorkingCount++
@@ -321,14 +321,14 @@ func (view *teamView) suggestions(page *CodingProjectPage, project *models.Codin
 	}
 	var opening *CodingSuggestion
 	hasMove := false
-	for _, account := range view.accounts {
+	for _, account := range self.accounts {
 		page.AccountChoices = append(page.AccountChoices, &CodingAccountChoice{AccountKey: account.AccountKey, AccountLabel: accountLabel(account)})
-		if limit := sourceLimit(account, view.observedAt); limit != nil && slices.ContainsFunc(sessions, func(session *TeamSession) bool { return session.AccountKey == account.AccountKey }) {
+		if limit := sourceLimit(account, self.observedAt); limit != nil && slices.ContainsFunc(sessions, func(session *TeamSession) bool { return session.AccountKey == account.AccountKey }) {
 			hasMove = true
 			if !slices.ContainsFunc(open, func(work *models.CodingAssignment) bool {
 				return work.AgentID == project.AgentID && work.Transfer != nil && work.Transfer.SourceAccountKey == account.AccountKey
 			}) {
-				add(view.moveSuggestion(base, account, limit))
+				add(self.moveSuggestion(base, account, limit))
 			}
 			continue
 		}
@@ -340,9 +340,9 @@ func (view *teamView) suggestions(page *CodingProjectPage, project *models.Codin
 		if _, _, ok := fitsAccount(account, nil, 0); !ok {
 			continue
 		}
-		for _, machine := range view.computers {
+		for _, machine := range self.computers {
 			candidate := base
-			if !candidate.measure(machine) || !canOpenOn(view, project, account, machine) {
+			if !candidate.measure(machine) || !canOpenOn(self, project, account, machine) {
 				continue
 			}
 			candidate.SuggestionKind, candidate.accountKey, candidate.AccountLabel = "open", account.AccountKey, accountLabel(account)
@@ -361,7 +361,7 @@ func (view *teamView) suggestions(page *CodingProjectPage, project *models.Codin
 	}
 	if base.WaitingCount == 0 && !hasMove && !page.IsWorkTruncated && len(page.WorkFailures) == 0 {
 		for _, session := range sessions {
-			if view.transferring[session] || session.IsLead || session.RetiringAssignmentID != "" || !isSessionDone(project.AgentID, session, open, questions, view.observedAt) || slices.ContainsFunc(page.WorkItems, func(item *TeamWorkItem) bool {
+			if self.transferring[session] || session.IsLead || session.RetiringAssignmentID != "" || !isSessionDone(project.AgentID, session, open, questions, self.observedAt) || slices.ContainsFunc(page.WorkItems, func(item *TeamWorkItem) bool {
 				return item.IsChange && item.TeamWorkState != TeamWorkMerged && item.PaneID == session.PaneID && item.ComputerName == session.ComputerName
 			}) {
 				continue
@@ -369,7 +369,7 @@ func (view *teamView) suggestions(page *CodingProjectPage, project *models.Codin
 			candidate := base
 			candidate.SuggestionKind, candidate.retire, candidate.ComputerName = "retire", session, session.ComputerName
 			candidate.CodingAgentKind = session.CodingAgentKind
-			for _, machine := range view.computers {
+			for _, machine := range self.computers {
 				if machine.ComputerName == session.ComputerName {
 					candidate.measure(machine)
 				}

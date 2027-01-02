@@ -274,7 +274,6 @@ type ProjectMergedItem struct {
 	MergedAt  time.Time `json:"mergedAt"`
 }
 
-// CodingProjectPage is one project whole.
 type CodingAccountChoice struct {
 	AccountKey   string `json:"accountKey"`
 	AccountLabel string `json:"accountLabel"`
@@ -305,6 +304,8 @@ type CodingSuggestion struct {
 	MemoryUsedPercent      float64    `json:"memoryUsedPercent"`
 	DiskFreeGB             float64    `json:"diskFreeGb"`
 }
+
+// CodingProjectPage is one project whole.
 type CodingProjectPage struct {
 	AccountChoices      []*CodingAccountChoice `json:"accountChoices"`
 	AllowedAccountKeys  []string               `json:"allowedAccountKeys"`

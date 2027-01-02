@@ -1,12 +1,13 @@
 package codingteam
 
 import (
-	"github.com/ziyan/teanode/internal/computer"
-	"github.com/ziyan/teanode/internal/db"
-	"github.com/ziyan/teanode/internal/models"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/ziyan/teanode/internal/computer"
+	"github.com/ziyan/teanode/internal/db"
+	"github.com/ziyan/teanode/internal/models"
 )
 
 func TestLeadFreshStart(t *testing.T) {
@@ -18,6 +19,9 @@ func TestLeadFreshStart(t *testing.T) {
 		t.Fatal("non-lead could clear")
 	}
 	sender.CodingSessionID = "session-p1"
+	if _, err := worker.AskCodingQuestion(t.Context(), agentId, &CodingQuestionAsk{PaneID: "Planner", QuestionText: "Which color?"}); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := worker.WatchCodingTeam(t.Context(), agentId, &CodingWatchAsk{PaneID: "Planner", TargetPaneID: "Oven"}); err != nil {
 		t.Fatal(err)
 	}
@@ -28,6 +32,9 @@ func TestLeadFreshStart(t *testing.T) {
 	if notice, err := worker.FreshStartCodingLead(t.Context(), agentId, sender, "keep working", false); err != nil || !strings.Contains(notice, "background") {
 		t.Fatalf("%s %v", notice, err)
 	}
+	if _, err := worker.AnswerCodingQuestion(t.Context(), agentId, "KIT-1", "Green", "the phone"); err != nil {
+		t.Fatal(err)
+	}
 	fixture.look(time.Now())
 	if len(fixture.world.said()) != 0 {
 		t.Fatal("cleared a working session")
@@ -37,6 +44,10 @@ func TestLeadFreshStart(t *testing.T) {
 	fixture.look(time.Now())
 	if typed := fixture.world.said(); len(typed) != 2 || typed[0] != "p1: /clear" || !strings.Contains(typed[1], "keep working") {
 		t.Fatal(typed)
+	}
+	worker.deliverCodingAnswers(t.Context(), time.Now().Add(2*time.Minute))
+	if typed := fixture.world.said(); len(typed) != 1 || !strings.Contains(typed[0], "Green") {
+		t.Fatalf("lost answer during fresh start: %q", typed)
 	}
 	if err := fixture.database.TransactionContext(t.Context(), func(tx db.Transaction) error {
 		project, err := tx.GetCodingProject(agentId, fixture.project.ID)

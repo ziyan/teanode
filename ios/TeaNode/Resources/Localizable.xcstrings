@@ -1,6 +1,30 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "New conversation queued": {
+      "localizations": {
+        "ja": { "stringUnit": { "state": "translated", "value": "新しい会話を予約しました" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "新对话已排队" } }
+      }
+    },
+    "Claude Code can leave background commands running after /clear. Include how to find them in the note.": {
+      "localizations": {
+        "ja": { "stringUnit": { "state": "translated", "value": "Claude Code では /clear 後もバックグラウンドのコマンドが動き続ける場合があります。確認方法をメモに残してください。" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "Claude Code 的后台命令可能会在 /clear 后继续运行。请在交接说明中写明如何找到它们。" } }
+      }
+    },
+    "Codex starts a new thread. Its managed terminals can stop. Detach work you need before clearing.": {
+      "localizations": {
+        "ja": { "stringUnit": { "state": "translated", "value": "Codex は新しいスレッドを開きます。管理下のターミナルが停止することがあります。続けたい作業を先に切り離してください。" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "Codex 将开始新对话。由其管理的终端可能停止。请先将要保留的任务移出这些终端。" } }
+      }
+    },
+    "%@ does not guarantee that background commands survive /clear. Record how to resume them.": {
+      "localizations": {
+        "ja": { "stringUnit": { "state": "translated", "value": "%@ では /clear 後にバックグラウンドのコマンドが停止する場合があります。再開方法を記録してください。" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "%@ 无法保证后台命令在 /clear 后继续运行。请记录如何恢复这些命令。" } }
+      }
+    },
     "Start the lead afresh": {
       "localizations": {
         "ja": { "stringUnit": { "state": "translated", "value": "リーダーの会話を再開する" } },

@@ -194,6 +194,11 @@ written into the code.
 - Tested an exhausted lead moving to a new tab with queued work, a fresh
   conversation retaining watches, and a change gaining and losing readiness.
 
+- Attached dashboard and phone comparisons in both themes. Verified that
+  reruns withdraw pending readiness without duplicating delivered messages,
+  that a lead retains answers during a fresh start and that overlapping
+  transfers are refused.
+
 ## Decisions
 
 - Save the first nonempty set of project accounts. Otherwise opening a session

@@ -12,7 +12,7 @@ struct CodingAssignStart: Hashable {
 
 /// CodingTeamSheet is a sheet over the projects.
 enum CodingTeamSheet: Identifiable, Hashable {
-    case freshStart(String, String)
+    case freshStart(String, String, String)
     case assign(CodingAssignStart)
     /// A new session of a project.
     case open(CodingTeamProject)
@@ -27,7 +27,7 @@ enum CodingTeamSheet: Identifiable, Hashable {
 
     var id: String {
         switch self {
-        case .freshStart(let projectId, _): "fresh-\(projectId)"
+        case .freshStart(let projectId, _, _): "fresh-\(projectId)"
         case .assign: "assign"
         case .open(let teamProject): "open-\(teamProject.id)"
         case .project(let project): "project-\(project?.id ?? "")"
@@ -47,7 +47,7 @@ struct CodingTeamSheetView: View {
 
     var body: some View {
         switch sheet {
-        case .freshStart(let projectId, let notice): CodingFreshStartSheet(projectId: projectId, notice: notice, model: model, doneText: $doneText)
+        case .freshStart(let projectId, let notice, let codingAgentKind): CodingFreshStartSheet(projectId: projectId, notice: notice, codingAgentKind: codingAgentKind, model: model, doneText: $doneText)
         case .assign(let start): CodingAssignSheet(start: start, model: model, doneText: $doneText)
         case .open(let teamProject):
             CodingOpenSheet(

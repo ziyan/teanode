@@ -127,7 +127,7 @@ fun CodingProjectScreen(projectId: String, onBack: () -> Unit, shouldFocusLead: 
     val projectRead = read ?: model.projectRead(projectId)
     val project = projectRead?.teamProject?.project
     if (isFreshStartOpen && projectRead != null) {
-        FreshStartForm(projectId, projectRead.freshStartNotice, actions) { isFreshStartOpen = false }
+        FreshStartForm(projectId, projectRead.freshStartNotice, projectRead.teamProject.lead?.codingAgentKind.orEmpty(), actions) { isFreshStartOpen = false }
         return
     }
     val projectTitle = project?.projectName ?: model.team?.project(projectId)?.project?.projectName ?: stringResource(R.string.coding_team_project_placeholder_title)

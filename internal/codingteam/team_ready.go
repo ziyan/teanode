@@ -111,15 +111,32 @@ func (self *Team) updateReady(ctx context.Context, entry *models.CodingReady, ch
 			_, err := tx.CreateCodingWatch(&models.CodingWatch{AgentID: entry.AgentID, WatchKind: models.CodingWatchNote, WatcherComputerName: entry.ComputerName, WatcherPaneID: entry.PaneID, WatcherCodingSessionID: entry.CodingSessionID, TargetName: entry.ChangeURL + " is no longer ready because " + reason + ". Mark it ready again after checking it.", SeenStates: map[string]string{}})
 			return err
 		}
+		passed := change.ChangeState == computer.ChangeStateOpen && change.HeadCommit == entry.HeadCommit && change.ChangeChecksState == computer.ChangeChecksPassed && change.IsMergeKnown
 		if entry.ReadyState == "ready" {
-			return nil
-		}
-		if change.ChangeState == computer.ChangeStateOpen && change.HeadCommit == entry.HeadCommit && change.ChangeChecksState == computer.ChangeChecksPassed && change.IsMergeKnown {
-			note := &models.CodingLeadMessage{ProjectID: entry.ProjectID, SenderName: "TeaNode", MessageText: strings.TrimSpace("Ready to merge: " + entry.ChangeURL + " at " + entry.HeadCommit + "\n" + entry.ProofText), CreatedAt: time.Now()}
-			if err := tx.CreateLeadMessage(entry.AgentID, note); err != nil {
+			if passed {
+				return nil
+			}
+			// A rerun can start while the announcement waits in the inbox.
+			pending, err := tx.ListLeadMessages(entry.AgentID, entry.ProjectID, entry.InboxID, false)
+			if err != nil {
 				return err
 			}
-			entry.InboxID, entry.ReadyState = note.ID, "ready"
+			if len(pending) > 0 {
+				if err := tx.DeleteCodingReady(entry); err != nil {
+					return err
+				}
+				entry.InboxID = ""
+			}
+			entry.ReadyState = "waiting"
+		} else if passed {
+			if entry.InboxID == "" {
+				note := &models.CodingLeadMessage{ProjectID: entry.ProjectID, SenderName: "TeaNode", MessageText: strings.TrimSpace("Ready to merge: " + entry.ChangeURL + " at " + entry.HeadCommit + "\n" + entry.ProofText), CreatedAt: time.Now()}
+				if err := tx.CreateLeadMessage(entry.AgentID, note); err != nil {
+					return err
+				}
+				entry.InboxID = note.ID
+			}
+			entry.ReadyState = "ready"
 		} else if !isMark {
 			return nil
 		}
@@ -137,7 +154,7 @@ func fillReadyChanges(tx db.Transaction, agentId, projectId string, page *Coding
 			continue
 		}
 		for _, item := range page.WorkItems {
-			if item.ItemURL == entry.ChangeURL && item.IsChange && item.TeamWorkState != TeamWorkMerged && !item.HasConflict && item.ChangeChecksState != computer.ChangeChecksFailed && (item.headCommit == "" || item.headCommit == entry.HeadCommit) {
+			if item.ItemURL == entry.ChangeURL && item.IsChange && item.TeamWorkState != TeamWorkMerged && !item.HasConflict && item.ChangeChecksState != computer.ChangeChecksFailed && item.ChangeChecksState != computer.ChangeChecksRunning && item.headCommit == entry.HeadCommit {
 				item.ReadyCommit, item.ProofText = entry.HeadCommit, entry.ProofText
 			}
 		}

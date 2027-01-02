@@ -25,10 +25,12 @@ private struct CodingProjectPageMenuButton: View {
 private struct CodingProjectToolbarSnapshot: Equatable {
     let title: String
     let freshStartNotice: String?
+    let codingAgentKind: String
     let hasPermissionPrompts: Bool
 
     init(project: CodingTeamProject, read: CodingProjectRead?) {
         title = project.project.projectName
+        codingAgentKind = project.lead?.codingAgentKind ?? ""
         freshStartNotice = project.lead == nil ? nil : read?.freshStartNotice
         hasPermissionPrompts = (read?.answeredPromptCount ?? 0) > 0
     }
@@ -79,7 +81,7 @@ struct CodingProjectScreen: View {
                 ToolbarItem(placement: .topBarTrailing) {
                     CodingProjectPageMenuButton(
                         projectId: projectId, hasPermissionPrompts: snapshot.hasPermissionPrompts,
-                        onFreshStart: snapshot.freshStartNotice.map { notice in { sheet = .freshStart(projectId, notice) } },
+                        onFreshStart: snapshot.freshStartNotice.map { notice in { sheet = .freshStart(projectId, notice, snapshot.codingAgentKind) } },
                         onAssign: { sheet = .assign(CodingAssignStart()) },
                         onSettings: {
                             if let project = model.project(id: projectId) ?? model.projectReads[projectId]?.teamProject {

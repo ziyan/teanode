@@ -82,6 +82,7 @@ struct CodingSuggestionSection: View {
 struct CodingFreshStartSheet: View {
     let projectId: String
     let notice: String
+    let codingAgentKind: String
     let model: CodingTeamModel
     @Binding var doneText: String?
     @Environment(AppModel.self) private var app
@@ -96,7 +97,7 @@ struct CodingFreshStartSheet: View {
             Form {
                 Section {
                     Text("When the lead is idle, its conversation will be cleared. The note starts its new conversation.")
-                    if !notice.isEmpty { Text(verbatim: notice).foregroundStyle(.secondary) }
+                    if !notice.isEmpty { Text(verbatim: toolNotice(notice)).foregroundStyle(.secondary) }
                 }
                 Section("Handoff note") {
                     TextField("What should the lead remember?", text: $noteText, axis: .vertical)
@@ -118,12 +119,25 @@ struct CodingFreshStartSheet: View {
         .interactiveDismissDisabled(isSending)
     }
 
+    private func toolNotice(_ serverText: String) -> String {
+        guard ["ja", "zh"].contains(DisplayLanguage.languageCode) else { return serverText }
+        switch codingAgentKind {
+        case "claude":
+            return String(localized: "Claude Code can leave background commands running after /clear. Include how to find them in the note.")
+        case "codex":
+            return String(localized: "Codex starts a new thread. Its managed terminals can stop. Detach work you need before clearing.")
+        default:
+            return String(localized: "\(CodingTeam.agentName(codingAgentKind)) does not guarantee that background commands survive /clear. Record how to resume them.")
+        }
+    }
+
     private func submit() async {
         guard !isSending else { return }
         isSending = true
         defer { isSending = false }
         do {
-            doneText = try await model.connection.freshStartCodingLead(projectId: projectId, noteText: noteText)
+            let answer = try await model.connection.freshStartCodingLead(projectId: projectId, noteText: noteText)
+            doneText = [String(localized: "New conversation queued"), toolNotice(answer)].joined(separator: " · ")
             dismiss()
             await model.load()
         } catch {
