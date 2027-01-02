@@ -124,6 +124,7 @@ type TeamComputer struct {
 
 // TeamSession is one coding session and what it does.
 type TeamSession struct {
+	transcriptPath    string
 	ComputerName      string `json:"computerName"`
 	PaneID            string `json:"paneId"`
 	PaneName          string `json:"paneName"`
@@ -377,7 +378,7 @@ func (self *teamView) add(computerName string, kept *keptTeamReport, isAnswering
 	}
 	for _, listed := range kept.sessions {
 		session := &TeamSession{
-			ComputerName: computerName, PaneID: listed.PaneID, PaneName: PaneNameOf(listed), WorkspaceLabel: listed.WorkspaceLabel, TabLabel: listed.TabLabel,
+			transcriptPath: listed.TranscriptPath, ComputerName: computerName, PaneID: listed.PaneID, PaneName: PaneNameOf(listed), WorkspaceLabel: listed.WorkspaceLabel, TabLabel: listed.TabLabel,
 			CodingAgentKind: listed.CodingAgentKind, CodingSessionID: listed.CodingSessionID, HerdrSessionState: listed.HerdrSessionState,
 			WorkingDirectory: listed.WorkingDirectory, Question: listed.Question, Changes: []*TeamChange{},
 		}

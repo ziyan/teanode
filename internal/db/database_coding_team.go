@@ -86,6 +86,8 @@ type CodingTeamOperation interface {
 }
 
 type codingProjectModel struct {
+	AllowedAccountKeys            pq.StringArray `gorm:"type:text[]"`
+	DismissedSuggestions          pq.StringArray `gorm:"type:text[]"`
 	ID                            string         `gorm:"column:id;primaryKey"`
 	AgentID                       string         `gorm:"column:agent_id"`
 	ProjectName                   string         `gorm:"column:project_name"`
@@ -128,6 +130,7 @@ func (codingProjectModel) TableName() string { return "coding_project" }
 
 func (self *codingProjectModel) toModel() *models.CodingProject {
 	return &models.CodingProject{
+		AllowedAccountKeys: self.AllowedAccountKeys, DismissedSuggestions: self.DismissedSuggestions,
 		ID:                            self.ID,
 		AgentID:                       self.AgentID,
 		ProjectName:                   self.ProjectName,
@@ -169,6 +172,7 @@ func (self *codingProjectModel) toModel() *models.CodingProject {
 
 func codingProjectModelOf(value *models.CodingProject) *codingProjectModel {
 	return &codingProjectModel{
+		AllowedAccountKeys: value.AllowedAccountKeys, DismissedSuggestions: value.DismissedSuggestions,
 		ID:                            value.ID,
 		AgentID:                       value.AgentID,
 		ProjectName:                   value.ProjectName,
@@ -293,32 +297,33 @@ func codingQuestionModelOf(value *models.CodingQuestion) *codingQuestionModel {
 }
 
 type codingAssignmentModel struct {
-	ID                 string     `gorm:"column:id;primaryKey"`
-	AgentID            string     `gorm:"column:agent_id"`
-	ComputerName       string     `gorm:"column:computer_name"`
-	PaneID             string     `gorm:"column:pane_id"`
-	PaneName           string     `gorm:"column:pane_name"`
-	TaskName           string     `gorm:"column:task_name"`
-	GoalText           string     `gorm:"column:goal_text"`
-	InstructionText    string     `gorm:"column:instruction_text"`
-	IsGoalCleared      bool       `gorm:"column:is_goal_cleared"`
-	CodingWorkStart    string     `gorm:"column:coding_work_start"`
-	SourceComputerName string     `gorm:"column:source_computer_name"`
-	SourcePaneID       string     `gorm:"column:source_pane_id"`
-	SourcePaneName     string     `gorm:"column:source_pane_name"`
-	HandoffAskedAt     *time.Time `gorm:"column:handoff_asked_at"`
-	AssignmentStatus   string     `gorm:"column:assignment_status"`
-	SentStepCount      int        `gorm:"column:sent_step_count"`
-	FailureText        string     `gorm:"column:failure_text"`
-	CreatedAt          time.Time  `gorm:"column:created_at"`
-	ModifiedAt         time.Time  `gorm:"column:modified_at"`
-	SentAt             *time.Time `gorm:"column:sent_at"`
+	Transfer           *models.CodingTransfer `gorm:"column:transfer;serializer:json;type:jsonb"`
+	ID                 string                 `gorm:"column:id;primaryKey"`
+	AgentID            string                 `gorm:"column:agent_id"`
+	ComputerName       string                 `gorm:"column:computer_name"`
+	PaneID             string                 `gorm:"column:pane_id"`
+	PaneName           string                 `gorm:"column:pane_name"`
+	TaskName           string                 `gorm:"column:task_name"`
+	GoalText           string                 `gorm:"column:goal_text"`
+	InstructionText    string                 `gorm:"column:instruction_text"`
+	IsGoalCleared      bool                   `gorm:"column:is_goal_cleared"`
+	CodingWorkStart    string                 `gorm:"column:coding_work_start"`
+	SourceComputerName string                 `gorm:"column:source_computer_name"`
+	SourcePaneID       string                 `gorm:"column:source_pane_id"`
+	SourcePaneName     string                 `gorm:"column:source_pane_name"`
+	HandoffAskedAt     *time.Time             `gorm:"column:handoff_asked_at"`
+	AssignmentStatus   string                 `gorm:"column:assignment_status"`
+	SentStepCount      int                    `gorm:"column:sent_step_count"`
+	FailureText        string                 `gorm:"column:failure_text"`
+	CreatedAt          time.Time              `gorm:"column:created_at"`
+	ModifiedAt         time.Time              `gorm:"column:modified_at"`
+	SentAt             *time.Time             `gorm:"column:sent_at"`
 }
 
 func (codingAssignmentModel) TableName() string { return "coding_assignment" }
 
 func (self *codingAssignmentModel) toModel() *models.CodingAssignment {
-	return &models.CodingAssignment{
+	return &models.CodingAssignment{Transfer: self.Transfer,
 		ID:                 self.ID,
 		AgentID:            self.AgentID,
 		ComputerName:       self.ComputerName,
@@ -343,7 +348,7 @@ func (self *codingAssignmentModel) toModel() *models.CodingAssignment {
 }
 
 func codingAssignmentModelOf(value *models.CodingAssignment) *codingAssignmentModel {
-	return &codingAssignmentModel{
+	return &codingAssignmentModel{Transfer: value.Transfer,
 		ID:                 value.ID,
 		AgentID:            value.AgentID,
 		ComputerName:       value.ComputerName,

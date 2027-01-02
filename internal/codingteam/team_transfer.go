@@ -1,0 +1,264 @@
+package codingteam
+
+import (
+	"context"
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/ziyan/teanode/internal/computer"
+	"github.com/ziyan/teanode/internal/db"
+	"github.com/ziyan/teanode/internal/models"
+)
+
+func freshStartNotice(lead *TeamSession) string {
+	if lead == nil {
+		return ""
+	}
+	switch lead.CodingAgentKind {
+	case computer.CodingAgentKindClaude:
+		return "Claude Code can leave background commands running after /clear. Include how to find them in the note."
+	case computer.CodingAgentKindCodex:
+		return "Codex starts a new thread. Its managed terminals can stop. Detach work you need before clearing."
+	default:
+		return computer.CodingAgentName(lead.CodingAgentKind) + " does not guarantee that background commands survive /clear. Record how to resume them."
+	}
+}
+
+func (self *Team) FreshStartCodingLead(ctx context.Context, agentId string, sender CodingSender, noteText string, isPersonsTap bool) (string, error) {
+	if strings.TrimSpace(typableText(noteText)) == "" {
+		return "", teamRefusal("give the lead a note for the new conversation")
+	}
+	view, err := self.viewTeamForCaller(ctx, agentId, sender.Computer)
+	if err != nil {
+		return "", err
+	}
+	var project *models.CodingProject
+	if isPersonsTap {
+		project, err = findCodingProject(view.projects, sender.Project)
+		if err != nil {
+			return "", err
+		}
+	} else {
+		if sender.CodingSessionID == "" {
+			return "", teamRefusal("only the current lead or the person can start afresh")
+		}
+		session, err := view.caller(sender.Computer, sender.Pane, sender.CodingSessionID)
+		if err != nil {
+			return "", err
+		}
+		project = view.projectOf[session]
+		if project == nil || !session.IsLead {
+			return "", teamRefusal("only the current lead or the person can start afresh")
+		}
+		if sender.Project != "" {
+			named, err := findCodingProject(view.projects, sender.Project)
+			if err != nil || named != project {
+				return "", teamRefusal("this session does not lead that project")
+			}
+		}
+	}
+	lead := leadOf(project, view.sessions)
+	if lead == nil || lead.CodingSessionID == "" || !lead.isReported || project.LeadCodingSessionID != "" && project.LeadCodingSessionID != lead.CodingSessionID {
+		return "", teamRefusal("confirm the running lead in project settings first")
+	}
+	if lead.HerdrSessionState == computer.HerdrSessionStateIdle && freshStartLosesWork(lead) {
+		return "", teamRefusal("%s Finish or detach the active work first.", freshStartNotice(lead))
+	}
+	change := &models.CodingTransfer{ProjectID: project.ID, SourceSessionID: lead.CodingSessionID, IsLead: true, IsFreshStart: true}
+	assignment := &models.CodingAssignment{AgentID: agentId, ComputerName: lead.ComputerName, PaneID: lead.PaneID, PaneName: lead.SessionName, Transfer: change,
+		CodingWorkStart: models.CodingWorkStartFresh, InstructionText: "Continue as project lead from your note:\n" + noteText, AssignmentStatus: models.CodingAssignmentWaitingForIdle}
+	if lead.CodingGoalState == computer.CodingGoalStateActive {
+		assignment.GoalText = lead.GoalText
+	}
+	err = self.database.TransactionContext(ctx, func(tx db.Transaction) error {
+		locked, _, err := tx.LockLeadInbox(agentId, project.ID)
+		if err != nil {
+			return err
+		}
+		if !sameLead(project, locked) {
+			return teamRefusal("the lead changed")
+		}
+		open, err := tx.ListOpenCodingAssignments()
+		if err != nil {
+			return err
+		}
+		for _, other := range open {
+			if isAssignmentTo(other, agentId, lead) || other.AgentID == agentId && other.SourceComputerName == lead.ComputerName && other.SourcePaneID == lead.PaneID {
+				return teamRefusal("finish pending work for the lead first")
+			}
+		}
+		_, err = tx.CreateCodingAssignment(assignment)
+		return err
+	})
+	return freshStartNotice(lead), err
+}
+
+func freshStartLosesWork(lead *TeamSession) bool {
+	return lead.RunningSubagentCount > 0 || lead.CodingAgentKind == computer.CodingAgentKindCodex && lead.RunningCommandCount > 0
+}
+
+func transferOf(view *teamView, source, target *TeamSession) *models.CodingTransfer {
+	transfer := &models.CodingTransfer{SourceSessionID: source.CodingSessionID, IsLead: source.IsLead, SourceAccountKey: source.AccountKey}
+	if project := view.projectOf[source]; project != nil {
+		transfer.ProjectID = project.ID
+	}
+	if target != nil {
+		transfer.TargetSessionID = target.CodingSessionID
+	}
+	return transfer
+}
+
+func isExhausted(view *teamView, source *TeamSession) bool {
+	return slices.ContainsFunc(view.accounts, func(account *TeamAccount) bool { return account.AccountKey == source.AccountKey && account.IsUsedUp })
+}
+
+func recoveryNote(view *teamView, source *TeamSession) string {
+	var text strings.Builder
+	fmt.Fprintf(&text, "No handoff note is available. The old account is used up. Continue the work of %s on %s.\nGoal: %s\n", source.SessionName, source.ComputerName, source.GoalText)
+	for _, change := range source.Changes {
+		fmt.Fprintln(&text, change.ChangeURL)
+	}
+	if project := view.projectOf[source]; project != nil {
+		fmt.Fprintf(&text, "Last project report: %s\nNext: %s\n", project.HeadlineText, project.NextText)
+	}
+	fmt.Fprintf(&text, "Last session report: %s\n", source.LastAgentText)
+	if source.transcriptPath != "" {
+		fmt.Fprintf(&text, "Conversation file on the old computer: %s", source.transcriptPath)
+	} else {
+		fmt.Fprintf(&text, "Conversation file unavailable. Conversation ID: %s", source.CodingSessionID)
+	}
+	return text.String()
+}
+
+func (self *Team) prepareTransfer(ctx context.Context, view *teamView, assignment *models.CodingAssignment, now time.Time) bool {
+	transfer := assignment.Transfer
+	if transfer == nil {
+		return true
+	}
+	if transfer.PreviousAssignmentID != "" {
+		var previous *models.CodingAssignment
+		if err := self.database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
+			previous, err = tx.GetCodingAssignment(assignment.AgentID, transfer.PreviousAssignmentID)
+			return err
+		}); err != nil || previous == nil {
+			return false
+		}
+		if isAssignmentOpen(previous) {
+			return false
+		}
+		if previous.AssignmentStatus != models.CodingAssignmentSent {
+			self.failAssignment(ctx, assignment, "the previous hand-off did not finish")
+			return false
+		}
+	}
+	if transfer.IsFreshStart {
+		lead := view.session(assignment.ComputerName, assignment.PaneID)
+		if lead == nil {
+			return true
+		}
+		project := view.projectOf[lead]
+		if project == nil || project.ID != transfer.ProjectID || !lead.IsLead || assignment.SentStepCount == 0 && lead.CodingSessionID != transfer.SourceSessionID {
+			self.failAssignment(ctx, assignment, "the lead changed before the fresh start")
+			return false
+		}
+		if assignment.SentStepCount == 0 && lead.HerdrSessionState == computer.HerdrSessionStateIdle && freshStartLosesWork(lead) {
+			self.failAssignment(ctx, assignment, "%s", freshStartNotice(lead))
+			return false
+		}
+		return true
+	}
+	source := view.session(assignment.SourceComputerName, assignment.SourcePaneID)
+	if source == nil {
+		if view.isAnswering(assignment.SourceComputerName) && now.Sub(assignment.ModifiedAt) > assignmentGoneAfter {
+			self.failAssignment(ctx, assignment, "the source session is gone")
+		}
+		return false
+	}
+	if source.CodingSessionID != transfer.SourceSessionID || transfer.IsLead != source.IsLead || transfer.IsLead && view.projectOf[source].ID != transfer.ProjectID {
+		self.failAssignment(ctx, assignment, "the source conversation or lead changed")
+		return false
+	}
+	if transfer.TargetAccountKey != "" && assignment.PaneID == "" {
+		if transfer.IsOpening {
+			self.failAssignment(ctx, assignment, "check the new tab before retrying")
+			return false
+		}
+		if self.updateAssignment(ctx, assignment, func(current *models.CodingAssignment) { current.Transfer.IsOpening = true }) == nil {
+			return false
+		}
+		opened, err := self.OpenCodingSession(ctx, assignment.AgentID, &CodingOpen{ProjectID: transfer.ProjectID, ComputerName: assignment.ComputerName, CodingAgentKind: transfer.TargetAgentKind, SenderPaneID: source.PaneID})
+		if err != nil {
+			self.failAssignment(ctx, assignment, "%s", err)
+			return false
+		}
+		self.updateAssignment(ctx, assignment, func(current *models.CodingAssignment) {
+			current.Transfer.IsOpening = false
+			current.PaneID, current.ComputerName, current.PaneName = opened.PaneID, opened.ComputerName, PaneNameOf(opened.HerdrSession)
+			current.Transfer.TargetSessionID = opened.CodingSessionID
+		})
+		return false
+	}
+	target := view.session(assignment.ComputerName, assignment.PaneID)
+	if target == nil || transfer.TargetAccountKey != "" && (target.AccountKey == "" || target.CodingSessionID == "") {
+		if now.Sub(assignment.ModifiedAt) > assignmentGoneAfter {
+			self.failAssignment(ctx, assignment, "cannot verify the destination session")
+		}
+		return false
+	}
+	if transfer.TargetAccountKey != "" && (target.AccountKey != transfer.TargetAccountKey || source.AccountKey != transfer.SourceAccountKey || isExhausted(view, target)) || view.isYesWidened(source, target) || transfer.TargetSessionID != "" && target.CodingSessionID != transfer.TargetSessionID && assignment.CodingWorkStart != models.CodingWorkStartFresh {
+		self.failAssignment(ctx, assignment, "the destination account, session or project changed")
+		return false
+	}
+	return true
+}
+
+func codingPlace(session *TeamSession) models.CodingPlace {
+	return models.CodingPlace{ComputerName: session.ComputerName, PaneID: session.PaneID, SessionID: session.CodingSessionID, SessionName: session.SessionName}
+}
+
+func (self *Team) finishTransfer(ctx context.Context, view *teamView, assignment *models.CodingAssignment, target *TeamSession) error {
+	transfer := assignment.Transfer
+	source := view.session(assignment.SourceComputerName, assignment.SourcePaneID)
+	if transfer.IsFreshStart {
+		source = target
+	}
+	if source == nil {
+		return teamRefusal("the source session changed")
+	}
+	origin := codingPlace(source)
+	origin.SessionID = transfer.SourceSessionID
+	return self.database.TransactionContext(context.WithoutCancel(ctx), func(tx db.Transaction) error {
+		if transfer.IsLead {
+			_, err := tx.UpdateCodingProject(assignment.AgentID, transfer.ProjectID, func(project *models.CodingProject) error {
+				if project.LeadComputerName != origin.ComputerName || project.LeadPaneID != origin.PaneID || project.LeadCodingSessionID != "" && project.LeadCodingSessionID != origin.SessionID {
+					return teamRefusal("the lead changed")
+				}
+				project.LeadComputerName, project.LeadPaneID, project.LeadCodingSessionID = target.ComputerName, target.PaneID, target.CodingSessionID
+				project.LeadWorkingDirectory, project.LeadCodingAgentKind = target.WorkingDirectory, target.CodingAgentKind
+				return nil
+			})
+			if err != nil {
+				return err
+			}
+		}
+		if err := tx.TransferCodingSession(assignment.AgentID, assignment, origin, codingPlace(target)); err != nil {
+			return err
+		}
+		if !transfer.IsFreshStart && source.CodingGoalState == computer.CodingGoalStateActive {
+			if _, err := tx.CreateCodingAssignment(&models.CodingAssignment{AgentID: assignment.AgentID, ComputerName: source.ComputerName, PaneID: source.PaneID, PaneName: source.SessionName, IsGoalCleared: true, AssignmentStatus: models.CodingAssignmentWaitingForIdle}); err != nil {
+				return err
+			}
+		}
+		_, err := tx.UpdateCodingAssignment(assignment.AgentID, assignment.ID, func(current *models.CodingAssignment) error {
+			if !isAssignmentOpen(current) {
+				return db.ErrNotFound
+			}
+			now := time.Now()
+			current.AssignmentStatus, current.SentAt, current.SentStepCount = models.CodingAssignmentSent, &now, len(assignmentSteps(current))
+			return nil
+		})
+		return err
+	})
+}

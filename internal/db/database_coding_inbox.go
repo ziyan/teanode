@@ -9,6 +9,7 @@ import (
 )
 
 type CodingInboxOperation interface {
+	TransferCodingSession(agentId string, assignment *models.CodingAssignment, source, target models.CodingPlace) error
 	IsCodingLead(agentId, computerName, paneId string) (bool, error)
 	CountWaitingLeadMessages(agentId, projectId string) (int, error)
 	CreateLeadMessage(agentId string, entry *models.CodingLeadMessage) error
@@ -127,4 +128,29 @@ func (self *transaction) CountWaitingLeadMessages(agentId, projectId string) (in
 	var waitingCount int64
 	err := self.tx.Table("coding_lead_message").Where("project_id = ? AND told_at IS NULL AND project_id IN (SELECT id FROM coding_project WHERE agent_id = ?)", projectId, agentId).Count(&waitingCount).Error
 	return int(waitingCount), err
+}
+
+// Keep pending deliveries attached to the conversation taking over.
+func (self *transaction) TransferCodingSession(agentId string, assignment *models.CodingAssignment, source, target models.CodingPlace) error {
+	if err := self.tx.Exec(`UPDATE coding_watch SET watcher_computer_name=?, watcher_pane_id=?, watcher_coding_session_id=?, watcher_name=?
+        WHERE agent_id=? AND watcher_computer_name=? AND watcher_pane_id=? AND watcher_coding_session_id IN ('',?)`,
+		target.ComputerName, target.PaneID, target.SessionID, target.SessionName, agentId, source.ComputerName, source.PaneID, source.SessionID).Error; err != nil {
+		return err
+	}
+	if err := self.tx.Exec(`UPDATE coding_question SET asker_computer_name=?, asker_pane_id=?, asker_coding_session_id=?, asker_name=?
+        WHERE agent_id=? AND asker_computer_name=? AND asker_pane_id=? AND asker_coding_session_id IN ('',?) AND delivered_at IS NULL`,
+		target.ComputerName, target.PaneID, target.SessionID, target.SessionName, agentId, source.ComputerName, source.PaneID, source.SessionID).Error; err != nil {
+		return err
+	}
+	if err := self.tx.Exec(`UPDATE coding_ready SET computer_name=?, pane_id=?, coding_session_id=?
+        WHERE agent_id=? AND computer_name=? AND pane_id=? AND coding_session_id=?`,
+		target.ComputerName, target.PaneID, target.SessionID, agentId, source.ComputerName, source.PaneID, source.SessionID).Error; err != nil {
+		return err
+	}
+	if source.ComputerName == target.ComputerName && source.PaneID == target.PaneID {
+		return nil
+	}
+	return self.tx.Exec(`UPDATE coding_assignment SET computer_name=?, pane_id=?, pane_name=?
+        WHERE agent_id=? AND computer_name=? AND pane_id=? AND id<>? AND assignment_status IN ('waiting_for_idle','waiting_for_handoff')`,
+		target.ComputerName, target.PaneID, target.SessionName, agentId, source.ComputerName, source.PaneID, assignment.ID).Error
 }

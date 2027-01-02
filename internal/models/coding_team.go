@@ -83,10 +83,12 @@ type CodingProjectSample struct {
 
 // CodingProject is a name, the sessions that belong to it, and one lead.
 type CodingProject struct {
-	ID          string `json:"id"`
-	AgentID     string `json:"agentId"`
-	ProjectName string `json:"projectName"`
-	ProjectKey  string `json:"projectKey"`
+	AllowedAccountKeys   []string `json:"-" graphapi:"-"`
+	DismissedSuggestions []string `json:"-" graphapi:"-"`
+	ID                   string   `json:"id"`
+	AgentID              string   `json:"agentId"`
+	ProjectName          string   `json:"projectName"`
+	ProjectKey           string   `json:"projectKey"`
 	// SessionMatches are the repositories, directories and workspace labels
 	// whose sessions belong to it.
 	SessionMatches []string `json:"sessionMatches"`
@@ -214,14 +216,15 @@ const (
 // CodingAssignment is a task on its way into a session: its name, its goal and
 // what to do, typed once the session is idle.
 type CodingAssignment struct {
-	ID              string `json:"id"`
-	AgentID         string `json:"agentId"`
-	ComputerName    string `json:"computerName"`
-	PaneID          string `json:"paneId"`
-	PaneName        string `json:"paneName"`
-	TaskName        string `json:"taskName"`
-	GoalText        string `json:"goalText"`
-	InstructionText string `json:"instructionText"`
+	Transfer        *CodingTransfer `json:"-" graphapi:"-"`
+	ID              string          `json:"id"`
+	AgentID         string          `json:"agentId"`
+	ComputerName    string          `json:"computerName"`
+	PaneID          string          `json:"paneId"`
+	PaneName        string          `json:"paneName"`
+	TaskName        string          `json:"taskName"`
+	GoalText        string          `json:"goalText"`
+	InstructionText string          `json:"instructionText"`
 	// IsGoalCleared takes away the goal the session has.
 	IsGoalCleared bool `json:"isGoalCleared"`
 	// CodingWorkStart is empty for a session that had done nothing yet.
@@ -336,4 +339,24 @@ type CodingUsageSample struct {
 	ResetsAt      time.Time
 	ObservedAt    time.Time
 	UsedPercent   float64
+}
+
+type CodingTransfer struct {
+	ProjectID            string
+	SourceSessionID      string
+	TargetSessionID      string
+	SourceAccountKey     string
+	TargetAccountKey     string
+	TargetAgentKind      string
+	PreviousAssignmentID string
+	IsFreshStart         bool
+	IsLead               bool
+	IsOpening            bool
+}
+
+type CodingPlace struct {
+	ComputerName string
+	PaneID       string
+	SessionID    string
+	SessionName  string
 }

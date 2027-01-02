@@ -45,7 +45,7 @@ const (
 const handoffMarker = "Handoff:"
 
 const handoffRequest = "Another session takes over what you are doing. Bring it to a safe place to stop, then answer with a message that begins with \"" + handoffMarker + "\" and holds " +
-	"everything the other session needs to go on: the goal, what is done, what is left, the branches, files, pull requests and commands by name, what you started that still runs, and what you learned the hard way. Then stop; do not go on with the work."
+	"everything the other session needs to go on: the goal, what is done, what is left, the branches, files, pull requests and commands by name, what you started that still runs, what exists only on this computer (scripts, sign-ins without secrets, background commands and folders), and what you learned the hard way. Then stop; do not go on with the work."
 
 // CodingAssign is work to give to a session.
 type CodingAssign struct {
@@ -103,6 +103,7 @@ func (self *Team) AssignCodingWork(ctx context.Context, agentId string, assign *
 				source.SessionName, view.projectOf[source].ProjectName, target.SessionName, target.SessionName)
 		}
 		assignment.SourceComputerName, assignment.SourcePaneID, assignment.SourcePaneName = source.ComputerName, source.PaneID, source.SessionName
+		assignment.Transfer = transferOf(view, source, target)
 		assignment.AssignmentStatus = models.CodingAssignmentWaitingForHandoff
 		// The work keeps its name and its goal unless it is given others.
 		if assignment.TaskName == "" && source.SessionName != source.PaneName {
@@ -298,6 +299,9 @@ func (self *Team) advanceAssignments(ctx context.Context, now time.Time) {
 			}
 			views[assignment.AgentID] = view
 		}
+		if !self.prepareTransfer(ctx, view, assignment, now) {
+			continue
+		}
 		target := assignment.AgentID + "\x00" + assignment.ComputerName + "\x00" + assignment.PaneID
 		if isBusy[target] {
 			continue
@@ -352,6 +356,12 @@ func (self *Team) advanceHandoff(ctx context.Context, view *teamView, assignment
 		}
 		return nil
 	}
+	if isExhausted(view, source) {
+		return self.updateAssignment(ctx, assignment, func(current *models.CodingAssignment) {
+			current.InstructionText = recoveryNote(view, source) + "\n" + current.InstructionText
+			current.AssignmentStatus = models.CodingAssignmentWaitingForIdle
+		})
+	}
 	if assignment.HandoffAskedAt == nil {
 		if source.HerdrSessionState == computer.HerdrSessionStateAsking {
 			return nil
@@ -380,28 +390,6 @@ func (self *Team) advanceHandoff(ctx context.Context, view *teamView, assignment
 	})
 	if advanced == nil {
 		return nil
-	}
-	// The one that handed off lets go of its goal, or it would go on with it;
-	// and when it was a project's lead, the other is the lead now.
-	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) error {
-		if source.CodingGoalState == computer.CodingGoalStateActive {
-			if _, err := tx.CreateCodingAssignment(&models.CodingAssignment{AgentID: assignment.AgentID, ComputerName: source.ComputerName, PaneID: source.PaneID, PaneName: source.SessionName,
-				IsGoalCleared: true, AssignmentStatus: models.CodingAssignmentWaitingForIdle}); err != nil {
-				return err
-			}
-		}
-		target := view.session(assignment.ComputerName, assignment.PaneID)
-		if project := view.projectOf[source]; source.IsLead && project != nil && target != nil && !view.isYesWidened(source, target) {
-			_, err := tx.UpdateCodingProject(assignment.AgentID, project.ID, func(project *models.CodingProject) error {
-				project.LeadComputerName, project.LeadPaneID, project.LeadCodingSessionID = target.ComputerName, target.PaneID, target.CodingSessionID
-				project.LeadWorkingDirectory, project.LeadCodingAgentKind = target.WorkingDirectory, target.CodingAgentKind
-				return nil
-			})
-			return err
-		}
-		return nil
-	}); err != nil {
-		log.Warningf("cannot finish the handoff of %s: %s", source.SessionName, err)
 	}
 	return advanced
 }
@@ -475,7 +463,14 @@ func (self *Team) typeAssignment(ctx context.Context, view *teamView, assignment
 				return
 			}
 		}
-		if step == clearStep && !self.isReadyToClear(ctx, view, target, assignment, now) {
+		isLeadStart := assignment.Transfer != nil && assignment.Transfer.IsFreshStart
+		if isLeadStart && assignment.SentStepCount > 0 && (target.CodingSessionID == "" || target.CodingSessionID == assignment.Transfer.SourceSessionID) {
+			if now.Sub(assignment.ModifiedAt) > assignmentGoneAfter {
+				self.failAssignment(ctx, assignment, "cannot confirm the new conversation. The note is still on the assignment")
+			}
+			return
+		}
+		if step == clearStep && !isLeadStart && !self.isReadyToClear(ctx, view, target, assignment, now) {
 			return
 		}
 		if isUncertain, err := self.typeIntoSession(ctx, assignment.AgentID, assignment.ComputerName, assignment.PaneID, step); isUncertain {
@@ -488,10 +483,17 @@ func (self *Team) typeAssignment(ctx context.Context, view *teamView, assignment
 		if assignment.GoalText != "" || assignment.InstructionText != "" {
 			self.forgetProgress(ctx, assignment.AgentID, target.ComputerName, target.PaneID)
 		}
-		if step == clearStep {
+		if step == clearStep && !isLeadStart {
 			self.forgetWatches(ctx, assignment.AgentID, target)
 		}
 		sentCount := assignment.SentStepCount + 1
+		if sentCount == len(steps) && assignment.Transfer != nil {
+			if err := self.finishTransfer(ctx, view, assignment, target); err != nil {
+				self.failAssignment(ctx, assignment, "the destination received the work but the transfer could not be recorded: %s", err)
+			}
+			self.forgetTeamReports(assignment.AgentID)
+			return
+		}
 		if assignment = self.updateAssignment(ctx, assignment, func(assignment *models.CodingAssignment) {
 			assignment.SentStepCount = sentCount
 			if sentCount == len(steps) {
