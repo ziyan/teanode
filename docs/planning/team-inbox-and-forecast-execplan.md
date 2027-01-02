@@ -151,8 +151,15 @@ written into the code.
 ## Progress
 
 - Added migration 0301 and its reverse. Each project keeps messages until delivered, then retains history. Account samples use the original observation time.
+- Connected watches, status requests, the command line, team tool and all three
+  apps to the inbox and account forecasts. Attached demo comparisons to the draft.
+- Replayed a day on PostgreSQL. All 1,000 messages arrived in 144 lists.
+  Reversed and reapplied the migration with an existing project.
 
 ## Decisions
+
+- Start the status timeout on delivery. Time in the queue gives the lead
+  no chance to answer.
 
 - Keep waiting messages even after fourteen days. Dropping them would lose work
   during a long absence. A crash after typing can repeat a list.

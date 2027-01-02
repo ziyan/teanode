@@ -128,7 +128,8 @@ func teamAccountText(account *TeamAccount, now time.Time) string {
 		parts = append(parts, "usage not known")
 	}
 	for _, window := range account.UsageWindows {
-		if forecast := window.Forecast; forecast != nil && forecast.IsFirst && !forecast.IsStale && window.ResetsAt != nil {
+		span := spanText(time.Duration(window.WindowMinutes) * time.Minute)
+		if forecast := window.Forecast; forecast != nil && !forecast.IsStale && window.ResetsAt != nil {
 			prediction := fmt.Sprintf("%.0f%% used by reset", forecast.ProjectedPercent)
 			if forecast.ProjectedAt.Before(*window.ResetsAt) {
 				prediction = "used up about " + forecast.ProjectedAt.In(now.Location()).Format("Mon 15:04")
@@ -139,9 +140,8 @@ func teamAccountText(account *TeamAccount, now time.Time) string {
 			if forecast.IsWarning {
 				prediction = "WARNING: " + prediction
 			}
-			parts = append(parts, prediction)
+			parts = append(parts, span+" limit "+prediction)
 		}
-		span := spanText(time.Duration(window.WindowMinutes) * time.Minute)
 		switch {
 		case window.HasReset:
 			parts = append(parts, span+" limit has started again")

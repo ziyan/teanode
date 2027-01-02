@@ -1047,6 +1047,8 @@ one they run in, or `--session`. Every command that prints takes `--json`.
 | `teanode team answer <question> <answer>` | answer a question by its label, such as `KIT-7`; it is typed into the session that asked, and the next question is printed |
 | `teanode team later <question>`, `teanode team withdraw <question>` | put a question away for 4 hours; take back one nobody needs answered |
 | `teanode team ask <question> [--project P] [--detail TEXT] [--suggest ANSWER] [--option ANSWER]... [--urgent]` | put a question to you, from the coding session this runs in |
+| `teanode team tell <text> [--project P] [--urgent]` | leave a message for the lead. Scripts supply both `--from <name>` and `--project P`. Use `--urgent` to skip the interval |
+| `teanode team inbox [id] [--all]` | collect waiting messages and mark them told. An ID reads the full message and `--all` reads history, both without marking |
 | `teanode team ask-lead <project> <text>` | say something to the lead of a project |
 | `teanode team assign <session> [--name NAME] [--goal GOAL] [--text TEXT] [--fresh or --continue] [--replace-goal] [--clear-goal]` | give a session work, typed in once it is idle; one that did other work before needs `--fresh`, which clears its conversation first, or `--continue` |
 | `teanode team hand-off <from-session> <to-session> [--from-computer NAME] [--name NAME] [--goal GOAL] [--text TEXT] [--fresh or --continue]` | have a session take over another's work, with its handoff note |
@@ -1057,7 +1059,7 @@ one they run in, or `--session`. Every command that prints takes `--json`.
 | `teanode team progress <0 to 1> <status> [--session SESSION] [--clear]` | say how far the session this runs in is with its work, shown as a bar with the status under it, such as "implemented, waiting for the tests" |
 | `teanode team report [sentence] [--project P] [--progress 0..1] [--step STATE=NAME]... [--next TEXT] [--picture FILE] [--session SESSION]` | say how a whole project stands, from its lead: one sentence, how far it is, its main steps (`done`, `in_progress`, `waiting_for_person`, `not_started`), what is next and a picture. What is left out stays as it was |
 | `teanode team publish <project> [label=value]...` | show a project's own figures, which replace those shown |
-| `teanode team save [project] [...]` | make a project, or change the settings given; `--help` lists them. "Always say yes" to permission prompts can only be turned off here |
+| `teanode team save [project] [...]` | make a project or change its settings, including `--lead-message-minutes` (default 10, 0 sends individually). `--help` lists them. "Always say yes" to permission prompts can only be turned off here |
 | `teanode team order <project>...`, `teanode team delete <project>` | put the most important first; delete a project and its questions, while its sessions run on |
 | `teanode team prompts <project> [--limit N] [--offset N]` | the permission prompts answered with yes by themselves |
 

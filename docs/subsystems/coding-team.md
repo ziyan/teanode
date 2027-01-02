@@ -208,11 +208,10 @@ one it opened itself.
 
 ## Status updates and watches
 
-At a project's interval its lead is asked one fixed question and its answer,
-which begins with `Status:`, becomes the project's card in the feed, with a
-notification. A lead that is gone, waits on a form or does not answer in ten
-minutes gets a card made of what TeaNode knows, which says so. When nothing
-happened, nothing is asked and nothing is posted.
+At the project interval a recent report becomes its feed card. Otherwise a
+request joins the lead's inbox. The ten minute wait for a report or a reply
+beginning with `Status:` starts when the request reaches the lead. Without
+an answer TeaNode posts what it knows. An unchanged project needs no card.
 
 `teanode team watch` has the server do the looking, every ten seconds and
 without a model, and types one line into the waiting session. It is told of
@@ -230,7 +229,7 @@ across reads at least ten minutes apart. A successful read clears the warning.
 A temporary error on a computer that might have access postpones the decision.
 `--stop` with the same URL removes the watch.
 
-For `ask`, `report`, `progress` and `watch`, the command sends its computer
+For `tell`, `inbox`, `ask`, `report`, `progress` and `watch`, the command sends its computer
 and conversation ID. Set `TEANODE_COMPUTER_NAME` if the attached name differs
 from the host name. The server checks for one live match on that computer.
 A shared process can inherit another pane, and a pane can be reused.

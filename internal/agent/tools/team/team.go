@@ -35,7 +35,7 @@ func init() {
 				"action":                  tools.EnumProperty("what to do", "overview", "project", "questions", "answer", "later", "withdraw", "ask", "tell", "inbox", "ask_lead", "assign", "hand_off", "open", "retire", "cancel", "watch", "progress", "report", "publish", "save_project", "order_projects", "delete_project", "prompts"),
 				"project":                 tools.StringProperty("a project's name or key; for save_project, leave it out to make a new one"),
 				"question":                tools.StringProperty("for answer, later and withdraw: the question's label, such as KIT-7"),
-				"text":                    tools.StringProperty("answer: the person's answer, in their words. ask_lead: what to say to the lead. ask: the question. assign and hand_off: the instruction, beyond the goal"),
+				"text":                    tools.StringProperty("answer: the person's answer, in their words. tell or ask_lead: what to say to the lead. ask: the question. assign and hand_off: the instruction, beyond the goal"),
 				"computer":                tools.StringProperty("the session's computer; needed only when two sessions have one name. open: where, when not where most of the project's sessions are"),
 				"session":                 tools.StringProperty("assign and hand_off: the session that gets the work, by its name or its pane. ask: the session that asks, when it is one. watch: the session to tell. progress: the session it is about. retire: the session to close"),
 				"coding_agent":            tools.EnumProperty("open: which one; agy is Antigravity, and grok is Grok", computer.CodingAgentKinds...),
@@ -91,6 +91,10 @@ func init() {
 					return tools.RiskWrite
 				}
 				switch actionOf(asked) {
+				case "inbox":
+					if asked.MessageID != "" || asked.IncludeTold {
+						return tools.RiskRead
+					}
 				case "overview", "project", "questions", "prompts":
 					return tools.RiskRead
 				case "delete_project", "retire":
@@ -185,7 +189,10 @@ func preview(asked arguments) string {
 	case "ask":
 		return "Put a question to you: " + asked.Text
 	case "inbox":
-		return "Read messages to the lead"
+		if asked.MessageID != "" || asked.IncludeTold {
+			return "Read messages to the lead"
+		}
+		return "Collect waiting messages and mark them told"
 	case "tell", "ask_lead":
 		return fmt.Sprintf("Say to the lead of %s: %s", asked.Project, asked.Text)
 	case "assign":

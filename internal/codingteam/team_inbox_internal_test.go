@@ -13,32 +13,36 @@ import (
 )
 
 func TestLeadInboxBusyDay(t *testing.T) {
-	var waiting []*models.CodingLeadMessage
-	var lastToldAt *time.Time
-	listCount, toldCount := 0, 0
-	deliver := func(now time.Time) {
-		batch := dueMessages(waiting, 10, lastToldAt, now)
-		if len(batch) == 0 {
-			return
-		}
-		if lastToldAt != nil && now.Sub(*lastToldAt) < 10*time.Minute {
-			t.Fatal("interrupted early")
-		}
-		listCount++
-		lastToldAt = &now
-		lines := strings.Split(leadMessageText(batch), "\n")[1:]
-		for _, line := range lines {
-			if line != fmt.Sprintf("- worker: report %d", toldCount) {
-				t.Fatalf("out of order or lost: %s", line)
-			}
-			toldCount++
-		}
-		waiting = waiting[len(batch):]
-	}
+	t.Parallel()
+	fixture := newTeamFixture(t)
+	lead := &TeamSession{ComputerName: fixture.project.LeadComputerName, PaneID: fixture.project.LeadPaneID}
 	start := time.Now()
+	listCount, toldCount := 0, 0
+	var previous time.Time
+	deliver := func(now time.Time) {
+		fixture.worker.deliverLeadMessages(t.Context(), fixture.project, lead, now)
+		for _, typed := range fixture.world.said() {
+			if !previous.IsZero() && now.Sub(previous) < 10*time.Minute {
+				t.Fatal("interrupted early")
+			}
+			previous = now
+			listCount++
+			for _, line := range strings.Split(typed, "\n")[1:] {
+				if line != fmt.Sprintf("- worker: report %d", toldCount) {
+					t.Fatalf("out of order or lost: %s", line)
+				}
+				toldCount++
+			}
+		}
+	}
 	for index := range 1000 {
-		waiting = append(waiting, &models.CodingLeadMessage{SenderName: "worker", MessageText: fmt.Sprintf("report %d", index)})
-		deliver(start.Add(time.Duration(index) * 24 * time.Hour / 1000))
+		now := start.Add(time.Duration(index) * 24 * time.Hour / 1000)
+		if err := fixture.database.TransactionContext(t.Context(), func(tx db.Transaction) error {
+			return tx.CreateLeadMessage(fixture.agent.ID, &models.CodingLeadMessage{ProjectID: fixture.project.ID, SenderName: "worker", MessageText: fmt.Sprintf("report %d", index), CreatedAt: now})
+		}); err != nil {
+			t.Fatal(err)
+		}
+		deliver(now)
 	}
 	deliver(start.Add(24*time.Hour + 10*time.Minute))
 	if listCount > 145 || toldCount != 1000 {
@@ -233,4 +237,42 @@ func (self *failSecondSend) Send(ctx context.Context, agentId, computerName stri
 		return false, fmt.Errorf("draft open")
 	}
 	return self.Sessions.Send(ctx, agentId, computerName, arguments)
+}
+
+func TestLeadWatchUrgency(t *testing.T) {
+	t.Parallel()
+	fixture := newTeamFixture(t)
+	change := &computer.RepositoryChange{ChangeURL: kitchenRepository + "/pull/5", ChangeChecksState: computer.ChangeChecksRunning, ChangeState: computer.ChangeStateOpen, HasConflict: true}
+	fixture.world.work = computer.RepositoryWork{RepositoryURL: kitchenRepository, AskedChange: change}
+	for _, address := range []string{"", change.ChangeURL} {
+		if _, err := fixture.worker.WatchCodingTeam(t.Context(), fixture.agent.ID, &CodingWatchAsk{PaneID: "Planner", ChangeURL: address}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := fixture.worker.TellCodingLead(t.Context(), fixture.agent.ID, CodingSender{Pane: "Sink"}, "", "start", false); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now()
+	fixture.look(now)
+	if typed := fixture.world.said(); len(typed) != 1 {
+		t.Fatal(typed)
+	}
+	fixture.world.change(func() {
+		change.ChangeChecksState = computer.ChangeChecksFailed
+		fixture.world.session("p2").HerdrSessionState = computer.HerdrSessionStateAsking
+		fixture.world.session("p3").HerdrSessionState = computer.HerdrSessionStateWorking
+	})
+	fixture.look(now.Add(time.Minute))
+	if typed := fixture.world.said(); len(typed) != 1 || !strings.Contains(typed[0], "failed") || !strings.Contains(typed[0], "waits for an answer") {
+		t.Fatal(typed)
+	}
+	fixture.world.change(func() { fixture.world.session("p3").HerdrSessionState = computer.HerdrSessionStateIdle })
+	fixture.look(now.Add(2 * time.Minute))
+	if typed := fixture.world.said(); len(typed) != 0 {
+		t.Fatal(typed)
+	}
+	fixture.look(now.Add(10 * time.Minute))
+	if typed := fixture.world.said(); len(typed) != 1 || !strings.Contains(typed[0], "Sink") {
+		t.Fatal(typed)
+	}
 }
