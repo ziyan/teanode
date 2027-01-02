@@ -435,6 +435,9 @@ func (self *Team) deliverCodingAnswer(ctx context.Context, asked *TeamQuestion) 
 		text := "nobody to tell: the session that asked is gone and the project has no lead running; the answer is typed in once there is one"
 		return settle(func(question *models.CodingQuestion) { question.DeliveryError = text }), text
 	}
+	if target.IsLead && view.restarts[question.ProjectID] {
+		return nil, "the answer is kept until the lead starts its new conversation"
+	}
 	message := fmt.Sprintf("The person's answer to %s%s (%s): %s", asked.QuestionLabel, forWhom, cutMarked(models.PlainText(question.QuestionText), 200), question.AnswerText)
 	if isUncertain, err := self.typeIntoSession(ctx, agentId, target.ComputerName, target.PaneID, message); isUncertain {
 		text := fmt.Sprintf("%s on %s may not have been told; look at it: %s", target.SessionName, target.ComputerName, errorprefix.ForPerson(err))

@@ -452,6 +452,10 @@ public struct CodingTeam: Decodable, Hashable, Sendable {
 
 /// CodingWorkItem is one pull request, merge request or issue of a project.
 public struct CodingWorkItem: Decodable, Hashable, Sendable, Identifiable {
+    public let readyCommit: String?
+    public let proofText: String?
+    public var isReady: Bool { readyCommit?.isEmpty == false }
+    public var shortReadyCommit: String { String((readyCommit ?? "").prefix(9)) }
     /// "merging", "open", "in_work", "not_started" or "merged".
     public let teamWorkState: String
     public let itemLabel: String
@@ -471,7 +475,50 @@ public struct CodingWorkItem: Decodable, Hashable, Sendable, Identifiable {
     public var changedAt: String? { teamWorkState == "merged" ? mergedAt : updatedAt }
 }
 
+public struct CodingAccountChoice: Decodable, Hashable, Sendable {
+    public let accountKey: String
+    public let accountLabel: String
+}
+
+public struct CodingSuggestion: Decodable, Hashable, Sendable {
+    public let suggestionId: String
+    public let suggestionKind: String
+    public let accountLabel: String
+    public let targetAccountLabel: String
+    public let computerName: String
+    public let codingAgentKind: String
+    public let sessionNames: [String]
+    public let waitingNames: [String]
+    public let pausedNames: [String]
+    public let isUrgent: Bool
+    public let isUsedUp: Bool
+    public let projectedAt: String?
+    public let resetsAt: String?
+    public let targetResetsAt: String?
+    public let workingCount: Int
+    public let idleCount: Int
+    public let openChangeCount: Int
+    public let waitingCount: Int
+    public let usedPercent: Double
+    public let targetProjectedPercent: Double
+    public let cpuUsedPercent: Double
+    public let memoryUsedPercent: Double
+    public let diskFreeGb: Double
+}
+
 public struct CodingProjectRead: Decodable, Hashable, Sendable {
+    public let suggestions: [CodingSuggestion]?
+    public let accountChoices: [CodingAccountChoice]?
+    public let allowedAccountKeys: [String]?
+    public let freshStartNotice: String?
+    public var visibleSuggestions: [CodingSuggestion] {
+        (suggestions ?? []).filter { $0.suggestionKind != "none" }
+    }
+
+    public func items(in group: String) -> [CodingWorkItem] {
+        workItems.filter { $0.isReady ? group == "ready" : $0.teamWorkState == group }
+    }
+
     public let teamProject: CodingTeamProject
     public let sinceAt: String
     public let workItems: [CodingWorkItem]
@@ -507,6 +554,7 @@ public struct CodingProjectChange: Hashable, Sendable {
     public var questionsShownMost: Int?
     public var commonQuestions: [String]?
     public var statusUpdateMinutes: Int?
+    public var allowedAccountKeys: [String]?
     public var leadMessageMinutes: Int?
     public var commandPromptPolicy: String?
     public var isAskingBeforeDelete: Bool?
@@ -527,6 +575,7 @@ public struct CodingProjectChange: Hashable, Sendable {
         variables["questionAsker"] = questionAsker.map { .string($0) }
         variables["questionsShownMost"] = questionsShownMost.map { .number(Double($0)) }
         variables["commonQuestions"] = commonQuestions.map { .array($0.map { .string($0) }) }
+        variables["allowedAccountKeys"] = allowedAccountKeys.map { .array($0.map { .string($0) }) }
         variables["leadMessageMinutes"] = leadMessageMinutes.map { .number(Double($0)) }
         variables["statusUpdateMinutes"] = statusUpdateMinutes.map { .number(Double($0)) }
         variables["commandPromptPolicy"] = commandPromptPolicy.map { .string($0) }
@@ -615,12 +664,22 @@ extension Documents {
           }
         }
         """
+    public static let applyCodingSuggestion = """
+        mutation ($project: String!, $suggestionId: String!, $isDismissed: Boolean!) {
+          ApplyCodingSuggestion(project: $project, suggestionId: $suggestionId, isDismissed: $isDismissed)
+        }
+        """
+    public static let freshStartCodingLead = """
+        mutation ($project: String!, $noteText: String!) {
+          FreshStartCodingLead(project: $project, noteText: $noteText)
+        }
+        """
     public static let getCodingProject = """
         query ($project: String!, $since: DateTime, $isKeptWorkEnough: Boolean) {
           GetCodingProject(project: $project, since: $since, isKeptWorkEnough: $isKeptWorkEnough) {
             teamProject { \(codingTeamProjectFields) } sinceAt
-            workItems { teamWorkState itemLabel itemTitle itemUrl isDraft hasConflict changeChecksState updatedAt mergedAt sessionName }
-            workFailures isWorkTruncated metGoalSessionNames answeredPromptCount leadWaitingCount
+            workItems { readyCommit proofText teamWorkState itemLabel itemTitle itemUrl isDraft hasConflict changeChecksState updatedAt mergedAt sessionName }
+            workFailures isWorkTruncated metGoalSessionNames answeredPromptCount leadWaitingCount accountChoices { accountKey accountLabel } allowedAccountKeys freshStartNotice suggestions { suggestionId suggestionKind accountLabel targetAccountLabel computerName codingAgentKind sessionNames waitingNames pausedNames isUrgent isUsedUp projectedAt resetsAt targetResetsAt workingCount idleCount openChangeCount waitingCount usedPercent targetProjectedPercent cpuUsedPercent memoryUsedPercent diskFreeGb }
             activity { activityStartsAt activityStepMinutes workingSessionCounts mergedAts mergedItems { itemLabel itemTitle itemUrl mergedAt } }
           }
         }
@@ -630,6 +689,8 @@ extension Documents {
             .replacingOccurrences(of: ", $isKeptWorkEnough: Boolean", with: "")
             .replacingOccurrences(of: ", isKeptWorkEnough: $isKeptWorkEnough", with: "")
             .replacingOccurrences(of: " forecast { observedAt projectedAt projectedPercent isAverage isStale isWarning isFirst }", with: "")
+            .replacingOccurrences(of: " accountChoices { accountKey accountLabel } allowedAccountKeys freshStartNotice suggestions { suggestionId suggestionKind accountLabel targetAccountLabel computerName codingAgentKind sessionNames waitingNames pausedNames isUrgent isUsedUp projectedAt resetsAt targetResetsAt workingCount idleCount openChangeCount waitingCount usedPercent targetProjectedPercent cpuUsedPercent memoryUsedPercent diskFreeGb }", with: "")
+            .replacingOccurrences(of: " readyCommit proofText", with: "")
             .replacingOccurrences(of: " leadWaitingCount", with: "")
             .replacingOccurrences(of: " leadMessageMinutes", with: "")
             .replacingOccurrences(of: " lastAgentOpeningText", with: "")
@@ -656,8 +717,8 @@ extension Documents {
         }
         """
     public static let saveCodingProject = """
-        mutation ($project: String, $projectName: String, $projectKey: String, $sessionMatches: [String!], $leadComputer: String, $leadPane: String, $isLeadKeptRunning: Boolean, $questionAsker: String, $questionsShownMost: Int, $commonQuestions: [String!], $statusUpdateMinutes: Int, $leadMessageMinutes: Int, $commandPromptPolicy: String, $isAskingBeforeDelete: Boolean, $isAskingBeforeSudoOrForcePush: Boolean) {
-          SaveCodingProject(project: $project, projectName: $projectName, projectKey: $projectKey, sessionMatches: $sessionMatches, leadComputer: $leadComputer, leadPane: $leadPane, isLeadKeptRunning: $isLeadKeptRunning, questionAsker: $questionAsker, questionsShownMost: $questionsShownMost, commonQuestions: $commonQuestions, statusUpdateMinutes: $statusUpdateMinutes, leadMessageMinutes: $leadMessageMinutes, commandPromptPolicy: $commandPromptPolicy, isAskingBeforeDelete: $isAskingBeforeDelete, isAskingBeforeSudoOrForcePush: $isAskingBeforeSudoOrForcePush) { \(codingProjectFields) }
+        mutation ($project: String, $projectName: String, $projectKey: String, $sessionMatches: [String!], $leadComputer: String, $leadPane: String, $isLeadKeptRunning: Boolean, $questionAsker: String, $questionsShownMost: Int, $commonQuestions: [String!], $statusUpdateMinutes: Int, $leadMessageMinutes: Int, $allowedAccountKeys: [String!], $commandPromptPolicy: String, $isAskingBeforeDelete: Boolean, $isAskingBeforeSudoOrForcePush: Boolean) {
+          SaveCodingProject(project: $project, projectName: $projectName, projectKey: $projectKey, sessionMatches: $sessionMatches, leadComputer: $leadComputer, leadPane: $leadPane, isLeadKeptRunning: $isLeadKeptRunning, questionAsker: $questionAsker, questionsShownMost: $questionsShownMost, commonQuestions: $commonQuestions, statusUpdateMinutes: $statusUpdateMinutes, leadMessageMinutes: $leadMessageMinutes, allowedAccountKeys: $allowedAccountKeys, commandPromptPolicy: $commandPromptPolicy, isAskingBeforeDelete: $isAskingBeforeDelete, isAskingBeforeSudoOrForcePush: $isAskingBeforeSudoOrForcePush) { \(codingProjectFields) }
         }
         """
     public static let deleteCodingProject = "mutation ($project: String!) { DeleteCodingProject(project: $project) }"
@@ -702,6 +763,20 @@ extension Connection {
         } catch TeaNodeError.refused(let errorMessage) where errorMessage.contains("Cannot query field") {
             return try await execute(Documents.getCodingTeamBeforeStatus, variables: [:], as: Answer.self).GetCodingTeam
         }
+    }
+
+    public func applyCodingSuggestion(projectId: String, suggestionId: String, isDismissed: Bool) async throws -> Bool {
+        struct Answer: Decodable, Sendable { let ApplyCodingSuggestion: Bool }
+        return try await execute(Documents.applyCodingSuggestion, variables: [
+            "project": .string(projectId), "suggestionId": .string(suggestionId), "isDismissed": .bool(isDismissed),
+        ], as: Answer.self).ApplyCodingSuggestion
+    }
+
+    public func freshStartCodingLead(projectId: String, noteText: String) async throws -> String {
+        struct Answer: Decodable, Sendable { let FreshStartCodingLead: String }
+        return try await execute(Documents.freshStartCodingLead, variables: [
+            "project": .string(projectId), "noteText": .string(noteText),
+        ], as: Answer.self).FreshStartCodingLead
     }
 
     /// A project with what happened since the moment given, or without one

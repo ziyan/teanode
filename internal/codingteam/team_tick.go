@@ -99,6 +99,9 @@ func (self *Team) Tick(ctx context.Context, now time.Time) {
 				views[project.AgentID] = view
 			}
 			view := views[project.AgentID]
+			if view.restarts[project.ID] {
+				continue
+			}
 			lead := leadOf(project, view.sessions)
 			if isLeadLooked {
 				self.keepLeadRunning(ctx, view, project, lead, now)

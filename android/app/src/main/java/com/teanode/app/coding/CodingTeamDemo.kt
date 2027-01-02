@@ -152,8 +152,8 @@ private fun demoTeam(): String {
     return """{"observedAt":"${Instant.now()}","waitingQuestionCount":5,"accounts":[${accounts.joinToString(",")}],"computers":[${computers.joinToString(",")}],"projects":[${overviewGardenProject()},${overviewKitchenProject()},${overviewWorkshopProject()},${gardenProject()},${pantryProject()}],"otherSessions":[${otherSessions().joinToString(",")}],"suggestedProjects":[{"projectName":"seed-notes","repositoryMatch":"github.com/example/seed-notes","sessionCount":2}],"assignments":${assignments()}}"""
 }
 
-private fun workItem(state: String, label: String, title: String, checks: String = "", isDraft: Boolean = false, hasConflict: Boolean = false, session: String = "", changedSecondsAgo: Long = 25_000) =
-    """{"teamWorkState":"$state","itemLabel":"$label","itemTitle":"$title","itemUrl":"https://github.com/example/seedling/pull/${label.drop(1)}","isChange":true,"isDraft":$isDraft,"hasConflict":$hasConflict,"changeChecksState":"$checks","updatedAt":"${secondsAgo(changedSecondsAgo)}","mergedAt":${if (state == "merged") "\"${secondsAgo(changedSecondsAgo)}\"" else "null"},"sessionName":"$session","computerName":""}"""
+private fun workItem(state: String, label: String, title: String, checks: String = "", isDraft: Boolean = false, hasConflict: Boolean = false, session: String = "", changedSecondsAgo: Long = 25_000, proofText: String = "") =
+    """{"readyCommit":"${if (proofText.isNotEmpty()) "ab12".repeat(10) else ""}","proofText":"$proofText","teamWorkState":"$state","itemLabel":"$label","itemTitle":"$title","itemUrl":"https://github.com/example/seedling/pull/${label.drop(1)}","isChange":true,"isDraft":$isDraft,"hasConflict":$hasConflict,"changeChecksState":"$checks","updatedAt":"${secondsAgo(changedSecondsAgo)}","mergedAt":${if (state == "merged") "\"${secondsAgo(changedSecondsAgo)}\"" else "null"},"sessionName":"$session","computerName":""}"""
 
 private fun demoProject(projectId: String): String {
     val teamProject = when (projectId) {
@@ -164,6 +164,7 @@ private fun demoProject(projectId: String): String {
         else -> gardenProject()
     }
     val workItems = if (projectId == "pantry") emptyList() else listOf(
+        workItem("open", "#16", "Show soil volume per bed", checks = "passed", proofText = "The totals match for raised and level beds."),
         workItem("merged", "#9", "Add the planting calendar", checks = "passed"),
         workItem("merging", "#12", "Watering reminders", checks = "running", session = "Garden lead", changedSecondsAgo = 300),
         workItem("open", "#13", "Raised bed layout", checks = "failed", hasConflict = true, session = "Bed layout"),
@@ -177,7 +178,14 @@ private fun demoProject(projectId: String): String {
         {"id":"gate","senderName":"Garden gate","createdAt":"${secondsAgo(420)}","toldAt":"${secondsAgo(420)}","isUrgent":true,"messageText":"The latch test failed. I am checking the hinge."},
         {"id":"pump","senderName":"Pond pump","createdAt":"${secondsAgo(1080)}","toldAt":"${secondsAgo(900)}","isUrgent":false,"messageText":"The new timer passed the overnight test."}
     ]"""
-    return """{"leadMessages":$reports,"leadWaitingCount":1,"teamProject":$teamProject,"sinceAt":"${secondsAgo(7_200)}","workItems":[${workItems.joinToString(",")}],"workFailures":[],"isWorkTruncated":false,"metGoalSessionNames":$metGoals,"answeredPromptCount":${if (projectId == "pantry") 0 else 3},"activity":$activity}"""
+    return """{"accountChoices":[{"accountKey":"claude-garden","accountLabel":"Claude Code Max"},
+      {"accountKey":"claude-home","accountLabel":"Claude Code Home"},{"accountKey":"codex-garden","accountLabel":"Codex Pro"}],
+      "allowedAccountKeys":["claude-garden","claude-home"],"freshStartNotice":"Claude Code can leave background commands running after /clear. Include how to find them in the note.",
+      "suggestions":[{"suggestionId":"move","suggestionKind":"move","accountLabel":"Claude Code Max","targetAccountLabel":"Claude Code Home",
+      "computerName":"tower","codingAgentKind":"claude","sessionNames":["Bed layout","Garden lead"],"waitingNames":["Seed list"],"pausedNames":["Frost dates"],
+      "isUrgent":true,"projectedAt":"${secondsAhead(10800)}","resetsAt":"${secondsAhead(46200)}","targetResetsAt":"${secondsAhead(61200)}",
+      "targetProjectedPercent":84,"workingCount":2,"idleCount":1,"openChangeCount":3,"waitingCount":1,"usedPercent":96,"cpuUsedPercent":27,"memoryUsedPercent":46,"diskFreeGb":123}],
+      "leadMessages":$reports,"leadWaitingCount":1,"teamProject":$teamProject,"sinceAt":"${secondsAgo(7_200)}","workItems":[${workItems.joinToString(",")}],"workFailures":[],"isWorkTruncated":false,"metGoalSessionNames":$metGoals,"answeredPromptCount":${if (projectId == "pantry") 0 else 3},"activity":$activity}"""
 }
 
 internal fun demoProjectActivity(): String {
@@ -207,6 +215,8 @@ private const val DEMO_ASSIGNMENT =
 
 /** What demo mode answers for the team of coding sessions. */
 val codingTeamDemoAnswerers: List<DemoAnswerer> = listOf(
+    graphQLField("ApplyCodingSuggestion") { _ -> "true" },
+    graphQLField("FreshStartCodingLead") { _ -> """"The lead will start afresh when idle."""" },
     graphQLField("GetCodingTeam") { _ -> demoTeam() },
     graphQLField("GetCodingAccount") { variables ->
         demoAccounts(shouldIncludeSamples = true).firstOrNull { account -> Json.parseToJsonElement(account).jsonObject["accountKey"] == variables["accountKey"] } ?: "null"

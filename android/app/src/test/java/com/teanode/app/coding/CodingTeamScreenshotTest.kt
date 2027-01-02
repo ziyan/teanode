@@ -2,6 +2,9 @@ package com.teanode.app.coding
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.performScrollToKey
@@ -259,11 +262,43 @@ class CodingTeamScreenshotTest {
     @Test fun `project activity dark`() = projectActivity(Look.Dark, "dark")
     @Test fun `project activity at the largest text`() = projectActivity(Look.Light, "largest-text", 2f)
 
+    private fun suggestions(look: Look, name: String) {
+        draw(look) { CodingProjectScreen("seedling", {}) }
+        composeRule.onNodeWithText("Ready to merge", substring = true).assertDoesNotExist()
+        scrollTo("Dismiss")
+        composeRule.onNodeWithText("Move work").assertExists()
+        val usage = composeRule.onNodeWithText("96% used", substring = true)
+        usage.assertDoesNotExist()
+        composeRule.photograph("coding-suggestions-$name")
+        composeRule.onNodeWithText("Why").performClick()
+        usage.assertExists()
+        composeRule.photograph("coding-why-$name")
+        composeRule.onNodeWithText("Why").performClick()
+        usage.assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("Coding actions").performClick()
+        composeRule.waitForIdle()
+        composeRule.photographScreen("coding-menu-$name")
+        composeRule.onNodeWithText("Start the lead afresh").performClick()
+        composeRule.waitForIdle()
+        composeRule.photograph("coding-fresh-start-$name")
+        composeRule.onNodeWithText("Start afresh").assertIsNotEnabled()
+        composeRule.onNodeWithText("Handoff note").performTextInput("Check the planting calendar.")
+        composeRule.onNodeWithText("Start afresh").assertIsEnabled()
+    }
+
+    @Test fun suggestionsLight() = suggestions(Look.Light, "light")
+
+    @Test fun suggestionsDark() = suggestions(Look.Dark, "dark")
+
     private fun project(look: Look, name: String) {
         draw(look) { CodingProjectScreen("seedling", {}) }
         composeRule.onNodeWithText("Merged the planting calendar. #12", substring = true).assertExists()
         composeRule.photograph("coding-project-top-$name")
-        scrollTo("What is left")
+        composeRule.onNode(hasScrollToNodeAction()).performScrollToKey("work")
+        composeRule.onNodeWithText("What is left").assertExists()
+        composeRule.onNodeWithText("Ready to merge", substring = true).assertExists()
+        composeRule.onNodeWithText("The totals match for raised and level beds.").assertExists()
+        composeRule.onNodeWithText("ab12ab12a").assertExists()
         composeRule.photograph("coding-project-work-$name")
         scrollTo("Ask the lead")
         composeRule.photograph("coding-project-lead-$name")
@@ -300,7 +335,7 @@ class CodingTeamScreenshotTest {
     @Test fun `answering says where the answer went`() {
         draw(Look.Light) { CodingProjectScreen("seedling", {}) }
         scrollTo("May the old seed import be removed?")
-        composeRule.onNodeWithText("Yes, remove it").performClick()
+        composeRule.onNodeWithText("Yes, remove it").performScrollTo().performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Typed into Garden lead").assertExists()
         composeRule.photograph("coding-project-answered-light")

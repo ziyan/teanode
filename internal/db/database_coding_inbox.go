@@ -9,6 +9,10 @@ import (
 )
 
 type CodingInboxOperation interface {
+	ListCodingReady(agentId, projectId string) ([]*models.CodingReady, error)
+	SaveCodingReady(entry *models.CodingReady) error
+	DeleteCodingReady(entry *models.CodingReady) error
+	TransferCodingSession(agentId string, assignment *models.CodingAssignment, source, target models.CodingPlace) error
 	IsCodingLead(agentId, computerName, paneId string) (bool, error)
 	CountWaitingLeadMessages(agentId, projectId string) (int, error)
 	CreateLeadMessage(agentId string, entry *models.CodingLeadMessage) error
@@ -127,4 +131,59 @@ func (self *transaction) CountWaitingLeadMessages(agentId, projectId string) (in
 	var waitingCount int64
 	err := self.tx.Table("coding_lead_message").Where("project_id = ? AND told_at IS NULL AND project_id IN (SELECT id FROM coding_project WHERE agent_id = ?)", projectId, agentId).Count(&waitingCount).Error
 	return int(waitingCount), err
+}
+
+// Keep pending deliveries attached to the conversation taking over.
+func (self *transaction) TransferCodingSession(agentId string, assignment *models.CodingAssignment, source, target models.CodingPlace) error {
+	if err := self.tx.Exec(`UPDATE coding_watch SET watcher_computer_name=?, watcher_pane_id=?, watcher_coding_session_id=?, watcher_name=?
+        WHERE agent_id=? AND watcher_computer_name=? AND watcher_pane_id=? AND watcher_coding_session_id IN ('',?)`,
+		target.ComputerName, target.PaneID, target.SessionID, target.SessionName, agentId, source.ComputerName, source.PaneID, source.SessionID).Error; err != nil {
+		return err
+	}
+	if err := self.tx.Exec(`UPDATE coding_question SET asker_computer_name=?, asker_pane_id=?, asker_coding_session_id=?, asker_name=?
+        WHERE agent_id=? AND asker_computer_name=? AND asker_pane_id=? AND asker_coding_session_id IN ('',?) AND delivered_at IS NULL`,
+		target.ComputerName, target.PaneID, target.SessionID, target.SessionName, agentId, source.ComputerName, source.PaneID, source.SessionID).Error; err != nil {
+		return err
+	}
+	if err := self.tx.Exec(`UPDATE coding_ready SET computer_name=?, pane_id=?, coding_session_id=?
+        WHERE agent_id=? AND computer_name=? AND pane_id=? AND coding_session_id=?`,
+		target.ComputerName, target.PaneID, target.SessionID, agentId, source.ComputerName, source.PaneID, source.SessionID).Error; err != nil {
+		return err
+	}
+	if source.ComputerName == target.ComputerName && source.PaneID == target.PaneID {
+		return nil
+	}
+	return self.tx.Exec(`UPDATE coding_assignment SET computer_name=?, pane_id=?, pane_name=?
+        WHERE agent_id=? AND computer_name=? AND pane_id=? AND id<>? AND assignment_status IN ('waiting_for_idle','waiting_for_handoff')`,
+		target.ComputerName, target.PaneID, target.SessionName, agentId, source.ComputerName, source.PaneID, assignment.ID).Error
+}
+
+func (self *transaction) ListCodingReady(agentId, projectId string) ([]*models.CodingReady, error) {
+	query := self.tx.Table("coding_ready")
+	if agentId != "" {
+		query = query.Where("agent_id=?", agentId)
+	}
+	if projectId != "" {
+		query = query.Where("project_id=?", projectId)
+	}
+	var found []*models.CodingReady
+	err := query.Find(&found).Error
+	return found, err
+}
+
+func (self *transaction) SaveCodingReady(entry *models.CodingReady) error {
+	saved := self.tx.Table("coding_ready").Clauses(clause.OnConflict{Where: clause.Where{Exprs: []clause.Expression{clause.Expr{SQL: "coding_ready.project_id=excluded.project_id AND coding_ready.computer_name=excluded.computer_name AND coding_ready.coding_session_id=excluded.coding_session_id"}}}, Columns: []clause.Column{{Name: "agent_id"}, {Name: "change_url"}}, DoUpdates: clause.AssignmentColumns([]string{"proof_text", "head_commit", "ready_state", "inbox_id"})}).Create(entry)
+	if saved.Error == nil && saved.RowsAffected == 0 {
+		return ErrInvalidArguments
+	}
+	return saved.Error
+}
+
+func (self *transaction) DeleteCodingReady(entry *models.CodingReady) error {
+	if entry.InboxID != "" {
+		if err := self.tx.Exec("DELETE FROM coding_lead_message WHERE project_id=? AND id=? AND told_at IS NULL", entry.ProjectID, entry.InboxID).Error; err != nil {
+			return err
+		}
+	}
+	return self.tx.Exec("DELETE FROM coding_ready WHERE agent_id=? AND project_id=? AND change_url=? AND head_commit=?", entry.AgentID, entry.ProjectID, entry.ChangeURL, entry.HeadCommit).Error
 }

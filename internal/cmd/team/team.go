@@ -71,6 +71,7 @@ func NewCommand() *cli.Command {
 		&cli.StringFlag{Name: "who-asks", Usage: "who may put questions to you: lead, session or nobody"},
 		&cli.IntFlag{Name: "questions", Usage: "how many questions show at a time; 0 holds all but urgent ones back"},
 		&cli.StringSliceFlag{Name: "common-question", Usage: "a question to ask the lead with one press; repeatable"},
+		&cli.StringSliceFlag{Name: "allow-account", Usage: "allowed account key, repeat for each account or give an empty value for none"},
 		&cli.IntFlag{Name: "lead-message-minutes", Usage: "minutes between reports to the lead, 0 for each at once"},
 		&cli.IntFlag{Name: "status-minutes", Usage: "how often the lead is asked for its status: 15, 30, 60, 120, 240 or 480; 0 for never"},
 		&cli.StringFlag{Name: "command-prompts", Usage: "ask, to be asked about every permission prompt again; always_yes is turned on only on the dashboard or a phone"},
@@ -88,7 +89,7 @@ func NewCommand() *cli.Command {
 		DisableSliceFlagSeparator: true,
 		Commands: []*cli.Command{
 			{Name: "overview", Usage: "everything at once", Flags: []cli.Flag{cmd.JSONFlag()}, Action: runTeamOverview},
-			{Name: "project", Usage: "one project whole: what its lead said, what is left, its questions, sessions and settings", ArgsUsage: "<project>", Flags: []cli.Flag{cmd.JSONFlag()}, Action: runTeamProject},
+			{Name: "project", Usage: "one project whole: what its lead said, what is left, its questions, sessions and settings", ArgsUsage: "<project>", Flags: []cli.Flag{&cli.BoolFlag{Name: "why", Usage: "show the figures behind team suggestions"}, cmd.JSONFlag()}, Action: runTeamProject},
 			{Name: "questions", Usage: "the questions that wait for you, held back ones too", ArgsUsage: "[project]", Flags: []cli.Flag{
 				&cli.StringFlag{Name: "status", Value: "waiting", Usage: "waiting, answered or withdrawn"}, &cli.IntFlag{Name: "limit", Value: 50, Usage: "how many at most; 0 for all"}, cmd.JSONFlag()}, Action: runTeamQuestions},
 			{Name: "answer", Usage: "answer a question; the answer is typed into the session that asked", ArgsUsage: "<question> <answer>", Flags: []cli.Flag{cmd.JSONFlag()}, Action: runTeamAnswer},
@@ -107,6 +108,9 @@ func NewCommand() *cli.Command {
 				DisableSliceFlagSeparator: true,
 				Action:                    runTeamAsk,
 			},
+			{Name: "ready", Usage: "mark the current commit ready once its checks pass", ArgsUsage: "<change>", Flags: []cli.Flag{&cli.StringFlag{Name: "text", Usage: "what was proven"}, cmd.JSONFlag()}, Action: runTeamReady},
+			{Name: "fresh-start", Usage: "start the lead's conversation again from a note", Flags: []cli.Flag{&cli.StringFlag{Name: "note-file", Required: true}, cmd.JSONFlag()}, Action: runTeamFreshStart},
+			{Name: "suggestion", Usage: "apply a project suggestion or dismiss it", ArgsUsage: "<project> <id>", Flags: []cli.Flag{&cli.BoolFlag{Name: "dismiss"}, cmd.JSONFlag()}, Action: runTeamSuggestion},
 			{Name: "tell", Usage: "report to the lead and keep working without waiting for an answer", ArgsUsage: "<text>", Flags: []cli.Flag{&cli.StringFlag{Name: "project", Usage: "defaults to your project"}, &cli.StringFlag{Name: "session", Usage: "the sending session"}, &cli.StringFlag{Name: "from", Usage: "script name, requires --project"}, &cli.BoolFlag{Name: "urgent", Usage: "skip the wait"}, cmd.JSONFlag()}, Action: runTeamTell},
 			{Name: "inbox", Usage: "collect waiting messages or read one in full", ArgsUsage: "[id]", Flags: []cli.Flag{&cli.StringFlag{Name: "project", Usage: "project for --all"}, &cli.StringFlag{Name: "session", Usage: "the lead session"}, &cli.BoolFlag{Name: "all", Usage: "read history without marking messages told"}, cmd.JSONFlag()}, Action: runTeamInbox},
 			{Name: "ask-lead", Usage: "say something to the lead of a project", ArgsUsage: "<project> <text>", Flags: []cli.Flag{cmd.JSONFlag()}, Action: runTeamAskLead},
@@ -208,7 +212,9 @@ func runTeamProject(ctx context.Context, command *cli.Command) error {
 	}
 	return onTeam(ctx, command, func(connection *client.Client) (*client.CodingProjectPage, error) {
 		return client.GetCodingProject(ctx, connection, given[0])
-	}, client.CodingProjectText)
+	}, func(page *client.CodingProjectPage) string {
+		return client.CodingProjectDetails(page, command.Bool("why"))
+	})
 }
 
 func runTeamQuestions(ctx context.Context, command *cli.Command) error {
@@ -457,6 +463,15 @@ func runTeamPublish(ctx context.Context, command *cli.Command) error {
 
 func runTeamSave(ctx context.Context, command *cli.Command) error {
 	changes := map[string]any{}
+	if command.IsSet("allow-account") {
+		keys := []string{}
+		for _, key := range command.StringSlice("allow-account") {
+			if key != "" {
+				keys = append(keys, key)
+			}
+		}
+		changes["allowedAccountKeys"] = keys
+	}
 	for flag, argument := range map[string]string{"name": "projectName", "key": "projectKey", "lead": "leadPane", "lead-computer": "leadComputer", "who-asks": "questionAsker", "command-prompts": "commandPromptPolicy"} {
 		if command.IsSet(flag) {
 			changes[argument] = command.String(flag)
@@ -556,4 +571,49 @@ func runTeamInbox(ctx context.Context, command *cli.Command) error {
 	return onTeam(ctx, command, func(connection *client.Client) ([]*client.CodingLeadMessage, error) {
 		return client.CodingInbox(ctx, connection, sender, messageId, includeTold)
 	}, client.CodingInboxText)
+}
+
+func runTeamReady(ctx context.Context, command *cli.Command) error {
+	given, err := teamArguments(command, "change")
+	if err != nil {
+		return err
+	}
+	computerName, pane, sessionId, err := teamCaller(command)
+	if err != nil {
+		return err
+	}
+	return onTeam(ctx, command, func(connection *client.Client) (string, error) {
+		return client.MarkCodingReady(ctx, connection, client.CodingSender{Computer: computerName, Pane: pane, CodingSessionID: sessionId}, given[0], command.String("text"))
+	}, func(commit string) string {
+		return "Tracking " + client.ShortCommit(commit) + ". The lead is told once checks pass without a conflict.\n"
+	})
+}
+
+func runTeamFreshStart(ctx context.Context, command *cli.Command) error {
+	computerName, pane, sessionId, err := teamCaller(command)
+	if err != nil {
+		return err
+	}
+	note, err := os.ReadFile(command.String("note-file"))
+	if err != nil {
+		return err
+	}
+	return onTeam(ctx, command, func(connection *client.Client) (string, error) {
+		return client.FreshStartCodingLead(ctx, connection, client.CodingSender{Computer: computerName, Pane: pane, CodingSessionID: sessionId}, string(note))
+	}, func(notice string) string { return "Queued for the next idle prompt. " + notice + "\n" })
+}
+
+func runTeamSuggestion(ctx context.Context, command *cli.Command) error {
+	given, err := teamArguments(command, "project", "suggestion id")
+	if err != nil {
+		return err
+	}
+	return onTeam(ctx, command, func(connection *client.Client) (bool, error) {
+		return client.ApplyCodingSuggestion(ctx, connection, given[0], given[1], command.Bool("dismiss"))
+	}, func(bool) string {
+		if command.Bool("dismiss") {
+			return "Dismissed.\n"
+		}
+		return "Accepted. See team project for progress.\n"
+	})
 }

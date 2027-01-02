@@ -4,12 +4,14 @@ import TeaNodeKit
 private struct CodingProjectPageMenuButton: View {
     let projectId: String
     let hasPermissionPrompts: Bool
+    let onFreshStart: (() -> Void)?
     let onAssign: () -> Void
     let onSettings: () -> Void
 
     var body: some View {
         Menu {
             Button("Assign work", systemImage: "person.crop.circle.badge.plus", action: onAssign)
+            if let onFreshStart { Button("Start the lead afresh", action: onFreshStart) }
             Button("Project settings", systemImage: "gearshape", action: onSettings)
             if hasPermissionPrompts {
                 NavigationLink("Permission prompts", value: CodingTeamRoute.prompts(projectId))
@@ -22,10 +24,14 @@ private struct CodingProjectPageMenuButton: View {
 
 private struct CodingProjectToolbarSnapshot: Equatable {
     let title: String
+    let freshStartNotice: String?
+    let codingAgentKind: String
     let hasPermissionPrompts: Bool
 
     init(project: CodingTeamProject, read: CodingProjectRead?) {
         title = project.project.projectName
+        codingAgentKind = project.lead?.codingAgentKind ?? ""
+        freshStartNotice = project.lead == nil ? nil : read?.freshStartNotice
         hasPermissionPrompts = (read?.answeredPromptCount ?? 0) > 0
     }
 }
@@ -75,6 +81,7 @@ struct CodingProjectScreen: View {
                 ToolbarItem(placement: .topBarTrailing) {
                     CodingProjectPageMenuButton(
                         projectId: projectId, hasPermissionPrompts: snapshot.hasPermissionPrompts,
+                        onFreshStart: snapshot.freshStartNotice.map { notice in { sheet = .freshStart(projectId, notice, snapshot.codingAgentKind) } },
                         onAssign: { sheet = .assign(CodingAssignStart()) },
                         onSettings: {
                             if let project = model.project(id: projectId) ?? model.projectReads[projectId]?.teamProject {
@@ -143,14 +150,16 @@ private struct CodingProjectContentView: View {
                     leadSection(teamProject)
                 } else if Self.isShownAlone("coding-project-sessions") {
                     sessionsSection(teamProject)
+                } else if Self.isShownAlone("coding-suggestions") {
+                    suggestionSections
                 } else if Self.isShownAlone("coding-project-work") {
-                    sinceSection(teamProject)
                     workSections
                 } else {
                     Section {
                         CodingProjectOverview(teamProject: teamProject, isDetailed: true)
                             .accessibilityIdentifier("coding-project-content")
                     }
+                    suggestionSections
                     if let activity = read?.activity {
                         CodingProjectActivityView(activity: activity)
                     }
@@ -227,6 +236,26 @@ private struct CodingProjectContentView: View {
         #endif
     }
 
+    @ViewBuilder
+    private var suggestionSections: some View {
+        ForEach(read?.visibleSuggestions ?? [], id: \.suggestionId) { suggestion in
+            CodingSuggestionSection(suggestion: suggestion) { isDismissed in
+                do {
+                    let applied = try await model.connection.applyCodingSuggestion(
+                        projectId: projectId, suggestionId: suggestion.suggestionId, isDismissed: isDismissed)
+                    if applied {
+                        doneText = isDismissed ? String(localized: "Suggestion dismissed") : String(localized: "Request accepted")
+                    } else {
+                        problemText = String(localized: "This suggestion changed. Check it again.")
+                    }
+                    await readProject()
+                } catch {
+                    problemText = app.describe(error)
+                }
+            }
+        }
+    }
+
     // MARK: What happened
 
     private func sinceSection(_ teamProject: CodingTeamProject) -> some View {
@@ -295,7 +324,7 @@ private struct CodingProjectContentView: View {
     private var workSections: some View {
         if let read {
             let groups = CodingWorkState.allCases.map { state in
-                (state: state, items: read.workItems.filter { $0.teamWorkState == state.rawValue })
+                (state: state, items: read.items(in: state.rawValue))
             }.filter { !$0.items.isEmpty }
             if !groups.isEmpty {
                 Section {
@@ -434,15 +463,16 @@ private struct CodingProjectContentView: View {
 
 /// CodingWorkState is a kind of what is left, in the order it is listed.
 enum CodingWorkState: String, CaseIterable, Identifiable {
-    case merging, open, inWork = "in_work", notStarted = "not_started", merged
+    case ready, merging, open, inWork = "in_work", notStarted = "not_started", merged
 
     var id: String { rawValue }
 
     /// What is merged is told apart, with what happened.
-    static let allCases: [CodingWorkState] = [.merging, .open, .inWork, .notStarted]
+    static let allCases: [CodingWorkState] = [.ready, .merging, .open, .inWork, .notStarted]
 
     var title: String {
         switch self {
+        case .ready: String(localized: "Ready to merge")
         case .merging: String(localized: "Merging now")
         case .open: String(localized: "Open pull requests")
         case .inWork: String(localized: "In work")
@@ -550,6 +580,15 @@ struct CodingWorkItemRow: View {
                         Text(verbatim: item.itemTitle)
                             .foregroundStyle(Color(.label))
                             .lineLimit(3)
+                        if item.isReady, let commit = item.readyCommit {
+                            if let proof = item.proofText, !proof.isEmpty {
+                                Text(verbatim: proof).font(.footnote).foregroundStyle(.primary)
+                            }
+                            Text(verbatim: item.shortReadyCommit).font(.caption.monospaced()).foregroundStyle(.secondary)
+                                .accessibilityLabel(Text(verbatim: commit))
+                                .help(Text(verbatim: commit))
+                                .contextMenu { Text(verbatim: commit) }
+                        }
                         if !stateTexts.isEmpty {
                             Text(stateWords)
                                 .font(.footnote)
@@ -584,7 +623,7 @@ struct CodingWorkScreen: View {
         List {
             Section {
                 CodingWorkColumnTitles(areMerged: teamWorkState == "merged")
-                ForEach((read?.workItems ?? []).filter { $0.teamWorkState == teamWorkState }) { item in
+                ForEach(read?.items(in: teamWorkState) ?? []) { item in
                     CodingWorkItemRow(item: item)
                 }
             } footer: {

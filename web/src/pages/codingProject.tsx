@@ -21,6 +21,7 @@ import {
 } from '../components/codingTeam'
 import { AssignWorkDialog, CodingProjectDialog, CodingPromptsDialog, type AssignStart } from '../components/codingTeamDialogs'
 import { ProjectPicture, ProjectProgress, ProjectSteps } from '../components/codingStatus'
+import { CodingSuggestions, FreshStartDialog } from '../components/codingSuggestions'
 import { ProjectActivityGraph } from '../components/projectActivity'
 import { isCodingProjectVisitActive, rememberedCodingProject, rememberedCodingTeam, rememberCodingProject } from '../components/codingProjectCache'
 import { useAddressParameters } from '../hooks/useAddressParameters'
@@ -51,7 +52,7 @@ const WORK_GROUPS: { state: TeamWorkItem['teamWorkState']; label: Key }[] = [
 ]
 
 interface WorkGroup {
-  state: TeamWorkItem['teamWorkState']
+  state: TeamWorkItem['teamWorkState'] | 'ready'
   label?: Key
   items: TeamWorkItem[]
 }
@@ -67,7 +68,13 @@ function WorkItemRow({ item }: { item: TeamWorkItem }) {
           {item.itemLabel}
         </a>
       </td>
-      <td>{item.itemTitle}</td>
+      <td>
+        {item.itemTitle}
+        {item.readyCommit ? <>
+          <code className="coding-sub muted" title={item.readyCommit}>{item.readyCommit.slice(0, 9)}</code>
+          {item.proofText ? <span className="coding-sub coding-next-text">{item.proofText}</span> : null}
+        </> : null}
+      </td>
       {isMerged ? null : (
         <td>
           <span className="coding-work-tags">
@@ -153,10 +160,12 @@ function WorkTable({ groups, label }: { groups: WorkGroup[]; label: string }) {
 
 function WhatIsLeft({ read }: { read: CodingProjectRead }) {
   const { t } = useTranslation()
-  const groups = WORK_GROUPS.map((group) => ({
+  const ready = read.workItems.filter((item) => item.readyCommit && item.teamWorkState !== 'merged')
+  const groups: WorkGroup[] = WORK_GROUPS.map((group) => ({
     ...group,
-    items: read.workItems.filter((item) => item.teamWorkState === group.state),
+    items: read.workItems.filter((item) => !item.readyCommit && item.teamWorkState === group.state),
   })).filter((group) => group.items.length > 0)
+  if (ready.length) groups.unshift({ state: 'ready', label: 'coding.workReady', items: ready })
   if (groups.length === 0 && read.workFailures.length === 0) return null
   return (
     <section className="card coding-card" aria-label={t('coding.whatIsLeft')}>
@@ -320,6 +329,7 @@ function CodingProjectOverview({ projectId }: { projectId: string }) {
   const headingActionSlot = useHeadingActionSlot()
   const [assignStart, setAssignStart] = useState<AssignStart | null>(null)
   const [isOpening, setOpening] = useState(false)
+  const [isStartingFresh, setStartingFresh] = useState(false)
   const [isEditing, setEditing] = useState(false)
   const [arePromptsShown, setPromptsShown] = useState(false)
   // The moment the person last looked before this visit. The first read says
@@ -380,6 +390,7 @@ function CodingProjectOverview({ projectId }: { projectId: string }) {
   const { projectRead, team } = shownRead
   const { teamProject } = projectRead
   const { project, sessions } = teamProject
+  const lead = sessions.find((session) => session.isLead)
   const { countsText, attentionText } = projectCountsText(sessions, { t, plural })
   const merged = projectRead.workItems.filter((item) => item.teamWorkState === 'merged')
   const newsTexts = [
@@ -395,6 +406,8 @@ function CodingProjectOverview({ projectId }: { projectId: string }) {
       <MenuButton label={t('coding.projectActions')} icon={<MoreIcon />} className="icon-button"
         render={(close) => <>
           <button type="button" role="menuitem" onClick={() => { close(); setAssignStart({}) }}>{t('coding.assignWork')}</button>
+          {lead ? <button type="button" role="menuitem"
+            onClick={() => { close(); setStartingFresh(true) }}>{t('coding.freshStart')}</button> : null}
           <button type="button" role="menuitem" onClick={() => { close(); setEditing(true) }}>{t('coding.settings')}</button>
           {projectRead.answeredPromptCount > 0 ? <button type="button" role="menuitem" onClick={() => { close(); setPromptsShown(true) }}>{t('coding.permissionPrompts')}</button> : null}
         </>} />
@@ -413,10 +426,10 @@ function CodingProjectOverview({ projectId }: { projectId: string }) {
         <ProjectProgress progressFraction={teamProject.progressFraction} progressChange={teamProject.progressChange}
           changeSinceAt={teamProject.changeSinceAt} isLarge />
         {project.headlineText ? <p className="coding-project-headline">{project.headlineText}</p>
-          : sessions.find((session) => session.isLead)?.lastAgentText
+          : lead?.lastAgentText
             ? <div className="coding-project-headline coding-project-fallback"><Markdown text={
-                sessions.find((session) => session.isLead)?.lastAgentOpeningText
-                || sessions.find((session) => session.isLead)?.lastAgentText.split(/\n\s*\n/)[0] || ''
+                lead.lastAgentOpeningText
+                || lead.lastAgentText.split(/\n\s*\n/)[0] || ''
               } /></div>
             : null}
         <ProjectSteps steps={project.projectSteps} />
@@ -450,6 +463,7 @@ function CodingProjectOverview({ projectId }: { projectId: string }) {
         </section>
       ) : null}
 
+      <CodingSuggestions projectId={project.id} suggestions={projectRead.suggestions} onDone={reload} />
       <section className="card coding-card" aria-label={t('coding.sessions')}>
         <h3>{t('coding.sessions')}</h3>
         <SessionsTable sessions={sessions} assignments={team.assignments} observedAt={team.observedAt} onChanged={reload}
@@ -457,7 +471,7 @@ function CodingProjectOverview({ projectId }: { projectId: string }) {
             ? { isHandoff: true, sourceKey: sessionKeyOf(session) }
             : { targetKey: sessionKeyOf(session) })} />
       </section>
-      <AskTheLead project={project} lead={sessions.find((session) => session.isLead)} onAsked={reload} />
+      <AskTheLead project={project} lead={lead} onAsked={reload} />
       <section className="card coding-card" aria-label={t('coding.sinceYouLooked')}>
         <div className="coding-card-head">
           <h3>{t('coding.sinceYouLooked')}</h3>
@@ -507,8 +521,12 @@ function CodingProjectOverview({ projectId }: { projectId: string }) {
           onClose={() => setAssignStart(null)}
         />
       ) : null}
+      {isStartingFresh && lead ? <FreshStartDialog projectId={project.id} notice={projectRead.freshStartNotice}
+        codingAgentKind={lead.codingAgentKind}
+        onDone={() => { setStartingFresh(false); reload() }} onClose={() => setStartingFresh(false)} /> : null}
       {isEditing ? (
         <CodingProjectDialog
+          accountSettings={projectRead}
           team={team}
           project={project}
           onDone={() => {

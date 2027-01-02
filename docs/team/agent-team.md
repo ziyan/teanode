@@ -150,6 +150,9 @@ other side does not have to do or decide something because of it, do not send it
 |---|---|
 | see the project, its sessions and what is left | `teanode team project <project>` |
 | give a session work | `teanode team assign "<session>" --name "<name>" --goal "<goal>" --text "<instruction>"`, with `--fresh` or `--continue` when it did other work before |
+| give the lead one checked commit and its proof | `teanode team ready <change-url> --text "<proof>"` from its owning session |
+| as lead, start a fresh conversation when idle | `teanode team fresh-start --note-file <file>` |
+| accept a team suggestion on request, or dismiss it | `teanode team suggestion <project> <id>`, with `--dismiss` to hide it |
 | say how far you are | `teanode team progress 0.6 "<stage, and what it waits for>"` |
 | wait for a session, pull or merge request, GitHub Actions run or GitLab pipeline (watch each rerun separately) | `teanode team watch <session or address>`, then end the turn |
 | report to the lead and keep working without waiting for an answer | `teanode team tell "<message>"` |

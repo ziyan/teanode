@@ -231,6 +231,8 @@ export interface TeamWorkItem {
   teamWorkState: 'merging' | 'open' | 'in_work' | 'not_started' | 'merged'
   itemLabel: string
   itemTitle: string
+  readyCommit?: string
+  proofText?: string
   itemUrl: string
   isChange: boolean
   isDraft: boolean
@@ -243,7 +245,40 @@ export interface TeamWorkItem {
   paneId: string
 }
 
-export interface CodingProjectRead {
+export interface CodingSuggestion {
+  suggestionId: string
+  suggestionKind: 'move' | 'open' | 'retire' | 'none'
+  accountLabel: string
+  targetAccountLabel: string
+  computerName: string
+  codingAgentKind: string
+  sessionNames: string[]
+  waitingNames: string[]
+  pausedNames: string[]
+  isUrgent: boolean
+  isUsedUp: boolean
+  projectedAt: string | null
+  resetsAt: string | null
+  targetProjectedPercent: number
+  targetResetsAt: string | null
+  workingCount: number
+  idleCount: number
+  openChangeCount: number
+  waitingCount: number
+  usedPercent: number
+  cpuUsedPercent: number
+  memoryUsedPercent: number
+  diskFreeGb: number
+}
+
+export interface CodingAccountSettings {
+  accountChoices: { accountKey: string; accountLabel: string }[]
+  allowedAccountKeys: string[]
+}
+
+export interface CodingProjectRead extends CodingAccountSettings {
+  suggestions: CodingSuggestion[]
+  freshStartNotice: string
   teamProject: TeamProject
   sinceAt: string
   workItems: TeamWorkItem[]
@@ -289,6 +324,7 @@ const QUESTION_RESULT_FIELDS = `question { ${QUESTION_FIELDS} } nextQuestion { $
 
 const ACCOUNT_FIELDS = `accountKey codingAgentKind accountEmail organizationName planName computerNames sessionCount usageObservedAt
   isUsageLow isUsedUp usedUpUntil`
+const ACCOUNT_SETTINGS = `accountChoices { accountKey accountLabel } allowedAccountKeys`
 const WINDOW_FIELDS = `windowMinutes usedPercent resetsAt hasReset`
 const FORECAST_FIELDS = `observedAt projectedAt projectedPercent isAverage isStale isWarning isFirst`
 
@@ -308,9 +344,22 @@ export const CODING_TEAM_DOCUMENTS = {
       computerSamples { sampledAt cpuUsedPercent } }
     projects { ${TEAM_PROJECT_FIELDS} } otherSessions { ${TEAM_SESSION_FIELDS} }
     suggestedProjects { projectName repositoryMatch sessionCount } assignments { ${ASSIGNMENT_FIELDS} } } }`,
+  CodingAccountSettings: `query ($project: String!) {
+    CodingAccountSettings: GetCodingProject(project: $project, isKeptWorkEnough: true) { ${ACCOUNT_SETTINGS} }
+  }`,
+  ApplyCodingSuggestion: `mutation ($project: String!, $suggestionId: String!, $isDismissed: Boolean!) {
+    ApplyCodingSuggestion(project: $project, suggestionId: $suggestionId, isDismissed: $isDismissed)
+  }`,
+  FreshStartCodingLead: `mutation ($project: String!, $noteText: String!) {
+    FreshStartCodingLead(project: $project, noteText: $noteText)
+  }`,
   GetCodingProject: `query ($project: String!, $since: DateTime, $isKeptWorkEnough: Boolean!) {
     GetCodingProject(project: $project, since: $since, isKeptWorkEnough: $isKeptWorkEnough) {
-    teamProject { ${TEAM_PROJECT_FIELDS} } sinceAt workItems { teamWorkState itemLabel itemTitle itemUrl isChange isDraft hasConflict
+    ${ACCOUNT_SETTINGS} freshStartNotice
+    suggestions { suggestionId suggestionKind accountLabel targetAccountLabel computerName codingAgentKind
+      sessionNames waitingNames pausedNames isUrgent isUsedUp projectedAt resetsAt targetProjectedPercent targetResetsAt
+      workingCount idleCount openChangeCount waitingCount usedPercent cpuUsedPercent memoryUsedPercent diskFreeGb }
+    teamProject { ${TEAM_PROJECT_FIELDS} } sinceAt workItems { readyCommit proofText teamWorkState itemLabel itemTitle itemUrl isChange isDraft hasConflict
       changeChecksState updatedAt mergedAt sessionName computerName paneId } workFailures isWorkTruncated metGoalSessionNames answeredPromptCount leadWaitingCount
       activity { activityStartsAt activityStepMinutes workingSessionCounts mergedAts mergedItems { itemLabel itemTitle itemUrl mergedAt } } } }`,
   ListCodingPrompts: `query ($project: String!, $limit: Int, $offset: Int) {
@@ -318,11 +367,11 @@ export const CODING_TEAM_DOCUMENTS = {
       prompts { computerName paneName promptText answeredWith createdAt } } }`,
   SaveCodingProject: `mutation ($project: String, $projectName: String, $projectKey: String, $sessionMatches: [String!],
     $leadComputer: String, $leadPane: String, $isLeadKeptRunning: Boolean, $questionAsker: String, $questionsShownMost: Int,
-    $commonQuestions: [String!], $statusUpdateMinutes: Int, $leadMessageMinutes: Int, $commandPromptPolicy: String, $isAskingBeforeDelete: Boolean,
+    $commonQuestions: [String!], $allowedAccountKeys: [String!], $statusUpdateMinutes: Int, $leadMessageMinutes: Int, $commandPromptPolicy: String, $isAskingBeforeDelete: Boolean,
     $isAskingBeforeSudoOrForcePush: Boolean) {
     SaveCodingProject(project: $project, projectName: $projectName, projectKey: $projectKey, sessionMatches: $sessionMatches,
       leadComputer: $leadComputer, leadPane: $leadPane, isLeadKeptRunning: $isLeadKeptRunning, questionAsker: $questionAsker,
-      questionsShownMost: $questionsShownMost, commonQuestions: $commonQuestions, statusUpdateMinutes: $statusUpdateMinutes,
+      questionsShownMost: $questionsShownMost, commonQuestions: $commonQuestions, allowedAccountKeys: $allowedAccountKeys, statusUpdateMinutes: $statusUpdateMinutes,
       leadMessageMinutes: $leadMessageMinutes, commandPromptPolicy: $commandPromptPolicy, isAskingBeforeDelete: $isAskingBeforeDelete,
       isAskingBeforeSudoOrForcePush: $isAskingBeforeSudoOrForcePush) { ${PROJECT_FIELDS} } }`,
   DeleteCodingProject: `mutation ($project: String!) { DeleteCodingProject(project: $project) }`,

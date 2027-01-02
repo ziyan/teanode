@@ -12,6 +12,7 @@ struct CodingAssignStart: Hashable {
 
 /// CodingTeamSheet is a sheet over the projects.
 enum CodingTeamSheet: Identifiable, Hashable {
+    case freshStart(String, String, String)
     case assign(CodingAssignStart)
     /// A new session of a project.
     case open(CodingTeamProject)
@@ -26,6 +27,7 @@ enum CodingTeamSheet: Identifiable, Hashable {
 
     var id: String {
         switch self {
+        case .freshStart(let projectId, _, _): "fresh-\(projectId)"
         case .assign: "assign"
         case .open(let teamProject): "open-\(teamProject.id)"
         case .project(let project): "project-\(project?.id ?? "")"
@@ -45,6 +47,7 @@ struct CodingTeamSheetView: View {
 
     var body: some View {
         switch sheet {
+        case .freshStart(let projectId, let notice, let codingAgentKind): CodingFreshStartSheet(projectId: projectId, notice: notice, codingAgentKind: codingAgentKind, model: model, doneText: $doneText)
         case .assign(let start): CodingAssignSheet(start: start, model: model, doneText: $doneText)
         case .open(let teamProject):
             CodingOpenSheet(
@@ -375,6 +378,9 @@ struct CodingProjectSheet: View {
     @State private var questionAsker: String
     @State private var questionsShownMost: Int
     @State private var commonText: String
+    @State private var allowedAccountKeys: Set<String>?
+    @State private var choices: [CodingAccountChoice] = []
+    @State private var initialAllowedKeys = Set<String>()
     @State private var leadMessageMinutes: Int
     @State private var statusUpdateMinutes: Int
     @State private var isAlwaysYes: Bool
@@ -441,6 +447,21 @@ struct CodingProjectSheet: View {
                 }
                 sessionsSection
                 leadSection
+                if !choices.isEmpty {
+                    Section("Allowed accounts") {
+                        ForEach(choices, id: \.accountKey) { choice in
+                            Toggle(isOn: Binding(
+                                get: { (allowedAccountKeys ?? initialAllowedKeys).contains(choice.accountKey) },
+                                set: { isAllowed in
+                                    var keys = allowedAccountKeys ?? initialAllowedKeys
+                                    if isAllowed { keys.insert(choice.accountKey) } else { keys.remove(choice.accountKey) }
+                                    allowedAccountKeys = keys
+                                }
+                            )) { Text(verbatim: choice.accountLabel) }
+                        }
+                    }
+                }
+                leadMessageSection
                 statusSection
                 questionsSection
                 commandsSection
@@ -463,6 +484,17 @@ struct CodingProjectSheet: View {
                                 Text("Its questions and settings are deleted with it. Its sessions keep running.")
                             }
                     }
+                }
+            }
+            .task {
+                guard let project else { return }
+                do {
+                    let page = try await model.connection.codingProject(id: project.id, since: nil, isKeptWorkEnough: true)
+                    choices = page.accountChoices ?? []
+                    initialAllowedKeys = Set(page.allowedAccountKeys ?? [])
+                } catch is CancellationError {
+                } catch {
+                    problemText = app.describe(error)
                 }
             }
             .navigationTitle(project == nil ? Text("New project") : Text("Project settings"))
@@ -529,6 +561,9 @@ struct CodingProjectSheet: View {
         } footer: {
             Text("Opened again with its conversation when its pane is gone.")
         }
+    }
+
+    private var leadMessageSection: some View {
         Section {
             Stepper(value: $leadMessageMinutes, in: 0...1440) {
                 LabeledContent("Messages to the lead") {
@@ -633,6 +668,9 @@ struct CodingProjectSheet: View {
         // Left empty, a new project gets the usual questions.
         let commonQuestions = Self.lines(of: commonText)
         if project != nil || !commonQuestions.isEmpty { change.commonQuestions = changed(commonQuestions, project?.commonQuestions) }
+        if let allowedAccountKeys, allowedAccountKeys != initialAllowedKeys {
+            change.allowedAccountKeys = allowedAccountKeys.sorted()
+        }
         change.leadMessageMinutes = changed(leadMessageMinutes, project?.leadMessageMinutes)
         change.statusUpdateMinutes = changed(statusUpdateMinutes, project?.statusUpdateMinutes)
         change.commandPromptPolicy = changed(isAlwaysYes ? "always_yes" : "ask", project?.commandPromptPolicy)

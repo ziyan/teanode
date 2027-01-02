@@ -14,6 +14,19 @@ at the start of a step to collect waiting messages. Read a long message with
 
 `teanode team` prints everything at once: questions for the person, how much of each plan is left, how loaded each computer is, and every project with its sessions. `teanode team project <project>` is one project whole, with what is left. A session is named by its name or its pane. Every command takes `--json`.
 
+## Ready changes and handoffs
+
+From the session that owns a change, run `teanode team ready <change-url> --text "<proof>"`.
+The lead gets the commit once its checks pass without a conflict. After a new
+commit, failure or conflict, check the change and mark it again.
+
+As lead, use `teanode team fresh-start --note-file <file>` to start again when
+idle. Record what to resume, including local scripts, folders, sign-ins without
+secrets and background commands. Detach anything the tool might stop first.
+Review the figures in `teanode team project <project>`. Only on request, use
+`teanode team suggestion <project> <id>` to move work, open a tab or retire a
+session. Add `--dismiss` to hide that suggestion until its figures change.
+
 ## Waiting: never look again and again
 
 Do not loop with `sleep`, poll a pull request, workflow run or pipeline, or read another session's screen to see whether it is done. Each look spends the plan. Instead:

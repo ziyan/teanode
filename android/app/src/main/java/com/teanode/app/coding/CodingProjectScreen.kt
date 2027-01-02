@@ -24,6 +24,11 @@ import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.PlainTooltip
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
+import androidx.compose.material3.rememberTooltipState
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -91,6 +96,7 @@ fun CodingProjectScreen(projectId: String, onBack: () -> Unit, shouldFocusLead: 
     var read by remember(projectId, connection) { mutableStateOf<CodingProjectRead?>(model.projectRead(projectId)) }
     var failureText by remember(projectId, connection) { mutableStateOf<String?>(null) }
     var isMenuOpen by remember { mutableStateOf(false) }
+    var isFreshStartOpen by rememberSaveable { mutableStateOf(false) }
     remember(projectId, connection) { model.beginProjectVisit(projectId) }
     val readFailedText = stringResource(R.string.coding_team_read_failed)
 
@@ -125,6 +131,10 @@ fun CodingProjectScreen(projectId: String, onBack: () -> Unit, shouldFocusLead: 
     val actions = rememberTeamActions { load() }
     val projectRead = read ?: model.projectRead(projectId)
     val project = projectRead?.teamProject?.project
+    if (isFreshStartOpen && projectRead != null) {
+        FreshStartForm(projectId, projectRead.freshStartNotice, projectRead.teamProject.lead?.codingAgentKind.orEmpty(), actions) { isFreshStartOpen = false }
+        return
+    }
     val projectTitle = project?.projectName ?: model.team?.project(projectId)?.project?.projectName ?: stringResource(R.string.coding_team_project_placeholder_title)
 
     TeaNodeScreen(
@@ -140,6 +150,12 @@ fun CodingProjectScreen(projectId: String, onBack: () -> Unit, shouldFocusLead: 
                 }
                 DropdownMenu(isMenuOpen, onDismissRequest = { isMenuOpen = false }) {
                     DropdownMenuItem(text = { Text(stringResource(R.string.coding_team_assign_work)) }, onClick = { isMenuOpen = false; navigator.navigate(codingAssignRoute()) })
+                    if (projectRead.teamProject.lead != null && projectRead.freshStartNotice.isNotEmpty()) {
+                        DropdownMenuItem(text = { Text(stringResource(R.string.coding_new_lead)) }, onClick = {
+                            isMenuOpen = false
+                            isFreshStartOpen = true
+                        })
+                    }
                     DropdownMenuItem(text = { Text(stringResource(R.string.coding_team_settings)) }, onClick = { isMenuOpen = false; navigator.navigate(codingProjectSettingsRoute(projectId)) })
                     DropdownMenuItem(text = { Text(stringResource(R.string.coding_team_see_prompts)) }, onClick = { isMenuOpen = false; navigator.navigate(codingPromptsRoute(projectId)) })
                 }
@@ -182,11 +198,14 @@ private fun ProjectContent(read: CodingProjectRead, assignments: List<CodingAssi
         if (shouldFocusLead) {
             val questionItems = if (hasQuestions) 1 + teamProject.screenQuestionSessions.size + teamProject.shownQuestions.size +
                 (if (teamProject.laterQuestionCount > 0) 1 else 0) else 0
-            listState.scrollToItem(2 + (if (read.activity != null) 1 else 0) + questionItems)
+            listState.scrollToItem(2 + read.visibleSuggestions.size + (if (read.activity != null) 1 else 0) + questionItems)
         }
     }
     LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = 24.dp)) {
         item(key = "status") { CodingProjectStatus(teamProject, showNext = true, showPicture = true) }
+        items(read.visibleSuggestions, key = { suggestion -> "suggestion-" + suggestion.suggestionId }) { suggestion ->
+            CodingSuggestionCard(project.id, suggestion, actions)
+        }
         read.activity?.let { activity -> item(key = "activity") { CodingProjectActivityGraph(activity) } }
         if (hasQuestions) {
             item(key = "waiting") {
@@ -271,6 +290,7 @@ private fun SinceCard(read: CodingProjectRead) {
 private const val WORK_ITEMS_SHOWN = 8
 
 private val WORK_GROUPS = listOf(
+    "ready" to R.string.coding_ready,
     "merging" to R.string.coding_team_work_merging,
     "open" to R.string.coding_team_work_open,
     "in_work" to R.string.coding_team_work_in_work,
@@ -316,7 +336,7 @@ private fun WorkColumnTitles(areMerged: Boolean) {
 }
 
 /** One item of work, which opens in the browser when it has a page. */
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 private fun WorkItemRow(item: TeamWorkItem) {
     val context = LocalContext.current
@@ -329,6 +349,16 @@ private fun WorkItemRow(item: TeamWorkItem) {
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(item.itemTitle, style = MaterialTheme.typography.bodyMedium)
+            if (item.readyCommit.isNotEmpty()) {
+                if (item.proofText.isNotEmpty()) MutedText(item.proofText)
+                TooltipBox(
+                    positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+                    tooltip = { PlainTooltip { Text(item.readyCommit) } },
+                    state = rememberTooltipState(),
+                ) {
+                    Text(item.readyCommit.take(9), style = MaterialTheme.typography.bodySmall, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
+                }
+            }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (item.isDraft) Tag(stringResource(R.string.coding_team_draft), mutedColor(), isFilled = false)
                 if (item.hasConflict) Tag(stringResource(R.string.coding_team_conflict), MaterialTheme.colorScheme.error, isFilled = true)

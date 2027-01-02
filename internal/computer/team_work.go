@@ -61,6 +61,8 @@ type RepositoryWork struct {
 
 // RepositoryChange is a pull or merge request of the person's.
 type RepositoryChange struct {
+	HeadCommit   string `json:"headCommit,omitempty"`
+	IsMergeKnown bool   `json:"isMergeKnown,omitempty"`
 	ChangeNumber int    `json:"changeNumber"`
 	ChangeTitle  string `json:"changeTitle"`
 	ChangeURL    string `json:"changeUrl"`
@@ -169,6 +171,7 @@ func (self *Herdr) runJson(ctx context.Context, result any, name string, argumen
 }
 
 type gitHubPullRequest struct {
+	HeadCommit        string           `json:"headRefOid"`
 	Number            int              `json:"number"`
 	Title             string           `json:"title"`
 	URL               string           `json:"url"`
@@ -183,12 +186,12 @@ type gitHubPullRequest struct {
 }
 
 func (self *gitHubPullRequest) describe() *RepositoryChange {
-	return &RepositoryChange{ChangeNumber: self.Number, ChangeTitle: self.Title, ChangeURL: self.URL, BranchName: self.HeadReferenceName,
+	return &RepositoryChange{HeadCommit: self.HeadCommit, IsMergeKnown: self.Mergeable == "MERGEABLE" || self.Mergeable == "CONFLICTING", ChangeNumber: self.Number, ChangeTitle: self.Title, ChangeURL: self.URL, BranchName: self.HeadReferenceName,
 		IsDraft: self.IsDraft, HasConflict: self.Mergeable == "CONFLICTING", IsMergingItself: self.AutoMergeRequest != nil && string(*self.AutoMergeRequest) != "null",
 		ChangeChecksState: gitHubChecksState(self.Checks), UpdatedAt: self.UpdatedAt, MergedAt: self.MergedAt}
 }
 
-const gitHubOpenFields = "number,title,url,headRefName,isDraft,mergeable,autoMergeRequest,updatedAt,statusCheckRollup"
+const gitHubOpenFields = "number,title,url,headRefName,headRefOid,isDraft,mergeable,autoMergeRequest,updatedAt,statusCheckRollup"
 
 // gitHubChange is one pull request, whoever wrote it.
 func (self *Herdr) gitHubChange(ctx context.Context, repository string, number int) (*RepositoryWork, error) {
@@ -315,6 +318,11 @@ func gitHubChecksState(checks []gitHubCheck) string {
 }
 
 type gitLabMergeRequest struct {
+	HeadCommit string `json:"sha"`
+	Pipeline   *struct {
+		HeadCommit     string `json:"sha"`
+		PipelineStatus string `json:"status"`
+	} `json:"head_pipeline"`
 	Number          int        `json:"iid"`
 	Title           string     `json:"title"`
 	URL             string     `json:"web_url"`
@@ -329,7 +337,7 @@ type gitLabMergeRequest struct {
 }
 
 func (self *gitLabMergeRequest) describe() *RepositoryChange {
-	change := &RepositoryChange{ChangeNumber: self.Number, ChangeTitle: self.Title, ChangeURL: self.URL, BranchName: self.SourceBranch,
+	change := &RepositoryChange{HeadCommit: self.HeadCommit, IsMergeKnown: self.MergeStatus != "" && self.MergeStatus != "unchecked" && self.MergeStatus != "checking" && self.MergeStatus != "preparing", ChangeNumber: self.Number, ChangeTitle: self.Title, ChangeURL: self.URL, BranchName: self.SourceBranch,
 		IsDraft: self.IsDraft, HasConflict: self.HasConflicts, IsMergingItself: self.IsMergingItself, UpdatedAt: self.UpdatedAt, MergedAt: self.MergedAt}
 	switch self.MergeStatus {
 	case "ci_still_running":
@@ -338,6 +346,17 @@ func (self *gitLabMergeRequest) describe() *RepositoryChange {
 		change.ChangeChecksState = ChangeChecksFailed
 	case "mergeable":
 		change.ChangeChecksState = ChangeChecksPassed
+	}
+	if self.Pipeline != nil {
+		change.ChangeChecksState = ChangeChecksRunning
+		if self.Pipeline.HeadCommit == self.HeadCommit {
+			switch self.Pipeline.PipelineStatus {
+			case "success":
+				change.ChangeChecksState = ChangeChecksPassed
+			case "failed", "canceled":
+				change.ChangeChecksState = ChangeChecksFailed
+			}
+		}
 	}
 	return change
 }
@@ -349,6 +368,9 @@ func (self *Herdr) gitLabChange(ctx context.Context, host, project string, numbe
 		return nil, err
 	}
 	change := found.describe()
+	if found.Pipeline == nil || found.Pipeline.HeadCommit != found.HeadCommit {
+		change.IsMergeKnown = false
+	}
 	switch found.State {
 	case "opened", "locked":
 		change.ChangeState = ChangeStateOpen

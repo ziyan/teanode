@@ -52,6 +52,9 @@ const (
 // TeamWorkItem is a pull request, a merge request or a ticket of a project,
 // and how far it is.
 type TeamWorkItem struct {
+	ReadyCommit   string `json:"readyCommit"`
+	ProofText     string `json:"proofText"`
+	headCommit    string
 	TeamWorkState string `json:"teamWorkState"`
 	// ItemLabel is its number as its service writes it, #12 or !12.
 	ItemLabel         string     `json:"itemLabel"`
@@ -71,9 +74,13 @@ type TeamWorkItem struct {
 
 // CodingProjectPage is one project whole.
 type CodingProjectPage struct {
-	LeadMessages     []*models.CodingLeadMessage `json:"leadMessages"`
-	LeadWaitingCount int                         `json:"leadWaitingCount"`
-	TeamProject      *TeamProject                `json:"teamProject"`
+	AllowedAccountKeys []string                    `json:"allowedAccountKeys"`
+	AccountChoices     []*CodingAccountChoice      `json:"accountChoices"`
+	Suggestions        []*CodingSuggestion         `json:"suggestions"`
+	FreshStartNotice   string                      `json:"freshStartNotice"`
+	LeadMessages       []*models.CodingLeadMessage `json:"leadMessages"`
+	LeadWaitingCount   int                         `json:"leadWaitingCount"`
+	TeamProject        *TeamProject                `json:"teamProject"`
 	// SinceAt is the moment the page tells of changes from: when the person
 	// last looked, or a day ago.
 	SinceAt time.Time `json:"sinceAt"`
@@ -116,6 +123,10 @@ const (
 // work as it was read last, isKeptWorkEnough, and gets the new one next time:
 // reading it takes seconds.
 func (self *Team) CodingProjectPage(ctx context.Context, agentId, projectId string, since *time.Time, isKeptWorkEnough bool) (*CodingProjectPage, error) {
+	return self.readCodingProjectPage(ctx, agentId, projectId, since, isKeptWorkEnough, "")
+}
+
+func (self *Team) readCodingProjectPage(ctx context.Context, agentId, projectId string, since *time.Time, isKeptWorkEnough bool, requestedId string) (*CodingProjectPage, error) {
 	view, err := self.viewTeam(ctx, agentId)
 	if err != nil {
 		return nil, err
@@ -163,8 +174,24 @@ func (self *Team) CodingProjectPage(ctx context.Context, agentId, projectId stri
 		if err != nil {
 			return err
 		}
+		if err := fillReadyChanges(tx, agentId, project.ID, page); err != nil {
+			return err
+		}
 		page.Activity = activityOf(samples, page.WorkItems, view.observedAt)
 		page.TeamProject = self.teamProjectOf(view, project, questions, midnightOf(owner, view.observedAt))
+		readings, err := tx.ListUsageSamples(agentId, "", view.observedAt.Add(-24*time.Hour))
+		if err != nil {
+			return err
+		}
+		forecastAccounts(view.accounts, readings, view.observedAt, false)
+		open, err := tx.ListCodingAssignments(agentId, view.observedAt)
+		if err != nil {
+			return err
+		}
+		if err := view.rememberAccounts(tx, project); err != nil {
+			return err
+		}
+		view.suggestions(page, project, open, questions, requestedId)
 		return fillProgressChange(tx, page.TeamProject, page.SinceAt)
 	}); err != nil {
 		return nil, err
@@ -430,7 +457,7 @@ func workItemsOf(work *computer.RepositoryWork, sessions []*TeamSession, since t
 	}
 	var items []*TeamWorkItem
 	describe := func(change *computer.RepositoryChange, state string) *TeamWorkItem {
-		item := &TeamWorkItem{TeamWorkState: state, ItemLabel: changeLabelOf(change.ChangeURL), ItemTitle: change.ChangeTitle, ItemURL: change.ChangeURL, IsChange: true,
+		item := &TeamWorkItem{headCommit: change.HeadCommit, TeamWorkState: state, ItemLabel: changeLabelOf(change.ChangeURL), ItemTitle: change.ChangeTitle, ItemURL: change.ChangeURL, IsChange: true,
 			IsDraft: change.IsDraft, HasConflict: change.HasConflict, ChangeChecksState: change.ChangeChecksState, UpdatedAt: change.UpdatedAt, MergedAt: change.MergedAt}
 		give(item, sessionByChange[change.ChangeURL])
 		return item
@@ -467,6 +494,7 @@ func workItemsOf(work *computer.RepositoryWork, sessions []*TeamSession, since t
 
 // CodingProjectChange is what to change of a project; what is nil stays.
 type CodingProjectChange struct {
+	AllowedAccountKeys            *[]string
 	ProjectName                   *string
 	ProjectKey                    *string
 	SessionMatches                *[]string
@@ -550,6 +578,9 @@ func (self *Team) SaveCodingProject(ctx context.Context, agentId, projectId stri
 		}
 	}
 	modify := func(project *models.CodingProject) error {
+		if change.AllowedAccountKeys != nil {
+			project.AllowedAccountKeys = append([]string{}, (*change.AllowedAccountKeys)...)
+		}
 		if change.ProjectName != nil {
 			project.ProjectName = strings.TrimSpace(*change.ProjectName)
 		}

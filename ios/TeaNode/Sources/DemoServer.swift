@@ -32,7 +32,7 @@
                 switch DemoServer.screen {
                 case "calendar-sheet", "calendar-share-sheet", "calendar-find-time",
                      "finance-receipt-entry", "finance-paystub-entry", "finance-tax-form-entry",
-                     "coding-assign", "coding-handoff", "coding-project-settings", "coding-project-suggested",
+                     "coding-assign", "coding-handoff", "coding-fresh-start", "coding-project-settings", "coding-project-suggested",
                      "coding-project-open", "coding-order": true
                 default: false
                 }

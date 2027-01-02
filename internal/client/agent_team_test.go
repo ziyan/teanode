@@ -71,3 +71,22 @@ func TestCodingReportAndOverview(t *testing.T) {
 		t.Fatal("overview or lead hint asks for more than it needs")
 	}
 }
+
+func TestCodingSuggestionDetails(t *testing.T) {
+	reset := time.Now().Add(time.Hour)
+	suggestion := &CodingSuggestion{SuggestionKind: "move", AccountLabel: "Cloud", TargetAccountLabel: "River", SessionNames: []string{"Seed"}, WaitingNames: []string{"Water"}, PausedNames: []string{"Pot"}, ResetsAt: &reset, ProjectedAt: &reset, TargetResetsAt: &reset, TargetProjectedPercent: 72, UsedPercent: 95, WorkingCount: 2, CPUUsedPercent: 42, DiskFreeGB: 10}
+	compact := suggestionText(suggestion, false)
+	for _, part := range []string{"Cloud", "River", "Seed", "Water", "Pot", "Resets", "72%"} {
+		if !strings.Contains(compact, part) {
+			t.Fatalf("missing %q: %s", part, compact)
+		}
+	}
+	for _, part := range []string{"95%", "2 working", "42%"} {
+		if strings.Contains(compact, part) || !strings.Contains(suggestionText(suggestion, true), part) {
+			t.Fatalf("expected %q only behind Why", part)
+		}
+	}
+	if ShortCommit("123456789abcdef") != "123456789" || ShortCommit("abc") != "abc" {
+		t.Fatal("unexpected short commit")
+	}
+}

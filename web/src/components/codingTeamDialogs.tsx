@@ -7,6 +7,7 @@ import {
   runOnTeam,
   sessionKeyOf,
   TeamQuestionRow,
+  type CodingAccountSettings,
   type CodingProject,
   type CodingPrompt,
   type CodingTeam,
@@ -317,6 +318,7 @@ function Choice({
 export function CodingProjectDialog({
   team,
   project,
+  accountSettings,
   suggested,
   onDone,
   onDeleted,
@@ -324,6 +326,7 @@ export function CodingProjectDialog({
 }: {
   team: CodingTeam
   project: CodingProject | null
+  accountSettings?: CodingAccountSettings
   // What a new project starts from.
   suggested?: SuggestedProject
   onDone: (project: CodingProject) => void
@@ -345,6 +348,12 @@ export function CodingProjectDialog({
   )
   const [questionsShownMost, setQuestionsShownMost] = useState(project?.questionsShownMost ?? 3)
   const [commonText, setCommonText] = useState((project?.commonQuestions ?? []).join('\n'))
+  const { data: savedAccounts, error: accountsError } = useQuery(
+    async () => accountSettings ?? (project ? runOnTeam<CodingAccountSettings>('CodingAccountSettings', { project: project.id }) : null),
+    [project?.id], { refresh: false },
+  )
+  const [chosenKeys, setChosenKeys] = useState<string[] | null>(null)
+  const allowedAccountKeys = chosenKeys ?? savedAccounts?.allowedAccountKeys ?? []
   const [leadMessageMinutes, setLeadMessageMinutes] = useState(String(project?.leadMessageMinutes ?? 10))
   const [statusUpdateMinutes, setStatusUpdateMinutes] = useState(project?.statusUpdateMinutes ?? 0)
   const [commandPromptPolicy, setCommandPromptPolicy] = useState(project?.commandPromptPolicy ?? 'ask')
@@ -378,6 +387,8 @@ export function CodingProjectDialog({
     // Left empty, a new project gets the usual questions.
     if (project ? isChanged(project.commonQuestions, linesOf(commonText)) : linesOf(commonText).length > 0)
       changes.commonQuestions = linesOf(commonText)
+    if (chosenKeys && savedAccounts && (chosenKeys.length !== savedAccounts.allowedAccountKeys.length ||
+      chosenKeys.some((key) => !savedAccounts.allowedAccountKeys.includes(key)))) changes.allowedAccountKeys = chosenKeys
     if (isChanged(project?.leadMessageMinutes, Number(leadMessageMinutes))) changes.leadMessageMinutes = Number(leadMessageMinutes)
     if (isChanged(project?.statusUpdateMinutes, statusUpdateMinutes)) changes.statusUpdateMinutes = statusUpdateMinutes
     if (isChanged(project?.commandPromptPolicy, commandPromptPolicy)) changes.commandPromptPolicy = commandPromptPolicy
@@ -498,6 +509,20 @@ export function CodingProjectDialog({
           {t('coding.keepLead')} <span className="muted">{t('coding.keepLeadHint')}</span>
         </span>
       </label>
+      {savedAccounts?.accountChoices.length ? (
+        <fieldset className="coding-choice">
+          <legend>{t('coding.allowedAccounts')}</legend>
+          <span className="hint muted">{t('coding.allowedAccountsHint')}</span>
+          {savedAccounts.accountChoices.map(({ accountKey, accountLabel }) => (
+            <label key={accountKey} className="checkbox is-plain">
+              <input type="checkbox" checked={allowedAccountKeys.includes(accountKey)}
+                onChange={(event) => setChosenKeys(event.target.checked
+                  ? [...allowedAccountKeys, accountKey] : allowedAccountKeys.filter((key) => key !== accountKey))} />
+              <span>{accountLabel}</span>
+            </label>
+          ))}
+        </fieldset>
+      ) : accountsError ? <p className="warn">{messageOf(accountsError)}</p> : null}
       <label>
         <span>{t('coding.leadMessageMinutes')}</span>
         <input type="number" min={0} max={1440} required value={leadMessageMinutes}
