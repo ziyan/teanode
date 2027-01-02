@@ -6,6 +6,12 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.271.0] - 2027-01-02
+
+### Added
+
+- Coding projects show changes ready for review, offer team size and account moves, and let leads start fresh with a note. (#1168)
+
 ## [0.270.0] - 2027-01-02
 
 ### Added
