@@ -1,13 +1,14 @@
 package com.teanode.app.coding
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -25,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import com.teanode.app.R
 import com.teanode.app.feed.feedEpochMS
 import com.teanode.app.session.LocalConnection
+import com.teanode.app.ui.components.TeaNodeScreen
 import com.teanode.kit.coding.CodingSuggestion
 import com.teanode.kit.coding.applyCodingSuggestion
 import com.teanode.kit.coding.codingAgentNameOf
@@ -101,30 +103,28 @@ internal fun CodingSuggestionCard(projectId: String, suggestion: CodingSuggestio
 }
 
 @Composable
-internal fun FreshStartDialog(projectId: String, notice: String, actions: TeamActions, close: () -> Unit) {
+internal fun FreshStartForm(projectId: String, notice: String, actions: TeamActions, close: () -> Unit) {
     val connection = LocalConnection.current
     val title = stringResource(R.string.coding_new_lead)
     var noteText by rememberSaveable(projectId) { mutableStateOf("") }
     var isSending by remember { mutableStateOf(false) }
-    AlertDialog(
-        onDismissRequest = { if (!isSending) close() },
-        title = { Text(title) },
-        text = {
-            Column(Modifier.fillMaxWidth().heightIn(max = 400.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(R.string.coding_fresh_hint))
-                if (notice.isNotEmpty()) MutedText(notice)
-                OutlinedTextField(
-                    noteText, { noteText = it }, Modifier.fillMaxWidth(),
-                    label = { Text(stringResource(R.string.coding_handoff_note)) },
-                    placeholder = { Text(stringResource(R.string.coding_remember)) },
-                    minLines = 4, maxLines = 10, enabled = !isSending,
-                )
-            }
-        },
-        dismissButton = { TextButton(onClick = close, enabled = !isSending) { Text(stringResource(R.string.coding_fresh_cancel)) } },
-        confirmButton = {
-            TextButton(
+    BackHandler { if (!isSending) close() }
+    TeaNodeScreen(title = title, onBack = { if (!isSending) close() }) { padding ->
+        Column(
+            Modifier.padding(padding).imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Text(stringResource(R.string.coding_fresh_hint))
+            if (notice.isNotEmpty()) MutedText(notice)
+            OutlinedTextField(
+                noteText, { noteText = it }, Modifier.fillMaxWidth(),
+                label = { Text(stringResource(R.string.coding_handoff_note)) },
+                placeholder = { Text(stringResource(R.string.coding_remember)) },
+                minLines = 5, maxLines = 14, enabled = !isSending,
+            )
+            Button(
                 enabled = noteText.isNotBlank() && !isSending,
+                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError),
                 onClick = {
                     isSending = true
                     actions.run(title, done = close) {
@@ -135,7 +135,8 @@ internal fun FreshStartDialog(projectId: String, notice: String, actions: TeamAc
                         }
                     }
                 },
-            ) { Text(stringResource(R.string.coding_fresh_submit), color = if (noteText.isNotBlank()) MaterialTheme.colorScheme.error else mutedColor()) }
-        },
-    )
+            ) { Text(stringResource(R.string.coding_fresh_submit)) }
+            TextButton(onClick = close, enabled = !isSending) { Text(stringResource(R.string.coding_fresh_cancel)) }
+        }
+    }
 }

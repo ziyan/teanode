@@ -189,7 +189,23 @@ written into the code.
 - Replayed a day on PostgreSQL. All 1,000 messages arrived in 144 lists.
   Reversed and reapplied the migration with an existing project.
 
+- Added migration 0302, reversed it and reapplied it on PostgreSQL. Connected
+  readiness, fresh starts, account settings and suggestions across the clients.
+- Tested an exhausted lead moving to a new tab with queued work, a fresh
+  conversation retaining watches, and a change gaining and losing readiness.
+
 ## Decisions
+
+- Save the first nonempty set of project accounts. Otherwise opening a session
+  later could silently grant its account permission to receive work.
+- Estimate equal shares of the account pace because usage is measured per
+  account. Check load and capacity again before a queued move starts.
+- Give the new session its goal before clearing the old goal. The final note
+  transfers the lead, so no later stop command can reach a reused pane.
+- Wait for idle and a new conversation ID around a clear. Refuse active
+  subagents and Codex managed commands at idle because work can be lost.
+  Warn about surviving Claude commands and uncertain behavior in Grok and
+  Antigravity. Waiting for a long-lived watcher could block a restart forever.
 
 - Start the status timeout on delivery. Time in the queue gives the lead
   no chance to answer.

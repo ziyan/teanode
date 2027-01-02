@@ -3,7 +3,9 @@ package codingteam
 import (
 	"github.com/ziyan/teanode/internal/computer"
 	"github.com/ziyan/teanode/internal/db"
+	"github.com/ziyan/teanode/internal/models"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 )
@@ -128,5 +130,47 @@ func TestCodingSizeCountsAndLimits(t *testing.T) {
 	view.suggestions(page, project, nil, nil)
 	if one := page.Suggestions[0]; one.SuggestionKind != "retire" || one.retire.IsLead {
 		t.Fatalf("%+v", one)
+	}
+}
+
+func TestCodingMoveLeadToNewTab(t *testing.T) {
+	t.Parallel()
+	fixture := suggestionFixture(t)
+	fixture.suggestion(t)
+	fixture.world.change(func() {
+		fixture.world.reports["p3"].AccountKey = "other"
+		fixture.world.accounts[0].UsageWindows[0].UsedPercent = 100
+		fixture.world.session("p2").HerdrSessionState = computer.HerdrSessionStateIdle
+	})
+	if plan := fixture.suggestion(t); len(plan.moves) != 0 {
+		t.Fatal("a new session silently widened the account setting")
+	}
+	fixture.change(t, &CodingProjectChange{AllowedAccountKeys: &[]string{"other"}})
+	plan := fixture.suggestion(t)
+	if len(plan.moves) != 1 || plan.moves[0].PaneID != "" {
+		t.Fatalf("expected to open a tab: %+v", plan)
+	}
+	if _, err := fixture.worker.ApplyCodingSuggestion(t.Context(), fixture.agent.ID, fixture.project.ID, plan.SuggestionID, false); err != nil {
+		t.Fatal(err)
+	}
+	fixture.look(time.Now())
+	if len(fixture.world.opened) != 1 || len(fixture.world.said()) != 0 {
+		t.Fatal("expected one empty tab")
+	}
+	fixture.world.change(func() {
+		fixture.world.session("p9").CodingSessionID = "session-p9"
+		fixture.world.reports["p9"] = &computer.CodingSessionReport{PaneID: "p9", AccountKey: "other", RepositoryURL: kitchenRepository}
+	})
+	if err := fixture.database.TransactionContext(t.Context(), func(tx db.Transaction) error {
+		_, err := tx.CreateCodingAssignment(&models.CodingAssignment{AgentID: fixture.agent.ID, ComputerName: "laptop", PaneID: "p1", InstructionText: "follow up", AssignmentStatus: models.CodingAssignmentWaitingForIdle})
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	fixture.look(time.Now())
+	fixture.look(time.Now())
+	typed := fixture.world.said()
+	if len(typed) != 3 || !strings.Contains(typed[1], "No handoff note") || typed[2] != "p9: follow up" {
+		t.Fatalf("wrong recipient: %q", typed)
 	}
 }

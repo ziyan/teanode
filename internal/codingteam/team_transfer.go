@@ -132,6 +132,40 @@ func recoveryNote(view *teamView, source *TeamSession) string {
 	return text.String()
 }
 
+func (self *Team) destinationFits(ctx context.Context, view *teamView, assignment *models.CodingAssignment, project *models.CodingProject) bool {
+	transfer := assignment.Transfer
+	var source, target *TeamAccount
+	for _, account := range view.accounts {
+		if account.AccountKey == transfer.SourceAccountKey {
+			source = account
+		}
+		if account.AccountKey == transfer.TargetAccountKey {
+			target = account
+		}
+	}
+	if source == nil || target == nil || target.CodingAgentKind != transfer.TargetAgentKind {
+		return false
+	}
+	var figures CodingSuggestion
+	if !slices.ContainsFunc(view.computers, func(machine *TeamComputer) bool {
+		return machine.ComputerName == assignment.ComputerName && figures.measure(machine) && (assignment.PaneID != "" || canOpenOn(view, project, target, machine))
+	}) {
+		return false
+	}
+	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) error {
+		samples, err := tx.ListUsageSamples(assignment.AgentID, "", view.observedAt.Add(-24*time.Hour))
+		if err != nil {
+			return err
+		}
+		forecastAccounts(view.accounts, samples, view.observedAt, false)
+		return nil
+	}); err != nil {
+		return false
+	}
+	_, _, fits := fitsAccount(target, source, transfer.PaceShare)
+	return fits
+}
+
 func (self *Team) prepareTransfer(ctx context.Context, view *teamView, assignment *models.CodingAssignment, now time.Time) bool {
 	transfer := assignment.Transfer
 	if transfer == nil && assignment.AssignmentStatus == models.CodingAssignmentWaitingForHandoff {
@@ -187,7 +221,7 @@ func (self *Team) prepareTransfer(ctx context.Context, view *teamView, assignmen
 		}
 		return false
 	}
-	if source.CodingSessionID != transfer.SourceSessionID || transfer.IsLead != source.IsLead || transfer.IsLead && view.projectOf[source].ID != transfer.ProjectID {
+	if source.CodingSessionID != transfer.SourceSessionID || transfer.IsLead != source.IsLead || transfer.IsLead && (view.projectOf[source] == nil || view.projectOf[source].ID != transfer.ProjectID) {
 		self.failAssignment(ctx, assignment, "the source conversation or lead changed")
 		return false
 	}
@@ -197,6 +231,10 @@ func (self *Team) prepareTransfer(ctx context.Context, view *teamView, assignmen
 			self.failAssignment(ctx, assignment, "the project or allowed accounts changed")
 			return false
 		}
+	}
+	if transfer.TargetAccountKey != "" && assignment.SentStepCount == 0 && !self.destinationFits(ctx, view, assignment, view.projectOf[source]) {
+		self.failAssignment(ctx, assignment, "cannot confirm the destination still has room")
+		return false
 	}
 	if transfer.TargetAccountKey != "" && assignment.PaneID == "" {
 		if transfer.IsOpening {
@@ -263,11 +301,6 @@ func (self *Team) finishTransfer(ctx context.Context, view *teamView, assignment
 		}
 		if err := tx.TransferCodingSession(assignment.AgentID, assignment, origin, codingPlace(target)); err != nil {
 			return err
-		}
-		if !transfer.IsFreshStart && source.CodingGoalState == computer.CodingGoalStateActive {
-			if _, err := tx.CreateCodingAssignment(&models.CodingAssignment{AgentID: assignment.AgentID, ComputerName: source.ComputerName, PaneID: source.PaneID, PaneName: source.SessionName, IsGoalCleared: true, AssignmentStatus: models.CodingAssignmentWaitingForIdle}); err != nil {
-				return err
-			}
 		}
 		_, err := tx.UpdateCodingAssignment(assignment.AgentID, assignment.ID, func(current *models.CodingAssignment) error {
 			if !isAssignmentOpen(current) {

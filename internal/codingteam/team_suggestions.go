@@ -70,6 +70,26 @@ func allowedAccounts(view *teamView, project *models.CodingProject) []string {
 	return keys
 }
 
+func (view *teamView) rememberAccounts(tx db.Transaction, project *models.CodingProject) error {
+	if project.AllowedAccountKeys != nil {
+		return nil
+	}
+	keys := allowedAccounts(view, project)
+	if len(keys) == 0 {
+		return nil
+	}
+	saved, err := tx.UpdateCodingProject(project.AgentID, project.ID, func(current *models.CodingProject) error {
+		if current.AllowedAccountKeys == nil {
+			current.AllowedAccountKeys = keys
+		}
+		return nil
+	})
+	if err == nil {
+		project.AllowedAccountKeys = saved.AllowedAccountKeys
+	}
+	return err
+}
+
 func (self *CodingSuggestion) measure(machine *TeamComputer) bool {
 	health := machine.ComputerHealth
 	if !machine.IsAnswering || !machine.areSessionsKnown || machine.IsProgramTooOld || health == nil || health.CPUUsedPercent == nil || health.MemoryUsedBytes == nil || health.MemoryTotalBytes == nil || *health.MemoryTotalBytes <= 0 || len(health.Disks) == 0 {
@@ -225,6 +245,7 @@ func (view *teamView) moveSuggestion(base CodingSuggestion, account *TeamAccount
 					continue
 				}
 				transfer := transferOf(view, session, destination)
+				transfer.PaceShare = float64(len(candidate.moves)+1) / float64(len(active))
 				transfer.TargetAgentKind, transfer.TargetAccountKey = target.CodingAgentKind, target.AccountKey
 				move := &models.CodingAssignment{AgentID: project.AgentID, ComputerName: machine.ComputerName, SourceComputerName: session.ComputerName, SourcePaneID: session.PaneID, SourcePaneName: session.SessionName, TaskName: strings.Join(strings.Fields(session.SessionName), " "), Transfer: transfer, AssignmentStatus: models.CodingAssignmentWaitingForHandoff}
 				if session.CodingGoalState == computer.CodingGoalStateActive {
@@ -324,8 +345,8 @@ func (view *teamView) suggestions(page *CodingProjectPage, project *models.Codin
 			candidate.SuggestionKind, candidate.accountKey, candidate.AccountLabel = "open", account.AccountKey, accountLabel(account)
 			candidate.ComputerName, candidate.CodingAgentKind = machine.ComputerName, account.CodingAgentKind
 			for _, window := range account.UsageWindows {
-				if !window.HasReset {
-					candidate.UsedPercent = max(candidate.UsedPercent, window.UsedPercent)
+				if !window.HasReset && (candidate.ResetsAt == nil || candidate.UsedPercent < window.UsedPercent) {
+					candidate.UsedPercent, candidate.ResetsAt = window.UsedPercent, window.ResetsAt
 				}
 			}
 			opening = &candidate

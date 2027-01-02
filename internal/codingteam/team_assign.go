@@ -479,6 +479,15 @@ func (self *Team) typeAssignment(ctx context.Context, view *teamView, assignment
 		if step == clearStep && !isLeadStart && !self.isReadyToClear(ctx, view, target, assignment, now) {
 			return
 		}
+		// Stop the old goal after the destination takes it, before the final note switches the lead.
+		if transfer := assignment.Transfer; transfer != nil && !transfer.IsFreshStart && assignment.SentStepCount+1 == len(steps) {
+			source := view.session(assignment.SourceComputerName, assignment.SourcePaneID)
+			if source != nil && source.CodingGoalState == computer.CodingGoalStateActive {
+				if uncertain, err := self.typeIntoSession(ctx, assignment.AgentID, source.ComputerName, source.PaneID, "/goal clear"); err != nil && !uncertain {
+					return
+				}
+			}
+		}
 		if isUncertain, err := self.typeIntoSession(ctx, assignment.AgentID, assignment.ComputerName, assignment.PaneID, step); isUncertain {
 			self.failAssignment(ctx, assignment, "%s may or may not have been given %q; look at it before you give it again: %s", assignment.PaneName, cutMarked(step, 100), errorprefix.ForPerson(err))
 			return

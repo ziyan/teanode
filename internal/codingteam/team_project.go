@@ -184,6 +184,9 @@ func (self *Team) CodingProjectPage(ctx context.Context, agentId, projectId stri
 		if err != nil {
 			return err
 		}
+		if err := view.rememberAccounts(tx, project); err != nil {
+			return err
+		}
 		view.suggestions(page, project, open, questions)
 		return fillProgressChange(tx, page.TeamProject, page.SinceAt)
 	}); err != nil {

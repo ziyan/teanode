@@ -259,6 +259,9 @@ func (self *Team) sampleProjects(ctx context.Context, agentId string, view *team
 			return nil
 		}
 		for _, project := range view.projects {
+			if err := view.rememberAccounts(tx, project); err != nil {
+				return err
+			}
 			sample := &models.CodingProjectSample{ProjectID: project.ID, SampledAt: now, ProgressFraction: view.progressOf(project)}
 			for _, session := range view.sessionsOf(project) {
 				sample.SessionCount++

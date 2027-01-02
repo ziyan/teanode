@@ -2,6 +2,9 @@ package com.teanode.app.coding
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.performScrollToKey
@@ -271,8 +274,10 @@ class CodingTeamScreenshotTest {
         composeRule.photographScreen("coding-menu-$name")
         composeRule.onNodeWithText("Start the lead afresh").performClick()
         composeRule.waitForIdle()
-        composeRule.photographScreen("coding-fresh-start-$name")
-        composeRule.onNodeWithText("Start afresh").assertExists()
+        composeRule.photograph("coding-fresh-start-$name")
+        composeRule.onNodeWithText("Start afresh").assertIsNotEnabled()
+        composeRule.onNodeWithText("Handoff note").performTextInput("Check the planting calendar.")
+        composeRule.onNodeWithText("Start afresh").assertIsEnabled()
     }
 
     @Test fun suggestionsLight() = suggestions(Look.Light, "light")

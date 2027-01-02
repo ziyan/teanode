@@ -1047,6 +1047,10 @@ one they run in, or `--session`. Every command that prints takes `--json`.
 | `teanode team answer <question> <answer>` | answer a question by its label, such as `KIT-7`; it is typed into the session that asked, and the next question is printed |
 | `teanode team later <question>`, `teanode team withdraw <question>` | put a question away for 4 hours; take back one nobody needs answered |
 | `teanode team ask <question> [--project P] [--detail TEXT] [--suggest ANSWER] [--option ANSWER]... [--urgent]` | put a question to you, from the coding session this runs in |
+| `teanode team ready <change-url> [--text <proof>]` | as the owner, tell the lead once when this commit passes checks without a conflict |
+| `teanode team fresh-start --note-file <file>` | as lead, queue a fresh conversation with the note when idle |
+| `teanode team suggestion <project> <id> [--dismiss]` | act on one suggestion from the project page or dismiss it |
+| `teanode team save <project> --allow-account <key>` | replace the accounts allowed for suggestions. Repeat for each key, or use `--allow-account=""` for none |
 | `teanode team tell <text> [--project P] [--urgent]` | report to the lead and keep working without waiting for an answer. Scripts supply both `--from <name>` and `--project P`. Use `--urgent` to skip the interval |
 | `teanode team inbox [id] [--all]` | collect waiting messages and mark them told. An ID reads the full message and `--all` reads history, both without marking |
 | `teanode team ask-lead <project> <text>` | say something to the lead of a project |

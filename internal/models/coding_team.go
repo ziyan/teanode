@@ -342,6 +342,7 @@ type CodingUsageSample struct {
 }
 
 type CodingTransfer struct {
+	PaceShare            float64
 	ProjectID            string
 	SourceSessionID      string
 	TargetSessionID      string

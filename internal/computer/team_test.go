@@ -178,3 +178,30 @@ func TestChecksThatRunOrFailedAreNotPassed(t *testing.T) {
 		}
 	}
 }
+
+func TestCodingReadyCommitAndChecks(t *testing.T) {
+	t.Parallel()
+	pull := gitHubPullRequest{HeadCommit: "first", Mergeable: "UNKNOWN"}
+	if change := pull.describe(); change.HeadCommit != "first" || change.IsMergeKnown {
+		t.Fatalf("%+v", change)
+	}
+	pull.Mergeable = "CONFLICTING"
+	if change := pull.describe(); !change.IsMergeKnown || !change.HasConflict {
+		t.Fatalf("%+v", change)
+	}
+	var merge gitLabMergeRequest
+	if err := json.Unmarshal([]byte(`{"sha":"second","head_pipeline":{"sha":"first","status":"success"},"detailed_merge_status":"mergeable"}`), &merge); err != nil {
+		t.Fatal(err)
+	}
+	if change := merge.describe(); change.ChangeChecksState != ChangeChecksRunning {
+		t.Fatal("old pipeline marked new commit ready")
+	}
+	merge.Pipeline.HeadCommit = "second"
+	if change := merge.describe(); change.ChangeChecksState != ChangeChecksPassed || change.HeadCommit != "second" {
+		t.Fatalf("%+v", change)
+	}
+	merge.Pipeline.PipelineStatus = "canceled"
+	if change := merge.describe(); change.ChangeChecksState != ChangeChecksFailed {
+		t.Fatal("ignored canceled pipeline")
+	}
+}
