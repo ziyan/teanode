@@ -553,7 +553,7 @@ func TestAHandoffCarriesTheNoteTheGoalAndTheLead(t *testing.T) {
 	fixture.look(time.Now())
 	fixture.look(time.Now())
 	typed := fixture.world.said()
-	if len(typed) != 4 || typed[0] != "p3: /rename Planner" || typed[1] != "p3: /goal The kitchen is done." || typed[2] != "p1: /goal clear" || !strings.Contains(typed[3], "the plumbing is left.") {
+	if len(typed) != 4 || typed[0] != "p3: /rename Planner" || typed[1] != "p3: /goal The kitchen is done." || !strings.Contains(typed[2], "the plumbing is left.") || typed[3] != "p1: /goal clear" {
 		t.Fatalf("the name, the goal and the note to one, and the goal off the other: %q", typed)
 	}
 	dbtest.RunTransactionOn(t, fixture.database, func(tx db.Transaction) {

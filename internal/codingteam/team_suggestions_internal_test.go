@@ -43,7 +43,7 @@ func TestCodingMoveOnlyOnRequest(t *testing.T) {
 	}
 	fixture.change(t, &CodingProjectChange{AllowedAccountKeys: &[]string{"account", "other"}})
 	plan := fixture.suggestion(t)
-	if !plan.IsUrgent || len(plan.moves) != 2 || plan.moves[0].Transfer.IsLead || !plan.moves[1].Transfer.IsLead || !slices.Contains(plan.PausedNames, "Sink") || plan.TargetProjectedPercent > 100 {
+	if !plan.IsUrgent || len(plan.moves) != 2 || plan.moves[0].Transfer.PaceShare != 0.5 || plan.moves[1].Transfer.PaceShare != 1 || plan.moves[0].Transfer.IsLead || !plan.moves[1].Transfer.IsLead || !slices.Contains(plan.PausedNames, "Sink") || plan.TargetProjectedPercent > 100 {
 		t.Fatalf("unexpected plan %+v", plan)
 	}
 	if len(fixture.world.opened) != 0 || len(fixture.world.said()) != 0 {

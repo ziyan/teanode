@@ -92,3 +92,46 @@ func TestExhaustedHandoffWaitsForDestination(t *testing.T) {
 	}
 	checkLead("p3")
 }
+
+func TestCodingTransferReservesBothEnds(t *testing.T) {
+	t.Parallel()
+	fixture := newTeamFixture(t)
+	handoff := func(from, to string) error {
+		_, err := fixture.worker.AssignCodingWork(t.Context(), fixture.agent.ID, &CodingAssign{PaneID: to, FromPaneID: from, CodingWorkStart: models.CodingWorkStartContinue})
+		fixture.worker.waitGroup.Wait()
+		return err
+	}
+	if err := handoff("Planner", "Sink"); err != nil {
+		t.Fatal(err)
+	}
+	if handoff("Sink", "Planner") == nil || handoff("Sink", "Oven") == nil || handoff("Oven", "Planner") == nil {
+		t.Fatal("overlapping handoffs accepted")
+	}
+	if _, err := fixture.worker.FreshStartCodingLead(t.Context(), fixture.agent.ID, CodingSender{Computer: "laptop", CodingSessionID: "session-p1"}, "note", false); err == nil {
+		t.Fatal("fresh start during transfer")
+	}
+}
+
+func TestCodingTransferUncertainNoteKeepsGoal(t *testing.T) {
+	t.Parallel()
+	fixture := newTeamFixture(t)
+	fixture.world.change(func() {
+		fixture.world.reports["p1"].CodingGoalState = computer.CodingGoalStateActive
+		fixture.world.reports["p1"].GoalText = "Check the order."
+		fixture.world.isTypingUncertain = true
+	})
+	fixture.worker.forgetTeamReports(fixture.agent.ID)
+	view, err := fixture.worker.viewTeam(t.Context(), fixture.agent.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	source, target := view.session("laptop", "p1"), view.session("laptop", "p3")
+	assignment := &models.CodingAssignment{AgentID: fixture.agent.ID, ComputerName: "laptop", PaneID: "p3", SourceComputerName: "laptop", SourcePaneID: "p1", GoalText: source.GoalText, InstructionText: "Take over.", SentStepCount: 1, Transfer: transferOf(view, source, target), AssignmentStatus: models.CodingAssignmentWaitingForIdle}
+	if err := fixture.database.TransactionContext(t.Context(), func(tx db.Transaction) error { _, err := tx.CreateCodingAssignment(assignment); return err }); err != nil {
+		t.Fatal(err)
+	}
+	fixture.look(time.Now())
+	if typed := fixture.world.said(); len(typed) != 1 || typed[0] != "p3: Take over." {
+		t.Fatalf("unexpected sends: %q", typed)
+	}
+}

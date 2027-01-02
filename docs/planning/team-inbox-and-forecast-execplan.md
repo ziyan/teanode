@@ -200,8 +200,8 @@ written into the code.
   later could silently grant its account permission to receive work.
 - Estimate equal shares of the account pace because usage is measured per
   account. Check load and capacity again before a queued move starts.
-- Give the new session its goal before clearing the old goal. The final note
-  transfers the lead, so no later stop command can reach a reused pane.
+- Stop the old goal only once the destination has received its note and before
+  recording the new lead. Never queue a later stop for a potentially reused pane.
 - Wait for idle and a new conversation ID around a clear. Refuse active
   subagents and Codex managed commands at idle because work can be lost.
   Warn about surviving Claude commands and uncertain behavior in Grok and

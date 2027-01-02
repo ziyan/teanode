@@ -234,6 +234,7 @@ type keptTeamReport struct {
 
 // teamView is what the computers say now: the material of every answer here.
 type teamView struct {
+	transferring     map[*TeamSession]bool
 	reservedAccounts map[string]bool
 	restarts         map[string]bool
 	reserved         map[*TeamSession]bool
@@ -356,9 +357,14 @@ func (self *Team) viewTeamForCaller(ctx context.Context, agentId, computerName s
 	view.restarts = map[string]bool{}
 	view.reserved = map[*TeamSession]bool{}
 	view.reservedAccounts = map[string]bool{}
+	view.transferring = map[*TeamSession]bool{}
 	for _, assignment := range open {
 		if assignment.AgentID != agentId {
 			continue
+		}
+		if assignment.Transfer != nil || assignment.SourcePaneID != "" {
+			view.transferring[view.session(assignment.SourceComputerName, assignment.SourcePaneID)] = true
+			view.transferring[view.session(assignment.ComputerName, assignment.PaneID)] = true
 		}
 		if assignment.Transfer != nil {
 			view.reservedAccounts[assignment.Transfer.TargetAccountKey] = true

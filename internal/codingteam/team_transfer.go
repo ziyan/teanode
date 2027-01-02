@@ -30,6 +30,8 @@ func (self *Team) FreshStartCodingLead(ctx context.Context, agentId string, send
 	if strings.TrimSpace(typableText(noteText)) == "" {
 		return "", teamRefusal("give the lead a note for the new conversation")
 	}
+	self.assignMutex.Lock()
+	defer self.assignMutex.Unlock()
 	view, err := self.viewTeamForCaller(ctx, agentId, sender.Computer)
 	if err != nil {
 		return "", err

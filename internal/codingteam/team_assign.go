@@ -69,6 +69,10 @@ type CodingAssign struct {
 // AssignCodingWork keeps work for a session and types it in as soon as the
 // session is idle.
 func (self *Team) AssignCodingWork(ctx context.Context, agentId string, assign *CodingAssign) (*models.CodingAssignment, error) {
+	if strings.TrimSpace(assign.FromPaneID) != "" {
+		self.assignMutex.Lock()
+		defer self.assignMutex.Unlock()
+	}
 	view, err := self.viewTeam(ctx, agentId)
 	if err != nil {
 		return nil, err
@@ -91,6 +95,9 @@ func (self *Team) AssignCodingWork(ctx context.Context, agentId string, assign *
 		source, err := view.find(assign.FromComputerName, assign.FromPaneID)
 		if err != nil {
 			return nil, err
+		}
+		if view.transferring[source] || view.transferring[target] || source.RetiringAssignmentID != "" {
+			return nil, teamRefusal("finish the pending handoff, fresh start or retirement first")
 		}
 		if source == target {
 			return nil, teamRefusal("a session cannot take over its own work")
@@ -479,15 +486,6 @@ func (self *Team) typeAssignment(ctx context.Context, view *teamView, assignment
 		if step == clearStep && !isLeadStart && !self.isReadyToClear(ctx, view, target, assignment, now) {
 			return
 		}
-		// Stop the old goal after the destination takes it, before the final note switches the lead.
-		if transfer := assignment.Transfer; transfer != nil && !transfer.IsFreshStart && assignment.SentStepCount+1 == len(steps) {
-			source := view.session(assignment.SourceComputerName, assignment.SourcePaneID)
-			if source != nil && source.CodingGoalState == computer.CodingGoalStateActive {
-				if uncertain, err := self.typeIntoSession(ctx, assignment.AgentID, source.ComputerName, source.PaneID, "/goal clear"); err != nil && !uncertain {
-					return
-				}
-			}
-		}
 		if isUncertain, err := self.typeIntoSession(ctx, assignment.AgentID, assignment.ComputerName, assignment.PaneID, step); isUncertain {
 			self.failAssignment(ctx, assignment, "%s may or may not have been given %q; look at it before you give it again: %s", assignment.PaneName, cutMarked(step, 100), errorprefix.ForPerson(err))
 			return
@@ -503,6 +501,15 @@ func (self *Team) typeAssignment(ctx context.Context, view *teamView, assignment
 		}
 		sentCount := assignment.SentStepCount + 1
 		if sentCount == len(steps) && assignment.Transfer != nil {
+			// The new pane has the note. Stop the old goal before switching the lead.
+			if !assignment.Transfer.IsFreshStart {
+				source := view.session(assignment.SourceComputerName, assignment.SourcePaneID)
+				if source != nil && source.CodingGoalState == computer.CodingGoalStateActive {
+					if _, err := self.typeIntoSession(ctx, assignment.AgentID, source.ComputerName, source.PaneID, "/goal clear"); err != nil {
+						self.noteToLead(ctx, view, view.projectOf[source], "", fmt.Sprintf("Check the old goal in %s. The new session received the note but stopping the old goal could not be confirmed.", source.SessionName))
+					}
+				}
+			}
 			if err := self.finishTransfer(ctx, view, assignment, target); err != nil {
 				self.failAssignment(ctx, assignment, "the destination received the work but the transfer could not be recorded: %s", err)
 			}

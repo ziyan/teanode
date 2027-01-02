@@ -229,13 +229,13 @@ func (view *teamView) moveSuggestion(base CodingSuggestion, account *TeamAccount
 			for _, session := range active {
 				project := view.projectOf[session]
 				percent, reset, fits := fitsAccount(target, account, float64(len(candidate.moves)+1)/float64(len(active)))
-				if !fits || project == nil || session.CodingSessionID == "" || session.RetiringAssignmentID != "" || session.HerdrSessionState == computer.HerdrSessionStateAsking || !slices.Contains(allowedAccounts(view, project), target.AccountKey) {
+				if !fits || view.transferring[session] || project == nil || session.CodingSessionID == "" || session.RetiringAssignmentID != "" || session.HerdrSessionState == computer.HerdrSessionStateAsking || !slices.Contains(allowedAccounts(view, project), target.AccountKey) {
 					candidate.WaitingNames = append(candidate.WaitingNames, session.SessionName)
 					continue
 				}
 				var destination *TeamSession
 				for _, other := range view.sessionsOf(project) {
-					if !used[other] && !view.reserved[other] && other.AccountKey == target.AccountKey && other.ComputerName == machine.ComputerName && !other.IsLead && other.RetiringAssignmentID == "" && other.LastAgentText == "" && other.CodingGoalState != computer.CodingGoalStateActive && other.HerdrSessionState == computer.HerdrSessionStateIdle && other.RunningCommandCount == 0 && other.RunningSubagentCount == 0 {
+					if !used[other] && !view.transferring[other] && !view.reserved[other] && other.AccountKey == target.AccountKey && other.ComputerName == machine.ComputerName && !other.IsLead && other.RetiringAssignmentID == "" && other.LastAgentText == "" && other.CodingGoalState != computer.CodingGoalStateActive && other.HerdrSessionState == computer.HerdrSessionStateIdle && other.RunningCommandCount == 0 && other.RunningSubagentCount == 0 {
 						destination = other
 						break
 					}
@@ -245,7 +245,7 @@ func (view *teamView) moveSuggestion(base CodingSuggestion, account *TeamAccount
 					continue
 				}
 				transfer := transferOf(view, session, destination)
-				transfer.PaceShare = float64(len(candidate.moves)+1) / float64(len(active))
+
 				transfer.TargetAgentKind, transfer.TargetAccountKey = target.CodingAgentKind, target.AccountKey
 				move := &models.CodingAssignment{AgentID: project.AgentID, ComputerName: machine.ComputerName, SourceComputerName: session.ComputerName, SourcePaneID: session.PaneID, SourcePaneName: session.SessionName, TaskName: strings.Join(strings.Fields(session.SessionName), " "), Transfer: transfer, AssignmentStatus: models.CodingAssignmentWaitingForHandoff}
 				if session.CodingGoalState == computer.CodingGoalStateActive {
@@ -273,6 +273,9 @@ func (view *teamView) moveSuggestion(base CodingSuggestion, account *TeamAccount
 		}
 		return -1
 	})
+	for index, move := range best.moves {
+		move.Transfer.PaceShare = float64(index+1) / float64(len(active))
+	}
 	return &best
 }
 
@@ -358,7 +361,7 @@ func (view *teamView) suggestions(page *CodingProjectPage, project *models.Codin
 	}
 	if base.WaitingCount == 0 && !hasMove && !page.IsWorkTruncated && len(page.WorkFailures) == 0 {
 		for _, session := range sessions {
-			if session.IsLead || session.RetiringAssignmentID != "" || !isSessionDone(project.AgentID, session, open, questions, view.observedAt) || slices.ContainsFunc(page.WorkItems, func(item *TeamWorkItem) bool {
+			if view.transferring[session] || session.IsLead || session.RetiringAssignmentID != "" || !isSessionDone(project.AgentID, session, open, questions, view.observedAt) || slices.ContainsFunc(page.WorkItems, func(item *TeamWorkItem) bool {
 				return item.IsChange && item.TeamWorkState != TeamWorkMerged && item.PaneID == session.PaneID && item.ComputerName == session.ComputerName
 			}) {
 				continue
