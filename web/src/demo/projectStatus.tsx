@@ -23,8 +23,8 @@ const session = (name: string, state: string, progress: number) => ({
 const project = (id: string, name: string, progress: number | null, headline: string, steps: object[], isPaused = false) => ({
   project: {
     id, projectName: name, projectKey: name.toLowerCase(), sessionMatches: [],
-    leadComputerName: 'desk', leadPaneId: 'workspace:lead', isLeadKeptRunning: false,
-    questionAsker: 'lead', questionsShownMost: 2, commonQuestions: [], statusUpdateMinutes: 60,
+    leadComputerName: 'desk', leadPaneId: 'workspace:Lead', isLeadKeptRunning: false,
+    questionAsker: 'lead', questionsShownMost: 2, commonQuestions: [], statusUpdateMinutes: 60, leadMessageMinutes: 10,
     commandPromptPolicy: 'ask', isAskingBeforeDelete: true, isAskingBeforeSudoOrForcePush: true,
     factRows: [], headlineText: headline, projectSteps: steps, nextText: 'the lights, about 2 h',
     pictureAttachmentId: '', reportedAt: now.toISOString(),
@@ -89,6 +89,21 @@ const assignments = [
   assignment('Pond', 'failed', 'A quieter pump', 'The pump cannot be heard from the bench.',
     { failureText: 'The session is gone.' }),
 ]
+const forecastWindow = (windowMinutes: number, usedPercent: number, projectedPercent: number, isFirst: boolean, isStale = false) => {
+  const isWeek = windowMinutes === 10080
+  const hoursLeft = isWeek ? 36 : 1
+  const readingAgeHours = isStale ? 8 : 0
+  const elapsedHours = windowMinutes / 60 - hoursLeft - readingAgeHours
+  const isWarning = projectedPercent === 100 && !isStale
+  return { windowMinutes, usedPercent, hasReset: false, resetsAt: ago(-hoursLeft), forecast: {
+    observedAt: ago(readingAgeHours), projectedPercent, isFirst, isStale, isWarning, isAverage: !isWeek,
+    projectedAt: ago(-hoursLeft * (isWarning ? 0.5 : 1)),
+    samples: Array.from({ length: 25 }, (_, index) => ({
+      observedAt: ago(readingAgeHours + elapsedHours * (24 - index) / 24),
+      usedPercent: usedPercent * (index + Math.sin(index * Math.PI / 3) * 0.8) / 24,
+    })),
+  } }
+}
 const team = {
   observedAt: now.toISOString(), waitingQuestionCount: 1,
   accounts: [
@@ -96,27 +111,27 @@ const team = {
       planName: '', computerNames: ['desk'], sessionCount: 1, usageWindows: [], isUsageLow: false, isUsedUp: false, usedUpUntil: null },
     { accountKey: 'account', codingAgentKind: 'claude', accountEmail: '', organizationName: '',
       planName: 'Max', computerNames: ['desk'], sessionCount: 5, usageWindows: [
-        { windowMinutes: 10080, usedPercent: 78, hasReset: false, resetsAt: later },
-        { windowMinutes: 300, usedPercent: 95, hasReset: false, resetsAt: later },
+        forecastWindow(10080, 78, 92, false),
+        forecastWindow(300, 95, 100, true),
       ], isUsageLow: true, isUsedUp: false, usedUpUntil: null },
     { accountKey: 'account-2', codingAgentKind: 'codex', accountEmail: '', organizationName: '',
       planName: 'Pro', computerNames: ['laptop'], sessionCount: 2, usageWindows: [
-        { windowMinutes: 10080, usedPercent: 42, hasReset: false, resetsAt: later },
-        { windowMinutes: 300, usedPercent: 56, hasReset: false, resetsAt: later },
+        forecastWindow(10080, 42, 67, true),
+        forecastWindow(300, 56, 70, false),
       ], isUsageLow: false, isUsedUp: false, usedUpUntil: null },
     { accountKey: 'account-3', codingAgentKind: 'claude', accountEmail: '', organizationName: '',
       planName: 'home', computerNames: ['tower'], sessionCount: 1, usageWindows: [
-        { windowMinutes: 10080, usedPercent: 26, hasReset: false, resetsAt: later },
-        { windowMinutes: 300, usedPercent: 18, hasReset: false, resetsAt: later },
+        forecastWindow(10080, 26, 39, true),
+        forecastWindow(300, 18, 23, false),
       ], isUsageLow: false, isUsedUp: false, usedUpUntil: null },
     { accountKey: 'account-4', codingAgentKind: 'codex', accountEmail: '', organizationName: '',
       planName: 'team', computerNames: ['attic'], sessionCount: 1, usageWindows: [
-        { windowMinutes: 10080, usedPercent: 55, hasReset: false, resetsAt: later },
-        { windowMinutes: 300, usedPercent: 31, hasReset: false, resetsAt: later },
+        forecastWindow(10080, 55, 100, true),
+        forecastWindow(300, 31, 39, false),
       ], isUsageLow: false, isUsedUp: false, usedUpUntil: null },
     { accountKey: 'account-5', codingAgentKind: 'claude', accountEmail: '', organizationName: '',
       planName: 'lab', computerNames: ['laptop'], sessionCount: 1, usageWindows: [
-        { windowMinutes: 10080, usedPercent: 7, hasReset: false, resetsAt: later },
+        forecastWindow(10080, 7, 7, true, true),
         { windowMinutes: 300, usedPercent: 4, hasReset: false, resetsAt: later },
       ], isUsageLow: false, isUsedUp: false, usedUpUntil: null },
   ],
@@ -173,10 +188,19 @@ window.fetch = async (input, options) => {
   const request = JSON.parse(String(options.body)) as { query: string }
   const query = request.query
   let data: Record<string, unknown> = {}
-  if (query.includes('GetCodingTeam')) data = { GetCodingTeam: team }
+  if (query.includes('CodingAccountHistory')) data = { CodingAccountHistory: team }
+  else if (query.includes('CodingLeadInbox')) data = { CodingLeadInbox: {
+    teamProject: garden,
+    leadMessages: [
+      { id: 'paths', senderName: 'Paths', messageText: 'The last lamps are in. The east path is ready to open.', createdAt: ago(0.03), toldAt: null, isUrgent: false },
+      { id: 'pond', senderName: 'Pond', messageText: 'The quieter pump passed the overnight test.', createdAt: ago(0.08), toldAt: null, isUrgent: false },
+      { id: 'frame', senderName: 'Greenhouse', messageText: 'The glass is too tall for the new frame. Can we keep the original panels?', createdAt: ago(0.15), toldAt: ago(0.15), isUrgent: true },
+    ],
+  } }
+  else if (query.includes('GetCodingTeam')) data = { GetCodingTeam: team }
   else if (query.includes('GetCodingProject')) data = { GetCodingProject: {
     teamProject: garden, sinceAt: since, workItems, workFailures: [], isWorkTruncated: false,
-    metGoalSessionNames: [], answeredPromptCount: 0,
+    metGoalSessionNames: [], answeredPromptCount: 0, leadWaitingCount: 2,
     activity,
   } }
   else if (query.includes('ListAgentHerdrSessions')) data = { ListAgentHerdrSessions: {

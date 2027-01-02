@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { graphql } from '../api'
 import { useTranslation, type Key, type Translation } from '../i18n/i18n'
 import type { ProjectActivity } from './projectActivity'
+import { ForecastSummary } from './codingForecast'
 import { Loading, Tag } from './common'
 import { ConfirmDialog, FormDialog } from './dialog'
 import {
@@ -35,6 +36,16 @@ export interface CodingUsageWindow {
   usedPercent: number
   resetsAt?: string | null
   hasReset: boolean
+  forecast?: {
+    observedAt: string
+    projectedAt: string
+    projectedPercent: number
+    isAverage: boolean
+    isStale: boolean
+    isWarning: boolean
+    isFirst: boolean
+    samples?: { observedAt: string; usedPercent: number }[]
+  } | null
 }
 
 export interface TeamAccount {
@@ -121,6 +132,7 @@ export interface CodingProject {
   questionsShownMost: number
   commonQuestions: string[]
   statusUpdateMinutes: number
+  leadMessageMinutes: number
   commandPromptPolicy: 'ask' | 'always_yes'
   isAskingBeforeDelete: boolean
   isAskingBeforeSudoOrForcePush: boolean
@@ -239,6 +251,7 @@ export interface CodingProjectRead {
   isWorkTruncated: boolean
   metGoalSessionNames: string[]
   answeredPromptCount: number
+  leadWaitingCount: number
   activity?: ProjectActivity
 }
 
@@ -251,7 +264,7 @@ export interface CodingPrompt {
 }
 
 const PROJECT_FIELDS = `id projectName projectKey sessionMatches leadComputerName leadPaneId isLeadKeptRunning questionAsker
-  questionsShownMost commonQuestions statusUpdateMinutes commandPromptPolicy isAskingBeforeDelete isAskingBeforeSudoOrForcePush
+  questionsShownMost commonQuestions statusUpdateMinutes leadMessageMinutes commandPromptPolicy isAskingBeforeDelete isAskingBeforeSudoOrForcePush
   factRows { factLabel factValue } factsPublishedAt lastLookedAt headlineText projectSteps { stepLabel stepState }
   nextText pictureAttachmentId reportedAt`
 
@@ -274,10 +287,22 @@ const ASSIGNMENT_FIELDS = `id computerName paneId paneName taskName goalText ins
 
 const QUESTION_RESULT_FIELDS = `question { ${QUESTION_FIELDS} } nextQuestion { ${QUESTION_FIELDS} } waitingCount deliveryText`
 
+const ACCOUNT_FIELDS = `accountKey codingAgentKind accountEmail organizationName planName computerNames sessionCount usageObservedAt
+  isUsageLow isUsedUp usedUpUntil`
+const WINDOW_FIELDS = `windowMinutes usedPercent resetsAt hasReset`
+const FORECAST_FIELDS = `observedAt projectedAt projectedPercent isAverage isStale isWarning isFirst`
+
 export const CODING_TEAM_DOCUMENTS = {
+  CodingAccountHistory: `query { CodingAccountHistory: GetCodingTeam {
+    accounts { ${ACCOUNT_FIELDS} usageWindows { ${WINDOW_FIELDS}
+      forecast { ${FORECAST_FIELDS} samples { observedAt usedPercent } } } } } }`,
+  CodingLeadInbox: `query ($project: String!) {
+    CodingLeadInbox: GetCodingProject(project: $project, isKeptWorkEnough: true) {
+      teamProject { project { projectName } }
+      leadMessages { id senderName messageText createdAt toldAt isUrgent }
+    } }`,
   GetCodingTeam: `query { GetCodingTeam { observedAt waitingQuestionCount
-    accounts { accountKey codingAgentKind accountEmail organizationName planName computerNames sessionCount usageObservedAt
-      usageWindows { windowMinutes usedPercent resetsAt hasReset } isUsageLow isUsedUp usedUpUntil }
+    accounts { ${ACCOUNT_FIELDS} usageWindows { ${WINDOW_FIELDS} forecast { ${FORECAST_FIELDS} } } }
     computers { computerName sessionCount workingSessionCount isProgramTooOld isAnswering computerHealth { loadAverage coreCount
       cpuUsedPercent memoryUsedBytes memoryTotalBytes temperatureCelsius disks { mountPath freeBytes totalBytes } }
       computerSamples { sampledAt cpuUsedPercent } }
@@ -286,19 +311,19 @@ export const CODING_TEAM_DOCUMENTS = {
   GetCodingProject: `query ($project: String!, $since: DateTime, $isKeptWorkEnough: Boolean!) {
     GetCodingProject(project: $project, since: $since, isKeptWorkEnough: $isKeptWorkEnough) {
     teamProject { ${TEAM_PROJECT_FIELDS} } sinceAt workItems { teamWorkState itemLabel itemTitle itemUrl isChange isDraft hasConflict
-      changeChecksState updatedAt mergedAt sessionName computerName paneId } workFailures isWorkTruncated metGoalSessionNames answeredPromptCount
+      changeChecksState updatedAt mergedAt sessionName computerName paneId } workFailures isWorkTruncated metGoalSessionNames answeredPromptCount leadWaitingCount
       activity { activityStartsAt activityStepMinutes workingSessionCounts mergedAts mergedItems { itemLabel itemTitle itemUrl mergedAt } } } }`,
   ListCodingPrompts: `query ($project: String!, $limit: Int, $offset: Int) {
     ListCodingPrompts(project: $project, limit: $limit, offset: $offset) { totalCount
       prompts { computerName paneName promptText answeredWith createdAt } } }`,
   SaveCodingProject: `mutation ($project: String, $projectName: String, $projectKey: String, $sessionMatches: [String!],
     $leadComputer: String, $leadPane: String, $isLeadKeptRunning: Boolean, $questionAsker: String, $questionsShownMost: Int,
-    $commonQuestions: [String!], $statusUpdateMinutes: Int, $commandPromptPolicy: String, $isAskingBeforeDelete: Boolean,
+    $commonQuestions: [String!], $statusUpdateMinutes: Int, $leadMessageMinutes: Int, $commandPromptPolicy: String, $isAskingBeforeDelete: Boolean,
     $isAskingBeforeSudoOrForcePush: Boolean) {
     SaveCodingProject(project: $project, projectName: $projectName, projectKey: $projectKey, sessionMatches: $sessionMatches,
       leadComputer: $leadComputer, leadPane: $leadPane, isLeadKeptRunning: $isLeadKeptRunning, questionAsker: $questionAsker,
       questionsShownMost: $questionsShownMost, commonQuestions: $commonQuestions, statusUpdateMinutes: $statusUpdateMinutes,
-      commandPromptPolicy: $commandPromptPolicy, isAskingBeforeDelete: $isAskingBeforeDelete,
+      leadMessageMinutes: $leadMessageMinutes, commandPromptPolicy: $commandPromptPolicy, isAskingBeforeDelete: $isAskingBeforeDelete,
       isAskingBeforeSudoOrForcePush: $isAskingBeforeSudoOrForcePush) { ${PROJECT_FIELDS} } }`,
   DeleteCodingProject: `mutation ($project: String!) { DeleteCodingProject(project: $project) }`,
   OrderCodingProjects: `mutation ($projects: [String!]!) { OrderCodingProjects(projects: $projects) { id } }`,
@@ -352,7 +377,11 @@ export function allSessionsOf(team: CodingTeam): TeamSession[] {
 }
 
 export function visibleAccounts(accounts: TeamAccount[]): TeamAccount[] {
-  return accounts.filter((account) => account.usageWindows.length > 0 || account.isUsedUp || account.usedUpUntil != null)
+  return accounts.filter((account) => account.usageWindows.length > 0)
+}
+
+export function accountPath(account: TeamAccount): string {
+  return `/coding/accounts?account=${encodeURIComponent(account.accountKey)}`
 }
 
 // accountNameOf is what an account is called: its tool and its plan, the plan
@@ -450,8 +479,8 @@ export function AccountsCard({
                   <tr key={account.accountKey}>
                     <td>
                       <span className="coding-account-name">
-                        <strong title={account.accountEmail || undefined}>{accountNameOf(account)}</strong>
-                        {account.isUsageLow && account.sessionCount > 0 ? (
+                        <Link to={accountPath(account)} title={account.accountEmail || undefined}><strong>{accountNameOf(account)}</strong></Link>
+                        {(account.isUsageLow || account.usageWindows.some((usage) => usage.forecast?.isWarning)) && account.sessionCount > 0 ? (
                           <IconButton
                             size="compact"
                             className="warn"
@@ -463,6 +492,7 @@ export function AccountsCard({
                         ) : null}
                       </span>
                       <span className="coding-sub muted">{account.computerNames.join(', ')}</span>
+                      <ForecastSummary usage={account.usageWindows.find((usage) => usage.forecast?.isFirst)} />
                     </td>
                     <td>
                       {long ? <UsageCell window={long} isLow={account.isUsageLow} /> : null}
