@@ -98,8 +98,15 @@ func TestCodingAssignmentsPromptsAndWatchesAreKept(t *testing.T) {
 		if _, err := tx.UpdateCodingProject(agent.ID, project.ID, func(project *models.CodingProject) error { project.StatusUpdateMinutes = 60; return nil }); err != nil {
 			t.Fatal(err)
 		}
-		if tended, err := tx.ListCodingProjectsToTend(); err != nil || len(tended) != 1 {
+		if tended, err := tx.ListCodingProjectsToTend(); err != nil || len(tended) != 1 || tended[0].HasWaitingMessages || tended[0].HasWaitingStatusRequest {
 			t.Fatalf("one to ask every hour: %+v %v", tended, err)
+		}
+		request := &models.CodingLeadMessage{ProjectID: project.ID, SenderName: "TeaNode", MessageText: "Report", IsStatusRequest: true, CreatedAt: time.Now()}
+		if err := tx.CreateLeadMessage(agent.ID, request); err != nil {
+			t.Fatal(err)
+		}
+		if tended, err := tx.ListCodingProjectsToTend(); err != nil || len(tended) != 1 || !tended[0].HasWaitingMessages || !tended[0].HasWaitingStatusRequest {
+			t.Fatalf("request already pending: %+v %v", tended, err)
 		}
 
 		assignment, err := tx.CreateCodingAssignment(&models.CodingAssignment{AgentID: agent.ID, ComputerName: "laptop", PaneID: "p1", GoalText: "Done.", AssignmentStatus: models.CodingAssignmentWaitingForIdle})

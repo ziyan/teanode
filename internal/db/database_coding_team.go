@@ -22,7 +22,7 @@ type CodingTeamOperation interface {
 	ListCodingProjects(agentId string) ([]*models.CodingProject, error)
 	// ListCodingProjectsToTend is every project, of any agent, that asks for
 	// something on a clock: status updates, or a lead kept running.
-	ListCodingProjectsToTend() ([]*models.CodingProject, error)
+	ListCodingProjectsToTend() ([]CodingProjectToTend, error)
 	GetCodingProject(agentId, projectId string) (*models.CodingProject, error)
 	CreateCodingProject(project *models.CodingProject) (*models.CodingProject, error)
 	// UpdateCodingProject changes one under a lock on its row.
@@ -479,12 +479,34 @@ func (self *transaction) ListCodingProjects(agentId string) ([]*models.CodingPro
 	return codingRows(found, (*codingProjectModel).toModel), nil
 }
 
-func (self *transaction) ListCodingProjectsToTend() ([]*models.CodingProject, error) {
-	var found []codingProjectModel
-	if err := self.tx.Where(`"status_update_minutes" > 0 OR "is_lead_kept_running" OR EXISTS (SELECT 1 FROM coding_lead_message WHERE project_id = coding_project.id AND told_at IS NULL)`).Order(`"id" ASC`).Find(&found).Error; err != nil {
+type CodingProjectToTend struct {
+	Project                 *models.CodingProject
+	HasWaitingMessages      bool
+	HasWaitingStatusRequest bool
+}
+
+func (self *transaction) ListCodingProjectsToTend() ([]CodingProjectToTend, error) {
+	var found []struct {
+		Project                 codingProjectModel `gorm:"embedded"`
+		HasWaitingMessages      bool
+		HasWaitingStatusRequest bool
+	}
+	err := self.tx.Raw(`SELECT coding_project.*, pending.project_id IS NOT NULL AS has_waiting_messages,
+        COALESCE(pending.has_waiting_status_request, false) AS has_waiting_status_request
+        FROM coding_project LEFT JOIN (
+            SELECT project_id, BOOL_OR(is_status_request) AS has_waiting_status_request
+            FROM coding_lead_message WHERE told_at IS NULL GROUP BY project_id
+        ) pending ON pending.project_id = coding_project.id
+        WHERE status_update_minutes > 0 OR is_lead_kept_running OR pending.project_id IS NOT NULL
+        ORDER BY coding_project.id`).Scan(&found).Error
+	if err != nil {
 		return nil, err
 	}
-	return codingRows(found, (*codingProjectModel).toModel), nil
+	projects := make([]CodingProjectToTend, 0, len(found))
+	for _, row := range found {
+		projects = append(projects, CodingProjectToTend{Project: row.Project.toModel(), HasWaitingMessages: row.HasWaitingMessages, HasWaitingStatusRequest: row.HasWaitingStatusRequest})
+	}
+	return projects, nil
 }
 
 // CodingProjectOwner is an agent whose projects are sampled, and whether a

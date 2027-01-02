@@ -69,7 +69,7 @@ func (self *Team) Tick(ctx context.Context, now time.Time) {
 			self.lastWatchLook = now
 			self.tellCodingWatchers(ctx, now)
 		}
-		var projects []*models.CodingProject
+		var projects []db.CodingProjectToTend
 		if err := self.database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
 			projects, err = tx.ListCodingProjectsToTend()
 			return err
@@ -83,10 +83,11 @@ func (self *Team) Tick(ctx context.Context, now time.Time) {
 			self.lastLeadLook = now
 		}
 		views := map[string]*teamView{}
-		for _, project := range projects {
-			isStatusLookDue := project.StatusUpdateMinutes > 0 && (isStatusAsked(project) || isStatusDue(project, now))
+		for _, pending := range projects {
+			project := pending.Project
+			isStatusLookDue := !pending.HasWaitingStatusRequest && project.StatusUpdateMinutes > 0 && (isStatusAsked(project) || isStatusDue(project, now))
 			isLeadLooked := project.IsLeadKeptRunning && isLeadLookDue
-			if len(self.sessions.Computers(project.AgentID)) == 0 {
+			if !isStatusLookDue && !isLeadLooked && !pending.HasWaitingMessages || len(self.sessions.Computers(project.AgentID)) == 0 {
 				continue
 			}
 			if views[project.AgentID] == nil {
@@ -105,7 +106,9 @@ func (self *Team) Tick(ctx context.Context, now time.Time) {
 			if isStatusLookDue {
 				self.updateStatus(ctx, view, project, lead, now)
 			}
-			self.deliverLeadMessages(ctx, project, lead, now)
+			if pending.HasWaitingMessages || isStatusLookDue {
+				self.deliverLeadMessages(ctx, project, lead, now)
+			}
 		}
 	}()
 }
