@@ -93,7 +93,8 @@ the architecture page it points to.
 
 ## Second pull request
 
-Begins when the first is handed over, from main or on top of it.
+Sections 4 through 7 share one change. Start with the hand-off in sections
+7 and 5, then readiness and the project suggestions.
 
 ### 4. Ready to merge
 
@@ -131,6 +132,36 @@ retire an idle one, or nothing to do. One button each, which uses what exists
 
 TeaNode never does any of it by itself, and a suggestion dismissed stays away
 until its figures change much.
+
+### 7. Moving an account's work before it is used up
+
+When the forecast says an account ends before it starts again, TeaNode suggests
+one plan for all of its sessions instead of one hand-off each, for example "this
+account is used up Sunday about 4 AM; move its lead and 2 sessions to the other
+Claude, which then lasts until it starts again". One button carries it out.
+
+- It is offered from a day ahead and becomes urgent at 95 percent. A session
+  without usage left cannot write its note, so the move has to happen before.
+- Who goes: working sessions and leads first. Idle ones without a goal stay, and
+  are only marked as paused until the account starts again.
+- Where to: an account the project may use, whose own forecast still holds with
+  the added pace, on a computer that is not loaded. If none has room for all,
+  say which sessions fit and which would wait. Never suggest a move that ends the
+  other account early without saying so.
+- A missing session is opened first (a tab beside the project's others), then the
+  existing hand-off runs: the note, the new one accepts, the old one stops. One at
+  a time, the lead last, so that somebody leads throughout.
+- The lead's place, inbox, watches, questions and work on its way move with it.
+  Nothing is typed to the old lead after the new one has accepted.
+- The note also has to name what exists only on the old computer: scripts,
+  sign-ins, background commands, folders. TeaNode asks for that and does not look
+  for or copy it: that belongs to the project.
+- Too late, and the account is used up already: open the new session with the
+  goal, the changes, the last report and where the old conversation's file is, and
+  say plainly that there is no note. Today this hand-off waits for a note that
+  cannot come and then fails.
+- Afterwards: when the first account starts again, suggest moving back only if the
+  other would end early. Never by itself.
 
 ## Everywhere
 
