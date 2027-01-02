@@ -11,7 +11,6 @@ CREATE TABLE coding_ready (
     pane_id text NOT NULL,
     coding_session_id text NOT NULL,
     ready_state text NOT NULL,
-    owner_notice text NOT NULL,
     inbox_id text NOT NULL,
     PRIMARY KEY (agent_id, change_url)
 );

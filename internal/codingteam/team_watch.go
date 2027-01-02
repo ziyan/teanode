@@ -282,8 +282,12 @@ func changeNewsOf(changeUrl, state string) string {
 func (self *Team) tellCodingWatchers(ctx context.Context, now time.Time) {
 	var watches []*models.CodingWatch
 	var owners []db.CodingProjectOwner
+	var ready []*models.CodingReady
 	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
 		if watches, err = tx.ListCodingWatches(""); err != nil {
+			return err
+		}
+		if ready, err = tx.ListCodingReady("", ""); err != nil {
 			return err
 		}
 		owners, err = tx.ListCodingProjectOwners()
@@ -308,6 +312,11 @@ func (self *Team) tellCodingWatchers(ctx context.Context, now time.Time) {
 			agentIds = append(agentIds, owner.AgentID)
 		}
 	}
+	for _, entry := range ready {
+		if !slices.Contains(agentIds, entry.AgentID) {
+			agentIds = append(agentIds, entry.AgentID)
+		}
+	}
 	for _, agentId := range self.sessions.ComputerAgentIDs() {
 		if now.Sub(self.lastProjectSamples[agentId]) >= projectSampleEvery && !slices.Contains(agentIds, agentId) {
 			agentIds = append(agentIds, agentId)
@@ -323,6 +332,11 @@ func (self *Team) tellCodingWatchers(ctx context.Context, now time.Time) {
 			continue
 		}
 		self.sampleProjects(ctx, agentId, view, now)
+		for _, entry := range ready {
+			if entry.AgentID == agentId {
+				self.checkReady(ctx, view, entry)
+			}
+		}
 		self.tellWatchersOf(ctx, agentId, view, withGoalWatches(agentId, view, byAgent[agentId]), now)
 	}
 }

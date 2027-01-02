@@ -52,6 +52,9 @@ const (
 // TeamWorkItem is a pull request, a merge request or a ticket of a project,
 // and how far it is.
 type TeamWorkItem struct {
+	ReadyCommit   string `json:"readyCommit"`
+	ProofText     string `json:"proofText"`
+	headCommit    string
 	TeamWorkState string `json:"teamWorkState"`
 	// ItemLabel is its number as its service writes it, #12 or !12.
 	ItemLabel         string     `json:"itemLabel"`
@@ -161,6 +164,9 @@ func (self *Team) CodingProjectPage(ctx context.Context, agentId, projectId stri
 		}
 		samples, err := tx.ListCodingProjectSamples(project.ID, activityStart)
 		if err != nil {
+			return err
+		}
+		if err := fillReadyChanges(tx, agentId, project.ID, page); err != nil {
 			return err
 		}
 		page.Activity = activityOf(samples, page.WorkItems, view.observedAt)
@@ -430,7 +436,7 @@ func workItemsOf(work *computer.RepositoryWork, sessions []*TeamSession, since t
 	}
 	var items []*TeamWorkItem
 	describe := func(change *computer.RepositoryChange, state string) *TeamWorkItem {
-		item := &TeamWorkItem{TeamWorkState: state, ItemLabel: changeLabelOf(change.ChangeURL), ItemTitle: change.ChangeTitle, ItemURL: change.ChangeURL, IsChange: true,
+		item := &TeamWorkItem{headCommit: change.HeadCommit, TeamWorkState: state, ItemLabel: changeLabelOf(change.ChangeURL), ItemTitle: change.ChangeTitle, ItemURL: change.ChangeURL, IsChange: true,
 			IsDraft: change.IsDraft, HasConflict: change.HasConflict, ChangeChecksState: change.ChangeChecksState, UpdatedAt: change.UpdatedAt, MergedAt: change.MergedAt}
 		give(item, sessionByChange[change.ChangeURL])
 		return item

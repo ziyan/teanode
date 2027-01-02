@@ -360,3 +360,16 @@ type CodingPlace struct {
 	SessionID    string
 	SessionName  string
 }
+
+type CodingReady struct {
+	AgentID         string
+	ProjectID       string
+	ChangeURL       string
+	HeadCommit      string
+	ProofText       string
+	ComputerName    string
+	PaneID          string
+	CodingSessionID string
+	ReadyState      string
+	InboxID         string
+}

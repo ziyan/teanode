@@ -9,6 +9,9 @@ import (
 )
 
 type CodingInboxOperation interface {
+	ListCodingReady(agentId, projectId string) ([]*models.CodingReady, error)
+	SaveCodingReady(entry *models.CodingReady) error
+	DeleteCodingReady(entry *models.CodingReady) error
 	TransferCodingSession(agentId string, assignment *models.CodingAssignment, source, target models.CodingPlace) error
 	IsCodingLead(agentId, computerName, paneId string) (bool, error)
 	CountWaitingLeadMessages(agentId, projectId string) (int, error)
@@ -153,4 +156,30 @@ func (self *transaction) TransferCodingSession(agentId string, assignment *model
 	return self.tx.Exec(`UPDATE coding_assignment SET computer_name=?, pane_id=?, pane_name=?
         WHERE agent_id=? AND computer_name=? AND pane_id=? AND id<>? AND assignment_status IN ('waiting_for_idle','waiting_for_handoff')`,
 		target.ComputerName, target.PaneID, target.SessionName, agentId, source.ComputerName, source.PaneID, assignment.ID).Error
+}
+
+func (self *transaction) ListCodingReady(agentId, projectId string) ([]*models.CodingReady, error) {
+	query := self.tx.Table("coding_ready")
+	if agentId != "" {
+		query = query.Where("agent_id=?", agentId)
+	}
+	if projectId != "" {
+		query = query.Where("project_id=?", projectId)
+	}
+	var found []*models.CodingReady
+	err := query.Find(&found).Error
+	return found, err
+}
+
+func (self *transaction) SaveCodingReady(entry *models.CodingReady) error {
+	return self.tx.Table("coding_ready").Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "agent_id"}, {Name: "change_url"}}, DoUpdates: clause.AssignmentColumns([]string{"proof_text", "head_commit", "ready_state", "inbox_id"})}).Create(entry).Error
+}
+
+func (self *transaction) DeleteCodingReady(entry *models.CodingReady) error {
+	if entry.InboxID != "" {
+		if err := self.tx.Exec("DELETE FROM coding_lead_message WHERE project_id=? AND id=? AND told_at IS NULL", entry.ProjectID, entry.InboxID).Error; err != nil {
+			return err
+		}
+	}
+	return self.tx.Exec("DELETE FROM coding_ready WHERE agent_id=? AND project_id=? AND change_url=? AND head_commit=?", entry.AgentID, entry.ProjectID, entry.ChangeURL, entry.HeadCommit).Error
 }
