@@ -1,6 +1,132 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Start the lead afresh": {
+      "localizations": {
+        "ja": { "stringUnit": { "state": "translated", "value": "リーダーの会話を再開する" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "让负责人重新开始" } }
+      }
+    },
+    "Ready to merge": {
+      "localizations": {
+        "ja": { "stringUnit": { "state": "translated", "value": "マージ準備完了" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "可合并" } }
+      }
+    },
+    "Suggestion dismissed": {
+      "localizations": {
+        "ja": { "stringUnit": { "state": "translated", "value": "提案を閉じました" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "已忽略建议" } }
+      }
+    },
+    "Request accepted": {
+      "localizations": {
+        "ja": { "stringUnit": { "state": "translated", "value": "リクエストを受け付けました" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "已接受请求" } }
+      }
+    },
+    "This suggestion changed. Check it again.": {
+      "localizations": {
+        "ja": { "stringUnit": { "state": "translated", "value": "提案が更新されました。もう一度確認してください。" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "建议已更新，请重新查看。" } }
+      }
+    },
+    "Allowed accounts": {
+      "localizations": {
+        "ja": { "stringUnit": { "state": "translated", "value": "使用できるアカウント" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "允许使用的账号" } }
+      }
+    },
+    "Retire session": {
+      "localizations": {
+        "ja": { "stringUnit": { "state": "translated", "value": "セッションを終了" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "结束会话" } }
+      }
+    },
+    "Move work": {
+      "localizations": {
+        "ja": { "stringUnit": { "state": "translated", "value": "作業を移す" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "转移工作" } }
+      }
+    },
+    "No changes suggested": {
+      "localizations": {
+        "ja": { "stringUnit": { "state": "translated", "value": "変更の提案はありません" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "暂无调整建议" } }
+      }
+    },
+    "Paused until %@: %@": {
+      "localizations": {
+        "ja": { "stringUnit": { "state": "translated", "value": "%@まで一時停止：%@" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "暂停至%@：%@" } }
+      }
+    },
+    "The account is used up. Work resumes without a handoff note.": {
+      "localizations": {
+        "ja": { "stringUnit": { "state": "translated", "value": "アカウントの上限に達しました。引き継ぎメモなしで作業を再開します。" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "账号额度已用完。工作将继续，但没有交接说明。" } }
+      }
+    },
+    "Dismiss suggestion": {
+      "localizations": {
+        "ja": { "stringUnit": { "state": "translated", "value": "提案を閉じる" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "忽略建议" } }
+      }
+    },
+    "Team suggestion": {
+      "localizations": {
+        "ja": { "stringUnit": { "state": "translated", "value": "チームへの提案" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "团队建议" } }
+      }
+    },
+    "%lld working · %lld idle · %lld open · %lld waiting": {
+      "localizations": {
+        "ja": { "stringUnit": { "state": "translated", "value": "作業中 %lld · 待機 %lld · 未完了 %lld · 順番待ち %lld" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "工作中 %lld · 空闲 %lld · 未关闭 %lld · 等待 %lld" } }
+      }
+    },
+    "%lld%% used · resets %@": {
+      "localizations": {
+        "ja": { "stringUnit": { "state": "translated", "value": "%lld%%使用 · %@にリセット" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "已用 %lld%% · %@重置" } }
+      }
+    },
+    "After moving: %lld%% used by %@": {
+      "localizations": {
+        "ja": { "stringUnit": { "state": "translated", "value": "移動後：%lld%%使用（%@時点）" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "转移后：预计用量 %lld%%（截至%@）" } }
+      }
+    },
+    "CPU %lld%% · Memory %lld%% · %lld GB free": {
+      "localizations": {
+        "ja": { "stringUnit": { "state": "translated", "value": "CPU %lld%% · メモリ %lld%% · 空き %lld GB" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "CPU %lld%% · 内存 %lld%% · 剩余 %lld GB" } }
+      }
+    },
+    "When the lead is idle, its conversation will be cleared. The note starts its new conversation.": {
+      "localizations": {
+        "ja": { "stringUnit": { "state": "translated", "value": "リーダーが待機状態になると会話が消去され、メモで新しい会話を始めます。" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "负责人空闲时将清空对话，并用交接说明开启新对话。" } }
+      }
+    },
+    "Handoff note": {
+      "localizations": {
+        "ja": { "stringUnit": { "state": "translated", "value": "引き継ぎメモ" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "交接说明" } }
+      }
+    },
+    "What should the lead remember?": {
+      "localizations": {
+        "ja": { "stringUnit": { "state": "translated", "value": "リーダーに何を伝えますか？" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "负责人应记住什么？" } }
+      }
+    },
+    "Start afresh": {
+      "localizations": {
+        "ja": { "stringUnit": { "state": "translated", "value": "新しく始める" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "重新开始" } }
+      }
+    },
     "Messages to the lead": {
       "localizations": {
         "ja": { "stringUnit": { "state": "translated", "value": "リーダーへのメッセージ" } },

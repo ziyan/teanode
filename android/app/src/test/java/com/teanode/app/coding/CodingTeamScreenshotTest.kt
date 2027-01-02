@@ -259,6 +259,26 @@ class CodingTeamScreenshotTest {
     @Test fun `project activity dark`() = projectActivity(Look.Dark, "dark")
     @Test fun `project activity at the largest text`() = projectActivity(Look.Light, "largest-text", 2f)
 
+    private fun suggestions(look: Look, name: String) {
+        draw(look) { CodingProjectScreen("seedling", {}) }
+        composeRule.onNodeWithText("Ready to merge").assertExists()
+        composeRule.onNodeWithText("The totals match for raised and level beds.").assertExists()
+        scrollTo("Dismiss suggestion")
+        composeRule.onNodeWithText("Move work").assertExists()
+        composeRule.photograph("coding-suggestions-$name")
+        composeRule.onNodeWithContentDescription("Coding actions").performClick()
+        composeRule.waitForIdle()
+        composeRule.photographScreen("coding-menu-$name")
+        composeRule.onNodeWithText("Start the lead afresh").performClick()
+        composeRule.waitForIdle()
+        composeRule.photographScreen("coding-fresh-start-$name")
+        composeRule.onNodeWithText("Start afresh").assertExists()
+    }
+
+    @Test fun suggestionsLight() = suggestions(Look.Light, "light")
+
+    @Test fun suggestionsDark() = suggestions(Look.Dark, "dark")
+
     private fun project(look: Look, name: String) {
         draw(look) { CodingProjectScreen("seedling", {}) }
         composeRule.onNodeWithText("Merged the planting calendar. #12", substring = true).assertExists()

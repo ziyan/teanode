@@ -352,6 +352,8 @@ data class CodingTeam(
 @Serializable
 data class TeamWorkItem(
     /** "merging", "open", "in_work", "not_started" or "merged". */
+    val readyCommit: String = "",
+    val proofText: String = "",
     val teamWorkState: String = "",
     val itemLabel: String = "",
     val itemTitle: String = "",
@@ -380,7 +382,41 @@ data class CodingProjectActivity(
 )
 
 @Serializable
+data class CodingAccountChoice(val accountKey: String, val accountLabel: String)
+
+@Serializable
+data class CodingSuggestion(
+    val suggestionId: String = "",
+    val suggestionKind: String = "",
+    val accountLabel: String = "",
+    val targetAccountLabel: String = "",
+    val computerName: String = "",
+    val codingAgentKind: String = "",
+    val sessionNames: List<String> = emptyList(),
+    val waitingNames: List<String> = emptyList(),
+    val pausedNames: List<String> = emptyList(),
+    val isUrgent: Boolean = false,
+    val isUsedUp: Boolean = false,
+    val projectedAt: String? = null,
+    val resetsAt: String? = null,
+    val targetResetsAt: String? = null,
+    val workingCount: Int = 0,
+    val idleCount: Int = 0,
+    val openChangeCount: Int = 0,
+    val waitingCount: Int = 0,
+    val usedPercent: Double = 0.0,
+    val targetProjectedPercent: Double = 0.0,
+    val cpuUsedPercent: Double = 0.0,
+    val memoryUsedPercent: Double = 0.0,
+    val diskFreeGb: Double = 0.0,
+)
+
+@Serializable
 data class CodingProjectRead(
+    val suggestions: List<CodingSuggestion> = emptyList(),
+    val accountChoices: List<CodingAccountChoice> = emptyList(),
+    val allowedAccountKeys: List<String> = emptyList(),
+    val freshStartNotice: String = "",
     val teamProject: TeamProject = TeamProject(),
     val sinceAt: String = "",
     val workItems: List<TeamWorkItem> = emptyList(),
@@ -391,8 +427,9 @@ data class CodingProjectRead(
     val leadWaitingCount: Int = 0,
     val activity: CodingProjectActivity? = null,
 ) {
+    val readyItems: List<TeamWorkItem> get() = workItems.filter { item -> item.readyCommit.isNotEmpty() }
     val mergedItems: List<TeamWorkItem> get() = workItems.filter { item -> item.teamWorkState == "merged" }
-    fun items(teamWorkState: String): List<TeamWorkItem> = workItems.filter { item -> item.teamWorkState == teamWorkState }
+    fun items(teamWorkState: String): List<TeamWorkItem> = workItems.filter { item -> item.readyCommit.isEmpty() && item.teamWorkState == teamWorkState }
 }
 
 /** A permission prompt that was answered with yes by itself. */
@@ -473,9 +510,10 @@ data class CodingProjectDraft(
      * The variables of SaveCodingProject. For a project that exists only what was changed is sent, so that a lead whose
      * computer is away is not looked for again. [lead] is the session [leadKey] names, when it runs.
      */
-    fun changes(project: CodingProject?, lead: TeamSession?): Map<String, JsonElement> {
+    fun changes(project: CodingProject?, lead: TeamSession?, allowedAccountKeys: List<String>? = null): Map<String, JsonElement> {
         val before = project?.let { existing -> of(existing) }
         val changes = linkedMapOf<String, JsonElement>()
+        if (allowedAccountKeys != null) changes["allowedAccountKeys"] = JsonArray(allowedAccountKeys.map { key -> JsonPrimitive(key) })
         project?.let { existing -> changes["project"] = JsonPrimitive(existing.id) }
         fun <Value> put(name: String, was: Value?, now: Value, element: (Value) -> JsonElement) {
             if (before == null || was != now) changes[name] = element(now)
@@ -595,6 +633,10 @@ object CodingTeamDocuments {
             "  failureText createdAt } } }"
     const val CODING_LEAD_MESSAGES =
         "query (\$project: String!) { GetCodingProject(project: \$project, isKeptWorkEnough: true) { leadMessages { id senderName messageText createdAt toldAt isUrgent } } }"
+    const val APPLY_CODING_SUGGESTION =
+        "mutation (\$project: String!, \$suggestionId: String!, \$isDismissed: Boolean!) { ApplyCodingSuggestion(project: \$project, suggestionId: \$suggestionId, isDismissed: \$isDismissed) }"
+    const val FRESH_START_CODING_LEAD =
+        "mutation (\$project: String!, \$noteText: String!) { FreshStartCodingLead(project: \$project, noteText: \$noteText) }"
     const val GET_CODING_PROJECT =
         "query (\$project: String!, \$since: DateTime, \$isKeptWorkEnough: Boolean) { GetCodingProject(project: \$project, since: \$since, isKeptWorkEnough: \$isKeptWorkEnough) {\n" +
             "    teamProject { project { id projectName projectKey sessionMatches leadComputerName leadPaneId isLeadKeptRunning questionAsker\n" +
@@ -606,8 +648,8 @@ object CodingTeamDocuments {
             "  question { questionFingerprint herdrQuestionKind questionText isMultipleChoice isFromTranscript\n" +
             "    options { optionNumber optionLabel optionDescription herdrOptionKind } } } projectFolders { computerName workingDirectory sessionCount } isLeadMissing workingSessionCount\n" +
             "  attentionCount shownQuestions { questionLabel projectName question { id questionText questionDetail suggestedAnswer answerOptions isUrgent\n" +
-            "  askerName askerComputerName createdAt } } laterQuestionCount } sinceAt workItems { teamWorkState itemLabel itemTitle itemUrl isChange isDraft hasConflict\n" +
-            "      changeChecksState updatedAt mergedAt sessionName computerName } workFailures isWorkTruncated metGoalSessionNames answeredPromptCount leadWaitingCount\n" +
+            "  askerName askerComputerName createdAt } } laterQuestionCount } sinceAt workItems { readyCommit proofText teamWorkState itemLabel itemTitle itemUrl isChange isDraft hasConflict\n" +
+            "      changeChecksState updatedAt mergedAt sessionName computerName } workFailures isWorkTruncated metGoalSessionNames answeredPromptCount leadWaitingCount accountChoices { accountKey accountLabel } allowedAccountKeys freshStartNotice suggestions { suggestionId suggestionKind accountLabel targetAccountLabel computerName codingAgentKind sessionNames waitingNames pausedNames isUrgent isUsedUp projectedAt resetsAt targetResetsAt workingCount idleCount openChangeCount waitingCount usedPercent targetProjectedPercent cpuUsedPercent memoryUsedPercent diskFreeGb }\n" +
             "      activity { activityStartsAt activityStepMinutes workingSessionCounts mergedAts mergedItems { itemLabel itemTitle itemUrl mergedAt } } } }"
     const val LIST_CODING_PROMPTS =
         "query (\$project: String!, \$limit: Int, \$offset: Int) {\n" +
@@ -616,11 +658,11 @@ object CodingTeamDocuments {
     const val SAVE_CODING_PROJECT =
         "mutation (\$project: String, \$projectName: String, \$projectKey: String, \$sessionMatches: [String!],\n" +
             "    \$leadComputer: String, \$leadPane: String, \$isLeadKeptRunning: Boolean, \$questionAsker: String, \$questionsShownMost: Int,\n" +
-            "    \$commonQuestions: [String!], \$statusUpdateMinutes: Int, \$leadMessageMinutes: Int, \$commandPromptPolicy: String, \$isAskingBeforeDelete: Boolean,\n" +
+            "    \$commonQuestions: [String!], \$statusUpdateMinutes: Int, \$leadMessageMinutes: Int, \$allowedAccountKeys: [String!], \$commandPromptPolicy: String, \$isAskingBeforeDelete: Boolean,\n" +
             "    \$isAskingBeforeSudoOrForcePush: Boolean) {\n" +
             "    SaveCodingProject(project: \$project, projectName: \$projectName, projectKey: \$projectKey, sessionMatches: \$sessionMatches,\n" +
             "      leadComputer: \$leadComputer, leadPane: \$leadPane, isLeadKeptRunning: \$isLeadKeptRunning, questionAsker: \$questionAsker,\n" +
-            "      questionsShownMost: \$questionsShownMost, commonQuestions: \$commonQuestions, statusUpdateMinutes: \$statusUpdateMinutes, leadMessageMinutes: \$leadMessageMinutes,\n" +
+            "      questionsShownMost: \$questionsShownMost, commonQuestions: \$commonQuestions, statusUpdateMinutes: \$statusUpdateMinutes, leadMessageMinutes: \$leadMessageMinutes, allowedAccountKeys: \$allowedAccountKeys,\n" +
             "      commandPromptPolicy: \$commandPromptPolicy, isAskingBeforeDelete: \$isAskingBeforeDelete,\n" +
             "      isAskingBeforeSudoOrForcePush: \$isAskingBeforeSudoOrForcePush) { id projectName projectKey sessionMatches leadComputerName leadPaneId isLeadKeptRunning questionAsker\n" +
             "  questionsShownMost commonQuestions statusUpdateMinutes leadMessageMinutes commandPromptPolicy isAskingBeforeDelete isAskingBeforeSudoOrForcePush\n" +
@@ -675,6 +717,8 @@ private fun legacyCodingDocument(document: String): String = document
     .replace(", isKeptWorkEnough: \$isKeptWorkEnough", "")
     .replace(" leadMessageMinutes", "")
     .replace(" leadWaitingCount", "")
+    .replace(" accountChoices { accountKey accountLabel } allowedAccountKeys freshStartNotice suggestions { suggestionId suggestionKind accountLabel targetAccountLabel computerName codingAgentKind sessionNames waitingNames pausedNames isUrgent isUsedUp projectedAt resetsAt targetResetsAt workingCount idleCount openChangeCount waitingCount usedPercent targetProjectedPercent cpuUsedPercent memoryUsedPercent diskFreeGb }", "")
+    .replace(" readyCommit proofText", "")
     .replace(" forecast { observedAt projectedAt projectedPercent isAverage isStale isWarning isFirst }", "")
     .replace(" isUsedUp usedUpUntil", "")
     .replace(" computerSamples { sampledAt cpuUsedPercent }", "")
@@ -695,6 +739,13 @@ suspend fun Connection.codingTeam(): CodingTeam = try {
     if (!error.isMissingCodingField()) throw error
     teamField(legacyCodingDocument(CodingTeamDocuments.GET_CODING_TEAM), "GetCodingTeam", serializer())
 }
+
+suspend fun Connection.applyCodingSuggestion(projectId: String, suggestionId: String, isDismissed: Boolean): Boolean =
+    teamField(CodingTeamDocuments.APPLY_CODING_SUGGESTION, "ApplyCodingSuggestion", serializer(),
+        variablesOf("project" to projectId, "suggestionId" to suggestionId) + ("isDismissed" to JsonPrimitive(isDismissed)))
+
+suspend fun Connection.freshStartCodingLead(projectId: String, noteText: String): String =
+    teamField(CodingTeamDocuments.FRESH_START_CODING_LEAD, "FreshStartCodingLead", serializer(), variablesOf("project" to projectId, "noteText" to noteText))
 
 /** One project whole. [since] is null on the first read of a visit, then that answer's sinceAt. */
 suspend fun Connection.codingProject(projectId: String, since: String?, isKeptWorkEnough: Boolean = false): CodingProjectRead {

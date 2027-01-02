@@ -83,6 +83,8 @@ import com.teanode.kit.coding.TeamSession
 import com.teanode.kit.coding.assignCodingWork
 import com.teanode.kit.coding.codingLinesOf
 import com.teanode.kit.coding.codingPrompts
+import com.teanode.kit.coding.codingProject
+import com.teanode.kit.coding.CodingProjectRead
 import com.teanode.kit.coding.deleteCodingProject
 import com.teanode.kit.coding.orderCodingProjects
 import com.teanode.kit.coding.saveCodingProject
@@ -359,6 +361,20 @@ private fun ProjectForm(model: CodingTeamModel, team: CodingTeam, project: Codin
         ?: CodingProjectDraft(projectName = suggested?.projectName.orEmpty(), matchesText = suggested?.repositoryMatch.orEmpty())
     var isConfirmingDelete by rememberSaveable { mutableStateOf(false) }
     var isSaving by remember { mutableStateOf(false) }
+    var accountSettings by remember(project?.id) { mutableStateOf<CodingProjectRead?>(null) }
+    var changedAccountKeys by rememberSaveable(project?.id) { mutableStateOf<List<String>?>(null) }
+    val snackbar = com.teanode.app.ui.components.LocalSnackbar.current
+    val session = LocalAppSession.current
+    LaunchedEffect(connection, project?.id) {
+        if (project == null) return@LaunchedEffect
+        try {
+            accountSettings = connection.codingProject(project.id, null, isKeptWorkEnough = true)
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (error: Throwable) {
+            snackbar.showProblem(session.describe(error))
+        }
+    }
     val sessions = team.allSessions
     val lead = team.session(draft.leadKey)
     val savedText = stringResource(R.string.coding_team_project_saved, draft.projectName.trim())
@@ -376,6 +392,19 @@ private fun ProjectForm(model: CodingTeamModel, team: CodingTeam, project: Codin
             supportingText = { Text(stringResource(R.string.coding_team_project_key_hint)) }, singleLine = true,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
         )
+        accountSettings?.let { settings ->
+            if (settings.accountChoices.isNotEmpty()) {
+                Column {
+                    FieldHeading(stringResource(R.string.coding_allowed))
+                    val selected = changedAccountKeys ?: settings.allowedAccountKeys
+                    settings.accountChoices.forEach { choice ->
+                        TickRow(choice.accountKey in selected, choice.accountLabel) { isAllowed ->
+                            changedAccountKeys = if (isAllowed) selected + choice.accountKey else selected - choice.accountKey
+                        }
+                    }
+                }
+            }
+        }
         OutlinedTextField(
             draft.matchesText, { held = draft.copy(matchesText = it) }, Modifier.fillMaxWidth(),
             label = { Text(stringResource(R.string.coding_team_matches)) },
@@ -470,7 +499,8 @@ private fun ProjectForm(model: CodingTeamModel, team: CodingTeam, project: Codin
                 isSaving = true
                 actions.run(saveFailedText, done = onBack) {
                     try {
-                        connection.saveCodingProject(draft.changes(project, lead))
+                        val selected = changedAccountKeys?.takeUnless { keys -> keys.toSet() == accountSettings?.allowedAccountKeys?.toSet() }
+                        connection.saveCodingProject(draft.changes(project, lead, selected))
                         savedText
                     } finally {
                         isSaving = false

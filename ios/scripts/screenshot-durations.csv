@@ -124,6 +124,9 @@ coding-computers-light,8.75,5.98
 coding-forecast-dark,,
 coding-forecast-largest-text,,
 coding-forecast-light,,
+coding-fresh-start-dark,,
+coding-fresh-start-largest-text,,
+coding-fresh-start-light,,
 coding-handoff-dark,11.66,10.38
 coding-handoff-largest-text,7.27,11
 coding-handoff-light,8.41,10.24
@@ -189,6 +192,9 @@ coding-session-suggested-largest-text,11.62,25.83
 coding-session-suggested-light,7.14,8
 coding-session-working-dark,15.24,21.68
 coding-session-working-light,10.66,9.79
+coding-suggestions-dark,,
+coding-suggestions-largest-text,,
+coding-suggestions-light,,
 coding-team-busy-dark,8.77,25.96
 coding-team-busy-largest-text,7.16,14
 coding-team-busy-light,7.32,6.16

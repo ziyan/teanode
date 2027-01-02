@@ -144,10 +144,18 @@ class CodingTeamTest {
     }
 
     @Test
+    fun readyItemsAreShownOnceWithTheirProof() {
+        val page = CodingProjectRead(workItems = listOf(TeamWorkItem(teamWorkState = "open", readyCommit = "abcd", proofText = "Verified")))
+        assertEquals("Verified", page.readyItems.single().proofText)
+        assertTrue(page.items("open").isEmpty())
+    }
+
+    @Test
     fun onlyChangedSettingsAreSent() {
         val project = CodingProject(id = "p1", projectName = "Seedling", projectKey = "SEED", leadComputerName = "shed", leadPaneId = "gone")
         val draft = CodingProjectDraft.of(project)
         assertEquals(setOf("project"), draft.changes(project, null).keys)
+        assertEquals(JsonArray(emptyList()), draft.changes(project, null, emptyList())["allowedAccountKeys"])
         assertEquals(JsonPrimitive(0), draft.copy(leadMessageMinutes = 0).changes(project, null)["leadMessageMinutes"])
         val changed = draft.copy(projectName = " Garden ", matchesText = "github.com/example/seedling\n\n", leadKey = "")
         val changes = changed.changes(project, null)

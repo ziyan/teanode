@@ -234,13 +234,14 @@ type keptTeamReport struct {
 
 // teamView is what the computers say now: the material of every answer here.
 type teamView struct {
-	restarts   map[string]bool
-	reserved   map[*TeamSession]bool
-	observedAt time.Time
-	projects   []*models.CodingProject
-	sessions   []*TeamSession
-	computers  []*TeamComputer
-	accounts   []*TeamAccount
+	reservedAccounts map[string]bool
+	restarts         map[string]bool
+	reserved         map[*TeamSession]bool
+	observedAt       time.Time
+	projects         []*models.CodingProject
+	sessions         []*TeamSession
+	computers        []*TeamComputer
+	accounts         []*TeamAccount
 	// projectOf is the project each session belongs to.
 	projectOf map[*TeamSession]*models.CodingProject
 }
@@ -354,9 +355,13 @@ func (self *Team) viewTeamForCaller(ctx context.Context, agentId, computerName s
 	view.addProgress(progress)
 	view.restarts = map[string]bool{}
 	view.reserved = map[*TeamSession]bool{}
+	view.reservedAccounts = map[string]bool{}
 	for _, assignment := range open {
 		if assignment.AgentID != agentId {
 			continue
+		}
+		if assignment.Transfer != nil {
+			view.reservedAccounts[assignment.Transfer.TargetAccountKey] = true
 		}
 		if assignment.Transfer != nil && assignment.Transfer.IsFreshStart {
 			view.restarts[assignment.Transfer.ProjectID] = true

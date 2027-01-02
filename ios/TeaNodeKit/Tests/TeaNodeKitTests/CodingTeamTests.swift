@@ -184,6 +184,20 @@ final class CodingTeamTests: XCTestCase {
         XCTAssertEqual(question.answers, ["Steel", "Wood", "Stone"])
     }
 
+    func testClearingEveryAllowedAccountIsExplicit() {
+        var change = CodingProjectChange()
+        XCTAssertNil(change.variables(projectId: "garden")["allowedAccountKeys"])
+        change.allowedAccountKeys = []
+        XCTAssertEqual(change.variables(projectId: "garden")["allowedAccountKeys"], .array([]))
+    }
+
+    func testStartAfreshKeepsTheNote() async throws {
+        let (client, fake) = try connection(answering: #"{"data":{"FreshStartCodingLead":"Accepted"}}"#)
+        let notice = try await client.freshStartCodingLead(projectId: "garden", noteText: "First\nSecond")
+        XCTAssertEqual(notice, "Accepted")
+        XCTAssertEqual(try sentVariables(fake)["noteText"], .string("First\nSecond"))
+    }
+
     func testOnlyWhatWasChangedOfAProjectIsSent() throws {
         var change = CodingProjectChange()
         change.leadMessageMinutes = 0

@@ -195,7 +195,7 @@ func (view *teamView) moveSuggestion(base CodingSuggestion, account *TeamAccount
 		best.WaitingNames = append(best.WaitingNames, session.SessionName)
 	}
 	for _, target := range view.accounts {
-		if target == account {
+		if target == account || view.reservedAccounts[target.AccountKey] {
 			continue
 		}
 		for _, machine := range view.computers {
@@ -296,9 +296,11 @@ func (view *teamView) suggestions(page *CodingProjectPage, project *models.Codin
 		}
 	}
 	var opening *CodingSuggestion
+	hasMove := false
 	for _, account := range view.accounts {
 		page.AccountChoices = append(page.AccountChoices, &CodingAccountChoice{AccountKey: account.AccountKey, AccountLabel: accountLabel(account)})
 		if limit := sourceLimit(account, view.observedAt); limit != nil && slices.ContainsFunc(sessions, func(session *TeamSession) bool { return session.AccountKey == account.AccountKey }) {
+			hasMove = true
 			if !slices.ContainsFunc(open, func(work *models.CodingAssignment) bool {
 				return work.AgentID == project.AgentID && work.Transfer != nil && work.Transfer.SourceAccountKey == account.AccountKey
 			}) {
@@ -306,7 +308,9 @@ func (view *teamView) suggestions(page *CodingProjectPage, project *models.Codin
 			}
 			continue
 		}
-		if opening != nil || base.WaitingCount == 0 {
+		if opening != nil || base.WaitingCount == 0 || slices.ContainsFunc(open, func(work *models.CodingAssignment) bool {
+			return work.Transfer != nil && work.Transfer.TargetAccountKey == account.AccountKey
+		}) {
 			continue
 		}
 		if _, _, ok := fitsAccount(account, nil, 0); !ok {
@@ -328,10 +332,10 @@ func (view *teamView) suggestions(page *CodingProjectPage, project *models.Codin
 			break
 		}
 	}
-	if opening != nil && len(page.Suggestions) == 0 {
+	if opening != nil && !hasMove {
 		add(opening)
 	}
-	if base.WaitingCount == 0 && len(page.Suggestions) == 0 && !page.IsWorkTruncated && len(page.WorkFailures) == 0 {
+	if base.WaitingCount == 0 && !hasMove && !page.IsWorkTruncated && len(page.WorkFailures) == 0 {
 		for _, session := range sessions {
 			if session.IsLead || session.RetiringAssignmentID != "" || !isSessionDone(project.AgentID, session, open, questions, view.observedAt) || slices.ContainsFunc(page.WorkItems, func(item *TeamWorkItem) bool {
 				return item.IsChange && item.TeamWorkState != TeamWorkMerged && item.PaneID == session.PaneID && item.ComputerName == session.ComputerName
@@ -340,6 +344,12 @@ func (view *teamView) suggestions(page *CodingProjectPage, project *models.Codin
 			}
 			candidate := base
 			candidate.SuggestionKind, candidate.retire, candidate.ComputerName = "retire", session, session.ComputerName
+			candidate.CodingAgentKind = session.CodingAgentKind
+			for _, machine := range view.computers {
+				if machine.ComputerName == session.ComputerName {
+					candidate.measure(machine)
+				}
+			}
 			candidate.SessionNames = []string{session.SessionName}
 			add(&candidate)
 			break
