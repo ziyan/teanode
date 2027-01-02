@@ -234,6 +234,8 @@ type keptTeamReport struct {
 
 // teamView is what the computers say now: the material of every answer here.
 type teamView struct {
+	restarts   map[string]bool
+	reserved   map[*TeamSession]bool
 	observedAt time.Time
 	projects   []*models.CodingProject
 	sessions   []*TeamSession
@@ -350,7 +352,16 @@ func (self *Team) viewTeamForCaller(ctx context.Context, agentId, computerName s
 		view.computers[len(view.computers)-1].ComputerSamples = self.computerSamplesOf(agentId + "\x00" + one.Name)
 	}
 	view.addProgress(progress)
+	view.restarts = map[string]bool{}
+	view.reserved = map[*TeamSession]bool{}
 	for _, assignment := range open {
+		if assignment.AgentID != agentId {
+			continue
+		}
+		if assignment.Transfer != nil && assignment.Transfer.IsFreshStart {
+			view.restarts[assignment.Transfer.ProjectID] = true
+		}
+		view.reserved[view.session(assignment.ComputerName, assignment.PaneID)] = true
 		for _, session := range view.sessions {
 			if assignment.AssignmentStatus == models.CodingAssignmentWaitingToRetire && isAssignmentTo(assignment, agentId, session) {
 				session.RetiringAssignmentID = assignment.ID

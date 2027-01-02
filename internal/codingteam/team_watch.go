@@ -375,6 +375,11 @@ func (self *Team) tellWatchersOf(ctx context.Context, agentId string, view *team
 	looksOf := map[*TeamSession][]*watchLook{}
 watchLoop:
 	for _, watch := range watches {
+		for _, project := range view.projects {
+			if view.restarts[project.ID] && watch.WatcherComputerName == project.LeadComputerName && watch.WatcherPaneID == project.LeadPaneID {
+				continue watchLoop
+			}
+		}
 		var watcher *TeamSession
 		for _, session := range view.sessions {
 			if !view.ownsWatch(watch, session) {

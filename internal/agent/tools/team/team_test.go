@@ -20,6 +20,7 @@ func TestLookingIsARead(t *testing.T) {
 	tool := teamTool(t)
 	for arguments, risk := range map[string]tools.Risk{
 		`{"action":"inbox"}`: tools.RiskWrite, `{"action":"inbox","all":true}`: tools.RiskRead, `{"action":"inbox","message_id":"report"}`: tools.RiskRead,
+		`{"action":"fresh_start"}`: tools.RiskDestructive, `{"action":"apply_suggestion"}`: tools.RiskDestructive, `{"action":"ready"}`: tools.RiskWrite, `{"action":"dismiss_suggestion"}`: tools.RiskWrite,
 		`{"action":"tell"}`:     tools.RiskWrite,
 		`{"action":"overview"}`: tools.RiskRead, `{}`: tools.RiskRead, `{"action":"project","project":"KIT"}`: tools.RiskRead, `{"action":"answer"}`: tools.RiskWrite,
 		`{"action":"delete_project"}`: tools.RiskDestructive, `not json`: tools.RiskWrite,

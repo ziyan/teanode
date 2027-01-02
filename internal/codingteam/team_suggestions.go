@@ -215,7 +215,7 @@ func (view *teamView) moveSuggestion(base CodingSuggestion, account *TeamAccount
 				}
 				var destination *TeamSession
 				for _, other := range view.sessionsOf(project) {
-					if !used[other] && other.AccountKey == target.AccountKey && other.ComputerName == machine.ComputerName && !other.IsLead && other.RetiringAssignmentID == "" && other.LastAgentText == "" && other.CodingGoalState != computer.CodingGoalStateActive && other.HerdrSessionState == computer.HerdrSessionStateIdle && other.RunningCommandCount == 0 && other.RunningSubagentCount == 0 {
+					if !used[other] && !view.reserved[other] && other.AccountKey == target.AccountKey && other.ComputerName == machine.ComputerName && !other.IsLead && other.RetiringAssignmentID == "" && other.LastAgentText == "" && other.CodingGoalState != computer.CodingGoalStateActive && other.HerdrSessionState == computer.HerdrSessionStateIdle && other.RunningCommandCount == 0 && other.RunningSubagentCount == 0 {
 						destination = other
 						break
 					}

@@ -368,6 +368,9 @@ func (self *Herdr) gitLabChange(ctx context.Context, host, project string, numbe
 		return nil, err
 	}
 	change := found.describe()
+	if found.Pipeline == nil || found.Pipeline.HeadCommit != found.HeadCommit {
+		change.IsMergeKnown = false
+	}
 	switch found.State {
 	case "opened", "locked":
 		change.ChangeState = ChangeStateOpen

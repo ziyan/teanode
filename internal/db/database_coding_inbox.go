@@ -172,7 +172,11 @@ func (self *transaction) ListCodingReady(agentId, projectId string) ([]*models.C
 }
 
 func (self *transaction) SaveCodingReady(entry *models.CodingReady) error {
-	return self.tx.Table("coding_ready").Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "agent_id"}, {Name: "change_url"}}, DoUpdates: clause.AssignmentColumns([]string{"proof_text", "head_commit", "ready_state", "inbox_id"})}).Create(entry).Error
+	saved := self.tx.Table("coding_ready").Clauses(clause.OnConflict{Where: clause.Where{Exprs: []clause.Expression{clause.Expr{SQL: "coding_ready.project_id=excluded.project_id AND coding_ready.computer_name=excluded.computer_name AND coding_ready.coding_session_id=excluded.coding_session_id"}}}, Columns: []clause.Column{{Name: "agent_id"}, {Name: "change_url"}}, DoUpdates: clause.AssignmentColumns([]string{"proof_text", "head_commit", "ready_state", "inbox_id"})}).Create(entry)
+	if saved.Error == nil && saved.RowsAffected == 0 {
+		return ErrInvalidArguments
+	}
+	return saved.Error
 }
 
 func (self *transaction) DeleteCodingReady(entry *models.CodingReady) error {

@@ -275,20 +275,56 @@ type ProjectMergedItem struct {
 }
 
 // CodingProjectPage is one project whole.
+type CodingAccountChoice struct {
+	AccountKey   string `json:"accountKey"`
+	AccountLabel string `json:"accountLabel"`
+}
+
+type CodingSuggestion struct {
+	SuggestionID           string     `json:"suggestionId"`
+	SuggestionKind         string     `json:"suggestionKind"`
+	AccountLabel           string     `json:"accountLabel"`
+	TargetAccountLabel     string     `json:"targetAccountLabel"`
+	ComputerName           string     `json:"computerName"`
+	CodingAgentKind        string     `json:"codingAgentKind"`
+	SessionNames           []string   `json:"sessionNames"`
+	WaitingNames           []string   `json:"waitingNames"`
+	PausedNames            []string   `json:"pausedNames"`
+	IsUrgent               bool       `json:"isUrgent"`
+	IsUsedUp               bool       `json:"isUsedUp"`
+	ProjectedAt            *time.Time `json:"projectedAt"`
+	ResetsAt               *time.Time `json:"resetsAt"`
+	TargetProjectedPercent float64    `json:"targetProjectedPercent"`
+	TargetResetsAt         *time.Time `json:"targetResetsAt"`
+	WorkingCount           int        `json:"workingCount"`
+	IdleCount              int        `json:"idleCount"`
+	OpenChangeCount        int        `json:"openChangeCount"`
+	WaitingCount           int        `json:"waitingCount"`
+	UsedPercent            float64    `json:"usedPercent"`
+	CPUUsedPercent         float64    `json:"cpuUsedPercent"`
+	MemoryUsedPercent      float64    `json:"memoryUsedPercent"`
+	DiskFreeGB             float64    `json:"diskFreeGb"`
+}
 type CodingProjectPage struct {
-	LeadWaitingCount    int              `json:"leadWaitingCount"`
-	Activity            *ProjectActivity `json:"activity"`
-	TeamProject         *TeamProject     `json:"teamProject"`
-	SinceAt             time.Time        `json:"sinceAt"`
-	WorkItems           []*TeamWorkItem  `json:"workItems"`
-	WorkFailures        []string         `json:"workFailures"`
-	IsWorkTruncated     bool             `json:"isWorkTruncated"`
-	MetGoalSessionNames []string         `json:"metGoalSessionNames"`
-	AnsweredPromptCount int              `json:"answeredPromptCount"`
+	AccountChoices      []*CodingAccountChoice `json:"accountChoices"`
+	AllowedAccountKeys  []string               `json:"allowedAccountKeys"`
+	Suggestions         []*CodingSuggestion    `json:"suggestions"`
+	FreshStartNotice    string                 `json:"freshStartNotice"`
+	LeadWaitingCount    int                    `json:"leadWaitingCount"`
+	Activity            *ProjectActivity       `json:"activity"`
+	TeamProject         *TeamProject           `json:"teamProject"`
+	SinceAt             time.Time              `json:"sinceAt"`
+	WorkItems           []*TeamWorkItem        `json:"workItems"`
+	WorkFailures        []string               `json:"workFailures"`
+	IsWorkTruncated     bool                   `json:"isWorkTruncated"`
+	MetGoalSessionNames []string               `json:"metGoalSessionNames"`
+	AnsweredPromptCount int                    `json:"answeredPromptCount"`
 }
 
 // TeamWorkItem is a pull request, a merge request or a ticket.
 type TeamWorkItem struct {
+	ReadyCommit       string     `json:"readyCommit"`
+	ProofText         string     `json:"proofText"`
 	TeamWorkState     string     `json:"teamWorkState"`
 	ItemLabel         string     `json:"itemLabel"`
 	ItemTitle         string     `json:"itemTitle"`
@@ -366,7 +402,11 @@ const (
   teamProject ` + teamProjectFields + ` sinceAt
   activity { activityStartsAt activityStepMinutes workingSessionCounts mergedAts `
 	projectReadEnd = ` }
-  workItems { teamWorkState itemLabel itemTitle itemUrl isChange isDraft hasConflict changeChecksState updatedAt mergedAt sessionName computerName }
+  accountChoices { accountKey accountLabel } allowedAccountKeys freshStartNotice
+  suggestions { suggestionId suggestionKind accountLabel targetAccountLabel computerName codingAgentKind
+    sessionNames waitingNames pausedNames isUrgent isUsedUp projectedAt resetsAt targetProjectedPercent targetResetsAt
+    workingCount idleCount openChangeCount waitingCount usedPercent cpuUsedPercent memoryUsedPercent diskFreeGb }
+  workItems { readyCommit proofText teamWorkState itemLabel itemTitle itemUrl isChange isDraft hasConflict changeChecksState updatedAt mergedAt sessionName computerName }
   workFailures isWorkTruncated metGoalSessionNames answeredPromptCount leadWaitingCount } }`
 
 	DocumentGetCodingProject    = projectReadStart + mergedItemFields + projectReadEnd
@@ -376,10 +416,10 @@ const (
 	DocumentListCodingPrompts = `query ($project: String!, $limit: Int, $offset: Int) { ListCodingPrompts(project: $project, limit: $limit, offset: $offset) {
   prompts { computerName paneName promptText answeredWith createdAt } totalCount } }`
 
-	DocumentSaveCodingProject = `mutation ($project: String, $projectName: String, $projectKey: String, $sessionMatches: [String!], $leadComputer: String, $leadPane: String,
+	DocumentSaveCodingProject = `mutation ($project: String, $projectName: String, $projectKey: String, $sessionMatches: [String!], $allowedAccountKeys: [String!], $leadComputer: String, $leadPane: String,
   $isLeadKeptRunning: Boolean, $questionAsker: String, $questionsShownMost: Int, $commonQuestions: [String!], $statusUpdateMinutes: Int, $leadMessageMinutes: Int,
   $commandPromptPolicy: String, $isAskingBeforeDelete: Boolean, $isAskingBeforeSudoOrForcePush: Boolean) {
-  SaveCodingProject(project: $project, projectName: $projectName, projectKey: $projectKey, sessionMatches: $sessionMatches, leadComputer: $leadComputer, leadPane: $leadPane,
+  SaveCodingProject(project: $project, projectName: $projectName, projectKey: $projectKey, sessionMatches: $sessionMatches, allowedAccountKeys: $allowedAccountKeys, leadComputer: $leadComputer, leadPane: $leadPane,
     isLeadKeptRunning: $isLeadKeptRunning, questionAsker: $questionAsker, questionsShownMost: $questionsShownMost, commonQuestions: $commonQuestions,
     statusUpdateMinutes: $statusUpdateMinutes, leadMessageMinutes: $leadMessageMinutes, commandPromptPolicy: $commandPromptPolicy, isAskingBeforeDelete: $isAskingBeforeDelete,
     isAskingBeforeSudoOrForcePush: $isAskingBeforeSudoOrForcePush) ` + codingProjectFields + ` }`
@@ -433,6 +473,12 @@ const (
 
 // CodingTeamDocuments are the documents by their operation.
 var CodingTeamDocuments = map[string]string{
+	"MarkCodingReady": `mutation ($changeUrl: String!, $proofText: String!, $computer: String!, $pane: String!, $codingSessionId: String) {
+        MarkCodingReady(changeUrl:$changeUrl,proofText:$proofText,computer:$computer,pane:$pane,codingSessionId:$codingSessionId) }`,
+	"FreshStartCodingLead": `mutation ($project: String!, $noteText: String!, $computer: String, $pane: String, $codingSessionId: String) {
+        FreshStartCodingLead(project:$project,noteText:$noteText,computer:$computer,pane:$pane,codingSessionId:$codingSessionId) }`,
+	"ApplyCodingSuggestion": `mutation ($project: String!, $suggestionId: String!, $isDismissed: Boolean!) {
+        ApplyCodingSuggestion(project:$project,suggestionId:$suggestionId,isDismissed:$isDismissed) }`,
 	"GetCodingTeam":          DocumentGetCodingTeam,
 	"IsCodingLead":           DocumentIsCodingLead,
 	"GetCodingProject":       DocumentGetCodingProject,
@@ -741,4 +787,16 @@ func CodingInbox(ctx context.Context, executor Executor, sender CodingSender, me
 	variables := sender.variables()
 	variables["messageId"], variables["includeTold"] = messageId, includeTold
 	return executeTeam[[]*CodingLeadMessage](ctx, executor, "CodingInbox", variables)
+}
+
+func MarkCodingReady(ctx context.Context, executor Executor, sender CodingSender, changeUrl, proofText string) (string, error) {
+	return executeTeam[string](ctx, executor, "MarkCodingReady", map[string]any{"computer": sender.Computer, "pane": sender.Pane, "codingSessionId": sender.CodingSessionID, "changeUrl": changeUrl, "proofText": proofText})
+}
+
+func FreshStartCodingLead(ctx context.Context, executor Executor, sender CodingSender, noteText string) (string, error) {
+	return executeTeam[string](ctx, executor, "FreshStartCodingLead", map[string]any{"project": sender.Project, "computer": sender.Computer, "pane": sender.Pane, "codingSessionId": sender.CodingSessionID, "noteText": noteText})
+}
+
+func ApplyCodingSuggestion(ctx context.Context, executor Executor, project, suggestionId string, isDismissed bool) (bool, error) {
+	return executeTeam[bool](ctx, executor, "ApplyCodingSuggestion", map[string]any{"project": project, "suggestionId": suggestionId, "isDismissed": isDismissed})
 }

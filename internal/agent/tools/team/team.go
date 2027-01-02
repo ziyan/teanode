@@ -28,11 +28,12 @@ func init() {
 			Description: "The person's coding sessions as a team, on all their computers. Start with `overview`: it gives, in one text, the questions that wait for the person, how much of each plan is left, how loaded each computer is, and every project with its sessions, what each does and which needs a look. " +
 				"`project` is one project whole: what its lead last said, what is left (merging, open, in work, not started), what was merged, its questions, sessions and settings. " +
 				"`answer` gives the person's answer to a question, by its label such as KIT-7; it is typed into the session that asked, the first answer counts, and the next question comes back. `later` puts a question away for 4 hours, `withdraw` takes back one nobody needs. `questions` lists all that wait, held back ones too. " +
+				"`ready` tracks the owning session's change_url at its current commit with text as proof. `fresh_start` queues the current lead's note in text for after /clear. `project` shows suggestions. Use `apply_suggestion` only on explicit request or `dismiss_suggestion` to hide one. " +
 				"`tell` leaves a report for the lead. Keep working without waiting for an answer. `inbox` collects waiting messages for the lead session or reads one in full by message_id. `ask_lead` types a question or an instruction to the lead of a project; read the answer with `project` a little later. `assign` gives a session a name, a goal and an instruction, typed in once it is idle; `hand_off` has a session take over another's work, whose handoff note it is given. `open` starts a coding agent for a project, in the folder most of its sessions work in, and tells its lead. `retire` closes a session once it is done with what it does, and tells its lead. `cancel` takes back work not typed in yet, or a retiring. `watch` has a session told, by a line typed into it, when another session stops, a pull or merge request's checks finish or it is merged, a GitHub Actions run or GitLab pipeline ends, or, for a lead, when any of its sessions stops, so that nobody looks again and again. " +
 				"`ask` puts a question to the person. `progress` says how far a session is with its work, from 0 to 1. `report` says how a whole project stands, for a look at a glance: how far, one sentence, its main steps, what is next, a picture. `publish` shows a project's own figures, a label and a value each. `save_project` makes a project or changes its settings, `order_projects` puts the important ones first, `delete_project` takes one away, `prompts` lists the permission prompts answered with yes by themselves. " +
 				"To read a session's turns or its screen, close one at once, or answer a form on its screen, use herdr with the computer and pane given in brackets.",
 			Parameters: tools.Object(map[string]any{
-				"action":                  tools.EnumProperty("what to do", "overview", "project", "questions", "answer", "later", "withdraw", "ask", "tell", "inbox", "ask_lead", "assign", "hand_off", "open", "retire", "cancel", "watch", "progress", "report", "publish", "save_project", "order_projects", "delete_project", "prompts"),
+				"action":                  tools.EnumProperty("what to do", "overview", "project", "ready", "fresh_start", "apply_suggestion", "dismiss_suggestion", "questions", "answer", "later", "withdraw", "ask", "tell", "inbox", "ask_lead", "assign", "hand_off", "open", "retire", "cancel", "watch", "progress", "report", "publish", "save_project", "order_projects", "delete_project", "prompts"),
 				"project":                 tools.StringProperty("a project's name or key; for save_project, leave it out to make a new one"),
 				"question":                tools.StringProperty("for answer, later and withdraw: the question's label, such as KIT-7"),
 				"text":                    tools.StringProperty("answer: the person's answer, in their words. tell or ask_lead: what to say to the lead. ask: the question. assign and hand_off: the instruction, beyond the goal"),
@@ -75,6 +76,9 @@ func init() {
 				"who_asks":             tools.EnumProperty("save_project: who may put questions to the person: only the lead, every session, or nobody, so that sessions decide and report", "lead", "session", "nobody"),
 				"questions_at_once":    tools.IntegerProperty("save_project: how many questions show at a time, 0 to 20; 0 holds all but urgent ones back"),
 				"common_questions":     tools.ArrayProperty("save_project: up to eight questions to ask the lead with one press", tools.StringProperty("a question")),
+				"allowed_account_keys": tools.ArrayProperty("save_project: accounts the person permits for suggestions", tools.StringProperty("account key")),
+				"suggestion_id":        tools.StringProperty("apply_suggestion or dismiss_suggestion: exact id returned by project"),
+				"coding_session_id":    tools.StringProperty("ready or fresh_start: conversation ID on the specified computer"),
 				"lead_message_minutes": tools.IntegerProperty("save_project: minutes between lists for the lead, 0 to 1440"),
 				"message_id":           tools.StringProperty("inbox: read one message without marking it told"),
 				"all":                  tools.BooleanProperty("inbox: read project history without marking it told"),
@@ -97,7 +101,7 @@ func init() {
 					}
 				case "overview", "project", "questions", "prompts":
 					return tools.RiskRead
-				case "delete_project", "retire":
+				case "delete_project", "retire", "fresh_start", "apply_suggestion":
 					return tools.RiskDestructive
 				}
 				return tools.RiskWrite
@@ -109,6 +113,9 @@ func init() {
 }
 
 type arguments struct {
+	CodingSessionID       string    `json:"coding_session_id"`
+	SuggestionID          string    `json:"suggestion_id"`
+	AllowedAccountKeys    *[]string `json:"allowed_account_keys"`
 	MessageID             string    `json:"message_id"`
 	IncludeTold           bool      `json:"all"`
 	SenderName            string    `json:"from"`
@@ -193,6 +200,12 @@ func preview(asked arguments) string {
 			return "Read messages to the lead"
 		}
 		return "Collect waiting messages and mark them told"
+	case "ready":
+		return "Mark the current commit of " + asked.ChangeURL + " ready after checks"
+	case "fresh_start":
+		return "Clear the lead conversation and restore its note"
+	case "apply_suggestion", "dismiss_suggestion":
+		return actionOf(asked) + " " + asked.SuggestionID + " for " + asked.Project
 	case "tell", "ask_lead":
 		return fmt.Sprintf("Say to the lead of %s: %s", asked.Project, asked.Text)
 	case "assign":
@@ -320,6 +333,26 @@ func run(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 			return nil, err
 		}
 		return plain(client.CodingQuestionAskedText(result)), nil
+	case "ready", "fresh_start":
+		sender := client.CodingSender{Project: asked.Project, Computer: asked.Computer, Pane: asked.Session, CodingSessionID: asked.CodingSessionID}
+		if action == "ready" {
+			commit, err := client.MarkCodingReady(ctx, operations, sender, asked.ChangeURL, asked.Text)
+			if err != nil {
+				return nil, err
+			}
+			return plain("Tracking " + commit + ". The lead is told once checks pass without a conflict."), nil
+		}
+		notice, err := client.FreshStartCodingLead(ctx, operations, sender, asked.Text)
+		if err != nil {
+			return nil, err
+		}
+		return plain("Queued for the next idle prompt. " + notice), nil
+	case "apply_suggestion", "dismiss_suggestion":
+		_, err := client.ApplyCodingSuggestion(ctx, operations, asked.Project, asked.SuggestionID, action == "dismiss_suggestion")
+		if err != nil {
+			return nil, err
+		}
+		return plain("Suggestion updated. Read project for progress."), nil
 	case "tell":
 		entry, err := client.TellCodingLead(ctx, operations, client.CodingSender{Project: asked.Project, Computer: asked.Computer, Pane: asked.Session}, asked.SenderName, asked.Text, asked.Urgent)
 		if err != nil {
@@ -447,6 +480,7 @@ func (self *arguments) changes() map[string]any {
 	put(changes, "questionAsker", self.WhoAsks)
 	put(changes, "questionsShownMost", self.QuestionsAtOnce)
 	put(changes, "commonQuestions", self.CommonQuestions)
+	put(changes, "allowedAccountKeys", self.AllowedAccountKeys)
 	put(changes, "leadMessageMinutes", self.LeadMessageMinutes)
 	put(changes, "statusUpdateMinutes", self.StatusMinutes)
 	if self.CommandPromptsAsk != nil {

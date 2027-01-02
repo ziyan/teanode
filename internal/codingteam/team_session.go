@@ -61,7 +61,8 @@ func projectFoldersOf(sessions []*TeamSession) []*ProjectFolder {
 
 // CodingOpen is a session to open for a project.
 type CodingOpen struct {
-	ProjectID string
+	isReserved bool
+	ProjectID  string
 	// ComputerName and Directory are where; the project's most used folder
 	// when left out.
 	ComputerName    string
@@ -134,6 +135,9 @@ func (self *Team) OpenCodingSession(ctx context.Context, agentId string, open *C
 		return nil, err
 	}
 	self.forgetTeamReports(agentId)
+	if open.isReserved {
+		return opened, nil
+	}
 	self.noteToLead(ctx, view, project, open.SenderPaneID, fmt.Sprintf("a new %s session was opened for %s: %s, pane %s, in %s. Unless the person gives it work themselves, it is free for yours",
 		computer.CodingAgentName(kind), project.ProjectName, opened.ComputerName, opened.PaneID, directory))
 	return opened, nil

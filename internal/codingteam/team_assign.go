@@ -284,6 +284,11 @@ func (self *Team) advanceAssignments(ctx context.Context, now time.Time) {
 	// One piece of work at a time for a session, the oldest first.
 	isBusy := map[string]bool{}
 	for _, assignment := range open {
+		if assignment.SourcePaneID != "" {
+			isBusy[assignment.AgentID+"\x00"+assignment.SourceComputerName+"\x00"+assignment.SourcePaneID] = true
+		}
+	}
+	for _, assignment := range open {
 		if len(self.sessions.Computers(assignment.AgentID)) == 0 {
 			continue
 		}
@@ -442,7 +447,8 @@ func (self *Team) typeAssignment(ctx context.Context, view *teamView, assignment
 	steps := assignmentSteps(assignment)
 	for assignment.SentStepCount < len(steps) {
 		step := steps[assignment.SentStepCount]
-		if strings.HasPrefix(step, "/") || assignment.SentStepCount == 0 {
+		followsClear := assignment.SentStepCount > 0 && steps[assignment.SentStepCount-1] == clearStep
+		if strings.HasPrefix(step, "/") || assignment.SentStepCount == 0 || followsClear {
 			// Looked at again: the last line may have set it to work.
 			if assignment.SentStepCount > 0 {
 				stepGap := assignmentStepGap

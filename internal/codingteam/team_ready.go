@@ -13,6 +13,9 @@ import (
 )
 
 func (self *Team) MarkCodingReady(ctx context.Context, agentId string, sender CodingSender, changeUrl, proofText string) (string, error) {
+	if sender.CodingSessionID == "" {
+		return "", teamRefusal("identify the owning conversation first")
+	}
 	page := watchPageOf(strings.TrimSpace(changeUrl))
 	if page == nil || page.kind != models.CodingWatchChange {
 		return "", teamRefusal("give the page of a pull or merge request")
