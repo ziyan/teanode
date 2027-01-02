@@ -1,18 +1,19 @@
 package computers
 
 import (
-	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
-
 	"context"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/ziyan/teanode/internal/agent"
 	"github.com/ziyan/teanode/internal/api"
 	"github.com/ziyan/teanode/internal/api/v1api/contracts"
+	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/codingteam"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/graphapi"
 )
 
 // The person's coding sessions as a team: projects with a lead, what is left
@@ -27,6 +28,10 @@ type AgentTeamQuery interface {
 	// project, with what each does, which needs a look, and the questions
 	// to answer now. Needs agent:use.
 	GetCodingTeam(ctx context.Context) (*codingteam.CodingTeam, error)
+
+	// One account with its usage history for the graph.
+	GetCodingAccount(ctx context.Context, arguments GetCodingAccountArguments) (*codingteam.TeamAccount, error)
+	IsCodingLead(ctx context.Context, arguments IsCodingLeadArguments) (bool, error)
 
 	// One project whole: its sessions, its questions, and its open work
 	// from GitHub or GitLab, with what changed since a moment, or since the
@@ -44,6 +49,11 @@ type AgentTeamQuery interface {
 
 // AgentTeamMutation changes it.
 type AgentTeamMutation interface {
+	// Leave a report for the project lead. Needs agent:use.
+	TellCodingLead(ctx context.Context, arguments TellCodingLeadArguments) (*models.CodingLeadMessage, error)
+	// Collect waiting reports as the lead, or read history. Needs agent:use.
+	CodingInbox(ctx context.Context, arguments CodingInboxArguments) ([]*models.CodingLeadMessage, error)
+
 	// Make a project, or change the settings given of one. Having it say yes
 	// to permission prompts, or widening what gets that yes, is refused to
 	// anything but the caller's own tap on the dashboard or in a phone app.
@@ -183,6 +193,7 @@ type SaveCodingProjectArguments struct {
 	QuestionAsker                 *string   `json:"questionAsker" graphapi:"nullable"`
 	QuestionsShownMost            *int      `json:"questionsShownMost" graphapi:"nullable"`
 	CommonQuestions               *[]string `json:"commonQuestions" graphapi:"nullable"`
+	LeadMessageMinutes            *int      `json:"leadMessageMinutes" graphapi:"nullable"`
 	StatusUpdateMinutes           *int      `json:"statusUpdateMinutes" graphapi:"nullable"`
 	CommandPromptPolicy           *string   `json:"commandPromptPolicy" graphapi:"nullable"`
 	IsAskingBeforeDelete          *bool     `json:"isAskingBeforeDelete" graphapi:"nullable"`
@@ -366,9 +377,38 @@ func (self *ComputersResolver) GetCodingTeam(ctx context.Context) (*codingteam.C
 	})
 }
 
+type GetCodingAccountArguments struct {
+	AccountKey string `json:"accountKey"`
+}
+
+func (self *ComputersResolver) GetCodingAccount(ctx context.Context, arguments GetCodingAccountArguments) (*codingteam.TeamAccount, error) {
+	return onTeam(self.requireCodingPerson(ctx), func(worker *codingteam.Team, _ *api.Principal, agentId string) (*codingteam.TeamAccount, error) {
+		return worker.CodingAccount(ctx, agentId, arguments.AccountKey)
+	})
+}
+
+type IsCodingLeadArguments struct {
+	Computer string `json:"computer"`
+	Pane     string `json:"pane"`
+}
+
+func (self *ComputersResolver) IsCodingLead(ctx context.Context, arguments IsCodingLeadArguments) (bool, error) {
+	return onTeam(self.requireCodingPerson(ctx), func(worker *codingteam.Team, _ *api.Principal, agentId string) (bool, error) {
+		return worker.IsCodingLead(ctx, agentId, arguments.Computer, arguments.Pane)
+	})
+}
+
 func (self *ComputersResolver) GetCodingProject(ctx context.Context, arguments GetCodingProjectArguments) (*codingteam.CodingProjectPage, error) {
 	return onTeam(self.requireCodingPerson(ctx), func(worker *codingteam.Team, _ *api.Principal, agentId string) (*codingteam.CodingProjectPage, error) {
-		return worker.CodingProjectPage(ctx, agentId, arguments.Project, arguments.Since, arguments.IsKeptWorkEnough)
+		page, err := worker.CodingProjectPage(ctx, agentId, arguments.Project, arguments.Since, arguments.IsKeptWorkEnough)
+		if err != nil {
+			return nil, err
+		}
+		fields, isKnown := graphapi.SelectedFieldNames(ctx)
+		if !isKnown || slices.Contains(fields, "leadMessages") {
+			page.LeadMessages, err = worker.CodingInbox(ctx, agentId, codingteam.CodingSender{Project: page.TeamProject.Project.ID}, "", true)
+		}
+		return page, err
 	})
 }
 
@@ -404,7 +444,7 @@ func (self *ComputersResolver) SaveCodingProject(ctx context.Context, arguments 
 			ProjectName: arguments.ProjectName, ProjectKey: arguments.ProjectKey, SessionMatches: arguments.SessionMatches,
 			LeadComputerName: arguments.LeadComputer, LeadPaneID: arguments.LeadPane, IsLeadKeptRunning: arguments.IsLeadKeptRunning,
 			QuestionAsker: arguments.QuestionAsker, QuestionsShownMost: arguments.QuestionsShownMost, CommonQuestions: arguments.CommonQuestions,
-			StatusUpdateMinutes: arguments.StatusUpdateMinutes, CommandPromptPolicy: arguments.CommandPromptPolicy,
+			LeadMessageMinutes: arguments.LeadMessageMinutes, StatusUpdateMinutes: arguments.StatusUpdateMinutes, CommandPromptPolicy: arguments.CommandPromptPolicy,
 			IsAskingBeforeDelete: arguments.IsAskingBeforeDelete, IsAskingBeforeSudoOrForcePush: arguments.IsAskingBeforeSudoOrForcePush,
 		}, isPersonsTap)
 	})
@@ -562,5 +602,36 @@ func (self *ComputersResolver) ReportCodingProgress(ctx context.Context, argumen
 func (self *ComputersResolver) AskCodingLead(ctx context.Context, arguments AskCodingLeadArguments) (*codingteam.TeamSession, error) {
 	return onTeam(self.requireCodingPerson(ctx), func(worker *codingteam.Team, _ *api.Principal, agentId string) (*codingteam.TeamSession, error) {
 		return worker.AskCodingLead(ctx, agentId, arguments.Project, arguments.Text)
+	})
+}
+
+type TellCodingLeadArguments struct {
+	Project         string `json:"project" graphapi:"nullable"`
+	Computer        string `json:"computer" graphapi:"nullable"`
+	Pane            string `json:"pane" graphapi:"nullable"`
+	CodingSessionID string `json:"codingSessionId" graphapi:"nullable"`
+	SenderName      string `json:"senderName" graphapi:"nullable"`
+	MessageText     string `json:"messageText"`
+	IsUrgent        bool   `json:"isUrgent" graphapi:"nullable"`
+}
+
+func (self *ComputersResolver) TellCodingLead(ctx context.Context, arguments TellCodingLeadArguments) (*models.CodingLeadMessage, error) {
+	return onTeam(self.requireCodingPerson(ctx), func(worker *codingteam.Team, _ *api.Principal, agentId string) (*models.CodingLeadMessage, error) {
+		return worker.TellCodingLead(ctx, agentId, codingteam.CodingSender{Project: arguments.Project, Computer: arguments.Computer, Pane: arguments.Pane, CodingSessionID: arguments.CodingSessionID}, arguments.SenderName, arguments.MessageText, arguments.IsUrgent)
+	})
+}
+
+type CodingInboxArguments struct {
+	Project         string `json:"project" graphapi:"nullable"`
+	Computer        string `json:"computer" graphapi:"nullable"`
+	Pane            string `json:"pane" graphapi:"nullable"`
+	CodingSessionID string `json:"codingSessionId" graphapi:"nullable"`
+	MessageID       string `json:"messageId" graphapi:"nullable"`
+	IncludeTold     bool   `json:"includeTold" graphapi:"nullable"`
+}
+
+func (self *ComputersResolver) CodingInbox(ctx context.Context, arguments CodingInboxArguments) ([]*models.CodingLeadMessage, error) {
+	return onTeam(self.requireCodingPerson(ctx), func(worker *codingteam.Team, _ *api.Principal, agentId string) ([]*models.CodingLeadMessage, error) {
+		return worker.CodingInbox(ctx, agentId, codingteam.CodingSender{Project: arguments.Project, Computer: arguments.Computer, Pane: arguments.Pane, CodingSessionID: arguments.CodingSessionID}, arguments.MessageID, arguments.IncludeTold)
 	})
 }

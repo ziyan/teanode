@@ -23,6 +23,7 @@ const kitchenRepository = "https://github.com/example/kitchen"
 type teamWorld struct {
 	acceptFeed bool
 	mutex      sync.Mutex
+	agentId    string
 	sessions   []*computer.HerdrSession
 	reports    map[string]*computer.CodingSessionReport
 	turns      map[string][]*computer.HerdrTurn
@@ -619,7 +620,7 @@ func TestAWatcherIsToldOnceAndNotAskedToLook(t *testing.T) {
 	if typed := fixture.world.said(); len(typed) != 0 {
 		t.Fatalf("not so soon after the last: %q", typed)
 	}
-	fixture.look(now.Add(10 * time.Minute))
+	fixture.look(now.Add(13 * time.Minute))
 	if typed := fixture.world.said(); len(typed) != 1 || !strings.Contains(typed[0], "and clean.") {
 		t.Fatalf("told then: %q", typed)
 	}
@@ -1265,9 +1266,9 @@ func TestASessionOpensWhereItsProjectWorksAndTheLeadIsTold(t *testing.T) {
 		t.Fatalf("a lead that waits for an answer is told later: %q", said)
 	}
 	fixture.world.change(func() { fixture.world.session("p1").HerdrSessionState = computer.HerdrSessionStateIdle })
-	fixture.look(now.Add(time.Minute))
+	fixture.look(now.Add(90 * time.Second))
 	said := fixture.world.said()
-	if len(said) != 1 || !strings.HasPrefix(said[0], "p1: TeaNode, to you as the lead: a new Codex session was opened for Kitchen") || !strings.Contains(said[0], "pane p9") {
+	if len(said) != 1 || !strings.HasPrefix(said[0], "p1: TeaNode, to you as the lead:\n- TeaNode, 1 min ago: a new Codex session was opened for Kitchen") || !strings.Contains(said[0], "pane p9") {
 		t.Fatalf("the lead is told: %q", said)
 	}
 	fixture.look(now.Add(10 * time.Minute))

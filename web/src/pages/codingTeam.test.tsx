@@ -21,7 +21,7 @@ import { forgetCodingProjectCache, rememberCodingProject } from '../components/c
 import { ToastProvider } from '../components/toast'
 import { TranslationProvider } from '../i18n/i18n'
 import { CodingProjectPage } from './codingProject'
-import { CodingTeamPage } from './codingTeam'
+import { CodingAccountsPage, CodingTeamPage } from './codingTeam'
 
 vi.mock('../api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../api')>()),
@@ -68,6 +68,7 @@ const project: CodingProject = {
   questionsShownMost: 1,
   commonQuestions: ["What's left?"],
   statusUpdateMinutes: 0,
+  leadMessageMinutes: 10,
   commandPromptPolicy: 'ask',
   isAskingBeforeDelete: true,
   isAskingBeforeSudoOrForcePush: true,
@@ -162,6 +163,15 @@ beforeEach(() => {
     const operation = Object.entries(CODING_TEAM_DOCUMENTS).find((entry) => entry[1] === document)?.[0] ?? ''
     const answers: Record<string, unknown> = {
       GetCodingTeam: teamAnswered,
+      SaveCodingProject: project,
+      GetCodingAccount: teamAnswered.accounts.find((account) => account.accountKey === variables.accountKey),
+      CodingLeadInbox: {
+        teamProject,
+        leadMessages: [
+          { id: 'paths', senderName: 'Paths', messageText: 'Open the gate.', createdAt: NOW, toldAt: null, isUrgent: false },
+          { id: 'lights', senderName: 'Lights', messageText: 'The lamps are ready.', createdAt: NOW, toldAt: NOW, isUrgent: true },
+        ],
+      },
       GetCodingProject: {
         teamProject,
         sinceAt: '2026-05-04T08:00:00Z',
@@ -183,6 +193,7 @@ beforeEach(() => {
         isWorkTruncated: false,
         metGoalSessionNames: [],
         answeredPromptCount: 0,
+        leadWaitingCount: 1,
       },
       MarkCodingProjectLooked: true,
       AnswerCodingQuestion: { question: null, nextQuestion: null, waitingCount: 2, deliveryText: 'Told the lead' },
@@ -205,6 +216,7 @@ function open(path: string) {
         <MemoryRouter initialEntries={[path]}>
           <Routes>
             <Route path="/coding" element={<CodingTeamPage />} />
+            <Route path="/coding/accounts" element={<CodingAccountsPage />} />
             <Route path="/coding/projects/:projectId" element={<CodingProjectPage />} />
           </Routes>
         </MemoryRouter>
@@ -331,6 +343,7 @@ it('holds the project page until its first read, then opens immediately from a k
       isWorkTruncated: false,
       metGoalSessionNames: [],
       answeredPromptCount: 0,
+      leadWaitingCount: 1,
     },
     team,
   )
@@ -350,6 +363,7 @@ it('keeps an unread preview visible while read-ahead is due again', async () => 
       isWorkTruncated: false,
       metGoalSessionNames: [],
       answeredPromptCount: 0,
+      leadWaitingCount: 1,
     },
     team,
   )
@@ -371,6 +385,7 @@ it('waits for a fresh read after an unread preview is ten minutes old', () => {
       isWorkTruncated: false,
       metGoalSessionNames: [],
       answeredPromptCount: 0,
+      leadWaitingCount: 1,
     },
     team,
   )
@@ -404,6 +419,7 @@ it('keeps the merged list and its since moment on a return to the project', asyn
     isWorkTruncated: false,
     metGoalSessionNames: [],
     answeredPromptCount: 0,
+    leadWaitingCount: 1,
   }
   const openedAt = Date.now()
   rememberCodingProject('return-visit', projectRead, team, true, NOW)
@@ -475,6 +491,7 @@ it('lists the project page in the order it is read, with what is merged and left
     isWorkTruncated: false,
     metGoalSessionNames: [],
     answeredPromptCount: 0,
+    leadWaitingCount: 1,
   }
   rememberCodingProject('in-order', projectRead, team, true, NOW)
   execute.mockImplementation(async (document) => {
@@ -662,4 +679,72 @@ it('asks whether work builds on what the session did before', async () => {
       expect.objectContaining({ taskName: 'Pond', goalText: 'The pond holds water.', codingWorkStart: 'fresh' }),
     ]),
   )
+})
+
+it('opens the project inbox without acknowledging reports for the lead', async () => {
+  open('/coding/projects/project-1')
+  const link = await screen.findByRole('link', { name: /Messages to the lead/ })
+  expect(link.textContent).toContain('1 waiting')
+  expect(sent('CodingLeadInbox')).toHaveLength(0)
+  fireEvent.click(link)
+  expect(await screen.findByRole('row', { name: /Paths.*Open the gate.*Waiting/ })).toBeTruthy()
+  expect(screen.getByRole('row', { name: /Lights.*The lamps are ready.*Told.*Urgent/ })).toBeTruthy()
+  expect(sent('CodingLeadInbox')).toEqual([{ project: 'project-1' }])
+  expect(sent('AskCodingLead')).toHaveLength(0)
+})
+
+it('opens the limiting window and reads the forecast at its endpoint', async () => {
+  const observedAt = new Date(Date.parse(NOW) - 60 * 60_000).toISOString()
+  const projectedAt = new Date(Date.parse(NOW) - 30 * 60_000).toISOString()
+  teamAnswered = { ...team, accounts: [{ ...team.accounts[0], usageWindows: [{
+    windowMinutes: 300, usedPercent: 94, resetsAt: NOW, hasReset: false,
+    forecast: { observedAt, projectedAt, projectedPercent: 100, isFirst: true, isStale: false, isAverage: true,
+      isWarning: true, samples: [{ observedAt, usedPercent: 94 }] },
+  }] }] }
+  open('/coding')
+  const link = await screen.findByRole('link', { name: /Used up around.*Average since reset/ })
+  expect(sent('GetCodingAccount')).toHaveLength(0)
+  expect(CODING_TEAM_DOCUMENTS.GetCodingTeam).not.toMatch(/\bsamples\b/)
+  expect(CODING_TEAM_DOCUMENTS.GetCodingAccount).toMatch(/\bsamples\b/)
+  fireEvent.click(link)
+  const graph = await screen.findByRole('slider')
+  expect(sent('GetCodingAccount')).toEqual([{ accountKey: 'one' }])
+  expect(graph.getAttribute('aria-valuetext')).toContain('94% used')
+  fireEvent.keyDown(graph, { key: 'End' })
+  expect(graph.getAttribute('aria-valuetext')).toContain('100% projected')
+  fireEvent.keyDown(graph, { key: 'ArrowLeft' })
+  expect(graph.getAttribute('aria-valuetext')).toContain('94% used')
+})
+
+it('saves immediate lead delivery as zero minutes', async () => {
+  open('/coding/projects/project-1')
+  fireEvent.click(await screen.findByRole('button', { name: 'Project actions' }))
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Settings' }))
+  const interval = screen.getByRole('spinbutton', { name: /Minutes between reports/ })
+  fireEvent.change(interval, { target: { value: '0' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await waitFor(() => expect(sent('SaveCodingProject')).toEqual([{ project: 'project-1', leadMessageMinutes: 0 }]))
+})
+
+it('shows the age of a stale reading and never draws a projection for it', async () => {
+  const observedAt = new Date(Date.now() - 8 * 3600_000).toISOString()
+  const resetsAt = new Date(Date.now() + 2 * 3600_000).toISOString()
+  teamAnswered = { ...team, accounts: [{ ...team.accounts[0], usageWindows: [{
+    windowMinutes: 10080, usedPercent: 70, resetsAt, hasReset: false,
+    forecast: { observedAt, projectedAt: resetsAt, projectedPercent: 70, isFirst: true, isStale: true, isAverage: false,
+      isWarning: false, samples: [{ observedAt, usedPercent: 70 }] },
+  }] }] }
+  open('/coding/accounts?account=one')
+  expect(await screen.findByText('Last reading 8 hours ago')).toBeTruthy()
+  const graph = screen.getByRole('slider')
+  fireEvent.keyDown(graph, { key: 'End' })
+  expect(graph.getAttribute('aria-valuetext')).toContain('70% used')
+  expect(graph.querySelector('[stroke-dasharray]')).toBeNull()
+})
+
+it('keeps a stopped account readable when no usage windows were returned', async () => {
+  teamAnswered = { ...team, accounts: [{ ...team.accounts[0], usageWindows: [], isUsedUp: true, usedUpUntil: NOW }] }
+  open('/coding/accounts?account=one')
+  expect(await screen.findByText(/^stopped until /)).toBeTruthy()
+  expect(screen.queryByRole('slider')).toBeNull()
 })

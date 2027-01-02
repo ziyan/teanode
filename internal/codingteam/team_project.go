@@ -71,7 +71,9 @@ type TeamWorkItem struct {
 
 // CodingProjectPage is one project whole.
 type CodingProjectPage struct {
-	TeamProject *TeamProject `json:"teamProject"`
+	LeadMessages     []*models.CodingLeadMessage `json:"leadMessages"`
+	LeadWaitingCount int                         `json:"leadWaitingCount"`
+	TeamProject      *TeamProject                `json:"teamProject"`
 	// SinceAt is the moment the page tells of changes from: when the person
 	// last looked, or a day ago.
 	SinceAt time.Time `json:"sinceAt"`
@@ -143,6 +145,10 @@ func (self *Team) CodingProjectPage(ctx context.Context, agentId, projectId stri
 	page.WorkItems, page.WorkFailures, page.IsWorkTruncated = self.projectWork(ctx, agentId, project, sessions, workSince, isKeptWorkEnough)
 	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) error {
 		questions, err := tx.ListCodingQuestions(agentId, project.ID, models.CodingQuestionWaiting, 0)
+		if err != nil {
+			return err
+		}
+		page.LeadWaitingCount, err = tx.CountWaitingLeadMessages(agentId, project.ID)
 		if err != nil {
 			return err
 		}
@@ -470,6 +476,7 @@ type CodingProjectChange struct {
 	QuestionAsker                 *string
 	QuestionsShownMost            *int
 	CommonQuestions               *[]string
+	LeadMessageMinutes            *int
 	StatusUpdateMinutes           *int
 	CommandPromptPolicy           *string
 	IsAskingBeforeDelete          *bool
@@ -499,7 +506,7 @@ func (self *CodingProjectChange) changesLead(project *models.CodingProject) bool
 // commands run without a question needs: a coding session holds the person's
 // command line token, and must not loosen its own checks with it.
 func (self *Team) SaveCodingProject(ctx context.Context, agentId, projectId string, change *CodingProjectChange, isPersonsTap bool) (*models.CodingProject, error) {
-	project := &models.CodingProject{AgentID: agentId, SessionMatches: []string{}, QuestionAsker: models.CodingQuestionAskerSession, QuestionsShownMost: 3,
+	project := &models.CodingProject{AgentID: agentId, LeadMessageMinutes: 10, SessionMatches: []string{}, QuestionAsker: models.CodingQuestionAskerSession, QuestionsShownMost: 3,
 		CommonQuestions: slices.Clone(defaultCommonQuestions), CommandPromptPolicy: models.CodingCommandPromptAsk, IsAskingBeforeDelete: true, IsAskingBeforeSudoOrForcePush: true}
 	var projects []*models.CodingProject
 	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
@@ -565,6 +572,7 @@ func (self *Team) SaveCodingProject(ctx context.Context, agentId, projectId stri
 		}
 		setTo(&project.IsLeadKeptRunning, change.IsLeadKeptRunning)
 		setTo(&project.QuestionsShownMost, change.QuestionsShownMost)
+		setTo(&project.LeadMessageMinutes, change.LeadMessageMinutes)
 		setTo(&project.StatusUpdateMinutes, change.StatusUpdateMinutes)
 		setTo(&project.IsAskingBeforeDelete, change.IsAskingBeforeDelete)
 		setTo(&project.IsAskingBeforeSudoOrForcePush, change.IsAskingBeforeSudoOrForcePush)

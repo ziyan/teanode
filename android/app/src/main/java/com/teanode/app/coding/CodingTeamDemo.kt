@@ -2,7 +2,9 @@ package com.teanode.app.coding
 
 import com.teanode.app.demo.DemoAnswerer
 import com.teanode.app.demo.graphQLField
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
 import java.time.Instant
 import java.time.ZonedDateTime
 import java.time.temporal.ChronoUnit
@@ -111,20 +113,35 @@ private fun overviewWorkshopProject() = overviewProject(
     leadComputer = "attic",
 )
 
-private fun account(key: String, kind: String, plan: String, computers: String, sessionCount: Int, week: Int, hours: Int, isLow: Boolean, accountEmail: String = "gardener@example.com") =
-    """{"accountKey":"$key","codingAgentKind":"$kind","accountEmail":"$accountEmail","organizationName":"","planName":"$plan","computerNames":$computers,"sessionCount":$sessionCount,"usageObservedAt":"${secondsAgo(120)}","usageWindows":[{"windowMinutes":10080,"usedPercent":$week,"resetsAt":"${secondsAhead(3 * 86_400)}","hasReset":false},{"windowMinutes":300,"usedPercent":$hours,"resetsAt":"${secondsAhead(7_200)}","hasReset":false}],"isUsageLow":$isLow}"""
-
 private fun assignments() =
     """[{"id":"assignment-1","computerName":"laptop","paneId":"p3","paneName":"Frost dates","taskName":"Harvest calendar","goalText":"Show when each bed can be harvested, week by week.","instructionText":"Start with the beans, then the squash.","sourcePaneName":"","assignmentStatus":"waiting_for_idle","failureText":"","createdAt":"${secondsAgo(300)}"}]"""
 
-private fun demoTeam(): String {
-    val accounts = listOf(
+private fun demoAccounts(shouldIncludeSamples: Boolean): List<String> {
+    fun forecast(week: Int, isLow: Boolean, reset: String): String {
+        val projectedAt = if (isLow) secondsAhead(48_000) else reset
+        val projection = """{"observedAt":"${secondsAgo(120)}","projectedAt":"$projectedAt","projectedPercent":${if (isLow) 100 else week + 25},
+            "isWarning":$isLow,"isAverage":false,"isStale":false,"isFirst":true"""
+        if (!shouldIncludeSamples) return "$projection}"
+        val samples = listOf(1, 8, 11, 26, 35, 57, 61, 66, 70, 77, 81, 96, 100).mapIndexed { index, fraction ->
+            """{"observedAt":"${secondsAgo((12 - index) * 26_000L + 120)}","usedPercent":${week * fraction / 100.0}}"""
+        }
+        return """$projection,"samples":[${samples.joinToString(",")}]}"""
+    }
+
+    fun account(key: String, kind: String, plan: String, computers: String, sessionCount: Int, week: Int, hours: Int, isLow: Boolean, accountEmail: String = "gardener@example.com", reset: String = secondsAhead(3 * 86_400)) =
+        """{"accountKey":"$key","codingAgentKind":"$kind","accountEmail":"$accountEmail","organizationName":"","planName":"$plan","computerNames":$computers,"sessionCount":$sessionCount,"usageObservedAt":"${secondsAgo(120)}","usageWindows":[{"windowMinutes":10080,"forecast":${forecast(week, isLow, reset)},"usedPercent":$week,"resetsAt":"$reset","hasReset":false},{"windowMinutes":300,"usedPercent":$hours,"resetsAt":"${secondsAhead(7_200)}","hasReset":false}],"isUsageLow":$isLow}"""
+
+    return listOf(
         account("claude-garden", "claude", "Max", """["laptop","desk"]""", 3, week = 93, hours = 41, isLow = true, accountEmail = "a@x.test"),
         account("claude-home", "claude", "home", """["tower"]""", 1, week = 26, hours = 20, isLow = false),
         account("codex-garden", "codex", "Pro", """["laptop"]""", 1, week = 22, hours = 8, isLow = false),
         account("codex-home", "codex", "home", """["attic"]""", 1, week = 42, hours = 12, isLow = false),
         account("claude-lab", "claude", "Max", """["desk"]""", 1, week = 7, hours = 4, isLow = false, accountEmail = "b@x.test"),
     )
+}
+
+private fun demoTeam(): String {
+    val accounts = demoAccounts(shouldIncludeSamples = false)
     val computers = listOf(
         """{"computerName":"laptop","sessionCount":3,"workingSessionCount":1,"isProgramTooOld":false,"isAnswering":true,"computerHealth":{"loadAverage":3.4,"coreCount":8,"cpuUsedPercent":37,"memoryUsedBytes":12884901888,"memoryTotalBytes":34359738368,"temperatureCelsius":61,"disks":[{"mountPath":"/","freeBytes":128849018880,"totalBytes":536870912000},{"mountPath":"/data","freeBytes":1649267441664,"totalBytes":2199023255552}]},"computerSamples":[{"sampledAt":"${secondsAgo(600)}","cpuUsedPercent":20},{"sampledAt":"${secondsAgo(300)}","cpuUsedPercent":38},{"sampledAt":"${secondsAgo(60)}","cpuUsedPercent":34}]}""",
         """{"computerName":"desk","sessionCount":1,"workingSessionCount":0,"isProgramTooOld":true,"isAnswering":true,"computerHealth":null,"computerSamples":[]}""",
@@ -155,7 +172,12 @@ private fun demoProject(projectId: String): String {
     )
     val metGoals = if (projectId == "pantry") "[]" else """["Frost dates"]"""
     val activity = demoProjectActivity()
-    return """{"teamProject":$teamProject,"sinceAt":"${secondsAgo(7_200)}","workItems":[${workItems.joinToString(",")}],"workFailures":[],"isWorkTruncated":false,"metGoalSessionNames":$metGoals,"answeredPromptCount":${if (projectId == "pantry") 0 else 3},"activity":$activity}"""
+    val reports = """[
+        {"id":"beds","senderName":"Raised beds","createdAt":"${secondsAgo(60)}","isUrgent":false,"messageText":"The plans now show how much soil each bed needs."},
+        {"id":"gate","senderName":"Garden gate","createdAt":"${secondsAgo(420)}","toldAt":"${secondsAgo(420)}","isUrgent":true,"messageText":"The latch test failed. I am checking the hinge."},
+        {"id":"pump","senderName":"Pond pump","createdAt":"${secondsAgo(1080)}","toldAt":"${secondsAgo(900)}","isUrgent":false,"messageText":"The new timer passed the overnight test."}
+    ]"""
+    return """{"leadMessages":$reports,"leadWaitingCount":1,"teamProject":$teamProject,"sinceAt":"${secondsAgo(7_200)}","workItems":[${workItems.joinToString(",")}],"workFailures":[],"isWorkTruncated":false,"metGoalSessionNames":$metGoals,"answeredPromptCount":${if (projectId == "pantry") 0 else 3},"activity":$activity}"""
 }
 
 internal fun demoProjectActivity(): String {
@@ -186,6 +208,9 @@ private const val DEMO_ASSIGNMENT =
 /** What demo mode answers for the team of coding sessions. */
 val codingTeamDemoAnswerers: List<DemoAnswerer> = listOf(
     graphQLField("GetCodingTeam") { _ -> demoTeam() },
+    graphQLField("GetCodingAccount") { variables ->
+        demoAccounts(shouldIncludeSamples = true).firstOrNull { account -> Json.parseToJsonElement(account).jsonObject["accountKey"] == variables["accountKey"] } ?: "null"
+    },
     graphQLField("GetCodingProject") { variables -> demoProject((variables["project"] as? JsonPrimitive)?.content ?: "seedling") },
     graphQLField("ListCodingPrompts") { _ -> demoPrompts() },
     graphQLField("MarkCodingProjectLooked") { _ -> "true" },

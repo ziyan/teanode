@@ -310,13 +310,13 @@ private val draftSaver = listSaver<CodingProjectDraft?, Any>(
         if (draft == null) emptyList() else listOf(
             draft.projectName, draft.projectKey, draft.matchesText, draft.leadKey, draft.isLeadKeptRunning, draft.questionAsker,
             draft.questionsShownMost, draft.commonQuestionsText, draft.statusUpdateMinutes, draft.commandPromptPolicy,
-            draft.isAskingBeforeDelete, draft.isAskingBeforeSudoOrForcePush,
+            draft.isAskingBeforeDelete, draft.isAskingBeforeSudoOrForcePush, draft.leadMessageMinutes,
         )
     },
     restore = { values ->
         CodingProjectDraft(
             values[0] as String, values[1] as String, values[2] as String, values[3] as String, values[4] as Boolean, values[5] as String,
-            values[6] as Int, values[7] as String, values[8] as Int, values[9] as String, values[10] as Boolean, values[11] as Boolean,
+            values[6] as Int, values[7] as String, values[8] as Int, values[9] as String, values[10] as Boolean, values[11] as Boolean, values[12] as Int,
         )
     },
 )
@@ -406,6 +406,17 @@ private fun ProjectForm(model: CodingTeamModel, team: CodingTeam, project: Codin
         TickRow(draft.isLeadKeptRunning, stringResource(R.string.coding_team_keep_lead), stringResource(R.string.coding_team_keep_lead_hint)) { isTicked ->
             held = draft.copy(isLeadKeptRunning = isTicked)
         }
+        val interval = if (draft.leadMessageMinutes == 0) stringResource(R.string.coding_lead_immediately)
+            else stringResource(R.string.coding_lead_minutes, draft.leadMessageMinutes)
+        ChoiceButton(stringResource(R.string.coding_lead_messages), interval) { close ->
+            listOf(0, 1, 5, 10, 15, 30, 60, 120, 240, 480, 720, 1440).forEach { minutes ->
+                DropdownMenuItem(
+                    text = { Text(if (minutes == 0) stringResource(R.string.coding_lead_immediately) else stringResource(R.string.coding_lead_minutes, minutes)) },
+                    onClick = { close(); held = draft.copy(leadMessageMinutes = minutes) },
+                )
+            }
+        }
+        MutedText(stringResource(R.string.coding_lead_minutes_hint))
         ChoiceButton(stringResource(R.string.coding_team_status_every), statusMinutesText(draft.statusUpdateMinutes)) { close ->
             CODING_STATUS_MINUTES.forEach { minutes ->
                 DropdownMenuItem(text = { Text(statusMinutesText(minutes)) }, onClick = { close(); held = draft.copy(statusUpdateMinutes = minutes) })

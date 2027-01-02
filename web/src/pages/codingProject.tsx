@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { PageHeadingActions, useBreadcrumbDetail, useHeadingActionSlot } from '../components/breadcrumb'
 import {
   CodingLoading,
+  codingProjectPath,
   FactRows,
   projectCountsText,
   runOnTeam,
@@ -22,6 +23,8 @@ import { AssignWorkDialog, CodingProjectDialog, CodingPromptsDialog, type Assign
 import { ProjectPicture, ProjectProgress, ProjectSteps } from '../components/codingStatus'
 import { ProjectActivityGraph } from '../components/projectActivity'
 import { isCodingProjectVisitActive, rememberedCodingProject, rememberedCodingTeam, rememberCodingProject } from '../components/codingProjectCache'
+import { useAddressParameters } from '../hooks/useAddressParameters'
+import { DataTable } from '../components/dataTable'
 import { Tag } from '../components/common'
 import { codingPagePath, HerdrOpenDialog } from '../components/herdrSessions'
 import { Markdown } from '../components/markdown'
@@ -258,11 +261,62 @@ function AskTheLead({
   )
 }
 
+interface LeadMessage {
+  id: string
+  senderName: string
+  messageText: string
+  createdAt: string
+  toldAt: string | null
+  isUrgent: boolean
+}
+
+function CodingLeadInbox({ projectId }: { projectId: string }) {
+  const { t, plural } = useTranslation()
+  const toast = useToast()
+  const { data: inbox, error } = useVisiblePolling(
+    () => runOnTeam<{ teamProject: { project: { projectName: string } }; leadMessages: LeadMessage[] }>(
+      'CodingLeadInbox', { project: projectId },
+    ), TEAM_EVERY_MS, projectId,
+  )
+  useEffect(() => {
+    if (error) toast.failure(error, t('coding.readFailed'))
+  }, [error, toast, t])
+  useBreadcrumbDetail(t('coding.leadMessages'))
+  return <div className="coding-team">
+    <PageToolbar><Link to={codingProjectPath(projectId)}>{inbox?.teamProject.project.projectName || t('coding.project')}</Link></PageToolbar>
+    <section className="card coding-card coding-inbox">
+      <h3>{t('coding.leadMessages')}</h3>
+      <DataTable
+        rows={inbox?.leadMessages ?? []}
+        loading={!inbox && !error}
+        rowKey={(entry) => entry.id}
+        emptyMessage={t(error ? 'coding.readFailed' : 'coding.noLeadMessages')}
+        countLabel={(messageCount) => plural(messageCount, { one: 'coding.messageOne', other: 'coding.messageOther' })}
+        columns={[
+          { key: 'senderName', header: t('coding.fromSession'), width: '22%', wrap: true,
+            render: (entry) => <><strong>{entry.senderName}</strong><span className="coding-sub muted"><RelativeTime value={entry.createdAt} /></span></> },
+          { key: 'messageText', header: t('coding.messageText'), wrap: true,
+            render: (entry) => <span className="coding-next-text">{entry.messageText}</span> },
+          { key: 'toldAt', header: t('coding.delivery'), width: '14%', wrap: true, render: (entry) => <span className="coding-work-tags">
+            <Tag tone={entry.toldAt ? undefined : 'warn'} value={t(entry.toldAt ? 'coding.told' : 'coding.waiting')} />
+            {entry.isUrgent ? <Tag tone="warn" value={t('coding.urgent')} /> : null}
+          </span> },
+        ]}
+      />
+    </section>
+  </div>
+}
+
 export function CodingProjectPage() {
+  const [parameters] = useAddressParameters()
+  const { projectId = '' } = useParams()
+  return parameters.has('inbox') ? <CodingLeadInbox projectId={projectId} /> : <CodingProjectOverview projectId={projectId} />
+}
+
+function CodingProjectOverview({ projectId }: { projectId: string }) {
   const { t, plural } = useTranslation()
   const toast = useToast()
   const navigate = useNavigate()
-  const { projectId = '' } = useParams()
   const headingActionSlot = useHeadingActionSlot()
   const [assignStart, setAssignStart] = useState<AssignStart | null>(null)
   const [isOpening, setOpening] = useState(false)
@@ -369,6 +423,10 @@ export function CodingProjectPage() {
         <ProjectPicture pictureUrl={teamProject.pictureUrl} />
         {project.nextText ? <p>{t('coding.nextText', { text: project.nextText })}</p> : null}
         <ProjectActivityGraph activity={projectRead.activity} />
+        <Link className="coding-status-overview-open" to="?inbox">
+          {t('coding.leadMessages')}
+          <span>{t('coding.leadWaiting', { count: projectRead.leadWaitingCount })} <span aria-hidden="true">›</span></span>
+        </Link>
       </section>
       {screenQuestions.length > 0 || teamProject.shownQuestions.length > 0 || teamProject.laterQuestionCount > 0 ? (
         <section className="card coding-card" aria-label={t('coding.waitingOnYou')}>

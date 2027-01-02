@@ -19,7 +19,7 @@ func TestTeamCommandsIdentifyTheCallerSeparatelyFromTheTarget(t *testing.T) {
 	t.Setenv("CODEX_THREAD_ID", "child-thread")
 	t.Setenv("HERDR_PANE_ID", "w1:p2")
 	const runUrl = "https://github.com/example/garden/actions/runs/3"
-	for _, arguments := range [][]string{{"progress", "0.4", "checking"}, {"ask", "Which path?"}, {"report", "checking"}, {"watch", "--computer", "garden", "tree"}, {"watch", "--stop", runUrl}} {
+	for _, arguments := range [][]string{{"tell", "--urgent", "report"}, {"inbox"}, {"progress", "0.4", "checking"}, {"ask", "Which path?"}, {"report", "checking"}, {"watch", "--computer", "garden", "tree"}, {"watch", "--stop", runUrl}} {
 		t.Run(arguments[0], func(t *testing.T) {
 			requests := make(chan map[string]any, 1)
 			server := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {

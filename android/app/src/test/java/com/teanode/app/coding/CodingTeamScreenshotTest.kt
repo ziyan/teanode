@@ -139,7 +139,7 @@ class CodingTeamScreenshotTest {
         draw(Look.Light, 2f) { CodingSection() }
         composeRule.photograph("coding-team-top-largest-text-light")
         scrollTo("Accounts")
-        val numberBounds = composeRule.onNodeWithText("74").getUnclippedBoundsInRoot()
+        val numberBounds = composeRule.onNodeWithText("74", useUnmergedTree = true).getUnclippedBoundsInRoot()
         assertTrue(numberBounds.right.value - numberBounds.left.value < 28f)
         composeRule.photograph("coding-team-accounts-largest-text-light")
         scrollTo("Computers")
@@ -147,6 +147,40 @@ class CodingTeamScreenshotTest {
         scrollTo("All computers")
         composeRule.photograph("coding-team-computers-link-largest-text-light")
     }
+
+    private fun inbox(look: Look, name: String) {
+        draw(look) { CodingInboxScreen("garden") {} }
+        composeRule.onNodeWithText("Raised beds").assertExists()
+        composeRule.onNodeWithText("Waiting").assertExists()
+        composeRule.onAllNodesWithText("Told").assertCountEquals(2)
+        composeRule.photograph("coding-inbox-$name")
+    }
+
+    private fun forecast(look: Look, name: String) {
+        draw(look) { CodingForecastScreen("claude-garden") {} }
+        composeRule.onNodeWithText("Used up around", substring = true).assertExists()
+        composeRule.onNodeWithText("Dashed line shows the forecast").assertExists()
+        composeRule.photograph("coding-forecast-$name")
+    }
+
+    private fun inboxRow(look: Look, name: String) {
+        draw(look) { CodingProjectScreen("garden", {}) }
+        scrollTo("Messages to the lead")
+        composeRule.onNodeWithText("1 waiting").assertExists()
+        composeRule.photograph("coding-inbox-row-$name")
+    }
+
+    @Test fun inboxLight() = inbox(Look.Light, "light")
+
+    @Test fun inboxDark() = inbox(Look.Dark, "dark")
+
+    @Test fun inboxRowLight() = inboxRow(Look.Light, "light")
+
+    @Test fun inboxRowDark() = inboxRow(Look.Dark, "dark")
+
+    @Test fun forecastLight() = forecast(Look.Light, "light")
+
+    @Test fun forecastDark() = forecast(Look.Dark, "dark")
 
     private fun accountsPage(look: Look, name: String, fontScale: Float = 1f) {
         draw(look, fontScale) { CodingAccountsScreen({}) }
@@ -285,6 +319,8 @@ class CodingTeamScreenshotTest {
     private fun settings(look: Look, name: String) {
         draw(look) { CodingProjectSettingsScreen("seedling", {}) }
         composeRule.photograph("coding-settings-top-$name")
+        composeRule.onNodeWithText("The first message and urgent messages go through immediately.").performScrollTo()
+        composeRule.photograph("coding-settings-messages-$name")
         composeRule.onNodeWithText("Who may ask you").performScrollTo()
         composeRule.photograph("coding-settings-asking-$name")
         composeRule.onNodeWithText("Delete").performScrollTo()

@@ -432,6 +432,7 @@ func (self *teamView) addAccount(computerName string, reported *computer.CodingA
 	account.IsUsedUp, account.UsedUpUntil = false, nil
 	for _, window := range reported.UsageWindows {
 		one := *window
+		one.Forecast = nil
 		one.HasReset = one.ResetsAt != nil && one.ResetsAt.Before(self.observedAt)
 		account.UsageWindows = append(account.UsageWindows, &one)
 		account.IsUsageLow = account.IsUsageLow || (!one.HasReset && one.UsedPercent >= teamLowPercent)
@@ -676,6 +677,11 @@ func (self *Team) CodingTeam(ctx context.Context, agentId string) (*CodingTeam, 
 	var assignments []*models.CodingAssignment
 	projects := make([]*TeamProject, 0, len(view.projects))
 	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
+		samples, err := tx.ListUsageSamples(agentId, "", view.observedAt.Add(-24*time.Hour))
+		if err != nil {
+			return err
+		}
+		forecastAccounts(view.accounts, samples, view.observedAt, false)
 		if questions, err = tx.ListCodingQuestions(agentId, "", models.CodingQuestionWaiting, 0); err != nil {
 			return err
 		}

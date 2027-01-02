@@ -26944,9 +26944,75 @@ span.warn.coding-next {
 .coding-status-account {
   align-items: center;
   text-align: center;
+  color: var(--text);
+  text-decoration: none;
 }
+
+.coding-status-account:hover b { text-decoration: underline; }
+.coding-status-overview-items:has(.coding-forecast) { grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); }
+
+.coding-forecast {
+  display: block;
+  font-size: var(--text-label);
+  text-wrap: balance;
+}
+
+td .coding-forecast { min-width: 140px; }
+.coding-inbox .table-surface td.wrap { min-width: 0; overflow-wrap: anywhere; }
+.coding-inbox .table-surface time { white-space: normal; }
+.coding-inbox .table-surface td:first-child { min-width: 120px; }
+.coding-forecast-graph { margin-top: var(--space-3); }
+
+.coding-forecast-chart {
+  position: relative;
+  margin: var(--space-3) var(--space-1) var(--space-1) 3.5em;
+  height: 155px;
+  cursor: crosshair;
+  touch-action: pan-y;
+  border-block: 1px solid var(--border);
+  border-right: 1px solid var(--muted);
+  background: linear-gradient(to bottom, transparent 49.7%, var(--border) 50%, transparent 50.3%);
+}
+
+.coding-forecast-chart::before,
+.coding-forecast-chart::after {
+  position: absolute;
+  right: calc(100% + var(--space-2));
+  color: var(--muted);
+  font-size: var(--text-label);
+}
+
+.coding-forecast-chart::before { top: -0.7em; content: '100%'; }
+.coding-forecast-chart::after { bottom: -0.7em; content: '0%'; }
+.coding-forecast-chart svg { width: 100%; height: 100%; }
+
+.coding-forecast-chart polyline {
+  vector-effect: non-scaling-stroke;
+  fill: none;
+  stroke: var(--leaf);
+  stroke-width: 2;
+}
+
+.coding-forecast-chart > span {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  transform: translate(-50%, 50%);
+  border-radius: 50%;
+  background: var(--leaf);
+}
+
+.coding-forecast-dates {
+  display: flex;
+  justify-content: space-between;
+  margin-left: 4em;
+  font-size: var(--text-label);
+  gap: var(--space-2);
+}
+
+.coding-forecast-dates > span:last-child { text-align: right; }
 .coding-status-account > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.coding-status-account > small { max-width: 100%; color: var(--warn); font-size: var(--text-label); text-wrap: balance; }
+.coding-status-account > small { max-width: 100%; font-size: var(--text-label); text-wrap: balance; }
 
 .coding-status-rings {
   position: relative;

@@ -1,6 +1,108 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Messages to the lead": {
+      "localizations": {
+        "ja": { "stringUnit": { "state": "translated", "value": "リーダーへのメッセージ" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "发给负责人的消息" } }
+      }
+    },
+    "Immediately": {
+      "localizations": {
+        "ja": { "stringUnit": { "state": "translated", "value": "すぐに" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "立即" } }
+      }
+    },
+    "The first message and urgent messages go through immediately.": {
+      "localizations": {
+        "ja": { "stringUnit": { "state": "translated", "value": "最初のメッセージと緊急メッセージはすぐに届きます。" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "首条消息和紧急消息会立即送达。" } }
+      }
+    },
+    "Told": {
+      "localizations": {
+        "ja": { "stringUnit": { "state": "translated", "value": "通知済み" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "已告知" } }
+      }
+    },
+    "No messages yet": {
+      "localizations": {
+        "ja": { "stringUnit": { "state": "translated", "value": "まだメッセージはありません" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "暂无消息" } }
+      }
+    },
+    "Last reading %@": {
+      "localizations": {
+        "ja": { "stringUnit": { "state": "translated", "value": "最終記録は%@" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "上次读数在%@" } }
+      }
+    },
+    "%lld%% used by reset %@": {
+      "localizations": {
+        "ja": { "stringUnit": { "state": "translated", "value": "%1$lld%%使用（%2$@にリセット）" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "重置时已用 %lld%%（%@）" } }
+      }
+    },
+    "Used up around %@, resets %@": {
+      "localizations": {
+        "ja": { "stringUnit": { "state": "translated", "value": "%@頃に使い切り、%@にリセット" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "预计%@用完，%@重置" } }
+      }
+    },
+    "Average since the window started": {
+      "localizations": {
+        "ja": { "stringUnit": { "state": "translated", "value": "期間開始からの平均" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "本周期以来的平均值" } }
+      }
+    },
+    "Dashed line shows the forecast": {
+      "localizations": {
+        "ja": { "stringUnit": { "state": "translated", "value": "破線は予測値" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "虚线表示预测值" } }
+      }
+    },
+    "%@%% used · %@": {
+      "localizations": {
+        "ja": { "stringUnit": { "state": "translated", "value": "%@%%使用 · %@" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "已用 %@%% · %@" } }
+      }
+    },
+    "Out %@": {
+      "localizations": {
+        "ja": { "stringUnit": { "state": "translated", "value": "%@に終了" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "%@用完" } }
+      }
+    },
+    "%lld%% at reset": {
+      "localizations": {
+        "ja": { "stringUnit": { "state": "translated", "value": "リセット時に%lld%%" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "重置时为 %lld%%" } }
+      }
+    },
+    "Forecast": {
+      "localizations": {
+        "ja": { "stringUnit": { "state": "translated", "value": "予測" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "预测" } }
+      }
+    },
+    "Used": {
+      "localizations": {
+        "ja": { "stringUnit": { "state": "translated", "value": "使用済み" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "已用" } }
+      }
+    },
+    "Reset": {
+      "localizations": {
+        "ja": { "stringUnit": { "state": "translated", "value": "リセット" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "重置" } }
+      }
+    },
+    "100%": {
+      "localizations": {
+        "ja": { "stringUnit": { "state": "translated", "value": "100%" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "100%" } }
+      }
+    },
     "Preparing to share": {
       "localizations": {
         "ja": { "stringUnit": { "state": "translated", "value": "共有の準備中" } },

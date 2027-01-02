@@ -7,6 +7,11 @@ description: Work as one of several coding sessions that TeaNode shows the perso
 
 # Working in a team of coding sessions
 
+Send one report with `teanode team tell "<text>"`. Keep working without waiting for an answer.
+Use `--urgent` only when it cannot wait. As lead, run `teanode team inbox`
+at the start of a step to collect waiting messages. Read a long message with
+`teanode team inbox <id>` or recent history with `teanode team inbox --all`.
+
 `teanode team` prints everything at once: questions for the person, how much of each plan is left, how loaded each computer is, and every project with its sessions. `teanode team project <project>` is one project whole, with what is left. A session is named by its name or its pane. Every command takes `--json`.
 
 ## Waiting: never look again and again

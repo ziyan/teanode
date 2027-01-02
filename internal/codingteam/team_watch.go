@@ -308,6 +308,11 @@ func (self *Team) tellCodingWatchers(ctx context.Context, now time.Time) {
 			agentIds = append(agentIds, owner.AgentID)
 		}
 	}
+	for _, agentId := range self.sessions.ComputerAgentIDs() {
+		if now.Sub(self.lastProjectSamples[agentId]) >= projectSampleEvery && !slices.Contains(agentIds, agentId) {
+			agentIds = append(agentIds, agentId)
+		}
+	}
 	for _, agentId := range agentIds {
 		if len(self.sessions.Computers(agentId)) == 0 {
 			continue
@@ -344,10 +349,11 @@ func withGoalWatches(agentId string, view *teamView, watches []*models.CodingWat
 // watchLook is one look at a watch: how things stand, what there is to tell,
 // and whether that was the last of it.
 type watchLook struct {
-	watch      *models.CodingWatch
-	seenStates map[string]string
-	newsLines  []string
-	isOver     bool
+	watch       *models.CodingWatch
+	seenStates  map[string]string
+	newsLines   []string
+	urgentLines []string
+	isOver      bool
 }
 
 func (self *Team) tellWatchersOf(ctx context.Context, agentId string, view *teamView, watches []*models.CodingWatch, now time.Time) {
@@ -366,6 +372,9 @@ watchLoop:
 			watcher = session
 		}
 		if watcher == nil {
+			if watch.WatchKind == models.CodingWatchProject || watch.WatchKind == models.CodingWatchGoals {
+				continue
+			}
 			// Its computer answers and it is not there: nobody is left to tell.
 			if view.isAnswering(watch.WatcherComputerName) {
 				self.keepWatchLook(ctx, agentId, &watchLook{watch: watch, isOver: true}, now)
@@ -382,10 +391,10 @@ watchLoop:
 				self.keepWatchLook(ctx, agentId, &watchLook{watch: watch, seenStates: watch.SeenStates}, now)
 			}
 		}
-		if watcher.HerdrSessionState == computer.HerdrSessionStateAsking {
+		if !watcher.IsLead && watcher.HerdrSessionState == computer.HerdrSessionStateAsking {
 			continue
 		}
-		if watcher.HerdrSessionState == computer.HerdrSessionStateWorking && watch.LastToldAt != nil && now.Sub(*watch.LastToldAt) < watchBusyGap {
+		if !watcher.IsLead && watcher.HerdrSessionState == computer.HerdrSessionStateWorking && watch.LastToldAt != nil && now.Sub(*watch.LastToldAt) < watchBusyGap {
 			continue
 		}
 		look := self.lookAtWatch(ctx, agentId, view, watcher, watch, now)
@@ -404,6 +413,12 @@ watchLoop:
 		looksOf[watcher] = append(looksOf[watcher], look)
 	}
 	for _, watcher := range watchers {
+		if project := view.projectOf[watcher]; watcher.IsLead && project != nil {
+			if err := self.queueWatchNews(ctx, agentId, project, looksOf[watcher], now); err != nil {
+				log.Warningf("cannot queue news for lead: %s", err)
+			}
+			continue
+		}
 		var news []string
 		for _, look := range looksOf[watcher] {
 			for _, each := range look.newsLines {
@@ -441,26 +456,7 @@ watchLoop:
 // keepWatchLook notes how things stood, or takes a watch away that is over.
 func (self *Team) keepWatchLook(ctx context.Context, agentId string, look *watchLook, now time.Time) {
 	if err := self.database.TransactionContext(context.WithoutCancel(ctx), func(tx db.Transaction) error {
-		if look.watch.ID == "" {
-			if look.isOver {
-				return nil
-			}
-			look.watch.SeenStates = look.seenStates
-			_, err := tx.CreateCodingWatch(look.watch)
-			return err
-		}
-		if look.isOver {
-			return tx.DeleteCodingWatch(agentId, look.watch.ID)
-		}
-		_, err := tx.UpdateCodingWatch(agentId, look.watch.ID, func(watch *models.CodingWatch) error {
-			watch.SeenStates, watch.LastToldAt = look.seenStates, look.watch.LastToldAt
-			if watch.WatchKind == models.CodingWatchProject {
-				watch.WatcherComputerName, watch.WatcherPaneID = look.watch.WatcherComputerName, look.watch.WatcherPaneID
-				watch.WatcherCodingSessionID, watch.WatcherName = look.watch.WatcherCodingSessionID, look.watch.WatcherName
-			}
-			return nil
-		})
-		return err
+		return saveWatchLook(tx, agentId, look)
 	}); err != nil && !errors.Is(err, db.ErrNotFound) {
 		log.Warningf("cannot note what a coding session was told: %s", err)
 	}
@@ -504,6 +500,9 @@ func (self *Team) lookAtWatch(ctx context.Context, agentId string, view *teamVie
 			return nil
 		}
 		state := changeStateOf(work.AskedChange)
+		if watcher.IsLead && state == watchStateConflict && work.AskedChange.ChangeChecksState == computer.ChangeChecksFailed {
+			state = "checks " + computer.ChangeChecksFailed
+		}
 		if state == "" {
 			return nil
 		}
@@ -531,6 +530,9 @@ func (self *Team) lookAtWatch(ctx context.Context, agentId string, view *teamVie
 		look.seenStates[watch.ChangeURL] = state
 		if state != seenState {
 			if news := changeNewsOf(watch.ChangeURL, state); news != "" {
+				if work.AskedChange.ChangeChecksState == computer.ChangeChecksFailed {
+					look.urgentLines = append(look.urgentLines, news)
+				}
 				look.newsLines = append(look.newsLines, news)
 			}
 		}
@@ -612,6 +614,9 @@ func (self *Team) lookAtSession(look *watchLook, session *TeamSession) {
 	look.seenStates[key] = state
 	seen, isSeen := look.watch.SeenStates[key]
 	if state != watchStateWorking && isSeen && state != seen {
+		if session.HerdrSessionState == computer.HerdrSessionStateAsking {
+			look.urgentLines = append(look.urgentLines, watchNewsOf(session))
+		}
 		look.newsLines = append(look.newsLines, watchNewsOf(session))
 	}
 }
@@ -634,6 +639,9 @@ func lookAtGoal(look *watchLook, session *TeamSession) {
 	look.seenStates[key] = state
 	if look.watch.SeenStates[key] == state {
 		return
+	}
+	if session.HerdrSessionState == computer.HerdrSessionStateAsking {
+		look.urgentLines = append(look.urgentLines, watchNewsOf(session))
 	}
 	look.newsLines = append(look.newsLines, watchNewsOf(session))
 }
@@ -665,4 +673,70 @@ func repositoryOfChange(changeUrl string) (string, int) {
 		}
 	}
 	return "", 0
+}
+
+func saveWatchLook(tx db.Transaction, agentId string, look *watchLook) error {
+	if look.watch.ID == "" {
+		if look.isOver {
+			return nil
+		}
+		look.watch.SeenStates = look.seenStates
+		_, err := tx.CreateCodingWatch(look.watch)
+		return err
+	}
+	if look.isOver {
+		return tx.DeleteCodingWatch(agentId, look.watch.ID)
+	}
+	_, err := tx.UpdateCodingWatch(agentId, look.watch.ID, func(watch *models.CodingWatch) error {
+		watch.SeenStates, watch.LastToldAt = look.seenStates, look.watch.LastToldAt
+		if watch.WatchKind == models.CodingWatchProject {
+			watch.WatcherComputerName, watch.WatcherPaneID = look.watch.WatcherComputerName, look.watch.WatcherPaneID
+			watch.WatcherCodingSessionID, watch.WatcherName = look.watch.WatcherCodingSessionID, look.watch.WatcherName
+		}
+		return nil
+	})
+	return err
+}
+
+func (self *Team) queueWatchNews(ctx context.Context, agentId string, project *models.CodingProject, looks []*watchLook, now time.Time) error {
+	return self.database.TransactionContext(ctx, func(tx db.Transaction) error {
+		if _, _, err := tx.LockLeadInbox(agentId, project.ID); err != nil {
+			return err
+		}
+		current, err := tx.ListCodingWatches(agentId)
+		if err != nil {
+			return err
+		}
+		seen := map[string]bool{}
+		for _, look := range looks {
+			if look.watch.ID == "" {
+				if slices.ContainsFunc(current, func(other *models.CodingWatch) bool {
+					return other.ProjectID == project.ID && other.WatchKind == look.watch.WatchKind && other.WatcherPaneID == look.watch.WatcherPaneID && other.WatcherComputerName == look.watch.WatcherComputerName && other.WatcherCodingSessionID == look.watch.WatcherCodingSessionID
+				}) {
+					continue
+				}
+			} else if !slices.ContainsFunc(current, func(other *models.CodingWatch) bool {
+				return other.ID == look.watch.ID && maps.Equal(other.SeenStates, look.watch.SeenStates)
+			}) {
+				continue
+			}
+			for _, line := range look.newsLines {
+				isUrgent := slices.Contains(look.urgentLines, line)
+				if look.watch.WatchKind == models.CodingWatchGoals {
+					line += ".\n" + goalAdvice
+				}
+				if seen[line] {
+					continue
+				}
+				seen[line] = true
+				if err := tx.CreateLeadMessage(agentId, &models.CodingLeadMessage{ProjectID: project.ID, SenderName: "TeaNode", MessageText: line, IsUrgent: isUrgent, CreatedAt: now}); err != nil {
+					return err
+				}
+			}
+			if err := saveWatchLook(tx, agentId, look); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 }

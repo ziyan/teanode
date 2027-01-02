@@ -106,7 +106,7 @@ var areaTables = map[Area][]string{
 		"bimi_publication", "calendar", "calendar_invitation", "calendar_object", "calendar_occurrence",
 		"calendar_request", "calendar_request_cancellation", "calendar_share", "circle", "circle_invitation",
 		"circle_invitation_send", "circle_member", "configuration", "configuration_version", "contact",
-		"coding_assignment", "coding_progress", "coding_project", "coding_project_sample", "coding_prompt", "coding_question", "coding_watch",
+		"coding_assignment", "coding_lead_message", "coding_progress", "coding_project", "coding_project_sample", "coding_prompt", "coding_question", "coding_usage_sample", "coding_watch",
 		"credential", "credential_usage", "domain", "domain_submission", "domain_usage", "exchange_rate", "group",
 		"group_domain", "group_role", "layout", "layout_translation", "link_preview", "mcp_held_result", "media",
 		"media_link", "migration", "oauth_authorization", "oauth_client", "oauth_connect_code", "passkey",

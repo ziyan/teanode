@@ -40,6 +40,10 @@ internal fun codingProjectSettingsRoute(projectId: String, suggestedRepository: 
 /** What opens a new session, of a project when [projectId] is given. */
 internal fun codingOpenRoute(projectId: String = ""): String = "coding/open?project=${Uri.encode(projectId)}"
 
+internal fun codingForecastRoute(accountKey: String) = "coding/forecast/" + Uri.encode(accountKey)
+
+internal fun codingInboxRoute(projectId: String) = "coding/inbox/" + Uri.encode(projectId)
+
 internal fun codingPromptsRoute(projectId: String): String = "coding/prompts/${Uri.encode(projectId)}"
 
 /** The routes of Coding: the team and its projects, the sessions, opening one, the reporting hooks and what a session sees. */
@@ -49,6 +53,12 @@ fun NavGraphBuilder.codingRoutes(navigator: AppNavigator) {
     }
     composable(CODING_SESSIONS_ROUTE, deepLinks = Routes.deepLinks(CODING_SESSIONS_ROUTE)) {
         CodingSection(CodingView.Sessions, onBack = { navigator.back() })
+    }
+    composable("coding/forecast/{accountKey}") { entry ->
+        CodingForecastScreen(entry.arguments?.getString("accountKey").orEmpty()) { navigator.back() }
+    }
+    composable("coding/inbox/{projectId}") { entry ->
+        CodingInboxScreen(entry.arguments?.getString("projectId").orEmpty()) { navigator.back() }
     }
     composable(CODING_ACCOUNTS_ROUTE, deepLinks = Routes.deepLinks(CODING_ACCOUNTS_ROUTE)) {
         CodingAccountsScreen(onBack = { navigator.back() })

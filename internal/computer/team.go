@@ -66,10 +66,11 @@ type CodingAccount struct {
 // it starts again. HasReset says that moment passed since it was observed, so
 // UsedPercent no longer holds.
 type CodingUsageWindow struct {
-	WindowMinutes int        `json:"windowMinutes"`
-	UsedPercent   float64    `json:"usedPercent"`
-	ResetsAt      *time.Time `json:"resetsAt,omitempty"`
-	HasReset      bool       `json:"hasReset,omitempty"`
+	Forecast      *CodingForecast `json:"forecast,omitempty" graphapi:"nullable"`
+	WindowMinutes int             `json:"windowMinutes"`
+	UsedPercent   float64         `json:"usedPercent"`
+	ResetsAt      *time.Time      `json:"resetsAt,omitempty"`
+	HasReset      bool            `json:"hasReset,omitempty"`
 }
 
 // The states of a session's goal.
@@ -265,4 +266,20 @@ func findProgram(home, name string) string {
 		}
 	}
 	return ""
+}
+
+type CodingForecast struct {
+	ObservedAt       time.Time           `json:"observedAt"`
+	ProjectedAt      time.Time           `json:"projectedAt"`
+	ProjectedPercent float64             `json:"projectedPercent"`
+	IsAverage        bool                `json:"isAverage"`
+	IsStale          bool                `json:"isStale"`
+	IsWarning        bool                `json:"isWarning"`
+	IsFirst          bool                `json:"isFirst"`
+	Samples          []*CodingUsagePoint `json:"samples"`
+}
+
+type CodingUsagePoint struct {
+	ObservedAt  time.Time `json:"observedAt"`
+	UsedPercent float64   `json:"usedPercent"`
 }

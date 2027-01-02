@@ -129,6 +129,19 @@ func teamAccountText(account *TeamAccount, now time.Time) string {
 	}
 	for _, window := range account.UsageWindows {
 		span := spanText(time.Duration(window.WindowMinutes) * time.Minute)
+		if forecast := window.Forecast; forecast != nil && !forecast.IsStale && window.ResetsAt != nil {
+			prediction := fmt.Sprintf("%.0f%% used by reset", forecast.ProjectedPercent)
+			if forecast.ProjectedAt.Before(*window.ResetsAt) {
+				prediction = "used up about " + forecast.ProjectedAt.In(now.Location()).Format("Mon 15:04")
+			}
+			if forecast.IsAverage {
+				prediction += " (average since start)"
+			}
+			if forecast.IsWarning {
+				prediction = "WARNING: " + prediction
+			}
+			parts = append(parts, span+" limit "+prediction)
+		}
 		switch {
 		case window.HasReset:
 			parts = append(parts, span+" limit has started again")
@@ -467,6 +480,7 @@ func CodingProjectText(page *CodingProjectPage) string {
 	text.WriteString("\nSESSIONS\n")
 	writeSessions(&text, project.Sessions, now)
 	settings := project.Project
+	fmt.Fprintf(&text, "Messages to the lead: %d waiting, interval %d min\n", page.LeadWaitingCount, settings.LeadMessageMinutes)
 	fmt.Fprintf(&text, "\nSETTINGS: may ask the person: %s; questions at once: %d; status every: %s; keep the lead running: %s; permission prompts: %s; belongs to it: %s\n",
 		settings.QuestionAsker, settings.QuestionsShownMost, statusEveryText(settings.StatusUpdateMinutes), yesOrNo(settings.IsLeadKeptRunning),
 		strings.ReplaceAll(settings.CommandPromptPolicy, "_", " "), strings.Join(settings.SessionMatches, ", "))
@@ -527,9 +541,9 @@ func CodingProjectSettingsText(project *CodingProject) string {
 	if project.LeadPaneID != "" {
 		lead = fmt.Sprintf("pane %s on %s", project.LeadPaneID, project.LeadComputerName)
 	}
-	return fmt.Sprintf("%s (%s). Lead: %s, kept running: %s. Belongs to it: %s. May ask the person: %s. Questions at once: %d. Status every: %s. Permission prompts: %s. Common questions: %s.\n",
+	return fmt.Sprintf("%s (%s). Lead: %s, kept running: %s. Belongs to it: %s. May ask the person: %s. Questions at once: %d. Status every: %s. Lead message interval: %d min. Permission prompts: %s. Common questions: %s.\n",
 		project.ProjectName, project.ProjectKey, lead, yesOrNo(project.IsLeadKeptRunning), strings.Join(project.SessionMatches, ", "), project.QuestionAsker, project.QuestionsShownMost,
-		statusEveryText(project.StatusUpdateMinutes), strings.ReplaceAll(project.CommandPromptPolicy, "_", " "), strings.Join(project.CommonQuestions, " | "))
+		statusEveryText(project.StatusUpdateMinutes), project.LeadMessageMinutes, strings.ReplaceAll(project.CommandPromptPolicy, "_", " "), strings.Join(project.CommonQuestions, " | "))
 }
 
 // CodingPromptsText is a page of the prompts answered with yes.
@@ -563,6 +577,25 @@ func CodingWatchesText(watches []*CodingWatch) string {
 		default:
 			fmt.Fprintf(&text, "- %s: when its checks finish, it has a conflict, or it is merged or closed\n", watch.ChangeURL)
 		}
+	}
+	return text.String()
+}
+
+func CodingToldText(entry *CodingLeadMessage) string {
+	return "Saved for the lead (" + entry.ID + "). Keep working without waiting for an answer.\n"
+}
+
+func CodingInboxText(entries []*CodingLeadMessage) string {
+	if len(entries) == 0 {
+		return "No messages.\n"
+	}
+	var text strings.Builder
+	for _, entry := range entries {
+		delivery := "waiting"
+		if entry.ToldAt != nil {
+			delivery = "told"
+		}
+		fmt.Fprintf(&text, "%s %s %s (%s)\n%s\n", entry.ID, entry.CreatedAt.Local().Format(time.RFC3339), entry.SenderName, delivery, entry.MessageText)
 	}
 	return text.String()
 }

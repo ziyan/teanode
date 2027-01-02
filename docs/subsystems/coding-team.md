@@ -30,7 +30,7 @@ person's order, that it matches; the rest are under "Everything else". TeaNode
 knows nothing particular to a project: a session publishes the project's own
 figures, up to eight labels with a value each, and they are shown as given.
 
-Nothing a computer reports is stored, except what a session says of its progress and how many of a project's sessions were at work. The overview is read from the computers
+TeaNode stores progress, project activity and account usage samples. The overview is read from the computers
 when somebody looks and kept for a few seconds. What is left (pull and merge
 requests, tickets) is asked of `gh` or `glab` on a computer that has a session
 in the repository and is signed in, and kept for two minutes. Load and
@@ -44,6 +44,36 @@ saves it to a file; without that the usage is "not known". Codex writes it in
 its history, and Grok in its log while it is open. Antigravity is asked with
 `agy usage` every 15 minutes, which uses none of the plan. Nothing moves between accounts by itself: a plan that runs low is
 marked, with a button to hand a session off.
+
+## Messages to the lead
+
+Send `teanode team tell "<text>"` and keep working without waiting for an answer. The sender's project is
+the default. Use `--project` to name another, and `--from` with a project
+for a script. The first report goes through when the lead can take it.
+Later reports, watch news and status requests share a ten minute interval.
+Set it with `team save <project> --lead-message-minutes <minutes>` or
+`lead_message_minutes` in the team tool. Zero sends each separately.
+
+Use `--urgent` for news that cannot wait. A session asking a question and
+a failed check on a watched change also bypass the wait. Urgent messages come first, followed by everything waiting.
+The interval starts again from that delivery. The person's words
+and answers go directly to the session. Waiting reports follow the project
+when the lead changes. A crash after typing can repeat a report.
+
+The lead collects and marks waiting messages told with `teanode team inbox`.
+Read a complete message with `inbox <id>`, or fourteen days of history with
+`inbox --all`. Both leave waiting messages alone. The team tool and MCP
+offer `tell` and `inbox` with `message_id` or `all`.
+
+## Plan forecasts
+
+Every ten minutes the server keeps new usage readings for fifteen days.
+The overview reads only the last day and sends no samples. Opening a graph
+loads the history of that account alone.
+It estimates the pace over the last day of the same window, allowing five
+minutes of reset drift. With less than three hours it uses the average since
+the window began. Readings over six hours old show their age instead.
+A warning means a limit may run out before reset in less than two days.
 
 ## A project at a glance
 
@@ -181,11 +211,10 @@ one it opened itself.
 
 ## Status updates and watches
 
-At a project's interval its lead is asked one fixed question and its answer,
-which begins with `Status:`, becomes the project's card in the feed, with a
-notification. A lead that is gone, waits on a form or does not answer in ten
-minutes gets a card made of what TeaNode knows, which says so. When nothing
-happened, nothing is asked and nothing is posted.
+At the project interval a recent report becomes its feed card. Otherwise a
+request joins the lead's inbox. The ten minute wait for a report or a reply
+beginning with `Status:` starts when the request reaches the lead. Without
+an answer TeaNode posts what it knows. An unchanged project needs no card.
 
 `teanode team watch` has the server do the looking, every ten seconds and
 without a model, and types one line into the waiting session. It is told of
@@ -203,7 +232,7 @@ across reads at least ten minutes apart. A successful read clears the warning.
 A temporary error on a computer that might have access postpones the decision.
 `--stop` with the same URL removes the watch.
 
-For `ask`, `report`, `progress` and `watch`, the command sends its computer
+For `tell`, `inbox`, `ask`, `report`, `progress` and `watch`, the command sends its computer
 and conversation ID. Set `TEANODE_COMPUTER_NAME` if the attached name differs
 from the host name. The server checks for one live match on that computer.
 A shared process can inherit another pane, and a pane can be reused.

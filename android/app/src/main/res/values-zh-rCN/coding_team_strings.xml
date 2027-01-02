@@ -243,4 +243,22 @@
     <string name="coding_team_kept_open">%1$s 保持打开</string>
     <string name="coding_team_retire_failed">无法让会话退役。</string>
     <string name="coding_team_assignment_retire_failed">无法关闭 %1$s。</string>
+    <string name="coding_lead_messages">发给负责人的消息</string>
+    <string name="coding_lead_immediately">立即</string>
+    <string name="coding_lead_minutes_hint">首条消息和紧急消息会立即送达。</string>
+    <string name="coding_lead_minutes">%1$d 分钟</string>
+    <string name="coding_lead_waiting_count">%1$d 条待发送</string>
+    <string name="coding_lead_told">已告知</string>
+    <string name="coding_lead_waiting">等待中</string>
+    <string name="coding_lead_none">暂无消息</string>
+    <string name="coding_forecast_old">上次读数在%1$s</string>
+    <string name="coding_forecast_reset">重置时已用 %1$d%%（%2$s）</string>
+    <string name="coding_forecast_exhaustion">预计%1$s用完，%2$s重置</string>
+    <string name="coding_forecast_average">本周期以来的平均值</string>
+    <string name="coding_forecast_dashed">虚线表示预测值</string>
+    <string name="coding_forecast_point">已用 %1$s%% · %2$s</string>
+    <string name="coding_forecast_out">%1$s用完</string>
+    <string name="coding_forecast_total">重置时为 %1$d%%</string>
+    <string name="coding_forecast">预测</string>
+    <string name="coding_forecast_missing">暂无读数</string>
 </resources>

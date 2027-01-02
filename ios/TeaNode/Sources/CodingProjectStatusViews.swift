@@ -4,12 +4,19 @@ import TeaNodeKit
 /// CodingAccountsOverview is every account with what it has left.
 struct CodingAccountsOverview: View {
     let team: CodingTeam
+    let onOpenForecast: (String) -> Void
     @ScaledMetric(relativeTo: .caption2) private var width: CGFloat = 56
 
     var body: some View {
         CodingOverviewItems(title: "Accounts", explanation: "left: week outside, 5 hours inside", itemWidth: width, itemSpacing: 4) {
             ForEach(team.visibleAccounts) { account in
-                CodingAccountMiniView(account: account, accountLabelText: accountLabelText(for: account))
+                let ring = CodingAccountMiniView(account: account, accountLabelText: accountLabelText(for: account))
+                if account.usageWindows.contains(where: { $0.forecast != nil }) {
+                    Button { onOpenForecast(account.accountKey) } label: { ring }
+                        .buttonStyle(.plain)
+                } else {
+                    ring
+                }
             }
         }
     }
@@ -117,7 +124,25 @@ private struct CodingAccountMiniView: View {
                 .fixedSize(horizontal: false, vertical: true)
             Text(verbatim: accountLabelText)
                 .font(.caption2).foregroundStyle(.secondary).lineLimit(1)
-            if account.isUsageLow || account.isUsedUp == true {
+            if let first = account.usageWindows.first(where: { $0.forecast?.isFirst == true }), let forecast = first.forecast {
+                Group {
+                    if forecast.isStale {
+                        Text("Last reading \(CodingWords.ago(forecast.observedAt))")
+                    } else {
+                        if ServerTime.date(forecast.projectedAt) == ServerTime.date(first.resetsAt) {
+                            Text("\(Int(forecast.projectedPercent.rounded()))% at reset")
+                        } else {
+                            Text("Out \(CodingWords.moment(forecast.projectedAt))")
+                            Text("back \(CodingWords.moment(first.resetsAt))")
+                        }
+                        if forecast.isAverage { Text("Average since the window started") }
+                    }
+                }
+                .font(.caption2)
+                .foregroundStyle(forecast.isWarning ? Color.orange : Color.secondary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+            } else if account.isUsageLow || account.isUsedUp == true {
                 Text("back \(CodingWords.moment(account.recoveryAt))")
                     .font(.caption2).foregroundStyle(.orange)
                     .multilineTextAlignment(.center)

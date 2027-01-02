@@ -345,6 +345,7 @@ export function CodingProjectDialog({
   )
   const [questionsShownMost, setQuestionsShownMost] = useState(project?.questionsShownMost ?? 3)
   const [commonText, setCommonText] = useState((project?.commonQuestions ?? []).join('\n'))
+  const [leadMessageMinutes, setLeadMessageMinutes] = useState(String(project?.leadMessageMinutes ?? 10))
   const [statusUpdateMinutes, setStatusUpdateMinutes] = useState(project?.statusUpdateMinutes ?? 0)
   const [commandPromptPolicy, setCommandPromptPolicy] = useState(project?.commandPromptPolicy ?? 'ask')
   const [isAskingBeforeDelete, setAskingBeforeDelete] = useState(project?.isAskingBeforeDelete ?? true)
@@ -377,6 +378,7 @@ export function CodingProjectDialog({
     // Left empty, a new project gets the usual questions.
     if (project ? isChanged(project.commonQuestions, linesOf(commonText)) : linesOf(commonText).length > 0)
       changes.commonQuestions = linesOf(commonText)
+    if (isChanged(project?.leadMessageMinutes, Number(leadMessageMinutes))) changes.leadMessageMinutes = Number(leadMessageMinutes)
     if (isChanged(project?.statusUpdateMinutes, statusUpdateMinutes)) changes.statusUpdateMinutes = statusUpdateMinutes
     if (isChanged(project?.commandPromptPolicy, commandPromptPolicy)) changes.commandPromptPolicy = commandPromptPolicy
     if (isChanged(project?.isAskingBeforeDelete, isAskingBeforeDelete))
@@ -495,6 +497,12 @@ export function CodingProjectDialog({
         <span>
           {t('coding.keepLead')} <span className="muted">{t('coding.keepLeadHint')}</span>
         </span>
+      </label>
+      <label>
+        <span>{t('coding.leadMessageMinutes')}</span>
+        <input type="number" min={0} max={1440} required value={leadMessageMinutes}
+          onChange={(event) => setLeadMessageMinutes(event.target.value)} />
+        <span className="hint muted">{t('coding.leadMessageHint')}</span>
       </label>
       <label>
         <span>{t('coding.statusEvery')}</span>

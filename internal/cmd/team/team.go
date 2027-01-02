@@ -71,6 +71,7 @@ func NewCommand() *cli.Command {
 		&cli.StringFlag{Name: "who-asks", Usage: "who may put questions to you: lead, session or nobody"},
 		&cli.IntFlag{Name: "questions", Usage: "how many questions show at a time; 0 holds all but urgent ones back"},
 		&cli.StringSliceFlag{Name: "common-question", Usage: "a question to ask the lead with one press; repeatable"},
+		&cli.IntFlag{Name: "lead-message-minutes", Usage: "minutes between reports to the lead, 0 for each at once"},
 		&cli.IntFlag{Name: "status-minutes", Usage: "how often the lead is asked for its status: 15, 30, 60, 120, 240 or 480; 0 for never"},
 		&cli.StringFlag{Name: "command-prompts", Usage: "ask, to be asked about every permission prompt again; always_yes is turned on only on the dashboard or a phone"},
 		cmd.JSONFlag(),
@@ -106,6 +107,8 @@ func NewCommand() *cli.Command {
 				DisableSliceFlagSeparator: true,
 				Action:                    runTeamAsk,
 			},
+			{Name: "tell", Usage: "report to the lead and keep working without waiting for an answer", ArgsUsage: "<text>", Flags: []cli.Flag{&cli.StringFlag{Name: "project", Usage: "defaults to your project"}, &cli.StringFlag{Name: "session", Usage: "the sending session"}, &cli.StringFlag{Name: "from", Usage: "script name, requires --project"}, &cli.BoolFlag{Name: "urgent", Usage: "skip the wait"}, cmd.JSONFlag()}, Action: runTeamTell},
+			{Name: "inbox", Usage: "collect waiting messages or read one in full", ArgsUsage: "[id]", Flags: []cli.Flag{&cli.StringFlag{Name: "project", Usage: "project for --all"}, &cli.StringFlag{Name: "session", Usage: "the lead session"}, &cli.BoolFlag{Name: "all", Usage: "read history without marking messages told"}, cmd.JSONFlag()}, Action: runTeamInbox},
 			{Name: "ask-lead", Usage: "say something to the lead of a project", ArgsUsage: "<project> <text>", Flags: []cli.Flag{cmd.JSONFlag()}, Action: runTeamAskLead},
 			{Name: "assign", Usage: "give a session work, typed in once it is idle", ArgsUsage: "<session>", Flags: append([]cli.Flag{&cli.BoolFlag{Name: "clear-goal", Usage: "take the session's goal away"}}, workFlags...), Action: runTeamAssign},
 			{Name: "hand-off", Usage: "have a session take over another's work, with its handoff note", ArgsUsage: "<from-session> <to-session>", Flags: append([]cli.Flag{&cli.StringFlag{Name: "from-computer", Usage: "the computer of the session that gives its work away"}}, workFlags...), Action: runTeamHandOff},
@@ -464,7 +467,7 @@ func runTeamSave(ctx context.Context, command *cli.Command) error {
 			changes[argument] = command.StringSlice(flag)
 		}
 	}
-	for flag, argument := range map[string]string{"questions": "questionsShownMost", "status-minutes": "statusUpdateMinutes"} {
+	for flag, argument := range map[string]string{"questions": "questionsShownMost", "lead-message-minutes": "leadMessageMinutes", "status-minutes": "statusUpdateMinutes"} {
 		if command.IsSet(flag) {
 			changes[argument] = int(command.Int(flag))
 		}
@@ -514,4 +517,43 @@ func runTeamPrompts(ctx context.Context, command *cli.Command) error {
 	return onTeam(ctx, command, func(connection *client.Client) (*client.CodingPromptPage, error) {
 		return client.ListCodingPrompts(ctx, connection, given[0], int(command.Int("limit")), int(command.Int("offset")))
 	}, func(page *client.CodingPromptPage) string { return client.CodingPromptsText(page, time.Local) })
+}
+
+func runTeamTell(ctx context.Context, command *cli.Command) error {
+	given, err := teamArguments(command, "text")
+	if err != nil {
+		return err
+	}
+	sender := client.CodingSender{Project: command.String("project")}
+	senderName := command.String("from")
+	if senderName == "" {
+		sender.Computer, sender.Pane, sender.CodingSessionID, err = teamCaller(command)
+		if err != nil {
+			return err
+		}
+	} else if sender.Project == "" {
+		return fmt.Errorf("--from requires --project")
+	}
+	return onTeam(ctx, command, func(connection *client.Client) (*client.CodingLeadMessage, error) {
+		return client.TellCodingLead(ctx, connection, sender, senderName, given[0], command.Bool("urgent"))
+	}, client.CodingToldText)
+}
+
+func runTeamInbox(ctx context.Context, command *cli.Command) error {
+	sender := client.CodingSender{Project: command.String("project")}
+	messageId := command.Args().First()
+	includeTold := command.Bool("all")
+	if command.Args().Len() > 1 || sender.Project != "" && !includeTold {
+		return fmt.Errorf("use inbox [id] or inbox --all [--project <project>]")
+	}
+	if messageId == "" && sender.Project == "" {
+		var err error
+		sender.Computer, sender.Pane, sender.CodingSessionID, err = teamCaller(command)
+		if err != nil {
+			return err
+		}
+	}
+	return onTeam(ctx, command, func(connection *client.Client) ([]*client.CodingLeadMessage, error) {
+		return client.CodingInbox(ctx, connection, sender, messageId, includeTold)
+	}, client.CodingInboxText)
 }

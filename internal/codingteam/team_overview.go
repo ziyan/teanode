@@ -244,7 +244,7 @@ func FinishCodingProjectPicture(tx db.Transaction, agentId, attachmentId string)
 
 // sampleProjects notes how each project of the view stands, every few minutes.
 func (self *Team) sampleProjects(ctx context.Context, agentId string, view *teamView, now time.Time) {
-	if now.Sub(self.lastProjectSamples[agentId]) < projectSampleEvery || !slices.ContainsFunc(view.computers, func(one *TeamComputer) bool { return one.IsAnswering && one.areSessionsKnown }) {
+	if now.Sub(self.lastProjectSamples[agentId]) < projectSampleEvery {
 		return
 	}
 	if self.lastProjectSamples == nil {
@@ -252,6 +252,12 @@ func (self *Team) sampleProjects(ctx context.Context, agentId string, view *team
 	}
 	self.lastProjectSamples[agentId] = now
 	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) error {
+		if err := tx.SaveUsageSamples(usageSamples(agentId, view.accounts, now)); err != nil {
+			return err
+		}
+		if !slices.ContainsFunc(view.computers, func(one *TeamComputer) bool { return one.IsAnswering && one.areSessionsKnown }) {
+			return nil
+		}
 		for _, project := range view.projects {
 			sample := &models.CodingProjectSample{ProjectID: project.ID, SampledAt: now, ProgressFraction: view.progressOf(project)}
 			for _, session := range view.sessionsOf(project) {

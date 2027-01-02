@@ -5,6 +5,10 @@ import { useAddressParameters } from '../hooks/useAddressParameters'
 import { PageHeadingActions, useHeadingActionSlot } from '../components/breadcrumb'
 import {
   AccountsCard,
+  accountNameOf,
+  shortMomentText,
+  type TeamAccount,
+  LONG_WINDOW_MINUTES,
   visibleAccounts,
   allSessionsOf,
   CodingLoading,
@@ -22,6 +26,7 @@ import {
   type SuggestedProject,
   type TeamProject,
 } from '../components/codingTeam'
+import { ForecastSummary, UsageGraph } from '../components/codingForecast'
 import { CodingAccountsOverview, CodingComputersOverview, CodingProjectCard, CountPhrase } from '../components/codingStatus'
 import { codingProjectVisitSinceAt, isCodingProjectFresh, rememberCodingProject, rememberCodingTeam } from '../components/codingProjectCache'
 import {
@@ -308,8 +313,41 @@ export function CodingTeamPage() {
   )
 }
 
+function CodingAccountPage({ accountKey }: { accountKey: string }) {
+  const { t, language } = useTranslation()
+  const toast = useToast()
+  const { data: account, error } = useVisiblePolling(
+    () => runOnTeam<TeamAccount>('GetCodingAccount', { accountKey }), 60_000, accountKey,
+  )
+  useEffect(() => {
+    if (error) toast.failure(error, t('coding.readFailed'))
+  }, [error, toast, t])
+  return <div className="coding-team">
+    <PageToolbar><Link to="/coding/accounts">{t('coding.allAccounts')}</Link></PageToolbar>
+    {account ? <>
+      <h2>{accountNameOf(account)} <small className="muted">{account.accountEmail || account.computerNames.join(', ')}</small></h2>
+      {account.usageWindows.length === 0 ? <SettingsEmpty>{account.usedUpUntil
+        ? t('coding.stoppedUntil', { time: shortMomentText(account.usedUpUntil, language) })
+        : account.isUsedUp ? t('coding.percentLeft', { percent: 0 }) : t('coding.noReading')}</SettingsEmpty> : null}
+      {account.usageWindows.map((usage) => (
+        <section key={usage.windowMinutes} className="card coding-card">
+          <h3>{t(usage.windowMinutes >= LONG_WINDOW_MINUTES ? 'coding.week' : 'coding.hours')}</h3>
+          {usage.forecast && !usage.hasReset ? <>
+            <ForecastSummary usage={usage} />
+            <UsageGraph usage={usage} />
+          </> : <span className="muted">{usage.hasReset ? t('coding.usageReset')
+            : t('coding.percentLeft', { percent: Math.round(100 - usage.usedPercent) })}</span>}
+        </section>
+      ))}
+    </> : error ? <SettingsEmpty>{t('coding.readFailed')}</SettingsEmpty> : <CodingLoading />}
+  </div>
+}
+
 export function CodingAccountsPage() {
+  const [parameters] = useAddressParameters()
+  const accountKey = parameters.get('account')
   const [assignStart, setAssignStart] = useState<AssignStart | null>(null)
+  if (accountKey) return <CodingAccountPage accountKey={accountKey} />
   return <CodingDetailPage assignStart={assignStart} onAssignClose={() => setAssignStart(null)}>
     {(team) => <AccountsCard accounts={visibleAccounts(team.accounts)} onHandOff={(account) => setAssignStart({ isHandoff: true, account })} />}
   </CodingDetailPage>

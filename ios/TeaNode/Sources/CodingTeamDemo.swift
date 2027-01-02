@@ -32,6 +32,8 @@
             case "coding-agents": .agents("garden")
             case "coding-waiting": .waiting
             case "coding-question", "coding-draft": .questions(.waiting, firstId: nil)
+            case "coding-inbox": .leadMessages("garden")
+            case "coding-forecast": .forecast("claude-laptop")
             case "coding-accounts": .accounts
             case "coding-computers": .computers
             case "coding-prompts": .prompts("garden")
@@ -211,8 +213,21 @@
             return [garden, kitchen, workshop]
         }
 
-        private static var teamAccounts: [[String: Any]] {
-            [
+        private static func teamAccounts(shouldIncludeSamples: Bool) -> [[String: Any]] {
+            func forecast(_ percent: Int, inMinutes: Int, isWarning: Bool) -> [String: Any] {
+                var projection: [String: Any] = [
+                    "observedAt": ago(2), "projectedAt": ago(-inMinutes), "projectedPercent": isWarning ? 100 : 68,
+                    "isAverage": false, "isStale": false, "isWarning": isWarning, "isFirst": true,
+                ]
+                if shouldIncludeSamples {
+                    projection["samples"] = [1, 8, 11, 26, 35, 57, 61, 66, 70, 77, 81, 96, 100].enumerated().map { index, fraction in
+                        ["observedAt": ago((12 - index) * 400 + 2), "usedPercent": Double(percent * fraction) / 100] as [String: Any]
+                    }
+                }
+                return projection
+            }
+
+            return [
                 [
                     "accountKey": "grok-desk", "codingAgentKind": "grok", "accountEmail": "", "planName": "",
                     "computerNames": ["desk"], "sessionCount": 1, "usageWindows": [],
@@ -222,14 +237,14 @@
                     "accountKey": "claude-laptop", "codingAgentKind": "claude", "accountEmail": "robin@example.com", "planName": "Max",
                     "computerNames": ["laptop"], "sessionCount": 2,
                     "usageWindows": [
-                        ["windowMinutes": 10080, "usedPercent": 92, "resetsAt": ago(-2600), "hasReset": false] as [String: Any],
+                        ["forecast": forecast(92, inMinutes: 630, isWarning: true), "windowMinutes": 10080, "usedPercent": 92, "resetsAt": ago(-2600), "hasReset": false] as [String: Any],
                         ["windowMinutes": 300, "usedPercent": 41, "resetsAt": ago(-110), "hasReset": false],
                     ], "isUsageLow": true, "isUsedUp": true, "usedUpUntil": ago(-110),
                 ] as [String: Any],
                 [
                     "accountKey": "codex-laptop", "codingAgentKind": "codex", "accountEmail": "robin@example.com", "planName": "Pro",
                     "computerNames": ["laptop", "desk"], "sessionCount": 1,
-                    "usageWindows": [["windowMinutes": 10080, "usedPercent": 35, "resetsAt": ago(-5200), "hasReset": false] as [String: Any]],
+                    "usageWindows": [["forecast": forecast(35, inMinutes: 5200, isWarning: false), "windowMinutes": 10080, "usedPercent": 35, "resetsAt": ago(-5200), "hasReset": false] as [String: Any]],
                     "isUsageLow": false, "isUsedUp": false, "usedUpUntil": NSNull(),
                 ],
                 [
@@ -301,7 +316,7 @@
         private static var teamAnswer: [String: Any] {
             [
                 "observedAt": ago(0),
-                "accounts": teamAccounts,
+                "accounts": teamAccounts(shouldIncludeSamples: false),
                 "computers": teamComputers,
                 "projects": teamProjects,
                 "otherSessions": [
@@ -363,12 +378,26 @@
                     workItem("not_started", 205, "Let visitors filter the shop by color", changedMinutesAgo: 7200),
                 ],
                 "workFailures": [], "isWorkTruncated": false, "metGoalSessionNames": ["Opening hours"], "answeredPromptCount": isLeadShot ? 0 : 7,
+                "leadWaitingCount": 1, "leadMessages": [
+                    ["id": "beds", "senderName": "Raised beds", "createdAt": ago(1), "isUrgent": false,
+                     "messageText": "The plans now show how much soil each bed needs."],
+                    ["id": "gate", "senderName": "Garden gate", "createdAt": ago(7), "isUrgent": true,
+                     "messageText": "The latch test failed. I am checking the hinge.", "toldAt": ago(7)],
+                    ["id": "pump", "senderName": "Pond pump", "createdAt": ago(18), "isUrgent": false,
+                     "messageText": "The new timer passed the overnight test.", "toldAt": ago(15)],
+                ] as [[String: Any]],
                 "activity": demoProjectActivity,
             ]
         }
 
         /// The team and the changes to it; nil for any other query.
         static func codingTeamAnswer(query: String, body: Data?) -> String? {
+            if query.contains("GetCodingAccount(") {
+                let accountKey = requestVariables(body)["accountKey"] as? String
+                guard let account = teamAccounts(shouldIncludeSamples: true).first(where: { $0["accountKey"] as? String == accountKey }),
+                      let encoded = try? JSONSerialization.data(withJSONObject: ["data": ["GetCodingAccount": account]]) else { return nil }
+                return String(decoding: encoded, as: UTF8.self)
+            }
             if screen == "coding-draft", query.contains("AnswerCodingQuestion(") {
                 let variables = requestVariables(body)
                 guard variables["question"] as? String == "question-2", variables["answerText"] as? String == "Paint it blue" else {

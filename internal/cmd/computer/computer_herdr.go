@@ -620,6 +620,11 @@ func runComputerHerdrSend(ctx context.Context, command *cli.Command) error {
 		return cmd.PrintJSON(session)
 	}
 	_, _ = fmt.Fprintf(command.Writer, "typed into %s\n", herdrPaneWords(session))
+	if cmd.CodexSession() != "" || os.Getenv("CLAUDE_CODE_SESSION_ID") != "" || os.Getenv(cmd.GrokSessionVariable) != "" {
+		if isLead, err := client.IsCodingLead(ctx, connection, session.Computer, session.PaneID); err == nil && isLead {
+			_, _ = fmt.Fprintln(command.Writer, "For reports, teanode team tell does not interrupt the lead.")
+		}
+	}
 	return nil
 }
 

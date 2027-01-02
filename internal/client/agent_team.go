@@ -48,10 +48,11 @@ type TeamAccount struct {
 
 // CodingUsageWindow is one limit of a plan.
 type CodingUsageWindow struct {
-	WindowMinutes int        `json:"windowMinutes"`
-	UsedPercent   float64    `json:"usedPercent"`
-	ResetsAt      *time.Time `json:"resetsAt"`
-	HasReset      bool       `json:"hasReset"`
+	Forecast      *CodingForecast `json:"forecast,omitempty" graphapi:"nullable"`
+	WindowMinutes int             `json:"windowMinutes"`
+	UsedPercent   float64         `json:"usedPercent"`
+	ResetsAt      *time.Time      `json:"resetsAt"`
+	HasReset      bool            `json:"hasReset"`
 }
 
 // TeamComputer is a computer and how loaded it is.
@@ -181,6 +182,7 @@ type CodingProject struct {
 	QuestionAsker                 string         `json:"questionAsker"`
 	QuestionsShownMost            int            `json:"questionsShownMost"`
 	CommonQuestions               []string       `json:"commonQuestions"`
+	LeadMessageMinutes            int            `json:"leadMessageMinutes"`
 	StatusUpdateMinutes           int            `json:"statusUpdateMinutes"`
 	CommandPromptPolicy           string         `json:"commandPromptPolicy"`
 	IsAskingBeforeDelete          bool           `json:"isAskingBeforeDelete"`
@@ -274,6 +276,7 @@ type ProjectMergedItem struct {
 
 // CodingProjectPage is one project whole.
 type CodingProjectPage struct {
+	LeadWaitingCount    int              `json:"leadWaitingCount"`
 	Activity            *ProjectActivity `json:"activity"`
 	TeamProject         *TeamProject     `json:"teamProject"`
 	SinceAt             time.Time        `json:"sinceAt"`
@@ -330,7 +333,7 @@ type CodingWatch struct {
 
 const (
 	codingProjectFields = `{ id projectName projectKey sessionMatches leadComputerName leadPaneId isLeadKeptRunning questionAsker questionsShownMost
-  commonQuestions statusUpdateMinutes commandPromptPolicy isAskingBeforeDelete isAskingBeforeSudoOrForcePush
+  commonQuestions leadMessageMinutes statusUpdateMinutes commandPromptPolicy isAskingBeforeDelete isAskingBeforeSudoOrForcePush
   factRows { factLabel factValue } factsPublishedAt lastLookedAt
   headlineText projectSteps { stepLabel stepState } nextText pictureAttachmentId reportedAt }`
 
@@ -350,9 +353,10 @@ const (
 
 	codingQuestionResultFields = `{ question ` + teamQuestionFields + ` isShown nextQuestion ` + teamQuestionFields + ` waitingCount deliveryText }`
 
+	DocumentIsCodingLead  = `query ($computer: String!, $pane: String!) { IsCodingLead(computer: $computer, pane: $pane) }`
 	DocumentGetCodingTeam = `query { GetCodingTeam { observedAt
   accounts { accountKey codingAgentKind accountEmail organizationName planName computerNames sessionCount usageObservedAt
-    usageWindows { windowMinutes usedPercent resetsAt hasReset } isUsageLow isUsedUp usedUpUntil }
+    usageWindows { windowMinutes usedPercent resetsAt hasReset forecast { observedAt projectedAt projectedPercent isAverage isStale isWarning isFirst } } isUsageLow isUsedUp usedUpUntil }
   computers { computerName sessionCount workingSessionCount isProgramTooOld isAnswering
     computerHealth { loadAverage coreCount cpuUsedPercent memoryUsedBytes memoryTotalBytes temperatureCelsius disks { mountPath freeBytes totalBytes } } computerSamples { sampledAt cpuUsedPercent } }
   projects ` + teamProjectFields + ` otherSessions ` + teamSessionFields + ` suggestedProjects { projectName repositoryMatch sessionCount } assignments ` + codingAssignmentFields + ` waitingQuestionCount } }`
@@ -363,7 +367,7 @@ const (
   activity { activityStartsAt activityStepMinutes workingSessionCounts mergedAts `
 	projectReadEnd = ` }
   workItems { teamWorkState itemLabel itemTitle itemUrl isChange isDraft hasConflict changeChecksState updatedAt mergedAt sessionName computerName }
-  workFailures isWorkTruncated metGoalSessionNames answeredPromptCount } }`
+  workFailures isWorkTruncated metGoalSessionNames answeredPromptCount leadWaitingCount } }`
 
 	DocumentGetCodingProject    = projectReadStart + mergedItemFields + projectReadEnd
 	DocumentListCodingQuestions = `query ($project: String, $questionStatus: String, $limit: Int) {
@@ -373,11 +377,11 @@ const (
   prompts { computerName paneName promptText answeredWith createdAt } totalCount } }`
 
 	DocumentSaveCodingProject = `mutation ($project: String, $projectName: String, $projectKey: String, $sessionMatches: [String!], $leadComputer: String, $leadPane: String,
-  $isLeadKeptRunning: Boolean, $questionAsker: String, $questionsShownMost: Int, $commonQuestions: [String!], $statusUpdateMinutes: Int,
+  $isLeadKeptRunning: Boolean, $questionAsker: String, $questionsShownMost: Int, $commonQuestions: [String!], $statusUpdateMinutes: Int, $leadMessageMinutes: Int,
   $commandPromptPolicy: String, $isAskingBeforeDelete: Boolean, $isAskingBeforeSudoOrForcePush: Boolean) {
   SaveCodingProject(project: $project, projectName: $projectName, projectKey: $projectKey, sessionMatches: $sessionMatches, leadComputer: $leadComputer, leadPane: $leadPane,
     isLeadKeptRunning: $isLeadKeptRunning, questionAsker: $questionAsker, questionsShownMost: $questionsShownMost, commonQuestions: $commonQuestions,
-    statusUpdateMinutes: $statusUpdateMinutes, commandPromptPolicy: $commandPromptPolicy, isAskingBeforeDelete: $isAskingBeforeDelete,
+    statusUpdateMinutes: $statusUpdateMinutes, leadMessageMinutes: $leadMessageMinutes, commandPromptPolicy: $commandPromptPolicy, isAskingBeforeDelete: $isAskingBeforeDelete,
     isAskingBeforeSudoOrForcePush: $isAskingBeforeSudoOrForcePush) ` + codingProjectFields + ` }`
 
 	DocumentDeleteCodingProject = `mutation ($project: String!) { DeleteCodingProject(project: $project) }`
@@ -419,12 +423,18 @@ const (
   WatchCodingTeam(computer: $computer, codingSessionId: $codingSessionId, pane: $pane, targetComputer: $targetComputer, targetPane: $targetPane, changeUrl: $changeUrl, isStopped: $isStopped) {
     id watcherComputerName watcherName watchKind targetComputerName targetName changeUrl lastToldAt createdAt } }`
 
+	leadMessageFields      = `{ id senderName messageText isUrgent createdAt toldAt }`
+	DocumentTellCodingLead = `mutation ($project: String, $computer: String, $pane: String, $codingSessionId: String, $senderName: String, $messageText: String!, $isUrgent: Boolean) {
+ TellCodingLead(project: $project, computer: $computer, pane: $pane, codingSessionId: $codingSessionId, senderName: $senderName, messageText: $messageText, isUrgent: $isUrgent) ` + leadMessageFields + ` }`
+	DocumentCodingInbox = `mutation ($project: String, $computer: String, $pane: String, $codingSessionId: String, $messageId: String, $includeTold: Boolean) {
+ CodingInbox(project: $project, computer: $computer, pane: $pane, codingSessionId: $codingSessionId, messageId: $messageId, includeTold: $includeTold) ` + leadMessageFields + ` }`
 	DocumentAskCodingLead = `mutation ($project: String!, $text: String!) { AskCodingLead(project: $project, text: $text) ` + teamSessionFields + ` }`
 )
 
 // CodingTeamDocuments are the documents by their operation.
 var CodingTeamDocuments = map[string]string{
 	"GetCodingTeam":          DocumentGetCodingTeam,
+	"IsCodingLead":           DocumentIsCodingLead,
 	"GetCodingProject":       DocumentGetCodingProject,
 	"ListCodingQuestions":    DocumentListCodingQuestions,
 	"ListCodingPrompts":      DocumentListCodingPrompts,
@@ -443,7 +453,8 @@ var CodingTeamDocuments = map[string]string{
 	"CancelCodingAssignment": DocumentCancelCodingAssignment,
 	"WatchCodingTeam":        DocumentWatchCodingTeam,
 	"ReportCodingProgress":   DocumentReportCodingProgress,
-	"AskCodingLead":          DocumentAskCodingLead,
+	"TellCodingLead":         DocumentTellCodingLead, "CodingInbox": DocumentCodingInbox,
+	"AskCodingLead": DocumentAskCodingLead,
 }
 
 // executeTeam sends an operation's document and gives its answer.
@@ -455,6 +466,10 @@ func executeTeam[Result any](ctx context.Context, executor Executor, operation s
 		return none, err
 	}
 	return result[operation], nil
+}
+
+func IsCodingLead(ctx context.Context, executor Executor, computer, pane string) (bool, error) {
+	return executeTeam[bool](ctx, executor, "IsCodingLead", map[string]any{"computer": computer, "pane": pane})
 }
 
 func GetCodingTeam(ctx context.Context, executor Executor) (*CodingTeam, error) {
@@ -678,4 +693,52 @@ func AskCodingLead(ctx context.Context, executor Executor, project, text string)
 // away.
 func ReportCodingProgress(ctx context.Context, executor Executor, computerName, pane, codingSessionId string, progressFraction *float64, progressText string) (*TeamSession, error) {
 	return executeTeam[*TeamSession](ctx, executor, "ReportCodingProgress", map[string]any{"computer": computerName, "pane": pane, "codingSessionId": codingSessionId, "progressFraction": progressFraction, "progressText": progressText})
+}
+
+type CodingForecast struct {
+	ObservedAt       time.Time           `json:"observedAt"`
+	ProjectedAt      time.Time           `json:"projectedAt"`
+	ProjectedPercent float64             `json:"projectedPercent"`
+	IsAverage        bool                `json:"isAverage"`
+	IsStale          bool                `json:"isStale"`
+	IsWarning        bool                `json:"isWarning"`
+	IsFirst          bool                `json:"isFirst"`
+	Samples          []*CodingUsagePoint `json:"samples"`
+}
+
+type CodingUsagePoint struct {
+	ObservedAt  time.Time `json:"observedAt"`
+	UsedPercent float64   `json:"usedPercent"`
+}
+
+type CodingLeadMessage struct {
+	ID          string     `json:"id"`
+	SenderName  string     `json:"senderName"`
+	MessageText string     `json:"messageText"`
+	IsUrgent    bool       `json:"isUrgent"`
+	CreatedAt   time.Time  `json:"createdAt"`
+	ToldAt      *time.Time `json:"toldAt"`
+}
+
+type CodingSender struct {
+	Project         string
+	Computer        string
+	Pane            string
+	CodingSessionID string
+}
+
+func (self CodingSender) variables() map[string]any {
+	return map[string]any{"project": self.Project, "computer": self.Computer, "pane": self.Pane, "codingSessionId": self.CodingSessionID}
+}
+
+func TellCodingLead(ctx context.Context, executor Executor, sender CodingSender, senderName, messageText string, isUrgent bool) (*CodingLeadMessage, error) {
+	variables := sender.variables()
+	variables["senderName"], variables["messageText"], variables["isUrgent"] = senderName, messageText, isUrgent
+	return executeTeam[*CodingLeadMessage](ctx, executor, "TellCodingLead", variables)
+}
+
+func CodingInbox(ctx context.Context, executor Executor, sender CodingSender, messageId string, includeTold bool) ([]*CodingLeadMessage, error) {
+	variables := sender.variables()
+	variables["messageId"], variables["includeTold"] = messageId, includeTold
+	return executeTeam[[]*CodingLeadMessage](ctx, executor, "CodingInbox", variables)
 }

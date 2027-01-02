@@ -1543,7 +1543,7 @@ teanode url token profile/p insecure read-only log-level/l help/h version/v f26b
         help 13248eb01c446275f82c14abd9f98df348583823a64016b28a89222640797548
       help 24ebae124ec0ea17093d88aae48b5ac8f8d15566d53590e2f8eb53de213ec038
     help b0555a69ad2631d6400bc8e86c646167a048fa5a0c6521f3c760a1d5cc129896
-  team json help/h 446e3fe1d86fcc814a9c6ce7011865f112e075a1506ece18fcb04677cf4898b3
+  team json help/h 70fd43979f40123e56bdab7159213b9518b8ff0a3121e6ac3d5ccf2ac2d8e0d6
     overview json help/h b7db125e89a9d1d7b4307b7a35e3c61d4e7d3c58c30cf357dd1d08012c303937
       help 8303e160d91b8d026a16e5d9499dc841245fb36f730c6fee633b417f172e8dd3
     project json help/h d10b227b54eb0822817e44c22155a48c55650039cfd1d4fdbccce4fbf30a7d0f
@@ -1558,6 +1558,10 @@ teanode url token profile/p insecure read-only log-level/l help/h version/v f26b
       help 1ee4c0843e0697dd1ab5c73b6ab0cb1eb06ffe41c218b158af86e6e605be9827
     ask project detail suggest option urgent session json help/h f2eace3cd65f2fee296d7fae70497a361d33eb9e8d2863f9ce5a0ffbaf9aa4e6
       help 7c8dfa059518ce394a77caa73dbc8e196ef335da2dc8aa501b135ab7714b5e7f
+    tell project session from urgent json help/h 39692ef15b72890bba17a9358db2044809de3f8b1bbfd6d1083195dbefe241f1
+      help abc0f72a8dcbf665ca91ba5ba9f48d6222d11f4364b4d1ebbd2213503f03064b
+    inbox project session all json help/h 5370e5392e794256afa99ecadfdc14df336a70d989e8ce49d213e0167e690cbf
+      help 43adf419777dd24fb6fc9ead76dce6c60ac23ed8beae4253b06a2a0745807115
     ask-lead json help/h 6726d5523c4faf3ac123c1bf21d9f5805bd57062263d8f1394cb0b51f1500dd8
       help 81c91473def979ea96f52100f133cc039f56cd60342a176be65df1334216fba1
     assign clear-goal computer name goal text replace-goal fresh continue json help/h 0325e3311996137979f503713ec35067003deea64514644b3d11727c2d7046a8
@@ -1578,8 +1582,8 @@ teanode url token profile/p insecure read-only log-level/l help/h version/v f26b
       help 80ad7a3ed165aa208604df395ffcea618e4931adf599a57656263ba6156aefe5
     publish json help/h 9e67134edfe5dbf9dc8446ac7dc338b939fdb8d5dd059ae5567f4ffcf0f06534
       help e0315436b1a3cacc8a8b883f9bfa05518aab37417c1f71453c61db1381e412b6
-    save name key belongs lead lead-computer keep-lead-running who-asks questions common-question status-minutes command-prompts json help/h ee1f46e074a431a1ec3bd313fde5e446d50232da2469f0e7a91f3966dd237044
-      help cb5e7c4558cf951d06c6116f746cdaadb5e6070ce2891e2562263165a25f5fc8
+    save name key belongs lead lead-computer keep-lead-running who-asks questions common-question lead-message-minutes status-minutes command-prompts json help/h c5d3dcef2c7337f7b1180b0c7b37c5d3236ea4644510710c5f90012686b855ae
+      help 00803a00fcc33122c6a4ab0554127a458e96c1932a5a9897a7f8081500154550
     order help/h d117f9f05338ed465ce4574548298afd49f52a6effb648d73c236e778192b0f9
       help 12a16062b5ee6b1a43b5ea1f168cc670dc558b98549955cc3bc322db7dd2c71b
     delete help/h 046be09214f33bd64346b27f58d6e6821f66d6164e9146dd4abd31d8669682b3

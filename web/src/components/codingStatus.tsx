@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 
 import { useTranslation } from '../i18n/i18n'
-import { codingProjectPath, FactRows, LONG_WINDOW_MINUTES, runOnTeam, type CodingUsageWindow, type TeamAccount, type TeamComputer, type TeamProject } from './codingTeam'
+import { ForecastSummary } from './codingForecast'
+import { accountPath, codingProjectPath, FactRows, LONG_WINDOW_MINUTES, runOnTeam, type CodingUsageWindow, type TeamAccount, type TeamComputer, type TeamProject } from './codingTeam'
 import { fileAddressOf, webAddressOf } from './feedMediaLayout'
 import { codingAgentName, codingPagePath } from './herdrSessions'
 import { Markdown } from './markdown'
@@ -71,7 +72,8 @@ export function CodingAccountsOverview({ accounts }: { accounts: TeamAccount[] }
         const shortLeft = left(short)
         const leftPercents = [weekLeft, shortLeft].filter((percent): percent is number => percent !== null)
         const remainder = leftPercents.length ? Math.round(Math.min(...leftPercents)) : null
-        const low = account.isUsageLow || account.isUsedUp
+        const first = account.usageWindows.find((usage) => usage.forecast?.isFirst)
+        const low = account.isUsageLow || account.isUsedUp || first?.forecast?.isWarning
         const lowWeek = low && weekLeft !== null && weekLeft <= (shortLeft ?? 100)
         const lowShort = low && shortLeft !== null && shortLeft <= (weekLeft ?? 100)
         const until = recoveryAt(account, short, week)
@@ -83,7 +85,7 @@ export function CodingAccountsOverview({ accounts }: { accounts: TeamAccount[] }
         const day = backAt ? recoveryDay(backAt) : {}
         const backText = backAt ? t('coding.backAt', { time: backAt.toLocaleTimeString(language, { ...day, hour: 'numeric', minute: '2-digit' }) }) : ''
         const backShortText = backAt ? t('coding.backAt', { time: backAt.toLocaleTimeString(language, { ...day, hour: 'numeric' }) }) : ''
-        return <div key={account.accountKey} className="coding-status-account">
+        return <Link key={account.accountKey} className="coding-status-account" to={accountPath(account)}>
           <div className="coding-status-rings" role="img"
             aria-label={low ? t('coding.runsOut') : t('coding.percentLeft', { percent: remainder ?? 0 })}>
             <svg viewBox="0 0 64 64" aria-hidden="true">
@@ -96,8 +98,8 @@ export function CodingAccountsOverview({ accounts }: { accounts: TeamAccount[] }
           </div>
           <b>{codingAgentName(account.codingAgentKind)}</b>
           <span className="muted" title={accountText}>{accountText}</span>
-          {backAt ? <small className="warn" title={backText} aria-label={backText}>{backShortText}</small> : null}
-        </div>
+          {first ? <ForecastSummary usage={first} /> : backAt ? <small className="warn" title={backText} aria-label={backText}>{backShortText}</small> : null}
+        </Link>
       })}</div>
       <Link className="coding-status-overview-open" to="/coding/accounts">{t('coding.allAccounts')} <span aria-hidden="true">›</span></Link>
   </section>

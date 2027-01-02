@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.Button
@@ -207,6 +208,17 @@ private fun ProjectContent(read: CodingProjectRead, assignments: List<CodingAssi
             TeamCard(stringResource(R.string.coding_team_sessions)) { TeamSessionRows(teamProject.sessions, observedAt, actions, assignments, canRetire = true) }
         }
         item(key = "lead") { AskLeadCard(project.id, project.commonQuestions, project.leadPaneId.isNotEmpty(), teamProject.lead, actions, shouldFocusLead) }
+        item(key = "inbox") {
+            val navigator = LocalAppNavigator.current
+            Row(
+                Modifier.fillMaxWidth().clickable(role = Role.Button) { navigator.navigate(codingInboxRoute(project.id)) }.padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(stringResource(R.string.coding_lead_messages), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                MutedText(stringResource(R.string.coding_lead_waiting_count, read.leadWaitingCount))
+                Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, tint = mutedColor())
+            }
+        }
         item(key = "since") { SinceCard(read) }
         if (hasWork) {
             item(key = "work") {

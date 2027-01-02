@@ -31,6 +31,7 @@ func newTeamWorker(t *testing.T, world *teamWorld) *teamFixture {
 			t.Fatal(err)
 		}
 	})
+	world.agentId = fixture.agent.ID
 	fixture.worker = New(t.Context(), new(sync.WaitGroup), database, world, fixture)
 	t.Cleanup(fixture.worker.waitGroup.Wait)
 	return fixture
@@ -47,6 +48,8 @@ func (self *teamWorld) ask(_ context.Context, action string, arguments *computer
 	}
 	return json.Unmarshal([]byte(answer), target)
 }
+
+func (self *teamWorld) ComputerAgentIDs() []string { return []string{self.agentId} }
 
 func (self *teamWorld) Computers(string) []*Computer {
 	return []*Computer{{Name: "laptop", HasFeature: func(name string) bool {

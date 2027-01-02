@@ -16,6 +16,17 @@ import java.util.Locale
 
 class CodingTeamTest {
     @Test
+    fun onlyTheOpenedAccountRequestsSamples() = runBlocking {
+        val fake = FakeServer { _ -> 200 to """{"data":{"GetCodingAccount":{"accountKey":"selected"}}}""" }
+        val account = Account(ServerAddress.parse("assistant.example.com"), "test-client", "tnt_test", "", Long.MAX_VALUE / 4, "reader")
+        val opened = Connection(account, fake).codingAccount("selected")
+        assertEquals("selected", opened.accountKey)
+        assertTrue(String(fake.sent.single().body!!).contains("selected"))
+        assertFalse(CodingTeamDocuments.GET_CODING_TEAM.contains("samples {"))
+        assertTrue(CodingTeamDocuments.GET_CODING_ACCOUNT.contains("samples {"))
+    }
+
+    @Test
     fun visibleAccountsKeepOldUsageAndStopsWithoutWindows() {
         val unknown = TeamAccount(accountKey = "unknown", sessionCount = 1)
         val known = unknown.copy(accountKey = "known", usageWindows = listOf(CodingUsageWindow(windowMinutes = 300, hasReset = true)))
@@ -137,6 +148,7 @@ class CodingTeamTest {
         val project = CodingProject(id = "p1", projectName = "Seedling", projectKey = "SEED", leadComputerName = "shed", leadPaneId = "gone")
         val draft = CodingProjectDraft.of(project)
         assertEquals(setOf("project"), draft.changes(project, null).keys)
+        assertEquals(JsonPrimitive(0), draft.copy(leadMessageMinutes = 0).changes(project, null)["leadMessageMinutes"])
         val changed = draft.copy(projectName = " Garden ", matchesText = "github.com/example/seedling\n\n", leadKey = "")
         val changes = changed.changes(project, null)
         assertEquals(setOf("project", "projectName", "sessionMatches", "leadComputer", "leadPane"), changes.keys)

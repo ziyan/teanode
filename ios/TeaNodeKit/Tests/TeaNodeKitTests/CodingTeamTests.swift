@@ -9,12 +9,24 @@ final class CodingTeamTests: XCTestCase {
                           planName: "", computerNames: [], sessionCount: 1, usageWindows: windows,
                           isUsageLow: false, isUsedUp: isUsedUp, usedUpUntil: until)
         }
-        let oldWindow = CodingUsageWindow(windowMinutes: 300, usedPercent: 0, resetsAt: nil, hasReset: true)
+        let oldWindow = CodingUsageWindow(windowMinutes: 300, usedPercent: 0, resetsAt: nil, hasReset: true, forecast: nil)
         let accounts = [account("unknown"), account("known", windows: [oldWindow]),
                         account("stopped", isUsedUp: true), account("timed", until: "2035-01-01T00:00:00Z")]
         let team = CodingTeam(observedAt: "", accounts: accounts, computers: [], projects: [], otherSessions: [],
                               suggestedProjects: [], assignments: [])
         XCTAssertEqual(team.visibleAccounts.map(\.accountKey), ["known", "stopped", "timed"])
+    }
+
+    func testOnlyTheOpenedAccountRequestsSamples() async throws {
+        let (client, fake) = try connection(answering: """
+        {"data":{"GetCodingAccount":{"accountKey":"selected","codingAgentKind":"codex","accountEmail":"","planName":"",
+          "computerNames":[],"sessionCount":0,"usageWindows":[],"isUsageLow":false}}}
+        """)
+        let account = try await client.codingAccount(accountKey: "selected")
+        XCTAssertEqual(account.accountKey, "selected")
+        XCTAssertEqual(try sentVariables(fake), ["accountKey": .string("selected")])
+        XCTAssertFalse(Documents.getCodingTeam.contains("samples {"))
+        XCTAssertTrue(Documents.getCodingAccount.contains("samples {"))
     }
 
     func testEachCodingAgentIsCalledByItsOwnName() {
@@ -174,9 +186,10 @@ final class CodingTeamTests: XCTestCase {
 
     func testOnlyWhatWasChangedOfAProjectIsSent() throws {
         var change = CodingProjectChange()
+        change.leadMessageMinutes = 0
         change.questionsShownMost = 0
         change.leadPaneId = ""
-        XCTAssertEqual(change.variables(projectId: "website"), ["project": .string("website"), "questionsShownMost": .number(0), "leadPane": .string("")])
+        XCTAssertEqual(change.variables(projectId: "website"), ["project": .string("website"), "leadMessageMinutes": .number(0), "questionsShownMost": .number(0), "leadPane": .string("")])
     }
 
     func testAHandoffNamesBothSessionsAndNoEmptyFields() async throws {
