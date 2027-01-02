@@ -1555,7 +1555,7 @@ export const en = {
   'coding.noNote': 'The account is used up. Work resumes without a handoff note.',
   'coding.openOn': 'Open {tool} on {computer} with {account}',
   'coding.retireOn': 'Retire {sessions} on {computer}',
-  'coding.noChanges': 'Keep the current team',
+  'coding.why': 'Why',
   'coding.sessionsMoving': 'Moving · {sessions}',
   'coding.sessionsWaiting': 'Waiting for room · {sessions}',
   'coding.sessionsPaused': 'Paused until reset · {sessions}',

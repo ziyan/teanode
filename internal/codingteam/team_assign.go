@@ -274,7 +274,11 @@ func (self *Team) advanceAssignments(ctx context.Context, now time.Time) {
 	defer self.assignMutex.Unlock()
 	var open []*models.CodingAssignment
 	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
-		open, err = tx.ListOpenCodingAssignments()
+		if open, err = tx.ListOpenCodingAssignments(); err != nil {
+			return err
+		}
+		awaiting, err := tx.ListUnidentifiedCodingTransfers()
+		open = append(open, awaiting...)
 		return err
 	}); err != nil {
 		log.Warningf("cannot read the work on its way to coding sessions: %s", err)
@@ -291,7 +295,7 @@ func (self *Team) advanceAssignments(ctx context.Context, now time.Time) {
 	// One piece of work at a time for a session, the oldest first.
 	isBusy := map[string]bool{}
 	for _, assignment := range open {
-		if assignment.SourcePaneID != "" {
+		if assignment.SourcePaneID != "" && isAssignmentOpen(assignment) {
 			isBusy[assignment.AgentID+"\x00"+assignment.SourceComputerName+"\x00"+assignment.SourcePaneID] = true
 		}
 	}
@@ -310,6 +314,10 @@ func (self *Team) advanceAssignments(ctx context.Context, now time.Time) {
 				continue
 			}
 			views[assignment.AgentID] = view
+		}
+		if assignment.AssignmentStatus == models.CodingAssignmentSent {
+			self.identifyTransfer(ctx, view, assignment)
+			continue
 		}
 		if !self.prepareTransfer(ctx, view, assignment, now) {
 			continue

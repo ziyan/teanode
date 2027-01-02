@@ -71,7 +71,7 @@ function WorkItemRow({ item }: { item: TeamWorkItem }) {
       <td>
         {item.itemTitle}
         {item.readyCommit ? <>
-          <code className="coding-sub muted">{item.readyCommit}</code>
+          <code className="coding-sub muted" title={item.readyCommit}>{item.readyCommit.slice(0, 9)}</code>
           {item.proofText ? <span className="coding-sub coding-next-text">{item.proofText}</span> : null}
         </> : null}
       </td>

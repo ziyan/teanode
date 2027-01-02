@@ -392,19 +392,6 @@ private fun ProjectForm(model: CodingTeamModel, team: CodingTeam, project: Codin
             supportingText = { Text(stringResource(R.string.coding_team_project_key_hint)) }, singleLine = true,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
         )
-        accountSettings?.let { settings ->
-            if (settings.accountChoices.isNotEmpty()) {
-                Column {
-                    FieldHeading(stringResource(R.string.coding_allowed))
-                    val selected = changedAccountKeys ?: settings.allowedAccountKeys
-                    settings.accountChoices.forEach { choice ->
-                        TickRow(choice.accountKey in selected, choice.accountLabel) { isAllowed ->
-                            changedAccountKeys = if (isAllowed) selected + choice.accountKey else selected - choice.accountKey
-                        }
-                    }
-                }
-            }
-        }
         OutlinedTextField(
             draft.matchesText, { held = draft.copy(matchesText = it) }, Modifier.fillMaxWidth(),
             label = { Text(stringResource(R.string.coding_team_matches)) },
@@ -434,6 +421,19 @@ private fun ProjectForm(model: CodingTeamModel, team: CodingTeam, project: Codin
         }
         TickRow(draft.isLeadKeptRunning, stringResource(R.string.coding_team_keep_lead), stringResource(R.string.coding_team_keep_lead_hint)) { isTicked ->
             held = draft.copy(isLeadKeptRunning = isTicked)
+        }
+        accountSettings?.let { settings ->
+            if (settings.accountChoices.isNotEmpty()) {
+                Column {
+                    FieldHeading(stringResource(R.string.coding_allowed))
+                    val selected = changedAccountKeys ?: settings.allowedAccountKeys
+                    settings.accountChoices.forEach { choice ->
+                        TickRow(choice.accountKey in selected, choice.accountLabel) { isAllowed ->
+                            changedAccountKeys = if (isAllowed) selected + choice.accountKey else selected - choice.accountKey
+                        }
+                    }
+                }
+            }
         }
         val interval = if (draft.leadMessageMinutes == 0) stringResource(R.string.coding_lead_immediately)
             else stringResource(R.string.coding_lead_minutes, draft.leadMessageMinutes)

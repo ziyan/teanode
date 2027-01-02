@@ -452,10 +452,11 @@ public struct CodingTeam: Decodable, Hashable, Sendable {
 
 /// CodingWorkItem is one pull request, merge request or issue of a project.
 public struct CodingWorkItem: Decodable, Hashable, Sendable, Identifiable {
-    /// "merging", "open", "in_work", "not_started" or "merged".
     public let readyCommit: String?
     public let proofText: String?
     public var isReady: Bool { readyCommit?.isEmpty == false }
+    public var shortReadyCommit: String { String((readyCommit ?? "").prefix(9)) }
+    /// "merging", "open", "in_work", "not_started" or "merged".
     public let teamWorkState: String
     public let itemLabel: String
     public let itemTitle: String
@@ -510,7 +511,14 @@ public struct CodingProjectRead: Decodable, Hashable, Sendable {
     public let accountChoices: [CodingAccountChoice]?
     public let allowedAccountKeys: [String]?
     public let freshStartNotice: String?
-    public var readyItems: [CodingWorkItem] { workItems.filter(\.isReady) }
+    public var visibleSuggestions: [CodingSuggestion] {
+        (suggestions ?? []).filter { $0.suggestionKind != "none" }
+    }
+
+    public func items(in group: String) -> [CodingWorkItem] {
+        workItems.filter { $0.isReady ? group == "ready" : $0.teamWorkState == group }
+    }
+
     public let teamProject: CodingTeamProject
     public let sinceAt: String
     public let workItems: [CodingWorkItem]

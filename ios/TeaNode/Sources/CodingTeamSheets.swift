@@ -445,6 +445,8 @@ struct CodingProjectSheet: View {
                             .autocorrectionDisabled()
                     }
                 }
+                sessionsSection
+                leadSection
                 if !choices.isEmpty {
                     Section("Allowed accounts") {
                         ForEach(choices, id: \.accountKey) { choice in
@@ -459,8 +461,7 @@ struct CodingProjectSheet: View {
                         }
                     }
                 }
-                sessionsSection
-                leadSection
+                leadMessageSection
                 statusSection
                 questionsSection
                 commandsSection
@@ -560,6 +561,9 @@ struct CodingProjectSheet: View {
         } footer: {
             Text("Opened again with its conversation when its pane is gone.")
         }
+    }
+
+    private var leadMessageSection: some View {
         Section {
             Stepper(value: $leadMessageMinutes, in: 0...1440) {
                 LabeledContent("Messages to the lead") {

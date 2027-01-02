@@ -264,11 +264,17 @@ class CodingTeamScreenshotTest {
 
     private fun suggestions(look: Look, name: String) {
         draw(look) { CodingProjectScreen("seedling", {}) }
-        composeRule.onNodeWithText("Ready to merge").assertExists()
-        composeRule.onNodeWithText("The totals match for raised and level beds.").assertExists()
-        scrollTo("Dismiss suggestion")
+        composeRule.onNodeWithText("Ready to merge", substring = true).assertDoesNotExist()
+        scrollTo("Dismiss")
         composeRule.onNodeWithText("Move work").assertExists()
+        val usage = composeRule.onNodeWithText("96% used", substring = true)
+        usage.assertDoesNotExist()
         composeRule.photograph("coding-suggestions-$name")
+        composeRule.onNodeWithText("Why").performClick()
+        usage.assertExists()
+        composeRule.photograph("coding-why-$name")
+        composeRule.onNodeWithText("Why").performClick()
+        usage.assertDoesNotExist()
         composeRule.onNodeWithContentDescription("Coding actions").performClick()
         composeRule.waitForIdle()
         composeRule.photographScreen("coding-menu-$name")
@@ -288,7 +294,11 @@ class CodingTeamScreenshotTest {
         draw(look) { CodingProjectScreen("seedling", {}) }
         composeRule.onNodeWithText("Merged the planting calendar. #12", substring = true).assertExists()
         composeRule.photograph("coding-project-top-$name")
-        scrollTo("What is left")
+        composeRule.onNode(hasScrollToNodeAction()).performScrollToKey("work")
+        composeRule.onNodeWithText("What is left").assertExists()
+        composeRule.onNodeWithText("Ready to merge", substring = true).assertExists()
+        composeRule.onNodeWithText("The totals match for raised and level beds.").assertExists()
+        composeRule.onNodeWithText("ab12ab12a").assertExists()
         composeRule.photograph("coding-project-work-$name")
         scrollTo("Ask the lead")
         composeRule.photograph("coding-project-lead-$name")
@@ -325,7 +335,7 @@ class CodingTeamScreenshotTest {
     @Test fun `answering says where the answer went`() {
         draw(Look.Light) { CodingProjectScreen("seedling", {}) }
         scrollTo("May the old seed import be removed?")
-        composeRule.onNodeWithText("Yes, remove it").performClick()
+        composeRule.onNodeWithText("Yes, remove it").performScrollTo().performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Typed into Garden lead").assertExists()
         composeRule.photograph("coding-project-answered-light")

@@ -1042,7 +1042,7 @@ one they run in, or `--session`. Every command that prints takes `--json`.
 | Command | What it does |
 | --- | --- |
 | `teanode team` | everything at once: questions for you, accounts, computers, and every project with its sessions |
-| `teanode team project <project>` | one project whole: what its lead said, what is left, its questions, sessions and settings |
+| `teanode team project <project> [--why]` | what the lead said, what is left, questions, sessions and settings. Add `--why` for the figures behind suggestions |
 | `teanode team questions [project] [--status waiting\|answered\|withdrawn] [--limit N]` | the questions that wait for you, held back ones too |
 | `teanode team answer <question> <answer>` | answer a question by its label, such as `KIT-7`; it is typed into the session that asked, and the next question is printed |
 | `teanode team later <question>`, `teanode team withdraw <question>` | put a question away for 4 hours; take back one nobody needs answered |

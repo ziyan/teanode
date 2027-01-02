@@ -351,9 +351,9 @@ data class CodingTeam(
 /** One thing of a project's work: a pull request, an issue, work in a session. */
 @Serializable
 data class TeamWorkItem(
-    /** "merging", "open", "in_work", "not_started" or "merged". */
     val readyCommit: String = "",
     val proofText: String = "",
+    /** "merging", "open", "in_work", "not_started" or "merged". */
     val teamWorkState: String = "",
     val itemLabel: String = "",
     val itemTitle: String = "",
@@ -427,9 +427,11 @@ data class CodingProjectRead(
     val leadWaitingCount: Int = 0,
     val activity: CodingProjectActivity? = null,
 ) {
-    val readyItems: List<TeamWorkItem> get() = workItems.filter { item -> item.readyCommit.isNotEmpty() }
+    val visibleSuggestions: List<CodingSuggestion> get() = suggestions.filter { it.suggestionKind != "none" }
     val mergedItems: List<TeamWorkItem> get() = workItems.filter { item -> item.teamWorkState == "merged" }
-    fun items(teamWorkState: String): List<TeamWorkItem> = workItems.filter { item -> item.readyCommit.isEmpty() && item.teamWorkState == teamWorkState }
+    fun items(group: String): List<TeamWorkItem> = workItems.filter { item ->
+        if (item.readyCommit.isNotEmpty()) group == "ready" else item.teamWorkState == group
+    }
 }
 
 /** A permission prompt that was answered with yes by itself. */

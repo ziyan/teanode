@@ -89,7 +89,7 @@ func NewCommand() *cli.Command {
 		DisableSliceFlagSeparator: true,
 		Commands: []*cli.Command{
 			{Name: "overview", Usage: "everything at once", Flags: []cli.Flag{cmd.JSONFlag()}, Action: runTeamOverview},
-			{Name: "project", Usage: "one project whole: what its lead said, what is left, its questions, sessions and settings", ArgsUsage: "<project>", Flags: []cli.Flag{cmd.JSONFlag()}, Action: runTeamProject},
+			{Name: "project", Usage: "one project whole: what its lead said, what is left, its questions, sessions and settings", ArgsUsage: "<project>", Flags: []cli.Flag{&cli.BoolFlag{Name: "why", Usage: "show the figures behind team suggestions"}, cmd.JSONFlag()}, Action: runTeamProject},
 			{Name: "questions", Usage: "the questions that wait for you, held back ones too", ArgsUsage: "[project]", Flags: []cli.Flag{
 				&cli.StringFlag{Name: "status", Value: "waiting", Usage: "waiting, answered or withdrawn"}, &cli.IntFlag{Name: "limit", Value: 50, Usage: "how many at most; 0 for all"}, cmd.JSONFlag()}, Action: runTeamQuestions},
 			{Name: "answer", Usage: "answer a question; the answer is typed into the session that asked", ArgsUsage: "<question> <answer>", Flags: []cli.Flag{cmd.JSONFlag()}, Action: runTeamAnswer},
@@ -212,7 +212,9 @@ func runTeamProject(ctx context.Context, command *cli.Command) error {
 	}
 	return onTeam(ctx, command, func(connection *client.Client) (*client.CodingProjectPage, error) {
 		return client.GetCodingProject(ctx, connection, given[0])
-	}, client.CodingProjectText)
+	}, func(page *client.CodingProjectPage) string {
+		return client.CodingProjectDetails(page, command.Bool("why"))
+	})
 }
 
 func runTeamQuestions(ctx context.Context, command *cli.Command) error {
@@ -583,7 +585,7 @@ func runTeamReady(ctx context.Context, command *cli.Command) error {
 	return onTeam(ctx, command, func(connection *client.Client) (string, error) {
 		return client.MarkCodingReady(ctx, connection, client.CodingSender{Computer: computerName, Pane: pane, CodingSessionID: sessionId}, given[0], command.String("text"))
 	}, func(commit string) string {
-		return "Tracking " + commit + ". The lead is told once checks pass without a conflict.\n"
+		return "Tracking " + client.ShortCommit(commit) + ". The lead is told once checks pass without a conflict.\n"
 	})
 }
 

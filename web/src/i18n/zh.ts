@@ -1499,7 +1499,7 @@ export const zh: Catalog = {
   'coding.noNote': '账号额度已用完。恢复工作时不会有交接说明。',
   'coding.openOn': '在 {computer} 上用 {account} 启动 {tool}',
   'coding.retireOn': '关闭 {computer} 上的 {sessions}',
-  'coding.noChanges': '保持现有团队',
+  'coding.why': '原因',
   'coding.sessionsMoving': '转交 · {sessions}',
   'coding.sessionsWaiting': '等待可用额度 · {sessions}',
   'coding.sessionsPaused': '暂停至额度重置 · {sessions}',

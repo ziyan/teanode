@@ -1551,7 +1551,7 @@ export const ja: Catalog = {
   'coding.noNote': '利用枠を使い切りました。引き継ぎメモなしで作業を再開します。',
   'coding.openOn': '{computer} で {account} を使って {tool} を開く',
   'coding.retireOn': '{computer} の {sessions} を終了する',
-  'coding.noChanges': '今のチームを維持',
+  'coding.why': '理由',
   'coding.sessionsMoving': '移動 · {sessions}',
   'coding.sessionsWaiting': '空き待ち · {sessions}',
   'coding.sessionsPaused': 'リセットまで一時停止 · {sessions}',

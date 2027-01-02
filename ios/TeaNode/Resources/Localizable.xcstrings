@@ -1,6 +1,66 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Move work from %@ to %@ on %@": {
+      "localizations": {
+        "ja": { "stringUnit": { "state": "translated", "value": "%1$@ の作業を %3$@ の %2$@ に移す" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "将 %1$@ 的工作转交给 %3$@ 上的 %2$@" } }
+      }
+    },
+    "Open %@ on %@ with %@": {
+      "localizations": {
+        "ja": { "stringUnit": { "state": "translated", "value": "%2$@ で %3$@ を使って %1$@ を開く" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "在 %2$@ 上用 %3$@ 启动 %1$@" } }
+      }
+    },
+    "Retire %@ on %@": {
+      "localizations": {
+        "ja": { "stringUnit": { "state": "translated", "value": "%2$@ の %1$@ を終了する" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "关闭 %2$@ 上的 %1$@" } }
+      }
+    },
+    "No account has room for work from %@": {
+      "localizations": {
+        "ja": { "stringUnit": { "state": "translated", "value": "%@ の作業を引き継げるアカウントがありません" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "没有账号能接手 %@ 的工作" } }
+      }
+    },
+    "%@ may run out before %@ after this move.": {
+      "localizations": {
+        "ja": { "stringUnit": { "state": "translated", "value": "移動後、%1$@ は %2$@ より前に利用枠を使い切る可能性があります。" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "转交后，%1$@ 的额度可能会在 %2$@ 前用完。" } }
+      }
+    },
+    "Moving · %@": {
+      "localizations": {
+        "ja": { "stringUnit": { "state": "translated", "value": "移動 · %@" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "转交 · %@" } }
+      }
+    },
+    "Paused until reset · %@": {
+      "localizations": {
+        "ja": { "stringUnit": { "state": "translated", "value": "リセットまで一時停止 · %@" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "暂停至额度重置 · %@" } }
+      }
+    },
+    "Waiting for room · %@": {
+      "localizations": {
+        "ja": { "stringUnit": { "state": "translated", "value": "空き待ち · %@" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "等待可用额度 · %@" } }
+      }
+    },
+    "Why": {
+      "localizations": {
+        "ja": { "stringUnit": { "state": "translated", "value": "理由" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "原因" } }
+      }
+    },
+    "%@ · %lld%% used": {
+      "localizations": {
+        "ja": { "stringUnit": { "state": "translated", "value": "%1$@ · %2$lld%% 使用済み" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "%1$@ · 已用 %2$lld%%" } }
+      }
+    },
     "New conversation queued": {
       "localizations": {
         "ja": { "stringUnit": { "state": "translated", "value": "新しい会話を予約しました" } },
@@ -73,28 +133,10 @@
         "zh-Hans": { "stringUnit": { "state": "translated", "value": "转移工作" } }
       }
     },
-    "No changes suggested": {
-      "localizations": {
-        "ja": { "stringUnit": { "state": "translated", "value": "変更の提案はありません" } },
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "暂无调整建议" } }
-      }
-    },
-    "Paused until %@: %@": {
-      "localizations": {
-        "ja": { "stringUnit": { "state": "translated", "value": "%@まで一時停止：%@" } },
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "暂停至%@：%@" } }
-      }
-    },
     "The account is used up. Work resumes without a handoff note.": {
       "localizations": {
         "ja": { "stringUnit": { "state": "translated", "value": "アカウントの上限に達しました。引き継ぎメモなしで作業を再開します。" } },
         "zh-Hans": { "stringUnit": { "state": "translated", "value": "账号额度已用完。工作将继续，但没有交接说明。" } }
-      }
-    },
-    "Dismiss suggestion": {
-      "localizations": {
-        "ja": { "stringUnit": { "state": "translated", "value": "提案を閉じる" } },
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "忽略建议" } }
       }
     },
     "Team suggestion": {
@@ -107,12 +149,6 @@
       "localizations": {
         "ja": { "stringUnit": { "state": "translated", "value": "作業中 %lld · 待機 %lld · 未完了 %lld · 順番待ち %lld" } },
         "zh-Hans": { "stringUnit": { "state": "translated", "value": "工作中 %lld · 空闲 %lld · 未关闭 %lld · 等待 %lld" } }
-      }
-    },
-    "%lld%% used · resets %@": {
-      "localizations": {
-        "ja": { "stringUnit": { "state": "translated", "value": "%lld%%使用 · %@にリセット" } },
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "已用 %lld%% · %@重置" } }
       }
     },
     "After moving: %lld%% used by %@": {

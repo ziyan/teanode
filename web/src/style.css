@@ -27466,6 +27466,12 @@ td .coding-forecast { min-width: 140px; }
   overflow-wrap: anywhere;
 }
 
+.coding-suggestion summary {
+  width: fit-content;
+  cursor: pointer;
+  padding-block: var(--space-1);
+}
+
 .coding-suggestion + .coding-suggestion {
   border-top: 1px solid var(--border);
   margin-top: var(--space-3);

@@ -59,13 +59,15 @@ function Recommendation({ suggestion }: { suggestion: CodingSuggestion }) {
       : t('coding.noRoom', { account: accountLabel }),
     open: t('coding.openOn', { account: accountLabel, tool: codingAgentName(suggestion.codingAgentKind), computer: computerName }),
     retire: t('coding.retireOn', { sessions: sessionNames.join(', '), computer: computerName }),
-    none: t('coding.noChanges'),
+    none: null,
   }[suggestionKind]
   return (
     <div>
       <strong>{title}</strong>{suggestion.isUrgent ? <> <Tag tone="warn" value={t('coding.urgent')} /></> : null}
       {suggestionKind === 'move' ? <>
-        {suggestion.isUsedUp ? <div className="warn">{t('coding.noNote')}</div>
+        {suggestion.isUsedUp ? <div className="warn">
+          {t('coding.noNote')}{suggestion.resetsAt ? <> · {t('coding.resetsAt', { time: moment(suggestion.resetsAt) })}</> : null}
+        </div>
           : suggestion.projectedAt && suggestion.resetsAt ? <div>{t('coding.usedUpAbout', {
               time: moment(suggestion.projectedAt), reset: moment(suggestion.resetsAt),
             })}</div> : null}
@@ -79,19 +81,23 @@ function Recommendation({ suggestion }: { suggestion: CodingSuggestion }) {
                 reset: moment(suggestion.targetResetsAt) })}</div>
         ) : null}
       </> : null}
-      <div className="coding-sub muted">{t('coding.suggestionCounts', {
-        working: suggestion.workingCount, idle: suggestion.idleCount, open: suggestion.openChangeCount,
-        waiting: suggestion.waitingCount,
-      })}</div>
-      {accountLabel && suggestionKind !== 'retire' ? <div className="coding-sub muted">
-        {t('coding.accountUsed', { account: accountLabel, percent: Math.round(suggestion.usedPercent) })}
-      </div> : null}
-      {computerName && (suggestionKind === 'move' || suggestionKind === 'open') ? <div className="coding-sub muted">
-        {t('coding.computerLoad', {
-          computer: computerName, cpu: Math.round(suggestion.cpuUsedPercent),
-          memory: Math.round(suggestion.memoryUsedPercent), free: Math.round(suggestion.diskFreeGb),
-        })}
-      </div> : null}
+      <details className="coding-sub muted">
+        <summary>{t('coding.why')}</summary>
+        <div>{t('coding.suggestionCounts', {
+          working: suggestion.workingCount, idle: suggestion.idleCount, open: suggestion.openChangeCount,
+          waiting: suggestion.waitingCount,
+        })}</div>
+        {accountLabel && suggestionKind !== 'retire' ? <div>
+          {t('coding.accountUsed', { account: accountLabel, percent: Math.round(suggestion.usedPercent) })}
+          {suggestionKind === 'open' && suggestion.resetsAt ? <> · {t('coding.resetsAt', { time: moment(suggestion.resetsAt) })}</> : null}
+        </div> : null}
+        {computerName ? <div>
+          {t('coding.computerLoad', {
+            computer: computerName, cpu: Math.round(suggestion.cpuUsedPercent),
+            memory: Math.round(suggestion.memoryUsedPercent), free: Math.round(suggestion.diskFreeGb),
+          })}
+        </div> : null}
+      </details>
     </div>
   )
 }
@@ -100,7 +106,8 @@ export function CodingSuggestions({ projectId, suggestions, onDone }: ProjectAct
   const { t } = useTranslation()
   const toast = useToast()
   const [isBusy, setBusy] = useState(false)
-  if (!suggestions?.length) return null
+  const visible = suggestions?.filter((suggestion) => suggestion.suggestionKind !== 'none')
+  if (!visible?.length) return null
   const apply = async (suggestionId: string, isDismissed: boolean) => {
     setBusy(true)
     try {
@@ -116,18 +123,18 @@ export function CodingSuggestions({ projectId, suggestions, onDone }: ProjectAct
   }
   return <section className="card coding-card coding-suggestions" aria-label={t('coding.suggestions')}>
     <h3>{t('coding.suggestions')}</h3>
-    {suggestions.map((suggestion) => {
+    {visible.map((suggestion) => {
       const { suggestionKind, suggestionId } = suggestion
-      const canApply = suggestionKind !== 'none' && (suggestionKind !== 'move' ||
-        Boolean(suggestion.targetAccountLabel && suggestion.sessionNames.length))
+      const canApply = suggestionKind !== 'move' ||
+        Boolean(suggestion.targetAccountLabel && suggestion.sessionNames.length)
       return <div key={suggestionId} className="coding-suggestion">
         <Recommendation suggestion={suggestion} />
-        {suggestionKind !== 'none' ? <div className="coding-work-tags">
+        <div className="coding-work-tags">
           {canApply ? <button type="button" disabled={isBusy} onClick={() => void apply(suggestionId, false)}>
             {t(suggestionKind === 'move' ? 'coding.moveSessions' : suggestionKind === 'open' ? 'herdr.open' : 'coding.retire')}
           </button> : null}
           <button type="button" disabled={isBusy} onClick={() => void apply(suggestionId, true)}>{t('coding.dismiss')}</button>
-        </div> : null}
+        </div>
       </div>
     })}
   </section>

@@ -417,6 +417,10 @@ var teamWorkHeadings = []struct{ state, heading string }{
 
 // CodingProjectText is one project whole.
 func CodingProjectText(page *CodingProjectPage) string {
+	return CodingProjectDetails(page, false)
+}
+
+func CodingProjectDetails(page *CodingProjectPage, showWhy bool) string {
 	var text strings.Builder
 	project := page.TeamProject
 	now := time.Now()
@@ -431,11 +435,11 @@ func CodingProjectText(page *CodingProjectPage) string {
 	}
 	for _, item := range page.WorkItems {
 		if item.ReadyCommit != "" {
-			fmt.Fprintf(&text, "\nREADY TO MERGE  %s at %s\n%s\n", teamWorkItemText(item), item.ReadyCommit, item.ProofText)
+			fmt.Fprintf(&text, "\nREADY TO MERGE  %s at %s\n%s\n", teamWorkItemText(item), ShortCommit(item.ReadyCommit), item.ProofText)
 		}
 	}
 	for _, suggestion := range page.Suggestions {
-		text.WriteString(suggestionText(suggestion))
+		text.WriteString(suggestionText(suggestion, showWhy))
 	}
 	for _, choice := range page.AccountChoices {
 		fmt.Fprintf(&text, "  %s (%s) allowed: %t\n", choice.AccountLabel, choice.AccountKey, slices.Contains(page.AllowedAccountKeys, choice.AccountKey))
@@ -615,38 +619,58 @@ func CodingInboxText(entries []*CodingLeadMessage) string {
 	return text.String()
 }
 
-func suggestionText(suggestion *CodingSuggestion) string {
-	var text strings.Builder
-	fmt.Fprintf(&text, "\n%s  %d waiting, %d open changes, %d working, %d idle\n", suggestion.SuggestionKind, suggestion.WaitingCount, suggestion.OpenChangeCount, suggestion.WorkingCount, suggestion.IdleCount)
+func ShortCommit(commit string) string {
+	return commit[:min(9, len(commit))]
+}
+
+func suggestionText(suggestion *CodingSuggestion, showWhy bool) string {
 	if suggestion.SuggestionKind == "none" {
-		return text.String()
+		return ""
 	}
-	fmt.Fprintf(&text, "  %s  %s %s %s\n", suggestion.SuggestionID, suggestion.AccountLabel, suggestion.CodingAgentKind, suggestion.ComputerName)
+	var text strings.Builder
+	text.WriteString("\n")
+	if suggestion.IsUrgent {
+		text.WriteString("Urgent. ")
+	}
+	fmt.Fprintf(&text, "%s  %s", suggestion.SuggestionKind, suggestion.AccountLabel)
+	if suggestion.TargetAccountLabel != "" {
+		fmt.Fprintf(&text, " to %s", suggestion.TargetAccountLabel)
+	}
+	if suggestion.ComputerName != "" {
+		fmt.Fprintf(&text, "  %s on %s", suggestion.CodingAgentKind, suggestion.ComputerName)
+	}
+	fmt.Fprintf(&text, "  (%s)\n", suggestion.SuggestionID)
 	if suggestion.SuggestionKind == "move" {
-		if suggestion.IsUrgent {
-			text.WriteString("  Urgent. ")
-		}
-		fmt.Fprintf(&text, "%.0f%% used. ", suggestion.UsedPercent)
 		if suggestion.IsUsedUp {
-			text.WriteString("Already used up. No handoff note.\n")
+			text.WriteString("  Already used up. No handoff note.")
 		} else if suggestion.ProjectedAt != nil {
-			fmt.Fprintf(&text, "Used up about %s.\n", suggestion.ProjectedAt.Local().Format("Mon 15:04"))
+			fmt.Fprintf(&text, "  Used up about %s.", suggestion.ProjectedAt.Local().Format("Mon 15:04"))
 		}
-		if suggestion.TargetResetsAt != nil {
-			fmt.Fprintf(&text, "  To %s, %.0f%% used by reset %s\n", suggestion.TargetAccountLabel, suggestion.TargetProjectedPercent, suggestion.TargetResetsAt.Local().Format("Mon 15:04"))
+		if suggestion.ResetsAt != nil {
+			fmt.Fprintf(&text, " Resets %s.", suggestion.ResetsAt.Local().Format("Mon 15:04"))
 		}
-		if len(suggestion.WaitingNames) > 0 {
-			fmt.Fprintf(&text, "  Waiting: %s\n", strings.Join(suggestion.WaitingNames, ", "))
-		}
-		if len(suggestion.PausedNames) > 0 && suggestion.ResetsAt != nil {
-			fmt.Fprintf(&text, "  Paused until %s: %s\n", suggestion.ResetsAt.Local().Format("Mon 15:04"), strings.Join(suggestion.PausedNames, ", "))
-		}
+		text.WriteString("\n")
 	}
 	if len(suggestion.SessionNames) > 0 {
 		fmt.Fprintf(&text, "  %s\n", strings.Join(suggestion.SessionNames, ", "))
 	}
-	if suggestion.DiskFreeGB > 0 {
-		fmt.Fprintf(&text, "  CPU %.0f%%, memory %.0f%%, %.1f GB free\n", suggestion.CPUUsedPercent, suggestion.MemoryUsedPercent, suggestion.DiskFreeGB)
+	if len(suggestion.WaitingNames) > 0 {
+		fmt.Fprintf(&text, "  Waiting: %s\n", strings.Join(suggestion.WaitingNames, ", "))
+	}
+	if len(suggestion.PausedNames) > 0 {
+		fmt.Fprintf(&text, "  Paused: %s\n", strings.Join(suggestion.PausedNames, ", "))
+	}
+	if suggestion.TargetResetsAt != nil {
+		fmt.Fprintf(&text, "  %s, %.0f%% used by reset %s\n", suggestion.TargetAccountLabel, suggestion.TargetProjectedPercent, suggestion.TargetResetsAt.Local().Format("Mon 15:04"))
+	}
+	if showWhy {
+		fmt.Fprintf(&text, "  Why: %d waiting, %d open changes, %d working, %d idle\n", suggestion.WaitingCount, suggestion.OpenChangeCount, suggestion.WorkingCount, suggestion.IdleCount)
+		if suggestion.AccountLabel != "" {
+			fmt.Fprintf(&text, "  %.0f%% used\n", suggestion.UsedPercent)
+		}
+		if suggestion.DiskFreeGB > 0 {
+			fmt.Fprintf(&text, "  CPU %.0f%%, memory %.0f%%, %.1f GB free\n", suggestion.CPUUsedPercent, suggestion.MemoryUsedPercent, suggestion.DiskFreeGB)
+		}
 	}
 	return text.String()
 }

@@ -100,9 +100,13 @@ final class CodingTeamTests: XCTestCase {
         XCTAssertEqual(team.shownQuestions.first?.answers, ["Yes"])
     }
 
-    func testProjectStatusAndOpeningTextDecodeWhenPresentOrAbsent() throws {
+    private var projectJSON: String {
         let project = #"{"id":"garden","projectName":"Garden","projectKey":"GAR","sessionMatches":[],"leadComputerName":"laptop","leadPaneId":"p1","isLeadKeptRunning":true,"questionAsker":"lead","questionsShownMost":1,"commonQuestions":[],"statusUpdateMinutes":0,"commandPromptPolicy":"ask","isAskingBeforeDelete":true,"isAskingBeforeSudoOrForcePush":true,"factRows":[],"headlineText":"The gate waits.","projectSteps":[{"stepLabel":"Gate","stepState":"waiting_for_person"}]}"#
-        let payload = #"{"project":\#(project),"sessions":[\#(sessionJSON(paneId: "p1", isLead: true))],"projectFolders":[],"isLeadMissing":false,"workingSessionCount":1,"attentionCount":0,"shownQuestions":[],"laterQuestionCount":0,"progressFraction":0.6,"progressChange":0.18,"isPaused":false,"pictureUrl":"/picture"}"#
+        return #"{"project":\#(project),"sessions":[\#(sessionJSON(paneId: "p1", isLead: true))],"projectFolders":[],"isLeadMissing":false,"workingSessionCount":1,"attentionCount":0,"shownQuestions":[],"laterQuestionCount":0,"progressFraction":0.6,"progressChange":0.18,"isPaused":false,"pictureUrl":"/picture"}"#
+    }
+
+    func testProjectStatusAndOpeningTextDecodeWhenPresentOrAbsent() throws {
+        let payload = projectJSON
         let status = try JSONDecoder().decode(CodingTeamProject.self, from: Data(payload.utf8))
         XCTAssertEqual(status.progressFraction, 0.6)
         XCTAssertEqual(status.progressChange, 0.18)
@@ -182,6 +186,25 @@ final class CodingTeamTests: XCTestCase {
         let data = Data(#"{"questionLabel":"GAR-1","projectName":"Garden","question":{"id":"q1","questionText":"Choose a gate","questionDetail":"","suggestedAnswer":"Steel","answerOptions":["Wood","Stone"],"isUrgent":false,"askerName":"","askerComputerName":"","createdAt":"2033-03-04T15:30:00Z"}}"#.utf8)
         let question = try JSONDecoder().decode(CodingProjectQuestion.self, from: data)
         XCTAssertEqual(question.answers, ["Steel", "Wood", "Stone"])
+    }
+
+    func testReadyItemHasOneGroupAndEmptySuggestionsAreHidden() throws {
+        let page = try JSONDecoder().decode(CodingProjectRead.self, from: Data("""
+            {"teamProject":\(projectJSON),"sinceAt":"","workFailures":[],"isWorkTruncated":false,"metGoalSessionNames":[],
+             "answeredPromptCount":0,"workItems":[
+               {"readyCommit":"ab12ab12ab12ab12","teamWorkState":"open","itemLabel":"#3","itemTitle":"Planting plan",
+                "itemUrl":"","isDraft":false,"hasConflict":false,"changeChecksState":"passed","sessionName":"Seed list"}],
+             "suggestions":[
+               {"suggestionId":"empty","suggestionKind":"none","accountLabel":"","targetAccountLabel":"","computerName":"",
+                "codingAgentKind":"","sessionNames":[],"waitingNames":[],"pausedNames":[],"isUrgent":false,"isUsedUp":false,
+                "workingCount":0,"idleCount":0,"openChangeCount":0,"waitingCount":0,"usedPercent":0,"targetProjectedPercent":0,
+                "cpuUsedPercent":0,"memoryUsedPercent":0,"diskFreeGb":0}]}
+            """.utf8))
+        XCTAssertTrue(page.visibleSuggestions.isEmpty)
+        XCTAssertTrue(page.items(in: "open").isEmpty)
+        let change = try XCTUnwrap(page.items(in: "ready").first)
+        XCTAssertEqual(change.shortReadyCommit, "ab12ab12a")
+        XCTAssertEqual(change.readyCommit, "ab12ab12ab12ab12")
     }
 
     func testClearingEveryAllowedAccountIsExplicit() {

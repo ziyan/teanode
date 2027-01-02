@@ -10,62 +10,91 @@ struct CodingSuggestionSection: View {
         switch suggestion.suggestionKind {
         case "open": "Open a session"
         case "retire": "Retire session"
-        case "move": suggestion.sessionNames.isEmpty ? nil : "Move work"
+        case "move": suggestion.targetAccountLabel.isEmpty || suggestion.sessionNames.isEmpty ? nil : "Move work"
         default: nil
+        }
+    }
+
+    private var headline: String {
+        switch suggestion.suggestionKind {
+        case "move" where suggestion.targetAccountLabel.isEmpty:
+            String(localized: "No account has room for work from \(suggestion.accountLabel)")
+        case "move":
+            String(localized: "Move work from \(suggestion.accountLabel) to \(suggestion.targetAccountLabel) on \(suggestion.computerName)")
+        case "open":
+            String(localized: "Open \(CodingTeam.agentName(suggestion.codingAgentKind)) on \(suggestion.computerName) with \(suggestion.accountLabel)")
+        case "retire":
+            String(localized: "Retire \(suggestion.sessionNames.joined(separator: ", ")) on \(suggestion.computerName)")
+        default:
+            suggestion.suggestionKind
         }
     }
 
     var body: some View {
         Section {
-            VStack(alignment: .leading, spacing: 7) {
-                if suggestion.isUrgent { Text("Urgent").foregroundStyle(.orange).bold() }
-                if suggestion.suggestionKind == "none" {
-                    Text("No changes suggested")
-                } else {
-                    Text(verbatim: [suggestion.accountLabel, suggestion.targetAccountLabel].filter { !$0.isEmpty }.joined(separator: " → "))
-                        .font(.headline)
-                }
-                if !suggestion.sessionNames.isEmpty {
-                    Text(verbatim: suggestion.sessionNames.joined(separator: ", "))
-                }
-                if !suggestion.waitingNames.isEmpty {
-                    Text("Waiting: \(suggestion.waitingNames.joined(separator: ", "))").foregroundStyle(.orange)
-                }
-                if !suggestion.pausedNames.isEmpty {
-                    Text("Paused until \(CodingWords.moment(suggestion.resetsAt)): \(suggestion.pausedNames.joined(separator: ", "))")
-                }
+            VStack(alignment: .leading, spacing: 5) {
+                Text(verbatim: headline).font(.headline)
+                if suggestion.suggestionKind == "move" { moveDetails.font(.subheadline) }
+            }
+            DisclosureGroup("Why") {
                 figures.font(.footnote).foregroundStyle(.secondary)
-                if suggestion.isUsedUp, suggestion.suggestionKind == "move" {
-                    Text("The account is used up. Work resumes without a handoff note.").foregroundStyle(.orange)
-                }
             }
-            if let commandTitle {
-                Button(commandTitle) { choose(isDismissed: false) }
-                    .disabled(isSending)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 20) { actions }.fixedSize(horizontal: true, vertical: false)
+                VStack(alignment: .leading, spacing: 12) { actions }
             }
-            if suggestion.suggestionKind != "none" {
-                Button("Dismiss suggestion") { choose(isDismissed: true) }
-                    .disabled(isSending)
-            }
+            .buttonStyle(.borderless)
+            .disabled(isSending)
         } header: {
-            Text("Team suggestion")
+            HStack {
+                Text("Team suggestion")
+                if suggestion.isUrgent { Text("Urgent").foregroundStyle(.orange).bold() }
+            }
+        }
+    }
+
+    @ViewBuilder private var actions: some View {
+        if let commandTitle { Button(commandTitle) { choose(isDismissed: false) } }
+        Button("Dismiss") { choose(isDismissed: true) }
+    }
+
+    @ViewBuilder private var moveDetails: some View {
+        if suggestion.isUsedUp {
+            Text("The account is used up. Work resumes without a handoff note.").foregroundStyle(.orange)
+            if let reset = suggestion.resetsAt { Text("resets \(CodingWords.moment(reset))") }
+        } else if let projected = suggestion.projectedAt, let reset = suggestion.resetsAt {
+            Text("Used up around \(CodingWords.moment(projected)), resets \(CodingWords.moment(reset))")
+                .font(.footnote)
+                .minimumScaleFactor(0.9)
+        }
+        if !suggestion.sessionNames.isEmpty {
+            Text("Moving · \(suggestion.sessionNames.joined(separator: ", "))")
+        }
+        if !suggestion.waitingNames.isEmpty {
+            Text("Waiting for room · \(suggestion.waitingNames.joined(separator: ", "))").foregroundStyle(.orange)
+        }
+        if !suggestion.pausedNames.isEmpty {
+            Text("Paused until reset · \(suggestion.pausedNames.joined(separator: ", "))")
+        }
+        if !suggestion.targetAccountLabel.isEmpty, let targetReset = suggestion.targetResetsAt {
+            if suggestion.targetProjectedPercent > 100 {
+                Text("\(suggestion.targetAccountLabel) may run out before \(CodingWords.moment(targetReset)) after this move.").foregroundStyle(.orange)
+            } else {
+                Text("After moving: \(Int(suggestion.targetProjectedPercent.rounded()))% used by \(CodingWords.moment(targetReset))")
+            }
         }
     }
 
     @ViewBuilder private var figures: some View {
         Text("\(suggestion.workingCount) working · \(suggestion.idleCount) idle · \(suggestion.openChangeCount) open · \(suggestion.waitingCount) waiting")
-        if let reset = suggestion.resetsAt {
-            if let projected = suggestion.projectedAt, !suggestion.isUsedUp, ServerTime.date(projected) != ServerTime.date(reset) {
-                Text("Used up around \(CodingWords.moment(projected)), resets \(CodingWords.moment(reset))")
+        if !suggestion.accountLabel.isEmpty, suggestion.suggestionKind != "retire" {
+            Text("\(suggestion.accountLabel) · \(Int(suggestion.usedPercent.rounded()))% used")
+            if suggestion.suggestionKind == "open", let reset = suggestion.resetsAt {
+                Text("resets \(CodingWords.moment(reset))")
             }
-            Text("\(Int(suggestion.usedPercent.rounded()))% used · resets \(CodingWords.moment(reset))")
-        }
-        if let targetReset = suggestion.targetResetsAt {
-            Text("After moving: \(Int(suggestion.targetProjectedPercent.rounded()))% used by \(CodingWords.moment(targetReset))")
         }
         if !suggestion.computerName.isEmpty {
-            Text(verbatim: [CodingTeam.agentName(suggestion.codingAgentKind), suggestion.computerName].filter { !$0.isEmpty }.joined(separator: " · "))
-            Text("CPU \(Int(suggestion.cpuUsedPercent.rounded()))% · Memory \(Int(suggestion.memoryUsedPercent.rounded()))% · \(Int(suggestion.diskFreeGb)) GB free")
+            Text("CPU \(Int(suggestion.cpuUsedPercent.rounded()))% · Memory \(Int(suggestion.memoryUsedPercent.rounded()))% · \(Int(suggestion.diskFreeGb.rounded())) GB free")
         }
     }
 

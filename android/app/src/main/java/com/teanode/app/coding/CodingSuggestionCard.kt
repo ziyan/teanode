@@ -3,13 +3,19 @@ package com.teanode.app.coding
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -25,7 +31,6 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.teanode.app.R
-import com.teanode.app.feed.feedEpochMS
 import com.teanode.app.session.LocalConnection
 import com.teanode.app.ui.components.TeaNodeScreen
 import com.teanode.kit.coding.CodingSuggestion
@@ -34,6 +39,7 @@ import com.teanode.kit.coding.codingAgentNameOf
 import com.teanode.kit.coding.freshStartCodingLead
 import kotlin.math.roundToInt
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun CodingSuggestionCard(projectId: String, suggestion: CodingSuggestion, actions: TeamActions) {
     val connection = LocalConnection.current
@@ -43,7 +49,7 @@ internal fun CodingSuggestionCard(projectId: String, suggestion: CodingSuggestio
     val changed = stringResource(R.string.coding_suggestion_changed)
     var isSending by remember(suggestion.suggestionId) { mutableStateOf(false) }
     val buttonTitle = when (suggestion.suggestionKind) {
-        "move" -> R.string.coding_move_work.takeIf { suggestion.sessionNames.isNotEmpty() }
+        "move" -> R.string.coding_move_work.takeIf { suggestion.sessionNames.isNotEmpty() && suggestion.targetAccountLabel.isNotEmpty() }
         "open" -> R.string.coding_suggest_open
         "retire" -> R.string.coding_suggest_retire
         else -> null
@@ -62,44 +68,77 @@ internal fun CodingSuggestionCard(projectId: String, suggestion: CodingSuggestio
         }
     }
 
-    TeamCard(title) {
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (suggestion.isUrgent) WarningText(stringResource(R.string.coding_team_urgent))
-            if (suggestion.suggestionKind == "none") {
-                Text(stringResource(R.string.coding_suggest_none))
-            } else {
-                val labels = listOf(suggestion.accountLabel, suggestion.targetAccountLabel).filter { it.isNotEmpty() }
-                if (labels.isNotEmpty()) Text(labels.joinToString(" → "), style = MaterialTheme.typography.titleMedium)
-            }
-            if (suggestion.sessionNames.isNotEmpty()) Text(suggestion.sessionNames.joinToString(", "))
-            if (suggestion.waitingNames.isNotEmpty()) WarningText(stringResource(R.string.coding_suggest_waiting, suggestion.waitingNames.joinToString(", ")))
-            val reset = suggestion.resetsAt
-            if (suggestion.pausedNames.isNotEmpty() && reset != null) {
-                Text(stringResource(R.string.coding_suggest_paused, shortMomentText(reset), suggestion.pausedNames.joinToString(", ")))
-            }
-            MutedText(stringResource(R.string.coding_suggest_counts, suggestion.workingCount, suggestion.idleCount, suggestion.openChangeCount, suggestion.waitingCount))
-            if (reset != null) {
-                val projected = suggestion.projectedAt
-                if (projected != null && !suggestion.isUsedUp && feedEpochMS(projected) != feedEpochMS(reset)) {
-                    MutedText(stringResource(R.string.coding_forecast_exhaustion, shortMomentText(projected), shortMomentText(reset)))
-                }
-                MutedText(stringResource(R.string.coding_suggest_reset, suggestion.usedPercent.roundToInt(), shortMomentText(reset)))
-            }
-            suggestion.targetResetsAt?.let { targetReset ->
-                MutedText(stringResource(R.string.coding_after_move, suggestion.targetProjectedPercent.roundToInt(), shortMomentText(targetReset)))
-            }
-            if (suggestion.computerName.isNotEmpty()) {
-                MutedText(listOf(codingAgentNameOf(suggestion.codingAgentKind), suggestion.computerName).filter { it.isNotEmpty() }.joinToString(" · "))
-                MutedText(stringResource(R.string.coding_suggest_machine, suggestion.cpuUsedPercent.roundToInt(), suggestion.memoryUsedPercent.roundToInt(), suggestion.diskFreeGb.toInt()))
-            }
-            if (suggestion.isUsedUp && suggestion.suggestionKind == "move") WarningText(stringResource(R.string.coding_no_handoff))
-            if (buttonTitle != null) {
-                Button(onClick = { choose(false) }, enabled = !isSending) { Text(stringResource(buttonTitle)) }
-            }
-            if (suggestion.suggestionKind != "none") {
-                TextButton(onClick = { choose(true) }, enabled = !isSending) { Text(stringResource(R.string.coding_suggest_dismiss)) }
-            }
+    val headline = when (suggestion.suggestionKind) {
+        "move" -> if (suggestion.targetAccountLabel.isEmpty()) {
+            stringResource(R.string.coding_suggest_no_room, suggestion.accountLabel)
+        } else {
+            stringResource(R.string.coding_suggest_move_to, suggestion.accountLabel, suggestion.targetAccountLabel, suggestion.computerName)
         }
+        "open" -> stringResource(R.string.coding_suggest_open_on, codingAgentNameOf(suggestion.codingAgentKind), suggestion.computerName, suggestion.accountLabel)
+        "retire" -> stringResource(R.string.coding_suggest_retire_on, suggestion.sessionNames.joinToString(", "), suggestion.computerName)
+        else -> suggestion.suggestionKind
+    }
+    var showsWhy by rememberSaveable(suggestion.suggestionId) { mutableStateOf(false) }
+    TeamCard(title) {
+        Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (suggestion.isUrgent) WarningText(stringResource(R.string.coding_team_urgent))
+            Text(headline, style = MaterialTheme.typography.titleMedium)
+            if (suggestion.suggestionKind == "move") MoveDetails(suggestion)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (buttonTitle != null) {
+                    Button(onClick = { choose(false) }, enabled = !isSending) { Text(stringResource(buttonTitle)) }
+                }
+                TextButton(onClick = { choose(true) }, enabled = !isSending) { Text(stringResource(R.string.coding_suggest_dismiss)) }
+                TextButton(onClick = { showsWhy = !showsWhy }) {
+                    Text(stringResource(R.string.coding_suggest_why))
+                    Icon(if (showsWhy) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, contentDescription = null)
+                }
+            }
+            if (showsWhy) SuggestionFigures(suggestion)
+        }
+    }
+}
+
+@Composable
+private fun MoveDetails(suggestion: CodingSuggestion) {
+    val reset = suggestion.resetsAt
+    val projected = suggestion.projectedAt
+    if (suggestion.isUsedUp) {
+        WarningText(stringResource(R.string.coding_no_handoff))
+        if (reset != null) MutedText(stringResource(R.string.coding_suggest_reset, shortMomentText(reset)))
+    } else if (reset != null && projected != null) {
+        MutedText(stringResource(R.string.coding_forecast_exhaustion, shortMomentText(projected), shortMomentText(reset)))
+    }
+    if (suggestion.sessionNames.isNotEmpty()) {
+        Text(stringResource(R.string.coding_suggest_moving, suggestion.sessionNames.joinToString(", ")), style = MaterialTheme.typography.bodyMedium)
+    }
+    if (suggestion.waitingNames.isNotEmpty()) {
+        WarningText(stringResource(R.string.coding_suggest_waiting, suggestion.waitingNames.joinToString(", ")))
+    }
+    if (suggestion.pausedNames.isNotEmpty()) {
+        Text(stringResource(R.string.coding_suggest_paused, suggestion.pausedNames.joinToString(", ")), style = MaterialTheme.typography.bodyMedium)
+    }
+    val targetReset = suggestion.targetResetsAt
+    if (targetReset != null && suggestion.targetAccountLabel.isNotEmpty()) {
+        if (suggestion.targetProjectedPercent > 100) {
+            WarningText(stringResource(R.string.coding_suggest_target_early, suggestion.targetAccountLabel, shortMomentText(targetReset)))
+        } else {
+            MutedText(stringResource(R.string.coding_after_move, suggestion.targetProjectedPercent.roundToInt(), shortMomentText(targetReset)))
+        }
+    }
+}
+
+@Composable
+private fun SuggestionFigures(suggestion: CodingSuggestion) {
+    MutedText(stringResource(R.string.coding_suggest_counts, suggestion.workingCount, suggestion.idleCount, suggestion.openChangeCount, suggestion.waitingCount))
+    if (suggestion.accountLabel.isNotEmpty() && suggestion.suggestionKind != "retire") {
+        MutedText(stringResource(R.string.coding_suggest_usage, suggestion.accountLabel, suggestion.usedPercent.roundToInt()))
+        if (suggestion.suggestionKind == "open") {
+            suggestion.resetsAt?.let { reset -> MutedText(stringResource(R.string.coding_suggest_reset, shortMomentText(reset))) }
+        }
+    }
+    if (suggestion.computerName.isNotEmpty()) {
+        MutedText(stringResource(R.string.coding_suggest_machine, suggestion.cpuUsedPercent.roundToInt(), suggestion.memoryUsedPercent.roundToInt(), suggestion.diskFreeGb.roundToInt()))
     }
 }
 

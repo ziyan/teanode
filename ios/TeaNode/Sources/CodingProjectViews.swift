@@ -153,11 +153,8 @@ private struct CodingProjectContentView: View {
                 } else if Self.isShownAlone("coding-suggestions") {
                     suggestionSections
                 } else if Self.isShownAlone("coding-project-work") {
-                    readySection
-                    sinceSection(teamProject)
                     workSections
                 } else {
-                    readySection
                     Section {
                         CodingProjectOverview(teamProject: teamProject, isDetailed: true)
                             .accessibilityIdentifier("coding-project-content")
@@ -240,18 +237,8 @@ private struct CodingProjectContentView: View {
     }
 
     @ViewBuilder
-    private var readySection: some View {
-        if let ready = read?.readyItems, !ready.isEmpty {
-            Section("Ready to merge") {
-                CodingWorkColumnTitles(areMerged: false)
-                ForEach(ready) { item in CodingWorkItemRow(item: item) }
-            }
-        }
-    }
-
-    @ViewBuilder
     private var suggestionSections: some View {
-        ForEach(read?.suggestions ?? [], id: \.suggestionId) { suggestion in
+        ForEach(read?.visibleSuggestions ?? [], id: \.suggestionId) { suggestion in
             CodingSuggestionSection(suggestion: suggestion) { isDismissed in
                 do {
                     let applied = try await model.connection.applyCodingSuggestion(
@@ -337,7 +324,7 @@ private struct CodingProjectContentView: View {
     private var workSections: some View {
         if let read {
             let groups = CodingWorkState.allCases.map { state in
-                (state: state, items: read.workItems.filter { !$0.isReady && $0.teamWorkState == state.rawValue })
+                (state: state, items: read.items(in: state.rawValue))
             }.filter { !$0.items.isEmpty }
             if !groups.isEmpty {
                 Section {
@@ -476,15 +463,16 @@ private struct CodingProjectContentView: View {
 
 /// CodingWorkState is a kind of what is left, in the order it is listed.
 enum CodingWorkState: String, CaseIterable, Identifiable {
-    case merging, open, inWork = "in_work", notStarted = "not_started", merged
+    case ready, merging, open, inWork = "in_work", notStarted = "not_started", merged
 
     var id: String { rawValue }
 
     /// What is merged is told apart, with what happened.
-    static let allCases: [CodingWorkState] = [.merging, .open, .inWork, .notStarted]
+    static let allCases: [CodingWorkState] = [.ready, .merging, .open, .inWork, .notStarted]
 
     var title: String {
         switch self {
+        case .ready: String(localized: "Ready to merge")
         case .merging: String(localized: "Merging now")
         case .open: String(localized: "Open pull requests")
         case .inWork: String(localized: "In work")
@@ -596,8 +584,10 @@ struct CodingWorkItemRow: View {
                             if let proof = item.proofText, !proof.isEmpty {
                                 Text(verbatim: proof).font(.footnote).foregroundStyle(.primary)
                             }
-                            Text(verbatim: commit).font(.caption2.monospaced()).foregroundStyle(.secondary)
-                                .fixedSize(horizontal: false, vertical: true)
+                            Text(verbatim: item.shortReadyCommit).font(.caption.monospaced()).foregroundStyle(.secondary)
+                                .accessibilityLabel(Text(verbatim: commit))
+                                .help(Text(verbatim: commit))
+                                .contextMenu { Text(verbatim: commit) }
                         }
                         if !stateTexts.isEmpty {
                             Text(stateWords)
@@ -633,7 +623,7 @@ struct CodingWorkScreen: View {
         List {
             Section {
                 CodingWorkColumnTitles(areMerged: teamWorkState == "merged")
-                ForEach((read?.workItems ?? []).filter { !$0.isReady && $0.teamWorkState == teamWorkState }) { item in
+                ForEach(read?.items(in: teamWorkState) ?? []) { item in
                     CodingWorkItemRow(item: item)
                 }
             } footer: {

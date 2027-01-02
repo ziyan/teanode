@@ -77,6 +77,7 @@ func init() {
 				"questions_at_once":    tools.IntegerProperty("save_project: how many questions show at a time, 0 to 20; 0 holds all but urgent ones back"),
 				"common_questions":     tools.ArrayProperty("save_project: up to eight questions to ask the lead with one press", tools.StringProperty("a question")),
 				"allowed_account_keys": tools.ArrayProperty("save_project: accounts the person permits for suggestions", tools.StringProperty("account key")),
+				"why":                  tools.BooleanProperty("project: show the figures behind team suggestions"),
 				"suggestion_id":        tools.StringProperty("apply_suggestion or dismiss_suggestion: exact id returned by project"),
 				"coding_session_id":    tools.StringProperty("ready or fresh_start: conversation ID on the specified computer"),
 				"lead_message_minutes": tools.IntegerProperty("save_project: minutes between lists for the lead, 0 to 1440"),
@@ -113,6 +114,7 @@ func init() {
 }
 
 type arguments struct {
+	ShowWhy               bool      `json:"why"`
 	CodingSessionID       string    `json:"coding_session_id"`
 	SuggestionID          string    `json:"suggestion_id"`
 	AllowedAccountKeys    *[]string `json:"allowed_account_keys"`
@@ -293,7 +295,7 @@ func run(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 		if err != nil {
 			return nil, err
 		}
-		return answerOf(client.CodingProjectText(page)), nil
+		return answerOf(client.CodingProjectDetails(page, asked.ShowWhy)), nil
 	case "questions":
 		questions, err := client.ListCodingQuestions(ctx, operations, asked.Project, "waiting", limit+1)
 		if err != nil {
@@ -340,7 +342,7 @@ func run(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 			if err != nil {
 				return nil, err
 			}
-			return plain("Tracking " + commit + ". The lead is told once checks pass without a conflict."), nil
+			return plain("Tracking " + client.ShortCommit(commit) + ". The lead is told once checks pass without a conflict."), nil
 		}
 		notice, err := client.FreshStartCodingLead(ctx, operations, sender, asked.Text)
 		if err != nil {

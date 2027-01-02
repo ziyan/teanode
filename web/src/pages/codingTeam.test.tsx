@@ -782,11 +782,11 @@ it('keeps a stopped account readable when no usage windows were returned', async
   expect(screen.queryByRole('slider')).toBeNull()
 })
 
-it('groups ready changes first and shows the exact commit with its proof', async () => {
+it('groups ready changes first with the full commit on hover and its proof', async () => {
   open('/coding/projects/project-1')
   const work = within(await screen.findByRole('table', { name: 'What is left' }))
   expect(work.getAllByRole('link').map((link) => link.textContent)).toEqual(['#13', '#12'])
-  expect(work.getByText('a7'.repeat(20))).toBeTruthy()
+  expect(work.getByText('a7a7a7a7a').title).toBe('a7'.repeat(20))
   expect(work.getByText('The soil drains.')).toBeTruthy()
 })
 
@@ -803,6 +803,23 @@ it.each([false, true])('requires a choice to apply or dismiss the suggested move
   await waitFor(() => expect(sent('ApplyCodingSuggestion')).toEqual([{ project: project.id, suggestionId: 'move', isDismissed }]))
 })
 
+it('keeps the forecast visible and the figures behind Why until expanded', async () => {
+  suggestions = [move]
+  open('/coding/projects/project-1')
+  const advice = within(await screen.findByRole('region', { name: 'Team suggestions' }))
+  const why = advice.getByText('Why')
+  const details = why.closest('details')!
+  expect(details.open).toBe(false)
+  expect(details.contains(advice.getByText(/Used up around/))).toBe(false)
+  expect(details.contains(advice.getByText(/Atrium will use about 86%/))).toBe(false)
+  fireEvent.click(why)
+  expect(details.open).toBe(true)
+  expect(within(details).getByText(/2 working · 1 idle · 3 open changes · 4 waiting/)).toBeTruthy()
+  expect(within(details).getByText('Orchard · 95% used')).toBeTruthy()
+  expect(within(details).getByText('birch · CPU 33% · Memory 42% · 80 GB free')).toBeTruthy()
+  expect(sent('ApplyCodingSuggestion')).toHaveLength(0)
+})
+
 it('shows a used up account without offering a move when no session fits', async () => {
   suggestions = [{ ...move, isUsedUp: true, targetAccountLabel: '', sessionNames: [] }]
   open('/coding/projects/project-1')
@@ -816,6 +833,8 @@ it('sends an explicit empty list to stop suggesting every account', async () => 
   fireEvent.click(await screen.findByRole('button', { name: 'Project actions' }))
   fireEvent.click(await screen.findByRole('menuitem', { name: 'Settings' }))
   const choice = await screen.findByRole<HTMLInputElement>('checkbox', { name: 'Orchard' })
+  const lead = within(screen.getByRole('dialog')).getByText('Lead')
+  expect(lead.compareDocumentPosition(choice) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   expect(choice.checked).toBe(true)
   fireEvent.click(choice)
   fireEvent.click(screen.getByRole('button', { name: 'Save' }))
@@ -846,10 +865,9 @@ it.each([['open', 'Open a session'], ['retire', 'Retire']] as const)('requests t
   await waitFor(() => expect(sent('ApplyCodingSuggestion')).toEqual([{ project: project.id, suggestionId: suggestionKind, isDismissed: false }]))
 })
 
-it('offers no action when the project has enough sessions', async () => {
+it('hides the entire suggestions card when the project has enough sessions', async () => {
   suggestions = [{ ...move, suggestionKind: 'none', accountLabel: '', isUrgent: false }]
   open('/coding/projects/project-1')
-  const advice = within(await screen.findByRole('region', { name: 'Team suggestions' }))
-  expect(advice.getByText('Keep the current team')).toBeTruthy()
-  expect(advice.queryByRole('button')).toBeNull()
+  await screen.findByRole('table', { name: 'What is left' })
+  expect(screen.queryByRole('region', { name: 'Team suggestions' })).toBeNull()
 })

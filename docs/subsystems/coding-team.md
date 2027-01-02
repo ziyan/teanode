@@ -178,9 +178,13 @@ message and tells the owner to check again. The lead still decides and merges.
 The project shows how many tasks wait, changes are open and sessions are idle
 or working. Account choices start with the project's current accounts. Change
 them in settings or with repeated `team save <project> --allow-account <key>`.
-A destination needs a current forecast, room to reset, CPU below 80%, memory
-below 85%, at least 5 GB free on each disk and load below one per core when
-reported. TeaNode estimates each active session's share of its account's pace
+Open Why, use `team project <project> --why` or set `why` on the project tool
+to see the figures. A destination needs room to reset, average CPU over the
+last hour below 80%, memory below 85% and at least 5 GB free on each disk.
+A queued move waits up to 30 minutes for high load to pass. An idle account
+keeps its last percentage with no added usage if no session has worked since
+the reading. A reset window starts at zero.
+TeaNode estimates each active session's share of its account's pace
 equally. The suggested move covers the account across projects. Review
 the names, including those that must wait. Each project must allow the target.
 
@@ -190,7 +194,10 @@ any needed tabs and hands work over in order, leads last. If usage has run out,
 the replacement gets the goal, changes, last report and conversation location
 when known, with a warning that the note is missing. Nothing moves back on reset.
 Use `team suggestion <project> <id>` to accept or add `--dismiss` to hide the
-suggestion until the figures change materially.
+suggestion. The last 50 dismissals apply until the sessions moving, destination,
+urgency or source usage band (ten percentage points) changes. A new Codex
+tab can receive its note before the first conversation ID appears. TeaNode
+checks the pane, tool and account, then records the ID on the next report.
 
 The lead can run `teanode team fresh-start --note-file <file>`. The person can
 enter the note on the project page. TeaNode waits for idle, sends `/clear`,

@@ -199,7 +199,19 @@ written into the code.
   that a lead retains answers during a fresh start and that overlapping
   transfers are refused.
 
+- Tested a Codex tab without a conversation ID, an idle account with an old
+  reading, a reset window, dismissal retention, and recovery or failure after
+  a load spike. Moved the figures under Why and ready changes into What is left.
+
 ## Decisions
+
+- A new Codex tab gets its conversation ID after the first message. Check the
+  new pane, account and tool first, then bind the conversation on the next
+  report. An idle account can use its last reading without adding a pace.
+- Keep a move stable across changes in counts. A press still checks capacity.
+  Use an hour of processor samples and wait up to 30 minutes for high load
+  to pass so a brief peak cannot break the handoff chain.
+
 
 - Save the first nonempty set of project accounts. Otherwise opening a session
   later could silently grant its account permission to receive work.

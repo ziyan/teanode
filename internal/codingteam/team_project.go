@@ -123,6 +123,10 @@ const (
 // work as it was read last, isKeptWorkEnough, and gets the new one next time:
 // reading it takes seconds.
 func (self *Team) CodingProjectPage(ctx context.Context, agentId, projectId string, since *time.Time, isKeptWorkEnough bool) (*CodingProjectPage, error) {
+	return self.readCodingProjectPage(ctx, agentId, projectId, since, isKeptWorkEnough, "")
+}
+
+func (self *Team) readCodingProjectPage(ctx context.Context, agentId, projectId string, since *time.Time, isKeptWorkEnough bool, requestedId string) (*CodingProjectPage, error) {
 	view, err := self.viewTeam(ctx, agentId)
 	if err != nil {
 		return nil, err
@@ -187,7 +191,7 @@ func (self *Team) CodingProjectPage(ctx context.Context, agentId, projectId stri
 		if err := view.rememberAccounts(tx, project); err != nil {
 			return err
 		}
-		view.suggestions(page, project, open, questions)
+		view.suggestions(page, project, open, questions, requestedId)
 		return fillProgressChange(tx, page.TeamProject, page.SinceAt)
 	}); err != nil {
 		return nil, err

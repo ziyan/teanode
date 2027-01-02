@@ -144,9 +144,16 @@ class CodingTeamTest {
     }
 
     @Test
+    fun hidesEmptySuggestions() {
+        val move = CodingSuggestion(suggestionKind = "move")
+        val page = CodingProjectRead(suggestions = listOf(CodingSuggestion(suggestionKind = "none"), move))
+        assertEquals(listOf(move), page.visibleSuggestions)
+    }
+
+    @Test
     fun readyItemsAreShownOnceWithTheirProof() {
         val page = CodingProjectRead(workItems = listOf(TeamWorkItem(teamWorkState = "open", readyCommit = "abcd", proofText = "Verified")))
-        assertEquals("Verified", page.readyItems.single().proofText)
+        assertEquals("Verified", page.items("ready").single().proofText)
         assertTrue(page.items("open").isEmpty())
     }
 

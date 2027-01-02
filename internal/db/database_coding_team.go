@@ -61,6 +61,7 @@ type CodingTeamOperation interface {
 	// ListOpenCodingAssignments is every assignment, of any agent, still on its
 	// way, the oldest first.
 	ListOpenCodingAssignments() ([]*models.CodingAssignment, error)
+	ListUnidentifiedCodingTransfers() ([]*models.CodingAssignment, error)
 
 	CreateCodingWatch(watch *models.CodingWatch) (*models.CodingWatch, error)
 	// UpdateCodingWatch changes one under a lock on its row; ErrNotFound when
@@ -719,6 +720,14 @@ func (self *transaction) ListCodingAssignments(agentId string, since time.Time) 
 	var found []codingAssignmentModel
 	if err := self.tx.Where(`"agent_id" = ? AND ("created_at" >= ? OR "assignment_status" IN ?)`, agentId, since, codingAssignmentsOpen).
 		Order(`"created_at" ASC, "id" ASC`).Find(&found).Error; err != nil {
+		return nil, err
+	}
+	return codingRows(found, (*codingAssignmentModel).toModel), nil
+}
+
+func (self *transaction) ListUnidentifiedCodingTransfers() ([]*models.CodingAssignment, error) {
+	var found []codingAssignmentModel
+	if err := self.tx.Where(`assignment_status = ? AND transfer ->> 'IsAwaitingSessionID' = 'true'`, models.CodingAssignmentSent).Find(&found).Error; err != nil {
 		return nil, err
 	}
 	return codingRows(found, (*codingAssignmentModel).toModel), nil

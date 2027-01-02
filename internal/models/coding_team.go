@@ -342,6 +342,8 @@ type CodingUsageSample struct {
 }
 
 type CodingTransfer struct {
+	IsAwaitingSessionID  bool
+	LoadWaitStartedAt    *time.Time
 	PaceShare            float64
 	ProjectID            string
 	SourceSessionID      string
