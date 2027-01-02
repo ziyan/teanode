@@ -168,6 +168,13 @@ func (self *Team) updateStatus(ctx context.Context, view *teamView, project *mod
 		return
 	}
 	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) error {
+		locked, _, err := tx.LockLeadInbox(project.AgentID, project.ID)
+		if err != nil {
+			return err
+		}
+		if locked.StatusUpdateMinutes == 0 || !isStatusDue(locked, now) || isStatusAsked(locked) || isReportSince(locked, project.ReportedAt) {
+			return nil
+		}
 		return tx.CreateLeadMessage(project.AgentID, &models.CodingLeadMessage{ProjectID: project.ID, SenderName: "TeaNode", MessageText: fmt.Sprintf(statusRequest, project.ProjectKey), IsStatusRequest: true, CreatedAt: now})
 	}); err != nil {
 		log.Warningf("cannot queue status request: %s", err)

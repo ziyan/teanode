@@ -143,7 +143,7 @@ func dueMessages(entries []*models.CodingLeadMessage, minutes int, lastToldAt *t
 func leadMessageText(entries []*models.CodingLeadMessage) string {
 	var lines strings.Builder
 	if len(entries) == 1 && entries[0].SenderName == "TeaNode" && len([]rune(entries[0].MessageText)) <= 400 {
-		return leadOpening + " " + strings.Replace(entries[0].MessageText, "\n"+goalAdvice, ".\n"+goalAdvice, 1)
+		return leadOpening + " " + entries[0].MessageText
 	}
 	lines.WriteString(leadOpening)
 	for _, entry := range entries {
@@ -162,16 +162,17 @@ func (self *Team) deliverLeadMessages(ctx context.Context, project *models.Codin
 	if lead == nil || lead.HerdrSessionState == computer.HerdrSessionStateAsking {
 		return
 	}
-	err := self.database.TransactionContext(ctx, func(tx db.Transaction) error {
-		locked, lastToldAt, err := tx.LockLeadInbox(project.AgentID, project.ID)
-		if err != nil || !sameLead(project, locked) {
-			return err
-		}
-		entries, err := tx.ListLeadMessages(project.AgentID, project.ID, "", false)
-		if err != nil {
-			return err
-		}
-		for len(entries) > 0 {
+	for {
+		hasMore := false
+		err := self.database.TransactionContext(ctx, func(tx db.Transaction) error {
+			locked, lastToldAt, err := tx.LockLeadInbox(project.AgentID, project.ID)
+			if err != nil || !sameLead(project, locked) {
+				return err
+			}
+			entries, err := tx.ListLeadMessages(project.AgentID, project.ID, "", false)
+			if err != nil {
+				return err
+			}
 			batch := dueMessages(entries, locked.LeadMessageMinutes, lastToldAt, now)
 			if len(batch) == 0 {
 				return nil
@@ -179,17 +180,15 @@ func (self *Team) deliverLeadMessages(ctx context.Context, project *models.Codin
 			if _, err := self.typeIntoSession(ctx, project.AgentID, lead.ComputerName, lead.PaneID, leadMessageText(batch)); err != nil {
 				return err
 			}
-			if err := tx.MarkLeadMessagesTold(project.ID, batch, now); err != nil {
-				return err
-			}
-			if locked.LeadMessageMinutes != 0 {
-				return nil
-			}
-			entries = entries[1:]
+			hasMore = locked.LeadMessageMinutes == 0 && len(entries) > 1
+			return tx.MarkLeadMessagesTold(project.ID, batch, now)
+		})
+		if err != nil {
+			log.Debugf("cannot deliver messages to the project lead yet: %s", err)
+			return
 		}
-		return nil
-	})
-	if err != nil {
-		log.Debugf("cannot deliver messages to the project lead yet: %s", err)
+		if !hasMore {
+			return
+		}
 	}
 }

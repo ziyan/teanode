@@ -308,6 +308,11 @@ func (self *Team) tellCodingWatchers(ctx context.Context, now time.Time) {
 			agentIds = append(agentIds, owner.AgentID)
 		}
 	}
+	for _, agentId := range self.sessions.ComputerAgentIDs() {
+		if now.Sub(self.lastProjectSamples[agentId]) >= projectSampleEvery && !slices.Contains(agentIds, agentId) {
+			agentIds = append(agentIds, agentId)
+		}
+	}
 	for _, agentId := range agentIds {
 		if len(self.sessions.Computers(agentId)) == 0 {
 			continue
@@ -495,6 +500,9 @@ func (self *Team) lookAtWatch(ctx context.Context, agentId string, view *teamVie
 			return nil
 		}
 		state := changeStateOf(work.AskedChange)
+		if watcher.IsLead && state == watchStateConflict && work.AskedChange.ChangeChecksState == computer.ChangeChecksFailed {
+			state = "checks " + computer.ChangeChecksFailed
+		}
 		if state == "" {
 			return nil
 		}
@@ -692,11 +700,29 @@ func saveWatchLook(tx db.Transaction, agentId string, look *watchLook) error {
 
 func (self *Team) queueWatchNews(ctx context.Context, agentId string, project *models.CodingProject, looks []*watchLook, now time.Time) error {
 	return self.database.TransactionContext(ctx, func(tx db.Transaction) error {
+		if _, _, err := tx.LockLeadInbox(agentId, project.ID); err != nil {
+			return err
+		}
+		current, err := tx.ListCodingWatches(agentId)
+		if err != nil {
+			return err
+		}
 		seen := map[string]bool{}
 		for _, look := range looks {
+			if look.watch.ID == "" {
+				if slices.ContainsFunc(current, func(other *models.CodingWatch) bool {
+					return other.ProjectID == project.ID && other.WatchKind == look.watch.WatchKind && other.WatcherPaneID == look.watch.WatcherPaneID && other.WatcherComputerName == look.watch.WatcherComputerName && other.WatcherCodingSessionID == look.watch.WatcherCodingSessionID
+				}) {
+					continue
+				}
+			} else if !slices.ContainsFunc(current, func(other *models.CodingWatch) bool {
+				return other.ID == look.watch.ID && maps.Equal(other.SeenStates, look.watch.SeenStates)
+			}) {
+				continue
+			}
 			for _, line := range look.newsLines {
 				if look.watch.WatchKind == models.CodingWatchGoals {
-					line += "\n" + goalAdvice
+					line += ".\n" + goalAdvice
 				}
 				if seen[line] {
 					continue

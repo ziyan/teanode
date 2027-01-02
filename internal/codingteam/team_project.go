@@ -148,14 +148,9 @@ func (self *Team) CodingProjectPage(ctx context.Context, agentId, projectId stri
 		if err != nil {
 			return err
 		}
-		page.LeadMessages, err = tx.ListLeadMessages(agentId, project.ID, "", true)
+		page.LeadWaitingCount, err = tx.CountWaitingLeadMessages(agentId, project.ID)
 		if err != nil {
 			return err
-		}
-		for _, entry := range page.LeadMessages {
-			if entry.ToldAt == nil {
-				page.LeadWaitingCount++
-			}
 		}
 		if _, page.AnsweredPromptCount, err = tx.ListCodingPrompts(agentId, project.ID, 1, 0); err != nil {
 			return err

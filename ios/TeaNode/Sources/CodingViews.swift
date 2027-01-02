@@ -250,7 +250,7 @@ struct CodingScreen: View {
     }
 
     private var projects: some View {
-        CodingTeamList(model: teamModel, onOpenProject: { path.append(CodingTeamRoute.project($0)) },
+        CodingTeamList(model: teamModel, onOpenForecast: { path.append(CodingTeamRoute.forecast($0)) }, onOpenProject: { path.append(CodingTeamRoute.project($0)) },
             onOpenSession: { path.append(CodingTarget(computer: $0.computerName, paneId: $0.paneId)) },
             sheet: $sheet, doneText: $doneText, problemText: $problemText)
             .navigationTitle("Coding")

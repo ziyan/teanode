@@ -111,17 +111,17 @@ private fun overviewWorkshopProject() = overviewProject(
     leadComputer = "attic",
 )
 
-private fun forecast(week: Int, isLow: Boolean): String {
+private fun forecast(week: Int, isLow: Boolean, reset: String): String {
     val samples = listOf(1, 8, 11, 26, 35, 57, 61, 66, 70, 77, 81, 96, 100).mapIndexed { index, fraction ->
         """{"observedAt":"${secondsAgo((12 - index) * 26_000L + 120)}","usedPercent":${week * fraction / 100.0}}"""
     }
-    val projectedAt = secondsAhead(if (isLow) 48_000 else 3 * 86_400)
+    val projectedAt = if (isLow) secondsAhead(48_000) else reset
     return """{"observedAt":"${secondsAgo(120)}","projectedAt":"$projectedAt","projectedPercent":${if (isLow) 100 else week + 25},
         "isWarning":$isLow,"isAverage":false,"isStale":false,"isFirst":true,"samples":[${samples.joinToString(",")}]}"""
 }
 
-private fun account(key: String, kind: String, plan: String, computers: String, sessionCount: Int, week: Int, hours: Int, isLow: Boolean, accountEmail: String = "gardener@example.com") =
-    """{"accountKey":"$key","codingAgentKind":"$kind","accountEmail":"$accountEmail","organizationName":"","planName":"$plan","computerNames":$computers,"sessionCount":$sessionCount,"usageObservedAt":"${secondsAgo(120)}","usageWindows":[{"windowMinutes":10080,"forecast":${forecast(week, isLow)},"usedPercent":$week,"resetsAt":"${secondsAhead(3 * 86_400)}","hasReset":false},{"windowMinutes":300,"usedPercent":$hours,"resetsAt":"${secondsAhead(7_200)}","hasReset":false}],"isUsageLow":$isLow}"""
+private fun account(key: String, kind: String, plan: String, computers: String, sessionCount: Int, week: Int, hours: Int, isLow: Boolean, accountEmail: String = "gardener@example.com", reset: String = secondsAhead(3 * 86_400)) =
+    """{"accountKey":"$key","codingAgentKind":"$kind","accountEmail":"$accountEmail","organizationName":"","planName":"$plan","computerNames":$computers,"sessionCount":$sessionCount,"usageObservedAt":"${secondsAgo(120)}","usageWindows":[{"windowMinutes":10080,"forecast":${forecast(week, isLow, reset)},"usedPercent":$week,"resetsAt":"$reset","hasReset":false},{"windowMinutes":300,"usedPercent":$hours,"resetsAt":"${secondsAhead(7_200)}","hasReset":false}],"isUsageLow":$isLow}"""
 
 private fun assignments() =
     """[{"id":"assignment-1","computerName":"laptop","paneId":"p3","paneName":"Frost dates","taskName":"Harvest calendar","goalText":"Show when each bed can be harvested, week by week.","instructionText":"Start with the beans, then the squash.","sourcePaneName":"","assignmentStatus":"waiting_for_idle","failureText":"","createdAt":"${secondsAgo(300)}"}]"""

@@ -31,6 +31,7 @@ func forecastAccounts(accounts []*TeamAccount, samples []*models.CodingUsageSamp
 			continue
 		}
 		var first *computer.CodingForecast
+		firstRunsOut := false
 		for _, window := range account.UsageWindows {
 			forecast := forecastWindow(account.AccountKey, window, samples, *account.UsageObservedAt, now)
 			window.Forecast = forecast
@@ -38,7 +39,9 @@ func forecastAccounts(accounts []*TeamAccount, samples []*models.CodingUsageSamp
 				continue
 			}
 			// A limit reached before reset takes precedence over a shorter window that lasts.
-			if first == nil || forecast.ProjectedPercent == 100 && first.ProjectedPercent < 100 || (forecast.ProjectedPercent == 100) == (first.ProjectedPercent == 100) && forecast.ProjectedAt.Before(first.ProjectedAt) {
+			runsOut := forecast.ProjectedAt.Before(*window.ResetsAt)
+			if first == nil || runsOut && !firstRunsOut || runsOut == firstRunsOut && forecast.ProjectedAt.Before(first.ProjectedAt) {
+				firstRunsOut = runsOut
 				first = forecast
 			}
 		}

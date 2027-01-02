@@ -45,6 +45,7 @@ type RoleRequest struct {
 }
 
 type Sessions interface {
+	ComputerAgentIDs() []string
 	Computers(agentId string) []*Computer
 	Computer(agentId, computerName string) (*Computer, error)
 	Read(ctx context.Context, agentId, computerName string, arguments *computer.HerdrArguments) (*computer.HerdrReadResult, error)

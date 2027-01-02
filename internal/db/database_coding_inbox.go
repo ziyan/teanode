@@ -9,6 +9,7 @@ import (
 )
 
 type CodingInboxOperation interface {
+	CountWaitingLeadMessages(agentId, projectId string) (int, error)
 	CreateLeadMessage(agentId string, entry *models.CodingLeadMessage) error
 	ListLeadMessages(agentId, projectId, messageId string, includeTold bool) ([]*models.CodingLeadMessage, error)
 	LockLeadInbox(agentId, projectId string) (*models.CodingProject, *time.Time, error)
@@ -90,8 +91,14 @@ func (self *transaction) ListUsageSamples(agentId string) ([]*models.CodingUsage
 }
 
 func (self *transaction) PruneCodingHistory(now time.Time) error {
-	if err := self.tx.Exec("DELETE FROM coding_lead_message WHERE created_at < ? AND told_at IS NOT NULL", now.Add(-14*24*time.Hour)).Error; err != nil {
+	if err := self.tx.Exec("DELETE FROM coding_lead_message WHERE told_at < ?", now.Add(-14*24*time.Hour)).Error; err != nil {
 		return err
 	}
 	return self.tx.Exec("DELETE FROM coding_usage_sample WHERE observed_at < ?", now.Add(-15*24*time.Hour)).Error
+}
+
+func (self *transaction) CountWaitingLeadMessages(agentId, projectId string) (int, error) {
+	var waitingCount int64
+	err := self.tx.Table("coding_lead_message").Where("project_id = ? AND told_at IS NULL AND project_id IN (SELECT id FROM coding_project WHERE agent_id = ?)", projectId, agentId).Count(&waitingCount).Error
+	return int(waitingCount), err
 }

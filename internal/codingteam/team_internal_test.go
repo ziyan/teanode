@@ -23,6 +23,7 @@ const kitchenRepository = "https://github.com/example/kitchen"
 type teamWorld struct {
 	acceptFeed bool
 	mutex      sync.Mutex
+	agentId    string
 	sessions   []*computer.HerdrSession
 	reports    map[string]*computer.CodingSessionReport
 	turns      map[string][]*computer.HerdrTurn

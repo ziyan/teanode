@@ -121,11 +121,17 @@ coding-assign-light,8.85,10.02
 coding-computers-dark,9.69,9.7
 coding-computers-largest-text,8.14,7
 coding-computers-light,8.75,5.98
+coding-forecast-dark,,
+coding-forecast-largest-text,,
+coding-forecast-light,,
 coding-handoff-dark,11.66,10.38
 coding-handoff-largest-text,7.27,11
 coding-handoff-light,8.41,10.24
 coding-hooks-dark,10.73,8.59
 coding-hooks-light,8.86,10
+coding-inbox-dark,,
+coding-inbox-largest-text,,
+coding-inbox-light,,
 coding-light,9.6,8
 coding-next-dark,6,6
 coding-next-largest-text,8,8

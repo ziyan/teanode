@@ -1,18 +1,19 @@
 package computers
 
 import (
-	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
-
 	"context"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/ziyan/teanode/internal/agent"
 	"github.com/ziyan/teanode/internal/api"
 	"github.com/ziyan/teanode/internal/api/v1api/contracts"
+	"github.com/ziyan/teanode/internal/api/v1api/graphaccess"
 	"github.com/ziyan/teanode/internal/codingteam"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/graphapi"
 )
 
 // The person's coding sessions as a team: projects with a lead, what is left
@@ -374,7 +375,15 @@ func (self *ComputersResolver) GetCodingTeam(ctx context.Context) (*codingteam.C
 
 func (self *ComputersResolver) GetCodingProject(ctx context.Context, arguments GetCodingProjectArguments) (*codingteam.CodingProjectPage, error) {
 	return onTeam(self.requireCodingPerson(ctx), func(worker *codingteam.Team, _ *api.Principal, agentId string) (*codingteam.CodingProjectPage, error) {
-		return worker.CodingProjectPage(ctx, agentId, arguments.Project, arguments.Since, arguments.IsKeptWorkEnough)
+		page, err := worker.CodingProjectPage(ctx, agentId, arguments.Project, arguments.Since, arguments.IsKeptWorkEnough)
+		if err != nil {
+			return nil, err
+		}
+		fields, isKnown := graphapi.SelectedFieldNames(ctx)
+		if !isKnown || slices.Contains(fields, "leadMessages") {
+			page.LeadMessages, err = worker.CodingInbox(ctx, agentId, codingteam.CodingSender{Project: page.TeamProject.Project.ID}, "", true)
+		}
+		return page, err
 	})
 }
 

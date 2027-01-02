@@ -1,6 +1,7 @@
 package codingteam
 
 import (
+	"context"
 	"fmt"
 	"strings"
 	"testing"
@@ -154,6 +155,10 @@ func TestCodingForecast(t *testing.T) {
 func TestCodingUsageStoredOnce(t *testing.T) {
 	t.Parallel()
 	fixture := newTeamFixture(t)
+	if err := fixture.worker.DeleteCodingProject(t.Context(), fixture.agent.ID, fixture.project.ID); err != nil {
+		t.Fatal(err)
+	}
+	fixture.world.change(func() { fixture.world.isHerdrDown = true })
 	now := time.Now()
 	fixture.look(now)
 	fixture.look(now.Add(10 * time.Minute))
@@ -176,4 +181,56 @@ func TestCodingUsageStoredOnce(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
+}
+
+func TestLeadInboxDropsCancelledStatusRequest(t *testing.T) {
+	t.Parallel()
+	fixture := newTeamFixture(t)
+	now := time.Now()
+	fixture.world.change(func() { fixture.world.isDraftOpen = true })
+	fixture.change(t, &CodingProjectChange{StatusUpdateMinutes: pointerTo(15)})
+	fixture.look(now)
+	fixture.look(now.Add(time.Minute))
+	entries, err := fixture.worker.CodingInbox(t.Context(), fixture.agent.ID, CodingSender{Project: "KIT"}, "", true)
+	if err != nil || len(entries) != 1 || !entries[0].IsStatusRequest || entries[0].ToldAt != nil {
+		t.Fatalf("pending requests: %v %v", entries, err)
+	}
+	fixture.change(t, &CodingProjectChange{StatusUpdateMinutes: pointerTo(0)})
+	fixture.world.change(func() { fixture.world.isDraftOpen = false })
+	fixture.look(now.Add(2 * time.Minute))
+	if typed := fixture.world.said(); len(typed) != 0 {
+		t.Fatal(typed)
+	}
+}
+
+func TestLeadInboxKeepsSuccessfulIndividualSends(t *testing.T) {
+	t.Parallel()
+	fixture := newTeamFixture(t)
+	fixture.change(t, &CodingProjectChange{LeadMessageMinutes: pointerTo(0)})
+	now := time.Now()
+	for _, report := range []string{"sent", "waiting"} {
+		if _, err := fixture.worker.TellCodingLead(t.Context(), fixture.agent.ID, CodingSender{Project: "KIT"}, "script", report, false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	fixture.worker.sessions = &failSecondSend{Sessions: fixture.worker.sessions}
+	fixture.look(now)
+	fixture.look(now.Add(time.Second))
+	typed := fixture.world.said()
+	if len(typed) != 2 || !strings.Contains(typed[0], "sent") || !strings.Contains(typed[1], "waiting") {
+		t.Fatal(typed)
+	}
+}
+
+type failSecondSend struct {
+	Sessions
+	sendCount int
+}
+
+func (self *failSecondSend) Send(ctx context.Context, agentId, computerName string, arguments *computer.HerdrArguments) (bool, error) {
+	self.sendCount++
+	if self.sendCount == 2 {
+		return false, fmt.Errorf("draft open")
+	}
+	return self.Sessions.Send(ctx, agentId, computerName, arguments)
 }

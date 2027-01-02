@@ -19,6 +19,18 @@ func teamComputer(attached *attachedComputer) *codingteam.Computer {
 	return &codingteam.Computer{Name: attached.name, HasFeature: attached.HasFeature, Ask: attached.askHerdrInto}
 }
 
+func (self teamBridge) ComputerAgentIDs() []string {
+	self.worker.computersMutex.Lock()
+	defer self.worker.computersMutex.Unlock()
+	var agentIds []string
+	for agentId, attached := range self.worker.computers {
+		if len(attached) > 0 {
+			agentIds = append(agentIds, agentId)
+		}
+	}
+	return agentIds
+}
+
 func (self teamBridge) Computers(agentId string) []*codingteam.Computer {
 	var computers []*codingteam.Computer
 	for _, attached := range self.worker.herdrComputers(agentId) {

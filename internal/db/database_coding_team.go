@@ -554,6 +554,11 @@ func (self *transaction) UpdateCodingProject(agentId, projectId string, modify f
 	if err := validCodingProject(project); err != nil {
 		return nil, err
 	}
+	if project.StatusUpdateMinutes != locked.StatusUpdateMinutes || project.ReportedAt != nil && (locked.ReportedAt == nil || project.ReportedAt.After(*locked.ReportedAt)) {
+		if err := self.tx.Exec("DELETE FROM coding_lead_message WHERE project_id = ? AND is_status_request AND told_at IS NULL", projectId).Error; err != nil {
+			return nil, err
+		}
+	}
 	project.ID, project.AgentID, project.CreatedAt, project.ModifiedAt = locked.ID, locked.AgentID, locked.CreatedAt, time.Now()
 	if err := self.tx.Save(codingProjectModelOf(project)).Error; err != nil {
 		return nil, err

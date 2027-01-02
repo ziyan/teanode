@@ -221,6 +221,7 @@ enum CodingWords {
 /// worth knowing of.
 struct CodingTeamList: View {
     let model: CodingTeamModel
+    let onOpenForecast: (String) -> Void
     let onOpenProject: (String) -> Void
     let onOpenSession: (CodingTeamSession) -> Void
     @Binding var sheet: CodingTeamSheet?
@@ -236,7 +237,7 @@ struct CodingTeamList: View {
             if let team = model.team, !team.computers.isEmpty {
                 if !team.visibleAccounts.isEmpty {
                     Section {
-                        CodingAccountsOverview(team: team)
+                        CodingAccountsOverview(team: team, onOpenForecast: onOpenForecast)
                         NavigationLink(value: CodingTeamRoute.accounts) {
                             Text("coding-all-accounts", comment: "Opens the Claude and Codex accounts")
                         }

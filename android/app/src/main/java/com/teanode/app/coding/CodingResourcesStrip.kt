@@ -40,6 +40,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.teanode.app.R
+import com.teanode.app.shell.LocalAppNavigator
 import com.teanode.app.feed.feedEpochMS
 import com.teanode.app.ui.theme.warningColor
 import com.teanode.app.ui.theme.warningTextColor
@@ -106,12 +107,17 @@ private fun CodingAccountRing(account: TeamAccount, accountText: String, modifie
     val weekLeft = if (week?.hasReset == true) 100 else week?.leftPercent ?: 0
     val lesser = minOf(shortLeft, weekLeft)
     val normalColor = MaterialTheme.colorScheme.primary
-    val forecast = account.usageWindows.firstOrNull { window -> window.forecast?.isFirst == true }?.forecast
+    val navigator = LocalAppNavigator.current
+    val first = account.usageWindows.firstOrNull { window -> window.forecast?.isFirst == true }
+    val forecast = first?.forecast
     val isWarned = account.isUsageLow || account.isUsedUp || forecast?.isWarning == true
     val outerColor = if (isWarned && weekLeft <= shortLeft) warningColor else normalColor
     val innerColor = if (isWarned && shortLeft <= weekLeft) warningColor else normalColor
     val trackColor = MaterialTheme.colorScheme.outlineVariant
-    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+    val ring = if (forecast == null) modifier else modifier.clickable(role = Role.Button) {
+        navigator.navigate(codingForecastRoute(account.accountKey))
+    }
+    Column(ring, horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.size(50.dp), contentAlignment = Alignment.Center) {
             Canvas(Modifier.size(50.dp)) {
                 val outer = 4.dp.toPx()
@@ -131,11 +137,14 @@ private fun CodingAccountRing(account: TeamAccount, accountText: String, modifie
         Text(toolName, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
         Text(accountText, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelSmall)
         if (forecast != null) {
+            val reset = first.resetsAt
             val summary = when {
-                forecast.isStale -> agoText(forecast.observedAt)
-                forecast.projectedPercent >= 100 -> stringResource(R.string.coding_forecast_out, shortMomentText(forecast.projectedAt))
-                else -> stringResource(R.string.coding_forecast_total, kotlin.math.round(forecast.projectedPercent).toInt())
-            }
+                forecast.isStale -> stringResource(R.string.coding_forecast_old, agoText(forecast.observedAt))
+                reset != null && feedEpochMS(forecast.projectedAt) != feedEpochMS(reset) ->
+                    stringResource(R.string.coding_forecast_out, shortMomentText(forecast.projectedAt)) + "\n" +
+                        stringResource(R.string.coding_status_back_at, shortMomentText(reset))
+                else -> stringResource(R.string.coding_forecast_total, forecast.projectedPercent.roundToInt())
+            } + if (!forecast.isStale && forecast.isAverage) "\n" + stringResource(R.string.coding_forecast_average) else ""
             Text(summary, textAlign = TextAlign.Center, style = MaterialTheme.typography.labelSmall,
                 color = if (forecast.isWarning) MaterialTheme.colorScheme.warningTextColor else mutedColor())
         } else if (isWarned) {
