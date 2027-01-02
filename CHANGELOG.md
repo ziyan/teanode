@@ -6,6 +6,12 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.270.0] - 2027-01-02
+
+### Added
+
+- Project leads can collect messages together, and coding accounts show when each limit is likely to run out. (#1167)
+
 ## [0.269.8] - 2027-01-01
 
 ### Fixed
