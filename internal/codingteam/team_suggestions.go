@@ -123,19 +123,56 @@ func (self *CodingSuggestion) measure(machine *TeamComputer) bool {
 	return self.loadReason == ""
 }
 
-func (self *teamView) workedSinceReading(account *TeamAccount) bool {
-	if account.UsageObservedAt == nil {
-		return true
-	}
+func (self *teamView) workingSessionCountSince(accountKey string, since time.Time) int {
+	sessionCount := 0
 	for _, session := range self.sessions {
-		if session.AccountKey != account.AccountKey {
+		if session.AccountKey != accountKey {
 			continue
 		}
-		if session.HerdrSessionState == computer.HerdrSessionStateWorking || session.LastWrittenAt != nil && session.LastWrittenAt.After(*account.UsageObservedAt) || session.LastAgentTextAt != nil && session.LastAgentTextAt.After(*account.UsageObservedAt) {
-			return true
+		if session.HerdrSessionState == computer.HerdrSessionStateWorking ||
+			session.LastWrittenAt != nil && session.LastWrittenAt.After(since) ||
+			session.LastAgentTextAt != nil && session.LastAgentTextAt.After(since) {
+			sessionCount++
 		}
 	}
-	return false
+	return sessionCount
+}
+
+func (self *teamView) sessionPace(account *TeamAccount, window *computer.CodingUsageWindow) (float64, bool) {
+	forecast := window.Forecast
+	if window.HasReset || window.ResetsAt == nil || forecast == nil || forecast.IsStale || !forecast.ProjectedAt.After(forecast.ObservedAt) {
+		return 0, false
+	}
+	start := window.ResetsAt.Add(-time.Duration(window.WindowMinutes) * time.Minute)
+	if cutoff := self.observedAt.Add(-24 * time.Hour); start.Before(cutoff) {
+		start = cutoff
+	}
+	sessionCount := self.workingSessionCountSince(account.AccountKey, start)
+	if sessionCount == 0 {
+		return 0, false
+	}
+	return (forecast.ProjectedPercent - window.UsedPercent) / forecast.ProjectedAt.Sub(forecast.ObservedAt).Hours() / float64(sessionCount), true
+}
+
+func (self *teamView) medianSessionPace(target *TeamAccount, window *computer.CodingUsageWindow) (float64, bool) {
+	var rates []float64
+	for _, account := range self.accounts {
+		if account.AccountKey == target.AccountKey || account.CodingAgentKind != target.CodingAgentKind {
+			continue
+		}
+		for _, other := range account.UsageWindows {
+			if other.WindowMinutes == window.WindowMinutes {
+				if rate, ok := self.sessionPace(account, other); ok {
+					rates = append(rates, rate)
+				}
+			}
+		}
+	}
+	if len(rates) == 0 {
+		return 0, false
+	}
+	slices.Sort(rates)
+	return (rates[(len(rates)-1)/2] + rates[len(rates)/2]) / 2, true
 }
 
 func (self *teamView) fitsAccount(target, source *TeamAccount, share float64) (float64, *time.Time, bool) {
@@ -159,10 +196,10 @@ func (self *teamView) fitsAccount(target, source *TeamAccount, share float64) (f
 			period := time.Duration(window.WindowMinutes) * time.Minute
 			resetsAt = resetsAt.Add((self.observedAt.Sub(resetsAt)/period + 1) * period)
 		case window.Forecast == nil || window.Forecast.IsStale:
-			if self.workedSinceReading(target) {
+			if target.UsageObservedAt == nil || self.workingSessionCountSince(target.AccountKey, *target.UsageObservedAt) > 0 {
 				return 0, nil, false
 			}
-		case window.Forecast.ProjectedAt.Before(resetsAt):
+		case source != nil && window.Forecast.ProjectedAt.Before(resetsAt):
 			return 0, nil, false
 		default:
 			projected = window.Forecast.ProjectedPercent
@@ -186,6 +223,22 @@ func (self *teamView) fitsAccount(target, source *TeamAccount, share float64) (f
 				return 0, nil, false
 			}
 			projected += rate * share * resetsAt.Sub(self.observedAt).Hours()
+		} else {
+			rate, hasPace := self.sessionPace(target, window)
+			if !hasPace {
+				// An idle account has no ongoing usage to extrapolate.
+				if !window.HasReset {
+					projected = window.UsedPercent
+				}
+				rate, hasPace = self.medianSessionPace(target, window)
+				if !hasPace && projected >= 50 {
+					return 0, nil, false
+				}
+			}
+			projected += rate * resetsAt.Sub(self.observedAt).Hours()
+			if projected > 90 {
+				return 0, nil, false
+			}
 		}
 		if projected > 100 {
 			return 0, nil, false
@@ -395,13 +448,13 @@ func (self *teamView) suggestions(page *CodingProjectPage, project *models.Codin
 			}
 			continue
 		}
-		if opening != nil || base.WaitingCount == 0 || slices.ContainsFunc(open, func(work *models.CodingAssignment) bool {
+		if base.WaitingCount == 0 || slices.ContainsFunc(open, func(work *models.CodingAssignment) bool {
 			return work.Transfer != nil && work.Transfer.TargetAccountKey == account.AccountKey
 		}) {
 			continue
 		}
-		_, reset, ok := self.fitsAccount(account, nil, 0)
-		if !ok {
+		projected, reset, ok := self.fitsAccount(account, nil, 0)
+		if !ok || opening != nil && projected >= opening.TargetProjectedPercent {
 			continue
 		}
 		for _, machine := range self.computers {
@@ -411,6 +464,8 @@ func (self *teamView) suggestions(page *CodingProjectPage, project *models.Codin
 			}
 			candidate.SuggestionKind, candidate.accountKey, candidate.AccountLabel = "open", account.AccountKey, accountLabel(account)
 			candidate.ComputerName, candidate.CodingAgentKind = machine.ComputerName, account.CodingAgentKind
+			candidate.TargetAccountLabel = candidate.AccountLabel
+			candidate.TargetProjectedPercent, candidate.TargetResetsAt = projected, reset
 			for _, window := range account.UsageWindows {
 				if !window.HasReset && (candidate.ResetsAt == nil || candidate.UsedPercent < window.UsedPercent) {
 					candidate.UsedPercent, candidate.ResetsAt = window.UsedPercent, window.ResetsAt
