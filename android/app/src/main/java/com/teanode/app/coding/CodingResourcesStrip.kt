@@ -106,7 +106,8 @@ private fun CodingAccountRing(account: TeamAccount, accountText: String, modifie
     val weekLeft = if (week?.hasReset == true) 100 else week?.leftPercent ?: 0
     val lesser = minOf(shortLeft, weekLeft)
     val normalColor = MaterialTheme.colorScheme.primary
-    val isWarned = account.isUsageLow || account.isUsedUp
+    val forecast = account.usageWindows.firstOrNull { window -> window.forecast?.isFirst == true }?.forecast
+    val isWarned = account.isUsageLow || account.isUsedUp || forecast?.isWarning == true
     val outerColor = if (isWarned && weekLeft <= shortLeft) warningColor else normalColor
     val innerColor = if (isWarned && shortLeft <= weekLeft) warningColor else normalColor
     val trackColor = MaterialTheme.colorScheme.outlineVariant
@@ -129,7 +130,15 @@ private fun CodingAccountRing(account: TeamAccount, accountText: String, modifie
         val toolName = when (account.codingAgentKind) { "claude" -> "Claude"; else -> codingAgentNameOf(account.codingAgentKind) }
         Text(toolName, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
         Text(accountText, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelSmall)
-        if (isWarned) {
+        if (forecast != null) {
+            val summary = when {
+                forecast.isStale -> agoText(forecast.observedAt)
+                forecast.projectedPercent >= 100 -> stringResource(R.string.coding_forecast_out, shortMomentText(forecast.projectedAt))
+                else -> stringResource(R.string.coding_forecast_total, kotlin.math.round(forecast.projectedPercent).toInt())
+            }
+            Text(summary, textAlign = TextAlign.Center, style = MaterialTheme.typography.labelSmall,
+                color = if (forecast.isWarning) MaterialTheme.colorScheme.warningTextColor else mutedColor())
+        } else if (isWarned) {
             val reset = codingAccountRecoveryAt(account)
             val timeText = reset?.let { moment -> feedEpochMS(moment) }?.let { milliseconds ->
                 val day = when {

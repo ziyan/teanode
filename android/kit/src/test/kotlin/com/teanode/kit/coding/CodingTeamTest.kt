@@ -16,13 +16,13 @@ import java.util.Locale
 
 class CodingTeamTest {
     @Test
-    fun visibleAccountsKeepOldUsageAndStopsWithoutWindows() {
+    fun visibleAccountsRequireUsageWindows() {
         val unknown = TeamAccount(accountKey = "unknown", sessionCount = 1)
         val known = unknown.copy(accountKey = "known", usageWindows = listOf(CodingUsageWindow(windowMinutes = 300, hasReset = true)))
         val stopped = unknown.copy(accountKey = "stopped", isUsedUp = true)
         val timed = unknown.copy(accountKey = "timed", usedUpUntil = "2035-01-01T00:00:00Z")
         val team = CodingTeam(accounts = listOf(unknown, known, stopped, timed))
-        assertEquals(listOf(known, stopped, timed), team.visibleAccounts)
+        assertEquals(listOf(known), team.visibleAccounts)
         assertTrue(CodingTeam(accounts = listOf(unknown)).visibleAccounts.isEmpty())
     }
 
@@ -137,6 +137,7 @@ class CodingTeamTest {
         val project = CodingProject(id = "p1", projectName = "Seedling", projectKey = "SEED", leadComputerName = "shed", leadPaneId = "gone")
         val draft = CodingProjectDraft.of(project)
         assertEquals(setOf("project"), draft.changes(project, null).keys)
+        assertEquals(JsonPrimitive(0), draft.copy(leadMessageMinutes = 0).changes(project, null)["leadMessageMinutes"])
         val changed = draft.copy(projectName = " Garden ", matchesText = "github.com/example/seedling\n\n", leadKey = "")
         val changes = changed.changes(project, null)
         assertEquals(setOf("project", "projectName", "sessionMatches", "leadComputer", "leadPane"), changes.keys)

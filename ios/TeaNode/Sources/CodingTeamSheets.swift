@@ -375,6 +375,7 @@ struct CodingProjectSheet: View {
     @State private var questionAsker: String
     @State private var questionsShownMost: Int
     @State private var commonText: String
+    @State private var leadMessageMinutes: Int
     @State private var statusUpdateMinutes: Int
     @State private var isAlwaysYes: Bool
     @State private var isAskingBeforeDelete: Bool
@@ -398,6 +399,7 @@ struct CodingProjectSheet: View {
         _questionAsker = State(initialValue: project?.questionAsker ?? "session")
         _questionsShownMost = State(initialValue: project?.questionsShownMost ?? 3)
         _commonText = State(initialValue: (project?.commonQuestions ?? []).joined(separator: "\n"))
+        _leadMessageMinutes = State(initialValue: project?.leadMessageMinutes ?? 10)
         _statusUpdateMinutes = State(initialValue: project?.statusUpdateMinutes ?? 0)
         _isAlwaysYes = State(initialValue: project?.commandPromptPolicy == "always_yes")
         _isAskingBeforeDelete = State(initialValue: project?.isAskingBeforeDelete ?? true)
@@ -513,6 +515,7 @@ struct CodingProjectSheet: View {
         }
     }
 
+    @ViewBuilder
     private var leadSection: some View {
         Section {
             CodingSessionPicker(sessions: sessions, noneText: String(localized: "No lead"), sessionId: $leadId) {
@@ -525,6 +528,19 @@ struct CodingProjectSheet: View {
             Toggle("Keep the lead running", isOn: $isLeadKeptRunning)
         } footer: {
             Text("Opened again with its conversation when its pane is gone.")
+        }
+        Section {
+            Stepper(value: $leadMessageMinutes, in: 0...1440) {
+                LabeledContent("Messages to the lead") {
+                    if leadMessageMinutes == 0 {
+                        Text("Immediately")
+                    } else {
+                        Text("\(leadMessageMinutes) min")
+                    }
+                }
+            }
+        } footer: {
+            Text("The first message and urgent messages go through immediately.")
         }
     }
 
@@ -617,6 +633,7 @@ struct CodingProjectSheet: View {
         // Left empty, a new project gets the usual questions.
         let commonQuestions = Self.lines(of: commonText)
         if project != nil || !commonQuestions.isEmpty { change.commonQuestions = changed(commonQuestions, project?.commonQuestions) }
+        change.leadMessageMinutes = changed(leadMessageMinutes, project?.leadMessageMinutes)
         change.statusUpdateMinutes = changed(statusUpdateMinutes, project?.statusUpdateMinutes)
         change.commandPromptPolicy = changed(isAlwaysYes ? "always_yes" : "ask", project?.commandPromptPolicy)
         change.isAskingBeforeDelete = changed(isAskingBeforeDelete, project?.isAskingBeforeDelete)

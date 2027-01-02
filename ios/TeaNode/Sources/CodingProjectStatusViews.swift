@@ -117,7 +117,21 @@ private struct CodingAccountMiniView: View {
                 .fixedSize(horizontal: false, vertical: true)
             Text(verbatim: accountLabelText)
                 .font(.caption2).foregroundStyle(.secondary).lineLimit(1)
-            if account.isUsageLow || account.isUsedUp == true {
+            if let forecast = account.usageWindows.compactMap(\.forecast).first(where: \.isFirst) {
+                Group {
+                    if forecast.isStale {
+                        Text(verbatim: CodingWords.ago(forecast.observedAt))
+                    } else if forecast.projectedPercent >= 100 {
+                        Text("Out \(CodingWords.moment(forecast.projectedAt))")
+                    } else {
+                        Text("\(Int(forecast.projectedPercent.rounded()))% at reset")
+                    }
+                }
+                .font(.caption2)
+                .foregroundStyle(forecast.isWarning ? Color.orange : Color.secondary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+            } else if account.isUsageLow || account.isUsedUp == true {
                 Text("back \(CodingWords.moment(account.recoveryAt))")
                     .font(.caption2).foregroundStyle(.orange)
                     .multilineTextAlignment(.center)

@@ -139,6 +139,8 @@ private struct CodingProjectContentView: View {
                     }
                 } else if Self.isShownAlone("coding-project-activity") || Self.isShownAlone("coding-project-activity-selected") {
                     if let activity = read?.activity { CodingProjectActivityView(activity: activity) }
+                } else if Self.isShownAlone("coding-project-lead") {
+                    leadSection(teamProject)
                 } else if Self.isShownAlone("coding-project-sessions") {
                     sessionsSection(teamProject)
                 } else if Self.isShownAlone("coding-project-work") {
@@ -340,6 +342,11 @@ private struct CodingProjectContentView: View {
     @ViewBuilder
     private func leadSection(_ teamProject: CodingTeamProject) -> some View {
         Section {
+            NavigationLink(value: CodingTeamRoute.leadMessages(projectId)) {
+                LabeledContent("Messages to the lead") {
+                    Text("\(read?.leadWaitingCount ?? 0) waiting")
+                }
+            }
             if let lead = teamProject.lead {
                 let isWaiting = lead.herdrSessionState == "asking"
                 if !lead.lastAgentText.isEmpty {

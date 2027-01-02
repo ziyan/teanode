@@ -250,4 +250,22 @@
     <string name="coding_team_kept_open">%1$s stays open</string>
     <string name="coding_team_retire_failed">The session could not be retired.</string>
     <string name="coding_team_assignment_retire_failed">%1$s could not be closed.</string>
+    <string name="coding_lead_messages">Messages to the lead</string>
+    <string name="coding_lead_immediately">Immediately</string>
+    <string name="coding_lead_minutes_hint">The first message and urgent messages go through immediately.</string>
+    <string name="coding_lead_minutes">%1$d min</string>
+    <string name="coding_lead_waiting_count">%1$d waiting</string>
+    <string name="coding_lead_told">Told</string>
+    <string name="coding_lead_waiting">Waiting</string>
+    <string name="coding_lead_none">No messages yet</string>
+    <string name="coding_forecast_old">Last reading %1$s</string>
+    <string name="coding_forecast_reset">%1$d%% used by reset %2$s</string>
+    <string name="coding_forecast_exhaustion">Used up around %1$s, resets %2$s</string>
+    <string name="coding_forecast_average">Average since the window started</string>
+    <string name="coding_forecast_dashed">Dashed line shows the forecast</string>
+    <string name="coding_forecast_point">%1$s%% used · %2$s</string>
+    <string name="coding_forecast_out">Out %1$s</string>
+    <string name="coding_forecast_total">%1$d%% at reset</string>
+    <string name="coding_forecast">Forecast</string>
+    <string name="coding_forecast_missing">No reading</string>
 </resources>

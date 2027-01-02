@@ -398,7 +398,7 @@ private fun CodingTeamDetailScreen(title: String, onBack: () -> Unit, content: @
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun UsageLine(label: String, window: CodingUsageWindow, isLow: Boolean) {
+internal fun UsageLine(label: String, window: CodingUsageWindow, isLow: Boolean) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         val leftText = when {
             window.hasReset -> stringResource(R.string.coding_team_usage_reset)
@@ -435,7 +435,22 @@ private fun AccountsCard(accounts: List<TeamAccount>, onHandOff: (TeamAccount) -
         accounts.forEachIndexed { index, account ->
             if (index > 0) HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
             Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(account.accountName, style = MaterialTheme.typography.titleSmall)
+                val navigator = LocalAppNavigator.current
+                val canOpen = account.usageWindows.any { window -> window.forecast != null }
+                Row(
+                    Modifier.fillMaxWidth().clickable(enabled = canOpen, role = Role.Button) {
+                        navigator.navigate(codingForecastRoute(account.accountKey))
+                    }.padding(vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(account.accountName, style = MaterialTheme.typography.titleSmall)
+                        account.usageWindows.firstOrNull { window -> window.forecast?.isFirst == true }?.let { window ->
+                            ForecastText(window)
+                        }
+                    }
+                    if (canOpen) Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, stringResource(R.string.coding_forecast), tint = mutedColor())
+                }
                 if (accounts.count { other -> other.accountName == account.accountName } > 1) {
                     MutedText(codingAccountText(account, accounts))
                 }

@@ -18,6 +18,31 @@ import kotlin.math.roundToInt
 // The person's coding sessions as a team: the accounts they run on, the computers, the projects with a lead, and the
 // questions that wait. The same operations as the dashboard's Coding page (web/src/components/codingTeam.tsx).
 
+@Serializable
+data class CodingUsageSample(val observedAt: String, val usedPercent: Double)
+
+@Serializable
+data class CodingForecast(
+    val observedAt: String,
+    val projectedAt: String,
+    val projectedPercent: Double,
+    val isAverage: Boolean,
+    val isStale: Boolean,
+    val isWarning: Boolean,
+    val isFirst: Boolean,
+    val samples: List<CodingUsageSample> = emptyList(),
+)
+
+@Serializable
+data class CodingLeadMessage(
+    val id: String,
+    val senderName: String,
+    val messageText: String,
+    val createdAt: String,
+    val toldAt: String? = null,
+    val isUrgent: Boolean,
+)
+
 /** How much of one window of a plan is used. */
 @Serializable
 data class CodingUsageWindow(
@@ -26,6 +51,7 @@ data class CodingUsageWindow(
     val resetsAt: String? = null,
     /** The window began again since it was last seen. */
     val hasReset: Boolean = false,
+    val forecast: CodingForecast? = null,
 ) {
     val leftPercent: Int get() = (100 - usedPercent).roundToInt()
 }
@@ -177,6 +203,7 @@ data class CodingProject(
     val commandPromptPolicy: String = "ask",
     val isAskingBeforeDelete: Boolean = true,
     val isAskingBeforeSudoOrForcePush: Boolean = true,
+    val leadMessageMinutes: Int = 10,
     val factRows: List<TeamFactRow> = emptyList(),
     val factsPublishedAt: String? = null,
     val lastLookedAt: String? = null,
@@ -297,7 +324,7 @@ data class CodingTeam(
     val waitingQuestionCount: Int = 0,
 ) {
     val visibleAccounts: List<TeamAccount>
-        get() = accounts.filter { account -> account.usageWindows.isNotEmpty() || account.isUsedUp || account.usedUpUntil != null }
+        get() = accounts.filter { account -> account.usageWindows.isNotEmpty() }
 
     val computerNames: List<String> get() = computers.map { computer -> computer.computerName }
 
@@ -361,6 +388,7 @@ data class CodingProjectRead(
     val isWorkTruncated: Boolean = false,
     val metGoalSessionNames: List<String> = emptyList(),
     val answeredPromptCount: Int = 0,
+    val leadWaitingCount: Int = 0,
     val activity: CodingProjectActivity? = null,
 ) {
     val mergedItems: List<TeamWorkItem> get() = workItems.filter { item -> item.teamWorkState == "merged" }
@@ -439,6 +467,7 @@ data class CodingProjectDraft(
     val commandPromptPolicy: String = "ask",
     val isAskingBeforeDelete: Boolean = true,
     val isAskingBeforeSudoOrForcePush: Boolean = true,
+    val leadMessageMinutes: Int = 10,
 ) {
     /**
      * The variables of SaveCodingProject. For a project that exists only what was changed is sent, so that a lead whose
@@ -465,6 +494,7 @@ data class CodingProjectDraft(
         // Left empty, a new project gets the usual questions.
         val common = codingLinesOf(commonQuestionsText)
         if (if (before == null) common.isNotEmpty() else codingLinesOf(before.commonQuestionsText) != common) changes["commonQuestions"] = texts(common)
+        put("leadMessageMinutes", before?.leadMessageMinutes, leadMessageMinutes) { minutes -> JsonPrimitive(minutes) }
         put("statusUpdateMinutes", before?.statusUpdateMinutes, statusUpdateMinutes) { value -> JsonPrimitive(value) }
         put("commandPromptPolicy", before?.commandPromptPolicy, commandPromptPolicy) { value -> JsonPrimitive(value) }
         put("isAskingBeforeDelete", before?.isAskingBeforeDelete, isAskingBeforeDelete) { value -> JsonPrimitive(value) }
@@ -477,7 +507,7 @@ data class CodingProjectDraft(
             projectName = project.projectName, projectKey = project.projectKey, matchesText = project.sessionMatches.joinToString("\n"),
             leadKey = project.leadKey, isLeadKeptRunning = project.isLeadKeptRunning, questionAsker = project.questionAsker,
             questionsShownMost = project.questionsShownMost, commonQuestionsText = project.commonQuestions.joinToString("\n"),
-            statusUpdateMinutes = project.statusUpdateMinutes, commandPromptPolicy = project.commandPromptPolicy,
+            leadMessageMinutes = project.leadMessageMinutes, statusUpdateMinutes = project.statusUpdateMinutes, commandPromptPolicy = project.commandPromptPolicy,
             isAskingBeforeDelete = project.isAskingBeforeDelete, isAskingBeforeSudoOrForcePush = project.isAskingBeforeSudoOrForcePush,
         )
     }
@@ -541,14 +571,15 @@ data class CodingWorkRequest(
 
 /** The GraphQL documents of the team: the same text as the dashboard's CODING_TEAM_DOCUMENTS. */
 object CodingTeamDocuments {
+    const val CODING_FORECASTS = "query { GetCodingTeam { accounts { accountKey codingAgentKind accountEmail organizationName planName computerNames sessionCount usageWindows { windowMinutes usedPercent resetsAt hasReset forecast { observedAt projectedAt projectedPercent isAverage isStale isWarning isFirst samples { observedAt usedPercent } } } isUsageLow isUsedUp usedUpUntil } } }"
     const val GET_CODING_TEAM =
         "query { GetCodingTeam { observedAt waitingQuestionCount\n" +
             "    accounts { accountKey codingAgentKind accountEmail organizationName planName computerNames sessionCount usageObservedAt\n" +
-            "      usageWindows { windowMinutes usedPercent resetsAt hasReset } isUsageLow isUsedUp usedUpUntil }\n" +
+            "      usageWindows { windowMinutes usedPercent resetsAt hasReset forecast { observedAt projectedAt projectedPercent isAverage isStale isWarning isFirst } } isUsageLow isUsedUp usedUpUntil }\n" +
             "    computers { computerName sessionCount workingSessionCount isProgramTooOld isAnswering computerHealth { loadAverage coreCount\n" +
             "      cpuUsedPercent memoryUsedBytes memoryTotalBytes temperatureCelsius disks { mountPath freeBytes totalBytes } } computerSamples { sampledAt cpuUsedPercent } }\n" +
             "    projects { project { id projectName projectKey sessionMatches leadComputerName leadPaneId isLeadKeptRunning questionAsker\n" +
-            "  questionsShownMost commonQuestions statusUpdateMinutes commandPromptPolicy isAskingBeforeDelete isAskingBeforeSudoOrForcePush\n" +
+            "  questionsShownMost commonQuestions statusUpdateMinutes leadMessageMinutes commandPromptPolicy isAskingBeforeDelete isAskingBeforeSudoOrForcePush\n" +
             "  factRows { factLabel factValue } factsPublishedAt lastLookedAt progressFraction headlineText projectSteps { stepLabel stepState } nextText pictureAttachmentId reportedAt }\n" +
             "  progressFraction progressChange changeSinceAt isPaused pausedUntil changeCounts { mergedTodayCount openCount failingCount } pictureUrl sessions { computerName paneId paneName codingAgentKind herdrSessionState workingDirectory repositoryUrl accountKey\n" +
             "  sessionName isLead goalText codingGoalState goalReason lastAgentText lastAgentOpeningText lastAgentTextAt lastWrittenAt changes { changeLabel changeUrl }\n" +
@@ -562,10 +593,12 @@ object CodingTeamDocuments {
             "  question { questionFingerprint herdrQuestionKind questionText isMultipleChoice isFromTranscript\n" +
             "    options { optionNumber optionLabel optionDescription herdrOptionKind } } } suggestedProjects { projectName repositoryMatch sessionCount } assignments { id computerName paneId paneName taskName goalText instructionText sourcePaneName assignmentStatus\n" +
             "  failureText createdAt } } }"
+    const val CODING_LEAD_MESSAGES =
+        "query (\$project: String!) { GetCodingProject(project: \$project, isKeptWorkEnough: true) { leadMessages { id senderName messageText createdAt toldAt isUrgent } } }"
     const val GET_CODING_PROJECT =
         "query (\$project: String!, \$since: DateTime, \$isKeptWorkEnough: Boolean) { GetCodingProject(project: \$project, since: \$since, isKeptWorkEnough: \$isKeptWorkEnough) {\n" +
             "    teamProject { project { id projectName projectKey sessionMatches leadComputerName leadPaneId isLeadKeptRunning questionAsker\n" +
-            "  questionsShownMost commonQuestions statusUpdateMinutes commandPromptPolicy isAskingBeforeDelete isAskingBeforeSudoOrForcePush\n" +
+            "  questionsShownMost commonQuestions statusUpdateMinutes leadMessageMinutes commandPromptPolicy isAskingBeforeDelete isAskingBeforeSudoOrForcePush\n" +
             "  factRows { factLabel factValue } factsPublishedAt lastLookedAt progressFraction headlineText projectSteps { stepLabel stepState } nextText pictureAttachmentId reportedAt }\n" +
             "  progressFraction progressChange changeSinceAt isPaused pausedUntil changeCounts { mergedTodayCount openCount failingCount } pictureUrl sessions { computerName paneId paneName codingAgentKind herdrSessionState workingDirectory repositoryUrl accountKey\n" +
             "  sessionName isLead goalText codingGoalState goalReason lastAgentText lastAgentOpeningText lastAgentTextAt lastWrittenAt changes { changeLabel changeUrl }\n" +
@@ -574,7 +607,7 @@ object CodingTeamDocuments {
             "    options { optionNumber optionLabel optionDescription herdrOptionKind } } } projectFolders { computerName workingDirectory sessionCount } isLeadMissing workingSessionCount\n" +
             "  attentionCount shownQuestions { questionLabel projectName question { id questionText questionDetail suggestedAnswer answerOptions isUrgent\n" +
             "  askerName askerComputerName createdAt } } laterQuestionCount } sinceAt workItems { teamWorkState itemLabel itemTitle itemUrl isChange isDraft hasConflict\n" +
-            "      changeChecksState updatedAt mergedAt sessionName computerName } workFailures isWorkTruncated metGoalSessionNames answeredPromptCount\n" +
+            "      changeChecksState updatedAt mergedAt sessionName computerName } workFailures isWorkTruncated metGoalSessionNames answeredPromptCount leadWaitingCount\n" +
             "      activity { activityStartsAt activityStepMinutes workingSessionCounts mergedAts mergedItems { itemLabel itemTitle itemUrl mergedAt } } } }"
     const val LIST_CODING_PROMPTS =
         "query (\$project: String!, \$limit: Int, \$offset: Int) {\n" +
@@ -583,14 +616,14 @@ object CodingTeamDocuments {
     const val SAVE_CODING_PROJECT =
         "mutation (\$project: String, \$projectName: String, \$projectKey: String, \$sessionMatches: [String!],\n" +
             "    \$leadComputer: String, \$leadPane: String, \$isLeadKeptRunning: Boolean, \$questionAsker: String, \$questionsShownMost: Int,\n" +
-            "    \$commonQuestions: [String!], \$statusUpdateMinutes: Int, \$commandPromptPolicy: String, \$isAskingBeforeDelete: Boolean,\n" +
+            "    \$commonQuestions: [String!], \$statusUpdateMinutes: Int, \$leadMessageMinutes: Int, \$commandPromptPolicy: String, \$isAskingBeforeDelete: Boolean,\n" +
             "    \$isAskingBeforeSudoOrForcePush: Boolean) {\n" +
             "    SaveCodingProject(project: \$project, projectName: \$projectName, projectKey: \$projectKey, sessionMatches: \$sessionMatches,\n" +
             "      leadComputer: \$leadComputer, leadPane: \$leadPane, isLeadKeptRunning: \$isLeadKeptRunning, questionAsker: \$questionAsker,\n" +
-            "      questionsShownMost: \$questionsShownMost, commonQuestions: \$commonQuestions, statusUpdateMinutes: \$statusUpdateMinutes,\n" +
+            "      questionsShownMost: \$questionsShownMost, commonQuestions: \$commonQuestions, statusUpdateMinutes: \$statusUpdateMinutes, leadMessageMinutes: \$leadMessageMinutes,\n" +
             "      commandPromptPolicy: \$commandPromptPolicy, isAskingBeforeDelete: \$isAskingBeforeDelete,\n" +
             "      isAskingBeforeSudoOrForcePush: \$isAskingBeforeSudoOrForcePush) { id projectName projectKey sessionMatches leadComputerName leadPaneId isLeadKeptRunning questionAsker\n" +
-            "  questionsShownMost commonQuestions statusUpdateMinutes commandPromptPolicy isAskingBeforeDelete isAskingBeforeSudoOrForcePush\n" +
+            "  questionsShownMost commonQuestions statusUpdateMinutes leadMessageMinutes commandPromptPolicy isAskingBeforeDelete isAskingBeforeSudoOrForcePush\n" +
             "  factRows { factLabel factValue } factsPublishedAt lastLookedAt } }"
     const val DELETE_CODING_PROJECT =
         "mutation (\$project: String!) { DeleteCodingProject(project: \$project) }"
@@ -640,6 +673,9 @@ private fun variablesOf(vararg pairs: Pair<String, String>): Map<String, JsonEle
 private fun legacyCodingDocument(document: String): String = document
     .replace(", \$isKeptWorkEnough: Boolean", "")
     .replace(", isKeptWorkEnough: \$isKeptWorkEnough", "")
+    .replace(" leadMessageMinutes", "")
+    .replace(" leadWaitingCount", "")
+    .replace(" forecast { observedAt projectedAt projectedPercent isAverage isStale isWarning isFirst }", "")
     .replace(" isUsedUp usedUpUntil", "")
     .replace(" computerSamples { sampledAt cpuUsedPercent }", "")
     .replace(" progressFraction headlineText projectSteps { stepLabel stepState } nextText pictureAttachmentId reportedAt", "")
@@ -649,6 +685,9 @@ private fun legacyCodingDocument(document: String): String = document
 
 private fun Throwable.isMissingCodingField(): Boolean = this is TeaNodeError.Refused &&
     (reason.contains("field", ignoreCase = true) || reason.contains("argument", ignoreCase = true))
+
+suspend fun Connection.codingForecasts(): List<TeamAccount> =
+    teamField(CodingTeamDocuments.CODING_FORECASTS, "GetCodingTeam", CodingTeam.serializer()).visibleAccounts
 
 suspend fun Connection.codingTeam(): CodingTeam = try {
     teamField(CodingTeamDocuments.GET_CODING_TEAM, "GetCodingTeam", serializer())
@@ -676,6 +715,12 @@ suspend fun Connection.codingProject(projectId: String, since: String?, isKeptWo
         }
     }
 }
+
+@Serializable
+private data class ProjectInbox(val leadMessages: List<CodingLeadMessage>)
+
+suspend fun Connection.codingLeadMessages(projectId: String): List<CodingLeadMessage> =
+    teamField(CodingTeamDocuments.CODING_LEAD_MESSAGES, "GetCodingProject", ProjectInbox.serializer(), variablesOf("project" to projectId)).leadMessages
 
 suspend fun Connection.markCodingProjectLooked(projectId: String) {
     execute<JsonObject>(CodingTeamDocuments.MARK_CODING_PROJECT_LOOKED, variablesOf("project" to projectId))

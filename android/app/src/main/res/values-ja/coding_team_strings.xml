@@ -243,4 +243,22 @@
     <string name="coding_team_kept_open">%1$s は開いたままです</string>
     <string name="coding_team_retire_failed">セッションを引退させられませんでした。</string>
     <string name="coding_team_assignment_retire_failed">%1$s を閉じられませんでした。</string>
+    <string name="coding_lead_messages">リーダーへのメッセージ</string>
+    <string name="coding_lead_immediately">すぐに</string>
+    <string name="coding_lead_minutes_hint">最初のメッセージと緊急メッセージはすぐに届きます。</string>
+    <string name="coding_lead_minutes">%1$d分</string>
+    <string name="coding_lead_waiting_count">%1$d件待機中</string>
+    <string name="coding_lead_told">通知済み</string>
+    <string name="coding_lead_waiting">待機中</string>
+    <string name="coding_lead_none">まだメッセージはありません</string>
+    <string name="coding_forecast_old">最終記録は%1$s</string>
+    <string name="coding_forecast_reset">%2$sのリセット時に%1$d%%使用</string>
+    <string name="coding_forecast_exhaustion">%1$s頃に使い切り、%2$sにリセット</string>
+    <string name="coding_forecast_average">期間開始からの平均</string>
+    <string name="coding_forecast_dashed">破線は予測値</string>
+    <string name="coding_forecast_point">%1$s%%使用 · %2$s</string>
+    <string name="coding_forecast_out">%1$sに終了</string>
+    <string name="coding_forecast_total">リセット時に%1$d%%</string>
+    <string name="coding_forecast">予測</string>
+    <string name="coding_forecast_missing">記録なし</string>
 </resources>

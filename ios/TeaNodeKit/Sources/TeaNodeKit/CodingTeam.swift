@@ -7,6 +7,31 @@ import Foundation
 /// computers, the projects with a lead, and the questions that wait. The same
 /// operations as the dashboard's Coding page and the agent's team tool.
 
+public struct CodingUsageSample: Decodable, Hashable, Sendable {
+    public let observedAt: String
+    public let usedPercent: Double
+}
+
+public struct CodingForecast: Decodable, Hashable, Sendable {
+    public let observedAt: String
+    public let projectedAt: String
+    public let projectedPercent: Double
+    public let isAverage: Bool
+    public let isStale: Bool
+    public let isWarning: Bool
+    public let isFirst: Bool
+    public let samples: [CodingUsageSample]?
+}
+
+public struct CodingLeadMessage: Decodable, Hashable, Sendable, Identifiable {
+    public let id: String
+    public let senderName: String
+    public let messageText: String
+    public let createdAt: String
+    public let toldAt: String?
+    public let isUrgent: Bool
+}
+
 /// CodingUsageWindow is how much of an account's allowance is used in one of
 /// its windows, the week or some hours.
 public struct CodingUsageWindow: Decodable, Hashable, Sendable {
@@ -15,6 +40,7 @@ public struct CodingUsageWindow: Decodable, Hashable, Sendable {
     public let resetsAt: String?
     /// The window began again since its use was last seen.
     public let hasReset: Bool
+    public let forecast: CodingForecast?
 
     public var leftPercent: Int { Int((100 - usedPercent).rounded()) }
     public var isLong: Bool { windowMinutes >= 2 * 24 * 60 }
@@ -170,6 +196,7 @@ public struct CodingProject: Decodable, Hashable, Sendable, Identifiable {
     public let questionsShownMost: Int
     public let commonQuestions: [String]
     public let statusUpdateMinutes: Int
+    public let leadMessageMinutes: Int?
     /// "ask" or "always_yes".
     public let commandPromptPolicy: String
     public let isAskingBeforeDelete: Bool
@@ -388,7 +415,7 @@ public struct CodingTeam: Decodable, Hashable, Sendable {
     public let assignments: [CodingAssignment]
 
     public var visibleAccounts: [CodingAccount] {
-        accounts.filter { !$0.usageWindows.isEmpty || $0.isUsedUp == true || $0.usedUpUntil != nil }
+        accounts.filter { !$0.usageWindows.isEmpty }
     }
 
     /// Every session, those of a project first.
@@ -452,6 +479,7 @@ public struct CodingProjectRead: Decodable, Hashable, Sendable {
     public let isWorkTruncated: Bool
     public let metGoalSessionNames: [String]
     public let answeredPromptCount: Int
+    public let leadWaitingCount: Int?
     public let activity: CodingProjectActivity?
 }
 
@@ -479,6 +507,7 @@ public struct CodingProjectChange: Hashable, Sendable {
     public var questionsShownMost: Int?
     public var commonQuestions: [String]?
     public var statusUpdateMinutes: Int?
+    public var leadMessageMinutes: Int?
     public var commandPromptPolicy: String?
     public var isAskingBeforeDelete: Bool?
     public var isAskingBeforeSudoOrForcePush: Bool?
@@ -498,6 +527,7 @@ public struct CodingProjectChange: Hashable, Sendable {
         variables["questionAsker"] = questionAsker.map { .string($0) }
         variables["questionsShownMost"] = questionsShownMost.map { .number(Double($0)) }
         variables["commonQuestions"] = commonQuestions.map { .array($0.map { .string($0) }) }
+        variables["leadMessageMinutes"] = leadMessageMinutes.map { .number(Double($0)) }
         variables["statusUpdateMinutes"] = statusUpdateMinutes.map { .number(Double($0)) }
         variables["commandPromptPolicy"] = commandPromptPolicy.map { .string($0) }
         variables["isAskingBeforeDelete"] = isAskingBeforeDelete.map { .bool($0) }
@@ -548,7 +578,7 @@ public struct CodingWork: Hashable, Sendable {
 extension Documents {
     private static let codingProjectFields = """
         id projectName projectKey sessionMatches leadComputerName leadPaneId isLeadKeptRunning questionAsker questionsShownMost commonQuestions
-        statusUpdateMinutes commandPromptPolicy isAskingBeforeDelete isAskingBeforeSudoOrForcePush factRows { factLabel factValue }
+        statusUpdateMinutes leadMessageMinutes commandPromptPolicy isAskingBeforeDelete isAskingBeforeSudoOrForcePush factRows { factLabel factValue }
         progressFraction headlineText projectSteps { stepLabel stepState } nextText pictureAttachmentId reportedAt
         """
     private static let codingTeamSessionFields = """
@@ -567,11 +597,18 @@ extension Documents {
     private static let codingAssignmentFields = """
         id computerName paneId paneName taskName goalText instructionText sourcePaneName assignmentStatus failureText
         """
+    public static let codingForecasts = """
+        query {
+          GetCodingTeam {
+            accounts { accountKey codingAgentKind accountEmail organizationName planName computerNames sessionCount usageWindows { windowMinutes usedPercent resetsAt hasReset forecast { observedAt projectedAt projectedPercent isAverage isStale isWarning isFirst samples { observedAt usedPercent } } } isUsageLow isUsedUp usedUpUntil }
+          }
+        }
+        """
     public static let getCodingTeam = """
         query {
           GetCodingTeam {
             observedAt
-            accounts { accountKey codingAgentKind accountEmail organizationName planName computerNames sessionCount usageWindows { windowMinutes usedPercent resetsAt hasReset } isUsageLow isUsedUp usedUpUntil }
+            accounts { accountKey codingAgentKind accountEmail organizationName planName computerNames sessionCount usageWindows { windowMinutes usedPercent resetsAt hasReset forecast { observedAt projectedAt projectedPercent isAverage isStale isWarning isFirst } } isUsageLow isUsedUp usedUpUntil }
             computers { computerName sessionCount isProgramTooOld isAnswering computerHealth { loadAverage coreCount cpuUsedPercent memoryUsedBytes memoryTotalBytes temperatureCelsius disks { mountPath freeBytes totalBytes } } computerSamples { sampledAt cpuUsedPercent } }
             projects { \(codingTeamProjectFields) } otherSessions { \(codingTeamSessionFields) }
             suggestedProjects { projectName repositoryMatch sessionCount } assignments { \(codingAssignmentFields) }
@@ -583,7 +620,7 @@ extension Documents {
           GetCodingProject(project: $project, since: $since, isKeptWorkEnough: $isKeptWorkEnough) {
             teamProject { \(codingTeamProjectFields) } sinceAt
             workItems { teamWorkState itemLabel itemTitle itemUrl isDraft hasConflict changeChecksState updatedAt mergedAt sessionName }
-            workFailures isWorkTruncated metGoalSessionNames answeredPromptCount
+            workFailures isWorkTruncated metGoalSessionNames answeredPromptCount leadWaitingCount
             activity { activityStartsAt activityStepMinutes workingSessionCounts mergedAts mergedItems { itemLabel itemTitle itemUrl mergedAt } }
           }
         }
@@ -592,6 +629,9 @@ extension Documents {
         document
             .replacingOccurrences(of: ", $isKeptWorkEnough: Boolean", with: "")
             .replacingOccurrences(of: ", isKeptWorkEnough: $isKeptWorkEnough", with: "")
+            .replacingOccurrences(of: " forecast { observedAt projectedAt projectedPercent isAverage isStale isWarning isFirst }", with: "")
+            .replacingOccurrences(of: " leadWaitingCount", with: "")
+            .replacingOccurrences(of: " leadMessageMinutes", with: "")
             .replacingOccurrences(of: " lastAgentOpeningText", with: "")
             .replacingOccurrences(of: "progressFraction headlineText projectSteps { stepLabel stepState } nextText pictureAttachmentId reportedAt", with: "")
             .replacingOccurrences(of: "progressFraction progressChange changeSinceAt isPaused pausedUntil changeCounts { mergedTodayCount openCount failingCount } pictureUrl", with: "")
@@ -603,14 +643,21 @@ extension Documents {
     public static let getCodingTeamBeforeStatus = withoutProjectStatusFields(getCodingTeam)
     public static let getCodingProjectBeforeMergedItems = getCodingProject.replacingOccurrences(of: " mergedItems { itemLabel itemTitle itemUrl mergedAt }", with: "")
     public static let getCodingProjectBeforeStatus = withoutProjectStatusFields(getCodingProjectBeforeMergedItems)
+    public static let codingLeadMessages = """
+        query ($project: String!) {
+          GetCodingProject(project: $project, isKeptWorkEnough: true) {
+            leadMessages { id senderName messageText createdAt toldAt isUrgent }
+          }
+        }
+        """
     public static let listCodingPrompts = """
         query ($project: String!, $limit: Int, $offset: Int) {
           ListCodingPrompts(project: $project, limit: $limit, offset: $offset) { totalCount prompts { computerName paneName promptText createdAt } }
         }
         """
     public static let saveCodingProject = """
-        mutation ($project: String, $projectName: String, $projectKey: String, $sessionMatches: [String!], $leadComputer: String, $leadPane: String, $isLeadKeptRunning: Boolean, $questionAsker: String, $questionsShownMost: Int, $commonQuestions: [String!], $statusUpdateMinutes: Int, $commandPromptPolicy: String, $isAskingBeforeDelete: Boolean, $isAskingBeforeSudoOrForcePush: Boolean) {
-          SaveCodingProject(project: $project, projectName: $projectName, projectKey: $projectKey, sessionMatches: $sessionMatches, leadComputer: $leadComputer, leadPane: $leadPane, isLeadKeptRunning: $isLeadKeptRunning, questionAsker: $questionAsker, questionsShownMost: $questionsShownMost, commonQuestions: $commonQuestions, statusUpdateMinutes: $statusUpdateMinutes, commandPromptPolicy: $commandPromptPolicy, isAskingBeforeDelete: $isAskingBeforeDelete, isAskingBeforeSudoOrForcePush: $isAskingBeforeSudoOrForcePush) { \(codingProjectFields) }
+        mutation ($project: String, $projectName: String, $projectKey: String, $sessionMatches: [String!], $leadComputer: String, $leadPane: String, $isLeadKeptRunning: Boolean, $questionAsker: String, $questionsShownMost: Int, $commonQuestions: [String!], $statusUpdateMinutes: Int, $leadMessageMinutes: Int, $commandPromptPolicy: String, $isAskingBeforeDelete: Boolean, $isAskingBeforeSudoOrForcePush: Boolean) {
+          SaveCodingProject(project: $project, projectName: $projectName, projectKey: $projectKey, sessionMatches: $sessionMatches, leadComputer: $leadComputer, leadPane: $leadPane, isLeadKeptRunning: $isLeadKeptRunning, questionAsker: $questionAsker, questionsShownMost: $questionsShownMost, commonQuestions: $commonQuestions, statusUpdateMinutes: $statusUpdateMinutes, leadMessageMinutes: $leadMessageMinutes, commandPromptPolicy: $commandPromptPolicy, isAskingBeforeDelete: $isAskingBeforeDelete, isAskingBeforeSudoOrForcePush: $isAskingBeforeSudoOrForcePush) { \(codingProjectFields) }
         }
         """
     public static let deleteCodingProject = "mutation ($project: String!) { DeleteCodingProject(project: $project) }"
@@ -643,6 +690,13 @@ extension Documents {
 }
 
 extension Connection {
+    public func codingForecast(accountKey: String) async throws -> CodingAccount? {
+        struct Forecasts: Decodable, Sendable { let accounts: [CodingAccount] }
+        struct Answer: Decodable, Sendable { let GetCodingTeam: Forecasts }
+        let answer = try await execute(Documents.codingForecasts, variables: [:], as: Answer.self)
+        return answer.GetCodingTeam.accounts.first { $0.accountKey == accountKey && !$0.usageWindows.isEmpty }
+    }
+
     public func codingTeam() async throws -> CodingTeam {
         struct Answer: Decodable, Sendable { let GetCodingTeam: CodingTeam }
         do {
@@ -668,6 +722,12 @@ extension Connection {
             variables.removeValue(forKey: "isKeptWorkEnough")
             return try await execute(Documents.getCodingProjectBeforeStatus, variables: variables, as: Answer.self).GetCodingProject
         }
+    }
+
+    public func codingLeadMessages(projectId: String) async throws -> [CodingLeadMessage] {
+        struct Inbox: Decodable, Sendable { let leadMessages: [CodingLeadMessage] }
+        struct Answer: Decodable, Sendable { let GetCodingProject: Inbox }
+        return try await execute(Documents.codingLeadMessages, variables: ["project": .string(projectId)], as: Answer.self).GetCodingProject.leadMessages
     }
 
     public func markCodingProjectLooked(id: String) async throws {

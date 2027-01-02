@@ -19,6 +19,8 @@ enum CodingTeamRoute: Hashable {
     /// named first.
     case questions(CodingQuestionRoute, firstId: String?)
     case accounts
+    case forecast(String)
+    case leadMessages(String)
     case computers
     case work(projectId: String, teamWorkState: String)
     case prompts(String)
@@ -678,6 +680,14 @@ struct CodingTeamDestination: View {
             CodingWaitingScreen(model: model)
         case .questions(let origin, let firstId):
             CodingQuestionsScreen(origin: origin, firstId: firstId, path: $path, skippedParent: $skippedParent, model: model, doneText: $doneText, problemText: $problemText)
+        case .leadMessages(let projectId):
+            CodingLeadMessagesScreen(projectId: projectId, model: model)
+        case .forecast(let accountKey):
+            if let account = model.team?.visibleAccounts.first(where: { $0.accountKey == accountKey }) {
+                CodingForecastScreen(account: account, model: model)
+            } else if model.team != nil {
+                ContentUnavailableView("No reading", systemImage: "chart.xyaxis.line")
+            }
         case .accounts:
             CodingAccountsScreen(model: model)
         case .computers:
@@ -974,7 +984,13 @@ struct CodingAccountsScreen: View {
                             .foregroundStyle(.secondary)
                     }
                     ForEach(team.visibleAccounts) { account in
-                        CodingAccountRow(account: account)
+                        if account.usageWindows.contains(where: { $0.forecast != nil }) {
+                            NavigationLink(value: CodingTeamRoute.forecast(account.accountKey)) {
+                                CodingAccountRow(account: account)
+                            }
+                        } else {
+                            CodingAccountRow(account: account)
+                        }
                     }
                 }
             }
@@ -1008,6 +1024,9 @@ struct CodingAccountRow: View {
                 Text(verbatim: ([String(localized: "\(account.sessionCount) sessions")] + account.computerNames).joined(separator: " · "))
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
+            }
+            if let first = account.usageWindows.first(where: { $0.forecast?.isFirst == true }) {
+                CodingForecastText(window: first)
             }
             ForEach(account.usageWindows, id: \.windowMinutes) { window in
                 CodingUsageRow(window: window, isLow: window.isLong ? account.isUsageLow : window.usedPercent >= 90)
