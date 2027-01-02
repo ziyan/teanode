@@ -6,6 +6,12 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.271.1] - 2027-01-02
+
+### Fixed
+
+- Coding projects now count the extra session when suggesting which account to use. (#1169)
+
 ## [0.271.0] - 2027-01-02
 
 ### Added
