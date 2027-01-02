@@ -11,6 +11,7 @@ import {
   type CodingProject,
   type CodingProjectRead,
   type CodingTeam,
+  type CodingSuggestion,
   type TeamProject,
   type TeamSession,
   type TeamWorkItem,
@@ -147,6 +148,21 @@ it('keeps old usage and stops without windows, hiding only accounts with no usag
   expect(visibleAccounts([unknown, known, stopped, timed])).toEqual([known, stopped, timed])
 })
 
+const projectSettings = {
+  accountChoices: [{ accountKey: 'one', accountLabel: 'Orchard' }, { accountKey: 'two', accountLabel: 'Atrium' }],
+  allowedAccountKeys: ['one'],
+  freshStartNotice: 'Finish the background tasks first.',
+  suggestions: [],
+}
+const move: CodingSuggestion = {
+  suggestionId: 'move', suggestionKind: 'move', accountLabel: 'Orchard', targetAccountLabel: 'Atrium',
+  computerName: 'birch', codingAgentKind: 'codex', sessionNames: ['Gate', 'Lead'], waitingNames: ['Paths'],
+  pausedNames: ['Pond'], isUrgent: true, isUsedUp: false, projectedAt: NOW, resetsAt: NOW,
+  targetProjectedPercent: 86, targetResetsAt: NOW, workingCount: 2, idleCount: 1, openChangeCount: 3,
+  waitingCount: 4, usedPercent: 95, cpuUsedPercent: 33, memoryUsedPercent: 42, diskFreeGb: 80,
+}
+let suggestions: CodingSuggestion[]
+
 const answered: { document: string; variables: Record<string, unknown> }[] = []
 let teamAnswered: CodingTeam
 
@@ -154,6 +170,7 @@ beforeEach(() => {
   forgetCodingProjectCache()
   answered.length = 0
   teamAnswered = team
+  suggestions = []
   execute.mockReset()
   execute.mockImplementation(async (document: string, variables: Record<string, unknown> = {}) => {
     answered.push({ document, variables })
@@ -164,6 +181,9 @@ beforeEach(() => {
     const answers: Record<string, unknown> = {
       GetCodingTeam: teamAnswered,
       SaveCodingProject: project,
+      ApplyCodingSuggestion: true,
+      FreshStartCodingLead: 'Queued for the lead.',
+      CodingAccountSettings: projectSettings,
       GetCodingAccount: teamAnswered.accounts.find((account) => account.accountKey === variables.accountKey),
       CodingLeadInbox: {
         teamProject,
@@ -173,6 +193,8 @@ beforeEach(() => {
         ],
       },
       GetCodingProject: {
+        ...projectSettings,
+        suggestions,
         teamProject,
         sinceAt: '2026-05-04T08:00:00Z',
         workItems: [
@@ -187,6 +209,12 @@ beforeEach(() => {
             changeChecksState: 'failed',
             sessionName: '',
             computerName: '',
+          },
+          {
+            teamWorkState: 'open', itemLabel: '#13', itemTitle: 'Plant the herbs',
+            itemUrl: 'https://git.example.com/garden/13', isChange: true, isDraft: true, hasConflict: false,
+            changeChecksState: 'passed', readyCommit: 'a7'.repeat(20), proofText: 'The soil drains.',
+            sessionName: '', computerName: '',
           },
         ],
         workFailures: [],
@@ -336,6 +364,7 @@ it('holds the project page until its first read, then opens immediately from a k
   rememberCodingProject(
     'kept-visit',
     {
+      ...projectSettings,
       teamProject,
       sinceAt: NOW,
       workItems: [],
@@ -356,6 +385,7 @@ it('keeps an unread preview visible while read-ahead is due again', async () => 
   rememberCodingProject(
     'stale-preview',
     {
+      ...projectSettings,
       teamProject,
       sinceAt: NOW,
       workItems: [],
@@ -378,6 +408,7 @@ it('waits for a fresh read after an unread preview is ten minutes old', () => {
   rememberCodingProject(
     'expired-preview',
     {
+      ...projectSettings,
       teamProject,
       sinceAt: NOW,
       workItems: [],
@@ -412,6 +443,7 @@ it('keeps the merged list and its since moment on a return to the project', asyn
     paneId: '',
   }
   const projectRead: CodingProjectRead = {
+    ...projectSettings,
     teamProject,
     sinceAt: NOW,
     workItems: [mergedItem],
@@ -484,6 +516,7 @@ it('lists the project page in the order it is read, with what is merged and left
     })),
   ]
   const projectRead: CodingProjectRead = {
+    ...projectSettings,
     teamProject,
     sinceAt: NOW,
     workItems,
@@ -747,4 +780,76 @@ it('keeps a stopped account readable when no usage windows were returned', async
   open('/coding/accounts?account=one')
   expect(await screen.findByText(/^stopped until /)).toBeTruthy()
   expect(screen.queryByRole('slider')).toBeNull()
+})
+
+it('groups ready changes first and shows the exact commit with its proof', async () => {
+  open('/coding/projects/project-1')
+  const work = within(await screen.findByRole('table', { name: 'What is left' }))
+  expect(work.getAllByRole('link').map((link) => link.textContent)).toEqual(['#13', '#12'])
+  expect(work.getByText('a7'.repeat(20))).toBeTruthy()
+  expect(work.getByText('The soil drains.')).toBeTruthy()
+})
+
+it.each([false, true])('requires a choice to apply or dismiss the suggested move (dismiss %s)', async (isDismissed) => {
+  suggestions = [move]
+  open('/coding/projects/project-1')
+  const advice = within(await screen.findByRole('region', { name: 'Team suggestions' }))
+  expect(advice.getByText('Moving · Gate, Lead')).toBeTruthy()
+  expect(advice.getByText('Waiting for room · Paths')).toBeTruthy()
+  expect(advice.getByText('Paused until reset · Pond')).toBeTruthy()
+  expect(advice.getByText(/Atrium will use about 86%/)).toBeTruthy()
+  expect(sent('ApplyCodingSuggestion')).toHaveLength(0)
+  fireEvent.click(advice.getByRole('button', { name: isDismissed ? 'Dismiss' : 'Move work' }))
+  await waitFor(() => expect(sent('ApplyCodingSuggestion')).toEqual([{ project: project.id, suggestionId: 'move', isDismissed }]))
+})
+
+it('shows a used up account without offering a move when no session fits', async () => {
+  suggestions = [{ ...move, isUsedUp: true, targetAccountLabel: '', sessionNames: [] }]
+  open('/coding/projects/project-1')
+  const advice = within(await screen.findByRole('region', { name: 'Team suggestions' }))
+  expect(advice.getByText(/without a handoff note/)).toBeTruthy()
+  expect(advice.queryByRole('button', { name: 'Move work' })).toBeNull()
+})
+
+it('sends an explicit empty list to stop suggesting every account', async () => {
+  open('/coding/projects/project-1')
+  fireEvent.click(await screen.findByRole('button', { name: 'Project actions' }))
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Settings' }))
+  const choice = await screen.findByRole<HTMLInputElement>('checkbox', { name: 'Orchard' })
+  expect(choice.checked).toBe(true)
+  fireEvent.click(choice)
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await waitFor(() => expect(sent('SaveCodingProject')).toEqual([{ project: project.id, allowedAccountKeys: [] }]))
+})
+
+it('shows the tool notice and requires a note before starting the lead afresh', async () => {
+  open('/coding/projects/project-1')
+  fireEvent.click(await screen.findByRole('button', { name: 'Project actions' }))
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Start the lead afresh' }))
+  const dialog = within(await screen.findByRole('dialog'))
+  expect(dialog.getByText(projectSettings.freshStartNotice)).toBeTruthy()
+  const submit = dialog.getByRole<HTMLButtonElement>('button', { name: 'Start fresh' })
+  expect(submit.disabled).toBe(true)
+  const noteText = 'Check the gate before planting.'
+  fireEvent.change(dialog.getByRole('textbox'), { target: { value: noteText } })
+  fireEvent.click(submit)
+  await waitFor(() => expect(sent('FreshStartCodingLead')).toEqual([{ project: project.id, noteText }]))
+  expect(await screen.findByText(/New conversation queued/)).toBeTruthy()
+})
+
+it.each([['open', 'Open a session'], ['retire', 'Retire']] as const)('requests the suggested %s only on press', async (suggestionKind, button) => {
+  suggestions = [{ ...move, suggestionKind, suggestionId: suggestionKind, sessionNames: ['Bench'], isUrgent: false }]
+  open('/coding/projects/project-1')
+  const advice = within(await screen.findByRole('region', { name: 'Team suggestions' }))
+  expect(sent('ApplyCodingSuggestion')).toHaveLength(0)
+  fireEvent.click(advice.getByRole('button', { name: button }))
+  await waitFor(() => expect(sent('ApplyCodingSuggestion')).toEqual([{ project: project.id, suggestionId: suggestionKind, isDismissed: false }]))
+})
+
+it('offers no action when the project has enough sessions', async () => {
+  suggestions = [{ ...move, suggestionKind: 'none', accountLabel: '', isUrgent: false }]
+  open('/coding/projects/project-1')
+  const advice = within(await screen.findByRole('region', { name: 'Team suggestions' }))
+  expect(advice.getByText('Keep the current team')).toBeTruthy()
+  expect(advice.queryByRole('button')).toBeNull()
 })

@@ -1,0 +1,409 @@
+package codingteam
+
+import (
+	"context"
+	"fmt"
+	"hash/fnv"
+	"math"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/ziyan/teanode/internal/computer"
+	"github.com/ziyan/teanode/internal/db"
+	"github.com/ziyan/teanode/internal/models"
+)
+
+type CodingAccountChoice struct {
+	AccountKey   string `json:"accountKey"`
+	AccountLabel string `json:"accountLabel"`
+}
+
+type CodingSuggestion struct {
+	SuggestionID           string     `json:"suggestionId"`
+	SuggestionKind         string     `json:"suggestionKind"`
+	AccountLabel           string     `json:"accountLabel"`
+	TargetAccountLabel     string     `json:"targetAccountLabel"`
+	ComputerName           string     `json:"computerName"`
+	CodingAgentKind        string     `json:"codingAgentKind"`
+	SessionNames           []string   `json:"sessionNames"`
+	WaitingNames           []string   `json:"waitingNames"`
+	PausedNames            []string   `json:"pausedNames"`
+	IsUrgent               bool       `json:"isUrgent"`
+	IsUsedUp               bool       `json:"isUsedUp"`
+	ProjectedAt            *time.Time `json:"projectedAt"`
+	ResetsAt               *time.Time `json:"resetsAt"`
+	TargetProjectedPercent float64    `json:"targetProjectedPercent"`
+	TargetResetsAt         *time.Time `json:"targetResetsAt"`
+	WorkingCount           int        `json:"workingCount"`
+	IdleCount              int        `json:"idleCount"`
+	OpenChangeCount        int        `json:"openChangeCount"`
+	WaitingCount           int        `json:"waitingCount"`
+	UsedPercent            float64    `json:"usedPercent"`
+	CPUUsedPercent         float64    `json:"cpuUsedPercent"`
+	MemoryUsedPercent      float64    `json:"memoryUsedPercent"`
+	DiskFreeGB             float64    `json:"diskFreeGb"`
+	accountKey             string
+	targetKey              string
+	moves                  []*models.CodingAssignment
+	retire                 *TeamSession
+}
+
+func accountLabel(account *TeamAccount) string {
+	label := computer.CodingAgentName(account.CodingAgentKind)
+	if account.AccountEmail != "" {
+		return label + " " + account.AccountEmail
+	}
+	return strings.TrimSpace(label + " " + account.PlanName + " " + strings.Join(account.ComputerNames, ", "))
+}
+
+func allowedAccounts(view *teamView, project *models.CodingProject) []string {
+	if project.AllowedAccountKeys != nil {
+		return project.AllowedAccountKeys
+	}
+	keys := []string{}
+	for _, session := range view.sessionsOf(project) {
+		if session.AccountKey != "" && !slices.Contains(keys, session.AccountKey) {
+			keys = append(keys, session.AccountKey)
+		}
+	}
+	return keys
+}
+
+func (self *CodingSuggestion) measure(machine *TeamComputer) bool {
+	health := machine.ComputerHealth
+	if !machine.IsAnswering || !machine.areSessionsKnown || machine.IsProgramTooOld || health == nil || health.CPUUsedPercent == nil || health.MemoryUsedBytes == nil || health.MemoryTotalBytes == nil || *health.MemoryTotalBytes <= 0 || len(health.Disks) == 0 {
+		return false
+	}
+	self.CPUUsedPercent = *health.CPUUsedPercent
+	self.MemoryUsedPercent = 100 * float64(*health.MemoryUsedBytes) / float64(*health.MemoryTotalBytes)
+	self.DiskFreeGB = math.MaxFloat64
+	for _, disk := range health.Disks {
+		self.DiskFreeGB = min(self.DiskFreeGB, float64(disk.FreeBytes)/1e9)
+	}
+	return self.CPUUsedPercent < 80 && self.MemoryUsedPercent < 85 && self.DiskFreeGB >= 5 && (health.LoadAverage == nil || health.CoreCount > 0 && *health.LoadAverage < float64(health.CoreCount))
+}
+
+func fitsAccount(target, source *TeamAccount, share float64) (float64, *time.Time, bool) {
+	if target.IsUsedUp || target.UsedUpUntil != nil {
+		return 0, nil, false
+	}
+	highest := 0.0
+	var reset *time.Time
+	for _, window := range target.UsageWindows {
+		if window.HasReset {
+			continue
+		}
+		forecast := window.Forecast
+		if forecast == nil || forecast.IsStale || window.ResetsAt == nil || forecast.ProjectedAt.Before(*window.ResetsAt) {
+			return 0, nil, false
+		}
+		projected := forecast.ProjectedPercent
+		if source != nil {
+			rate := 0.0
+			for _, other := range source.UsageWindows {
+				if other.HasReset || other.WindowMinutes != window.WindowMinutes || other.ResetsAt == nil {
+					continue
+				}
+				if pace := other.Forecast; pace != nil && !pace.IsStale && pace.ProjectedAt.After(pace.ObservedAt) {
+					rate = max(rate, (pace.ProjectedPercent-other.UsedPercent)/pace.ProjectedAt.Sub(pace.ObservedAt).Hours())
+				} else if source.UsageObservedAt != nil {
+					elapsed := source.UsageObservedAt.Sub(other.ResetsAt.Add(-time.Duration(other.WindowMinutes) * time.Minute)).Hours()
+					if elapsed > 0 {
+						rate = max(rate, other.UsedPercent/elapsed)
+					}
+				}
+			}
+			if rate <= 0 {
+				return 0, nil, false
+			}
+			projected += rate * share * window.ResetsAt.Sub(forecast.ObservedAt).Hours()
+		}
+		if projected > 100 {
+			return 0, nil, false
+		}
+		if reset == nil || projected > highest {
+			highest, reset = projected, window.ResetsAt
+		}
+	}
+	return highest, reset, reset != nil
+}
+
+func canOpenOn(view *teamView, project *models.CodingProject, account *TeamAccount, machine *TeamComputer) bool {
+	if !slices.Contains(account.ComputerNames, machine.ComputerName) || !slices.Contains(allowedAccounts(view, project), account.AccountKey) {
+		return false
+	}
+	// Opening a tool on a computer cannot choose between two sign-ins.
+	for _, other := range view.accounts {
+		if other != account && other.CodingAgentKind == account.CodingAgentKind && slices.Contains(other.ComputerNames, machine.ComputerName) {
+			return false
+		}
+	}
+	return slices.ContainsFunc(view.sessionsOf(project), func(session *TeamSession) bool {
+		return session.ComputerName == machine.ComputerName && session.WorkingDirectory != ""
+	})
+}
+
+func sourceLimit(account *TeamAccount, now time.Time) *computer.CodingUsageWindow {
+	for _, window := range account.UsageWindows {
+		if window.HasReset {
+			continue
+		}
+		if account.IsUsedUp && window.UsedPercent >= 100 {
+			return window
+		}
+		if forecast := window.Forecast; forecast != nil && forecast.IsFirst && !forecast.IsStale && window.ResetsAt != nil && forecast.ProjectedAt.Before(*window.ResetsAt) && !forecast.ProjectedAt.After(now.Add(24*time.Hour)) {
+			return window
+		}
+	}
+	return nil
+}
+
+func (view *teamView) moveSuggestion(base CodingSuggestion, account *TeamAccount, limit *computer.CodingUsageWindow) *CodingSuggestion {
+	base.SuggestionKind = "move"
+	base.accountKey, base.AccountLabel = account.AccountKey, accountLabel(account)
+	base.UsedPercent, base.IsUrgent, base.IsUsedUp = limit.UsedPercent, limit.UsedPercent >= 95, account.IsUsedUp
+	base.ResetsAt = limit.ResetsAt
+	if limit.Forecast != nil {
+		base.ProjectedAt = &limit.Forecast.ProjectedAt
+	}
+	var active []*TeamSession
+	for _, session := range view.sessions {
+		if session.AccountKey != account.AccountKey {
+			continue
+		}
+		if session.HerdrSessionState == computer.HerdrSessionStateIdle && !session.IsLead && session.CodingGoalState != computer.CodingGoalStateActive {
+			base.PausedNames = append(base.PausedNames, session.SessionName)
+		} else {
+			active = append(active, session)
+		}
+	}
+	slices.SortStableFunc(active, func(left, right *TeamSession) int {
+		priority := func(session *TeamSession) int {
+			if session.IsLead {
+				return 0
+			}
+			if session.HerdrSessionState == computer.HerdrSessionStateWorking {
+				return 1
+			}
+			return 2
+		}
+		return priority(left) - priority(right)
+	})
+	best := base
+	for _, session := range active {
+		best.WaitingNames = append(best.WaitingNames, session.SessionName)
+	}
+	for _, target := range view.accounts {
+		if target == account {
+			continue
+		}
+		for _, machine := range view.computers {
+			candidate := base
+			if !candidate.measure(machine) {
+				continue
+			}
+			candidate.ComputerName = machine.ComputerName
+			candidate.targetKey, candidate.TargetAccountLabel, candidate.CodingAgentKind = target.AccountKey, accountLabel(target), target.CodingAgentKind
+			used := map[*TeamSession]bool{}
+			for _, session := range active {
+				project := view.projectOf[session]
+				percent, reset, fits := fitsAccount(target, account, float64(len(candidate.moves)+1)/float64(len(active)))
+				if !fits || project == nil || session.CodingSessionID == "" || session.RetiringAssignmentID != "" || session.HerdrSessionState == computer.HerdrSessionStateAsking || !slices.Contains(allowedAccounts(view, project), target.AccountKey) {
+					candidate.WaitingNames = append(candidate.WaitingNames, session.SessionName)
+					continue
+				}
+				var destination *TeamSession
+				for _, other := range view.sessionsOf(project) {
+					if !used[other] && other.AccountKey == target.AccountKey && other.ComputerName == machine.ComputerName && !other.IsLead && other.RetiringAssignmentID == "" && other.LastAgentText == "" && other.CodingGoalState != computer.CodingGoalStateActive && other.HerdrSessionState == computer.HerdrSessionStateIdle && other.RunningCommandCount == 0 && other.RunningSubagentCount == 0 {
+						destination = other
+						break
+					}
+				}
+				if destination == nil && !canOpenOn(view, project, target, machine) {
+					candidate.WaitingNames = append(candidate.WaitingNames, session.SessionName)
+					continue
+				}
+				transfer := transferOf(view, session, destination)
+				transfer.TargetAgentKind, transfer.TargetAccountKey = target.CodingAgentKind, target.AccountKey
+				move := &models.CodingAssignment{AgentID: project.AgentID, ComputerName: machine.ComputerName, SourceComputerName: session.ComputerName, SourcePaneID: session.PaneID, SourcePaneName: session.SessionName, TaskName: strings.Join(strings.Fields(session.SessionName), " "), Transfer: transfer, AssignmentStatus: models.CodingAssignmentWaitingForHandoff}
+				if session.CodingGoalState == computer.CodingGoalStateActive {
+					move.GoalText = cutMarked(strings.Join(strings.Fields(session.GoalText), " "), goalCharacters)
+				}
+				if destination != nil {
+					move.PaneID, move.PaneName = destination.PaneID, destination.SessionName
+					used[destination] = true
+				}
+				candidate.moves = append(candidate.moves, move)
+				candidate.SessionNames = append(candidate.SessionNames, session.SessionName)
+				candidate.TargetProjectedPercent, candidate.TargetResetsAt = percent, reset
+			}
+			if len(candidate.moves) > len(best.moves) {
+				best = candidate
+			}
+		}
+	}
+	slices.SortStableFunc(best.moves, func(left, right *models.CodingAssignment) int {
+		if left.Transfer.IsLead == right.Transfer.IsLead {
+			return 0
+		}
+		if left.Transfer.IsLead {
+			return 1
+		}
+		return -1
+	})
+	return &best
+}
+
+func (self *CodingSuggestion) identify(projectId string) {
+	summary := fnv.New64a()
+	fmt.Fprintf(summary, "%q %s %q %q %q %d %d %d %d %d %t %t %d", projectId, self.SuggestionKind, self.accountKey, self.targetKey, self.ComputerName, self.WorkingCount, self.IdleCount, self.WaitingCount, self.OpenChangeCount, int(self.UsedPercent/10), self.IsUrgent, self.IsUsedUp, int(self.TargetProjectedPercent/10))
+	for _, move := range self.moves {
+		fmt.Fprintf(summary, " %q %q %q %q %q", move.Transfer.ProjectID, move.SourceComputerName, move.Transfer.SourceSessionID, move.Transfer.TargetSessionID, move.PaneID)
+	}
+	if self.retire != nil {
+		fmt.Fprintf(summary, " %q %q", self.retire.PaneID, self.retire.CodingSessionID)
+	}
+	self.SuggestionID = fmt.Sprintf("%s-%x", self.SuggestionKind, summary.Sum64())
+}
+
+func (view *teamView) suggestions(page *CodingProjectPage, project *models.CodingProject, open []*models.CodingAssignment, questions []*models.CodingQuestion) {
+	page.AllowedAccountKeys = allowedAccounts(view, project)
+	page.FreshStartNotice = freshStartNotice(leadOf(project, view.sessions))
+	page.AccountChoices = []*CodingAccountChoice{}
+	base := CodingSuggestion{SessionNames: []string{}, WaitingNames: []string{}, PausedNames: []string{}}
+	sessions := view.sessionsOf(project)
+	for _, session := range sessions {
+		if session.HerdrSessionState == computer.HerdrSessionStateWorking {
+			base.WorkingCount++
+		}
+		if session.HerdrSessionState == computer.HerdrSessionStateIdle {
+			base.IdleCount++
+		}
+	}
+	for _, item := range page.WorkItems {
+		if item.TeamWorkState == TeamWorkNotStarted {
+			base.WaitingCount++
+		}
+		if item.IsChange && item.TeamWorkState != TeamWorkMerged {
+			base.OpenChangeCount++
+		}
+	}
+	add := func(suggestion *CodingSuggestion) {
+		suggestion.identify(project.ID)
+		if !slices.Contains(project.DismissedSuggestions, suggestion.SuggestionID) {
+			page.Suggestions = append(page.Suggestions, suggestion)
+		}
+	}
+	var opening *CodingSuggestion
+	for _, account := range view.accounts {
+		page.AccountChoices = append(page.AccountChoices, &CodingAccountChoice{AccountKey: account.AccountKey, AccountLabel: accountLabel(account)})
+		if limit := sourceLimit(account, view.observedAt); limit != nil && slices.ContainsFunc(sessions, func(session *TeamSession) bool { return session.AccountKey == account.AccountKey }) {
+			if !slices.ContainsFunc(open, func(work *models.CodingAssignment) bool {
+				return work.AgentID == project.AgentID && work.Transfer != nil && work.Transfer.SourceAccountKey == account.AccountKey
+			}) {
+				add(view.moveSuggestion(base, account, limit))
+			}
+			continue
+		}
+		if opening != nil || base.WaitingCount == 0 {
+			continue
+		}
+		if _, _, ok := fitsAccount(account, nil, 0); !ok {
+			continue
+		}
+		for _, machine := range view.computers {
+			candidate := base
+			if !candidate.measure(machine) || !canOpenOn(view, project, account, machine) {
+				continue
+			}
+			candidate.SuggestionKind, candidate.accountKey, candidate.AccountLabel = "open", account.AccountKey, accountLabel(account)
+			candidate.ComputerName, candidate.CodingAgentKind = machine.ComputerName, account.CodingAgentKind
+			for _, window := range account.UsageWindows {
+				if !window.HasReset {
+					candidate.UsedPercent = max(candidate.UsedPercent, window.UsedPercent)
+				}
+			}
+			opening = &candidate
+			break
+		}
+	}
+	if opening != nil && len(page.Suggestions) == 0 {
+		add(opening)
+	}
+	if base.WaitingCount == 0 && len(page.Suggestions) == 0 && !page.IsWorkTruncated && len(page.WorkFailures) == 0 {
+		for _, session := range sessions {
+			if session.IsLead || session.RetiringAssignmentID != "" || !isSessionDone(project.AgentID, session, open, questions, view.observedAt) || slices.ContainsFunc(page.WorkItems, func(item *TeamWorkItem) bool {
+				return item.IsChange && item.TeamWorkState != TeamWorkMerged && item.PaneID == session.PaneID && item.ComputerName == session.ComputerName
+			}) {
+				continue
+			}
+			candidate := base
+			candidate.SuggestionKind, candidate.retire, candidate.ComputerName = "retire", session, session.ComputerName
+			candidate.SessionNames = []string{session.SessionName}
+			add(&candidate)
+			break
+		}
+	}
+	if len(page.Suggestions) == 0 {
+		base.SuggestionKind = "none"
+		add(&base)
+	}
+}
+
+func (self *Team) ApplyCodingSuggestion(ctx context.Context, agentId, projectId, suggestionId string, isDismissed bool) (bool, error) {
+	self.assignMutex.Lock()
+	defer self.assignMutex.Unlock()
+	self.forgetTeamReports(agentId)
+	page, err := self.CodingProjectPage(ctx, agentId, projectId, nil, false)
+	if err != nil {
+		return false, err
+	}
+	project := page.TeamProject.Project
+	for _, suggestion := range page.Suggestions {
+		if suggestion.SuggestionID != suggestionId || suggestion.SuggestionKind == "none" {
+			continue
+		}
+		if isDismissed {
+			err = self.database.TransactionContext(ctx, func(tx db.Transaction) error {
+				_, err := tx.UpdateCodingProject(agentId, project.ID, func(current *models.CodingProject) error {
+					current.DismissedSuggestions = append(current.DismissedSuggestions, suggestionId)
+					return nil
+				})
+				return err
+			})
+			return err == nil, err
+		}
+		switch suggestion.SuggestionKind {
+		case "open":
+			_, err = self.OpenCodingSession(ctx, agentId, &CodingOpen{ProjectID: project.ID, CodingAgentKind: suggestion.CodingAgentKind, ComputerName: suggestion.ComputerName})
+		case "retire":
+			_, err = self.RetireCodingSession(ctx, agentId, suggestion.ComputerName, suggestion.retire.PaneID, "")
+		case "move":
+			if len(suggestion.moves) == 0 {
+				return false, teamRefusal("no safe destination is available")
+			}
+			err = self.database.TransactionContext(ctx, func(tx db.Transaction) error {
+				previous := ""
+				for _, move := range suggestion.moves {
+					current, _, err := tx.LockLeadInbox(agentId, move.Transfer.ProjectID)
+					if err != nil {
+						return err
+					}
+					if current.AllowedAccountKeys != nil && !slices.Contains(current.AllowedAccountKeys, move.Transfer.TargetAccountKey) {
+						return teamRefusal("the allowed accounts changed")
+					}
+					move.Transfer.PreviousAssignmentID = previous
+					created, err := tx.CreateCodingAssignment(move)
+					if err != nil {
+						return err
+					}
+					previous = created.ID
+				}
+				return nil
+			})
+		}
+		return err == nil, err
+	}
+	return false, teamRefusal("the figures changed. Refresh the project before acting")
+}

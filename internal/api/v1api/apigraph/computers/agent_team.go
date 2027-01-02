@@ -49,6 +49,10 @@ type AgentTeamQuery interface {
 
 // AgentTeamMutation changes it.
 type AgentTeamMutation interface {
+	MarkCodingReady(ctx context.Context, arguments MarkCodingReadyArguments) (string, error)
+	FreshStartCodingLead(ctx context.Context, arguments FreshStartCodingLeadArguments) (string, error)
+	ApplyCodingSuggestion(ctx context.Context, arguments ApplyCodingSuggestionArguments) (bool, error)
+
 	// Leave a report for the project lead. Needs agent:use.
 	TellCodingLead(ctx context.Context, arguments TellCodingLeadArguments) (*models.CodingLeadMessage, error)
 	// Collect waiting reports as the lead, or read history. Needs agent:use.
@@ -179,9 +183,10 @@ type CodingPromptPage struct {
 // SaveCodingProjectArguments are the settings to change; what is left out
 // stays as it is. Without a project one is made, which needs a name.
 type SaveCodingProjectArguments struct {
-	Project     string  `json:"project" graphapi:"nullable"`
-	ProjectName *string `json:"projectName" graphapi:"nullable"`
-	ProjectKey  *string `json:"projectKey" graphapi:"nullable"`
+	AllowedAccountKeys *[]string `json:"allowedAccountKeys" graphapi:"nullable"`
+	Project            string    `json:"project" graphapi:"nullable"`
+	ProjectName        *string   `json:"projectName" graphapi:"nullable"`
+	ProjectKey         *string   `json:"projectKey" graphapi:"nullable"`
 	// SessionMatches are repositories (host/owner/name, or host/owner for
 	// all of an owner's), directories, and labels of workspaces.
 	SessionMatches *[]string `json:"sessionMatches" graphapi:"nullable"`
@@ -441,7 +446,7 @@ func (self *ComputersResolver) SaveCodingProject(ctx context.Context, arguments 
 	return onTeam(self.requireCodingPerson(ctx), func(worker *codingteam.Team, principal *api.Principal, agentId string) (*models.CodingProject, error) {
 		isPersonsTap := principal.IsPersonsTap() && db.PrincipalFromContext(ctx).ActorKind != models.AuditActorAgent
 		return worker.SaveCodingProject(ctx, agentId, arguments.Project, &codingteam.CodingProjectChange{
-			ProjectName: arguments.ProjectName, ProjectKey: arguments.ProjectKey, SessionMatches: arguments.SessionMatches,
+			AllowedAccountKeys: arguments.AllowedAccountKeys, ProjectName: arguments.ProjectName, ProjectKey: arguments.ProjectKey, SessionMatches: arguments.SessionMatches,
 			LeadComputerName: arguments.LeadComputer, LeadPaneID: arguments.LeadPane, IsLeadKeptRunning: arguments.IsLeadKeptRunning,
 			QuestionAsker: arguments.QuestionAsker, QuestionsShownMost: arguments.QuestionsShownMost, CommonQuestions: arguments.CommonQuestions,
 			LeadMessageMinutes: arguments.LeadMessageMinutes, StatusUpdateMinutes: arguments.StatusUpdateMinutes, CommandPromptPolicy: arguments.CommandPromptPolicy,
@@ -633,5 +638,46 @@ type CodingInboxArguments struct {
 func (self *ComputersResolver) CodingInbox(ctx context.Context, arguments CodingInboxArguments) ([]*models.CodingLeadMessage, error) {
 	return onTeam(self.requireCodingPerson(ctx), func(worker *codingteam.Team, _ *api.Principal, agentId string) ([]*models.CodingLeadMessage, error) {
 		return worker.CodingInbox(ctx, agentId, codingteam.CodingSender{Project: arguments.Project, Computer: arguments.Computer, Pane: arguments.Pane, CodingSessionID: arguments.CodingSessionID}, arguments.MessageID, arguments.IncludeTold)
+	})
+}
+
+type MarkCodingReadyArguments struct {
+	ChangeURL       string `json:"changeUrl"`
+	ProofText       string `json:"proofText"`
+	Computer        string `json:"computer"`
+	Pane            string `json:"pane"`
+	CodingSessionID string `json:"codingSessionId" graphapi:"nullable"`
+}
+
+func (self *ComputersResolver) MarkCodingReady(ctx context.Context, arguments MarkCodingReadyArguments) (string, error) {
+	return onTeam(self.requireCodingPerson(ctx), func(worker *codingteam.Team, _ *api.Principal, agentId string) (string, error) {
+		return worker.MarkCodingReady(ctx, agentId, codingteam.CodingSender{Computer: arguments.Computer, Pane: arguments.Pane, CodingSessionID: arguments.CodingSessionID}, arguments.ChangeURL, arguments.ProofText)
+	})
+}
+
+type FreshStartCodingLeadArguments struct {
+	Project         string `json:"project"`
+	NoteText        string `json:"noteText"`
+	Computer        string `json:"computer" graphapi:"nullable"`
+	Pane            string `json:"pane" graphapi:"nullable"`
+	CodingSessionID string `json:"codingSessionId" graphapi:"nullable"`
+}
+
+func (self *ComputersResolver) FreshStartCodingLead(ctx context.Context, arguments FreshStartCodingLeadArguments) (string, error) {
+	return onTeam(self.requireCodingPerson(ctx), func(worker *codingteam.Team, principal *api.Principal, agentId string) (string, error) {
+		isPersonsTap := principal.IsPersonsTap() && db.PrincipalFromContext(ctx).ActorKind != models.AuditActorAgent
+		return worker.FreshStartCodingLead(ctx, agentId, codingteam.CodingSender{Project: arguments.Project, Computer: arguments.Computer, Pane: arguments.Pane, CodingSessionID: arguments.CodingSessionID}, arguments.NoteText, isPersonsTap)
+	})
+}
+
+type ApplyCodingSuggestionArguments struct {
+	Project      string `json:"project"`
+	SuggestionID string `json:"suggestionId"`
+	IsDismissed  bool   `json:"isDismissed"`
+}
+
+func (self *ComputersResolver) ApplyCodingSuggestion(ctx context.Context, arguments ApplyCodingSuggestionArguments) (bool, error) {
+	return onTeam(self.requireCodingPerson(ctx), func(worker *codingteam.Team, _ *api.Principal, agentId string) (bool, error) {
+		return worker.ApplyCodingSuggestion(ctx, agentId, arguments.Project, arguments.SuggestionID, arguments.IsDismissed)
 	})
 }

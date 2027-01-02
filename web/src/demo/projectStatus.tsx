@@ -56,7 +56,10 @@ const workItems = [
   work('merged', 38, 'Seed list for spring', 26),
   work('merging', 44, 'Lamps along the main path', 0.1, 'Paths', { changeChecksState: 'running' }),
   work('open', 43, 'Move the greenhouse to the sunny side', 1, 'Greenhouse', { isDraft: true, changeChecksState: 'failed', hasConflict: true }),
-  work('open', 42, 'A bench by the pond', 5, 'Pond', { changeChecksState: 'passed' }),
+  work('open', 42, 'A bench by the pond', 5, 'Pond', {
+    changeChecksState: 'passed', readyCommit: 'abcd1234'.repeat(5),
+    proofText: 'The bench fits between the gate and the pond. The path stays clear.',
+  }),
   work('in_work', 36, 'Water the beds before sunrise', 8, 'Greenhouse'),
   ...Array.from({ length: 10 }, (_, index) => work('not_started', 20 + index, `Bed ${index + 1}: choose what grows there`, 30 + index * 40)),
 ]
@@ -182,10 +185,28 @@ const activity = {
   mergedAts: mergedItems.map((item) => item.mergedAt), mergedItems,
 }
 
+const accountSettings = {
+  accountChoices: [
+    { accountKey: 'account', accountLabel: 'Claude Code Max' },
+    { accountKey: 'account-2', accountLabel: 'Codex Pro' },
+    { accountKey: 'account-3', accountLabel: 'Claude Code home' },
+  ],
+  allowedAccountKeys: ['account', 'account-2'],
+}
+const projectAdvice = {
+  freshStartNotice: 'Codex starts a new thread. Its managed terminals can stop. Detach work you need before clearing.',
+  suggestions: [{
+    suggestionId: 'move', suggestionKind: 'move', accountLabel: 'Claude Code Max', targetAccountLabel: 'Codex Pro',
+    computerName: 'laptop', codingAgentKind: 'codex', sessionNames: ['Greenhouse', 'Lead'], waitingNames: ['Paths'],
+    pausedNames: ['Pond'], isUrgent: true, isUsedUp: false, projectedAt: ago(-0.5), resetsAt: later,
+    targetProjectedPercent: 84, targetResetsAt: ago(-36), workingCount: 3, idleCount: 1, openChangeCount: 3,
+    waitingCount: 11, usedPercent: 95, cpuUsedPercent: 34, memoryUsedPercent: 44, diskFreeGb: 125,
+  }],
+}
 const originalFetch = window.fetch.bind(window)
 window.fetch = async (input, options) => {
   if (input !== '/api/v1/graphql' || !options?.body) return originalFetch(input, options)
-  const request = JSON.parse(String(options.body)) as { query: string; variables?: { accountKey?: string } }
+  const request = JSON.parse(String(options.body)) as { query: string; variables?: { accountKey?: string; allowedAccountKeys?: string[]; suggestionId?: string } }
   const query = request.query
   let data: Record<string, unknown> = {}
   if (query.includes('GetCodingAccount')) data = {
@@ -200,7 +221,18 @@ window.fetch = async (input, options) => {
     ],
   } }
   else if (query.includes('GetCodingTeam')) data = { GetCodingTeam: team }
+  else if (query.includes('CodingAccountSettings')) data = { CodingAccountSettings: accountSettings }
+  else if (query.includes('SaveCodingProject')) {
+    if (request.variables?.allowedAccountKeys) accountSettings.allowedAccountKeys = request.variables.allowedAccountKeys
+    data = { SaveCodingProject: garden.project }
+  }
+  else if (query.includes('FreshStartCodingLead')) data = { FreshStartCodingLead: projectAdvice.freshStartNotice }
+  else if (query.includes('ApplyCodingSuggestion')) {
+    projectAdvice.suggestions = projectAdvice.suggestions.filter((item) => item.suggestionId !== request.variables?.suggestionId)
+    data = { ApplyCodingSuggestion: true }
+  }
   else if (query.includes('GetCodingProject')) data = { GetCodingProject: {
+    ...accountSettings, ...projectAdvice,
     teamProject: garden, sinceAt: since, workItems, workFailures: [], isWorkTruncated: false,
     metGoalSessionNames: [], answeredPromptCount: 0, leadWaitingCount: 2,
     activity,

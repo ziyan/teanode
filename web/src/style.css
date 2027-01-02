@@ -27457,6 +27457,21 @@ td .coding-forecast { min-width: 140px; }
   font-weight: 600;
 }
 
+.coding-suggestion {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  overflow-wrap: anywhere;
+}
+
+.coding-suggestion + .coding-suggestion {
+  border-top: 1px solid var(--border);
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+}
+
 .coding-work-tags {
   display: flex;
   flex-wrap: wrap;
