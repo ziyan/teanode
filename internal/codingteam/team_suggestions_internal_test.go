@@ -403,3 +403,84 @@ func TestCodingMoveRejectsUnverifiedTab(t *testing.T) {
 		})
 	}
 }
+
+func TestCodingOpenForecast(t *testing.T) {
+	t.Parallel()
+	fixture := suggestionFixture(t)
+	view, err := fixture.worker.viewTeam(t.Context(), fixture.agent.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := view.observedAt
+	reset := now.Add(10 * time.Hour)
+	project := view.projects[0]
+	project.AllowedAccountKeys = []string{"first", "second"}
+	addAccount := func(key, kind string, used, projected float64) *computer.CodingUsageWindow {
+		window := &computer.CodingUsageWindow{WindowMinutes: 10080, UsedPercent: used, ResetsAt: &reset,
+			Forecast: &computer.CodingForecast{ObservedAt: now, ProjectedAt: reset, ProjectedPercent: projected}}
+		view.accounts = append(view.accounts, &TeamAccount{AccountKey: key, CodingAgentKind: kind,
+			ComputerNames: []string{view.computers[0].ComputerName}, UsageWindows: []*computer.CodingUsageWindow{window}})
+		view.sessions = append(view.sessions, &TeamSession{AccountKey: key, HerdrSessionState: computer.HerdrSessionStateWorking})
+		return window
+	}
+	check := func(key string, projected float64) {
+		t.Helper()
+		page := &CodingProjectPage{WorkItems: []*TeamWorkItem{{TeamWorkState: TeamWorkNotStarted}}}
+		view.suggestions(page, project, nil, nil, "")
+		one := page.Suggestions[0]
+		if key == "" && one.SuggestionKind == "none" {
+			return
+		}
+		if one.SuggestionKind != "open" || one.accountKey != key || one.TargetProjectedPercent != projected || one.TargetResetsAt == nil || !one.TargetResetsAt.Equal(reset) {
+			t.Fatalf("wanted %q at %g%%, got %+v", key, projected, one)
+		}
+	}
+	view.accounts = nil
+	first := addAccount("first", computer.CodingAgentKindCodex, 80, 88)
+	check("", 0)
+	first.UsedPercent, first.Forecast.ProjectedPercent = 30, 40
+	check("first", 50)
+	addAccount("second", computer.CodingAgentKindClaude, 38, 42)
+	check("second", 46)
+	view.sessions = append(view.sessions, &TeamSession{AccountKey: "first", LastWrittenAt: pointerTo(now.Add(-time.Hour))},
+		&TeamSession{AccountKey: "first", LastAgentTextAt: pointerTo(now.Add(-25 * time.Hour))})
+	check("first", 45)
+	view.accounts = view.accounts[:1]
+	first.UsedPercent, first.Forecast.ProjectedPercent = 75, 85
+	check("first", 90)
+	first.UsedPercent = 85
+	check("first", 85)
+}
+
+func TestCodingOpenIdleForecast(t *testing.T) {
+	t.Parallel()
+	now := time.Now()
+	reset := now.Add(10 * time.Hour)
+	view := &teamView{observedAt: now}
+	window := &computer.CodingUsageWindow{WindowMinutes: 1440, ResetsAt: &reset, UsedPercent: 50}
+	target := &TeamAccount{AccountKey: "idle", CodingAgentKind: computer.CodingAgentKindClaude, UsageObservedAt: pointerTo(now.Add(-8 * time.Hour)), UsageWindows: []*computer.CodingUsageWindow{window}}
+	view.accounts = []*TeamAccount{target}
+	check := func(expected float64, shouldFit bool) {
+		t.Helper()
+		if projected, _, fits := view.fitsAccount(target, nil, 0); fits != shouldFit || projected != expected {
+			t.Fatalf("at %g%% used, got %g%%, fits %t", window.UsedPercent, projected, fits)
+		}
+	}
+	check(0, false)
+	window.UsedPercent = 49
+	check(49, true)
+	for index, key := range []string{"slow", "middle", "fast", "other"} {
+		kind := target.CodingAgentKind
+		if key == "other" {
+			kind = computer.CodingAgentKindCodex
+		}
+		peer := &computer.CodingUsageWindow{WindowMinutes: 1440, ResetsAt: &reset, UsedPercent: 10,
+			Forecast: &computer.CodingForecast{ObservedAt: now, ProjectedAt: reset, ProjectedPercent: []float64{12, 18, 70, 60}[index]}}
+		view.accounts = append(view.accounts, &TeamAccount{AccountKey: key, CodingAgentKind: kind, UsageWindows: []*computer.CodingUsageWindow{peer}})
+		view.sessions = append(view.sessions, &TeamSession{AccountKey: key, LastAgentTextAt: &now})
+	}
+	view.sessions = append(view.sessions, &TeamSession{AccountKey: "middle", LastWrittenAt: &now})
+	check(53, true)
+	window.UsedPercent = 87
+	check(0, false)
+}
